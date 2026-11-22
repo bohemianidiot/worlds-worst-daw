@@ -29,8 +29,9 @@ Build what everything else depends on first, so nothing gets built twice:
 
 - [x] 1.1 Audio device setup ([spec](systems/audio-engine.md)): pick ASIO/WASAPI device, sample rate, buffer size; latency readout. Settings persist.
 - [x] 1.2 Transport + metronome ([spec](systems/audio-engine.md)): play/stop, BPM, click you can hear through the Scarlett.
-- [ ] 1.3 Theme tokens v0: token file + DRAFT dark theme applied to everything drawn so far. `[F]` for the token structure.
-- [ ] 1.4 Arrangement view v0: track list, timeline ruler, playhead.
+- [ ] 1.3 Theme tokens v0 ([spec](systems/theme.md)): token structure, shipped DRAFT Graphite theme and bundled fonts, applied to everything drawn so far. `[F]` for the token structure.
+- [ ] 1.4 User themes and Appearance ([spec](systems/theme.md)): editable theme files with live reload, Settings window with theme, UI scale and font.
+- [ ] 1.5 Arrangement view v0: track list, timeline ruler, playhead.
 
 ## Milestone 2 — Record a take
 

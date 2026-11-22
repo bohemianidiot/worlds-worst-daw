@@ -61,3 +61,18 @@ Pro Tools returns to where Play began; Ableton stays where it stopped. Both user
 
 ## 2026-11-21 — Pinned: ASIO SDK 2.3.4
 Downloaded from Steinberg's official link (`steinberg.net/asiosdk` → `download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip`). SHA-256 of the zip: `d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca`. Its `LICENSE.txt` grants the Steinberg ASIO License "or alternatively" GPLv3; we use the GPLv3 option. The zip names GPLv3 by URL and doesn't include the GPL text itself. Only the three headers JUCE includes (`iasiodrv.h`, `asio.h`, `asiosys.h`) and `LICENSE.txt` are vendored, in `external/asiosdk/common/`.
+
+## 2026-11-22 — Theme tokens: palette → tokens → components, in JSON
+A theme is a JSON file with a named palette, colour tokens that point at it, surfaces (flat / raised / inset gradients with 1 px highlight and shade lines), fonts, type sizes, spacing, radii and layout sizes. Components read tokens only, through one `ThemeLookAndFeel` set as JUCE's default, so stock widgets are themed without per-component code. User themes can `extends` another theme and override only some keys. A bad value falls back to the parent per key with a status-strip notice, and an unreadable file on reload keeps the last good look. Layout sizes live in the theme too, so a theme can change density. See `docs/systems/theme.md`. 1.3 is split into 1.3 (tokens and Graphite) and 1.4 (user themes and Appearance settings), and the arrangement view moves to 1.5.
+
+## 2026-11-22 — Look: glass and neumorphic minimalism, drawn cheaply
+Stephen's direction: minimal neutrals, effective gradients, a mix of liquid glass and neumorphic minimalism, no AI-design tropes, and fast, light rendering first. It's achieved with flat gradients and 1 px edges only, with no blur, soft shadows, glow or cached images. Text keeps WCAG AA contrast, which a test checks. The DRAFT default is Graphite (neutral greys, teal accent). Fixed colour meanings: play green, record red, warning amber, accent only for on / selected / focus.
+
+## 2026-11-22 — Bundled fonts via Git LFS
+Inter (UI), JetBrains Mono (readouts) and Atkinson Hyperlegible (accessibility option), all SIL OFL 1.1, are bundled so both PCs look the same and the font becomes a real choice. Segoe UI is offered too, unbundled. Font files are the repo's first binaries, so they go through Git LFS per CLAUDE.md, and configure fails on an un-pulled LFS pointer. Stephen approved the new dependency. Versions and SHA-256s get recorded when 1.3 adds them.
+
+## 2026-11-22 — App UI scale on top of Windows scaling
+A 75–200% UI-scale preference multiplies with Windows' per-monitor scaling (`Desktop::setGlobalScaleFactor`), so either user can resize the whole UI without touching Windows settings.
+
+## 2026-11-22 — Values are settings by default
+When a feature brings up a value someone might want different (a colour, size, time, amount or default), it lives in data (a theme token, preference or preset), never as a constant in code. That makes it customizable almost for free. A *behaviour switch* (two ways the code can work) is different: it doubles what must be tested, so it's added only when someone actually wants both behaviours, and it still needs a justification under the bloat rules.

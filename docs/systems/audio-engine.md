@@ -36,7 +36,7 @@ This step gets sound out of the audio interface: picking the device (1.1), then 
 - **What persists:**
   - App-wide and kept across restarts: device settings and the Stop behaviour.
   - Song settings, which reset on restart until project save/load arrives (2.2): BPM, time signature, metronome on/off and click volume. Defaults are 120 BPM, 4/4, metronome on, volume 70%.
-- **The look:** plain JUCE default widgets until theme tokens (1.3). Spacing and sizes come from one place of named constants, so 1.3 only has to swap them.
+- **The look:** plain JUCE default widgets until theme tokens (1.3). Spacing and sizes come from one place of named constants, so 1.3 only has to swap them. From 1.3 on, the look is specced in [theme.md](theme.md), and in 1.4 the Audio Settings window becomes the Settings window (same shortcut, same contents, plus Appearance).
 
 ## Technical design
 
@@ -95,7 +95,7 @@ src/engine/Transport.{h,cpp}        Play/stop and the Stop-behaviour rule
 src/ui/AudioSettingsWindow.{h,cpp}  device selector + latency rows + Preferences
 src/ui/TransportBar.{h,cpp}         top strip
 src/ui/StatusBar.{h,cpp}            bottom readout
-src/ui/Layout.h                     named spacing/size constants (replaced by theme tokens in 1.3)
+src/ui/Layout.h                     named spacing/size constants (deleted in 1.3; see theme.md)
 src/Main.cpp                        composes the above
 ```
 
@@ -125,4 +125,4 @@ Link `tracktion::tracktion_engine` into `WorldsWorstDAWTests` (it only links `ju
 5. Both Stop behaviours do what they say.
 
 ## Out of scope
-Count-in and pre-roll (with recording, 2.1), tap tempo, tempo or time-signature changes partway through a song, choosing custom click sounds in the UI, MIDI click output, more than one interface at a time, the themed look (1.3), timeline and playhead (1.4), and saving song settings (2.2).
+Count-in and pre-roll (with recording, 2.1), tap tempo, tempo or time-signature changes partway through a song, choosing custom click sounds in the UI, MIDI click output, more than one interface at a time, the themed look (1.3, see theme.md), timeline and playhead (1.5), and saving song settings (2.2).
