@@ -21,9 +21,9 @@ Build what everything else depends on first, so nothing gets built twice:
 
 ## Milestone 0 — It builds
 
-- [ ] 0.1 Toolchain: Visual Studio 2022 C++ workload, CMake, Ninja; JUCE + Tracktion Engine as pinned submodules.
-- [ ] 0.2 Empty JUCE window that opens and closes cleanly. One-command build script.
-- [ ] 0.3 Test target that runs from the command line.
+- [x] 0.1 Toolchain: Visual Studio 2022 C++ workload, CMake, Ninja; JUCE + Tracktion Engine as pinned submodules.
+- [x] 0.2 Empty JUCE window that opens and closes cleanly. One-command build script.
+- [x] 0.3 Test target that runs from the command line.
 
 ## Milestone 1 — Make a sound
 

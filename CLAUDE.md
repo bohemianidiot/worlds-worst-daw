@@ -23,10 +23,10 @@ Windows desktop DAW, GPLv3. Vision: `docs/pitch.md`. Build order: `docs/roadmap.
    ```
    Build <system> from docs/systems/<name>.md, roadmap steps <x.y–x.z>.
    Read CLAUDE.md, docs/pitch.md and the spec first. Spec status: <approved / notes>.
-   Do one step at a time: build, run the reviewer, walk me through the playtest, commit and push when I accept it.
+   Work through the steps without stopping: for each, build, verify everything you can yourself, run the reviewer, commit and push. Give me one short playtest at the end covering only what needs my eyes and ears; stop earlier only if something fails or needs my call.
    Context the spec doesn't hold: <anything from the planning chat that matters, or "none">.
    ```
-4. **One roadmap step per commit.** Build, playtest, commit after each step that works.
+4. **One roadmap step per commit.** Build, self-verify, review, commit after each step that works. The user playtests batches of steps (usually a whole system), not each one.
 5. **Review:** run the `reviewer` subagent on the diff + spec before the user accepts a step.
 6. **Every few steps:** a simplify-only session (deletions, merges and clarifications only, checked against specs). Log total line count in `docs/line-count.md`.
 7. **Prototypes** live in `prototypes/` and never get imported by `src/`. A proven prototype updates its spec, then gets rebuilt cleanly in `src/`.
