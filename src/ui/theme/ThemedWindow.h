@@ -11,8 +11,17 @@ class ThemedWindow : public juce::DocumentWindow
 public:
     ThemedWindow (const juce::String& title, int requiredButtons);
 
+    /** Sets the resize limits from minimumContentSize() and moves and shrinks the window to fit its display's
+        work area. Called after a theme or UI-scale change, when sizes in logical px change. A display too small
+        for the minimum wins over the minimum. */
+    void fitToScreen();
+
     void lookAndFeelChanged() override;
     void parentHierarchyChanged() override;   // also called when the native window is (re)created
+
+protected:
+    /** The smallest size of the area inside the window. None by default. */
+    virtual juce::Point<int> minimumContentSize() const { return {}; }
 
 private:
     void applyTitleBar();

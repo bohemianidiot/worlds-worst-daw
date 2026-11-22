@@ -163,24 +163,26 @@ UTF-8 JSON. Shipped Graphite, in full shape (abbreviated here):
 
 - **Colours:** `#RRGGBB`, `#RRGGBBAA`, or a palette name. Palette entries must be hex. Role and surface colours may name palette entries but not other roles, so there are no chains or cycles.
 - **Numbers and ranges:** alphas 0–1, `space` and `radius` 0–64, type sizes 8–48, `line` 1–4, `size` 0–4000. Out of range is invalid.
-- **Optional `extends`:** a user theme may name another theme (shipped or user, by `name`). Any key it leaves out comes from that theme, so a user theme can be as small as `{ "name": "Red accent", "extends": "Graphite", "roles": { "accent": "#E5534B" } }`. With no `extends`, a user theme extends Graphite. Chains may be any length. A cycle, or a missing parent, is an error, and the theme extends Graphite instead.
+- **Optional `extends`:** a user theme may name another theme (shipped or user, by `name`). Any key it leaves out comes from that theme, so a user theme can be as small as `{ "name": "Red accent", "extends": "Graphite", "roles": { "accent": "#E5534B" } }`. With no `extends`, a user theme extends Graphite. Chains may be any length. A missing parent is an error, and the theme that names it extends Graphite instead. A cycle is an error, and the selected theme extends Graphite directly (a loop has no order to apply).
 - **Unknown keys** are reported as problems (they're nearly always typos) and otherwise ignored.
 - **Nesting:** sections are JSON objects, and keys inside `roles` and `size` may contain dots (`"surface.window"`, `"slider.track"`). Problems spell paths with dots throughout (`roles.surface.window`).
 - **Palette names follow the palette:** a colour spelled as a palette name keeps pointing at that name, so a theme that only changes `palette.teal` recolours every token that names `teal`.
 
 ### Where they live
 - **Shipped themes** live in `resources/themes/*.json` and are embedded in the exe with `juce_add_binary_data`. They're read-only, and a shipped theme must define every key (a test checks this).
-- **User themes** are `%APPDATA%\WorldsWorstDAW\themes\*.json`. The folder is created the first time it's needed. A user theme's display name is its `name`. If two files share a name, the later one alphabetically by filename gets " (2)" appended in the picker.
+- **User themes** are `%APPDATA%\WorldsWorstDAW\themes\*.json`, the `themes` folder beside the settings file (so tests with a temporary settings folder get a temporary themes folder). The folder is created the first time it's needed. The theme list is re-read each time Settings opens. A user theme's display name is its `name`. If two files share a name, the later one alphabetically by filename gets " (2)" appended in the picker.
 
 ### Loading and problems
 - **One function** resolves a theme: `resolveTheme (json, parent) -> { Theme, problems }`. It starts from the parent's resolved values and applies each key that validates. Each invalid key is a problem, and its value stays the parent's. Following `extends` (finding the parent, catching cycles) is `ThemeManager`'s job; a shipped theme resolves on top of an empty `Theme`.
 - **Problem strings** are short: `<path> "<value>" isn't a colour` / `… is out of range (0–64)` / `… isn't a known key` / `… isn't an installed font` / `… isn't a number` / `… isn't "dark" or "light"`.
-- **Unreadable JSON:** at startup, use Graphite and report the problem. On a live reload, keep the current theme and report it. Notepad and other editors can leave a half-written file for a moment, so the look never flashes.
-- **A missing selected theme** (file deleted): use Graphite and report it. The preference is kept, so restoring the file restores the theme.
+- **Unreadable JSON:** at startup, use Graphite and report the problem. A load with several notices (theme problems and an uninstalled Font preference) shows them as one. On a live reload, keep the current theme and report it. Notepad and other editors can leave a half-written file for a moment, so the look never flashes.
+- **A missing selected theme:** at startup, use Graphite and report it. The preference is kept, so restoring the file restores the theme. While running, a selected file that disappears keeps the current look like an unreadable one (some editors save by deleting and renaming), and the watcher keeps watching for it.
+- **Notice wording** for whole-file failures: `Theme "X": the file can't be read (<parser message>). Keeping the current look.` (or `Using Graphite.` at startup), and `Theme "X" isn't in the themes folder. Using Graphite.` A Font preference that isn't installed: `Font "X" isn't installed. Using the theme's font.`
+- A notice raised before the status strip exists (at startup) is kept and shown once the main window is up.
 - **The notice** is shown through `StatusBar::showNotice` after every load or reload that has problems: the first problem, then `(+N more)`. A reload with no problems shows nothing.
 
 ### Live reload (1.4)
-- `ThemeManager` runs a message-thread `juce::Timer` at 500 ms. It compares the modified time and size of the selected user file and of every user file in its `extends` chain.
+- `ThemeManager` runs a message-thread `juce::Timer` at 500 ms. It compares the modified time and size of the selected user file and of every user file in its `extends` chain, and calls `reload()` on a change.
 - On a change, it re-resolves and applies. Shipped themes never change, so selecting Graphite watches nothing.
 - No audio-thread code is involved.
 
@@ -194,7 +196,7 @@ UTF-8 JSON. Shipped Graphite, in full shape (abbreviated here):
 ### Pieces
 - **`Theme`** is a plain value type with one named member per token, for example `theme.roles.accent` (`juce::Colour`), `theme.size.row` (`int`) and `theme.surfaces.raised`. Fonts are resolved `juce::Typeface::Ptr`s.
   - A single table lists every token as (JSON path, valid range, accessor to its member). That table drives parsing, validation, unknown-key detection, Duplicate's writer and the "shipped theme is complete" test. Adding a token means one table row and one member.
-- **`ThemeManager`** is owned by `Application` and created before any window.
+- **`ThemeManager`** is owned by `Application`, created from the engine's `AppPropertyStorage` before any window.
   - It holds the current `Theme` and owns the shared `ThemeLookAndFeel`.
   - It reads and writes the theme, UI-scale and font preferences.
   - It lists user themes, watches files (1.4), and reports problems through a `std::function<void (const juce::String&)> onNotice`, the same pattern as `AudioEngine::onNotice`.
@@ -220,12 +222,15 @@ UTF-8 JSON. Shipped Graphite, in full shape (abbreviated here):
   - Per-instance roles go through colour IDs: the Play button's off-state text colour is `state.play`, captions are `text.muted`, and the status strip's notice is `state.warning`. The position, BPM and latency values use the `readout` text style.
   - Any `paint()` that draws directly uses token values only.
 
+### Settings layout (1.4)
+The three sections stack in a vertical `Viewport` that always fills its width. Each section is a `title` heading, `space.s`, then its rows, all on a `surface.panel` panel padded by `space.m`. Sections are `space.xxl` apart, with `space.xl` around the stack. Appearance rows are `size.row` high with `space.s` between them. The device selector sets its own height, and the stack re-lays itself out (asynchronously) when it does.
+
 ### Applying a change
-`ThemeManager::apply` resolves, calls `lookAndFeel.apply (theme)`, then calls `sendLookAndFeelChange()` on every top-level window. It reapplies the dark title bar, and repaints.
+`ThemeManager::reload` resolves, then `apply` calls `lookAndFeel.apply (theme)`, then calls `sendLookAndFeelChange()` on every top-level window. It reapplies the dark title bar, and repaints.
 
 ### UI scale (1.4)
 - The preference is a number in [0.75, 2.0], default 1.0, and is applied with `juce::Desktop::getInstance().setGlobalScaleFactor`. It multiplies with Windows' per-monitor scaling, and both stay vector.
-- After a change, any top-level window that no longer fits its display's user area is shrunk and moved to fit.
+- After a change, any top-level window that no longer fits its display's user area is shrunk and moved to fit (`ThemedWindow::fitToScreen`, also run on every theme change since sizes are tokens). A window's minimum size gives way to a display too small for it.
 - The choices are a combo box of the eight values above. Other values in the settings file are clamped.
 
 ### Font preference (1.4)

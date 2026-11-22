@@ -294,6 +294,54 @@ ResolvedTheme resolveTheme (const juce::var& json, const Theme& parent)
     return result;
 }
 
+juce::var themeToJson (const Theme& source)
+{
+    auto theme = source;   // the token accessors take a mutable Theme
+    juce::var root (new juce::DynamicObject());
+    root.getDynamicObject()->setProperty ("name", theme.name);
+
+    const auto set = [&] (const juce::String& path, const juce::var& value)
+    {
+        auto* object = root.getDynamicObject();
+        const auto keys = juce::StringArray::fromTokens (path, "/", {});
+        for (int i = 0; i < keys.size() - 1; ++i)
+        {
+            if (! object->hasProperty (keys[i]))
+                object->setProperty (keys[i], new juce::DynamicObject());
+            object = object->getProperty (keys[i]).getDynamicObject();
+        }
+        object->setProperty (keys[keys.size() - 1], value);
+    };
+
+    const auto hex = [] (juce::Colour c)
+    {
+        return "#" + juce::String::toHexString ((int) (c.getARGB() & 0xffffff)).paddedLeft ('0', 6).toUpperCase()
+               + (c.isOpaque() ? juce::String() : juce::String::toHexString ((int) c.getAlpha()).paddedLeft ('0', 2).toUpperCase());
+    };
+
+    for (const auto& token : tokens)
+    {
+        const juce::String path (token.path);
+
+        if (path.startsWith ("roles/") && ! root.hasProperty ("palette"))   // the palette goes just before the roles
+            for (const auto& [name, colour] : theme.palette)
+                set ("palette/" + name, hex (colour));
+
+        set (path, std::visit (Overloads {
+            [&] (juce::Colour* c) -> juce::var
+            {
+                const auto ref = theme.paletteRefs.find (path);
+                return ref != theme.paletteRefs.end() ? juce::var (ref->second) : juce::var (hex (*c));
+            },
+            [] (float* f) -> juce::var      { return *f; },
+            [] (int* i) -> juce::var        { return *i; },
+            [] (FontFamily* f) -> juce::var { return f->name; },
+            [] (TitleBar* b) -> juce::var   { return *b == TitleBar::dark ? "dark" : "light"; } }, token.field (theme)));
+    }
+
+    return root;
+}
+
 juce::StringArray missingTokens (const juce::var& json)
 {
     juce::StringArray missing;

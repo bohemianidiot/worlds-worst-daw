@@ -11,7 +11,7 @@ juce::String describeDevice (juce::AudioIODevice*);
 /** Latency in ms to one decimal, e.g. "4.1 ms". */
 juce::String formatMs (int samples, double sampleRate);
 
-/** The bottom strip: the device readout (click to open Audio Settings) and short notices. */
+/** The bottom strip: the device readout (click to open Settings) and short notices. */
 class StatusBar final : public juce::Component,
                         private juce::ChangeListener,
                         private juce::Timer

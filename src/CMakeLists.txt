@@ -5,7 +5,8 @@ target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
     engine/AudioEngine.cpp
     engine/Transport.cpp
-    ui/AudioSettingsWindow.cpp
+    ui/AppearanceSection.cpp
+    ui/SettingsWindow.cpp
     ui/StatusBar.cpp
     ui/TransportBar.cpp
     ui/theme/Fonts.cpp

@@ -34,6 +34,16 @@ void AppPropertyStorage::setWantedDevice (const DeviceId& d)
     props.setValue ("wantedDeviceName", d.name);
 }
 
+juce::String AppPropertyStorage::getThemeName()          { return getPropertiesFile().getValue ("theme", "Graphite"); }
+void AppPropertyStorage::setThemeName (const juce::String& n) { getPropertiesFile().setValue ("theme", n); }
+
+static float clampUiScale (double s) { return (float) juce::jlimit (0.75, 2.0, s); }
+float AppPropertyStorage::getUiScale()                    { return clampUiScale (getPropertiesFile().getDoubleValue ("uiScale", 1.0)); }
+void AppPropertyStorage::setUiScale (float s)             { getPropertiesFile().setValue ("uiScale", clampUiScale (s)); }
+
+juce::String AppPropertyStorage::getFontChoice()          { return getPropertiesFile().getValue ("font", "theme"); }
+void AppPropertyStorage::setFontChoice (const juce::String& f) { getPropertiesFile().setValue ("font", f); }
+
 //==============================================================================
 DeviceId pickDevice (const std::vector<DeviceId>& available)
 {

@@ -83,6 +83,10 @@ struct ResolvedTheme
     resolved parent (a default-constructed Theme for a shipped theme, which defines every key). */
 ResolvedTheme resolveTheme (const juce::var& json, const Theme& parent);
 
+/** The theme as a file with every key spelled out, in the token table's order. Colours that name a palette entry
+    keep the name. */
+juce::var themeToJson (const Theme&);
+
 /** Token paths (as problems spell them) that `json` leaves out. A shipped theme must have none. */
 juce::StringArray missingTokens (const juce::var& json);
 

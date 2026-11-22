@@ -1,5 +1,5 @@
 #include "engine/AudioEngine.h"
-#include "ui/AudioSettingsWindow.h"
+#include "ui/SettingsWindow.h"
 #include "ui/StatusBar.h"
 #include "ui/TransportBar.h"
 #include "ui/theme/ThemeManager.h"
@@ -10,7 +10,7 @@ const juce::String appName { "The World's Worst DAW" };
 
 enum CommandIDs
 {
-    showAudioSettings = 1,
+    showSettings = 1,
     togglePlay
 };
 
@@ -21,8 +21,9 @@ class MainComponent final : public juce::Component,
                             public juce::ApplicationCommandTarget
 {
 public:
-    explicit MainComponent (wwd::AudioEngine& e)
+    MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm)
         : audioEngine (e),
+          themeManager (tm),
           transport (e.getEdit(), e.getStorage()),
           transportBar (e.getEdit(), transport),
           statusBar (e.getDeviceManager())
@@ -34,11 +35,18 @@ public:
         addAndMakeVisible (menuBar);
         addAndMakeVisible (transportBar);
         addAndMakeVisible (statusBar);
-        statusBar.onClick = [this] { showSettings(); };
-        audioEngine.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
+        statusBar.onClick = [this] { openSettings(); };
+        audioEngine.onNotice = themeManager.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
+
+        if (const auto notice = themeManager.takeNotice(); notice.isNotEmpty())   // a theme problem at startup
+            statusBar.showNotice (notice);
     }
 
-    ~MainComponent() override { audioEngine.onNotice = nullptr; }
+    ~MainComponent() override
+    {
+        audioEngine.onNotice = nullptr;
+        themeManager.onNotice = nullptr;
+    }
 
     juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
 
@@ -59,7 +67,7 @@ public:
     juce::PopupMenu getMenuForIndex (int, const juce::String&) override
     {
         juce::PopupMenu menu;
-        menu.addCommandItem (&commandManager, showAudioSettings, "Audio Settings...");
+        menu.addCommandItem (&commandManager, showSettings, "Settings...");
         return menu;
     }
 
@@ -68,13 +76,13 @@ public:
     // ApplicationCommandTarget
     juce::ApplicationCommandTarget* getNextCommandTarget() override { return nullptr; }
 
-    void getAllCommands (juce::Array<juce::CommandID>& commands) override { commands.addArray ({ showAudioSettings, togglePlay }); }
+    void getAllCommands (juce::Array<juce::CommandID>& commands) override { commands.addArray ({ showSettings, togglePlay }); }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
     {
-        if (id == showAudioSettings)
+        if (id == showSettings)
         {
-            info.setInfo ("Audio Settings...", "Opens the Audio Settings window", "Options", 0);
+            info.setInfo ("Settings...", "Opens the Settings window", "Options", 0);
             info.addDefaultKeypress (',', juce::ModifierKeys::ctrlModifier);   // DRAFT shortcut
         }
         else if (id == togglePlay)
@@ -88,7 +96,7 @@ public:
     {
         switch (info.commandID)
         {
-            case showAudioSettings: showSettings(); return true;
+            case showSettings:      openSettings(); return true;
             case togglePlay:        transport.togglePlay(); return true;
             default:                return false;
         }
@@ -96,17 +104,19 @@ public:
 
 private:
     wwd::AudioEngine& audioEngine;
+    wwd::ThemeManager& themeManager;
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
     wwd::Transport transport;
     wwd::TransportBar transportBar;
     wwd::StatusBar statusBar;
-    std::unique_ptr<wwd::AudioSettingsWindow> settingsWindow;
+    std::unique_ptr<wwd::SettingsWindow> settingsWindow;
 
-    void showSettings()
+    void openSettings()
     {
         if (settingsWindow == nullptr)
-            settingsWindow = std::make_unique<wwd::AudioSettingsWindow> (audioEngine.getDeviceManager(), audioEngine.getStorage());
+            settingsWindow = std::make_unique<wwd::SettingsWindow> (audioEngine.getDeviceManager(), audioEngine.getStorage(),
+                                                                    themeManager);
 
         settingsWindow->setVisible (true);
         settingsWindow->toFront (true);
@@ -118,9 +128,9 @@ private:
 class MainWindow final : public wwd::ThemedWindow
 {
 public:
-    explicit MainWindow (wwd::AudioEngine& audioEngine) : ThemedWindow (appName, allButtons)
+    MainWindow (wwd::AudioEngine& audioEngine, wwd::ThemeManager& themeManager) : ThemedWindow (appName, allButtons)
     {
-        auto* content = new MainComponent (audioEngine);
+        auto* content = new MainComponent (audioEngine, themeManager);
         setContentOwned (content, false);
 
         // On the window, not the content: keys travel up from whatever has focus, and land on the
@@ -130,12 +140,7 @@ public:
         const auto& t = wwd::ThemeLookAndFeel::theme (*this);
         centreWithSize (t.size.windowWidth, t.size.windowHeight);
         setVisible (true);
-
-        // Sizes mean the area inside the window. JUCE applies limits to the whole native window,
-        // so add the title bar and borders, which are only known once the window exists.
-        const auto frame = getPeer()->getFrameSize();
-        setResizeLimits (t.size.windowMinWidth + frame.getLeftAndRight(), t.size.windowMinHeight + frame.getTopAndBottom(),
-                         std::numeric_limits<int>::max(), std::numeric_limits<int>::max());
+        fitToScreen();
     }
 
     void closeButtonPressed() override
@@ -144,6 +149,12 @@ public:
     }
 
 private:
+    juce::Point<int> minimumContentSize() const override
+    {
+        const auto& t = wwd::ThemeLookAndFeel::theme (*this);
+        return { t.size.windowMinWidth, t.size.windowMinHeight };
+    }
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainWindow)
 };
 
@@ -153,24 +164,24 @@ public:
     const juce::String getApplicationName() override { return appName; }
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
 
-    // The theme and the engine are created before the window and destroyed after it.
+    // The engine (which owns the settings) and the theme are created before the window and destroyed after it.
     void initialise (const juce::String&) override
     {
-        themeManager = std::make_unique<wwd::ThemeManager>();
         audioEngine = std::make_unique<wwd::AudioEngine> (std::make_unique<wwd::AppPropertyStorage>());
-        window = std::make_unique<MainWindow> (*audioEngine);
+        themeManager = std::make_unique<wwd::ThemeManager> (audioEngine->getStorage());
+        window = std::make_unique<MainWindow> (*audioEngine, *themeManager);
     }
 
     void shutdown() override
     {
         window.reset();
-        audioEngine.reset();
         themeManager.reset();
+        audioEngine.reset();
     }
 
 private:
-    std::unique_ptr<wwd::ThemeManager> themeManager;
     std::unique_ptr<wwd::AudioEngine> audioEngine;
+    std::unique_ptr<wwd::ThemeManager> themeManager;
     std::unique_ptr<MainWindow> window;
 };
 } // namespace

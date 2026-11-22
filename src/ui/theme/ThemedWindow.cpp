@@ -1,7 +1,9 @@
+#define NOMINMAX
+#include <windows.h>
+#include <dwmapi.h>
+
 #include "ThemedWindow.h"
 #include "ThemeLookAndFeel.h"
-
-#include <dwmapi.h>
 
 namespace wwd
 {
@@ -12,11 +14,32 @@ ThemedWindow::ThemedWindow (const juce::String& title, int requiredButtons)
     lookAndFeelChanged();
 }
 
+void ThemedWindow::fitToScreen()
+{
+    auto* peer = getPeer();
+    const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
+    if (peer == nullptr || display == nullptr)
+        return;
+
+    // JUCE applies limits to the whole native window, so add the title bar and borders.
+    const auto frame = peer->getFrameSize();
+    const auto area = display->userArea;
+    const auto minimum = minimumContentSize();
+    setResizeLimits (std::min (minimum.x + frame.getLeftAndRight(), area.getWidth()),
+                     std::min (minimum.y + frame.getTopAndBottom(), area.getHeight()),
+                     std::numeric_limits<int>::max(), std::numeric_limits<int>::max());
+
+    const auto outer = frame.addedTo (getBounds());
+    if (! area.contains (outer))
+        setBounds (frame.subtractedFrom (outer.constrainedWithin (area)));
+}
+
 void ThemedWindow::lookAndFeelChanged()
 {
     DocumentWindow::lookAndFeelChanged();
     setBackgroundColour (ThemeLookAndFeel::theme (*this).roles.surfaceWindow);
     applyTitleBar();
+    fitToScreen();
 }
 
 void ThemedWindow::parentHierarchyChanged()

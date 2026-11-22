@@ -42,6 +42,18 @@ public:
     DeviceId getWantedDevice();
     void setWantedDevice (const DeviceId&);
 
+    /** Appearance (see docs/systems/theme.md). The theme is a display name, default "Graphite". */
+    juce::String getThemeName();
+    void setThemeName (const juce::String&);
+
+    /** The app's UI scale on top of Windows scaling, clamped to 0.75-2.0. Default 1.0. */
+    float getUiScale();
+    void setUiScale (float);
+
+    /** "theme" (use the theme's ui font) or a font family name. */
+    juce::String getFontChoice();
+    void setFontChoice (const juce::String&);
+
 private:
     juce::File folder;
 };
