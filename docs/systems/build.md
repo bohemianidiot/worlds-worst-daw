@@ -44,7 +44,7 @@ Signalsmith Stretch and the CLAP SDK aren't added yet. Each one arrives with the
 
 **Window:**
 - Title "The World's Worst DAW" (the project name from the pitch).
-- Opens at 1280×800, centred. Resizable, with a minimum of 800×500. Native Windows title bar.
+- Opens at 1280×800, centred. Resizable, with a minimum of 800×500. Both sizes are the area inside the window, not counting the title bar and borders. Native Windows title bar.
 - Draws nothing of its own. It uses JUCE's default window background, so no colours are chosen before theme tokens (1.3).
 - Per-monitor DPI aware: text and the title bar stay crisp at 100%, 150% and 200% scaling.
 - Closing it shuts down cleanly. In Debug there are no JUCE leak-detector assertions, and the process exits.

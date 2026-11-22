@@ -5,10 +5,12 @@
     .\build.ps1                  # configure (first run) and build Debug
     .\build.ps1 -Config Release
     .\build.ps1 -Clean           # delete this config's build folder first
+    .\build.ps1 -Run             # build, then open the app and wait for it to close
 #>
 param(
     [ValidateSet('Debug', 'Release')] [string] $Config = 'Debug',
-    [switch] $Clean
+    [switch] $Clean,
+    [switch] $Run
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,3 +80,11 @@ finally {
 }
 
 Write-Host "Build succeeded ($Config)." -ForegroundColor Green
+
+if ($Run) {
+    $exe = Join-Path $buildDir "src\WorldsWorstDAW_artefacts\$Config\WorldsWorstDAW.exe"
+    Write-Host "Running $exe"
+    $app = Start-Process $exe -PassThru -Wait
+    if ($app.ExitCode -ne 0) { Stop-Build "The app exited with code $($app.ExitCode)." }
+    Write-Host 'The app exited cleanly (code 0).' -ForegroundColor Green
+}

@@ -14,3 +14,5 @@ get_directory_property(JUCE_VERSION DIRECTORY external/JUCE DEFINITION JUCE_VERS
 file(READ external/tracktion_engine/VERSION.md TRACKTION_VERSION)
 string(STRIP "${TRACKTION_VERSION}" TRACKTION_VERSION)
 message(STATUS "JUCE ${JUCE_VERSION}, Tracktion Engine ${TRACKTION_VERSION}")
+
+add_subdirectory(src)

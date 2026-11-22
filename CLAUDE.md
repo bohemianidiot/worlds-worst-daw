@@ -11,7 +11,7 @@ Windows desktop DAW, GPLv3. Vision: `docs/pitch.md`. Build order: `docs/roadmap.
 <!-- Filled in by roadmap step 0.1/0.2. Keep this to copy-pasteable commands. -->
 - Configure: `git submodule update --init` once after cloning (not `--recursive`); `.\build.ps1` then configures automatically (presets `debug`, `release`).
 - Build: `.\build.ps1` (`-Config Release`, `-Clean` to wipe `build\<preset>\` first)
-- Run: `TBD`
+- Run: `.\build.ps1 -Run` (waits for the app to close, fails if it exits non-zero). Debugger: open the folder in VS Community, pick `WorldsWorstDAW`, F5.
 - Tests: `TBD`
 
 "Playtest" = build, open the app, and check the step's spec by ear and eye on a real interface (Scarlett 2i2 or UR44C).
