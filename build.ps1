@@ -6,11 +6,13 @@
     .\build.ps1 -Config Release
     .\build.ps1 -Clean           # delete this config's build folder first
     .\build.ps1 -Run             # build, then open the app and wait for it to close
+    .\build.ps1 -Test            # build, then run the automated tests
 #>
 param(
     [ValidateSet('Debug', 'Release')] [string] $Config = 'Debug',
     [switch] $Clean,
-    [switch] $Run
+    [switch] $Run,
+    [switch] $Test
 )
 
 $ErrorActionPreference = 'Stop'
@@ -74,12 +76,15 @@ try {
         Invoke-Tool cmake '--preset', $preset
     }
     Invoke-Tool cmake '--build', '--preset', $preset
+    Write-Host "Build succeeded ($Config)." -ForegroundColor Green
+
+    if ($Test) {
+        Invoke-Tool ctest '--preset', $preset
+    }
 }
 finally {
     Pop-Location
 }
-
-Write-Host "Build succeeded ($Config)." -ForegroundColor Green
 
 if ($Run) {
     $exe = Join-Path $buildDir "src\WorldsWorstDAW_artefacts\$Config\WorldsWorstDAW.exe"

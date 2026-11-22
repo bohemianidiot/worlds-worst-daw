@@ -16,3 +16,5 @@ string(STRIP "${TRACKTION_VERSION}" TRACKTION_VERSION)
 message(STATUS "JUCE ${JUCE_VERSION}, Tracktion Engine ${TRACKTION_VERSION}")
 
 add_subdirectory(src)
+enable_testing()
+add_subdirectory(tests)
