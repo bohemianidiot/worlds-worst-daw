@@ -1,0 +1,80 @@
+<#
+.SYNOPSIS
+    Builds The World's Worst DAW. See docs/systems/build.md.
+.EXAMPLE
+    .\build.ps1                  # configure (first run) and build Debug
+    .\build.ps1 -Config Release
+    .\build.ps1 -Clean           # delete this config's build folder first
+#>
+param(
+    [ValidateSet('Debug', 'Release')] [string] $Config = 'Debug',
+    [switch] $Clean
+)
+
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$preset = $Config.ToLower()
+$buildDir = Join-Path $root "build\$preset"
+
+function Stop-Build([string] $message) {
+    Write-Host "build.ps1: $message" -ForegroundColor Red
+    exit 1
+}
+
+function Invoke-Tool([string] $exe, [string[]] $arguments) {
+    & $exe @arguments
+    if ($LASTEXITCODE -ne 0) { Stop-Build "'$exe $arguments' failed (exit code $LASTEXITCODE)." }
+}
+
+# --- Submodules -------------------------------------------------------------
+foreach ($marker in 'external\JUCE\CMakeLists.txt', 'external\tracktion_engine\modules\CMakeLists.txt') {
+    if (-not (Test-Path (Join-Path $root $marker))) {
+        Stop-Build "$(Split-Path (Split-Path $marker) -Leaf) is missing. Run: git submodule update --init   (not --recursive)"
+    }
+}
+
+# --- Visual Studio ----------------------------------------------------------
+# Prefer an IDE edition so builds match what the debugger uses; Build Tools is enough for the command line.
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+if (-not (Test-Path $vswhere)) { Stop-Build 'Visual Studio 2022 is not installed. Install Community with the "Desktop development with C++" workload.' }
+
+$vsPath = $null
+foreach ($product in 'Community', 'Professional', 'Enterprise', 'BuildTools') {
+    $vsPath = & $vswhere -products "Microsoft.VisualStudio.Product.$product" -version '[17.0,18.0)' `
+        -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.CMake.Project `
+        -property installationPath | Select-Object -First 1
+    if ($vsPath) { break }
+}
+if (-not $vsPath) { Stop-Build 'No Visual Studio 2022 with the C++ workload (MSVC + "C++ CMake tools") found. Add it in the Visual Studio Installer.' }
+
+# Load the x64 C++ environment. The script runs in the caller's shell, so its PATH changes persist:
+# skip this if an earlier run already did it, or PATH grows with every build.
+if (-not $env:VSINSTALLDIR -or ($env:VSINSTALLDIR.TrimEnd('\') -ne $vsPath)) {
+    $env:PATH = "$(Split-Path $vswhere);$env:PATH"   # VsDevCmd calls vswhere and errors if it isn't on PATH
+    Import-Module (Join-Path $vsPath 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
+    Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64 -no_logo' | Out-Null
+
+    # Use Visual Studio's own CMake and Ninja, so the command line and the IDE never fight over the build folder.
+    $vsCMake = Join-Path $vsPath 'Common7\IDE\CommonExtensions\Microsoft\CMake'
+    $env:PATH = "$vsCMake\CMake\bin;$vsCMake\Ninja;$env:PATH"
+}
+Write-Host "Using $vsPath"
+
+# --- Configure and build ----------------------------------------------------
+if ($Clean -and (Test-Path $buildDir)) {
+    Write-Host "Deleting $buildDir"
+    Remove-Item -Recurse -Force $buildDir
+}
+
+Push-Location $root
+try {
+    if (-not (Test-Path (Join-Path $buildDir 'CMakeCache.txt'))) {
+        Invoke-Tool cmake '--preset', $preset
+    }
+    Invoke-Tool cmake '--build', '--preset', $preset
+}
+finally {
+    Pop-Location
+}
+
+Write-Host "Build succeeded ($Config)." -ForegroundColor Green

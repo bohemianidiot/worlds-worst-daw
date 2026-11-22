@@ -27,7 +27,7 @@ Build output goes to `build/<preset>/`, which is git-ignored.
 
 ## 0.1 Toolchain and dependencies
 
-**Machine requirements:** Visual Studio 2022 with the *Desktop development with C++* workload. Build Tools is enough for the command line, and Community adds the debugger. Also Windows SDK 10.0.26100 or newer, CMake 3.25 or newer, Ninja, and git.
+**Machine requirements:** Visual Studio 2022 with the *Desktop development with C++* workload. Build Tools is enough for the command line, and Community adds the debugger. Also Windows SDK 10.0.26100 or newer, the workload's *C++ CMake tools for Windows* component (it supplies CMake and Ninja; `build.ps1` uses these, not standalone copies), and git. PowerShell must be allowed to run local scripts: once per Windows user, `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (downloaded scripts still need a signature).
 
 **Submodules:**
 - `external/tracktion_engine`: pinned to its latest release tag.

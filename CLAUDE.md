@@ -9,8 +9,8 @@ Windows desktop DAW, GPLv3. Vision: `docs/pitch.md`. Build order: `docs/roadmap.
 
 ## Build and run
 <!-- Filled in by roadmap step 0.1/0.2. Keep this to copy-pasteable commands. -->
-- Configure: `TBD`
-- Build: `TBD`
+- Configure: `git submodule update --init` once after cloning (not `--recursive`); `.\build.ps1` then configures automatically (presets `debug`, `release`).
+- Build: `.\build.ps1` (`-Config Release`, `-Clean` to wipe `build\<preset>\` first)
 - Run: `TBD`
 - Tests: `TBD`
 

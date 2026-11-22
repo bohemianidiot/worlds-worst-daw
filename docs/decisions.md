@@ -46,3 +46,9 @@ It's already part of JUCE, so testing needs no extra dependency. Run through CTe
 
 ## 2026-11-21 — Visual Studio 2022 Community for debugging
 Build Tools compiles but has no debugger UI. Community is free for individuals and open-source projects, and opens CMake folders directly.
+
+## 2026-11-21 — Pinned: Tracktion Engine v3.2.0, JUCE 19edd53
+`external/tracktion_engine` is at tag `v3.2.0` (`0a5f4e6a5f53d09c89b414a44386a12df7fa1ec6`), its latest release. `external/JUCE` is at `19edd538429c93d277bf95b55aaa7e3eb545f951` (JUCE 8.0.6 plus 19 commits on `develop`), exactly the commit v3.2.0 references in its `modules/juce`.
+
+## 2026-11-21 — build.ps1 uses Visual Studio's own CMake and Ninja
+`build.ps1` prefers Visual Studio Community (then Professional, Enterprise, Build Tools) and puts that install's bundled CMake and Ninja first on PATH, ahead of any standalone copies. The IDE uses its bundled CMake on the same `build/<preset>` folder, so the command line and the debugger never re-configure over each other.
