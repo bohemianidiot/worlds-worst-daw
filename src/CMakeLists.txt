@@ -4,11 +4,15 @@ juce_add_gui_app(WorldsWorstDAW
 target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
     engine/AudioEngine.cpp
+    engine/Transport.cpp
     ui/AudioSettingsWindow.cpp
-    ui/StatusBar.cpp)
+    ui/StatusBar.cpp
+    ui/TransportBar.cpp)
 
 # ASIO: Steinberg's SDK headers, used under their GPLv3 option (see docs/decisions.md).
-target_include_directories(WorldsWorstDAW PRIVATE ${PROJECT_SOURCE_DIR}/external/asiosdk/common)
+target_include_directories(WorldsWorstDAW PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/external/asiosdk/common)
 
 target_compile_definitions(WorldsWorstDAW PRIVATE
     JUCE_ASIO=1

@@ -77,6 +77,18 @@ DeviceChange classifyDeviceChange (const DeviceId& wanted, bool lost, const Devi
 }
 
 //==============================================================================
+std::unique_ptr<te::Edit> createSong (te::Engine& engine)
+{
+    auto edit = te::createEmptyEdit (engine, {});
+    edit->tempoSequence.getTempo (0)->setBpm (120.0);
+    edit->tempoSequence.getTimeSig (0)->setStringTimeSig ("4/4");
+    edit->clickTrackEnabled = true;
+    edit->clickTrackEmphasiseBars = true;   // high click on beat 1
+    edit->clickTrackGain = 0.7f;            // set directly: Edit::setClickTrackVolume would remember it app-wide
+    return edit;
+}
+
+//==============================================================================
 AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s)
     : storage (*s), engine (std::move (s), nullptr, nullptr), wanted (storage.getWantedDevice())
 {
@@ -96,6 +108,7 @@ AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s)
     }
 
     knownDevices = listDevices();
+    edit = createSong (engine);
     adm.addChangeListener (this);
 
     for (auto* type : adm.getAvailableDeviceTypes())

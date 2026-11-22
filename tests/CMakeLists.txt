@@ -5,7 +5,9 @@ target_sources(WorldsWorstDAWTests PRIVATE
     TestMain.cpp
     SanityTest.cpp
     AudioEngineTest.cpp
-    ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp)
+    TransportTest.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp)
 
 target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src)
 

@@ -1,0 +1,176 @@
+#include "engine/Transport.h"
+#include <tracktion_engine/testing/tracktion_EnginePlayer.h>
+
+namespace
+{
+namespace te = tracktion;
+using namespace std::literals;
+
+// An Engine with no system audio devices. Audio is pulled through Tracktion's hosted device instead.
+struct NoDevices final : te::EngineBehaviour
+{
+    bool autoInitialiseDeviceManager() override { return false; }
+    bool addSystemAudioIODeviceTypes() override { return false; }
+};
+
+struct TestEngine
+{
+    juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getNonexistentChildFile ("WorldsWorstDAW-transport-test", {});
+    wwd::AppPropertyStorage* storage = new wwd::AppPropertyStorage (folder);   // owned by the engine
+    te::Engine engine { std::unique_ptr<te::PropertyStorage> (storage), nullptr, std::make_unique<NoDevices>() };
+
+    ~TestEngine() { folder.deleteRecursively(); }
+};
+
+constexpr double sampleRate = 48000.0;
+
+te::HostedAudioDeviceInterface::Parameters playerParams()
+{
+    te::HostedAudioDeviceInterface::Parameters p;
+    p.sampleRate = sampleRate;
+    p.blockSize = 256;
+    return p;
+}
+
+struct Onset
+{
+    int sample;
+    float peak;
+};
+
+// Start of each click: the first non-silent sample after at least 2000 silent ones.
+std::vector<Onset> findOnsets (const float* data, int numSamples)
+{
+    constexpr float threshold = 1.0e-4f;   // the true start of the click, not where it gets loud
+    constexpr int quietGap = 2000, peakWindow = 2000;
+    std::vector<Onset> onsets;
+    int lastLoud = -quietGap;
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        if (std::abs (data[i]) < threshold)
+            continue;
+
+        if (i - lastLoud >= quietGap)
+        {
+            float peak = 0.0f;
+
+            for (int j = i; j < std::min (numSamples, i + peakWindow); ++j)
+                peak = std::max (peak, std::abs (data[j]));
+
+            onsets.push_back ({ i, peak });
+        }
+
+        lastLoud = i;
+    }
+
+    return onsets;
+}
+
+class ClickTimingTest final : public juce::UnitTest
+{
+public:
+    ClickTimingTest() : UnitTest ("Transport: click timing", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        TestEngine t;
+        checkClicks (t, 120.0, 4, "120 BPM in 4/4");
+        checkClicks (t, 120.0, 3, "120 BPM in 3/4");
+        checkClicks (t, 97.5, 4, "97.5 BPM in 4/4");
+
+        beginTest ("Click off: silent");
+        auto edit = wwd::createSong (t.engine);
+        edit->clickTrackEnabled = false;
+        auto output = render (*edit, 2 * 4 * 24000);
+        expectEquals (output.getMagnitude (0, 0, output.getNumSamples()), 0.0f);
+    }
+
+private:
+    juce::AudioBuffer<float> render (te::Edit& edit, int numSamples)
+    {
+        auto player = te::test_utilities::createEnginePlayer (edit, playerParams());
+        player->process (numSamples);
+        auto output = player->getOutput();
+        juce::AudioBuffer<float> copy (1, numSamples);
+        copy.copyFrom (0, 0, output.getChannel (0).data.data, numSamples);
+        edit.getTransport().stop (false, false);
+        return copy;
+    }
+
+    void checkClicks (TestEngine& t, double bpm, int beatsPerBar, const juce::String& name)
+    {
+        beginTest (name + ": clicks land on every beat, accented on beat 1");
+
+        auto edit = wwd::createSong (t.engine);
+        edit->tempoSequence.getTempo (0)->setBpm (bpm);
+        edit->tempoSequence.getTimeSig (0)->setStringTimeSig (juce::String (beatsPerBar) + "/4");
+        edit->tempoSequence.updateTempoData();   // in the app this happens on the next message-loop pass
+
+        const double samplesPerBeat = sampleRate * 60.0 / bpm;
+        const int numBeats = 2 * beatsPerBar;
+        const auto output = render (*edit, (int) std::ceil (numBeats * samplesPerBeat));
+        const auto onsets = findOnsets (output.getReadPointer (0), output.getNumSamples());
+
+        expectEquals ((int) onsets.size(), numBeats, "number of clicks");
+
+        for (int beat = 0; beat < std::min (numBeats, (int) onsets.size()); ++beat)
+        {
+            const auto expected = juce::roundToInt (beat * samplesPerBeat);
+            expect (std::abs (onsets[(size_t) beat].sample - expected) <= 1,
+                    "beat " + juce::String (beat) + ": click at " + juce::String (onsets[(size_t) beat].sample)
+                        + ", expected " + juce::String (expected));
+
+            // Beat 1 of every bar is the high click; compare against the first beat and the plain beat after it.
+            if (beat % beatsPerBar == 0)
+                expect (onsets[(size_t) beat].peak > onsets[1].peak,
+                        "beat " + juce::String (beat) + " should be accented");
+            else
+                expect (onsets[(size_t) beat].peak < onsets[0].peak,
+                        "beat " + juce::String (beat) + " should be quieter than beat 1");
+        }
+    }
+};
+
+class StopBehaviourTest final : public juce::UnitTest
+{
+public:
+    StopBehaviourTest() : UnitTest ("Transport: stop behaviour", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        TestEngine t;
+        auto edit = wwd::createSong (t.engine);
+        auto player = te::test_utilities::createEnginePlayer (*edit, playerParams());
+        auto& tc = edit->getTransport();
+        tc.stop (false, false);   // createEnginePlayer starts playback; start from stopped
+        wwd::Transport transport (*edit, *t.storage);
+
+        const auto playFrom2sAndMoveTo5s = [&]
+        {
+            tc.setPosition (2s);
+            transport.play();
+            player->process (4096);
+            tc.setPosition (5s);
+            transport.stop();
+        };
+
+        beginTest ("Return to where Play began");
+        t.storage->setStopBehaviour (wwd::StopBehaviour::returnToPlayStart);
+        playFrom2sAndMoveTo5s();
+        expect (! transport.isPlaying());
+        expectWithinAbsoluteError (tc.getPosition().inSeconds(), 2.0, 0.001);
+
+        beginTest ("Stay where stopped; Stop again goes to the start");
+        t.storage->setStopBehaviour (wwd::StopBehaviour::stayWhereStopped);
+        playFrom2sAndMoveTo5s();
+        expectWithinAbsoluteError (tc.getPosition().inSeconds(), 5.0, 0.001);
+        transport.stop();
+        expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
+    }
+};
+
+const ClickTimingTest clickTimingTest;
+const StopBehaviourTest stopBehaviourTest;
+} // namespace

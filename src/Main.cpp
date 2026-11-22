@@ -2,6 +2,7 @@
 #include "ui/AudioSettingsWindow.h"
 #include "ui/Layout.h"
 #include "ui/StatusBar.h"
+#include "ui/TransportBar.h"
 
 namespace
 {
@@ -9,10 +10,11 @@ const juce::String appName { "The World's Worst DAW" };
 
 enum CommandIDs
 {
-    showAudioSettings = 1
+    showAudioSettings = 1,
+    togglePlay
 };
 
-// Menu bar on top, status strip along the bottom. Shortcuts go through JUCE's command manager,
+// Menu bar and transport strip on top, status strip along the bottom. Shortcuts go through JUCE's command manager,
 // so menus show them and a later shortcut editor can remap them.
 class MainComponent final : public juce::Component,
                             public juce::MenuBarModel,
@@ -20,15 +22,17 @@ class MainComponent final : public juce::Component,
 {
 public:
     explicit MainComponent (wwd::AudioEngine& e)
-        : audioEngine (e), statusBar (e.getDeviceManager())
+        : audioEngine (e),
+          transport (e.getEdit(), e.getStorage()),
+          transportBar (e.getEdit(), transport),
+          statusBar (e.getDeviceManager())
     {
         commandManager.registerAllCommandsForTarget (this);
         commandManager.setFirstCommandTarget (this);
-        addKeyListener (commandManager.getKeyMappings());
-        setWantsKeyboardFocus (true);
         setApplicationCommandManagerToWatch (&commandManager);
 
         addAndMakeVisible (menuBar);
+        addAndMakeVisible (transportBar);
         addAndMakeVisible (statusBar);
         statusBar.onClick = [this] { showSettings(); };
         audioEngine.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
@@ -36,10 +40,13 @@ public:
 
     ~MainComponent() override { audioEngine.onNotice = nullptr; }
 
+    juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
+
     void resized() override
     {
         auto area = getLocalBounds();
         menuBar.setBounds (area.removeFromTop (juce::LookAndFeel::getDefaultLookAndFeel().getDefaultMenuBarHeight()));
+        transportBar.setBounds (area.removeFromTop (wwd::layout::stripHeight));
         statusBar.setBounds (area.removeFromBottom (wwd::layout::stripHeight));
     }
 
@@ -58,7 +65,7 @@ public:
     // ApplicationCommandTarget
     juce::ApplicationCommandTarget* getNextCommandTarget() override { return nullptr; }
 
-    void getAllCommands (juce::Array<juce::CommandID>& commands) override { commands.add (showAudioSettings); }
+    void getAllCommands (juce::Array<juce::CommandID>& commands) override { commands.addArray ({ showAudioSettings, togglePlay }); }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
     {
@@ -67,30 +74,36 @@ public:
             info.setInfo ("Audio Settings...", "Opens the Audio Settings window", "Options", 0);
             info.addDefaultKeypress (',', juce::ModifierKeys::ctrlModifier);   // DRAFT shortcut
         }
+        else if (id == togglePlay)
+        {
+            info.setInfo ("Play / Stop", "Starts or stops the transport", "Transport", 0);
+            info.addDefaultKeypress (juce::KeyPress::spaceKey, 0);   // DRAFT shortcut
+        }
     }
 
     bool perform (const InvocationInfo& info) override
     {
-        if (info.commandID == showAudioSettings)
+        switch (info.commandID)
         {
-            showSettings();
-            return true;
+            case showAudioSettings: showSettings(); return true;
+            case togglePlay:        transport.togglePlay(); return true;
+            default:                return false;
         }
-
-        return false;
     }
 
 private:
     wwd::AudioEngine& audioEngine;
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
+    wwd::Transport transport;
+    wwd::TransportBar transportBar;
     wwd::StatusBar statusBar;
     std::unique_ptr<wwd::AudioSettingsWindow> settingsWindow;
 
     void showSettings()
     {
         if (settingsWindow == nullptr)
-            settingsWindow = std::make_unique<wwd::AudioSettingsWindow> (audioEngine.getDeviceManager());
+            settingsWindow = std::make_unique<wwd::AudioSettingsWindow> (audioEngine.getDeviceManager(), audioEngine.getStorage());
 
         settingsWindow->setVisible (true);
         settingsWindow->toFront (true);
@@ -108,11 +121,15 @@ public:
                           allButtons)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new MainComponent (audioEngine), false);
+        auto* content = new MainComponent (audioEngine);
+        setContentOwned (content, false);
+
+        // On the window, not the content: keys travel up from whatever has focus, and land on the
+        // window itself when nothing does, so shortcuts work either way.
+        addKeyListener (content->getKeyMappings());
         setResizable (true, false);
         centreWithSize (1280, 800);
         setVisible (true);
-        getContentComponent()->grabKeyboardFocus();
 
         // Sizes mean the area inside the window. JUCE applies limits to the whole native window,
         // so add the title bar and borders, which are only known once the window exists.
