@@ -27,8 +27,8 @@ Build what everything else depends on first, so nothing gets built twice:
 
 ## Milestone 1 — Make a sound
 
-- [ ] 1.1 Audio device setup ([spec](systems/audio-engine.md)): pick ASIO/WASAPI device, sample rate, buffer size; latency readout. Settings persist.
-- [ ] 1.2 Transport + metronome ([spec](systems/audio-engine.md)): play/stop, BPM, click you can hear through the Scarlett.
+- [x] 1.1 Audio device setup ([spec](systems/audio-engine.md)): pick ASIO/WASAPI device, sample rate, buffer size; latency readout. Settings persist.
+- [x] 1.2 Transport + metronome ([spec](systems/audio-engine.md)): play/stop, BPM, click you can hear through the Scarlett.
 - [ ] 1.3 Theme tokens v0: token file + DRAFT dark theme applied to everything drawn so far. `[F]` for the token structure.
 - [ ] 1.4 Arrangement view v0: track list, timeline ruler, playhead.
 
