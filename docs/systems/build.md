@@ -1,6 +1,6 @@
 # Build system (roadmap 0.1–0.3)
 
-Status: **DRAFT spec**, awaiting Stephen's OK.
+Status: **Approved** by Stephen, 2026-11-21.
 
 How the code gets turned into a running app and a test run. It has no audio and no UI design. It's the base that every later step builds on.
 
