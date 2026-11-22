@@ -1,0 +1,36 @@
+# Decisions
+
+Running log of real decisions: "chose X over Y because…". Newest at the bottom. Don't quietly undo an entry. If a decision changes, add a new entry that supersedes the old one.
+
+## 2026-11-21 — Windows only
+Both users make music on Windows. Dropping macOS and Linux halves the build and test matrix and removes AU hosting.
+
+## 2026-11-21 — JUCE + Tracktion Engine + Signalsmith Stretch, GPLv3
+Building on open engines puts the effort into UX and the device ecosystem, not into audio drivers and edit models. Tracktion Engine is GPLv3, so the project is GPLv3.
+
+## 2026-11-21 — ASIO first, WASAPI fallback
+The Scarlett 2i2 and UR44C both ship ASIO drivers, and ASIO gives the lowest latency for tracking.
+
+## 2026-11-21 — Repo lives outside OneDrive
+C++ build trees and `.git` folders don't survive file-sync tools well (file locks mid-build, sync thrash, corruption risk). GitHub is the sync and backup.
+
+## 2026-11-21 — Solo developer for now
+Only Stephen writes code. The friend is a target user and tester. The reviewer subagent is still committed to the repo so a future collaborator's Claude uses the same one.
+
+## 2026-11-21 — Project-file sync method deferred
+How the two users share *song projects* (Git LFS or a synced folder) gets decided when the project format is specced (roadmap 2.2). The format stays Git-friendly either way.
+
+## 2026-11-21 — Device framework before any stock device; devices built by category
+Stock devices and hosted plugins share one parameter API, so the API comes first. Order: mix utilities (gain, EQ, comp, limiter) → instruments (sampler, then synth) → creative effects → MIDI effects. Piano and strings become multisampled sampler instruments rather than separate engines, so there's one fewer DSP engine to maintain. See roadmap "Ordering logic".
+
+## 2026-11-21 — VST3 + CLAP now; VST2 deferred
+"As compatible as possible" is the goal, but Steinberg no longer licenses the VST2 SDK and its terms don't fit a GPLv3 app. Most current plugins (Vital included) ship VST3. If a must-have plugin is VST2-only, revisit with a clean-room VST2 header, as other open-source hosts do.
+
+## 2026-11-21 — Customization is data, not code
+Shortcuts, MIDI mappings, themes and workspaces are stored as user-editable files with shipped defaults. This keeps "make it customizable" from turning into per-feature settings code.
+
+## 2026-11-21 — Taste sections are drafted, not forbidden
+Claude may draft names, palettes, presets and defaults, but presents them as DRAFT for the user to react to. Supersedes the stricter "never fill in" wording.
+
+## 2026-11-21 — Roadmap replaces the primer's six phases
+The primer's phases were each too large for one playtest. They're split into small steps grouped into milestones in `roadmap.md`.
