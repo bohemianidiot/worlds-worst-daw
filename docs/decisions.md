@@ -85,3 +85,9 @@ All SIL OFL 1.1, each family's licence beside its files in `resources/fonts/<Fam
 
 ## 2026-11-22 — Graphite `text.faint` is #71757D, not #6E727A
 The drafted #6E727A measured 2.89:1 on a raised button's top (#2A2C31), below the spec's own 3:1 rule for faint text. #71757D is the smallest step up that passes (3.02:1) and looks the same. Still DRAFT taste.
+
+## 2026-11-22 — Pace: Claude drafts specs and builds a milestone at a time
+Stephen found the plan-interview-build cycle too slow (a whole session went into the theme with no new features). From now on Claude drafts each system's spec itself, marks taste choices DRAFT, and builds several roadmap steps (ideally a milestone) per session, with one combined review and one playtest at the end.
+
+## 2026-11-22 — Song format: a folder with Tracktion's Edit XML
+A song is `<Name>/<Name>.wwdsong` (Tracktion's own Edit XML, human-readable and diff-friendly) plus `<Name>/assets/` for recordings, with clip paths stored relative to the song file. Using the engine's format means no serializer of our own to write or keep in sync. If the format ever needs to change, a converter can read this one. See `docs/systems/arrangement.md`.

@@ -31,13 +31,13 @@ Build what everything else depends on first, so nothing gets built twice:
 - [x] 1.2 Transport + metronome ([spec](systems/audio-engine.md)): play/stop, BPM, click you can hear through the Scarlett.
 - [ ] 1.3 Theme tokens v0 ([spec](systems/theme.md)): token structure, shipped DRAFT Graphite theme and bundled fonts, applied to everything drawn so far. `[F]` for the token structure.
 - [ ] 1.4 User themes and Appearance ([spec](systems/theme.md)): editable theme files with live reload, Settings window with theme, UI scale and font.
-- [ ] 1.5 Arrangement view v0: track list, timeline ruler, playhead.
+- [ ] 1.5 Arrangement view v0 ([spec](systems/arrangement.md)): track list, timeline ruler, playhead.
 
 ## Milestone 2 — Record a take
 
-- [ ] 2.1 Audio track: arm, input select, input monitoring, record a clip, play it back.
-- [ ] 2.2 Save / load a project folder (human-readable file, `assets/`). Round-trip test. `[F]` for the file format.
-- [ ] 2.3 Clip basics: move, trim, delete, zoom/scroll.
+- [ ] 2.1 Audio track ([spec](systems/arrangement.md)): arm, input select, input monitoring, record a clip, play it back.
+- [ ] 2.2 Save / load a project folder ([spec](systems/arrangement.md)): human-readable file, `assets/`. Round-trip test.
+- [ ] 2.3 Clip basics ([spec](systems/arrangement.md)): move, trim, delete, zoom/scroll.
 - [ ] 2.4 MIDI input: pick a controller (KeyLab 61 MkII as the test device), MIDI track, record notes.
 
 ## Milestone 3 — Play a plugin

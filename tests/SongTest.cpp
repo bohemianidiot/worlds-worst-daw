@@ -1,0 +1,133 @@
+#include "engine/Song.h"
+#include "TestEngine.h"
+
+namespace
+{
+namespace te = tracktion;
+using namespace std::literals;
+
+/** A 1 s, 48 kHz sine WAV. */
+void writeTone (const juce::File& file)
+{
+    file.getParentDirectory().createDirectory();
+    juce::AudioBuffer<float> buffer (1, 48000);
+    for (int i = 0; i < buffer.getNumSamples(); ++i)
+        buffer.setSample (0, i, 0.5f * std::sin ((float) i * 0.05f));
+
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (new juce::FileOutputStream (file), 48000.0, 1, 24, {}, 0));
+    writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+}
+
+class SongTest final : public juce::UnitTest
+{
+public:
+    SongTest() : UnitTest ("Song: save and open", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        wwd::test::TestEngine t;
+        const auto file = t.folder.getChildFile ("Songs").getChildFile ("Test").getChildFile ("Test.wwdsong");
+
+        beginTest ("A new song has the defaults and exists on disk");
+        {
+            wwd::Song song (t.engine, file);
+            expect (file.existsAsFile());
+            expectEquals (te::getAudioTracks (song.getEdit()).size(), 2);
+            expectWithinAbsoluteError (song.getEdit().tempoSequence.getTempo (0)->getBpm(), 120.0, 1e-9);
+            expect (! song.hasUnsavedChanges());
+
+            auto& edit = song.getEdit();
+            edit.tempoSequence.getTempo (0)->setBpm (97.0);
+            edit.tempoSequence.getTimeSig (0)->setStringTimeSig ("3/4");
+
+            const auto tone = song.getAssetsFolder().getChildFile ("tone.wav");
+            writeTone (tone);
+            auto clip = te::insertWaveClip (*te::getAudioTracks (edit)[1], "tone", tone,
+                                            te::ClipPosition { te::TimeRange (te::TimePosition::fromSeconds (2.0),
+                                                                              te::TimeDuration::fromSeconds (1.0)) },
+                                            te::DeleteExistingClips::no);
+            expect (clip != nullptr);
+            expect (song.save());
+        }
+
+        beginTest ("Reopening gives back tracks, the clip, tempo and time signature");
+        {
+            wwd::Song song (t.engine, file);
+            auto& edit = song.getEdit();
+            const auto tracks = te::getAudioTracks (edit);
+            expectEquals (tracks.size(), 2);
+            expectEquals (tracks[1]->getClips().size(), 1);
+
+            auto* clip = dynamic_cast<te::WaveAudioClip*> (tracks[1]->getClips()[0]);
+            expect (clip != nullptr);
+            expectWithinAbsoluteError (clip->getPosition().getStart().inSeconds(), 2.0, 1e-6);
+            expectWithinAbsoluteError (clip->getPosition().getLength().inSeconds(), 1.0, 1e-6);
+            expect (clip->getCurrentSourceFile() == song.getAssetsFolder().getChildFile ("tone.wav"));
+            expectWithinAbsoluteError (edit.tempoSequence.getTempo (0)->getBpm(), 97.0, 1e-9);
+            expectEquals (edit.tempoSequence.getTimeSig (0)->numerator.get(), 3);
+        }
+
+        beginTest ("Save As copies the folder; the copy's clip points into its own assets");
+        {
+            const auto copyFile = t.folder.getChildFile ("Songs").getChildFile ("Copy").getChildFile ("Copy.wwdsong");
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.saveCopyAs (copyFile) == copyFile);
+            }
+
+            file.getParentDirectory().deleteRecursively();   // the copy mustn't depend on the original
+            wwd::Song copy (t.engine, copyFile);
+            auto* clip = dynamic_cast<te::WaveAudioClip*> (te::getAudioTracks (copy.getEdit())[1]->getClips()[0]);
+            expect (clip != nullptr && clip->getCurrentSourceFile() == copyFile.getSiblingFile ("assets").getChildFile ("tone.wav"));
+            expect (clip->getCurrentSourceFile().existsAsFile());
+        }
+
+        beginTest ("Untitled names count up");
+        {
+            const auto songs = t.folder.getChildFile ("Untitled test");
+            const auto first = wwd::Song::nextUntitled (songs);
+            expectEquals (first.getFileName(), juce::String ("Untitled.wwdsong"));
+            first.getParentDirectory().createDirectory();
+            expectEquals (wwd::Song::nextUntitled (songs).getParentDirectory().getFileName(), juce::String ("Untitled 2"));
+        }
+
+        beginTest ("A song file that can't be read is never overwritten");
+        {
+            const auto broken = t.folder.getChildFile ("Broken").getChildFile ("Broken.wwdsong");
+            broken.getParentDirectory().createDirectory();
+            broken.replaceWithText ("not a song");
+            {
+                wwd::Song song (t.engine, broken);
+                expect (song.getLoadError().isNotEmpty());
+                expect (song.getFile() != broken);
+                song.save();
+                song.getFile().getParentDirectory().deleteRecursively();   // the fallback Untitled lives in Documents
+            }
+            expectEquals (broken.loadFileAsString(), juce::String ("not a song"));
+        }
+
+        beginTest ("Trim limits keep the audio in place");
+        {
+            // A clip at 2 s, 1 s long, showing its audio from 0.5 s in: the audio starts at 1.5 s.
+            const te::ClipPosition from { te::TimeRange (te::TimePosition::fromSeconds (2.0), te::TimeDuration::fromSeconds (1.0)),
+                                          te::TimeDuration::fromSeconds (0.5) };
+            expectWithinAbsoluteError (wwd::trimmedStart (1.0, from, 0.1), 1.5, 1e-9);    // not before the audio
+            expectWithinAbsoluteError (wwd::trimmedStart (2.95, from, 0.1), 2.9, 1e-9);   // keeps minLength
+            expectWithinAbsoluteError (wwd::trimmedStart (2.4, from, 0.1), 2.4, 1e-9);
+            expectWithinAbsoluteError (wwd::trimmedEnd (4.0, from, 2.0, 0.1), 3.5, 1e-9);   // not past the audio (1.5 + 2)
+            expectWithinAbsoluteError (wwd::trimmedEnd (2.05, from, 2.0, 0.1), 2.1, 1e-9);
+        }
+
+        beginTest ("Snap to beat at 120 BPM");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            wwd::applySongDefaults (*edit);
+            expectWithinAbsoluteError (wwd::snapToBeat (edit->tempoSequence, te::TimePosition::fromSeconds (1.2)).inSeconds(), 1.0, 1e-9);
+            expectWithinAbsoluteError (wwd::snapToBeat (edit->tempoSequence, te::TimePosition::fromSeconds (1.3)).inSeconds(), 1.5, 1e-9);
+        }
+    }
+};
+
+const SongTest songTest;
+} // namespace

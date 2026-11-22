@@ -54,6 +54,10 @@ public:
     juce::String getFontChoice();
     void setFontChoice (const juce::String&);
 
+    /** The song open when the app last closed. */
+    juce::File getLastSong();
+    void setLastSong (const juce::File&);
+
 private:
     juce::File folder;
 };
@@ -81,11 +85,7 @@ enum class DeviceChange
 DeviceChange classifyDeviceChange (const DeviceId& wanted, bool lost, const DeviceId& fallback,
                                    const DeviceId& requested, bool running, bool wantedListed);
 
-/** The song settings for now: an in-memory Edit at 120 BPM, 4/4, metronome on at 70%.
-    Not saved until project save/load (roadmap 2.2). */
-std::unique_ptr<te::Edit> createSong (te::Engine&);
-
-/** Owns the Tracktion Engine and the song's Edit and keeps an audio device open: picks one on first launch,
+/** Owns the Tracktion Engine and keeps an audio device open: picks one on first launch,
     falls back when the device is lost, and switches back when it returns. */
 class AudioEngine final : private juce::ChangeListener,
                           private juce::AudioIODeviceType::Listener,
@@ -98,7 +98,11 @@ public:
     te::Engine& getEngine()                         { return engine; }
     AppPropertyStorage& getStorage()                { return storage; }
     juce::AudioDeviceManager& getDeviceManager()    { return engine.getDeviceManager().deviceManager; }
-    te::Edit& getEdit()                             { return *edit; }
+
+    /** Makes every audio input mono and enabled, recording into the open song's assets/ folder, with monitoring off
+        until a track's I is on. Runs again whenever the input list changes; call it before opening a song so the
+        song sees the inputs. */
+    void configureInputs();
 
     /** Called on the message thread with a short, non-blocking message for the user. */
     std::function<void (const juce::String&)> onNotice;
@@ -110,7 +114,6 @@ private:
     bool lost = false;
     std::vector<DeviceId> knownDevices;   // retry the wanted device only when this list changes
     juce::String pendingNotice;           // sent after the next broadcast, once the UI is connected
-    std::unique_ptr<te::Edit> edit;       // after `engine`, so it's destroyed first
 
     std::vector<DeviceId> listDevices();
     bool isListed (const DeviceId&);
@@ -121,7 +124,7 @@ private:
     void setWanted (const DeviceId&);
     void handleLoss();
 
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;   // AudioDeviceManager changed
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;   // AudioDeviceManager or input list changed
     void audioDeviceListChanged() override;                            // hardware plugged or unplugged
     void timerCallback() override;                                     // retry the wanted device
 

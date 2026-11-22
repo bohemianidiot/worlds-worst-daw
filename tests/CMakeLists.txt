@@ -7,7 +7,9 @@ target_sources(WorldsWorstDAWTests PRIVATE
     AudioEngineTest.cpp
     TransportTest.cpp
     ThemeTest.cpp
+    SongTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp

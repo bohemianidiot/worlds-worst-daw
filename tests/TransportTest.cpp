@@ -1,27 +1,20 @@
+#include "engine/Song.h"
 #include "engine/Transport.h"
+#include "TestEngine.h"
 #include <tracktion_engine/testing/tracktion_EnginePlayer.h>
 
 namespace
 {
 namespace te = tracktion;
+using wwd::test::TestEngine;
 using namespace std::literals;
 
-// An Engine with no system audio devices. Audio is pulled through Tracktion's hosted device instead.
-struct NoDevices final : te::EngineBehaviour
+std::unique_ptr<te::Edit> newSong (te::Engine& engine)
 {
-    bool autoInitialiseDeviceManager() override { return false; }
-    bool addSystemAudioIODeviceTypes() override { return false; }
-};
-
-struct TestEngine
-{
-    juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                            .getNonexistentChildFile ("WorldsWorstDAW-transport-test", {});
-    wwd::AppPropertyStorage* storage = new wwd::AppPropertyStorage (folder);   // owned by the engine
-    te::Engine engine { std::unique_ptr<te::PropertyStorage> (storage), nullptr, std::make_unique<NoDevices>() };
-
-    ~TestEngine() { folder.deleteRecursively(); }
-};
+    auto edit = te::createEmptyEdit (engine, {});
+    wwd::applySongDefaults (*edit);
+    return edit;
+}
 
 constexpr double sampleRate = 48000.0;
 
@@ -81,7 +74,7 @@ public:
         checkClicks (t, 97.5, 4, "97.5 BPM in 4/4");
 
         beginTest ("Click off: silent");
-        auto edit = wwd::createSong (t.engine);
+        auto edit = newSong (t.engine);
         edit->clickTrackEnabled = false;
         auto output = render (*edit, 2 * 4 * 24000);
         expectEquals (output.getMagnitude (0, 0, output.getNumSamples()), 0.0f);
@@ -103,7 +96,7 @@ private:
     {
         beginTest (name + ": clicks land on every beat, accented on beat 1");
 
-        auto edit = wwd::createSong (t.engine);
+        auto edit = newSong (t.engine);
         edit->tempoSequence.getTempo (0)->setBpm (bpm);
         edit->tempoSequence.getTimeSig (0)->setStringTimeSig (juce::String (beatsPerBar) + "/4");
         edit->tempoSequence.updateTempoData();   // in the app this happens on the next message-loop pass
@@ -141,7 +134,7 @@ public:
     void runTest() override
     {
         TestEngine t;
-        auto edit = wwd::createSong (t.engine);
+        auto edit = newSong (t.engine);
         auto player = te::test_utilities::createEnginePlayer (*edit, playerParams());
         auto& tc = edit->getTransport();
         tc.stop (false, false);   // createEnginePlayer starts playback; start from stopped

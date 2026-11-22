@@ -44,6 +44,9 @@ void AppPropertyStorage::setUiScale (float s)             { getPropertiesFile().
 juce::String AppPropertyStorage::getFontChoice()          { return getPropertiesFile().getValue ("font", "theme"); }
 void AppPropertyStorage::setFontChoice (const juce::String& f) { getPropertiesFile().setValue ("font", f); }
 
+juce::File AppPropertyStorage::getLastSong()             { return juce::File (getPropertiesFile().getValue ("lastSong")); }
+void AppPropertyStorage::setLastSong (const juce::File& f) { getPropertiesFile().setValue ("lastSong", f.getFullPathName()); }
+
 //==============================================================================
 DeviceId pickDevice (const std::vector<DeviceId>& available)
 {
@@ -87,18 +90,6 @@ DeviceChange classifyDeviceChange (const DeviceId& wanted, bool lost, const Devi
 }
 
 //==============================================================================
-std::unique_ptr<te::Edit> createSong (te::Engine& engine)
-{
-    auto edit = te::createEmptyEdit (engine, {});
-    edit->tempoSequence.getTempo (0)->setBpm (120.0);
-    edit->tempoSequence.getTimeSig (0)->setStringTimeSig ("4/4");
-    edit->clickTrackEnabled = true;
-    edit->clickTrackEmphasiseBars = true;   // high click on beat 1
-    edit->clickTrackGain = 0.7f;            // set directly: Edit::setClickTrackVolume would remember it app-wide
-    return edit;
-}
-
-//==============================================================================
 AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s)
     : storage (*s), engine (std::move (s), nullptr, nullptr), wanted (storage.getWantedDevice())
 {
@@ -118,8 +109,9 @@ AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s)
     }
 
     knownDevices = listDevices();
-    edit = createSong (engine);
     adm.addChangeListener (this);
+    engine.getDeviceManager().addChangeListener (this);   // the input list, rebuilt when the device changes
+    configureInputs();
 
     for (auto* type : adm.getAvailableDeviceTypes())
         type->addListener (this);
@@ -132,6 +124,7 @@ AudioEngine::~AudioEngine()
 {
     auto& adm = getDeviceManager();
     adm.removeChangeListener (this);
+    engine.getDeviceManager().removeChangeListener (this);
 
     for (auto* type : adm.getAvailableDeviceTypes())
         type->removeListener (this);
@@ -231,8 +224,40 @@ void AudioEngine::handleLoss()
                     + (fallback.name.isNotEmpty() ? "using " + fallback.name : juce::String ("no audio device available"));
 }
 
-void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster*)
+void AudioEngine::configureInputs()
 {
+    // Each call changes only what differs, so the change broadcasts it causes end here.
+    auto& dm = engine.getDeviceManager();
+    const juce::String mask ("%projectdir%/assets/%track%");
+
+    // Splitting a pair rebuilds the device list on the spot, so fetch devices again after each change.
+    for (int i = 0; i < dm.getNumWaveInDevices(); ++i)
+        if (auto* input = dm.getWaveInDevice (i); input != nullptr && input->isStereoPair())
+            input->setStereoPair (false);
+
+    for (int i = 0; i < dm.getNumWaveInDevices(); ++i)
+    {
+        if (auto* input = dm.getWaveInDevice (i))
+        {
+            input->setEnabled (true);
+            if (input->getFilenameMask() != mask)
+                input->setFilenameMask (mask);
+            if (input->getMonitorMode() == te::InputDevice::MonitorMode::automatic)
+                input->setMonitorMode (te::InputDevice::MonitorMode::off);
+        }
+    }
+
+    dm.dispatchPendingUpdates();   // apply the changes now, before a song looks at the inputs
+}
+
+void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)
+{
+    if (source == &engine.getDeviceManager())
+    {
+        configureInputs();
+        return;
+    }
+
     const auto requested = requestedDevice();
 
     switch (classifyDeviceChange (wanted, lost, fallback, requested, isRunning(), isListed (wanted)))

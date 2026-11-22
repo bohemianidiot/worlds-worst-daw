@@ -18,7 +18,7 @@ private:
     te::Edit& edit;
     Transport& transport;
 
-    juce::TextButton playButton { "Play" };
+    juce::TextButton playButton { "Play" }, recordButton { "Rec" };
     juce::Label position;
     juce::Slider bpm, clickVolume;
     juce::ComboBox numerator, denominator;

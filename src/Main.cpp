@@ -1,4 +1,7 @@
 #include "engine/AudioEngine.h"
+#include "engine/Song.h"
+#include "engine/Transport.h"
+#include "ui/ArrangementView.h"
 #include "ui/SettingsWindow.h"
 #include "ui/StatusBar.h"
 #include "ui/TransportBar.h"
@@ -11,35 +14,58 @@ const juce::String appName { "The World's Worst DAW" };
 enum CommandIDs
 {
     showSettings = 1,
-    togglePlay
+    togglePlay,
+    toggleRecord,
+    newSong,
+    openSong,
+    saveSong,
+    saveSongAs,
+    undo,
+    redo,
+    deleteSelection
 };
 
-// Menu bar and transport strip on top, status strip along the bottom. Shortcuts go through JUCE's command manager,
-// so menus show them and a later shortcut editor can remap them.
+/** Everything that belongs to the open song. Replaced as a whole when another song opens. */
+struct Session
+{
+    Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file)
+        : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport),
+          arrangement (song.getEdit())
+    {
+    }
+
+    wwd::Song song;
+    wwd::Transport transport;
+    wwd::TransportBar transportBar;
+    wwd::ArrangementView arrangement;
+};
+
+// Menu bar and transport strip on top, the arrangement in the middle, status strip along the bottom. Shortcuts go
+// through JUCE's command manager, so menus show them and a later shortcut editor can remap them.
 class MainComponent final : public juce::Component,
                             public juce::MenuBarModel,
-                            public juce::ApplicationCommandTarget
+                            public juce::ApplicationCommandTarget,
+                            private juce::Timer
 {
 public:
     MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm)
-        : audioEngine (e),
-          themeManager (tm),
-          transport (e.getEdit(), e.getStorage()),
-          transportBar (e.getEdit(), transport),
-          statusBar (e.getDeviceManager())
+        : audioEngine (e), themeManager (tm), statusBar (e.getDeviceManager())
     {
         commandManager.registerAllCommandsForTarget (this);
         commandManager.setFirstCommandTarget (this);
         setApplicationCommandManagerToWatch (&commandManager);
 
         addAndMakeVisible (menuBar);
-        addAndMakeVisible (transportBar);
         addAndMakeVisible (statusBar);
         statusBar.onClick = [this] { openSettings(); };
         audioEngine.onNotice = themeManager.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
 
         if (const auto notice = themeManager.takeNotice(); notice.isNotEmpty())   // a theme problem at startup
             statusBar.showNotice (notice);
+
+        const auto last = audioEngine.getStorage().getLastSong();
+        open (last.existsAsFile() ? last : wwd::Song::nextUntitled (wwd::Song::defaultFolder()));
+        startTimer (500);   // window title: song name and unsaved marker
     }
 
     ~MainComponent() override
@@ -50,24 +76,66 @@ public:
 
     juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
 
+    /** Runs `then` once the song's unsaved changes are saved or discarded; never if the user cancels. */
+    void confirmDiscard (std::function<void()> then)
+    {
+        // A take in progress isn't in the song until recording stops, so stop first (keeping it) and count it.
+        const bool wasRecording = session->transport.isRecording();
+        if (wasRecording)
+            session->transport.stop();
+
+        if (! wasRecording && ! session->song.hasUnsavedChanges())
+        {
+            then();
+            return;
+        }
+
+        const auto options = juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                 .withTitle ("Unsaved changes")
+                                 .withMessage ("Save changes to \"" + session->song.getName() + "\"?")
+                                 .withButton ("Save").withButton ("Don't save").withButton ("Cancel")
+                                 .withAssociatedComponent (this);
+
+        juce::AlertWindow::showAsync (options, [this, then] (int result)
+        {
+            if (result == 1 && ! save())
+                return;
+            if (result != 0)
+                then();
+        });
+    }
+
     void resized() override
     {
         const auto& t = wwd::ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds();
         menuBar.setBounds (area.removeFromTop (getLookAndFeel().getDefaultMenuBarHeight()));
-        transportBar.setBounds (area.removeFromTop (t.size.strip));
         statusBar.setBounds (area.removeFromBottom (t.size.strip));
+
+        if (session != nullptr)
+        {
+            session->transportBar.setBounds (area.removeFromTop (t.size.strip));
+            session->arrangement.setBounds (area);
+        }
     }
 
     void lookAndFeelChanged() override { resized(); }
 
     // MenuBarModel
-    juce::StringArray getMenuBarNames() override { return { "Options" }; }
+    juce::StringArray getMenuBarNames() override { return { "File", "Edit", "Options" }; }
 
-    juce::PopupMenu getMenuForIndex (int, const juce::String&) override
+    juce::PopupMenu getMenuForIndex (int index, const juce::String&) override
     {
         juce::PopupMenu menu;
-        menu.addCommandItem (&commandManager, showSettings, "Settings...");
+        const auto add = [&] (std::initializer_list<int> ids) { for (auto id : ids) menu.addCommandItem (&commandManager, id); };
+
+        if (index == 0)
+            add ({ newSong, openSong, saveSong, saveSongAs });
+        else if (index == 1)
+            add ({ undo, redo, deleteSelection });
+        else
+            add ({ showSettings });
+
         return menu;
     }
 
@@ -76,29 +144,65 @@ public:
     // ApplicationCommandTarget
     juce::ApplicationCommandTarget* getNextCommandTarget() override { return nullptr; }
 
-    void getAllCommands (juce::Array<juce::CommandID>& commands) override { commands.addArray ({ showSettings, togglePlay }); }
+    void getAllCommands (juce::Array<juce::CommandID>& commands) override
+    {
+        commands.addArray ({ showSettings, togglePlay, toggleRecord, newSong, openSong, saveSong, saveSongAs,
+                             undo, redo, deleteSelection });
+    }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
     {
-        if (id == showSettings)
+        // All shortcuts are DRAFT.
+        const auto ctrl = juce::ModifierKeys::ctrlModifier;
+        const auto set = [&] (const char* name, const char* description, const char* category, int key, int mods)
         {
-            info.setInfo ("Settings...", "Opens the Settings window", "Options", 0);
-            info.addDefaultKeypress (',', juce::ModifierKeys::ctrlModifier);   // DRAFT shortcut
-        }
-        else if (id == togglePlay)
+            info.setInfo (name, description, category, 0);
+            info.addDefaultKeypress (key, mods);
+        };
+
+        switch (id)
         {
-            info.setInfo ("Play / Stop", "Starts or stops the transport", "Transport", 0);
-            info.addDefaultKeypress (juce::KeyPress::spaceKey, 0);   // DRAFT shortcut
+            case showSettings:    set ("Settings...", "Opens the Settings window", "Options", ',', ctrl); break;
+            case togglePlay:      set ("Play / Stop", "Starts or stops the transport", "Transport", juce::KeyPress::spaceKey, 0); break;
+            case toggleRecord:    set ("Record", "Records onto armed tracks", "Transport", 'r', 0); break;
+            case newSong:         set ("New", "Starts a new song", "File", 'n', ctrl); break;
+            case openSong:        set ("Open...", "Opens a song", "File", 'o', ctrl); break;
+            case saveSong:        set ("Save", "Saves the song", "File", 's', ctrl); break;
+            case saveSongAs:      set ("Save As...", "Saves a copy in a new song folder", "File", 's', ctrl | juce::ModifierKeys::shiftModifier); break;
+            case undo:            set ("Undo", "Undoes the last edit", "Edit", 'z', ctrl); break;
+            case redo:
+                set ("Redo", "Redoes the last undone edit", "Edit", 'z', ctrl | juce::ModifierKeys::shiftModifier);
+                info.addDefaultKeypress ('y', ctrl);
+                break;
+            case deleteSelection:
+                set ("Delete", "Deletes the selected clip", "Edit", juce::KeyPress::deleteKey, 0);
+                info.addDefaultKeypress (juce::KeyPress::backspaceKey, 0);
+                break;
+            default: break;
         }
     }
 
     bool perform (const InvocationInfo& info) override
     {
+        auto& edit = session->song.getEdit();
+
         switch (info.commandID)
         {
-            case showSettings:      openSettings(); return true;
-            case togglePlay:        transport.togglePlay(); return true;
-            default:                return false;
+            case showSettings:    openSettings(); return true;
+            case togglePlay:      session->transport.togglePlay(); return true;
+            case toggleRecord:    session->transport.toggleRecord(); return true;
+            case newSong:         confirmDiscard ([this] { open (wwd::Song::nextUntitled (wwd::Song::defaultFolder())); }); return true;
+            case openSong:        confirmDiscard ([this] { chooseSongToOpen(); }); return true;
+            case saveSong:        save(); return true;
+            case saveSongAs:
+                if (session->transport.isRecording())
+                    session->transport.stop();
+                chooseSaveAs();
+                return true;
+            case undo:            edit.getUndoManager().undo(); return true;
+            case redo:            edit.getUndoManager().redo(); return true;
+            case deleteSelection: session->arrangement.deleteSelection(); return true;
+            default:              return false;
         }
     }
 
@@ -107,10 +211,72 @@ private:
     wwd::ThemeManager& themeManager;
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
-    wwd::Transport transport;
-    wwd::TransportBar transportBar;
     wwd::StatusBar statusBar;
+    std::unique_ptr<Session> session;
     std::unique_ptr<wwd::SettingsWindow> settingsWindow;
+    std::unique_ptr<juce::FileChooser> chooser;
+
+    void open (const juce::File& file)
+    {
+        session.reset();   // the old song's views and Edit go first
+        audioEngine.configureInputs();
+        session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
+        addAndMakeVisible (session->transportBar);
+        addAndMakeVisible (session->arrangement);
+        audioEngine.getStorage().setLastSong (session->song.getFile());
+        if (const auto error = session->song.getLoadError(); error.isNotEmpty())
+            statusBar.showNotice (error);
+        resized();
+        timerCallback();
+    }
+
+    bool save()
+    {
+        const bool saved = session->song.save();
+        if (! saved)
+            statusBar.showNotice ("Couldn't save " + session->song.getFile().getFullPathName());
+        timerCallback();
+        return saved;
+    }
+
+    void chooseSongToOpen()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Open song", wwd::Song::defaultFolder(),
+                                                       juce::String ("*") + wwd::Song::extension);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  if (fc.getResult().existsAsFile())
+                                      open (fc.getResult());
+                              });
+    }
+
+    void chooseSaveAs()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Save song as (name of the new song folder)", wwd::Song::defaultFolder(),
+                                                       juce::String ("*") + wwd::Song::extension);
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  const auto picked = fc.getResult();
+                                  if (picked == juce::File())
+                                      return;
+
+                                  const auto name = picked.getFileNameWithoutExtension();
+                                  const auto target = picked.getParentDirectory().getChildFile (name)
+                                                          .getChildFile (name + wwd::Song::extension);
+                                  if (target.exists())
+                                  {
+                                      statusBar.showNotice ("\"" + name + "\" already exists there. Pick another name.");
+                                      return;
+                                  }
+
+                                  if (const auto copy = session->song.saveCopyAs (target); copy != juce::File())
+                                      open (copy);
+                                  else
+                                      statusBar.showNotice ("Couldn't save to " + target.getFullPathName());
+                              });
+    }
 
     void openSettings()
     {
@@ -120,6 +286,12 @@ private:
 
         settingsWindow->setVisible (true);
         settingsWindow->toFront (true);
+    }
+
+    void timerCallback() override
+    {
+        if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
+            window->setName (session->song.getName() + (session->song.hasUnsavedChanges() ? "*" : "") + " - " + appName);
     }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
@@ -170,6 +342,14 @@ public:
         audioEngine = std::make_unique<wwd::AudioEngine> (std::make_unique<wwd::AppPropertyStorage>());
         themeManager = std::make_unique<wwd::ThemeManager> (audioEngine->getStorage());
         window = std::make_unique<MainWindow> (*audioEngine, *themeManager);
+    }
+
+    void systemRequestedQuit() override
+    {
+        if (window == nullptr)
+            quit();
+        else
+            static_cast<MainComponent*> (window->getContentComponent())->confirmDiscard ([] { quit(); });
     }
 
     void shutdown() override

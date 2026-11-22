@@ -25,10 +25,11 @@ juce::String formatPosition (te::Edit& edit, te::TimePosition time)
 TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
 {
     // Buttons don't take keyboard focus, so Space always reaches the Play/Stop shortcut.
-    for (auto* button : std::initializer_list<juce::Button*> { &playButton, &metronome })
+    for (auto* button : std::initializer_list<juce::Button*> { &playButton, &recordButton, &metronome })
         button->setWantsKeyboardFocus (false);
 
     playButton.onClick = [this] { transport.togglePlay(); };
+    recordButton.onClick = [this] { transport.toggleRecord(); };
     ThemeLookAndFeel::setTextStyle (playButton, TextStyle::strong);
 
     position.setJustificationType (juce::Justification::centred);
@@ -65,7 +66,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
     clickVolume.setValue (edit.getClickTrackVolume() * 100.0, juce::dontSendNotification);
     clickVolume.onValueChange = [this] { edit.clickTrackGain = (float) clickVolume.getValue() / 100.0f; };
 
-    for (auto* c : std::initializer_list<juce::Component*> { &playButton, &position, &bpm, &numerator,
+    for (auto* c : std::initializer_list<juce::Component*> { &playButton, &recordButton, &position, &bpm, &numerator,
                                                              &denominator, &metronome, &clickVolume })
         addAndMakeVisible (c);
 
@@ -96,6 +97,7 @@ void TransportBar::resized()
     };
 
     playButton.setBounds (take (t.size.button));
+    recordButton.setBounds (take (t.size.button));
     position.setBounds (take (t.size.fieldWide));
     bpm.setBounds (take (t.size.field));
     numerator.setBounds (take (t.size.button));
@@ -108,6 +110,8 @@ void TransportBar::lookAndFeelChanged()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     playButton.setColour (juce::TextButton::textColourOffId, t.roles.statePlay);
+    recordButton.setColour (juce::TextButton::textColourOffId, t.roles.stateRecord);
+    recordButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     clickVolume.setTextBoxStyle (juce::Slider::TextBoxRight, false, t.size.button, t.size.row);
     resized();
     repaint();
@@ -118,6 +122,7 @@ void TransportBar::refresh()
     const bool playing = transport.isPlaying();
     playButton.setButtonText (playing ? "Stop" : "Play");
     playButton.setToggleState (playing, juce::dontSendNotification);
+    recordButton.setToggleState (transport.isRecording(), juce::dontSendNotification);
     position.setText (formatPosition (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
 }
 

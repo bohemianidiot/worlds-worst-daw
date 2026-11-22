@@ -18,6 +18,10 @@ public:
     void togglePlay()               { isPlaying() ? stop() : play(); }
     bool isPlaying() const          { return edit.getTransport().isPlaying(); }
 
+    /** Records onto armed tracks from the playhead; while recording, stops (keeping the takes). */
+    void toggleRecord();
+    bool isRecording() const        { return edit.getTransport().isRecording(); }
+
 private:
     te::Edit& edit;
     AppPropertyStorage& storage;

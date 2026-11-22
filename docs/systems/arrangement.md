@@ -1,0 +1,91 @@
+# Arrangement and recording (roadmap 1.5, 2.1–2.3)
+
+Status: **Draft by Claude**, 2026-11-22, built straight away at Stephen's request ("just build the damn thing"). Taste choices are marked DRAFT. React to them in the playtest.
+
+The main window gets a timeline with audio tracks you can record onto, clips you can move, trim and delete, and songs you can save and open. Tracktion Engine does the audio work: tracks, clips, recording, playback and the song file. Our code is the UI and the glue.
+
+## What Stephen will notice
+
+### Arrangement (1.5)
+- **Layout:** the transport strip on top, the status strip at the bottom, and the arrangement filling the middle. Track headers sit on the left, and the timeline with its ruler is on the right.
+- **Ruler:** bar numbers. Click or drag in it to move the playhead.
+- **Playhead:** a 1 px line across the ruler and every track, moving at screen rate while playing. While playing, the view pages to follow the playhead when it runs off the right edge.
+- **Tracks:** a new song starts with **2 audio tracks** (DRAFT). **+ Track** under the headers adds one. Right-click a header for *Rename* and *Delete*. Double-click the name to rename it.
+- **Header controls** (DRAFT order): name, **R** (arm, red when armed), **M** (mute), **S** (solo), **I** (input monitoring, teal when on), and an input picker (*No input*, then each mono input; stereo inputs come later).
+- **Scroll and zoom:** the wheel scrolls tracks up and down, Shift+wheel scrolls in time, and Ctrl+wheel zooms time around the mouse.
+
+### Recording (2.1)
+- **Record button** in the transport, red while recording. Shortcut **R** (DRAFT).
+- **New tracks** get the next free mono input (In 1, In 2, …). Arm one or more tracks and press Record: recording starts at the playhead. Stop, and a clip appears on each armed track, with its waveform.
+- **Monitoring** (I) plays the input through the track, so you hear yourself through the track's effects later. With I off, you hear the interface's direct monitoring only.
+- Recording latency is compensated by the engine (round-trip latency from 1.1), so takes land in time with the click.
+- **Recordings** are WAV files in the song's `assets/` folder.
+
+### Save and open (2.2)
+- **A song is a folder:** `<Name>/<Name>.wwdsong` (human-readable XML: tracks, clips, tempo, time signature, metronome) plus `<Name>/assets/` (recordings). Copy the folder and you've copied the song.
+- **File menu** (DRAFT shortcuts):
+  - **New** (Ctrl+N);
+  - **Open…** (Ctrl+O, pick a `.wwdsong` file);
+  - **Save** (Ctrl+S);
+  - **Save As…** (Ctrl+Shift+S, pick a new folder name; it copies `assets/` along).
+- **First launch:** the app makes `Documents\WorldsWorstDAW\Untitled\`, then `Untitled 2`, and so on.
+- **Every later launch** reopens the last song.
+- **The window title** shows the song name, with `*` while there are unsaved changes.
+- **Unsaved changes:** New, Open or quitting with unsaved changes asks *Save / Don't save / Cancel*. It's the only blocking popup in the app.
+- **Song settings** (BPM, time signature, metronome, click volume) now save with the song.
+
+### Clip editing (2.3)
+- **Select and delete:** click a clip to select it (teal outline). Click empty space to deselect. **Delete** removes the selected clip.
+- **Move:** drag a clip's body. It snaps to beats, and holding Alt turns snapping off (DRAFT). Dragging up or down moves it to another track.
+- **Trim:** drag either edge of a clip (the cursor changes within 6 px of the edge). Trimming the start keeps the audio in place.
+- **Undo:** **Ctrl+Z** undoes and **Ctrl+Shift+Z** / **Ctrl+Y** redoes any edit (Tracktion's undo manager).
+
+## Theme tokens added
+All sizes and colours are theme tokens (decisions.md, "Values are settings by default"):
+
+| Token | Graphite (DRAFT) | Use |
+| --- | --- | --- |
+| `roles.playhead` | `#E4E6EA` | playhead line |
+| `roles.clip.fill` | `#2B4A4D` | clip body |
+| `roles.clip.wave` | `#8FD3D8` | clip waveform |
+| `roles.clip.name` | `#E4E6EA` | clip name |
+| `roles.track.lane` | `#16171A` | track lane background |
+| `roles.grid` | `#1F2024` | bar lines in lanes |
+| `size.track` | 72 | track height |
+| `size.trackHeader` | 220 | header column width |
+| `size.ruler` | 24 | ruler height |
+| `size.rulerStep` | 56 | minimum px between ruler bar labels |
+| `size.toggle` | 22 | R/M/S/I button width |
+| `size.edgeGrab` | 6 | clip-edge trim zone |
+| `size.pixelsPerSecond` | 60 | default zoom |
+
+## Technical design
+- **`Song`** (`src/engine/Song.{h,cpp}`) owns the `te::Edit` and its file, and does new / open / save / save-as.
+  - The Edit is created with `editFileRetriever` returning the song file, so relative paths resolve against the folder.
+  - Each wave input's filename mask is `%projectdir%/assets/%track%`, so recordings land in `assets/`.
+  - On open, the wave inputs are enabled, as mono inputs, and the playback context is allocated. Tracks keep their saved input assignments (Tracktion stores them in the Edit).
+  - The last song's path is an app preference (`lastSong`).
+- **`AudioEngine`** keeps the Engine and device handling. It no longer owns the Edit. `Application` owns a `Song`.
+- **UI:** `ArrangementView` (headers, ruler, lanes, playhead) reads the Edit directly. It listens to the Edit's `ValueTree` for changes and repaints. `MainComponent` rebuilds its song-dependent children (TransportBar, Transport, ArrangementView) when a different song opens.
+- **Clip edits** go through Tracktion calls with the Edit's undo manager, so undo comes free:
+  - move: `Clip::setStart (..., keepLength)` and `moveTo`;
+  - trim: `setStart` / `setEnd` with `preserveSync`, so the audio stays in place;
+  - delete: `removeFromParent`.
+- **Trim limits** (`trimmedStart` / `trimmedEnd`) and `snapToBeat` are free functions in `Song.cpp`, and they're tested.
+- **A song file that can't be read** is never overwritten: a new Untitled song opens instead, with a notice.
+- **New, Open, Save As or quit while recording** stops first and keeps the take, so the unsaved prompt covers it.
+- **Real-time:** no code of ours on the audio thread. Recording, monitoring and playback are the engine's graph.
+
+## Tests
+- **Song round trip:** create a song in a temp folder with 2 tracks, a clip (a generated WAV in `assets/`), 97 BPM and 3/4. Save, reopen, and check the tracks, clip position and length, the clip's file, tempo and time signature.
+- **Save As copies assets:** after Save As to a new folder, the clip's file is inside the new `assets/`.
+- **Clip edit helpers:** snapping a time to the nearest beat at 120 BPM, and the trim math keeping audio in place.
+
+## Steps
+- **1.5** Arrangement view: tracks, ruler, playhead, scroll and zoom, add, rename and delete tracks.
+- **2.1** Record: arm, input, monitoring, Record button, recordings in `assets/`.
+- **2.2** Song folder: New, Open, Save, Save As, reopen last, unsaved prompt, round-trip tests.
+- **2.3** Clips: select, move with snapping, trim, delete, undo and redo.
+
+## Out of scope
+Count-in, punch and loop recording, comping, fades, MIDI tracks (2.4), per-track colours, autosave, and dragging files in.

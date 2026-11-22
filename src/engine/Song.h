@@ -1,0 +1,73 @@
+#pragma once
+
+#include "AudioEngine.h"
+
+namespace wwd
+{
+/** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
+    Owns the Edit for that file. The file always exists on disk, so clip paths are stored relative to it. */
+class Song final
+{
+public:
+    static constexpr const char* extension = ".wwdsong";
+
+    /** Opens `file`, or creates a new song there if it doesn't exist. A file that exists but can't be read is left
+        untouched: a new Untitled song opens instead, and getLoadError() says why. */
+    Song (te::Engine&, const juce::File& file);
+    ~Song();
+
+    te::Edit& getEdit()                 { return *edit; }
+    juce::File getFile() const          { return file; }
+    juce::String getName() const        { return file.getFileNameWithoutExtension(); }
+    juce::File getAssetsFolder() const  { return file.getSiblingFile ("assets"); }
+    bool hasUnsavedChanges() const;
+    juce::String getLoadError() const   { return loadError; }
+
+    bool save();
+
+    /** The song file inside a new folder `<parent>/<name>/`, copying assets/ there. Returns the new file, or {} on failure. */
+    juce::File saveCopyAs (const juce::File& newFile);
+
+    /** A new, unused song file: <folder>/Untitled/Untitled.wwdsong, then "Untitled 2", ... */
+    static juce::File nextUntitled (const juce::File& folder);
+
+    /** Documents\WorldsWorstDAW. */
+    static juce::File defaultFolder();
+
+private:
+    te::Engine& engine;
+    juce::File file;
+    std::unique_ptr<te::Edit> edit;
+    juce::String loadError;
+
+    JUCE_DECLARE_WEAK_REFERENCEABLE (Song)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Song)
+};
+
+/** The nearest beat to `time`. */
+te::TimePosition snapToBeat (const te::TempoSequence&, te::TimePosition time);
+
+/** Where a clip's start can go when trimmed (seconds): not before its audio begins (or 0), and leaving at least
+    `minLength`. `from` is the clip's position when the drag began. */
+double trimmedStart (double proposed, const te::ClipPosition& from, double minLength);
+
+/** Where a clip's end can go when trimmed: not past the end of its audio (`sourceLength` seconds), leaving at least
+    `minLength`. */
+double trimmedEnd (double proposed, const te::ClipPosition& from, double sourceLength, double minLength);
+
+/** The song settings for a new song: 120 BPM, 4/4, metronome on at 70%. */
+void applySongDefaults (te::Edit&);
+
+/** Appends an audio track on the first mono input no other track uses (or none). */
+te::AudioTrack* addAudioTrack (te::Edit&);
+
+/** Track inputs: index 0 is "No input", then each wave input device ("In 1", "In 2", ...). */
+juce::StringArray inputNames (te::Edit&);
+int getTrackInput (te::AudioTrack&);
+void setTrackInput (te::AudioTrack&, int index);
+
+bool isArmed (te::AudioTrack&);
+void setArmed (te::AudioTrack&, bool);
+bool isMonitoring (te::AudioTrack&);
+void setMonitoring (te::AudioTrack&, bool);
+} // namespace wwd

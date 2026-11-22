@@ -49,6 +49,12 @@ const Token tokens[] = {
     WWD_COLOUR ("roles/meter.hot", roles.meterHot),
     WWD_COLOUR ("roles/meter.clip", roles.meterClip),
     WWD_COLOUR ("roles/switch.knob", roles.switchKnob),
+    WWD_COLOUR ("roles/playhead", roles.playhead),
+    WWD_COLOUR ("roles/clip.fill", roles.clipFill),
+    WWD_COLOUR ("roles/clip.wave", roles.clipWave),
+    WWD_COLOUR ("roles/clip.name", roles.clipName),
+    WWD_COLOUR ("roles/track.lane", roles.trackLane),
+    WWD_COLOUR ("roles/grid", roles.grid),
 
     WWD_SURFACE ("raised", raised),
     WWD_SURFACE ("raisedHover", raisedHover),
@@ -93,6 +99,13 @@ const Token tokens[] = {
     WWD_TOKEN ("size/window.height", size.windowHeight, 0, 4000),
     WWD_TOKEN ("size/window.minWidth", size.windowMinWidth, 0, 4000),
     WWD_TOKEN ("size/window.minHeight", size.windowMinHeight, 0, 4000),
+    WWD_TOKEN ("size/track", size.track, 0, 4000),
+    WWD_TOKEN ("size/trackHeader", size.trackHeader, 0, 4000),
+    WWD_TOKEN ("size/ruler", size.ruler, 0, 4000),
+    WWD_TOKEN ("size/rulerStep", size.rulerStep, 0, 4000),
+    WWD_TOKEN ("size/toggle", size.toggle, 0, 4000),
+    WWD_TOKEN ("size/edgeGrab", size.edgeGrab, 0, 4000),
+    WWD_TOKEN ("size/pixelsPerSecond", size.pixelsPerSecond, 0, 4000),
 };
 
 #undef WWD_SURFACE

@@ -11,6 +11,19 @@ void Transport::play()
     transport.play (false);
 }
 
+void Transport::toggleRecord()
+{
+    if (isRecording())
+    {
+        stop();
+        return;
+    }
+
+    auto& transport = edit.getTransport();
+    playStart = transport.getPosition();
+    transport.record (false);
+}
+
 void Transport::stop()
 {
     auto& transport = edit.getTransport();

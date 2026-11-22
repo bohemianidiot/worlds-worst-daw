@@ -1,0 +1,209 @@
+#include "Song.h"
+
+namespace wwd
+{
+namespace
+{
+constexpr int newSongTracks = 2;   // DRAFT
+
+std::vector<te::InputDeviceInstance*> waveInputs (te::Edit& edit)
+{
+    std::vector<te::InputDeviceInstance*> inputs;
+    for (auto* instance : edit.getAllInputDevices())
+        if (instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice)
+            inputs.push_back (instance);
+    return inputs;
+}
+
+te::InputDeviceInstance* inputOf (te::AudioTrack& track)
+{
+    for (auto* instance : waveInputs (track.edit))
+        if (te::isOnTargetTrack (*instance, track, 0))
+            return instance;
+    return nullptr;
+}
+
+/** Puts the track on the first mono input no track uses, if any. */
+void assignFreeInput (te::AudioTrack& track)
+{
+    for (auto* input : waveInputs (track.edit))
+    {
+        if (input->getTargets().isEmpty())
+        {
+            [[maybe_unused]] auto result = input->setTarget (track.itemID, true, &track.edit.getUndoManager(), 0);
+            return;
+        }
+    }
+}
+} // namespace
+
+//==============================================================================
+Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
+{
+    if (file.existsAsFile())
+    {
+        edit = te::loadEditFromFile (engine, file);
+        if (edit == nullptr)   // never bind an empty song to this path: saving would overwrite a recoverable file
+        {
+            loadError = "Couldn't read " + file.getFullPathName() + ". It's untouched; opened a new song instead.";
+            file = nextUntitled (defaultFolder());
+        }
+    }
+
+    const bool isNew = edit == nullptr;
+    if (isNew)
+    {
+        file.getParentDirectory().createDirectory();
+        edit = te::createEmptyEdit (engine, file);
+    }
+
+    edit->playInStopEnabled = true;   // so monitoring works while stopped
+    edit->getTransport().ensureContextAllocated();
+
+    if (isNew)
+    {
+        applySongDefaults (*edit);
+        edit->ensureNumberOfAudioTracks (newSongTracks);   // an empty Edit may already have one
+        for (auto* track : te::getAudioTracks (*edit))
+            assignFreeInput (*track);
+
+        save();   // the file must exist so recordings get paths relative to it
+    }
+
+    // Opening isn't a change. The undo manager reports setup edits asynchronously, so clear the flag after those land.
+    edit->getUndoManager().clearUndoHistory();
+    juce::MessageManager::callAsync ([song = juce::WeakReference<Song> (this)]
+    {
+        if (song != nullptr)
+            song->edit->resetChangedStatus();
+    });
+}
+
+Song::~Song()
+{
+    edit->getTransport().stop (false, true);
+}
+
+bool Song::hasUnsavedChanges() const
+{
+    return edit->hasChangedSinceSaved();
+}
+
+bool Song::save()
+{
+    return te::EditFileOperations (*edit).save (false, true, false);
+}
+
+juce::File Song::saveCopyAs (const juce::File& newFile)
+{
+    if (! newFile.getParentDirectory().createDirectory())
+        return {};
+
+    if (getAssetsFolder().isDirectory() && ! getAssetsFolder().copyDirectoryTo (newFile.getSiblingFile ("assets")))
+        return {};
+
+    // Clip paths are relative to the song file, and the folder layout is the same, so they stay valid.
+    return te::EditFileOperations (*edit).writeToFile (newFile, false) ? newFile : juce::File();
+}
+
+juce::File Song::nextUntitled (const juce::File& folder)
+{
+    auto dir = folder.getChildFile ("Untitled");
+    for (int n = 2; dir.exists(); ++n)
+        dir = folder.getChildFile ("Untitled " + juce::String (n));
+    return dir.getChildFile (dir.getFileName() + extension);
+}
+
+juce::File Song::defaultFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("WorldsWorstDAW");
+}
+
+//==============================================================================
+te::TimePosition snapToBeat (const te::TempoSequence& tempo, te::TimePosition time)
+{
+    return tempo.toTime (te::BeatPosition::fromBeats (std::round (tempo.toBeats (time).inBeats())));
+}
+
+double trimmedStart (double proposed, const te::ClipPosition& from, double minLength)
+{
+    const auto audioStart = from.getStart().inSeconds() - from.getOffset().inSeconds();
+    return juce::jlimit (std::max (0.0, audioStart), from.getEnd().inSeconds() - minLength, proposed);
+}
+
+double trimmedEnd (double proposed, const te::ClipPosition& from, double sourceLength, double minLength)
+{
+    const auto audioStart = from.getStart().inSeconds() - from.getOffset().inSeconds();
+    return juce::jlimit (from.getStart().inSeconds() + minLength, audioStart + sourceLength, proposed);
+}
+
+//==============================================================================
+void applySongDefaults (te::Edit& edit)
+{
+    edit.tempoSequence.getTempo (0)->setBpm (120.0);
+    edit.tempoSequence.getTimeSig (0)->setStringTimeSig ("4/4");
+    edit.clickTrackEnabled = true;
+    edit.clickTrackEmphasiseBars = true;   // high click on beat 1
+    edit.clickTrackGain = 0.7f;            // set directly: Edit::setClickTrackVolume would remember it app-wide
+}
+
+te::AudioTrack* addAudioTrack (te::Edit& edit)
+{
+    auto tracks = te::getAudioTracks (edit);
+    edit.ensureNumberOfAudioTracks (tracks.size() + 1);
+    auto* track = te::getAudioTracks (edit).getLast();
+    assignFreeInput (*track);
+    return track;
+}
+
+juce::StringArray inputNames (te::Edit& edit)
+{
+    juce::StringArray names { "No input" };
+    for (auto* input : waveInputs (edit))
+        names.add (input->getInputDevice().getAlias());
+    return names;
+}
+
+int getTrackInput (te::AudioTrack& track)
+{
+    const auto inputs = waveInputs (track.edit);
+    if (auto* input = inputOf (track))
+        return 1 + (int) (std::find (inputs.begin(), inputs.end(), input) - inputs.begin());
+    return 0;
+}
+
+void setTrackInput (te::AudioTrack& track, int index)
+{
+    auto* undo = &track.edit.getUndoManager();
+    if (auto* current = inputOf (track))
+        [[maybe_unused]] auto removed = current->removeTarget (track.itemID, undo);
+
+    const auto inputs = waveInputs (track.edit);
+    if (index > 0 && index <= (int) inputs.size())
+        [[maybe_unused]] auto result = inputs[(size_t) index - 1]->setTarget (track.itemID, true, undo, 0);
+}
+
+bool isArmed (te::AudioTrack& track)
+{
+    auto* input = inputOf (track);
+    return input != nullptr && input->isRecordingEnabled (track.itemID);
+}
+
+void setArmed (te::AudioTrack& track, bool armed)
+{
+    if (auto* input = inputOf (track))
+        input->setRecordingEnabled (track.itemID, armed);
+}
+
+bool isMonitoring (te::AudioTrack& track)
+{
+    auto* input = inputOf (track);
+    return input != nullptr && input->getInputDevice().getMonitorMode() == te::InputDevice::MonitorMode::on;
+}
+
+void setMonitoring (te::AudioTrack& track, bool on)
+{
+    if (auto* input = inputOf (track))
+        input->getInputDevice().setMonitorMode (on ? te::InputDevice::MonitorMode::on : te::InputDevice::MonitorMode::off);
+}
+} // namespace wwd

@@ -38,7 +38,13 @@
     "meter.ok": "green",
     "meter.hot": "amber",
     "meter.clip": "red",
-    "switch.knob": "#E4E6EA"
+    "switch.knob": "#E4E6EA",
+    "playhead": "#E4E6EA",
+    "clip.fill": "#2B4A4D",
+    "clip.wave": "#8FD3D8",
+    "clip.name": "#E4E6EA",
+    "track.lane": "#16171A",
+    "grid": "#1F2024"
   },
   "surfaces": {
     "raised": { "top": "#2A2C31", "bottom": "#222428", "highlight": 0.07, "shade": 0.40 },
@@ -70,6 +76,13 @@
     "window.width": 1280,
     "window.height": 800,
     "window.minWidth": 800,
-    "window.minHeight": 500
+    "window.minHeight": 500,
+    "track": 72,
+    "trackHeader": 220,
+    "ruler": 24,
+    "rulerStep": 56,
+    "toggle": 22,
+    "edgeGrab": 6,
+    "pixelsPerSecond": 60
   }
 }

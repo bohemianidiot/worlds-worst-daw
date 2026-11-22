@@ -4,8 +4,10 @@ juce_add_gui_app(WorldsWorstDAW
 target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
     engine/AudioEngine.cpp
+    engine/Song.cpp
     engine/Transport.cpp
     ui/AppearanceSection.cpp
+    ui/ArrangementView.cpp
     ui/SettingsWindow.cpp
     ui/StatusBar.cpp
     ui/TransportBar.cpp
