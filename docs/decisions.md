@@ -52,3 +52,9 @@ Build Tools compiles but has no debugger UI. Community is free for individuals a
 
 ## 2026-11-21 — build.ps1 uses Visual Studio's own CMake and Ninja
 `build.ps1` prefers Visual Studio Community (then Professional, Enterprise, Build Tools) and puts that install's bundled CMake and Ninja first on PATH, ahead of any standalone copies. The IDE uses its bundled CMake on the same `build/<preset>` folder, so the command line and the debugger never re-configure over each other.
+
+## 2026-11-21 — ASIO SDK added under its GPLv3 option
+JUCE needs Steinberg's ASIO SDK to talk to ASIO drivers. Steinberg added a GPLv3 license option in October 2025, so it now fits this project. It's vendored under `external/asiosdk/` (Steinberg ships a zip, not a git repo), with its version and SHA-256 recorded here when it's added (roadmap 1.1). See `docs/systems/audio-engine.md`.
+
+## 2026-11-21 — What Stop does is a setting
+Pro Tools returns to where Play began; Ableton stays where it stopped. Both users have different habits, so it's a preference. DRAFT default: return to where Play began.

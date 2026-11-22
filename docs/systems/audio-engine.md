@@ -1,0 +1,125 @@
+# Audio engine (roadmap 1.1–1.2)
+
+Status: **Draft**, 2026-11-21. Stephen marks it up until approved.
+
+This step gets sound out of the audio interface: picking the device (1.1), then play/stop, tempo and a metronome you can hear (1.2). There's no timeline, tracks or recording yet. Those come in 1.4 and 2.1.
+
+## What Stephen will notice
+
+### Audio device (1.1)
+- **First launch is silent and automatic.** If there are no saved settings, the app picks a device by itself in this order: a Focusrite or Steinberg ASIO driver, then any other ASIO driver, then the Windows default output (WASAPI). There's no prompt.
+- **Status readout** in a thin strip along the bottom of the main window, always visible. Example: `Focusrite USB ASIO · 48 kHz · 128 samples · out 4.1 ms`. Clicking it opens Audio Settings.
+- **Audio Settings window**: opened from *Options → Audio Settings…*, with **Ctrl+,** (DRAFT shortcut), or by clicking the readout. It's a separate window you close when you're done. It shows:
+  - Driver type (ASIO / Windows Audio), device, sample rate, buffer size, active inputs and outputs.
+  - For ASIO, a **Driver control panel** button that opens the driver's own panel (on the Scarlett, the buffer size is set there).
+  - Latency, in both ms and samples: input, output and round trip.
+  - A **Preferences** section (see 1.2).
+- **Changes apply immediately** and survive a restart. Nothing needs saving.
+- **Unplugging the interface** (at startup or mid-session) never crashes the app and never opens a blocking popup. If it happens:
+  - The transport stops.
+  - The app falls back to the next device in the first-launch order.
+  - A non-blocking notice says what happened ("Scarlett 2i2 disconnected; using Speakers (Realtek)").
+  - When the device comes back, the app switches back to it.
+
+### Transport and metronome (1.2)
+- **A transport strip** along the top of the main window:
+  - **Play/Stop** button. **Space** toggles it (DRAFT shortcut).
+  - **Position** in bars.beats.ticks and in min:sec. It counts from bar 1 (there's no timeline until 1.4).
+  - **BPM**: 20–999 with two decimals. Type a value, or drag up and down on it.
+  - **Time signature**: numerator 1–32, denominator 2, 4, 8 or 16.
+  - **Metronome** on/off toggle and a **click volume** control.
+- **The click** uses the engine's built-in pair of samples: the high click on beat 1 of each bar and the low click on the other beats. It plays through the main outputs, and only while playing.
+- **Click volume** goes from 20% to 100%. That's the range the engine allows. The toggle silences the click completely.
+- **What Stop does** is a setting in *Audio Settings → Preferences*:
+  - **Return to where Play began** (DRAFT default, Pro Tools style). Pressing Play again replays the same passage.
+  - **Stay where stopped.** Pressing Stop a second time while stopped jumps to bar 1 (Ableton style).
+- **What persists:**
+  - App-wide and kept across restarts: device settings and the Stop behaviour.
+  - Song settings, which reset on restart until project save/load arrives (2.2): BPM, time signature, metronome on/off and click volume. Defaults are 120 BPM, 4/4, metronome on, volume 70%.
+- **The look:** plain JUCE default widgets until theme tokens (1.3). Spacing and sizes come from one place of named constants, so 1.3 only has to swap them.
+
+## Technical design
+
+### ASIO SDK
+- Steinberg's official ASIO SDK 2.3.4 download, used under its **GPLv3 option** (dual-licensed since October 2025).
+- Only the files JUCE needs (`common/` and `host/` headers and sources) are committed under `external/asiosdk/`, with the SDK's license file. It's vendored rather than a submodule because Steinberg publishes a zip, not an official git repository.
+- The version and the zip's SHA-256 are recorded in `decisions.md`.
+- The app target sets `JUCE_ASIO=1` and adds `external/asiosdk/common` to the include path.
+- No ASIO logo anywhere. The word appears only as the driver type name, which is what JUCE reports.
+
+### Engine and settings
+- One `tracktion::Engine`, created in `Application::initialise` before the window and destroyed after it.
+- A small `PropertyStorage` subclass names the app `WorldsWorstDAW`, so settings land in `%APPDATA%\WorldsWorstDAW\`. It also reports the app version.
+- Device setup is saved and restored by Tracktion's own `DeviceManager` (`SettingID::audio_device_setup` / `audiosettings`). We don't write any persistence code for it.
+- The Audio Settings window wraps JUCE's `AudioDeviceSelectorComponent` on the engine's `juce::AudioDeviceManager`, plus our latency rows and the Preferences section. Write no custom device UI unless the stock one can't do something listed above.
+
+### First-launch device pick
+- Runs only when there's no saved device setup.
+- The preference order is a pure function: it takes the available (type, device name) pairs and returns the pick. That keeps it unit-testable without hardware.
+- Match: type `ASIO` with a name containing `Focusrite` or `Steinberg`, then any `ASIO`, then the `Windows Audio` default output.
+
+### Device loss
+- Listen for the `AudioDeviceManager` change broadcast on the message thread. When the current device closes unexpectedly, stop the transport and remember the lost device's type and name.
+- Apply the fallback order and show the notice.
+- On later change broadcasts (JUCE rescans when devices are plugged in), if the remembered device is back, reopen it and clear the memory.
+- A device the user deliberately switches away from in Audio Settings is not "lost".
+
+### Latency readout
+- Input and output latency come from `AudioIODevice::getInputLatencyInSamples` / `getOutputLatencyInSamples`. Round trip is in + out, which matches Tracktion's `DeviceManager::getRecordAdjustmentSamples`.
+- ms = samples × 1000 ÷ sample rate. Shown to one decimal.
+- The readout refreshes on every device change broadcast. It doesn't poll.
+
+### Song state (the Edit)
+- One in-memory `tracktion::Edit`, owned by the app beside the Engine. It's the single source of tempo, time signature and click state.
+- Use Tracktion's existing properties: the tempo sequence's first tempo and time signature, `Edit::clickTrackEnabled`, `clickTrackEmphasiseBars` (always on) and `clickTrackGain`.
+- The click is rendered by Tracktion's `ClickNode` with its built-in `bigclick`/`littleclick` samples. **No new DSP.**
+- The Edit is not saved (2.2 owns the project file).
+
+### Transport
+- `TransportControl::play` / `stop`, driven from the UI on the message thread.
+- **Return mode:** when Play is pressed, store the transport position. On Stop, `setPosition` back to it.
+- **Stay mode:** Stop leaves the position where it is. Stop while already stopped calls `setPosition(0)`.
+- The mode is an enum stored in our `PropertyStorage`. The logic lives in one small class that the UI calls, so it can be tested with a real Edit and no device.
+- The position readout refreshes at screen rate from a UI timer that reads the transport position. It does nothing on the audio thread.
+
+### Real-time
+No code of ours runs on the audio thread in 1.1–1.2. The engine's graph renders everything, and UI changes go through Tracktion's message-thread APIs. The commit messages say so.
+
+### Code layout
+```
+src/engine/AudioEngine.{h,cpp}      Engine, PropertyStorage, Edit, first-launch pick, device-loss handling
+src/engine/Transport.{h,cpp}        Play/stop and the Stop-behaviour rule
+src/ui/AudioSettingsWindow.{h,cpp}  device selector + latency rows + Preferences
+src/ui/TransportBar.{h,cpp}         top strip
+src/ui/StatusBar.{h,cpp}            bottom readout
+src/ui/Layout.h                     named spacing/size constants (replaced by theme tokens in 1.3)
+src/Main.cpp                        composes the above
+```
+
+## Tests
+Link `tracktion::tracktion_engine` into `WorldsWorstDAWTests` (it only links `juce_core` today). Tests never open a real audio device.
+
+- **Device preference (1.1):** the pick for a set of device lists: Scarlett ASIO + Realtek WASAPI → Scarlett. UR44C ASIO → UR44C. Unknown ASIO + WASAPI → the ASIO device. WASAPI only → the default output. Empty list → none.
+- **Settings round trip (1.1):** write the Stop behaviour to a `PropertyStorage` pointed at a temp folder, recreate it, read it back.
+- **Click timing (1.2):** render 2 bars offline with the click on, at 48 kHz:
+  - At 120 BPM in 4/4: onsets at every multiple of 24 000 samples (±1 sample), and only there.
+  - Bar 1 onsets have a higher peak than the other beats.
+  - Repeat in 3/4, and at 97.5 BPM (onsets at multiples of 29 538.46, rounded, ±1).
+  - Click off: the render is silent.
+- **Stop behaviour (1.2):**
+  - Return mode: play from 2.0 s, move to 5.0 s, stop → 2.0 s.
+  - Stay mode: same sequence → 5.0 s, then a second stop → 0.
+
+## Steps
+- **1.1 Audio device setup:** ASIO SDK, Engine and PropertyStorage, Audio Settings window, status readout, first-launch pick, device-loss fallback. Tests: device preference, settings round trip.
+- **1.2 Transport and metronome:** Edit, transport strip, BPM, time signature, metronome toggle and volume, Stop-behaviour preference, Space shortcut. Tests: click timing, stop behaviour.
+
+**Done when** the tests pass, and on the Scarlett 2i2 (ASIO):
+1. First launch picks Focusrite USB ASIO with no prompt. The readout's buffer size matches Focusrite's control panel.
+2. Changing the buffer size updates the latency numbers, and the setting is still there after a restart.
+3. Play → the click is audible in headphones, accented on beat 1, steady at 60, 120 and 180 BPM and in 3/4.
+4. Unplugging the Scarlett while playing stops the transport and shows the notice, and the app keeps running. Replugging switches back.
+5. Both Stop behaviours do what they say.
+
+## Out of scope
+Count-in and pre-roll (with recording, 2.1), tap tempo, tempo or time-signature changes partway through a song, choosing custom click sounds in the UI, MIDI click output, more than one interface at a time, the themed look (1.3), timeline and playhead (1.4), and saving song settings (2.2).
