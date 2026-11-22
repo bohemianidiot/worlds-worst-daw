@@ -1,13 +1,18 @@
 juce_add_console_app(WorldsWorstDAWTests)
 
-# The engine sources under test are compiled straight into the test app. Tests never open a real device.
+# The engine and theme sources under test are compiled straight into the test app. Tests never open a real device.
 target_sources(WorldsWorstDAWTests PRIVATE
     TestMain.cpp
     SanityTest.cpp
     AudioEngineTest.cpp
     TransportTest.cpp
+    ThemeTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
-    ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp)
+    ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeLookAndFeel.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp)
 
 target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
@@ -18,6 +23,7 @@ target_compile_definitions(WorldsWorstDAWTests PRIVATE
 target_link_libraries(WorldsWorstDAWTests
     PRIVATE
         tracktion::tracktion_engine
+        WorldsWorstDAWResources
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)

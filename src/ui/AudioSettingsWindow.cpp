@@ -1,6 +1,6 @@
 #include "AudioSettingsWindow.h"
-#include "Layout.h"
 #include "StatusBar.h"
+#include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
 {
@@ -16,11 +16,20 @@ public:
         captions[1].setText ("Output latency", juce::dontSendNotification);
         captions[2].setText ("Round trip", juce::dontSendNotification);
 
-        for (auto& label : captions) addAndMakeVisible (label);
-        for (auto& label : values)   addAndMakeVisible (label);
+        for (auto& label : captions)
+        {
+            addAndMakeVisible (label);
+            ThemeLookAndFeel::setTextStyle (label, TextStyle::label);
+        }
+        for (auto& label : values)
+        {
+            addAndMakeVisible (label);
+            ThemeLookAndFeel::setTextStyle (label, TextStyle::readout);
+        }
 
         deviceManager.addChangeListener (this);
         changeListenerCallback (nullptr);
+        lookAndFeelChanged();
     }
 
     ~LatencyRows() override { deviceManager.removeChangeListener (this); }
@@ -29,14 +38,22 @@ public:
 
     void resized() override
     {
+        const auto& t = ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds();
 
         for (int i = 0; i < numRows; ++i)
         {
-            auto row = area.removeFromTop (layout::rowHeight);
-            captions[i].setBounds (row.removeFromLeft (layout::labelWidth));
+            auto row = area.removeFromTop (t.size.row);
+            captions[i].setBounds (row.removeFromLeft (t.size.caption));
             values[i].setBounds (row);
         }
+    }
+
+    void lookAndFeelChanged() override
+    {
+        for (auto& label : captions)
+            label.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
+        resized();
     }
 
 private:
@@ -64,8 +81,9 @@ public:
     explicit Preferences (AppPropertyStorage& storage)
     {
         heading.setText ("Preferences", juce::dontSendNotification);
-        heading.setFont (heading.getFont().boldened());
+        ThemeLookAndFeel::setTextStyle (heading, TextStyle::title);
         stopCaption.setText ("Stop", juce::dontSendNotification);
+        ThemeLookAndFeel::setTextStyle (stopCaption, TextStyle::label);
 
         // Item index = StopBehaviour value.
         stopBehaviour.addItemList ({ "Return to where Play began", "Stay where stopped (Stop again: go to start)" }, 1);
@@ -78,16 +96,24 @@ public:
         addAndMakeVisible (heading);
         addAndMakeVisible (stopCaption);
         addAndMakeVisible (stopBehaviour);
+        lookAndFeelChanged();
     }
 
     static constexpr int numRows = 2;
 
     void resized() override
     {
+        const auto& t = ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds();
-        heading.setBounds (area.removeFromTop (layout::rowHeight));
-        stopCaption.setBounds (area.removeFromLeft (layout::labelWidth));
+        heading.setBounds (area.removeFromTop (t.size.row));
+        stopCaption.setBounds (area.removeFromLeft (t.size.caption));
         stopBehaviour.setBounds (area);
+    }
+
+    void lookAndFeelChanged() override
+    {
+        stopCaption.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
+        resized();
     }
 
 private:
@@ -104,18 +130,32 @@ public:
         addAndMakeVisible (selector);
         addAndMakeVisible (latency);
         addAndMakeVisible (preferences);
-        setSize (layout::settingsWidth, layout::settingsHeight);
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        setSize (t.size.settingsWidth, t.size.settingsHeight);
+    }
+
+    // Two panels: the device setup with its latency, and Preferences.
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const Surface panel { t.roles.surfacePanel, t.roles.surfacePanel, 0.0f, 0.0f };
+        for (auto area : { selector.getBounds().getUnion (latency.getBounds()), preferences.getBounds() })
+            ThemeLookAndFeel::drawSurface (g, *this, t, area.expanded (t.space.m).toFloat(), panel,
+                                           ThemeLookAndFeel::Edge::raised, (float) t.radius.m, t.roles.edge);
     }
 
     void resized() override
     {
-        auto area = getLocalBounds().reduced (layout::gap);
-        preferences.setBounds (area.removeFromBottom (Preferences::numRows * layout::rowHeight));
-        area.removeFromBottom (layout::gap);
-        latency.setBounds (area.removeFromBottom (LatencyRows::numRows * layout::rowHeight));
-        area.removeFromBottom (layout::gap);
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds().reduced (t.space.xl);
+        preferences.setBounds (area.removeFromBottom (Preferences::numRows * t.size.row));
+        area.removeFromBottom (t.space.xxl);
+        latency.setBounds (area.removeFromBottom (LatencyRows::numRows * t.size.row));
+        area.removeFromBottom (t.space.m);
         selector.setBounds (area);
     }
+
+    void lookAndFeelChanged() override { resized(); repaint(); }
 
 private:
     juce::AudioDeviceSelectorComponent selector;
@@ -125,11 +165,8 @@ private:
 } // namespace
 
 AudioSettingsWindow::AudioSettingsWindow (juce::AudioDeviceManager& dm, AppPropertyStorage& storage)
-    : DocumentWindow ("Audio Settings",
-                      juce::LookAndFeel::getDefaultLookAndFeel().findColour (backgroundColourId),
-                      closeButton)
+    : ThemedWindow ("Audio Settings", closeButton)
 {
-    setUsingNativeTitleBar (true);
     setContentOwned (new Content (dm, storage), true);
     setResizable (true, false);
     centreWithSize (getWidth(), getHeight());

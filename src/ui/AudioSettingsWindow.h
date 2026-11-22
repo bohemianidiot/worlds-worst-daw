@@ -1,12 +1,13 @@
 #pragma once
 
 #include "engine/AudioEngine.h"
+#include "theme/ThemedWindow.h"
 
 namespace wwd
 {
 /** Audio Settings: JUCE's stock device selector (including the driver's Control Panel button)
     plus the latency readout and Preferences. Closing it only hides it; changes apply immediately. */
-class AudioSettingsWindow final : public juce::DocumentWindow
+class AudioSettingsWindow final : public ThemedWindow
 {
 public:
     AudioSettingsWindow (juce::AudioDeviceManager&, AppPropertyStorage&);

@@ -15,6 +15,19 @@ file(READ external/tracktion_engine/VERSION.md TRACKTION_VERSION)
 string(STRIP "${TRACKTION_VERSION}" TRACKTION_VERSION)
 message(STATUS "JUCE ${JUCE_VERSION}, Tracktion Engine ${TRACKTION_VERSION}")
 
+# Fonts are Git LFS files. A clone without LFS has small pointer files instead, which would build a fontless app.
+file(GLOB_RECURSE WWD_FONT_FILES "${PROJECT_SOURCE_DIR}/resources/fonts/*.ttf")
+foreach(font IN LISTS WWD_FONT_FILES)
+    file(READ "${font}" header LIMIT 24)
+    if(header MATCHES "^version https://git-lfs")
+        message(FATAL_ERROR "${font} is a Git LFS pointer, not a font. Run: git lfs install && git lfs pull")
+    endif()
+endforeach()
+
+# Shipped themes and bundled fonts, embedded in the exe (and the tests) as BinaryData.
+file(GLOB WWD_THEME_FILES "${PROJECT_SOURCE_DIR}/resources/themes/*.json")
+juce_add_binary_data(WorldsWorstDAWResources SOURCES ${WWD_THEME_FILES} ${WWD_FONT_FILES})
+
 add_subdirectory(src)
 enable_testing()
 add_subdirectory(tests)

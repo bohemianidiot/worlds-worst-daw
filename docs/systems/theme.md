@@ -56,7 +56,7 @@ All lengths are in **logical px**. JUCE multiplies them by Windows scaling × UI
 | `edge` | `n9` #2C2E33 | outline of windows, panels, popups |
 | `text.primary` | #E4E6EA | main text |
 | `text.muted` | #A3A7AF | captions, menu bar items, status readout |
-| `text.faint` | #6E727A | units, chevrons, hints (never alone) |
+| `text.faint` | #71757D | units, chevrons, hints (never alone) |
 | `text.disabled` | #4E5259 | disabled controls, placeholder copy |
 | `accent` | `teal` #3FC1C9 | on / selected / focus, slider fill end |
 | `accent.deep` | `tealDeep` #2A8C92 | slider fill start, switch track start |
@@ -70,7 +70,7 @@ All lengths are in **logical px**. JUCE multiplies them by Windows scaling × UI
 | `meter.clip` | `red` | meter clip (later) |
 | `switch.knob` | #E4E6EA | the knob of a toggle switch |
 
-Meter and record tokens ship now so the meaning is fixed before 4.1 uses them. Nothing draws them in 1.3.
+Meter and record tokens ship now so the meaning is fixed before 4.1 uses them. In 1.3 only `meter.ok` is drawn, by the device selector's input meter.
 
 ### Surfaces (`surfaces`)
 
@@ -78,7 +78,7 @@ A surface is how a rectangle is filled. There are three kinds, and every widget 
 
 | Surface | Fill | Top inner line | Bottom inner line | Used by |
 | --- | --- | --- | --- | --- |
-| `flat` | one colour (the token named in `fill`) | none | none | strips, window |
+| `flat` | one role colour (`surface.window`, `surface.strip`, `surface.panel`) | none | none | window, status strip, menu bar, Settings panels |
 | `raised` | vertical gradient `top` → `bottom` | white at `highlight` alpha | black at `shade` alpha | buttons, combo boxes, switch knob |
 | `inset` | vertical gradient `top` → `bottom` | black at `shade` alpha | white at `highlight` alpha | readouts, text editors, slider and switch tracks |
 
@@ -102,7 +102,7 @@ Every surface also has a 1 px `edge` outline at `radius.m`, except strips, which
 | `type.fonts.readout` | `JetBrains Mono` | position, BPM, latency numbers, device readout values |
 | `type.sizes.small` | 11 | status strip, units |
 | `type.sizes.body` | 12 | controls, labels, menus |
-| `type.sizes.label` | 13 | section captions in Settings |
+| `type.sizes.label` | 13 | row captions in Settings (Stop, Input latency, …) |
 | `type.sizes.title` | 16 | Settings section headings |
 
 - **Sizes** are point heights in logical px, set with `Font::withPointHeight` so they match design-tool sizes.
@@ -117,20 +117,25 @@ Every surface also has a 1 px `edge` outline at `radius.m`, except strips, which
 | `radius.s` / `m` / `l` | 3 / 5 / 8 | — |
 | `radius.pill` | — (computed: half the height) | — |
 | `line` | 1 | edge and divider thickness |
-| `size.row` | 24 | `rowHeight` |
+| `size.row` | 24 | `rowHeight`; also the menu bar and popup-menu item height |
 | `size.strip` | 32 | `stripHeight` |
 | `size.caption` | 120 | `labelWidth` |
 | `size.button` | 60 | `buttonWidth` |
 | `size.field` | 120 | `fieldWidth` |
 | `size.fieldWide` | 240 | `wideFieldWidth` |
-| `size.slider.track` | 6 | linear slider and switch track height |
-| `size.switch.width` | 30 | toggle switch width (its height is `size.row` − 8) |
+| `size.slider.track` | 6 | linear slider track height |
+| `size.slider.thumb` | 10 | diameter of the slider thumb shown while hovered or dragged |
+| `size.switch.width` | 30 | toggle switch width (its height is `size.row` − 2 × `space.xs`) |
+| `size.scrollbar` | 10 | scrollbar thickness |
 | `size.settings.width` / `height` | 520 / 640 | `settingsWidth` / `settingsHeight` (the window's opening size) |
+| `size.window.width` / `height` | 1280 / 800 | the main window's opening size |
+| `size.window.minWidth` / `minHeight` | 800 / 500 | the main window's smallest size |
 
 `Layout.h` is deleted in 1.3. Sizes live in the theme so a theme can also change density.
 
 ### Window chrome
 `window.titleBar`: `"dark"` or `"light"` (Graphite: `"dark"`). Windows keep their native title bars, so Snap layouts and Windows' own crisp rendering still work. On Windows 11 and 10 (20H1+), the app asks Windows for a dark title bar with `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)` on every top-level window when the window is created and on every theme change. Older builds ignore it.
+- Every top-level window derives from **`ThemedWindow`** (a `DocumentWindow` with a native title bar). It sets the title bar whenever Windows (re)creates the native window (`parentHierarchyChanged`) and on every theme change (`lookAndFeelChanged`), along with its `surface.window` background.
 
 ## Theme files
 
@@ -160,14 +165,16 @@ UTF-8 JSON. Shipped Graphite, in full shape (abbreviated here):
 - **Numbers and ranges:** alphas 0–1, `space` and `radius` 0–64, type sizes 8–48, `line` 1–4, `size` 0–4000. Out of range is invalid.
 - **Optional `extends`:** a user theme may name another theme (shipped or user, by `name`). Any key it leaves out comes from that theme, so a user theme can be as small as `{ "name": "Red accent", "extends": "Graphite", "roles": { "accent": "#E5534B" } }`. With no `extends`, a user theme extends Graphite. Chains may be any length. A cycle, or a missing parent, is an error, and the theme extends Graphite instead.
 - **Unknown keys** are reported as problems (they're nearly always typos) and otherwise ignored.
+- **Nesting:** sections are JSON objects, and keys inside `roles` and `size` may contain dots (`"surface.window"`, `"slider.track"`). Problems spell paths with dots throughout (`roles.surface.window`).
+- **Palette names follow the palette:** a colour spelled as a palette name keeps pointing at that name, so a theme that only changes `palette.teal` recolours every token that names `teal`.
 
 ### Where they live
 - **Shipped themes** live in `resources/themes/*.json` and are embedded in the exe with `juce_add_binary_data`. They're read-only, and a shipped theme must define every key (a test checks this).
 - **User themes** are `%APPDATA%\WorldsWorstDAW\themes\*.json`. The folder is created the first time it's needed. A user theme's display name is its `name`. If two files share a name, the later one alphabetically by filename gets " (2)" appended in the picker.
 
 ### Loading and problems
-- **One function** resolves a theme: `resolveTheme (json, parentLookup) -> { Theme, problems }`. It starts from the parent's resolved values and applies each key that validates. Each invalid key is a problem, and its value stays the parent's.
-- **Problem strings** are short: `<path> "<value>" isn't a colour` / `… is out of range (0–64)` / `… isn't a known key` / `… isn't an installed font`.
+- **One function** resolves a theme: `resolveTheme (json, parent) -> { Theme, problems }`. It starts from the parent's resolved values and applies each key that validates. Each invalid key is a problem, and its value stays the parent's. Following `extends` (finding the parent, catching cycles) is `ThemeManager`'s job; a shipped theme resolves on top of an empty `Theme`.
+- **Problem strings** are short: `<path> "<value>" isn't a colour` / `… is out of range (0–64)` / `… isn't a known key` / `… isn't an installed font` / `… isn't a number` / `… isn't "dark" or "light"`.
 - **Unreadable JSON:** at startup, use Graphite and report the problem. On a live reload, keep the current theme and report it. Notepad and other editors can leave a half-written file for a moment, so the look never flashes.
 - **A missing selected theme** (file deleted): use Graphite and report it. The preference is kept, so restoring the file restores the theme.
 - **The notice** is shown through `StatusBar::showNotice` after every load or reload that has problems: the first problem, then `(+N more)`. A reload with no problems shows nothing.
@@ -186,7 +193,7 @@ UTF-8 JSON. Shipped Graphite, in full shape (abbreviated here):
 
 ### Pieces
 - **`Theme`** is a plain value type with one named member per token, for example `theme.roles.accent` (`juce::Colour`), `theme.size.row` (`int`) and `theme.surfaces.raised`. Fonts are resolved `juce::Typeface::Ptr`s.
-  - A single table lists every token as (JSON path, member pointer, kind). That table drives parsing, validation, unknown-key detection, Duplicate's writer and the "shipped theme is complete" test. Adding a token means one table row and one member.
+  - A single table lists every token as (JSON path, valid range, accessor to its member). That table drives parsing, validation, unknown-key detection, Duplicate's writer and the "shipped theme is complete" test. Adding a token means one table row and one member.
 - **`ThemeManager`** is owned by `Application` and created before any window.
   - It holds the current `Theme` and owns the shared `ThemeLookAndFeel`.
   - It reads and writes the theme, UI-scale and font preferences.
@@ -197,19 +204,20 @@ UTF-8 JSON. Shipped Graphite, in full shape (abbreviated here):
     - `drawButtonBackground` (raised, raisedHover or pressed);
     - `drawToggleButton` (a switch: `inset` pill track, filled `accent.deep` → `accent` when on, and a raised `switch.knob` pill, with the label to the right);
     - `drawComboBox` (raised, with a `text.faint` chevron);
-    - `drawLinearSlider` (horizontal: an inset track `size.slider.track` high with an `accent.deep` → `accent` fill to the value and no thumb, plus a 10 px raised round thumb while hovered or dragged; `LinearBarVertical`, the BPM: an inset field with the value in the readout font);
-    - `fillTextEditorBackground` / `drawTextEditorOutline` (inset, with a `focus` ring when focused);
+    - `drawLinearSlider` (horizontal: an inset track `size.slider.track` high with an `accent.deep` → `accent` fill to the value and no thumb, plus a raised round thumb `size.slider.thumb` across while hovered or dragged; `LinearBarVertical`, the BPM: an inset field with the value in the readout font);
+    - `fillTextEditorBackground` / `drawTextEditorOutline` (inset, with its outline in `focus` when focused);
     - `drawPopupMenuBackground` / `drawPopupMenuItem`;
     - `drawMenuBarBackground` / `drawMenuBarItem`;
     - `drawScrollbar`;
     - `drawTooltip`;
-    - `drawTickBox` (used by the device selector's channel lists: an inset square with an `accent` tick).
-  - **Fonts:** it overrides `getLabelFont`, `getTextButtonFont`, `getComboBoxFont`, `getPopupMenuFont`, `getMenuBarFont`, and the slider text box's font (via `createSliderTextBox`), all returning the ui font at `type.sizes.body`. Readout labels opt in (below).
-  - **Focus:** every focusable control draws a 1 px `focus` ring outside its edge when it has keyboard focus, and only then.
+    - `drawTickBox` (used by the device selector's channel lists: an inset square with an `accent` tick);
+    - `drawLevelMeter` (the device selector's input meter: an inset bar filled with `meter.ok`).
+  - **Fonts:** every piece of text has a **text style**: `body` (the default), `small`, `label`, `title` (strong), `strong` (the Play label) or `readout` (the fixed-width font). `Theme::font (TextStyle)` maps a style to a font, and a component opts in with `ThemeLookAndFeel::setTextStyle (component, style)`. `getLabelFont`, `getTextButtonFont`, `getComboBoxFont` and the slider text box (`createSliderTextBox`, which inherits the slider's style) all read it, so fonts follow a theme change with no per-component code. Menus use `body`. `getTypefaceForFont` maps JUCE's default sans-serif to the ui font, so stock widgets that pick their own font size (the device selector's channel lists) still use the theme's typeface.
+  - **Focus:** a focused control draws its 1 px outline in `focus` instead of `edge` while it has keyboard focus, and only then. (It's drawn on the edge, not outside it: JUCE's outside-the-edge outline is a separate window per control, which isn't worth the cost.)
   - **Accessor:** `static const Theme& ThemeLookAndFeel::theme (const juce::Component&)` returns the theme of the component's LookAndFeel. Custom layout code reads sizes and fonts from it.
 - **Components** set up their bounds in `resized()` from `theme(*this).size.*` and `space.*`.
-  - They re-read fonts and per-instance colours in an overridden `lookAndFeelChanged()`, which then calls `resized()` and `repaint()`.
-  - Per-instance roles go through colour IDs: the Play button's off-state text colour is `state.play`; the position, BPM and latency value labels use the readout font.
+  - They re-read per-instance colours in an overridden `lookAndFeelChanged()`, which then calls `resized()` and `repaint()`.
+  - Per-instance roles go through colour IDs: the Play button's off-state text colour is `state.play`, captions are `text.muted`, and the status strip's notice is `state.warning`. The position, BPM and latency values use the `readout` text style.
   - Any `paint()` that draws directly uses token values only.
 
 ### Applying a change
@@ -252,6 +260,7 @@ src/ui/theme/Theme.{h,cpp}                 Theme value type, token table, resolv
 src/ui/theme/ThemeManager.{h,cpp}          current theme, prefs, user files, watching, notices
 src/ui/theme/ThemeLookAndFeel.{h,cpp}      colour IDs, draw overrides, fonts, theme() accessor
 src/ui/theme/Fonts.{h,cpp}                 registers bundled typefaces, resolves names
+src/ui/theme/ThemedWindow.{h,cpp}          top-level window base: background and dark title bar
 src/ui/SettingsWindow.{h,cpp}              1.4: renamed from AudioSettingsWindow; Audio, Preferences, Appearance
 src/ui/AppearanceSection.{h,cpp}           1.4: theme picker, UI scale, font, duplicate, open folder
 src/ui/Layout.h                            deleted in 1.3

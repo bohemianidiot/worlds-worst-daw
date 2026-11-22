@@ -7,7 +7,12 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Transport.cpp
     ui/AudioSettingsWindow.cpp
     ui/StatusBar.cpp
-    ui/TransportBar.cpp)
+    ui/TransportBar.cpp
+    ui/theme/Fonts.cpp
+    ui/theme/Theme.cpp
+    ui/theme/ThemedWindow.cpp
+    ui/theme/ThemeLookAndFeel.cpp
+    ui/theme/ThemeManager.cpp)
 
 # ASIO: Steinberg's SDK headers, used under their GPLv3 option (see docs/decisions.md).
 target_include_directories(WorldsWorstDAW PRIVATE
@@ -22,6 +27,8 @@ target_compile_definitions(WorldsWorstDAW PRIVATE
 target_link_libraries(WorldsWorstDAW
     PRIVATE
         tracktion::tracktion_engine
+        WorldsWorstDAWResources
+        dwmapi   # dark title bar
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags

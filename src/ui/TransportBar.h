@@ -4,14 +4,15 @@
 
 namespace wwd
 {
-/** The top strip: Play/Stop, position, BPM, time signature, metronome toggle and click volume.
-    Plain JUCE widgets until theme tokens (1.3). */
+/** The top strip: Play/Stop, position, BPM, time signature, metronome toggle and click volume. */
 class TransportBar final : public juce::Component
 {
 public:
     TransportBar (te::Edit&, Transport&);
 
+    void paint (juce::Graphics&) override;
     void resized() override;
+    void lookAndFeelChanged() override;
 
 private:
     te::Edit& edit;

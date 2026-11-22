@@ -1,5 +1,5 @@
 #include "TransportBar.h"
-#include "Layout.h"
+#include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
 {
@@ -29,14 +29,17 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
         button->setWantsKeyboardFocus (false);
 
     playButton.onClick = [this] { transport.togglePlay(); };
+    ThemeLookAndFeel::setTextStyle (playButton, TextStyle::strong);
 
     position.setJustificationType (juce::Justification::centred);
+    ThemeLookAndFeel::setTextStyle (position, TextStyle::readout);
 
     // Type a value, or drag up and down on it.
     bpm.setSliderStyle (juce::Slider::LinearBarVertical);
     bpm.setRange (20.0, 999.0, 0.01);
     bpm.setNumDecimalPlacesToDisplay (2);
     bpm.setTextValueSuffix (" BPM");
+    ThemeLookAndFeel::setTextStyle (bpm, TextStyle::readout);
     bpm.setValue (edit.tempoSequence.getTempo (0)->getBpm(), juce::dontSendNotification);
     bpm.onValueChange = [this] { edit.tempoSequence.getTempo (0)->setBpm (bpm.getValue()); };
 
@@ -57,7 +60,6 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
 
     // The engine allows 20-100%; the toggle is what silences the click.
     clickVolume.setSliderStyle (juce::Slider::LinearHorizontal);
-    clickVolume.setTextBoxStyle (juce::Slider::TextBoxRight, false, layout::buttonWidth, layout::rowHeight);
     clickVolume.setRange (20.0, 100.0, 1.0);
     clickVolume.setTextValueSuffix ("%");
     clickVolume.setValue (edit.getClickTrackVolume() * 100.0, juce::dontSendNotification);
@@ -67,26 +69,48 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
                                                              &denominator, &metronome, &clickVolume })
         addAndMakeVisible (c);
 
+    lookAndFeelChanged();
     refresh();
+}
+
+void TransportBar::paint (juce::Graphics& g)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto bounds = getLocalBounds().toFloat();
+    ThemeLookAndFeel::drawSurface (g, *this, t, bounds, t.surfaces.strip, ThemeLookAndFeel::Edge::raised, 0.0f,
+                                   juce::Colours::transparentBlack);
+    ThemeLookAndFeel::drawDivider (g, *this, t, bounds, false);
+    ThemeLookAndFeel::drawSurface (g, *this, t, position.getBounds().toFloat(), t.surfaces.inset,
+                                   ThemeLookAndFeel::Edge::inset, (float) t.radius.m, t.roles.edge);
 }
 
 void TransportBar::resized()
 {
-    auto area = getLocalBounds().reduced (layout::gap / 2);
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto area = getLocalBounds().reduced (t.space.m, (getHeight() - t.size.row) / 2);
     const auto take = [&] (int width)
     {
         auto r = area.removeFromLeft (width);
-        area.removeFromLeft (layout::gap);
+        area.removeFromLeft (t.space.m);
         return r;
     };
 
-    playButton.setBounds (take (layout::buttonWidth));
-    position.setBounds (take (layout::wideFieldWidth));
-    bpm.setBounds (take (layout::fieldWidth));
-    numerator.setBounds (take (layout::buttonWidth));
-    denominator.setBounds (take (layout::buttonWidth));
-    metronome.setBounds (take (layout::fieldWidth));
-    clickVolume.setBounds (take (layout::wideFieldWidth));
+    playButton.setBounds (take (t.size.button));
+    position.setBounds (take (t.size.fieldWide));
+    bpm.setBounds (take (t.size.field));
+    numerator.setBounds (take (t.size.button));
+    denominator.setBounds (take (t.size.button));
+    metronome.setBounds (take (t.size.field));
+    clickVolume.setBounds (take (t.size.fieldWide));
+}
+
+void TransportBar::lookAndFeelChanged()
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    playButton.setColour (juce::TextButton::textColourOffId, t.roles.statePlay);
+    clickVolume.setTextBoxStyle (juce::Slider::TextBoxRight, false, t.size.button, t.size.row);
+    resized();
+    repaint();
 }
 
 void TransportBar::refresh()

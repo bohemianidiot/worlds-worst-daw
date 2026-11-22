@@ -1,8 +1,8 @@
 #include "engine/AudioEngine.h"
 #include "ui/AudioSettingsWindow.h"
-#include "ui/Layout.h"
 #include "ui/StatusBar.h"
 #include "ui/TransportBar.h"
+#include "ui/theme/ThemeManager.h"
 
 namespace
 {
@@ -44,11 +44,14 @@ public:
 
     void resized() override
     {
+        const auto& t = wwd::ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds();
-        menuBar.setBounds (area.removeFromTop (juce::LookAndFeel::getDefaultLookAndFeel().getDefaultMenuBarHeight()));
-        transportBar.setBounds (area.removeFromTop (wwd::layout::stripHeight));
-        statusBar.setBounds (area.removeFromBottom (wwd::layout::stripHeight));
+        menuBar.setBounds (area.removeFromTop (getLookAndFeel().getDefaultMenuBarHeight()));
+        transportBar.setBounds (area.removeFromTop (t.size.strip));
+        statusBar.setBounds (area.removeFromBottom (t.size.strip));
     }
+
+    void lookAndFeelChanged() override { resized(); }
 
     // MenuBarModel
     juce::StringArray getMenuBarNames() override { return { "Options" }; }
@@ -112,15 +115,11 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
 };
 
-class MainWindow final : public juce::DocumentWindow
+class MainWindow final : public wwd::ThemedWindow
 {
 public:
-    explicit MainWindow (wwd::AudioEngine& audioEngine)
-        : DocumentWindow (appName,
-                          juce::LookAndFeel::getDefaultLookAndFeel().findColour (backgroundColourId),
-                          allButtons)
+    explicit MainWindow (wwd::AudioEngine& audioEngine) : ThemedWindow (appName, allButtons)
     {
-        setUsingNativeTitleBar (true);
         auto* content = new MainComponent (audioEngine);
         setContentOwned (content, false);
 
@@ -128,13 +127,14 @@ public:
         // window itself when nothing does, so shortcuts work either way.
         addKeyListener (content->getKeyMappings());
         setResizable (true, false);
-        centreWithSize (1280, 800);
+        const auto& t = wwd::ThemeLookAndFeel::theme (*this);
+        centreWithSize (t.size.windowWidth, t.size.windowHeight);
         setVisible (true);
 
         // Sizes mean the area inside the window. JUCE applies limits to the whole native window,
         // so add the title bar and borders, which are only known once the window exists.
         const auto frame = getPeer()->getFrameSize();
-        setResizeLimits (800 + frame.getLeftAndRight(), 500 + frame.getTopAndBottom(),
+        setResizeLimits (t.size.windowMinWidth + frame.getLeftAndRight(), t.size.windowMinHeight + frame.getTopAndBottom(),
                          std::numeric_limits<int>::max(), std::numeric_limits<int>::max());
     }
 
@@ -153,9 +153,10 @@ public:
     const juce::String getApplicationName() override { return appName; }
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
 
-    // The engine is created before the window and destroyed after it.
+    // The theme and the engine are created before the window and destroyed after it.
     void initialise (const juce::String&) override
     {
+        themeManager = std::make_unique<wwd::ThemeManager>();
         audioEngine = std::make_unique<wwd::AudioEngine> (std::make_unique<wwd::AppPropertyStorage>());
         window = std::make_unique<MainWindow> (*audioEngine);
     }
@@ -164,9 +165,11 @@ public:
     {
         window.reset();
         audioEngine.reset();
+        themeManager.reset();
     }
 
 private:
+    std::unique_ptr<wwd::ThemeManager> themeManager;
     std::unique_ptr<wwd::AudioEngine> audioEngine;
     std::unique_ptr<MainWindow> window;
 };

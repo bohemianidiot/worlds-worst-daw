@@ -76,3 +76,12 @@ A 75–200% UI-scale preference multiplies with Windows' per-monitor scaling (`D
 
 ## 2026-11-22 — Values are settings by default
 When a feature brings up a value someone might want different (a colour, size, time, amount or default), it lives in data (a theme token, preference or preset), never as a constant in code. That makes it customizable almost for free. A *behaviour switch* (two ways the code can work) is different: it doubles what must be tested, so it's added only when someone actually wants both behaviours, and it still needs a justification under the bloat rules.
+
+## 2026-11-22 — Pinned: bundled fonts
+All SIL OFL 1.1, each family's licence beside its files in `resources/fonts/<Family>/OFL.txt`, stored through Git LFS.
+- **Inter 4.1:** `github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip` (SHA-256 `9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e`), files `extras/ttf/Inter-Regular.ttf` (`40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82`) and `Inter-Medium.ttf` (`97ad806f526e41546d46365bb3a393145f75b7b1568913db74549ad8b8dba872`).
+- **JetBrains Mono 2.304:** `github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip` (SHA-256 `6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf`), files `fonts/ttf/JetBrainsMono-Regular.ttf` (`a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f`) and `JetBrainsMono-Medium.ttf` (`31c92d01a8a08528b718a43addf0ad3df0af2ca4b7b3290a452f70f358e14d3d`).
+- **Atkinson Hyperlegible 1.006:** the Braille Institute's release has no versioned download, so the files come from Google Fonts' official repo `googlefonts/atkinson-hyperlegible` at commit `1cb311624b2ddf88e9e37873999d165a8cd28b46`: `fonts/ttf/AtkinsonHyperlegible-Regular.ttf` (`7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669`) and `AtkinsonHyperlegible-Bold.ttf` (`5a3b0c8cc8ca545155150b4512a1fa248298df121c50d6557e651e61fbdab92f`).
+
+## 2026-11-22 — Graphite `text.faint` is #71757D, not #6E727A
+The drafted #6E727A measured 2.89:1 on a raised button's top (#2A2C31), below the spec's own 3:1 rule for faint text. #71757D is the smallest step up that passes (3.02:1) and looks the same. Still DRAFT taste.

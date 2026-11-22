@@ -1,5 +1,5 @@
 #include "StatusBar.h"
-#include "Layout.h"
+#include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
 {
@@ -29,6 +29,7 @@ StatusBar::StatusBar (juce::AudioDeviceManager& dm) : deviceManager (dm)
     {
         addAndMakeVisible (*label);
         label->setInterceptsMouseClicks (false, false);
+        ThemeLookAndFeel::setTextStyle (*label, TextStyle::small);
     }
 
     notice.setJustificationType (juce::Justification::centredRight);
@@ -36,6 +37,7 @@ StatusBar::StatusBar (juce::AudioDeviceManager& dm) : deviceManager (dm)
 
     deviceManager.addChangeListener (this);
     changeListenerCallback (nullptr);
+    lookAndFeelChanged();
 }
 
 StatusBar::~StatusBar()
@@ -49,11 +51,27 @@ void StatusBar::showNotice (const juce::String& message)
     startTimer (10000);   // a notice stays up for 10 s
 }
 
+void StatusBar::paint (juce::Graphics& g)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    g.fillAll (t.roles.surfaceStrip);
+    ThemeLookAndFeel::drawDivider (g, *this, t, getLocalBounds().toFloat(), true);
+}
+
 void StatusBar::resized()
 {
-    auto area = getLocalBounds().reduced (layout::gap, 0);
+    auto area = getLocalBounds().reduced (ThemeLookAndFeel::theme (*this).space.m, 0);
     readout.setBounds (area.removeFromLeft (area.getWidth() / 2));
     notice.setBounds (area);
+}
+
+void StatusBar::lookAndFeelChanged()
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    readout.setColour (juce::Label::textColourId, t.roles.textMuted);
+    notice.setColour (juce::Label::textColourId, t.roles.stateWarning);
+    resized();
+    repaint();
 }
 
 void StatusBar::mouseUp (const juce::MouseEvent&)
