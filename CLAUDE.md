@@ -18,12 +18,19 @@ Windows desktop DAW, GPLv3. Vision: `docs/pitch.md`. Build order: `docs/roadmap.
 
 ## Workflow
 1. **New system:** start in plan mode. Read the pitch, then interview the user with questions instead of guessing. Write `docs/systems/<name>.md`. The user marks it up until a stranger could build from it.
-2. **Implement in a fresh session** against the spec. Don't rely on the planning chat.
-3. **One roadmap step per task.** Build, playtest, commit after each step that works.
-4. **Review:** run the `reviewer` subagent on the diff + spec before the user accepts a step.
-5. **Every few steps:** a simplify-only session (deletions, merges and clarifications only, checked against specs). Log total line count in `docs/line-count.md`.
-6. **Prototypes** live in `prototypes/` and never get imported by `src/`. A proven prototype updates its spec, then gets rebuilt cleanly in `src/`.
-7. **Specs that drift:** if the code is right and the doc is stale, fix the doc in the same commit.
+2. **One session per system:** plan in one session, build in a fresh one. The build session implements all of that system's roadmap steps from the spec alone (not the planning chat) and handles their playtest feedback and fixes. Start another fresh session for the next system, or when a chat gets long enough to be summarized.
+3. **Handoff prompt:** when a session ends with work for a new session (a spec is approved, or a system is finished), Claude gives the user a ready-to-paste prompt in a code block. Use this template, filled in:
+   ```
+   Build <system> from docs/systems/<name>.md, roadmap steps <x.y–x.z>.
+   Read CLAUDE.md, docs/pitch.md and the spec first. Spec status: <approved / notes>.
+   Do one step at a time: build, run the reviewer, walk me through the playtest, commit and push when I accept it.
+   Context the spec doesn't hold: <anything from the planning chat that matters, or "none">.
+   ```
+4. **One roadmap step per commit.** Build, playtest, commit after each step that works.
+5. **Review:** run the `reviewer` subagent on the diff + spec before the user accepts a step.
+6. **Every few steps:** a simplify-only session (deletions, merges and clarifications only, checked against specs). Log total line count in `docs/line-count.md`.
+7. **Prototypes** live in `prototypes/` and never get imported by `src/`. A proven prototype updates its spec, then gets rebuilt cleanly in `src/`.
+8. **Specs that drift:** if the code is right and the doc is stale, fix the doc in the same commit.
 
 ## Feedback handling
 The user describes the experience ("the click feels late"). Before coding, categorize it and say which category:
