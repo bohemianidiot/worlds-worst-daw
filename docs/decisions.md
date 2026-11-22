@@ -34,3 +34,15 @@ Claude may draft names, palettes, presets and defaults, but presents them as DRA
 
 ## 2026-11-21 — Roadmap replaces the primer's six phases
 The primer's phases were each too large for one playtest. They're split into small steps grouped into milestones in `roadmap.md`.
+
+## 2026-11-21 — JUCE pinned to Tracktion Engine's own JUCE reference
+Tracktion Engine is tested against one specific JUCE commit. Pinning `external/JUCE` to that same commit means the two can never drift apart, and the repo keeps a single JUCE copy (Tracktion's nested copy isn't initialized). Upgrades move both together in one commit. See `docs/systems/build.md`.
+
+## 2026-11-21 — Dependencies arrive with the step that uses them
+Signalsmith Stretch and the CLAP SDK get added when the first step needs them, not up front, so the repo never carries unused code.
+
+## 2026-11-21 — Tests use JUCE's built-in UnitTest framework
+It's already part of JUCE, so testing needs no extra dependency. Run through CTest via `build.ps1 -Test`.
+
+## 2026-11-21 — Visual Studio 2022 Community for debugging
+Build Tools compiles but has no debugger UI. Community is free for individuals and open-source projects, and opens CMake folders directly.
