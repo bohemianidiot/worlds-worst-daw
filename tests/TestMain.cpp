@@ -1,4 +1,4 @@
-#include <juce_core/juce_core.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 #include <iostream>
 
 namespace
@@ -10,12 +10,13 @@ class ConsoleRunner final : public juce::UnitTestRunner
 };
 } // namespace
 
-// Runs every registered juce::UnitTest. Exits non-zero if any check fails.
+// Runs our juce::UnitTests (category "WorldsWorstDAW"). Exits non-zero if any check fails.
 int main()
 {
+    const juce::ScopedJuceInitialiser_GUI juceInit;  // message thread for timers and the Tracktion Engine
     ConsoleRunner runner;
     runner.setAssertOnFailure (false);
-    runner.runAllTests();
+    runner.runTestsInCategory ("WorldsWorstDAW");   // linking Tracktion also registers its own tests; skip those
 
     int passes = 0, failures = 0;
     for (int i = 0; i < runner.getNumResults(); ++i)

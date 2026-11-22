@@ -6,7 +6,7 @@ namespace
 class SanityTest final : public juce::UnitTest
 {
 public:
-    SanityTest() : UnitTest ("Sanity", "Build") {}
+    SanityTest() : UnitTest ("Sanity", "WorldsWorstDAW") {}
 
     void runTest() override
     {

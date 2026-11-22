@@ -1,6 +1,6 @@
 # Audio engine (roadmap 1.1–1.2)
 
-Status: **Draft**, 2026-11-21. Stephen marks it up until approved.
+Status: **Approved**, 2026-11-21.
 
 This step gets sound out of the audio interface: picking the device (1.1), then play/stop, tempo and a metronome you can hear (1.2). There's no timeline, tracks or recording yet. Those come in 1.4 and 2.1.
 
@@ -11,7 +11,7 @@ This step gets sound out of the audio interface: picking the device (1.1), then 
 - **Status readout** in a thin strip along the bottom of the main window, always visible. Example: `Focusrite USB ASIO · 48 kHz · 128 samples · out 4.1 ms`. Clicking it opens Audio Settings.
 - **Audio Settings window**: opened from *Options → Audio Settings…*, with **Ctrl+,** (DRAFT shortcut), or by clicking the readout. It's a separate window you close when you're done. It shows:
   - Driver type (ASIO / Windows Audio), device, sample rate, buffer size, active inputs and outputs.
-  - For ASIO, a **Driver control panel** button that opens the driver's own panel (on the Scarlett, the buffer size is set there).
+  - For ASIO, the stock **Control Panel** button that opens the driver's own panel (on the Scarlett, the buffer size is set there).
   - Latency, in both ms and samples: input, output and round trip.
   - A **Preferences** section (see 1.2).
 - **Changes apply immediately** and survive a restart. Nothing needs saving.
@@ -42,7 +42,7 @@ This step gets sound out of the audio interface: picking the device (1.1), then 
 
 ### ASIO SDK
 - Steinberg's official ASIO SDK 2.3.4 download, used under its **GPLv3 option** (dual-licensed since October 2025).
-- Only the files JUCE needs (`common/` and `host/` headers and sources) are committed under `external/asiosdk/`, with the SDK's license file. It's vendored rather than a submodule because Steinberg publishes a zip, not an official git repository.
+- Only the files JUCE needs (the headers `iasiodrv.h`, `asio.h` and `asiosys.h`) are committed under `external/asiosdk/common/`, with the SDK's `LICENSE.txt`. It's vendored rather than a submodule because Steinberg publishes a zip, not an official git repository.
 - The version and the zip's SHA-256 are recorded in `decisions.md`.
 - The app target sets `JUCE_ASIO=1` and adds `external/asiosdk/common` to the include path.
 - No ASIO logo anywhere. The word appears only as the driver type name, which is what JUCE reports.
@@ -59,10 +59,13 @@ This step gets sound out of the audio interface: picking the device (1.1), then 
 - Match: type `ASIO` with a name containing `Focusrite` or `Steinberg`, then any `ASIO`, then the `Windows Audio` default output.
 
 ### Device loss
-- Listen for the `AudioDeviceManager` change broadcast on the message thread. When the current device closes unexpectedly, stop the transport and remember the lost device's type and name.
-- Apply the fallback order and show the notice.
-- On later change broadcasts (JUCE rescans when devices are plugged in), if the remembered device is back, reopen it and clear the memory.
-- A device the user deliberately switches away from in Audio Settings is not "lost".
+- The device the user chose (or the first-launch pick) is the **wanted** device. It's saved under its own key in our `PropertyStorage`, because Tracktion's saved setup follows whatever device is open. That way quitting while on a fallback doesn't forget the interface.
+- **At startup**, if the wanted device isn't what came up running, open it. If it won't run, it's lost.
+- **Mid-session**, listen for the `AudioDeviceManager` change broadcast on the message thread. A pure function (`classifyDeviceChange`, unit-tested) decides what each broadcast means. Its inputs are the wanted device, an explicit *lost* flag, the fallback, the device the manager is set to, whether that device is running, and whether its driver still lists the wanted device.
+- **Lost** means the wanted device is selected but not running (ASIO drivers stay listed when unplugged, so the device simply stops), or its driver no longer lists it and JUCE switched by itself (Windows Audio).
+- **On a loss:** stop the transport, open the first device in the first-launch order that actually runs (skipping the lost one), and show the notice. If nothing runs, close the device and wait.
+- **While lost:** whenever the set of listed devices changes (hardware was plugged or unplugged), retry the wanted device after 1 s. If it doesn't run, reopen the fallback. A driver's own reset requests don't change the list, so they don't trigger retries.
+- A running device the user switches to in Audio Settings becomes the new wanted device, so the old one is not "lost". Picking the current fallback itself is indistinguishable from staying on it, so the interface still takes over when it returns.
 
 ### Latency readout
 - Input and output latency come from `AudioIODevice::getInputLatencyInSamples` / `getOutputLatencyInSamples`. Round trip is in + out, which matches Tracktion's `DeviceManager::getRecordAdjustmentSamples`.

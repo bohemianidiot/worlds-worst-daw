@@ -1,0 +1,255 @@
+#include "AudioEngine.h"
+
+namespace wwd
+{
+//==============================================================================
+AppPropertyStorage::AppPropertyStorage (juce::File f)
+    : PropertyStorage (appName), folder (std::move (f))
+{
+    folder.createDirectory();
+}
+
+StopBehaviour AppPropertyStorage::getStopBehaviour()
+{
+    return getPropertiesFile().getValue ("stopBehaviour") == "stayWhereStopped" ? StopBehaviour::stayWhereStopped
+                                                                                : StopBehaviour::returnToPlayStart;
+}
+
+void AppPropertyStorage::setStopBehaviour (StopBehaviour b)
+{
+    getPropertiesFile().setValue ("stopBehaviour", b == StopBehaviour::stayWhereStopped ? "stayWhereStopped"
+                                                                                        : "returnToPlayStart");
+}
+
+DeviceId AppPropertyStorage::getWantedDevice()
+{
+    auto& props = getPropertiesFile();
+    return { props.getValue ("wantedDeviceType"), props.getValue ("wantedDeviceName") };
+}
+
+void AppPropertyStorage::setWantedDevice (const DeviceId& d)
+{
+    auto& props = getPropertiesFile();
+    props.setValue ("wantedDeviceType", d.type);
+    props.setValue ("wantedDeviceName", d.name);
+}
+
+//==============================================================================
+DeviceId pickDevice (const std::vector<DeviceId>& available)
+{
+    const auto first = [&] (auto&& matches) -> DeviceId
+    {
+        auto it = std::find_if (available.begin(), available.end(), matches);
+        return it != available.end() ? *it : DeviceId {};
+    };
+
+    for (auto d : { first ([] (const DeviceId& d) { return d.type == "ASIO" && (d.name.containsIgnoreCase ("Focusrite")
+                                                                                || d.name.containsIgnoreCase ("Steinberg")); }),
+                    first ([] (const DeviceId& d) { return d.type == "ASIO"; }),
+                    first ([] (const DeviceId& d) { return d.type == "Windows Audio"; }) })
+        if (d.name.isNotEmpty())
+            return d;
+
+    return {};
+}
+
+DeviceChange classifyDeviceChange (const DeviceId& wanted, bool lost, const DeviceId& fallback,
+                                   const DeviceId& requested, bool running, bool wantedListed)
+{
+    if (requested.name.isEmpty())   // the user picked no device
+        return wanted.name.isEmpty() && ! lost ? DeviceChange::none : DeviceChange::chosen;
+
+    if (lost)
+    {
+        if (requested == wanted)
+            return running ? DeviceChange::returned : DeviceChange::none;   // a failed retry isn't news
+
+        // Another running device that isn't our fallback: the user picked it.
+        return running && requested != fallback ? DeviceChange::chosen : DeviceChange::none;
+    }
+
+    if (requested == wanted)
+        return running ? DeviceChange::none : DeviceChange::lost;
+
+    // Something else is selected. If the wanted device is still listed, the user switched; if it
+    // vanished, JUCE switched for us because it was unplugged. (No wanted device yet: take what opened.)
+    return wantedListed || wanted.name.isEmpty() ? DeviceChange::chosen : DeviceChange::lost;
+}
+
+//==============================================================================
+AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s)
+    : storage (*s), engine (std::move (s), nullptr, nullptr), wanted (storage.getWantedDevice())
+{
+    auto& adm = getDeviceManager();
+
+    if (wanted.name.isEmpty())   // first launch
+    {
+        setWanted (openFirstWorking (listDevices()));
+    }
+    else if (! (requestedDevice() == wanted && isRunning()))
+    {
+        // Tracktion reopened its last device, or JUCE fell back to a default; insist on the chosen one.
+        openDevice (wanted);
+
+        if (! isRunning())
+            handleLoss();
+    }
+
+    knownDevices = listDevices();
+    adm.addChangeListener (this);
+
+    for (auto* type : adm.getAvailableDeviceTypes())
+        type->addListener (this);
+
+    // Delivered asynchronously, once the UI has connected onNotice.
+    adm.sendChangeMessage();
+}
+
+AudioEngine::~AudioEngine()
+{
+    auto& adm = getDeviceManager();
+    adm.removeChangeListener (this);
+
+    for (auto* type : adm.getAvailableDeviceTypes())
+        type->removeListener (this);
+}
+
+std::vector<DeviceId> AudioEngine::listDevices()
+{
+    std::vector<DeviceId> devices;
+
+    for (auto* type : getDeviceManager().getAvailableDeviceTypes())
+    {
+        auto names = type->getDeviceNames (false);
+        names.move (juce::jmax (0, type->getDefaultDeviceIndex (false)), 0);
+
+        for (auto& name : names)
+            devices.push_back ({ type->getTypeName(), name });
+    }
+
+    return devices;
+}
+
+bool AudioEngine::isListed (const DeviceId& d)
+{
+    for (auto* type : getDeviceManager().getAvailableDeviceTypes())
+        if (type->getTypeName() == d.type)
+            return type->getDeviceNames (false).contains (d.name);
+
+    return false;
+}
+
+DeviceId AudioEngine::requestedDevice()
+{
+    auto& adm = getDeviceManager();
+    return { adm.getCurrentAudioDeviceType(), adm.getAudioDeviceSetup().outputDeviceName };
+}
+
+bool AudioEngine::isRunning()
+{
+    auto* device = getDeviceManager().getCurrentAudioDevice();
+    return device != nullptr && device->isOpen();
+}
+
+void AudioEngine::openDevice (const DeviceId& d)
+{
+    auto& adm = getDeviceManager();
+    adm.setCurrentAudioDeviceType (d.type, true);
+
+    auto setup = adm.getAudioDeviceSetup();
+    setup.outputDeviceName = d.name;
+
+    // Drivers like ASIO open input and output as one device.
+    if (auto* type = adm.getCurrentDeviceTypeObject(); type != nullptr && ! type->hasSeparateInputsAndOutputs())
+        setup.inputDeviceName = d.name;
+
+    adm.setAudioDeviceSetup (setup, true);
+}
+
+DeviceId AudioEngine::openFirstWorking (std::vector<DeviceId> candidates)
+{
+    for (;;)
+    {
+        auto pick = pickDevice (candidates);
+
+        if (pick.name.isEmpty())
+        {
+            getDeviceManager().closeAudioDevice();
+            return {};
+        }
+
+        openDevice (pick);
+
+        if (isRunning())
+            return pick;
+
+        std::erase (candidates, pick);
+    }
+}
+
+void AudioEngine::setWanted (const DeviceId& d)
+{
+    wanted = d;
+    lost = false;
+    fallback = {};
+    storage.setWantedDevice (d);
+}
+
+void AudioEngine::handleLoss()
+{
+    te::TransportControl::stopAllTransports (engine, false, false);
+
+    auto others = listDevices();
+    std::erase (others, wanted);
+    lost = true;
+    fallback = openFirstWorking (others);
+
+    pendingNotice = wanted.name + " disconnected; "
+                    + (fallback.name.isNotEmpty() ? "using " + fallback.name : juce::String ("no audio device available"));
+}
+
+void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    const auto requested = requestedDevice();
+
+    switch (classifyDeviceChange (wanted, lost, fallback, requested, isRunning(), isListed (wanted)))
+    {
+        case DeviceChange::none:        break;
+        case DeviceChange::chosen:      setWanted (requested); break;
+        case DeviceChange::lost:        handleLoss(); break;
+        case DeviceChange::returned:    setWanted (wanted); pendingNotice = wanted.name + " reconnected"; break;
+    }
+
+    if (pendingNotice.isNotEmpty() && onNotice != nullptr)
+    {
+        onNotice (pendingNotice);
+        pendingNotice.clear();
+    }
+}
+
+void AudioEngine::audioDeviceListChanged()
+{
+    // Retry only when hardware really came or went: a failing driver's own reset requests
+    // also land here, and retrying on those would interrupt the fallback every time.
+    auto devices = listDevices();
+
+    if (lost && devices != knownDevices)
+        startTimer (1000);   // give a freshly plugged-in interface's driver a moment
+
+    knownDevices = std::move (devices);
+}
+
+void AudioEngine::timerCallback()
+{
+    stopTimer();
+    openDevice (wanted);
+
+    if (isRunning())
+        return;
+
+    if (fallback.name.isNotEmpty())
+        openDevice (fallback);
+    else
+        getDeviceManager().closeAudioDevice();
+}
+} // namespace wwd

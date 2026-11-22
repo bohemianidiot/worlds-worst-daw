@@ -1,0 +1,40 @@
+#pragma once
+
+#include <juce_audio_devices/juce_audio_devices.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace wwd
+{
+/** "Focusrite USB ASIO · 48 kHz · 128 samples · out 4.1 ms" for an open device. */
+juce::String describeDevice (juce::AudioIODevice*);
+
+/** Latency in ms to one decimal, e.g. "4.1 ms". */
+juce::String formatMs (int samples, double sampleRate);
+
+/** The bottom strip: the device readout (click to open Audio Settings) and short notices. */
+class StatusBar final : public juce::Component,
+                        private juce::ChangeListener,
+                        private juce::Timer
+{
+public:
+    explicit StatusBar (juce::AudioDeviceManager&);
+    ~StatusBar() override;
+
+    std::function<void()> onClick;
+
+    /** Shows a message beside the readout for a few seconds. */
+    void showNotice (const juce::String&);
+
+    void resized() override;
+    void mouseUp (const juce::MouseEvent&) override;
+
+private:
+    juce::AudioDeviceManager& deviceManager;
+    juce::Label readout, notice;
+
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void timerCallback() override;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StatusBar)
+};
+} // namespace wwd

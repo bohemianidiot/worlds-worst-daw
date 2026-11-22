@@ -58,3 +58,6 @@ JUCE needs Steinberg's ASIO SDK to talk to ASIO drivers. Steinberg added a GPLv3
 
 ## 2026-11-21 — What Stop does is a setting
 Pro Tools returns to where Play began; Ableton stays where it stopped. Both users have different habits, so it's a preference. DRAFT default: return to where Play began.
+
+## 2026-11-21 — Pinned: ASIO SDK 2.3.4
+Downloaded from Steinberg's official link (`steinberg.net/asiosdk` → `download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip`). SHA-256 of the zip: `d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca`. Its `LICENSE.txt` grants the Steinberg ASIO License "or alternatively" GPLv3; we use the GPLv3 option. The zip names GPLv3 by URL and doesn't include the GPL text itself. Only the three headers JUCE includes (`iasiodrv.h`, `asio.h`, `asiosys.h`) and `LICENSE.txt` are vendored, in `external/asiosdk/common/`.
