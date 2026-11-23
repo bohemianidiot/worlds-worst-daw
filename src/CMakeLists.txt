@@ -5,6 +5,7 @@ target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
     engine/AudioEngine.cpp
     engine/Devices.cpp
+    engine/MidiLearn.cpp
     engine/PluginScanner.cpp
     engine/Song.cpp
     engine/Transport.cpp

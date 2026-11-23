@@ -1,4 +1,5 @@
 #include "DevicePanel.h"
+#include "engine/MidiLearn.h"
 
 namespace wwd
 {
@@ -144,7 +145,26 @@ public:
     {
         if (! dial.isMouseButtonDown())
             dial.setValue (param->getCurrentNormalisedValue(), juce::dontSendNotification);
-        value.setText (param->getCurrentValueAsStringWithLabel(), juce::dontSendNotification);
+        value.setText (MidiLearn::isLearning (*param) ? "Move a control" : param->getCurrentValueAsStringWithLabel(),
+                       juce::dontSendNotification);
+        if (const bool nowMapped = MidiLearn::isMapped (*param); nowMapped != mapped)
+        {
+            mapped = nowMapped;
+            repaint();
+        }
+    }
+
+    /** A small accent dot beside the dial marks a parameter mapped to a MIDI controller. */
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (! mapped)
+            return;
+
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto d = (float) t.size.knobArc * 2.0f;   // twice the arc's weight: reads as part of the knob
+        g.setColour (t.roles.accent);
+        g.fillEllipse (juce::Rectangle<float> (d, d).withPosition (dial.getBounds().toFloat().getTopRight()
+                                                                       .translated (-d, 0.0f)));
     }
 
     void resized() override
@@ -168,11 +188,17 @@ public:
 private:
     te::AutomatableParameter::Ptr param;
     Dial dial;
-    bool dragging = false;
+    bool dragging = false, mapped = false;
 
     void showMenu()
     {
         juce::PopupMenu menu;
+        if (MidiLearn::isLearning (*param))
+            menu.addItem ("Cancel MIDI learn", [p = param] { MidiLearn::cancel (p->getEdit().engine); });
+        else
+            menu.addItem ("Learn MIDI", [p = param] { MidiLearn::learn (*p); });
+        if (const auto mapping = MidiLearn::describeMapping (*param); mapping.isNotEmpty())
+            menu.addItem (mapping + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\x94 Forget")), [p = param] { MidiLearn::forget (*p); });
         if (param->getPlugin() != nullptr && isHosted (*param->getPlugin()))
             menu.addItem ("Unpin", [p = param]
             {

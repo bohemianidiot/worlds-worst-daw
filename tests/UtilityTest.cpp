@@ -1,3 +1,4 @@
+#include "engine/MidiLearn.h"
 #include "engine/Song.h"
 #include "engine/UtilityPlugin.h"
 #include "TestEngine.h"
@@ -93,6 +94,44 @@ public:
             expect (buffer.getSample (0, 0) > 0.9f, "first sample still near the old gain");
             expect (buffer.getSample (0, 63) < buffer.getSample (0, 0));
             reset();
+        }
+
+        beginTest ("A MIDI mapping is readable data in the song, survives save and open, and can be forgotten");
+        {
+            const auto file = t.folder.getChildFile ("Mapped").getChildFile ("Mapped.wwdsong");
+            {
+                wwd::Song saved (t.engine, file);
+                auto& edit = saved.getEdit();
+                auto* device = wwd::insertDevice (*te::getAudioTracks (edit)[0],
+                                                  edit.getPluginCache().createNewPlugin (wwd::UtilityPlugin::xmlTypeName, {}));
+                auto& gain = *dynamic_cast<wwd::UtilityPlugin*> (device)->gain;
+
+                // What a learn of CC 74 on channel 1 leaves in the song, written by hand as a user could.
+                auto map = juce::ValueTree ("MAP").setProperty ("id", 0x10000 + 74, nullptr).setProperty ("channel", 1, nullptr)
+                               .setProperty ("param", gain.getFullName(), nullptr)
+                               .setProperty ("pluginID", gain.getOwnerID().toString(), nullptr);
+                edit.state.getOrCreateChildWithName ("CONTROLLERMAPPINGS", nullptr).addChild (map, -1, nullptr);
+                edit.getParameterControlMappings().loadFromEdit();
+                expectEquals (wwd::MidiLearn::describeMapping (gain), juce::String (juce::CharPointer_UTF8 ("CC 74 \xc2\xb7 ch 1")));
+                expect (saved.save());
+            }
+
+            wwd::Song reopened (t.engine, file);
+            auto& edit = reopened.getEdit();
+            auto& gain = *dynamic_cast<wwd::UtilityPlugin*> (wwd::deviceChain (*te::getAudioTracks (edit)[0])[0])->gain;
+            expectEquals (wwd::MidiLearn::describeMapping (gain), juce::String (juce::CharPointer_UTF8 ("CC 74 \xc2\xb7 ch 1")));
+
+            edit.getParameterControlMappings().sendChange (0x10000 + 74, 0.0f, 1);   // the controller moves the mapped gain
+            expectWithinAbsoluteError (gain.getCurrentValue(), -60.0f, 1e-3f);
+
+            wwd::MidiLearn midiLearn (edit);   // the open song's listener, which follows undo and redo
+            wwd::MidiLearn::forget (gain);
+            expect (! wwd::MidiLearn::isMapped (gain));
+            expect (! edit.state.getChildWithName ("CONTROLLERMAPPINGS").isValid());
+            edit.getUndoManager().undo();
+            expect (wwd::MidiLearn::isMapped (gain), "undoing Forget brings the mapping back");
+            edit.getUndoManager().redo();
+            expect (! wwd::MidiLearn::isMapped (gain));
         }
 
         beginTest ("A song keeps the Utility's settings through save and open");

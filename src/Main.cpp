@@ -1,5 +1,6 @@
 #include "engine/AudioEngine.h"
 #include "engine/Devices.h"
+#include "engine/MidiLearn.h"
 #include "engine/PluginScanner.h"
 #include "engine/Song.h"
 #include "engine/Transport.h"
@@ -41,6 +42,7 @@ struct Session
     }
 
     wwd::Song song;
+    wwd::MidiLearn midiLearn { song.getEdit() };
     wwd::Transport transport;
     wwd::TransportBar transportBar;
     wwd::ArrangementView arrangement;
@@ -78,6 +80,7 @@ public:
 
     ~MainComponent() override
     {
+        closeSession();
         pluginScanner.removeChangeListener (this);
         audioEngine.onNotice = nullptr;
         themeManager.onNotice = nullptr;
@@ -228,11 +231,21 @@ private:
     std::unique_ptr<wwd::SettingsWindow> settingsWindow;
     std::unique_ptr<juce::FileChooser> chooser;
 
+    wwd::AppUIBehaviour& uiBehaviour() { return static_cast<wwd::AppUIBehaviour&> (audioEngine.getEngine().getUIBehaviour()); }
+
+    /** Tracktion stops reaching the song (MIDI controllers, learn) before it goes. */
+    void closeSession()
+    {
+        uiBehaviour().setOpenEdit (nullptr);
+        session.reset();
+    }
+
     void open (const juce::File& file)
     {
-        session.reset();   // the old song's views and Edit go first
+        closeSession();   // the old song's views and Edit go first
         audioEngine.configureInputs();
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
+        uiBehaviour().setOpenEdit (&session->song.getEdit());
         addAndMakeVisible (session->transportBar);
         addAndMakeVisible (session->arrangement);
         addAndMakeVisible (session->devicePanel);
@@ -245,7 +258,7 @@ private:
     /** A new song, named after the old one has gone (a never-saved Untitled frees its name when it closes). */
     void openNew()
     {
-        session.reset();
+        closeSession();
         open (wwd::Song::nextUntitled (wwd::Song::defaultFolder()));
     }
 
