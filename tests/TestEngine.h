@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/AudioEngine.h"
+#include "engine/Devices.h"
 
 namespace wwd::test
 {
@@ -21,6 +21,7 @@ struct TestEngine
     AppPropertyStorage* storage = new AppPropertyStorage (folder);   // owned by the engine
     te::Engine engine { std::unique_ptr<te::PropertyStorage> (storage), nullptr, std::make_unique<NoDevices>() };
 
+    TestEngine() { registerStockDevices (engine); }
     ~TestEngine() { folder.deleteRecursively(); }
 };
 

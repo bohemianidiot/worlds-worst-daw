@@ -1,4 +1,5 @@
 #include "Devices.h"
+#include "UtilityPlugin.h"
 
 namespace wwd
 {
@@ -38,20 +39,34 @@ juce::Array<juce::PluginDescription> availableInstruments (te::Engine& engine)
     return instruments;
 }
 
-te::Plugin* insertPlugin (te::AudioTrack& track, const juce::PluginDescription& description)
+te::Plugin* insertDevice (te::AudioTrack& track, te::Plugin::Ptr plugin)
 {
-    auto plugin = track.edit.getPluginCache().createNewPlugin (te::ExternalPlugin::xmlTypeName, description);
     if (plugin == nullptr)
         return nullptr;
 
-    if (description.isInstrument)
-        plugin->state.setProperty (instrumentID, true, nullptr);   // Tracktion doesn't save it, and a missing plugin can't say
-
     // Effects go after the last device, ahead of the mixer's Volume & Pan and Level Meter.
     const auto chain = deviceChain (track);
-    const auto index = description.isInstrument || chain.isEmpty() ? 0 : track.pluginList.indexOf (chain.getLast()) + 1;
+    const auto index = isInstrument (*plugin) || chain.isEmpty() ? 0 : track.pluginList.indexOf (chain.getLast()) + 1;
     track.pluginList.insertPlugin (plugin, index, nullptr);
     return plugin.get();
+}
+
+te::Plugin* insertPlugin (te::AudioTrack& track, const juce::PluginDescription& description)
+{
+    auto plugin = track.edit.getPluginCache().createNewPlugin (te::ExternalPlugin::xmlTypeName, description);
+    if (plugin != nullptr && description.isInstrument)
+        plugin->state.setProperty (instrumentID, true, nullptr);   // Tracktion doesn't save it, and a missing plugin can't say
+    return insertDevice (track, plugin);
+}
+
+std::vector<StockDevice> stockDevices()
+{
+    return { { UtilityPlugin::xmlTypeName, UtilityPlugin::getPluginName() } };
+}
+
+void registerStockDevices (te::Engine& engine)
+{
+    engine.getPluginManager().createBuiltInType<UtilityPlugin>();
 }
 
 bool isInstrument (te::Plugin& plugin)

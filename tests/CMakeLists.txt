@@ -9,10 +9,12 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ThemeTest.cpp
     SongTest.cpp
     DevicesTest.cpp
+    UtilityTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeLookAndFeel.cpp

@@ -8,6 +8,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/PluginScanner.cpp
     engine/Song.cpp
     engine/Transport.cpp
+    engine/UtilityPlugin.cpp
     ui/AppearanceSection.cpp
     ui/ArrangementView.cpp
     ui/DevicePanel.cpp

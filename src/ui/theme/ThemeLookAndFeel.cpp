@@ -366,14 +366,14 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
 void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
                                          float startAngle, float endAngle, juce::Slider& slider)
 {
-    // A raised cap inside an inset arc; the arc fills from the start (or from the centre for bipolar ranges).
+    // A raised cap inside an inset arc; the arc fills from the start, or from the slider's "arcOrigin" (0-1).
     const auto& t = current;
     const auto arcWidth = (float) t.size.knobArc;
     const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat();
     const auto d = std::min (bounds.getWidth(), bounds.getHeight());
     const auto ring = juce::Rectangle<float> (d, d).withCentre (bounds.getCentre()).reduced (arcWidth / 2);
     const auto valueAngle = startAngle + sliderPos * (endAngle - startAngle);
-    const auto fromAngle = slider.getProperties()["bipolar"] ? (startAngle + endAngle) / 2 : startAngle;
+    const auto fromAngle = startAngle + (float) slider.getProperties().getWithDefault ("arcOrigin", 0.0) * (endAngle - startAngle);
 
     const auto arc = [&] (float from, float to)
     {

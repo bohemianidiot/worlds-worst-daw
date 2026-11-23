@@ -11,9 +11,17 @@ juce::Array<te::Plugin*> deviceChain (te::AudioTrack&);
 juce::Array<juce::PluginDescription> availablePlugins (te::Engine&);
 juce::Array<juce::PluginDescription> availableInstruments (te::Engine&);
 
-/** Adds a hosted plugin (undoable; the caller starts the undo step): an instrument at the start of the chain, an
-    effect at the end. */
+/** Adds a device (undoable; the caller starts the undo step): an instrument at the start of the chain, an effect
+    after the last device. */
+te::Plugin* insertDevice (te::AudioTrack&, te::Plugin::Ptr);
+
+/** insertDevice for a hosted plugin. */
 te::Plugin* insertPlugin (te::AudioTrack&, const juce::PluginDescription&);
+
+/** The stock devices, for the + Device menu. registerStockDevices makes them known to an engine. */
+struct StockDevice { const char* type; const char* name; };
+std::vector<StockDevice> stockDevices();
+void registerStockDevices (te::Engine&);
 
 /** A plugin that makes sound from MIDI. Remembered in the song, so a missing instrument still counts. */
 bool isInstrument (te::Plugin&);

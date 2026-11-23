@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "Devices.h"
 
 namespace wwd
 {
@@ -114,6 +115,7 @@ AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s, std::unique_ptr
             handleLoss();
     }
 
+    registerStockDevices (engine);
     knownDevices = listDevices();
     adm.addChangeListener (this);
     engine.getDeviceManager().addChangeListener (this);   // the input list, rebuilt when the device changes

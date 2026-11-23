@@ -14,7 +14,7 @@ A track holds a chain of devices: hosted plugins (Vital first) and stock devices
 - **Plugin scanner** (3.2): it runs in the background at each launch and scans only new or changed files in `C:\Program Files\Common Files\VST3`. The status strip shows `Scanning plugins: Vital (3/40)`, then `Plugins: 37 found` (plus `, 1 failed (Settings > Plugins)` if any). **Settings → Plugins** lists the found plugins (name, maker, format), has **Rescan** (re-reads every file; it reads **Cancel** while a scan runs, and Cancel lists the plugin being scanned as failed), and lists **failed** plugins with **Retry**.
 - **A crashing or broken plugin** never takes the app down during a scan. The scan runs in a child process (Tracktion's out-of-process scanner). A file that fails is blocklisted, so it's skipped next time until you press Retry.
 - **A missing plugin** in a song (the other person doesn't own it) shows a card reading `Missing: <name>` (warning colour, no knobs, Edit and + disabled). Its saved state stays in the song untouched (Tracktion keeps it), and a missing instrument still makes its track a MIDI track.
-- **Utility** (3.4), the first stock device: Gain (−60…+24 dB, default 0), Pan (−100…+100, constant-power −3 dB law, DRAFT), Width (0–200%, 0 = mono), Invert L, Invert R. All are smoothed, so moving them doesn't click.
+- **Utility** (3.4), the first stock device: Gain (−60…+24 dB, default 0; −60 is silence), Pan (−100…+100, constant-power: unity in the centre, so a default Utility changes nothing, and +3 dB on the side it's panned hard to, DRAFT), Width (0–200%, 0 = mono), Invert L, Invert R. All are smoothed (20 ms ramps, DRAFT), so moving them doesn't click.
 - **MIDI learn** (3.5): right-click any knob → *Learn MIDI*, then turn a KeyLab knob. The knob gets a small accent dot, and the right-click menu shows `CC 74 · ch 1 — Forget`. Mappings save in the song file as readable XML (`<CONTROLLERMAPPINGS><MAP id channel param pluginID/>`), so they're editable data. DRAFT: per song for now, with a global controller map later.
 
 ## Theme tokens added
@@ -25,7 +25,7 @@ A track holds a chain of devices: hosted plugins (Vital first) and stock devices
 | `size.knobCell` | 68 | width of one knob with its name and value |
 | `size.knobArc` | 3 | knob value-arc thickness |
 
-Knobs draw an inset `surface.field` arc, an `accent` value arc (from the centre for ranges that span zero, like Pan), and a raised cap with a `text.primary` pointer. Cards are `surface.panel` panels; knobs fill top to bottom, then left to right.
+Knobs draw an inset `surface.field` arc, an `accent` value arc (from zero for ranges that span it, like Pan and Gain), and a raised cap with a `text.primary` pointer. Cards are `surface.panel` panels; knobs fill top to bottom, then left to right.
 
 ## Technical design
 - **Parameter API = Tracktion's `AutomatableParameter`.** It already carries modulation (modifiers, macros) and MIDI mappings, so stock devices and plugins share it with no wrapper of ours. A device = a `te::Plugin` in `track.pluginList`. The chain UI hides Tracktion's Volume & Pan and Level Meter (they're the mixer's, from 4.1).

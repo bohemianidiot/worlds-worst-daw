@@ -100,7 +100,8 @@ public:
         dial.setRange (0.0, 1.0);
         dial.setWantsKeyboardFocus (false);
         const auto range = param->getValueRange();
-        dial.getProperties().set ("bipolar", range.getStart() < 0.0f && range.getEnd() > 0.0f);
+        if (range.getStart() < 0.0f && range.getEnd() > 0.0f)   // the value arc grows from zero (Pan, Gain in dB)
+            dial.getProperties().set ("arcOrigin", -range.getStart() / range.getLength());
         if (const auto initial = param->getDefaultValue())
             dial.setDoubleClickReturnValue (true, range.getLength() > 0.0f ? (*initial - range.getStart()) / range.getLength() : 0.0);
 
@@ -419,7 +420,16 @@ void DevicePanel::showAddMenu()
             insertPlugin (*t, d);
         });
 
+    juce::PopupMenu stock;
+    for (const auto& device : stockDevices())
+        stock.addItem (device.name, [t = track, type = juce::String (device.type)]
+        {
+            t->edit.getUndoManager().beginNewTransaction();
+            insertDevice (*t, t->edit.getPluginCache().createNewPlugin (type, {}));
+        });
+
     juce::PopupMenu menu;
+    menu.addSubMenu ("Stock", stock);
     menu.addSubMenu ("Instruments", instruments);
     menu.addSubMenu ("Effects", effects);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addDevice));
