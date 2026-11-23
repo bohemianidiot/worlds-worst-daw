@@ -1,3 +1,4 @@
+#include "engine/LoudnessMeter.h"
 #include "engine/MixDevices.h"
 #include "engine/Mixer.h"
 #include "engine/Song.h"
@@ -152,12 +153,13 @@ public:
             wwd::insertDevice (main, edit.getPluginCache().createNewPlugin (te::ReverbPlugin::xmlTypeName, {}));
             const auto plugins = main.pluginList.getPlugins();
             expect (dynamic_cast<te::ReverbPlugin*> (plugins[0].get()) != nullptr, "a mastering device goes before the fader");
-            expect (plugins.getLast().get() == wwd::meterOf (main), "the meter reads after the fader");
+            expect (plugins[plugins.size() - 2].get() == wwd::meterOf (main), "the meter reads after the fader");
+            expect (plugins.getLast().get() == wwd::loudnessOf (edit), "and the loudness meter last");
             expect (song.save());
 
             wwd::Song reopened (t.engine, song.getFile());
             auto& reopenedMain = wwd::mainTrack (reopened.getEdit());
-            expectEquals (reopenedMain.pluginList.size(), 3);
+            expectEquals (reopenedMain.pluginList.size(), 4);
             expectEquals (wwd::deviceChain (reopenedMain).size(), 1);
         }
 

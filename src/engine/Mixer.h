@@ -4,10 +4,16 @@
 
 namespace wwd
 {
-/** The Main strip is the master track: its mastering devices, then a Volume & Pan (the Main fader) and a Level Meter,
-    the same shape as every track's chain, so its meter reads after its fader. (Tracktion's own master volume runs
-    after the master plugins and stays at unity, unused.) Run on every song open; it adds what's missing. */
+class LoudnessMeterPlugin;
+
+/** The Main strip is the master track: its mastering devices, then a Volume & Pan (the Main fader), a Level Meter and
+    the loudness meter, the same shape as every track's chain, so its meters read after its fader. (Tracktion's own
+    master volume runs after the master plugins and stays at unity, unused.) Run on every song open; it adds what's
+    missing. */
 void ensureMainChain (te::Edit&);
+
+/** The Main strip's loudness meter (LUFS and RMS). */
+LoudnessMeterPlugin* loudnessOf (te::Edit&);
 
 /** The master track: the Main strip. */
 te::Track& mainTrack (te::Edit&);

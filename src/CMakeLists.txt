@@ -5,6 +5,7 @@ target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
     engine/AudioEngine.cpp
     engine/Devices.cpp
+    engine/LoudnessMeter.cpp
     engine/MidiLearn.cpp
     engine/MixDevices.cpp
     engine/Mixer.cpp

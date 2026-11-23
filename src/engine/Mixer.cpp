@@ -1,4 +1,5 @@
 #include "Mixer.h"
+#include "LoudnessMeter.h"
 
 namespace wwd
 {
@@ -9,6 +10,13 @@ void ensureMainChain (te::Edit& edit)
         list.insertPlugin (te::VolumeAndPanPlugin::create(), -1);
     if (list.findFirstPluginOfType<te::LevelMeterPlugin>() == nullptr)
         list.insertPlugin (te::LevelMeterPlugin::create(), -1);
+    if (loudnessOf (edit) == nullptr)
+        list.insertPlugin (edit.getPluginCache().createNewPlugin (LoudnessMeterPlugin::xmlTypeName, {}), -1, nullptr);
+}
+
+LoudnessMeterPlugin* loudnessOf (te::Edit& edit)
+{
+    return edit.getMasterPluginList().findFirstPluginOfType<LoudnessMeterPlugin>();
 }
 
 te::Track& mainTrack (te::Edit& edit)

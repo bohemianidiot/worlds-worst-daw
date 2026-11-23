@@ -50,12 +50,12 @@ Build what everything else depends on first, so nothing gets built twice:
 
 ## Milestone 4 â€” Mix it
 
-- [ ] 4.1 Mixer view ([spec](systems/mixer.md)): faders, pan, mute/solo, peak meters.
-- [ ] 4.2 Plugin delay compensation. `[F]`
-- [ ] 4.3 Stock EQ, then compressor, then limiter.
-- [ ] 4.4 Buses and sends (pre/post), color-coded.
-- [ ] 4.5 Sidechain as routing; routing matrix view.
-- [ ] 4.6 RMS + LUFS metering on the main bus.
+- [x] 4.1 Mixer view ([spec](systems/mixer.md)): faders, pan, mute/solo, peak meters.
+- [x] 4.2 Plugin delay compensation. `[F]`
+- [x] 4.3 Stock EQ, then compressor, then limiter.
+- [x] 4.4 Buses and sends (pre/post), color-coded.
+- [x] 4.5 Sidechain as routing; routing matrix view.
+- [x] 4.6 RMS + LUFS metering on the main bus.
 
 ## Milestone 5 â€” Make a beat
 

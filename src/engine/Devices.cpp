@@ -1,4 +1,5 @@
 #include "Devices.h"
+#include "LoudnessMeter.h"
 #include "MixDevices.h"
 #include "UtilityPlugin.h"
 
@@ -20,7 +21,8 @@ juce::Array<te::Plugin*> deviceChain (te::Track& track)
     juce::Array<te::Plugin*> chain;
     for (auto* plugin : track.pluginList)
         if (dynamic_cast<te::VolumeAndPanPlugin*> (plugin) == nullptr && dynamic_cast<te::LevelMeterPlugin*> (plugin) == nullptr
-            && dynamic_cast<te::AuxSendPlugin*> (plugin) == nullptr && dynamic_cast<te::AuxReturnPlugin*> (plugin) == nullptr)
+            && dynamic_cast<te::AuxSendPlugin*> (plugin) == nullptr && dynamic_cast<te::AuxReturnPlugin*> (plugin) == nullptr
+            && dynamic_cast<LoudnessMeterPlugin*> (plugin) == nullptr)
             chain.add (plugin);
     return chain;
 }
@@ -80,6 +82,7 @@ void registerStockDevices (te::Engine& engine)
     plugins.createBuiltInType<EqPlugin>();
     plugins.createBuiltInType<CompressorPlugin>();
     plugins.createBuiltInType<LimiterPlugin>();
+    plugins.createBuiltInType<LoudnessMeterPlugin>();   // the Main strip's own, not in + Device
 }
 
 bool isInstrument (te::Plugin& plugin)

@@ -1,6 +1,7 @@
 #include "MixerView.h"
 #include "Knob.h"
 #include "StatusBar.h"
+#include "engine/LoudnessMeter.h"
 #include "engine/Song.h"
 
 namespace wwd
@@ -365,6 +366,31 @@ public:
                 addAndMakeVisible (b);
             }
         }
+        if (isMain)
+        {
+            const char* captions[] = { "M", "S", "I", "RMS" };
+            const char* tips[] = { "Momentary loudness (400 ms), LUFS", "Short-term loudness (3 s), LUFS",
+                                   "Integrated loudness since Reset, LUFS", "RMS (300 ms), dBFS" };
+            for (size_t i = 0; i < loudness.size(); ++i)
+            {
+                auto& row = loudness[i];
+                row.caption.setText (captions[i], juce::dontSendNotification);
+                ThemeLookAndFeel::setTextStyle (row.caption, TextStyle::small);
+                ThemeLookAndFeel::setTextStyle (row.value, TextStyle::readout);
+                row.value.setJustificationType (juce::Justification::centredRight);
+                for (auto* label : { &row.caption, &row.value })
+                {
+                    label->setInterceptsMouseClicks (false, false);
+                    label->setBorderSize ({});
+                    label->setTooltip (tips[i]);
+                    addAndMakeVisible (label);
+                }
+            }
+            resetLoudness.setWantsKeyboardFocus (false);
+            resetLoudness.setTooltip ("Start integrated loudness afresh");
+            resetLoudness.onClick = [this] { loudnessOf (track->edit)->resetReadings(); };
+            addAndMakeVisible (resetLoudness);
+        }
         addMouseListener (this, true);   // a click anywhere on the strip, controls included, selects its track
         lookAndFeelChanged();
         refresh();
@@ -385,6 +411,8 @@ public:
         latency.setText (seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(), juce::dontSendNotification);
         if (! isMain)
             refreshRouting();
+        else
+            refreshLoudness();
         if (pan != nullptr)
             pan->refresh();
         fader.refresh();
@@ -451,6 +479,18 @@ public:
             solo.setBounds (buttons.removeFromRight (t.size.toggle));
             area.removeFromTop (t.space.s);
         }
+        else
+        {
+            for (auto& row : loudness)
+            {
+                auto line = area.removeFromTop (t.size.row - t.space.s);
+                row.caption.setBounds (line.removeFromLeft (t.size.toggle + t.space.s));
+                row.value.setBounds (line);
+            }
+            area.removeFromTop (t.space.xs);
+            resetLoudness.setBounds (area.removeFromTop (t.size.row));
+            area.removeFromTop (t.space.s);
+        }
 
         // The fader takes what's left above the level and latency readouts, up to its full travel (size.fader).
         area.removeFromBottom (t.space.s);
@@ -470,6 +510,11 @@ public:
         name.setColour (juce::Label::textColourId, r.textPrimary);
         level.setColour (juce::Label::textColourId, r.textMuted);
         latency.setColour (juce::Label::textColourId, r.textMuted);
+        for (auto& row : loudness)
+        {
+            row.caption.setColour (juce::Label::textColourId, r.textMuted);
+            row.value.setColour (juce::Label::textColourId, r.textPrimary);
+        }
         mute.setColour (juce::TextButton::textColourOnId, r.stateWarning);
         solo.setColour (juce::TextButton::textColourOnId, r.accent);
         resized();
@@ -499,6 +544,9 @@ private:
     juce::StringArray outputNames;
     std::vector<std::unique_ptr<SendRow>> sendRows;
     juce::TextButton addSend { "+ Send" };
+    struct LoudnessRow { juce::Label caption, value; };
+    std::array<LoudnessRow, 4> loudness;   // Main only: momentary, short-term, integrated, RMS
+    juce::TextButton resetLoudness { "Reset" };
     std::unique_ptr<Knob> pan;
     juce::TextButton mute { "M" }, solo { "S" };
     Fader fader;
@@ -539,6 +587,17 @@ private:
         }
         for (auto& row : sendRows)
             row->refresh();
+    }
+
+    /** Main's loudness box. The mixer's timer has just updated the meter. */
+    void refreshLoudness()
+    {
+        const auto r = loudnessOf (track->edit)->getReadings();
+        const float values[] = { r.momentary, r.shortTerm, r.integrated, r.rms };
+        for (size_t i = 0; i < loudness.size(); ++i)
+            loudness[i].value.setText (values[i] <= LoudnessMeterPlugin::Readings::none ? juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"))
+                                                                                         : juce::String (values[i], 1),
+                                       juce::dontSendNotification);
     }
 
     /** The buses this track may send to and doesn't yet (from the last refresh's outputChoices). */
@@ -609,6 +668,7 @@ void MixerView::timerCallback()
         resized();
     }
 
+    loudnessOf (edit)->update();   // integrated loudness keeps counting while the mixer is hidden
     if (! isShowing())
         return;   // the song keeps the values; nothing to draw
     for (auto& strip : strips)

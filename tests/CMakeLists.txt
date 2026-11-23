@@ -12,8 +12,10 @@ target_sources(WorldsWorstDAWTests PRIVATE
     UtilityTest.cpp
     MixerTest.cpp
     MixDevicesTest.cpp
+    LoudnessTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/LoudnessMeter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MixDevices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Mixer.cpp
