@@ -1,0 +1,42 @@
+# Devices (roadmap 3.1–3.5)
+
+Status: **Draft by Claude**, 2026-11-22, per decisions.md "Pace". Taste choices are marked DRAFT. Not built yet.
+
+A track holds a chain of devices: hosted plugins (Vital first) and stock devices, all with the same parameters, the same generic panel and the same MIDI learn. Tracktion Engine supplies most of the machinery. Our code is the UI and some glue.
+
+## What Stephen will notice
+- **Device panel** (3.1) along the bottom of the window, `size.devicePanel` tall (DRAFT 200). It shows the **selected track's** chain left to right. Click a track header to select it (accent outline). A new track is selected straight away.
+- **Device card**: a header with the name, an on/off switch (bypass), **Edit** (opens the plugin's own window, plugins only) and ✕ (remove, undoable). If the plugin adds latency, the header shows it (`+5.3 ms`). The body is a grid of knobs, one per parameter, with its name and value.
+  - Stock devices show every parameter.
+  - Plugins show **pinned** parameters only (Vital has hundreds). Moving a control in the plugin's window pins it. **+** opens a searchable list to pin more. Right-click a knob → *Unpin*. Pins save with the song.
+- **+ Device** at the end of the chain: *Stock ▸ Utility*, *Instruments ▸ …*, *Effects ▸ …*, from the plugin list.
+- **+ Track** becomes *Audio track* and *MIDI track ▸ <instrument>* (Vital first if it's installed). The built-in 4OSC placeholder is removed. A MIDI track is still "a track with an instrument on it".
+- **Plugin scanner** (3.2): it runs in the background at each launch and scans only new or changed files in `C:\Program Files\Common Files\VST3`. The status strip shows `Scanning plugins: Vital (3/40)`. **Settings → Plugins** lists the found plugins (name, maker, format), has **Rescan**, and lists **failed** plugins with **Retry**.
+- **A crashing or broken plugin** never takes the app down during a scan. The scan runs in a child process (Tracktion's out-of-process scanner). A file that fails is blocklisted, so it's skipped next time until you press Retry.
+- **A missing plugin** in a song (the other person doesn't own it) shows a card reading `Missing: <name>`. Its saved state stays in the song untouched (Tracktion keeps it).
+- **Utility** (3.4), the first stock device: Gain (−60…+24 dB, default 0), Pan (−100…+100, constant-power −3 dB law, DRAFT), Width (0–200%, 0 = mono), Invert L, Invert R. All are smoothed, so moving them doesn't click.
+- **MIDI learn** (3.5): right-click any knob → *Learn MIDI*, then turn a KeyLab knob. The knob gets a small accent dot, and the right-click menu shows `CC 74 · ch 1 — Forget`. Mappings save in the song file as readable XML (`<CONTROLLERMAPPINGS><MAP id channel param pluginID/>`), so they're editable data. DRAFT: per song for now, with a global controller map later.
+
+## Technical design
+- **Parameter API = Tracktion's `AutomatableParameter`.** It already carries modulation (modifiers, macros) and MIDI mappings, so stock devices and plugins share it with no wrapper of ours. A device = a `te::Plugin` in `track.pluginList`. The chain UI hides Tracktion's Volume & Pan and Level Meter (they're the mixer's, from 4.1).
+- **Knobs** poll their parameter at 30 Hz. They will show modulated values later for free. `ThemeLookAndFeel::drawRotarySlider` is new, and draws from tokens only.
+- **Hosting:** add `JUCE_PLUGINHOST_VST3=1` to the app and the tests (the VST3 SDK is inside JUCE, so it's no new dependency). Insert with `getPluginCache().createNewPlugin (te::ExternalPlugin::xmlTypeName, description)`. The plugin window is a `DocumentWindow` holding the plugin's editor, one per plugin, and it closes when the device or song goes.
+- **Scanner:** an `EngineBehaviour` subclass returns `canScanPluginsOutOfProcess() = true`. `Application::initialise` first calls `te::PluginManager::startChildProcessPluginScan (commandLine)` and returns if this is the child. A `PluginScanner` thread drives `juce::PluginDirectoryScanner` over the VST3 folder, with a dead-man's-pedal file in the settings folder. It calls `addToBlacklist` on failed files. Tracktion saves the known list (with the blocklist) in Settings.xml. Cancel aborts a hung plugin (Tracktion's waitForReply has no timeout).
+- **Utility:** a `te::Plugin` subclass registered with `createBuiltInType`. Parameters come from `addParam` with `CachedValue`s, so changes are undoable. There's no allocation in `applyToBuffer`.
+- **MIDI learn:** Tracktion's `ParameterControlMappings` only receives CCs for `UIBehaviour::getCurrentlyFocusedEdit()` / `getLastFocusedEdit()`, so a small `UIBehaviour` returns the open song's Edit. Learn = `engine.getMidiLearnState().setActive (true)` plus `edit.getParameterChangeHandler().parameterChanged (param, true)`. The next CC maps it (Tracktion's async update), and a `MidiLearnState::Listener` turns learn off afterwards. Forget = `removeParameterMapping`.
+- **CLAP hosting is deferred:** JUCE 8.0.6 can't host CLAP, so it needs a new dependency (Stephen's call, decisions.md). Vital ships VST3.
+
+## Tests
+- Utility DSP: +6.02 dB doubles the amplitude, Pan hard left silences R, Width 0 makes L = R, Invert flips the sign.
+- A song with Utility (non-default values), a pinned plugin parameter and a MIDI mapping round-trips through save and open.
+- The chain filter hides Volume & Pan and Level Meter. Remove and bypass are undoable.
+
+## Known bug carried over (arrangement.md)
+The 4OSC was silent in the app. On 2026-11-22 every engine path was checked and makes sound at the Scarlett's output: ASIO, the real KeyLab input, a copy of Stephen's Settings.xml, live keys, record, playback of the take, track added mid-playback, and save/reopen. So the cause is above the engine (UI/app flow) or in the environment. The 4OSC goes away in 3.3. If Vital is also silent, check whether audio takes and the click are audible, and compare with the engine paths above.
+
+## Steps
+- **3.1** Track selection, device panel, cards, knobs, chain filter.
+- **3.2** Out-of-process scanner, blocklist, Settings → Plugins.
+- **3.3** Host VST3, plugin window, pinning, missing-plugin card, latency label. Remove the 4OSC.
+- **3.4** Utility.
+- **3.5** MIDI learn.
