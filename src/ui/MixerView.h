@@ -26,6 +26,7 @@ public:
 private:
     class Fader;
     class Meter;
+    class SendRow;
     class Strip;
 
     te::Edit& edit;

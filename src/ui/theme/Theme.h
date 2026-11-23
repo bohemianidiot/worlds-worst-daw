@@ -48,6 +48,14 @@ struct Theme
             playhead, clipFill, clipMidiFill, clipWave, clipName, trackLane, trackAudio, trackMidi, grid;
     } roles;
 
+    /** Track colours, in the order new tracks take them (`roles.track.palette`, hex colours only). A resolved theme
+        always has at least one. */
+    std::vector<juce::Colour> trackPalette;
+
+    /** A track's palette index wrapped onto the palette (any int, a hand-edited negative one included). */
+    int wrapTrackColour (int index) const { const auto n = (int) trackPalette.size(); return ((index % n) + n) % n; }
+    juce::Colour trackColour (int index) const { return trackPalette[(size_t) wrapTrackColour (index)]; }
+
     struct Surfaces
     {
         Surface raised, raisedHover, pressed, inset, strip;

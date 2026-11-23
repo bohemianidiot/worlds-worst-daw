@@ -139,7 +139,11 @@ public:
         {
             const auto width = readoutWidth();
             readout.setText (text, juce::dontSendNotification);
-            rebuilt = readoutWidth() != width;   // only a new width moves the header
+            if (readoutWidth() != width)   // only a new width moves the header (and maybe the card)
+            {
+                resized();
+                rebuilt = true;
+            }
         }
         for (auto& knob : knobs)
             knob->refresh();
@@ -327,7 +331,7 @@ void DevicePanel::showAddMenu()
 
     juce::PopupMenu menu;
     menu.addSubMenu ("Stock", stock);
-    menu.addSubMenu ("Instruments", instruments, ! track->isMasterTrack());   // an instrument belongs on a track
+    menu.addSubMenu ("Instruments", instruments, ! track->isMasterTrack() && ! isBus (*track));   // an instrument belongs on a track
     menu.addSubMenu ("Effects", effects);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addDevice));
 }

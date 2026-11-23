@@ -35,6 +35,32 @@ private:
 const char* ImpulseSource::xmlTypeName = "test-impulse";
 
 
+/** One second of the song's output (left channel) at 48 kHz, from the start. */
+juce::AudioBuffer<float> renderSecond (te::Edit& edit)
+{
+    te::HostedAudioDeviceInterface::Parameters params;
+    params.sampleRate = testRate;
+    params.blockSize = 256;
+    auto player = te::test_utilities::createEnginePlayer (edit, params);
+    player->process (48000);
+    auto out = player->getOutput();
+    juce::AudioBuffer<float> copy (1, 48000);
+    copy.copyFrom (0, 0, out.getChannel (0).data.data, 48000);
+    edit.getTransport().stop (false, false);
+    return copy;
+}
+
+/** The peak a track's meter saw while `play` ran, in dB. */
+float meteredPeak (te::Track& track, const std::function<void()>& play)
+{
+    te::LevelMeasurer::Client client;
+    auto& measurer = wwd::meterOf (track)->measurer;
+    measurer.addClient (client);
+    play();
+    measurer.removeClient (client);
+    return client.getAndClearAudioLevel (0).dB;
+}
+
 int firstNonSilent (const juce::AudioBuffer<float>& b)
 {
     for (int i = 0; i < b.getNumSamples(); ++i)
@@ -54,6 +80,8 @@ public:
         wwd::Song song (t.engine, t.folder.getChildFile ("Mixer").getChildFile ("Mixer.wwdsong"));
         auto& edit = song.getEdit();
         auto& track = *te::getAudioTracks (edit)[0];
+
+        t.engine.getPluginManager().createBuiltInType<ImpulseSource>();
 
         beginTest ("Fader and pan move the track's Volume & Pan; undo restores them");
         {
@@ -109,7 +137,6 @@ public:
 
         beginTest ("Delay compensation: an impulse through a dry track and a limiter track lands on the same master sample");
         {
-            t.engine.getPluginManager().createBuiltInType<ImpulseSource>();
             auto pdcEdit = te::createEmptyEdit (t.engine, {});
             pdcEdit->clickTrackEnabled = false;
             pdcEdit->ensureNumberOfAudioTracks (2);
@@ -124,19 +151,7 @@ public:
             expectWithinAbsoluteError (wwd::trackLatency (*tracks[1]), 0.0015, 1e-9);
             expectWithinAbsoluteError (wwd::compensatedLatency (*pdcEdit), 0.0015, 1e-9);
 
-            const auto render = [&]
-            {
-                te::HostedAudioDeviceInterface::Parameters params;
-                params.sampleRate = testRate;
-                params.blockSize = 256;
-                auto player = te::test_utilities::createEnginePlayer (*pdcEdit, params);
-                player->process (48000);
-                auto out = player->getOutput();
-                juce::AudioBuffer<float> copy (1, 48000);
-                copy.copyFrom (0, 0, out.getChannel (0).data.data, 48000);
-                pdcEdit->getTransport().stop (false, false);
-                return copy;
-            };
+            const auto render = [&] { return renderSecond (*pdcEdit); };
 
             // Both impulses together: one spike, nothing earlier or later.
             const auto both = render();
@@ -154,6 +169,112 @@ public:
             tracks[1]->setMute (false);
             tracks[0]->setMute (true);
             expectEquals (firstNonSilent (render()), at);
+        }
+        beginTest ("Sends: a post send at 0 dB delivers the source to the bus; the fader silences a post send, not a pre send");
+        {
+            auto routed = te::createEmptyEdit (t.engine, {});
+            routed->clickTrackEnabled = false;
+            auto& source = *te::getAudioTracks (*routed)[0];
+            wwd::insertDevice (source, routed->getPluginCache().createNewPlugin (ImpulseSource::xmlTypeName, {}));
+            auto& bus = *wwd::addBus (*routed);
+            expect (wwd::isBus (bus) && ! wwd::isBus (source));
+            auto& send = *wwd::addSend (source, bus);
+            expect (! wwd::isPreFader (send), "a new send is post-fader");
+            expect (wwd::busOf (send) == &bus);
+            expect (wwd::deviceChain (source).size() == 1 && wwd::deviceChain (bus).isEmpty(), "strips show sends and returns, not cards");
+
+            const auto play = [&] { renderSecond (*routed); };
+            const auto sourcePeak = meteredPeak (source, play);
+            expect (sourcePeak > -1.0f);
+            expectWithinAbsoluteError (meteredPeak (bus, play), sourcePeak, 0.1f);
+
+            wwd::faderOf (source)->setVolumeDb (-100.0f);
+            expect (meteredPeak (bus, play) < -90.0f, "post: the fader silences the send");
+            wwd::setPreFader (send, true);
+            expect (wwd::isPreFader (send));
+            expect (meteredPeak (bus, play) > -1.0f, "pre: the send ignores the fader");
+
+            wwd::undo (*routed);
+            expect (! wwd::isPreFader (send), "pre/post is one undo step");
+        }
+
+        beginTest ("Outputs: a track can go to a bus, never into a loop; a bus device goes after the return");
+        {
+            auto routed = te::createEmptyEdit (t.engine, {});
+            routed->clickTrackEnabled = false;
+            auto& source = *te::getAudioTracks (*routed)[0];
+            wwd::insertDevice (source, routed->getPluginCache().createNewPlugin (ImpulseSource::xmlTypeName, {}));
+            auto& bus1 = *wwd::addBus (*routed);
+            auto& bus2 = *wwd::addBus (*routed);
+            expectEquals (bus2.getName(), juce::String ("Bus 2"));
+
+            wwd::setOutput (source, &bus1);
+            expect (wwd::outputOf (source) == &bus1);
+            expect (meteredPeak (bus1, [&] { renderSecond (*routed); }) > -1.0f, "the bus receives the track");
+            expect (wwd::busesFor (bus1).contains (&bus2));
+            wwd::setOutput (bus1, &bus2);
+            expect (! wwd::busesFor (bus2).contains (&bus1), "bus 2 can't feed bus 1, which feeds it");
+            expect (wwd::feeds (source, bus2));
+
+            auto* eq = wwd::insertDevice (bus1, routed->getPluginCache().createNewPlugin (wwd::EqPlugin::xmlTypeName, {}));
+            expect (bus1.pluginList.indexOf (eq) == 1, "after the Aux Return");
+        }
+
+        beginTest ("Deleting a bus sends its tracks back to Main and drops the sends to it, in one undo step");
+        {
+            auto routed = te::createEmptyEdit (t.engine, {});
+            routed->ensureNumberOfAudioTracks (2);
+            auto& source = *te::getAudioTracks (*routed)[0];
+            auto& sender = *te::getAudioTracks (*routed)[1];
+            auto* bus = wwd::addBus (*routed);
+            wwd::setOutput (source, bus);
+            wwd::addSend (sender, *bus);
+            wwd::undo (*routed);
+            expectEquals (wwd::sendsOf (sender).size(), 0, "adding a send is one undo step");
+            wwd::redo (*routed);
+
+            wwd::setOutput (source, nullptr);
+            wwd::undo (*routed);
+            expect (wwd::outputOf (source) == bus, "an output change is one undo step");
+
+            wwd::deleteTrack (*bus);
+            expect (wwd::outputOf (source) == nullptr);
+            expectEquals (wwd::sendsOf (sender).size(), 0);
+            routed->getUndoManager().beginNewTransaction();   // adding a track joins the caller's step
+            expectEquals (wwd::addBus (*routed)->getName(), juce::String ("Bus 1"), "the name is free again");
+            wwd::undo (*routed);   // the new bus
+            wwd::undo (*routed);   // the delete
+            auto* restored = te::getAudioTracks (*routed).getLast();
+            expect (wwd::isBus (*restored) && wwd::outputOf (source) == restored && wwd::sendsOf (sender).size() == 1);
+        }
+
+        beginTest ("Routing round-trip: outputs, sends, bus flags and colours survive save and open");
+        {
+            const auto file = t.folder.getChildFile ("Routing").getChildFile ("Routing.wwdsong");
+            {
+                wwd::Song saved (t.engine, file);
+                auto& e = saved.getEdit();
+                auto& source = *te::getAudioTracks (e)[0];
+                expectEquals (wwd::colourIndex (*te::getAudioTracks (e)[1]), 1, "new songs' tracks take palette colours in turn");
+                auto& bus = *wwd::addBus (e);
+                wwd::setOutput (source, &bus);
+                auto& send = *wwd::addSend (*te::getAudioTracks (e)[1], bus);
+                wwd::setPreFader (send, true);
+                send.setGainDb (-6.0f);
+                wwd::setColourIndex (bus, 5);
+                expect (saved.save());
+            }
+
+            wwd::Song reopened (t.engine, file);
+            const auto tracks = te::getAudioTracks (reopened.getEdit());
+            auto& bus = *tracks[2];
+            expect (wwd::isBus (bus));
+            expectEquals (wwd::colourIndex (bus), 5);
+            expect (wwd::outputOf (*tracks[0]) == &bus);
+            const auto sends = wwd::sendsOf (*tracks[1]);
+            expectEquals (sends.size(), 1);
+            expect (wwd::busOf (*sends[0]) == &bus && wwd::isPreFader (*sends[0]));
+            expectWithinAbsoluteError (sends[0]->getGainDb(), -6.0f, 0.01f);
         }
     }
 };

@@ -242,9 +242,86 @@ private:
 };
 
 //==============================================================================
-/** One track's strip, top to bottom: colour bar and name, pan, M and S, the fader beside its meter, the fader's
-    level, and the latency its devices add (when any). The Main strip has no pan, M or S. Click to select;
-    double-click the name to rename. */
+/** One send on a strip: the bus it feeds, its level, and Pre (lit) / post. Right-click to remove. */
+class MixerView::SendRow final : public juce::Component
+{
+public:
+    explicit SendRow (te::AuxSendPlugin& s) : send (&s), gesture (*s.gain)
+    {
+        bus.setInterceptsMouseClicks (false, false);
+        ThemeLookAndFeel::setTextStyle (bus, TextStyle::small);
+        bus.setBorderSize ({});   // the row is narrow: every pixel goes to the bus name
+        level.setRange (0.0, 1.0);
+        level.setDoubleClickReturnValue (true, te::decibelsToVolumeFaderPosition (0.0f));
+        level.setWantsKeyboardFocus (false);
+        level.onDragStart = [this] { gesture.begin(); };
+        level.onValueChange = [this] { gesture.set ((float) level.getValue()); };
+        level.onDragEnd = [this] { gesture.end(); };
+        level.onMenu = [this] { showMenu(); };
+        pre.setTooltip ("Pre-fader (lit) or post-fader");
+        pre.setWantsKeyboardFocus (false);
+        pre.onClick = [this] { setPreFader (*send, ! isPreFader (*send)); };
+        for (auto* c : std::initializer_list<juce::Component*> { &bus, &level, &pre })
+            addAndMakeVisible (c);
+        lookAndFeelChanged();
+        refresh();
+    }
+
+    te::AuxSendPlugin& getSend() { return *send; }
+
+    void refresh()
+    {
+        if (auto* target = busOf (*send))
+            bus.setText (target->getName(), juce::dontSendNotification);
+        if (! level.isMouseButtonDown())
+            level.setValue (send->gain->getCurrentNormalisedValue(), juce::dontSendNotification);
+        level.setTooltip (formatDb (send->getGainDb()) + " dB");
+        pre.setToggleState (isPreFader (*send), juce::dontSendNotification);
+    }
+
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds();
+        pre.setBounds (area.removeFromRight (t.size.toggle));
+        level.setBounds (area.removeFromRight (t.size.row));
+        bus.setBounds (area);
+    }
+
+    void lookAndFeelChanged() override
+    {
+        const auto& r = ThemeLookAndFeel::theme (*this).roles;
+        bus.setColour (juce::Label::textColourId, r.textMuted);
+        pre.setColour (juce::TextButton::textColourOnId, r.accent);
+        resized();
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            showMenu();
+    }
+
+private:
+    juce::ReferenceCountedObjectPtr<te::AuxSendPlugin> send;
+    ParameterGesture gesture;
+    juce::Label bus;
+    Dial level;
+    juce::TextButton pre { "P" };
+
+    void showMenu()
+    {
+        juce::PopupMenu menu;
+        menu.addItem ("Remove send", [s = send] { removeDevice (*s); });   // the strip drops this row on its next poll
+        menu.showMenuAsync ({});
+    }
+};
+
+//==============================================================================
+/** One track's strip, top to bottom: colour bar and name (B for a bus), output, sends and + Send, pan, M and S, the
+    fader beside its meter, the fader's level, and the latency its devices add (when any). The Main strip has only
+    the name, fader, meter and readouts. Click to select; double-click the name to rename, right-click it for its
+    colour. */
 class MixerView::Strip final : public juce::Component
 {
 public:
@@ -268,6 +345,16 @@ public:
 
         if (! isMain)
         {
+            output.setWantsKeyboardFocus (false);
+            output.onChange = [this]
+            {
+                const auto index = output.getSelectedItemIndex();
+                setOutput (audioTrack(), index > 0 ? outputChoices[index - 1] : nullptr);
+            };
+            addSend.setWantsKeyboardFocus (false);
+            addSend.onClick = [this] { showSendMenu(); };
+            addAndMakeVisible (output);
+            addAndMakeVisible (addSend);
             pan = std::make_unique<Knob> (*faderOf (t)->panParam);
             addAndMakeVisible (*pan);
             mute.onClick = [this] { track->setMute (! track->isMuted (false)); };
@@ -296,6 +383,8 @@ public:
         level.setText (formatDb (faderOf (*track)->getVolumeDb()), juce::dontSendNotification);
         const auto seconds = trackLatency (*track);   // what this track's devices add; delay compensation evens it out
         latency.setText (seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(), juce::dontSendNotification);
+        if (! isMain)
+            refreshRouting();
         if (pan != nullptr)
             pan->refresh();
         fader.refresh();
@@ -309,9 +398,22 @@ public:
         g.setColour (t.roles.divider);
         g.fillRect (getWidth() - t.line, 0, t.line, getHeight());
 
-        // The colour bar: the track type for now (track colours arrive with buses, 4.4).
-        g.setColour (isMain ? t.roles.accent : isMidiTrack (static_cast<te::AudioTrack&> (*track)) ? t.roles.trackMidi : t.roles.trackAudio);
+        g.setColour (isMain ? t.roles.accent : t.trackColour (colourIndex (*track)));
         g.fillRect (getLocalBounds().withHeight (t.space.xs).withTrimmedRight (t.line));
+
+        if (isBus (*track))
+        {
+            g.setColour (t.roles.textMuted);
+            g.setFont (t.font (TextStyle::small));
+            g.drawText ("B", name.getBounds().withX (name.getX() - t.size.toggle).withWidth (t.size.toggle), juce::Justification::centred);
+        }
+
+        // The output picker shows where it goes in that bus's colour.
+        if (auto* dest = isMain ? nullptr : outputOf (audioTrack()))
+        {
+            g.setColour (t.trackColour (colourIndex (*dest)));
+            g.fillRect (output.getBounds().withY (output.getBottom()).withHeight (t.space.xxs));
+        }
     }
 
     void paintOverChildren (juce::Graphics& g) override
@@ -328,11 +430,20 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds().withTrimmedRight (t.line).reduced (t.space.xs, 0);
         area.removeFromTop (t.space.xs);
-        name.setBounds (area.removeFromTop (t.size.row));
+        auto nameRow = area.removeFromTop (t.size.row);
+        if (isBus (*track))
+            nameRow.removeFromLeft (t.size.toggle);   // room for the B
+        name.setBounds (nameRow);
         area.removeFromTop (t.space.s);
 
         if (! isMain)
         {
+            output.setBounds (area.removeFromTop (t.size.row));
+            area.removeFromTop (t.space.s);
+            for (auto& row : sendRows)
+                row->setBounds (area.removeFromTop (t.size.row));
+            addSend.setBounds (area.removeFromTop (t.size.row));
+            area.removeFromTop (t.space.s);
             pan->setBounds (area.removeFromTop (knobHeight()));
             area.removeFromTop (t.space.s);
             auto buttons = area.removeFromTop (t.size.row).withSizeKeepingCentre (2 * t.size.toggle + t.space.xs, t.size.row);
@@ -364,10 +475,12 @@ public:
         resized();
     }
 
-    void mouseDown (const juce::MouseEvent&) override
+    void mouseDown (const juce::MouseEvent& e) override
     {
         if (view.onTrackSelected != nullptr)
             view.onTrackSelected (track.get());
+        if (! isMain && e.mods.isPopupMenu() && e.eventComponent == this && name.getBounds().contains (e.getPosition()))
+            showColourMenu();
     }
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
@@ -381,6 +494,11 @@ private:
     te::Track::Ptr track;
     const bool isMain;
     juce::Label name, level, latency;
+    juce::ComboBox output;
+    juce::Array<te::AudioTrack*> outputChoices;   // the buses after "Main", as the picker lists them
+    juce::StringArray outputNames;
+    std::vector<std::unique_ptr<SendRow>> sendRows;
+    juce::TextButton addSend { "+ Send" };
     std::unique_ptr<Knob> pan;
     juce::TextButton mute { "M" }, solo { "S" };
     Fader fader;
@@ -390,6 +508,70 @@ private:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         return t.size.knob + 2 * (t.size.row - t.space.s);   // the same cell as a device card's knob
+    }
+
+    te::AudioTrack& audioTrack() { return static_cast<te::AudioTrack&> (*track); }   // every strip but Main's
+
+    /** Follows the output and the sends, whoever changed them. */
+    void refreshRouting()
+    {
+        outputChoices = busesFor (*track);   // also the send choices, less the buses already sent to
+        juce::StringArray names { "Main" };
+        for (auto* bus : outputChoices)
+            names.add (bus->getName());
+        if (names != outputNames)   // don't disturb an open picker
+        {
+            outputNames = names;
+            output.clear (juce::dontSendNotification);
+            output.addItemList (names, 1);
+        }
+        output.setSelectedItemIndex (outputChoices.indexOf (outputOf (audioTrack())) + 1, juce::dontSendNotification);
+        addSend.setEnabled (! unsentBuses().isEmpty());   // outputChoices is fresh: unsentBuses reuses it
+
+        const auto sends = sendsOf (*track);
+        if (sends.size() != (int) sendRows.size()
+            || ! std::equal (sendRows.begin(), sendRows.end(), sends.begin(), [] (auto& r, auto* s) { return &r->getSend() == s; }))
+        {
+            sendRows.clear();
+            for (auto* send : sends)
+                addAndMakeVisible (*sendRows.emplace_back (std::make_unique<SendRow> (*send)));
+            resized();
+        }
+        for (auto& row : sendRows)
+            row->refresh();
+    }
+
+    /** The buses this track may send to and doesn't yet (from the last refresh's outputChoices). */
+    juce::Array<te::AudioTrack*> unsentBuses()
+    {
+        auto buses = outputChoices;
+        for (auto* send : sendsOf (*track))
+            buses.removeFirstMatchingValue (busOf (*send));
+        return buses;
+    }
+
+    void showSendMenu()
+    {
+        juce::PopupMenu menu;
+        for (auto* bus : unsentBuses())
+            menu.addItem (bus->getName(), [t = track, b = te::AudioTrack::Ptr (bus)] { wwd::addSend (*t, *b); });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addSend));
+    }
+
+    void showColourMenu()
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        juce::PopupMenu colours;
+        for (int i = 0; i < (int) t.trackPalette.size(); ++i)
+            colours.addColouredItem (i + 1, "Colour " + juce::String (i + 1), t.trackPalette[(size_t) i], true,
+                                     t.wrapTrackColour (colourIndex (*track)) == i);
+        juce::PopupMenu menu;
+        menu.addSubMenu ("Colour", colours);
+        menu.showMenuAsync ({}, [tr = track] (int result)
+        {
+            if (result > 0)
+                setColourIndex (*tr, result - 1);
+        });
     }
 };
 

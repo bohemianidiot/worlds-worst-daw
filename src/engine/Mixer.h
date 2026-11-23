@@ -16,8 +16,8 @@ te::Track& mainTrack (te::Edit&);
 te::VolumeAndPanPlugin* faderOf (te::Track&);
 te::LevelMeterPlugin* meterOf (te::Track&);
 
-/** What a track's devices add in latency, in seconds: the sum over its plugins, bypassed ones included. Tracktion's playback graph
-    delays every other path by as much, so all tracks stay in time (delay compensation, always on). */
+/** What a track's devices add in latency, in seconds: the sum over its plugins, bypassed ones included. Tracktion's
+    playback graph delays every other path by as much, so all tracks stay in time (delay compensation, always on). */
 double trackLatency (te::Track&);
 
 /** The largest track latency in the song: what delay compensation adds to playback. */
@@ -28,4 +28,44 @@ juce::String displayName (te::Track&);
 
 /** Renames a track as one undo step. (Mute and solo aren't undoable: Tracktion keeps them out of the song's undo.) */
 void rename (te::Track&, const juce::String&);
+
+//==============================================================================
+// Buses, outputs and sends (4.4). Each change below is one undo step; the caller doesn't start one, except for
+// addBus, which (like addAudioTrack) joins the caller's.
+
+/** A bus is an audio track marked bus="1": no input or clips, and an Aux Return first in its chain that receives the
+    sends to it. A new one is named "Bus N" with the lowest N no bus uses. */
+bool isBus (te::Track&);
+te::AudioTrack* addBus (te::Edit&);
+
+/** Deletes a track. Deleting a bus first sends what went to it back to Main and removes the sends to it, all in the
+    same undo step, so nothing is left pointing at a track that's gone. */
+void deleteTrack (te::Track&);
+
+/** True if `from` reaches `to` through its output or its sends, directly or through other buses. */
+bool feeds (te::Track& from, te::Track& to);
+
+/** The buses `source` may output or send to: every bus except itself and those that already feed it (no loops). */
+juce::Array<te::AudioTrack*> busesFor (te::Track& source);
+
+/** Where a track's output goes: a bus, or nullptr for Main. */
+te::AudioTrack* outputOf (te::AudioTrack&);
+void setOutput (te::AudioTrack&, te::AudioTrack* bus);
+
+/** A track's sends, in chain order, and the bus each one feeds. */
+juce::Array<te::AuxSendPlugin*> sendsOf (te::Track&);
+te::AudioTrack* busOf (te::AuxSendPlugin&);
+
+/** Adds a post-fader send at 0 dB (DRAFT). Pre-fader sends sit just before the fader, post-fader ones just before the
+    meter, each new one after those already there. */
+te::AuxSendPlugin* addSend (te::Track& source, te::AudioTrack& bus);
+bool isPreFader (te::AuxSendPlugin&);
+void setPreFader (te::AuxSendPlugin&, bool);
+
+//==============================================================================
+/** A track's colour, as an index into the theme's track.palette (so it follows the theme). Each track gets one when
+    the song opens or the track is added: its position in the track list. */
+int colourIndex (te::Track&);
+void setColourIndex (te::Track&, int);
+void ensureTrackColours (te::Edit&);
 } // namespace wwd

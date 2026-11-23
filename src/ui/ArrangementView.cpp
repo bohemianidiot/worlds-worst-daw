@@ -28,8 +28,11 @@ public:
         }
 
         input.setWantsKeyboardFocus (false);
+        badge.setInterceptsMouseClicks (false, false);
+        badge.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (name);
         addAndMakeVisible (input);
+        addChildComponent (badge);
         lookAndFeelChanged();
         refresh();
     }
@@ -55,6 +58,12 @@ public:
         input.setSelectedItemIndex (getTrackInput (*track), juce::dontSendNotification);
         arm.setEnabled (getTrackInput (*track) > 0);
         monitor.setEnabled (getTrackInput (*track) > 0);
+
+        // A bus has no input: a B badge stands where its record controls would be.
+        const auto bus = isBus (*track);
+        for (auto* c : std::initializer_list<juce::Component*> { &arm, &monitor, &input })
+            c->setVisible (! bus);
+        badge.setVisible (bus);
     }
 
     void paint (juce::Graphics& g) override
@@ -89,6 +98,7 @@ public:
 
         area.removeFromLeft (t.space.xs);
         input.setBounds (area);
+        badge.setBounds (arm.getBounds());
     }
 
     void lookAndFeelChanged() override
@@ -98,6 +108,7 @@ public:
         mute.setColour (juce::TextButton::textColourOnId, r.stateWarning);
         solo.setColour (juce::TextButton::textColourOnId, r.accent);
         monitor.setColour (juce::TextButton::textColourOnId, r.accent);
+        badge.setColour (juce::Label::textColourId, r.textMuted);
         resized();
     }
 
@@ -113,9 +124,7 @@ public:
         menu.addItem ("Rename", [this] { name.showEditor(); });
         menu.addItem ("Delete track", [this]
         {
-            auto& edit = track->edit;
-            edit.getUndoManager().beginNewTransaction();
-            edit.deleteTrack (track.get());   // destroys this header via the edit change
+            deleteTrack (*track);   // destroys this header via the edit change
         });
         menu.showMenuAsync ({});
     }
@@ -125,6 +134,7 @@ private:
     te::AudioTrack::Ptr track;
     juce::Label name;
     juce::TextButton arm { "R" }, mute { "M" }, solo { "S" }, monitor { "I" };
+    juce::Label badge { {}, "B" };
     juce::ComboBox input;
     juce::StringArray inputList;
 };
@@ -150,6 +160,7 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
         if (instruments.getNumItems() == 0)
             instruments.addItem ("No instruments found (Settings > Plugins)", false, false, nullptr);
         menu.addSubMenu ("MIDI track", instruments);
+        menu.addItem ("Bus", [add] { add (addBus); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addTrack));
     };
 
@@ -523,7 +534,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         case Drag::move:
         {
             clip->setStart (snap (at (start + delta)), false, true);
-            if (auto* target = trackAt (e.y); target != nullptr && target != clip->getTrack())
+            if (auto* target = trackAt (e.y); target != nullptr && target != clip->getTrack() && ! isBus (*target))   // a bus holds no clips
                 clip->moveTo (*target);
             break;
         }

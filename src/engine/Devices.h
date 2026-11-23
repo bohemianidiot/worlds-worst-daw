@@ -4,8 +4,9 @@
 
 namespace wwd
 {
-/** A track's devices, in chain order: its plugins, without the mixer's own Volume & Pan and Level Meter. The master
-    track's devices are the Main strip's mastering chain. */
+/** A track's devices, in chain order: its plugins, without the mixer's own (Volume & Pan, Level Meter, and the Aux
+    Send and Aux Return that make sends and buses: the strips show those). The master track's devices are the Main
+    strip's mastering chain. */
 juce::Array<te::Plugin*> deviceChain (te::Track&);
 
 /** The hosted plugins found by the scanner (VST3), by name. Instruments put Vital first (DRAFT). */
@@ -13,7 +14,7 @@ juce::Array<juce::PluginDescription> availablePlugins (te::Engine&);
 juce::Array<juce::PluginDescription> availableInstruments (te::Engine&);
 
 /** Adds a device (undoable; the caller starts the undo step): an instrument at the start of the chain, an effect
-    after the last device. */
+    after the last device (on a bus with no devices, after its Aux Return). */
 te::Plugin* insertDevice (te::Track&, te::Plugin::Ptr);
 
 /** insertDevice for a hosted plugin. */

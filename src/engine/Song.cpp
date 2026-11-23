@@ -94,6 +94,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         neverSaved = ownsFolder;
     }
 
+    ensureTrackColours (*edit);   // songs made before 4.4, and a new song's first tracks
     edit->getTransport().addListener (this);
 
     // Opening isn't a change. The undo manager reports setup edits asynchronously, so clear the flag after those land.
@@ -241,6 +242,7 @@ te::AudioTrack* addAudioTrack (te::Edit& edit)
     edit.ensureNumberOfAudioTracks (tracks.size() + 1);
     auto* track = te::getAudioTracks (edit).getLast();
     assignFreeInput (*track);
+    ensureTrackColours (edit);
     return track;
 }
 
@@ -268,6 +270,7 @@ te::AudioTrack* addMidiTrack (te::Edit& edit, const juce::PluginDescription& ins
             break;
         }
     }
+    ensureTrackColours (edit);
     return track;
 }
 

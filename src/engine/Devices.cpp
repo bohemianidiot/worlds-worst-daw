@@ -19,7 +19,8 @@ juce::Array<te::Plugin*> deviceChain (te::Track& track)
 {
     juce::Array<te::Plugin*> chain;
     for (auto* plugin : track.pluginList)
-        if (dynamic_cast<te::VolumeAndPanPlugin*> (plugin) == nullptr && dynamic_cast<te::LevelMeterPlugin*> (plugin) == nullptr)
+        if (dynamic_cast<te::VolumeAndPanPlugin*> (plugin) == nullptr && dynamic_cast<te::LevelMeterPlugin*> (plugin) == nullptr
+            && dynamic_cast<te::AuxSendPlugin*> (plugin) == nullptr && dynamic_cast<te::AuxReturnPlugin*> (plugin) == nullptr)
             chain.add (plugin);
     return chain;
 }
@@ -45,9 +46,13 @@ te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
     if (plugin == nullptr)
         return nullptr;
 
-    // Effects go after the last device, ahead of the mixer's Volume & Pan and Level Meter.
+    // Effects go after the last device, ahead of the mixer's sends, Volume & Pan and Level Meter; on a bus, after the
+    // Aux Return that brings its signal in.
     const auto chain = deviceChain (track);
-    const auto index = isInstrument (*plugin) || chain.isEmpty() ? 0 : track.pluginList.indexOf (chain.getLast()) + 1;
+    const auto afterReturns = track.pluginList.getPluginsOfType<te::AuxReturnPlugin>().size();
+    const auto index = isInstrument (*plugin) ? 0
+                     : chain.isEmpty()        ? afterReturns
+                                              : track.pluginList.indexOf (chain.getLast()) + 1;
     track.pluginList.insertPlugin (plugin, index, nullptr);
     return plugin.get();
 }

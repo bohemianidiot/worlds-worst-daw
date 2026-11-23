@@ -4,7 +4,7 @@ namespace wwd
 {
 namespace
 {
-using Field = std::variant<juce::Colour*, float*, int*, FontFamily*, TitleBar*>;
+using Field = std::variant<juce::Colour*, float*, int*, FontFamily*, TitleBar*, std::vector<juce::Colour>*>;
 
 /** One token: its JSON path ('/' between objects, so role names can contain dots), its valid range
     for numbers, and the Theme member it fills. */
@@ -58,6 +58,7 @@ const Token tokens[] = {
     WWD_COLOUR ("roles/track.lane", roles.trackLane),
     WWD_COLOUR ("roles/track.audio", roles.trackAudio),
     WWD_COLOUR ("roles/track.midi", roles.trackMidi),
+    WWD_TOKEN ("roles/track.palette", trackPalette, 0, 0),
     WWD_COLOUR ("roles/grid", roles.grid),
 
     WWD_SURFACE ("raised", raised),
@@ -308,6 +309,18 @@ ResolvedTheme resolveTheme (const juce::var& json, const Theme& parent)
                     *titleBar = value == "dark" ? TitleBar::dark : TitleBar::light;
                 else
                     problem ("isn't \"dark\" or \"light\"");
+            },
+            [&, &value = value] (std::vector<juce::Colour>* colours)
+            {
+                std::vector<juce::Colour> parsed;
+                if (auto* array = value.getArray())
+                    for (const auto& item : *array)
+                        if (const auto hex = parseHex (item))
+                            parsed.push_back (*hex);
+                if (parsed.empty() || (int) parsed.size() != value.size())
+                    problem ("isn't a list of colours");
+                else
+                    *colours = std::move (parsed);
             } }, token->field (theme));
     }
 
@@ -361,7 +374,14 @@ juce::var themeToJson (const Theme& source)
             [] (float* f) -> juce::var      { return *f; },
             [] (int* i) -> juce::var        { return *i; },
             [] (FontFamily* f) -> juce::var { return f->name; },
-            [] (TitleBar* b) -> juce::var   { return *b == TitleBar::dark ? "dark" : "light"; } }, token.field (theme)));
+            [] (TitleBar* b) -> juce::var   { return *b == TitleBar::dark ? "dark" : "light"; },
+            [&] (std::vector<juce::Colour>* colours) -> juce::var   // needs `hex`
+            {
+                juce::Array<juce::var> list;
+                for (auto c : *colours)
+                    list.add (hex (c));
+                return list;
+            } }, token.field (theme)));
     }
 
     return root;
