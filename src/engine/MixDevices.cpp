@@ -217,6 +217,14 @@ juce::String CompressorPlugin::getReadout()
     return "GR " + juce::String (getGainReduction(), 1).paddedLeft (' ', 4) + " dB";   // fixed width up to 99.9
 }
 
+void CompressorPlugin::getChannelNames (juce::StringArray* ins, juce::StringArray* outs)
+{
+    if (ins != nullptr)
+        *ins = { "Left", "Right", "Sidechain left", "Sidechain right" };
+    if (outs != nullptr)
+        *outs = { "Left", "Right" };
+}
+
 void CompressorPlugin::reset()
 {
     envelope = reductionDb = 0.0f;
@@ -226,6 +234,7 @@ void CompressorPlugin::reset()
 void CompressorPlugin::initialise (const te::PluginInitialisationInfo& info)
 {
     rate = info.sampleRate;
+    isKeyed = getSidechainSourceID().isValid();   // read here, not on the audio thread; picking a source rebuilds the graph
     reset();
     makeupGain.reset (rate, smoothingSeconds);
     wet.reset (rate, smoothingSeconds);
@@ -241,6 +250,11 @@ void CompressorPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     SCOPED_REALTIME_CHECK
     auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
     auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
+
+    // With a sidechain source, Tracktion appends its two channels after ours (wires 2→2, 3→3, 0-based).
+    const bool keyed = isKeyed.load() && fc.destBuffer->getNumChannels() >= 4;
+    const auto* keyLeft = keyed ? fc.destBuffer->getReadPointer (2, fc.bufferStartSample) : left;
+    const auto* keyRight = keyed ? fc.destBuffer->getReadPointer (3, fc.bufferStartSample) : right;
     const auto thresholdDb = threshold->getCurrentValue(), slope = 1.0f - 1.0f / ratio->getCurrentValue();
     const auto kneeDb = knee->getCurrentValue();
     const auto attackCoef = dsp::coefficient (rate, attack->getCurrentValue());
@@ -252,7 +266,7 @@ void CompressorPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     for (int i = 0; i < fc.bufferNumSamples; ++i)
     {
         // Peak detector: jumps to a new peak, falls at the release rate, so a steady tone reads as its peak.
-        const auto peak = std::max (std::abs (left[i]), std::abs (right[i]));
+        const auto peak = std::max (std::abs (keyLeft[i]), std::abs (keyRight[i]));
         envelope = peak > envelope ? peak : envelope * releaseCoef;
 
         // Gain computer with a soft knee (`kneeDb` wide, centred on the threshold).

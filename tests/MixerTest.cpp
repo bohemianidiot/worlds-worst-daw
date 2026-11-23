@@ -34,6 +34,31 @@ private:
 };
 const char* ImpulseSource::xmlTypeName = "test-impulse";
 
+/** Test-only: a steady 1 kHz sine at -6 dBFS into the track. */
+class ToneSource final : public te::Plugin
+{
+public:
+    explicit ToneSource (te::PluginCreationInfo info) : te::Plugin (info) {}
+    ~ToneSource() override { notifyListenersOfDeletion(); }
+    static const char* xmlTypeName;
+    juce::String getName() const override              { return "Tone"; }
+    juce::String getPluginType() override              { return xmlTypeName; }
+    juce::String getSelectableDescription() override   { return getName(); }
+    int getNumOutputChannelsGivenInputs (int) override { return 2; }
+    void initialise (const te::PluginInitialisationInfo&) override {}
+    void deinitialise() override {}
+    void applyToBuffer (const te::PluginRenderContext& fc) override
+    {
+        for (int i = 0; i < fc.bufferNumSamples; ++i, ++phase)
+            for (int ch = 0; ch < 2; ++ch)
+                fc.destBuffer->setSample (ch, fc.bufferStartSample + i,
+                                          0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 1000.0 * phase / testRate));
+    }
+private:
+    juce::int64 phase = 0;
+};
+const char* ToneSource::xmlTypeName = "test-tone";
+
 
 /** One second of the song's output (left channel) at 48 kHz, from the start. */
 juce::AudioBuffer<float> renderSecond (te::Edit& edit)
@@ -82,6 +107,7 @@ public:
         auto& track = *te::getAudioTracks (edit)[0];
 
         t.engine.getPluginManager().createBuiltInType<ImpulseSource>();
+        t.engine.getPluginManager().createBuiltInType<ToneSource>();
 
         beginTest ("Fader and pan move the track's Volume & Pan; undo restores them");
         {
@@ -275,6 +301,45 @@ public:
             expectEquals (sends.size(), 1);
             expect (wwd::busOf (*sends[0]) == &bus && wwd::isPreFader (*sends[0]));
             expectWithinAbsoluteError (sends[0]->getGainDb(), -6.0f, 0.01f);
+        }
+
+        beginTest ("Sidechain: a compressor keyed from another track reacts to it, not to its own input");
+        {
+            auto keyedEdit = te::createEmptyEdit (t.engine, {});
+            keyedEdit->clickTrackEnabled = false;
+            keyedEdit->ensureNumberOfAudioTracks (2);
+            auto& source = *te::getAudioTracks (*keyedEdit)[0];
+            auto& target = *te::getAudioTracks (*keyedEdit)[1];
+            wwd::insertDevice (source, keyedEdit->getPluginCache().createNewPlugin (ToneSource::xmlTypeName, {}));
+            auto& comp = dynamic_cast<wwd::CompressorPlugin&> (
+                *wwd::insertDevice (target, keyedEdit->getPluginCache().createNewPlugin (wwd::CompressorPlugin::xmlTypeName, {})));
+            comp.threshold->setParameter (-30.0f, juce::dontSendNotification);
+            expect (comp.canSidechain());
+
+            renderSecond (*keyedEdit);
+            expectWithinAbsoluteError (comp.getGainReduction(), 0.0f, 0.01f, "unkeyed, its silent input never compresses");
+
+            expect (wwd::sidechainSources (comp).contains (&source) && ! wwd::sidechainSources (comp).contains (&target));
+            wwd::setSidechain (comp, &source);
+            expect (wwd::sidechainOf (comp) == &source);
+            renderSecond (*keyedEdit);
+            expect (comp.getGainReduction() > 10.0f, "keyed by a -6 dBFS tone against -30 dB");
+
+            keyedEdit->getUndoManager().beginNewTransaction();   // adding a track joins the caller's step
+            wwd::setOutput (target, wwd::addBus (*keyedEdit));
+            auto& bus = *te::getAudioTracks (*keyedEdit).getLast();
+            expect (wwd::feeds (source, target), "a sidechain counts as feeding");
+            expect (! wwd::sidechainSources (comp).contains (&bus), "a device can't be keyed from a bus its own track feeds");
+
+            wwd::undo (*keyedEdit);   // the output
+            wwd::setSidechain (comp, nullptr);
+            wwd::undo (*keyedEdit);
+            expect (wwd::sidechainOf (comp) == &source, "picking a source is one undo step");
+
+            wwd::deleteTrack (source);
+            expect (! comp.getSidechainSourceID().isValid(), "deleting the source unkeys the device");
+            wwd::undo (*keyedEdit);
+            expect (comp.getSidechainSourceID() == source.itemID, "and undo keys it again");
         }
     }
 };

@@ -73,6 +73,9 @@ public:
     juce::String getPluginType() override  { return xmlTypeName; }
     juce::String getReadout() override;
 
+    /** Inputs 3 and 4 are the sidechain: with a source picked, the detector listens to it instead of the input. */
+    void getChannelNames (juce::StringArray* ins, juce::StringArray* outs) override;
+
     void initialise (const te::PluginInitialisationInfo&) override;
     void reset() override;
     void applyToBuffer (const te::PluginRenderContext&) override;
@@ -85,6 +88,7 @@ public:
 private:
     double rate = 48000.0;
     float envelope = 0.0f, reductionDb = 0.0f;
+    std::atomic<bool> isKeyed { false };
     juce::SmoothedValue<float> makeupGain, wet;
     std::atomic<float> gainReduction { 0.0f };
 };

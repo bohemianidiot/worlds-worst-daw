@@ -142,6 +142,9 @@ void deleteTrack (te::Track& track)
 {
     auto& edit = track.edit;
     edit.getUndoManager().beginNewTransaction();
+    for (auto* plugin : te::getAllPlugins (edit, false))
+        if (plugin->getSidechainSourceID() == track.itemID)
+            plugin->setSidechainSourceID ({});
     if (isBus (track))
     {
         for (auto* other : te::getAudioTracks (edit))
@@ -222,6 +225,30 @@ void setPreFader (te::AuxSendPlugin& send, bool pre)
         return;
     send.edit.getUndoManager().beginNewTransaction();
     placeAroundFader (*track, &send, pre);
+}
+
+//==============================================================================
+te::Track* sidechainOf (te::Plugin& plugin)
+{
+    return te::findTrackForID (plugin.edit, plugin.getSidechainSourceID());
+}
+
+void setSidechain (te::Plugin& plugin, te::Track* source)
+{
+    plugin.edit.getUndoManager().beginNewTransaction();
+    plugin.setSidechainSourceID (source != nullptr ? source->itemID : te::EditItemID());
+    if (source != nullptr && plugin.getNumWires() == 0)
+        plugin.guessSidechainRouting();   // 0→0, 1→1, and the source's L/R into inputs 2/3 (0-based)
+}
+
+juce::Array<te::AudioTrack*> sidechainSources (te::Plugin& plugin)
+{
+    juce::Array<te::AudioTrack*> sources;
+    auto* own = plugin.getOwnerTrack();
+    for (auto* track : te::getAudioTracks (plugin.edit))
+        if (own == nullptr || (track != own && ! feeds (*own, *track)))
+            sources.add (track);
+    return sources;
 }
 
 //==============================================================================

@@ -20,6 +20,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/MixerView.cpp
     ui/PluginWindow.cpp
     ui/PluginsSection.cpp
+    ui/RoutingWindow.cpp
     ui/SettingsWindow.cpp
     ui/StatusBar.cpp
     ui/TransportBar.cpp

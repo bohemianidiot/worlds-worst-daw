@@ -38,11 +38,12 @@ void rename (te::Track&, const juce::String&);
 bool isBus (te::Track&);
 te::AudioTrack* addBus (te::Edit&);
 
-/** Deletes a track. Deleting a bus first sends what went to it back to Main and removes the sends to it, all in the
-    same undo step, so nothing is left pointing at a track that's gone. */
+/** Deletes a track, in one undo step with what it leaves behind: devices keyed from it lose their sidechain, and for
+    a bus, the tracks that went to it go to Main and the sends to it are removed. Nothing is left pointing at a track
+    that's gone. */
 void deleteTrack (te::Track&);
 
-/** True if `from` reaches `to` through its output or its sends, directly or through other buses. */
+/** True if `from` reaches `to` through its output, its sends or a sidechain it feeds, directly or through others. */
 bool feeds (te::Track& from, te::Track& to);
 
 /** The buses `source` may output or send to: every bus except itself and those that already feed it (no loops). */
@@ -61,6 +62,17 @@ te::AudioTrack* busOf (te::AuxSendPlugin&);
 te::AuxSendPlugin* addSend (te::Track& source, te::AudioTrack& bus);
 bool isPreFader (te::AuxSendPlugin&);
 void setPreFader (te::AuxSendPlugin&, bool);
+
+//==============================================================================
+/** Sidechain (4.5): the track feeding a device's sidechain input, or nullptr. */
+te::Track* sidechainOf (te::Plugin&);
+
+/** Keys a device from `source` (nullptr: none), one undo step. The first time, its inputs 3 and 4 are wired to the
+    source's left and right. */
+void setSidechain (te::Plugin&, te::Track* source);
+
+/** The tracks and buses a device may be keyed from: any but its own track and those its track already feeds. */
+juce::Array<te::AudioTrack*> sidechainSources (te::Plugin&);
 
 //==============================================================================
 /** A track's colour, as an index into the theme's track.palette (so it follows the theme). Each track gets one when

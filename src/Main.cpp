@@ -8,6 +8,7 @@
 #include "ui/DevicePanel.h"
 #include "ui/MixerView.h"
 #include "ui/PluginWindow.h"
+#include "ui/RoutingWindow.h"
 #include "ui/SettingsWindow.h"
 #include "ui/StatusBar.h"
 #include "ui/TransportBar.h"
@@ -30,7 +31,8 @@ enum CommandIDs
     redo,
     deleteSelection,
     showArrangement,
-    showMixer
+    showMixer,
+    showRouting
 };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -57,6 +59,7 @@ struct Session
     wwd::ArrangementView arrangement;
     wwd::MixerView mixer;
     wwd::DevicePanel devicePanel;
+    std::unique_ptr<wwd::RoutingWindow> routing;   // made when first shown; goes with the song
 };
 
 // Menu bar and transport strip on top, the arrangement in the middle, status strip along the bottom. Shortcuts go
@@ -158,7 +161,7 @@ public:
         else if (index == 1)
             add ({ undo, redo, deleteSelection });
         else if (index == 2)
-            add ({ showArrangement, showMixer });
+            add ({ showArrangement, showMixer, showRouting });
         else
             add ({ showSettings });
 
@@ -173,7 +176,7 @@ public:
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, newSong, openSong, saveSong, saveSongAs,
-                             undo, redo, deleteSelection, showArrangement, showMixer });
+                             undo, redo, deleteSelection, showArrangement, showMixer, showRouting });
     }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
@@ -212,6 +215,9 @@ public:
                 set ("Mixer", "Shows the mixer", "View", '2', ctrl);
                 info.setTicked (session != nullptr && mixerShown);
                 break;
+            case showRouting:
+                info.setInfo ("Routing...", "Opens the routing matrix", "View", 0);
+                break;
             default: break;
         }
     }
@@ -238,6 +244,12 @@ public:
             case deleteSelection: session->arrangement.deleteSelection(); return true;
             case showArrangement: showView (false); return true;
             case showMixer:       showView (true); return true;
+            case showRouting:
+                if (session->routing == nullptr)
+                    session->routing = std::make_unique<wwd::RoutingWindow> (edit);
+                session->routing->setVisible (true);
+                session->routing->toFront (true);
+                return true;
             default:              return false;
         }
     }

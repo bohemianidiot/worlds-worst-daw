@@ -76,8 +76,8 @@ private:
 } // namespace
 
 //==============================================================================
-/** A device: a header (on/off, name, its readout and added latency, Edit and + for plugins, remove) over a grid of
-    knobs. */
+/** A device: a header (on/off, name, its readout and added latency, the sidechain picker for devices that take one,
+    Edit and + for plugins, remove) over a grid of knobs. */
 class DevicePanel::Card final : public juce::Component
 {
 public:
@@ -98,14 +98,21 @@ public:
         };
         readout.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (readout, TextStyle::readout);   // fixed-width: a changing value keeps its width
+        sidechain.setTooltip ("Sidechain: the track that drives this device's detector");
+        sidechain.onChange = [this]
+        {
+            const auto index = sidechain.getSelectedItemIndex();
+            setSidechain (*plugin, index > 0 ? sidechainChoices[index - 1] : nullptr);
+        };
 
-        for (auto* c : std::initializer_list<juce::Component*> { &name, &readout, &on, &edit, &pin, &remove })
+        for (auto* c : std::initializer_list<juce::Component*> { &name, &readout, &sidechain, &on, &edit, &pin, &remove })
         {
             c->setWantsKeyboardFocus (false);
             addAndMakeVisible (c);
         }
         edit.setVisible (isHosted (*plugin));
         pin.setVisible (isHosted (*plugin));
+        sidechain.setVisible (takesSidechain());
         rebuildKnobs();
         lookAndFeelChanged();
     }
@@ -127,6 +134,8 @@ public:
 
         name.setText (displayName(), juce::dontSendNotification);
         on.setToggleState (plugin->isEnabled(), juce::dontSendNotification);
+        if (takesSidechain())
+            refreshSidechain();
         edit.setEnabled (! plugin->isMissing());
         pin.setEnabled (! plugin->isMissing());
         // A stock device's live readout (the compressor's gain reduction), then any latency the device adds.
@@ -157,6 +166,7 @@ public:
         const auto rows = std::max (1, bodyHeight (height) / cellHeight());
         const auto columns = ((int) knobs.size() + rows - 1) / rows;
         const auto header = t.size.switchWidth + textWidth (displayName(), TextStyle::label) + readoutWidth()
+                            + (takesSidechain() ? t.size.field + t.space.s : 0)
                             + t.size.toggle + 2 * t.space.s + (isHosted (*plugin) ? t.size.button + t.size.toggle + 2 * t.space.s : 0);
         return 2 * t.space.m + std::max (header, columns * t.size.knobCell);
     }
@@ -185,6 +195,11 @@ public:
             edit.setBounds (header.removeFromRight (t.size.button));
             header.removeFromRight (t.space.s);
         }
+        if (takesSidechain())
+        {
+            sidechain.setBounds (header.removeFromRight (t.size.field));
+            header.removeFromRight (t.space.s);
+        }
         readout.setBounds (header.removeFromRight (readoutWidth()));
         name.setBounds (header);
 
@@ -206,6 +221,28 @@ public:
 private:
     te::Plugin::Ptr plugin;
     juce::Label name, readout;
+    juce::ComboBox sidechain;
+    juce::Array<te::AudioTrack*> sidechainChoices;   // after "No sidechain", as the picker lists them
+    juce::StringArray sidechainNames;
+
+    /** Our compressor, or a plugin that declares a sidechain input; not one still missing. */
+    bool takesSidechain() const { return ! plugin->isMissing() && plugin->canSidechain(); }
+
+    void refreshSidechain()
+    {
+        sidechainChoices = sidechainSources (*plugin);
+        juce::StringArray names { "No sidechain" };
+        for (auto* track : sidechainChoices)
+            names.add ("SC: " + track->getName());
+        if (names != sidechainNames)   // don't disturb an open picker
+        {
+            sidechainNames = names;
+            sidechain.clear (juce::dontSendNotification);
+            sidechain.addItemList (names, 1);
+        }
+        sidechain.setSelectedItemIndex (sidechainChoices.indexOf (dynamic_cast<te::AudioTrack*> (sidechainOf (*plugin))) + 1,
+                                        juce::dontSendNotification);
+    }
     juce::ToggleButton on;
     juce::TextButton edit { "Edit" }, pin { "+" };
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
