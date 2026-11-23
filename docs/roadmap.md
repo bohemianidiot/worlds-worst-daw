@@ -1,4 +1,4 @@
-﻿# Roadmap
+# Roadmap
 
 Baby steps. Each **step** is one system or slice, small enough to build, open and test in one sitting, then commit. Each **milestone** ends with something you can actually make music with. The steps follow the workflow in CLAUDE.md: interview â†’ spec in `docs/systems/` â†’ fresh session â†’ implement â†’ playtest â†’ review â†’ commit.
 
@@ -42,15 +42,15 @@ Build what everything else depends on first, so nothing gets built twice:
 
 ## Milestone 3 â€” Play a plugin
 
-- [ ] 3.1 Device framework: parameter API, device chain on a track, generic parameter panel. Designed for modulation and MIDI learn. `[F]`
-- [ ] 3.2 Plugin scanner: VST3 + CLAP, runs out of process or survives crashing plugins, remembers bad ones.
-- [ ] 3.3 Host a plugin in the chain (Vital first). Its parameters appear in the same API. Open its editor; play it from the KeyLab.
-- [ ] 3.4 First stock device: Gain/Utility. It proves the framework end to end.
-- [ ] 3.5 MIDI learn: map a KeyLab knob to any parameter. The mapping is user-editable data.
+- [x] 3.1 Device framework ([spec](systems/devices.md)): parameter API, device chain on a track, generic parameter panel. Designed for modulation and MIDI learn. `[F]`
+- [x] 3.2 Plugin scanner: VST3 + CLAP, runs out of process or survives crashing plugins, remembers bad ones.
+- [x] 3.3 Host a plugin in the chain (Vital first). Its parameters appear in the same API. Open its editor; play it from the KeyLab.
+- [x] 3.4 First stock device: Gain/Utility. It proves the framework end to end.
+- [x] 3.5 MIDI learn: map a KeyLab knob to any parameter. The mapping is user-editable data.
 
 ## Milestone 4 â€” Mix it
 
-- [ ] 4.1 Mixer view: faders, pan, mute/solo, peak meters.
+- [ ] 4.1 Mixer view ([spec](systems/mixer.md)): faders, pan, mute/solo, peak meters.
 - [ ] 4.2 Plugin delay compensation. `[F]`
 - [ ] 4.3 Stock EQ, then compressor, then limiter.
 - [ ] 4.4 Buses and sends (pre/post), color-coded.
