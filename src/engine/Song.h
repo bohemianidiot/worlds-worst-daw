@@ -70,8 +70,8 @@ void applySongDefaults (te::Edit&);
 /** Appends an audio track on the first mono input no other track uses (or none). */
 te::AudioTrack* addAudioTrack (te::Edit&);
 
-/** Appends a MIDI track: the built-in synth, the first MIDI input, armed. */
-te::AudioTrack* addMidiTrack (te::Edit&);
+/** Appends a MIDI track: `instrument` on it, on the first MIDI input, armed. */
+te::AudioTrack* addMidiTrack (te::Edit&, const juce::PluginDescription& instrument);
 
 /** True for a track with an instrument on it. Its inputs are MIDI inputs; other tracks' are audio inputs. */
 bool isMidiTrack (te::AudioTrack&);

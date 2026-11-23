@@ -31,6 +31,9 @@ private:
     juce::Component content;
     std::vector<std::unique_ptr<Card>> cards;
     juce::Label hint;
+    juce::TextButton addDevice { "+ Device" };
+
+    void showAddMenu();
 
     void timerCallback() override;
     void layoutCards();

@@ -32,9 +32,7 @@ public:
     juce::String getStatus() const;
 
     juce::KnownPluginList& getList();
-
-    /** The VST3 plugins found, by name. */
-    juce::Array<juce::PluginDescription> getPlugins();
+    te::Engine& getEngine() { return engine; }
 
 private:
     te::Engine& engine;

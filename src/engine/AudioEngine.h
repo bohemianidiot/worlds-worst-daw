@@ -88,7 +88,8 @@ class AudioEngine final : private juce::ChangeListener,
                           private juce::Timer
 {
 public:
-    explicit AudioEngine (std::unique_ptr<AppPropertyStorage>);
+    /** `ui` is the app's UI hooks for Tracktion (plugin windows, the open song). */
+    AudioEngine (std::unique_ptr<AppPropertyStorage>, std::unique_ptr<te::UIBehaviour> ui);
     ~AudioEngine() override;
 
     te::Engine& getEngine()                         { return engine; }

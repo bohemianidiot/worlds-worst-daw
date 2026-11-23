@@ -96,8 +96,8 @@ struct AppBehaviour final : te::EngineBehaviour
 };
 } // namespace
 
-AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s)
-    : storage (*s), engine (std::move (s), nullptr, std::make_unique<AppBehaviour>()), wanted (storage.getWantedDevice())
+AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s, std::unique_ptr<te::UIBehaviour> ui)
+    : storage (*s), engine (std::move (s), std::move (ui), std::make_unique<AppBehaviour>()), wanted (storage.getWantedDevice())
 {
     auto& adm = getDeviceManager();
 

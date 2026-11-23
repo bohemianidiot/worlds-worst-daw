@@ -1,4 +1,5 @@
 #include "PluginsSection.h"
+#include "engine/Devices.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -40,7 +41,7 @@ int PluginsSection::getIdealHeight() const
 void PluginsSection::refresh()
 {
     const auto scanStatus = scanner.getStatus();
-    plugins = scanner.getPlugins();
+    plugins = availablePlugins (scanner.getEngine());
     status.setText (scanStatus.isNotEmpty() ? scanStatus : juce::String (plugins.size()) + " plugins (VST3)",
                     juce::dontSendNotification);
     rescan.setButtonText (scanner.isScanning() ? "Cancel" : "Rescan");

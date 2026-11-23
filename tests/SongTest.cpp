@@ -173,12 +173,12 @@ public:
             expect (te::findClipForID (*edit, top->itemID) != nullptr);
         }
 
-        beginTest ("A MIDI track carries the built-in synth");
+        beginTest ("A MIDI track carries its instrument, even a missing one");
         {
             auto edit = te::createEmptyEdit (t.engine, {});
-            auto* track = wwd::addMidiTrack (*edit);
+            auto* track = wwd::addMidiTrack (*edit, wwd::test::missingInstrument());
             expect (track != nullptr);
-            expect (track->pluginList.getPluginsOfType<te::FourOscPlugin>().size() == 1);
+            expect (track->pluginList.getPluginsOfType<te::ExternalPlugin>().size() == 1);
             expect (wwd::isMidiTrack (*track));
             expect (! wwd::isMidiTrack (*wwd::addAudioTrack (*edit)));
         }

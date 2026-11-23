@@ -11,6 +11,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/AppearanceSection.cpp
     ui/ArrangementView.cpp
     ui/DevicePanel.cpp
+    ui/PluginWindow.cpp
     ui/PluginsSection.cpp
     ui/SettingsWindow.cpp
     ui/StatusBar.cpp

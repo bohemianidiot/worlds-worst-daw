@@ -72,14 +72,6 @@ juce::KnownPluginList& PluginScanner::getList()
     return engine.getPluginManager().knownPluginList;
 }
 
-juce::Array<juce::PluginDescription> PluginScanner::getPlugins()
-{
-    auto plugins = getList().getTypes();
-    plugins.removeIf ([] (const auto& d) { return d.pluginFormatName != "VST3"; });
-    std::sort (plugins.begin(), plugins.end(), [] (auto& a, auto& b) { return a.name.compareIgnoreCase (b.name) < 0; });
-    return plugins;
-}
-
 void PluginScanner::run()
 {
     auto& format = *vst3Format (engine);

@@ -2,6 +2,94 @@
 
 namespace wwd
 {
+namespace
+{
+/** A rotary slider that leaves right-clicks to its owner's menu. */
+class Dial final : public juce::Slider
+{
+public:
+    Dial() : juce::Slider (RotaryHorizontalVerticalDrag, NoTextBox) {}
+
+    std::function<void()> onMenu;
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            Slider::mouseDown (e);
+        else if (onMenu != nullptr)
+            onMenu();
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) Slider::mouseDrag (e); }
+    void mouseUp (const juce::MouseEvent& e) override   { if (! e.mods.isPopupMenu()) Slider::mouseUp (e); }
+};
+
+/** A searchable list of a plugin's unpinned parameters; clicking one pins it (the list stays open for more). */
+class PinPicker final : public juce::Component,
+                        private juce::ListBoxModel
+{
+public:
+    explicit PinPicker (te::Plugin& p) : plugin (&p)
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        search.setTextToShowWhenEmpty ("Search parameters", t.roles.textFaint);
+        search.onTextChange = [this] { filter(); };
+        addAndMakeVisible (search);
+        addAndMakeVisible (list);
+        list.setRowHeight (t.size.row);
+        filter();
+        setSize (t.size.fieldWide, t.size.row * (1 + listRows) + t.space.s);
+    }
+
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds();
+        search.setBounds (area.removeFromTop (t.size.row));
+        area.removeFromTop (t.space.s);
+        list.setBounds (area);
+    }
+
+private:
+    static constexpr int listRows = 12;
+
+    te::Plugin::Ptr plugin;
+    juce::TextEditor search;
+    juce::ListBox list { {}, this };
+    juce::Array<te::AutomatableParameter*> matches;
+
+    void filter()
+    {
+        matches.clear();
+        for (auto* param : plugin->getAutomatableParameters())
+            if (! isPinned (*param) && param->getParameterName().containsIgnoreCase (search.getText()))
+                matches.add (param);
+        list.updateContent();
+        list.repaint();
+    }
+
+    int getNumRows() override { return matches.size(); }
+
+    void paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        g.setColour (t.roles.textPrimary);
+        g.setFont (t.font (TextStyle::body));
+        g.drawText (matches[row]->getParameterName(), juce::Rectangle<int> (width, height).reduced (t.space.s, 0),
+                    juce::Justification::centredLeft, true);
+    }
+
+    void listBoxItemClicked (int row, const juce::MouseEvent&) override
+    {
+        if (auto* param = matches[row])
+        {
+            plugin->edit.getUndoManager().beginNewTransaction();
+            setPinned (*param, true);
+            filter();
+        }
+    }
+};
+} // namespace
+
 //==============================================================================
 /** One parameter: its name, a dial and the value as the device spells it. */
 class DevicePanel::Knob final : public juce::Component
@@ -43,6 +131,7 @@ public:
             addAndMakeVisible (*label);
         }
         name.setText (param->getParameterName(), juce::dontSendNotification);
+        dial.onMenu = [this] { showMenu(); };
         addAndMakeVisible (dial);
         lookAndFeelChanged();
         refresh();
@@ -77,13 +166,26 @@ public:
 
 private:
     te::AutomatableParameter::Ptr param;
-    juce::Slider dial { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox };
+    Dial dial;
     bool dragging = false;
+
+    void showMenu()
+    {
+        juce::PopupMenu menu;
+        if (param->getPlugin() != nullptr && isHosted (*param->getPlugin()))
+            menu.addItem ("Unpin", [p = param]
+            {
+                p->getEdit().getUndoManager().beginNewTransaction();
+                setPinned (*p, false);
+            });
+        if (menu.getNumItems() > 0)
+            menu.showMenuAsync ({});
+    }
     juce::Label name, value;
 };
 
 //==============================================================================
-/** A device: a header (on/off, name, remove) over a grid of knobs. */
+/** A device: a header (on/off, name, added latency, Edit and + for plugins, remove) over a grid of knobs. */
 class DevicePanel::Card final : public juce::Component
 {
 public:
@@ -95,12 +197,23 @@ public:
         on.onClick = [this] { setDeviceOn (*plugin, on.getToggleState()); };
         remove.setTooltip ("Remove");
         remove.onClick = [this] { removeDevice (*plugin); };   // the panel drops this card on its next poll
+        edit.setTooltip ("Open the plugin's window");
+        edit.onClick = [this] { plugin->showWindowExplicitly(); };
+        pin.setTooltip ("Pin parameters to this card");
+        pin.onClick = [this]
+        {
+            juce::CallOutBox::launchAsynchronously (std::make_unique<PinPicker> (*plugin), pin.getScreenBounds(), nullptr);
+        };
+        latency.setInterceptsMouseClicks (false, false);
+        ThemeLookAndFeel::setTextStyle (latency, TextStyle::small);
 
-        for (auto* c : std::initializer_list<juce::Component*> { &name, &on, &remove })
+        for (auto* c : std::initializer_list<juce::Component*> { &name, &latency, &on, &edit, &pin, &remove })
         {
             c->setWantsKeyboardFocus (false);
             addAndMakeVisible (c);
         }
+        edit.setVisible (isHosted (*plugin));
+        pin.setVisible (isHosted (*plugin));
         rebuildKnobs();
         lookAndFeelChanged();
     }
@@ -120,8 +233,16 @@ public:
             rebuilt = true;
         }
 
-        name.setText (plugin->getName(), juce::dontSendNotification);
+        name.setText (displayName(), juce::dontSendNotification);
         on.setToggleState (plugin->isEnabled(), juce::dontSendNotification);
+        edit.setEnabled (! plugin->isMissing());
+        pin.setEnabled (! plugin->isMissing());
+        const auto ms = plugin->getLatencySeconds() * 1000.0;
+        if (const auto text = ms > 0.0 ? "+" + juce::String (ms, 1) + " ms" : juce::String(); text != latency.getText())
+        {
+            latency.setText (text, juce::dontSendNotification);
+            rebuilt = true;   // the header's width changed
+        }
         for (auto& knob : knobs)
             knob->refresh();
         return rebuilt;
@@ -133,8 +254,8 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto rows = std::max (1, bodyHeight (height) / cellHeight());
         const auto columns = ((int) knobs.size() + rows - 1) / rows;
-        const auto nameWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (t.font (TextStyle::label), plugin->getName()));
-        const auto header = t.size.switchWidth + nameWidth + t.size.toggle + 2 * t.space.s;
+        const auto header = t.size.switchWidth + textWidth (displayName(), TextStyle::label) + latencyWidth()
+                            + t.size.toggle + 2 * t.space.s + (isHosted (*plugin) ? t.size.button + t.size.toggle + 2 * t.space.s : 0);
         return 2 * t.space.m + std::max (header, columns * t.size.knobCell);
     }
 
@@ -155,6 +276,14 @@ public:
         header.removeFromLeft (t.space.s);
         remove.setBounds (header.removeFromRight (t.size.toggle));
         header.removeFromRight (t.space.s);
+        if (isHosted (*plugin))
+        {
+            pin.setBounds (header.removeFromRight (t.size.toggle));
+            header.removeFromRight (t.space.s);
+            edit.setBounds (header.removeFromRight (t.size.button));
+            header.removeFromRight (t.space.s);
+        }
+        latency.setBounds (header.removeFromRight (latencyWidth()));
         name.setBounds (header);
 
         area.removeFromTop (t.space.xs);
@@ -166,16 +295,32 @@ public:
 
     void lookAndFeelChanged() override
     {
-        name.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textPrimary);
+        const auto& r = ThemeLookAndFeel::theme (*this).roles;
+        name.setColour (juce::Label::textColourId, plugin->isMissing() ? r.stateWarning : r.textPrimary);
+        latency.setColour (juce::Label::textColourId, r.textMuted);
         resized();
     }
 
 private:
     te::Plugin::Ptr plugin;
-    juce::Label name;
+    juce::Label name, latency;
     juce::ToggleButton on;
+    juce::TextButton edit { "Edit" }, pin { "+" };
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
     std::vector<std::unique_ptr<Knob>> knobs;
+
+    /** A plugin the other person doesn't own still shows, with its settings kept in the song. */
+    juce::String displayName() const { return (plugin->isMissing() ? "Missing: " : "") + plugin->getName(); }
+
+    int textWidth (const juce::String& text, TextStyle style) const
+    {
+        return juce::roundToInt (juce::GlyphArrangement::getStringWidth (ThemeLookAndFeel::theme (*this).font (style), text));
+    }
+
+    int latencyWidth() const
+    {
+        return latency.getText().isEmpty() ? 0 : textWidth (latency.getText(), TextStyle::small) + ThemeLookAndFeel::theme (*this).space.s;
+    }
 
     /** One knob: a name line above it and a value line below, each a row less its padding. */
     int cellHeight() const
@@ -207,6 +352,9 @@ DevicePanel::DevicePanel()
     addAndMakeVisible (viewport);
     hint.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (hint);
+    addDevice.setWantsKeyboardFocus (false);
+    addDevice.onClick = [this] { showAddMenu(); };
+    content.addAndMakeVisible (addDevice);
     lookAndFeelChanged();
     startTimerHz (30);
 }
@@ -238,6 +386,7 @@ void DevicePanel::timerCallback()
     hint.setText (track == nullptr ? "Select a track to see its devices" : "No devices on " + track->getName(),
                   juce::dontSendNotification);
     hint.setVisible (cards.empty());
+    addDevice.setEnabled (track != nullptr);
 
     bool relayout = false;
     for (auto& card : cards)
@@ -256,7 +405,24 @@ void DevicePanel::layoutCards()
         card->setBounds (x, 0, card->widthFor (height), height);
         x = card->getRight() + t.space.m;
     }
-    content.setSize (x, height);
+    addDevice.setBounds (x, 0, t.size.button * 3 / 2, t.size.row);
+    content.setSize (addDevice.getRight() + t.space.m, height);
+}
+
+void DevicePanel::showAddMenu()
+{
+    juce::PopupMenu instruments, effects;
+    for (const auto& d : availablePlugins (track->edit.engine))
+        (d.isInstrument ? instruments : effects).addItem (d.name, [t = track, d]
+        {
+            t->edit.getUndoManager().beginNewTransaction();
+            insertPlugin (*t, d);
+        });
+
+    juce::PopupMenu menu;
+    menu.addSubMenu ("Instruments", instruments);
+    menu.addSubMenu ("Effects", effects);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addDevice));
 }
 
 void DevicePanel::paint (juce::Graphics& g)

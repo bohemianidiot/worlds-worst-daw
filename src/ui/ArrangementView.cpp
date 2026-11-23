@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "engine/Devices.h"
 
 namespace wwd
 {
@@ -142,7 +143,12 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
             selectTrack (addFn (edit));
         };
         menu.addItem ("Audio track", [add] { add (addAudioTrack); });
-        menu.addItem ("MIDI track (synth)", [add] { add (addMidiTrack); });
+        juce::PopupMenu instruments;
+        for (const auto& d : availableInstruments (edit.engine))
+            instruments.addItem (d.name, [add, d] { add ([d] (te::Edit& e) { return addMidiTrack (e, d); }); });
+        if (instruments.getNumItems() == 0)
+            instruments.addItem ("No instruments found (Settings > Plugins)", false, false, nullptr);
+        menu.addSubMenu ("MIDI track", instruments);
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addTrack));
     };
 

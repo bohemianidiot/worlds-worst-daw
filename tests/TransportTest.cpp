@@ -129,15 +129,23 @@ private:
 class MidiSynthTest final : public juce::UnitTest
 {
 public:
-    MidiSynthTest() : UnitTest ("Transport: a MIDI track's synth makes sound", "WorldsWorstDAW") {}
+    MidiSynthTest() : UnitTest ("Transport: Vital on a MIDI track makes sound", "WorldsWorstDAW") {}
 
     void runTest() override
     {
-        beginTest ("A note on a MIDI track renders audio");
+        beginTest ("A note on a Vital track renders audio");
         TestEngine t;
+        const auto vital = wwd::test::findVital (t.engine);
+        if (! vital)
+        {
+            logMessage ("Vital isn't installed here; skipped");
+            return;
+        }
+
         auto edit = newSong (t.engine);
         edit->clickTrackEnabled = false;
-        auto* track = wwd::addMidiTrack (*edit);
+        auto* track = wwd::addMidiTrack (*edit, *vital);
+        expect (! track->pluginList.getPluginsOfType<te::ExternalPlugin>().getFirst()->isMissing());
         auto clip = track->insertMIDIClip (te::TimeRange (te::TimePosition(), te::TimeDuration::fromSeconds (2.0)), nullptr);
         expect (clip != nullptr);
         clip->getSequence().addNote (60, te::BeatPosition(), te::BeatDuration::fromBeats (2.0), 100, 0, nullptr);

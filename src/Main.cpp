@@ -1,9 +1,11 @@
 #include "engine/AudioEngine.h"
+#include "engine/Devices.h"
 #include "engine/PluginScanner.h"
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "ui/ArrangementView.h"
 #include "ui/DevicePanel.h"
+#include "ui/PluginWindow.h"
 #include "ui/SettingsWindow.h"
 #include "ui/StatusBar.h"
 #include "ui/TransportBar.h"
@@ -322,7 +324,7 @@ private:
         else if (std::exchange (wasScanning, false))
         {
             const auto failed = pluginScanner.getList().getBlacklistedFiles().size();
-            statusBar.showNotice ("Plugins: " + juce::String (pluginScanner.getPlugins().size()) + " found"
+            statusBar.showNotice ("Plugins: " + juce::String (wwd::availablePlugins (pluginScanner.getEngine()).size()) + " found"
                                   + (failed > 0 ? ", " + juce::String (failed) + " failed (Settings > Plugins)" : juce::String()));
         }
     }
@@ -386,7 +388,8 @@ public:
 
         const auto settings = commandLine.fromFirstOccurrenceOf ("--settings=", false, false).trim().unquoted();
         audioEngine = std::make_unique<wwd::AudioEngine> (settings.isNotEmpty() ? std::make_unique<wwd::AppPropertyStorage> (juce::File (settings))
-                                                                                : std::make_unique<wwd::AppPropertyStorage>());
+                                                                                : std::make_unique<wwd::AppPropertyStorage>(),
+                                                          std::make_unique<wwd::AppUIBehaviour>());
         themeManager = std::make_unique<wwd::ThemeManager> (audioEngine->getStorage());
         pluginScanner = std::make_unique<wwd::PluginScanner> (audioEngine->getEngine(),
                                                              audioEngine->getStorage().getAppPrefsFolder().getChildFile ("PluginScanCrashes.txt"));

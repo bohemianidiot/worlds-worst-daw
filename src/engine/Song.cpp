@@ -1,4 +1,5 @@
 #include "Song.h"
+#include "Devices.h"
 
 namespace wwd
 {
@@ -222,20 +223,17 @@ te::AudioTrack* addAudioTrack (te::Edit& edit)
 bool isMidiTrack (te::AudioTrack& track)
 {
     for (auto* plugin : track.pluginList)
-        if (plugin->isSynth())
+        if (isInstrument (*plugin))
             return true;
     return false;
 }
 
-te::AudioTrack* addMidiTrack (te::Edit& edit)
+te::AudioTrack* addMidiTrack (te::Edit& edit, const juce::PluginDescription& instrument)
 {
     edit.ensureNumberOfAudioTracks (te::getAudioTracks (edit).size() + 1);
     auto* track = te::getAudioTracks (edit).getLast();
     track->setName ("MIDI " + juce::String (te::getAudioTracks (edit).size()));
-
-    // DRAFT: Tracktion's built-in 4OSC synth, until the device framework and plugin hosting (milestone 3).
-    if (auto synth = edit.getPluginCache().createNewPlugin (te::FourOscPlugin::xmlTypeName, {}))
-        track->pluginList.insertPlugin (synth, 0, nullptr);
+    insertPlugin (*track, instrument);
 
     for (auto* input : trackInputs (edit))
     {
