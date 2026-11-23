@@ -141,6 +141,14 @@ public:
             expect (te::findClipForID (*edit, top->itemID) != nullptr);
         }
 
+        beginTest ("A MIDI track carries the built-in synth");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            auto* track = wwd::addMidiTrack (*edit);
+            expect (track != nullptr);
+            expect (track->pluginList.getPluginsOfType<te::FourOscPlugin>().size() == 1);
+        }
+
         beginTest ("Snap to beat at 120 BPM");
         {
             auto edit = te::createEmptyEdit (t.engine, {});

@@ -67,7 +67,10 @@ void applySongDefaults (te::Edit&);
 /** Appends an audio track on the first mono input no other track uses (or none). */
 te::AudioTrack* addAudioTrack (te::Edit&);
 
-/** Track inputs: index 0 is "No input", then each wave input device ("In 1", "In 2", ...). */
+/** Appends a MIDI track: the built-in synth, the first MIDI input, armed. */
+te::AudioTrack* addMidiTrack (te::Edit&);
+
+/** Track inputs: index 0 is "No input", then each audio input, then each MIDI input ("MIDI: KeyLab ..."). */
 juce::StringArray inputNames (te::Edit&);
 int getTrackInput (te::AudioTrack&);
 void setTrackInput (te::AudioTrack&, int index);

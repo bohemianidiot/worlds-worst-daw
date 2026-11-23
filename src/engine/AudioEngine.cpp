@@ -247,6 +247,19 @@ void AudioEngine::configureInputs()
         }
     }
 
+    // MIDI inputs: all enabled, with automatic monitoring (an armed MIDI track plays from the keys; I forces it on).
+    // Each take makes its own clip rather than merging into one underneath, so it overwrites like audio does.
+    for (auto& midi : dm.getMidiInDevices())
+    {
+        if (midi == nullptr)
+            continue;
+        if (! midi->isEnabled())
+            midi->setEnabled (true);
+        if (midi->getMonitorMode() == te::InputDevice::MonitorMode::off)
+            midi->setMonitorMode (te::InputDevice::MonitorMode::automatic);
+        midi->mergeRecordings = false;
+    }
+
     dm.dispatchPendingUpdates();   // apply the changes now, before a song looks at the inputs
 }
 

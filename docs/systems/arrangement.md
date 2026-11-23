@@ -46,6 +46,13 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **Count-in** dropdown in the transport: *No count-in* (default, DRAFT), *1 bar*, *2 bars*. It's saved with the song.
 - **Later:** customizable grid (snap value, triplets, off).
 
+### MIDI (2.4)
+- **+ Track** opens a menu: *Audio track* or *MIDI track (synth)*.
+- A **MIDI track** gets Tracktion's built-in 4OSC synth (DRAFT, until plugin hosting in milestone 3), the first MIDI input (the KeyLab), and is armed, so the keys play it straight away.
+- **MIDI inputs** are all enabled automatically, and they're listed in each track's input picker as `MIDI: <device>`. An armed MIDI track plays from its input (Tracktion's automatic monitoring). **I** keeps it playing while disarmed.
+- **Recording** works as for audio: Record makes a MIDI clip on each armed MIDI track, and new notes overwrite what's under them. Clips show their notes as bars, lowest to highest note.
+- Not yet: a piano roll (Later: Editing), choosing the synth's sound, and velocity display.
+
 ## Theme tokens added
 All sizes and colours are theme tokens (decisions.md, "Values are settings by default"):
 

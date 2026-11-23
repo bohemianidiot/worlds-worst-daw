@@ -122,8 +122,15 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
     addTrack.setWantsKeyboardFocus (false);
     addTrack.onClick = [this]
     {
-        edit.getUndoManager().beginNewTransaction();
-        addAudioTrack (edit);
+        juce::PopupMenu menu;
+        const auto add = [this] (auto addFn)
+        {
+            edit.getUndoManager().beginNewTransaction();
+            addFn (edit);
+        };
+        menu.addItem ("Audio track", [add] { add (addAudioTrack); });
+        menu.addItem ("MIDI track (synth)", [add] { add (addMidiTrack); });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addTrack));
     };
 
     edit.state.addListener (this);
@@ -295,6 +302,28 @@ void ArrangementView::paint (juce::Graphics& g)
                 const auto from = te::TimePosition() + pos.getOffset();
                 g.setColour (t.roles.clipWave);
                 thumbnailFor (*wave)->drawChannels (g, inner, { from, from + pos.getLength() }, 1.0f);
+            }
+            else if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
+            {
+                // Notes as bars, the lowest to highest note spread over the clip's height.
+                const auto& notes = midi->getSequence().getNotes();
+                int low = 127, high = 0;
+                for (auto* note : notes)
+                {
+                    low = std::min (low, note->getNoteNumber());
+                    high = std::max (high, note->getNoteNumber());
+                }
+
+                const auto rowHeight = (float) inner.getHeight() / (float) std::max (1, high - low + 1);
+                g.setColour (t.roles.clipWave);
+                for (auto* note : notes)
+                {
+                    const auto x1 = timeToX (note->getEditStartTime (*midi).inSeconds());
+                    const auto x2 = timeToX (note->getEditEndTime (*midi).inSeconds());
+                    const auto y = (float) inner.getBottom() - (float) (note->getNoteNumber() - low + 1) * rowHeight;
+                    g.fillRect (juce::Rectangle<float> (x1, y, std::max (lw, x2 - x1), std::max (lw, rowHeight - lw))
+                                    .getIntersection (inner.toFloat()));
+                }
             }
 
             if (clip->itemID == selected)

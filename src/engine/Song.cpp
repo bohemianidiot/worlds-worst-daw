@@ -6,31 +6,42 @@ namespace
 {
 constexpr int newSongTracks = 2;   // DRAFT
 
-std::vector<te::InputDeviceInstance*> waveInputs (te::Edit& edit)
+bool isMidi (te::InputDeviceInstance& input)
 {
-    std::vector<te::InputDeviceInstance*> inputs;
+    return input.getInputDevice().getDeviceType() == te::InputDevice::physicalMidiDevice;
+}
+
+/** The inputs a track can record from: audio inputs, then MIDI inputs. */
+std::vector<te::InputDeviceInstance*> trackInputs (te::Edit& edit)
+{
+    std::vector<te::InputDeviceInstance*> audio, midi;
     for (auto* instance : edit.getAllInputDevices())
+    {
         if (instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice)
-            inputs.push_back (instance);
-    return inputs;
+            audio.push_back (instance);
+        else if (isMidi (*instance))
+            midi.push_back (instance);
+    }
+    audio.insert (audio.end(), midi.begin(), midi.end());
+    return audio;
 }
 
 te::InputDeviceInstance* inputOf (te::AudioTrack& track)
 {
-    for (auto* instance : waveInputs (track.edit))
+    for (auto* instance : trackInputs (track.edit))
         if (te::isOnTargetTrack (*instance, track, 0))
             return instance;
     return nullptr;
 }
 
-/** Puts the track on the first mono input no track uses, if any. */
+/** Puts the track on the first audio input no track uses, if any. */
 void assignFreeInput (te::AudioTrack& track)
 {
-    for (auto* input : waveInputs (track.edit))
+    for (auto* input : trackInputs (track.edit))
     {
-        if (input->getTargets().isEmpty())
+        if (! isMidi (*input) && input->getTargets().isEmpty())
         {
-            [[maybe_unused]] auto result = input->setTarget (track.itemID, true, &track.edit.getUndoManager(), 0);
+            [[maybe_unused]] auto result = input->setTarget (track.itemID, false, &track.edit.getUndoManager(), 0);
             return;
         }
     }
@@ -181,17 +192,39 @@ te::AudioTrack* addAudioTrack (te::Edit& edit)
     return track;
 }
 
+te::AudioTrack* addMidiTrack (te::Edit& edit)
+{
+    edit.ensureNumberOfAudioTracks (te::getAudioTracks (edit).size() + 1);
+    auto* track = te::getAudioTracks (edit).getLast();
+    track->setName ("MIDI " + juce::String (te::getAudioTracks (edit).size()));
+
+    // DRAFT: Tracktion's built-in 4OSC synth, until the device framework and plugin hosting (milestone 3).
+    if (auto synth = edit.getPluginCache().createNewPlugin (te::FourOscPlugin::xmlTypeName, {}))
+        track->pluginList.insertPlugin (synth, 0, nullptr);
+
+    for (auto* input : trackInputs (edit))
+    {
+        if (isMidi (*input))
+        {
+            [[maybe_unused]] auto result = input->setTarget (track->itemID, false, &edit.getUndoManager(), 0);
+            input->setRecordingEnabled (track->itemID, true);   // armed, so the keyboard plays it straight away (DRAFT)
+            break;
+        }
+    }
+    return track;
+}
+
 juce::StringArray inputNames (te::Edit& edit)
 {
     juce::StringArray names { "No input" };
-    for (auto* input : waveInputs (edit))
-        names.add (input->getInputDevice().getAlias());
+    for (auto* input : trackInputs (edit))
+        names.add ((isMidi (*input) ? "MIDI: " : "") + input->getInputDevice().getAlias());
     return names;
 }
 
 int getTrackInput (te::AudioTrack& track)
 {
-    const auto inputs = waveInputs (track.edit);
+    const auto inputs = trackInputs (track.edit);
     if (auto* input = inputOf (track))
         return 1 + (int) (std::find (inputs.begin(), inputs.end(), input) - inputs.begin());
     return 0;
@@ -203,7 +236,7 @@ void setTrackInput (te::AudioTrack& track, int index)
     if (auto* current = inputOf (track))
         [[maybe_unused]] auto removed = current->removeTarget (track.itemID, undo);
 
-    const auto inputs = waveInputs (track.edit);
+    const auto inputs = trackInputs (track.edit);
     if (index > 0 && index <= (int) inputs.size())
         [[maybe_unused]] auto result = inputs[(size_t) index - 1]->setTarget (track.itemID, false, undo, 0);   // several tracks may share an input
 }
@@ -228,7 +261,10 @@ bool isMonitoring (te::AudioTrack& track)
 
 void setMonitoring (te::AudioTrack& track, bool on)
 {
+    // Off means "only while armed" for MIDI (the keys must play an armed track), and silent for audio.
     if (auto* input = inputOf (track))
-        input->getInputDevice().setMonitorMode (on ? te::InputDevice::MonitorMode::on : te::InputDevice::MonitorMode::off);
+        input->getInputDevice().setMonitorMode (on ? te::InputDevice::MonitorMode::on
+                                                   : isMidi (*input) ? te::InputDevice::MonitorMode::automatic
+                                                                     : te::InputDevice::MonitorMode::off);
 }
 } // namespace wwd
