@@ -1,5 +1,6 @@
 #include "MixerView.h"
 #include "Knob.h"
+#include "StatusBar.h"
 #include "engine/Song.h"
 
 namespace wwd
@@ -241,8 +242,9 @@ private:
 };
 
 //==============================================================================
-/** One track's strip, top to bottom: colour bar and name, pan, M and S, the fader beside its meter, and the fader's
-    level. The Main strip has the fader, meter and level only. Click to select; double-click the name to rename. */
+/** One track's strip, top to bottom: colour bar and name, pan, M and S, the fader beside its meter, the fader's
+    level, and the latency its devices add (when any). The Main strip has no pan, M or S. Click to select;
+    double-click the name to rename. */
 class MixerView::Strip final : public juce::Component
 {
 public:
@@ -254,10 +256,14 @@ public:
         name.setEditable (false, ! isMain);
         name.onTextChange = [this] { rename (*track, name.getText()); };
         ThemeLookAndFeel::setTextStyle (level, TextStyle::readout);
-        level.setJustificationType (juce::Justification::centred);
-        level.setInterceptsMouseClicks (false, false);
+        ThemeLookAndFeel::setTextStyle (latency, TextStyle::small);
+        for (auto* label : { &level, &latency })
+        {
+            label->setJustificationType (juce::Justification::centred);
+            label->setInterceptsMouseClicks (false, false);
+        }
 
-        for (auto* c : std::initializer_list<juce::Component*> { &name, &fader, &meter, &level })
+        for (auto* c : std::initializer_list<juce::Component*> { &name, &fader, &meter, &level, &latency })
             addAndMakeVisible (c);
 
         if (! isMain)
@@ -288,6 +294,8 @@ public:
         mute.setToggleState (track->isMuted (false), juce::dontSendNotification);
         solo.setToggleState (track->isSolo (false), juce::dontSendNotification);
         level.setText (formatDb (faderOf (*track)->getVolumeDb()), juce::dontSendNotification);
+        const auto seconds = trackLatency (*track);   // what this track's devices add; delay compensation evens it out
+        latency.setText (seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(), juce::dontSendNotification);
         if (pan != nullptr)
             pan->refresh();
         fader.refresh();
@@ -333,8 +341,9 @@ public:
             area.removeFromTop (t.space.s);
         }
 
-        // The fader takes what's left above the level readout, up to its full travel (size.fader).
+        // The fader takes what's left above the level and latency readouts, up to its full travel (size.fader).
         area.removeFromBottom (t.space.s);
+        latency.setBounds (area.removeFromBottom (t.size.row));
         level.setBounds (area.removeFromBottom (t.size.row));
         area.removeFromBottom (t.space.s);
         auto faderRow = area.removeFromTop (std::min (area.getHeight(), t.size.fader));
@@ -349,6 +358,7 @@ public:
         const auto& r = ThemeLookAndFeel::theme (*this).roles;
         name.setColour (juce::Label::textColourId, r.textPrimary);
         level.setColour (juce::Label::textColourId, r.textMuted);
+        latency.setColour (juce::Label::textColourId, r.textMuted);
         mute.setColour (juce::TextButton::textColourOnId, r.stateWarning);
         solo.setColour (juce::TextButton::textColourOnId, r.accent);
         resized();
@@ -370,7 +380,7 @@ private:
     MixerView& view;
     te::Track::Ptr track;
     const bool isMain;
-    juce::Label name, level;
+    juce::Label name, level, latency;
     std::unique_ptr<Knob> pan;
     juce::TextButton mute { "M" }, solo { "S" };
     Fader fader;

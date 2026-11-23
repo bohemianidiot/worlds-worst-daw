@@ -16,6 +16,13 @@ te::Track& mainTrack (te::Edit&);
 te::VolumeAndPanPlugin* faderOf (te::Track&);
 te::LevelMeterPlugin* meterOf (te::Track&);
 
+/** What a track's devices add in latency, in seconds: the sum over its plugins, bypassed ones included. Tracktion's playback graph
+    delays every other path by as much, so all tracks stay in time (delay compensation, always on). */
+double trackLatency (te::Track&);
+
+/** The largest track latency in the song: what delay compensation adds to playback. */
+double compensatedLatency (te::Edit&);
+
 /** "Main" for the master track, else the track's name. */
 juce::String displayName (te::Track&);
 

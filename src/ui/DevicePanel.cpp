@@ -1,6 +1,7 @@
 #include "DevicePanel.h"
 #include "Knob.h"
 #include "engine/Mixer.h"
+#include "StatusBar.h"
 
 namespace wwd
 {
@@ -126,8 +127,8 @@ public:
         on.setToggleState (plugin->isEnabled(), juce::dontSendNotification);
         edit.setEnabled (! plugin->isMissing());
         pin.setEnabled (! plugin->isMissing());
-        const auto ms = plugin->getLatencySeconds() * 1000.0;
-        if (const auto text = ms > 0.0 ? "+" + juce::String (ms, 1) + " ms" : juce::String(); text != latency.getText())
+        const auto seconds = plugin->getLatencySeconds();
+        if (const auto text = seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(); text != latency.getText())
         {
             latency.setText (text, juce::dontSendNotification);
             rebuilt = true;   // the header's width changed

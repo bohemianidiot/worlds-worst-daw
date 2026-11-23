@@ -5,7 +5,12 @@ namespace wwd
 {
 juce::String formatMs (int samples, double sampleRate)
 {
-    return juce::String (sampleRate > 0 ? samples * 1000.0 / sampleRate : 0.0, 1) + " ms";
+    return formatMs (sampleRate > 0 ? samples / sampleRate : 0.0);
+}
+
+juce::String formatMs (double seconds)
+{
+    return juce::String (seconds * 1000.0, 1) + " ms";
 }
 
 juce::String describeDevice (juce::AudioIODevice* device)
@@ -45,6 +50,12 @@ StatusBar::~StatusBar()
     deviceManager.removeChangeListener (this);
 }
 
+void StatusBar::setReadoutSuffix (const juce::String& newSuffix)
+{
+    if (std::exchange (suffix, newSuffix) != newSuffix)
+        changeListenerCallback (nullptr);
+}
+
 void StatusBar::showNotice (const juce::String& message)
 {
     notice.setText (message, juce::dontSendNotification);
@@ -82,7 +93,7 @@ void StatusBar::mouseUp (const juce::MouseEvent&)
 
 void StatusBar::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    readout.setText (describeDevice (deviceManager.getCurrentAudioDevice()), juce::dontSendNotification);
+    readout.setText (describeDevice (deviceManager.getCurrentAudioDevice()) + suffix, juce::dontSendNotification);
 }
 
 void StatusBar::timerCallback()

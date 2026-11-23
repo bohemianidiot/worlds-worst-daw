@@ -26,6 +26,22 @@ te::LevelMeterPlugin* meterOf (te::Track& track)
     return track.pluginList.getPluginsOfType<te::LevelMeterPlugin>().getLast();
 }
 
+double trackLatency (te::Track& track)
+{
+    double seconds = 0.0;
+    for (auto* plugin : track.pluginList)
+        seconds += plugin->getLatencySeconds();   // a bypassed plugin stays in the graph and keeps its delay
+    return seconds;
+}
+
+double compensatedLatency (te::Edit& edit)
+{
+    double largest = 0.0;
+    for (auto* track : te::getAudioTracks (edit))
+        largest = std::max (largest, trackLatency (*track));
+    return largest;
+}
+
 juce::String displayName (te::Track& track)
 {
     return track.isMasterTrack() ? juce::String ("Main") : track.getName();

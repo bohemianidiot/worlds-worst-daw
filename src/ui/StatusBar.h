@@ -10,6 +10,7 @@ juce::String describeDevice (juce::AudioIODevice*);
 
 /** Latency in ms to one decimal, e.g. "4.1 ms". */
 juce::String formatMs (int samples, double sampleRate);
+juce::String formatMs (double seconds);
 
 /** The bottom strip: the device readout (click to open Settings) and short notices. */
 class StatusBar final : public juce::Component,
@@ -22,6 +23,9 @@ public:
 
     std::function<void()> onClick;
 
+    /** Text appended to the device readout, e.g. " · PDC 3.0 ms" (empty for none). */
+    void setReadoutSuffix (const juce::String&);
+
     /** Shows a message beside the readout for a few seconds. */
     void showNotice (const juce::String&);
 
@@ -33,6 +37,7 @@ public:
 private:
     juce::AudioDeviceManager& deviceManager;
     juce::Label readout, notice;
+    juce::String suffix;
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
