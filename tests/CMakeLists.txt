@@ -11,11 +11,14 @@ target_sources(WorldsWorstDAWTests PRIVATE
     DevicesTest.cpp
     UtilityTest.cpp
     MixerTest.cpp
+    MixDevicesTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/MixDevices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Mixer.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/StockDsp.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp

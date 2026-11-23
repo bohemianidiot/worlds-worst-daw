@@ -1,4 +1,5 @@
 #include "Devices.h"
+#include "MixDevices.h"
 #include "UtilityPlugin.h"
 
 namespace wwd
@@ -61,12 +62,19 @@ te::Plugin* insertPlugin (te::Track& track, const juce::PluginDescription& descr
 
 std::vector<StockDevice> stockDevices()
 {
-    return { { UtilityPlugin::xmlTypeName, UtilityPlugin::getPluginName() } };
+    return { { UtilityPlugin::xmlTypeName, UtilityPlugin::getPluginName() },
+             { EqPlugin::xmlTypeName, EqPlugin::getPluginName() },
+             { CompressorPlugin::xmlTypeName, CompressorPlugin::getPluginName() },
+             { LimiterPlugin::xmlTypeName, LimiterPlugin::getPluginName() } };
 }
 
 void registerStockDevices (te::Engine& engine)
 {
-    engine.getPluginManager().createBuiltInType<UtilityPlugin>();
+    auto& plugins = engine.getPluginManager();
+    plugins.createBuiltInType<UtilityPlugin>();
+    plugins.createBuiltInType<EqPlugin>();
+    plugins.createBuiltInType<CompressorPlugin>();
+    plugins.createBuiltInType<LimiterPlugin>();
 }
 
 bool isInstrument (te::Plugin& plugin)

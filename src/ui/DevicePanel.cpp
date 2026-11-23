@@ -1,5 +1,6 @@
 #include "DevicePanel.h"
 #include "Knob.h"
+#include "engine/MixDevices.h"
 #include "engine/Mixer.h"
 #include "StatusBar.h"
 
@@ -75,7 +76,8 @@ private:
 } // namespace
 
 //==============================================================================
-/** A device: a header (on/off, name, added latency, Edit and + for plugins, remove) over a grid of knobs. */
+/** A device: a header (on/off, name, its readout and added latency, Edit and + for plugins, remove) over a grid of
+    knobs. */
 class DevicePanel::Card final : public juce::Component
 {
 public:
@@ -94,10 +96,10 @@ public:
         {
             juce::CallOutBox::launchAsynchronously (std::make_unique<PinPicker> (*plugin), pin.getScreenBounds(), nullptr);
         };
-        latency.setInterceptsMouseClicks (false, false);
-        ThemeLookAndFeel::setTextStyle (latency, TextStyle::small);
+        readout.setInterceptsMouseClicks (false, false);
+        ThemeLookAndFeel::setTextStyle (readout, TextStyle::readout);   // fixed-width: a changing value keeps its width
 
-        for (auto* c : std::initializer_list<juce::Component*> { &name, &latency, &on, &edit, &pin, &remove })
+        for (auto* c : std::initializer_list<juce::Component*> { &name, &readout, &on, &edit, &pin, &remove })
         {
             c->setWantsKeyboardFocus (false);
             addAndMakeVisible (c);
@@ -127,11 +129,17 @@ public:
         on.setToggleState (plugin->isEnabled(), juce::dontSendNotification);
         edit.setEnabled (! plugin->isMissing());
         pin.setEnabled (! plugin->isMissing());
-        const auto seconds = plugin->getLatencySeconds();
-        if (const auto text = seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(); text != latency.getText())
+        // A stock device's live readout (the compressor's gain reduction), then any latency the device adds.
+        juce::String text;
+        if (auto* stock = dynamic_cast<StockPlugin*> (plugin.get()))
+            text = stock->getReadout();
+        if (const auto seconds = plugin->getLatencySeconds(); seconds > 0.0)
+            text << (text.isEmpty() ? "" : "  ") << "+" << formatMs (seconds);
+        if (text != readout.getText())
         {
-            latency.setText (text, juce::dontSendNotification);
-            rebuilt = true;   // the header's width changed
+            const auto width = readoutWidth();
+            readout.setText (text, juce::dontSendNotification);
+            rebuilt = readoutWidth() != width;   // only a new width moves the header
         }
         for (auto& knob : knobs)
             knob->refresh();
@@ -144,7 +152,7 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto rows = std::max (1, bodyHeight (height) / cellHeight());
         const auto columns = ((int) knobs.size() + rows - 1) / rows;
-        const auto header = t.size.switchWidth + textWidth (displayName(), TextStyle::label) + latencyWidth()
+        const auto header = t.size.switchWidth + textWidth (displayName(), TextStyle::label) + readoutWidth()
                             + t.size.toggle + 2 * t.space.s + (isHosted (*plugin) ? t.size.button + t.size.toggle + 2 * t.space.s : 0);
         return 2 * t.space.m + std::max (header, columns * t.size.knobCell);
     }
@@ -173,7 +181,7 @@ public:
             edit.setBounds (header.removeFromRight (t.size.button));
             header.removeFromRight (t.space.s);
         }
-        latency.setBounds (header.removeFromRight (latencyWidth()));
+        readout.setBounds (header.removeFromRight (readoutWidth()));
         name.setBounds (header);
 
         area.removeFromTop (t.space.xs);
@@ -187,13 +195,13 @@ public:
     {
         const auto& r = ThemeLookAndFeel::theme (*this).roles;
         name.setColour (juce::Label::textColourId, plugin->isMissing() ? r.stateWarning : r.textPrimary);
-        latency.setColour (juce::Label::textColourId, r.textMuted);
+        readout.setColour (juce::Label::textColourId, r.textMuted);
         resized();
     }
 
 private:
     te::Plugin::Ptr plugin;
-    juce::Label name, latency;
+    juce::Label name, readout;
     juce::ToggleButton on;
     juce::TextButton edit { "Edit" }, pin { "+" };
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
@@ -207,9 +215,9 @@ private:
         return juce::roundToInt (juce::GlyphArrangement::getStringWidth (ThemeLookAndFeel::theme (*this).font (style), text));
     }
 
-    int latencyWidth() const
+    int readoutWidth() const
     {
-        return latency.getText().isEmpty() ? 0 : textWidth (latency.getText(), TextStyle::small) + ThemeLookAndFeel::theme (*this).space.s;
+        return readout.getText().isEmpty() ? 0 : textWidth (readout.getText(), TextStyle::readout) + ThemeLookAndFeel::theme (*this).space.s;
     }
 
     /** One knob: a name line above it and a value line below, each a row less its padding. */

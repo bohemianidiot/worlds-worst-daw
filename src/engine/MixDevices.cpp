@@ -1,0 +1,359 @@
+#include "MixDevices.h"
+#include <numeric>
+
+namespace wwd
+{
+namespace
+{
+constexpr double smoothingSeconds = 0.02;   // DRAFT, as the Utility
+constexpr int chunk = 32;                   // the EQ recomputes its smoothed filters every 32 samples
+
+juce::String onOff (float v)   { return v >= 0.5f ? "On" : "Off"; }
+juce::String db (float v)      { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; }
+juce::String ms (float v)      { return juce::String (v, v < 10.0f ? 1 : 0) + " ms"; }
+juce::String hz (float v)      { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; }
+juce::String percent (float v) { return juce::String (juce::roundToInt (v)) + "%"; }
+
+juce::NormalisableRange<float> skewed (float low, float high, float centre)
+{
+    juce::NormalisableRange<float> range (low, high);
+    range.setSkewForCentre (centre);
+    return range;
+}
+
+const juce::NormalisableRange<float> toggle { 0.0f, 1.0f, 1.0f };
+
+/** Output and input in one place: Tracktion always hands a plugin at least two channels. */
+bool stereo (const te::PluginRenderContext& fc) { return fc.destBuffer != nullptr && fc.destBuffer->getNumChannels() >= 2; }
+} // namespace
+
+//==============================================================================
+StockPlugin::~StockPlugin()
+{
+    for (auto* param : getAutomatableParameters())
+        param->detachFromCurrentValue();
+}
+
+te::AutomatableParameter::Ptr StockPlugin::addFloat (const juce::String& id, const juce::String& name,
+                                                     juce::NormalisableRange<float> range, float defaultValue,
+                                                     std::function<juce::String (float)> text)
+{
+    auto& value = values.emplace_back();
+    value.referTo (state, id, getUndoManager(), defaultValue);
+    auto param = addParam (id, name, range, std::move (text), [] (const juce::String& s) { return s.getFloatValue(); });
+    param->attachToCurrentValue (value);
+    return param;
+}
+
+//==============================================================================
+const char* EqPlugin::xmlTypeName = "wwdEq";   // prefixed: Tracktion's built-ins use plain names ("compressor")
+
+namespace
+{
+using Shape = dsp::Biquad::Shape;
+
+struct BandSpec
+{
+    const char* id;
+    const char* label;   // knob-name prefix, short enough for a knob cell (DRAFT)
+    Shape shape;
+    float frequency, q;
+    bool isCut, on;
+};
+
+// DRAFT defaults: cuts off at the edges of hearing, the rest on and flat.
+const BandSpec bandSpecs[] = {
+    { "lowCut",    "LC", Shape::highPass,  30.0f,    0.0f, true,  false },
+    { "lowShelf",  "LS", Shape::lowShelf,  100.0f,   0.71f, false, true },
+    { "bell1",     "B1", Shape::bell,      400.0f,   1.0f, false, true },
+    { "bell2",     "B2", Shape::bell,      2500.0f,  1.0f, false, true },
+    { "highShelf", "HS", Shape::highShelf, 8000.0f,  0.71f, false, true },
+    { "highCut",   "HC", Shape::lowPass,   18000.0f, 0.0f, true,  false },
+};
+} // namespace
+
+EqPlugin::EqPlugin (te::PluginCreationInfo info) : StockPlugin (info)
+{
+    for (size_t i = 0; i < bands.size(); ++i)
+    {
+        const auto& spec = bandSpecs[i];
+        auto& band = bands[i];
+        const juce::String id (spec.id), label (spec.label);
+        band.on = addFloat (id + "On", label + " on", toggle, spec.on ? 1.0f : 0.0f, onOff);
+        band.frequency = addFloat (id + "Freq", label + " freq", skewed (20.0f, 20000.0f, 632.0f), spec.frequency, hz);
+        if (spec.isCut)
+        {
+            band.q = addFloat (id + "Slope", label + " slope", toggle, 0.0f,
+                               [] (float v) { return juce::String (v >= 0.5f ? "24" : "12") + " dB/oct"; });
+        }
+        else
+        {
+            band.gain = addFloat (id + "Gain", label + " gain", { -18.0f, 18.0f }, 0.0f, db);
+            band.q = addFloat (id + "Q", label + " Q", skewed (0.1f, 10.0f, 1.0f), spec.q,
+                               [] (float v) { return juce::String (v, 2); });
+        }
+    }
+}
+
+EqPlugin::~EqPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+void EqPlugin::initialise (const te::PluginInitialisationInfo& info)
+{
+    rate = info.sampleRate;
+    for (size_t i = 0; i < bands.size(); ++i)
+    {
+        auto& band = bands[i];
+        for (auto* smoothed : { &band.logFrequency, &band.smoothedGain, &band.smoothedQ })
+            smoothed->reset (rate / chunk, smoothingSeconds);   // stepped once per chunk
+        const auto [logFrequency, gain, q] = targetsFor (i);
+        band.logFrequency.setCurrentAndTargetValue (logFrequency);
+        band.smoothedGain.setCurrentAndTargetValue (gain);
+        band.smoothedQ.setCurrentAndTargetValue (q);
+    }
+    reset();
+    updateFilters (0);
+}
+
+void EqPlugin::reset()
+{
+    for (auto& band : bands)
+        for (auto& stage : band.stages)
+            stage.reset();
+}
+
+std::tuple<float, float, float> EqPlugin::targetsFor (size_t i) const
+{
+    const auto& band = bands[i];
+    const auto& spec = bandSpecs[i];
+    // Switching a shelf or bell off glides its gain to flat, so it doesn't click.
+    const auto gain = spec.isCut || band.on->getCurrentValue() < 0.5f ? 0.0f : band.gain->getCurrentValue();
+    return { std::log (band.frequency->getCurrentValue()), gain, band.q->getCurrentValue() };
+}
+
+void EqPlugin::updateFilters (int steps)
+{
+    for (size_t i = 0; i < bands.size(); ++i)
+    {
+        auto& band = bands[i];
+        const auto& spec = bandSpecs[i];
+        const auto [logFrequency, targetGain, targetQ] = targetsFor (i);
+        band.logFrequency.setTargetValue (logFrequency);
+        band.smoothedGain.setTargetValue (targetGain);
+        band.smoothedQ.setTargetValue (targetQ);
+
+        const auto frequency = std::exp ((double) band.logFrequency.skip (steps));
+        const auto gain = (double) band.smoothedGain.skip (steps);
+        const auto q = (double) band.smoothedQ.skip (steps);
+
+        if (! spec.isCut)
+            band.stages[0].set (spec.shape, rate, frequency, q, gain);
+        else if (! steep (band))   // a cut's slope is a switch: read as it is, never smoothed
+            band.stages[0].set (spec.shape, rate, frequency, juce::MathConstants<double>::sqrt2 / 2.0, 0.0);   // Butterworth, 12 dB/oct
+        else
+        {
+            band.stages[0].set (spec.shape, rate, frequency, 0.5412, 0.0);   // 4th-order Butterworth, 24 dB/oct
+            band.stages[1].set (spec.shape, rate, frequency, 1.3066, 0.0);
+        }
+    }
+}
+
+void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
+{
+    if (! stereo (fc))
+        return;
+
+    SCOPED_REALTIME_CHECK
+    for (int start = 0; start < fc.bufferNumSamples; start += chunk)
+    {
+        const auto n = std::min (chunk, fc.bufferNumSamples - start);
+        updateFilters (1);
+
+        for (size_t i = 0; i < bands.size(); ++i)
+        {
+            auto& band = bands[i];
+            const auto& spec = bandSpecs[i];
+            if (spec.isCut && band.on->getCurrentValue() < 0.5f)
+                continue;
+
+            const auto stages = spec.isCut && steep (band) ? 2 : 1;
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                auto* data = fc.destBuffer->getWritePointer (ch, fc.bufferStartSample + start);
+                for (int s = 0; s < stages; ++s)
+                    for (int j = 0; j < n; ++j)
+                        data[j] = band.stages[s].process (ch, data[j]);
+            }
+        }
+    }
+}
+
+//==============================================================================
+const char* CompressorPlugin::xmlTypeName = "wwdCompressor";
+
+CompressorPlugin::CompressorPlugin (te::PluginCreationInfo info) : StockPlugin (info)
+{
+    // DRAFT defaults.
+    threshold = addFloat ("threshold", "Threshold", { -60.0f, 0.0f }, -18.0f, db);
+    ratio = addFloat ("ratio", "Ratio", skewed (1.0f, 20.0f, 4.0f), 4.0f, [] (float v) { return juce::String (v, 1) + ":1"; });
+    attack = addFloat ("attack", "Attack", skewed (0.1f, 100.0f, 10.0f), 10.0f, ms);
+    release = addFloat ("release", "Release", skewed (10.0f, 1000.0f, 100.0f), 100.0f, ms);
+    knee = addFloat ("knee", "Knee", { 0.0f, 12.0f }, 6.0f, db);
+    makeup = addFloat ("makeup", "Makeup", { 0.0f, 24.0f }, 0.0f, db);
+    mix = addFloat ("mix", "Mix", { 0.0f, 100.0f }, 100.0f, percent);
+}
+
+CompressorPlugin::~CompressorPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+juce::String CompressorPlugin::getReadout()
+{
+    if (! isEnabled())
+        return {};   // bypassed: no gain reduction to show
+    return "GR " + juce::String (getGainReduction(), 1).paddedLeft (' ', 4) + " dB";   // fixed width up to 99.9
+}
+
+void CompressorPlugin::reset()
+{
+    envelope = reductionDb = 0.0f;
+    gainReduction = 0.0f;
+}
+
+void CompressorPlugin::initialise (const te::PluginInitialisationInfo& info)
+{
+    rate = info.sampleRate;
+    reset();
+    makeupGain.reset (rate, smoothingSeconds);
+    wet.reset (rate, smoothingSeconds);
+    makeupGain.setCurrentAndTargetValue (dsp::dbToGain (makeup->getCurrentValue()));
+    wet.setCurrentAndTargetValue (mix->getCurrentValue() / 100.0f);
+}
+
+void CompressorPlugin::applyToBuffer (const te::PluginRenderContext& fc)
+{
+    if (! stereo (fc))
+        return;
+
+    SCOPED_REALTIME_CHECK
+    auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
+    auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
+    const auto thresholdDb = threshold->getCurrentValue(), slope = 1.0f - 1.0f / ratio->getCurrentValue();
+    const auto kneeDb = knee->getCurrentValue();
+    const auto attackCoef = dsp::coefficient (rate, attack->getCurrentValue());
+    const auto releaseCoef = dsp::coefficient (rate, release->getCurrentValue());
+    makeupGain.setTargetValue (dsp::dbToGain (makeup->getCurrentValue()));
+    wet.setTargetValue (mix->getCurrentValue() / 100.0f);
+    float largest = 0.0f;
+
+    for (int i = 0; i < fc.bufferNumSamples; ++i)
+    {
+        // Peak detector: jumps to a new peak, falls at the release rate, so a steady tone reads as its peak.
+        const auto peak = std::max (std::abs (left[i]), std::abs (right[i]));
+        envelope = peak > envelope ? peak : envelope * releaseCoef;
+
+        // Gain computer with a soft knee (`kneeDb` wide, centred on the threshold).
+        const auto over = dsp::gainToDb (envelope) - thresholdDb;
+        float target = 0.0f;
+        if (2.0f * over >= kneeDb)
+            target = slope * over;
+        else if (kneeDb > 0.0f && 2.0f * over > -kneeDb)
+            target = slope * (over + kneeDb / 2.0f) * (over + kneeDb / 2.0f) / (2.0f * kneeDb);
+
+        const auto coef = target > reductionDb ? attackCoef : releaseCoef;
+        reductionDb = coef * reductionDb + (1.0f - coef) * target;
+        largest = std::max (largest, reductionDb);
+
+        const auto amount = wet.getNextValue();
+        const auto gain = (1.0f - amount) + amount * dsp::dbToGain (-reductionDb) * makeupGain.getNextValue();
+        left[i] *= gain;
+        right[i] *= gain;
+    }
+
+    gainReduction = largest;
+}
+
+//==============================================================================
+const char* LimiterPlugin::xmlTypeName = "wwdLimiter";
+
+LimiterPlugin::LimiterPlugin (te::PluginCreationInfo info) : StockPlugin (info)
+{
+    ceiling = addFloat ("ceiling", "Ceiling", { -12.0f, 0.0f }, -1.0f, db);   // DRAFT default
+    release = addFloat ("release", "Release", skewed (1.0f, 500.0f, 50.0f), 50.0f, ms);
+}
+
+LimiterPlugin::~LimiterPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+double LimiterPlugin::getLatencySeconds()
+{
+    return lookahead / rate;
+}
+
+void LimiterPlugin::initialise (const te::PluginInitialisationInfo& info)
+{
+    rate = info.sampleRate;
+    lookahead = std::max (1, juce::roundToInt (lookaheadSeconds * rate));
+    delayLine.setSize (2, lookahead);
+    targets.resize ((size_t) lookahead + 1);
+    minima.resize ((size_t) lookahead);
+    reset();
+}
+
+void LimiterPlugin::reset()
+{
+    delayLine.clear();
+    std::fill (targets.begin(), targets.end(), 1.0f);
+    std::fill (minima.begin(), minima.end(), 1.0f);
+    minimaSum = (double) minima.size();
+    writePos = targetPos = 0;
+    gain = 1.0f;
+}
+
+void LimiterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
+{
+    if (! stereo (fc))
+        return;
+
+    SCOPED_REALTIME_CHECK
+    auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
+    auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
+    auto* delayedL = delayLine.getWritePointer (0);
+    auto* delayedR = delayLine.getWritePointer (1);
+    const auto limit = dsp::dbToGain (ceiling->getCurrentValue());
+    const auto releaseCoef = dsp::coefficient (rate, release->getCurrentValue());
+
+    for (int i = 0; i < fc.bufferNumSamples; ++i)
+    {
+        // The gain each incoming sample needs, then the smallest over the lookahead window...
+        const auto peak = std::max (std::abs (left[i]), std::abs (right[i]));
+        targets[(size_t) targetPos] = peak > limit ? limit / peak : 1.0f;
+        targetPos = (targetPos + 1) % (int) targets.size();
+        const auto smallest = *std::min_element (targets.begin(), targets.end());
+
+        // ...averaged over the lookahead, so the gain ramps down in time and is never above what the delayed sample
+        // needs: each of the last `lookahead` minima covers it.
+        auto& oldest = minima[(size_t) writePos];
+        minimaSum += smallest - oldest;
+        oldest = smallest;
+        const auto ramp = (float) (minimaSum / lookahead);
+        gain = ramp < gain ? ramp : gain + (ramp - gain) * (1.0f - releaseCoef);
+
+        const auto outL = delayedL[writePos] * gain, outR = delayedR[writePos] * gain;
+        delayedL[writePos] = left[i];
+        delayedR[writePos] = right[i];
+        left[i] = outL;
+        right[i] = outR;
+        if (++writePos == lookahead)
+        {
+            writePos = 0;
+            minimaSum = std::accumulate (minima.begin(), minima.end(), 0.0);   // drop the running sum's rounding drift
+        }
+    }
+}
+} // namespace wwd

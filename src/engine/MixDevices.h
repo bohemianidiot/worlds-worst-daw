@@ -1,0 +1,121 @@
+#pragma once
+
+#include "AudioEngine.h"
+#include "StockDsp.h"
+
+namespace wwd
+{
+/** What a stock mixing device shares: float parameters saved in its state (undoable, smoothed by the device), stereo
+    in and out, and an optional live readout for its card's header. */
+class StockPlugin : public te::Plugin
+{
+public:
+    explicit StockPlugin (te::PluginCreationInfo info) : te::Plugin (info) {}
+    ~StockPlugin() override;
+
+    /** A live value the card shows in its header, e.g. the compressor's "GR 9.0 dB"; empty for none. */
+    virtual juce::String getReadout() { return {}; }
+
+    juce::String getSelectableDescription() override   { return getName(); }
+    int getNumOutputChannelsGivenInputs (int) override { return 2; }
+    void deinitialise() override {}
+
+protected:
+    /** A parameter saved as `id` in the device's state, shown as `name` and spelt by `text`. */
+    te::AutomatableParameter::Ptr addFloat (const juce::String& id, const juce::String& name, juce::NormalisableRange<float>,
+                                            float defaultValue, std::function<juce::String (float)> text);
+
+private:
+    std::deque<juce::CachedValue<float>> values;   // a deque: the parameters keep pointers to these
+};
+
+/** Six bands (DRAFT): low cut (12/24 dB/oct), low shelf, two bells, high shelf, high cut (see docs/systems/mixer.md). */
+class EqPlugin final : public StockPlugin
+{
+public:
+    explicit EqPlugin (te::PluginCreationInfo);
+    ~EqPlugin() override;
+
+    static const char* xmlTypeName;
+    static const char* getPluginName() { return "EQ"; }
+    juce::String getName() const override  { return getPluginName(); }
+    juce::String getPluginType() override  { return xmlTypeName; }
+
+    void initialise (const te::PluginInitialisationInfo&) override;
+    void reset() override;
+    void applyToBuffer (const te::PluginRenderContext&) override;
+
+    struct Band
+    {
+        te::AutomatableParameter::Ptr on, frequency, gain, q;   // a cut's `gain` is null and its `q` is the slope (0 = 12 dB/oct, 1 = 24)
+        juce::SmoothedValue<float> logFrequency, smoothedGain, smoothedQ;
+        dsp::Biquad stages[2];
+    };
+    std::array<Band, 6> bands;
+
+private:
+    double rate = 48000.0;
+    std::tuple<float, float, float> targetsFor (size_t band) const;   // log frequency, gain, Q (or slope)
+    void updateFilters (int steps);
+    static bool steep (const Band& band) { return band.q->getCurrentValue() >= 0.5f; }   // a cut at 24 dB/oct
+};
+
+/** Threshold, ratio, attack, release, knee, makeup and mix, with its gain reduction readable while it plays. */
+class CompressorPlugin final : public StockPlugin
+{
+public:
+    explicit CompressorPlugin (te::PluginCreationInfo);
+    ~CompressorPlugin() override;
+
+    static const char* xmlTypeName;
+    static const char* getPluginName() { return "Compressor"; }
+    juce::String getName() const override  { return getPluginName(); }
+    juce::String getPluginType() override  { return xmlTypeName; }
+    juce::String getReadout() override;
+
+    void initialise (const te::PluginInitialisationInfo&) override;
+    void reset() override;
+    void applyToBuffer (const te::PluginRenderContext&) override;
+
+    /** The largest gain reduction in the last processed block, in dB (positive). */
+    float getGainReduction() const { return gainReduction.load(); }
+
+    te::AutomatableParameter::Ptr threshold, ratio, attack, release, knee, makeup, mix;
+
+private:
+    double rate = 48000.0;
+    float envelope = 0.0f, reductionDb = 0.0f;
+    juce::SmoothedValue<float> makeupGain, wet;
+    std::atomic<float> gainReduction { 0.0f };
+};
+
+/** A lookahead brickwall limiter: the output never passes the ceiling. The lookahead is its latency (DRAFT 1.5 ms). */
+class LimiterPlugin final : public StockPlugin
+{
+public:
+    explicit LimiterPlugin (te::PluginCreationInfo);
+    ~LimiterPlugin() override;
+
+    static const char* xmlTypeName;
+    static const char* getPluginName() { return "Limiter"; }
+    static constexpr double lookaheadSeconds = 0.0015;
+    juce::String getName() const override  { return getPluginName(); }
+    juce::String getPluginType() override  { return xmlTypeName; }
+    double getLatencySeconds() override;
+
+    void initialise (const te::PluginInitialisationInfo&) override;
+    void reset() override;
+    void applyToBuffer (const te::PluginRenderContext&) override;
+
+    te::AutomatableParameter::Ptr ceiling, release;
+
+private:
+    double rate = 48000.0;
+    int lookahead = 72, writePos = 0, targetPos = 0;   // writePos walks the delay line and the minima
+    juce::AudioBuffer<float> delayLine;
+    std::vector<float> targets;   // the last `lookahead + 1` samples' target gains
+    std::vector<float> minima;    // the last `lookahead` window minima, averaged into the gain
+    double minimaSum = 0.0;
+    float gain = 1.0f;
+};
+} // namespace wwd

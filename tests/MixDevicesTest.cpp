@@ -1,0 +1,116 @@
+#include "engine/MixDevices.h"
+#include "TestEngine.h"
+
+namespace
+{
+namespace te = tracktion;
+constexpr double rate = 48000.0;
+
+/** A sine of `frequency` Hz at `peakDb` dBFS in both channels. */
+juce::AudioBuffer<float> sine (double frequency, float peakDb, int samples)
+{
+    juce::AudioBuffer<float> buffer (2, samples);
+    const auto amplitude = juce::Decibels::decibelsToGain (peakDb);
+    for (int i = 0; i < samples; ++i)
+        for (int ch = 0; ch < 2; ++ch)
+            buffer.setSample (ch, i, amplitude * (float) std::sin (juce::MathConstants<double>::twoPi * frequency * i / rate));
+    return buffer;
+}
+
+/** Runs the buffer through the device in 512-sample blocks, as the engine would. */
+void process (te::Plugin& plugin, juce::AudioBuffer<float>& buffer)
+{
+    plugin.initialise ({ {}, rate, 512 });
+    for (int start = 0; start < buffer.getNumSamples(); start += 512)
+        plugin.applyToBuffer ({ &buffer, juce::AudioChannelSet::stereo(), start, std::min (512, buffer.getNumSamples() - start),
+                                nullptr, 0.0, {}, true, false, false, false });
+}
+
+/** The peak of the last `samples` samples, in dBFS. */
+float tailPeakDb (const juce::AudioBuffer<float>& buffer, int samples)
+{
+    return juce::Decibels::gainToDecibels (buffer.getMagnitude (0, buffer.getNumSamples() - samples, samples));
+}
+
+/** How much the device changes a steady sine's level, in dB. */
+float gainAt (te::Plugin& plugin, double frequency)
+{
+    auto buffer = sine (frequency, -20.0f, 48000);
+    process (plugin, buffer);
+    return tailPeakDb (buffer, 9600) + 20.0f;
+}
+
+class MixDevicesTest final : public juce::UnitTest
+{
+public:
+    MixDevicesTest() : UnitTest ("Stock EQ, Compressor, Limiter", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        wwd::test::TestEngine t;
+        auto edit = te::createEmptyEdit (t.engine, {});
+        const auto create = [&] (const char* type) { return edit->getPluginCache().createNewPlugin (type, {}); };
+
+        beginTest ("EQ: a bell at +6 dB, 1 kHz raises 1 kHz by 6 dB and leaves 100 Hz alone");
+        {
+            auto plugin = create (wwd::EqPlugin::xmlTypeName);
+            auto& bell = dynamic_cast<wwd::EqPlugin&> (*plugin).bands[2];
+            bell.frequency->setParameter (1000.0f, juce::dontSendNotification);
+            bell.gain->setParameter (6.0f, juce::dontSendNotification);
+            expectWithinAbsoluteError (gainAt (*plugin, 1000.0), 6.0f, 0.2f);
+            expectWithinAbsoluteError (gainAt (*plugin, 100.0), 0.0f, 0.2f);
+        }
+
+        beginTest ("EQ: low cut at 100 Hz is 3 dB down at 100 Hz, at both slopes");
+        {
+            auto plugin = create (wwd::EqPlugin::xmlTypeName);
+            auto& cut = dynamic_cast<wwd::EqPlugin&> (*plugin).bands[0];
+            cut.on->setParameter (1.0f, juce::dontSendNotification);
+            cut.frequency->setParameter (100.0f, juce::dontSendNotification);
+            expectWithinAbsoluteError (gainAt (*plugin, 100.0), -3.0f, 0.5f);
+            expect (gainAt (*plugin, 25.0) < -20.0f, "12 dB/oct: two octaves down is past -20 dB");
+            cut.q->setParameter (1.0f, juce::dontSendNotification);
+            expectWithinAbsoluteError (gainAt (*plugin, 100.0), -3.0f, 0.5f);
+            expect (gainAt (*plugin, 25.0) < -44.0f, "24 dB/oct");
+        }
+
+        beginTest ("EQ: at its defaults it changes nothing");
+        {
+            auto plugin = create (wwd::EqPlugin::xmlTypeName);
+            for (auto frequency : { 50.0, 1000.0, 12000.0 })
+                expectWithinAbsoluteError (gainAt (*plugin, frequency), 0.0f, 0.05f);
+        }
+
+        beginTest ("Compressor: 4:1 at -20 dB, hard knee, takes a -8 dBFS sine to -17 dBFS and reads 9 dB GR");
+        {
+            auto plugin = create (wwd::CompressorPlugin::xmlTypeName);
+            auto& comp = dynamic_cast<wwd::CompressorPlugin&> (*plugin);
+            comp.threshold->setParameter (-20.0f, juce::dontSendNotification);
+            comp.ratio->setParameter (4.0f, juce::dontSendNotification);
+            comp.knee->setParameter (0.0f, juce::dontSendNotification);
+            auto buffer = sine (1000.0, -8.0f, 48000);
+            process (comp, buffer);
+            expectWithinAbsoluteError (tailPeakDb (buffer, 4800), -17.0f, 0.5f);
+            expectWithinAbsoluteError (comp.getGainReduction(), 9.0f, 0.5f);
+            expect (comp.getReadout().startsWith ("GR  9."), "the readout keeps a fixed width");
+        }
+
+        beginTest ("Limiter: a +6 dBFS burst never passes the -1 dBFS ceiling, and it reports 1.5 ms of latency");
+        {
+            auto plugin = create (wwd::LimiterPlugin::xmlTypeName);
+            juce::AudioBuffer<float> buffer (2, 48000);
+            buffer.clear();
+            auto burst = sine (440.0, 6.0f, 4800);
+            for (int ch = 0; ch < 2; ++ch)
+                buffer.copyFrom (ch, 12000, burst, ch, 0, 4800);
+            buffer.setSample (0, 30000, 2.0f);   // and a lone spike
+            process (*plugin, buffer);
+            expect (buffer.getMagnitude (0, buffer.getNumSamples()) <= juce::Decibels::decibelsToGain (-1.0f) * 1.0001f);
+            expectWithinAbsoluteError (plugin->getLatencySeconds(), 0.0015, 1e-9);
+            expect (buffer.getMagnitude (0, 12000, 72) < 1.0e-6f, "the burst comes out 72 samples late");
+        }
+    }
+};
+
+static MixDevicesTest mixDevicesTest;
+} // namespace

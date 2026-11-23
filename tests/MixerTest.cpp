@@ -1,3 +1,4 @@
+#include "engine/MixDevices.h"
 #include "engine/Mixer.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
@@ -33,35 +34,6 @@ private:
 };
 const char* ImpulseSource::xmlTypeName = "test-impulse";
 
-/** Test-only: delays its input by 72 samples (1.5 ms at 48 kHz) and says so, like a lookahead limiter. */
-class LatencyDevice final : public te::Plugin
-{
-public:
-    explicit LatencyDevice (te::PluginCreationInfo info) : te::Plugin (info) {}
-    ~LatencyDevice() override { notifyListenersOfDeletion(); }
-    static const char* xmlTypeName;
-    static constexpr int delay = 72;
-    juce::String getName() const override              { return "Latency"; }
-    juce::String getPluginType() override              { return xmlTypeName; }
-    juce::String getSelectableDescription() override   { return getName(); }
-    int getNumOutputChannelsGivenInputs (int) override { return 2; }
-    double getLatencySeconds() override                { return delay / testRate; }
-    void initialise (const te::PluginInitialisationInfo&) override { line.setSize (2, delay); line.clear(); pos = 0; }
-    void deinitialise() override {}
-    void applyToBuffer (const te::PluginRenderContext& fc) override
-    {
-        for (int i = 0; i < fc.bufferNumSamples; ++i, pos = (pos + 1) % delay)
-            for (int ch = 0; ch < 2; ++ch)
-            {
-                auto& sample = fc.destBuffer->getWritePointer (ch)[fc.bufferStartSample + i];
-                std::swap (sample, line.getWritePointer (ch)[pos]);
-            }
-    }
-private:
-    juce::AudioBuffer<float> line;
-    int pos = 0;
-};
-const char* LatencyDevice::xmlTypeName = "test-latency";
 
 int firstNonSilent (const juce::AudioBuffer<float>& b)
 {
@@ -135,10 +107,9 @@ public:
             expectEquals (wwd::deviceChain (reopenedMain).size(), 1);
         }
 
-        beginTest ("Delay compensation: an impulse through a dry track and a latency track lands on the same master sample");
+        beginTest ("Delay compensation: an impulse through a dry track and a limiter track lands on the same master sample");
         {
             t.engine.getPluginManager().createBuiltInType<ImpulseSource>();
-            t.engine.getPluginManager().createBuiltInType<LatencyDevice>();
             auto pdcEdit = te::createEmptyEdit (t.engine, {});
             pdcEdit->clickTrackEnabled = false;
             pdcEdit->ensureNumberOfAudioTracks (2);
@@ -149,7 +120,7 @@ public:
             };
             add (*tracks[0], ImpulseSource::xmlTypeName);
             add (*tracks[1], ImpulseSource::xmlTypeName);
-            add (*tracks[1], LatencyDevice::xmlTypeName);
+            add (*tracks[1], wwd::LimiterPlugin::xmlTypeName);
             expectWithinAbsoluteError (wwd::trackLatency (*tracks[1]), 0.0015, 1e-9);
             expectWithinAbsoluteError (wwd::compensatedLatency (*pdcEdit), 0.0015, 1e-9);
 
@@ -170,7 +141,7 @@ public:
             // Both impulses together: one spike, nothing earlier or later.
             const auto both = render();
             const auto at = firstNonSilent (both);
-            expectEquals (at, 12000 + LatencyDevice::delay, "the dry track waits for the latency track");
+            expectEquals (at, 12000 + 72, "the dry track waits for the latency track");
             float elsewhere = 0.0f;
             for (int i = 0; i < both.getNumSamples(); ++i)
                 if (i != at)

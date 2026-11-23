@@ -6,9 +6,11 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/AudioEngine.cpp
     engine/Devices.cpp
     engine/MidiLearn.cpp
+    engine/MixDevices.cpp
     engine/Mixer.cpp
     engine/PluginScanner.cpp
     engine/Song.cpp
+    engine/StockDsp.cpp
     engine/Transport.cpp
     engine/UtilityPlugin.cpp
     ui/AppearanceSection.cpp
