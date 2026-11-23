@@ -6,6 +6,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/AudioEngine.cpp
     engine/Devices.cpp
     engine/MidiLearn.cpp
+    engine/Mixer.cpp
     engine/PluginScanner.cpp
     engine/Song.cpp
     engine/Transport.cpp
@@ -13,6 +14,8 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/AppearanceSection.cpp
     ui/ArrangementView.cpp
     ui/DevicePanel.cpp
+    ui/Knob.cpp
+    ui/MixerView.cpp
     ui/PluginWindow.cpp
     ui/PluginsSection.cpp
     ui/SettingsWindow.cpp

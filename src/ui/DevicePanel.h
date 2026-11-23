@@ -16,17 +16,16 @@ public:
     ~DevicePanel() override;
 
     /** The track whose chain is shown, or none. */
-    void setTrack (te::AudioTrack*);
+    void setTrack (te::Track*);
 
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
 
 private:
-    class Knob;
     class Card;
 
-    te::AudioTrack::Ptr track;
+    te::Track::Ptr track;
     juce::Viewport viewport;
     juce::Component content;
     std::vector<std::unique_ptr<Card>> cards;

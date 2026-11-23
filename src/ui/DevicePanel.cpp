@@ -1,29 +1,11 @@
 #include "DevicePanel.h"
-#include "engine/MidiLearn.h"
+#include "Knob.h"
+#include "engine/Mixer.h"
 
 namespace wwd
 {
 namespace
 {
-/** A rotary slider that leaves right-clicks to its owner's menu. */
-class Dial final : public juce::Slider
-{
-public:
-    Dial() : juce::Slider (RotaryHorizontalVerticalDrag, NoTextBox) {}
-
-    std::function<void()> onMenu;
-
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        if (! e.mods.isPopupMenu())
-            Slider::mouseDown (e);
-        else if (onMenu != nullptr)
-            onMenu();
-    }
-    void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) Slider::mouseDrag (e); }
-    void mouseUp (const juce::MouseEvent& e) override   { if (! e.mods.isPopupMenu()) Slider::mouseUp (e); }
-};
-
 /** A searchable list of a plugin's unpinned parameters; clicking one pins it (the list stays open for more). */
 class PinPicker final : public juce::Component,
                         private juce::ListBoxModel
@@ -90,126 +72,6 @@ private:
     }
 };
 } // namespace
-
-//==============================================================================
-/** One parameter: its name, a dial and the value as the device spells it. */
-class DevicePanel::Knob final : public juce::Component
-{
-public:
-    explicit Knob (te::AutomatableParameter& p) : param (&p)
-    {
-        dial.setRange (0.0, 1.0);
-        dial.setWantsKeyboardFocus (false);
-        const auto range = param->getValueRange();
-        if (range.getStart() < 0.0f && range.getEnd() > 0.0f)   // the value arc grows from zero (Pan, Gain in dB)
-            dial.getProperties().set ("arcOrigin", -range.getStart() / range.getLength());
-        if (const auto initial = param->getDefaultValue())
-            dial.setDoubleClickReturnValue (true, range.getLength() > 0.0f ? (*initial - range.getStart()) / range.getLength() : 0.0);
-
-        // A drag is one undo step; so is each wheel move or double-click reset.
-        dial.onDragStart = [this]
-        {
-            dragging = true;
-            param->getEdit().getUndoManager().beginNewTransaction();
-            param->parameterChangeGestureBegin();
-        };
-        dial.onValueChange = [this]
-        {
-            if (! dragging)
-                param->getEdit().getUndoManager().beginNewTransaction();
-            param->setNormalisedParameter ((float) dial.getValue(), juce::sendNotification);
-        };
-        dial.onDragEnd = [this]
-        {
-            param->parameterChangeGestureEnd();
-            dragging = false;
-        };
-
-        for (auto* label : { &name, &value })
-        {
-            label->setJustificationType (juce::Justification::centred);
-            label->setInterceptsMouseClicks (false, false);
-            ThemeLookAndFeel::setTextStyle (*label, TextStyle::small);
-            addAndMakeVisible (*label);
-        }
-        name.setText (param->getParameterName(), juce::dontSendNotification);
-        dial.onMenu = [this] { showMenu(); };
-        addAndMakeVisible (dial);
-        lookAndFeelChanged();
-        refresh();
-    }
-
-    te::AutomatableParameter& getParameter() { return *param; }
-
-    void refresh()
-    {
-        if (! dial.isMouseButtonDown())
-            dial.setValue (param->getCurrentNormalisedValue(), juce::dontSendNotification);
-        value.setText (MidiLearn::isLearning (*param) ? "Move a control" : param->getCurrentValueAsStringWithLabel(),
-                       juce::dontSendNotification);
-        if (const bool nowMapped = MidiLearn::isMapped (*param); nowMapped != mapped)
-        {
-            mapped = nowMapped;
-            repaint();
-        }
-    }
-
-    /** A small accent dot beside the dial marks a parameter mapped to a MIDI controller. */
-    void paintOverChildren (juce::Graphics& g) override
-    {
-        if (! mapped)
-            return;
-
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto d = (float) t.size.knobArc * 2.0f;   // twice the arc's weight: reads as part of the knob
-        g.setColour (t.roles.accent);
-        g.fillEllipse (juce::Rectangle<float> (d, d).withPosition (dial.getBounds().toFloat().getTopRight()
-                                                                       .translated (-d, 0.0f)));
-    }
-
-    void resized() override
-    {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds();
-        const auto textHeight = (area.getHeight() - t.size.knob) / 2;
-        name.setBounds (area.removeFromTop (textHeight));
-        value.setBounds (area.removeFromBottom (textHeight));
-        dial.setBounds (area);
-    }
-
-    void lookAndFeelChanged() override
-    {
-        const auto& r = ThemeLookAndFeel::theme (*this).roles;
-        name.setColour (juce::Label::textColourId, r.textMuted);
-        value.setColour (juce::Label::textColourId, r.textPrimary);
-        resized();
-    }
-
-private:
-    te::AutomatableParameter::Ptr param;
-    Dial dial;
-    bool dragging = false, mapped = false;
-
-    void showMenu()
-    {
-        juce::PopupMenu menu;
-        if (MidiLearn::isLearning (*param))
-            menu.addItem ("Cancel MIDI learn", [p = param] { MidiLearn::cancel (p->getEdit().engine); });
-        else
-            menu.addItem ("Learn MIDI", [p = param] { MidiLearn::learn (*p); });
-        if (const auto mapping = MidiLearn::describeMapping (*param); mapping.isNotEmpty())
-            menu.addItem (mapping + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\x94 Forget")), [p = param] { MidiLearn::forget (*p); });
-        if (param->getPlugin() != nullptr && isHosted (*param->getPlugin()))
-            menu.addItem ("Unpin", [p = param]
-            {
-                p->getEdit().getUndoManager().beginNewTransaction();
-                setPinned (*p, false);
-            });
-        if (menu.getNumItems() > 0)
-            menu.showMenuAsync ({});
-    }
-    juce::Label name, value;
-};
 
 //==============================================================================
 /** A device: a header (on/off, name, added latency, Edit and + for plugins, remove) over a grid of knobs. */
@@ -388,7 +250,7 @@ DevicePanel::DevicePanel()
 
 DevicePanel::~DevicePanel() = default;
 
-void DevicePanel::setTrack (te::AudioTrack* newTrack)
+void DevicePanel::setTrack (te::Track* newTrack)
 {
     if (newTrack == track.get())
         return;
@@ -410,7 +272,7 @@ void DevicePanel::timerCallback()
         layoutCards();
     }
 
-    hint.setText (track == nullptr ? "Select a track to see its devices" : "No devices on " + track->getName(),
+    hint.setText (track == nullptr ? "Select a track to see its devices" : "No devices on " + displayName (*track),
                   juce::dontSendNotification);
     hint.setVisible (cards.empty());
     addDevice.setEnabled (track != nullptr);
@@ -456,7 +318,7 @@ void DevicePanel::showAddMenu()
 
     juce::PopupMenu menu;
     menu.addSubMenu ("Stock", stock);
-    menu.addSubMenu ("Instruments", instruments);
+    menu.addSubMenu ("Instruments", instruments, ! track->isMasterTrack());   // an instrument belongs on a track
     menu.addSubMenu ("Effects", effects);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addDevice));
 }

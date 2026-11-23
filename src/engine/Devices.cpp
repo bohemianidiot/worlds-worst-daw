@@ -14,7 +14,7 @@ juce::StringArray pinnedIDs (te::Plugin& plugin)
 }
 } // namespace
 
-juce::Array<te::Plugin*> deviceChain (te::AudioTrack& track)
+juce::Array<te::Plugin*> deviceChain (te::Track& track)
 {
     juce::Array<te::Plugin*> chain;
     for (auto* plugin : track.pluginList)
@@ -39,7 +39,7 @@ juce::Array<juce::PluginDescription> availableInstruments (te::Engine& engine)
     return instruments;
 }
 
-te::Plugin* insertDevice (te::AudioTrack& track, te::Plugin::Ptr plugin)
+te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
 {
     if (plugin == nullptr)
         return nullptr;
@@ -51,7 +51,7 @@ te::Plugin* insertDevice (te::AudioTrack& track, te::Plugin::Ptr plugin)
     return plugin.get();
 }
 
-te::Plugin* insertPlugin (te::AudioTrack& track, const juce::PluginDescription& description)
+te::Plugin* insertPlugin (te::Track& track, const juce::PluginDescription& description)
 {
     auto plugin = track.edit.getPluginCache().createNewPlugin (te::ExternalPlugin::xmlTypeName, description);
     if (plugin != nullptr && description.isInstrument)
@@ -108,6 +108,43 @@ void setPinned (te::AutomatableParameter& param, bool pinned)
     else
         ids.removeString (param.paramID);
     plugin->state.setProperty (pinnedID, ids.joinIntoString ("|"), &plugin->edit.getUndoManager());
+}
+
+namespace
+{
+/** A value never moved isn't in the song yet (its CachedValue uses the default). Undoing its first move would then
+    remove it, and re-reading a removed value after undo (see wwd::undo) is a new edit that loses redo. So write it
+    first, outside undo: setParameter with the value it already has skips Tracktion's undoable write
+    (setParameterValue returns early) and, with sendNotification, runs AttachedValue::handleAsyncUpdate, which writes
+    the CachedValue with no undo manager. Relies on tracktion_AutomatableParameter.cpp at the pinned commit. */
+void writeOutsideUndo (te::AutomatableParameter& param)
+{
+    param.setParameter (param.getCurrentValue(), juce::sendNotification);
+}
+} // namespace
+
+void ParameterGesture::begin()
+{
+    dragging = true;
+    param.getEdit().getUndoManager().beginNewTransaction();
+    writeOutsideUndo (param);
+    param.parameterChangeGestureBegin();
+}
+
+void ParameterGesture::set (float normalised)
+{
+    if (! dragging)
+    {
+        param.getEdit().getUndoManager().beginNewTransaction();
+        writeOutsideUndo (param);
+    }
+    param.setNormalisedParameter (normalised, juce::sendNotification);
+}
+
+void ParameterGesture::end()
+{
+    param.parameterChangeGestureEnd();
+    dragging = false;
 }
 
 void setDeviceOn (te::Plugin& plugin, bool on)

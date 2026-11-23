@@ -6,6 +6,7 @@
 #include "engine/Transport.h"
 #include "ui/ArrangementView.h"
 #include "ui/DevicePanel.h"
+#include "ui/MixerView.h"
 #include "ui/PluginWindow.h"
 #include "ui/SettingsWindow.h"
 #include "ui/StatusBar.h"
@@ -27,7 +28,9 @@ enum CommandIDs
     saveSongAs,
     undo,
     redo,
-    deleteSelection
+    deleteSelection,
+    showArrangement,
+    showMixer
 };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -35,10 +38,16 @@ struct Session
 {
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file)
         : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport),
-          arrangement (song.getEdit())
+          arrangement (song.getEdit()), mixer (song.getEdit())
     {
-        arrangement.onTrackSelected = [this] (wwd::te::AudioTrack* track) { devicePanel.setTrack (track); };
-        devicePanel.setTrack (arrangement.getSelectedTrack());
+        // One selection for both views: the arrangement keeps it, the mixer and device panel follow.
+        arrangement.onTrackSelected = [this] (wwd::te::Track* track)
+        {
+            mixer.setSelectedTrack (track);
+            devicePanel.setTrack (track);
+        };
+        mixer.onTrackSelected = [this] (wwd::te::Track* track) { arrangement.selectTrack (track); };
+        arrangement.onTrackSelected (arrangement.getSelectedTrack());
     }
 
     wwd::Song song;
@@ -46,6 +55,7 @@ struct Session
     wwd::Transport transport;
     wwd::TransportBar transportBar;
     wwd::ArrangementView arrangement;
+    wwd::MixerView mixer;
     wwd::DevicePanel devicePanel;
 };
 
@@ -129,13 +139,14 @@ public:
             session->transportBar.setBounds (area.removeFromTop (t.size.strip));
             session->devicePanel.setBounds (area.removeFromBottom (t.size.devicePanel));
             session->arrangement.setBounds (area);
+            session->mixer.setBounds (area);
         }
     }
 
     void lookAndFeelChanged() override { resized(); }
 
     // MenuBarModel
-    juce::StringArray getMenuBarNames() override { return { "File", "Edit", "Options" }; }
+    juce::StringArray getMenuBarNames() override { return { "File", "Edit", "View", "Options" }; }
 
     juce::PopupMenu getMenuForIndex (int index, const juce::String&) override
     {
@@ -146,6 +157,8 @@ public:
             add ({ newSong, openSong, saveSong, saveSongAs });
         else if (index == 1)
             add ({ undo, redo, deleteSelection });
+        else if (index == 2)
+            add ({ showArrangement, showMixer });
         else
             add ({ showSettings });
 
@@ -160,7 +173,7 @@ public:
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, newSong, openSong, saveSong, saveSongAs,
-                             undo, redo, deleteSelection });
+                             undo, redo, deleteSelection, showArrangement, showMixer });
     }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
@@ -191,6 +204,14 @@ public:
                 set ("Delete", "Deletes the selected clip", "Edit", juce::KeyPress::deleteKey, 0);
                 info.addDefaultKeypress (juce::KeyPress::backspaceKey, 0);
                 break;
+            case showArrangement:
+                set ("Arrangement", "Shows the arrangement", "View", '1', ctrl);
+                info.setTicked (session != nullptr && ! mixerShown);
+                break;
+            case showMixer:
+                set ("Mixer", "Shows the mixer", "View", '2', ctrl);
+                info.setTicked (session != nullptr && mixerShown);
+                break;
             default: break;
         }
     }
@@ -212,9 +233,11 @@ public:
                     session->transport.stop();
                 chooseSaveAs();
                 return true;
-            case undo:            edit.getUndoManager().undo(); return true;
-            case redo:            edit.getUndoManager().redo(); return true;
+            case undo:            wwd::undo (edit); return true;
+            case redo:            wwd::redo (edit); return true;
             case deleteSelection: session->arrangement.deleteSelection(); return true;
+            case showArrangement: showView (false); return true;
+            case showMixer:       showView (true); return true;
             default:              return false;
         }
     }
@@ -224,6 +247,7 @@ private:
     wwd::ThemeManager& themeManager;
     wwd::PluginScanner& pluginScanner;
     bool wasScanning = false;
+    bool mixerShown = false;   // the middle of the window: arrangement or mixer, kept across songs
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
     wwd::StatusBar statusBar;
@@ -247,8 +271,10 @@ private:
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
         addAndMakeVisible (session->transportBar);
-        addAndMakeVisible (session->arrangement);
+        addChildComponent (session->arrangement);
+        addChildComponent (session->mixer);
         addAndMakeVisible (session->devicePanel);
+        showView (mixerShown);
         if (const auto error = session->song.getLoadError(); error.isNotEmpty())
             statusBar.showNotice (error);
         resized();
@@ -314,6 +340,14 @@ private:
                                   else
                                       statusBar.showNotice ("Couldn't save to " + target.getFullPathName());
                               });
+    }
+
+    void showView (bool mixer)
+    {
+        mixerShown = mixer;
+        session->arrangement.setVisible (! mixer);
+        session->mixer.setVisible (mixer);
+        commandManager.commandStatusChanged();   // the View menu's tick
     }
 
     void openSettings()

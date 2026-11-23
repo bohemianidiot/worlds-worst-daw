@@ -1,0 +1,43 @@
+#pragma once
+
+#include "engine/Mixer.h"
+#include "theme/ThemeLookAndFeel.h"
+
+namespace wwd
+{
+/** The mixer (see docs/systems/mixer.md): one channel strip per track, left to right in track order, scrolling
+    sideways, with the Main strip fixed at the right edge. It polls the song at 30 Hz, like the device panel, so it
+    follows every change whoever made it. */
+class MixerView final : public juce::Component,
+                        private juce::Timer
+{
+public:
+    explicit MixerView (te::Edit&);
+    ~MixerView() override;
+
+    /** Outlines the selected track's strip. Clicking a strip reports it through onTrackSelected. */
+    void setSelectedTrack (te::Track*);
+    std::function<void (te::Track*)> onTrackSelected;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    class Fader;
+    class Meter;
+    class Strip;
+
+    te::Edit& edit;
+    juce::Viewport viewport;
+    juce::Component content;
+    std::vector<std::unique_ptr<Strip>> strips;
+    std::unique_ptr<Strip> mainStrip;
+    te::EditItemID selected;
+
+    bool isSelected (const te::Track& track) const { return track.itemID == selected; }
+    void timerCallback() override;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MixerView)
+};
+} // namespace wwd

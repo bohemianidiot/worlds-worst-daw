@@ -1,5 +1,6 @@
 #include "ArrangementView.h"
 #include "engine/Devices.h"
+#include "engine/Mixer.h"
 
 namespace wwd
 {
@@ -11,7 +12,7 @@ public:
     TrackHeader (ArrangementView& v, te::AudioTrack& t) : view (v), track (&t)
     {
         name.setEditable (false, true);   // double-click renames
-        name.onTextChange = [this] { track->setName (name.getText()); };
+        name.onTextChange = [this] { rename (*track, name.getText()); };
         name.setInterceptsMouseClicks (false, true);
 
         arm.onClick     = [this] { setArmed (*track, ! isArmed (*track)); refresh(); };
@@ -415,7 +416,7 @@ void ArrangementView::rebuildHeaders()
     resized();
 }
 
-void ArrangementView::selectTrack (te::AudioTrack* track)
+void ArrangementView::selectTrack (te::Track* track)
 {
     selectedTrack = track != nullptr ? track->itemID : te::EditItemID();
     for (auto& header : headers)
@@ -424,9 +425,9 @@ void ArrangementView::selectTrack (te::AudioTrack* track)
         onTrackSelected (track);
 }
 
-te::AudioTrack* ArrangementView::getSelectedTrack() const
+te::Track* ArrangementView::getSelectedTrack() const
 {
-    return dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, selectedTrack));
+    return te::findTrackForID (edit, selectedTrack);
 }
 
 void ArrangementView::handleAsyncUpdate()

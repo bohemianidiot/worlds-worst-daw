@@ -1,5 +1,6 @@
 #include "Song.h"
 #include "Devices.h"
+#include "Mixer.h"
 
 namespace wwd
 {
@@ -78,6 +79,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         edit = te::createEmptyEdit (engine, file);
     }
 
+    ensureMainChain (*edit);
     edit->playInStopEnabled = true;   // so monitoring works while stopped
     edit->getTransport().ensureContextAllocated();
 
@@ -121,6 +123,28 @@ Song::~Song()
 
     if (neverSaved && onlyOurs())
         folder.deleteRecursively();
+}
+
+namespace
+{
+void resyncParameters (te::Edit& edit)
+{
+    for (auto* plugin : te::getAllPlugins (edit, false))
+        for (auto* param : plugin->getAutomatableParameters())
+            param->updateFromAttachedValue();
+}
+} // namespace
+
+void undo (te::Edit& edit)
+{
+    edit.getUndoManager().undo();
+    resyncParameters (edit);
+}
+
+void redo (te::Edit& edit)
+{
+    edit.getUndoManager().redo();
+    resyncParameters (edit);
 }
 
 void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>& clips)

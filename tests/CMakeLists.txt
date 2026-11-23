@@ -10,9 +10,11 @@ target_sources(WorldsWorstDAWTests PRIVATE
     SongTest.cpp
     DevicesTest.cpp
     UtilityTest.cpp
+    MixerTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Mixer.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp

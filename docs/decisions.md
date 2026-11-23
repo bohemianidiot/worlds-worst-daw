@@ -94,3 +94,9 @@ A song is `<Name>/<Name>.wwdsong` (Tracktion's own Edit XML, human-readable and 
 
 ## 2026-11-22 — Every launch starts a new song
 Supersedes "reopens the last song" in arrangement.md. Stephen prefers a clean slate each time, with File → Open for older songs. A new song that's never saved is deleted with its folder when it's closed, so scratch Untitled folders don't accumulate. Saved and opened songs are never deleted.
+
+## 2026-11-23 — The Main fader lives in the master track's chain
+Tracktion's own master volume runs after the master plugins, so a meter or loudness meter at the end of the master plugin list would read pre-fader. Instead the master track gets the same shape as every track: mastering devices, then a Volume & Pan (the Main fader), then a Level Meter (and, in 4.6, the loudness meter). Tracktion's master volume stays at unity, unused. See `docs/systems/mixer.md`.
+
+## 2026-11-23 — Undo re-reads parameters
+Tracktion restores a parameter's saved value on undo but not the value it plays, so undoing a knob or fader move changed the song file but not the sound (this affected 3.4's Utility too). Our undo and redo re-read every attached parameter afterwards, and UI gestures write a never-moved value outside undo first so undo never removes it.

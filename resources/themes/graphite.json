@@ -38,6 +38,7 @@
     "meter.ok": "green",
     "meter.hot": "amber",
     "meter.clip": "red",
+    "meter.peakHold": "#E4E6EA",
     "switch.knob": "#E4E6EA",
     "playhead": "#E4E6EA",
     "clip.fill": "#2B4A4D",
@@ -91,6 +92,9 @@
     "devicePanel": 200,
     "knob": 32,
     "knobCell": 68,
-    "knobArc": 3
+    "knobArc": 3,
+    "strip.width": 84,
+    "fader": 220,
+    "meter": 6
   }
 }

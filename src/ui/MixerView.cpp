@@ -1,0 +1,455 @@
+#include "MixerView.h"
+#include "Knob.h"
+#include "engine/Song.h"
+
+namespace wwd
+{
+namespace
+{
+// Meter ballistics (DRAFT).
+constexpr float meterFloorDb = -60.0f;     // the bottom of the scale
+constexpr float meterHotDb = -12.0f;       // green below, amber above
+constexpr float meterFallDbPerSecond = 24.0f;
+constexpr double peakHoldSeconds = 1.5;
+
+constexpr float silenceDb = -100.0f;       // what Tracktion reports for no signal
+
+/** −∞, or the level to one decimal with its sign: "+1.5", "-12.0". */
+juce::String formatDb (float dB)
+{
+    if (dB <= silenceDb)
+        return juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92\xe2\x88\x9e"));   // −∞
+    return (dB > 0.0f ? "+" : "") + juce::String (dB, 1);
+}
+
+float meterProportion (float dB)
+{
+    return juce::jlimit (0.0f, 1.0f, (dB - meterFloorDb) / -meterFloorDb);
+}
+} // namespace
+
+//==============================================================================
+/** The track's Volume & Pan level as a vertical fader: −∞ … +6 dB with unity marked. Drag (Ctrl for fine moves),
+    wheel, double-click for 0 dB; right-click for MIDI learn. Each move is one undo step. */
+class MixerView::Fader final : public juce::Component
+{
+public:
+    explicit Fader (te::AutomatableParameter& p) : param (&p), gesture (p) { refresh(); }
+
+    void refresh()
+    {
+        if (isMouseButtonDown())
+            return;
+        if (const auto now = param->getCurrentNormalisedValue(); now != position)
+        {
+            position = now;
+            repaint();
+        }
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto travel = travelArea();
+        const auto centreX = (float) getWidth() * 0.5f;
+        const auto lw = (float) t.line;
+
+        // The groove, and a tick at unity across it.
+        const auto groove = juce::Rectangle<float> ((float) t.size.sliderTrack, travel.getHeight()).withCentre ({ centreX, travel.getCentreY() });
+        ThemeLookAndFeel::drawSurface (g, *this, t, groove, t.surfaces.inset, ThemeLookAndFeel::Edge::inset,
+                                       groove.getWidth() * 0.5f, juce::Colours::transparentBlack);
+        g.setColour (t.roles.textFaint);
+        g.fillRect (juce::Rectangle<float> ((float) getWidth(), lw).withCentre ({ centreX, yFor (unity()) }));
+
+        // The cap, with a line at its centre that reads the level.
+        const auto cap = capBounds();
+        ThemeLookAndFeel::drawSurface (g, *this, t, cap, isMouseButtonDown() ? t.surfaces.pressed : t.surfaces.raised,
+                                       ThemeLookAndFeel::Edge::raised, (float) t.radius.s, t.roles.edge);
+        g.setColour (t.roles.textPrimary);
+        g.fillRect (juce::Rectangle<float> (cap.getWidth() - 2.0f * (float) t.space.xs, lw).withCentre (cap.getCentre()));
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+        {
+            showParameterMenu (*param);
+            return;
+        }
+        gesture.begin();
+        lastY = (float) e.position.y;
+        repaint();
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            return;
+        const auto scale = e.mods.isCtrlDown() ? 0.1f : 1.0f;   // DRAFT fine-move ratio
+        const auto y = (float) e.position.y;
+        position = juce::jlimit (0.0f, 1.0f, position + (lastY - y) / travelArea().getHeight() * scale);
+        lastY = y;
+        gesture.set (position);
+        repaint();
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            return;
+        gesture.end();
+        repaint();
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            moveTo (unity());
+    }
+
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
+    {
+        moveTo (juce::jlimit (0.0f, 1.0f, position + wheel.deltaY * (e.mods.isCtrlDown() ? 0.01f : 0.1f)));
+    }
+
+private:
+    te::AutomatableParameter::Ptr param;
+    ParameterGesture gesture;
+    float position = 0.0f, lastY = 0.0f;
+
+    static float unity() { return te::decibelsToVolumeFaderPosition (0.0f); }
+
+    void moveTo (float newPosition)
+    {
+        position = newPosition;
+        gesture.set (position);
+        repaint();
+    }
+
+    /** Where the cap's centre line travels: the full height less half a cap at each end. */
+    juce::Rectangle<float> travelArea() const
+    {
+        const auto capHeight = (float) ThemeLookAndFeel::theme (*this).size.toggle;
+        return getLocalBounds().toFloat().reduced (0.0f, capHeight * 0.5f);
+    }
+
+    float yFor (float pos) const { return travelArea().getBottom() - pos * travelArea().getHeight(); }
+
+    juce::Rectangle<float> capBounds() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return juce::Rectangle<float> ((float) t.size.knob, (float) t.size.toggle).withCentre ({ (float) getWidth() * 0.5f, yFor (position) });
+    }
+};
+
+//==============================================================================
+/** A stereo peak meter after the fader: green, amber above −12 dBFS, red at 0 dBFS, a peak-hold line, and a clip
+    light on top that stays lit until the meter is clicked. */
+class MixerView::Meter final : public juce::Component
+{
+public:
+    explicit Meter (te::LevelMeterPlugin& p) : plugin (&p) { plugin->measurer.addClient (client); }
+    ~Meter() override { plugin->measurer.removeClient (client); }
+
+    void refresh()
+    {
+        const auto now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+        const auto elapsed = (float) std::min (0.1, now - lastRefresh);
+        lastRefresh = now;
+
+        const auto mono = client.getNumChannelsUsed() < 2;
+        const auto before = std::tuple (channels, clipped);
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            auto& c = channels[(size_t) ch];
+            const auto peak = client.getAndClearAudioLevel (mono ? 0 : ch).dB;
+            c.level = std::max (peak, c.level - meterFallDbPerSecond * elapsed);
+            if (peak >= c.hold || now - c.holdSince > peakHoldSeconds)
+            {
+                c.hold = c.level;
+                c.holdSince = now;
+            }
+            clipped = clipped || peak >= 0.0f;
+        }
+        if (std::tuple (channels, clipped) != before)
+            repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds().toFloat();
+        g.setColour (clipped ? t.roles.meterClip : t.roles.surfaceField);
+        g.fillRect (area.removeFromTop ((float) t.space.s));
+        area.removeFromTop ((float) t.space.xxs);
+
+        for (const auto& c : channels)
+        {
+            auto bar = area.removeFromLeft ((float) t.size.meter);
+            area.removeFromLeft ((float) t.space.xxs);
+            g.setColour (t.roles.surfaceField);
+            g.fillRect (bar);
+
+            const auto heightAt = [&] (float dB) { return bar.getHeight() * meterProportion (dB); };
+            const auto level = heightAt (c.level);
+            const auto bottom = bar.getBottom();
+            const auto fill = [&] (juce::Colour colour, float from, float to)
+            {
+                if (level > from)
+                {
+                    g.setColour (colour);
+                    g.fillRect (bar.getX(), bottom - std::min (level, to), bar.getWidth(), std::min (level, to) - from);
+                }
+            };
+            fill (t.roles.meterOk, 0.0f, heightAt (meterHotDb));
+            fill (t.roles.meterHot, heightAt (meterHotDb), heightAt (0.0f) - (float) t.line);
+            fill (t.roles.meterClip, heightAt (0.0f) - (float) t.line, bar.getHeight());
+
+            if (c.hold > meterFloorDb)
+            {
+                g.setColour (t.roles.meterPeakHold);
+                g.fillRect (bar.getX(), bottom - heightAt (c.hold), bar.getWidth(), (float) t.line);
+            }
+        }
+    }
+
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        clipped = false;
+        repaint();
+    }
+
+    int widthNeeded() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return 2 * t.size.meter + t.space.xxs;
+    }
+
+private:
+    struct Channel
+    {
+        float level = silenceDb, hold = silenceDb;
+        double holdSince = 0.0;
+        bool operator== (const Channel&) const = default;
+    };
+
+    juce::ReferenceCountedObjectPtr<te::LevelMeterPlugin> plugin;
+    te::LevelMeasurer::Client client;
+    std::array<Channel, 2> channels;
+    bool clipped = false;
+    double lastRefresh = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+};
+
+//==============================================================================
+/** One track's strip, top to bottom: colour bar and name, pan, M and S, the fader beside its meter, and the fader's
+    level. The Main strip has the fader, meter and level only. Click to select; double-click the name to rename. */
+class MixerView::Strip final : public juce::Component
+{
+public:
+    Strip (MixerView& v, te::Track& t)
+        : view (v), track (&t), isMain (t.isMasterTrack()), fader (*faderOf (t)->volParam), meter (*meterOf (t))
+    {
+        name.setJustificationType (juce::Justification::centred);
+        name.setInterceptsMouseClicks (false, false);
+        name.setEditable (false, ! isMain);
+        name.onTextChange = [this] { rename (*track, name.getText()); };
+        ThemeLookAndFeel::setTextStyle (level, TextStyle::readout);
+        level.setJustificationType (juce::Justification::centred);
+        level.setInterceptsMouseClicks (false, false);
+
+        for (auto* c : std::initializer_list<juce::Component*> { &name, &fader, &meter, &level })
+            addAndMakeVisible (c);
+
+        if (! isMain)
+        {
+            pan = std::make_unique<Knob> (*faderOf (t)->panParam);
+            addAndMakeVisible (*pan);
+            mute.onClick = [this] { track->setMute (! track->isMuted (false)); };
+            solo.onClick = [this] { track->setSolo (! track->isSolo (false)); };
+            for (auto* b : { &mute, &solo })
+            {
+                b->setWantsKeyboardFocus (false);   // Space and R stay transport shortcuts
+                addAndMakeVisible (b);
+            }
+        }
+        addMouseListener (this, true);   // a click anywhere on the strip, controls included, selects its track
+        lookAndFeelChanged();
+        refresh();
+    }
+
+    ~Strip() override { removeMouseListener (this); }
+
+    te::Track& getTrack() { return *track; }
+
+    void refresh()
+    {
+        if (! name.isBeingEdited())
+            name.setText (displayName (*track), juce::dontSendNotification);
+        mute.setToggleState (track->isMuted (false), juce::dontSendNotification);
+        solo.setToggleState (track->isSolo (false), juce::dontSendNotification);
+        level.setText (formatDb (faderOf (*track)->getVolumeDb()), juce::dontSendNotification);
+        if (pan != nullptr)
+            pan->refresh();
+        fader.refresh();
+        meter.refresh();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        g.fillAll (t.roles.surfaceStrip);
+        g.setColour (t.roles.divider);
+        g.fillRect (getWidth() - t.line, 0, t.line, getHeight());
+
+        // The colour bar: the track type for now (track colours arrive with buses, 4.4).
+        g.setColour (isMain ? t.roles.accent : isMidiTrack (static_cast<te::AudioTrack&> (*track)) ? t.roles.trackMidi : t.roles.trackAudio);
+        g.fillRect (getLocalBounds().withHeight (t.space.xs).withTrimmedRight (t.line));
+    }
+
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (! view.isSelected (*track))
+            return;
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        g.setColour (t.roles.accent);
+        g.drawRect (getLocalBounds().withTrimmedRight (t.line), t.line);
+    }
+
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds().withTrimmedRight (t.line).reduced (t.space.xs, 0);
+        area.removeFromTop (t.space.xs);
+        name.setBounds (area.removeFromTop (t.size.row));
+        area.removeFromTop (t.space.s);
+
+        if (! isMain)
+        {
+            pan->setBounds (area.removeFromTop (knobHeight()));
+            area.removeFromTop (t.space.s);
+            auto buttons = area.removeFromTop (t.size.row).withSizeKeepingCentre (2 * t.size.toggle + t.space.xs, t.size.row);
+            mute.setBounds (buttons.removeFromLeft (t.size.toggle));
+            solo.setBounds (buttons.removeFromRight (t.size.toggle));
+            area.removeFromTop (t.space.s);
+        }
+
+        // The fader takes what's left above the level readout, up to its full travel (size.fader).
+        area.removeFromBottom (t.space.s);
+        level.setBounds (area.removeFromBottom (t.size.row));
+        area.removeFromBottom (t.space.s);
+        auto faderRow = area.removeFromTop (std::min (area.getHeight(), t.size.fader));
+        const auto width = t.size.knob + t.space.xs + meter.widthNeeded();
+        faderRow = faderRow.withSizeKeepingCentre (width, faderRow.getHeight());
+        fader.setBounds (faderRow.removeFromLeft (t.size.knob));
+        meter.setBounds (faderRow.removeFromRight (meter.widthNeeded()));
+    }
+
+    void lookAndFeelChanged() override
+    {
+        const auto& r = ThemeLookAndFeel::theme (*this).roles;
+        name.setColour (juce::Label::textColourId, r.textPrimary);
+        level.setColour (juce::Label::textColourId, r.textMuted);
+        mute.setColour (juce::TextButton::textColourOnId, r.stateWarning);
+        solo.setColour (juce::TextButton::textColourOnId, r.accent);
+        resized();
+    }
+
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        if (view.onTrackSelected != nullptr)
+            view.onTrackSelected (track.get());
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (! isMain && e.eventComponent == this && name.getBounds().contains (e.getPosition()))
+            name.showEditor();
+    }
+
+private:
+    MixerView& view;
+    te::Track::Ptr track;
+    const bool isMain;
+    juce::Label name, level;
+    std::unique_ptr<Knob> pan;
+    juce::TextButton mute { "M" }, solo { "S" };
+    Fader fader;
+    Meter meter;
+
+    int knobHeight() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return t.size.knob + 2 * (t.size.row - t.space.s);   // the same cell as a device card's knob
+    }
+};
+
+//==============================================================================
+MixerView::MixerView (te::Edit& e) : edit (e)
+{
+    viewport.setViewedComponent (&content, false);
+    viewport.setScrollBarsShown (false, true);
+    addAndMakeVisible (viewport);
+    mainStrip = std::make_unique<Strip> (*this, mainTrack (edit));
+    addAndMakeVisible (*mainStrip);
+    timerCallback();
+    startTimerHz (30);
+}
+
+MixerView::~MixerView() = default;
+
+void MixerView::setSelectedTrack (te::Track* track)
+{
+    selected = track != nullptr ? track->itemID : te::EditItemID();
+    for (auto& strip : strips)
+        strip->repaint();
+    mainStrip->repaint();
+}
+
+void MixerView::timerCallback()
+{
+    const auto tracks = te::getAudioTracks (edit);
+    if ((int) strips.size() != tracks.size()
+        || ! std::equal (strips.begin(), strips.end(), tracks.begin(), [] (auto& s, auto* t) { return &s->getTrack() == t; }))
+    {
+        strips.clear();
+        for (auto* track : tracks)
+            content.addAndMakeVisible (*strips.emplace_back (std::make_unique<Strip> (*this, *track)));
+        resized();
+    }
+
+    if (! isShowing())
+        return;   // the song keeps the values; nothing to draw
+    for (auto& strip : strips)
+        strip->refresh();
+    mainStrip->refresh();
+}
+
+void MixerView::paint (juce::Graphics& g)
+{
+    g.fillAll (ThemeLookAndFeel::theme (*this).roles.surfaceWindow);
+}
+
+void MixerView::resized()
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto area = getLocalBounds();
+    mainStrip->setBounds (area.removeFromRight (t.size.stripWidth));
+    viewport.setBounds (area);
+
+    // Strips fill the height; the scrollbar appears below them only when they don't fit across.
+    const auto across = (int) strips.size() * t.size.stripWidth;
+    const auto height = area.getHeight() - (across > area.getWidth() ? viewport.getScrollBarThickness() : 0);
+    int x = 0;
+    for (auto& strip : strips)
+    {
+        strip->setBounds (x, 0, t.size.stripWidth, height);
+        x += t.size.stripWidth;
+    }
+    content.setSize (x, height);
+}
+
+void MixerView::lookAndFeelChanged()
+{
+    resized();
+}
+} // namespace wwd

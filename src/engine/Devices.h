@@ -4,8 +4,9 @@
 
 namespace wwd
 {
-/** A track's devices, in chain order: its plugins, without the mixer's own Volume & Pan and Level Meter. */
-juce::Array<te::Plugin*> deviceChain (te::AudioTrack&);
+/** A track's devices, in chain order: its plugins, without the mixer's own Volume & Pan and Level Meter. The master
+    track's devices are the Main strip's mastering chain. */
+juce::Array<te::Plugin*> deviceChain (te::Track&);
 
 /** The hosted plugins found by the scanner (VST3), by name. Instruments put Vital first (DRAFT). */
 juce::Array<juce::PluginDescription> availablePlugins (te::Engine&);
@@ -13,10 +14,10 @@ juce::Array<juce::PluginDescription> availableInstruments (te::Engine&);
 
 /** Adds a device (undoable; the caller starts the undo step): an instrument at the start of the chain, an effect
     after the last device. */
-te::Plugin* insertDevice (te::AudioTrack&, te::Plugin::Ptr);
+te::Plugin* insertDevice (te::Track&, te::Plugin::Ptr);
 
 /** insertDevice for a hosted plugin. */
-te::Plugin* insertPlugin (te::AudioTrack&, const juce::PluginDescription&);
+te::Plugin* insertPlugin (te::Track&, const juce::PluginDescription&);
 
 /** The stock devices, for the + Device menu. registerStockDevices makes them known to an engine. */
 struct StockDevice { const char* type; const char* name; };
@@ -34,6 +35,22 @@ bool isHosted (te::Plugin&);
 juce::Array<te::AutomatableParameter*> shownParameters (te::Plugin&);
 bool isPinned (te::AutomatableParameter&);
 void setPinned (te::AutomatableParameter&, bool pinned);
+
+/** One move of a parameter from the UI, as one undo step: a drag (begin, set..., end), or a set on its own (a wheel
+    move, a double-click reset). Values are normalised 0..1. */
+class ParameterGesture
+{
+public:
+    explicit ParameterGesture (te::AutomatableParameter& p) : param (p) {}
+
+    void begin();
+    void set (float normalised);
+    void end();
+
+private:
+    te::AutomatableParameter& param;
+    bool dragging = false;
+};
 
 /** Bypass and remove, each one undo step. */
 void setDeviceOn (te::Plugin&, bool on);

@@ -18,10 +18,11 @@ public:
     /** Removes the selected clip, if any. */
     void deleteSelection();
 
-    /** The track whose devices the device panel shows. Clicking a header selects it; so does adding a track. */
-    void selectTrack (te::AudioTrack*);
-    te::AudioTrack* getSelectedTrack() const;
-    std::function<void (te::AudioTrack*)> onTrackSelected;
+    /** The track whose devices the device panel shows (the mixer shares it). Clicking a header selects it; so does
+        adding a track. */
+    void selectTrack (te::Track*);
+    te::Track* getSelectedTrack() const;
+    std::function<void (te::Track*)> onTrackSelected;
 
     void paint (juce::Graphics&) override;
     void resized() override;

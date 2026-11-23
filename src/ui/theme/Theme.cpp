@@ -48,6 +48,7 @@ const Token tokens[] = {
     WWD_COLOUR ("roles/meter.ok", roles.meterOk),
     WWD_COLOUR ("roles/meter.hot", roles.meterHot),
     WWD_COLOUR ("roles/meter.clip", roles.meterClip),
+    WWD_COLOUR ("roles/meter.peakHold", roles.meterPeakHold),
     WWD_COLOUR ("roles/switch.knob", roles.switchKnob),
     WWD_COLOUR ("roles/playhead", roles.playhead),
     WWD_COLOUR ("roles/clip.fill", roles.clipFill),
@@ -114,6 +115,9 @@ const Token tokens[] = {
     WWD_TOKEN ("size/knob", size.knob, 0, 4000),
     WWD_TOKEN ("size/knobCell", size.knobCell, 0, 4000),
     WWD_TOKEN ("size/knobArc", size.knobArc, 0, 4000),
+    WWD_TOKEN ("size/strip.width", size.stripWidth, 0, 4000),
+    WWD_TOKEN ("size/fader", size.fader, 0, 4000),
+    WWD_TOKEN ("size/meter", size.meter, 0, 4000),
 };
 
 #undef WWD_SURFACE
