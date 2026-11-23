@@ -5,11 +5,13 @@ target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
     engine/AudioEngine.cpp
     engine/Devices.cpp
+    engine/PluginScanner.cpp
     engine/Song.cpp
     engine/Transport.cpp
     ui/AppearanceSection.cpp
     ui/ArrangementView.cpp
     ui/DevicePanel.cpp
+    ui/PluginsSection.cpp
     ui/SettingsWindow.cpp
     ui/StatusBar.cpp
     ui/TransportBar.cpp
@@ -26,6 +28,7 @@ target_include_directories(WorldsWorstDAW PRIVATE
 
 target_compile_definitions(WorldsWorstDAW PRIVATE
     JUCE_ASIO=1
+    JUCE_PLUGINHOST_VST3=1   # host VST3 plugins (the SDK ships inside JUCE)
     JUCE_WEB_BROWSER=0   # don't build JUCE's embedded web browser; nothing uses it
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:WorldsWorstDAW,JUCE_VERSION>")
 

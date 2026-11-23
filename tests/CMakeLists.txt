@@ -22,6 +22,7 @@ target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src
 
 target_compile_definitions(WorldsWorstDAWTests PRIVATE
     JUCE_WEB_BROWSER=0
+    JUCE_PLUGINHOST_VST3=1
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:WorldsWorstDAW,JUCE_VERSION>")
 
 target_link_libraries(WorldsWorstDAWTests

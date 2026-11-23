@@ -87,8 +87,17 @@ DeviceChange classifyDeviceChange (const DeviceId& wanted, bool lost, const Devi
 }
 
 //==============================================================================
+namespace
+{
+/** Plugins are scanned in a child process (this exe again), so a crashing plugin can't take the app down. */
+struct AppBehaviour final : te::EngineBehaviour
+{
+    bool canScanPluginsOutOfProcess() override { return true; }
+};
+} // namespace
+
 AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s)
-    : storage (*s), engine (std::move (s), nullptr, nullptr), wanted (storage.getWantedDevice())
+    : storage (*s), engine (std::move (s), nullptr, std::make_unique<AppBehaviour>()), wanted (storage.getWantedDevice())
 {
     auto& adm = getDeviceManager();
 

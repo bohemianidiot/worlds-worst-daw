@@ -1,4 +1,5 @@
 #include "engine/AudioEngine.h"
+#include "engine/PluginScanner.h"
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "ui/ArrangementView.h"
@@ -49,12 +50,14 @@ struct Session
 class MainComponent final : public juce::Component,
                             public juce::MenuBarModel,
                             public juce::ApplicationCommandTarget,
+                            private juce::ChangeListener,
                             private juce::Timer
 {
 public:
-    MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm)
-        : audioEngine (e), themeManager (tm), statusBar (e.getDeviceManager())
+    MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm, wwd::PluginScanner& ps)
+        : audioEngine (e), themeManager (tm), pluginScanner (ps), statusBar (e.getDeviceManager())
     {
+        pluginScanner.addChangeListener (this);
         commandManager.registerAllCommandsForTarget (this);
         commandManager.setFirstCommandTarget (this);
         setApplicationCommandManagerToWatch (&commandManager);
@@ -73,6 +76,7 @@ public:
 
     ~MainComponent() override
     {
+        pluginScanner.removeChangeListener (this);
         audioEngine.onNotice = nullptr;
         themeManager.onNotice = nullptr;
     }
@@ -213,6 +217,8 @@ public:
 private:
     wwd::AudioEngine& audioEngine;
     wwd::ThemeManager& themeManager;
+    wwd::PluginScanner& pluginScanner;
+    bool wasScanning = false;
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
     wwd::StatusBar statusBar;
@@ -299,10 +305,26 @@ private:
     {
         if (settingsWindow == nullptr)
             settingsWindow = std::make_unique<wwd::SettingsWindow> (audioEngine.getDeviceManager(), audioEngine.getStorage(),
-                                                                    themeManager);
+                                                                    themeManager, pluginScanner);
 
         settingsWindow->setVisible (true);
         settingsWindow->toFront (true);
+    }
+
+    // Scan progress in the status strip, then a summary when it ends.
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        if (const auto status = pluginScanner.getStatus(); status.isNotEmpty())
+        {
+            statusBar.showNotice (status);
+            wasScanning = true;
+        }
+        else if (std::exchange (wasScanning, false))
+        {
+            const auto failed = pluginScanner.getList().getBlacklistedFiles().size();
+            statusBar.showNotice ("Plugins: " + juce::String (pluginScanner.getPlugins().size()) + " found"
+                                  + (failed > 0 ? ", " + juce::String (failed) + " failed (Settings > Plugins)" : juce::String()));
+        }
     }
 
     void timerCallback() override
@@ -317,9 +339,10 @@ private:
 class MainWindow final : public wwd::ThemedWindow
 {
 public:
-    MainWindow (wwd::AudioEngine& audioEngine, wwd::ThemeManager& themeManager) : ThemedWindow (appName, allButtons)
+    MainWindow (wwd::AudioEngine& audioEngine, wwd::ThemeManager& themeManager, wwd::PluginScanner& pluginScanner)
+        : ThemedWindow (appName, allButtons)
     {
-        auto* content = new MainComponent (audioEngine, themeManager);
+        auto* content = new MainComponent (audioEngine, themeManager, pluginScanner);
         setContentOwned (content, false);
 
         // On the window, not the content: keys travel up from whatever has focus, and land on the
@@ -358,11 +381,17 @@ public:
     // not touch the real ones.
     void initialise (const juce::String& commandLine) override
     {
-        const auto settings = commandLine.fromFirstOccurrenceOf ("--settings=", false, false).unquoted().trim();
+        if (wwd::te::PluginManager::startChildProcessPluginScan (commandLine))
+            return;   // this is the plugin-scan child process: no window, it quits when the scan ends
+
+        const auto settings = commandLine.fromFirstOccurrenceOf ("--settings=", false, false).trim().unquoted();
         audioEngine = std::make_unique<wwd::AudioEngine> (settings.isNotEmpty() ? std::make_unique<wwd::AppPropertyStorage> (juce::File (settings))
                                                                                 : std::make_unique<wwd::AppPropertyStorage>());
         themeManager = std::make_unique<wwd::ThemeManager> (audioEngine->getStorage());
-        window = std::make_unique<MainWindow> (*audioEngine, *themeManager);
+        pluginScanner = std::make_unique<wwd::PluginScanner> (audioEngine->getEngine(),
+                                                             audioEngine->getStorage().getAppPrefsFolder().getChildFile ("PluginScanCrashes.txt"));
+        window = std::make_unique<MainWindow> (*audioEngine, *themeManager, *pluginScanner);
+        pluginScanner->scan();   // new or changed plugins only
     }
 
     void systemRequestedQuit() override
@@ -376,6 +405,7 @@ public:
     void shutdown() override
     {
         window.reset();
+        pluginScanner.reset();
         themeManager.reset();
         audioEngine.reset();
     }
@@ -383,6 +413,7 @@ public:
 private:
     std::unique_ptr<wwd::AudioEngine> audioEngine;
     std::unique_ptr<wwd::ThemeManager> themeManager;
+    std::unique_ptr<wwd::PluginScanner> pluginScanner;
     std::unique_ptr<MainWindow> window;
 };
 } // namespace

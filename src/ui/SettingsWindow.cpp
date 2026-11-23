@@ -1,5 +1,6 @@
 #include "SettingsWindow.h"
 #include "AppearanceSection.h"
+#include "PluginsSection.h"
 #include "StatusBar.h"
 #include "theme/ThemeLookAndFeel.h"
 
@@ -117,17 +118,17 @@ private:
     juce::ComboBox stopBehaviour;
 };
 
-/** The three sections, each a heading and its rows on a panel, laid out for the view's width. */
+/** The sections, each a heading and its rows on a panel, laid out for the view's width. */
 class Content final : public juce::Component,
                       private juce::ComponentListener,
                       private juce::AsyncUpdater
 {
 public:
-    Content (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager)
+    Content (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager, PluginScanner& scanner)
         : selector (dm, 0, 256, 0, 256, false, false, true, false), latency (dm), preferences (storage),
-          appearance (themeManager)
+          appearance (themeManager), plugins (scanner)
     {
-        const char* names[numSections] = { "Audio", "Preferences", "Appearance" };
+        const char* names[numSections] = { "Audio", "Preferences", "Appearance", "Plugins" };
         for (int i = 0; i < numSections; ++i)
         {
             headings[i].setText (names[i], juce::dontSendNotification);
@@ -135,8 +136,9 @@ public:
             addAndMakeVisible (headings[i]);
         }
 
-        for (auto* c : std::initializer_list<juce::Component*> { &selector, &latency, &preferences, &appearance })
+        for (auto* c : std::initializer_list<juce::Component*> { &selector, &latency, &preferences, &appearance, &plugins })
             addAndMakeVisible (c);
+        plugins.onHeightChanged = [this] { triggerAsyncUpdate(); };
 
         selector.addComponentListener (this);   // it sets its own height, e.g. when the device changes
     }
@@ -165,7 +167,9 @@ public:
         place (headings[1], t.size.row, t.space.s);
         place (preferences, Preferences::numRows * t.size.row, t.space.xxl);
         place (headings[2], t.size.row, t.space.s);
-        place (appearance, AppearanceSection::numRows * t.size.row + (AppearanceSection::numRows - 1) * t.space.s, t.space.xl);
+        place (appearance, AppearanceSection::numRows * t.size.row + (AppearanceSection::numRows - 1) * t.space.s, t.space.xxl);
+        place (headings[3], t.size.row, t.space.s);
+        place (plugins, plugins.getIdealHeight(), t.space.xl);
 
         setSize (width, y);
         repaint();
@@ -175,7 +179,7 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         const Surface panel { t.roles.surfacePanel, t.roles.surfacePanel, 0.0f, 0.0f };
-        const juce::Component* lastOfSection[numSections] = { &latency, &preferences, &appearance };
+        const juce::Component* lastOfSection[numSections] = { &latency, &preferences, &appearance, &plugins };
 
         for (int i = 0; i < numSections; ++i)
             ThemeLookAndFeel::drawSurface (g, *this, t, headings[i].getBounds().getUnion (lastOfSection[i]->getBounds())
@@ -186,12 +190,13 @@ public:
     void lookAndFeelChanged() override { layout (getWidth()); }
 
 private:
-    static constexpr int numSections = 3;
+    static constexpr int numSections = 4;
     juce::Label headings[numSections];
     juce::AudioDeviceSelectorComponent selector;
     LatencyRows latency;
     Preferences preferences;
     AppearanceSection appearance;
+    PluginsSection plugins;
 
     // Later, not now: the selector also resizes itself in the middle of layout().
     void componentMovedOrResized (juce::Component&, bool, bool wasResized) override
@@ -208,8 +213,8 @@ private:
 class SettingsWindow::View final : public juce::Viewport
 {
 public:
-    View (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager)
-        : content (dm, storage, themeManager)
+    View (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager, PluginScanner& scanner)
+        : content (dm, storage, themeManager, scanner)
     {
         setViewedComponent (&content, false);
         setScrollBarsShown (true, false);
@@ -226,8 +231,9 @@ public:
     Content content;
 };
 
-SettingsWindow::SettingsWindow (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager)
-    : ThemedWindow ("Settings", closeButton), view (new View (dm, storage, themeManager))
+SettingsWindow::SettingsWindow (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager,
+                                PluginScanner& scanner)
+    : ThemedWindow ("Settings", closeButton), view (new View (dm, storage, themeManager, scanner))
 {
     setContentOwned (view, true);
     setResizable (true, false);
