@@ -51,6 +51,7 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **MIDI inputs** are all enabled automatically, and they're listed in each track's input picker as `MIDI: <device>`. An armed MIDI track plays from its input (Tracktion's automatic monitoring). **I** keeps it playing while disarmed.
 - **Recording** works as for audio: Record makes a MIDI clip on each armed MIDI track, and new notes overwrite what's under them. Clips show their notes as bars, lowest to highest note.
 - Not yet: a piano roll (Later: Editing), choosing the synth's sound, and velocity display.
+- **Known bug (playtest 2026-11-22):** MIDI from the KeyLab arrives and records (notes appear in the clip), but the 4OSC synth is silent in the app, both live and on playback. A test that renders a note through a new MIDI track does produce sound, so the cause is something the test doesn't cover. Suspects: the synth's state after the song is saved and reopened, the track's output routing, or monitoring/arming state. Check this first in milestone 3, before hosting Vital replaces the placeholder.
 
 ### Track types (2026-11-22 playtest)
 - A **MIDI track** (one with an instrument) lists only MIDI inputs; an **audio track** lists only audio inputs.
