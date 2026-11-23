@@ -83,6 +83,38 @@ public:
             expect (clip->getCurrentSourceFile().existsAsFile());
         }
 
+        beginTest ("A new song that's never saved is tidied away; a saved one stays");
+        {
+            const auto songs = t.folder.getChildFile ("Scratch");
+            const auto scratch = wwd::Song::nextUntitled (songs);
+            {
+                wwd::Song song (t.engine, scratch);
+                expect (scratch.existsAsFile());
+            }
+            expect (! scratch.getParentDirectory().exists());
+
+            const auto kept = wwd::Song::nextUntitled (songs);
+            {
+                wwd::Song song (t.engine, kept);
+                expect (song.save());
+            }
+            expect (kept.existsAsFile());
+            {
+                wwd::Song reopened (t.engine, kept);   // opening an existing song never deletes it
+            }
+            expect (kept.existsAsFile());
+
+            // A new song made in a folder that already existed is never tidied away, nor is anything else in it.
+            const auto shared = songs.getChildFile ("Shared");
+            shared.createDirectory();
+            shared.getChildFile ("mine.txt").replaceWithText ("keep");
+            {
+                wwd::Song song (t.engine, shared.getChildFile ("Shared.wwdsong"));
+            }
+            expect (shared.getChildFile ("mine.txt").existsAsFile());
+            expect (shared.getChildFile ("Shared.wwdsong").existsAsFile());
+        }
+
         beginTest ("Untitled names count up");
         {
             const auto songs = t.folder.getChildFile ("Untitled test");
@@ -147,6 +179,8 @@ public:
             auto* track = wwd::addMidiTrack (*edit);
             expect (track != nullptr);
             expect (track->pluginList.getPluginsOfType<te::FourOscPlugin>().size() == 1);
+            expect (wwd::isMidiTrack (*track));
+            expect (! wwd::isMidiTrack (*wwd::addAudioTrack (*edit)));
         }
 
         beginTest ("Snap to beat at 120 BPM");

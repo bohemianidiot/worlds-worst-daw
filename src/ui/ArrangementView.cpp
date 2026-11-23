@@ -43,7 +43,7 @@ public:
         solo.setToggleState (track->isSolo (false), juce::dontSendNotification);
         monitor.setToggleState (isMonitoring (*track), juce::dontSendNotification);
 
-        if (const auto names = inputNames (track->edit); names != inputList)   // don't disturb an open picker
+        if (const auto names = inputNames (*track); names != inputList)   // don't disturb an open picker
         {
             inputList = names;
             input.clear (juce::dontSendNotification);
@@ -59,6 +59,10 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         g.fillAll (t.roles.surfaceStrip);
         ThemeLookAndFeel::drawDivider (g, *this, t, getLocalBounds().toFloat(), false);
+
+        // The track type at a glance: a stripe down the left edge.
+        g.setColour (isMidiTrack (*track) ? t.roles.trackMidi : t.roles.trackAudio);
+        g.fillRect (getLocalBounds().withWidth (t.size.typeStripe).withTrimmedBottom (t.line));
     }
 
     void resized() override
@@ -287,7 +291,7 @@ void ArrangementView::paint (juce::Graphics& g)
             if (! r.intersects (lanes))
                 continue;
 
-            g.setColour (t.roles.clipFill);
+            g.setColour (dynamic_cast<te::MidiClip*> (clip) != nullptr ? t.roles.clipMidiFill : t.roles.clipFill);
             g.fillRoundedRectangle (r.toFloat(), (float) t.radius.s);
 
             auto inner = r.reduced (t.space.xs, t.space.xxs);

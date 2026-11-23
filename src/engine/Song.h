@@ -14,6 +14,8 @@ public:
     /** Opens `file`, or creates a new song there if it doesn't exist. A file that exists but can't be read is left
         untouched: a new Untitled song opens instead, and getLoadError() says why. */
     Song (te::Engine&, const juce::File& file);
+
+    /** A song created here and never saved is deleted with its folder (the unsaved-changes prompt has already run). */
     ~Song();
 
     te::Edit& getEdit()                 { return *edit; }
@@ -39,6 +41,7 @@ private:
     juce::File file;
     std::unique_ptr<te::Edit> edit;
     juce::String loadError;
+    bool neverSaved = false;   // created by this Song and not saved by the user yet
 
     void recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>&) override;
 
@@ -70,8 +73,12 @@ te::AudioTrack* addAudioTrack (te::Edit&);
 /** Appends a MIDI track: the built-in synth, the first MIDI input, armed. */
 te::AudioTrack* addMidiTrack (te::Edit&);
 
-/** Track inputs: index 0 is "No input", then each audio input, then each MIDI input ("MIDI: KeyLab ..."). */
-juce::StringArray inputNames (te::Edit&);
+/** True for a track with an instrument on it. Its inputs are MIDI inputs; other tracks' are audio inputs. */
+bool isMidiTrack (te::AudioTrack&);
+
+/** The track's input choices: index 0 is "No input", then each input that suits the track. Choosing a MIDI input
+    arms the track, so the keys play it. */
+juce::StringArray inputNames (te::AudioTrack&);
 int getTrackInput (te::AudioTrack&);
 void setTrackInput (te::AudioTrack&, int index);
 

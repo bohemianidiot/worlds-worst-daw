@@ -28,8 +28,7 @@ The main window gets a timeline with audio tracks you can record onto, clips you
   - **Open…** (Ctrl+O, pick a `.wwdsong` file);
   - **Save** (Ctrl+S);
   - **Save As…** (Ctrl+Shift+S, pick a new folder name; it copies `assets/` along).
-- **First launch:** the app makes `Documents\WorldsWorstDAW\Untitled\`, then `Untitled 2`, and so on.
-- **Every later launch** reopens the last song.
+- **Every launch starts a new song** in `Documents\WorldsWorstDAW\Untitled\` (then `Untitled 2`, ...). Use File → Open for older songs. A new song you never save is deleted (with its folder) when you open another, start a new one, or quit, so empty Untitled folders don't pile up. *(Changed 2026-11-22: it used to reopen the last song.)*
 - **The window title** shows the song name, with `*` while there are unsaved changes.
 - **Unsaved changes:** New, Open or quitting with unsaved changes asks *Save / Don't save / Cancel*. It's the only blocking popup in the app.
 - **Song settings** (BPM, time signature, metronome, click volume) now save with the song.
@@ -52,6 +51,12 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **MIDI inputs** are all enabled automatically, and they're listed in each track's input picker as `MIDI: <device>`. An armed MIDI track plays from its input (Tracktion's automatic monitoring). **I** keeps it playing while disarmed.
 - **Recording** works as for audio: Record makes a MIDI clip on each armed MIDI track, and new notes overwrite what's under them. Clips show their notes as bars, lowest to highest note.
 - Not yet: a piano roll (Later: Editing), choosing the synth's sound, and velocity display.
+
+### Track types (2026-11-22 playtest)
+- A **MIDI track** (one with an instrument) lists only MIDI inputs; an **audio track** lists only audio inputs.
+- Choosing a MIDI input arms the track, so the keys play it at once.
+- Each header has a **type stripe** down its left edge (`roles.track.audio` / `roles.track.midi`, `size.typeStripe`, DRAFT colours), and MIDI clips use `roles.clip.midiFill`.
+- A keyboard can show up as two inputs: the KeyLab has a second port ("MIDIIN2") for its DAW controls. Use the first one for playing.
 
 ## Theme tokens added
 All sizes and colours are theme tokens (decisions.md, "Values are settings by default"):

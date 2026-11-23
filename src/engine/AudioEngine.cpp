@@ -44,9 +44,6 @@ void AppPropertyStorage::setUiScale (float s)             { getPropertiesFile().
 juce::String AppPropertyStorage::getFontChoice()          { return getPropertiesFile().getValue ("font", "theme"); }
 void AppPropertyStorage::setFontChoice (const juce::String& f) { getPropertiesFile().setValue ("font", f); }
 
-juce::File AppPropertyStorage::getLastSong()             { return juce::File (getPropertiesFile().getValue ("lastSong")); }
-void AppPropertyStorage::setLastSong (const juce::File& f) { getPropertiesFile().setValue ("lastSong", f.getFullPathName()); }
-
 //==============================================================================
 DeviceId pickDevice (const std::vector<DeviceId>& available)
 {

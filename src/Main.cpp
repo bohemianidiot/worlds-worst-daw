@@ -63,8 +63,7 @@ public:
         if (const auto notice = themeManager.takeNotice(); notice.isNotEmpty())   // a theme problem at startup
             statusBar.showNotice (notice);
 
-        const auto last = audioEngine.getStorage().getLastSong();
-        open (last.existsAsFile() ? last : wwd::Song::nextUntitled (wwd::Song::defaultFolder()));
+        openNew();   // every launch starts a new song
         startTimer (500);   // window title: song name and unsaved marker
     }
 
@@ -191,7 +190,7 @@ public:
             case showSettings:    openSettings(); return true;
             case togglePlay:      session->transport.togglePlay(); return true;
             case toggleRecord:    session->transport.toggleRecord(); return true;
-            case newSong:         confirmDiscard ([this] { open (wwd::Song::nextUntitled (wwd::Song::defaultFolder())); }); return true;
+            case newSong:         confirmDiscard ([this] { openNew(); }); return true;
             case openSong:        confirmDiscard ([this] { chooseSongToOpen(); }); return true;
             case saveSong:        save(); return true;
             case saveSongAs:
@@ -223,11 +222,17 @@ private:
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
         addAndMakeVisible (session->transportBar);
         addAndMakeVisible (session->arrangement);
-        audioEngine.getStorage().setLastSong (session->song.getFile());
         if (const auto error = session->song.getLoadError(); error.isNotEmpty())
             statusBar.showNotice (error);
         resized();
         timerCallback();
+    }
+
+    /** A new song, named after the old one has gone (a never-saved Untitled frees its name when it closes). */
+    void openNew()
+    {
+        session.reset();
+        open (wwd::Song::nextUntitled (wwd::Song::defaultFolder()));
     }
 
     bool save()
@@ -265,6 +270,12 @@ private:
                                   const auto name = picked.getFileNameWithoutExtension();
                                   const auto target = picked.getParentDirectory().getChildFile (name)
                                                           .getChildFile (name + wwd::Song::extension);
+                                  if (target.isAChildOf (session->song.getFile().getParentDirectory()))
+                                  {
+                                      statusBar.showNotice ("Pick a place outside this song's own folder.");
+                                      return;
+                                  }
+
                                   if (target.exists())
                                   {
                                       statusBar.showNotice ("\"" + name + "\" already exists there. Pick another name.");

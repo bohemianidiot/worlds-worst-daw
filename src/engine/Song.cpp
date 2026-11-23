@@ -26,6 +26,14 @@ std::vector<te::InputDeviceInstance*> trackInputs (te::Edit& edit)
     return audio;
 }
 
+/** The inputs that suit this track: MIDI inputs for a MIDI track, audio inputs otherwise. */
+std::vector<te::InputDeviceInstance*> inputsFor (te::AudioTrack& track)
+{
+    auto inputs = trackInputs (track.edit);
+    std::erase_if (inputs, [midi = isMidiTrack (track)] (auto* input) { return isMidi (*input) != midi; });
+    return inputs;
+}
+
 te::InputDeviceInstance* inputOf (te::AudioTrack& track)
 {
     for (auto* instance : trackInputs (track.edit))
@@ -62,6 +70,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     }
 
     const bool isNew = edit == nullptr;
+    const bool ownsFolder = ! file.getParentDirectory().exists();   // only a folder made here may be tidied away
     if (isNew)
     {
         file.getParentDirectory().createDirectory();
@@ -78,7 +87,8 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         for (auto* track : te::getAudioTracks (*edit))
             assignFreeInput (*track);
 
-        save();   // the file must exist so recordings get paths relative to it
+        te::EditFileOperations (*edit).save (false, true, false);   // the file must exist so recordings get relative paths
+        neverSaved = ownsFolder;
     }
 
     edit->getTransport().addListener (this);
@@ -96,6 +106,20 @@ Song::~Song()
 {
     edit->getTransport().removeListener (this);
     edit->getTransport().stop (false, true);
+    edit.reset();   // release the files before deleting them
+
+    // Belt and braces: delete only if the folder still holds nothing but this song and its assets/.
+    const auto folder = file.getParentDirectory();
+    const auto onlyOurs = [&]
+    {
+        for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFilesAndDirectories))
+            if (entry.getFile() != file && entry.getFile() != getAssetsFolder())
+                return false;
+        return true;
+    };
+
+    if (neverSaved && onlyOurs())
+        folder.deleteRecursively();
 }
 
 void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>& clips)
@@ -111,7 +135,10 @@ bool Song::hasUnsavedChanges() const
 
 bool Song::save()
 {
-    return te::EditFileOperations (*edit).save (false, true, false);
+    const bool saved = te::EditFileOperations (*edit).save (false, true, false);
+    if (saved)
+        neverSaved = false;
+    return saved;
 }
 
 juce::File Song::saveCopyAs (const juce::File& newFile)
@@ -192,6 +219,14 @@ te::AudioTrack* addAudioTrack (te::Edit& edit)
     return track;
 }
 
+bool isMidiTrack (te::AudioTrack& track)
+{
+    for (auto* plugin : track.pluginList)
+        if (plugin->isSynth())
+            return true;
+    return false;
+}
+
 te::AudioTrack* addMidiTrack (te::Edit& edit)
 {
     edit.ensureNumberOfAudioTracks (te::getAudioTracks (edit).size() + 1);
@@ -214,20 +249,19 @@ te::AudioTrack* addMidiTrack (te::Edit& edit)
     return track;
 }
 
-juce::StringArray inputNames (te::Edit& edit)
+juce::StringArray inputNames (te::AudioTrack& track)
 {
     juce::StringArray names { "No input" };
-    for (auto* input : trackInputs (edit))
-        names.add ((isMidi (*input) ? "MIDI: " : "") + input->getInputDevice().getAlias());
+    for (auto* input : inputsFor (track))
+        names.add (input->getInputDevice().getAlias());
     return names;
 }
 
 int getTrackInput (te::AudioTrack& track)
 {
-    const auto inputs = trackInputs (track.edit);
-    if (auto* input = inputOf (track))
-        return 1 + (int) (std::find (inputs.begin(), inputs.end(), input) - inputs.begin());
-    return 0;
+    const auto inputs = inputsFor (track);
+    const auto it = std::find (inputs.begin(), inputs.end(), inputOf (track));
+    return it == inputs.end() ? 0 : 1 + (int) (it - inputs.begin());   // an input of the wrong kind shows as none
 }
 
 void setTrackInput (te::AudioTrack& track, int index)
@@ -236,9 +270,14 @@ void setTrackInput (te::AudioTrack& track, int index)
     if (auto* current = inputOf (track))
         [[maybe_unused]] auto removed = current->removeTarget (track.itemID, undo);
 
-    const auto inputs = trackInputs (track.edit);
+    const auto inputs = inputsFor (track);
     if (index > 0 && index <= (int) inputs.size())
-        [[maybe_unused]] auto result = inputs[(size_t) index - 1]->setTarget (track.itemID, false, undo, 0);   // several tracks may share an input
+    {
+        auto* input = inputs[(size_t) index - 1];
+        [[maybe_unused]] auto result = input->setTarget (track.itemID, false, undo, 0);   // several tracks may share an input
+        if (isMidi (*input))
+            input->setRecordingEnabled (track.itemID, true);   // an armed MIDI track plays from the keys
+    }
 }
 
 bool isArmed (te::AudioTrack& track)

@@ -91,3 +91,6 @@ Stephen found the plan-interview-build cycle too slow (a whole session went into
 
 ## 2026-11-22 — Song format: a folder with Tracktion's Edit XML
 A song is `<Name>/<Name>.wwdsong` (Tracktion's own Edit XML, human-readable and diff-friendly) plus `<Name>/assets/` for recordings, with clip paths stored relative to the song file. Using the engine's format means no serializer of our own to write or keep in sync. If the format ever needs to change, a converter can read this one. See `docs/systems/arrangement.md`.
+
+## 2026-11-22 — Every launch starts a new song
+Supersedes "reopens the last song" in arrangement.md. Stephen prefers a clean slate each time, with File → Open for older songs. A new song that's never saved is deleted with its folder when it's closed, so scratch Untitled folders don't accumulate. Saved and opened songs are never deleted.

@@ -54,10 +54,6 @@ public:
     juce::String getFontChoice();
     void setFontChoice (const juce::String&);
 
-    /** The song open when the app last closed. */
-    juce::File getLastSong();
-    void setLastSong (const juce::File&);
-
 private:
     juce::File folder;
 };

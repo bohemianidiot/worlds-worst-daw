@@ -41,9 +41,12 @@
     "switch.knob": "#E4E6EA",
     "playhead": "#E4E6EA",
     "clip.fill": "#2B4A4D",
+    "clip.midiFill": "#4A402E",
     "clip.wave": "#8FD3D8",
     "clip.name": "#E4E6EA",
     "track.lane": "#16171A",
+    "track.audio": "#5F8FB0",
+    "track.midi": "#C09A5B",
     "grid": "#1F2024"
   },
   "surfaces": {
@@ -79,6 +82,7 @@
     "window.minHeight": 500,
     "track": 72,
     "trackHeader": 220,
+    "typeStripe": 3,
     "ruler": 24,
     "rulerStep": 56,
     "toggle": 22,

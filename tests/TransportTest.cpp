@@ -126,6 +126,33 @@ private:
     }
 };
 
+class MidiSynthTest final : public juce::UnitTest
+{
+public:
+    MidiSynthTest() : UnitTest ("Transport: a MIDI track's synth makes sound", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        beginTest ("A note on a MIDI track renders audio");
+        TestEngine t;
+        auto edit = newSong (t.engine);
+        edit->clickTrackEnabled = false;
+        auto* track = wwd::addMidiTrack (*edit);
+        auto clip = track->insertMIDIClip (te::TimeRange (te::TimePosition(), te::TimeDuration::fromSeconds (2.0)), nullptr);
+        expect (clip != nullptr);
+        clip->getSequence().addNote (60, te::BeatPosition(), te::BeatDuration::fromBeats (2.0), 100, 0, nullptr);
+
+        auto player = te::test_utilities::createEnginePlayer (*edit, playerParams());
+        player->process ((int) sampleRate);
+        auto output = player->getOutput();
+        float peak = 0.0f;
+        for (int i = 0; i < (int) sampleRate; ++i)
+            peak = std::max (peak, std::abs (output.getChannel (0).data.data[i]));
+        edit->getTransport().stop (false, false);
+        expect (peak > 0.01f, "peak " + juce::String (peak));
+    }
+};
+
 class StopBehaviourTest final : public juce::UnitTest
 {
 public:
@@ -165,5 +192,6 @@ public:
 };
 
 const ClickTimingTest clickTimingTest;
+const MidiSynthTest midiSynthTest;
 const StopBehaviourTest stopBehaviourTest;
 } // namespace
