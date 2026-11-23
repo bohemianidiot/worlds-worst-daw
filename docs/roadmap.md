@@ -1,6 +1,6 @@
-# Roadmap
+﻿# Roadmap
 
-Baby steps. Each **step** is one system or slice, small enough to build, open and test in one sitting, then commit. Each **milestone** ends with something you can actually make music with. The steps follow the workflow in CLAUDE.md: interview → spec in `docs/systems/` → fresh session → implement → playtest → review → commit.
+Baby steps. Each **step** is one system or slice, small enough to build, open and test in one sitting, then commit. Each **milestone** ends with something you can actually make music with. The steps follow the workflow in CLAUDE.md: interview â†’ spec in `docs/systems/` â†’ fresh session â†’ implement â†’ playtest â†’ review â†’ commit.
 
 The list is a plan, not a contract. Reorder it freely, and log big changes in `decisions.md`.
 
@@ -19,13 +19,13 @@ Build what everything else depends on first, so nothing gets built twice:
    - **MIDI effects:** arpeggiator, chord, scale, note randomizer. They're cheap once the framework exists, and the modulation system makes them more interesting.
 4. **Modulation** (LFOs, envelopes, macros, drag-to-assign) layers on top of the parameter API. The API is *designed* to support it from day one, even though it's *built* later.
 
-## Milestone 0 — It builds
+## Milestone 0 â€” It builds
 
 - [x] 0.1 Toolchain: Visual Studio 2022 C++ workload, CMake, Ninja; JUCE + Tracktion Engine as pinned submodules.
 - [x] 0.2 Empty JUCE window that opens and closes cleanly. One-command build script.
 - [x] 0.3 Test target that runs from the command line.
 
-## Milestone 1 — Make a sound
+## Milestone 1 â€” Make a sound
 
 - [x] 1.1 Audio device setup ([spec](systems/audio-engine.md)): pick ASIO/WASAPI device, sample rate, buffer size; latency readout. Settings persist.
 - [x] 1.2 Transport + metronome ([spec](systems/audio-engine.md)): play/stop, BPM, click you can hear through the Scarlett.
@@ -33,14 +33,14 @@ Build what everything else depends on first, so nothing gets built twice:
 - [ ] 1.4 User themes and Appearance ([spec](systems/theme.md)): editable theme files with live reload, Settings window with theme, UI scale and font.
 - [ ] 1.5 Arrangement view v0 ([spec](systems/arrangement.md)): track list, timeline ruler, playhead.
 
-## Milestone 2 — Record a take
+## Milestone 2 â€” Record a take
 
 - [ ] 2.1 Audio track ([spec](systems/arrangement.md)): arm, input select, input monitoring, record a clip, play it back.
 - [ ] 2.2 Save / load a project folder ([spec](systems/arrangement.md)): human-readable file, `assets/`. Round-trip test.
 - [ ] 2.3 Clip basics ([spec](systems/arrangement.md)): move, trim, delete, zoom/scroll.
 - [ ] 2.4 MIDI input: pick a controller (KeyLab 61 MkII as the test device), MIDI track, record notes.
 
-## Milestone 3 — Play a plugin
+## Milestone 3 â€” Play a plugin
 
 - [ ] 3.1 Device framework: parameter API, device chain on a track, generic parameter panel. Designed for modulation and MIDI learn. `[F]`
 - [ ] 3.2 Plugin scanner: VST3 + CLAP, runs out of process or survives crashing plugins, remembers bad ones.
@@ -48,7 +48,7 @@ Build what everything else depends on first, so nothing gets built twice:
 - [ ] 3.4 First stock device: Gain/Utility. It proves the framework end to end.
 - [ ] 3.5 MIDI learn: map a KeyLab knob to any parameter. The mapping is user-editable data.
 
-## Milestone 4 — Mix it
+## Milestone 4 â€” Mix it
 
 - [ ] 4.1 Mixer view: faders, pan, mute/solo, peak meters.
 - [ ] 4.2 Plugin delay compensation. `[F]`
@@ -57,7 +57,7 @@ Build what everything else depends on first, so nothing gets built twice:
 - [ ] 4.5 Sidechain as routing; routing matrix view.
 - [ ] 4.6 RMS + LUFS metering on the main bus.
 
-## Milestone 5 — Make a beat
+## Milestone 5 â€” Make a beat
 
 - [ ] 5.1 Stock sampler: one-shot + pitched playback, ADSR, velocity.
 - [ ] 5.2 Step sequencer v0: rows = sampler instances, 16 steps, in time.
@@ -66,7 +66,7 @@ Build what everything else depends on first, so nothing gets built twice:
 
 ## Later milestones (rough order, specced when we get there)
 
-- Editing: fades, crossfades, takes and comping, piano roll.
+- Editing: fades, crossfades, takes and comping, piano roll, customizable grid (snap value, triplets, off).
 - Synth (the deep one).
 - Modulation: LFO, envelope, macros, drag-to-assign, modulation rings on knobs.
 - Delay, reverb, saturator; then vocoder.

@@ -337,9 +337,13 @@ public:
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
 
     // The engine (which owns the settings) and the theme are created before the window and destroyed after it.
-    void initialise (const juce::String&) override
+    // `--settings=<folder>` runs on a separate settings folder (and so a separate last song), for test runs that must
+    // not touch the real ones.
+    void initialise (const juce::String& commandLine) override
     {
-        audioEngine = std::make_unique<wwd::AudioEngine> (std::make_unique<wwd::AppPropertyStorage>());
+        const auto settings = commandLine.fromFirstOccurrenceOf ("--settings=", false, false).unquoted().trim();
+        audioEngine = std::make_unique<wwd::AudioEngine> (settings.isNotEmpty() ? std::make_unique<wwd::AppPropertyStorage> (juce::File (settings))
+                                                                                : std::make_unique<wwd::AppPropertyStorage>());
         themeManager = std::make_unique<wwd::ThemeManager> (audioEngine->getStorage());
         window = std::make_unique<MainWindow> (*audioEngine, *themeManager);
     }

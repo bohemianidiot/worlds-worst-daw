@@ -70,6 +70,8 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         save();   // the file must exist so recordings get paths relative to it
     }
 
+    edit->getTransport().addListener (this);
+
     // Opening isn't a change. The undo manager reports setup edits asynchronously, so clear the flag after those land.
     edit->getUndoManager().clearUndoHistory();
     juce::MessageManager::callAsync ([song = juce::WeakReference<Song> (this)]
@@ -81,7 +83,14 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 
 Song::~Song()
 {
+    edit->getTransport().removeListener (this);
     edit->getTransport().stop (false, true);
+}
+
+void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>& clips)
+{
+    for (auto* clip : clips)
+        overwriteUnder (*clip);
 }
 
 bool Song::hasUnsavedChanges() const
@@ -120,6 +129,22 @@ juce::File Song::defaultFolder()
 }
 
 //==============================================================================
+void overwriteUnder (te::Clip& clip)
+{
+    auto* owner = clip.getParent();
+    if (owner == nullptr)
+        return;
+
+    const auto range = clip.getEditTimeRange();
+    juce::Array<te::Clip*> under;
+    for (auto* other : owner->getClips())
+        if (other != &clip && other->getEditTimeRange().overlaps (range))
+            under.add (other);
+
+    for (auto* other : under)
+        te::deleteRegion (*other, range);
+}
+
 te::TimePosition snapToBeat (const te::TempoSequence& tempo, te::TimePosition time)
 {
     return tempo.toTime (te::BeatPosition::fromBeats (std::round (tempo.toBeats (time).inBeats())));
@@ -180,7 +205,7 @@ void setTrackInput (te::AudioTrack& track, int index)
 
     const auto inputs = waveInputs (track.edit);
     if (index > 0 && index <= (int) inputs.size())
-        [[maybe_unused]] auto result = inputs[(size_t) index - 1]->setTarget (track.itemID, true, undo, 0);
+        [[maybe_unused]] auto result = inputs[(size_t) index - 1]->setTarget (track.itemID, false, undo, 0);   // several tracks may share an input
 }
 
 bool isArmed (te::AudioTrack& track)

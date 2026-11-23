@@ -480,6 +480,16 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
     repaint();
 }
 
+void ArrangementView::mouseUp (const juce::MouseEvent& e)
+{
+    // A clip dropped onto others replaces what it covers, as a new take does (same undo step as the drag).
+    if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::move || drag == Drag::trimStart || drag == Drag::trimEnd))
+        if (auto* clip = te::findClipForID (edit, selected))
+            overwriteUnder (*clip);
+
+    drag = Drag::none;
+}
+
 void ArrangementView::mouseMove (const juce::MouseEvent& e)
 {
     Drag mode = Drag::none;

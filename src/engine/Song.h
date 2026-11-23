@@ -6,7 +6,7 @@ namespace wwd
 {
 /** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
     Owns the Edit for that file. The file always exists on disk, so clip paths are stored relative to it. */
-class Song final
+class Song final : private te::TransportControl::Listener
 {
 public:
     static constexpr const char* extension = ".wwdsong";
@@ -40,9 +40,15 @@ private:
     std::unique_ptr<te::Edit> edit;
     juce::String loadError;
 
+    void recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>&) override;
+
     JUCE_DECLARE_WEAK_REFERENCEABLE (Song)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Song)
 };
+
+/** Removes whatever other clips on the same track lie under `clip` (splitting or trimming them), so the newest
+    take or the clip just dropped is the one you hear. */
+void overwriteUnder (te::Clip&);
 
 /** The nearest beat to `time`. */
 te::TimePosition snapToBeat (const te::TempoSequence&, te::TimePosition time);

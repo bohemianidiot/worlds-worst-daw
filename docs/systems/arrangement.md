@@ -40,6 +40,12 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **Trim:** drag either edge of a clip (the cursor changes within 6 px of the edge). Trimming the start keeps the audio in place.
 - **Undo:** **Ctrl+Z** undoes and **Ctrl+Shift+Z** / **Ctrl+Y** redoes any edit (Tracktion's undo manager).
 
+### Fixes from the first playtest (2026-11-22)
+- **Several tracks can share an input** (to layer takes). Arming several tracks records them all at once.
+- **A new take overwrites what it covers** on its track, like Pro Tools and Ableton. The clips underneath are cut, split or removed (`overwriteUnder`). Dropping a moved or trimmed clip onto others does the same, in the same undo step.
+- **Count-in** dropdown in the transport: *No count-in* (default, DRAFT), *1 bar*, *2 bars*. It's saved with the song.
+- **Later:** customizable grid (snap value, triplets, off).
+
 ## Theme tokens added
 All sizes and colours are theme tokens (decisions.md, "Values are settings by default"):
 

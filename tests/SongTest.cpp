@@ -119,6 +119,28 @@ public:
             expectWithinAbsoluteError (wwd::trimmedEnd (2.05, from, 2.0, 0.1), 2.1, 1e-9);
         }
 
+        beginTest ("A clip overwrites what it covers");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            edit->ensureNumberOfAudioTracks (1);
+            auto& track = *te::getAudioTracks (*edit)[0];
+            const auto tone = t.folder.getChildFile ("tone.wav");
+            writeTone (tone);
+            const auto at = [] (double start, double length)
+            {
+                return te::ClipPosition { te::TimeRange (te::TimePosition::fromSeconds (start), te::TimeDuration::fromSeconds (length)) };
+            };
+
+            auto under = te::insertWaveClip (track, "old", tone, at (0.0, 1.0), te::DeleteExistingClips::no);
+            auto covered = te::insertWaveClip (track, "covered", tone, at (2.0, 0.5), te::DeleteExistingClips::no);
+            auto top = te::insertWaveClip (track, "new", tone, at (0.5, 2.0), te::DeleteExistingClips::no);
+            wwd::overwriteUnder (*top);
+
+            expectEquals (track.getClips().size(), 2);   // "covered" is gone, "old" is cut back to 0-0.5 s
+            expectWithinAbsoluteError (under->getPosition().getEnd().inSeconds(), 0.5, 1e-6);
+            expect (te::findClipForID (*edit, top->itemID) != nullptr);
+        }
+
         beginTest ("Snap to beat at 120 BPM");
         {
             auto edit = te::createEmptyEdit (t.engine, {});

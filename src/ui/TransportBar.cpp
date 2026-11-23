@@ -56,6 +56,13 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
     denominator.setSelectedId (timeSig.denominator, juce::dontSendNotification);
     numerator.onChange = denominator.onChange = [this] { applyTimeSignature(); };
 
+    // Item ID = Edit::CountIn value + 1. Saved with the song.
+    countIn.addItem ("No count-in", (int) te::Edit::CountIn::none + 1);
+    countIn.addItem ("Count-in 1 bar", (int) te::Edit::CountIn::oneBar + 1);
+    countIn.addItem ("Count-in 2 bars", (int) te::Edit::CountIn::twoBar + 1);
+    countIn.setSelectedId ((int) edit.getCountInMode() + 1, juce::dontSendNotification);
+    countIn.onChange = [this] { edit.setCountInMode ((te::Edit::CountIn) (countIn.getSelectedId() - 1)); };
+
     metronome.setToggleState (edit.clickTrackEnabled, juce::dontSendNotification);
     metronome.onClick = [this] { edit.clickTrackEnabled = metronome.getToggleState(); };
 
@@ -67,7 +74,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
     clickVolume.onValueChange = [this] { edit.clickTrackGain = (float) clickVolume.getValue() / 100.0f; };
 
     for (auto* c : std::initializer_list<juce::Component*> { &playButton, &recordButton, &position, &bpm, &numerator,
-                                                             &denominator, &metronome, &clickVolume })
+                                                             &denominator, &countIn, &metronome, &clickVolume })
         addAndMakeVisible (c);
 
     lookAndFeelChanged();
@@ -102,6 +109,7 @@ void TransportBar::resized()
     bpm.setBounds (take (t.size.field));
     numerator.setBounds (take (t.size.button));
     denominator.setBounds (take (t.size.button));
+    countIn.setBounds (take (t.size.field));
     metronome.setBounds (take (t.size.field));
     clickVolume.setBounds (take (t.size.fieldWide));
 }

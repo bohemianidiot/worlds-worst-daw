@@ -21,7 +21,7 @@ private:
     juce::TextButton playButton { "Play" }, recordButton { "Rec" };
     juce::Label position;
     juce::Slider bpm, clickVolume;
-    juce::ComboBox numerator, denominator;
+    juce::ComboBox numerator, denominator, countIn;
     juce::ToggleButton metronome { "Metronome" };
     juce::VBlankAttachment refresher { this, [this] { refresh(); } };
 
