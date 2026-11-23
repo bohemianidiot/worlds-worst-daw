@@ -363,6 +363,41 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
     }
 }
 
+void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
+                                         float startAngle, float endAngle, juce::Slider& slider)
+{
+    // A raised cap inside an inset arc; the arc fills from the start (or from the centre for bipolar ranges).
+    const auto& t = current;
+    const auto arcWidth = (float) t.size.knobArc;
+    const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat();
+    const auto d = std::min (bounds.getWidth(), bounds.getHeight());
+    const auto ring = juce::Rectangle<float> (d, d).withCentre (bounds.getCentre()).reduced (arcWidth / 2);
+    const auto valueAngle = startAngle + sliderPos * (endAngle - startAngle);
+    const auto fromAngle = slider.getProperties()["bipolar"] ? (startAngle + endAngle) / 2 : startAngle;
+
+    const auto arc = [&] (float from, float to)
+    {
+        juce::Path p;
+        p.addCentredArc (ring.getCentreX(), ring.getCentreY(), ring.getWidth() / 2, ring.getHeight() / 2, 0, from, to, true);
+        return p;
+    };
+    const juce::PathStrokeType stroke (arcWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+
+    g.setColour (t.roles.surfaceField);
+    g.strokePath (arc (startAngle, endAngle), stroke);
+    g.setColour (slider.isEnabled() ? t.roles.accent : t.roles.textDisabled);
+    g.strokePath (arc (std::min (fromAngle, valueAngle), std::max (fromAngle, valueAngle)), stroke);
+
+    const auto cap = ring.reduced (arcWidth + (float) t.space.xxs);
+    drawSurface (g, slider, t, cap, slider.isMouseButtonDown() ? t.surfaces.pressed : t.surfaces.raised, Edge::raised,
+                 cap.getWidth() / 2, slider.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge);
+
+    const auto tip = cap.getCentre().getPointOnCircumference (cap.getWidth() / 2 - (float) t.space.xxs, valueAngle);
+    const auto base = cap.getCentre().getPointOnCircumference (cap.getWidth() / 4, valueAngle);
+    g.setColour (t.roles.textPrimary);
+    g.drawLine ({ base, tip }, (float) t.line * 2);
+}
+
 int ThemeLookAndFeel::getSliderThumbRadius (juce::Slider&)
 {
     return current.size.sliderThumb / 2;

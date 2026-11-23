@@ -18,6 +18,11 @@ public:
     /** Removes the selected clip, if any. */
     void deleteSelection();
 
+    /** The track whose devices the device panel shows. Clicking a header selects it; so does adding a track. */
+    void selectTrack (te::AudioTrack*);
+    te::AudioTrack* getSelectedTrack() const;
+    std::function<void (te::AudioTrack*)> onTrackSelected;
+
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
@@ -42,7 +47,7 @@ private:
     double pixelsPerSecond = 0.0;   // set from the theme on first layout
     int scrollY = 0;
     float playheadX = -1.0f;
-    te::EditItemID selected;
+    te::EditItemID selected, selectedTrack;
 
     Drag drag = Drag::none;
     te::ClipPosition dragFrom;

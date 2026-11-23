@@ -110,6 +110,10 @@ const Token tokens[] = {
     WWD_TOKEN ("size/toggle", size.toggle, 0, 4000),
     WWD_TOKEN ("size/edgeGrab", size.edgeGrab, 0, 4000),
     WWD_TOKEN ("size/pixelsPerSecond", size.pixelsPerSecond, 0, 4000),
+    WWD_TOKEN ("size/devicePanel", size.devicePanel, 0, 4000),
+    WWD_TOKEN ("size/knob", size.knob, 0, 4000),
+    WWD_TOKEN ("size/knobCell", size.knobCell, 0, 4000),
+    WWD_TOKEN ("size/knobArc", size.knobArc, 0, 4000),
 };
 
 #undef WWD_SURFACE

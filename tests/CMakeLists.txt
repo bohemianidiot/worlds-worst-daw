@@ -8,7 +8,9 @@ target_sources(WorldsWorstDAWTests PRIVATE
     TransportTest.cpp
     ThemeTest.cpp
     SongTest.cpp
+    DevicesTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp

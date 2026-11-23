@@ -5,8 +5,8 @@ Status: **Draft by Claude**, 2026-11-22, per decisions.md "Pace". Taste choices 
 A track holds a chain of devices: hosted plugins (Vital first) and stock devices, all with the same parameters, the same generic panel and the same MIDI learn. Tracktion Engine supplies most of the machinery. Our code is the UI and some glue.
 
 ## What Stephen will notice
-- **Device panel** (3.1) along the bottom of the window, `size.devicePanel` tall (DRAFT 200). It shows the **selected track's** chain left to right. Click a track header to select it (accent outline). A new track is selected straight away.
-- **Device card**: a header with the name, an on/off switch (bypass), **Edit** (opens the plugin's own window, plugins only) and ✕ (remove, undoable). If the plugin adds latency, the header shows it (`+5.3 ms`). The body is a grid of knobs, one per parameter, with its name and value.
+- **Device panel** (3.1) along the bottom of the window, `size.devicePanel` tall (DRAFT 200). It shows the **selected track's** chain left to right, scrolling sideways when it's wider than the window. Click a track header to select it (accent outline). A new track is selected straight away; a song opens with its first track selected (DRAFT).
+- **Device card**: a header with an on/off switch (bypass), the name, **Edit** (opens the plugin's own window, plugins only) and ✕ (remove, undoable). If the plugin adds latency, the header shows it (`+5.3 ms`). The body is a grid of knobs, one per parameter, with its name and value.
   - Stock devices show every parameter.
   - Plugins show **pinned** parameters only (Vital has hundreds). Moving a control in the plugin's window pins it. **+** opens a searchable list to pin more. Right-click a knob → *Unpin*. Pins save with the song.
 - **+ Device** at the end of the chain: *Stock ▸ Utility*, *Instruments ▸ …*, *Effects ▸ …*, from the plugin list.
@@ -16,6 +16,16 @@ A track holds a chain of devices: hosted plugins (Vital first) and stock devices
 - **A missing plugin** in a song (the other person doesn't own it) shows a card reading `Missing: <name>`. Its saved state stays in the song untouched (Tracktion keeps it).
 - **Utility** (3.4), the first stock device: Gain (−60…+24 dB, default 0), Pan (−100…+100, constant-power −3 dB law, DRAFT), Width (0–200%, 0 = mono), Invert L, Invert R. All are smoothed, so moving them doesn't click.
 - **MIDI learn** (3.5): right-click any knob → *Learn MIDI*, then turn a KeyLab knob. The knob gets a small accent dot, and the right-click menu shows `CC 74 · ch 1 — Forget`. Mappings save in the song file as readable XML (`<CONTROLLERMAPPINGS><MAP id channel param pluginID/>`), so they're editable data. DRAFT: per song for now, with a global controller map later.
+
+## Theme tokens added
+| Token | Graphite (DRAFT) | Use |
+| --- | --- | --- |
+| `size.devicePanel` | 200 | device panel height |
+| `size.knob` | 32 | knob diameter |
+| `size.knobCell` | 68 | width of one knob with its name and value |
+| `size.knobArc` | 3 | knob value-arc thickness |
+
+Knobs draw an inset `surface.field` arc, an `accent` value arc (from the centre for ranges that span zero, like Pan), and a raised cap with a `text.primary` pointer. Cards are `surface.panel` panels; knobs fill top to bottom, then left to right.
 
 ## Technical design
 - **Parameter API = Tracktion's `AutomatableParameter`.** It already carries modulation (modifiers, macros) and MIDI mappings, so stock devices and plugins share it with no wrapper of ours. A device = a `te::Plugin` in `track.pluginList`. The chain UI hides Tracktion's Volume & Pan and Level Meter (they're the mixer's, from 4.1).

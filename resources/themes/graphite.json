@@ -87,6 +87,10 @@
     "rulerStep": 56,
     "toggle": 22,
     "edgeGrab": 6,
-    "pixelsPerSecond": 60
+    "pixelsPerSecond": 60,
+    "devicePanel": 200,
+    "knob": 32,
+    "knobCell": 68,
+    "knobArc": 3
   }
 }

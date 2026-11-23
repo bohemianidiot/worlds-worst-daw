@@ -2,6 +2,7 @@
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "ui/ArrangementView.h"
+#include "ui/DevicePanel.h"
 #include "ui/SettingsWindow.h"
 #include "ui/StatusBar.h"
 #include "ui/TransportBar.h"
@@ -32,12 +33,15 @@ struct Session
         : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport),
           arrangement (song.getEdit())
     {
+        arrangement.onTrackSelected = [this] (wwd::te::AudioTrack* track) { devicePanel.setTrack (track); };
+        devicePanel.setTrack (arrangement.getSelectedTrack());
     }
 
     wwd::Song song;
     wwd::Transport transport;
     wwd::TransportBar transportBar;
     wwd::ArrangementView arrangement;
+    wwd::DevicePanel devicePanel;
 };
 
 // Menu bar and transport strip on top, the arrangement in the middle, status strip along the bottom. Shortcuts go
@@ -114,6 +118,7 @@ public:
         if (session != nullptr)
         {
             session->transportBar.setBounds (area.removeFromTop (t.size.strip));
+            session->devicePanel.setBounds (area.removeFromBottom (t.size.devicePanel));
             session->arrangement.setBounds (area);
         }
     }
@@ -222,6 +227,7 @@ private:
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
         addAndMakeVisible (session->transportBar);
         addAndMakeVisible (session->arrangement);
+        addAndMakeVisible (session->devicePanel);
         if (const auto error = session->song.getLoadError(); error.isNotEmpty())
             statusBar.showNotice (error);
         resized();

@@ -2,11 +2,12 @@
 
 namespace wwd
 {
-/** One track's header: name, R (arm), M, S, I (monitor) and the input picker. Right-click for Rename / Delete. */
+/** One track's header: name, R (arm), M, S, I (monitor) and the input picker. Click to select, right-click for
+    Rename / Delete. */
 class ArrangementView::TrackHeader final : public juce::Component
 {
 public:
-    explicit TrackHeader (te::AudioTrack& t) : track (&t)
+    TrackHeader (ArrangementView& v, te::AudioTrack& t) : view (v), track (&t)
     {
         name.setEditable (false, true);   // double-click renames
         name.onTextChange = [this] { track->setName (name.getText()); };
@@ -63,6 +64,12 @@ public:
         // The track type at a glance: a stripe down the left edge.
         g.setColour (isMidiTrack (*track) ? t.roles.trackMidi : t.roles.trackAudio);
         g.fillRect (getLocalBounds().withWidth (t.size.typeStripe).withTrimmedBottom (t.line));
+
+        if (view.getSelectedTrack() == track.get())
+        {
+            g.setColour (t.roles.accent);
+            g.drawRect (getLocalBounds().withTrimmedBottom (t.line), t.line);
+        }
     }
 
     void resized() override
@@ -96,6 +103,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        view.selectTrack (track.get());
         if (! e.mods.isPopupMenu())
             return;
 
@@ -111,6 +119,7 @@ public:
     }
 
 private:
+    ArrangementView& view;
     te::AudioTrack::Ptr track;
     juce::Label name;
     juce::TextButton arm { "R" }, mute { "M" }, solo { "S" }, monitor { "I" };
@@ -130,7 +139,7 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
         const auto add = [this] (auto addFn)
         {
             edit.getUndoManager().beginNewTransaction();
-            addFn (edit);
+            selectTrack (addFn (edit));
         };
         menu.addItem ("Audio track", [add] { add (addAudioTrack); });
         menu.addItem ("MIDI track (synth)", [add] { add (addMidiTrack); });
@@ -139,6 +148,7 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
 
     edit.state.addListener (this);
     rebuildHeaders();
+    selectTrack (te::getAudioTracks (edit).getFirst());
 }
 
 ArrangementView::~ArrangementView()
@@ -388,12 +398,29 @@ void ArrangementView::rebuildHeaders()
     {
         headers.clear();
         for (auto* track : tracks)
-            headerColumn.addAndMakeVisible (*headers.emplace_back (std::make_unique<TrackHeader> (*track)));
+            headerColumn.addAndMakeVisible (*headers.emplace_back (std::make_unique<TrackHeader> (*this, *track)));
     }
+
+    if (selectedTrack.isValid() && getSelectedTrack() == nullptr)   // deleted, or its adding undone
+        selectTrack (nullptr);
 
     // Drop thumbnails of clips that are gone.
     std::erase_if (thumbnails, [this] (auto& entry) { return te::findClipForID (edit, entry.first) == nullptr; });
     resized();
+}
+
+void ArrangementView::selectTrack (te::AudioTrack* track)
+{
+    selectedTrack = track != nullptr ? track->itemID : te::EditItemID();
+    for (auto& header : headers)
+        header->repaint();
+    if (onTrackSelected != nullptr)
+        onTrackSelected (track);
+}
+
+te::AudioTrack* ArrangementView::getSelectedTrack() const
+{
+    return dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, selectedTrack));
 }
 
 void ArrangementView::handleAsyncUpdate()

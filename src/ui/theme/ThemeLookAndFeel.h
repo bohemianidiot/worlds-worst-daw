@@ -50,6 +50,8 @@ public:
     // Sliders and meters
     void drawLinearSlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos, float minSliderPos,
                            float maxSliderPos, juce::Slider::SliderStyle, juce::Slider&) override;
+    void drawRotarySlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos,
+                           float startAngle, float endAngle, juce::Slider&) override;
     int getSliderThumbRadius (juce::Slider&) override;
     juce::Label* createSliderTextBox (juce::Slider&) override;
     void drawLevelMeter (juce::Graphics&, int width, int height, float level) override;
