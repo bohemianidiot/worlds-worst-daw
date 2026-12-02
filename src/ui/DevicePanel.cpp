@@ -290,6 +290,7 @@ DevicePanel::DevicePanel()
     viewport.setScrollBarsShown (false, true);
     addAndMakeVisible (viewport);
     hint.setJustificationType (juce::Justification::centred);
+    hint.setInterceptsMouseClicks (false, false);   // it lies over the whole panel, + Device included
     addAndMakeVisible (hint);
     addDevice.setWantsKeyboardFocus (false);
     addDevice.onClick = [this] { showAddMenu(); };

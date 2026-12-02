@@ -59,3 +59,9 @@ A Pro Tools-grade mixer (pitch pillar 6), cut down to milestone 4: faders, pan, 
 - **4.4** Buses, outputs, pre/post sends, track colours.
 - **4.5** Sidechain picker, routing matrix window.
 - **4.6** Loudness meter (LUFS + RMS) on the Main strip.
+
+## Later (playtest feedback, 2026-12-02; needs its own spec)
+Stephen: the stock devices work but feel bare next to good stock plugins in other DAWs. They need **visualizers** and the
+functionality people expect: an EQ response curve with draggable band handles and an analyser; a compressor gain-reduction
+meter and transfer curve; limiter input/output and reduction meters. Spec this as its own system (stock device UIs)
+before building.
