@@ -6,6 +6,7 @@ How the code gets turned into a running app and a test run. It has no audio and 
 
 ## What Stephen will notice
 
+- **Opening the app:** double-click `Launch.cmd` in the repo folder, or the desktop shortcut made from it, which can be pinned to the taskbar. It builds whatever changed in the Release build, opens the app, and closes its own window; if the build fails, the window stays open with the error. The first Release build after many changes is slow (link-time optimisation); after that it takes seconds. Release is separate from Visual Studio's Debug build, so the two never lock each other.
 - **One command builds everything:** `.\build.ps1` from the repo folder. `.\build.ps1 -Run` builds and opens the app. `.\build.ps1 -Test` runs the automated tests and ends with a clear pass/fail line.
 - **The first build is slow** (several minutes) because JUCE and Tracktion Engine compile from source. Later builds only recompile what changed, so they take seconds to a minute.
 - **Debugging:** in Visual Studio Community, *File → Open → Folder…* on the repo opens the project. Choose the `WorldsWorstDAW` target and press F5 to run it with the debugger attached.
@@ -17,6 +18,7 @@ How the code gets turned into a running app and a test run. It has no audio and 
 CMakeLists.txt        top-level project
 CMakePresets.json     debug + release configurations
 build.ps1             the one command
+Launch.cmd            double-click: build Release, then open the app
 external/JUCE         git submodule
 external/tracktion_engine  git submodule
 src/                  the app
