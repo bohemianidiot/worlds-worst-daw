@@ -21,6 +21,9 @@ public:
     void deinitialise() override {}
 
 protected:
+    /** "GR  9.0 dB", fixed width up to 99.9; empty while bypassed (there's nothing to show). */
+    juce::String gainReductionReadout (float dB) { return isEnabled() ? "GR " + juce::String (dB, 1).paddedLeft (' ', 4) + " dB" : juce::String(); }
+
     /** A parameter saved as `id` in the device's state, shown as `name` and spelt by `text`. */
     te::AutomatableParameter::Ptr addFloat (const juce::String& id, const juce::String& name, juce::NormalisableRange<float>,
                                             float defaultValue, std::function<juce::String (float)> text);
@@ -71,7 +74,7 @@ public:
     static const char* getPluginName() { return "Compressor"; }
     juce::String getName() const override  { return getPluginName(); }
     juce::String getPluginType() override  { return xmlTypeName; }
-    juce::String getReadout() override;
+    juce::String getReadout() override { return gainReductionReadout (getGainReduction()); }
 
     /** Inputs 3 and 4 are the sidechain: with a source picked, the detector listens to it instead of the input. */
     void getChannelNames (juce::StringArray* ins, juce::StringArray* outs) override;
@@ -107,10 +110,14 @@ public:
     juce::String getName() const override  { return getPluginName(); }
     juce::String getPluginType() override  { return xmlTypeName; }
     double getLatencySeconds() override;
+    juce::String getReadout() override { return gainReductionReadout (getGainReduction()); }
 
     void initialise (const te::PluginInitialisationInfo&) override;
     void reset() override;
     void applyToBuffer (const te::PluginRenderContext&) override;
+
+    /** The largest gain reduction in the last processed block, in dB (positive). */
+    float getGainReduction() const { return gainReduction.load(); }
 
     te::AutomatableParameter::Ptr ceiling, release;
 
@@ -122,5 +129,6 @@ private:
     std::vector<float> minima;    // the last `lookahead` window minima, averaged into the gain
     double minimaSum = 0.0;
     float gain = 1.0f;
+    std::atomic<float> gainReduction { 0.0f };
 };
 } // namespace wwd

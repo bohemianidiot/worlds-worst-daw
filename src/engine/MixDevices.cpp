@@ -210,13 +210,6 @@ CompressorPlugin::~CompressorPlugin()
     notifyListenersOfDeletion();
 }
 
-juce::String CompressorPlugin::getReadout()
-{
-    if (! isEnabled())
-        return {};   // bypassed: no gain reduction to show
-    return "GR " + juce::String (getGainReduction(), 1).paddedLeft (' ', 4) + " dB";   // fixed width up to 99.9
-}
-
 void CompressorPlugin::getChannelNames (juce::StringArray* ins, juce::StringArray* outs)
 {
     if (ins != nullptr)
@@ -334,6 +327,7 @@ void LimiterPlugin::reset()
     minimaSum = (double) minima.size();
     writePos = targetPos = 0;
     gain = 1.0f;
+    gainReduction = 0.0f;
 }
 
 void LimiterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
@@ -348,6 +342,7 @@ void LimiterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     auto* delayedR = delayLine.getWritePointer (1);
     const auto limit = dsp::dbToGain (ceiling->getCurrentValue());
     const auto releaseCoef = dsp::coefficient (rate, release->getCurrentValue());
+    float smallestGain = 1.0f;
 
     for (int i = 0; i < fc.bufferNumSamples; ++i)
     {
@@ -364,6 +359,7 @@ void LimiterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         oldest = smallest;
         const auto ramp = (float) (minimaSum / lookahead);
         gain = ramp < gain ? ramp : gain + (ramp - gain) * (1.0f - releaseCoef);
+        smallestGain = std::min (smallestGain, gain);
 
         const auto outL = delayedL[writePos] * gain, outR = delayedR[writePos] * gain;
         delayedL[writePos] = left[i];
@@ -376,5 +372,7 @@ void LimiterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
             minimaSum = std::accumulate (minima.begin(), minima.end(), 0.0);   // drop the running sum's rounding drift
         }
     }
+
+    gainReduction = -dsp::gainToDb (smallestGain);
 }
 } // namespace wwd

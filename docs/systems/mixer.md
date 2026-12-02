@@ -36,7 +36,8 @@ A Pro Tools-grade mixer (pitch pillar 6), cut down to milestone 4: faders, pan, 
 ## Theme tokens added (DRAFT values)
 | Token | Graphite | Use |
 | --- | --- | --- |
-| `size.strip.width` | 84 | channel strip width |
+| `size.strip.width` | 84 | channel strip width (Main's, and the tracks' until the zoom bar moves) |
+| `size.strip.widthMin` / `widthMax` | 64 / 140 | the zoom bar's range |
 | `size.fader` | 220 | fader travel, at most (the fader cap reuses `size.knob` × `size.toggle`) |
 | `size.meter` | 6 | one meter bar's width |
 | `roles.track.palette` | 8 colours | new-track colours |
@@ -68,15 +69,25 @@ user: band icons and plain names belong there too. The compressor's defaults pum
 knob being turned"); better defaults and a few named starting presets belong there too. Spec this as its own system
 (stock device UIs) before building.
 
-## Proposed from the 4.1–4.6 playtest (2026-12-02, DRAFT, waiting for Stephen's OK)
-- **Limiter you can hear:** an *Input* gain knob (0…+24 dB, default 0) ahead of the ceiling, and a live `GR` readout like
-  the compressor's. Today it only acts on peaks above −1 dBFS, so on a quiet track it (correctly) does nothing.
-- **Solo keeps the buses a track feeds:** soloing a track keeps every bus it reaches through a send audible (Tracktion
-  already does this for outputs, not for sends), so soloing a vocal still plays its reverb bus.
-- **Input meter on armed tracks:** while a track is armed, its strip meter shows the input level even with monitoring
-  off, so you can set levels before recording.
-- **View tabs:** clickable *Arrangement* / *Mixer* tabs (DRAFT: at the left of the transport strip) beside Ctrl+1 / Ctrl+2.
-- **Strip width zoom:** a small zoom bar at the mixer's bottom edge sets the strip width (DRAFT 64–140, default 84).
-- **PDC readout counts Main:** the status strip's `· PDC` adds the Main chain's latency (a limiter on Main delays what
-  you hear too), and reads `· added latency 1.5 ms` so it says what it means.
-- **Plain loudness labels:** the box reads `Now`, `3 s`, `Song` (LUFS) and `RMS`, with the same tooltips.
+## From the 4.1–4.6 playtest (2026-12-02)
+Built (Stephen approved):
+- **Two-state parameters are buttons, not knobs:** any parameter with exactly two states (EQ band *on*, cut *slope*,
+  Utility *invert*) shows as a button that reads its value (`On`, `12 dB/oct`) and flips with a click; lit (accent) when
+  on. Right-click still opens MIDI learn.
+- **Limiter GR readout:** the Limiter's card header shows `GR x.x dB` like the Compressor's, so you can see it working
+  (it only acts on peaks above its ceiling, −1 dBFS by default).
+- **Input meter on armed tracks:** while an audio track is armed and not monitored, its strip meter shows the input's
+  level, so levels can be set before recording.
+- **View tabs:** *Arrangement* / *Mixer* tabs at the left of the transport strip (DRAFT placement), beside Ctrl+1 / Ctrl+2;
+  the lit tab is the view shown.
+- **Strip width zoom:** a zoom bar under the strips sets the track strips' width (`size.strip.widthMin`…`widthMax`, DRAFT 64–140;
+  until it's moved, `size.strip.width`). Saved as an app preference. Main keeps the theme width, for its loudness box.
+- **Info line:** the status strip's right half shows what the control under the mouse does (its tooltip), unless a
+  notice is up. Mixer, header, transport, device-card and knob controls carry tooltips for it. (Like Ableton's info view.)
+
+Held back:
+- **Solo keeps the buses a track sends to:** Tracktion's solo can't say "audible because a soloed track sends here"
+  (its solo-isolate also un-mutes every track routed *into* the bus). Goes with solo-safe and groups, later.
+- **Limiter input gain** (pushing the track into the ceiling to make it louder): Stephen wasn't sure it's needed; revisit
+  with the stock device UI spec.
+- **PDC readout counting Main** and **plain loudness labels** (`Now`, `3 s`, `Song`): not discussed yet.

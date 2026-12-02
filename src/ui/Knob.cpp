@@ -33,9 +33,43 @@ void Dial::mouseDown (const juce::MouseEvent& e)
 void Dial::mouseDrag (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) Slider::mouseDrag (e); }
 void Dial::mouseUp (const juce::MouseEvent& e)   { if (! e.mods.isPopupMenu()) Slider::mouseUp (e); }
 
-//==============================================================================
-Knob::Knob (te::AutomatableParameter& p) : param (&p), gesture (p)
+void SwitchButton::mouseDown (const juce::MouseEvent& e)
 {
+    if (! e.mods.isPopupMenu())
+        TextButton::mouseDown (e);
+    else if (onMenu != nullptr)
+        onMenu();
+}
+
+void SwitchButton::mouseUp (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) TextButton::mouseUp (e); }
+
+//==============================================================================
+namespace
+{
+/** On/off, or one of two choices: a click, not a drag, should change it. */
+bool hasTwoStates (te::AutomatableParameter& param)
+{
+    const auto& range = param.valueRange;
+    return param.getNumberOfStates() == 2
+           || (range.interval > 0.0f && juce::roundToInt (range.getRange().getLength() / range.interval) == 1);
+}
+} // namespace
+
+Knob::Knob (te::AutomatableParameter& p) : param (&p), isSwitch (hasTwoStates (p)), gesture (p)
+{
+    if (isSwitch)
+    {
+        toggle.setWantsKeyboardFocus (false);
+        toggle.onClick = [this] { gesture.set (param->getCurrentNormalisedValue() >= 0.5f ? 0.0f : 1.0f); };
+        toggle.onMenu = [this] { showParameterMenu (*param); };
+        addAndMakeVisible (toggle);
+    }
+    else
+    {
+        addAndMakeVisible (dial);
+        addAndMakeVisible (value);
+    }
+
     dial.setRange (0.0, 1.0);
     dial.setWantsKeyboardFocus (false);
     const auto range = param->getValueRange();
@@ -54,20 +88,29 @@ Knob::Knob (te::AutomatableParameter& p) : param (&p), gesture (p)
         label->setJustificationType (juce::Justification::centred);
         label->setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (*label, TextStyle::small);
-        addAndMakeVisible (*label);
     }
     name.setText (param->getParameterName(), juce::dontSendNotification);
-    addAndMakeVisible (dial);
+    addAndMakeVisible (name);
+    for (auto* client : std::initializer_list<juce::SettableTooltipClient*> { &dial, &toggle })
+        client->setTooltip (param->getParameterName() + ". Right-click to learn MIDI.");
     lookAndFeelChanged();
     refresh();
 }
 
 void Knob::refresh()
 {
-    if (! dial.isMouseButtonDown())
-        dial.setValue (param->getCurrentNormalisedValue(), juce::dontSendNotification);
-    value.setText (MidiLearn::isLearning (*param) ? "Move a control" : param->getCurrentValueAsStringWithLabel(),
-                   juce::dontSendNotification);
+    const auto text = MidiLearn::isLearning (*param) ? juce::String ("Move a control") : param->getCurrentValueAsStringWithLabel();
+    if (isSwitch)
+    {
+        toggle.setToggleState (param->getCurrentNormalisedValue() >= 0.5f, juce::dontSendNotification);
+        toggle.setButtonText (text);
+    }
+    else
+    {
+        if (! dial.isMouseButtonDown())
+            dial.setValue (param->getCurrentNormalisedValue(), juce::dontSendNotification);
+        value.setText (text, juce::dontSendNotification);
+    }
     if (const bool nowMapped = MidiLearn::isMapped (*param); nowMapped != mapped)
     {
         mapped = nowMapped;
@@ -83,7 +126,7 @@ void Knob::paintOverChildren (juce::Graphics& g)
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto d = (float) t.size.knobArc * 2.0f;   // twice the arc's weight: reads as part of the knob
     g.setColour (t.roles.accent);
-    g.fillEllipse (juce::Rectangle<float> (d, d).withPosition (dial.getBounds().toFloat().getTopRight().translated (-d, 0.0f)));
+    g.fillEllipse (juce::Rectangle<float> (d, d).withPosition (control().getBounds().toFloat().getTopRight().translated (-d, 0.0f)));
 }
 
 void Knob::resized()
@@ -94,6 +137,7 @@ void Knob::resized()
     name.setBounds (area.removeFromTop (textHeight));
     value.setBounds (area.removeFromBottom (textHeight));
     dial.setBounds (area);
+    toggle.setBounds (area.withSizeKeepingCentre (area.getWidth() - 2 * t.space.xs, t.size.row));
 }
 
 void Knob::lookAndFeelChanged()
@@ -101,6 +145,7 @@ void Knob::lookAndFeelChanged()
     const auto& r = ThemeLookAndFeel::theme (*this).roles;
     name.setColour (juce::Label::textColourId, r.textMuted);
     value.setColour (juce::Label::textColourId, r.textPrimary);
+    toggle.setColour (juce::TextButton::textColourOnId, r.accent);
     resized();
 }
 } // namespace wwd

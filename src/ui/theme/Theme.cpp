@@ -117,6 +117,8 @@ const Token tokens[] = {
     WWD_TOKEN ("size/knobCell", size.knobCell, 0, 4000),
     WWD_TOKEN ("size/knobArc", size.knobArc, 0, 4000),
     WWD_TOKEN ("size/strip.width", size.stripWidth, 0, 4000),
+    WWD_TOKEN ("size/strip.widthMin", size.stripWidthMin, 0, 4000),
+    WWD_TOKEN ("size/strip.widthMax", size.stripWidthMax, 0, 4000),
     WWD_TOKEN ("size/fader", size.fader, 0, 4000),
     WWD_TOKEN ("size/meter", size.meter, 0, 4000),
 };

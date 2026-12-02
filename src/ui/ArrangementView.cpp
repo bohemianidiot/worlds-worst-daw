@@ -16,6 +16,11 @@ public:
         name.setInterceptsMouseClicks (false, true);
 
         arm.onClick     = [this] { setArmed (*track, ! isArmed (*track)); refresh(); };
+        arm.setTooltip ("Record-arm: Rec records onto this track.");
+        mute.setTooltip ("Mute");
+        solo.setTooltip ("Solo: hear only soloed tracks.");
+        monitor.setTooltip ("Input monitoring: hear the input through the track.");
+        input.setTooltip ("Input: what this track records from.");
         mute.onClick    = [this] { track->setMute (! track->isMuted (false)); };
         solo.onClick    = [this] { track->setSolo (! track->isSolo (false)); };
         monitor.onClick = [this] { setMonitoring (*track, ! isMonitoring (*track)); refresh(); };

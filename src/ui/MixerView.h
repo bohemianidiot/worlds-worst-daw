@@ -6,13 +6,13 @@
 namespace wwd
 {
 /** The mixer (see docs/systems/mixer.md): one channel strip per track, left to right in track order, scrolling
-    sideways, with the Main strip fixed at the right edge. It polls the song at 30 Hz, like the device panel, so it
-    follows every change whoever made it. */
+    sideways, with the Main strip fixed at the right edge and a zoom bar for the strip width below. It polls the song
+    at 30 Hz, like the device panel, so it follows every change whoever made it. */
 class MixerView final : public juce::Component,
                         private juce::Timer
 {
 public:
-    explicit MixerView (te::Edit&);
+    MixerView (te::Edit&, AppPropertyStorage&);
     ~MixerView() override;
 
     /** Outlines the selected track's strip. Clicking a strip reports it through onTrackSelected. */
@@ -30,7 +30,9 @@ private:
     class Strip;
 
     te::Edit& edit;
+    AppPropertyStorage& storage;
     juce::Viewport viewport;
+    juce::Slider zoom;   // the track strips' width
     juce::Component content;
     std::vector<std::unique_ptr<Strip>> strips;
     std::unique_ptr<Strip> mainStrip;

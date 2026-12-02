@@ -12,7 +12,8 @@ juce::String describeDevice (juce::AudioIODevice*);
 juce::String formatMs (int samples, double sampleRate);
 juce::String formatMs (double seconds);
 
-/** The bottom strip: the device readout (click to open Settings) and short notices. */
+/** The bottom strip: the device readout (click to open Settings) and, on the right, a short notice while there is one,
+    otherwise what the control under the mouse does (its tooltip), like an info line. */
 class StatusBar final : public juce::Component,
                         private juce::ChangeListener,
                         private juce::Timer
@@ -36,8 +37,9 @@ public:
 
 private:
     juce::AudioDeviceManager& deviceManager;
-    juce::Label readout, notice;
+    juce::Label readout, message;
     juce::String suffix;
+    double noticeUntil = 0.0;   // ms; the notice holds the message until then
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;

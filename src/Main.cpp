@@ -40,7 +40,7 @@ struct Session
 {
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file)
         : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport),
-          arrangement (song.getEdit()), mixer (song.getEdit())
+          arrangement (song.getEdit()), mixer (song.getEdit(), storage)
     {
         // One selection for both views: the arrangement keeps it, the mixer and device panel follow.
         arrangement.onTrackSelected = [this] (wwd::te::Track* track)
@@ -283,6 +283,7 @@ private:
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
         addAndMakeVisible (session->transportBar);
+        session->transportBar.onShowView = [this] (bool mixer) { showView (mixer); };
         addChildComponent (session->arrangement);
         addChildComponent (session->mixer);
         addAndMakeVisible (session->devicePanel);
@@ -359,6 +360,7 @@ private:
         mixerShown = mixer;
         session->arrangement.setVisible (! mixer);
         session->mixer.setVisible (mixer);
+        session->transportBar.setMixerShown (mixer);
         commandManager.commandStatusChanged();   // the View menu's tick
     }
 

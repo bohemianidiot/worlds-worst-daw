@@ -4,11 +4,16 @@
 
 namespace wwd
 {
-/** The top strip: Play/Stop, position, BPM, time signature, metronome toggle and click volume. */
+/** The top strip: the Arrangement / Mixer tabs, Play/Stop, position, BPM, time signature, metronome toggle and click
+    volume. */
 class TransportBar final : public juce::Component
 {
 public:
     TransportBar (te::Edit&, Transport&);
+
+    /** The tabs: which view shows (the owner switches it), and a click on one. */
+    void setMixerShown (bool);
+    std::function<void (bool mixer)> onShowView;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -18,6 +23,7 @@ private:
     te::Edit& edit;
     Transport& transport;
 
+    juce::TextButton arrangementTab { "Arrangement" }, mixerTab { "Mixer" };
     juce::TextButton playButton { "Play" }, recordButton { "Rec" };
     juce::Label position;
     juce::Slider bpm, clickVolume;

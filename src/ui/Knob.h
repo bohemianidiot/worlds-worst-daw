@@ -22,8 +22,19 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 };
 
-/** One parameter: its name, a dial and the value as the device spells it. Polled with refresh(). A small accent dot
-    beside the dial marks a parameter mapped to a MIDI controller. */
+/** A button that leaves right-clicks to a menu. */
+class SwitchButton final : public juce::TextButton
+{
+public:
+    std::function<void()> onMenu;
+
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+};
+
+/** One parameter: its name above a dial and the value as the device spells it, or, for a parameter with two states
+    (on/off, 12/24 dB), above a button that shows the value and flips it with a click. Polled with refresh(). A small
+    accent dot marks a parameter mapped to a MIDI controller. Right-click for MIDI learn. */
 class Knob final : public juce::Component
 {
 public:
@@ -38,9 +49,13 @@ public:
 
 private:
     te::AutomatableParameter::Ptr param;
+    const bool isSwitch;
     Dial dial;
+    SwitchButton toggle;
     ParameterGesture gesture;
     bool mapped = false;
     juce::Label name, value;
+
+    juce::Component& control() { return isSwitch ? static_cast<juce::Component&> (toggle) : dial; }
 };
 } // namespace wwd

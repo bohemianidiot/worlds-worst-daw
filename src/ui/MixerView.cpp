@@ -33,10 +33,15 @@ float meterProportion (float dB)
 //==============================================================================
 /** The track's Volume & Pan level as a vertical fader: −∞ … +6 dB with unity marked. Drag (Ctrl for fine moves),
     wheel, double-click for 0 dB; right-click for MIDI learn. Each move is one undo step. */
-class MixerView::Fader final : public juce::Component
+class MixerView::Fader final : public juce::Component,
+                                public juce::SettableTooltipClient
 {
 public:
-    explicit Fader (te::AutomatableParameter& p) : param (&p), gesture (p) { refresh(); }
+    explicit Fader (te::AutomatableParameter& p) : param (&p), gesture (p)
+    {
+        setTooltip ("Volume. Drag, Ctrl-drag for fine moves, double-click for 0 dB, right-click to learn MIDI.");
+        refresh();
+    }
 
     void refresh()
     {
@@ -145,13 +150,25 @@ private:
 };
 
 //==============================================================================
-/** A stereo peak meter after the fader: green, amber above −12 dBFS, red at 0 dBFS, a peak-hold line, and a clip
-    light on top that stays lit until the meter is clicked. */
-class MixerView::Meter final : public juce::Component
+/** A stereo peak meter after the fader (or, while an armed track isn't monitored, its input): green, amber above
+    −12 dBFS, red at 0 dBFS, a peak-hold line, and a clip light on top that stays lit until the meter is clicked. */
+class MixerView::Meter final : public juce::Component,
+                               public juce::SettableTooltipClient
 {
 public:
-    explicit Meter (te::LevelMeterPlugin& p) : plugin (&p) { plugin->measurer.addClient (client); }
-    ~Meter() override { plugin->measurer.removeClient (client); }
+    explicit Meter (te::LevelMeterPlugin& p) : plugin (&p)
+    {
+        setTooltip ("Level. Click to clear the red clip light.");
+        listen (&plugin->measurer);
+    }
+    ~Meter() override { listen (nullptr); }
+
+    /** Reads `input` instead of the track's own level, or the track again for nullptr. */
+    void showInput (te::LevelMeasurer* input)
+    {
+        if (auto* wanted = input != nullptr ? input : &plugin->measurer; wanted != source.get())
+            listen (wanted);
+    }
 
     void refresh()
     {
@@ -236,7 +253,18 @@ private:
     };
 
     juce::ReferenceCountedObjectPtr<te::LevelMeterPlugin> plugin;
+    juce::WeakReference<te::LevelMeasurer> source;   // an input's measurer can go with its device
     te::LevelMeasurer::Client client;
+
+    void listen (te::LevelMeasurer* measurer)
+    {
+        if (source != nullptr)
+            source->removeClient (client);
+        source = measurer;
+        if (measurer != nullptr)
+            measurer->addClient (client);
+        client.reset();
+    }
     std::array<Channel, 2> channels;
     bool clipped = false;
     double lastRefresh = juce::Time::getMillisecondCounterHiRes() / 1000.0;
@@ -332,6 +360,8 @@ public:
         name.setJustificationType (juce::Justification::centred);
         name.setInterceptsMouseClicks (false, false);
         name.setEditable (false, ! isMain);
+        if (! isMain)
+            name.setTooltip ("Double-click to rename, right-click for its colour.");
         name.onTextChange = [this] { rename (*track, name.getText()); };
         ThemeLookAndFeel::setTextStyle (level, TextStyle::readout);
         ThemeLookAndFeel::setTextStyle (latency, TextStyle::small);
@@ -354,6 +384,10 @@ public:
             };
             addSend.setWantsKeyboardFocus (false);
             addSend.onClick = [this] { showSendMenu(); };
+            output.setTooltip ("Output: where this track's sound goes, Main or a bus.");
+            addSend.setTooltip ("Send a copy of this track to a bus as well.");
+            mute.setTooltip ("Mute");
+            solo.setTooltip ("Solo: hear only soloed tracks.");
             addAndMakeVisible (output);
             addAndMakeVisible (addSend);
             pan = std::make_unique<Knob> (*faderOf (t)->panParam);
@@ -416,6 +450,7 @@ public:
         if (pan != nullptr)
             pan->refresh();
         fader.refresh();
+        meter.showInput (isMain ? nullptr : unmonitoredInputLevel (audioTrack()));
         meter.refresh();
     }
 
@@ -635,8 +670,18 @@ private:
 };
 
 //==============================================================================
-MixerView::MixerView (te::Edit& e) : edit (e)
+MixerView::MixerView (te::Edit& e, AppPropertyStorage& s) : edit (e), storage (s)
 {
+    zoom.setSliderStyle (juce::Slider::LinearHorizontal);
+    zoom.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
+    zoom.setWantsKeyboardFocus (false);
+    zoom.setTooltip ("Strip width");
+    zoom.onValueChange = [this]
+    {
+        storage.setStripWidth ((int) zoom.getValue());
+        resized();
+    };
+    addAndMakeVisible (zoom);
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (false, true);
     addAndMakeVisible (viewport);
@@ -685,17 +730,24 @@ void MixerView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds();
-    mainStrip->setBounds (area.removeFromRight (t.size.stripWidth));
+    mainStrip->setBounds (area.removeFromRight (t.size.stripWidth));   // Main keeps the theme's width: its loudness box needs it
+    auto zoomRow = area.removeFromBottom (t.size.row);
+    zoom.setBounds (zoomRow.withWidth (t.size.fieldWide).reduced (t.space.m, 0));
     viewport.setBounds (area);
 
+    // The user's width from the zoom bar, or the theme's until they move it.
+    zoom.setRange (t.size.stripWidthMin, t.size.stripWidthMax, 1.0);
+    const auto width = juce::jlimit (t.size.stripWidthMin, t.size.stripWidthMax, storage.getStripWidth (t.size.stripWidth));
+    zoom.setValue (width, juce::dontSendNotification);
+
     // Strips fill the height; the scrollbar appears below them only when they don't fit across.
-    const auto across = (int) strips.size() * t.size.stripWidth;
+    const auto across = (int) strips.size() * width;
     const auto height = area.getHeight() - (across > area.getWidth() ? viewport.getScrollBarThickness() : 0);
     int x = 0;
     for (auto& strip : strips)
     {
-        strip->setBounds (x, 0, t.size.stripWidth, height);
-        x += t.size.stripWidth;
+        strip->setBounds (x, 0, width, height);
+        x += width;
     }
     content.setSize (x, height);
 }

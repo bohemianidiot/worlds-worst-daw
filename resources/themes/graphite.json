@@ -95,6 +95,8 @@
     "knobCell": 68,
     "knobArc": 3,
     "strip.width": 84,
+    "strip.widthMin": 64,
+    "strip.widthMax": 140,
     "fader": 220,
     "meter": 6
   }

@@ -109,6 +109,15 @@ public:
             expectWithinAbsoluteError (plugin->getLatencySeconds(), 0.0015, 1e-9);
             expect (buffer.getMagnitude (0, 12000, 72) < 1.0e-6f, "the burst comes out 72 samples late");
         }
+
+        beginTest ("Limiter: its GR readout shows how far it pulls a loud tone down");
+        {
+            auto& limiter = dynamic_cast<wwd::LimiterPlugin&> (*create (wwd::LimiterPlugin::xmlTypeName));
+            auto loud = sine (440.0, 6.0f, 9600);
+            process (limiter, loud);
+            expectWithinAbsoluteError (limiter.getGainReduction(), 7.0f, 0.1f, "+6 dBFS peaks against a -1 dBFS ceiling");
+            expect (limiter.getReadout().startsWith ("GR  7."));
+        }
     }
 };
 

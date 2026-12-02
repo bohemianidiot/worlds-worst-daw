@@ -92,4 +92,8 @@ bool isArmed (te::AudioTrack&);
 void setArmed (te::AudioTrack&, bool);
 bool isMonitoring (te::AudioTrack&);
 void setMonitoring (te::AudioTrack&, bool);
+
+/** The level of the audio input an armed track records from while it isn't monitored (so its own meter would show
+    nothing); nullptr otherwise. Lets the strip meter show the input before recording. */
+te::LevelMeasurer* unmonitoredInputLevel (te::AudioTrack&);
 } // namespace wwd

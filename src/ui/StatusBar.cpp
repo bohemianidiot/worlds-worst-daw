@@ -30,19 +30,20 @@ juce::String describeDevice (juce::AudioIODevice* device)
 
 StatusBar::StatusBar (juce::AudioDeviceManager& dm) : deviceManager (dm)
 {
-    for (auto* label : { &readout, &notice })
+    for (auto* label : { &readout, &message })
     {
         addAndMakeVisible (*label);
         label->setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (*label, TextStyle::small);
     }
 
-    notice.setJustificationType (juce::Justification::centredRight);
+    message.setJustificationType (juce::Justification::centredRight);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
     deviceManager.addChangeListener (this);
     changeListenerCallback (nullptr);
     lookAndFeelChanged();
+    startTimerHz (10);   // follows the mouse for the info line
 }
 
 StatusBar::~StatusBar()
@@ -56,10 +57,11 @@ void StatusBar::setReadoutSuffix (const juce::String& newSuffix)
         changeListenerCallback (nullptr);
 }
 
-void StatusBar::showNotice (const juce::String& message)
+void StatusBar::showNotice (const juce::String& text)
 {
-    notice.setText (message, juce::dontSendNotification);
-    startTimer (10000);   // a notice stays up for 10 s
+    noticeUntil = juce::Time::getMillisecondCounterHiRes() + 10000.0;   // a notice stays up for 10 s
+    message.setText (text, juce::dontSendNotification);
+    message.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.stateWarning);
 }
 
 void StatusBar::paint (juce::Graphics& g)
@@ -73,14 +75,14 @@ void StatusBar::resized()
 {
     auto area = getLocalBounds().reduced (ThemeLookAndFeel::theme (*this).space.m, 0);
     readout.setBounds (area.removeFromLeft (area.getWidth() / 2));
-    notice.setBounds (area);
+    message.setBounds (area);
 }
 
 void StatusBar::lookAndFeelChanged()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     readout.setColour (juce::Label::textColourId, t.roles.textMuted);
-    notice.setColour (juce::Label::textColourId, t.roles.stateWarning);
+    message.setColour (juce::Label::textColourId, noticeUntil > 0.0 ? t.roles.stateWarning : t.roles.textMuted);
     resized();
     repaint();
 }
@@ -98,7 +100,19 @@ void StatusBar::changeListenerCallback (juce::ChangeBroadcaster*)
 
 void StatusBar::timerCallback()
 {
-    stopTimer();
-    notice.setText ({}, juce::dontSendNotification);
+    if (noticeUntil > juce::Time::getMillisecondCounterHiRes())
+        return;
+    if (std::exchange (noticeUntil, 0.0) > 0.0)
+        message.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
+
+    // The nearest tooltip at or above the component under the mouse.
+    juce::String info;
+    for (auto* c = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse(); c != nullptr && info.isEmpty();
+         c = c->getParentComponent())
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (c))
+            info = client->getTooltip();
+
+    if (info != message.getText())
+        message.setText (info, juce::dontSendNotification);
 }
 } // namespace wwd

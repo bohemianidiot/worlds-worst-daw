@@ -323,6 +323,14 @@ bool isMonitoring (te::AudioTrack& track)
     return input != nullptr && input->getInputDevice().getMonitorMode() == te::InputDevice::MonitorMode::on;
 }
 
+te::LevelMeasurer* unmonitoredInputLevel (te::AudioTrack& track)
+{
+    auto* input = inputOf (track);
+    if (input == nullptr || isMidi (*input) || ! isArmed (track) || isMonitoring (track))
+        return nullptr;
+    return &input->getInputDevice().levelMeasurer;
+}
+
 void setMonitoring (te::AudioTrack& track, bool on)
 {
     // Off means "only while armed" for MIDI (the keys must play an armed track), and silent for audio.

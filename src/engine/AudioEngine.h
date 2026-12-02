@@ -50,6 +50,10 @@ public:
     float getUiScale();
     void setUiScale (float);
 
+    /** The mixer's strip width in logical px, set by its zoom bar; `fallback` (the theme's width) until it's moved. */
+    int getStripWidth (int fallback);
+    void setStripWidth (int);
+
     /** "theme" (use the theme's ui font) or a font family name. */
     juce::String getFontChoice();
     void setFontChoice (const juce::String&);
