@@ -63,5 +63,20 @@ A Pro Tools-grade mixer (pitch pillar 6), cut down to milestone 4: faders, pan, 
 ## Later (playtest feedback, 2026-12-02; needs its own spec)
 Stephen: the stock devices work but feel bare next to good stock plugins in other DAWs. They need **visualizers** and the
 functionality people expect: an EQ response curve with draggable band handles and an analyser; a compressor gain-reduction
-meter and transfer curve; limiter input/output and reduction meters. Spec this as its own system (stock device UIs)
-before building.
+meter and transfer curve; limiter input/output and reduction meters. Knob names like `LC freq` mean little to a new
+user: band icons and plain names belong there too. The compressor's defaults pump on a full mix ("sounds like a volume
+knob being turned"); better defaults and a few named starting presets belong there too. Spec this as its own system
+(stock device UIs) before building.
+
+## Proposed from the 4.1–4.6 playtest (2026-12-02, DRAFT, waiting for Stephen's OK)
+- **Limiter you can hear:** an *Input* gain knob (0…+24 dB, default 0) ahead of the ceiling, and a live `GR` readout like
+  the compressor's. Today it only acts on peaks above −1 dBFS, so on a quiet track it (correctly) does nothing.
+- **Solo keeps the buses a track feeds:** soloing a track keeps every bus it reaches through a send audible (Tracktion
+  already does this for outputs, not for sends), so soloing a vocal still plays its reverb bus.
+- **Input meter on armed tracks:** while a track is armed, its strip meter shows the input level even with monitoring
+  off, so you can set levels before recording.
+- **View tabs:** clickable *Arrangement* / *Mixer* tabs (DRAFT: at the left of the transport strip) beside Ctrl+1 / Ctrl+2.
+- **Strip width zoom:** a small zoom bar at the mixer's bottom edge sets the strip width (DRAFT 64–140, default 84).
+- **PDC readout counts Main:** the status strip's `· PDC` adds the Main chain's latency (a limiter on Main delays what
+  you hear too), and reads `· added latency 1.5 ms` so it says what it means.
+- **Plain loudness labels:** the box reads `Now`, `3 s`, `Song` (LUFS) and `RMS`, with the same tooltips.

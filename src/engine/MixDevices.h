@@ -77,6 +77,7 @@ public:
     void getChannelNames (juce::StringArray* ins, juce::StringArray* outs) override;
 
     void initialise (const te::PluginInitialisationInfo&) override;
+    void initialiseWithoutStopping (const te::PluginInitialisationInfo&) override;
     void reset() override;
     void applyToBuffer (const te::PluginRenderContext&) override;
 

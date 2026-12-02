@@ -234,12 +234,19 @@ void CompressorPlugin::reset()
 void CompressorPlugin::initialise (const te::PluginInitialisationInfo& info)
 {
     rate = info.sampleRate;
-    isKeyed = getSidechainSourceID().isValid();   // read here, not on the audio thread; picking a source rebuilds the graph
+    initialiseWithoutStopping (info);
     reset();
     makeupGain.reset (rate, smoothingSeconds);
     wet.reset (rate, smoothingSeconds);
     makeupGain.setCurrentAndTargetValue (dsp::dbToGain (makeup->getCurrentValue()));
     wet.setCurrentAndTargetValue (mix->getCurrentValue() / 100.0f);
+}
+
+void CompressorPlugin::initialiseWithoutStopping (const te::PluginInitialisationInfo&)
+{
+    // Read here, not on the audio thread. Picking a source rebuilds the playback graph, which calls this (and only
+    // this, while the song is open: Tracktion runs initialise once per plugin until it's released).
+    isKeyed = getSidechainSourceID().isValid();
 }
 
 void CompressorPlugin::applyToBuffer (const te::PluginRenderContext& fc)

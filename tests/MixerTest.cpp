@@ -236,9 +236,12 @@ public:
             auto& bus2 = *wwd::addBus (*routed);
             expectEquals (bus2.getName(), juce::String ("Bus 2"));
 
+            const auto direct = renderSecond (*routed).getMagnitude (0, 0, 48000);
             wwd::setOutput (source, &bus1);
             expect (wwd::outputOf (source) == &bus1);
             expect (meteredPeak (bus1, [&] { renderSecond (*routed); }) > -1.0f, "the bus receives the track");
+            expectWithinAbsoluteError (renderSecond (*routed).getMagnitude (0, 0, 48000), direct, direct * 0.02f,
+                                       "through the bus, Main hears the track once, not twice");
             expect (wwd::busesFor (bus1).contains (&bus2));
             wwd::setOutput (bus1, &bus2);
             expect (! wwd::busesFor (bus2).contains (&bus1), "bus 2 can't feed bus 1, which feeds it");
@@ -318,6 +321,10 @@ public:
             comp.threshold->setParameter (-30.0f, juce::dontSendNotification);
             expect (comp.canSidechain());
 
+            // As in the app: the song is already playing when the source is picked, so the graph rebuild finds the
+            // compressor initialised and only calls initialiseWithoutStopping.
+            comp.baseClassInitialise ({ {}, testRate, 256 });
+
             renderSecond (*keyedEdit);
             expectWithinAbsoluteError (comp.getGainReduction(), 0.0f, 0.01f, "unkeyed, its silent input never compresses");
 
@@ -325,7 +332,8 @@ public:
             wwd::setSidechain (comp, &source);
             expect (wwd::sidechainOf (comp) == &source);
             renderSecond (*keyedEdit);
-            expect (comp.getGainReduction() > 10.0f, "keyed by a -6 dBFS tone against -30 dB");
+            expect (comp.getGainReduction() > 10.0f, "keyed by a -6 dBFS tone against -30 dB, picked while playing");
+            comp.baseClassDeinitialise();
 
             keyedEdit->getUndoManager().beginNewTransaction();   // adding a track joins the caller's step
             wwd::setOutput (target, wwd::addBus (*keyedEdit));
