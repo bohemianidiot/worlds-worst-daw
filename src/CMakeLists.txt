@@ -1,8 +1,7 @@
-# The app icon (Stephen's design). JUCE draws the small SVG for the 16/32/48 px sizes and the big one for 256 px.
+# The app icon (Stephen's design). JUCE draws every size, 16 to 256 px, from this one SVG.
 juce_add_gui_app(WorldsWorstDAW
     PRODUCT_NAME "WorldsWorstDAW"
-    ICON_BIG "${PROJECT_SOURCE_DIR}/resources/icon/icon.svg"
-    ICON_SMALL "${PROJECT_SOURCE_DIR}/resources/icon/icon-small.svg")
+    ICON_BIG "${PROJECT_SOURCE_DIR}/resources/icon/icon.svg")
 
 target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
