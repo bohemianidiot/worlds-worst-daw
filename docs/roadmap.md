@@ -64,6 +64,12 @@ Build what everything else depends on first, so nothing gets built twice:
 - [x] 5.3 Drag-and-drop samples with name + waveform; per-step velocity, pitch, probability; swing ([spec](systems/beat.md)).
 - [x] 5.4 Patterns as clips on the arrangement ([spec](systems/beat.md)).
 
+## Milestone 6 — Find sounds
+
+- [ ] 6.1 Browser panel ([spec](systems/browser.md)): shows itself for sample work; your sample folders (panel and Settings), folder tree, preview through the main output.
+- [ ] 6.2 Search across every place ([spec](systems/browser.md)).
+- [ ] 6.3 Drag sounds onto beat rows, Samplers and the arrangement ([spec](systems/browser.md)).
+
 ## Later milestones (rough order, specced when we get there)
 
 - Editing: fades, crossfades, takes and comping, piano roll, customizable grid (snap value, triplets, off).
