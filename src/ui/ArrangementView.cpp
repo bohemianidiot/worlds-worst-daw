@@ -1,6 +1,7 @@
 #include "ArrangementView.h"
 #include "engine/Devices.h"
 #include "engine/Mixer.h"
+#include "engine/Sampler.h"
 
 namespace wwd
 {
@@ -160,10 +161,13 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
         };
         menu.addItem ("Audio track", [add] { add (addAudioTrack); });
         juce::PopupMenu instruments;
+        instruments.addItem (SamplerPlugin::getPluginName(), [add]
+        {
+            add ([] (te::Edit& e) { return addMidiTrack (e, e.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {})); });
+        });
+        instruments.addSeparator();
         for (const auto& d : availableInstruments (edit.engine))
-            instruments.addItem (d.name, [add, d] { add ([d] (te::Edit& e) { return addMidiTrack (e, d); }); });
-        if (instruments.getNumItems() == 0)
-            instruments.addItem ("No instruments found (Settings > Plugins)", false, false, nullptr);
+            instruments.addItem (d.name, [add, d] { add ([d] (te::Edit& e) { return addMidiTrack (e, createHosted (e, d)); }); });
         menu.addSubMenu ("MIDI track", instruments);
         menu.addItem ("Bus", [add] { add (addBus); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addTrack));

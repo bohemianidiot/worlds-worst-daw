@@ -1,0 +1,448 @@
+#include "Sampler.h"
+
+namespace wwd
+{
+namespace
+{
+const juce::Identifier sampleID ("sample"), sampleNameID ("sampleName"), channelID ("channel");   // our PLUGIN properties
+
+constexpr double smoothingSeconds = 0.02;   // Volume and Pan, as the Utility
+constexpr double fadeSeconds = 0.005;       // a stolen or stopped voice fades this fast, so it doesn't click
+constexpr double longestSample = 600.0;     // DRAFT: 10 minutes
+
+juce::String db (float v)      { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; }
+juce::String percent (float v) { return juce::String (juce::roundToInt (v)) + "%"; }
+juce::String signedInt (float v, const char* unit)
+{
+    const auto n = juce::roundToInt (v);
+    return (n > 0 ? "+" : "") + juce::String (n) + unit;
+}
+juce::String seconds (float v) { return v < 1.0f ? juce::String (juce::roundToInt (v * 1000.0f)) + " ms" : juce::String (v, 1) + " s"; }
+juce::String pan (float v)
+{
+    const auto amount = juce::roundToInt (std::abs (v));
+    return amount == 0 ? juce::String ("C") : juce::String (amount) + (v < 0.0f ? "L" : "R");
+}
+
+juce::NormalisableRange<float> skewed (float low, float high, float centre)
+{
+    juce::NormalisableRange<float> range (low, high);
+    range.setSkewForCentre (centre);
+    return range;
+}
+
+juce::AudioFormatManager& formats()
+{
+    struct Formats : juce::AudioFormatManager { Formats() { registerBasicFormats(); } };   // WAV, AIFF, FLAC, OGG (and more)
+    static Formats manager;
+    return manager;
+}
+
+/** Decodes a file into stereo audio; nullptr if it's missing, unreadable or too long. */
+std::unique_ptr<SampleData> decode (const juce::File& file)
+{
+    std::unique_ptr<juce::AudioFormatReader> reader (formats().createReaderFor (file));
+    if (reader == nullptr || reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0
+        || (double) reader->lengthInSamples / reader->sampleRate > longestSample)
+        return nullptr;
+
+    auto data = std::make_unique<SampleData>();
+    data->rate = reader->sampleRate;
+    const auto length = (int) reader->lengthInSamples;
+    data->audio.setSize (2, length);
+    reader->read (&data->audio, 0, length, 0, true, true);   // a mono file fills both channels
+    return data;
+}
+
+/** One background thread for every Sampler's loads, so neither the audio nor the UI waits on the disk. Loads run in
+    order, so the latest one always lands last. It lives until the app quits, never released by a job of its own. */
+juce::ThreadPool& loader()
+{
+    static juce::ThreadPool pool { juce::ThreadPoolOptions{}.withThreadName ("Sample loader").withNumberOfThreads (1) };
+    return pool;
+}
+} // namespace
+
+struct SamplerPlugin::Shared
+{
+    RealtimeSwap<SampleData> sample;
+    std::atomic<Status> status { Status::empty };
+    std::atomic<int> generation { 0 };   // a newer load makes an older one's result stale
+};
+
+//==============================================================================
+juce::File songFolder (te::Edit& edit)
+{
+    return edit.editFileRetriever != nullptr ? edit.editFileRetriever().getParentDirectory() : juce::File();
+}
+
+bool isSampleFile (const juce::File& file)
+{
+    return file.hasFileExtension ("wav;aif;aiff;flac;ogg");
+}
+
+SampleImport importSample (te::Edit& edit, const juce::File& source)
+{
+    const auto name = source.getFileName();
+    const auto song = songFolder (edit);
+    if (song == juce::File())
+        return { {}, "Save the song first." };
+
+    if (std::unique_ptr<juce::AudioFormatReader> reader (formats().createReaderFor (source)); reader == nullptr || reader->sampleRate <= 0.0)
+        return { {}, "Couldn't read " + name + " as audio." };
+    else if ((double) reader->lengthInSamples / reader->sampleRate > longestSample)
+        return { {}, name + " is longer than 10 minutes." };
+
+    const auto folder = song.getChildFile ("assets").getChildFile ("samples");
+    auto target = folder.getChildFile (name);
+    if (! source.isAChildOf (folder))
+    {
+        for (int n = 2; target.existsAsFile() && ! target.hasIdenticalContentTo (source); ++n)
+            target = folder.getChildFile (source.getFileNameWithoutExtension() + " " + juce::String (n) + source.getFileExtension());
+
+        if (! target.existsAsFile() && ! (folder.createDirectory() && source.copyFileTo (target)))
+            return { {}, "Couldn't copy " + name + " into the song folder." };
+    }
+    else
+    {
+        target = source;
+    }
+
+    return { target.getRelativePathFrom (song).replaceCharacter ('\\', '/'), {} };
+}
+
+juce::String loadSample (SamplerPlugin& sampler, const juce::File& file)
+{
+    const auto imported = importSample (sampler.edit, file);
+    if (imported.error.isEmpty())
+        sampler.setSample (imported.path, file.getFileNameWithoutExtension());
+    return imported.error;
+}
+
+//==============================================================================
+const char* SamplerPlugin::xmlTypeName = "wwdSampler";
+
+SamplerPlugin::SamplerPlugin (te::PluginCreationInfo info) : StockPlugin (info), shared (std::make_shared<Shared>())
+{
+    // DRAFT ranges and tooltips; the defaults are approved (docs/systems/beat.md).
+    noteLength = addFloat ("noteLength", "Note length", { 0.0f, 1.0f, 1.0f }, 0.0f,
+                           [] (float v) { return v >= 0.5f ? "As played" : "Whole sample"; },
+                           "Whole sample: a note plays the sample to the end (drums). As played: the sound stops when you "
+                           "let go of the key (instruments).");
+    volume = addFloat ("volume", "Volume", { -60.0f, 12.0f }, 0.0f, db, "Volume of this sound.");
+    pan = addFloat ("pan", "Pan", { -100.0f, 100.0f }, 0.0f, wwd::pan, juce::String (juce::CharPointer_UTF8 ("Left\xe2\x80\x93right position.")));
+    tune = addFloat ("tune", "Tune", { -24.0f, 24.0f, 1.0f }, 0.0f, [] (float v) { return signedInt (v, " semitones"); },
+                     "Raises or lowers the pitch in semitones.");
+    fineTune = addFloat ("fineTune", "Fine tune", { -100.0f, 100.0f, 1.0f }, 0.0f, [] (float v) { return signedInt (v, " cents"); },
+                         "Small pitch adjustment, in hundredths of a semitone.");
+    rootKey = addFloat ("rootKey", "Root key", { 0.0f, 127.0f, 1.0f }, 60.0f,
+                        [] (float v) { return juce::MidiMessage::getMidiNoteName (juce::roundToInt (v), true, true, 4); },
+                        "The key that plays the sample at its own pitch.");
+    start = addFloat ("start", "Start", { 0.0f, 100.0f }, 0.0f, percent, "Skips the start of the sample.");
+    attack = addFloat ("attack", "Attack", skewed (0.0f, 5.0f, 0.3f), 0.0f, seconds, "How long the sound takes to fade in.");
+    decay = addFloat ("decay", "Decay", skewed (0.0f, 5.0f, 0.3f), 0.5f, seconds,
+                      "How long it takes to fall from full to the Sustain level.");
+    sustain = addFloat ("sustain", "Sustain", { 0.0f, 100.0f }, 100.0f, percent,
+                        "The level held while a key is down (As played) or until the sample ends (Whole sample).");
+    release = addFloat ("release", "Release", skewed (0.0f, 5.0f, 0.3f), 0.02f, seconds,
+                        "How long it fades out after you let go (As played).");
+    velocity = addFloat ("velocity", "Velocity", { 0.0f, 100.0f }, 70.0f, percent,
+                         "How much quieter softer notes are. 0%: every note is full volume.");
+
+    channel = (int) state[channelID];
+    startLoad();
+}
+
+SamplerPlugin::~SamplerPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+void SamplerPlugin::setSample (const juce::String& relativePath, const juce::String& name)
+{
+    state.setProperty (sampleNameID, name, getUndoManager());
+    state.setProperty (sampleID, relativePath, getUndoManager());
+}
+
+juce::String SamplerPlugin::getSamplePath() const   { return state[sampleID].toString(); }
+juce::String SamplerPlugin::getSampleName() const   { return state[sampleNameID].toString(); }
+void SamplerPlugin::setSampleName (const juce::String& name) { state.setProperty (sampleNameID, name, getUndoManager()); }
+SamplerPlugin::Status SamplerPlugin::getStatus() const { return shared->status.load(); }
+void SamplerPlugin::setChannel (int c)              { state.setProperty (channelID, c, getUndoManager()); }
+int SamplerPlugin::getChannel() const               { return channel.load(); }
+
+StockPlugin::Readout SamplerPlugin::getReadout()
+{
+    switch (getStatus())
+    {
+        case Status::empty:   return { "Drop a sample here" };   // DRAFT wording
+        case Status::missing: return { "Missing: " + getSamplePath().fromLastOccurrenceOf ("/", false, false), true };
+        case Status::loading:
+        case Status::ready:   break;
+    }
+    return { getSampleName() };
+}
+
+void SamplerPlugin::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
+{
+    if (tree == state && id == sampleID)
+        startLoad();
+    else if (tree == state && id == channelID)
+        channel = (int) state[channelID];
+    StockPlugin::valueTreePropertyChanged (tree, id);
+}
+
+void SamplerPlugin::startLoad()
+{
+    // Even "no sample" goes through the loader, so it can't be overtaken by a load still running.
+    const auto generation = ++shared->generation;
+    const auto path = getSamplePath();
+    shared->status = path.isEmpty() ? Status::empty : Status::loading;
+    loader().addJob ([s = shared, file = path.isEmpty() ? juce::File() : songFolder (edit).getChildFile (path), generation]
+    {
+        auto data = file != juce::File() ? decode (file) : nullptr;
+        if (s->generation != generation)
+            return;
+        const auto status = file == juce::File() ? Status::empty : data != nullptr ? Status::ready : Status::missing;
+        s->sample.set (std::move (data));
+        s->status = status;   // never touches the `sample` property: a missing file keeps its path
+    });
+}
+
+//==============================================================================
+void SamplerPlugin::initialise (const te::PluginInitialisationInfo& info)
+{
+    rate = info.sampleRate;
+    fadeStep = (float) (1.0 / (fadeSeconds * rate));
+    for (auto* smoothed : { &leftGain, &rightGain })
+        smoothed->reset (rate, smoothingSeconds);
+    setGainTargets();
+    for (auto* smoothed : { &leftGain, &rightGain })
+        smoothed->setCurrentAndTargetValue (smoothed->getTargetValue());
+    reset();
+}
+
+void SamplerPlugin::reset()
+{
+    for (auto& voice : voices)
+        voice.stage = Voice::Stage::off;
+}
+
+void SamplerPlugin::setGainTargets()
+{
+    // The Utility's constant-power pan, unity in the centre.
+    const auto angle = (pan->getCurrentValue() / 100.0f + 1.0f) * juce::MathConstants<float>::pi / 4.0f;
+    const auto level = juce::Decibels::decibelsToGain (volume->getCurrentValue(), -60.0f) * juce::MathConstants<float>::sqrt2;
+    leftGain.setTargetValue (level * std::cos (angle));
+    rightGain.setTargetValue (level * std::sin (angle));
+}
+
+void SamplerPlugin::fadeOut (Voice& voice)
+{
+    if (voice.stage != Voice::Stage::off && voice.fade >= 1.0f)
+        voice.fade = 1.0f - fadeStep;
+}
+
+void SamplerPlugin::noteOn (const SampleData& sample, int midiChannel, int note, int velocityValue)
+{
+    // A 17th note steals the oldest, which fades out in a spare slot.
+    int playing = 0;
+    Voice* oldest = nullptr;
+    for (auto& voice : voices)
+    {
+        if (voice.stage == Voice::Stage::off || voice.fade < 1.0f)
+            continue;
+        ++playing;
+        if (oldest == nullptr || voice.age < oldest->age)
+            oldest = &voice;
+    }
+    if (playing >= maxVoices && oldest != nullptr)
+        fadeOut (*oldest);
+
+    // A free slot, else the fading voice closest to silence.
+    Voice* slot = nullptr;
+    for (auto& voice : voices)
+        if (voice.stage == Voice::Stage::off)
+            slot = &voice;
+    for (auto& voice : voices)
+        if (slot == nullptr || (slot->stage != Voice::Stage::off && voice.fade < slot->fade))
+            slot = &voice;
+
+    const auto length = sample.audio.getNumSamples();
+    const auto first = (double) start->getCurrentValue() / 100.0 * length;
+    if (slot == nullptr || first >= length)
+        return;
+
+    auto& v = *slot;
+    const auto semitones = note - rootKey->getCurrentValue() + tune->getCurrentValue() + fineTune->getCurrentValue() / 100.0f;
+    const auto amount = velocity->getCurrentValue() / 100.0f;
+    const auto hit = (float) velocityValue / 127.0f;
+
+    v.channel = midiChannel;
+    v.note = note;
+    v.position = first;
+    v.increment = std::pow (2.0, semitones / 12.0) * sample.rate / rate;
+    v.gain = (1.0f - amount) + amount * hit * hit;   // DRAFT curve: velocity 64 at 100% is about -12 dB
+    v.sustainLevel = sustain->getCurrentValue() / 100.0f;
+    v.fade = 1.0f;
+    v.held = noteLength->getCurrentValue() >= 0.5f;
+    v.age = ++notesStarted;
+
+    const auto attackSamples = attack->getCurrentValue() * (float) rate;
+    if (attackSamples >= 1.0f)
+    {
+        v.stage = Voice::Stage::attack;
+        v.level = 0.0f;
+        v.step = 1.0f / attackSamples;
+    }
+    else
+    {
+        v.stage = Voice::Stage::decay;
+        v.level = 1.0f;
+        v.step = 0.0f;
+    }
+}
+
+void SamplerPlugin::noteOff (int midiChannel, int note)
+{
+    for (auto& v : voices)
+    {
+        if (v.stage == Voice::Stage::off || v.stage == Voice::Stage::release || ! v.held || v.channel != midiChannel || v.note != note)
+            continue;
+
+        const auto releaseSamples = release->getCurrentValue() * (float) rate;
+        if (releaseSamples < 1.0f)
+        {
+            fadeOut (v);
+            v.held = false;
+        }
+        else
+        {
+            v.stage = Voice::Stage::release;
+            v.step = v.level / releaseSamples;
+        }
+    }
+}
+
+void SamplerPlugin::renderVoice (Voice& v, const SampleData& sample, float& left, float& right)
+{
+    const auto length = sample.audio.getNumSamples();
+    const auto index = (int) v.position;
+    if (index >= length)
+    {
+        v.stage = Voice::Stage::off;
+        return;
+    }
+
+    // 4-point (Catmull-Rom) interpolation: exact on whole sample positions.
+    const auto f = (float) (v.position - index);
+    const auto at = [&] (const float* d, int i) { return d[juce::jlimit (0, length - 1, i)]; };
+    const auto read = [&] (int ch)
+    {
+        const auto* d = sample.audio.getReadPointer (ch);
+        const auto y0 = at (d, index - 1), y1 = d[index], y2 = at (d, index + 1), y3 = at (d, index + 2);
+        const auto c1 = 0.5f * (y2 - y0);
+        const auto c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+        const auto c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        return ((c3 * f + c2) * f + c1) * f + y1;
+    };
+
+    const auto g = v.gain * v.level * v.fade;
+    left += read (0) * g;
+    right += read (1) * g;
+    v.position += v.increment;
+
+    // The envelope, in straight-line segments.
+    switch (v.stage)
+    {
+        case Voice::Stage::attack:
+            if ((v.level += v.step) < 1.0f)
+                break;
+            v.level = 1.0f;
+            v.stage = Voice::Stage::decay;
+            v.step = 0.0f;
+            [[fallthrough]];
+        case Voice::Stage::decay:
+            if (v.step == 0.0f)   // entering decay: work out its slope
+            {
+                const auto decaySamples = decay->getCurrentValue() * (float) rate;
+                v.step = decaySamples >= 1.0f ? std::max (1.0e-9f, (1.0f - v.sustainLevel) / decaySamples) : 1.0f;
+            }
+            if ((v.level -= v.step) <= v.sustainLevel)
+            {
+                v.level = v.sustainLevel;
+                v.stage = Voice::Stage::sustain;
+            }
+            break;
+        case Voice::Stage::release:
+            if ((v.level -= v.step) <= 0.0f)
+                v.stage = Voice::Stage::off;
+            break;
+        case Voice::Stage::sustain:
+            if (v.level <= 0.0f)   // nothing left to hear
+                v.stage = Voice::Stage::off;
+            break;
+        case Voice::Stage::off:
+            break;
+    }
+
+    if (v.fade < 1.0f && (v.fade -= fadeStep) <= 0.0f)
+        v.stage = Voice::Stage::off;
+}
+
+void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
+{
+    if (fc.destBuffer == nullptr || fc.destBuffer->getNumChannels() < 2)
+        return;
+
+    SCOPED_REALTIME_CHECK
+    const auto* sample = shared->sample.acquire();
+    if (sample != lastSample)   // a new sample: the old one's voices can't continue
+    {
+        reset();
+        lastSample = sample;
+    }
+
+    auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
+    auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
+    auto* midi = fc.bufferForMidiMessages;
+    const auto listening = channel.load();
+    setGainTargets();
+
+    if (midi != nullptr && midi->isAllNotesOff)
+        for (auto& voice : voices)
+            fadeOut (voice);
+
+    const auto* event = midi != nullptr ? midi->begin() : nullptr;
+    const auto* end = midi != nullptr ? midi->end() : nullptr;
+
+    for (int i = 0; i < fc.bufferNumSamples; ++i)
+    {
+        // Events at or past the block's end (live keys while stopped) play on its last sample, so none are lost.
+        for (; event != end && juce::jlimit (0, fc.bufferNumSamples - 1, juce::roundToInt (event->getTimeStamp() * rate)) <= i; ++event)
+        {
+            const auto& m = *event;
+            if (listening != 0 && m.getChannel() != listening)
+                continue;
+            if (m.isNoteOn() && sample != nullptr)
+                noteOn (*sample, m.getChannel(), m.getNoteNumber(), m.getVelocity());
+            else if (m.isNoteOff())
+                noteOff (m.getChannel(), m.getNoteNumber());
+            else if (m.isAllNotesOff() || m.isAllSoundOff())
+                for (auto& voice : voices)
+                    fadeOut (voice);
+        }
+
+        float l = 0.0f, r = 0.0f;
+        if (sample != nullptr)
+            for (auto& voice : voices)
+                if (voice.stage != Voice::Stage::off)
+                    renderVoice (voice, *sample, l, r);
+
+        left[i] += l * leftGain.getNextValue();
+        right[i] += r * rightGain.getNextValue();
+    }
+
+    shared->sample.release();
+}
+} // namespace wwd

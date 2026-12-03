@@ -1,0 +1,108 @@
+#pragma once
+
+#include "MixDevices.h"
+#include "RealtimeSwap.h"
+
+namespace wwd
+{
+/** A decoded sample: stereo audio (a mono file in both channels) at the file's own rate. */
+struct SampleData
+{
+    juce::AudioBuffer<float> audio;
+    double rate = 44100.0;
+};
+
+/** The folder holding the song file (relative sample paths start here). */
+juce::File songFolder (te::Edit&);
+
+/** Copies an audio file into the song's assets/samples/ (see docs/systems/beat.md): an identical file already there
+    is reused, a different one with the same name becomes "name 2.ext". `path` is relative to the song folder, with
+    forward slashes; on failure `error` says why, in plain words, and nothing is copied. */
+struct SampleImport
+{
+    juce::String path, error;
+};
+SampleImport importSample (te::Edit&, const juce::File&);
+
+/** The audio files a Sampler takes, by extension. */
+bool isSampleFile (const juce::File&);
+
+/** The stock Sampler: plays one sample, pitched by the note, with an ADSR envelope, velocity and up to 16 voices.
+    Its sample is a path relative to the song folder; a missing or unreadable file plays silence and keeps every
+    setting. Output is its input plus its voices, so Samplers in series sum (a beat track's rows). */
+class SamplerPlugin final : public StockPlugin
+{
+public:
+    explicit SamplerPlugin (te::PluginCreationInfo);
+    ~SamplerPlugin() override;
+
+    static const char* xmlTypeName;
+    static const char* getPluginName() { return "Sampler"; }
+    static constexpr int maxVoices = 16;   // DRAFT
+
+    juce::String getName() const override  { return getPluginName(); }
+    juce::String getPluginType() override  { return xmlTypeName; }
+    bool isSynth() override                       { return true; }
+    bool takesMidiInput() override                { return true; }
+    bool takesAudioInput() override               { return true; }
+    bool producesAudioWhenNoAudioInput() override { return true; }
+    Readout getReadout() override;
+
+    void initialise (const te::PluginInitialisationInfo&) override;
+    void reset() override;
+    void applyToBuffer (const te::PluginRenderContext&) override;
+
+    /** Points at a sample already in the song folder and names it (joins the caller's undo step). */
+    void setSample (const juce::String& relativePath, const juce::String& name);
+    juce::String getSamplePath() const;
+
+    /** The name shown for the sound: the sample file's name unless renamed. */
+    juce::String getSampleName() const;
+    void setSampleName (const juce::String&);
+
+    enum class Status { empty, loading, ready, missing };
+    Status getStatus() const;
+
+    /** The MIDI channel it listens on: 0 for all, 1-16 for a beat-track row. */
+    void setChannel (int);
+    int getChannel() const;
+
+    te::AutomatableParameter::Ptr noteLength, volume, pan, tune, fineTune, rootKey, start, attack, decay, sustain, release, velocity;
+
+private:
+    struct Shared;
+    std::shared_ptr<Shared> shared;   // also held by a load in progress, which may outlive the plugin
+
+    struct Voice
+    {
+        enum class Stage { off, attack, decay, sustain, release };
+        Stage stage = Stage::off;
+        int channel = 0, note = 0;
+        double position = 0.0, increment = 1.0;
+        float gain = 1.0f, level = 0.0f, sustainLevel = 1.0f, step = 0.0f;   // `step`: the level change per sample
+        float fade = 1.0f;          // 1 unless the voice was stolen or stopped: then falls to 0 over 5 ms
+        bool held = false;          // As played: until note-off
+        juce::uint64 age = 0;
+    };
+
+    std::array<Voice, 2 * maxVoices> voices;   // room for 16 playing while stolen ones fade out
+    juce::uint64 notesStarted = 0;
+    std::atomic<int> channel { 0 };
+    double rate = 48000.0;
+    float fadeStep = 1.0f;
+    const SampleData* lastSample = nullptr;
+    juce::SmoothedValue<float> leftGain, rightGain;
+
+    void startLoad();
+    void setGainTargets();
+    void noteOn (const SampleData&, int midiChannel, int note, int velocityValue);
+    void noteOff (int midiChannel, int note);
+    void fadeOut (Voice&);
+    void renderVoice (Voice&, const SampleData&, float& left, float& right);
+    void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+};
+
+/** Imports `file` and points the Sampler at the copy (joins the caller's undo step). Returns an error in plain words,
+    or empty. */
+juce::String loadSample (SamplerPlugin&, const juce::File& file);
+} // namespace wwd

@@ -254,12 +254,12 @@ bool isMidiTrack (te::AudioTrack& track)
     return false;
 }
 
-te::AudioTrack* addMidiTrack (te::Edit& edit, const juce::PluginDescription& instrument)
+te::AudioTrack* addMidiTrack (te::Edit& edit, te::Plugin::Ptr instrument)
 {
     edit.ensureNumberOfAudioTracks (te::getAudioTracks (edit).size() + 1);
     auto* track = te::getAudioTracks (edit).getLast();
     track->setName ("MIDI " + juce::String (te::getAudioTracks (edit).size()));
-    insertPlugin (*track, instrument);
+    insertDevice (*track, instrument);
 
     for (auto* input : trackInputs (edit))
     {

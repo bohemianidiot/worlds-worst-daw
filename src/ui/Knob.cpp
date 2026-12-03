@@ -92,7 +92,7 @@ Knob::Knob (te::AutomatableParameter& p) : param (&p), isSwitch (hasTwoStates (p
     name.setText (param->getParameterName(), juce::dontSendNotification);
     addAndMakeVisible (name);
     for (auto* client : std::initializer_list<juce::SettableTooltipClient*> { &dial, &toggle })
-        client->setTooltip (param->getParameterName() + ". Right-click to learn MIDI.");
+        client->setTooltip (parameterTooltip (*param) + " Right-click to learn MIDI.");
     lookAndFeelChanged();
     refresh();
 }

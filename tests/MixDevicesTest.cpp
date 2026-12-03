@@ -92,7 +92,7 @@ public:
             process (comp, buffer);
             expectWithinAbsoluteError (tailPeakDb (buffer, 4800), -17.0f, 0.5f);
             expectWithinAbsoluteError (comp.getGainReduction(), 9.0f, 0.5f);
-            expect (comp.getReadout().startsWith ("GR  9."), "the readout keeps a fixed width");
+            expect (comp.getReadout().text.startsWith ("GR  9."), "the readout keeps a fixed width");
         }
 
         beginTest ("Limiter: a +6 dBFS burst never passes the -1 dBFS ceiling, and it reports 1.5 ms of latency");
@@ -116,7 +116,7 @@ public:
             auto loud = sine (440.0, 6.0f, 9600);
             process (limiter, loud);
             expectWithinAbsoluteError (limiter.getGainReduction(), 7.0f, 0.1f, "+6 dBFS peaks against a -1 dBFS ceiling");
-            expect (limiter.getReadout().startsWith ("GR  7."));
+            expect (limiter.getReadout().text.startsWith ("GR  7."));
         }
     }
 };

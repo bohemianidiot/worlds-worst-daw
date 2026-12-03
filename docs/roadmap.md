@@ -59,7 +59,7 @@ Build what everything else depends on first, so nothing gets built twice:
 
 ## Milestone 5 â€” Make a beat
 
-- [ ] 5.1 Stock sampler ([spec](systems/beat.md)): one-shot + pitched playback, ADSR, velocity.
+- [x] 5.1 Stock sampler ([spec](systems/beat.md)): one-shot + pitched playback, ADSR, velocity.
 - [ ] 5.2 Step sequencer v0 ([spec](systems/beat.md)): rows = sampler instances, 16 steps, in time.
 - [ ] 5.3 Drag-and-drop samples with name + waveform; per-step velocity, pitch, probability; swing ([spec](systems/beat.md)).
 - [ ] 5.4 Patterns as clips on the arrangement ([spec](systems/beat.md)).

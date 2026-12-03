@@ -284,6 +284,7 @@ private:
         uiBehaviour().setOpenEdit (&session->song.getEdit());
         addAndMakeVisible (session->transportBar);
         session->transportBar.onShowView = [this] (bool mixer) { showView (mixer); };
+        session->devicePanel.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         addChildComponent (session->arrangement);
         addChildComponent (session->mixer);
         addAndMakeVisible (session->devicePanel);

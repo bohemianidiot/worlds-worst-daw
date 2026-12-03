@@ -1,0 +1,195 @@
+#include "engine/Sampler.h"
+#include "engine/Song.h"
+#include "TestEngine.h"
+
+namespace
+{
+namespace te = tracktion;
+constexpr double rate = 48000.0;
+constexpr int block = 512;
+
+/** A mono 48 kHz WAV: `fill (i)` for each sample. */
+void writeWav (const juce::File& file, int length, std::function<float (int)> fill)
+{
+    file.getParentDirectory().createDirectory();
+    juce::AudioBuffer<float> buffer (1, length);
+    for (int i = 0; i < length; ++i)
+        buffer.setSample (0, i, fill (i));
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (new juce::FileOutputStream (file), rate, 1, 32, {}, 0));
+    writer->writeFromAudioSampleBuffer (buffer, 0, length);
+}
+
+void waitForLoad (wwd::SamplerPlugin& s)
+{
+    while (s.getStatus() == wwd::SamplerPlugin::Status::loading)
+        juce::Thread::sleep (1);
+}
+
+float noise (int i) { return 0.5f * (float) std::sin (i * 0.37) * (float) std::cos (i * 0.051); }   // deterministic, varied
+float dc (int)      { return 0.5f; }
+
+struct Event { int at; juce::MidiMessage message; };
+
+/** Runs `length` samples through the Sampler in 512-sample blocks, with each event at its sample. */
+juce::AudioBuffer<float> render (te::Plugin& plugin, int length, const std::vector<Event>& events)
+{
+    plugin.initialise ({ {}, rate, block });
+    juce::AudioBuffer<float> buffer (2, length);
+    buffer.clear();
+    te::MidiMessageArray midi;
+    for (int start = 0; start < length; start += block)
+    {
+        const auto n = std::min (block, length - start);
+        midi.clear();
+        for (const auto& e : events)
+            if (e.at >= start && e.at < start + n)
+                midi.addMidiMessage (e.message, (e.at - start) / rate, {});
+        plugin.applyToBuffer ({ &buffer, juce::AudioChannelSet::stereo(), start, n, &midi, 0.0, {}, true, false, false, false });
+    }
+    return buffer;
+}
+
+int lastSound (const juce::AudioBuffer<float>& buffer)
+{
+    for (int i = buffer.getNumSamples(); --i >= 0;)
+        if (std::abs (buffer.getSample (0, i)) > 1.0e-6f)
+            return i;
+    return -1;
+}
+
+juce::MidiMessage on (int note, int velocity = 127) { return juce::MidiMessage::noteOn (1, note, (juce::uint8) velocity); }
+juce::MidiMessage off (int note)                    { return juce::MidiMessage::noteOff (1, note); }
+
+class SamplerTest final : public juce::UnitTest
+{
+public:
+    SamplerTest() : UnitTest ("Sampler: voices, envelope, samples in the song", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        wwd::test::TestEngine t;
+        const auto songFile = t.folder.getChildFile ("Songs/Beat/Beat.wwdsong");
+        const auto sources = t.folder.getChildFile ("Sources");
+        writeWav (sources.getChildFile ("noise.wav"), 4800, noise);
+        writeWav (sources.getChildFile ("dc.wav"), 48000, dc);
+
+        wwd::Song song (t.engine, songFile);
+        auto& edit = song.getEdit();
+        const auto sampler = [&] (const char* file)
+        {
+            auto plugin = edit.getPluginCache().createNewPlugin (wwd::SamplerPlugin::xmlTypeName, {});
+            auto& s = dynamic_cast<wwd::SamplerPlugin&> (*plugin);
+            expectEquals (wwd::loadSample (s, sources.getChildFile (file)), juce::String());
+            waitForLoad (s);
+            expect (s.getStatus() == wwd::SamplerPlugin::Status::ready);
+            return plugin;
+        };
+
+        beginTest ("A note at the Root key plays the sample back sample for sample");
+        {
+            auto plugin = sampler ("noise.wav");
+            auto& s = dynamic_cast<wwd::SamplerPlugin&> (*plugin);
+            s.velocity->setParameter (0.0f, juce::dontSendNotification);
+            const auto out = render (s, 6000, { { 0, on (60, 30) } });
+            float worst = 0.0f;
+            for (int i = 0; i < 4800; ++i)
+                worst = std::max ({ worst, std::abs (out.getSample (0, i) - noise (i)), std::abs (out.getSample (1, i) - noise (i)) });
+            expectLessThan (worst, 1.0e-5f);
+            expectEquals (lastSound (out), 4799);
+        }
+
+        beginTest ("12 semitones up lasts half as long");
+        {
+            auto plugin = sampler ("noise.wav");
+            const auto out = render (*plugin, 6000, { { 0, on (72) } });
+            expectWithinAbsoluteError (lastSound (out), 2399, 2);
+        }
+
+        beginTest ("Velocity 64 at Velocity 100% is -12 dB");
+        {
+            auto plugin = sampler ("dc.wav");
+            auto& s = dynamic_cast<wwd::SamplerPlugin&> (*plugin);
+            s.velocity->setParameter (100.0f, juce::dontSendNotification);
+            const auto out = render (s, 1000, { { 0, on (60, 64) } });
+            expectWithinAbsoluteError (juce::Decibels::gainToDecibels (out.getSample (0, 500) / 0.5f), -12.0f, 0.5f);
+        }
+
+        beginTest ("Attack 10 ms reaches full level after 480 samples at 48 kHz");
+        {
+            auto plugin = sampler ("dc.wav");
+            auto& s = dynamic_cast<wwd::SamplerPlugin&> (*plugin);
+            s.attack->setParameter (0.01f, juce::dontSendNotification);
+            const auto out = render (s, 1000, { { 0, on (60) } });
+            expectWithinAbsoluteError (out.getSample (0, 240), 0.25f, 0.002f);
+            expectLessThan (out.getSample (0, 478), 0.5f);
+            expectWithinAbsoluteError (out.getSample (0, 482), 0.5f, 0.001f);
+        }
+
+        beginTest ("As played releases at note-off; Whole sample ignores it");
+        {
+            auto plugin = sampler ("dc.wav");
+            auto& s = dynamic_cast<wwd::SamplerPlugin&> (*plugin);
+            const std::vector<Event> events { { 0, on (60) }, { 2400, off (60) } };
+
+            auto whole = render (s, 6000, events);
+            expectWithinAbsoluteError (whole.getSample (0, 5000), 0.5f, 1.0e-4f);
+
+            s.noteLength->setParameter (1.0f, juce::dontSendNotification);   // As played, Release 20 ms
+            auto played = render (s, 6000, events);
+            expectWithinAbsoluteError (played.getSample (0, 2399), 0.5f, 1.0e-4f);
+            expectWithinAbsoluteError (played.getSample (0, 2400 + 480), 0.25f, 0.01f);
+            expectWithinAbsoluteError (lastSound (played), 2400 + 960, 1, "silent once the 960-sample release ends");
+        }
+
+        beginTest ("Importing copies into assets/samples, reuses an identical file, and numbers a different one");
+        {
+            const auto folder = song.getAssetsFolder().getChildFile ("samples");
+            const auto first = wwd::importSample (edit, sources.getChildFile ("noise.wav"));
+            expectEquals (first.path, juce::String ("assets/samples/noise.wav"));
+            expect (folder.getChildFile ("noise.wav").hasIdenticalContentTo (sources.getChildFile ("noise.wav")));
+            expectEquals (wwd::importSample (edit, sources.getChildFile ("noise.wav")).path, first.path);
+
+            const auto other = sources.getChildFile ("Other/noise.wav");
+            writeWav (other, 100, dc);
+            expectEquals (wwd::importSample (edit, other).path, juce::String ("assets/samples/noise 2.wav"));
+            expectEquals (folder.getNumberOfChildFiles (juce::File::findFiles), 3, "noise, noise 2 and dc from the tests above");
+            expect (wwd::importSample (edit, songFile).error.isNotEmpty(), "a file that isn't audio is refused");
+        }
+
+        beginTest ("A missing sample: the song opens, the Sampler is silent and says so, and saving keeps it all");
+        {
+            const auto missingSong = t.folder.getChildFile ("Songs/Missing/Missing.wwdsong");
+            {
+                wwd::Song s (t.engine, missingSong);
+                auto* track = wwd::addMidiTrack (s.getEdit(), s.getEdit().getPluginCache().createNewPlugin (wwd::SamplerPlugin::xmlTypeName, {}));
+                auto& smp = *track->pluginList.getPluginsOfType<wwd::SamplerPlugin>().getFirst();
+                expectEquals (wwd::loadSample (smp, sources.getChildFile ("dc.wav")), juce::String());
+                smp.volume->setParameter (-6.0f, juce::sendNotificationSync);
+                expect (s.save());
+            }
+            missingSong.getSiblingFile ("assets").getChildFile ("samples/dc.wav").deleteFile();
+
+            for (int pass = 0; pass < 2; ++pass)
+            {
+                wwd::Song s (t.engine, missingSong);
+                expect (s.getLoadError().isEmpty());
+                auto plugins = te::getAudioTracks (s.getEdit()).getLast()->pluginList.getPluginsOfType<wwd::SamplerPlugin>();
+                expectEquals (plugins.size(), 1);
+                auto& smp = *plugins.getFirst();
+                waitForLoad (smp);
+                expect (smp.getStatus() == wwd::SamplerPlugin::Status::missing);
+                expectEquals (smp.getReadout().text, juce::String ("Missing: dc.wav"));
+                expect (smp.getReadout().warning);
+                expectEquals (smp.getSamplePath(), juce::String ("assets/samples/dc.wav"));
+                expectWithinAbsoluteError (smp.volume->getCurrentValue(), -6.0f, 1.0e-4f);
+                expectEquals (lastSound (render (smp, 2000, { { 0, on (60) } })), -1);
+                s.getEdit().markAsChanged();
+                expect (s.save());
+            }
+        }
+    }
+};
+
+static SamplerTest samplerTest;
+} // namespace

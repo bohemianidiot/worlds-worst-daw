@@ -1,6 +1,7 @@
 #include "Devices.h"
 #include "LoudnessMeter.h"
 #include "MixDevices.h"
+#include "Sampler.h"
 #include "UtilityPlugin.h"
 
 namespace wwd
@@ -59,12 +60,17 @@ te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
     return plugin.get();
 }
 
-te::Plugin* insertPlugin (te::Track& track, const juce::PluginDescription& description)
+te::Plugin::Ptr createHosted (te::Edit& edit, const juce::PluginDescription& description)
 {
-    auto plugin = track.edit.getPluginCache().createNewPlugin (te::ExternalPlugin::xmlTypeName, description);
+    auto plugin = edit.getPluginCache().createNewPlugin (te::ExternalPlugin::xmlTypeName, description);
     if (plugin != nullptr && description.isInstrument)
         plugin->state.setProperty (instrumentID, true, nullptr);   // Tracktion doesn't save it, and a missing plugin can't say
-    return insertDevice (track, plugin);
+    return plugin;
+}
+
+te::Plugin* insertPlugin (te::Track& track, const juce::PluginDescription& description)
+{
+    return insertDevice (track, createHosted (track.edit, description));
 }
 
 std::vector<StockDevice> stockDevices()
@@ -82,6 +88,7 @@ void registerStockDevices (te::Engine& engine)
     plugins.createBuiltInType<EqPlugin>();
     plugins.createBuiltInType<CompressorPlugin>();
     plugins.createBuiltInType<LimiterPlugin>();
+    plugins.createBuiltInType<SamplerPlugin>();   // in + Device > Instruments, not Stock
     plugins.createBuiltInType<LoudnessMeterPlugin>();   // the Main strip's own, not in + Device
 }
 
@@ -105,6 +112,14 @@ juce::Array<te::AutomatableParameter*> shownParameters (te::Plugin& plugin)
         if (auto param = plugin.getAutomatableParameterByID (id))
             pinned.add (param.get());
     return pinned;
+}
+
+juce::String parameterTooltip (te::AutomatableParameter& param)
+{
+    if (auto* stock = dynamic_cast<StockPlugin*> (param.getPlugin()))
+        if (const auto text = stock->describe (param); text.isNotEmpty())
+            return text;
+    return param.getParameterName() + ".";
 }
 
 bool isPinned (te::AutomatableParameter& param)

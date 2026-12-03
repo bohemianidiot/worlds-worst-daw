@@ -15,6 +15,9 @@ public:
     DevicePanel();
     ~DevicePanel() override;
 
+    /** Called with a short message for the status strip (a sample that couldn't load). */
+    std::function<void (const juce::String&)> onNotice;
+
     /** The track whose chain is shown, or none. */
     void setTrack (te::Track*);
 

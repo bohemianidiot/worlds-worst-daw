@@ -17,6 +17,9 @@ juce::Array<juce::PluginDescription> availableInstruments (te::Engine&);
     after the last device (on a bus with no devices, after its Aux Return). */
 te::Plugin* insertDevice (te::Track&, te::Plugin::Ptr);
 
+/** A new hosted plugin for `edit`, not yet on a track. */
+te::Plugin::Ptr createHosted (te::Edit&, const juce::PluginDescription&);
+
 /** insertDevice for a hosted plugin. */
 te::Plugin* insertPlugin (te::Track&, const juce::PluginDescription&);
 
@@ -35,6 +38,9 @@ bool isHosted (te::Plugin&);
     (in pinning order). Pins save with the song. */
 juce::Array<te::AutomatableParameter*> shownParameters (te::Plugin&);
 bool isPinned (te::AutomatableParameter&);
+
+/** What a parameter does, as its control's tooltip: a stock device's plain-words description, else "<name>." */
+juce::String parameterTooltip (te::AutomatableParameter&);
 void setPinned (te::AutomatableParameter&, bool pinned);
 
 /** One move of a parameter from the UI, as one undo step: a drag (begin, set..., end), or a set on its own (a wheel

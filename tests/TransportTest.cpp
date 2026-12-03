@@ -144,7 +144,7 @@ public:
 
         auto edit = newSong (t.engine);
         edit->clickTrackEnabled = false;
-        auto* track = wwd::addMidiTrack (*edit, *vital);
+        auto* track = wwd::addMidiTrack (*edit, wwd::createHosted (*edit, *vital));
         expect (! track->pluginList.getPluginsOfType<te::ExternalPlugin>().getFirst()->isMissing());
         auto clip = track->insertMIDIClip (te::TimeRange (te::TimePosition(), te::TimeDuration::fromSeconds (2.0)), nullptr);
         expect (clip != nullptr);

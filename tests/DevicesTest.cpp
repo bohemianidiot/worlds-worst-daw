@@ -44,7 +44,7 @@ public:
             const auto file = t.folder.getChildFile ("Missing").getChildFile ("Missing.wwdsong");
             {
                 wwd::Song saved (t.engine, file);
-                auto* midi = wwd::addMidiTrack (saved.getEdit(), wwd::test::missingInstrument());
+                auto* midi = wwd::addMidiTrack (saved.getEdit(), wwd::createHosted (saved.getEdit(), wwd::test::missingInstrument()));
                 auto* missing = wwd::deviceChain (*midi)[0];
                 expect (missing->isMissing());
                 missing->state.setProperty ("state", "opaque plugin chunk", nullptr);   // stands in for its settings

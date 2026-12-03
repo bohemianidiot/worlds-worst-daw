@@ -12,6 +12,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/MixDevices.cpp
     engine/Mixer.cpp
     engine/PluginScanner.cpp
+    engine/Sampler.cpp
     engine/Song.cpp
     engine/StockDsp.cpp
     engine/Transport.cpp

@@ -5,16 +5,25 @@
 
 namespace wwd
 {
-/** What a stock mixing device shares: float parameters saved in its state (undoable, smoothed by the device), stereo
-    in and out, and an optional live readout for its card's header. */
+/** What a stock device shares: float parameters saved in its state (undoable, smoothed by the device), each with a
+    tooltip, stereo in and out, and an optional live readout for its card's header. */
 class StockPlugin : public te::Plugin
 {
 public:
     explicit StockPlugin (te::PluginCreationInfo info) : te::Plugin (info) {}
     ~StockPlugin() override;
 
-    /** A live value the card shows in its header, e.g. the compressor's "GR 9.0 dB"; empty for none. */
-    virtual juce::String getReadout() { return {}; }
+    /** A live value the card shows in its header, e.g. the compressor's "GR 9.0 dB" (empty for none). A warning shows
+        in the warning colour, e.g. the Sampler's "Missing: kick.wav". */
+    struct Readout
+    {
+        juce::String text;
+        bool warning = false;
+    };
+    virtual Readout getReadout() { return {}; }
+
+    /** What a parameter does, in plain words (empty if the device gave none). */
+    juce::String describe (const te::AutomatableParameter&) const;
 
     juce::String getSelectableDescription() override   { return getName(); }
     int getNumOutputChannelsGivenInputs (int) override { return 2; }
@@ -22,14 +31,16 @@ public:
 
 protected:
     /** "GR  9.0 dB", fixed width up to 99.9; empty while bypassed (there's nothing to show). */
-    juce::String gainReductionReadout (float dB) { return isEnabled() ? "GR " + juce::String (dB, 1).paddedLeft (' ', 4) + " dB" : juce::String(); }
+    Readout gainReductionReadout (float dB) { return { isEnabled() ? "GR " + juce::String (dB, 1).paddedLeft (' ', 4) + " dB" : juce::String() }; }
 
-    /** A parameter saved as `id` in the device's state, shown as `name` and spelt by `text`. */
+    /** A parameter saved as `id` in the device's state, shown as `name`, spelt by `text` and explained by `tooltip`. */
     te::AutomatableParameter::Ptr addFloat (const juce::String& id, const juce::String& name, juce::NormalisableRange<float>,
-                                            float defaultValue, std::function<juce::String (float)> text);
+                                            float defaultValue, std::function<juce::String (float)> text,
+                                            const juce::String& tooltip = {});
 
 private:
     std::deque<juce::CachedValue<float>> values;   // a deque: the parameters keep pointers to these
+    std::map<juce::String, juce::String> tooltips;  // by parameter ID
 };
 
 /** Six bands (DRAFT): low cut (12/24 dB/oct), low shelf, two bells, high shelf, high cut (see docs/systems/mixer.md). */
@@ -74,7 +85,7 @@ public:
     static const char* getPluginName() { return "Compressor"; }
     juce::String getName() const override  { return getPluginName(); }
     juce::String getPluginType() override  { return xmlTypeName; }
-    juce::String getReadout() override { return gainReductionReadout (getGainReduction()); }
+    Readout getReadout() override { return gainReductionReadout (getGainReduction()); }
 
     /** Inputs 3 and 4 are the sidechain: with a source picked, the detector listens to it instead of the input. */
     void getChannelNames (juce::StringArray* ins, juce::StringArray* outs) override;
@@ -110,7 +121,7 @@ public:
     juce::String getName() const override  { return getPluginName(); }
     juce::String getPluginType() override  { return xmlTypeName; }
     double getLatencySeconds() override;
-    juce::String getReadout() override { return gainReductionReadout (getGainReduction()); }
+    Readout getReadout() override { return gainReductionReadout (getGainReduction()); }
 
     void initialise (const te::PluginInitialisationInfo&) override;
     void reset() override;

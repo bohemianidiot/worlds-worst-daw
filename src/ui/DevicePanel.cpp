@@ -2,6 +2,7 @@
 #include "Knob.h"
 #include "engine/MixDevices.h"
 #include "engine/Mixer.h"
+#include "engine/Sampler.h"
 #include "StatusBar.h"
 
 namespace wwd
@@ -77,11 +78,13 @@ private:
 
 //==============================================================================
 /** A device: a header (on/off, name, its readout and added latency, the sidechain picker for devices that take one,
-    Edit and + for plugins, remove) over a grid of knobs. */
-class DevicePanel::Card final : public juce::Component
+    Edit and + for plugins, Sample... for a Sampler, remove) over a grid of knobs. A Sampler's card also takes an audio
+    file dropped on it. */
+class DevicePanel::Card final : public juce::Component,
+                                public juce::FileDragAndDropTarget
 {
 public:
-    explicit Card (te::Plugin& p) : plugin (&p)
+    Card (DevicePanel& owner, te::Plugin& p) : devicePanel (owner), plugin (&p), sampler (dynamic_cast<SamplerPlugin*> (&p))
     {
         name.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (name, TextStyle::label);
@@ -98,6 +101,8 @@ public:
         };
         readout.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (readout, TextStyle::readout);   // fixed-width: a changing value keeps its width
+        sample.setTooltip ("Load a sample (or drop an audio file on this card). It's copied into the song folder.");
+        sample.onClick = [this] { chooseSample(); };
         sidechain.setTooltip ("Sidechain: the track that drives this device's detector");
         sidechain.onChange = [this]
         {
@@ -105,13 +110,14 @@ public:
             setSidechain (*plugin, index > 0 ? sidechainChoices[index - 1] : nullptr);
         };
 
-        for (auto* c : std::initializer_list<juce::Component*> { &name, &readout, &sidechain, &on, &edit, &pin, &remove })
+        for (auto* c : std::initializer_list<juce::Component*> { &name, &readout, &sidechain, &on, &edit, &pin, &sample, &remove })
         {
             c->setWantsKeyboardFocus (false);
             addAndMakeVisible (c);
         }
         edit.setVisible (isHosted (*plugin));
         pin.setVisible (isHosted (*plugin));
+        sample.setVisible (sampler != nullptr);
         sidechain.setVisible (takesSidechain());
         rebuildKnobs();
         lookAndFeelChanged();
@@ -139,9 +145,15 @@ public:
         edit.setEnabled (! plugin->isMissing());
         pin.setEnabled (! plugin->isMissing());
         // A stock device's live readout (the compressor's gain reduction), then any latency the device adds.
-        juce::String text;
+        StockPlugin::Readout stockReadout;
         if (auto* stock = dynamic_cast<StockPlugin*> (plugin.get()))
-            text = stock->getReadout();
+            stockReadout = stock->getReadout();
+        auto text = stockReadout.text;
+        if (stockReadout.warning != readoutWarning)
+        {
+            readoutWarning = stockReadout.warning;
+            lookAndFeelChanged();
+        }
         if (const auto seconds = plugin->getLatencySeconds(); seconds > 0.0)
             text << (text.isEmpty() ? "" : "  ") << "+" << formatMs (seconds);
         if (text != readout.getText())
@@ -167,7 +179,8 @@ public:
         const auto columns = ((int) knobs.size() + rows - 1) / rows;
         const auto header = t.size.switchWidth + textWidth (displayName(), TextStyle::label) + readoutWidth()
                             + (takesSidechain() ? t.size.field + t.space.s : 0)
-                            + t.size.toggle + 2 * t.space.s + (isHosted (*plugin) ? t.size.button + t.size.toggle + 2 * t.space.s : 0);
+                            + t.size.toggle + 2 * t.space.s + (isHosted (*plugin) ? t.size.button + t.size.toggle + 2 * t.space.s : 0)
+                            + (sampler != nullptr ? t.size.button + t.space.s : 0);
         return 2 * t.space.m + std::max (header, columns * t.size.knobCell);
     }
 
@@ -195,6 +208,11 @@ public:
             edit.setBounds (header.removeFromRight (t.size.button));
             header.removeFromRight (t.space.s);
         }
+        if (sampler != nullptr)
+        {
+            sample.setBounds (header.removeFromRight (t.size.button));
+            header.removeFromRight (t.space.s);
+        }
         if (takesSidechain())
         {
             sidechain.setBounds (header.removeFromRight (t.size.field));
@@ -214,12 +232,28 @@ public:
     {
         const auto& r = ThemeLookAndFeel::theme (*this).roles;
         name.setColour (juce::Label::textColourId, plugin->isMissing() ? r.stateWarning : r.textPrimary);
-        readout.setColour (juce::Label::textColourId, r.textMuted);
+        readout.setColour (juce::Label::textColourId, readoutWarning ? r.stateWarning : r.textMuted);
         resized();
     }
 
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        return sampler != nullptr && std::any_of (files.begin(), files.end(), [] (auto& f) { return isSampleFile (juce::File (f)); });
+    }
+
+    void filesDropped (const juce::StringArray& files, int, int) override
+    {
+        for (const auto& f : files)
+            if (isSampleFile (juce::File (f)))
+                return load (juce::File (f));
+    }
+
 private:
+    DevicePanel& devicePanel;
     te::Plugin::Ptr plugin;
+    SamplerPlugin* sampler;   // this card's plugin, if it's a Sampler
+    bool readoutWarning = false;
+    std::unique_ptr<juce::FileChooser> chooser;
     juce::Label name, readout;
     juce::ComboBox sidechain;
     juce::Array<te::AudioTrack*> sidechainChoices;   // after "No sidechain", as the picker lists them
@@ -244,9 +278,27 @@ private:
                                         juce::dontSendNotification);
     }
     juce::ToggleButton on;
-    juce::TextButton edit { "Edit" }, pin { "+" };
+    juce::TextButton edit { "Edit" }, pin { "+" }, sample { juce::String (juce::CharPointer_UTF8 ("Sample\xe2\x80\xa6")) };
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
     std::vector<std::unique_ptr<Knob>> knobs;
+
+    void chooseSample()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Load a sample", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  if (fc.getResult().existsAsFile())
+                                      load (fc.getResult());
+                              });
+    }
+
+    void load (const juce::File& file)
+    {
+        plugin->edit.getUndoManager().beginNewTransaction();
+        if (const auto error = loadSample (*sampler, file); error.isNotEmpty() && devicePanel.onNotice != nullptr)
+            devicePanel.onNotice (error);
+    }
 
     /** A plugin the other person doesn't own still shows, with its settings kept in the song. */
     juce::String displayName() const { return (plugin->isMissing() ? "Missing: " : "") + plugin->getName(); }
@@ -319,7 +371,7 @@ void DevicePanel::timerCallback()
     {
         cards.clear();
         for (auto* plugin : chain)
-            content.addAndMakeVisible (*cards.emplace_back (std::make_unique<Card> (*plugin)));
+            content.addAndMakeVisible (*cards.emplace_back (std::make_unique<Card> (*this, *plugin)));
         layoutCards();
     }
 
@@ -352,6 +404,12 @@ void DevicePanel::layoutCards()
 void DevicePanel::showAddMenu()
 {
     juce::PopupMenu instruments, effects;
+    instruments.addItem (SamplerPlugin::getPluginName(), [t = track]
+    {
+        t->edit.getUndoManager().beginNewTransaction();
+        insertDevice (*t, t->edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}));
+    });
+    instruments.addSeparator();
     for (const auto& d : availablePlugins (track->edit.engine))
         (d.isInstrument ? instruments : effects).addItem (d.name, [t = track, d]
         {

@@ -176,7 +176,7 @@ public:
         beginTest ("A MIDI track carries its instrument, even a missing one");
         {
             auto edit = te::createEmptyEdit (t.engine, {});
-            auto* track = wwd::addMidiTrack (*edit, wwd::test::missingInstrument());
+            auto* track = wwd::addMidiTrack (*edit, wwd::createHosted (*edit, wwd::test::missingInstrument()));
             expect (track != nullptr);
             expect (track->pluginList.getPluginsOfType<te::ExternalPlugin>().size() == 1);
             expect (wwd::isMidiTrack (*track));

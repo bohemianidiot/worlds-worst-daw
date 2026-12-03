@@ -36,13 +36,21 @@ StockPlugin::~StockPlugin()
 
 te::AutomatableParameter::Ptr StockPlugin::addFloat (const juce::String& id, const juce::String& name,
                                                      juce::NormalisableRange<float> range, float defaultValue,
-                                                     std::function<juce::String (float)> text)
+                                                     std::function<juce::String (float)> text, const juce::String& tooltip)
 {
+    if (tooltip.isNotEmpty())
+        tooltips[id] = tooltip;
     auto& value = values.emplace_back();
     value.referTo (state, id, getUndoManager(), defaultValue);
     auto param = addParam (id, name, range, std::move (text), [] (const juce::String& s) { return s.getFloatValue(); });
     param->attachToCurrentValue (value);
     return param;
+}
+
+juce::String StockPlugin::describe (const te::AutomatableParameter& param) const
+{
+    const auto found = tooltips.find (param.paramID);
+    return found != tooltips.end() ? found->second : juce::String();
 }
 
 //==============================================================================
