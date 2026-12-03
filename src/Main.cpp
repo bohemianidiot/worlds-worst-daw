@@ -296,7 +296,7 @@ private:
         addAndMakeVisible (session->transportBar);
         session->transportBar.onShowView = [this] (wwd::View view) { showView (view); };
         session->arrangement.onShowBeat = [this] { showView (wwd::View::beat); };
-        session->devicePanel.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
+        session->devicePanel.onNotice = session->beat.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         addChildComponent (session->arrangement);
         addChildComponent (session->mixer);
         addChildComponent (session->beat);

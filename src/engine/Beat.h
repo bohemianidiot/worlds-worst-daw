@@ -103,6 +103,11 @@ constexpr int maxRows = 16;
 /** Adds an empty row after the last one (nullptr at 16 rows). Each edit below joins the caller's undo step. */
 SamplerPlugin* addRow (te::Track&);
 void removeRow (SamplerPlugin&);
+
+/** Audio files dropped on a beat track: onto a row, the first replaces its sample and the rest become new rows below
+    it; with no row, one new row per file at the end. Stops at 16 rows. Returns the first problem in plain words, or
+    empty. */
+juce::String dropSamples (te::Track&, const juce::Array<juce::File>&, SamplerPlugin* onto);
 void moveRow (SamplerPlugin&, int delta);
 
 /** The row the keys play and the Beat view highlights (not undoable: it's a view setting). */

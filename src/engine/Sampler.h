@@ -12,6 +12,10 @@ struct SampleData
     double rate = 44100.0;
 };
 
+/** A sample's shape for drawing: min/max per slice, left to right. */
+using Waveform = std::vector<juce::Range<float>>;
+constexpr int waveformBins = 256;
+
 /** The folder holding the song file (relative sample paths start here). */
 juce::File songFolder (te::Edit&);
 
@@ -62,6 +66,9 @@ public:
 
     enum class Status { empty, loading, ready, missing };
     Status getStatus() const;
+
+    /** The loaded sample's shape (nullptr with no sample). Any thread but the audio thread. */
+    std::shared_ptr<const Waveform> getWaveform() const;
 
     /** The MIDI channel it listens on: 0 for all, 1-16 for a beat-track row. */
     void setChannel (int);

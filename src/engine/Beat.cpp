@@ -278,6 +278,35 @@ SamplerPlugin* addRow (te::Track& track)
     return dynamic_cast<SamplerPlugin*> (plugin.get());
 }
 
+juce::String dropSamples (te::Track& track, const juce::Array<juce::File>& files, SamplerPlugin* onto)
+{
+    juce::String problem;
+    SamplerPlugin* previous = nullptr;   // the row the last file went to: the next one goes below it
+    for (const auto& file : files)
+    {
+        const auto replacing = previous == nullptr && onto != nullptr;
+        if (! replacing && rowsOf (track).size() >= maxRows)   // before copying the file, so none is left unused
+            return problem.isEmpty() ? "A beat track holds up to " + juce::String (maxRows) + " rows." : problem;
+
+        const auto imported = importSample (track.edit, file);
+        if (imported.error.isNotEmpty())
+        {
+            problem = problem.isEmpty() ? imported.error : problem;
+            continue;
+        }
+
+        auto* row = replacing ? onto : addRow (track);
+        if (! replacing && onto != nullptr)   // the rest go below the row dropped on
+        {
+            const auto rows = rowsOf (track);
+            moveRow (*row, rows.indexOf (previous) + 1 - rows.indexOf (row));
+        }
+        row->setSample (imported.path, file.getFileNameWithoutExtension());
+        previous = row;
+    }
+    return problem;
+}
+
 void removeRow (SamplerPlugin& sampler)
 {
     auto* track = sampler.getOwnerTrack();

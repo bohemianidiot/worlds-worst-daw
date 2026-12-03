@@ -97,6 +97,7 @@ namespace
 struct AppBehaviour final : te::EngineBehaviour
 {
     bool canScanPluginsOutOfProcess() override { return true; }
+    te::EditLimits getEditLimits() override    { return editLimits(); }
 };
 } // namespace
 

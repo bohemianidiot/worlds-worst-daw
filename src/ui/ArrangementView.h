@@ -38,6 +38,9 @@ public:
 
 private:
     class TrackHeader;
+
+    /** Right-click on a clip: a pattern clip offers New chance roll. */
+    void showClipMenu (te::Clip&);
     enum class Drag { none, ruler, move, trimStart, trimEnd };
 
     te::Edit& edit;

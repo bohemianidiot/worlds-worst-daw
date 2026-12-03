@@ -188,8 +188,7 @@ public:
             {
                 writeClick (t.folder.getChildFile ("click.wav"));
                 expectEquals (wwd::loadSample (kick, t.folder.getChildFile ("click.wav")), juce::String());
-                while (kick.getStatus() == wwd::SamplerPlugin::Status::loading)
-                    juce::Thread::sleep (1);
+                wwd::test::waitForLoad (kick);
                 kick.velocity->setParameter (0.0f, juce::dontSendNotification);
                 wwd::playerOf (*track)->rebuildSchedule();
                 edit.clickTrackEnabled = false;   // a new song has the metronome on
@@ -221,6 +220,42 @@ public:
             expectEquals (wwd::patternIdOf (*clip), 1);
             expect (clip->state["chanceSeed"].toString().isNotEmpty());
             expectEquals ((int) onsets (wwd::buildSchedule (*track), 1).size(), 16);
+
+            beginTest ("A loaded sample has a waveform summary");
+            wwd::test::waitForLoad (*rows[0]);
+            const auto wave = rows[0]->getWaveform();
+            expect (wave != nullptr && (int) wave->size() == wwd::waveformBins);
+            expectWithinAbsoluteError ((*wave)[0].getEnd(), 1.0f, 1e-6f);
+            expect (rows[1]->getWaveform() == nullptr, "an empty row has none");
+
+            beginTest ("Dropping files: onto a row replaces it and adds the rest below; below the rows adds rows; 16 at most");
+            {
+                auto& snare = *rows[2];
+                const auto snareSteps = wwd::isStepOn (pattern, snare, 0);
+                writeClick (t.folder.getChildFile ("hat.wav"));
+                writeClick (t.folder.getChildFile ("ride.wav"));
+                t.folder.getChildFile ("notes.txt").replaceWithText ("not audio");
+                const juce::Array<juce::File> files { t.folder.getChildFile ("hat.wav"), t.folder.getChildFile ("notes.txt"),
+                                                      t.folder.getChildFile ("ride.wav") };
+                const auto problem = wwd::dropSamples (*track, files, rows[1]);
+                expect (problem.contains ("notes.txt"), problem);
+                auto now = wwd::rowsOf (*track);
+                expectEquals (now.size(), 5);
+                expect (now[1] == rows[1] && now[1]->getSampleName() == "hat");
+                expectEquals (now[2]->getSampleName(), juce::String ("ride"));
+                expect (now[3] == &snare && wwd::isStepOn (pattern, snare, 0) == snareSteps, "the rows below move down with their steps");
+                for (int i = 0; i < now.size(); ++i)
+                    expectEquals (now[i]->getChannel(), i + 1);
+
+                expectEquals (wwd::dropSamples (*track, { t.folder.getChildFile ("ride.wav") }, nullptr), juce::String());
+                expectEquals (wwd::rowsOf (*track).getLast()->getSampleName(), juce::String ("ride"));
+
+                juce::Array<juce::File> many;
+                for (int i = 0; i < 12; ++i)
+                    many.add (t.folder.getChildFile ("ride.wav"));
+                expect (wwd::dropSamples (*track, many, nullptr).contains ("16"));
+                expectEquals (wwd::rowsOf (*track).size(), wwd::maxRows);
+            }
         }
     }
 };

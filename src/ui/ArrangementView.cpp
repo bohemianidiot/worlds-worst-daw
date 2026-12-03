@@ -513,6 +513,12 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     {
         selected = clip->itemID;
         edit.getUndoManager().beginNewTransaction();
+        if (e.mods.isPopupMenu())
+        {
+            showClipMenu (*clip);
+            repaint();
+            return;
+        }
         drag = mode;
         dragFrom = clip->getPosition();
         dragMouseFrom = xToTime ((float) e.x);
@@ -525,6 +531,22 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     }
 
     repaint();
+}
+
+void ArrangementView::showClipMenu (te::Clip& clip)
+{
+    if (! isPatternClip (clip))
+        return;
+    juce::PopupMenu menu;
+    menu.addItem ("New chance roll", [this, id = clip.itemID]
+    {
+        if (auto* c = te::findClipForID (edit, id))
+        {
+            edit.getUndoManager().beginNewTransaction();
+            newChanceRoll (*c);
+        }
+    });
+    menu.showMenuAsync ({});
 }
 
 void ArrangementView::mouseDrag (const juce::MouseEvent& e)

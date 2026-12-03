@@ -20,12 +20,6 @@ void writeWav (const juce::File& file, int length, std::function<float (int)> fi
     writer->writeFromAudioSampleBuffer (buffer, 0, length);
 }
 
-void waitForLoad (wwd::SamplerPlugin& s)
-{
-    while (s.getStatus() == wwd::SamplerPlugin::Status::loading)
-        juce::Thread::sleep (1);
-}
-
 float noise (int i) { return 0.5f * (float) std::sin (i * 0.37) * (float) std::cos (i * 0.051); }   // deterministic, varied
 float dc (int)      { return 0.5f; }
 
@@ -81,7 +75,7 @@ public:
             auto plugin = edit.getPluginCache().createNewPlugin (wwd::SamplerPlugin::xmlTypeName, {});
             auto& s = dynamic_cast<wwd::SamplerPlugin&> (*plugin);
             expectEquals (wwd::loadSample (s, sources.getChildFile (file)), juce::String());
-            waitForLoad (s);
+            wwd::test::waitForLoad (s);
             expect (s.getStatus() == wwd::SamplerPlugin::Status::ready);
             return plugin;
         };
@@ -177,7 +171,7 @@ public:
                 auto plugins = te::getAudioTracks (s.getEdit()).getLast()->pluginList.getPluginsOfType<wwd::SamplerPlugin>();
                 expectEquals (plugins.size(), 1);
                 auto& smp = *plugins.getFirst();
-                waitForLoad (smp);
+                wwd::test::waitForLoad (smp);
                 expect (smp.getStatus() == wwd::SamplerPlugin::Status::missing);
                 expectEquals (smp.getReadout().text, juce::String ("Missing: dc.wav"));
                 expect (smp.getReadout().warning);

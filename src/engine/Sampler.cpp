@@ -54,6 +54,22 @@ std::unique_ptr<SampleData> decode (const juce::File& file)
     return data;
 }
 
+/** The sample's shape for drawing: the min and max of both channels in each of `waveformBins` slices. */
+std::shared_ptr<const Waveform> summarise (const SampleData& data)
+{
+    auto wave = std::make_shared<Waveform>();
+    const auto length = data.audio.getNumSamples();
+    for (int bin = 0; bin < waveformBins; ++bin)
+    {
+        const auto start = (int) ((juce::int64) length * bin / waveformBins);
+        const auto end = std::max (start + 1, (int) ((juce::int64) length * (bin + 1) / waveformBins));
+        auto range = data.audio.findMinMax (0, start, std::min (end, length) - start);
+        range = range.getUnionWith (data.audio.findMinMax (1, start, std::min (end, length) - start));
+        wave->push_back (range);
+    }
+    return wave;
+}
+
 /** One background thread for every Sampler's loads, so neither the audio nor the UI waits on the disk. Loads run in
     order, so the latest one always lands last. It lives until the app quits, never released by a job of its own. */
 juce::ThreadPool& loader()
@@ -68,6 +84,8 @@ struct SamplerPlugin::Shared
     RealtimeSwap<SampleData> sample;
     std::atomic<Status> status { Status::empty };
     std::atomic<int> generation { 0 };   // a newer load makes an older one's result stale
+    std::mutex waveLock;                 // the UI and the loader only, never the audio thread
+    std::shared_ptr<const Waveform> wave;
 };
 
 //==============================================================================
@@ -171,6 +189,12 @@ SamplerPlugin::Status SamplerPlugin::getStatus() const { return shared->status.l
 void SamplerPlugin::setChannel (int c)              { state.setProperty (channelID, c, getUndoManager()); }
 int SamplerPlugin::getChannel() const               { return channel.load(); }
 
+std::shared_ptr<const Waveform> SamplerPlugin::getWaveform() const
+{
+    const std::scoped_lock lock (shared->waveLock);
+    return shared->wave;
+}
+
 StockPlugin::Readout SamplerPlugin::getReadout()
 {
     switch (getStatus())
@@ -204,6 +228,11 @@ void SamplerPlugin::startLoad()
         if (s->generation != generation)
             return;
         const auto status = file == juce::File() ? Status::empty : data != nullptr ? Status::ready : Status::missing;
+        auto wave = data != nullptr ? summarise (*data) : nullptr;
+        {
+            const std::scoped_lock lock (s->waveLock);
+            s->wave = std::move (wave);
+        }
         s->sample.set (std::move (data));
         s->status = status;   // never touches the `sample` property: a missing file keeps its path
     });

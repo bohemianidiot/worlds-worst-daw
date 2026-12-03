@@ -28,6 +28,10 @@ struct StockDevice { const char* type; const char* name; };
 std::vector<StockDevice> stockDevices();
 void registerStockDevices (te::Engine&);
 
+/** Room for a beat track's 16 rows plus its hidden player, the mixer's own devices and effects (Tracktion's default
+    is 16 devices per track). Every EngineBehaviour returns these. */
+te::EditLimits editLimits();
+
 /** A plugin that makes sound from MIDI. Remembered in the song, so a missing instrument still counts. */
 bool isInstrument (te::Plugin&);
 

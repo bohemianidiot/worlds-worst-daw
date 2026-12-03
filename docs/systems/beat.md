@@ -51,7 +51,7 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
   - **Loop** (lit = on, on when the view opens): the transport loops the pattern clip being edited (Tracktion's transport loop over that clip's range), so pressing Play repeats the beat. Turning it off, or leaving the Beat view, turns transport looping off.
 - **Rows, one per Sampler** on the track, top to bottom in chain order:
   - a **mute** button (M, lit = muted; it bypasses that row's Sampler);
-  - the **row name** (the sample's name, or `Empty`, or `Missing: …`). Click it to hear the sound and select the row; the device panel then scrolls to that Sampler's card and outlines it;
+  - the **row name** (the sample's name, or `Empty`, or `Missing: …`). Click it to hear the sound and select the row (outlined in the accent colour); the device panel then scrolls to that Sampler's card and outlines it;
   - **16 step buttons**, in groups of 4 (every other group shaded), each one 16th note. Click toggles a step. Drag across steps to paint them all on (or off, if the first was on).
   - **Right-click the name:** *Rename*, *Replace sample…*, *Move up*, *Move down*, *Remove row* (all undoable).
   - **+ Row** under the rows adds an empty Sampler. Up to 16 rows (one MIDI channel each).
@@ -61,8 +61,8 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 - **The device panel** shows the beat track's chain as usual: its Samplers, then any effects added after them, which affect all rows together. Per-row effects come later.
 
 ### Samples, waveforms, per-step values and swing (5.3)
-- **Drag-and-drop:** drop one or more audio files from Explorer onto a row to replace its sample (several files: the first replaces it, the rest become new rows below it), or onto the empty space under the rows to add a row per file. The view shows a drop line while dragging. Files are copied into `assets/samples/` as in 5.1.
-- **Row name + waveform:** each row shows the sample's name over a small waveform of the whole sample (`beat.wave`), drawn from a min/max summary made when the sample loads. Missing samples show no waveform and the warning colour.
+- **Drag-and-drop:** drop one or more audio files from Explorer onto a row to replace its sample (several files: the first replaces it, the rest become new rows below it), or onto the empty space under the rows to add a row per file. While dragging, the row a drop would replace is outlined, or a line shows under the rows where new ones would go. Files are copied into `assets/samples/` as in 5.1.
+- **Row name + waveform:** each row shows the sample's name over a small waveform of the whole sample (`beat.wave`), drawn from a min/max summary (256 slices) made when the sample loads. Missing samples show no waveform and the warning colour.
 - **Edit modes** (header buttons, one lit at a time): **Steps** (default: click toggles), **Velocity**, **Pitch**, **Chance**. In a value mode, each on-step shows its value as a fill from the bottom of the step and its number on hover (tooltip + info line); drag up/down on a step to set it (Ctrl for fine moves), drag across steps to draw a line of values, double-click to reset. Off steps can't be edited in value modes.
 
   | Value | Range | Default | Tooltip (DRAFT) |
@@ -86,11 +86,11 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 ## Technical design
 - **Sampler** (`SamplerDevice`, `wwdSampler`, a `StockPlugin` like the EQ, so its parameters are ordinary `AutomatableParameter`s: MIDI learn and later modulation work for free; *Note length* has two states, so the card shows it as a button).
   - **State:** our properties on its `PLUGIN`: `sample` (path relative to the song folder, `assets/samples/kick.wav`), `sampleName`, and `channel` (0 = every MIDI channel; 1–16 when it's a beat-track row). The same rule as missing plugins: we never rewrite `sample` when the file can't be found.
-  - **Loading** happens off the audio thread (on a shared loader thread, so neither the audio nor the UI stalls). It decodes with JUCE's `AudioFormatManager` into a `SampleData` (a stereo `AudioBuffer<float>` at the file's rate, plus the min/max waveform summary), up to 10 minutes (DRAFT; longer files are refused with a notice). The audio thread picks up a new `SampleData` through a lock-free pointer swap (`RealtimeSwap`); the old one is freed by a later swap on the loader or message thread, once the audio thread has finished two blocks since, never on the audio thread.
+  - **Loading** happens off the audio thread (on a shared loader thread, so neither the audio nor the UI stalls). It decodes with JUCE's `AudioFormatManager` into a `SampleData` (a stereo `AudioBuffer<float>` at the file's rate) and makes the min/max waveform summary, which the UI reads through a small lock shared only with the loader (never the audio thread), up to 10 minutes (DRAFT; longer files are refused with a notice). The audio thread picks up a new `SampleData` through a lock-free pointer swap (`RealtimeSwap`); the old one is freed by a later swap on the loader or message thread, once the audio thread has finished two blocks since, never on the audio thread.
   - **Voices:** a fixed pool of 16, allocated in `initialise`. Each voice reads the buffer with 4-point (cubic) interpolation at `2^(semitones/12) × fileRate / deviceRate`, where semitones = note − Root key + Tune + Fine/100. A linear-segment ADSR per voice; Whole sample ignores note-off. Velocity gain = `(1 − v) + v × (vel/127)²` with v = the Velocity amount (DRAFT curve: velocity 64 at 100% is about −12 dB). Volume and Pan are smoothed (20 ms, like Utility); Pan is the same constant-power law as Utility. Output = input audio + the voices, so Samplers in series sum (that's how a beat track's rows mix).
   - **Assets:** `SampleAssets::import (song, file)` copies into `assets/samples/`, reuses an existing file with identical bytes (compared by size, then content), and otherwise picks the next free `name N.ext`. The plugin is pointed at the copy, one undo step. Save As already copies `assets/`.
   - **Missing:** `Missing: <name>` is the card's header readout (`StockPlugin::getReadout`), in the warning colour. The card shows the readout in the warning colour when `getReadout` marks it a warning. Silence, settings untouched.
-- **Beat track:** a MIDI-type track (our `beat="1"` property, like `bus`) whose chain is: a hidden `PatternPlayer` (built-in type `wwdPatternPlayer`, hidden from the device chain like the Level Meter), then one Sampler per row (row k listens on MIDI channel k+1), then any effects. Row order = the Samplers' order in the chain.
+- **Beat track:** a MIDI-type track (our `beat="1"` property, like `bus`) whose chain is: a hidden `PatternPlayer` (built-in type `wwdPatternPlayer`, hidden from the device chain like the Level Meter), then one Sampler per row (row k listens on MIDI channel k+1), then any effects. Row order = the Samplers' order in the chain. Tracktion allows 16 devices per track by default; our engine raises that to 64 (`editLimits()`), so 16 rows fit with the player, the mixer's own devices and effects.
 - **Patterns live in the `PatternPlayer`'s state**, so Tracktion saves them with no extra file and undo covers every edit:
   ```xml
   <PLUGIN type="wwdPatternPlayer" selectedRow="0">
@@ -118,7 +118,7 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 | `roles.beat.stepShade` | #1D1F23 | an off step in every other group of 4 |
 | `roles.beat.stepPlaying` | `text.primary` | outline of the step under the playhead |
 | `roles.beat.value` | accent, lighter | value fill in Velocity/Pitch/Chance modes |
-| `roles.beat.wave` | as `roles.clip.wave` | row waveform |
+| `roles.beat.wave` | #35585B | row waveform (dim, so the name reads over it) |
 | `roles.beat.clipDot` | `text.secondary` | dots in a pattern clip |
 
 ## Tests

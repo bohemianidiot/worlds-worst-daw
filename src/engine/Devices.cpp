@@ -82,6 +82,13 @@ std::vector<StockDevice> stockDevices()
              { LimiterPlugin::xmlTypeName, LimiterPlugin::getPluginName() } };
 }
 
+te::EditLimits editLimits()
+{
+    te::EditLimits limits;
+    limits.maxPluginsOnTrack = 64;
+    return limits;
+}
+
 void registerStockDevices (te::Engine& engine)
 {
     auto& plugins = engine.getPluginManager();

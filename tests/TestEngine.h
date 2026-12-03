@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Devices.h"
+#include "engine/Sampler.h"
 
 namespace wwd::test
 {
@@ -11,6 +12,7 @@ struct NoDevices final : te::EngineBehaviour
 {
     bool autoInitialiseDeviceManager() override { return false; }
     bool addSystemAudioIODeviceTypes() override { return false; }
+    te::EditLimits getEditLimits() override     { return editLimits(); }
 };
 
 /** An Engine whose settings live in a temporary folder, deleted afterwards. */
@@ -24,6 +26,14 @@ struct TestEngine
     TestEngine() { registerStockDevices (engine); }
     ~TestEngine() { folder.deleteRecursively(); }
 };
+
+/** Waits up to 5 s for a Sampler's load to finish (a stalled load fails the test rather than hanging it). */
+inline void waitForLoad (SamplerPlugin& sampler)
+{
+    const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+    while (sampler.getStatus() == SamplerPlugin::Status::loading && juce::Time::getMillisecondCounter() < deadline)
+        juce::Thread::sleep (1);
+}
 
 /** An instrument nobody has installed: it loads as a missing plugin. */
 inline juce::PluginDescription missingInstrument()
