@@ -645,37 +645,38 @@ int BeatView::rowAt (int y)
     return (int) rows.size();
 }
 
-bool BeatView::isInterestedInFileDrag (const juce::StringArray& files)
+bool BeatView::soundsOver (const juce::Array<juce::File>&, juce::Point<int> position)
 {
-    return showsBeatTrack() && std::any_of (files.begin(), files.end(), [] (auto& f) { return isSampleFile (juce::File (f)); });
-}
-
-void BeatView::fileDragMove (const juce::StringArray&, int, int y)
-{
-    if (const auto row = rowAt (y); row != dropRow)
+    if (const auto row = rowAt (position.y); row != dropRow)
     {
         dropRow = row;
         repaint();
     }
+    return dropRow >= 0;
 }
 
-void BeatView::fileDragExit (const juce::StringArray&)
+void BeatView::soundsGone()
 {
     dropRow = -1;
     repaint();
 }
 
-void BeatView::filesDropped (const juce::StringArray& paths, int, int y)
+void BeatView::dropSounds (const juce::Array<juce::File>& files, juce::Point<int> position)
 {
-    const auto row = rowAt (y);
-    dropRow = -1;
-    repaint();
-    if (row < 0)
-        return;
+    dropOnRow (files, rowAt (position.y));
+}
 
-    juce::Array<juce::File> files;
-    for (const auto& path : paths)
-        files.add (juce::File (path));
+void BeatView::loadSound (const juce::File& file)
+{
+    if (showsBeatTrack())
+    {
+        const auto row = selectedRow (*track);
+        dropOnRow ({ file }, juce::isPositiveAndBelow (row, (int) rows.size()) ? row : (int) rows.size());
+    }
+}
+
+void BeatView::dropOnRow (const juce::Array<juce::File>& files, int row)
+{
     edit.getUndoManager().beginNewTransaction();
     const auto problem = dropSamples (*track, files, row < (int) rows.size() ? &rows[(size_t) row]->getSampler() : nullptr);
     if (problem.isNotEmpty() && onNotice != nullptr)

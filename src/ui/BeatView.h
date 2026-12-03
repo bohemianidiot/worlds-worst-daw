@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Beat.h"
+#include "SoundDrop.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -9,10 +10,10 @@ namespace wwd
     a mute button, its name over its waveform and 16 steps, the step under the playhead lit. The header holds the
     pattern picker, Swing and the edit modes: Steps, or a per-step Velocity, Pitch or Chance. While it shows, the song's
     loop repeats the pattern clip being edited.
-    Audio files dropped on a row replace its sound; dropped below the rows they add rows. It polls the song at 30 Hz
+    Sounds dropped on a row (from the browser or Explorer) replace its sound; below the rows they add rows. It polls the song at 30 Hz
     like the other views, so it follows every change, undo included. */
 class BeatView final : public juce::Component,
-                       public juce::FileDragAndDropTarget,
+                       public SoundDropTarget,
                        private juce::Timer
 {
 public:
@@ -50,10 +51,8 @@ public:
     void lookAndFeelChanged() override;
     void visibilityChanged() override;
 
-    bool isInterestedInFileDrag (const juce::StringArray&) override;
-    void fileDragMove (const juce::StringArray&, int x, int y) override;
-    void fileDragExit (const juce::StringArray&) override;
-    void filesDropped (const juce::StringArray&, int x, int y) override;
+    /** Enter or double-click in the browser: the sound replaces the selected row's (or makes the first row). */
+    void loadSound (const juce::File&);
 
 private:
     class Row;
@@ -77,7 +76,7 @@ private:
     int playingStep = -1;
     int stepSize = 0, stepGap = 0;        // grown from the theme's sizes to fill the view's width (layoutRows)
     std::optional<StepValue> mode;        // what a step edits: nothing (Steps: on/off) or one of its values
-    int dropRow = -1;                     // while files are dragged over: the row they'd replace, rows.size() for
+    int dropRow = -1;                     // while sounds are dragged over: the row they'd replace, rows.size() for
                                           // "below the rows", -1 for nowhere
 
     bool showsBeatTrack() const { return track != nullptr && isBeatTrack (*track); }
@@ -91,6 +90,13 @@ private:
     void layoutRows();
     int rowAt (int y);
     void timerCallback() override;
+
+    bool wantsSounds (const juce::Array<juce::File>&) override { return showsBeatTrack(); }
+    bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override;
+    void soundsGone() override;
+    void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) override;
+    /** Puts `files` on row `row` (rows.size(): new rows), as one undo step. */
+    void dropOnRow (const juce::Array<juce::File>&, int row);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BeatView)
 };

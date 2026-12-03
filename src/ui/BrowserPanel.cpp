@@ -1,4 +1,5 @@
 #include "BrowserPanel.h"
+#include "SoundDrop.h"
 
 namespace wwd
 {
@@ -71,7 +72,8 @@ void paintRowName (juce::Graphics& g, const Theme& t, const juce::String& name, 
 } // namespace
 
 //==============================================================================
-/** A sound in the tree. Clicking it previews it; right-click for its menu. */
+/** A sound in the tree. Clicking it previews it, double-clicking loads it; right-click for its menu. Drags carry every
+    selected sound. */
 class BrowserPanel::SoundItem final : public juce::TreeViewItem
 {
 public:
@@ -92,8 +94,20 @@ public:
     {
         if (e.mods.isPopupMenu())
             panel.showSoundMenu (file);
-        else
+        else if (! e.mods.isCommandDown() && ! e.mods.isShiftDown())
             panel.soundSelected (file);
+    }
+
+    void itemDoubleClicked (const juce::MouseEvent&) override { panel.load (file); }
+
+    juce::var getDragSourceDescription() override
+    {
+        juce::Array<juce::File> files;
+        if (auto* view = getOwnerView())   // pressing an item selects it, so it's among them
+            for (int i = 0; i < view->getNumSelectedItems(); ++i)
+                if (auto* sound = dynamic_cast<SoundItem*> (view->getSelectedItem (i)))
+                    files.add (sound->file);
+        return SoundDropTarget::soundsDrag (files);
     }
 
 private:
@@ -203,7 +217,7 @@ private:
 };
 
 //==============================================================================
-/** The tree: Up/Down preview what they land on. */
+/** The tree: Up/Down preview what they land on; Enter loads it. Ctrl/Shift-click selects several sounds to drag. */
 class BrowserPanel::Tree final : public juce::TreeView
 {
 public:
@@ -212,10 +226,16 @@ public:
         setRootItemVisible (false);
         setDefaultOpenness (false);
         setColour (backgroundColourId, juce::Colours::transparentBlack);
+        setMultiSelectEnabled (true);
     }
 
     bool keyPressed (const juce::KeyPress& key) override
     {
+        if (auto* sound = dynamic_cast<SoundItem*> (getSelectedItem (0)); sound != nullptr && key == juce::KeyPress::returnKey)
+        {
+            panel.load (sound->getFile());
+            return true;
+        }
         const auto* before = getSelectedItem (0);
         const bool handled = TreeView::keyPressed (key);
         if (auto* sound = dynamic_cast<SoundItem*> (getSelectedItem (0)); sound != nullptr && sound != before)
@@ -466,7 +486,7 @@ private:
 
 //==============================================================================
 /** Search results: each sound's name, and under it, dimmer, its place and folder. Clicking one previews it, as Up and
-    Down do, the same as in the tree. */
+    Down do, and Enter or a double-click loads it, the same as in the tree; Ctrl/Shift-click selects several to drag. */
 class BrowserPanel::ResultList final : public juce::Component,
                                        private juce::ListBoxModel
 {
@@ -474,6 +494,7 @@ public:
     explicit ResultList (BrowserPanel& p) : panel (p)
     {
         list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+        list.setMultipleSelectionEnabled (true);
         list.onKeyMove = [this] { if (const auto row = list.getSelectedRow(); isRow (row)) panel.soundSelected (found.shown[(size_t) row].file); };
         addAndMakeVisible (list);
     }
@@ -551,6 +572,18 @@ private:
                     juce::Justification::topLeft, true);
     }
 
+    void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { if (isRow (row)) panel.load (found.shown[(size_t) row].file); }
+    void returnKeyPressed (int row) override                                 { if (isRow (row)) panel.load (found.shown[(size_t) row].file); }
+
+    juce::var getDragSourceDescription (const juce::SparseSet<int>& rows) override
+    {
+        juce::Array<juce::File> files;
+        for (int i = 0; i < rows.size(); ++i)
+            if (isRow (rows[i]))
+                files.add (found.shown[(size_t) rows[i]].file);
+        return SoundDropTarget::soundsDrag (files);
+    }
+
     void listBoxItemClicked (int row, const juce::MouseEvent& e) override
     {
         if (! isRow (row))
@@ -558,7 +591,8 @@ private:
         const auto r = found.shown[(size_t) row];
         if (! e.mods.isPopupMenu())
         {
-            panel.soundSelected (r.file);
+            if (! e.mods.isCommandDown() && ! e.mods.isShiftDown())
+                panel.soundSelected (r.file);
             return;
         }
         juce::PopupMenu menu;   // DRAFT wording

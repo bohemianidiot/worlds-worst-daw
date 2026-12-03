@@ -173,6 +173,64 @@ public:
             expect (te::findClipForID (*edit, top->itemID) != nullptr);
         }
 
+        beginTest ("Dropping sounds on the arrangement: end to end, copied in, overwriting; one undo step; kept on reopen");
+        {
+            const auto dropFile = t.folder.getChildFile ("Songs").getChildFile ("Drop").getChildFile ("Drop.wwdsong");
+            const auto outside = t.folder.getChildFile ("Outside");
+            writeTone (outside.getChildFile ("Kick.wav"));
+            writeTone (outside.getChildFile ("Snare.wav"));
+            {
+                wwd::Song song (t.engine, dropFile);
+                auto& edit = song.getEdit();
+                edit.tempoSequence.getTempo (0)->setBpm (120.0);   // a bar of 4/4 is 2 s
+                auto& track = *te::getAudioTracks (edit)[0];
+                const auto old = song.getAssetsFolder().getChildFile ("old.wav");
+                writeTone (old);
+                auto under = te::insertWaveClip (track, "old", old,
+                                                 te::ClipPosition { te::TimeRange (te::TimePosition::fromSeconds (2.5), te::TimeDuration::fromSeconds (1.0)) },
+                                                 te::DeleteExistingClips::no);
+                const auto tracksBefore = te::getAudioTracks (edit).size();
+
+                auto& undo = edit.getUndoManager();
+                undo.beginNewTransaction();
+                expectEquals (wwd::dropAudioClips (edit, &track, te::TimePosition::fromSeconds (2.0),
+                                                   { outside.getChildFile ("Kick.wav"), outside.getChildFile ("Snare.wav") }), juce::String());
+                expect (te::findClipForID (edit, under->itemID) == nullptr, "the old clip is covered");
+                expectEquals (track.getClips().size(), 2);
+                expectWithinAbsoluteError (track.getClips()[0]->getPosition().getStart().inSeconds(), 2.0, 1e-6);
+                expectWithinAbsoluteError (track.getClips()[1]->getPosition().getStart().inSeconds(), 3.0, 1e-6);
+                expect (dropFile.getSiblingFile ("assets/samples/Kick.wav").existsAsFile());
+                expect (dropFile.getSiblingFile ("assets/samples/Snare.wav").existsAsFile());
+
+                undo.beginNewTransaction();
+                expectEquals (wwd::dropAudioClips (edit, nullptr, te::TimePosition::fromSeconds (0.0),
+                                                   { outside.getChildFile ("Snare.wav"), outside.getChildFile ("notes.txt") }),
+                              juce::String ("Couldn't read notes.txt as audio."));
+                const auto tracks = te::getAudioTracks (edit);
+                expectEquals (tracks.size(), tracksBefore + 1);
+                expectEquals (tracks.getLast()->getName(), juce::String ("Snare"));
+                expectEquals (tracks.getLast()->getClips().size(), 1);
+
+                undo.beginNewTransaction();
+                undo.undo();
+                expectEquals (te::getAudioTracks (edit).size(), tracksBefore, "undo removes the new track");
+                expectEquals (track.getClips().size(), 2);
+                undo.undo();
+                expectEquals (track.getClips().size(), 1, "undo removes both clips and brings back the old one");
+                expect (te::findClipForID (edit, under->itemID) != nullptr);
+                undo.redo();
+                expectEquals (track.getClips().size(), 2);
+                expect (song.save());
+            }
+            wwd::Song song (t.engine, dropFile);
+            auto& track = *te::getAudioTracks (song.getEdit())[0];
+            expectEquals (track.getClips().size(), 2);
+            if (auto* clip = dynamic_cast<te::WaveAudioClip*> (track.getClips()[1]))
+                expect (clip->getSourceFileReference().getFile() == dropFile.getSiblingFile ("assets/samples/Snare.wav"));
+            else
+                expect (false, "a wave clip");
+        }
+
         beginTest ("A MIDI track carries its instrument, even a missing one");
         {
             auto edit = te::createEmptyEdit (t.engine, {});

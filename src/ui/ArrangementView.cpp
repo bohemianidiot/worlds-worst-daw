@@ -406,6 +406,23 @@ void ArrangementView::paint (juce::Graphics& g)
     }
     g.restoreState();
 
+    // Sounds dragged over: a ghost of their length where they'd land, and a line where a new track would go.
+    if (soundsHover.track >= 0)
+    {
+        g.saveState();
+        g.reduceClipRegion (lanes);
+        g.setColour (t.roles.accent);
+        const auto top = trackTop (soundsHover.track);
+        if (soundsHover.track == te::getAudioTracks (edit).size())
+            g.fillRect ((float) lanes.getX(), (float) top - lw, (float) lanes.getWidth(), 2.0f * lw);
+        const auto x1 = timeToX (soundsHover.start.inSeconds());
+        const auto x2 = timeToX (soundsHover.start.inSeconds() + soundsHover.length);
+        g.drawRoundedRectangle (juce::Rectangle<float> (x1, (float) (top + t.space.xxs), std::max (lw, x2 - x1),
+                                                        (float) (t.size.track - 2 * t.space.xxs)).reduced (lw / 2),
+                                (float) t.radius.s, 2.0f * lw);
+        g.restoreState();
+    }
+
     // Playhead.
     if (playheadX >= (float) lanes.getX())
     {
@@ -802,5 +819,61 @@ void ArrangementView::deleteSelection()
     clip->removeFromParent();
     selected = {};
     repaint();
+}
+
+bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Point<int> position)
+{
+    if (files != soundsHover.files)   // read their lengths once per drag
+    {
+        soundsHover.files = files;
+        soundsHover.length = 0.0;
+        for (const auto& file : files)
+            soundsHover.length += te::AudioFile (edit.engine, file).getLength();
+    }
+
+    const auto tracks = te::getAudioTracks (edit);
+    const auto row = position.y >= trackTop (0) ? (position.y - trackTop (0)) / ThemeLookAndFeel::theme (*this).size.track : -1;
+    auto track = -1;
+    if (lanesArea().contains (position) && row >= 0)
+        track = row >= tracks.size() || takesSounds (*tracks[row]) ? std::min (row, tracks.size()) : -1;
+
+    const auto at = te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) position.x)));
+    const auto start = juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown() ? at : snapToBeat (edit.tempoSequence, at);
+    if (track != soundsHover.track || start != soundsHover.start)
+    {
+        soundsHover.track = track;
+        soundsHover.start = start;
+        repaint();
+    }
+    return track >= 0;
+}
+
+void ArrangementView::soundsGone()
+{
+    soundsHover = {};
+    repaint();
+}
+
+void ArrangementView::dropSounds (const juce::Array<juce::File>& files, juce::Point<int>)
+{
+    const auto tracks = te::getAudioTracks (edit);
+    drop (soundsHover.track < tracks.size() ? tracks[soundsHover.track] : nullptr, soundsHover.start, files);
+}
+
+void ArrangementView::loadSound (const juce::File& file)
+{
+    if (auto* track = dynamic_cast<te::AudioTrack*> (getSelectedTrack()); track != nullptr && takesSounds (*track))
+        drop (track, edit.getTransport().getPosition(), { file });
+}
+
+void ArrangementView::drop (te::AudioTrack* track, te::TimePosition start, const juce::Array<juce::File>& files)
+{
+    const auto count = te::getAudioTracks (edit).size();
+    edit.getUndoManager().beginNewTransaction();
+    const auto problem = dropAudioClips (edit, track, start, files);
+    if (problem.isNotEmpty() && onNotice != nullptr)
+        onNotice (problem);
+    if (te::getAudioTracks (edit).size() > count)   // the new track
+        selectTrack (te::getAudioTracks (edit).getLast());
 }
 } // namespace wwd

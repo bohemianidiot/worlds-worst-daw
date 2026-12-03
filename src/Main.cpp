@@ -79,6 +79,7 @@ struct Session
 class MainComponent final : public juce::Component,
                             public juce::MenuBarModel,
                             public juce::ApplicationCommandTarget,
+                            public juce::DragAndDropContainer,   // the browser's sound drags
                             private juce::ChangeListener,
                             private juce::Timer
 {
@@ -91,6 +92,15 @@ public:
         addChildComponent (browser);
         browser.onWidthChanged = [this] { resized(); };
         browser.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
+        browser.onLoad = [this] (const juce::File& file)
+        {
+            if (session == nullptr)
+                return;
+            if (shownView == wwd::View::beat)
+                session->beat.loadSound (file);
+            else if (shownView == wwd::View::arrangement)
+                session->arrangement.loadSound (file);
+        };
 
         pluginScanner.addChangeListener (this);
         commandManager.registerAllCommandsForTarget (this);
@@ -338,7 +348,7 @@ private:
             session->beat.showClip (clip);
             showView (wwd::View::beat);
         };
-        session->devicePanel.onNotice = session->beat.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
+        session->devicePanel.onNotice = session->beat.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         session->arrangement.onTrackSelected = [this, select = session->arrangement.onTrackSelected] (wwd::te::Track* track)
         {
             select (track);

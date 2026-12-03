@@ -59,6 +59,15 @@ void redo (te::Edit&);
     take or the clip just dropped is the one you hear. */
 void overwriteUnder (te::Clip&);
 
+/** Whether sounds can be dropped on a track in the arrangement: an audio track, not a MIDI, beat or bus track (DRAFT). */
+bool takesSounds (te::AudioTrack&);
+
+/** Sounds dropped on the arrangement (see docs/systems/browser.md): each file is copied into the song (importSample)
+    and placed as an audio clip at its own speed, end to end from `start`, replacing what it covers. With no track, a
+    new audio track named after the first sound is added at the end. Joins the caller's undo step. Returns the first
+    problem in plain words, or empty. */
+juce::String dropAudioClips (te::Edit&, te::AudioTrack* track, te::TimePosition start, const juce::Array<juce::File>&);
+
 /** The nearest beat to `time`. */
 te::TimePosition snapToBeat (const te::TempoSequence&, te::TimePosition time);
 

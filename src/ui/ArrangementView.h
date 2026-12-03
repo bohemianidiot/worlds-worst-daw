@@ -1,14 +1,17 @@
 #pragma once
 
 #include "engine/Song.h"
+#include "SoundDrop.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
 {
 /** The main canvas: track headers on the left, the ruler and track lanes with their clips on the right, and the
-    playhead. Clips are selected, moved, trimmed and deleted here (see docs/systems/arrangement.md). */
+    playhead. Clips are selected, moved, trimmed and deleted here (see docs/systems/arrangement.md). Sounds dropped on an
+    audio lane (from the browser or Explorer) become clips there; under the last track, a new track (browser.md). */
 class ArrangementView final : public juce::Component,
                               public juce::SettableTooltipClient,
+                              public SoundDropTarget,
                               private juce::ValueTree::Listener,
                               private juce::AsyncUpdater
 {
@@ -30,6 +33,13 @@ public:
 
     /** A pattern clip was double-clicked: open the Beat view on it. */
     std::function<void (te::Clip&)> onOpenPattern;
+
+    /** Enter or double-click in the browser: the sound as a clip at the playhead on the selected track, if that takes
+        sounds. */
+    void loadSound (const juce::File&);
+
+    /** A dropped sound that couldn't be used, in plain words for the status strip. */
+    std::function<void (const juce::String&)> onNotice;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -67,6 +77,22 @@ private:
     int scrollY = 0;
     float playheadX = -1.0f;
     te::EditItemID selected, selectedTrack;
+
+    /** Sounds dragged over the lanes: where they'd go (`track` == the track count: a new track under the rest). */
+    struct SoundsOver
+    {
+        juce::Array<juce::File> files;
+        double length = 0.0;    // all of them end to end, in seconds
+        int track = -1;         // -1: they wouldn't drop here
+        te::TimePosition start;
+    };
+    SoundsOver soundsHover;
+
+    bool wantsSounds (const juce::Array<juce::File>&) override { return true; }
+    bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override;
+    void soundsGone() override;
+    void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) override;
+    void drop (te::AudioTrack*, te::TimePosition, const juce::Array<juce::File>&);
 
     Drag drag = Drag::none;
     te::ClipPosition dragFrom;

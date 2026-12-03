@@ -5,6 +5,7 @@
 #include "engine/Mixer.h"
 #include "engine/Sampler.h"
 #include "StatusBar.h"
+#include "SoundDrop.h"
 
 namespace wwd
 {
@@ -79,10 +80,10 @@ private:
 
 //==============================================================================
 /** A device: a header (on/off, name, its readout and added latency, the sidechain picker for devices that take one,
-    Edit and + for plugins, Sample... for a Sampler, remove) over a grid of knobs. A Sampler's card also takes an audio
-    file dropped on it. */
+    Edit and + for plugins, Sample... for a Sampler, remove) over a grid of knobs. A Sampler's card also takes a sound
+    dropped on it (from the browser or Explorer), outlined while one is over it. */
 class DevicePanel::Card final : public juce::Component,
-                                public juce::FileDragAndDropTarget
+                                public SoundDropTarget
 {
 public:
     Card (DevicePanel& owner, te::Plugin& p) : devicePanel (owner), plugin (&p), sampler (dynamic_cast<SamplerPlugin*> (&p))
@@ -189,7 +190,7 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         const Surface panel { t.roles.surfacePanel, t.roles.surfacePanel, 0.0f, 0.0f };
-        const auto outlined = devicePanel.getHighlighted() == plugin.get();
+        const auto outlined = soundOver || devicePanel.getHighlighted() == plugin.get();
         ThemeLookAndFeel::drawSurface (g, *this, t, getLocalBounds().toFloat(), panel, ThemeLookAndFeel::Edge::raised,
                                        (float) t.radius.m, outlined ? t.roles.accent : t.roles.edge);
     }
@@ -238,18 +239,6 @@ public:
         resized();
     }
 
-    bool isInterestedInFileDrag (const juce::StringArray& files) override
-    {
-        return sampler != nullptr && std::any_of (files.begin(), files.end(), [] (auto& f) { return isSampleFile (juce::File (f)); });
-    }
-
-    void filesDropped (const juce::StringArray& files, int, int) override
-    {
-        for (const auto& f : files)
-            if (isSampleFile (juce::File (f)))
-                return load (juce::File (f));
-    }
-
 private:
     DevicePanel& devicePanel;
     te::Plugin::Ptr plugin;
@@ -268,8 +257,8 @@ private:
     {
         sidechainChoices = sidechainSources (*plugin);
         juce::StringArray names { "No sidechain" };
-        for (auto* track : sidechainChoices)
-            names.add ("SC: " + track->getName());
+        for (auto* source : sidechainChoices)
+            names.add ("SC: " + source->getName());
         if (names != sidechainNames)   // don't disturb an open picker
         {
             sidechainNames = names;
@@ -293,6 +282,22 @@ private:
                                   if (fc.getResult().existsAsFile())
                                       load (fc.getResult());
                               });
+    }
+
+    bool soundOver = false;
+
+    bool wantsSounds (const juce::Array<juce::File>&) override { return sampler != nullptr; }
+    bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override { setSoundOver (true); return true; }
+    void soundsGone() override                                                  { setSoundOver (false); }
+    void dropSounds (const juce::Array<juce::File>& files, juce::Point<int>) override { load (files.getFirst()); }
+
+    void setSoundOver (bool over)
+    {
+        if (over != soundOver)
+        {
+            soundOver = over;
+            repaint();
+        }
     }
 
     void load (const juce::File& file)

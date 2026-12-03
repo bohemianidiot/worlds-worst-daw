@@ -38,6 +38,10 @@ public:
     /** A sound was clicked or arrowed onto: show it, and play it if Preview is on. */
     void soundSelected (const juce::File&);
 
+    /** Enter or a double-click on a sound: load it where you're working. */
+    std::function<void (const juce::File&)> onLoad;
+    void load (const juce::File& file) { if (onLoad != nullptr) onLoad (file); }
+
     /** Folders remember being open while the app runs. */
     void setFolderOpen (const juce::File&, bool);
     bool isFolderOpen (const juce::File& f) const { return openFolders.contains (f); }

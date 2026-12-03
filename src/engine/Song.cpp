@@ -1,6 +1,8 @@
 #include "Song.h"
 #include "Devices.h"
 #include "Mixer.h"
+#include "Beat.h"
+#include "Sampler.h"
 
 namespace wwd
 {
@@ -207,6 +209,40 @@ void overwriteUnder (te::Clip& clip)
 
     for (auto* other : under)
         te::deleteRegion (*other, range);
+}
+
+bool takesSounds (te::AudioTrack& track)
+{
+    return ! isMidiTrack (track) && ! isBeatTrack (track) && ! isBus (track);
+}
+
+juce::String dropAudioClips (te::Edit& edit, te::AudioTrack* track, te::TimePosition start, const juce::Array<juce::File>& files)
+{
+    juce::String problem;
+    for (const auto& file : files)
+    {
+        const auto imported = importSample (edit, file);
+        if (imported.error.isNotEmpty())
+        {
+            if (problem.isEmpty())
+                problem = imported.error;
+            continue;
+        }
+
+        const auto copy = songFolder (edit).getChildFile (imported.path);
+        const auto length = te::AudioFile (edit.engine, copy).getLength();
+        if (track == nullptr)
+        {
+            track = addAudioTrack (edit);
+            track->setName (file.getFileNameWithoutExtension());
+        }
+
+        const te::ClipPosition position { { start, te::TimeDuration::fromSeconds (length) } };
+        if (auto clip = te::insertWaveClip (*track, file.getFileNameWithoutExtension(), copy, position, te::DeleteExistingClips::no))
+            overwriteUnder (*clip);
+        start = start + te::TimeDuration::fromSeconds (length);
+    }
+    return problem;
 }
 
 te::TimePosition snapToBeat (const te::TempoSequence& tempo, te::TimePosition time)
