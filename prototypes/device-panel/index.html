@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Device panel prototype (DRAFT)</title>
+<!-- Throwaway prototype for roadmap 10.1 (decisions.md 2026-12-03). Not used by src/. Colours, type and sizes are
+     Graphite's tokens (resources/themes/graphite.json). Open this file in any browser. -->
+<style>
+  :root {
+    --n0:#0D0E10; --n1:#121315; --n2:#17181B; --n4:#1D1E22; --n9:#2C2E33; --field:#141518;
+    --teal:#3FC1C9; --tealDeep:#2A8C92; --tealDim:#1E5F63; --tealInk:#0B2426;
+    --green:#4CC38A; --red:#E5534B; --amber:#E3B341;
+    --text:#E4E6EA; --muted:#A3A7AF; --faint:#71757D; --disabled:#4E5259;
+    --raisedTop:#2A2C31; --raisedBottom:#222428; --insetTop:#141518; --insetBottom:#1A1B1F;
+    --track:#C09A5B;
+    --xs:4px; --s:6px; --m:8px; --l:12px; --xl:16px;
+    --rs:3px; --rm:5px; --rl:8px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--n1); color:var(--text);
+               font: 12px/1.3 Inter, "Segoe UI", system-ui, sans-serif; user-select:none; }
+  .app { display:flex; flex-direction:column; height:100%; }
+  .bar { height:32px; background:linear-gradient(var(--n2), #141518); border-bottom:1px solid var(--n0);
+         display:flex; align-items:center; gap:var(--l); padding:0 var(--l); color:var(--muted); }
+  .bar b { color:var(--text); font-weight:500; }
+  .bar .play { border:1px solid var(--n9); border-radius:var(--rm); padding:3px 10px; cursor:pointer;
+               background:linear-gradient(var(--raisedTop), var(--raisedBottom)); color:var(--text); }
+  .bar .play.on { color:var(--green); }
+  .view { flex:1; display:flex; align-items:center; justify-content:center; color:var(--faint);
+          background: repeating-linear-gradient(90deg, transparent 0 79px, #1F2024 79px 80px), #16171A; }
+  .view p { max-width:520px; text-align:center; line-height:1.6; }
+  .view p b { color:var(--muted); font-weight:500; }
+
+  /* the panel */
+  .panel { position:relative; background:var(--n2); border-top:1px solid var(--n0); display:flex; flex-direction:column; min-height:180px; }
+  .grab { position:absolute; left:0; right:0; top:-4px; height:8px; cursor:ns-resize; z-index:3; }
+  .stripe { height:3px; background:var(--track); }
+  .phead { height:28px; display:flex; align-items:center; gap:var(--m); padding:0 var(--l); color:var(--muted); }
+  .phead .name { color:var(--text); font-weight:500; }
+  .phead .dot { width:8px; height:8px; border-radius:50%; background:var(--track); }
+  .phead .spacer { flex:1; }
+  .phead .hint { color:var(--faint); }
+  .chain { flex:1; display:flex; align-items:stretch; gap:0; padding:0 var(--l) var(--l); overflow-x:auto; overflow-y:hidden; }
+
+  /* signal-flow meters between devices */
+  .flow { width:14px; flex:none; display:flex; flex-direction:column; align-items:center; padding:30px 0 6px; }
+  .flow .meter { flex:1; width:4px; border-radius:2px; background:var(--field); position:relative; overflow:hidden;
+                 box-shadow: inset 0 1px 0 rgba(0,0,0,.5); }
+  .flow .fill { position:absolute; left:0; right:0; bottom:0; background:var(--green); }
+  .flow .db { font: 9px "JetBrains Mono", Consolas, monospace; color:var(--faint); margin-top:4px; writing-mode:vertical-rl; transform:rotate(180deg); height:30px; }
+  .flow.dim { opacity:.35; }
+
+  /* cards */
+  .card { flex:none; display:flex; flex-direction:column; background:var(--n4); border:1px solid var(--n9);
+          border-radius:var(--rl); overflow:hidden; transition: width .14s ease; position:relative; }
+  .card.off .face, .card.off .knobs { opacity:.4; }
+  .card.selected { border-color:var(--tealDeep); }
+  .chead { height:28px; display:flex; align-items:center; gap:var(--s); padding:0 var(--s) 0 var(--m);
+           background:linear-gradient(#202125, #1A1B1E); border-bottom:1px solid var(--n0); flex:none; }
+  .chead .title { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:500; }
+  .chead .readout { font: 10px "JetBrains Mono", Consolas, monospace; color:var(--muted); }
+  .chead .latency { font: 10px "JetBrains Mono", Consolas, monospace; color:var(--faint); }
+  .icon { width:14px; height:14px; flex:none; }
+  .btn { width:18px; height:18px; display:grid; place-items:center; border-radius:var(--rs); color:var(--faint); cursor:pointer; flex:none; }
+  .btn:hover { color:var(--text); background:var(--n9); }
+  .power { width:12px; height:12px; border-radius:50%; border:1px solid var(--n9); background:var(--field); cursor:pointer; flex:none; }
+  .power.on { background:var(--teal); border-color:var(--tealDeep); }
+  .face { flex:none; margin:var(--m); margin-bottom:0; border-radius:var(--rm); background:linear-gradient(var(--insetTop), var(--insetBottom));
+          border:1px solid var(--n0); position:relative; overflow:hidden; }
+  .face svg { display:block; }
+  .knobs { display:grid; grid-auto-flow:column; grid-template-rows:repeat(2, auto); gap:var(--xs) var(--s); padding:var(--m); align-content:start; }
+  .knob { width:62px; display:flex; flex-direction:column; align-items:center; cursor:ns-resize; }
+  .knob svg { display:block; }
+  .knob .label { color:var(--muted); font-size:11px; margin-top:1px; white-space:nowrap; }
+  .knob .value { font: 10px "JetBrains Mono", Consolas, monospace; color:var(--text); }
+  .knob:hover .label { color:var(--text); }
+  .toggle { width:62px; height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; cursor:pointer; }
+  .toggle .pill { padding:3px 8px; border-radius:var(--rm); border:1px solid var(--n9); background:linear-gradient(var(--raisedTop),var(--raisedBottom)); font-size:11px; color:var(--muted); }
+  .toggle.on .pill { background:var(--teal); color:var(--tealInk); border-color:var(--tealDeep); }
+  .toggle .label { color:var(--faint); font-size:10px; }
+  .more { margin:0 var(--m) var(--m); color:var(--faint); font-size:11px; cursor:pointer; }
+  .more:hover { color:var(--text); }
+
+  /* collapsed tile */
+  .card.tile { width:44px !important; }
+  .card.tile .face, .card.tile .knobs, .card.tile .more, .card.tile .chead .title, .card.tile .chead .readout,
+  .card.tile .chead .latency, .card.tile .chead .x { display:none; }
+  .card.tile .chead { flex-direction:column; height:auto; padding:var(--s) 0; gap:var(--s); border-bottom:none; background:none; }
+  .card .vname { display:none; }
+  .card.tile .vname { display:block; writing-mode:vertical-rl; transform:rotate(180deg); color:var(--muted); margin:0 auto; font-weight:500; white-space:nowrap; }
+  .card.tile .mini { display:block; }
+  .mini { display:none; margin:auto auto var(--m); }
+
+  .add { flex:none; width:44px; margin-left:var(--s); border:1px dashed var(--n9); border-radius:var(--rl); display:grid; place-items:center; color:var(--faint); font-size:18px; cursor:pointer; }
+  .add:hover { color:var(--text); border-color:var(--faint); }
+  .notes { position:fixed; right:12px; top:44px; width:300px; background:var(--n4); border:1px solid var(--n9); border-radius:var(--rl);
+           padding:var(--l); color:var(--muted); line-height:1.5; font-size:11.5px; }
+  .notes h3 { margin:0 0 6px; font-size:13px; color:var(--text); font-weight:500; }
+  .notes ul { margin:0; padding-left:16px; }
+  .notes .x { position:absolute; right:8px; top:6px; cursor:pointer; color:var(--faint); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <span class="play" id="play">▶ Play</span>
+    <span>120 BPM</span><span>4/4</span>
+    <span style="flex:1"></span>
+    <span>Device panel prototype · <b>DRAFT</b></span>
+  </div>
+  <div class="view">
+    <p>The arrangement would be here.<br><b>Drag the panel's top edge</b> to make it taller. <b>Double-click a device's header</b> (or its chevron) to collapse it to a tile.
+      <b>Drag knobs</b> up and down, drag the EQ's dots, click the round switches to bypass. Press Play to send a beat through the chain.</p>
+  </div>
+  <div class="panel" id="panel">
+    <div class="grab" id="grab"></div>
+    <div class="stripe"></div>
+    <div class="phead">
+      <span class="dot"></span><span class="name">Keys</span><span>· MIDI track</span>
+      <span class="spacer"></span><span class="hint">signal flows left → right</span>
+    </div>
+    <div class="chain" id="chain"></div>
+  </div>
+</div>
+<div class="notes" id="notes"><span class="x" id="closeNotes">✕</span>
+  <h3>What to try</h3>
+  <ul>
+    <li><b>Faces:</b> each device shows what it does: the EQ curve, the compressor squashing, the sample and its envelope, the limiter's meters.</li>
+    <li><b>8 big controls</b> with plain names; <i>More</i> shows the rest.</li>
+    <li><b>Tiles:</b> collapse devices you're not touching; they keep a tiny live visual.</li>
+    <li><b>Signal flow:</b> the slim meters between devices show the level after each one. Bypass a device and its stretch dims.</li>
+    <li>React to anything: sizes, density, what a face shows, whether tiles feel right.</li>
+  </ul>
+</div>
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = { teal:css('--teal'), tealDim:css('--tealDim'), tealDeep:css('--tealDeep'), text:css('--text'), muted:css('--muted'), faint:css('--faint'),
+            n9:css('--n9'), field:css('--field'), green:css('--green'), amber:css('--amber'), red:css('--red'), grid:'#1F2024', wave:'#8FD3D8' };
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const h = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const dbToGain = d => Math.pow(10, d / 20), gainToDb = g => 20 * Math.log10(Math.max(g, 1e-6));
+
+// ---- category icons (simple vector glyphs, drawn with the theme's muted colour) ----
+const ICONS = {
+  instrument: 'M2 12V4h2v5h1V4h2v5h1V4h2v5h1V4h2v8z',
+  eq:         'M1 9c3 0 3-6 6-6s3 9 6 9h2',
+  dynamics:   'M2 13 L8 7 L14 5',
+  limiter:    'M2 13 L9 6 H14 M2 4 H14',
+  plugin:     'M5 2v3H2v4h3v5h4v-5h3V5H9V2z',
+};
+function icon(kind) {
+  const s = el('svg', { viewBox:'0 0 16 16', class:'icon' });
+  const filled = kind === 'instrument' || kind === 'plugin';
+  el('path', { d:ICONS[kind], fill: filled ? C.muted : 'none', stroke: filled ? 'none' : C.muted, 'stroke-width':1.6, 'stroke-linecap':'round', 'stroke-linejoin':'round' }, s);
+  return s;
+}
+
+// ---- parameters ----
+function P(name, min, max, value, unit, opts = {}) { return { name, min, max, value, def:value, unit, ...opts }; }
+function fmt(p) {
+  if (p.choices) return p.choices[p.value ? 1 : 0];
+  const v = p.value;
+  if (p.unit === 'Hz') return v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 1 : 2) + ' kHz' : Math.round(v) + ' Hz';
+  if (p.unit === 'dB') return (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
+  if (p.unit === 'ms') return v >= 1000 ? (v / 1000).toFixed(2) + ' s' : (v < 10 ? v.toFixed(1) : Math.round(v)) + ' ms';
+  if (p.unit === '%') return Math.round(v) + '%';
+  if (p.unit === ':1') return v.toFixed(1) + ':1';
+  if (p.unit === 'st') return (v > 0 ? '+' : '') + Math.round(v) + ' st';
+  if (p.unit === 'note') return ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][Math.round(v) % 12] + (Math.floor(Math.round(v) / 12) - 1);
+  return v.toFixed(2);
+}
+const norm = p => p.log ? Math.log(p.value / p.min) / Math.log(p.max / p.min) : (p.value - p.min) / (p.max - p.min);
+const denorm = (p, t) => { t = clamp(t, 0, 1); return p.log ? p.min * Math.pow(p.max / p.min, t) : p.min + t * (p.max - p.min); };
+
+// ---- devices ----
+const devices = [
+  { id:'sampler', name:'Sampler', kind:'instrument', readout:'kick.wav', on:true, collapsed:false, width:330,
+    params:[ P('Volume',-60,12,0,'dB'), P('Tune',-24,24,0,'st'), P('Attack',0,500,1,'ms'), P('Decay',1,5000,400,'ms',{log:true}),
+             P('Sustain',0,100,40,'%'), P('Release',1,5000,120,'ms',{log:true}), P('Start',0,100,0,'%'), P('Velocity',0,100,70,'%'),
+             P('Pan',-100,100,0,''), P('Fine tune',-100,100,0,''), P('Root key',0,127,60,'note'), P('Note length',0,1,0,'',{choices:['Whole sample','As played']}) ] },
+  { id:'eq', name:'EQ', kind:'eq', on:true, collapsed:false, width:360,
+    params:[ P('Low cut',20,1000,30,'Hz',{log:true}), P('Low',-18,18,2.5,'dB'), P('Mid freq',100,8000,420,'Hz',{log:true}), P('Mid',-18,18,-3,'dB'),
+             P('High mid freq',500,16000,2500,'Hz',{log:true}), P('High mid',-18,18,1.5,'dB'), P('High',-18,18,2,'dB'), P('High cut',1000,20000,18000,'Hz',{log:true}),
+             P('Low freq',20,1000,100,'Hz',{log:true}), P('High freq',1000,20000,8000,'Hz',{log:true}), P('Mid width',0.1,10,1,'',{log:true}), P('High mid width',0.1,10,1,'',{log:true}) ] },
+  { id:'comp', name:'Compressor', kind:'dynamics', on:true, collapsed:false, width:340,
+    params:[ P('Threshold',-60,0,-20,'dB'), P('Ratio',1,20,3,':1',{log:true}), P('Attack',0.1,100,15,'ms',{log:true}), P('Release',10,1000,150,'ms',{log:true}),
+             P('Makeup',0,24,3,'dB'), P('Mix',0,100,100,'%'), P('Knee',0,12,6,'dB'), P('Sidechain',0,1,0,'',{choices:['Off','On']}) ] },
+  { id:'limiter', name:'Limiter', kind:'limiter', on:true, collapsed:false, width:250, latency:'+1.5 ms',
+    params:[ P('Boost',0,24,4,'dB'), P('Ceiling',-12,0,-1,'dB'), P('Release',1,500,50,'ms',{log:true}) ] },
+  { id:'vital', name:'Vital', maker:'Vital Audio', kind:'plugin', on:true, collapsed:true, width:300,
+    params:[ P('Macro 1',0,100,20,'%'), P('Macro 2',0,100,55,'%'), P('Filter cutoff',20,20000,3200,'Hz',{log:true}), P('Reverb mix',0,100,18,'%') ] },
+];
+const byId = id => devices.find(d => d.id === id);
+const param = (d, name) => d.params.find(p => p.name === name);
+let selected = 'comp';
+
+// ---- simulated signal: a 120 BPM kick-ish beat with a pad underneath ----
+let playing = false, t0 = performance.now();
+const level = { in:-60 }, levels = {}, gr = { comp:0, limiter:0 }, compIn = { db:-60 };
+function sourceLevel(now) {
+  if (!playing) return -70;
+  const beat = ((now - t0) / 500) % 1;
+  const kick = Math.exp(-beat * 9) * 1.0, pad = 0.12 + 0.03 * Math.sin(now / 700);
+  const s = byId('sampler'), vol = param(s, 'Volume').value;
+  return gainToDb(kick * 0.85 + pad) + vol;
+}
+function eqGainDb(d) { // rough loudness change from the EQ's boosts, for the flow meter only
+  return 0.25 * (param(d,'Low').value + param(d,'Mid').value + param(d,'High mid').value + param(d,'High').value) / 2;
+}
+const smooth = {};
+function follow(key, target, up = 0.6, down = 0.12) { const v = smooth[key] ?? -70; smooth[key] = v + (target - v) * (target > v ? up : down); return smooth[key]; }
+function step(now) {
+  let db = sourceLevel(now);
+  for (const d of devices) {
+    if (d.on) {
+      if (d.id === 'eq') db += eqGainDb(d);
+      if (d.id === 'comp') {
+        const th = param(d,'Threshold').value, r = param(d,'Ratio').value, k = param(d,'Knee').value;
+        compIn.db = follow('compIn', db, .5, .15);
+        const target = Math.max(0, staticCurve(db, th, r, k) * -1 + db);
+        gr.comp = follow('grc', target, .5, .08);
+        db = db - gr.comp + param(d,'Makeup').value;
+      }
+      if (d.id === 'limiter') {
+        db += param(d,'Boost').value;
+        const ceil = param(d,'Ceiling').value, over = Math.max(0, db - ceil);
+        gr.limiter = follow('grl', over, .9, .1);
+        db = Math.min(db, ceil);
+      }
+    } else if (d.id === 'comp') { gr.comp = follow('grc', 0); }
+      else if (d.id === 'limiter') { gr.limiter = follow('grl', 0); }
+    levels[d.id] = follow('lv' + d.id, db, .7, .1);
+  }
+}
+function staticCurve(x, th, r, knee) { // compressor output level for input x (dB), soft knee
+  if (2 * (x - th) < -knee) return x;
+  if (2 * Math.abs(x - th) <= knee) return x + (1 / r - 1) * Math.pow(x - th + knee / 2, 2) / (2 * knee);
+  return th + (x - th) / r;
+}
+
+// ---- knob ----
+function knob(p, onChange) {
+  const k = h('div', 'knob');
+  const s = el('svg', { width:36, height:36, viewBox:'0 0 36 36' }, k);
+  const label = h('div', 'label', k, p.name), value = h('div', 'value', k, fmt(p));
+  const a0 = -135, a1 = 135, R = 14;
+  const arcPath = (from, to) => { const p0 = pol(from), p1 = pol(to); return `M${p0} A${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${p1}`; };
+  const pol = a => { const r = (a - 90) * Math.PI / 180; return `${(18 + R * Math.cos(r)).toFixed(2)} ${(18 + R * Math.sin(r)).toFixed(2)}`; };
+  el('path', { d:arcPath(a0, a1), stroke:C.field, 'stroke-width':3.5, fill:'none', 'stroke-linecap':'round' }, s);
+  const val = el('path', { stroke:C.teal, 'stroke-width':3, fill:'none', 'stroke-linecap':'round' }, s);
+  el('circle', { cx:18, cy:18, r:9.5, fill:'#26282C', stroke:C.n9 }, s);
+  const ptr = el('line', { x1:18, y1:18, x2:18, y2:10.5, stroke:C.text, 'stroke-width':1.6, 'stroke-linecap':'round' }, s);
+  function draw() {
+    const t = norm(p), a = a0 + t * (a1 - a0);
+    const zero = p.min < 0 && p.max > 0 && !p.log ? a0 + ((0 - p.min) / (p.max - p.min)) * (a1 - a0) : a0;
+    val.setAttribute('d', Math.abs(a - zero) < 0.5 ? '' : arcPath(Math.min(zero, a), Math.max(zero, a)));
+    ptr.setAttribute('transform', `rotate(${a} 18 18)`);
+    value.textContent = fmt(p);
+  }
+  draw();
+  k.addEventListener('pointerdown', e => {
+    k.setPointerCapture(e.pointerId); const y0 = e.clientY, t0 = norm(p);
+    const move = ev => { p.value = denorm(p, t0 + (y0 - ev.clientY) / (ev.ctrlKey ? 600 : 150)); draw(); onChange && onChange(); };
+    const up = () => { k.removeEventListener('pointermove', move); k.removeEventListener('pointerup', up); };
+    k.addEventListener('pointermove', move); k.addEventListener('pointerup', up);
+  });
+  k.addEventListener('dblclick', () => { p.value = p.def; draw(); onChange && onChange(); });
+  k.title = p.name + ': drag up or down, Ctrl for fine, double-click to reset';
+  k.redraw = draw;
+  return k;
+}
+function toggle(p, onChange) {
+  const t = h('div', 'toggle' + (p.value ? ' on' : ''));
+  const pill = h('div', 'pill', t, fmt(p)); h('div', 'label', t, p.name);
+  t.onclick = () => { p.value = p.value ? 0 : 1; t.classList.toggle('on', !!p.value); pill.textContent = fmt(p); onChange && onChange(); };
+  return t;
+}
+
+// ---- faces ----
+const FACE_H = 92;
+function eqFace(d, w) {
+  const s = el('svg', { width:w, height:FACE_H });
+  const fx = f => Math.log(f / 20) / Math.log(1000) * w, xf = x => 20 * Math.pow(1000, x / w);
+  const gy = g => FACE_H / 2 - g / 18 * (FACE_H / 2 - 8), yg = y => (FACE_H / 2 - y) / (FACE_H / 2 - 8) * 18;
+  for (const f of [100, 1000, 10000]) el('line', { x1:fx(f), x2:fx(f), y1:0, y2:FACE_H, stroke:C.grid }, s);
+  el('line', { x1:0, x2:w, y1:gy(0), y2:gy(0), stroke:C.n9 }, s);
+  const analyser = el('path', { fill:'rgba(143,211,216,0.07)', stroke:'none' }, s);
+  const fill = el('path', { fill:'rgba(63,193,201,0.10)', stroke:'none' }, s);
+  const curve = el('path', { fill:'none', stroke:C.teal, 'stroke-width':1.6 }, s);
+  const bands = [
+    { f:'Low cut', type:'cut', color:'#5F8FB0' },
+    { f:'Low freq', g:'Low', type:'shelf', color:'#6FA387' },
+    { f:'Mid freq', g:'Mid', q:'Mid width', type:'bell', color:'#C09A5B' },
+    { f:'High mid freq', g:'High mid', q:'High mid width', type:'bell', color:'#A77DB8' },
+    { f:'High freq', g:'High', type:'hshelf', color:'#C7746B' },
+    { f:'High cut', type:'hcut', color:'#5FA9A9' },
+  ];
+  function resp(f) {
+    let db = 0;
+    for (const b of bands) {
+      const fc = param(d, b.f).value, lf = Math.log2(f / fc);
+      if (b.type === 'cut') db += f < fc ? -24 * Math.abs(lf) : -3 * Math.exp(-lf * lf * 8);
+      else if (b.type === 'hcut') db += f > fc ? -24 * Math.abs(lf) : -3 * Math.exp(-lf * lf * 8);
+      else if (b.type === 'bell') { const q = param(d, b.q).value; db += param(d, b.g).value * Math.exp(-lf * lf * q * q * 1.4); }
+      else if (b.type === 'shelf') db += param(d, b.g).value / (1 + Math.exp(lf * 3));
+      else db += param(d, b.g).value / (1 + Math.exp(-lf * 3));
+    }
+    return db;
+  }
+  const handles = bands.map(b => {
+    const c = el('circle', { r:5, fill:b.color, stroke:'#0D0E10', 'stroke-width':1.5, style:'cursor:move' }, s);
+    c.addEventListener('pointerdown', e => {
+      e.stopPropagation(); c.setPointerCapture(e.pointerId);
+      const box = s.getBoundingClientRect();
+      const move = ev => {
+        const pf = param(d, b.f); pf.value = clamp(xf(ev.clientX - box.left), pf.min, pf.max);
+        if (b.g) { const pg = param(d, b.g); pg.value = clamp(yg(ev.clientY - box.top), pg.min, pg.max); }
+        draw(); d.redrawKnobs();
+      };
+      const up = () => { c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); };
+      c.addEventListener('pointermove', move); c.addEventListener('pointerup', up);
+    });
+    c.addEventListener('wheel', e => { if (!b.q) return; e.preventDefault(); const pq = param(d, b.q); pq.value = clamp(pq.value * (e.deltaY < 0 ? 1.1 : 0.9), pq.min, pq.max); draw(); d.redrawKnobs(); });
+    return c;
+  });
+  function draw() {
+    let p = '', a = `M0 ${FACE_H}`;
+    for (let x = 0; x <= w; x += 2) { const y = clamp(gy(resp(xf(x))), -2, FACE_H + 2); p += (x ? 'L' : 'M') + x + ' ' + y.toFixed(1); }
+    curve.setAttribute('d', p);
+    fill.setAttribute('d', p + `L${w} ${gy(0)} L0 ${gy(0)} Z`);
+    bands.forEach((b, i) => {
+      const fc = param(d, b.f).value;
+      handles[i].setAttribute('cx', fx(fc));
+      handles[i].setAttribute('cy', b.g ? gy(param(d, b.g).value) : gy(resp(fc)));
+    });
+  }
+  s.tick = () => { // a moving analyser, so the face feels alive while playing
+    let p = `M0 ${FACE_H}`;
+    const lv = playing ? clamp((levels.sampler + 60) / 60, 0, 1) : 0;
+    for (let x = 0; x <= w; x += 6) { const f = xf(x); const tilt = 1 - Math.log10(f / 20) / 3 * 0.8; const n = 0.75 + 0.25 * Math.sin(x * 0.31 + performance.now() / 90);
+      p += `L${x} ${(FACE_H - lv * tilt * n * (FACE_H - 10)).toFixed(1)}`; }
+    analyser.setAttribute('d', p + `L${w} ${FACE_H} Z`);
+  };
+  draw(); s.redraw = draw; return s;
+}
+function compFace(d, w) {
+  const s = el('svg', { width:w, height:FACE_H });
+  const size = FACE_H - 12, ox = 8, oy = 6, lo = -60;
+  const px = db => ox + (db - lo) / -lo * size, py = db => oy + size - (db - lo) / -lo * size;
+  el('rect', { x:ox, y:oy, width:size, height:size, fill:'none', stroke:C.grid }, s);
+  el('line', { x1:px(lo), y1:py(lo), x2:px(0), y2:py(0), stroke:C.n9, 'stroke-dasharray':'2 3' }, s);
+  const curve = el('path', { fill:'none', stroke:C.teal, 'stroke-width':1.6 }, s);
+  const thLine = el('line', { stroke:C.faint, 'stroke-dasharray':'1 3' }, s);
+  const dot = el('circle', { r:3.5, fill:C.text }, s);
+  // gain reduction meter, hanging down from the top like on hardware
+  const mx = ox + size + 18, mw = 10;
+  el('rect', { x:mx, y:oy, width:mw, height:size, rx:2, fill:C.field }, s);
+  const grBar = el('rect', { x:mx, y:oy, width:mw, height:0, rx:2, fill:C.amber }, s);
+  for (const g of [3, 6, 12, 20]) { const y = oy + g / 24 * size; el('line', { x1:mx + mw + 2, x2:mx + mw + 5, y1:y, y2:y, stroke:C.faint }, s); const t = el('text', { x:mx + mw + 8, y:y + 3, fill:C.faint, 'font-size':9, 'font-family':'JetBrains Mono, Consolas, monospace' }, s); t.textContent = g; }
+  const lbl = el('text', { x:mx - 2, y:FACE_H - 1, fill:C.faint, 'font-size':9 }, s); lbl.textContent = 'squash';
+  // a scrolling history of the gain reduction, to the right
+  const hx = mx + 46, hw = w - hx - 8;
+  el('rect', { x:hx, y:oy, width:hw, height:size, fill:'none', stroke:C.grid }, s);
+  const hist = el('path', { fill:'rgba(227,179,65,0.18)', stroke:C.amber, 'stroke-width':1 }, s);
+  const histData = new Array(Math.max(10, Math.floor(hw / 2))).fill(0);
+  function draw() {
+    const th = param(d,'Threshold').value, r = param(d,'Ratio').value, k = param(d,'Knee').value;
+    let p = ''; for (let x = lo; x <= 0; x += 0.5) p += (p ? 'L' : 'M') + px(x).toFixed(1) + ' ' + py(staticCurve(x, th, r, k)).toFixed(1);
+    curve.setAttribute('d', p);
+    thLine.setAttribute('x1', px(th)); thLine.setAttribute('x2', px(th)); thLine.setAttribute('y1', oy); thLine.setAttribute('y2', oy + size);
+  }
+  s.tick = () => {
+    const th = param(d,'Threshold').value, r = param(d,'Ratio').value, k = param(d,'Knee').value;
+    const x = clamp(compIn.db, lo, 0); dot.setAttribute('cx', px(x)); dot.setAttribute('cy', py(staticCurve(x, th, r, k)));
+    dot.setAttribute('opacity', playing ? 1 : 0.25);
+    grBar.setAttribute('height', clamp(gr.comp / 24, 0, 1) * size);
+    histData.push(gr.comp); histData.shift();
+    let hp = `M${hx} ${oy}`; histData.forEach((g, i) => hp += `L${(hx + i * hw / (histData.length - 1)).toFixed(1)} ${(oy + clamp(g / 24, 0, 1) * size).toFixed(1)}`);
+    hist.setAttribute('d', hp + `L${hx + hw} ${oy} Z`);
+  };
+  draw(); s.redraw = draw; return s;
+}
+function samplerFace(d, w) {
+  const s = el('svg', { width:w, height:FACE_H });
+  const mid = FACE_H / 2, n = Math.floor(w / 2);
+  let wave = `M0 ${mid}`, back = '';
+  const amp = i => { const t = i / n; return Math.exp(-t * 7) * (0.95 + 0.05 * Math.sin(i)) * Math.abs(Math.sin(t * 90 * (1 - t * 0.6))) + 0.02; };
+  for (let i = 0; i <= n; i++) wave += `L${i * 2} ${(mid - amp(i) * (mid - 6)).toFixed(1)}`;
+  for (let i = n; i >= 0; i--) back += `L${i * 2} ${(mid + amp(i) * (mid - 6)).toFixed(1)}`;
+  el('path', { d:wave + back + 'Z', fill:'#35585B' }, s);
+  const start = el('line', { y1:0, y2:FACE_H, stroke:C.teal, 'stroke-width':1.5 }, s);
+  const shade = el('rect', { x:0, y:0, height:FACE_H, fill:'rgba(13,14,16,0.6)' }, s);
+  const env = el('path', { fill:'none', stroke:C.text, 'stroke-width':1.3, 'stroke-linejoin':'round' }, s);
+  const head = el('line', { y1:0, y2:FACE_H, stroke:C.text, 'stroke-width':1, opacity:0 }, s);
+  function draw() {
+    const sx = param(d,'Start').value / 100 * w;
+    start.setAttribute('x1', sx); start.setAttribute('x2', sx); shade.setAttribute('width', sx);
+    const total = 2000, a = param(d,'Attack').value, dc = param(d,'Decay').value, su = param(d,'Sustain').value / 100, r = param(d,'Release').value;
+    const X = ms => sx + Math.min(ms, total) / total * (w - sx), Y = v => FACE_H - 4 - v * (FACE_H - 10);
+    const hold = Math.max(0, total - a - dc - r);
+    env.setAttribute('d', `M${X(0)} ${Y(0)} L${X(a)} ${Y(1)} L${X(a + dc)} ${Y(su)} L${X(a + dc + hold)} ${Y(su)} L${X(a + dc + hold + r)} ${Y(0)}`);
+  }
+  s.tick = () => {
+    if (!playing) { head.setAttribute('opacity', 0); return; }
+    const sx = param(d,'Start').value / 100 * w, beat = ((performance.now() - t0) / 500) % 1, x = sx + beat * (w - sx);
+    head.setAttribute('x1', x); head.setAttribute('x2', x); head.setAttribute('opacity', 0.7);
+  };
+  draw(); s.redraw = draw; return s;
+}
+function limiterFace(d, w) {
+  const s = el('svg', { width:w, height:FACE_H });
+  const top = 6, H = FACE_H - 20, lo = -36, Y = db => top + H - clamp((db - lo) / -lo, 0, 1) * H;
+  const bars = [['In', 0], ['Squash', 1], ['Out', 2]].map(([name, i]) => {
+    const x = 18 + i * 56;
+    el('rect', { x, y:top, width:12, height:H, rx:2, fill:C.field }, s);
+    const b = el('rect', { x, width:12, rx:2, fill: i === 1 ? C.amber : C.green }, s);
+    const t = el('text', { x:x + 6, y:FACE_H - 2, fill:C.faint, 'font-size':9, 'text-anchor':'middle' }, s); t.textContent = name;
+    return b;
+  });
+  const ceilLine = el('line', { x1:12, x2:142, stroke:C.red, 'stroke-width':1, 'stroke-dasharray':'3 2' }, s);
+  const ct = el('text', { x:146, fill:C.muted, 'font-size':9, 'font-family':'JetBrains Mono, Consolas, monospace' }, s);
+  function draw() { const c = param(d,'Ceiling').value; ceilLine.setAttribute('y1', Y(c)); ceilLine.setAttribute('y2', Y(c)); ct.setAttribute('y', Y(c) + 3); ct.textContent = 'ceiling ' + c.toFixed(1); }
+  s.tick = () => {
+    const inDb = (levels.comp ?? -70) + (d.on ? param(d,'Boost').value : 0), out = levels.limiter ?? -70;
+    bars[0].setAttribute('y', Y(inDb)); bars[0].setAttribute('height', top + H - Y(inDb));
+    bars[0].setAttribute('fill', inDb > param(d,'Ceiling').value ? C.amber : C.green);
+    bars[1].setAttribute('y', top); bars[1].setAttribute('height', clamp(gr.limiter / 12, 0, 1) * H);
+    bars[2].setAttribute('y', Y(out)); bars[2].setAttribute('height', top + H - Y(out));
+  };
+  draw(); s.redraw = draw; return s;
+}
+function pluginFace(d, w) {
+  const s = el('svg', { width:w, height:FACE_H });
+  const t1 = el('text', { x:12, y:34, fill:C.text, 'font-size':20, 'font-weight':500 }, s); t1.textContent = d.name;
+  const t2 = el('text', { x:12, y:52, fill:C.muted, 'font-size':11 }, s); t2.textContent = d.maker + ' · VST3';
+  const t3 = el('text', { x:12, y:76, fill:C.faint, 'font-size':10 }, s); t3.textContent = 'Its own window: Edit ↗. Pinned controls below.';
+  s.redraw = () => {}; return s;
+}
+const FACES = { sampler:samplerFace, eq:eqFace, comp:compFace, limiter:limiterFace, vital:pluginFace };
+
+// tiny visual for collapsed tiles
+function mini(d) {
+  const s = el('svg', { width:28, height:36, class:'mini' });
+  el('rect', { x:10, y:2, width:8, height:32, rx:2, fill:C.field }, s);
+  const b = el('rect', { x:10, width:8, rx:2, fill:C.teal }, s);
+  s.tick = () => { const v = clamp(((levels[d.id] ?? -70) + 48) / 48, 0, 1) * (d.on ? 1 : 0); b.setAttribute('y', 2 + 32 * (1 - v)); b.setAttribute('height', 32 * v); };
+  return s;
+}
+
+// ---- build the chain ----
+const chainEl = document.getElementById('chain');
+const flows = {}, faces = {}, minis = {};
+function build() {
+  chainEl.innerHTML = '';
+  for (const d of devices) {
+    const card = h('div', 'card' + (d.collapsed ? ' tile' : '') + (d.on ? '' : ' off') + (selected === d.id ? ' selected' : ''), chainEl);
+    card.style.width = d.width + 'px';
+    card.onpointerdown = () => { if (selected !== d.id) { selected = d.id; document.querySelectorAll('.card').forEach(c => c.classList.remove('selected')); card.classList.add('selected'); } };
+    const head = h('div', 'chead', card);
+    const pw = h('div', 'power' + (d.on ? ' on' : ''), head); pw.title = d.on ? 'On: click to bypass' : 'Bypassed: click to turn on';
+    pw.onclick = e => { e.stopPropagation(); d.on = !d.on; build(); };
+    head.appendChild(icon(d.kind));
+    h('div', 'title', head, d.name);
+    h('div', 'vname', head, d.name);
+    if (d.readout) h('div', 'readout', head, d.readout);
+    if (d.id === 'comp') d.grEl = h('div', 'readout', head, '');
+    if (d.latency) h('div', 'latency', head, d.latency);
+    if (d.kind === 'plugin') { const e = h('div', 'btn x', head, '↗'); e.title = 'Edit: open its own window'; }
+    const col = h('div', 'btn', head, d.collapsed ? '›' : '‹'); col.title = d.collapsed ? 'Expand' : 'Collapse to a tile';
+    col.onclick = e => { e.stopPropagation(); d.collapsed = !d.collapsed; build(); };
+    head.ondblclick = () => { d.collapsed = !d.collapsed; build(); };
+    const x = h('div', 'btn x', head, '✕'); x.title = 'Remove (undoable)';
+    minis[d.id] = mini(d); card.appendChild(minis[d.id]);
+
+    const face = h('div', 'face', card);
+    faces[d.id] = FACES[d.id](d, d.width - 18); face.appendChild(faces[d.id]);
+    const grid = h('div', 'knobs', card);
+    const shown = d.showAll ? d.params : d.params.slice(0, 8);
+    const ks = shown.map(p => p.choices ? toggle(p, () => faces[d.id].redraw()) : knob(p, () => faces[d.id].redraw()));
+    ks.forEach(k => grid.appendChild(k));
+    d.redrawKnobs = () => ks.forEach(k => k.redraw && k.redraw());
+    if (d.params.length > 8) { const m = h('div', 'more', card, d.showAll ? 'Fewer ▴' : `More (${d.params.length - 8}) ▾`); m.onclick = () => { d.showAll = !d.showAll; build(); }; }
+
+    const f = h('div', 'flow' + (d.on ? '' : ' dim'), chainEl);
+    const m = h('div', 'meter', f); const fill = h('div', 'fill', m); const db = h('div', 'db', f, '');
+    f.title = 'Level after ' + d.name;
+    flows[d.id] = { fill, db };
+  }
+  const add = h('div', 'add', chainEl, '+'); add.title = '+ Device';
+}
+build();
+
+// ---- animation ----
+function frame(now) {
+  step(now);
+  for (const d of devices) {
+    const lv = levels[d.id] ?? -70, f = flows[d.id];
+    if (f) { const v = clamp((lv + 48) / 48, 0, 1); f.fill.style.height = (v * 100) + '%';
+      f.fill.style.background = lv > -0.5 ? C.red : lv > -12 ? C.amber : C.green; f.db.textContent = playing ? lv.toFixed(0) : ''; }
+    faces[d.id] && faces[d.id].tick && !d.collapsed && faces[d.id].tick();
+    minis[d.id] && d.collapsed && minis[d.id].tick();
+    if (d.grEl) d.grEl.textContent = d.on && playing ? 'squash ' + gr.comp.toFixed(1) + ' dB' : '';
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+document.getElementById('play').onclick = e => { playing = !playing; t0 = performance.now(); e.target.textContent = playing ? '■ Stop' : '▶ Play'; e.target.classList.toggle('on', playing); };
+document.getElementById('closeNotes').onclick = () => document.getElementById('notes').remove();
+// drag the panel's top edge to resize it
+const panel = document.getElementById('panel'), grab = document.getElementById('grab');
+panel.style.height = '350px';
+grab.addEventListener('pointerdown', e => {
+  grab.setPointerCapture(e.pointerId); const y0 = e.clientY, h0 = panel.offsetHeight;
+  const move = ev => panel.style.height = clamp(h0 + y0 - ev.clientY, 180, window.innerHeight - 120) + 'px';
+  const up = () => { grab.removeEventListener('pointermove', move); grab.removeEventListener('pointerup', up); };
+  grab.addEventListener('pointermove', move); grab.addEventListener('pointerup', up);
+});
+</script>
+</body>
+</html>

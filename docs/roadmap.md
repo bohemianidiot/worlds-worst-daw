@@ -49,7 +49,7 @@ From Milestone 7 on (re-planned 2026-12-03, see `decisions.md`):
 ## Milestone 3 — Play a plugin
 
 - [x] 3.1 Device framework ([spec](systems/devices.md)): parameter API, device chain on a track, generic parameter panel. Designed for modulation and MIDI learn. `[F]`
-- [x] 3.2 Plugin scanner: VST3 + CLAP, runs out of process or survives crashing plugins, remembers bad ones.
+- [x] 3.2 Plugin scanner: VST3 (CLAP moved to 14.5), runs out of process or survives crashing plugins, remembers bad ones.
 - [x] 3.3 Host a plugin in the chain (Vital first). Its parameters appear in the same API. Open its editor; play it from the KeyLab.
 - [x] 3.4 First stock device: Gain/Utility. It proves the framework end to end.
 - [x] 3.5 MIDI learn: map a KeyLab knob to any parameter. The mapping is user-editable data.
@@ -76,20 +76,23 @@ From Milestone 7 on (re-planned 2026-12-03, see `decisions.md`):
 - [x] 6.2 Search across every place ([spec](systems/browser.md)).
 - [x] 6.3 Drag sounds onto beat rows, Samplers and the arrangement ([spec](systems/browser.md)).
 
-Playtest of 6.1–6.3 still pending; it opens Checkpoint 1.
+Playtest of 6.1–6.3 still pending; its notes go in [`ux-backlog.md`](ux-backlog.md).
 
-## Checkpoint 1 — Design review of Milestones 3–6
+## Checkpoint 1 — Design review of Milestones 3–6 (done 2026-12-03)
 
-Seeded in [`ux-backlog.md`](ux-backlog.md): you can't add an empty MIDI track; the device panel needs a more visual, pleasant redesign; the Beat view should pop out into its own window; the stock devices need visualizers and plain names (mixer.md); plus the 6.1–6.3 playtest.
+The director found the features on course and the layers under them patched one case at a time, so Milestone 7 starts with two foundation steps (decisions.md). The device panel redesign gets a prototype to try (`prototypes/device-panel/`) before M10 specs it.
 
 ## Milestone 7 — Finish a song
 
-- [ ] 7.1 Empty MIDI tracks; pick or swap a track's instrument at any time.
-- [ ] 7.2 Clip editing II: multi-select, split, duplicate, copy/paste, clip gain.
-- [ ] 7.3 Fades and crossfades with handles on the clip.
-- [ ] 7.4 Grid and snap: snap value, triplets, off, follows zoom.
-- [ ] 7.5 Any view in its own window (the Beat view first; one mechanism for every view).
-- [ ] 7.6 Export the song or loop range to WAV, and stems per track or bus. Autosave and crash recovery.
+- [ ] 7.1 Track kinds: every track stores audio / MIDI / beat / bus. Empty MIDI tracks; pick or swap a track's instrument at any time ([spec](systems/arrangement.md)).
+- [ ] 7.2 Session state: selection and view state owned by the open song's session, not the views; the Beat view's loop and selected row never written to the song ([spec](systems/arrangement.md)).
+- [ ] 7.3 Clip editing II: multi-select, split, duplicate, copy/paste, clip gain ([spec](systems/editing.md)).
+- [ ] 7.4 Fades and crossfades with handles on the clip ([spec](systems/editing.md)).
+- [ ] 7.5 Grid and snap: snap value, triplets, off, follows zoom ([spec](systems/editing.md)).
+- [ ] 7.6 Any view in its own window (the Beat view first; one mechanism for every view), and one refresh model for every view ([spec](systems/windows.md)).
+- [ ] 7.7 Export the song or loop range to WAV, and stems per track or bus. Autosave and crash recovery ([spec](systems/export.md)).
+
+After M7: a simplify session (CLAUDE.md workflow 6) and the first `docs/line-count.md` entry since it started.
 
 ## Milestone 8 — Write notes
 
@@ -101,6 +104,7 @@ Seeded in [`ux-backlog.md`](ux-backlog.md): you can't add an empty MIDI track; t
 
 ## Milestone 9 — Automate
 
+- [ ] 9.0 Polish before automation (Checkpoint 1): solo works out who's audible itself (so solo-safe can use isolate later); each plugin stores its role (your device / mixer / hidden) instead of the device list guessing; undo restores what a parameter plays at the parameter layer, not by re-reading afterwards. `[F]`
 - [ ] 9.1 Automation lanes: volume, pan and any device or plugin parameter; draw and edit points. `[F]`
 - [ ] 9.2 Record automation from knobs and the MIDI controller (write, touch, latch).
 - [ ] 9.3 Markers and song sections; tempo and time-signature changes.
@@ -147,6 +151,7 @@ Blender-style: the app can be extended and changed with code.
 - [ ] 14.2 Reverb.
 - [ ] 14.3 Saturator and chorus.
 - [ ] 14.4 Vocoder (sidechain carrier).
+- [ ] 14.5 CLAP hosting (needs a new dependency: Stephen's call).
 
 ## Checkpoint 5 — Design review of Milestones 13–14
 
@@ -205,7 +210,3 @@ Small instruments and effects as one editable file that runs at full speed, relo
 ## Parking lot (unscheduled until needed)
 
 Piano and strings as multisampled instruments (needs licensed samples), multiband dynamics, pitch correction, audio-to-MIDI, stem separation, MP3 export, KeyLab DAW-mode integration, VST2 hosting, plugin sandboxing, more than one interface at a time, and an installer so the friend can test.
-
-## Process ideas (to discuss)
-
-- **Agent roles** (Stephen, 2026-12-03): split parts of the workflow into roles, e.g. planner/manager, developer, UX/visual designer, and a musical tester (musician, producer and developer in one). Developer and tester may not need to be separate. Most promising: a **director** agent that watches the whole project, checking each milestone and revision against the pitch's pillars, the roadmap's intent and `decisions.md` so the work stays intentional. The existing `reviewer` agent checks a diff against its spec; the director would check direction. Discuss at Checkpoint 1 or 2, then write any agreed roles into `.claude/agents/` and CLAUDE.md. A tester agent can render audio and check it by numbers, but can't listen, so playtests stay Stephen's.

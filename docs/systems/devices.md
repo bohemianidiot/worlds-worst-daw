@@ -1,6 +1,6 @@
 # Devices (roadmap 3.1–3.5)
 
-Status: **Draft by Claude**, 2026-11-22, per decisions.md "Pace". Taste choices are marked DRAFT. Built 2026-11-22 (3.1–3.5); awaiting playtest.
+Status: **Draft by Claude**, 2026-11-22, per decisions.md "Pace". Taste choices are marked DRAFT. Built 2026-11-22 (3.1–3.5); playtested with the mixer.
 
 A track holds a chain of devices: hosted plugins (Vital first) and stock devices, all with the same parameters, the same generic panel and the same MIDI learn. Tracktion Engine supplies most of the machinery. Our code is the UI and some glue.
 
@@ -10,7 +10,7 @@ A track holds a chain of devices: hosted plugins (Vital first) and stock devices
   - Stock devices show every parameter.
   - Plugins show **pinned** parameters only (Vital has hundreds). Moving a control in the plugin's window pins it. **+** opens a searchable list to pin more. Right-click a knob → *Unpin*. Pins save with the song.
 - **+ Device** at the end of the chain: *Stock ▸ Utility*, *Instruments ▸ …*, *Effects ▸ …*, from the plugin list. An instrument goes at the start of the chain, an effect after the last device.
-- **+ Track** becomes *Audio track* and *MIDI track ▸ <instrument>* (Vital first if it's installed, DRAFT; with no instruments found the submenu says so and points to Settings → Plugins). The built-in 4OSC placeholder is removed. A MIDI track is still "a track with an instrument on it".
+- **+ Track** becomes *Audio track* and *MIDI track ▸ <instrument>* (7.1 adds *Empty* and instrument swapping, arrangement.md) (Vital first if it's installed, DRAFT; with no instruments found the submenu says so and points to Settings → Plugins). The built-in 4OSC placeholder is removed. A MIDI track is still "a track with an instrument on it".
 - **Plugin scanner** (3.2): it runs in the background at each launch and scans only new or changed files in `C:\Program Files\Common Files\VST3`. The status strip shows `Scanning plugins: Vital (3/40)`, then `Plugins: 37 found` (plus `, 1 failed (Settings > Plugins)` if any). **Settings → Plugins** lists the found plugins (name, maker, format), has **Rescan** (re-reads every file; it reads **Cancel** while a scan runs, and Cancel lists the plugin being scanned as failed), and lists **failed** plugins with **Retry**.
 - **A crashing or broken plugin** never takes the app down during a scan. The scan runs in a child process (Tracktion's out-of-process scanner). A file that fails is blocklisted, so it's skipped next time until you press Retry.
 - **A missing plugin** in a song (the other person doesn't own it) shows a card reading `Missing: <name>` (warning colour, no knobs, Edit and + disabled). Its saved state stays in the song untouched (Tracktion keeps it), and a missing instrument still makes its track a MIDI track.
@@ -51,3 +51,6 @@ The 4OSC was silent in the app. On 2026-11-22 every engine path was checked and 
 - **3.3** Host VST3, plugin window, pinning, missing-plugin card, latency label. Remove the 4OSC.
 - **3.4** Utility.
 - **3.5** MIDI learn.
+
+## Redesign direction (DRAFT, Checkpoint 1; built in roadmap 10.1)
+Try `prototypes/device-panel/index.html` (open it in a browser). Each device is a card with a **face** (EQ curve, compressor gain-reduction and transfer curve, Sampler waveform, a plugin's name and maker) over **up to 8 large, plain-named controls**; an arrow shows the rest. Any card **collapses** to a slim tile (category icon, name, a tiny live visual). A thin **level meter between devices** shows the signal as it passes through the chain; a bypassed device dims its stretch. The track's colour runs along the panel's top, and the panel's top edge drags it taller. The prototype is throwaway; what survives a playtest gets specced with the device UI kit.

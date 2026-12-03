@@ -118,3 +118,15 @@ Every command becomes a named action with a command palette (11.1) before the sh
 
 ## 2026-12-03 — Our device format proves itself with the MIDI effects
 The arpeggiator, chord, scale and randomizer are written in our own device format (M17) rather than as native devices. That gives the format real users from day one and keeps four small devices out of the C++ code. The format's language is chosen in its spec. Starred as a discussion point: Stephen worries a format of our own could be closed and unwelcoming, so whether to adopt an existing open format instead is decided before M17 is specced.
+
+## 2026-12-03 — A director agent at design checkpoints
+A read-only `director` subagent (`.claude/agents/director.md`) checks each checkpoint's milestones and specs against the pitch's pillars, this log and the roadmap's intent, and flags patches that should have been redesigns. It runs once per checkpoint, advisory only. Planner, designer and tester agents were considered and dropped: the roadmap, the checkpoints and Stephen's playtests already cover them, and more roles would slow the project down. Checkpoints decide and draft instead of quizzing Stephen; unclear ideas become prototypes to playtest.
+
+## 2026-12-03 — Milestone 7 starts with foundations
+Checkpoint 1's director pass found the layers under M3–6 patched one case at a time. Two redesigns come first, before the features that need them: (1) every track stores its **kind** (audio, MIDI, beat, bus) instead of it being guessed from its devices (a MIDI track was "a track with an instrument", which is why an empty MIDI track couldn't exist); (2) **selection and view state belong to the open song's session**, not to the views, and nothing a view does for itself (the Beat view's loop, its selected row) is written into the song. Views in their own windows (7.6) also bring one refresh model for every view. Solo audibility, plugin roles and undo at the parameter layer get a polish step at the start of Milestone 9, before automation needs them.
+
+## 2026-12-03 — CLAP hosting deferred, with a step
+Supersedes the CLAP half of "VST3 + CLAP now". JUCE 8.0.6 can't host CLAP, so it needs a new dependency (Stephen's call when the step comes). 3.2 was ticked as "VST3 + CLAP" but built VST3 only. It's now roadmap 14.5.
+
+## 2026-12-03 — Device panel direction: faces, tiles, signal flow (DRAFT)
+The device panel redesign (M10) aims at: a card per device with a visual face (curve, meter, waveform) and up to 8 large plain-named controls, the rest behind an expand arrow; any device collapsing to a slim tile; a thin level meter between devices so the signal flow shows; the track's colour along the panel; category icons. Resizable and pop-out panels come from 7.6's window mechanism, which grows into 11.3's workspaces. Shown first as an interactive prototype (`prototypes/device-panel/`) for Stephen to try before it's specced.

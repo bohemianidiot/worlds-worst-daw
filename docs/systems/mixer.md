@@ -1,6 +1,6 @@
 # Mixer (roadmap 4.1–4.6)
 
-Status: **Draft by Claude**, 2026-11-22, per decisions.md "Pace". Taste choices are marked DRAFT. Built 2026-11-23 (4.1–4.6); awaiting playtest.
+Status: **Draft by Claude**, 2026-11-22, per decisions.md "Pace". Taste choices are marked DRAFT. Built 2026-11-23 (4.1–4.6); playtested 2026-12-02.
 
 A Pro Tools-grade mixer (pitch pillar 6), cut down to milestone 4: faders, pan, mute/solo and meters; delay compensation shown in the UI; a stock EQ, compressor and limiter; buses and pre/post sends; sidechain as routing with a routing matrix; and RMS + LUFS on the main bus. Groups/VCAs, solo-safe and the mastering-chain presets come later. Tracktion Engine supplies the mixing graph, so most of our code is UI and three DSP devices.
 

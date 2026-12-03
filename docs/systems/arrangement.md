@@ -69,6 +69,26 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - Each header has a **type stripe** down its left edge (`roles.track.audio` / `roles.track.midi`, `size.typeStripe`, DRAFT colours), and MIDI clips use `roles.clip.midiFill`.
 - A keyboard can show up as two inputs: the KeyLab has a second port ("MIDIIN2") for its DAW controls. Use the first one for playing.
 
+## Track kinds and session state (roadmap 7.1–7.2, DRAFT, Checkpoint 1)
+
+### What Stephen will notice
+- **+ Track ▸ MIDI track ▸** now starts with **Empty**, then Sampler and your instrument plugins. An empty MIDI track records and plays MIDI clips and lists only MIDI inputs; it's armed on the keys like any MIDI track, and its device panel starts with a **Choose an instrument** slot. Click the slot for the instrument list, or drop a sound on it to get a Sampler with that sound.
+- **Swap an instrument at any time:** on a MIDI track, *+ Device ▸ Instruments ▸* replaces the instrument (the menu says `Replace <name>`). Clips, effects after it, the fader and sends stay. MIDI-learn mappings on the old instrument go with it. Removing the instrument (✕) leaves an empty MIDI track; it no longer turns into an audio track.
+- Instruments can't go on audio tracks or buses any more (the submenu is greyed there); audio tracks stay audio.
+- **Selection is one thing for the whole window:** the selected track and clips are the same in the arrangement, mixer, Beat view and device panel, and will be in pop-out windows (7.6).
+- **The Beat view's loop never reaches the song file:** while it shows, playback loops the pattern clip being edited; the song's own loop range and on/off are what get saved, whatever view is showing and however the song is saved.
+
+### Technical design
+- **Track kind** (`src/engine/Tracks.{h,cpp}`): `enum class TrackKind { audio, midi, beat, bus }`, stored on the track as our property `kind` (`"audio"`, `"midi"`, `"beat"`, `"bus"`). `kindOf (track)` reads it; every `add…Track` sets it. `isBus`, `isBeatTrack`, `isMidiTrack` read the kind; `playsMidi` (MIDI or beat) picks the inputs and the header stripe. Songs from before 7.1 are given kinds on open (`ensureTrackKinds`): `bus="1"` → bus, `beat="1"` → beat, an instrument on it → MIDI, otherwise audio; the old `bus` / `beat` properties are removed then.
+- **Instrument slot:** `setInstrument (track, plugin)` removes the track's instruments and inserts the new one first, in one undo step.
+- **Session state** (`src/ui/Selection.{h,cpp}`): the open song's `Selection` (selected track, selected clips) is a `ChangeBroadcaster` owned by `Session`. Views read it and write to it; none of them owns it, and they no longer call each other to pass selection on.
+- **Borrowed loop:** `Song::borrowLoop (range)` sets the transport's loop to `range` (turning it on) and keeps the song's own loop aside; `Song::returnLoop()` puts it back. `Song::save` and `saveCopyAs` always write the song's own loop, so no caller has to remember. The Beat view borrows while it shows.
+
+### Tests
+- An old song with `bus="1"`, `beat="1"`, an instrument track and a plain track opens as bus, beat, MIDI and audio, and round-trips with `kind`.
+- An empty MIDI track lists MIDI inputs; removing a MIDI track's instrument keeps it MIDI; `setInstrument` replaces and one undo restores the old one.
+- Saving while a loop is borrowed writes the song's own loop and keeps the borrowed one playing.
+
 ## Theme tokens added
 All sizes and colours are theme tokens (decisions.md, "Values are settings by default"):
 

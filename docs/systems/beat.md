@@ -48,7 +48,7 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 - **+ Track ▸ Beat track** adds a track named `Beat N` with **4 empty rows**, Pattern 1, and one pattern clip at bar 1, 4 bars long, and switches to the Beat view on it. Its header shows a `Beat` badge where an audio track has R / I / input (DRAFT: beat tracks don't record in this milestone; they stay armed so the keys play them, and Rec leaves them out).
 - **Beat view:** a third view tab, *Beat* (Ctrl+3), beside Arrangement and Mixer. It shows the selected beat track's current pattern. With no beat track selected it reads `Select a beat track, or add one with + Track ▸ Beat track` (DRAFT).
 - **Header row** (left to right): the track name, the pattern picker (5.4), **Swing** (5.3) and the edit-mode buttons (5.3).
-  - **Loop** is the transport's Loop button (arrangement.md, "Loop"). While the Beat view shows, the loop covers the pattern clip being edited and is turned on when the view opens, so pressing Play repeats the beat. Leaving the Beat view puts the song's loop range and on/off back as they were. *(Changed 2026-12-02: the Beat view had its own Loop button, which turned looping off on leaving and so wiped the arrangement's loop.)*
+  - **Loop** is the transport's Loop button (arrangement.md, "Loop"). While the Beat view shows, the loop covers the pattern clip being edited and is turned on when the view opens, so pressing Play repeats the beat. Leaving the Beat view puts the song's loop range and on/off back as they were, and a save always writes the song's own loop (`Song::borrowLoop`, arrangement.md 7.2). *(Changed 2026-12-02: the Beat view had its own Loop button, which turned looping off on leaving and so wiped the arrangement's loop.)*
 - **Rows, one per Sampler** on the track, top to bottom in chain order:
   - a **mute** button (M, lit = muted; it bypasses that row's Sampler);
   - the **row name** (the sample's name, or `Empty`, or `Missing: …`). Click it to hear the sound and select the row (outlined in the accent colour); the device panel then scrolls to that Sampler's card and outlines it;
@@ -137,6 +137,3 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 
 ## Out of scope (later)
 Recording on beat tracks, per-row effects and mixer channels, choke groups (closed hat stops open hat), pattern lengths other than 16 steps, a sample browser, slicing, stock drum samples (a licensing and taste decision), a piano-roll for samplers, and the Sampler's waveform editor (it goes with the stock-device UI spec).
-
-## Still open from the mixer (not in this milestone)
-From docs/systems/mixer.md: solo keeping send buses audible, limiter input gain, PDC readout counting Main, plain loudness labels, and the stock-device UI redesign with visualizers (its own spec, later). The Sampler's card stays the generic knob grid until that spec.
