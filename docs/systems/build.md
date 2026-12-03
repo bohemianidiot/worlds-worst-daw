@@ -22,6 +22,7 @@ Launch.cmd            double-click: build Release, then open the app
 external/JUCE         git submodule
 external/tracktion_engine  git submodule
 src/                  the app
+resources/icon/       the app icon (Stephen's SVGs; the build turns them into the exe's icon)
 tests/                the test runner
 ```
 
