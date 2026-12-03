@@ -354,6 +354,10 @@ BeatView::BeatView (te::Edit& e) : edit (e)
     loop.setTooltip ("Loop: Play repeats the pattern clip you're editing.");
     loop.onClick = [this] { updateLoop(); };
 
+    patternButton.setWantsKeyboardFocus (false);
+    patternButton.setTooltip ("The pattern you're editing. Click to pick another, or to make, copy, rename or delete one.");
+    patternButton.onClick = [this] { showPatternMenu(); };
+
     const juce::String swingTip = "Delays every second step for a shuffled feel. 0%: straight.";   // DRAFT wording
     swingLabel.setTooltip (swingTip);
     swing.setTooltip (swingTip);
@@ -408,7 +412,7 @@ BeatView::BeatView (te::Edit& e) : edit (e)
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (true, true);
     content.addAndMakeVisible (addRowButton);
-    for (auto* c : std::initializer_list<juce::Component*> { &title, &swingLabel, &swing, &loop, &viewport, &hint })
+    for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &loop, &viewport, &hint })
         addAndMakeVisible (c);
     lookAndFeelChanged();
     startTimerHz (30);
@@ -430,6 +434,69 @@ void BeatView::setTrack (te::Track* newTrack)
     timerCallback();
 }
 
+void BeatView::showClip (te::Clip& clip)
+{
+    if (! showsBeatTrack() || clip.getTrack() != track.get())
+        return;
+    setCurrentPattern (*track, patternIdOf (clip));
+    loopClip = clip.itemID;
+    timerCallback();
+}
+
+void BeatView::showPatternMenu()
+{
+    if (! showsBeatTrack())
+        return;
+
+    const auto current = currentPattern (*track);
+    const auto undoable = [this] (std::function<void()> f)
+    {
+        return [this, f]
+        {
+            edit.getUndoManager().beginNewTransaction();
+            f();
+            timerCallback();
+        };
+    };
+    const auto pick = [this] (int id)
+    {
+        setCurrentPattern (*track, id);
+        timerCallback();
+    };
+
+    juce::PopupMenu menu;
+    for (const auto& pattern : patternsOf (*track))
+        menu.addItem (patternName (pattern), true, pattern == current, [pick, id = patternId (pattern)] { pick (id); });
+    menu.addSeparator();
+    menu.addItem ("New pattern", undoable ([this, pick] { pick (addPattern (*track)); }));
+    menu.addItem ("Duplicate pattern", undoable ([this, pick] { pick (addPattern (*track, currentPattern (*track))); }));
+    menu.addItem (juce::String (juce::CharPointer_UTF8 ("Rename\xe2\x80\xa6")), [this] { askPatternName(); });
+
+    // Only a pattern no clip plays can go (and never the last one).
+    const auto used = clipsUsing (*track, patternId (current));
+    menu.addItem (used > 0 ? "Delete pattern (used by " + juce::String (used) + (used == 1 ? " clip)" : " clips)") : "Delete pattern",
+                  used == 0 && patternsOf (*track).size() > 1, false,
+                  undoable ([this, id = patternId (current)] { deletePattern (*track, id); }));
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (patternButton));
+}
+
+void BeatView::askPatternName()
+{
+    auto* window = new juce::AlertWindow ("Rename pattern", {}, juce::MessageBoxIconType::NoIcon, this);
+    window->addTextEditor ("name", patternName (currentPattern (*track)));
+    window->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    window->enterModalState (true, juce::ModalCallbackFunction::create (
+        [safe = juce::Component::SafePointer<BeatView> (this), window, t = track, id = patternId (currentPattern (*track))] (int result)
+    {
+        if (const auto name = window->getTextEditorContents ("name").trim(); safe != nullptr && result == 1 && name.isNotEmpty())
+        {
+            t->edit.getUndoManager().beginNewTransaction();
+            renamePattern (*t, id, name);
+        }
+    }), true);
+}
+
 te::Clip* BeatView::editedClip()
 {
     if (! showsBeatTrack())
@@ -437,12 +504,12 @@ te::Clip* BeatView::editedClip()
 
     const auto pattern = currentPattern (*track);
     auto* clip = te::findClipForID (edit, loopClip);
-    if (clip != nullptr && clip->getTrack() == track.get() && isPatternClip (*clip) && patternIdOf (*clip) == (int) pattern["id"])
+    if (clip != nullptr && clip->getTrack() == track.get() && isPatternClip (*clip) && patternIdOf (*clip) == patternId (pattern))
         return clip;
 
     for (auto* candidate : dynamic_cast<te::ClipTrack&> (*track).getClips())
     {
-        if (isPatternClip (*candidate) && patternIdOf (*candidate) == (int) pattern["id"])
+        if (isPatternClip (*candidate) && patternIdOf (*candidate) == patternId (pattern))
         {
             loopClip = candidate->itemID;
             return candidate;
@@ -487,7 +554,7 @@ void BeatView::visibilityChanged()
 void BeatView::timerCallback()
 {
     const auto beat = showsBeatTrack();
-    for (auto* c : std::initializer_list<juce::Component*> { &title, &swingLabel, &swing, &loop, &viewport })
+    for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &loop, &viewport })
         c->setVisible (beat);
     for (auto& button : modeButtons)
         button.setVisible (beat);
@@ -508,6 +575,7 @@ void BeatView::timerCallback()
         return;
 
     title.setText (track->getName(), juce::dontSendNotification);
+    patternButton.setButtonText (patternName (currentPattern (*track)) + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
     addRowButton.setEnabled (samplers.size() < maxRows);
     if (! swing.isMouseButtonDown())
     {
@@ -520,7 +588,7 @@ void BeatView::timerCallback()
     playingStep = -1;
     if (transport.isPlaying())
         for (auto* clip : dynamic_cast<te::ClipTrack&> (*track).getClips())
-            if (isPatternClip (*clip) && patternIdOf (*clip) == (int) currentPattern (*track)["id"])
+            if (isPatternClip (*clip) && patternIdOf (*clip) == patternId (currentPattern (*track)))
                 if (const auto step = wwd::stepAt (*clip, transport.getPosition()); step >= 0)
                     playingStep = step;
 
@@ -633,6 +701,8 @@ void BeatView::resized()
     header.removeFromRight (t.space.l);
     swing.setBounds (header.removeFromRight (t.size.field));
     swingLabel.setBounds (header.removeFromRight (t.size.button + t.space.l));
+    header.removeFromRight (t.space.l);
+    patternButton.setBounds (header.removeFromRight (t.size.field));
     title.setBounds (header);
     area.removeFromTop (t.space.m);
     viewport.setBounds (area);

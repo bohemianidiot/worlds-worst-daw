@@ -27,20 +27,27 @@ public:
     /** Asks for the Beat view (a beat track was just added). */
     std::function<void()> onShowBeat;
 
+    /** A pattern clip was double-clicked: open the Beat view on it. */
+    std::function<void (te::Clip&)> onOpenPattern;
+
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
     class TrackHeader;
 
-    /** Right-click on a clip: a pattern clip offers New chance roll. */
+    /** Right-click on a clip: a pattern clip offers another pattern, Make unique and New chance roll. */
     void showClipMenu (te::Clip&);
+
+    /** A pattern clip's steps as a dot per on step and row, with a line where each repeat starts. */
+    void drawPattern (juce::Graphics&, te::Clip&, juce::Rectangle<int> area);
     enum class Drag { none, ruler, move, trimStart, trimEnd };
 
     te::Edit& edit;

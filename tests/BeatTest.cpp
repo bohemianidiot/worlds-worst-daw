@@ -257,6 +257,58 @@ public:
                 expectEquals (wwd::rowsOf (*track).size(), wwd::maxRows);
             }
         }
+
+        beginTest ("Patterns: new, duplicate, delete only when unused, Make unique, switch a clip's pattern");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Songs/Patterns/Patterns.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* um = &edit.getUndoManager();
+            auto* track = wwd::addBeatTrack (edit);
+            auto& kick = *wwd::rowsOf (*track)[0];
+            auto first = wwd::findPattern (*track, 1);
+            wwd::setStepOn (first, kick, 0, true, um);
+            auto* clip = track->getClips()[0];
+
+            expect (! wwd::deletePattern (*track, 1), "the last pattern stays");
+            const auto empty = wwd::addPattern (*track);
+            expectEquals (wwd::patternName (wwd::findPattern (*track, empty)), juce::String ("Pattern 2"));
+            expect (! wwd::isStepOn (wwd::findPattern (*track, empty), kick, 0));
+            const auto copy = wwd::addPattern (*track, first);
+            expectEquals (wwd::patternName (wwd::findPattern (*track, copy)), juce::String ("Pattern 3"));
+            expect (wwd::isStepOn (wwd::findPattern (*track, copy), kick, 0), "a duplicate has the same steps");
+
+            expectEquals (wwd::clipsUsing (*track, 1), 1);
+            expect (! wwd::deletePattern (*track, 1), "a pattern a clip plays stays");
+            expect (wwd::deletePattern (*track, empty));
+            expectEquals (wwd::patternsOf (*track).size(), 2);
+
+            wwd::setClipPattern (*clip, copy);
+            expectEquals (wwd::patternIdOf (*clip), copy);
+            expectEquals (wwd::clipsUsing (*track, 1), 0);
+
+            auto* other = wwd::addPatternClip (*track, copy, wwd::patternClipRangeAt (edit, te::TimePosition::fromSeconds (9.3)));
+            wwd::makeUnique (*other);
+            expect (wwd::patternIdOf (*other) != copy);
+            expect (wwd::isStepOn (wwd::findPattern (*track, wwd::patternIdOf (*other)), kick, 0), "a unique copy keeps the steps");
+            wwd::setStepOn (wwd::findPattern (*track, wwd::patternIdOf (*other)), kick, 1, true, um);
+            expect (! wwd::isStepOn (wwd::findPattern (*track, copy), kick, 1), "editing the copy leaves the original alone");
+
+            um->beginNewTransaction();
+            const auto before = wwd::patternsOf (*track).size();
+            wwd::makeUnique (*other);
+            um->beginNewTransaction();
+            um->undo();
+            expectEquals (wwd::patternsOf (*track).size(), before, "undoing Make unique removes the copy");
+            expect (wwd::isStepOn (wwd::findPattern (*track, wwd::patternIdOf (*other)), kick, 1), "and puts the clip back on its pattern");
+
+            wwd::renamePattern (*track, copy, "Verse");
+            expectEquals (wwd::patternName (wwd::findPattern (*track, copy)), juce::String ("Verse"));
+
+            beginTest ("A double-clicked clip starts at its bar and lasts one pattern (a bar of 4/4)");
+            const auto range = wwd::patternClipRangeAt (edit, te::TimePosition::fromSeconds (9.3));   // 120 BPM: bar 5 is 8-10 s
+            expectWithinAbsoluteError (range.getStart().inSeconds(), 8.0, 1e-9);
+            expectWithinAbsoluteError (range.getEnd().inSeconds(), 10.0, 1e-9);
+        }
     }
 };
 

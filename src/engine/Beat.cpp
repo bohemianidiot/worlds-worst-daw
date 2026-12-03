@@ -80,6 +80,18 @@ void renumberRows (te::Track& track)
         if (rows[i]->getChannel() != i + 1)
             rows[i]->setChannel (i + 1);
 }
+
+/** The lowest "Pattern N" name no pattern on the track has. */
+juce::String nextPatternName (te::Track& track)
+{
+    juce::StringArray names;
+    for (const auto& pattern : patternsOf (track))
+        names.add (pattern[nameID].toString());
+    int n = 1;
+    while (names.contains ("Pattern " + juce::String (n)))
+        ++n;
+    return "Pattern " + juce::String (n);
+}
 } // namespace
 
 //==============================================================================
@@ -232,7 +244,6 @@ void setBeatTracksArmed (te::Edit& edit, bool armed)
 
 te::AudioTrack* addBeatTrack (te::Edit& edit)
 {
-    auto* um = &edit.getUndoManager();
     edit.ensureNumberOfAudioTracks (te::getAudioTracks (edit).size() + 1);
     auto* track = te::getAudioTracks (edit).getLast();
 
@@ -243,16 +254,12 @@ te::AudioTrack* addBeatTrack (te::Edit& edit)
     while (names.contains ("Beat " + juce::String (n)))
         ++n;
     track->setName ("Beat " + juce::String (n));
-    track->state.setProperty (beatID, true, um);
+    track->state.setProperty (beatID, true, &edit.getUndoManager());
 
     auto player = edit.getPluginCache().createNewPlugin (PatternPlayerPlugin::xmlTypeName, {});
     track->pluginList.insertPlugin (player, 0, nullptr);
 
-    juce::ValueTree pattern (patternTreeID);
-    pattern.setProperty (idID, 1, nullptr).setProperty (nameID, "Pattern 1", nullptr)
-           .setProperty (stepsID, patternSteps, nullptr).setProperty (swingID, 0, nullptr);
-    player->state.appendChild (pattern, um);
-
+    addPattern (*track);
     for (int i = 0; i < 4; ++i)
         addRow (*track);
 
@@ -382,6 +389,63 @@ juce::ValueTree currentPattern (te::Track& track)
     return patternsOf (track).getFirst();
 }
 
+void setCurrentPattern (te::Track& track, int id)
+{
+    if (auto* player = playerOf (track))
+        player->state.setProperty (currentPatternID, id, nullptr);
+}
+
+int addPattern (te::Track& track, const juce::ValueTree& copyOf)
+{
+    auto* player = playerOf (track);
+    if (player == nullptr)
+        return 0;
+
+    int id = 1;
+    for (const auto& pattern : patternsOf (track))
+        id = std::max (id, (int) pattern[idID] + 1);
+
+    auto pattern = copyOf.isValid() ? copyOf.createCopy()
+                                    : juce::ValueTree (patternTreeID).setProperty (stepsID, patternSteps, nullptr).setProperty (swingID, 0, nullptr);
+    pattern.setProperty (idID, id, nullptr).setProperty (nameID, nextPatternName (track), nullptr);
+    player->state.appendChild (pattern, &track.edit.getUndoManager());
+    return id;
+}
+
+void renamePattern (te::Track& track, int id, const juce::String& name)
+{
+    if (auto pattern = findPattern (track, id); pattern.isValid())
+        pattern.setProperty (nameID, name, &track.edit.getUndoManager());
+}
+
+juce::String patternName (const juce::ValueTree& pattern)
+{
+    return pattern[nameID].toString();
+}
+
+int patternId (const juce::ValueTree& pattern)
+{
+    return (int) pattern[idID];
+}
+
+int clipsUsing (te::Track& track, int id)
+{
+    int count = 0;
+    if (auto* clipTrack = dynamic_cast<te::ClipTrack*> (&track))
+        for (auto* clip : clipTrack->getClips())
+            count += isPatternClip (*clip) && patternIdOf (*clip) == id ? 1 : 0;
+    return count;
+}
+
+bool deletePattern (te::Track& track, int id)
+{
+    auto pattern = findPattern (track, id);
+    if (! pattern.isValid() || clipsUsing (track, id) > 0 || patternsOf (track).size() < 2)
+        return false;
+    pattern.getParent().removeChild (pattern, &track.edit.getUndoManager());
+    return true;
+}
+
 StepValueRange rangeOf (StepValue value)
 {
     switch (value)
@@ -435,15 +499,35 @@ int patternIdOf (te::Clip& clip)
     return (int) clip.state[patternID];
 }
 
-te::MidiClip* addPatternClip (te::AudioTrack& track, int patternId, te::TimeRange range)
+te::MidiClip* addPatternClip (te::AudioTrack& track, int id, te::TimeRange range)
 {
-    auto clip = track.insertMIDIClip (findPattern (track, patternId)[nameID].toString(), range, nullptr);
+    auto clip = track.insertMIDIClip (patternName (findPattern (track, id)), range, nullptr);
     if (clip != nullptr)
     {
-        clip->state.setProperty (patternID, patternId, &track.edit.getUndoManager());
+        setClipPattern (*clip, id);
         newChanceRoll (*clip);
     }
     return clip.get();
+}
+
+te::TimeRange patternClipRangeAt (te::Edit& edit, te::TimePosition time)
+{
+    auto& tempo = edit.tempoSequence;
+    auto bar = tempo.toBarsAndBeats (te::TimePosition::fromSeconds (std::max (0.0, time.inSeconds())));
+    bar.beats = {};
+    const auto barStart = tempo.toTime (bar);
+    return { barStart, tempo.toTime (tempo.toBeats (barStart) + te::BeatDuration::fromBeats (patternSteps * stepBeats)) };
+}
+
+void setClipPattern (te::Clip& clip, int id)
+{
+    clip.state.setProperty (patternID, id, &clip.edit.getUndoManager());
+}
+
+void makeUnique (te::Clip& clip)
+{
+    if (auto* track = clip.getTrack(); track != nullptr && isPatternClip (clip))
+        setClipPattern (clip, addPattern (*track, findPattern (*track, patternIdOf (clip))));
 }
 
 void newChanceRoll (te::Clip& clip)

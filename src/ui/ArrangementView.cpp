@@ -346,9 +346,15 @@ void ArrangementView::paint (juce::Graphics& g)
             const auto title = inner.removeFromTop (t.size.row - t.space.s);
             g.setColour (t.roles.clipName);
             g.setFont (t.font (TextStyle::small));
-            g.drawText (clip->getName(), title, juce::Justification::centredLeft, true);
+            const auto pattern = isPatternClip (*clip);
+            g.drawText (pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip))) : clip->getName(),
+                        title, juce::Justification::centredLeft, true);
 
-            if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
+            if (pattern)
+            {
+                drawPattern (g, *clip, inner);
+            }
+            else if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
             {
                 const auto pos = clip->getPosition();
                 const auto from = te::TimePosition() + pos.getOffset();
@@ -535,18 +541,102 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
 
 void ArrangementView::showClipMenu (te::Clip& clip)
 {
-    if (! isPatternClip (clip))
+    auto* track = clip.getTrack();
+    if (track == nullptr || ! isPatternClip (clip))
         return;
-    juce::PopupMenu menu;
-    menu.addItem ("New chance roll", [this, id = clip.itemID]
+
+    // Each item finds the clip again by ID (it may be gone when the menu closes) and is its own undo step.
+    const auto onClip = [this, id = clip.itemID] (std::function<void (te::Clip&)> f)
     {
-        if (auto* c = te::findClipForID (edit, id))
+        return [this, id, f]
         {
-            edit.getUndoManager().beginNewTransaction();
-            newChanceRoll (*c);
-        }
-    });
+            if (auto* c = te::findClipForID (edit, id))
+            {
+                edit.getUndoManager().beginNewTransaction();
+                f (*c);
+            }
+        };
+    };
+
+    juce::PopupMenu patterns;
+    for (const auto& pattern : patternsOf (*track))
+        patterns.addItem (patternName (pattern), true, patternId (pattern) == patternIdOf (clip),
+                          onClip ([id = patternId (pattern)] (te::Clip& c) { setClipPattern (c, id); }));
+
+    juce::PopupMenu menu;
+    menu.addSubMenu ("Pattern", patterns);
+    menu.addItem ("Make unique", onClip ([] (te::Clip& c) { makeUnique (c); }));
+    menu.addItem ("New chance roll", onClip ([] (te::Clip& c) { newChanceRoll (c); }));
     menu.showMenuAsync ({});
+}
+
+void ArrangementView::drawPattern (juce::Graphics& g, te::Clip& clip, juce::Rectangle<int> area)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto* track = clip.getTrack();
+    const auto pattern = findPattern (*track, patternIdOf (clip));
+    const auto rows = rowsOf (*track);
+    if (rows.isEmpty() || area.isEmpty())
+        return;
+
+    std::vector<std::array<bool, patternSteps>> on ((size_t) rows.size());
+    for (int r = 0; r < rows.size(); ++r)
+        for (int step = 0; step < patternSteps; ++step)
+            on[(size_t) r][(size_t) step] = isStepOn (pattern, *rows[r], step);
+
+    const auto range = clip.getEditTimeRange();
+    const auto xOfStep = [&] (juce::int64 k) { return timeToX (clip.getTimeOfContentBeat (te::BeatPosition::fromBeats ((double) k * stepBeats)).inSeconds()); };
+    const auto first = (juce::int64) std::floor (clip.getContentBeatAtTime (range.getStart()).inBeats() / stepBeats);
+    const auto end = (juce::int64) std::ceil (clip.getContentBeatAtTime (range.getEnd()).inBeats() / stepBeats);
+    const auto rowHeight = (float) area.getHeight() / (float) rows.size();
+    const auto stepWidth = xOfStep (first + 1) - xOfStep (first);
+    const auto dot = std::min (stepWidth, rowHeight) * 0.6f;   // DRAFT look
+    const juce::Graphics::ScopedSaveState keep (g);
+    g.reduceClipRegion (area);   // a step cut by a trim draws only its part inside the clip
+    const auto visible = g.getClipBounds().toFloat();
+
+    g.setColour (t.roles.beatClipDot);
+    for (auto k = first; k < end; ++k)
+    {
+        const auto x = xOfStep (k);
+        if (x + stepWidth < visible.getX() || x > visible.getRight())
+            continue;
+        const auto step = (int) (((k % patternSteps) + patternSteps) % patternSteps);
+        if (step == 0 && k != first)   // where a repeat starts
+            g.fillRect (x, (float) area.getY(), (float) t.line, (float) area.getHeight());
+        if (dot < (float) t.line)
+            continue;
+        for (size_t r = 0; r < on.size(); ++r)
+            if (on[r][(size_t) step])
+                g.fillEllipse (x + (stepWidth - dot) / 2.0f, (float) area.getY() + ((float) r + 0.5f) * rowHeight - dot / 2.0f, dot, dot);
+    }
+}
+
+void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (! lanesArea().contains (e.getPosition()))
+        return;
+
+    Drag mode = Drag::none;
+    if (auto* clip = clipAt (e.getPosition(), mode))
+    {
+        if (isPatternClip (*clip) && onOpenPattern != nullptr)
+            onOpenPattern (*clip);
+        return;
+    }
+
+    // An empty spot in a beat track's lane: a clip of the Beat view's current pattern, from that bar, one pattern long.
+    auto* track = trackAt (e.y);
+    if (track == nullptr || ! isBeatTrack (*track))
+        return;
+    edit.getUndoManager().beginNewTransaction();
+    const auto range = patternClipRangeAt (edit, te::TimePosition::fromSeconds (xToTime ((float) e.x)));
+    if (auto* clip = addPatternClip (*track, patternId (currentPattern (*track)), range))
+    {
+        overwriteUnder (*clip);
+        selected = clip->itemID;
+    }
+    repaint();
 }
 
 void ArrangementView::mouseDrag (const juce::MouseEvent& e)

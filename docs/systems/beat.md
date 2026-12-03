@@ -77,9 +77,9 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 
 ### Patterns as clips (5.4)
 - **A pattern belongs to its beat track** and holds every row's steps. **Pattern clips** on that track point at a pattern: editing a pattern changes every clip that uses it.
-- **Pattern picker** in the Beat view header: the current pattern's name, with *New pattern* (empty, next `Pattern N`), *Duplicate pattern*, *Rename…* and *Delete pattern* (only when no clip uses it; otherwise greyed with the tooltip `Used by N clips`).
+- **Pattern picker** in the Beat view header: the current pattern's name, with *New pattern* (empty, next `Pattern N`), *Duplicate pattern*, *Rename…* and *Delete pattern* (only when no clip uses it, and never the last one; otherwise greyed, reading `Delete pattern (used by N clips)`, since menu items have no tooltips). Picking a pattern isn't an undo step (it's a view setting); New, Duplicate, Rename and Delete are.
 - **Placing:** double-click an empty spot in a beat track's lane to add a clip of the Beat view's current pattern there (snapped to the bar, one pattern long). Clips move, trim, delete, undo and overwrite like other clips. Dragging the right edge past the pattern's length repeats it; trimming the start starts mid-pattern.
-- **Drawing:** a pattern clip shows its pattern's name and a tiny dot grid of its steps (one dot row per sound row), repeated, with a thin line where each repeat starts (DRAFT look, `beat.clip.*` tokens).
+- **Drawing:** a pattern clip shows its pattern's name (read from the pattern, so renaming it renames every clip) and a tiny dot grid of its steps (one dot row per sound row), repeated, with a thin line where each repeat starts (DRAFT look, `beat.clip.*` tokens).
 - **Right-click a pattern clip:** *Pattern ▸* (pick another), *Make unique* (copies the pattern to a new one used only by this clip), *New chance roll*.
 - **Double-click a pattern clip:** opens the Beat view on its pattern, with Loop on that clip.
 

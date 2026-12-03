@@ -123,8 +123,22 @@ constexpr double stepBeats = 0.25;   // a 16th note
 juce::ValueTree findPattern (te::Track&, int id);
 juce::Array<juce::ValueTree> patternsOf (te::Track&);
 
-/** The pattern the Beat view shows (the first one unless another was picked). */
+/** The pattern the Beat view shows (the first one unless another was picked; not undoable, it's a view setting). */
 juce::ValueTree currentPattern (te::Track&);
+void setCurrentPattern (te::Track&, int id);
+
+/** Adds the next "Pattern N", empty or a copy of `copyOf`'s steps and swing, and returns its id. Each edit below joins
+    the caller's undo step. */
+int addPattern (te::Track&, const juce::ValueTree& copyOf = {});
+juce::String patternName (const juce::ValueTree& pattern);
+int patternId (const juce::ValueTree& pattern);
+void renamePattern (te::Track&, int id, const juce::String&);
+
+/** How many pattern clips on the track play pattern `id`. */
+int clipsUsing (te::Track&, int id);
+
+/** Deletes a pattern no clip uses (never the last one). False if it can't. */
+bool deletePattern (te::Track&, int id);
 
 enum class StepValue { velocity, pitch, chance };
 struct StepValueRange { int min, max, defaultValue; };
@@ -144,6 +158,15 @@ void setSwing (juce::ValueTree pattern, float percent, juce::UndoManager*);
 bool isPatternClip (te::Clip&);
 int patternIdOf (te::Clip&);
 te::MidiClip* addPatternClip (te::AudioTrack&, int patternId, te::TimeRange);
+
+/** Where a new pattern clip placed at `time` goes: from the start of that bar, one pattern long. */
+te::TimeRange patternClipRangeAt (te::Edit&, te::TimePosition time);
+
+/** Points a pattern clip at another pattern. (The arrangement shows a pattern clip's pattern name, not its own.) */
+void setClipPattern (te::Clip&, int patternId);
+
+/** Gives a pattern clip its own copy of its pattern, so editing one doesn't change the others. */
+void makeUnique (te::Clip&);
 
 /** Picks a new seed: the clip's chance steps roll differently (one undo step joins the caller's). */
 void newChanceRoll (te::Clip&);

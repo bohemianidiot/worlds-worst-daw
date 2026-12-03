@@ -21,6 +21,10 @@ public:
     /** The selected track: a beat track shows its rows, anything else the hint. */
     void setTrack (te::Track*);
 
+    /** Shows a pattern clip's pattern, with Loop on that clip (a double-click on the clip). Call after setTrack with
+        the clip's track (selecting it does that). */
+    void showClip (te::Clip&);
+
     /** A row was picked: the device panel shows its Sampler. */
     std::function<void (te::Plugin*)> onRowSelected;
 
@@ -45,7 +49,7 @@ private:
     te::Track::Ptr track;
     juce::Label title, hint, swingLabel;
     juce::Slider swing;
-    juce::TextButton loop { "Loop" }, addRowButton { "+ Row" };
+    juce::TextButton patternButton, loop { "Loop" }, addRowButton { "+ Row" };
     std::array<juce::TextButton, 4> modeButtons { juce::TextButton ("Steps"), juce::TextButton ("Velocity"),
                                                   juce::TextButton ("Pitch"), juce::TextButton ("Chance") };
     juce::Viewport viewport;
@@ -61,6 +65,8 @@ private:
     te::Clip* editedClip();
     void updateLoop();
     void selectRow (int index);
+    void showPatternMenu();
+    void askPatternName();
     void layoutRows();
     int rowAt (int y);
     void timerCallback() override;
