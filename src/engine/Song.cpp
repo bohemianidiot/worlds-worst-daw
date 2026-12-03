@@ -34,7 +34,7 @@ std::vector<te::InputDeviceInstance*> trackInputs (te::Edit& edit)
 std::vector<te::InputDeviceInstance*> inputsFor (te::AudioTrack& track)
 {
     auto inputs = trackInputs (track.edit);
-    std::erase_if (inputs, [midi = isMidiTrack (track)] (auto* input) { return isMidi (*input) != midi; });
+    std::erase_if (inputs, [midi = playsMidi (track)] (auto* input) { return isMidi (*input) != midi; });
     return inputs;
 }
 
@@ -96,6 +96,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         neverSaved = ownsFolder;
     }
 
+    ensureTrackKinds (*edit);     // songs made before 7.1, and a new song's first tracks
     ensureTrackColours (*edit);   // songs made before 4.4, and a new song's first tracks
     edit->getTransport().addListener (this);
 
@@ -213,7 +214,7 @@ void overwriteUnder (te::Clip& clip)
 
 bool takesSounds (te::AudioTrack& track)
 {
-    return ! isMidiTrack (track) && ! isBeatTrack (track) && ! isBus (track);
+    return kindOf (track) == TrackKind::audio;
 }
 
 juce::String dropAudioClips (te::Edit& edit, te::AudioTrack* track, te::TimePosition start, const juce::Array<juce::File>& files)
@@ -277,17 +278,62 @@ te::AudioTrack* addAudioTrack (te::Edit& edit)
     auto tracks = te::getAudioTracks (edit);
     edit.ensureNumberOfAudioTracks (tracks.size() + 1);
     auto* track = te::getAudioTracks (edit).getLast();
+    setKind (*track, TrackKind::audio);
     assignFreeInput (*track);
     ensureTrackColours (edit);
     return track;
 }
 
-bool isMidiTrack (te::AudioTrack& track)
+namespace
 {
-    for (auto* plugin : track.pluginList)
+const juce::Identifier kindID ("kind");   // our property on a TRACK
+constexpr const char* kindNames[] { "audio", "midi", "beat", "bus" };
+}
+
+TrackKind kindOf (te::Track& track)
+{
+    const auto name = track.state[kindID].toString();
+    for (int i = 0; i < (int) std::size (kindNames); ++i)
+        if (name == kindNames[i])
+            return (TrackKind) i;
+    return TrackKind::audio;
+}
+
+void setKind (te::Track& track, TrackKind kind)
+{
+    track.state.setProperty (kindID, kindNames[(int) kind], &track.edit.getUndoManager());
+}
+
+void ensureTrackKinds (te::Edit& edit)
+{
+    static const juce::Identifier oldBusID ("bus"), oldBeatID ("beat");   // how 4.4 and 5.2 marked them
+    for (auto* track : te::getAudioTracks (edit))
+    {
+        if (track->state.hasProperty (kindID))
+            continue;
+        const auto hasInstrument = std::any_of (track->pluginList.begin(), track->pluginList.end(), [] (auto* p) { return isInstrument (*p); });
+        const auto kind = (bool) track->state[oldBusID]  ? TrackKind::bus
+                        : (bool) track->state[oldBeatID] ? TrackKind::beat
+                        : hasInstrument                  ? TrackKind::midi
+                                                         : TrackKind::audio;
+        track->state.setProperty (kindID, kindNames[(int) kind], nullptr);
+        track->state.removeProperty (oldBusID, nullptr);
+        track->state.removeProperty (oldBeatID, nullptr);
+    }
+}
+
+bool playsMidi (te::Track& track)
+{
+    const auto kind = kindOf (track);
+    return kind == TrackKind::midi || kind == TrackKind::beat;
+}
+
+te::Plugin* setInstrument (te::Track& track, te::Plugin::Ptr instrument)
+{
+    for (auto* plugin : deviceChain (track))
         if (isInstrument (*plugin))
-            return true;
-    return false;
+            plugin->deleteFromParent();
+    return insertDevice (track, instrument);
 }
 
 te::AudioTrack* addMidiTrack (te::Edit& edit, te::Plugin::Ptr instrument)
@@ -295,7 +341,9 @@ te::AudioTrack* addMidiTrack (te::Edit& edit, te::Plugin::Ptr instrument)
     edit.ensureNumberOfAudioTracks (te::getAudioTracks (edit).size() + 1);
     auto* track = te::getAudioTracks (edit).getLast();
     track->setName ("MIDI " + juce::String (te::getAudioTracks (edit).size()));
-    insertDevice (*track, instrument);
+    setKind (*track, TrackKind::midi);
+    if (instrument != nullptr)
+        insertDevice (*track, instrument);
     connectKeys (*track);
     ensureTrackColours (edit);
     return track;

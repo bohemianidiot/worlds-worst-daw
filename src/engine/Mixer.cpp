@@ -1,5 +1,6 @@
 #include "Mixer.h"
 #include "LoudnessMeter.h"
+#include "Song.h"
 
 namespace wwd
 {
@@ -113,7 +114,7 @@ void rename (te::Track& track, const juce::String& name)
 //==============================================================================
 namespace
 {
-const juce::Identifier busID ("bus"), colourID ("paletteColour");   // our properties on a TRACK
+const juce::Identifier colourID ("paletteColour");   // our properties on a TRACK
 
 te::AuxReturnPlugin* returnOf (te::Track& bus)
 {
@@ -168,12 +169,11 @@ bool feedsVia (te::Track& from, te::Track& to, std::set<te::Track*>& seen)
 
 bool isBus (te::Track& track)
 {
-    return (bool) track.state[busID];
+    return kindOf (track) == TrackKind::bus;
 }
 
 te::AudioTrack* addBus (te::Edit& edit)
 {
-    auto& undo = edit.getUndoManager();
     const auto number = freeBusNumber (edit);
     juce::StringArray names;
     for (auto* track : te::getAudioTracks (edit))
@@ -185,7 +185,7 @@ te::AudioTrack* addBus (te::Edit& edit)
 
     edit.ensureNumberOfAudioTracks (te::getAudioTracks (edit).size() + 1);
     auto* bus = te::getAudioTracks (edit).getLast();
-    bus->state.setProperty (busID, true, &undo);
+    setKind (*bus, TrackKind::bus);
     bus->setName ("Bus " + juce::String (n));
 
     auto ret = edit.getPluginCache().createNewPlugin (te::AuxReturnPlugin::xmlTypeName, {});

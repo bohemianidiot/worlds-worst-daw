@@ -4,6 +4,7 @@
 #include "engine/Beat.h"
 #include "engine/Mixer.h"
 #include "engine/Sampler.h"
+#include "engine/Song.h"
 #include "StatusBar.h"
 #include "SoundDrop.h"
 
@@ -343,6 +344,35 @@ private:
 };
 
 //==============================================================================
+/** A MIDI track with no instrument: "Choose an instrument" opens the list, and a sound dropped on it makes a Sampler. */
+class DevicePanel::InstrumentSlot final : public juce::TextButton,
+                                          public SoundDropTarget
+{
+public:
+    explicit InstrumentSlot (DevicePanel& p) : juce::TextButton ("Choose an instrument"), panel (p)
+    {
+        setTooltip ("This MIDI track has no instrument yet. Click to pick one, or drop a sound here to play it with a Sampler.");
+        setWantsKeyboardFocus (false);
+        onClick = [this] { panel.instrumentMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)); };
+    }
+
+private:
+    DevicePanel& panel;
+
+    bool wantsSounds (const juce::Array<juce::File>&) override { return true; }
+    bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override { setToggleState (true, juce::dontSendNotification); return true; }
+    void soundsGone() override { setToggleState (false, juce::dontSendNotification); }
+    void dropSounds (const juce::Array<juce::File>& files, juce::Point<int>) override
+    {
+        auto& track = *panel.track;
+        track.edit.getUndoManager().beginNewTransaction();
+        if (auto* sampler = dynamic_cast<SamplerPlugin*> (setInstrument (track, track.edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}))))
+            if (const auto error = loadSample (*sampler, files[0]); error.isNotEmpty() && panel.onNotice != nullptr)
+                panel.onNotice (error);
+    }
+};
+
+//==============================================================================
 DevicePanel::DevicePanel()
 {
     viewport.setViewedComponent (&content, false);
@@ -393,9 +423,19 @@ void DevicePanel::timerCallback()
         layoutCards();
     }
 
+    const auto wantsInstrument = track != nullptr && kindOf (*track) == TrackKind::midi
+                              && std::none_of (chain.begin(), chain.end(), [] (auto* p) { return isInstrument (*p); });
+    if (wantsInstrument != (instrumentSlot != nullptr))
+    {
+        instrumentSlot = wantsInstrument ? std::make_unique<InstrumentSlot> (*this) : nullptr;
+        if (instrumentSlot != nullptr)
+            content.addAndMakeVisible (*instrumentSlot);
+        layoutCards();
+    }
+
     hint.setText (track == nullptr ? "Select a track to see its devices" : "No devices on " + displayName (*track),
                   juce::dontSendNotification);
-    hint.setVisible (cards.empty());
+    hint.setVisible (cards.empty() && instrumentSlot == nullptr);
     addDevice.setEnabled (track != nullptr);
 
     bool relayout = false;
@@ -410,6 +450,11 @@ void DevicePanel::layoutCards()
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto height = viewport.getHeight() - viewport.getScrollBarThickness();
     int x = t.space.m;
+    if (instrumentSlot != nullptr)
+    {
+        instrumentSlot->setBounds (x, 0, t.size.knobCell * 3, height);
+        x = instrumentSlot->getRight() + t.space.m;
+    }
     for (auto& card : cards)
     {
         card->setBounds (x, 0, card->widthFor (height), height);
@@ -419,29 +464,38 @@ void DevicePanel::layoutCards()
     content.setSize (addDevice.getRight() + t.space.m, height);
 }
 
-void DevicePanel::showAddMenu()
+juce::PopupMenu DevicePanel::instrumentMenu()
 {
-    // On a beat track a Sampler is a new row; other instruments don't fit its rows.
-    const auto beat = isBeatTrack (*track);
-    juce::PopupMenu instruments, effects;
-    instruments.addItem (SamplerPlugin::getPluginName(), ! beat || rowsOf (*track).size() < maxRows, false, [t = track, beat]
+    const auto kind = kindOf (*track);
+    const auto pick = [t = track, kind] (std::function<te::Plugin::Ptr()> make)
     {
         t->edit.getUndoManager().beginNewTransaction();
-        if (beat)
+        if (kind == TrackKind::beat)
             addRow (*t);
         else
-            insertDevice (*t, t->edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}));
-    });
-    instruments.addSeparator();
+            setInstrument (*t, make());
+    };
+
+    juce::PopupMenu menu;
+    const auto onTrack = kind == TrackKind::midi;
+    menu.addItem (SamplerPlugin::getPluginName(), onTrack || (kind == TrackKind::beat && rowsOf (*track).size() < maxRows), false,
+                  [pick, t = track] { pick ([t] { return t->edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}); }); });
+    menu.addSeparator();
+    for (const auto& d : availableInstruments (track->edit.engine))
+        menu.addItem (d.name, onTrack, false, [pick, t = track, d] { pick ([t, d] { return createHosted (t->edit, d); }); });
+    return menu;
+}
+
+void DevicePanel::showAddMenu()
+{
+    juce::PopupMenu effects;
     for (const auto& d : availablePlugins (track->edit.engine))
-    {
-        auto& menu = d.isInstrument ? instruments : effects;
-        menu.addItem (d.name, ! (beat && d.isInstrument), false, [t = track, d]
-        {
-            t->edit.getUndoManager().beginNewTransaction();
-            insertPlugin (*t, d);
-        });
-    }
+        if (! d.isInstrument)
+            effects.addItem (d.name, [t = track, d]
+            {
+                t->edit.getUndoManager().beginNewTransaction();
+                insertPlugin (*t, d);
+            });
 
     juce::PopupMenu stock;
     for (const auto& device : stockDevices())
@@ -451,9 +505,19 @@ void DevicePanel::showAddMenu()
             insertDevice (*t, t->edit.getPluginCache().createNewPlugin (type, {}));
         });
 
+    // On a MIDI track the instruments replace the one it has, and the menu says which.
+    juce::String instrumentsName ("Instruments");
+    if (kindOf (*track) == TrackKind::midi)
+        for (auto* plugin : deviceChain (*track))
+            if (isInstrument (*plugin))
+            {
+                instrumentsName = "Replace " + plugin->getName();
+                break;
+            }
+
     juce::PopupMenu menu;
     menu.addSubMenu ("Stock", stock);
-    menu.addSubMenu ("Instruments", instruments, ! track->isMasterTrack() && ! isBus (*track));   // an instrument belongs on a track
+    menu.addSubMenu (instrumentsName, instrumentMenu(), kindOf (*track) == TrackKind::midi || kindOf (*track) == TrackKind::beat);
     menu.addSubMenu ("Effects", effects);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addDevice));
 }

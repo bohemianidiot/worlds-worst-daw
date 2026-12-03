@@ -83,7 +83,7 @@ public:
         ThemeLookAndFeel::drawDivider (g, *this, t, getLocalBounds().toFloat(), false);
 
         // The track type at a glance: a stripe down the left edge.
-        g.setColour (isMidiTrack (*track) ? t.roles.trackMidi : t.roles.trackAudio);
+        g.setColour (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio);
         g.fillRect (getLocalBounds().withWidth (t.size.typeStripe).withTrimmedBottom (t.line));
 
         if (view.getSelectedTrack() == track.get())
@@ -167,6 +167,8 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
         };
         menu.addItem ("Audio track", [add] { add (addAudioTrack); });
         juce::PopupMenu instruments;
+        instruments.addItem ("Empty", [add] { add ([] (te::Edit& e) { return addMidiTrack (e, nullptr); }); });
+        instruments.addSeparator();
         instruments.addItem (SamplerPlugin::getPluginName(), [add]
         {
             add ([] (te::Edit& e) { return addMidiTrack (e, e.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {})); });

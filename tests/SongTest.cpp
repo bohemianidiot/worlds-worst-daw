@@ -1,4 +1,6 @@
 #include "engine/Song.h"
+#include "engine/Devices.h"
+#include "engine/Sampler.h"
 #include "TestEngine.h"
 
 namespace
@@ -237,8 +239,71 @@ public:
             auto* track = wwd::addMidiTrack (*edit, wwd::createHosted (*edit, wwd::test::missingInstrument()));
             expect (track != nullptr);
             expect (track->pluginList.getPluginsOfType<te::ExternalPlugin>().size() == 1);
-            expect (wwd::isMidiTrack (*track));
-            expect (! wwd::isMidiTrack (*wwd::addAudioTrack (*edit)));
+            expect (wwd::kindOf (*track) == wwd::TrackKind::midi);
+            expect (wwd::kindOf (*wwd::addAudioTrack (*edit)) == wwd::TrackKind::audio);
+        }
+
+        beginTest ("Songs from before track kinds get them on open, and keep them");
+        {
+            const auto file = t.folder.getChildFile ("Kinds").getChildFile ("Kinds.wwdsong");
+            {
+                wwd::Song old (t.engine, file);
+                auto& edit = old.getEdit();
+                edit.ensureNumberOfAudioTracks (4);
+                auto tracks = te::getAudioTracks (edit);
+                tracks[0]->state.setProperty ("bus", true, nullptr);   // how 4.4 and 5.2 marked them
+                tracks[1]->state.setProperty ("beat", true, nullptr);
+                tracks[2]->pluginList.insertPlugin (edit.getPluginCache().createNewPlugin (wwd::SamplerPlugin::xmlTypeName, {}), 0, nullptr);
+                for (auto* track : tracks)
+                    track->state.removeProperty ("kind", nullptr);
+                expect (old.save());
+            }
+
+            {
+                wwd::Song reopened (t.engine, file);
+                const auto tracks = te::getAudioTracks (reopened.getEdit());
+                expect (wwd::kindOf (*tracks[0]) == wwd::TrackKind::bus);
+                expect (wwd::kindOf (*tracks[1]) == wwd::TrackKind::beat);
+                expect (wwd::kindOf (*tracks[2]) == wwd::TrackKind::midi);
+                expect (wwd::kindOf (*tracks[3]) == wwd::TrackKind::audio);
+                expect (! tracks[0]->state.hasProperty ("bus"));
+
+                // An empty MIDI track can't be told apart by its devices, so its stored kind must survive save and open.
+                wwd::addMidiTrack (reopened.getEdit(), nullptr);
+                expect (reopened.save());
+            }
+
+            wwd::Song again (t.engine, file);
+            const auto tracks = te::getAudioTracks (again.getEdit());
+            expect (wwd::kindOf (*tracks[0]) == wwd::TrackKind::bus);
+            expect (wwd::kindOf (*tracks.getLast()) == wwd::TrackKind::midi);
+            expect (wwd::deviceChain (*tracks.getLast()).isEmpty());
+        }
+
+        const auto newSamplerFor = [] (te::Edit& e) { return e.getPluginCache().createNewPlugin (wwd::SamplerPlugin::xmlTypeName, {}); };
+        beginTest ("An empty MIDI track takes MIDI inputs, and stays MIDI when its instrument goes or is swapped");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            auto* track = wwd::addMidiTrack (*edit, nullptr);
+            expect (wwd::kindOf (*track) == wwd::TrackKind::midi);
+            expect (wwd::deviceChain (*track).isEmpty());
+            expect (wwd::inputNames (*track) == wwd::inputNames (*wwd::addMidiTrack (*edit, newSamplerFor (*edit))));
+
+            const auto newSampler = [&] { return edit->getPluginCache().createNewPlugin (wwd::SamplerPlugin::xmlTypeName, {}); };
+            edit->getUndoManager().beginNewTransaction();
+            wwd::setInstrument (*track, newSampler());
+            const auto first = wwd::deviceChain (*track)[0]->itemID;
+            auto* reverb = wwd::insertDevice (*track, edit->getPluginCache().createNewPlugin (te::ReverbPlugin::xmlTypeName, {}));
+            edit->getUndoManager().beginNewTransaction();
+            wwd::setInstrument (*track, newSampler());
+            expectEquals (wwd::deviceChain (*track).size(), 2);   // the new instrument first, the reverb kept
+            expect (wwd::deviceChain (*track)[0]->itemID != first);
+            expect (wwd::deviceChain (*track)[1] == reverb);
+
+            wwd::undo (*edit);
+            expect (wwd::deviceChain (*track)[0]->itemID == first);
+            wwd::deviceChain (*track)[0]->deleteFromParent();
+            expect (wwd::kindOf (*track) == wwd::TrackKind::midi);
         }
 
         beginTest ("Snap to beat at 120 BPM");

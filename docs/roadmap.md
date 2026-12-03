@@ -84,7 +84,7 @@ The director found the features on course and the layers under them patched one 
 
 ## Milestone 7 — Finish a song
 
-- [ ] 7.1 Track kinds: every track stores audio / MIDI / beat / bus. Empty MIDI tracks; pick or swap a track's instrument at any time ([spec](systems/arrangement.md)).
+- [x] 7.1 Track kinds: every track stores audio / MIDI / beat / bus. Empty MIDI tracks; pick or swap a track's instrument at any time ([spec](systems/arrangement.md)).
 - [ ] 7.2 Session state: selection and view state owned by the open song's session, not the views; the Beat view's loop and selected row never written to the song ([spec](systems/arrangement.md)).
 - [ ] 7.3 Clip editing II: multi-select, split, duplicate, copy/paste, clip gain ([spec](systems/editing.md)).
 - [ ] 7.4 Fades and crossfades with handles on the clip ([spec](systems/editing.md)).

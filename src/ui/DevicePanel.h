@@ -31,6 +31,7 @@ public:
 
 private:
     class Card;
+    class InstrumentSlot;
 
     te::Track::Ptr track;
     te::Plugin::Ptr highlighted;
@@ -39,8 +40,12 @@ private:
     std::vector<std::unique_ptr<Card>> cards;
     juce::Label hint;
     juce::TextButton addDevice { "+ Device" };
+    std::unique_ptr<InstrumentSlot> instrumentSlot;   // first on a MIDI track with no instrument
 
     void showAddMenu();
+    /** Sampler, then each instrument plugin. On a MIDI track each one replaces the instrument; on a beat track the
+        Sampler is a new row and the plugins are greyed. */
+    juce::PopupMenu instrumentMenu();
 
     void timerCallback() override;
     void layoutCards();

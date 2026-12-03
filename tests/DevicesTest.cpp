@@ -58,7 +58,7 @@ public:
             wwd::Song reopened (t.engine, file);
             auto* midi = te::getAudioTracks (reopened.getEdit()).getLast();
             const auto chain = wwd::deviceChain (*midi);
-            expect (wwd::isMidiTrack (*midi));
+            expect (wwd::kindOf (*midi) == wwd::TrackKind::midi);
             expect (chain[0]->isMissing());
             expectEquals (chain[0]->state["state"].toString(), juce::String ("opaque plugin chunk"));
             expect (wwd::isPinned (*chain[1]->getAutomatableParameter (2)));

@@ -85,14 +85,26 @@ void applySongDefaults (te::Edit&);
 /** Appends an audio track on the first mono input no other track uses (or none). */
 te::AudioTrack* addAudioTrack (te::Edit&);
 
-/** Appends a MIDI track: `instrument` on it, on the first MIDI input, armed. */
+/** What a track is (docs/systems/arrangement.md, 7.1), stored on the track as our property `kind`, never guessed from
+    its devices. A track without one (the master) reads as audio. */
+enum class TrackKind { audio, midi, beat, bus };
+TrackKind kindOf (te::Track&);
+void setKind (te::Track&, TrackKind);
+
+/** Songs from before 7.1: bus="1" and beat="1" become kinds, a track with an instrument is MIDI, the rest audio. */
+void ensureTrackKinds (te::Edit&);
+
+/** MIDI and beat tracks: they take MIDI inputs and play from the keys. */
+bool playsMidi (te::Track&);
+
+/** Appends a MIDI track named "MIDI N", on the first MIDI input, armed, with `instrument` on it (or none). */
 te::AudioTrack* addMidiTrack (te::Edit&, te::Plugin::Ptr instrument);
+
+/** Replaces the track's instruments with `instrument`, first in its chain, and returns it. Joins the caller's undo step. */
+te::Plugin* setInstrument (te::Track&, te::Plugin::Ptr instrument);
 
 /** Puts the track on the first MIDI input, armed, so the keys play it straight away (DRAFT). */
 void connectKeys (te::AudioTrack&);
-
-/** True for a track with an instrument on it. Its inputs are MIDI inputs; other tracks' are audio inputs. */
-bool isMidiTrack (te::AudioTrack&);
 
 /** The track's input choices: index 0 is "No input", then each input that suits the track. Choosing a MIDI input
     arms the track, so the keys play it. */

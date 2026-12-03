@@ -7,7 +7,7 @@ namespace wwd
 namespace
 {
 // Our properties and children (docs/systems/beat.md).
-const juce::Identifier beatID ("beat"), patternTreeID ("PATTERN"), rowTreeID ("ROW"), idID ("id"), nameID ("name"),
+const juce::Identifier patternTreeID ("PATTERN"), rowTreeID ("ROW"), idID ("id"), nameID ("name"),
     stepsID ("steps"), swingID ("swing"), samplerID ("sampler"), onID ("on"), selectedRowID ("selectedRow"),
     currentPatternID ("currentPattern"), patternID ("pattern"), chanceSeedID ("chanceSeed");
 
@@ -217,7 +217,7 @@ void PatternPlayerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
 //==============================================================================
 bool isBeatTrack (te::Track& track)
 {
-    return (bool) track.state[beatID];
+    return kindOf (track) == TrackKind::beat;
 }
 
 PatternPlayerPlugin* playerOf (te::Track& track)
@@ -254,7 +254,7 @@ te::AudioTrack* addBeatTrack (te::Edit& edit)
     while (names.contains ("Beat " + juce::String (n)))
         ++n;
     track->setName ("Beat " + juce::String (n));
-    track->state.setProperty (beatID, true, &edit.getUndoManager());
+    setKind (*track, TrackKind::beat);
 
     auto player = edit.getPluginCache().createNewPlugin (PatternPlayerPlugin::xmlTypeName, {});
     track->pluginList.insertPlugin (player, 0, nullptr);
