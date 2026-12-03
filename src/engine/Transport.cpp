@@ -23,6 +23,7 @@ void Transport::toggleRecord()
     auto& transport = edit.getTransport();
     playStart = transport.getPosition();
     setBeatTracksArmed (edit, false);   // beat tracks don't record (yet); Stop arms them again for the keys
+    transport.looping = false;          // nor does recording into a loop (Loop turns off)
     transport.record (false);
 }
 
@@ -42,5 +43,30 @@ void Transport::stop()
     {
         transport.setPosition (te::TimePosition());
     }
+}
+//==============================================================================
+void toggleLoop (te::Edit& edit)
+{
+    auto& transport = edit.getTransport();
+    if (transport.isRecording())   // recording into a loop isn't designed yet
+        return;
+    if (! transport.looping.get() && transport.getLoopRange().getLength() <= te::TimeDuration())
+    {
+        auto& tempo = edit.tempoSequence;
+        auto bar = tempo.toBarsAndBeats (transport.getPosition());
+        bar.beats = {};
+        const auto start = tempo.toTime (bar);
+        bar.bars += 4;   // DRAFT
+        transport.setLoopRange ({ start, tempo.toTime (bar) });
+    }
+    transport.looping = ! transport.looping.get();
+}
+
+void setLoop (te::Edit& edit, te::TimeRange range)
+{
+    if (edit.getTransport().isRecording())
+        return;
+    edit.getTransport().setLoopRange (range);
+    edit.getTransport().looping = true;
 }
 } // namespace wwd

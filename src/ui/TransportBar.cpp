@@ -25,7 +25,7 @@ juce::String formatPosition (te::Edit& edit, te::TimePosition time)
 TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
 {
     // Buttons don't take keyboard focus, so Space always reaches the Play/Stop shortcut.
-    for (auto* button : std::initializer_list<juce::Button*> { &arrangementTab, &mixerTab, &beatTab, &playButton, &recordButton, &metronome })
+    for (auto* button : std::initializer_list<juce::Button*> { &arrangementTab, &mixerTab, &beatTab, &playButton, &recordButton, &loopButton, &metronome })
         button->setWantsKeyboardFocus (false);
 
     arrangementTab.setConnectedEdges (juce::Button::ConnectedOnRight);
@@ -46,6 +46,8 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
     metronome.setTooltip ("Metronome on or off");
     clickVolume.setTooltip ("Metronome volume");
     recordButton.onClick = [this] { transport.toggleRecord(); };
+    loopButton.setTooltip ("Loop: Play repeats the loop range (L). Shift-drag in the ruler to set it.");
+    loopButton.onClick = [this] { toggleLoop (edit); };
     ThemeLookAndFeel::setTextStyle (playButton, TextStyle::strong);
 
     position.setJustificationType (juce::Justification::centred);
@@ -89,7 +91,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
     clickVolume.setValue (edit.getClickTrackVolume() * 100.0, juce::dontSendNotification);
     clickVolume.onValueChange = [this] { edit.clickTrackGain = (float) clickVolume.getValue() / 100.0f; };
 
-    for (auto* c : std::initializer_list<juce::Component*> { &arrangementTab, &mixerTab, &beatTab, &playButton, &recordButton, &position, &bpm, &numerator,
+    for (auto* c : std::initializer_list<juce::Component*> { &arrangementTab, &mixerTab, &beatTab, &playButton, &recordButton, &loopButton, &position, &bpm, &numerator,
                                                              &denominator, &countIn, &metronome, &clickVolume })
         addAndMakeVisible (c);
 
@@ -137,6 +139,7 @@ void TransportBar::resized()
     area.removeFromLeft (t.space.l);
     playButton.setBounds (take (t.size.button));
     recordButton.setBounds (take (t.size.button));
+    loopButton.setBounds (take (t.size.button));
     position.setBounds (take (t.size.fieldWide));
     bpm.setBounds (take (t.size.field));
     numerator.setBounds (take (t.size.button));
@@ -152,6 +155,7 @@ void TransportBar::lookAndFeelChanged()
     playButton.setColour (juce::TextButton::textColourOffId, t.roles.statePlay);
     recordButton.setColour (juce::TextButton::textColourOffId, t.roles.stateRecord);
     recordButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
+    loopButton.setColour (juce::TextButton::textColourOnId, t.roles.accent);
     for (auto* tab : { &arrangementTab, &mixerTab, &beatTab })
         tab->setColour (juce::TextButton::textColourOnId, t.roles.accent);
     clickVolume.setTextBoxStyle (juce::Slider::TextBoxRight, false, t.size.button, t.size.row);
@@ -165,6 +169,7 @@ void TransportBar::refresh()
     playButton.setButtonText (playing ? "Stop" : "Play");
     playButton.setToggleState (playing, juce::dontSendNotification);
     recordButton.setToggleState (transport.isRecording(), juce::dontSendNotification);
+    loopButton.setToggleState (edit.getTransport().looping.get(), juce::dontSendNotification);
     position.setText (formatPosition (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
 }
 

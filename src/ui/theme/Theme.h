@@ -45,7 +45,7 @@ struct Theme
         juce::Colour surfaceWindow, surfaceStrip, surfacePanel, surfaceField, surfaceHighlight, divider, edge,
             textPrimary, textMuted, textFaint, textDisabled, accent, accentDeep, accentOn, focus,
             statePlay, stateRecord, stateWarning, meterOk, meterHot, meterClip, meterPeakHold, switchKnob,
-            playhead, clipFill, clipMidiFill, clipWave, clipName, trackLane, trackAudio, trackMidi, grid,
+            playhead, clipFill, clipMidiFill, clipWave, clipName, trackLane, trackAudio, trackMidi, grid, rulerLoop, rulerLoopOff,
             beatStepOff, beatStepOn, beatStepShade, beatStepPlaying, beatValue, beatWave, beatClipDot;
     } roles;
 

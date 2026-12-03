@@ -50,6 +50,8 @@
     "track.midi": "#C09A5B",
     "track.palette": [ "#5F8FB0", "#C09A5B", "#6FA387", "#A77DB8", "#C7746B", "#5FA9A9", "#B3A55B", "#8A8FC4" ],
     "grid": "#1F2024",
+    "ruler.loop": "tealDim",
+    "ruler.loopOff": "n9",
     "beat.stepOff": "#26282D",
     "beat.stepOn": "teal",
     "beat.stepShade": "#1D1F23",

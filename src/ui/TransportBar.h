@@ -27,7 +27,7 @@ private:
     Transport& transport;
 
     juce::TextButton arrangementTab { "Arrangement" }, mixerTab { "Mixer" }, beatTab { "Beat" };
-    juce::TextButton playButton { "Play" }, recordButton { "Rec" };
+    juce::TextButton playButton { "Play" }, recordButton { "Rec" }, loopButton { "Loop" };
     juce::Label position;
     juce::Slider bpm, clickVolume;
     juce::ComboBox numerator, denominator, countIn;

@@ -24,6 +24,7 @@ enum CommandIDs
     showSettings = 1,
     togglePlay,
     toggleRecord,
+    toggleLoop,
     newSong,
     openSong,
     saveSong,
@@ -181,7 +182,7 @@ public:
 
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
-        commands.addArray ({ showSettings, togglePlay, toggleRecord, newSong, openSong, saveSong, saveSongAs,
+        commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs,
                              undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting });
     }
 
@@ -200,6 +201,7 @@ public:
             case showSettings:    set ("Settings...", "Opens the Settings window", "Options", ',', ctrl); break;
             case togglePlay:      set ("Play / Stop", "Starts or stops the transport", "Transport", juce::KeyPress::spaceKey, 0); break;
             case toggleRecord:    set ("Record", "Records onto armed tracks", "Transport", 'r', 0); break;
+            case toggleLoop:      set ("Loop", "Turns the loop on or off", "Transport", 'l', 0); break;
             case newSong:         set ("New", "Starts a new song", "File", 'n', ctrl); break;
             case openSong:        set ("Open...", "Opens a song", "File", 'o', ctrl); break;
             case saveSong:        set ("Save", "Saves the song", "File", 's', ctrl); break;
@@ -241,6 +243,7 @@ public:
             case showSettings:    openSettings(); return true;
             case togglePlay:      session->transport.togglePlay(); return true;
             case toggleRecord:    session->transport.toggleRecord(); return true;
+            case toggleLoop:      wwd::toggleLoop (edit); return true;
             case newSong:         confirmDiscard ([this] { openNew(); }); return true;
             case openSong:        confirmDiscard ([this] { chooseSongToOpen(); }); return true;
             case saveSong:        save(); return true;
@@ -323,6 +326,7 @@ private:
 
     bool save()
     {
+        const wwd::BeatView::SongLoopForSaving songLoop (session->beat);
         const bool saved = session->song.save();
         if (! saved)
             statusBar.showNotice ("Couldn't save " + session->song.getFile().getFullPathName());
@@ -368,7 +372,9 @@ private:
                                       return;
                                   }
 
-                                  if (const auto copy = session->song.saveCopyAs (target); copy != juce::File())
+                                  if (const auto copy = [&] { const wwd::BeatView::SongLoopForSaving songLoop (session->beat);
+                                                              return session->song.saveCopyAs (target); }();
+                                      copy != juce::File())
                                       open (copy);
                                   else
                                       statusBar.showNotice ("Couldn't save to " + target.getFullPathName());

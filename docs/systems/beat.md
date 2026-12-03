@@ -47,8 +47,8 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 ### The beat track and step sequencer (5.2)
 - **+ Track ▸ Beat track** adds a track named `Beat N` with **4 empty rows**, Pattern 1, and one pattern clip at bar 1, 4 bars long, and switches to the Beat view on it. Its header shows a `Beat` badge where an audio track has R / I / input (DRAFT: beat tracks don't record in this milestone; they stay armed so the keys play them, and Rec leaves them out).
 - **Beat view:** a third view tab, *Beat* (Ctrl+3), beside Arrangement and Mixer. It shows the selected beat track's current pattern. With no beat track selected it reads `Select a beat track, or add one with + Track ▸ Beat track` (DRAFT).
-- **Header row** (left to right): the track name, the pattern picker (5.4), **Swing** (5.3), **Loop** (button) and the edit-mode buttons (5.3).
-  - **Loop** (lit = on, on when the view opens): the transport loops the pattern clip being edited (Tracktion's transport loop over that clip's range), so pressing Play repeats the beat. Turning it off, or leaving the Beat view, turns transport looping off.
+- **Header row** (left to right): the track name, the pattern picker (5.4), **Swing** (5.3) and the edit-mode buttons (5.3).
+  - **Loop** is the transport's Loop button (arrangement.md, "Loop"). While the Beat view shows, the loop covers the pattern clip being edited and is turned on when the view opens, so pressing Play repeats the beat. Leaving the Beat view puts the song's loop range and on/off back as they were. *(Changed 2026-12-02: the Beat view had its own Loop button, which turned looping off on leaving and so wiped the arrangement's loop.)*
 - **Rows, one per Sampler** on the track, top to bottom in chain order:
   - a **mute** button (M, lit = muted; it bypasses that row's Sampler);
   - the **row name** (the sample's name, or `Empty`, or `Missing: …`). Click it to hear the sound and select the row (outlined in the accent colour); the device panel then scrolls to that Sampler's card and outlines it;

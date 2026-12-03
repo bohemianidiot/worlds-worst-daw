@@ -8,6 +8,7 @@ namespace wwd
 /** The main canvas: track headers on the left, the ruler and track lanes with their clips on the right, and the
     playhead. Clips are selected, moved, trimmed and deleted here (see docs/systems/arrangement.md). */
 class ArrangementView final : public juce::Component,
+                              public juce::SettableTooltipClient,
                               private juce::ValueTree::Listener,
                               private juce::AsyncUpdater
 {
@@ -43,12 +44,16 @@ public:
 private:
     class TrackHeader;
 
-    /** Right-click on a clip: a pattern clip offers another pattern, Make unique and New chance roll. */
+    /** Right-click on a clip: Loop this clip; a pattern clip also offers another pattern, Make unique and New chance
+        roll. */
     void showClipMenu (te::Clip&);
 
     /** A pattern clip's steps as a dot per on step and row, with a line where each repeat starts. */
     void drawPattern (juce::Graphics&, te::Clip&, juce::Rectangle<int> area);
-    enum class Drag { none, ruler, move, trimStart, trimEnd };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd };
+
+    /** What a press in the ruler at x does: an end of the loop band moves that end, anything else the playhead. */
+    Drag rulerDragAt (int x) const;
 
     te::Edit& edit;
     juce::Component headerColumn;   // clips the headers below the ruler
@@ -81,10 +86,13 @@ private:
     void updatePlayhead();
 
     // The transport writes its position into the Edit continuously while playing; the playhead has its own redraw.
-    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier&) override
+    // Of the transport, only the loop (the ruler's band) needs a repaint.
+    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id) override
     {
         if (! tree.hasType (te::IDs::TRANSPORT))
             triggerAsyncUpdate();
+        else if (id == te::IDs::looping || id == te::IDs::loopPoint1 || id == te::IDs::loopPoint2)
+            repaint (rulerArea());
     }
     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override               { triggerAsyncUpdate(); }
     void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override        { triggerAsyncUpdate(); }

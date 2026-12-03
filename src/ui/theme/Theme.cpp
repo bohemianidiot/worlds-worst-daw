@@ -60,6 +60,8 @@ const Token tokens[] = {
     WWD_COLOUR ("roles/track.midi", roles.trackMidi),
     WWD_TOKEN ("roles/track.palette", trackPalette, 0, 0),
     WWD_COLOUR ("roles/grid", roles.grid),
+    WWD_COLOUR ("roles/ruler.loop", roles.rulerLoop),
+    WWD_COLOUR ("roles/ruler.loopOff", roles.rulerLoopOff),
     WWD_COLOUR ("roles/beat.stepOff", roles.beatStepOff),
     WWD_COLOUR ("roles/beat.stepOn", roles.beatStepOn),
     WWD_COLOUR ("roles/beat.stepShade", roles.beatStepShade),

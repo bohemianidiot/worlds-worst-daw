@@ -3,6 +3,7 @@
 #include "engine/Devices.h"
 #include "engine/Mixer.h"
 #include "engine/Sampler.h"
+#include "engine/Transport.h"
 
 namespace wwd
 {
@@ -301,6 +302,18 @@ void ArrangementView::paint (juce::Graphics& g)
         g.fillRect ((float) lane.getX(), (float) lane.getBottom() - lw, (float) lane.getWidth(), lw);
     }
 
+    // The loop range: a band in the ruler, brighter while Loop is on.
+    if (const auto loop = edit.getTransport().getLoopRange(); loop.getLength() > te::TimeDuration())
+    {
+        const auto x1 = std::max ((float) ruler.getX(), timeToX (loop.getStart().inSeconds()));
+        const auto x2 = timeToX (loop.getEnd().inSeconds());
+        if (x2 > x1)
+        {
+            g.setColour (edit.getTransport().looping.get() ? t.roles.rulerLoop : t.roles.rulerLoopOff);
+            g.fillRect (juce::Rectangle<float> (x1, (float) ruler.getY(), x2 - x1, (float) ruler.getHeight()));
+        }
+    }
+
     // Bars: a grid line per bar, a label every `step` bars so labels stay rulerStep apart.
     auto& tempo = edit.tempoSequence;
     const auto barAt = [&] (int bar) { te::tempo::BarsAndBeats bb; bb.bars = bar; return tempo.toTime (bb).inSeconds(); };
@@ -506,8 +519,10 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
 
     if (rulerArea().contains (e.getPosition()) && ! transport.isRecording())
     {
-        drag = Drag::ruler;
-        transport.setPosition (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) e.x))));
+        drag = e.mods.isShiftDown() ? Drag::loopNew : rulerDragAt (e.x);
+        dragMouseFrom = xToTime ((float) e.x);
+        if (drag == Drag::ruler)
+            transport.setPosition (te::TimePosition::fromSeconds (std::max (0.0, dragMouseFrom)));
         return;
     }
 
@@ -539,10 +554,23 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     repaint();
 }
 
+ArrangementView::Drag ArrangementView::rulerDragAt (int x) const
+{
+    const auto loop = edit.getTransport().getLoopRange();
+    if (loop.getLength() <= te::TimeDuration())
+        return Drag::ruler;
+    const auto grab = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
+    if (std::abs ((float) x - timeToX (loop.getEnd().inSeconds())) <= grab)
+        return Drag::loopEnd;
+    if (std::abs ((float) x - timeToX (loop.getStart().inSeconds())) <= grab)
+        return Drag::loopStart;
+    return Drag::ruler;
+}
+
 void ArrangementView::showClipMenu (te::Clip& clip)
 {
     auto* track = clip.getTrack();
-    if (track == nullptr || ! isPatternClip (clip))
+    if (track == nullptr)
         return;
 
     // Each item finds the clip again by ID (it may be gone when the menu closes) and is its own undo step.
@@ -558,15 +586,24 @@ void ArrangementView::showClipMenu (te::Clip& clip)
         };
     };
 
-    juce::PopupMenu patterns;
-    for (const auto& pattern : patternsOf (*track))
-        patterns.addItem (patternName (pattern), true, patternId (pattern) == patternIdOf (clip),
-                          onClip ([id = patternId (pattern)] (te::Clip& c) { setClipPattern (c, id); }));
-
     juce::PopupMenu menu;
-    menu.addSubMenu ("Pattern", patterns);
-    menu.addItem ("Make unique", onClip ([] (te::Clip& c) { makeUnique (c); }));
-    menu.addItem ("New chance roll", onClip ([] (te::Clip& c) { newChanceRoll (c); }));
+    menu.addItem ("Loop this clip", [this, id = clip.itemID]
+    {
+        if (auto* c = te::findClipForID (edit, id))
+            setLoop (edit, c->getEditTimeRange());
+    });
+
+    if (isPatternClip (clip))
+    {
+        juce::PopupMenu patterns;
+        for (const auto& pattern : patternsOf (*track))
+            patterns.addItem (patternName (pattern), true, patternId (pattern) == patternIdOf (clip),
+                              onClip ([id = patternId (pattern)] (te::Clip& c) { setClipPattern (c, id); }));
+        menu.addSeparator();
+        menu.addSubMenu ("Pattern", patterns);
+        menu.addItem ("Make unique", onClip ([] (te::Clip& c) { makeUnique (c); }));
+        menu.addItem ("New chance roll", onClip ([] (te::Clip& c) { newChanceRoll (c); }));
+    }
     menu.showMenuAsync ({});
 }
 
@@ -652,6 +689,21 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         return;
     }
 
+    // The loop: a new range from where the drag began, or one end moved (past the other, they swap). At least as long
+    // as the shortest clip.
+    if (drag == Drag::loopNew || drag == Drag::loopStart || drag == Drag::loopEnd)
+    {
+        const auto loop = edit.getTransport().getLoopRange();
+        const auto here = snap (at (xToTime ((float) e.x)));
+        const auto from = drag == Drag::loopNew ? snap (at (dragMouseFrom)) : drag == Drag::loopStart ? loop.getEnd() : loop.getStart();
+        if (std::abs ((here - from).inSeconds()) >= 2.0 * t.size.edgeGrab / pixelsPerSecond)
+        {
+            setLoop (edit, { std::min (here, from), std::max (here, from) });
+            drag = here < from ? Drag::loopStart : Drag::loopEnd;
+        }
+        return;
+    }
+
     auto* clip = te::findClipForID (edit, selected);
     if (clip == nullptr || drag == Drag::none)
         return;
@@ -683,6 +735,9 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
             break;
         }
         case Drag::ruler:
+        case Drag::loopNew:
+        case Drag::loopStart:
+        case Drag::loopEnd:
         case Drag::none:
             break;
     }
@@ -703,9 +758,14 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
 void ArrangementView::mouseMove (const juce::MouseEvent& e)
 {
     Drag mode = Drag::none;
-    clipAt (e.getPosition(), mode);
-    setMouseCursor (mode == Drag::trimStart || mode == Drag::trimEnd ? juce::MouseCursor::LeftRightResizeCursor
-                                                                     : juce::MouseCursor::NormalCursor);
+    const auto inRuler = rulerArea().contains (e.getPosition());
+    if (inRuler)
+        mode = rulerDragAt (e.x);
+    else
+        clipAt (e.getPosition(), mode);
+    setMouseCursor (mode == Drag::trimStart || mode == Drag::trimEnd || mode == Drag::loopStart || mode == Drag::loopEnd
+                        ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    setTooltip (inRuler ? "Click or drag to move the playhead. Shift-drag to set the loop; drag its ends to change it. Snaps to beats; hold Alt for free." : juce::String());
 }
 
 void ArrangementView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)

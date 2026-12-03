@@ -6,8 +6,9 @@
 namespace wwd
 {
 /** The Beat view (see docs/systems/beat.md): the selected beat track's current pattern, one row per Sampler with
-    a mute button, its name over its waveform and 16 steps, the step under the playhead lit. The header holds Swing,
-    Loop (repeat the pattern clip being edited) and the edit modes: Steps, or a per-step Velocity, Pitch or Chance.
+    a mute button, its name over its waveform and 16 steps, the step under the playhead lit. The header holds the
+    pattern picker, Swing and the edit modes: Steps, or a per-step Velocity, Pitch or Chance. While it shows, the song's
+    loop repeats the pattern clip being edited.
     Audio files dropped on a row replace its sound; dropped below the rows they add rows. It polls the song at 30 Hz
     like the other views, so it follows every change, undo included. */
 class BeatView final : public juce::Component,
@@ -24,6 +25,18 @@ public:
     /** Shows a pattern clip's pattern, with Loop on that clip (a double-click on the clip). Call after setTrack with
         the clip's track (selecting it does that). */
     void showClip (te::Clip&);
+
+    /** While the view shows it borrows the song's loop for the edited clip. A save holds one of these, so the file gets
+        the song's own loop; the view borrows it again afterwards. */
+    class SongLoopForSaving
+    {
+    public:
+        explicit SongLoopForSaving (BeatView&);
+        ~SongLoopForSaving();
+    private:
+        BeatView& view;
+        bool wasOn;
+    };
 
     /** A row was picked: the device panel shows its Sampler. */
     std::function<void (te::Plugin*)> onRowSelected;
@@ -49,13 +62,18 @@ private:
     te::Track::Ptr track;
     juce::Label title, hint, swingLabel;
     juce::Slider swing;
-    juce::TextButton patternButton, loop { "Loop" }, addRowButton { "+ Row" };
+    juce::TextButton patternButton, addRowButton { "+ Row" };
     std::array<juce::TextButton, 4> modeButtons { juce::TextButton ("Steps"), juce::TextButton ("Velocity"),
                                                   juce::TextButton ("Pitch"), juce::TextButton ("Chance") };
     juce::Viewport viewport;
     juce::Component content;
     std::vector<std::unique_ptr<Row>> rows;
     te::EditItemID loopClip;              // the pattern clip being edited
+
+    /** The song's loop, put aside while the view shows (it loops the edited clip instead) and given back when hidden. */
+    struct SongLoop { te::TimeRange range; bool on; };
+    std::optional<SongLoop> songLoop;
+    bool turnLoopOn = false;              // on once a clip to loop is there (the view may open before one is)
     int playingStep = -1;
     std::optional<StepValue> mode;        // what a step edits: nothing (Steps: on/off) or one of its values
     int dropRow = -1;                     // while files are dragged over: the row they'd replace, rows.size() for
@@ -63,7 +81,9 @@ private:
 
     bool showsBeatTrack() const { return track != nullptr && isBeatTrack (*track); }
     te::Clip* editedClip();
+    void borrowLoop (bool on);
     void updateLoop();
+    void returnSongLoop();
     void selectRow (int index);
     void showPatternMenu();
     void askPatternName();

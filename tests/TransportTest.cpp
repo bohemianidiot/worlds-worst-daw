@@ -199,7 +199,47 @@ public:
     }
 };
 
+class LoopTest final : public juce::UnitTest
+{
+public:
+    LoopTest() : UnitTest ("Loop: default range, on and off, saved with the song", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        TestEngine t;
+        const auto file = t.folder.getChildFile ("Songs/Loop/Loop.wwdsong");
+        {
+            wwd::Song song (t.engine, file);
+            auto& edit = song.getEdit();
+            auto& transport = edit.getTransport();
+
+            beginTest ("Turning Loop on with no range loops 4 bars from the playhead's bar");
+            transport.setPosition (te::TimePosition::fromSeconds (5.3));   // 120 BPM 4/4: bar 3 starts at 4 s
+            wwd::toggleLoop (edit);
+            expect (transport.looping.get());
+            expectWithinAbsoluteError (transport.getLoopRange().getStart().inSeconds(), 4.0, 1e-9);
+            expectWithinAbsoluteError (transport.getLoopRange().getEnd().inSeconds(), 12.0, 1e-9);
+
+            beginTest ("Off keeps the range; a set range turns it on");
+            wwd::toggleLoop (edit);
+            expect (! transport.looping.get());
+            expectWithinAbsoluteError (transport.getLoopRange().getEnd().inSeconds(), 12.0, 1e-9);
+            wwd::setLoop (edit, { te::TimePosition::fromSeconds (2.0), te::TimePosition::fromSeconds (6.0) });
+            expect (transport.looping.get());
+            expect (song.save());
+        }
+
+        beginTest ("The loop survives save and open");
+        wwd::Song song (t.engine, file);
+        auto& transport = song.getEdit().getTransport();
+        expect (transport.looping.get());
+        expectWithinAbsoluteError (transport.getLoopRange().getStart().inSeconds(), 2.0, 1e-9);
+        expectWithinAbsoluteError (transport.getLoopRange().getEnd().inSeconds(), 6.0, 1e-9);
+    }
+};
+
 const ClickTimingTest clickTimingTest;
 const MidiSynthTest midiSynthTest;
 const StopBehaviourTest stopBehaviourTest;
+const LoopTest loopTest;
 } // namespace

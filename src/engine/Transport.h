@@ -27,4 +27,12 @@ private:
     AppPropertyStorage& storage;
     te::TimePosition playStart;
 };
+
+/** The song's loop (docs/systems/arrangement.md, "Loop"): on or off. Turning it on with no range yet sets 4 bars from
+    the bar the playhead is in. Not undoable: it's a playback setting, like the playhead. Neither this nor setLoop does
+    anything while recording (Rec turns Loop off). */
+void toggleLoop (te::Edit&);
+
+/** Sets the loop range and turns Loop on. */
+void setLoop (te::Edit&, te::TimeRange);
 } // namespace wwd

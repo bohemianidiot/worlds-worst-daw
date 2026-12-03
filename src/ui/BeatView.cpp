@@ -348,12 +348,6 @@ BeatView::BeatView (te::Edit& e) : edit (e)
     hint.setJustificationType (juce::Justification::centred);
     hint.setText ("Select a beat track, or add one with + Track > Beat track", juce::dontSendNotification);   // DRAFT wording
 
-    loop.setClickingTogglesState (true);
-    loop.setToggleState (true, juce::dontSendNotification);
-    loop.setWantsKeyboardFocus (false);
-    loop.setTooltip ("Loop: Play repeats the pattern clip you're editing.");
-    loop.onClick = [this] { updateLoop(); };
-
     patternButton.setWantsKeyboardFocus (false);
     patternButton.setTooltip ("The pattern you're editing. Click to pick another, or to make, copy, rename or delete one.");
     patternButton.onClick = [this] { showPatternMenu(); };
@@ -412,17 +406,13 @@ BeatView::BeatView (te::Edit& e) : edit (e)
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (true, true);
     content.addAndMakeVisible (addRowButton);
-    for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &loop, &viewport, &hint })
+    for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &viewport, &hint })
         addAndMakeVisible (c);
     lookAndFeelChanged();
     startTimerHz (30);
 }
 
-BeatView::~BeatView()
-{
-    if (isVisible())
-        edit.getTransport().looping = false;
-}
+BeatView::~BeatView() = default;
 
 void BeatView::setTrack (te::Track* newTrack)
 {
@@ -518,21 +508,46 @@ te::Clip* BeatView::editedClip()
     return nullptr;
 }
 
+BeatView::SongLoopForSaving::SongLoopForSaving (BeatView& v) : view (v), wasOn (v.edit.getTransport().looping.get())
+{
+    view.returnSongLoop();
+}
+
+BeatView::SongLoopForSaving::~SongLoopForSaving()
+{
+    if (view.isVisible())
+        view.borrowLoop (wasOn);
+}
+
+void BeatView::borrowLoop (bool on)
+{
+    auto& transport = edit.getTransport();
+    songLoop = SongLoop { transport.getLoopRange(), transport.looping.get() };
+    turnLoopOn = on;
+    updateLoop();
+}
+
 void BeatView::updateLoop()
 {
     auto& transport = edit.getTransport();
-    auto* clip = isVisible() && loop.getToggleState() ? editedClip() : nullptr;
+    auto* clip = editedClip();
     if (clip == nullptr)
-    {
-        if (transport.looping.get())
-            transport.looping = false;
         return;
-    }
-
     if (transport.getLoopRange() != clip->getEditTimeRange())
         transport.setLoopRange (clip->getEditTimeRange());
-    if (! transport.looping.get())
+    if (turnLoopOn)
         transport.looping = true;
+    turnLoopOn = false;
+}
+
+void BeatView::returnSongLoop()
+{
+    if (songLoop.has_value())
+    {
+        edit.getTransport().setLoopRange (songLoop->range);
+        edit.getTransport().looping = songLoop->on;
+    }
+    songLoop.reset();
 }
 
 void BeatView::selectRow (int index)
@@ -546,20 +561,22 @@ void BeatView::selectRow (int index)
 
 void BeatView::visibilityChanged()
 {
+    // Showing borrows the song's loop for the edited clip, with Loop on; hiding gives it back as it was.
     if (isVisible())
-        loop.setToggleState (true, juce::dontSendNotification);   // Loop is on each time the view opens
-    updateLoop();
+        borrowLoop (true);
+    else
+        returnSongLoop();
 }
 
 void BeatView::timerCallback()
 {
     const auto beat = showsBeatTrack();
-    for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &loop, &viewport })
+    for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &viewport })
         c->setVisible (beat);
     for (auto& button : modeButtons)
         button.setVisible (beat);
     hint.setVisible (! beat);
-    if (isVisible())
+    if (songLoop.has_value())
         updateLoop();   // follows the edited clip as it moves or changes length
 
     const auto samplers = beat ? rowsOf (*track) : juce::Array<SamplerPlugin*>();
@@ -697,8 +714,6 @@ void BeatView::resized()
         modeButtons[(size_t) i].setBounds (header.removeFromRight (t.size.button));
         header.removeFromRight (i == 0 ? t.space.l : t.space.xs);
     }
-    loop.setBounds (header.removeFromRight (t.size.button));
-    header.removeFromRight (t.space.l);
     swing.setBounds (header.removeFromRight (t.size.field));
     swingLabel.setBounds (header.removeFromRight (t.size.button + t.space.l));
     header.removeFromRight (t.space.l);
@@ -714,7 +729,6 @@ void BeatView::lookAndFeelChanged()
     const auto& r = ThemeLookAndFeel::theme (*this).roles;
     hint.setColour (juce::Label::textColourId, r.textFaint);
     title.setColour (juce::Label::textColourId, r.textPrimary);
-    loop.setColour (juce::TextButton::textColourOnId, r.accent);
     swingLabel.setColour (juce::Label::textColourId, r.textMuted);
     for (auto& button : modeButtons)
         button.setColour (juce::TextButton::textColourOnId, r.accent);

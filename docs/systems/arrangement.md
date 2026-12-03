@@ -39,6 +39,15 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **Trim:** drag either edge of a clip (the cursor changes within 6 px of the edge). Trimming the start keeps the audio in place.
 - **Undo:** **Ctrl+Z** undoes and **Ctrl+Shift+Z** / **Ctrl+Y** redoes any edit (Tracktion's undo manager).
 
+### Loop (Stephen's request, 2026-12-02)
+- **One loop per song**: a range on the timeline plus on/off, saved with the song (Tracktion's transport loop). Play inside it repeats it; Play before it runs into it and then repeats.
+- **Loop button** in the transport, after Rec, lit when on. Shortcut **L** (DRAFT). Turning it on with no range yet sets one: 4 bars from the bar the playhead is in (DRAFT).
+- **In the ruler** the range shows as a band (`roles.ruler.loop` when on, `roles.ruler.loopOff` when off, DRAFT colours). **Shift-drag** in the ruler sets a new range and turns Loop on; **drag either end** of the band to move that end (the cursor changes near it). Both snap to beats; Alt turns snapping off. A plain click or drag in the ruler still moves the playhead. The ruler's tooltip says all this.
+- **Right-click any clip → Loop this clip**: the range becomes the clip's, and Loop turns on.
+- **Not undoable** (DRAFT): the loop is a playback setting, like the playhead. Changing only the loop doesn't mark the song unsaved either, but it's saved whenever the song is.
+- **Recording** turns Loop off, and Loop can't be turned on while recording (DRAFT; loop recording comes later).
+- **The Beat view borrows it**: while the Beat view shows, the loop covers the pattern clip being edited and starts on; leaving the Beat view puts the song's range and on/off back as they were (see beat.md). Saving while the Beat view shows saves the song's own loop.
+
 ### Fixes from the first playtest (2026-11-22)
 - **Several tracks can share an input** (to layer takes). Arming several tracks records them all at once.
 - **A new take overwrites what it covers** on its track, like Pro Tools and Ableton. The clips underneath are cut, split or removed (`overwriteUnder`). Dropping a moved or trimmed clip onto others does the same, in the same undo step.
@@ -71,6 +80,8 @@ All sizes and colours are theme tokens (decisions.md, "Values are settings by de
 | `roles.clip.name` | `#E4E6EA` | clip name |
 | `roles.track.lane` | `#16171A` | track lane background |
 | `roles.grid` | `#1F2024` | bar lines in lanes |
+| `roles.ruler.loop` | `tealDim` (DRAFT) | loop band in the ruler, Loop on |
+| `roles.ruler.loopOff` | `n9` (DRAFT) | loop band in the ruler, Loop off |
 | `size.track` | 72 | track height |
 | `size.trackHeader` | 220 | header column width |
 | `size.ruler` | 24 | ruler height |
