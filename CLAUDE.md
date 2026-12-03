@@ -29,8 +29,9 @@ Windows desktop DAW, GPLv3. Vision: `docs/pitch.md`. Build order: `docs/roadmap.
 4. **One roadmap step per commit.** Build, self-verify, review, commit after each step that works. The user playtests batches of steps (usually a whole system), not each one.
 5. **Review:** run the `reviewer` subagent on the diff + spec before the user accepts a step.
 6. **Every few steps:** a simplify-only session (deletions, merges and clarifications only, checked against specs). Log total line count in `docs/line-count.md`.
-7. **Prototypes** live in `prototypes/` and never get imported by `src/`. A proven prototype updates its spec, then gets rebuilt cleanly in `src/`.
-8. **Specs that drift:** if the code is right and the doc is stale, fix the doc in the same commit.
+7. **Design checkpoint, every second milestone** (marked in `roadmap.md`, or when the user asks): its own fresh session, in plan mode, no code. Inputs: the specs built since the last checkpoint, `docs/ux-backlog.md`, the user's playtest notes. For each feature, ask: what settings it needs; how it could be more intuitive; how it plays with existing features; what other DAWs do best (a handful of web searches at most) and what should be customisable; how it could look better; whether it fits the flow of the whole program; what we'd lay out or organise differently if starting from scratch. Outputs, in one commit: backlog entries (tagged as in Feedback handling, with size), DRAFT spec edits for what the user accepts, roadmap edits (small fixes become a polish step at the start of the next milestone, big ones become steps), `decisions.md` entries for direction changes, and the handoff prompt for the next build session.
+8. **Prototypes** live in `prototypes/` and never get imported by `src/`. A proven prototype updates its spec, then gets rebuilt cleanly in `src/`.
+9. **Specs that drift:** if the code is right and the doc is stale, fix the doc in the same commit.
 
 ## Feedback handling
 The user describes the experience ("the click feels late"). Before coding, categorize it and say which category:

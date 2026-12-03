@@ -103,3 +103,18 @@ Tracktion restores a parameter's saved value on undo but not the value it plays,
 
 ## 2026-12-02 — Sample browser: a side panel with places, preview outside the mix
 A side panel beside the views (not its own view), so sounds can be dragged straight onto beat rows, Sampler cards and the arrangement. It shows itself for sample work (the Beat view, or a selected track with a Sampler) and stays hidden elsewhere unless shown by hand; the two cases remember their own shown/hidden choice. Places are only folders the user picks (in the panel or Settings), stored in app preferences, not the song; search never goes outside them. Preview is a second audio callback on the device manager, summed after Tracktion's mix on the same output pair: it bypasses the Main fader, meters and bounces, survives song changes, and needs no hidden plugin in the song. Search reads an in-memory index built in the background, so typing never touches the disk. Browser and Explorer drops share one drop path, so they can't behave differently. JUCE's `FileBrowserComponent` was rejected (a file-dialog design with no places, preview or background listing). See `docs/systems/browser.md`.
+
+## 2026-12-03 — Roadmap re-planned after Milestone 6
+The unordered "Later milestones" list became Milestones 7–21 plus a parking lot (see `roadmap.md`). Order: finish what a song needs first (export, clip editing, fades, grid, any view in its own window: M7; piano roll: M8; automation, markers, tempo changes: M9), then make devices visual (M10), then customisation and add-ons (M11–M12), then tracking, effects, modulation, the synth, our own device format, time and pitch, Beat II, jamming and collaboration. Export, piano roll and automation were missing from the old list though every song needs them. Steps 1.3–2.4 were ticked: they were built in `93f755a`, `9699ff0`, `4cd173a` and `0d2522b`. An installer for the friend stays in the parking lot until Stephen asks for it.
+
+## 2026-12-03 — Design checkpoints every second milestone
+Product design fell behind the features. After every second milestone a no-code session reviews what was built (settings, intuitiveness, fit, other DAWs, looks, whole-program flow, what we'd do from scratch) and turns findings into `docs/ux-backlog.md` entries, DRAFT spec edits and roadmap steps. Every second milestone rather than every step or milestone, because sessions cost tokens. Checkpoint 1 reviews Milestones 3–6 and is seeded with Stephen's notes.
+
+## 2026-12-03 — Pop-out windows are one mechanism for every view
+The Beat view pop-out Stephen asked for is built as "any view can have its own window" (roadmap 7.5), not a Beat-only special case, so the later dockable panels and workspaces (11.3) extend it rather than replace it.
+
+## 2026-12-03 — Named actions before shortcuts and add-ons
+Every command becomes a named action with a command palette (11.1) before the shortcut editor (11.2) and add-ons (M12). Shortcuts, MIDI-mapped buttons and scripts then all call the same actions, so no feature needs its own hooks for each.
+
+## 2026-12-03 — Our device format proves itself with the MIDI effects
+The arpeggiator, chord, scale and randomizer are written in our own device format (M17) rather than as native devices. That gives the format real users from day one and keeps four small devices out of the C++ code. The format's language is chosen in its spec. Starred as a discussion point: Stephen worries a format of our own could be closed and unwelcoming, so whether to adopt an existing open format instead is decided before M17 is specced.

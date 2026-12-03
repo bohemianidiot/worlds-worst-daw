@@ -1,6 +1,6 @@
 # Roadmap
 
-Baby steps. Each **step** is one system or slice, small enough to build, open and test in one sitting, then commit. Each **milestone** ends with something you can actually make music with. The steps follow the workflow in CLAUDE.md: interview â†’ spec in `docs/systems/` â†’ fresh session â†’ implement â†’ playtest â†’ review â†’ commit.
+Baby steps. Each **step** is one system or slice, small enough to build, open and test in one sitting, then commit. Each **milestone** ends with something you can actually make music with. The steps follow the workflow in CLAUDE.md: spec in `docs/systems/` → fresh session → implement → playtest → review → commit.
 
 The list is a plan, not a contract. Reorder it freely, and log big changes in `decisions.md`.
 
@@ -19,28 +19,34 @@ Build what everything else depends on first, so nothing gets built twice:
    - **MIDI effects:** arpeggiator, chord, scale, note randomizer. They're cheap once the framework exists, and the modulation system makes them more interesting.
 4. **Modulation** (LFOs, envelopes, macros, drag-to-assign) layers on top of the parameter API. The API is *designed* to support it from day one, even though it's *built* later.
 
-## Milestone 0 â€” It builds
+From Milestone 7 on (re-planned 2026-12-03, see `decisions.md`):
+
+5. **Finish what a song needs before adding new kinds of sound.** Export, note editing and automation come before more devices, because without them no song gets finished.
+6. **Shared layers before their users:** a device UI kit before the effects and the synth; every command as a named action before the shortcut editor and add-ons; modulation before the synth; our own device format before the MIDI effects, which are then written in it to prove it.
+7. **A design checkpoint every second milestone** (CLAUDE.md workflow): a no-code session that reviews what was built for intuitiveness, fit and looks, and feeds `docs/ux-backlog.md`, the specs and this roadmap.
+
+## Milestone 0 — It builds
 
 - [x] 0.1 Toolchain: Visual Studio 2022 C++ workload, CMake, Ninja; JUCE + Tracktion Engine as pinned submodules.
 - [x] 0.2 Empty JUCE window that opens and closes cleanly. One-command build script.
 - [x] 0.3 Test target that runs from the command line.
 
-## Milestone 1 â€” Make a sound
+## Milestone 1 — Make a sound
 
 - [x] 1.1 Audio device setup ([spec](systems/audio-engine.md)): pick ASIO/WASAPI device, sample rate, buffer size; latency readout. Settings persist.
 - [x] 1.2 Transport + metronome ([spec](systems/audio-engine.md)): play/stop, BPM, click you can hear through the Scarlett.
-- [ ] 1.3 Theme tokens v0 ([spec](systems/theme.md)): token structure, shipped DRAFT Graphite theme and bundled fonts, applied to everything drawn so far. `[F]` for the token structure.
-- [ ] 1.4 User themes and Appearance ([spec](systems/theme.md)): editable theme files with live reload, Settings window with theme, UI scale and font.
-- [ ] 1.5 Arrangement view v0 ([spec](systems/arrangement.md)): track list, timeline ruler, playhead.
+- [x] 1.3 Theme tokens v0 ([spec](systems/theme.md)): token structure, shipped DRAFT Graphite theme and bundled fonts, applied to everything drawn so far. `[F]` for the token structure.
+- [x] 1.4 User themes and Appearance ([spec](systems/theme.md)): editable theme files with live reload, Settings window with theme, UI scale and font.
+- [x] 1.5 Arrangement view v0 ([spec](systems/arrangement.md)): track list, timeline ruler, playhead.
 
-## Milestone 2 â€” Record a take
+## Milestone 2 — Record a take
 
-- [ ] 2.1 Audio track ([spec](systems/arrangement.md)): arm, input select, input monitoring, record a clip, play it back.
-- [ ] 2.2 Save / load a project folder ([spec](systems/arrangement.md)): human-readable file, `assets/`. Round-trip test.
-- [ ] 2.3 Clip basics ([spec](systems/arrangement.md)): move, trim, delete, zoom/scroll.
-- [ ] 2.4 MIDI input: pick a controller (KeyLab 61 MkII as the test device), MIDI track, record notes.
+- [x] 2.1 Audio track ([spec](systems/arrangement.md)): arm, input select, input monitoring, record a clip, play it back.
+- [x] 2.2 Save / load a project folder ([spec](systems/arrangement.md)): human-readable file, `assets/`. Round-trip test.
+- [x] 2.3 Clip basics ([spec](systems/arrangement.md)): move, trim, delete, zoom/scroll.
+- [x] 2.4 MIDI input ([spec](systems/arrangement.md)): pick a controller (KeyLab 61 MkII as the test device), MIDI track, record notes.
 
-## Milestone 3 â€” Play a plugin
+## Milestone 3 — Play a plugin
 
 - [x] 3.1 Device framework ([spec](systems/devices.md)): parameter API, device chain on a track, generic parameter panel. Designed for modulation and MIDI learn. `[F]`
 - [x] 3.2 Plugin scanner: VST3 + CLAP, runs out of process or survives crashing plugins, remembers bad ones.
@@ -48,7 +54,7 @@ Build what everything else depends on first, so nothing gets built twice:
 - [x] 3.4 First stock device: Gain/Utility. It proves the framework end to end.
 - [x] 3.5 MIDI learn: map a KeyLab knob to any parameter. The mapping is user-editable data.
 
-## Milestone 4 â€” Mix it
+## Milestone 4 — Mix it
 
 - [x] 4.1 Mixer view ([spec](systems/mixer.md)): faders, pan, mute/solo, peak meters.
 - [x] 4.2 Plugin delay compensation. `[F]`
@@ -57,7 +63,7 @@ Build what everything else depends on first, so nothing gets built twice:
 - [x] 4.5 Sidechain as routing; routing matrix view.
 - [x] 4.6 RMS + LUFS metering on the main bus.
 
-## Milestone 5 â€” Make a beat
+## Milestone 5 — Make a beat
 
 - [x] 5.1 Stock sampler ([spec](systems/beat.md)): one-shot + pitched playback, ADSR, velocity.
 - [x] 5.2 Step sequencer v0 ([spec](systems/beat.md)): rows = sampler instances, 16 steps, in time.
@@ -70,17 +76,132 @@ Build what everything else depends on first, so nothing gets built twice:
 - [x] 6.2 Search across every place ([spec](systems/browser.md)).
 - [x] 6.3 Drag sounds onto beat rows, Samplers and the arrangement ([spec](systems/browser.md)).
 
-## Later milestones (rough order, specced when we get there)
+Playtest of 6.1–6.3 still pending; it opens Checkpoint 1.
 
-- Editing: fades, crossfades, takes and comping, piano roll, customizable grid (snap value, triplets, off).
-- Synth (the deep one).
-- Modulation: LFO, envelope, macros, drag-to-assign, modulation rings on knobs.
-- Delay, reverb, saturator; then vocoder.
-- MIDI effects: arpeggiator, chord, scale, randomizer.
-- Time/pitch: warp markers, clip transpose, live input retune. `[F]` for retune latency.
-- Piano and strings as multisampled sampler instruments.
-- Customization: shortcut editor, theme editor, workspace editor, light theme.
-- Collaboration: freeze cache, change notes, "what changed since my last pull".
-- Polish: dockable panels, CPU meter, autosave/crash recovery.
-- Clip-launch grid.
-- VST2 hosting, if a must-have plugin needs it.
+## Checkpoint 1 — Design review of Milestones 3–6
+
+Seeded in [`ux-backlog.md`](ux-backlog.md): you can't add an empty MIDI track; the device panel needs a more visual, pleasant redesign; the Beat view should pop out into its own window; the stock devices need visualizers and plain names (mixer.md); plus the 6.1–6.3 playtest.
+
+## Milestone 7 — Finish a song
+
+- [ ] 7.1 Empty MIDI tracks; pick or swap a track's instrument at any time.
+- [ ] 7.2 Clip editing II: multi-select, split, duplicate, copy/paste, clip gain.
+- [ ] 7.3 Fades and crossfades with handles on the clip.
+- [ ] 7.4 Grid and snap: snap value, triplets, off, follows zoom.
+- [ ] 7.5 Any view in its own window (the Beat view first; one mechanism for every view).
+- [ ] 7.6 Export the song or loop range to WAV, and stems per track or bus. Autosave and crash recovery.
+
+## Milestone 8 — Write notes
+
+- [ ] 8.1 Piano roll: draw, move, resize and delete notes; velocity lane.
+- [ ] 8.2 Quantize (notes and input), scale highlighting, ghost notes from other clips.
+- [ ] 8.3 Open beat rows and Samplers in the piano roll; MIDI file import and export.
+
+## Checkpoint 2 — Design review of Milestones 7–8
+
+## Milestone 9 — Automate
+
+- [ ] 9.1 Automation lanes: volume, pan and any device or plugin parameter; draw and edit points. `[F]`
+- [ ] 9.2 Record automation from knobs and the MIDI controller (write, touch, latch).
+- [ ] 9.3 Markers and song sections; tempo and time-signature changes.
+
+## Milestone 10 — Devices you can see
+
+- [ ] 10.1 Device panel redesign and a device UI kit (curves, meters, waveforms, plain names, icons).
+- [ ] 10.2 EQ with response curve, draggable bands and analyser; compressor gain-reduction meter, transfer curve and better defaults; limiter meters.
+- [ ] 10.3 Presets for every device and plugin: save, browse in the browser panel, DRAFT starting presets.
+- [ ] 10.4 Sampler waveform editor: start, end, loop.
+- [ ] 10.5 Saved and nested device chains (racks, part 1).
+
+## Checkpoint 3 — Design review of Milestones 9–10
+
+Extra agenda before add-ons and customisation are specced: brainstorm tools and features worth borrowing from parallel creative software (video editors like Premiere, design tools like Illustrator, Blender), e.g. their selection and editing tools, panels and how they let users extend them. Candidates go into `ux-backlog.md` and the M11–M12 specs.
+
+## Milestone 11 — Make it yours
+
+- [ ] 11.1 Every command is a named action; command palette to search and run any of them. `[F]`
+- [ ] 11.2 Shortcut editor (shortcuts as user data); map any action to a MIDI button.
+- [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering).
+- [ ] 11.4 Light theme and an in-app theme editor.
+
+## Milestone 12 — Add-ons
+
+Blender-style: the app can be extended and changed with code.
+
+- [ ] 12.1 Scripting engine and console: read and change the song, run any action. `[F]`
+- [ ] 12.2 Add-on folder and manager: add-ons add commands, menus and shortcuts; enable and disable; a broken add-on can't crash the app.
+- [ ] 12.3 Add-ons can add their own panels, drawn with theme tokens; 2–3 example add-ons.
+
+## Checkpoint 4 — Design review of Milestones 11–12
+
+## Milestone 13 — Track like Pro Tools
+
+- [ ] 13.1 Punch in/out; loop recording into takes.
+- [ ] 13.2 Take lanes and comping.
+- [ ] 13.3 Groups and VCAs, folder tracks, solo-safe.
+- [ ] 13.4 Freeze and bounce in place; CPU meter.
+
+## Milestone 14 — Effects
+
+- [ ] 14.1 Delay.
+- [ ] 14.2 Reverb.
+- [ ] 14.3 Saturator and chorus.
+- [ ] 14.4 Vocoder (sidechain carrier).
+
+## Checkpoint 5 — Design review of Milestones 13–14
+
+## Milestone 15 — Modulation
+
+- [ ] 15.1 LFO and envelope sources; drag onto any parameter with amount and polarity; modulation ring on the knob. `[F]`
+- [ ] 15.2 Macros, and modulating third-party plugin parameters.
+- [ ] 15.3 The MIDI controller as a modulation source.
+
+## Milestone 16 — The deep synth
+
+- [ ] 16.1 Oscillators, filter, amp; plays from the KeyLab. `[F]`
+- [ ] 16.2 Built-in modulation and its UI on the device UI kit.
+- [ ] 16.3 DRAFT starting presets and macros.
+
+## Checkpoint 6 — Design review of Milestones 15–16
+
+## Milestone 17 — Our own device format ★ discussion point
+
+★ **Discuss before speccing:** what it's for, and whether it should be a format of our own or an existing open one. Stephen's concern: a format of our own could end up closed and unwelcoming. Whatever it is must be open, documented and plain text, so anyone can write and share devices.
+
+Small instruments and effects as one editable file that runs at full speed, reloads when saved, gets its knobs from the shared parameter system (so MIDI learn, automation and modulation work) and draws with the theme.
+
+- [ ] 17.1 Load, run and hot-reload a device file; its parameters in the shared API. `[F]`
+- [ ] 17.2 Device files draw their own panel from theme tokens.
+- [ ] 17.3 MIDI effects written in it: arpeggiator, chord, scale, randomizer.
+
+## Milestone 18 — Time and pitch
+
+- [ ] 18.1 Warp markers; clip tempo and transpose, independently.
+- [ ] 18.2 Tempo-synced preview in the browser.
+- [ ] 18.3 Live input transpose while tracking, latency shown, dry take kept. `[F]` for latency.
+
+## Checkpoint 7 — Design review of Milestones 17–18
+
+## Milestone 19 — Beat II
+
+- [ ] 19.1 Pattern lengths beyond 16 steps; pattern variations.
+- [ ] 19.2 Choke groups; per-row mixer channels and effects.
+- [ ] 19.3 Slicing a loop into rows.
+- [ ] 19.4 Stock drum kit (licensing and taste).
+
+## Milestone 20 — Jam
+
+- [ ] 20.1 Clip-launch grid and scenes.
+- [ ] 20.2 Record a jam into the arrangement.
+
+## Checkpoint 8 — Design review of Milestones 19–20
+
+## Milestone 21 — Collaborate
+
+- [ ] 21.1 How two people share a song (decided when specced).
+- [ ] 21.2 Freeze cache for plugins the other person doesn't own.
+- [ ] 21.3 Change notes; "what changed since my last pull".
+
+## Parking lot (unscheduled until needed)
+
+Piano and strings as multisampled instruments (needs licensed samples), multiband dynamics, pitch correction, audio-to-MIDI, stem separation, MP3 export, KeyLab DAW-mode integration, VST2 hosting, plugin sandboxing, more than one interface at a time, and an installer so the friend can test.
