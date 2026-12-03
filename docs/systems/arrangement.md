@@ -122,7 +122,7 @@ All sizes and colours are theme tokens (decisions.md, "Values are settings by de
   - move: `Clip::setStart (..., keepLength)` and `moveTo`;
   - trim: `setStart` / `setEnd` with `preserveSync`, so the audio stays in place;
   - delete: `removeFromParent`.
-- **Trim limits** (`trimmedStart` / `trimmedEnd`) and `snapToBeat` are free functions in `Song.cpp`, and they're tested.
+- **Trim limits** (`trimmedStart` / `trimmedEnd`) are free functions in `Song.cpp`, and they're tested; snapping goes through the grid (editing.md, 7.5).
 - **A song file that can't be read** is never overwritten: a new Untitled song opens instead, with a notice.
 - **New, Open, Save As or quit while recording** stops first and keeps the take, so the unsaved prompt covers it.
 - **Real-time:** no code of ours on the audio thread. Recording, monitoring and playback are the engine's graph.

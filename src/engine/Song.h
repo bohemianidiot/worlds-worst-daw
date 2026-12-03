@@ -80,9 +80,6 @@ bool takesSounds (te::AudioTrack&);
     problem in plain words, or empty. */
 juce::String dropAudioClips (te::Edit&, te::AudioTrack* track, te::TimePosition start, const juce::Array<juce::File>&);
 
-/** The nearest beat to `time`. */
-te::TimePosition snapToBeat (const te::TempoSequence&, te::TimePosition time);
-
 /** Where a clip's start can go when trimmed (seconds): not before its audio begins (or 0), and leaving at least
     `minLength`. `from` is the clip's position when the drag began. */
 double trimmedStart (double proposed, const te::ClipPosition& from, double minLength);

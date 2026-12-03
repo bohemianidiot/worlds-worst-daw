@@ -9,6 +9,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ThemeTest.cpp
     SongTest.cpp
     EditingTest.cpp
+    GridTest.cpp
     DevicesTest.cpp
     UtilityTest.cpp
     MixerTest.cpp
@@ -22,6 +23,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Editing.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Grid.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/LoudnessMeter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MixDevices.cpp

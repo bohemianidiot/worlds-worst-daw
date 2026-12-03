@@ -4,6 +4,7 @@
 #include "SoundDrop.h"
 #include "Selection.h"
 #include "engine/Editing.h"
+#include "engine/Grid.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -25,6 +26,9 @@ public:
 
     /** Removes the selected clips, if any, as one undo step. */
     void deleteSelection();
+
+    /** `time` on the song's grid at the current zoom (docs/systems/editing.md, 7.5); unchanged while Alt is held. */
+    te::TimePosition snapped (te::TimePosition time) const;
 
     /** Asks for the Beat view (a beat track was just added). */
     std::function<void()> onShowBeat;
@@ -69,6 +73,8 @@ private:
     juce::Component headerColumn;   // clips the headers below the ruler
     std::vector<std::unique_ptr<TrackHeader>> headers;
     juce::TextButton addTrack { "+ Track" };
+    juce::TextButton gridButton;   // over the headers, beside the ruler: shows and sets the grid
+    void showGridMenu();
     std::map<te::EditItemID, std::unique_ptr<te::SmartThumbnail>> thumbnails;
     juce::VBlankAttachment vblank { this, [this] { updatePlayhead(); } };
 

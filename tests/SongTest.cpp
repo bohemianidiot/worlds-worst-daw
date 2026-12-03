@@ -322,14 +322,6 @@ public:
             wwd::deviceChain (*track)[0]->deleteFromParent();
             expect (wwd::kindOf (*track) == wwd::TrackKind::midi);
         }
-
-        beginTest ("Snap to beat at 120 BPM");
-        {
-            auto edit = te::createEmptyEdit (t.engine, {});
-            wwd::applySongDefaults (*edit);
-            expectWithinAbsoluteError (wwd::snapToBeat (edit->tempoSequence, te::TimePosition::fromSeconds (1.2)).inSeconds(), 1.0, 1e-9);
-            expectWithinAbsoluteError (wwd::snapToBeat (edit->tempoSequence, te::TimePosition::fromSeconds (1.3)).inSeconds(), 1.5, 1e-9);
-        }
     }
 };
 

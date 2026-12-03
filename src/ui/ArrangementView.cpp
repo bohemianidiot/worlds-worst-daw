@@ -188,9 +188,44 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s) : edit (e), selecti
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addTrack));
     };
 
+    addAndMakeVisible (gridButton);
+    gridButton.setWantsKeyboardFocus (false);
+    gridButton.setTooltip ("Grid: what moves, trims, the loop and drops snap to. Hold Alt for free.");
+    gridButton.onClick = [this] { showGridMenu(); };
+
     edit.state.addListener (this);
     selection.addChangeListener (this);
-    rebuildHeaders();
+    handleAsyncUpdate();
+}
+
+void ArrangementView::showGridMenu()
+{
+    const auto grid = gridOf (edit);
+    juce::PopupMenu menu;
+    const auto item = [&] (const juce::String& name, Grid::Value value)
+    {
+        menu.addItem (name, true, grid.value == value, [this, value, grid] { setGrid (edit, { value, grid.triplets }); });
+    };
+    item ("Auto (follows zoom)", Grid::Value::autoZoom);
+    item ("Bar", Grid::Value::bar);
+    item ("1/2", Grid::Value::half);
+    item ("1/4", Grid::Value::quarter);
+    item ("1/8", Grid::Value::eighth);
+    item ("1/16", Grid::Value::sixteenth);
+    item ("1/32", Grid::Value::thirtySecond);
+    menu.addSeparator();
+    menu.addItem ("Triplets", grid.value != Grid::Value::off, grid.triplets,
+                  [this, grid] { setGrid (edit, { grid.value, ! grid.triplets }); });
+    menu.addSeparator();
+    item ("Off", Grid::Value::off);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (gridButton));
+}
+
+te::TimePosition ArrangementView::snapped (te::TimePosition time) const
+{
+    if (juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown())
+        return time;
+    return snapToGrid (time, gridOf (edit), edit.tempoSequence, pixelsPerSecond, ThemeLookAndFeel::theme (*this).size.gridStep);
 }
 
 ArrangementView::~ArrangementView()
@@ -366,11 +401,26 @@ void ArrangementView::paint (juce::Graphics& g)
     while (step * barWidth < t.size.rulerStep)
         step *= 2;
 
+    // The grid: a line per step while steps stay gridStep apart (bar lines stronger, below).
+    const auto viewFrom = te::TimePosition::fromSeconds (viewStart);
+    const auto stepBeats = gridBeats (gridOf (edit), tempo, viewFrom, pixelsPerSecond, t.size.gridStep);
+    if (stepBeats > 0.0 && stepBeats * pixelsPerSecond / tempo.getBeatsPerSecondAt (viewFrom) >= t.size.gridStep)
+    {
+        g.setColour (t.roles.grid);
+        for (auto beat = std::floor (tempo.toBeats (viewFrom).inBeats() / stepBeats) * stepBeats;; beat += stepBeats)
+        {
+            const auto x = timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds());
+            if (x >= (float) getWidth())
+                break;
+            g.fillRect (x, (float) lanes.getY(), lw, (float) lanes.getHeight());
+        }
+    }
+
     g.setFont (t.font (TextStyle::small));
     for (int bar = firstBar; timeToX (barAt (bar)) < (float) getWidth(); ++bar)
     {
         const auto x = timeToX (barAt (bar));
-        g.setColour (t.roles.grid);
+        g.setColour (t.roles.gridBar);
         g.fillRect (x, (float) lanes.getY(), lw, (float) lanes.getHeight());
 
         if (bar % step == 0)
@@ -509,6 +559,7 @@ void ArrangementView::resized()
         pixelsPerSecond = t.size.pixelsPerSecond;
 
     clampScroll();
+    gridButton.setBounds (juce::Rectangle<int> (0, 0, t.size.trackHeader, t.size.ruler).reduced (t.space.xs));
     headerColumn.setBounds (0, t.size.ruler, t.size.trackHeader, getHeight() - t.size.ruler);
 
     int y = -scrollY;
@@ -553,7 +604,9 @@ void ArrangementView::rebuildHeaders()
 
 void ArrangementView::handleAsyncUpdate()
 {
+    gridButton.setButtonText (gridName (gridOf (edit)));
     rebuildHeaders();
+    repaint();
 }
 
 //==============================================================================
@@ -858,7 +911,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto& tempo = edit.tempoSequence;
-    const auto snap = [&] (te::TimePosition time) { return e.mods.isAltDown() ? time : snapToBeat (tempo, time); };
+    const auto snap = [this] (te::TimePosition time) { return snapped (time); };
     const auto at = [] (double s) { return te::TimePosition::fromSeconds (std::max (0.0, s)); };
 
     if (drag == Drag::ruler && ! edit.getTransport().isRecording())
@@ -992,7 +1045,7 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
                     || mode == Drag::fadeIn || mode == Drag::fadeOut || mode == Drag::crossfade
                         ? juce::MouseCursor::LeftRightResizeCursor
                         : mode == Drag::gain ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
-    setTooltip (inRuler ? "Click or drag to move the playhead. Shift-drag to set the loop; drag its ends to change it. Snaps to beats; hold Alt for free."
+    setTooltip (inRuler ? "Click or drag to move the playhead. Shift-drag to set the loop; drag its ends to change it. Snaps to the grid; hold Alt for free."
               : mode == Drag::gain ? "Clip gain: drag up or down (Ctrl for fine), double-click for 0 dB."
               : mode == Drag::fadeIn || mode == Drag::fadeOut ? "Fade: drag in or out. Double-click to remove it."
               : mode == Drag::crossfade ? "Crossfade: drag sideways to set its length. Double-click to remove it."
@@ -1062,7 +1115,7 @@ bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Po
         track = row >= tracks.size() || takesSounds (*tracks[row]) ? std::min (row, tracks.size()) : -1;
 
     const auto at = te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) position.x)));
-    const auto start = juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown() ? at : snapToBeat (edit.tempoSequence, at);
+    const auto start = snapped (at);
     if (track != soundsHover.track || start != soundsHover.start)
     {
         soundsHover.track = track;

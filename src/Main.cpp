@@ -334,7 +334,7 @@ public:
                 if (track != nullptr)
                 {
                     edit.getUndoManager().beginNewTransaction();
-                    session->selection.selectClips (clipboard.paste (edit, *track, edit.getTransport().getPosition()));
+                    session->selection.selectClips (clipboard.paste (edit, *track, session->arrangement.snapped (edit.getTransport().getPosition())));
                 }
                 return true;
             }

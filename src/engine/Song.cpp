@@ -293,11 +293,6 @@ juce::String dropAudioClips (te::Edit& edit, te::AudioTrack* track, te::TimePosi
     return problem;
 }
 
-te::TimePosition snapToBeat (const te::TempoSequence& tempo, te::TimePosition time)
-{
-    return tempo.toTime (te::BeatPosition::fromBeats (std::round (tempo.toBeats (time).inBeats())));
-}
-
 double trimmedStart (double proposed, const te::ClipPosition& from, double minLength)
 {
     const auto audioStart = from.getStart().inSeconds() - from.getOffset().inSeconds();
