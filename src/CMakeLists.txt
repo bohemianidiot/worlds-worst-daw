@@ -3,6 +3,13 @@ juce_add_gui_app(WorldsWorstDAW
     PRODUCT_NAME "WorldsWorstDAW"
     ICON_BIG "${PROJECT_SOURCE_DIR}/resources/icon/icon.svg")
 
+# JUCE makes icon.ico from the SVG when CMake configures, and compiles it into the exe through a resource file. Neither
+# step notices a new icon by itself (the exe kept the old one), so: editing the SVG reconfigures, and a new icon.ico
+# recompiles the resources.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/resources/icon/icon.svg")
+get_target_property(juce_generated WorldsWorstDAW JUCE_GENERATED_SOURCES_DIRECTORY)
+set_source_files_properties("${juce_generated}/WorldsWorstDAW_resources.rc" PROPERTIES OBJECT_DEPENDS "${juce_generated}/icon.ico")
+
 target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
     engine/AudioEngine.cpp
