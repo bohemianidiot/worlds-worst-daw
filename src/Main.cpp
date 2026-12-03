@@ -1,11 +1,14 @@
 #include "engine/AudioEngine.h"
 #include "engine/Devices.h"
+#include "engine/Browser.h"
+#include "engine/Preview.h"
 #include "engine/MidiLearn.h"
 #include "engine/PluginScanner.h"
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "ui/ArrangementView.h"
 #include "ui/BeatView.h"
+#include "ui/BrowserPanel.h"
 #include "ui/DevicePanel.h"
 #include "ui/MixerView.h"
 #include "ui/PluginWindow.h"
@@ -35,7 +38,8 @@ enum CommandIDs
     showArrangement,
     showMixer,
     showBeat,
-    showRouting
+    showRouting,
+    toggleBrowser
 };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -68,8 +72,9 @@ struct Session
     std::unique_ptr<wwd::RoutingWindow> routing;   // made when first shown; goes with the song
 };
 
-// Menu bar and transport strip on top, the arrangement in the middle, status strip along the bottom. Shortcuts go
-// through JUCE's command manager, so menus show them and a later shortcut editor can remap them.
+// Menu bar and transport strip on top; the browser and a view in the middle; the device panel and status strip along
+// the bottom. Shortcuts go through JUCE's command manager, so menus show them and a later shortcut editor can remap
+// them.
 class MainComponent final : public juce::Component,
                             public juce::MenuBarModel,
                             public juce::ApplicationCommandTarget,
@@ -78,8 +83,13 @@ class MainComponent final : public juce::Component,
 {
 public:
     MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm, wwd::PluginScanner& ps)
-        : audioEngine (e), themeManager (tm), pluginScanner (ps), statusBar (e.getDeviceManager())
+        : audioEngine (e), themeManager (tm), pluginScanner (ps), statusBar (e.getDeviceManager()),
+          places (e.getStorage()), preview (&e.getEngine().getDeviceManager()), browser (places, preview, e.getStorage())
     {
+        audioEngine.getDeviceManager().addAudioCallback (&preview);
+        addChildComponent (browser);
+        browser.onWidthChanged = [this] { resized(); };
+
         pluginScanner.addChangeListener (this);
         commandManager.registerAllCommandsForTarget (this);
         commandManager.setFirstCommandTarget (this);
@@ -100,6 +110,7 @@ public:
     ~MainComponent() override
     {
         closeSession();
+        audioEngine.getDeviceManager().removeAudioCallback (&preview);
         pluginScanner.removeChangeListener (this);
         audioEngine.onNotice = nullptr;
         themeManager.onNotice = nullptr;
@@ -147,6 +158,8 @@ public:
         {
             session->transportBar.setBounds (area.removeFromTop (t.size.strip));
             session->devicePanel.setBounds (area.removeFromBottom (t.size.devicePanel));
+            if (browser.isVisible())
+                browser.setBounds (area.removeFromLeft (std::min (browser.getWantedWidth(), area.getWidth() / 2)));
             session->arrangement.setBounds (area);
             session->mixer.setBounds (area);
             session->beat.setBounds (area);
@@ -168,7 +181,7 @@ public:
         else if (index == 1)
             add ({ undo, redo, deleteSelection });
         else if (index == 2)
-            add ({ showArrangement, showMixer, showBeat, showRouting });
+            add ({ showArrangement, showMixer, showBeat, showRouting, toggleBrowser });
         else
             add ({ showSettings });
 
@@ -183,7 +196,7 @@ public:
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs,
-                             undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting });
+                             undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting, toggleBrowser });
     }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
@@ -230,6 +243,10 @@ public:
             case showRouting:
                 info.setInfo ("Routing...", "Opens the routing matrix", "View", 0);
                 break;
+            case toggleBrowser:
+                set ("Browser", "Shows or hides the sample browser", "View", 'b', ctrl);
+                info.setTicked (browser.isVisible());
+                break;
             default: break;
         }
     }
@@ -264,6 +281,10 @@ public:
                 session->routing->setVisible (true);
                 session->routing->toFront (true);
                 return true;
+            case toggleBrowser:
+                audioEngine.getStorage().setBrowserShown (isSampleWork(), ! browser.isVisible());
+                updateBrowser();
+                return true;
             default:              return false;
         }
     }
@@ -277,6 +298,10 @@ private:
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
     wwd::StatusBar statusBar;
+    juce::TooltipWindow tooltips { this };
+    wwd::Places places;
+    wwd::Preview preview;     // survives song changes
+    wwd::BrowserPanel browser;
     std::unique_ptr<Session> session;
     std::unique_ptr<wwd::SettingsWindow> settingsWindow;
     std::unique_ptr<juce::FileChooser> chooser;
@@ -306,6 +331,11 @@ private:
             showView (wwd::View::beat);
         };
         session->devicePanel.onNotice = session->beat.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
+        session->arrangement.onTrackSelected = [this, select = session->arrangement.onTrackSelected] (wwd::te::Track* track)
+        {
+            select (track);
+            updateBrowser();
+        };
         addChildComponent (session->arrangement);
         addChildComponent (session->mixer);
         addChildComponent (session->beat);
@@ -388,14 +418,37 @@ private:
         session->mixer.setVisible (view == wwd::View::mixer);
         session->beat.setVisible (view == wwd::View::beat);
         session->transportBar.setView (view);
+        updateBrowser();
         commandManager.commandStatusChanged();   // the View menu's tick
+    }
+
+    /** Sample work: the Beat view, or a selected track with a Sampler on it. The browser shows itself for it. */
+    bool isSampleWork()
+    {
+        if (shownView == wwd::View::beat)
+            return true;
+        auto* track = session->arrangement.getSelectedTrack();
+        return track != nullptr && ! track->pluginList.getPluginsOfType<wwd::SamplerPlugin>().isEmpty();
+    }
+
+    /** Shows or hides the browser by the remembered choice for this kind of work. */
+    void updateBrowser()
+    {
+        if (session == nullptr)
+            return;
+        if (const auto shown = audioEngine.getStorage().getBrowserShown (isSampleWork()); shown != browser.isVisible())
+        {
+            browser.setVisible (shown);
+            resized();
+            commandManager.commandStatusChanged();
+        }
     }
 
     void openSettings()
     {
         if (settingsWindow == nullptr)
             settingsWindow = std::make_unique<wwd::SettingsWindow> (audioEngine.getDeviceManager(), audioEngine.getStorage(),
-                                                                    themeManager, pluginScanner);
+                                                                    themeManager, pluginScanner, places);
 
         settingsWindow->setVisible (true);
         settingsWindow->toFront (true);
@@ -419,6 +472,7 @@ private:
 
     void timerCallback() override
     {
+        updateBrowser();   // a Sampler added to or removed from the selected track
         wwd::updateSoloedBuses (session->song.getEdit());
         const auto pdc = wwd::compensatedLatency (session->song.getEdit());
         statusBar.setReadoutSuffix (pdc > 0.0 ? juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 PDC ")) + wwd::formatMs (pdc) : juce::String());

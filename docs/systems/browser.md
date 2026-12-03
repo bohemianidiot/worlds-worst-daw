@@ -53,7 +53,7 @@ Drag a sound (or several, Ctrl/Shift-click to select more) out of the browser, o
 - **Enter / double-click** on a sound loads it where you're working (DRAFT): in the Beat view, onto the selected row; in the Arrangement, as a clip at the playhead on the selected audio track; otherwise nothing.
 
 ## Technical design
-- **UI:** `BrowserPanel` (`src/ui/BrowserPanel.{h,cpp}`), owned by `MainComponent` beside the views (not per song, so it survives song changes; it reads the current song only for Enter). `MainComponent` decides visibility from one question, "is this sample work?" (Beat view showing, or the selected track has a `SamplerPlugin`), and the matching preference (`browserShownSamples`, `browserShownOther`). `BrowserSection` in the Settings window edits the same `Places`. `resized()` takes its width from the left of the middle area when it's shown; a 4 px drag edge resizes it within `size.browser.widthMin`…`widthMax`. The tree is a JUCE `TreeView` with our own items, drawn from theme tokens; the result list a `ListBox`.
+- **UI:** `BrowserPanel` (`src/ui/BrowserPanel.{h,cpp}`), owned by `MainComponent` beside the views (not per song, so it survives song changes; it reads the current song only for Enter). `MainComponent` decides visibility from one question, "is this sample work?" (Beat view showing, or the selected track has a `SamplerPlugin`), and the matching preference (`browserShownSamples`, `browserShownOther`). `BrowserSection` in the Settings window edits the same `Places`. `resized()` takes its width from the left of the middle area when it's shown; a drag edge `size.edgeGrab` wide resizes it within `size.browser.widthMin`…`widthMax`. The tree is a JUCE `TreeView` with our own items, drawn from theme tokens; the result list a `ListBox`.
 - **File model** (`src/engine/Browser.{h,cpp}`, UI-free so it's testable):
   - `Places`: the list of folder paths, stored in the app preferences as `browserPlaces` (one path per line), plus `browserShownSamples`, `browserShownOther`, `browserWidth`, `previewOn`, `previewGain`. Both the panel and Settings listen to `Places` for changes.
   - `listFolder (dir)`: folders and supported sounds, sorted, hidden/system attributes skipped. Run on a shared background thread (`juce::ThreadPool` with one thread, also used by the index); results come back to the message thread with `MessageManager::callAsync` guarded by a `SafePointer`/alive flag.
@@ -74,7 +74,7 @@ Drag a sound (or several, Ctrl/Shift-click to select more) out of the browser, o
 | `size.browser.widthMin` / `widthMax` | 180 / 600 | resize limits |
 | `size.browser.row` | 22 | tree, place and result row height |
 | `size.browser.indent` | 14 | indent per folder level |
-| `size.browser.preview` | 56 | preview strip height |
+| `size.browser.preview` | 80 | preview strip height |
 | `roles.browser.bg` | `n2` | panel background (one step lighter than the view behind it) |
 | `roles.browser.folder` | `text.muted` | folder names (their arrows use `text.faint`) |
 | `roles.browser.sound` | `text.primary` | sound names |

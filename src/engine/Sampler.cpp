@@ -41,33 +41,10 @@ juce::AudioFormatManager& formats()
 /** Decodes a file into stereo audio; nullptr if it's missing, unreadable or too long. */
 std::unique_ptr<SampleData> decode (const juce::File& file)
 {
-    std::unique_ptr<juce::AudioFormatReader> reader (formats().createReaderFor (file));
-    if (reader == nullptr || reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0
-        || (double) reader->lengthInSamples / reader->sampleRate > longestSample)
+    const auto reader = openSample (file);
+    if (reader == nullptr || (double) reader->lengthInSamples / reader->sampleRate > longestSample)
         return nullptr;
-
-    auto data = std::make_unique<SampleData>();
-    data->rate = reader->sampleRate;
-    const auto length = (int) reader->lengthInSamples;
-    data->audio.setSize (2, length);
-    reader->read (&data->audio, 0, length, 0, true, true);   // a mono file fills both channels
-    return data;
-}
-
-/** The sample's shape for drawing: the min and max of both channels in each of `waveformBins` slices. */
-std::shared_ptr<const Waveform> summarise (const SampleData& data)
-{
-    auto wave = std::make_shared<Waveform>();
-    const auto length = data.audio.getNumSamples();
-    for (int bin = 0; bin < waveformBins; ++bin)
-    {
-        const auto start = (int) ((juce::int64) length * bin / waveformBins);
-        const auto end = std::max (start + 1, (int) ((juce::int64) length * (bin + 1) / waveformBins));
-        auto range = data.audio.findMinMax (0, start, std::min (end, length) - start);
-        range = range.getUnionWith (data.audio.findMinMax (1, start, std::min (end, length) - start));
-        wave->push_back (range);
-    }
-    return wave;
+    return readSample (*reader, reader->lengthInSamples);
 }
 
 /** One background thread for every Sampler's loads, so neither the audio nor the UI waits on the disk. Loads run in
@@ -97,6 +74,38 @@ juce::File songFolder (te::Edit& edit)
 bool isSampleFile (const juce::File& file)
 {
     return file.hasFileExtension ("wav;aif;aiff;flac;ogg");
+}
+
+std::unique_ptr<juce::AudioFormatReader> openSample (const juce::File& file)
+{
+    std::unique_ptr<juce::AudioFormatReader> reader (formats().createReaderFor (file));
+    return reader != nullptr && reader->sampleRate > 0.0 && reader->lengthInSamples > 0 ? std::move (reader) : nullptr;
+}
+
+std::unique_ptr<SampleData> readSample (juce::AudioFormatReader& reader, juce::int64 length)
+{
+    auto data = std::make_unique<SampleData>();
+    data->rate = reader.sampleRate;
+    const auto n = (int) std::min (length, reader.lengthInSamples);
+    data->audio.setSize (2, n);
+    reader.read (&data->audio, 0, n, 0, true, true);   // a mono file fills both channels
+    return data;
+}
+
+/** The sample's shape for drawing: the min and max of both channels in each of `waveformBins` slices. */
+std::shared_ptr<const Waveform> summariseSample (const SampleData& data)
+{
+    auto wave = std::make_shared<Waveform>();
+    const auto length = data.audio.getNumSamples();
+    for (int bin = 0; bin < waveformBins; ++bin)
+    {
+        const auto start = (int) ((juce::int64) length * bin / waveformBins);
+        const auto end = std::max (start + 1, (int) ((juce::int64) length * (bin + 1) / waveformBins));
+        auto range = data.audio.findMinMax (0, start, std::min (end, length) - start);
+        range = range.getUnionWith (data.audio.findMinMax (1, start, std::min (end, length) - start));
+        wave->push_back (range);
+    }
+    return wave;
 }
 
 SampleImport importSample (te::Edit& edit, const juce::File& source)
@@ -228,7 +237,7 @@ void SamplerPlugin::startLoad()
         if (s->generation != generation)
             return;
         const auto status = file == juce::File() ? Status::empty : data != nullptr ? Status::ready : Status::missing;
-        auto wave = data != nullptr ? summarise (*data) : nullptr;
+        auto wave = data != nullptr ? summariseSample (*data) : nullptr;
         {
             const std::scoped_lock lock (s->waveLock);
             s->wave = std::move (wave);
@@ -363,22 +372,10 @@ void SamplerPlugin::renderVoice (Voice& v, const SampleData& sample, float& left
         return;
     }
 
-    // 4-point (Catmull-Rom) interpolation: exact on whole sample positions.
     const auto f = (float) (v.position - index);
-    const auto at = [&] (const float* d, int i) { return d[juce::jlimit (0, length - 1, i)]; };
-    const auto read = [&] (int ch)
-    {
-        const auto* d = sample.audio.getReadPointer (ch);
-        const auto y0 = at (d, index - 1), y1 = d[index], y2 = at (d, index + 1), y3 = at (d, index + 2);
-        const auto c1 = 0.5f * (y2 - y0);
-        const auto c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
-        const auto c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
-        return ((c3 * f + c2) * f + c1) * f + y1;
-    };
-
     const auto g = v.gain * v.level * v.fade;
-    left += read (0) * g;
-    right += read (1) * g;
+    left += readCubic (sample, 0, index, f) * g;
+    right += readCubic (sample, 1, index, f) * g;
     v.position += v.increment;
 
     // The envelope, in straight-line segments.

@@ -69,6 +69,12 @@ const Token tokens[] = {
     WWD_COLOUR ("roles/beat.value", roles.beatValue),
     WWD_COLOUR ("roles/beat.wave", roles.beatWave),
     WWD_COLOUR ("roles/beat.clipDot", roles.beatClipDot),
+    WWD_COLOUR ("roles/browser.bg", roles.browserBg),
+    WWD_COLOUR ("roles/browser.folder", roles.browserFolder),
+    WWD_COLOUR ("roles/browser.sound", roles.browserSound),
+    WWD_COLOUR ("roles/browser.path", roles.browserPath),
+    WWD_COLOUR ("roles/browser.wave", roles.browserWave),
+    WWD_COLOUR ("roles/browser.position", roles.browserPosition),
 
     WWD_SURFACE ("raised", raised),
     WWD_SURFACE ("raisedHover", raisedHover),
@@ -134,6 +140,12 @@ const Token tokens[] = {
     WWD_TOKEN ("size/beat.stepGap", size.beatStepGap, 0, 4000),
     WWD_TOKEN ("size/beat.rowName", size.beatRowName, 0, 4000),
     WWD_TOKEN ("size/beat.row", size.beatRow, 0, 4000),
+    WWD_TOKEN ("size/browser.width", size.browserWidth, 0, 4000),
+    WWD_TOKEN ("size/browser.widthMin", size.browserWidthMin, 0, 4000),
+    WWD_TOKEN ("size/browser.widthMax", size.browserWidthMax, 0, 4000),
+    WWD_TOKEN ("size/browser.row", size.browserRow, 0, 4000),
+    WWD_TOKEN ("size/browser.indent", size.browserIndent, 0, 4000),
+    WWD_TOKEN ("size/browser.preview", size.browserPreview, 0, 4000),
 };
 
 #undef WWD_SURFACE

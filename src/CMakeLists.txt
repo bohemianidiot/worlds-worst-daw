@@ -14,12 +14,14 @@ target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
     engine/AudioEngine.cpp
     engine/Beat.cpp
+    engine/Browser.cpp
     engine/Devices.cpp
     engine/LoudnessMeter.cpp
     engine/MidiLearn.cpp
     engine/MixDevices.cpp
     engine/Mixer.cpp
     engine/PluginScanner.cpp
+    engine/Preview.cpp
     engine/Sampler.cpp
     engine/Song.cpp
     engine/StockDsp.cpp
@@ -28,6 +30,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/AppearanceSection.cpp
     ui/ArrangementView.cpp
     ui/BeatView.cpp
+    ui/BrowserPanel.cpp
     ui/DevicePanel.cpp
     ui/Knob.cpp
     ui/MixerView.cpp

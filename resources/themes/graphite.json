@@ -58,7 +58,13 @@
     "beat.stepPlaying": "#E4E6EA",
     "beat.value": "#8FD3D8",
     "beat.wave": "#35585B",
-    "beat.clipDot": "#A3A7AF"
+    "beat.clipDot": "#A3A7AF",
+    "browser.bg": "n2",
+    "browser.folder": "#A3A7AF",
+    "browser.sound": "#E4E6EA",
+    "browser.path": "#A3A7AF",
+    "browser.wave": "#8FD3D8",
+    "browser.position": "#E4E6EA"
   },
   "surfaces": {
     "raised": { "top": "#2A2C31", "bottom": "#222428", "highlight": 0.07, "shade": 0.40 },
@@ -111,6 +117,12 @@
     "beat.step": 22,
     "beat.stepGap": 3,
     "beat.rowName": 180,
-    "beat.row": 30
+    "beat.row": 30,
+    "browser.width": 260,
+    "browser.widthMin": 180,
+    "browser.widthMax": 600,
+    "browser.row": 22,
+    "browser.indent": 14,
+    "browser.preview": 80
   }
 }

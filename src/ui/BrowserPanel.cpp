@@ -1,0 +1,611 @@
+#include "BrowserPanel.h"
+
+namespace wwd
+{
+namespace
+{
+juce::String formatSeconds (double s)
+{
+    if (s < 60.0)
+        return juce::String (s, 1) + " s";
+    const auto whole = juce::roundToInt (s);
+    return juce::String (whole / 60) + ":" + juce::String (whole % 60).paddedLeft ('0', 2);
+}
+
+juce::String formatRate (double rate)
+{
+    const auto khz = rate / 1000.0;
+    return (std::abs (khz - std::round (khz)) < 0.05 ? juce::String (juce::roundToInt (khz)) : juce::String (khz, 1)) + " kHz";
+}
+
+juce::String formatChannels (int n)
+{
+    return n == 1 ? "mono" : n == 2 ? "stereo" : juce::String (n) + " ch";
+}
+
+const juce::String dot (juce::CharPointer_UTF8 (" \xc2\xb7 "));
+
+/** A row that's only a message, like "Loading...". */
+class MessageItem final : public juce::TreeViewItem
+{
+public:
+    MessageItem (const BrowserPanel& p, juce::String m) : panel (p), message (std::move (m)) {}
+    bool mightContainSubItems() override { return false; }
+    bool canBeSelected() const override  { return false; }
+    int getItemHeight() const override   { return ThemeLookAndFeel::theme (panel).size.browserRow; }
+
+    void paintItem (juce::Graphics& g, int width, int height) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (panel);
+        g.setColour (t.roles.textFaint);
+        g.setFont (t.font (TextStyle::small));
+        g.drawText (message, 0, 0, width, height, juce::Justification::centredLeft, true);
+    }
+
+private:
+    const BrowserPanel& panel;
+    juce::String message;
+};
+
+void paintRowName (juce::Graphics& g, const Theme& t, const juce::String& name, juce::Colour colour, bool selected,
+                   int width, int height)
+{
+    if (selected)
+    {
+        g.setColour (t.roles.surfaceHighlight);
+        g.fillRect (0, 0, width, height);
+    }
+    g.setColour (colour);
+    g.setFont (t.font (TextStyle::body));
+    g.drawText (name, 0, 0, width - t.space.xs, height, juce::Justification::centredLeft, true);
+}
+} // namespace
+
+//==============================================================================
+/** A sound in the tree. Clicking it previews it; right-click for its menu. */
+class BrowserPanel::SoundItem final : public juce::TreeViewItem
+{
+public:
+    SoundItem (BrowserPanel& p, juce::File f) : panel (p), file (std::move (f)) {}
+
+    const juce::File& getFile() const    { return file; }
+    bool mightContainSubItems() override { return false; }
+    juce::String getUniqueName() const override { return file.getFileName(); }
+    int getItemHeight() const override   { return ThemeLookAndFeel::theme (panel).size.browserRow; }
+
+    void paintItem (juce::Graphics& g, int width, int height) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (panel);
+        paintRowName (g, t, file.getFileName(), t.roles.browserSound, isSelected(), width, height);
+    }
+
+    void itemClicked (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            panel.showSoundMenu (file);
+        else
+            panel.soundSelected (file);
+    }
+
+private:
+    BrowserPanel& panel;
+    juce::File file;
+};
+
+//==============================================================================
+/** A folder in the tree. Opening it lists it on the browser thread (showing "Loading..." the first time); it lists
+    again each time it opens, so files added outside the app show up. */
+class BrowserPanel::FolderItem final : public juce::TreeViewItem
+{
+public:
+    FolderItem (BrowserPanel& p, juce::File f, bool isPlace) : panel (p), folder (std::move (f)), place (isPlace) {}
+
+    const juce::File& getFolder() const  { return folder; }
+    bool mightContainSubItems() override { return true; }
+    juce::String getUniqueName() const override { return folder.getFileName(); }
+    int getItemHeight() const override   { return ThemeLookAndFeel::theme (panel).size.browserRow; }
+
+    void itemOpennessChanged (bool isNowOpen) override
+    {
+        if (! place)
+            panel.setFolderOpen (folder, isNowOpen);
+        if (isNowOpen)
+            list();
+    }
+
+    void paintItem (juce::Graphics& g, int width, int height) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (panel);
+        paintRowName (g, t, folder.getFileName(), t.roles.browserFolder, isSelected(), width, height);
+    }
+
+    void paintOpenCloseButton (juce::Graphics& g, const juce::Rectangle<float>& area, juce::Colour, bool) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (panel);
+        const auto size = area.getHeight() * 0.22f;
+        const auto c = area.getCentre();
+        juce::Path arrow;
+        if (isOpen())
+            arrow.addTriangle (c.x - size, c.y - size * 0.6f, c.x + size, c.y - size * 0.6f, c.x, c.y + size * 0.8f);
+        else
+            arrow.addTriangle (c.x - size * 0.6f, c.y - size, c.x - size * 0.6f, c.y + size, c.x + size * 0.8f, c.y);
+        g.setColour (t.roles.textFaint);
+        g.fillPath (arrow);
+    }
+
+    void itemClicked (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            panel.showFolderMenu (folder);
+    }
+
+    /** Lists the folder again (Refresh). */
+    void list()
+    {
+        if (getNumSubItems() == 0)
+            addSubItem (new MessageItem (panel, juce::String (juce::CharPointer_UTF8 ("Loading\xe2\x80\xa6"))));   // DRAFT wording
+
+        browserThread().addJob ([folder = folder, token = std::weak_ptr<bool> (alive), this]
+        {
+            auto entries = listFolder (folder);
+            juce::MessageManager::callAsync ([token, this, entries = std::move (entries)]
+            {
+                if (! token.expired())
+                    fill (entries);
+            });
+        });
+    }
+
+private:
+    BrowserPanel& panel;
+    juce::File folder;
+    bool place;   // the tree's (hidden) root
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // listings that land after the item has gone do nothing
+
+    void fill (const std::vector<BrowserEntry>& entries)
+    {
+        clearSubItems();
+        for (const auto& entry : entries)
+        {
+            if (entry.isFolder)
+            {
+                auto* item = new FolderItem (panel, entry.file, false);
+                addSubItem (item);
+                if (panel.isFolderOpen (entry.file))
+                    item->setOpen (true);
+            }
+            else
+            {
+                addSubItem (new SoundItem (panel, entry.file));
+            }
+        }
+        if (entries.empty())
+            addSubItem (new MessageItem (panel, place && panel.places.isMissing (folder) ? "Missing" : "Empty"));   // DRAFT wording
+    }
+};
+
+//==============================================================================
+/** The tree, with the panel's keys: Up/Down preview what they land on, Esc stops the preview. */
+class BrowserPanel::Tree final : public juce::TreeView
+{
+public:
+    explicit Tree (BrowserPanel& p) : panel (p)
+    {
+        setRootItemVisible (false);
+        setDefaultOpenness (false);
+        setColour (backgroundColourId, juce::Colours::transparentBlack);
+    }
+
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::escapeKey)
+        {
+            panel.preview.stop();
+            return true;
+        }
+
+        const auto* before = getSelectedItem (0);
+        const bool handled = TreeView::keyPressed (key);
+        if (auto* sound = dynamic_cast<SoundItem*> (getSelectedItem (0)); sound != nullptr && sound != before)
+            panel.soundSelected (sound->getFile());
+        return handled;
+    }
+
+private:
+    BrowserPanel& panel;
+};
+
+//==============================================================================
+/** The places (named after their folders, path as the tooltip, "Missing" while the folder is gone), then
+    "+ Add folder...". */
+class BrowserPanel::PlaceList final : public juce::Component,
+                                      public juce::TooltipClient
+{
+public:
+    explicit PlaceList (BrowserPanel& p) : panel (p)
+    {
+        add.onClick = [this] { chooseFolder (panel.chooser, panel.places, [this] (const juce::File& f) { panel.showPlace (f); }); };
+        addAndMakeVisible (add);
+    }
+
+    int getIdealHeight() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto& folders = panel.places.getFolders();
+        return t.space.xs + (folders.isEmpty() ? 2 * t.size.browserRow : folders.size() * t.size.browserRow)
+               + t.space.xs + t.size.row + t.space.s;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto& folders = panel.places.getFolders();
+        auto area = getLocalBounds().reduced (t.space.s, 0).withTrimmedTop (t.space.xs);
+
+        if (folders.isEmpty())
+        {
+            g.setColour (t.roles.textMuted);
+            g.setFont (t.font (TextStyle::body));
+            g.drawFittedText ("Add a folder of samples to browse it here",   // DRAFT wording
+                              area.removeFromTop (2 * t.size.browserRow), juce::Justification::centredLeft, 2);
+            return;
+        }
+
+        for (const auto& folder : folders)
+        {
+            auto row = area.removeFromTop (t.size.browserRow);
+            const bool selected = folder == panel.shownPlace;
+            if (selected)
+            {
+                g.setColour (t.roles.surfaceHighlight);
+                g.fillRoundedRectangle (row.toFloat(), (float) t.radius.s);
+            }
+
+            row.reduce (t.space.s, 0);
+            g.setFont (t.font (TextStyle::body));
+            if (panel.places.isMissing (folder))
+            {
+                g.setColour (t.roles.stateWarning);
+                g.drawText ("Missing", row, juce::Justification::centredRight, false);   // DRAFT wording
+                row.removeFromRight (juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), "Missing") + t.space.s);
+            }
+            g.setColour (t.roles.textPrimary);
+            g.drawText (folder.getFileName(), row, juce::Justification::centredLeft, true);
+        }
+    }
+
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        add.setBounds (getLocalBounds().reduced (t.space.s, 0).removeFromBottom (t.size.row + t.space.s).withTrimmedBottom (t.space.s));
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const auto index = placeAt (e.y);
+        if (index < 0)
+            return;
+
+        const auto folder = panel.places.getFolders()[index];
+        panel.showPlace (folder);
+        if (! e.mods.isPopupMenu())
+            return;
+
+        auto& list = panel.places;
+        juce::PopupMenu menu;   // DRAFT wording
+        menu.addItem ("Move up", index > 0, false, [&list, index] { list.move (index, -1); });
+        menu.addItem ("Move down", index < list.getFolders().size() - 1, false, [&list, index] { list.move (index, 1); });
+        menu.addItem ("Remove from places", [&list, index] { list.remove (index); });
+        menu.addSeparator();
+        menu.addItem ("Show in Explorer", [folder] { folder.startAsProcess(); });
+        menu.showMenuAsync ({});
+    }
+
+    juce::String getTooltip() override
+    {
+        const auto index = placeAt (getMouseXYRelative().y);
+        return index >= 0 ? panel.places.getFolders()[index].getFullPathName() : juce::String();
+    }
+
+private:
+    BrowserPanel& panel;
+    juce::TextButton add { juce::String (juce::CharPointer_UTF8 ("+ Add folder\xe2\x80\xa6")) };
+
+    int placeAt (int y) const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto index = (y - t.space.xs) / std::max (1, t.size.browserRow);
+        return y >= t.space.xs && index < panel.places.getFolders().size() ? index : -1;
+    }
+};
+
+//==============================================================================
+/** The shown sound: name, length and format over its waveform, with a line where it's playing; the Preview switch
+    and the preview volume. Clicking the waveform plays from there. */
+class BrowserPanel::PreviewStrip final : public juce::Component,
+                                         private juce::Timer
+{
+public:
+    PreviewStrip (Preview& p, AppPropertyStorage& s) : preview (p), storage (s)
+    {
+        previewSwitch.setToggleState (storage.getPreviewOn(), juce::dontSendNotification);
+        previewSwitch.setTooltip ("Play sounds as you select them.");
+        previewSwitch.onClick = [this]
+        {
+            storage.setPreviewOn (previewSwitch.getToggleState());
+            if (! previewSwitch.getToggleState())
+                preview.stop();
+        };
+
+        volume.setRange (Preview::minGainDb, Preview::maxGainDb, 0.1);
+        volume.setValue (storage.getPreviewGainDb(), juce::dontSendNotification);
+        volume.setDoubleClickReturnValue (true, Preview::defaultGainDb);
+        volume.onValueChange = [this]
+        {
+            storage.setPreviewGainDb ((float) volume.getValue());
+            preview.setGainDb ((float) volume.getValue());
+            updateVolumeTip();
+        };
+        preview.setGainDb ((float) volume.getValue());
+        updateVolumeTip();
+
+        addAndMakeVisible (previewSwitch);
+        addAndMakeVisible (volume);
+        preview.onChanged = [this] { repaint(); };
+        startTimerHz (30);
+    }
+
+    ~PreviewStrip() override { preview.onChanged = nullptr; }
+
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds().reduced (t.space.s, t.space.xs);
+        info = area.removeFromTop (juce::roundToInt (t.type.sizes.small * 1.5f));
+        volume.setBounds (area.removeFromRight (std::min (area.getHeight(), t.size.knob)));
+        area.removeFromRight (t.space.xs);
+        const auto switchWidth = t.size.switchWidth + t.space.s
+                                 + juce::GlyphArrangement::getStringWidthInt (t.font (TextStyle::body), previewSwitch.getButtonText()) + t.space.xs;
+        previewSwitch.setBounds (area.removeFromRight (switchWidth).withSizeKeepingCentre (switchWidth, t.size.row));
+        area.removeFromRight (t.space.s);
+        wave = area;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        ThemeLookAndFeel::drawDivider (g, *this, t, getLocalBounds().toFloat(), true);
+
+        const auto* shown = preview.getInfo();
+        g.setFont (t.font (TextStyle::small));
+        if (shown == nullptr)
+        {
+            g.setColour (t.roles.textFaint);
+            g.drawText ("Select a sound to hear it", info, juce::Justification::centredLeft, true);   // DRAFT wording
+            return;
+        }
+
+        auto text = shown->file.getFileName();
+        if (shown->wave != nullptr)
+        {
+            text += dot + formatSeconds (shown->seconds) + dot + formatRate (shown->rate) + " " + formatChannels (shown->channels);
+            if (shown->seconds > shown->decodedSeconds + 0.01)
+                text += dot + "Preview: first " + juce::String (juce::roundToInt (Preview::longest)) + " s";
+        }
+        else
+        {
+            text += dot + "can't be read";   // DRAFT wording
+        }
+        g.setColour (t.roles.textMuted);
+        g.drawText (text, info, juce::Justification::centredLeft, true);
+
+        if (shown->wave == nullptr || shown->wave->empty())
+            return;
+
+        const auto& bins = *shown->wave;
+        const auto area = wave.toFloat();
+        const auto binWidth = area.getWidth() / (float) bins.size();
+        g.setColour (t.roles.browserWave);
+        for (size_t i = 0; i < bins.size(); ++i)
+        {
+            const auto top = area.getCentreY() - juce::jlimit (0.0f, 1.0f, bins[i].getEnd()) * area.getHeight() / 2;
+            const auto bottom = area.getCentreY() - juce::jlimit (-1.0f, 0.0f, bins[i].getStart()) * area.getHeight() / 2;
+            g.fillRect (area.getX() + binWidth * (float) i, top, std::max (binWidth, 1.0f), std::max (bottom - top, 1.0f));
+        }
+
+        if (const auto at = preview.getPosition(); at >= 0.0 && shown->decodedSeconds > 0.0)
+        {
+            g.setColour (t.roles.browserPosition);
+            const auto x = area.getX() + area.getWidth() * (float) juce::jlimit (0.0, 1.0, at / shown->decodedSeconds);
+            g.fillRect (x, area.getY(), (float) t.line, area.getHeight());
+        }
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (const auto* shown = preview.getInfo(); shown != nullptr && wave.contains (e.getPosition()) && ! wave.isEmpty())
+            preview.playFrom ((double) (e.x - wave.getX()) / wave.getWidth() * shown->decodedSeconds);
+    }
+
+private:
+    Preview& preview;
+    AppPropertyStorage& storage;
+    juce::ToggleButton previewSwitch { "Preview" };
+    Dial volume;
+    juce::Rectangle<int> info, wave;
+    double shownPosition = -1.0;
+
+    void updateVolumeTip()
+    {
+        const auto db = volume.getValue();
+        volume.setTooltip ("Preview volume: " + juce::String (db > 0.0 ? "+" : "") + juce::String (db, 1) + " dB");
+    }
+
+    void timerCallback() override
+    {
+        if (const auto at = preview.getPosition(); at != shownPosition)
+        {
+            shownPosition = at;
+            repaint (wave);
+        }
+    }
+};
+
+//==============================================================================
+BrowserPanel::BrowserPanel (Places& p, Preview& pr, AppPropertyStorage& s)
+    : places (p), preview (pr), storage (s),
+      placeList (std::make_unique<PlaceList> (*this)), tree (std::make_unique<Tree> (*this)),
+      strip (std::make_unique<PreviewStrip> (preview, storage))
+{
+    addAndMakeVisible (*placeList);
+    addAndMakeVisible (*tree);
+    addAndMakeVisible (*strip);
+    places.addChangeListener (this);
+    width = storage.getBrowserWidth (ThemeLookAndFeel::theme (*this).size.browserWidth);
+    showPlace (places.getFolders()[0]);
+    startTimer (2000);   // look for missing places coming back
+}
+
+BrowserPanel::~BrowserPanel()
+{
+    places.removeChangeListener (this);
+    tree->setRootItem (nullptr);
+}
+
+int BrowserPanel::getWantedWidth() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    return juce::jlimit (t.size.browserWidthMin, t.size.browserWidthMax, width);
+}
+
+void BrowserPanel::paint (juce::Graphics& g)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    g.fillAll (t.roles.browserBg);
+    g.setColour (t.roles.divider);
+    g.fillRect ((float) getWidth() - (float) t.line, 0.0f, (float) t.line, (float) getHeight());
+}
+
+void BrowserPanel::resized()
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto area = getLocalBounds().withTrimmedRight (t.size.edgeGrab);
+    strip->setBounds (area.removeFromBottom (t.size.browserPreview));
+    placeList->setBounds (area.removeFromTop (placeList->getIdealHeight()));
+    tree->setBounds (area);
+    tree->setIndentSize (t.size.browserIndent);
+}
+
+void BrowserPanel::lookAndFeelChanged()
+{
+    resized();
+    repaint();
+}
+
+bool BrowserPanel::overEdge (int x) const
+{
+    return x >= getWidth() - ThemeLookAndFeel::theme (*this).size.edgeGrab;
+}
+
+void BrowserPanel::mouseMove (const juce::MouseEvent& e)
+{
+    setMouseCursor (overEdge (e.x) ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+}
+
+void BrowserPanel::mouseDown (const juce::MouseEvent&)
+{
+    widthAtDragStart = getWantedWidth();
+}
+
+void BrowserPanel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! overEdge (e.getMouseDownX()))
+        return;
+    width = widthAtDragStart + e.getDistanceFromDragStartX();
+    width = getWantedWidth();
+    storage.setBrowserWidth (width);
+    if (onWidthChanged != nullptr)
+        onWidthChanged();
+}
+
+void BrowserPanel::soundSelected (const juce::File& file)
+{
+    preview.show (file, storage.getPreviewOn());
+}
+
+void BrowserPanel::setFolderOpen (const juce::File& folder, bool open)
+{
+    if (open)
+        openFolders.insert (folder);
+    else
+        openFolders.erase (folder);
+}
+
+void BrowserPanel::chooseFolder (std::unique_ptr<juce::FileChooser>& chooser, Places& places,
+                                 std::function<void (const juce::File&)> then)
+{
+    chooser = std::make_unique<juce::FileChooser> ("Add a folder of samples", juce::File());
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                          [&places, then] (const juce::FileChooser& fc)
+                          {
+                              if (const auto folder = fc.getResult(); folder.isDirectory())
+                              {
+                                  places.add (folder);
+                                  if (then != nullptr)
+                                      then (folder);
+                              }
+                          });
+}
+
+void BrowserPanel::showPlace (const juce::File& folder)
+{
+    if (folder == shownPlace && root != nullptr)
+        return;
+
+    shownPlace = folder;
+    tree->setRootItem (nullptr);
+    root.reset();
+    if (folder != juce::File())
+    {
+        root = std::make_unique<FolderItem> (*this, folder, true);
+        tree->setRootItem (root.get());
+        root->setOpen (true);
+    }
+    resized();
+    placeList->repaint();
+}
+
+void BrowserPanel::showFolderMenu (const juce::File& folder)
+{
+    juce::PopupMenu menu;   // DRAFT wording
+    menu.addItem ("Add to places", ! places.getFolders().contains (folder), false, [this, folder] { places.add (folder); });
+    menu.addItem ("Show in Explorer", [folder] { folder.startAsProcess(); });
+    menu.showMenuAsync ({});
+}
+
+void BrowserPanel::showSoundMenu (const juce::File& file)
+{
+    juce::PopupMenu menu;   // DRAFT wording
+    menu.addItem ("Show in Explorer", [file] { file.revealToUser(); });
+    menu.showMenuAsync ({});
+}
+
+void BrowserPanel::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    const auto& folders = places.getFolders();
+    showPlace (folders.contains (shownPlace) ? shownPlace : folders[0]);
+
+    // A place whose drive was unplugged reads Missing, and lists again when it's back.
+    const bool missing = places.isMissing (shownPlace);
+    if (root != nullptr && missing != shownPlaceWasMissing)
+        root->list();
+    shownPlaceWasMissing = missing;
+    resized();
+    placeList->repaint();
+}
+
+void BrowserPanel::timerCallback()
+{
+    places.checkMissing();
+}
+} // namespace wwd

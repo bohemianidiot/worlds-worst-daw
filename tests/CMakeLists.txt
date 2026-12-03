@@ -15,12 +15,15 @@ target_sources(WorldsWorstDAWTests PRIVATE
     LoudnessTest.cpp
     SamplerTest.cpp
     BeatTest.cpp
+    BrowserTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/LoudnessMeter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MixDevices.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Preview.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Mixer.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Sampler.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp

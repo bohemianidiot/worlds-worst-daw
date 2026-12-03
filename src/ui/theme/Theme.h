@@ -46,7 +46,8 @@ struct Theme
             textPrimary, textMuted, textFaint, textDisabled, accent, accentDeep, accentOn, focus,
             statePlay, stateRecord, stateWarning, meterOk, meterHot, meterClip, meterPeakHold, switchKnob,
             playhead, clipFill, clipMidiFill, clipWave, clipName, trackLane, trackAudio, trackMidi, grid, rulerLoop, rulerLoopOff,
-            beatStepOff, beatStepOn, beatStepShade, beatStepPlaying, beatValue, beatWave, beatClipDot;
+            beatStepOff, beatStepOn, beatStepShade, beatStepPlaying, beatValue, beatWave, beatClipDot,
+            browserBg, browserFolder, browserSound, browserPath, browserWave, browserPosition;
     } roles;
 
     /** Track colours, in the order new tracks take them (`roles.track.palette`, hex colours only). A resolved theme
@@ -79,7 +80,8 @@ struct Theme
             settingsWidth = 0, settingsHeight = 0, windowWidth = 0, windowHeight = 0, windowMinWidth = 0, windowMinHeight = 0,
             track = 0, trackHeader = 0, typeStripe = 0, ruler = 0, rulerStep = 0, toggle = 0, edgeGrab = 0, pixelsPerSecond = 0,
             devicePanel = 0, knob = 0, knobCell = 0, knobArc = 0, stripWidth = 0, stripWidthMin = 0, stripWidthMax = 0, fader = 0, meter = 0,
-            beatStep = 0, beatStepGap = 0, beatRowName = 0, beatRow = 0;
+            beatStep = 0, beatStepGap = 0, beatRowName = 0, beatRow = 0,
+            browserWidth = 0, browserWidthMin = 0, browserWidthMax = 0, browserRow = 0, browserIndent = 0, browserPreview = 0;
     } size;
 
     juce::Font font (TextStyle) const;

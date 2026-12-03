@@ -31,6 +31,29 @@ SampleImport importSample (te::Edit&, const juce::File&);
 /** The audio files a Sampler takes, by extension. */
 bool isSampleFile (const juce::File&);
 
+/** A reader for an audio file the Sampler can play; nullptr if it's missing, unreadable or empty. */
+std::unique_ptr<juce::AudioFormatReader> openSample (const juce::File&);
+
+/** Decodes the first `length` samples of `reader` into stereo audio. */
+std::unique_ptr<SampleData> readSample (juce::AudioFormatReader&, juce::int64 length);
+
+/** A sample's shape for drawing. */
+std::shared_ptr<const Waveform> summariseSample (const SampleData&);
+
+/** Channel `ch` of `sample` at `index + fraction`, by 4-point (Catmull-Rom) interpolation: exact on whole positions.
+    `index` must be inside the sample. */
+inline float readCubic (const SampleData& sample, int ch, int index, float fraction)
+{
+    const auto length = sample.audio.getNumSamples();
+    const auto* d = sample.audio.getReadPointer (ch);
+    const auto at = [&] (int i) { return d[juce::jlimit (0, length - 1, i)]; };
+    const auto y0 = at (index - 1), y1 = d[index], y2 = at (index + 1), y3 = at (index + 2);
+    const auto c1 = 0.5f * (y2 - y0);
+    const auto c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+    const auto c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+    return ((c3 * fraction + c2) * fraction + c1) * fraction + y1;
+}
+
 /** The stock Sampler: plays one sample, pitched by the note, with an ADSR envelope, velocity and up to 16 voices.
     Its sample is a path relative to the song folder; a missing or unreadable file plays silence and keeps every
     setting. Output is its input plus its voices, so Samplers in series sum (a beat track's rows). */

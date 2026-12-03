@@ -1,0 +1,189 @@
+#include "engine/Browser.h"
+#include "engine/Preview.h"
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+namespace
+{
+juce::File tempFolder()
+{
+    auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("WorldsWorstDAW-browser", {});
+    folder.createDirectory();
+    return folder;
+}
+
+juce::StringArray names (const std::vector<wwd::BrowserEntry>& entries)
+{
+    juce::StringArray result;
+    for (const auto& e : entries)
+        result.add (e.file.getFileName() + (e.isFolder ? "/" : ""));
+    return result;
+}
+
+/** A preview sound: `length` samples of `value` at `rate`. */
+std::unique_ptr<wwd::PreviewSound> constantSound (int length, double rate, float value = 1.0f)
+{
+    auto sound = std::make_unique<wwd::PreviewSound>();
+    sound->data.rate = rate;
+    sound->data.audio.setSize (2, length);
+    for (int ch = 0; ch < 2; ++ch)
+        juce::FloatVectorOperations::fill (sound->data.audio.getWritePointer (ch), value, length);
+    return sound;
+}
+
+/** Renders `length` samples in 256-sample blocks, calling `between (start)` before each block. */
+juce::AudioBuffer<float> render (wwd::Preview& preview, int length, std::function<void (int)> between = {})
+{
+    juce::AudioBuffer<float> out (2, length);
+    out.clear();
+    for (int start = 0; start < length; start += 256)
+    {
+        if (between != nullptr)
+            between (start);
+        preview.render (out.getWritePointer (0, start), out.getWritePointer (1, start), std::min (256, length - start));
+    }
+    return out;
+}
+
+int lastSound (const juce::AudioBuffer<float>& buffer)
+{
+    for (int i = buffer.getNumSamples(); --i >= 0;)
+        if (std::abs (buffer.getSample (0, i)) > 1.0e-6f)
+            return i;
+    return -1;
+}
+
+class BrowserTest final : public juce::UnitTest
+{
+public:
+    BrowserTest() : UnitTest ("Browser: places, listing, preview", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        beginTest ("Listing: folders then sounds, A-Z, skipping other files and hidden ones");
+        {
+            const auto folder = tempFolder();
+            for (auto* file : { "b kick.wav", "A snare.WAV", "pad.flac", "notes.txt", "hidden.wav", "loop.ogg", "tone.aiff" })
+                folder.getChildFile (file).replaceWithText ("x");
+            folder.getChildFile ("Kits").createDirectory();
+            folder.getChildFile ("808 Kit").createDirectory();
+            folder.getChildFile ("Secret").createDirectory();
+            SetFileAttributesW (folder.getChildFile ("hidden.wav").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_HIDDEN);
+            SetFileAttributesW (folder.getChildFile ("Secret").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_HIDDEN);
+
+            expectEquals (names (wwd::listFolder (folder)).joinIntoString ("|"),
+                          juce::String ("808 Kit/|Kits/|A snare.WAV|b kick.wav|loop.ogg|pad.flac|tone.aiff"));
+            expect (wwd::listFolder (folder.getChildFile ("Gone")).empty());
+
+            SetFileAttributesW (folder.getChildFile ("hidden.wav").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_NORMAL);
+            SetFileAttributesW (folder.getChildFile ("Secret").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_NORMAL);
+            folder.deleteRecursively();
+        }
+
+        beginTest ("Places round-trip through the preferences");
+        {
+            const auto prefs = tempFolder();
+            const juce::File a ("C:/Samples/Drums"), b ("D:/Splice"), c ("E:/Gone");
+            {
+                wwd::AppPropertyStorage storage (prefs);
+                wwd::Places places (storage);
+                expect (places.getFolders().isEmpty());
+                places.add (a);
+                places.add (b);
+                places.add (c);
+                places.add (a);   // already there: stays first
+                places.move (2, -1);
+                places.remove (0);
+                expect (places.getFolders() == juce::Array<juce::File> { c, b });
+                expect (storage.getBrowserShown (true) && ! storage.getBrowserShown (false));
+                expectEquals (storage.getPreviewGainDb(), -6.0f);
+                storage.flushSettingsToDisk();
+            }
+            wwd::AppPropertyStorage storage (prefs);
+            expect (wwd::Places (storage).getFolders() == juce::Array<juce::File> { c, b });
+            prefs.deleteRecursively();
+        }
+
+        beginTest ("Preview: 44.1 kHz into a 48 kHz device, at the set gain, ramped in");
+        {
+            wwd::Preview preview (nullptr);
+            preview.setGainDb (-6.0f);
+            preview.prepare (48000.0);
+            preview.setSound (constantSound (4410, 44100.0));   // 0.1 s
+            preview.playFrom (0.0);
+            const auto out = render (preview, 6000);
+
+            expect (std::abs (lastSound (out) - 4800) <= 2, "length " + juce::String (lastSound (out)));
+            const auto gain = juce::Decibels::decibelsToGain (-6.0f);
+            expect (out.getSample (0, 0) < 0.01f);
+            expectWithinAbsoluteError (out.getSample (0, 120), 0.5f * gain, 0.01f);   // halfway through the 5 ms fade in
+            expectWithinAbsoluteError (out.getSample (0, 240), gain, 1.0e-4f);
+            expectWithinAbsoluteError (out.getSample (1, 3000), gain, 1.0e-4f);
+            for (int i = 1; i <= 240; ++i)
+                expect (out.getSample (0, i) >= out.getSample (0, i - 1));
+            expectEquals (preview.getPosition(), -1.0);
+        }
+
+        beginTest ("Preview: stopping fades out over 5 ms; playing again restarts after a fade");
+        {
+            wwd::Preview preview (nullptr);
+            preview.setGainDb (0.0f);
+            preview.prepare (48000.0);
+            preview.setSound (constantSound (48000, 48000.0));
+            preview.playFrom (0.0);
+            const auto out = render (preview, 2048, [&] (int start) { if (start == 1024) preview.stop(); });
+
+            expectWithinAbsoluteError (out.getSample (0, 1023), 1.0f, 1.0e-4f);
+            expectWithinAbsoluteError (out.getSample (0, 1024 + 120), 0.5f, 0.01f);
+            expectEquals (lastSound (out), 1024 + 239);
+            for (int i = 1025; i < 1024 + 240; ++i)
+                expect (out.getSample (0, i) <= out.getSample (0, i - 1));
+
+            preview.playFrom (0.0);
+            const auto again = render (preview, 1024, [&] (int start) { if (start == 512) preview.playFrom (0.0); });
+            expectWithinAbsoluteError (again.getSample (0, 511), 1.0f, 1.0e-4f);
+            expect (again.getSample (0, 512 + 239) < 0.01f);   // the cut reaches silence before the restart
+            expectWithinAbsoluteError (again.getSample (0, 1023), 1.0f, 1.0e-4f);
+        }
+
+        beginTest ("Preview: a new sound waits for the old one's fade, and stops on request");
+        {
+            wwd::Preview preview (nullptr);
+            preview.setGainDb (0.0f);
+            preview.prepare (48000.0);
+            preview.setSound (constantSound (48000, 48000.0, 1.0f));
+            preview.playFrom (0.0);
+            render (preview, 512);
+
+            preview.setSound (constantSound (48000, 48000.0, -1.0f));   // swapped in while the first still plays
+            preview.playFrom (0.0);
+            const auto out = render (preview, 1024);
+            expectWithinAbsoluteError (out.getSample (0, 120), 0.5f, 0.01f);    // the first fading out
+            expect (std::abs (out.getSample (0, 240)) < 0.01f);
+            expectWithinAbsoluteError (out.getSample (0, 600), -1.0f, 1.0e-4f); // then the second, faded in
+
+            const auto stopping = render (preview, 256, [&] (int) { preview.stop(); });
+            expect (lastSound (stopping) < 240);
+            expectEquals (lastSound (render (preview, 256)), -1);
+        }
+
+        beginTest ("Preview: the end of the sound fades out over 5 ms");
+        {
+            wwd::Preview preview (nullptr);
+            preview.setGainDb (0.0f);
+            preview.prepare (48000.0);
+            preview.setSound (constantSound (1000, 48000.0));
+            preview.playFrom (0.0);
+            const auto out = render (preview, 2048);
+            expectWithinAbsoluteError (out.getSample (0, 700), 1.0f, 1.0e-4f);
+            expectWithinAbsoluteError (out.getSample (0, 880), 0.5f, 0.01f);
+            expect (out.getSample (0, 999) < 0.01f);
+            expectEquals (lastSound (out), 999);
+        }
+    }
+};
+
+static BrowserTest browserTest;
+} // namespace

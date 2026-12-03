@@ -1,5 +1,6 @@
 #include "SettingsWindow.h"
 #include "AppearanceSection.h"
+#include "BrowserPanel.h"
 #include "PluginsSection.h"
 #include "StatusBar.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -118,17 +119,101 @@ private:
     juce::ComboBox stopBehaviour;
 };
 
+/** Settings -> Browser: the browser's places, managed in one spot (see docs/systems/browser.md). */
+class BrowserSection final : public juce::Component,
+                             private juce::ListBoxModel,
+                             private juce::ChangeListener
+{
+public:
+    explicit BrowserSection (Places& p) : places (p)
+    {
+        add.onClick = [this] { BrowserPanel::chooseFolder (chooser, places); };
+        remove.onClick = [this] { places.remove (list.getSelectedRow()); };
+        up.onClick = [this] { move (-1); };
+        down.onClick = [this] { move (1); };
+
+        for (auto* c : std::initializer_list<juce::Component*> { &list, &add, &remove, &up, &down })
+            addAndMakeVisible (c);
+        places.addChangeListener (this);
+        changeListenerCallback (nullptr);
+    }
+
+    ~BrowserSection() override { places.removeChangeListener (this); }
+
+    static constexpr int numRows = 5;
+
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds();
+        auto buttons = area.removeFromRight (t.size.field);
+        area.removeFromRight (t.space.m);
+        list.setBounds (area);
+        list.setRowHeight (t.size.row);
+        for (auto* b : { &add, &remove, &up, &down })
+        {
+            b->setBounds (buttons.removeFromTop (t.size.row));
+            buttons.removeFromTop (t.space.xs);
+        }
+    }
+
+private:
+    Places& places;
+    juce::ListBox list { {}, this };
+    juce::TextButton add { juce::String (juce::CharPointer_UTF8 ("Add folder\xe2\x80\xa6")) }, remove { "Remove" },
+        up { "Move up" }, down { "Move down" };
+    std::unique_ptr<juce::FileChooser> chooser;
+
+    void move (int delta)
+    {
+        const auto row = list.getSelectedRow();
+        places.move (row, delta);
+        list.selectRow (juce::jlimit (0, places.getFolders().size() - 1, row + delta));
+    }
+
+    int getNumRows() override { return places.getFolders().size(); }
+    void selectedRowsChanged (int) override { changeListenerCallback (nullptr); }
+
+    void paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto folder = places.getFolders()[row];
+        if (selected)
+            g.fillAll (t.roles.surfaceHighlight);
+        auto area = juce::Rectangle<int> (width, height).reduced (t.space.s, 0);
+        g.setFont (t.font (TextStyle::body));
+        if (places.isMissing (folder))
+        {
+            g.setColour (t.roles.stateWarning);
+            g.drawText ("Missing", area.removeFromRight (t.size.button), juce::Justification::centredRight, false);
+        }
+        g.setColour (t.roles.textPrimary);
+        g.drawText (folder.getFullPathName(), area, juce::Justification::centredLeft, true);
+    }
+
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        list.updateContent();
+        list.repaint();
+        const auto row = list.getSelectedRow();
+        remove.setEnabled (row >= 0);
+        up.setEnabled (row > 0);
+        down.setEnabled (row >= 0 && row < places.getFolders().size() - 1);
+    }
+};
+
 /** The sections, each a heading and its rows on a panel, laid out for the view's width. */
 class Content final : public juce::Component,
                       private juce::ComponentListener,
                       private juce::AsyncUpdater
 {
 public:
-    Content (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager, PluginScanner& scanner)
+    Content (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager, PluginScanner& scanner,
+             Places& places)
         : selector (dm, 0, 256, 0, 256, false, false, true, false), latency (dm), preferences (storage),
-          appearance (themeManager), plugins (scanner)
+          appearance (themeManager), plugins (scanner), browser (places)
     {
-        const char* names[numSections] = { "Audio", "Preferences", "Appearance", "Plugins" };
+        const char* names[numSections] = { "Audio", "Preferences", "Appearance", "Plugins", "Browser" };
         for (int i = 0; i < numSections; ++i)
         {
             headings[i].setText (names[i], juce::dontSendNotification);
@@ -136,7 +221,7 @@ public:
             addAndMakeVisible (headings[i]);
         }
 
-        for (auto* c : std::initializer_list<juce::Component*> { &selector, &latency, &preferences, &appearance, &plugins })
+        for (auto* c : std::initializer_list<juce::Component*> { &selector, &latency, &preferences, &appearance, &plugins, &browser })
             addAndMakeVisible (c);
         plugins.onHeightChanged = [this] { triggerAsyncUpdate(); };
 
@@ -169,7 +254,9 @@ public:
         place (headings[2], t.size.row, t.space.s);
         place (appearance, AppearanceSection::numRows * t.size.row + (AppearanceSection::numRows - 1) * t.space.s, t.space.xxl);
         place (headings[3], t.size.row, t.space.s);
-        place (plugins, plugins.getIdealHeight(), t.space.xl);
+        place (plugins, plugins.getIdealHeight(), t.space.xxl);
+        place (headings[4], t.size.row, t.space.s);
+        place (browser, BrowserSection::numRows * t.size.row, t.space.xl);
 
         setSize (width, y);
         repaint();
@@ -179,7 +266,7 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         const Surface panel { t.roles.surfacePanel, t.roles.surfacePanel, 0.0f, 0.0f };
-        const juce::Component* lastOfSection[numSections] = { &latency, &preferences, &appearance, &plugins };
+        const juce::Component* lastOfSection[numSections] = { &latency, &preferences, &appearance, &plugins, &browser };
 
         for (int i = 0; i < numSections; ++i)
             ThemeLookAndFeel::drawSurface (g, *this, t, headings[i].getBounds().getUnion (lastOfSection[i]->getBounds())
@@ -190,13 +277,14 @@ public:
     void lookAndFeelChanged() override { layout (getWidth()); }
 
 private:
-    static constexpr int numSections = 4;
+    static constexpr int numSections = 5;
     juce::Label headings[numSections];
     juce::AudioDeviceSelectorComponent selector;
     LatencyRows latency;
     Preferences preferences;
     AppearanceSection appearance;
     PluginsSection plugins;
+    BrowserSection browser;
 
     // Later, not now: the selector also resizes itself in the middle of layout().
     void componentMovedOrResized (juce::Component&, bool, bool wasResized) override
@@ -213,8 +301,9 @@ private:
 class SettingsWindow::View final : public juce::Viewport
 {
 public:
-    View (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager, PluginScanner& scanner)
-        : content (dm, storage, themeManager, scanner)
+    View (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager, PluginScanner& scanner,
+          Places& places)
+        : content (dm, storage, themeManager, scanner, places)
     {
         setViewedComponent (&content, false);
         setScrollBarsShown (true, false);
@@ -232,8 +321,8 @@ public:
 };
 
 SettingsWindow::SettingsWindow (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager,
-                                PluginScanner& scanner)
-    : ThemedWindow ("Settings", closeButton), view (new View (dm, storage, themeManager, scanner))
+                                PluginScanner& scanner, Places& places)
+    : ThemedWindow ("Settings", closeButton), view (new View (dm, storage, themeManager, scanner, places))
 {
     setContentOwned (view, true);
     setResizable (true, false);
