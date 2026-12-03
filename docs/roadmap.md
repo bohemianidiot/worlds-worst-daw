@@ -111,7 +111,7 @@ After M7: a simplify session (CLAUDE.md workflow 6) and the first `docs/line-cou
 
 ## Milestone 10 — Devices you can see
 
-- [ ] 10.1 Device panel redesign and a device UI kit (curves, meters, waveforms, plain names, icons).
+- [ ] 10.1 Device panel redesign and a device UI kit (curves, meters, waveforms, plain names, icons). Cards and panels paint through one surface-painting call by role (card, raised, inset, knob, screen), so 11.4 moves them onto theme materials without a rewrite.
 - [ ] 10.2 EQ with response curve, draggable bands and analyser; compressor gain-reduction meter, transfer curve and better defaults; limiter meters.
 - [ ] 10.3 Presets for every device and plugin: save, browse in the browser panel, DRAFT starting presets.
 - [ ] 10.4 Sampler waveform editor: start, end, loop.
@@ -123,10 +123,17 @@ Extra agenda before add-ons and customisation are specced: brainstorm tools and 
 
 ## Milestone 11 — Make it yours
 
+Two systems, two build sessions: actions, shortcuts and workspaces (11.1–11.3), then the theme engine (11.4–11.8; prototype in `prototypes/theme-engine/`).
+
 - [ ] 11.1 Every command is a named action; command palette to search and run any of them. `[F]`
 - [ ] 11.2 Shortcut editor (shortcuts as user data); map any action to a MIDI button.
 - [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering).
-- [ ] 11.4 Light theme and an in-app theme editor.
+- [ ] 11.4 Theme engine core ([spec](systems/theme-engine.md)): theme format 2 (materials, zones, adjust, stock looks as data), one material painter, a theme per zone; Graphite unchanged. `[F]`
+- [ ] 11.5 Backgrounds, depth and light ([spec](systems/theme-engine.md)): gradient, light-field and moving backgrounds; drop, soft and bevel depth, glow, reflection, grain; render caches; frame-time readout.
+- [ ] 11.6 Glass and post effects ([spec](systems/theme-engine.md)): frosted glass over the background; pixels, dither, scanlines, bloom and tint per zone.
+- [ ] 11.7 Appearance page ([spec](systems/theme-engine.md)): presets gallery, meta-parameters, per-zone looks, rendering cost, readability guard; every control writes your `(mine)` theme file.
+- [ ] 11.8 DRAFT preset themes ([spec](systems/theme-engine.md)): Graphite light, Orbit, Porcelain/Smoke, Lava, Signal, Console 70, Terminal; cable tokens.
+- [ ] 11.9 Shader layer (parked: needs Stephen's call on OpenGL vs Direct2D custom effects).
 
 ## Milestone 12 — Add-ons
 

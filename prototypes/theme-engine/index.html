@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Theme engine prototype (DRAFT)</title>
+<!-- Throwaway prototype for docs/systems/theme-engine.md. Not used by src/. Open this file in any Chromium browser (Edge, Chrome).
+     The theme files are the <script type="application/json" data-theme> blocks below, in the spec's format v2.
+     The browser stands in for JUCE here: CSS box-shadow, backdrop-filter and SVG filters approximate what the spec
+     builds with Direct2D. Every preset's look is DRAFT taste for Stephen to react to. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-select: none; }
+  body { display: flex; font-family: var(--font); color: var(--tx); }
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  #grain { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+  #side { width: 340px; flex: none; position: relative; z-index: 5; display: flex; flex-direction: column;
+          font-size: var(--fs); letter-spacing: var(--trk); color: var(--tx); overflow: hidden; }
+  #app { flex: 1; position: relative; z-index: 2; min-width: 0; }
+  #daw { position: absolute; inset: 0; display: grid; }
+  #cables { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
+  .zw { position: relative; min-width: 0; min-height: 0; }
+  .zone { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; color: var(--tx);
+          font-family: var(--font); font-size: var(--fs); letter-spacing: var(--trk); }
+  .scan { position: absolute; inset: 0; pointer-events: none; z-index: 7; border-radius: inherit; }
+  .ov { position: absolute; inset: 0; pointer-events: none; z-index: 3; border-radius: inherit; }
+  .ov .grn { position: absolute; inset: 0; border-radius: inherit; }
+  .ov .dc { position: absolute; display: block; line-height: 0; }
+  .lbl { text-transform: var(--case); }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--tx2); } .faint { color: var(--tx3); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: calc(var(--row) - 2px); min-width: 26px; padding: 0 9px;
+         cursor: pointer; white-space: nowrap; color: var(--tx); font-size: calc(var(--fs) - 1px); text-transform: var(--case); }
+  .btn.sm { height: 18px; min-width: 18px; padding: 0 4px; font-size: calc(var(--fs) - 2px); }
+  .jack { width: 10px; height: 10px; flex: none; }
+
+  /* transport */
+  .tp { display: flex; align-items: center; gap: var(--spS); padding: var(--sp) calc(var(--sp) * 1.5); height: 100%; }
+  .readout { font-family: var(--mono); padding: 3px 10px; font-size: calc(var(--fs) + 3px); color: var(--tx); min-width: 118px; text-align: center; }
+  .readout.small { min-width: 70px; font-size: calc(var(--fs) + 1px); }
+  .tp .grow { flex: 1; }
+  .mini-meter { width: 70px; height: 8px; position: relative; overflow: hidden; }
+  .mini-meter i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--mOk) 70%, var(--mHot) 90%, var(--mClip)); }
+
+  /* browser */
+  .zh { display: flex; align-items: center; gap: 6px; padding: var(--sp) var(--sp) 4px calc(var(--sp) * 1.5); color: var(--tx2); font-size: calc(var(--fs) - 1px); flex: none; }
+  .zh b { color: var(--tx); font-weight: 600; }
+  .search { margin: 4px var(--sp) var(--sp); height: calc(var(--row) - 2px); display: flex; align-items: center; padding: 0 8px; color: var(--tx3); flex: none; }
+  .blist { flex: 1; overflow: hidden; padding: 0 4px; }
+  .brow { height: var(--row); display: flex; align-items: center; gap: 7px; padding: 0 8px; border-radius: 4px; color: var(--tx2); cursor: default; white-space: nowrap; }
+  .brow.sel { background: var(--hl); color: var(--tx); }
+  .brow .ico { width: 8px; height: 8px; border-radius: 2px; background: var(--tx3); flex: none; }
+  .brow.snd .ico { border-radius: 50%; background: var(--ac); }
+  .brow.ind { padding-left: 22px; }
+
+  /* arrangement */
+  .ruler { height: 24px; display: flex; flex: none; position: relative; }
+  .ruler .rh { width: var(--hdr); flex: none; }
+  .ruler .rn { flex: 1; position: relative; }
+  .ruler .rn span { position: absolute; top: 5px; font-family: var(--mono); font-size: calc(var(--fs) - 2px); color: var(--tx3); transform: translateX(3px); }
+  .tracks { flex: 1; position: relative; overflow: hidden; }
+  .trk { display: flex; height: var(--trkH); }
+  .th { width: var(--hdr); flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 0; }
+  .th .stripe { width: 3px; align-self: stretch; margin: 6px 6px 6px 0; border-radius: 2px; background: var(--tc); }
+  .th .tn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lane { flex: 1; position: relative; margin: 3px 0; background:
+            linear-gradient(90deg, var(--gridBar) 0 1px, transparent 1px) 0 0 / 6.25% 100%,
+            linear-gradient(90deg, var(--grid) 0 1px, transparent 1px) 0 0 / 1.5625% 100%, var(--lane); }
+  .clip { position: absolute; top: 2px; bottom: 2px; overflow: hidden; }
+  .clip .cn { position: absolute; left: 5px; top: 2px; font-size: calc(var(--fs) - 2px); color: var(--tx); white-space: nowrap; text-transform: var(--case); z-index: 1; }
+  .clip svg { position: absolute; left: 0; right: 0; bottom: 2px; width: 100%; height: 72%; }
+  .phwrap { position: absolute; top: 0; bottom: 0; right: 0; left: var(--hdr); pointer-events: none; }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ph); box-shadow: 0 0 6px var(--ph); }
+
+  /* mixer */
+  .strips { flex: 1; display: flex; gap: 6px; padding: 4px var(--sp) var(--sp); min-height: 0; }
+  .strip { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 6px; }
+  .strip .sn { font-size: calc(var(--fs) - 1px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .strip .sc { width: 70%; height: 3px; border-radius: 2px; background: var(--tc); flex: none; }
+  .fz { flex: 1; width: 100%; display: flex; justify-content: center; gap: 7px; min-height: 0; }
+  .ftrack { width: 6px; position: relative; }
+  .fthumb { position: absolute; left: 50%; width: 26px; height: 14px; transform: translate(-50%, -50%); cursor: ns-resize; }
+  .meter { width: 6px; position: relative; overflow: hidden; }
+  .meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, var(--mOk) 0 65%, var(--mHot) 85%, var(--mClip)); }
+  .strip .bts { display: flex; gap: 3px; }
+
+  /* devices */
+  .chain { flex: 1; display: flex; gap: 26px; padding: 4px calc(var(--sp) * 2) var(--sp); align-items: stretch; min-height: 0; overflow: hidden; }
+  .card { flex: none; display: flex; flex-direction: column; min-height: 0; }
+  .chd { display: flex; align-items: center; gap: 7px; padding: 7px 9px 5px; flex: none; }
+  .chd .cn { flex: 1; font-weight: 600; white-space: nowrap; text-transform: var(--case); }
+  .chd .cr { font-family: var(--mono); font-size: calc(var(--fs) - 2px); color: var(--tx3); }
+  .cbody { flex: 1; display: flex; gap: 8px; padding: 0 9px 9px; align-items: stretch; min-height: 0; position: relative; }
+  .face { width: 150px; flex: none; position: relative; overflow: hidden; }
+  .face svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .knobs { display: grid; grid-template-columns: repeat(2, 54px); gap: 2px 4px; align-content: center; }
+  .knob { display: flex; flex-direction: column; align-items: center; cursor: ns-resize; }
+  .kb { width: 40px; height: 40px; position: relative; }
+  .kb svg { position: absolute; inset: 0; }
+  .kt { stroke: var(--ktrack); } .kf { stroke: var(--ac); }
+  .cap { position: absolute; left: 8px; top: 8px; width: 24px; height: 24px; }
+  .cap i { position: absolute; left: 50%; top: 3px; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: var(--tx); }
+  .kl { font-size: calc(var(--fs) - 2px); color: var(--tx2); text-transform: var(--case); white-space: nowrap; }
+  .card .jl, .card .jr { position: absolute; top: 44%; }
+  .card .jl { left: -5px; } .card .jr { right: -5px; }
+  .card .jsc { position: absolute; bottom: -5px; left: 30%; }
+
+  /* settings sidebar */
+  .shead { padding: 14px 16px 8px; flex: none; }
+  .shead .t { font-size: calc(var(--fs) + 4px); font-weight: 600; text-transform: var(--case); }
+  .shead .s { color: var(--tx3); margin-top: 3px; font-size: calc(var(--fs) - 1px); line-height: 1.4; }
+  .tabs { display: flex; margin: 4px 16px 6px; padding: 3px; gap: 3px; flex: none; }
+  .tabs .tab { flex: 1; text-align: center; padding: 4px 0; cursor: pointer; color: var(--tx2); text-transform: var(--case); }
+  .scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 16px 16px; }
+  .scroll::-webkit-scrollbar { width: 8px; } .scroll::-webkit-scrollbar-thumb { background: var(--tx3); border-radius: 4px; }
+  .sec { margin-top: 14px; }
+  .sech { color: var(--tx3); font-size: calc(var(--fs) - 2px); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .row { display: flex; align-items: center; gap: 10px; min-height: calc(var(--row) + 4px); }
+  .rl { width: 92px; flex: none; color: var(--tx2); }
+  .rc { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .seg { display: flex; flex-wrap: wrap; padding: 2px; gap: 2px; width: 100%; }
+  .sego { flex: 1 0 auto; text-align: center; padding: 3px 6px; cursor: pointer; color: var(--tx2); font-size: calc(var(--fs) - 1px); white-space: nowrap; text-transform: var(--case); }
+  .sego.dis { opacity: .35; pointer-events: none; }
+  .sl { position: relative; flex: 1; height: 20px; cursor: pointer; }
+  .slt { position: absolute; left: 0; right: 0; top: 7px; height: 6px; }
+  .slf { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--ac); }
+  .slk { position: absolute; top: 3px; width: 14px; height: 14px; margin-left: -7px; }
+  .slv { width: 40px; text-align: right; font-family: var(--mono); font-size: calc(var(--fs) - 2px); color: var(--tx2); flex: none; }
+  .sw { width: 34px; height: 18px; position: relative; cursor: pointer; flex: none; }
+  .swk { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; transition: left .12s; }
+  .sw.on .swk { left: 18px; }
+  .sws { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); flex: none; }
+  .sws.sel { outline: 2px solid var(--tx); outline-offset: 2px; }
+  .sws.pick { position: relative; overflow: hidden; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+  .sws.pick input { position: absolute; inset: -6px; opacity: 0; cursor: pointer; }
+  .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pcard { cursor: pointer; padding: 5px; border-radius: 10px !important; }
+  .pcard .pv { height: 52px; border-radius: 6px; position: relative; overflow: hidden; }
+  .pcard .pv i { position: absolute; border-radius: 3px; }
+  .pcard .pn { display: flex; justify-content: space-between; padding: 5px 2px 1px; font-size: calc(var(--fs) - 1px); }
+  .pcard .pn span { color: var(--tx3); font-size: calc(var(--fs) - 3px); }
+  .map { position: relative; height: 92px; width: 100%; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(127,127,127,.3); }
+  .map .ld { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; cursor: grab; box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.5); }
+  .dial { width: 40px; height: 40px; border-radius: 50%; position: relative; cursor: grab; flex: none; }
+  .dial i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--ac); margin: -4px 0 0 -4px; }
+  .hint { color: var(--tx3); font-size: calc(var(--fs) - 2px); line-height: 1.45; margin-top: 4px; }
+  .cost { margin-top: 16px; padding: 10px 12px; }
+  .cost b { text-transform: var(--case); }
+  .cost .chips { color: var(--tx3); font-size: calc(var(--fs) - 2px); margin-top: 3px; line-height: 1.45; }
+  textarea { width: 100%; height: 360px; resize: vertical; border: 0; outline: 0; padding: 10px; font: 11.5px/1.45 Consolas, 'JetBrains Mono', monospace;
+             color: var(--tx); background: transparent; white-space: pre; tab-size: 2; }
+  .notice { color: #E3B341; font-size: calc(var(--fs) - 1px); margin: 6px 0; line-height: 1.4; min-height: 1em; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  #fps { position: absolute; right: 10px; bottom: 6px; z-index: 9; font: 10px Consolas, monospace; color: var(--tx3); pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="grain"></div>
+<svg width="0" height="0" style="position:absolute"><defs id="fxdefs">
+  <filter id="cableGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+</defs></svg>
+
+<aside id="side" data-zone="settings">
+  <div class="shead"><div class="t">Appearance</div>
+    <div class="s">Theme engine prototype · DRAFT. Every control writes one line of your theme file: open <b>Code</b> to see it, or edit the file directly.</div></div>
+  <div class="tabs" data-m="inset"><div class="tab" data-tab="settings">Settings</div><div class="tab" data-tab="code">Code</div></div>
+  <div class="scroll" id="settingsPane"></div>
+  <div class="scroll" id="codePane" style="display:none"></div>
+</aside>
+
+<main id="app">
+  <div id="daw">
+    <div class="zw" style="grid-area:t"><section class="zone" data-zone="transport"></section><div class="scan"></div></div>
+    <div class="zw" style="grid-area:b"><section class="zone" data-zone="browser"></section><div class="scan"></div></div>
+    <div class="zw" style="grid-area:a"><section class="zone" data-zone="arrangement"></section><div class="scan"></div></div>
+    <div class="zw" style="grid-area:m"><section class="zone" data-zone="mixer"></section><div class="scan"></div></div>
+    <div class="zw" style="grid-area:d"><section class="zone" data-zone="devices"></section><div class="scan"></div></div>
+  </div>
+  <div class="scan" id="dawScan"></div>
+  <svg id="cables"></svg>
+  <div id="fps"></div>
+</main>
+
+<!-- ============================== THEME FILES (format 2) ============================== -->
+<script type="application/json" data-theme>
+{
+  "name": "Graphite",
+  "format": 2,
+  "mode": "dark",
+  "palette": { "n0": "#0D0E10", "n1": "#121315", "n2": "#17181B", "n4": "#1D1E22", "n9": "#2C2E33", "field": "#141518",
+               "accent": "#3FC1C9", "green": "#4CC38A", "red": "#E5534B", "amber": "#E3B341" },
+  "roles": {
+    "surface": "n2", "surface.card": "n4", "surface.control": "#26282C", "surface.field": "field",
+    "divider": "n0", "edge": "n9",
+    "text.primary": "#E4E6EA", "text.muted": "#A3A7AF", "text.faint": "#71757D",
+    "accent": "accent", "accent.deep": "mix(accent, #000000, 0.3)", "accent.on": "mix(accent, #000000, 0.82)", "highlight": "accent@0.2",
+    "lane": "#16171A", "grid": "#1F2024", "grid.bar": "#2A2C31", "playhead": "#E4E6EA", "wave": "#8FD3D8",
+    "meter.ok": "green", "meter.hot": "amber", "meter.clip": "red", "knob.track": "field"
+  },
+  "tracks": ["#5F8FB0", "#C09A5B", "#6FA387", "#A77DB8", "#C7746B"],
+  "clips": { "fill": 0.38, "wave": "text.primary@0.75", "radius": 3 },
+  "type": { "ui": "Inter, 'Segoe UI', system-ui, sans-serif", "readout": "'JetBrains Mono', Consolas, monospace", "size": 12, "case": "none", "tracking": 0 },
+  "light": { "angle": -45 },
+  "background": { "kind": "solid", "base": "n1", "gradient": ["n2", "n0"], "lights": [], "grain": 0, "motion": 0 },
+  "layout": { "gap": 0 },
+  "materials": {
+    "panel":  { "fill": "surface", "stroke": { "width": 1, "color": "divider", "style": "full" }, "radius": 0 },
+    "card":   { "fill": "surface.card", "stroke": { "width": 1, "color": "edge", "style": "full" }, "radius": 8 },
+    "raised": { "fill": { "linear": ["#2A2C31", "#222428"] }, "edge": { "top": "#FFFFFF@0.07", "bottom": "#000000@0.4" },
+                "stroke": { "width": 1, "color": "edge", "style": "full" }, "radius": 5 },
+    "active": { "fill": "accent", "text": "accent.on", "stroke": { "width": 1, "color": "accent.deep", "style": "full" }, "radius": 5 },
+    "inset":  { "fill": { "linear": ["#141518", "#1A1B1F"] }, "edge": { "top": "#000000@0.5", "bottom": "#FFFFFF@0.04" }, "radius": 4 },
+    "knob":   { "fill": { "linear": ["#2E3035", "#222428"] }, "edge": { "top": "#FFFFFF@0.08" }, "stroke": { "width": 1, "color": "edge", "style": "full" }, "radius": 999 },
+    "screen": { "fill": "surface.field", "stroke": { "width": 1, "color": "divider", "style": "full" }, "radius": 5 }
+  },
+  "cables": { "style": "none", "width": 2, "colors": ["accent"], "glow": 0, "sag": 30 },
+  "zones": {},
+  "post": {},
+  "adjust": { "look": "theme", "radius": 1, "depth": 1, "glow": 1, "edge": 1, "blur": 1, "vibrance": 1, "space": 1, "text": 1,
+              "border": "theme", "decals": "theme", "zoneColours": true, "font": "theme" },
+  "variants": {
+    "light": {
+      "mode": "light",
+      "palette": { "n0": "#C4C8CF", "n1": "#E9EBEE", "n2": "#F1F2F4", "n4": "#FAFAFB", "n9": "#CDD1D7", "field": "#E4E6EA", "accent": "#1E9AA3" },
+      "roles": { "surface.control": "#F7F8F9", "text.primary": "#1B1D21", "text.muted": "#4F535B", "text.faint": "#767B84", "accent.on": "#FFFFFF",
+                 "lane": "#EEF0F2", "grid": "#E1E3E7", "grid.bar": "#CDD1D7", "playhead": "#1B1D21", "wave": "#1E7F86", "knob.track": "#D9DCE1" },
+      "tracks": ["#3F7AA6", "#B07F2E", "#4E8F6A", "#8E5FA6", "#B85A4F"],
+      "clips": { "wave": "text.primary@0.65" },
+      "materials": {
+        "raised": { "fill": { "linear": ["#FFFFFF", "#F0F1F3"] }, "edge": { "top": "#FFFFFF@0.9", "bottom": "#000000@0.08" } },
+        "inset":  { "fill": { "linear": ["#E2E4E8", "#EAECEF"] }, "edge": { "top": "#000000@0.08", "bottom": "#FFFFFF@0.6" } },
+        "knob":   { "fill": { "linear": ["#FFFFFF", "#EEF0F2"] }, "edge": { "top": "#FFFFFF@1" } }
+      }
+    }
+  }
+}
+</script>
+
+<script type="application/json" data-theme>
+{
+  "name": "Orbit",
+  "extends": "Graphite",
+  "palette": { "n1": "#050607", "n2": "#08090B", "accent": "#ECEAE3", "orange": "#F08A24", "blue": "#3BA7F0", "violet": "#9277F2", "green": "#45D483" },
+  "roles": {
+    "surface": "#FFFFFF05", "surface.card": "#FFFFFF08", "surface.control": "#FFFFFF0D", "surface.field": "#FFFFFF0A",
+    "divider": "#FFFFFF1A", "edge": "#FFFFFF2E",
+    "text.primary": "#ECEAE3", "text.muted": "#9A9B98", "text.faint": "#6A6C70", "accent.on": "#050607", "highlight": "#FFFFFF14",
+    "lane": "#FFFFFF04", "grid": "#FFFFFF0A", "grid.bar": "#FFFFFF17", "playhead": "orange", "wave": "#ECEAE3",
+    "knob.track": "#FFFFFF14", "meter.ok": "#ECEAE3", "meter.hot": "orange"
+  },
+  "tracks": ["#ECEAE3", "#F08A24", "#3BA7F0", "#9277F2", "#45D483"],
+  "clips": { "fill": 0.14, "wave": "text.primary@0.85", "radius": 0 },
+  "type": { "size": 11, "case": "uppercase", "tracking": 0.08 },
+  "background": { "kind": "field", "base": "n1", "grain": 0.05,
+    "lights": [ { "x": 0.92, "y": 0.95, "r": 0.75, "color": "orange", "a": 0.13 },
+                { "x": 0.05, "y": 0.0, "r": 0.7, "color": "blue", "a": 0.09 } ] },
+  "layout": { "gap": 12 },
+  "materials": {
+    "panel":  { "fill": "surface", "stroke": { "width": 1, "color": "#FFFFFF14", "style": "full" },
+                "decals": { "kind": "brackets", "size": 10, "width": 1.5, "color": "text.primary@0.75", "inset": 0 }, "radius": 0 },
+    "card":   { "fill": "surface.card", "stroke": { "width": 1, "color": "#FFFFFF38", "style": "corners", "length": 7 },
+                "decals": { "kind": "crosses", "size": 7, "width": 1, "color": "text.faint", "inset": -10 }, "radius": 0 },
+    "raised": { "fill": "none", "edge": null, "stroke": { "width": 1, "color": "#FFFFFF59", "style": "full" }, "radius": 0 },
+    "active": { "fill": "accent", "text": "accent.on", "stroke": { "width": 1, "color": "accent", "style": "full" },
+                "glow": { "size": 14, "color": "accent", "strength": 0.45 }, "radius": 0 },
+    "inset":  { "fill": "#FFFFFF0D", "edge": null, "radius": 0 },
+    "knob":   { "fill": "n2", "edge": null, "stroke": { "width": 1, "color": "#FFFFFFAA", "style": "full" },
+                "glow": { "size": 8, "color": "accent", "strength": 0.18 }, "radius": 999 },
+    "screen": { "fill": "#FFFFFF06", "stroke": { "width": 1, "color": "#FFFFFF30", "style": "corners", "length": 6 }, "radius": 0 }
+  },
+  "cables": { "style": "curve", "width": 2, "colors": ["orange", "blue", "violet", "green"], "glow": 0.6, "sag": 40 },
+  "post": { "bloom": 0.3 }
+}
+</script>
+
+<script type="application/json" data-theme>
+{
+  "name": "Porcelain",
+  "extends": "Graphite",
+  "mode": "light",
+  "palette": { "n0": "#C9CCD3", "n1": "#E3E4E8", "n2": "#E3E4E8", "accent": "#2A2C31", "green": "#4E9B76", "red": "#C9574F", "amber": "#C49A3A" },
+  "roles": {
+    "surface": "#E5E6EA", "surface.card": "#E8E9ED", "surface.control": "#EAEBEF", "surface.field": "#DCDDE2",
+    "divider": "#C9CCD3", "edge": "#FFFFFF99",
+    "text.primary": "#2A2C31", "text.muted": "#5E626B", "text.faint": "#80848D", "accent.on": "#FFFFFF", "highlight": "#FFFFFFAA",
+    "lane": "#00000006", "grid": "#0000000D", "grid.bar": "#00000017", "playhead": "#2A2C31", "wave": "#2A2C31",
+    "knob.track": "#0000001A", "meter.ok": "#2A2C31", "meter.hot": "#80848D"
+  },
+  "tracks": ["#8B909A", "#6B707A", "#A3A7B0", "#585C65", "#9A9EA7"],
+  "clips": { "fill": 0.38, "wave": "#FFFFFFE6", "radius": 6 },
+  "type": { "ui": "'Segoe UI Variable Display', 'Segoe UI', Inter, sans-serif" },
+  "light": { "angle": -35 },
+  "background": { "kind": "gradient", "base": "n1", "gradient": ["#EEEFF2", "#D8DAE0"] },
+  "layout": { "gap": 16 },
+  "materials": {
+    "panel":  { "fill": { "linear": ["#E9EAEE", "#E0E1E5"] }, "stroke": { "width": 1, "color": "#FFFFFF80", "style": "full" },
+                "depth": { "kind": "soft", "size": 22, "offset": 8, "light": "#FFFFFF@0.9", "dark": "#A3A8B5@0.55" }, "radius": 20 },
+    "card":   { "fill": "surface.card", "stroke": null,
+                "depth": { "kind": "soft", "size": 12, "offset": 5, "light": "#FFFFFF@0.85", "dark": "#A3A8B5@0.5" }, "radius": 14 },
+    "raised": { "fill": { "linear": ["#EEEFF2", "#E2E3E7"] }, "stroke": null, "edge": null,
+                "depth": { "kind": "soft", "size": 7, "offset": 3, "light": "#FFFFFF@0.9", "dark": "#A3A8B5@0.55" }, "radius": 10 },
+    "active": { "fill": { "linear": ["#3A3C42", "#222428"] }, "text": "#FFFFFF", "stroke": null,
+                "depth": { "kind": "drop", "size": 8, "offset": 3, "color": "#2A2C31@0.35" }, "radius": 10 },
+    "inset":  { "fill": "surface.field", "edge": null,
+                "depth": { "kind": "inset", "size": 5, "offset": 2, "light": "#FFFFFF@0.8", "dark": "#9DA2AE@0.55" }, "radius": 8 },
+    "knob":   { "fill": { "radial": ["#F5F6F8", "#DCDDE2"], "at": "35% 30%" }, "stroke": null, "edge": null,
+                "depth": { "kind": "soft", "size": 8, "offset": 3, "light": "#FFFFFF@0.95", "dark": "#A3A8B5@0.6" }, "radius": 999 },
+    "screen": { "fill": "surface.field", "stroke": null,
+                "depth": { "kind": "inset", "size": 7, "offset": 3, "light": "#FFFFFF@0.8", "dark": "#9DA2AE@0.5" }, "radius": 12 }
+  },
+  "variants": {
+    "dark": {
+      "mode": "dark",
+      "palette": { "accent": "#E8E9EC", "green": "#6FCF9E", "red": "#F0706A", "amber": "#E8C36A" },
+      "roles": {
+        "surface": "#2A2C32", "surface.card": "#FFFFFF0F", "surface.control": "#FFFFFF14", "surface.field": "#0000002E",
+        "divider": "#FFFFFF14", "edge": "#FFFFFF1F",
+        "text.primary": "#ECEDF0", "text.muted": "#AEB1B8", "text.faint": "#868991", "accent.on": "#1A1B1E", "highlight": "#FFFFFF1A",
+        "lane": "#FFFFFF05", "grid": "#FFFFFF0A", "grid.bar": "#FFFFFF14", "playhead": "#ECEDF0", "wave": "#ECEDF0",
+        "knob.track": "#FFFFFF1A", "meter.ok": "#ECEDF0", "meter.hot": "#AEB1B8"
+      },
+      "tracks": ["#9AA0AD", "#C8CCD4", "#7C8290", "#B3B8C2", "#6B7180"],
+      "clips": { "fill": 0.3, "wave": "#FFFFFFD9" },
+      "background": { "kind": "field", "base": "#16171A", "grain": 0.035,
+        "lights": [ { "x": 0.15, "y": 0.1, "r": 0.8, "color": "#8D93A3", "a": 0.4 },
+                    { "x": 0.9, "y": 0.85, "r": 0.75, "color": "#4A4F5C", "a": 0.55 },
+                    { "x": 0.55, "y": 0.45, "r": 0.35, "color": "#D5D9E2", "a": 0.12 } ] },
+      "materials": {
+        "panel":  { "fill": "glass", "glass": { "blur": 28, "tint": "#24262C@0.5", "reflection": 0.35, "saturate": 1.1 },
+                    "stroke": { "width": 1, "color": "#FFFFFF1A", "style": "full" }, "edge": { "top": "#FFFFFF@0.16" },
+                    "depth": { "kind": "drop", "size": 34, "offset": 12, "color": "mix(backdrop, #000000, 0.7)@0.55" } },
+        "card":   { "fill": "#FFFFFF0D", "stroke": { "width": 1, "color": "#FFFFFF14", "style": "full" }, "edge": { "top": "#FFFFFF@0.14" }, "depth": null },
+        "raised": { "fill": "#FFFFFF14", "edge": { "top": "#FFFFFF@0.2" }, "depth": { "kind": "drop", "size": 6, "offset": 2, "color": "#000000@0.25" } },
+        "active": { "fill": "#ECEDF0", "text": "#1A1B1E", "depth": { "kind": "drop", "size": 12, "offset": 2, "color": "#000000@0.3" },
+                    "glow": { "size": 12, "color": "#FFFFFF", "strength": 0.15 } },
+        "inset":  { "fill": "#00000038", "depth": { "kind": "inset", "size": 4, "offset": 1, "light": "#FFFFFF@0.06", "dark": "#000000@0.35" } },
+        "knob":   { "fill": { "radial": ["#5A5E68", "#2A2C32"], "at": "35% 30%" }, "edge": { "top": "#FFFFFF@0.25" },
+                    "depth": { "kind": "drop", "size": 8, "offset": 3, "color": "#000000@0.4" } },
+        "screen": { "fill": "#0000002E", "depth": { "kind": "inset", "size": 6, "offset": 2, "light": "#FFFFFF@0.05", "dark": "#000000@0.35" } }
+      }
+    }
+  }
+}
+</script>
+
+<script type="application/json" data-theme>
+{
+  "name": "Lava",
+  "extends": "Graphite",
+  "palette": { "n1": "#08070B", "accent": "#FF3D9A", "accent2": "#FF8A1F",
+               "magenta": "#FF3D9A", "orange": "#FF8A1F", "violet": "#7B3DFF", "blue": "#2E6BFF", "sun": "#FFD23F" },
+  "roles": {
+    "surface": "#120F18", "surface.card": "#FFFFFF0D", "surface.control": "#FFFFFF14", "surface.field": "#00000059",
+    "divider": "#FFFFFF12", "edge": "#FFFFFF1F",
+    "text.primary": "#F6F2FA", "text.muted": "#C4BDD0", "text.faint": "#958DA3", "accent.on": "#FFFFFF", "highlight": "accent@0.25",
+    "lane": "#FFFFFF05", "grid": "#FFFFFF0A", "grid.bar": "#FFFFFF14", "playhead": "#FFFFFF", "wave": "#FFFFFF",
+    "knob.track": "#FFFFFF1A", "meter.ok": "accent", "meter.hot": "sun"
+  },
+  "tracks": ["#FF3D9A", "#FF8A1F", "#7B3DFF", "#2E6BFF", "#FFD23F"],
+  "clips": { "fill": 0.55, "wave": "#FFFFFFD0", "radius": 8 },
+  "type": { "ui": "'Segoe UI Variable Display', 'Segoe UI', Inter, sans-serif" },
+  "background": { "kind": "lava", "base": "n1", "grain": 0.08, "motion": 0.4,
+    "lights": [ { "x": 0.15, "y": 0.2, "r": 0.55, "color": "magenta", "a": 0.75 },
+                { "x": 0.75, "y": 0.15, "r": 0.5, "color": "violet", "a": 0.7 },
+                { "x": 0.55, "y": 0.75, "r": 0.55, "color": "orange", "a": 0.65 },
+                { "x": 0.9, "y": 0.8, "r": 0.45, "color": "blue", "a": 0.6 },
+                { "x": 0.35, "y": 0.55, "r": 0.3, "color": "sun", "a": 0.35 } ] },
+  "layout": { "gap": 12 },
+  "materials": {
+    "panel":  { "fill": "glass", "glass": { "blur": 36, "tint": "#0C0A12@0.5", "reflection": 0.25, "saturate": 1.3 },
+                "stroke": { "width": 1, "color": "#FFFFFF1A", "style": "full" },
+                "edge": { "top": "mix(backdrop, #FFFFFF, 0.6)@0.4", "bottom": null },
+                "depth": { "kind": "drop", "size": 40, "offset": 14, "color": "mix(backdrop, #000000, 0.75)@0.6" }, "radius": 22 },
+    "card":   { "fill": "#FFFFFF0A", "stroke": { "width": 1, "color": "#FFFFFF14", "style": "full" }, "edge": { "top": "#FFFFFF@0.12", "bottom": null }, "radius": 16 },
+    "raised": { "fill": "#FFFFFF14", "stroke": null, "edge": { "top": "#FFFFFF@0.22", "bottom": null }, "radius": 999 },
+    "active": { "fill": { "linear": ["accent", "accent2"], "angle": 135 }, "text": "#FFFFFF", "stroke": null,
+                "glow": { "size": 18, "color": "accent", "strength": 0.6 }, "radius": 999 },
+    "inset":  { "fill": "#0000004D", "edge": { "top": "#000000@0.4", "bottom": "#FFFFFF@0.06" }, "radius": 6 },
+    "knob":   { "fill": { "radial": ["#4A4458", "#17141E"], "at": "35% 30%" }, "stroke": null, "edge": { "top": "#FFFFFF@0.25", "bottom": null },
+                "glow": { "size": 10, "color": "accent", "strength": 0.25 }, "radius": 999 },
+    "screen": { "fill": { "mesh": [ { "x": 0.2, "y": 0.3, "r": 0.9, "color": "accent", "a": 0.9 }, { "x": 0.95, "y": 0.9, "r": 0.8, "color": "accent2", "a": 0.85 } ], "base": "#140F1C" },
+                "grain": 0.14, "stroke": null, "edge": { "top": "#FFFFFF@0.35", "bottom": null }, "text": "#FFFFFF", "radius": 12 }
+  },
+  "zones": {
+    "transport":   { "palette": { "accent": "#FF3D9A", "accent2": "#7B3DFF" } },
+    "browser":     { "palette": { "accent": "#FFD23F", "accent2": "#FF8A1F" } },
+    "arrangement": { "palette": { "accent": "#7B3DFF", "accent2": "#2E6BFF" } },
+    "mixer":       { "palette": { "accent": "#2E6BFF", "accent2": "#3DD6FF" } },
+    "devices":     { "palette": { "accent": "#FF8A1F", "accent2": "#FF3D9A" } }
+  },
+  "cables": { "style": "curve", "width": 3, "colors": ["#FFFFFF"], "glow": 0.5, "sag": 34 }
+}
+</script>
+
+<script type="application/json" data-theme>
+{
+  "name": "Signal",
+  "extends": "Graphite",
+  "palette": { "n1": "#000000", "accent": "#C6FF3D" },
+  "roles": {
+    "surface": "#0E0E0F", "surface.card": "#19191B", "surface.control": "#262629", "surface.field": "#000000",
+    "divider": "#000000", "edge": "#2A2A2D",
+    "text.primary": "#F7F7F5", "text.muted": "#A9A9A6", "text.faint": "#7A7A77", "accent.on": "#0A0A0A", "highlight": "accent@0.2",
+    "lane": "#FFFFFF04", "grid": "#FFFFFF0A", "grid.bar": "#FFFFFF17", "playhead": "accent", "wave": "accent",
+    "knob.track": "#2A2A2D", "meter.ok": "accent", "meter.hot": "#FFFFFF"
+  },
+  "tracks": ["#C6FF3D", "#FFD60A", "#FF6A1A", "#FF2E63", "#B57BFF"],
+  "clips": { "fill": 0.92, "wave": "#000000A6", "radius": 8 },
+  "type": { "readout": "Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif" },
+  "background": { "kind": "solid", "base": "n1" },
+  "layout": { "gap": 8 },
+  "materials": {
+    "panel":  { "fill": "surface", "stroke": null, "radius": 24 },
+    "card":   { "fill": "surface.card", "stroke": null, "radius": 18 },
+    "raised": { "fill": "surface.control", "stroke": null, "edge": null, "radius": 999 },
+    "active": { "fill": "accent", "text": "accent.on", "stroke": null, "radius": 999 },
+    "inset":  { "fill": "#000000", "edge": null, "radius": 999 },
+    "knob":   { "fill": { "radial": ["#2C2C30", "#0A0A0B"], "at": "40% 35%" }, "stroke": null, "edge": { "top": "#FFFFFF@0.12" }, "radius": 999 },
+    "screen": { "fill": "accent", "text": "accent.on", "stroke": null, "radius": 14 }
+  },
+  "zones": {
+    "transport":   { "palette": { "accent": "#C6FF3D" } },
+    "browser":     { "palette": { "accent": "#FFD60A" } },
+    "arrangement": { "palette": { "accent": "#FF6A1A" } },
+    "mixer":       { "palette": { "accent": "#FF2E63" } },
+    "devices":     { "palette": { "accent": "#B57BFF" } }
+  }
+}
+</script>
+
+<script type="application/json" data-theme>
+{
+  "name": "Console 70",
+  "extends": "Graphite",
+  "mode": "light",
+  "palette": { "accent": "#FF5B14", "red": "#E0382E", "green": "#3F9E5A", "amber": "#E59A1A" },
+  "roles": {
+    "surface": "#DAD7D0", "surface.card": "#D2CFC8", "surface.control": "#ECEAE5", "surface.field": "#BEBBB4",
+    "divider": "#A9A59D", "edge": "#0000001F",
+    "text.primary": "#262624", "text.muted": "#55524C", "text.faint": "#6F6B64", "accent.on": "#FFFFFF", "highlight": "accent@0.18",
+    "lane": "#00000008", "grid": "#0000000D", "grid.bar": "#0000001A", "playhead": "accent", "wave": "#262624",
+    "knob.track": "#0000001F", "meter.ok": "green", "meter.hot": "amber"
+  },
+  "tracks": ["#FF5B14", "#262624", "#8E8A82", "#E0382E", "#B9B5AD"],
+  "clips": { "fill": 0.85, "wave": "#FFFFFFCC", "radius": 3 },
+  "type": { "ui": "'Helvetica Neue', Helvetica, Arial, sans-serif", "size": 11 },
+  "light": { "angle": -20 },
+  "background": { "kind": "gradient", "base": "#BFBBB3", "gradient": ["#C9C5BD", "#AEAAA2"] },
+  "layout": { "gap": 6 },
+  "materials": {
+    "panel":  { "fill": { "linear": ["#E2DFD9", "#D3D0C9"] }, "stroke": { "width": 1, "color": "#00000026", "style": "full" },
+                "edge": { "top": "#FFFFFF@0.75", "bottom": "#000000@0.12" }, "depth": { "kind": "drop", "size": 6, "offset": 2, "color": "#4A463F@0.35" },
+                "decals": { "kind": "screws", "size": 7, "color": "#00000059", "inset": 5 }, "radius": 6 },
+    "card":   { "fill": { "linear": ["#DCD9D2", "#CDCAC3"] }, "stroke": { "width": 1, "color": "#0000001F", "style": "full" },
+                "edge": { "top": "#FFFFFF@0.6", "bottom": "#000000@0.1" }, "radius": 5 },
+    "raised": { "fill": { "linear": ["#F4F2EE", "#DAD7D0"] }, "stroke": { "width": 1, "color": "#0000002E", "style": "full" },
+                "edge": { "top": "#FFFFFF@0.9", "bottom": "#000000@0.18" }, "depth": { "kind": "drop", "size": 5, "offset": 3, "color": "#4A463F@0.5" }, "radius": 6 },
+    "active": { "fill": { "linear": ["#FF7A3D", "#EE4F0C"] }, "text": "#FFFFFF", "stroke": { "width": 1, "color": "#B8400C", "style": "full" },
+                "edge": { "top": "#FFFFFF@0.45", "bottom": "#000000@0.2" }, "depth": { "kind": "drop", "size": 5, "offset": 3, "color": "#4A463F@0.5" }, "radius": 6 },
+    "inset":  { "fill": "#BDBAB3", "edge": null, "depth": { "kind": "inset", "size": 3, "offset": 1, "light": "#FFFFFF@0.5", "dark": "#000000@0.35" }, "radius": 3 },
+    "knob":   { "fill": { "radial": ["#55534F", "#1E1E1C"], "at": "38% 32%" }, "stroke": null, "edge": { "top": "#FFFFFF@0.25" },
+                "depth": { "kind": "drop", "size": 7, "offset": 4, "color": "#3A362F@0.55" }, "radius": 999 },
+    "screen": { "fill": { "linear": ["#1F201E", "#0E0F0E"] }, "text": "#FF6A2A", "stroke": { "width": 1, "color": "#000000", "style": "full" },
+                "reflection": 0.45, "edge": { "top": "#000000@0.6" }, "radius": 5 }
+  },
+  "zones": {
+    "arrangement": {
+      "roles": { "text.primary": "#F1ECE3", "text.muted": "#A9A39A", "text.faint": "#857F76", "lane": "#FFFFFF05", "grid": "#FFFFFF0A",
+                 "grid.bar": "#FFFFFF17", "playhead": "#FF6A2A", "wave": "#FF6A2A", "highlight": "#FF6A2A33" },
+      "tracks": ["#FF6A2A", "#F1ECE3", "#E0382E", "#FFB23A", "#A9A39A"],
+      "clips": { "fill": 0.22, "wave": "#FF6A2A" },
+      "materials": {
+        "panel":  { "fill": { "linear": ["#1F201E", "#0E0F0E"] }, "reflection": 0.4, "stroke": { "width": 2, "color": "#8E8A82", "style": "full" },
+                    "edge": { "top": "#000000@0.6", "bottom": "#FFFFFF@0.25" }, "decals": null, "radius": 8 },
+        "raised": { "fill": "#FFFFFF0F", "edge": { "top": "#FFFFFF@0.12", "bottom": null }, "stroke": { "width": 1, "color": "#FFFFFF1A" }, "depth": null },
+        "inset":  { "fill": "#00000080", "depth": null }
+      }
+    }
+  }
+}
+</script>
+
+<script type="application/json" data-theme>
+{
+  "name": "Terminal",
+  "extends": "Graphite",
+  "mode": "light",
+  "palette": { "accent": "#39FF7A", "green": "#2BC45E", "amber": "#FFB000", "red": "#FF4A3A" },
+  "roles": {
+    "surface": "#B5BABF", "surface.card": "#A8ADB2", "surface.control": "#C4C8CC", "surface.field": "#6C7278",
+    "divider": "#22262A", "edge": "#22262A",
+    "text.primary": "#121416", "text.muted": "#2F3438", "text.faint": "#40464C", "accent.on": "#07140C", "highlight": "#22262A33",
+    "lane": "#00000008", "grid": "#0000000F", "grid.bar": "#0000001F", "playhead": "#121416", "wave": "#121416",
+    "knob.track": "#6C7278", "meter.ok": "green", "meter.hot": "amber"
+  },
+  "tracks": ["#2BC45E", "#FFB000", "#3A8DFF", "#FF4A3A", "#C4C8CC"],
+  "clips": { "fill": 0.7, "wave": "#000000A0", "radius": 0 },
+  "type": { "ui": "Consolas, 'Lucida Console', monospace", "readout": "Consolas, 'Lucida Console', monospace", "case": "uppercase", "tracking": 0.04 },
+  "background": { "kind": "solid", "base": "#8D9399" },
+  "layout": { "gap": 4 },
+  "materials": {
+    "panel":  { "fill": "surface", "stroke": { "width": 1, "color": "edge", "style": "full" }, "edge": null,
+                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.85", "dark": "#000000@0.4" }, "radius": 0 },
+    "card":   { "fill": "surface.card", "stroke": { "width": 1, "color": "edge", "style": "full" },
+                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.7", "dark": "#000000@0.35" }, "radius": 0 },
+    "raised": { "fill": "surface.control", "stroke": { "width": 1, "color": "edge", "style": "full" }, "edge": null,
+                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.9", "dark": "#000000@0.45" }, "radius": 0 },
+    "active": { "fill": "accent", "text": "accent.on", "stroke": { "width": 1, "color": "edge", "style": "full" },
+                "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.45" }, "radius": 0 },
+    "inset":  { "fill": "surface.field", "edge": null, "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.5" }, "radius": 0 },
+    "knob":   { "fill": "surface.control", "stroke": { "width": 1, "color": "edge", "style": "full" }, "edge": null,
+                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.9", "dark": "#000000@0.45" }, "radius": 2 },
+    "screen": { "fill": "#07140C", "text": "#39FF7A", "stroke": { "width": 1, "color": "edge", "style": "full" },
+                "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.5" }, "radius": 0 }
+  },
+  "cables": { "style": "straight", "width": 3, "colors": ["#22262A"], "glow": 0, "sag": 0 },
+  "zones": {
+    "arrangement": {
+      "roles": { "text.primary": "#39FF7A", "text.muted": "#2BD965", "text.faint": "#1FA84C", "lane": "#39FF7A05", "grid": "#39FF7A12",
+                 "grid.bar": "#39FF7A26", "playhead": "#B8FFD0", "wave": "#39FF7A", "highlight": "#39FF7A22", "edge": "#39FF7A40" },
+      "tracks": ["#39FF7A", "#FFB000", "#39FF7A", "#7CFFB0", "#FFB000"],
+      "clips": { "fill": 0.16, "wave": "#39FF7A" },
+      "materials": {
+        "panel":  { "fill": "#04100A", "stroke": { "width": 1, "color": "#22262A" }, "depth": { "kind": "bevelIn", "size": 3, "light": "#FFFFFF@0.5", "dark": "#000000@0.6" } },
+        "raised": { "fill": "#39FF7A14", "stroke": { "width": 1, "color": "#39FF7A66" }, "depth": null },
+        "active": { "fill": "#39FF7A", "text": "#04100A", "depth": null },
+        "inset":  { "fill": "#000000", "depth": null }
+      },
+      "post": { "pixel": 2, "dither": 0.4, "scanlines": 0.3, "bloom": 0.5 }
+    }
+  }
+}
+</script>
+
+<!-- Stock looks: theme fragments that the Look setting (global or per zone) puts in place of a theme's materials.
+     They only name roles, so they take on any theme's colours. -->
+<script type="application/json" id="looks">
+{
+  "flat": { "materials": {
+    "panel":  { "fill": "surface", "stroke": { "width": 1, "color": "divider", "style": "full" }, "radius": 6 },
+    "card":   { "fill": "surface.card", "stroke": { "width": 1, "color": "edge", "style": "full" }, "radius": 8 },
+    "raised": { "fill": "surface.control", "stroke": { "width": 1, "color": "edge", "style": "full" }, "radius": 5 },
+    "active": { "fill": "accent", "text": "accent.on", "radius": 5 },
+    "inset":  { "fill": "surface.field", "radius": 4 },
+    "knob":   { "fill": "surface.control", "stroke": { "width": 1, "color": "edge", "style": "full" }, "radius": 999 },
+    "screen": { "fill": "surface.field", "stroke": { "width": 1, "color": "divider", "style": "full" }, "radius": 5 } } },
+  "outline": { "materials": {
+    "panel":  { "fill": "none", "stroke": { "width": 1, "color": "edge", "style": "full" }, "radius": 4 },
+    "card":   { "fill": "none", "stroke": { "width": 1, "color": "edge", "style": "full" }, "radius": 6 },
+    "raised": { "fill": "none", "stroke": { "width": 1, "color": "text.faint", "style": "full" }, "radius": 4 },
+    "active": { "fill": "accent@0.15", "text": "accent", "stroke": { "width": 1, "color": "accent", "style": "full" }, "radius": 4 },
+    "inset":  { "fill": "text.primary@0.06", "radius": 3 },
+    "knob":   { "fill": "none", "stroke": { "width": 1.5, "color": "text.muted", "style": "full" }, "radius": 999 },
+    "screen": { "fill": "none", "stroke": { "width": 1, "color": "edge", "style": "corners", "length": 8 }, "radius": 0 } } },
+  "soft": { "materials": {
+    "panel":  { "fill": "surface", "depth": { "kind": "soft", "size": 20, "offset": 7, "light": "mix(surface, #FFFFFF, 0.7)@0.8", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 18 },
+    "card":   { "fill": "surface.card", "depth": { "kind": "soft", "size": 12, "offset": 4, "light": "mix(surface, #FFFFFF, 0.7)@0.7", "dark": "mix(surface, #000000, 0.6)@0.55" }, "radius": 14 },
+    "raised": { "fill": "surface", "depth": { "kind": "soft", "size": 7, "offset": 3, "light": "mix(surface, #FFFFFF, 0.7)@0.8", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 10 },
+    "active": { "fill": "accent", "text": "accent.on", "depth": { "kind": "inset", "size": 5, "offset": 2, "light": "#FFFFFF@0.25", "dark": "#000000@0.3" }, "radius": 10 },
+    "inset":  { "fill": "surface", "depth": { "kind": "inset", "size": 5, "offset": 2, "light": "mix(surface, #FFFFFF, 0.7)@0.7", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 8 },
+    "knob":   { "fill": "surface", "depth": { "kind": "soft", "size": 8, "offset": 3, "light": "mix(surface, #FFFFFF, 0.7)@0.8", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 999 },
+    "screen": { "fill": "surface", "depth": { "kind": "inset", "size": 7, "offset": 3, "light": "mix(surface, #FFFFFF, 0.7)@0.7", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 12 } } },
+  "glass": { "materials": {
+    "panel":  { "fill": "glass", "glass": { "blur": 26, "tint": "surface@0.45", "reflection": 0.3, "saturate": 1.2 }, "stroke": { "width": 1, "color": "#FFFFFF1A", "style": "full" },
+                "edge": { "top": "mix(backdrop, #FFFFFF, 0.6)@0.3" }, "depth": { "kind": "drop", "size": 30, "offset": 10, "color": "mix(backdrop, #000000, 0.7)@0.5" }, "radius": 18 },
+    "card":   { "fill": "#FFFFFF0D", "stroke": { "width": 1, "color": "#FFFFFF17", "style": "full" }, "edge": { "top": "#FFFFFF@0.14" }, "radius": 14 },
+    "raised": { "fill": "#FFFFFF14", "edge": { "top": "#FFFFFF@0.2" }, "radius": 10 },
+    "active": { "fill": "accent", "text": "accent.on", "glow": { "size": 12, "color": "accent", "strength": 0.35 }, "radius": 10 },
+    "inset":  { "fill": "#00000033", "edge": { "top": "#000000@0.3" }, "radius": 8 },
+    "knob":   { "fill": { "radial": ["#FFFFFF33", "#FFFFFF0A"], "at": "35% 30%" }, "edge": { "top": "#FFFFFF@0.3" }, "radius": 999 },
+    "screen": { "fill": "#0000002E", "edge": { "top": "#000000@0.3", "bottom": "#FFFFFF@0.1" }, "radius": 12 } } },
+  "hardware": { "materials": {
+    "panel":  { "fill": { "linear": ["mix(surface, #FFFFFF, 0.08)", "mix(surface, #000000, 0.08)"] }, "stroke": { "width": 1, "color": "#00000033", "style": "full" },
+                "edge": { "top": "#FFFFFF@0.35", "bottom": "#000000@0.25" }, "depth": { "kind": "drop", "size": 8, "offset": 3, "color": "#000000@0.35" },
+                "decals": { "kind": "screws", "size": 7, "color": "#00000066", "inset": 5 }, "radius": 6 },
+    "card":   { "fill": { "linear": ["mix(surface.card, #FFFFFF, 0.06)", "mix(surface.card, #000000, 0.06)"] }, "stroke": { "width": 1, "color": "#00000026", "style": "full" },
+                "edge": { "top": "#FFFFFF@0.25", "bottom": "#000000@0.2" }, "radius": 5 },
+    "raised": { "fill": { "linear": ["mix(surface.control, #FFFFFF, 0.15)", "mix(surface.control, #000000, 0.1)"] }, "stroke": { "width": 1, "color": "#00000040", "style": "full" },
+                "edge": { "top": "#FFFFFF@0.5", "bottom": "#000000@0.25" }, "depth": { "kind": "drop", "size": 5, "offset": 3, "color": "#000000@0.45" }, "radius": 6 },
+    "active": { "fill": { "linear": ["mix(accent, #FFFFFF, 0.2)", "mix(accent, #000000, 0.1)"] }, "text": "accent.on", "edge": { "top": "#FFFFFF@0.45", "bottom": "#000000@0.25" },
+                "depth": { "kind": "drop", "size": 5, "offset": 3, "color": "#000000@0.45" }, "radius": 6 },
+    "inset":  { "fill": "surface.field", "depth": { "kind": "inset", "size": 3, "offset": 1, "light": "#FFFFFF@0.2", "dark": "#000000@0.45" }, "radius": 3 },
+    "knob":   { "fill": { "radial": ["#5A5856", "#1C1C1B"], "at": "38% 32%" }, "edge": { "top": "#FFFFFF@0.25" }, "depth": { "kind": "drop", "size": 7, "offset": 4, "color": "#000000@0.55" }, "radius": 999 },
+    "screen": { "fill": { "linear": ["#1F201E", "#0E0F0E"] }, "text": "accent", "reflection": 0.45, "stroke": { "width": 1, "color": "#000000", "style": "full" }, "radius": 5 } } },
+  "pixel": { "materials": {
+    "panel":  { "fill": "surface", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.5", "dark": "#000000@0.45" }, "radius": 0 },
+    "card":   { "fill": "surface.card", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.4", "dark": "#000000@0.4" }, "radius": 0 },
+    "raised": { "fill": "surface.control", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.55", "dark": "#000000@0.45" }, "radius": 0 },
+    "active": { "fill": "accent", "text": "accent.on", "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.4", "dark": "#000000@0.45" }, "radius": 0 },
+    "inset":  { "fill": "surface.field", "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.35", "dark": "#000000@0.5" }, "radius": 0 },
+    "knob":   { "fill": "surface.control", "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.55", "dark": "#000000@0.45" }, "radius": 0 },
+    "screen": { "fill": "surface.field", "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.35", "dark": "#000000@0.5" }, "radius": 0 } } },
+  "screen": {
+    "roles": { "text.primary": "accent", "text.muted": "accent@0.8", "text.faint": "accent@0.6", "lane": "accent@0.03", "grid": "accent@0.08",
+               "grid.bar": "accent@0.18", "playhead": "mix(accent, #FFFFFF, 0.6)", "wave": "accent", "highlight": "accent@0.15", "edge": "accent@0.3" },
+    "materials": {
+      "panel":  { "fill": { "radial": ["mix(accent, #000000, 0.88)", "mix(accent, #000000, 0.96)"], "at": "50% 40%" }, "stroke": { "width": 1, "color": "accent@0.35", "style": "full" },
+                  "edge": { "top": "#FFFFFF@0.08" }, "glow": { "size": 18, "color": "accent", "strength": 0.25 }, "radius": 6 },
+      "card":   { "fill": "accent@0.05", "stroke": { "width": 1, "color": "accent@0.3", "style": "full" }, "radius": 4 },
+      "raised": { "fill": "accent@0.08", "stroke": { "width": 1, "color": "accent@0.5", "style": "full" }, "radius": 3 },
+      "active": { "fill": "accent", "text": "#000000", "glow": { "size": 10, "color": "accent", "strength": 0.5 }, "radius": 3 },
+      "inset":  { "fill": "#00000099", "stroke": { "width": 1, "color": "accent@0.2", "style": "full" }, "radius": 2 },
+      "knob":   { "fill": "#000000", "stroke": { "width": 1.5, "color": "accent", "style": "full" }, "radius": 999 },
+      "screen": { "fill": "#000000", "text": "accent", "stroke": { "width": 1, "color": "accent@0.3", "style": "full" }, "radius": 3 } },
+    "post": { "scanlines": 0.3, "bloom": 0.45 } }
+}
+</script>
+
+<script>
+'use strict';
+// ============================== engine: resolving a theme (spec: "Resolving") ==============================
+const THEMES = {}, ORDER = [];
+for (const s of document.querySelectorAll('script[data-theme]')) { const t = JSON.parse(s.textContent); THEMES[t.name] = t; ORDER.push(t.name); }
+const LOOKS = JSON.parse(document.getElementById('looks').textContent);
+const ZONES = ['transport', 'browser', 'arrangement', 'mixer', 'devices'];
+const ZONE_LABEL = { transport: 'Transport', browser: 'Browser', arrangement: 'Tracks', mixer: 'Mixer', devices: 'Devices', all: 'Whole window' };
+const clone = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o));
+const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+/** Deep merge: objects merge key by key, anything else (arrays, numbers, strings, null) replaces. null clears. */
+function merge(a, b) {
+  if (b === undefined) return clone(a);
+  if (!isObj(b)) return clone(b);
+  const out = isObj(a) ? clone(a) : {};
+  for (const k in b) out[k] = k === 'materials' ? mergeMaterials(out[k], b[k]) : merge(out[k], b[k]);
+  return out;
+}
+/** Materials merge property by property, but each property (fill, stroke, depth, ...) replaces the inherited one whole. */
+function mergeMaterials(a, b) {
+  if (!isObj(b)) return clone(b);
+  const out = isObj(a) ? clone(a) : {};
+  for (const name in b) out[name] = isObj(b[name]) ? Object.assign(isObj(out[name]) ? out[name] : {}, clone(b[name])) : clone(b[name]);
+  return out;
+}
+const problems = new Set();
+
+function chain(name, seen = new Set()) {
+  const t = THEMES[name];
+  if (!t) { problems.add(`extends "${name}" isn't a known theme. Using Graphite.`); return chain('Graphite'); }
+  if (seen.has(name)) { problems.add(`"${name}" extends itself in a loop. Using Graphite.`); return clone(THEMES.Graphite); }
+  seen.add(name);
+  const parent = t.extends ? chain(t.extends, seen) : {};
+  delete parent.variants;                       // variants belong to the theme that declares them
+  return merge(parent, t);
+}
+function applyLook(T, name) {
+  const L = LOOKS[name];
+  if (!L) { problems.add(`adjust.look "${name}" isn't a look (${Object.keys(LOOKS).join(', ')}, theme)`); return; }
+  T.materials = T.materials || {};
+  for (const k in L.materials || {}) T.materials[k] = clone(L.materials[k]);   // a look replaces whole materials
+  if (L.roles) T.roles = merge(T.roles, L.roles);
+  if (L.post) T.post = merge(T.post || {}, L.post);
+}
+/** preset chain → its variant → your overrides → the global look. Zones are resolved separately (zoneTheme). */
+function compose(presetName, user) {
+  let T = chain(presetName);
+  const u = clone(user || {}); const variant = u.variant; delete u.variant; delete u.extends;
+  if (variant && T.variants && T.variants[variant]) T = merge(T, T.variants[variant]);
+  T = merge(T, u);
+  T.variant = variant || null;
+  if (T.adjust.look && T.adjust.look !== 'theme') applyLook(T, T.adjust.look);
+  return T;
+}
+function zoneTheme(T, z) {
+  const zo = clone((T.zones || {})[z] || {});
+  if (T.adjust.zoneColours === false) delete zo.palette;
+  const base = clone(T); delete base.zones; delete base.variants; base.post = {};
+  const zt = merge(base, zo);
+  if (zo.adjust && zo.adjust.look && zo.adjust.look !== 'theme') applyLook(zt, zo.adjust.look);
+  return finalize(zt);
+}
+
+// ---- colours: "#RRGGBB[AA]" | palette name | role name | "name@alpha" | "mix(a, b, t)" | "backdrop" | "none" ----
+const hex2 = n => n.toString(16).padStart(2, '0');
+function parseHex(h) {
+  const s = h.slice(1);
+  if (!/^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(s)) return null;
+  return { r: parseInt(s.slice(0, 2), 16), g: parseInt(s.slice(2, 4), 16), b: parseInt(s.slice(4, 6), 16), a: s.length === 8 ? parseInt(s.slice(6), 16) / 255 : 1 };
+}
+const rgba = c => `rgba(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)},${(+c.a).toFixed(3)})`;
+const toHex = c => '#' + hex2(Math.round(c.r)) + hex2(Math.round(c.g)) + hex2(Math.round(c.b));
+const mixC = (a, b, t) => ({ r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t });
+const withA = (c, a) => ({ ...c, a });
+const mulA = (c, k) => ({ ...c, a: Math.max(0, Math.min(1, c.a * k)) });
+function splitArgs(s) { const out = []; let d = 0, cur = ''; for (const ch of s) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ',' && d === 0) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map(x => x.trim()); }
+function saturate(c, k) {
+  if (k === 1) return c;
+  const r = c.r / 255, g = c.g / 255, b = c.b / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  return { r: (l + (r - l) * k) * 255, g: (l + (g - l) * k) * 255, b: (l + (b - l) * k) * 255, a: c.a };
+}
+const clampC = c => ({ r: Math.max(0, Math.min(255, c.r)), g: Math.max(0, Math.min(255, c.g)), b: Math.max(0, Math.min(255, c.b)), a: c.a });
+const TRANSPARENT = { r: 0, g: 0, b: 0, a: 0 };
+function resolveColor(T, v, R, depth) {
+  if (depth > 10) { problems.add(`colour "${v}" refers to itself`); return TRANSPARENT; }
+  if (v == null) return TRANSPARENT;
+  v = String(v).trim();
+  if (v === 'none' || v === 'transparent') return TRANSPARENT;
+  const m = v.match(/^mix\((.*)\)$/);
+  if (m) { const [a, b, t] = splitArgs(m[1]); return mixC(resolveColor(T, a, R, depth + 1), resolveColor(T, b, R, depth + 1), parseFloat(t)); }
+  const at = v.lastIndexOf('@');
+  if (at > 0 && !v.endsWith(')')) { const c = resolveColor(T, v.slice(0, at), R, depth + 1); return mulA(c, parseFloat(v.slice(at + 1))); }
+  if (v.startsWith('mix(') && v.includes(')@')) { const i = v.lastIndexOf(')@'); return mulA(resolveColor(T, v.slice(0, i + 1), R, depth + 1), parseFloat(v.slice(i + 2))); }
+  if (v === 'backdrop') { if (R) R.usedBackdrop = true; return R && R.ctx ? R.ctx : { r: 20, g: 20, b: 24, a: 1 }; }
+  if (v[0] === '#') { const c = parseHex(v); if (!c) { problems.add(`"${v}" isn't a colour`); return TRANSPARENT; } return saturate(c, R ? R.A.vibrance : 1); }
+  if (T.palette && v in T.palette) return resolveColor(T, T.palette[v], R, depth + 1);
+  if (T.roles && v in T.roles) return resolveColor(T, T.roles[v], R, depth + 1);
+  problems.add(`"${v}" isn't a colour, palette name or role`);
+  return TRANSPARENT;
+}
+
+function finalize(T) {
+  const R = { T, A: Object.assign({}, THEMES.Graphite.adjust, T.adjust || {}), ctx: null };
+  const ang = ((T.light && T.light.angle) ?? -45) * Math.PI / 180;
+  R.light = [Math.sin(ang), -Math.cos(ang)];            // unit vector pointing towards the light
+  R.col = v => clampC(resolveColor(T, v, R, 0));
+  R.css = v => rgba(R.col(v));
+  R.mat = name => materialFor(R, name);
+  return R;
+}
+function materialFor(R, name) {
+  const T = R.T, A = R.A;
+  const m = clone((T.materials || {})[name] || (T.materials || {}).panel || {});
+  if (name === 'panel' || name === 'card') {
+    if (A.border && A.border !== 'theme')
+      m.stroke = A.border === 'none' ? null : { width: 1, color: (m.stroke && m.stroke.color) || 'edge', style: A.border === 'corners' ? 'corners' : 'full', length: 10 };
+    if (A.decals && A.decals !== 'theme')
+      m.decals = A.decals === 'none' ? null : { kind: A.decals, size: A.decals === 'screws' ? 7 : 9, width: 1.5, color: 'text.faint', inset: A.decals === 'screws' ? 5 : 3 };
+  }
+  return m;
+}
+
+// ============================== backdrop (spec: "Backgrounds") ==============================
+const bgCanvas = document.getElementById('bg'), bgx = bgCanvas.getContext('2d');
+let curLights = [];       // light positions this frame, in window fractions
+let bgR = null;
+const BG_RES = 0.25;      // diffuse content renders at quarter resolution (no edges, so no visible loss)
+function lightsOf(R) {
+  const B = R.T.background || {};
+  if (B.lights && B.lights.length) return B.lights;
+  return [ { x: 0.15, y: 0.15, r: 0.7, color: 'accent', a: 0.45 }, { x: 0.85, y: 0.85, r: 0.7, color: 'mix(accent, #FF3D9A, 0.6)', a: 0.4 }, { x: 0.7, y: 0.2, r: 0.5, color: 'mix(accent, #2E6BFF, 0.7)', a: 0.35 } ];
+}
+function animatedLights(R, t) {
+  const B = R.T.background, mo = B.motion || 0;
+  return lightsOf(R).map((L, i) => {
+    if (!mo) return L;
+    const s = t * 0.00022 * (0.5 + mo);
+    return { ...L, x: L.x + Math.sin(s * (1 + i * 0.37) + i * 1.7) * 0.14, y: L.y + Math.cos(s * (0.8 + i * 0.29) + i * 2.3) * 0.12,
+             r: L.r * (1 + 0.12 * Math.sin(s * 1.3 + i)) };
+  });
+}
+function drawBackground(R, t) {
+  bgR = R;
+  const B = R.T.background, w = Math.max(2, Math.round(innerWidth * BG_RES)), hgt = Math.max(2, Math.round(innerHeight * BG_RES));
+  if (bgCanvas.width !== w || bgCanvas.height !== hgt) { bgCanvas.width = w; bgCanvas.height = hgt; }
+  bgx.globalCompositeOperation = 'source-over';
+  const base = R.col(B.base || 'surface');
+  if (B.kind === 'gradient') {
+    const g = bgx.createLinearGradient(0, 0, w * 0.35, hgt); const st = B.gradient || [B.base, B.base];
+    st.forEach((c, i) => g.addColorStop(i / Math.max(1, st.length - 1), R.css(c))); bgx.fillStyle = g;
+  } else bgx.fillStyle = rgba(withA(base, 1));
+  bgx.fillRect(0, 0, w, hgt);
+  curLights = [];
+  if (B.kind === 'field' || B.kind === 'lava') {
+    curLights = animatedLights(R, t);
+    const lum = (base.r * 0.3 + base.g * 0.59 + base.b * 0.11) / 255;
+    bgx.globalCompositeOperation = lum < 0.5 ? 'screen' : 'multiply';
+    const big = Math.max(w, hgt);
+    for (const L of curLights) {
+      const c = R.col(L.color), a = (L.a ?? 0.5) * (B.kind === 'lava' ? 1 : 1);
+      const g = bgx.createRadialGradient(L.x * w, L.y * hgt, 0, L.x * w, L.y * hgt, L.r * big);
+      g.addColorStop(0, rgba(withA(c, a))); g.addColorStop(B.kind === 'lava' ? 0.45 : 0.25, rgba(withA(c, a * 0.6))); g.addColorStop(1, rgba(withA(c, 0)));
+      bgx.fillStyle = g; bgx.fillRect(0, 0, w, hgt);
+    }
+  }
+}
+/** The backdrop colour at a window position: what "backdrop" means in a colour, and what glass sees. */
+function bgAt(px, py) {
+  const R = bgR; if (!R) return { r: 0, g: 0, b: 0, a: 1 };
+  const B = R.T.background; let c = withA(R.col(B.base || 'surface'), 1);
+  if (B.kind === 'gradient') { const st = (B.gradient || [B.base]).map(R.col); const t = Math.min(1, Math.max(0, py / innerHeight)); c = withA(mixC(st[0], st[st.length - 1], t), 1); }
+  const big = Math.max(innerWidth, innerHeight), lum = (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) / 255;
+  for (const L of curLights) {
+    const d = Math.hypot(px - L.x * innerWidth, py - L.y * innerHeight) / (L.r * big);
+    if (d >= 1) continue;
+    const lc = R.col(L.color), a = (L.a ?? 0.5) * (d < 0.35 ? 1 - d * 1.1 : 0.6 * (1 - d) / 0.65);
+    if (lum < 0.5) c = { r: 255 - (255 - c.r) * (1 - lc.r / 255 * a), g: 255 - (255 - c.g) * (1 - lc.g / 255 * a), b: 255 - (255 - c.b) * (1 - lc.b / 255 * a), a: 1 };
+    else c = { r: c.r * (1 - a + a * lc.r / 255), g: c.g * (1 - a + a * lc.g / 255), b: c.b * (1 - a + a * lc.b / 255), a: 1 };
+  }
+  return c;
+}
+function bgCss(R) {    // the same background as CSS, for previews
+  const B = R.T.background, base = rgba(withA(R.col(B.base || 'surface'), 1));
+  if (B.kind === 'gradient') return `linear-gradient(160deg, ${(B.gradient || [B.base, B.base]).map(R.css).join(', ')})`;
+  if (B.kind !== 'field' && B.kind !== 'lava') return base;
+  return lightsOf(R).map(L => `radial-gradient(circle at ${L.x * 100}% ${L.y * 100}%, ${rgba(withA(R.col(L.color), L.a ?? 0.5))} 0%, transparent ${L.r * 140}%)`).join(', ') + ', ' + base;
+}
+let noiseURL = null;
+function noise() {
+  if (noiseURL) return noiseURL;
+  const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), d = x.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) { const v = Math.random() * 255; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
+  x.putImageData(d, 0, 0); return noiseURL = c.toDataURL();
+}
+function grainCss(amount) {   // one noise pixel per physical pixel: generated, never stretched
+  const s = 128 / devicePixelRatio;
+  return amount > 0 ? { backgroundImage: `url(${noise()})`, backgroundSize: `${s}px ${s}px`, opacity: amount, mixBlendMode: 'overlay' } : { backgroundImage: 'none', opacity: 0 };
+}
+
+// ============================== painting a material (spec: "Materials") ==============================
+function fillLayers(f, R) {
+  if (f == null || f === 'none') return [];
+  if (typeof f === 'string') return [R.css(f)];
+  if (f.linear) { const a = f.angle ?? 180; return [`linear-gradient(${a}deg, ${f.linear.map(R.css).join(', ')})`]; }
+  if (f.radial) return [`radial-gradient(circle at ${f.at || '50% 50%'}, ${f.radial.map(R.css).join(', ')})`];
+  if (f.mesh) return [...f.mesh.map(p => `radial-gradient(circle at ${p.x * 100}% ${p.y * 100}%, ${rgba(mulA(R.col(p.color), p.a ?? 1))} 0%, transparent ${p.r * 100}%)`), R.css(f.base || 'surface')];
+  return [];
+}
+const DECAL = {
+  brackets: (s, w, c) => `<path d="M${w / 2} ${s} V${w / 2} H${s}" fill="none" stroke="${c}" stroke-width="${w}"/>`,
+  dots:     (s, w, c) => `<circle cx="${s / 2}" cy="${s / 2}" r="${Math.max(1, s / 5)}" fill="${c}"/>`,
+  crosses:  (s, w, c) => `<path d="M${s / 2} 0 V${s} M0 ${s / 2} H${s}" fill="none" stroke="${c}" stroke-width="${w}"/>`,
+  screws:   (s, w, c) => `<circle cx="${s / 2}" cy="${s / 2}" r="${s / 2 - 0.5}" fill="${c}"/><path d="M${s * 0.22} ${s * 0.62} L${s * 0.78} ${s * 0.38}" stroke="rgba(255,255,255,.55)" stroke-width="1"/>`,
+};
+const CORNERS = [['tl', 'left', 'top', ''], ['tr', 'right', 'top', 'scaleX(-1)'], ['bl', 'left', 'bottom', 'scaleY(-1)'], ['br', 'right', 'bottom', 'scale(-1,-1)']];
+function overlayFor(el) {
+  const host = el.classList.contains('zone') ? el.parentElement : el;
+  let ov = host.querySelector(':scope > .ov');
+  if (!ov) { ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = '<div class="grn"></div>' + CORNERS.map(c => `<span class="dc ${c[0]}"></span>`).join(''); host.appendChild(ov); }
+  if (host !== el) ov.style.borderRadius = el.style.borderRadius;
+  return ov;
+}
+function clearSkin(el) { el.removeAttribute('style'); const ov = el.querySelector(':scope > .ov'); if (ov) ov.remove(); }
+const skinned = new Set();
+function skin(el, name, R) {
+  const m = R.mat(name), A = R.A;
+  const r = el.getBoundingClientRect();
+  R.ctx = bgAt(r.left + r.width / 2, r.top + r.height / 2); R.usedBackdrop = false;
+  if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  el.style.borderRadius = (m.radius === 999 ? 999 : (m.radius || 0) * A.radius) + 'px';
+  // fill, glass, reflection
+  const layers = [];
+  const refl = m.reflection || (m.glass && m.glass.reflection) || 0;
+  if (refl) { const deg = Math.atan2(-R.light[1], -R.light[0]) * 180 / Math.PI + 90;
+    layers.push(`linear-gradient(${deg.toFixed(0)}deg, rgba(255,255,255,${(0.3 * refl).toFixed(3)}) 0%, rgba(255,255,255,${(0.07 * refl).toFixed(3)}) 38%, rgba(255,255,255,0) 52%)`); }
+  let backdrop = 'none';
+  if (m.fill === 'glass') { const g = m.glass || {}; layers.push(R.css(g.tint || 'surface@0.5')); backdrop = `blur(${((g.blur ?? 20) * A.blur).toFixed(1)}px) saturate(${g.saturate ?? 1})`; }
+  else layers.push(...fillLayers(m.fill, R));
+  el.style.background = layers.length ? layers.join(', ') : 'transparent';
+  el.style.backdropFilter = backdrop;
+  // shadows: stroke, edge light, depth, glow
+  const sh = [], [ux, uy] = R.light;
+  const st = m.stroke;
+  if (st && (st.style || 'full') === 'full' && st.width) sh.push(`inset 0 0 0 ${st.width}px ${R.css(st.color || 'edge')}`);
+  if (m.edge && A.edge > 0) {
+    const ex = Math.round(-ux), ey = Math.round(-uy) || 1;
+    if (m.edge.top) sh.push(`inset ${ex}px ${ey}px 0 ${rgba(mulA(R.col(m.edge.top), A.edge))}`);
+    if (m.edge.bottom) sh.push(`inset ${-ex}px ${-ey}px 0 ${rgba(mulA(R.col(m.edge.bottom), A.edge))}`);
+  }
+  const d = m.depth, k = A.depth;
+  if (d && d.kind && k > 0) {
+    const s = (d.size ?? 8) * Math.min(1.6, 0.4 + 0.6 * k), o = (d.offset ?? 3) * k;
+    const px = v => v.toFixed(1) + 'px';
+    if (d.kind === 'drop') sh.push(`${px(-ux * o)} ${px(-uy * o)} ${px(s)} ${rgba(mulA(R.col(d.color || '#000000@0.4'), Math.min(1.5, k)))}`);
+    if (d.kind === 'soft') sh.push(`${px(ux * o)} ${px(uy * o)} ${px(s)} ${rgba(mulA(R.col(d.light), Math.min(1.3, k)))}`, `${px(-ux * o)} ${px(-uy * o)} ${px(s)} ${rgba(mulA(R.col(d.dark), Math.min(1.5, k)))}`);
+    if (d.kind === 'inset') sh.push(`inset ${px(-ux * o)} ${px(-uy * o)} ${px(s)} ${rgba(mulA(R.col(d.dark), Math.min(1.5, k)))}`, `inset ${px(ux * o)} ${px(uy * o)} ${px(s)} ${rgba(mulA(R.col(d.light), Math.min(1.3, k)))}`);
+    if (d.kind === 'bevel' || d.kind === 'bevelIn') {
+      const w = Math.max(1, Math.round(d.size ?? 2)), sg = d.kind === 'bevel' ? 1 : -1, sx = Math.sign(ux) || 0, sy = Math.sign(uy) || -1;
+      sh.push(`inset ${-sg * sx * w}px ${-sg * sy * w}px 0 ${rgba(mulA(R.col(d.light), k))}`, `inset ${sg * sx * w}px ${sg * sy * w}px 0 ${rgba(mulA(R.col(d.dark), k))}`);
+    }
+  }
+  const gl = m.glow;
+  if (gl && A.glow > 0 && gl.strength) sh.push(`0 0 ${((gl.size ?? 12) * Math.min(2, A.glow)).toFixed(1)}px ${rgba(mulA(R.col(gl.color || 'accent'), Math.min(1, gl.strength * A.glow)))}`);
+  el.style.boxShadow = sh.length ? sh.join(', ') : 'none';
+  // text colour carried by the material (screens, active buttons)
+  if (m.text) { const c = R.css(m.text); el.style.color = c; el.style.setProperty('--tx', c); el.style.setProperty('--face', c); el.style.setProperty('--tx2', rgba(mulA(R.col(m.text), 0.75))); el.style.setProperty('--tx3', rgba(mulA(R.col(m.text), 0.55))); el._textSet = true; }
+  else if (el._textSet) { el.style.removeProperty('color'); ['--tx', '--face', '--tx2', '--tx3'].forEach(p => el.style.removeProperty(p)); el._textSet = false; }
+  // overlay: grain and corner decals (corner-only strokes are brackets in the stroke's colour)
+  const ov = overlayFor(el);
+  Object.assign(ov.querySelector('.grn').style, grainCss(m.grain || 0));
+  let dk = m.decals && m.decals.kind ? m.decals : null;
+  const cornerStroke = st && st.style === 'corners' ? { kind: 'brackets', size: st.length || 8, width: st.width || 1, color: st.color || 'edge', inset: 0 } : null;
+  const spans = ov.querySelectorAll('.dc');
+  const draw = (D, which) => {
+    const s = D.size || 8, w = D.width || 1, c = R.css(D.color || 'text.faint'), ins = D.inset ?? 0;
+    const svg = D.kind === 'path' ? `<path d="${D.path}" fill="${c}" transform="scale(${s / 16})"/>` : (DECAL[D.kind] || DECAL.dots)(s, w, c);
+    spans.forEach((sp, i) => { if (which !== undefined && which !== i) return;
+      const [, hx, vy, tf] = CORNERS[i]; sp.style.cssText = `${hx}:${ins}px;${vy}:${ins}px;width:${s}px;height:${s}px;transform:${tf}`;
+      sp.innerHTML = `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" overflow="visible">${svg}</svg>`; });
+  };
+  spans.forEach(sp => { sp.innerHTML = ''; });
+  if (cornerStroke) draw(cornerStroke);
+  if (dk) draw(dk);
+  if (cornerStroke && dk) spans.forEach((sp, i) => { /* both: decal wins, stroke corners stay */ });
+  if (R.usedBackdrop) el.dataset.backdrop = '1'; else delete el.dataset.backdrop;
+  el._skin = [name, R]; skinned.add(el);
+  return m;
+}
+function skinTree(root, R) {
+  const zone = root.dataset.zone;
+  for (const el of root.querySelectorAll('[data-m]')) {
+    if (el.closest('[data-zone]') !== root) continue;
+    skin(el, el.dataset.m === 'raised' && el.classList.contains('on') ? 'active' : el.dataset.m, R);
+  }
+}
+function setVars(el, R) {
+  const T = R.T, A = R.A, c = v => R.css(v);
+  const v = { '--tx': c('text.primary'), '--tx2': c('text.muted'), '--tx3': c('text.faint'), '--ac': c('accent'), '--acOn': c('accent.on'),
+    '--hl': c('highlight'), '--lane': c('lane'), '--grid': c('grid'), '--gridBar': c('grid.bar'), '--ph': c('playhead'), '--wave': c('wave'),
+    '--mOk': c('meter.ok'), '--mHot': c('meter.hot'), '--mClip': c('meter.clip'), '--ktrack': c('knob.track'), '--face': c('accent'),
+    '--font': A.font && A.font !== 'theme' ? A.font : T.type.ui, '--mono': T.type.readout,
+    '--fs': (T.type.size * A.text).toFixed(1) + 'px', '--case': T.type.case || 'none', '--trk': (T.type.tracking || 0) + 'em',
+    '--row': Math.round(24 * A.space) + 'px', '--sp': Math.round(8 * A.space) + 'px', '--spS': Math.round(6 * A.space) + 'px',
+    '--trkH': Math.round(54 * A.space) + 'px', '--hdr': Math.round(150 * Math.min(1.2, A.space)) + 'px' };
+  for (const k in v) el.style.setProperty(k, v[k]);
+}
+
+// ============================== post effects (spec: "Post effects") ==============================
+const NS = 'http://www.w3.org/2000/svg';
+function bayerURL(p) {
+  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], c = document.createElement('canvas'); c.width = c.height = 4 * p; const x = c.getContext('2d');
+  for (let i = 0; i < 16; i++) { const v = Math.round((B[i] + 0.5) / 16 * 255); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect((i % 4) * p, Math.floor(i / 4) * p, p, p); }
+  return c.toDataURL();
+}
+function postFx(el, P, R, scanEl) {
+  P = P || {};
+  const id = 'post-' + (el.dataset.zone || el.id), parts = [];
+  const p = Math.max(1, Math.round(P.pixel || 0)), dither = P.dither || 0, tint = P.tint;
+  let f = document.getElementById(id);
+  if (p > 1 || dither > 0 || tint) {
+    if (!f) { f = document.createElementNS(NS, 'filter'); f.id = id; document.getElementById('fxdefs').appendChild(f); }
+    ['x', 'y'].forEach(a => f.setAttribute(a, '0')); ['width', 'height'].forEach(a => f.setAttribute(a, '100%'));
+    f.setAttribute('color-interpolation-filters', 'sRGB');
+    let s = '', last = 'SourceGraphic';
+    if (tint) { const c = R.col(tint), r = c.r / 255, g = c.g / 255, b = c.b / 255;
+      s += `<feColorMatrix in="${last}" type="matrix" values="${[r, g, b].map(k => `${(0.2126 * k * 1.4).toFixed(3)} ${(0.7152 * k * 1.4).toFixed(3)} ${(0.0722 * k * 1.4).toFixed(3)} 0 0`).join(' ')} 0 0 0 1 0" result="tint"/>`; last = 'tint'; }
+    if (p > 1) { const hp = Math.floor(p / 2);
+      s += `<feGaussianBlur in="${last}" stdDeviation="${(p * 0.35).toFixed(2)}" result="avg"/>` +    // ≈ box average, so thin text survives
+           `<feFlood x="${hp}" y="${hp}" width="1" height="1" flood-color="#fff"/><feComposite width="${p}" height="${p}"/><feTile result="grid"/>` +
+           `<feComposite in="avg" in2="grid" operator="in"/><feMorphology operator="dilate" radius="${hp}" result="px"/>`; last = 'px'; }
+    if (dither > 0) { const q = Math.max(1, p), lv = Math.max(2, Math.round(6 - dither * 3)), tbl = Array.from({ length: lv }, (_, i) => (i / (lv - 1)).toFixed(3)).join(' ');
+      s += `<feImage href="${bayerURL(q)}" x="0" y="0" width="${4 * q}" height="${4 * q}" result="b0"/><feTile in="b0" result="bayer"/>` +
+           `<feComposite in="${last}" in2="bayer" operator="arithmetic" k1="0" k2="1" k3="${(0.5 / (lv - 1)).toFixed(3)}" k4="${(-0.25 / (lv - 1)).toFixed(3)}" result="dz"/>` +
+           `<feComponentTransfer in="dz"><feFuncR type="discrete" tableValues="${tbl}"/><feFuncG type="discrete" tableValues="${tbl}"/><feFuncB type="discrete" tableValues="${tbl}"/></feComponentTransfer>`; }
+    f.innerHTML = s;
+    parts.push(`url(#${id})`);
+  } else if (f) f.remove();
+  if (P.bloom > 0) { const c = R.col(P.bloomColor || 'text.primary');
+    parts.push(`drop-shadow(0 0 ${(1.5 + P.bloom * 5).toFixed(1)}px ${rgba(withA(c, 0.25 + 0.45 * P.bloom))})`); }
+  el.style.filter = parts.join(' ') || 'none';
+  if (scanEl) {
+    const a = P.scanlines || 0, sp = Math.max(2, p);
+    scanEl.style.background = a > 0 ? `repeating-linear-gradient(180deg, rgba(0,0,0,${(0.55 * a).toFixed(3)}) 0 1px, transparent 1px ${sp + 1}px), radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,${(0.5 * a).toFixed(3)}) 100%)` : 'none';
+    scanEl.style.borderRadius = el.style.borderRadius || '0';
+  }
+}
+
+// ============================== the DAW mock (built once; only skins change) ==============================
+const h = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
+const Z = z => document.querySelector(`.zone[data-zone="${z}"]`);
+const state = { preset: 'Graphite', user: {}, tab: 'settings', fxTarget: 'all', zoneSel: 'arrangement', show: { browser: true, mixer: true, devices: true }, playing: true, pos: 0 };
+const btn = (parent, text, cls = '') => { const b = h('div', 'btn ' + cls, parent, text); b.dataset.m = 'raised'; return b; };
+
+function buildTransport() {
+  const z = Z('transport'), w = h('div', 'tp', z);
+  const play = btn(w, '▶', 'on'); play.id = 'play'; play.title = 'Play / stop';
+  btn(w, '■'); btn(w, '●').style.color = '#E5534B';
+  const pos = h('div', 'readout', w, '001.1.000'); pos.dataset.m = 'screen'; pos.id = 'posReadout';
+  const bpm = h('div', 'readout small', w, '120.00'); bpm.dataset.m = 'screen';
+  h('div', 'lbl faint', w, '4/4');
+  h('div', 'grow', w);
+  for (const k of ['browser', 'mixer', 'devices']) { const b = btn(w, k[0].toUpperCase() + k.slice(1), 'on panelToggle'); b.dataset.panel = k; }
+  const mm = h('div', 'mini-meter', w); mm.dataset.m = 'inset'; h('i', '', mm).id = 'mainMeter';
+  play.onclick = () => { state.playing = !state.playing; play.classList.toggle('on', state.playing); reskin(play); };
+  for (const b of w.querySelectorAll('.panelToggle')) b.onclick = () => { state.show[b.dataset.panel] = !state.show[b.dataset.panel]; b.classList.toggle('on'); layoutDaw(); reskin(b); requestAnimationFrame(applyAll); };
+}
+function buildBrowser() {
+  const z = Z('browser'), hd = h('div', 'zh lbl', z); h('b', '', hd, 'Sounds');
+  const s = h('div', 'search', z, 'Search…'); s.dataset.m = 'inset';
+  const list = h('div', 'blist', z);
+  const rows = [['Drums', 0], ['Kicks', 1], ['kick_dusty.wav', 2, 1], ['kick_808_long.wav', 2], ['Snares', 1], ['Loops', 0], ['Vocals', 0], ['vox_take3.wav', 2], ['Field recordings', 0]];
+  for (const [n, ind, sel] of rows) { const r = h('div', 'brow' + (ind ? ' ind' : '') + (n.includes('.') ? ' snd' : '') + (sel ? ' sel' : ''), list); h('i', 'ico', r); h('span', '', r, n); }
+}
+function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function wavePath(seed, n = 90) {
+  const r = rand(seed); let d = 'M0 50 ';
+  const pts = []; for (let i = 0; i <= n; i++) { const env = 0.25 + 0.75 * Math.abs(Math.sin(i / n * Math.PI * (2 + seed % 5))); pts.push(Math.max(4, env * 46 * (0.4 + 0.6 * r()))); }
+  pts.forEach((a, i) => d += `L${(i / n * 100).toFixed(2)} ${(50 - a).toFixed(1)} `);
+  for (let i = n; i >= 0; i--) d += `L${(i / n * 100).toFixed(2)} ${(50 + pts[i]).toFixed(1)} `;
+  return d + 'Z';
+}
+function buildArrangement() {
+  const z = Z('arrangement');
+  const ru = h('div', 'ruler', z); h('div', 'rh', ru); const rn = h('div', 'rn', ru);
+  for (let b = 0; b < 16; b += 2) { const s = h('span', '', rn, String(b + 1)); s.style.left = (b / 16 * 100) + '%'; }
+  const tr = h('div', 'tracks', z);
+  const tracks = [['Drums', [[0, 4, 'Beat 1'], [4, 4, 'Beat 1'], [8, 8, 'Beat 2']]], ['Bass', [[2, 6, 'bass_di'], [10, 6, 'bass_di']]], ['Keys', [[0, 8, 'Keys', 1], [8, 4, 'Keys', 1]]],
+                  ['Vox', [[4, 3, 'vox_take3'], [9, 5, 'vox_take3']]], ['Pad', [[0, 16, 'Pad']]]];
+  tracks.forEach(([name, clips], ti) => {
+    const row = h('div', 'trk', tr); row.dataset.ti = ti;
+    const th = h('div', 'th', row); h('div', 'stripe', th); h('div', 'tn', th, name);
+    btn(th, 'M', 'sm'); const so = btn(th, 'S', 'sm'); if (ti === 3) so.classList.add('on');
+    const lane = h('div', 'lane', row);
+    clips.forEach(([st, len, cn, midi], ci) => {
+      const c = h('div', 'clip', lane); c.dataset.ti = ti; c.style.left = (st / 16 * 100) + '%'; c.style.width = `calc(${len / 16 * 100}% - 2px)`;
+      h('div', 'cn', c, cn);
+      const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); c.appendChild(svg);
+      if (midi) { const r = rand(ti * 31 + ci * 7 + 3); for (let i = 0; i < len * 3; i++) { const n = document.createElementNS(NS, 'rect');
+        n.setAttribute('x', (i / (len * 3) * 100).toFixed(2)); n.setAttribute('y', (10 + r() * 75).toFixed(1)); n.setAttribute('width', (100 / (len * 3) * 0.8).toFixed(2)); n.setAttribute('height', '7'); n.setAttribute('class', 'wv'); svg.appendChild(n); } }
+      else { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', wavePath(ti * 13 + ci * 5 + 7)); p.setAttribute('class', 'wv'); svg.appendChild(p); }
+    });
+  });
+  const pw = h('div', 'phwrap', z); h('div', 'playhead', pw).id = 'playhead';
+}
+function knob(parent, label, v) {
+  const k = h('div', 'knob', parent); k._v = v;
+  const kb = h('div', 'kb', k);
+  kb.innerHTML = `<svg viewBox="0 0 40 40"><path class="kt" fill="none" stroke-width="3" stroke-linecap="round"/><path class="kf" fill="none" stroke-width="3" stroke-linecap="round"/></svg>`;
+  const cap = h('div', 'cap', kb); cap.dataset.m = 'knob'; h('i', '', cap);
+  h('div', 'kl', k, label);
+  const arc = (a0, a1) => { const P = a => { const r = (a - 90) * Math.PI / 180; return `${(20 + 17 * Math.cos(r)).toFixed(2)} ${(20 + 17 * Math.sin(r)).toFixed(2)}`; }; return `M${P(a0)} A17 17 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${P(a1)}`; };
+  k.draw = () => { const a = -135 + k._v * 270; kb.querySelector('.kt').setAttribute('d', arc(-135, 135)); kb.querySelector('.kf').setAttribute('d', k._v > 0.003 ? arc(-135, a) : '');
+    cap.style.transform = `rotate(${a}deg)`; };
+  k.draw();
+  k.onpointerdown = e => { k.setPointerCapture(e.pointerId); const y0 = e.clientY, v0 = k._v;
+    k.onpointermove = ev => { k._v = Math.min(1, Math.max(0, v0 + (y0 - ev.clientY) / 150)); k.draw(); };
+    k.onpointerup = () => { k.onpointermove = null; }; };
+  return k;
+}
+function buildMixer() {
+  const z = Z('mixer'), hd = h('div', 'zh lbl', z); h('b', '', hd, 'Mixer');
+  const st = h('div', 'strips', z);
+  ['Drums', 'Bass', 'Keys', 'Vox', 'Main'].forEach((n, i) => {
+    const s = h('div', 'strip', st); s.dataset.m = 'card'; s.dataset.ti = i < 4 ? i : '';
+    h('div', 'sc', s); h('div', 'sn lbl', s, n);
+    knob(s, '', 0.5).querySelector('.kl').remove();
+    const fz = h('div', 'fz', s);
+    const ft = h('div', 'ftrack', fz); ft.dataset.m = 'inset';
+    const th = h('div', 'fthumb', ft); th.dataset.m = 'raised'; th.style.top = (28 + i * 6) + '%';
+    th.onpointerdown = e => { th.setPointerCapture(e.pointerId); th.onpointermove = ev => { const r = ft.getBoundingClientRect(); th.style.top = Math.min(100, Math.max(0, (ev.clientY - r.top) / r.height * 100)) + '%'; }; th.onpointerup = () => th.onpointermove = null; };
+    const me = h('div', 'meter', fz); me.dataset.m = 'inset'; h('i', '', me).className = 'mfill';
+    const b = h('div', 'bts', s); btn(b, 'M', 'sm'); btn(b, 'S', 'sm');
+    const j = h('div', 'jack', s); j.dataset.m = 'inset'; j.dataset.jack = 'strip' + i + ':out';
+  });
+}
+function buildDevices() {
+  const z = Z('devices'), hd = h('div', 'zh lbl', z); h('b', '', hd, 'Keys'); h('span', '', hd, '· device chain');
+  const ch = h('div', 'chain', z);
+  const card = (id, name, readout, faceFn, knobs) => {
+    const c = h('div', 'card', ch); c.dataset.m = 'card'; c.id = 'dev-' + id;
+    const hd = h('div', 'chd', c); const pw = btn(hd, '⏻', 'sm on'); pw.onclick = () => { pw.classList.toggle('on'); reskin(pw); };
+    h('div', 'cn', hd, name); h('div', 'cr', hd, readout);
+    const b = h('div', 'cbody', c);
+    const f = h('div', 'face', b); f.dataset.m = 'screen'; f.innerHTML = faceFn();
+    const kn = h('div', 'knobs', b); knobs.forEach(([l, v]) => knob(kn, l, v));
+    const jl = h('div', 'jack jl', c); jl.dataset.m = 'inset'; jl.dataset.jack = id + ':in';
+    const jr = h('div', 'jack jr', c); jr.dataset.m = 'inset'; jr.dataset.jack = id + ':out';
+    if (id === 'comp') { const sc = h('div', 'jack jsc', c); sc.dataset.m = 'inset'; sc.dataset.jack = 'comp:sc'; }
+    return c;
+  };
+  const sv = inner => `<svg viewBox="0 0 150 100" preserveAspectRatio="none">${inner}</svg>`;
+  card('sampler', 'Sampler', 'kick.wav', () => sv(`<path d="${wavePath(5, 60).replace(/(\d+\.?\d*) (\d+\.?\d*)/g, (m, x, y) => `${(x * 1.5).toFixed(1)} ${(y * 0.8 + 10).toFixed(1)}`)}" fill="var(--face)" fill-opacity=".35" stroke="var(--face)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+     <path d="M8 90 L22 18 L60 40 L118 40 L142 90" fill="none" stroke="var(--tx)" stroke-opacity=".8" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`), [['Attack', 0.05], ['Decay', 0.5], ['Tune', 0.5], ['Volume', 0.7]]);
+  card('eq', 'EQ', '4 bands', () => sv(`${[25, 50, 75].map(y => `<line x1="0" x2="150" y1="${y}" y2="${y}" stroke="var(--face)" stroke-opacity=".15"/>`).join('')}
+     <path d="M0 70 C20 70 22 38 40 40 S70 62 85 60 S110 30 125 34 S145 45 150 45 L150 100 L0 100Z" fill="var(--face)" fill-opacity=".22"/>
+     <path d="M0 70 C20 70 22 38 40 40 S70 62 85 60 S110 30 125 34 S145 45 150 45" fill="none" stroke="var(--face)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+     ${[[40, 40], [85, 60], [125, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="var(--face)"/>`).join('')}`), [['Low', 0.6], ['Mid', 0.35], ['High', 0.62], ['Q', 0.4]]);
+  card('comp', 'Compressor', '−4.2 dB', () => sv(`<line x1="0" y1="100" x2="150" y2="0" stroke="var(--face)" stroke-opacity=".2" stroke-dasharray="3 3"/>
+     <path d="M0 100 L80 47 L150 30" fill="none" stroke="var(--face)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+     <rect id="grBar" x="138" y="0" width="8" height="30" fill="var(--face)" fill-opacity=".8"/>`), [['Threshold', 0.55], ['Ratio', 0.3], ['Attack', 0.25], ['Makeup', 0.4]]);
+  card('lim', 'Limiter', '+1.5 ms', () => sv(`${[0, 1, 2, 3, 4, 5].map(i => `<rect class="lb" x="${12 + i * 22}" y="20" width="14" height="80" fill="var(--face)" fill-opacity=".25"/>`).join('')}
+     <line x1="0" x2="150" y1="20" y2="20" stroke="var(--face)" stroke-width="1.5"/>`), [['Boost', 0.3], ['Ceiling', 0.9]]);
+}
+
+// ============================== layout, cables, apply ==============================
+function layoutDaw() {
+  const T = state.T, g = (T.layout && T.layout.gap) || 0, s = state.show, cols = [], mid = [];
+  if (s.browser) { cols.push('210px'); mid.push('b'); }
+  cols.push('minmax(0,1fr)'); mid.push('a');
+  if (s.mixer) { cols.push('300px'); mid.push('m'); }
+  const n = cols.length, rows = ['auto', 'minmax(0,1fr)']; let areas = `"${Array(n).fill('t').join(' ')}" "${mid.join(' ')}"`;
+  if (s.devices) { rows.push('236px'); areas += ` "${Array(n).fill('d').join(' ')}"`; }
+  const daw = document.getElementById('daw');
+  Object.assign(daw.style, { gridTemplateColumns: cols.join(' '), gridTemplateRows: rows.join(' '), gridTemplateAreas: areas, gap: g + 'px', padding: g + 'px' });
+  for (const [k, area] of [['browser', 'b'], ['mixer', 'm'], ['devices', 'd']]) Z(k).parentElement.style.display = s[k] ? '' : 'none';
+  document.getElementById('side').style.margin = `${g}px 0 ${g}px ${g}px`;
+  Z('transport').parentElement.style.minHeight = '48px';
+}
+function jackPos(id) { const j = document.querySelector(`[data-jack="${id}"]`); if (!j || !j.offsetParent) return null; const r = j.getBoundingClientRect(), a = document.getElementById('app').getBoundingClientRect(); return [r.left + r.width / 2 - a.left, r.top + r.height / 2 - a.top]; }
+function drawCables() {
+  const C = state.T.cables || {}, svg = document.getElementById('cables'), R = state.G;
+  svg.innerHTML = '';
+  if (!C.style || C.style === 'none' || !state.show.devices) return;
+  const links = [['sampler:out', 'eq:in'], ['eq:out', 'comp:in'], ['comp:out', 'lim:in']];
+  if (state.show.mixer) links.push(['strip0:out', 'comp:sc']);
+  links.forEach(([a, b], i) => {
+    const p = jackPos(a), q = jackPos(b); if (!p || !q) return;
+    const col = R.css(C.colors[i % C.colors.length]), sag = Math.min(C.sag ?? 30, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.35);
+    let d;
+    if (C.style === 'straight') { const mx = (p[0] + q[0]) / 2; d = Math.abs(p[1] - q[1]) < 2 ? `M${p[0]} ${p[1]} L${q[0]} ${q[1]}` : `M${p[0]} ${p[1]} H${p[0] + 12} V${q[1] + 18} H${q[0]} V${q[1]}`; }
+    else { const dx = Math.max(30, Math.abs(q[0] - p[0]) * 0.4); d = `M${p[0]} ${p[1]} C${p[0] + dx} ${p[1] + sag}, ${q[0] - (a.startsWith('strip') ? -dx : dx)} ${q[1] + sag}, ${q[0]} ${q[1]}`; }
+    if (C.glow > 0) svg.insertAdjacentHTML('beforeend', `<path d="${d}" fill="none" stroke="${col}" stroke-width="${C.width * 3}" stroke-opacity="${C.glow * 0.6}" filter="url(#cableGlow)"/>`);
+    svg.insertAdjacentHTML('beforeend', `<path d="${d}" fill="none" stroke="${col}" stroke-width="${C.width}" stroke-linecap="round"/>`);
+    for (const pt of [p, q]) svg.insertAdjacentHTML('beforeend', `<circle cx="${pt[0]}" cy="${pt[1]}" r="${C.width + 1}" fill="${col}"/>`);
+  });
+}
+function overlayOf() { return state.user[state.preset] || (state.user[state.preset] = {}); }
+function applyAll() {
+  problems.clear(); skinned.clear();
+  const T = compose(state.preset, overlayOf()); state.T = T;
+  const G = finalize(T); state.G = G;
+  layoutDaw();
+  drawBackground(G, performance.now());
+  Object.assign(document.getElementById('grain').style, grainCss((T.background && T.background.grain) || 0));
+  setVars(document.body, G);
+  const side = document.getElementById('side'); setVars(side, G);
+  syncSettings(G);
+  skin(side, 'panel', G); skinTree(side, G);
+  state.Z = {};
+  for (const z of ZONES) {
+    const R = zoneTheme(T, z); state.Z[z] = R; const el = Z(z);
+    skin(el, 'panel', R); setVars(el, R); skinTree(el, R);
+    el.querySelectorAll('[data-ti]').forEach(e => { if (e.dataset.ti === '') return; const tc = R.col(R.T.tracks[+e.dataset.ti % R.T.tracks.length]); e.style.setProperty('--tc', rgba(tc));
+      if (e.classList.contains('clip')) { const cl = R.T.clips; e.style.background = rgba(mulA(tc, cl.fill)); e.style.borderRadius = (cl.radius * R.A.radius) + 'px'; e.querySelectorAll('.wv').forEach(w => w.setAttribute('fill', R.css(cl.wave))); } });
+    postFx(el, R.T.post, R, el.parentElement.querySelector('.scan'));
+  }
+  postFx(document.getElementById('daw'), T.post, G, document.getElementById('dawScan'));
+  requestAnimationFrame(drawCables);
+  renderCode(); renderCost();
+}
+function reskin(el) { const zone = el.closest('[data-zone]'); const R = zone && zone.dataset.zone !== 'settings' ? state.Z[zone.dataset.zone] : state.G;
+  skin(el, el.dataset.m === 'raised' && el.classList.contains('on') ? 'active' : el.dataset.m, R); }
+let pending = false;
+function schedule() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; applyAll(); }); }
+function setPath(path, v) {
+  const parts = path.split('.'); let o = overlayOf();
+  for (let i = 0; i < parts.length - 1; i++) o = isObj(o[parts[i]]) ? o[parts[i]] : (o[parts[i]] = {});
+  if (v === undefined) delete o[parts[parts.length - 1]]; else o[parts[parts.length - 1]] = v;
+  prune(overlayOf()); schedule();
+}
+function prune(o) { for (const k in o) if (isObj(o[k])) { prune(o[k]); if (!Object.keys(o[k]).length) delete o[k]; } }
+const getPath = (T, path) => path.split('.').reduce((o, k) => o == null ? undefined : o[k], T);
+
+// ============================== Settings page: the meta-parameters (spec: "Appearance") ==============================
+const updaters = [];
+function section(parent, title, right) { const s = h('div', 'sec', parent); const hd = h('div', 'sech', s); h('span', '', hd, title); if (right) hd.appendChild(right); return s; }
+function row(sec, label) { const r = h('div', 'row', sec); h('div', 'rl lbl', r, label); return h('div', 'rc', r); }
+function seg(parent, options, get, set, enabled) {
+  const w = h('div', 'seg', parent); w.dataset.m = 'inset';
+  const bs = options.map(([v, l]) => { const b = h('div', 'sego', w, l); b.onclick = () => set(v); return [v, b]; });
+  updaters.push(T => bs.forEach(([v, b]) => { const on = get(T) === v; if (on) b.dataset.m = 'active'; else { delete b.dataset.m; clearSkin(b); }
+    b.classList.toggle('dis', !!enabled && !enabled(T, v)); }));
+}
+function slider(parent, get, set, min, max, step, fmt) {
+  const w = h('div', 'sl', parent), t = h('div', 'slt', w); t.dataset.m = 'inset'; const f = h('div', 'slf', t); const k = h('div', 'slk', w); k.dataset.m = 'knob';
+  const v = h('div', 'slv', parent);
+  const pos = val => (val - min) / (max - min);
+  updaters.push(T => { const val = get(T); const p = Math.min(1, Math.max(0, pos(val))); f.style.width = p * 100 + '%'; k.style.left = p * 100 + '%'; v.textContent = fmt(val); });
+  w.onpointerdown = e => { w.setPointerCapture(e.pointerId); const mv = ev => { const r = t.getBoundingClientRect(); let x = min + Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * (max - min); x = Math.round(x / step) * step; set(+x.toFixed(3)); };
+    mv(e); w.onpointermove = mv; w.onpointerup = () => w.onpointermove = null; };
+}
+function toggle(parent, get, set) { const s = h('div', 'sw', parent); s.dataset.m = 'inset'; const k = h('div', 'swk', s); k.dataset.m = 'knob';
+  s.onclick = () => set(!get(state.T)); updaters.push(T => { const on = !!get(T); s.classList.toggle('on', on); s.dataset.m = on ? 'active' : 'inset'; }); }
+const pct = v => Math.round(v * 100) + '%';
+const ACCENTS = ['#3FC1C9', '#4C8DFF', '#9277F2', '#FF3D9A', '#FF5B14', '#FFD23F', '#C6FF3D', '#39FF7A', '#ECEAE3', '#2A2C31'];
+
+function buildSettings() {
+  const P = document.getElementById('settingsPane');
+  // presets
+  const gal = h('div', 'gallery', section(P, 'Theme'));
+  for (const name of ORDER) {
+    const c = h('div', 'pcard', gal); c.dataset.preset = name;
+    const pv = h('div', 'pv', c); const pn = h('div', 'pn lbl', c); h('b', '', pn, name); h('span', '', pn, 'DRAFT');
+    c.onclick = () => { state.preset = name; schedule(); };
+    c._pv = pv;
+  }
+  updaters.push(T => { for (const c of gal.children) { const R = finalize(compose(c.dataset.preset, state.user[c.dataset.preset]));
+    const sel = c.dataset.preset === state.preset; c.dataset.m = sel ? 'active' : 'raised';
+    c._pv.style.background = bgCss(R); c._pv.innerHTML = '';
+    const p1 = R.mat('panel'), p2 = R.mat('card'), ac = R.css('accent');
+    const blk = (l, t, w, hh, f) => { const i = h('i', '', c._pv); Object.assign(i.style, { left: l + '%', top: t + '%', width: w + '%', height: hh + '%', background: f }); return i; };
+    const fl = m => (fillLayers(m.fill === 'glass' ? (m.glass && m.glass.tint) || 'surface' : m.fill, R)[0] || 'transparent');
+    blk(6, 10, 30, 80, fl(p1)).style.boxShadow = `inset 0 0 0 1px ${R.css('edge')}`; blk(40, 10, 54, 36, fl(p2)).style.boxShadow = `inset 0 0 0 1px ${R.css('edge')}`;
+    blk(40, 56, 24, 34, ac); blk(68, 56, 26, 34, fl(R.mat('raised'))); } });
+
+  const col = section(P, 'Colour');
+  seg(row(col, 'Mode'), [['dark', 'Dark'], ['light', 'Light']], T => T.mode,
+      v => setPath('variant', v === THEMES[state.preset].mode || !(THEMES[state.preset].variants || {})[v] ? undefined : v),
+      (T, v) => { const t = chain(state.preset); return v === t.mode || !!(THEMES[state.preset].variants || {})[v]; });
+  const ac = row(col, 'Accent');
+  const sw = ACCENTS.map(c => { const s = h('div', 'sws', ac); s.style.background = c; s.onclick = () => setPath('palette.accent', c); return [c, s]; });
+  const pick = h('label', 'sws pick', ac); const inp = h('input', '', pick); inp.type = 'color'; inp.oninput = () => setPath('palette.accent', inp.value.toUpperCase());
+  updaters.push(T => { const cur = (T.palette.accent || '').toUpperCase(); sw.forEach(([c, s]) => s.classList.toggle('sel', c === cur)); });
+  slider(row(col, 'Intensity'), T => T.adjust.vibrance, v => setPath('adjust.vibrance', v), 0, 1.6, 0.05, pct);
+  toggle(row(col, 'Colour per panel'), T => T.adjust.zoneColours !== false, v => setPath('adjust.zoneColours', v));
+
+  const bg = section(P, 'Background');
+  seg(row(bg, 'Style'), [['solid', 'Solid'], ['gradient', 'Gradient'], ['field', 'Lights'], ['lava', 'Lava']], T => T.background.kind, v => setPath('background.kind', v));
+  const mapRow = row(bg, 'Lights'); const map = h('div', 'map', mapRow);
+  updaters.push((T, G) => { map.style.background = bgCss(G); map.innerHTML = ''; mapRow.parentElement.style.display = (T.background.kind === 'field' || T.background.kind === 'lava') ? '' : 'none';
+    lightsOf(G).forEach((L, i) => { const d = h('div', 'ld', map); d.style.left = L.x * 100 + '%'; d.style.top = L.y * 100 + '%'; d.style.background = G.css(L.color);
+      d.onpointerdown = e => { d.setPointerCapture(e.pointerId); d.onpointermove = ev => { const r = map.getBoundingClientRect(); const ls = clone(lightsOf(state.G));
+        ls[i].x = +Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)).toFixed(3); ls[i].y = +Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)).toFixed(3); setPath('background.lights', ls); };
+        d.onpointerup = () => d.onpointermove = null; }; }); });
+  slider(row(bg, 'Motion'), T => T.background.motion || 0, v => setPath('background.motion', v), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  slider(row(bg, 'Grain'), T => T.background.grain || 0, v => setPath('background.grain', v), 0, 0.2, 0.005, v => Math.round(v * 500) + '%');
+
+  const pn = section(P, 'Panels');
+  seg(row(pn, 'Look'), [['theme', 'Theme'], ['flat', 'Flat'], ['outline', 'Outline'], ['soft', 'Soft'], ['glass', 'Glass'], ['hardware', 'Hardware'], ['pixel', 'Pixel']],
+      T => T.adjust.look, v => setPath('adjust.look', v === 'theme' ? undefined : v));
+  slider(row(pn, 'Corners'), T => T.adjust.radius, v => setPath('adjust.radius', v), 0, 2.5, 0.05, pct);
+  slider(row(pn, 'Gaps'), T => T.layout.gap, v => setPath('layout.gap', v), 0, 24, 1, v => v + ' px');
+  seg(row(pn, 'Borders'), [['theme', 'Theme'], ['none', 'None'], ['line', 'Line'], ['corners', 'Corners']], T => T.adjust.border, v => setPath('adjust.border', v === 'theme' ? undefined : v));
+  seg(row(pn, 'Decals'), [['theme', 'Theme'], ['none', 'None'], ['brackets', '⌜ ⌝'], ['dots', '• •'], ['crosses', '+ +'], ['screws', '⊘']], T => T.adjust.decals, v => setPath('adjust.decals', v === 'theme' ? undefined : v));
+
+  const dl = section(P, 'Depth & light');
+  slider(row(dl, 'Depth'), T => T.adjust.depth, v => setPath('adjust.depth', v), 0, 2, 0.05, pct);
+  slider(row(dl, 'Glow'), T => T.adjust.glow, v => setPath('adjust.glow', v), 0, 2, 0.05, pct);
+  slider(row(dl, 'Edge light'), T => T.adjust.edge, v => setPath('adjust.edge', v), 0, 2, 0.05, pct);
+  slider(row(dl, 'Glass blur'), T => T.adjust.blur, v => setPath('adjust.blur', v), 0, 2, 0.05, pct);
+  const lr = row(dl, 'Light from'); const dial = h('div', 'dial', lr); dial.dataset.m = 'inset'; const dot = h('i', '', dial); const dv = h('div', 'slv', lr);
+  updaters.push(T => { const a = (T.light.angle ?? -45) * Math.PI / 180; dot.style.left = (50 + 34 * Math.sin(a)) + '%'; dot.style.top = (50 - 34 * Math.cos(a)) + '%'; dv.textContent = Math.round(T.light.angle) + '°'; });
+  dial.onpointerdown = e => { dial.setPointerCapture(e.pointerId); const mv = ev => { const r = dial.getBoundingClientRect(); const a = Math.atan2(ev.clientX - r.left - r.width / 2, -(ev.clientY - r.top - r.height / 2)) * 180 / Math.PI; setPath('light.angle', Math.round(a)); }; mv(e); dial.onpointermove = mv; dial.onpointerup = () => dial.onpointermove = null; };
+
+  const ty = section(P, 'Type & density');
+  seg(row(ty, 'Font'), [['theme', 'Theme'], ["Inter, 'Segoe UI', sans-serif", 'Inter'], ["'Segoe UI', sans-serif", 'Segoe'], ["Bahnschrift, 'Segoe UI', sans-serif", 'Bahnschrift'], ["Consolas, monospace", 'Mono'], ["'Atkinson Hyperlegible', Verdana, sans-serif", 'Atkinson']],
+      T => T.adjust.font, v => setPath('adjust.font', v === 'theme' ? undefined : v));
+  slider(row(ty, 'Text size'), T => T.adjust.text, v => setPath('adjust.text', v), 0.85, 1.3, 0.05, pct);
+  seg(row(ty, 'Density'), [[0.8, 'Compact'], [1, 'Normal'], [1.2, 'Roomy']], T => T.adjust.space, v => setPath('adjust.space', v === 1 ? undefined : v));
+
+  const fx = section(P, 'Effects');
+  const fxPath = () => state.fxTarget === 'all' ? 'post' : `zones.${state.fxTarget}.post`;
+  const fxGet = (T, k) => (getPath(T, fxPath()) || {})[k] || 0;
+  seg(row(fx, 'Apply to'), [['all', 'Window'], ...ZONES.map(z => [z, ZONE_LABEL[z]])], () => state.fxTarget, v => { state.fxTarget = v; schedule(); });
+  seg(row(fx, 'Pixels'), [[0, 'Off'], [2, '2'], [3, '3'], [4, '4'], [6, '6']], T => fxGet(T, 'pixel'), v => setPath(fxPath() + '.pixel', v || undefined));
+  slider(row(fx, 'Dither'), T => fxGet(T, 'dither'), v => setPath(fxPath() + '.dither', v || undefined), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  slider(row(fx, 'Scanlines'), T => fxGet(T, 'scanlines'), v => setPath(fxPath() + '.scanlines', v || undefined), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  slider(row(fx, 'Bloom'), T => fxGet(T, 'bloom'), v => setPath(fxPath() + '.bloom', v || undefined), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  seg(row(fx, 'Screen tint'), [[0, 'None'], ['#39FF7A', 'Green'], ['#FFB000', 'Amber'], ['#7FC8FF', 'Ice']], T => fxGet(T, 'tint'), v => setPath(fxPath() + '.tint', v || undefined));
+
+  const zs = section(P, 'Zones');
+  seg(row(zs, 'Zone'), ZONES.map(z => [z, ZONE_LABEL[z]]), () => state.zoneSel, v => { state.zoneSel = v; schedule(); });
+  seg(row(zs, 'Look'), [['inherit', 'Same'], ['flat', 'Flat'], ['outline', 'Outline'], ['soft', 'Soft'], ['glass', 'Glass'], ['hardware', 'Hardware'], ['pixel', 'Pixel'], ['screen', 'Screen']],
+      T => (getPath(T, `zones.${state.zoneSel}.adjust.look`)) || 'inherit', v => setPath(`zones.${state.zoneSel}.adjust.look`, v === 'inherit' ? undefined : v));
+  const zc = row(zs, 'Colour');
+  const zsw = [['', 'none'], ...ACCENTS.slice(0, 8).map(c => [c, c])].map(([c, bgc]) => { const s = h('div', 'sws', zc); s.style.background = c || 'transparent'; if (!c) { s.textContent = '×'; s.style.cssText += ';display:grid;place-items:center;color:var(--tx3)'; }
+    s.onclick = () => setPath(`zones.${state.zoneSel}.palette.accent`, c || undefined); return [c, s]; });
+  updaters.push(T => { const cur = (getPath(overlayOf(), `zones.${state.zoneSel}.palette.accent`) || ''); zsw.forEach(([c, s]) => s.classList.toggle('sel', c === cur)); });
+  h('div', 'hint', zs, 'A zone is a part of the window that can wear its own look: the hardware body around a glowing track screen, or each panel in its own colour.');
+
+  const cost = h('div', 'cost', P); cost.dataset.m = 'card'; cost.id = 'cost';
+  const reset = btn(h('div', 'btnrow', P), 'Reset this theme'); reset.onclick = () => { state.user[state.preset] = {}; schedule(); };
+}
+function syncSettings(G) { for (const u of updaters) u(state.T, G); }
+
+// ---- the Code tab: your theme file, live ----
+let codeDirty = false;
+function buildCode() {
+  const P = document.getElementById('codePane');
+  h('div', 'hint', P, 'This is your theme file: it extends the preset and holds only what you changed. Edit it here (applies as you type) or download it and edit it in any editor. In the app, this file lives in your themes folder and reloads when you save it.');
+  const box = h('div', '', P); box.dataset.m = 'inset'; box.style.marginTop = '8px';
+  const ta = h('textarea', '', box); ta.id = 'code'; ta.spellcheck = false;
+  const note = h('div', 'notice', P); note.id = 'codeNote';
+  const br = h('div', 'btnrow', P);
+  const showRes = btn(br, 'Show resolved'); showRes.onclick = () => { showRes.classList.toggle('on'); reskin(showRes); ta.readOnly = showRes.classList.contains('on'); renderCode(true); };
+  btn(br, 'Download').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'application/json' })); a.download = `${state.preset} (mine).json`; a.click(); };
+  const ld = btn(br, 'Load file…'); const fi = h('input', '', br); fi.type = 'file'; fi.accept = '.json'; fi.style.display = 'none'; ld.onclick = () => fi.click();
+  fi.onchange = async () => { const f = fi.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (j.extends && THEMES[j.extends] && !j.palette && !j.materials) { state.preset = j.extends; state.user[j.extends] = j; }
+      else { j.name = j.name || f.name.replace(/\.json$/, ''); if (!j.extends && j.name !== 'Graphite') j.extends = 'Graphite'; THEMES[j.name] = j; if (!ORDER.includes(j.name)) ORDER.push(j.name); state.preset = j.name; rebuildSettings(); }
+      schedule(); } catch (e) { note.textContent = `Theme "${f.name}": the file can't be read (${e.message}). Keeping the current look.`; } };
+  ta.oninput = () => { if (ta.readOnly) return; codeDirty = true; clearTimeout(ta._t); ta._t = setTimeout(() => {
+    try { const j = JSON.parse(ta.value); delete j.extends; state.user[state.preset] = j; note.textContent = ''; codeDirty = true; applyAll(); codeDirty = false; }
+    catch (e) { note.textContent = `Theme "${state.preset} (mine)": the file can't be read (${e.message}). Keeping the current look.`; } }, 250); };
+}
+function renderCode(force) {
+  const ta = document.getElementById('code'); if (!ta) return;
+  const resolved = document.querySelector('#codePane .btn.on');
+  if (!codeDirty || force) {
+    if (resolved) { const T = clone(state.T); delete T.variants; ta.value = JSON.stringify(T, null, 2); }
+    else ta.value = JSON.stringify({ name: `${state.preset} (mine)`, extends: state.preset, ...overlayOf() }, null, 2);
+  }
+  const note = document.getElementById('codeNote'); if (note && !note.textContent.includes("can't be read")) note.textContent = problems.size ? [...problems][0] + (problems.size > 1 ? ` (+${problems.size - 1} more)` : '') : '';
+}
+function renderCost() {
+  const el = document.getElementById('cost'); if (!el) return;
+  const T = state.T, items = []; let pts = 0;
+  const glass = [...skinned].filter(e => e.style.backdropFilter && e.style.backdropFilter !== 'none').length;
+  if (glass) { items.push(`glass on ${glass} surface${glass > 1 ? 's' : ''}`); pts += 1 + glass * 0.4; }
+  if ((T.background.motion || 0) > 0 && (T.background.kind === 'lava' || T.background.kind === 'field')) { items.push('moving background (redraws glass every frame)'); pts += 4; }
+  const posts = [['all', T.post], ...ZONES.map(z => [z, (T.zones[z] || {}).post])].filter(([, p]) => p && (p.pixel > 1 || p.dither || p.bloom || p.scanlines));
+  for (const [z, p] of posts) { const what = [p.pixel > 1 && 'pixels', p.dither && 'dither', p.bloom && 'bloom', p.scanlines && 'scanlines'].filter(Boolean).join(' + ');
+    items.push(`${what} on ${ZONE_LABEL[z].toLowerCase()}`); pts += (z === 'all' ? 3 : 1.5) * ((p.pixel > 1) + (p.dither > 0) + (p.bloom > 0) * 1.5 + (p.scanlines > 0) * 0.2); }
+  const glows = [...skinned].filter(e => /0px 0px \d/.test(e.style.boxShadow)).length; if (glows) { items.push(`glow on ${glows}`); pts += glows * 0.05; }
+  const label = pts < 2 ? 'Light' : pts < 6 ? 'Medium' : 'Heavy';
+  el.innerHTML = `<b>Rendering cost: ${label}</b><div class="chips">${items.length ? items.join(' · ') : 'flat fills, gradients and lines only: as cheap as today'}</div>`;
+}
+function rebuildSettings() { updaters.length = 0; document.getElementById('settingsPane').innerHTML = ''; buildSettings(); }
+
+// ============================== animation: transport, meters, moving background ==============================
+let last = performance.now(), fpsAcc = 0, fpsN = 0, lastBackdropSkin = 0;
+const meters = () => document.querySelectorAll('.mfill');
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now; fpsAcc += dt; fpsN++;
+  if (fpsAcc > 500) { document.getElementById('fps').textContent = Math.round(1000 * fpsN / fpsAcc) + ' fps'; fpsAcc = 0; fpsN = 0; }
+  if (state.playing) state.pos = (state.pos + dt / 32000) % 1;
+  const ph = document.getElementById('playhead'); if (ph) ph.style.left = (state.pos * 100) + '%';
+  const beats = state.pos * 64, bar = Math.floor(beats / 4) + 1, beat = Math.floor(beats % 4) + 1, tick = Math.floor((beats % 1) * 960);
+  const pr = document.getElementById('posReadout'); if (pr) pr.textContent = `${String(bar).padStart(3, '0')}.${beat}.${String(tick).padStart(3, '0')}`;
+  const env = state.playing ? Math.exp(-((beats % 1) * 4)) : 0;
+  meters().forEach((m, i) => { const v = state.playing ? Math.min(1, 0.35 + 0.5 * env * (0.6 + 0.4 * Math.sin(i * 2.1 + now / 300)) + 0.08 * Math.sin(now / 170 + i)) : 0; m.style.height = (v * 100).toFixed(1) + '%'; });
+  const mm = document.getElementById('mainMeter'); if (mm) mm.style.width = (state.playing ? 55 + 35 * env : 0) + '%';
+  const gr = document.getElementById('grBar'); if (gr) gr.setAttribute('height', (8 + 40 * env).toFixed(1));
+  document.querySelectorAll('.lb').forEach((b, i) => { const v = state.playing ? 0.3 + 0.6 * env * (0.7 + 0.3 * Math.sin(i + now / 200)) : 0; b.setAttribute('y', (100 - 80 * v).toFixed(1)); b.setAttribute('height', (80 * v).toFixed(1)); });
+  if (state.T && (state.T.background.motion || 0) > 0 && (state.T.background.kind === 'lava' || state.T.background.kind === 'field')) {
+    drawBackground(state.G, now);
+    if (now - lastBackdropSkin > 250) { lastBackdropSkin = now; for (const el of skinned) if (el.dataset.backdrop && el._skin) skin(el, el._skin[0], el._skin[1]); }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ============================== start ==============================
+buildTransport(); buildBrowser(); buildArrangement(); buildMixer(); buildDevices();
+buildSettings(); buildCode();
+document.querySelectorAll('.tab').forEach(t => { t.dataset.m = t.dataset.tab === state.tab ? 'active' : ''; t.onclick = () => { state.tab = t.dataset.tab;
+  document.getElementById('settingsPane').style.display = state.tab === 'settings' ? '' : 'none'; document.getElementById('codePane').style.display = state.tab === 'code' ? '' : 'none';
+  document.querySelectorAll('.tab').forEach(x => { if (x.dataset.tab === state.tab) x.dataset.m = 'active'; else { delete x.dataset.m; clearSkin(x); } }); codeDirty = false; applyAll(); }; });
+document.querySelectorAll('.tab').forEach(t => { if (!t.dataset.m) delete t.dataset.m; });
+addEventListener('resize', () => schedule());
+{ const [p, v] = decodeURIComponent(location.hash.slice(1)).split('/');      // index.html#Porcelain/dark opens that look
+  if (THEMES[p]) { state.preset = p; if (v) state.user[p] = { variant: v }; } }
+applyAll();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

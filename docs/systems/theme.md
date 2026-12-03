@@ -1,5 +1,7 @@
 # Theme (roadmap 1.3–1.4)
 
+Extended by [theme-engine.md](theme-engine.md) (format 2: materials, zones, post effects, Appearance page; roadmap 11.4–11.8). This file stays true for everything that one doesn't change.
+
 Status: **Draft**, 2026-11-22. The token structure is final once approved. The Graphite values, the fonts and the overall look are **DRAFT** taste. Stephen approved them as "simple and functional", to be tweaked later.
 
 This system makes every pixel the app draws come from a theme: named colours, gradients, fonts, sizes, spacing and corner radii, read from a JSON file. 1.3 builds the token structure, the look and the shipped **Graphite** dark theme, and applies it to everything drawn so far (the transport strip, the status strip, Audio Settings, menus). 1.4 adds user theme files you can edit while the app is running, plus an Appearance section in Settings (theme, UI scale, font).
