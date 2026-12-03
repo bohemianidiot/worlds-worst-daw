@@ -245,9 +245,9 @@ public:
 
         beginTest ("Songs from before track kinds get them on open, and keep them");
         {
-            const auto file = t.folder.getChildFile ("Kinds").getChildFile ("Kinds.wwdsong");
+            const auto kindsFile = t.folder.getChildFile ("Kinds").getChildFile ("Kinds.wwdsong");
             {
-                wwd::Song old (t.engine, file);
+                wwd::Song old (t.engine, kindsFile);
                 auto& edit = old.getEdit();
                 edit.ensureNumberOfAudioTracks (4);
                 auto tracks = te::getAudioTracks (edit);
@@ -260,7 +260,7 @@ public:
             }
 
             {
-                wwd::Song reopened (t.engine, file);
+                wwd::Song reopened (t.engine, kindsFile);
                 const auto tracks = te::getAudioTracks (reopened.getEdit());
                 expect (wwd::kindOf (*tracks[0]) == wwd::TrackKind::bus);
                 expect (wwd::kindOf (*tracks[1]) == wwd::TrackKind::beat);
@@ -273,11 +273,39 @@ public:
                 expect (reopened.save());
             }
 
-            wwd::Song again (t.engine, file);
+            wwd::Song again (t.engine, kindsFile);
             const auto tracks = te::getAudioTracks (again.getEdit());
             expect (wwd::kindOf (*tracks[0]) == wwd::TrackKind::bus);
             expect (wwd::kindOf (*tracks.getLast()) == wwd::TrackKind::midi);
             expect (wwd::deviceChain (*tracks.getLast()).isEmpty());
+        }
+
+        beginTest ("Saving while a view borrows the loop writes the song's own loop and keeps the borrowed one");
+        {
+            const auto loopFile = t.folder.getChildFile ("Loop").getChildFile ("Loop.wwdsong");
+            const te::TimeRange own { te::TimePosition::fromSeconds (2.0), te::TimePosition::fromSeconds (6.0) };
+            const te::TimeRange borrowed { te::TimePosition::fromSeconds (10.0), te::TimePosition::fromSeconds (12.0) };
+            {
+                wwd::Song song (t.engine, loopFile);
+                auto& transport = song.getEdit().getTransport();
+                transport.setLoopRange (own);
+                transport.looping = false;
+                song.borrowLoop (borrowed);
+                expect (song.save());
+                expect (transport.getLoopRange() == borrowed && transport.looping.get());
+                const auto copy = song.saveCopyAs (t.folder.getChildFile ("Loop copy").getChildFile ("Loop copy.wwdsong"));
+                expect (copy.existsAsFile());
+                expect (transport.getLoopRange() == borrowed && transport.looping.get());
+                song.returnLoop();
+                expect (transport.getLoopRange() == own && ! transport.looping.get());
+            }
+
+            for (const auto& saved : { loopFile, t.folder.getChildFile ("Loop copy").getChildFile ("Loop copy.wwdsong") })
+            {
+                wwd::Song reopened (t.engine, saved);
+                expect (reopened.getEdit().getTransport().getLoopRange() == own);
+                expect (! reopened.getEdit().getTransport().looping.get());
+            }
         }
 
         const auto newSamplerFor = [] (te::Edit& e) { return e.getPluginCache().createNewPlugin (wwd::SamplerPlugin::xmlTypeName, {}); };

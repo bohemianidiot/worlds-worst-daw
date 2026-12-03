@@ -162,9 +162,46 @@ bool Song::hasUnsavedChanges() const
     return edit->hasChangedSinceSaved();
 }
 
+void Song::borrowLoop (te::TimeRange range)
+{
+    auto& transport = edit->getTransport();
+    if (! ownLoop.has_value())
+    {
+        ownLoop = Loop { transport.getLoopRange(), transport.looping.get() };
+        transport.looping = true;
+    }
+    if (transport.getLoopRange() != range)
+        transport.setLoopRange (range);
+}
+
+void Song::returnLoop()
+{
+    if (! ownLoop.has_value())
+        return;
+    edit->getTransport().setLoopRange (ownLoop->range);
+    edit->getTransport().looping = ownLoop->on;
+    ownLoop.reset();
+}
+
+bool Song::withOwnLoop (const std::function<bool()>& write)
+{
+    if (! ownLoop.has_value())
+        return write();
+
+    auto& transport = edit->getTransport();
+    const Loop borrowed { transport.getLoopRange(), transport.looping.get() };
+    const auto own = *ownLoop;
+    returnLoop();
+    const auto written = write();
+    ownLoop = own;
+    transport.setLoopRange (borrowed.range);
+    transport.looping = borrowed.on;
+    return written;
+}
+
 bool Song::save()
 {
-    const bool saved = te::EditFileOperations (*edit).save (false, true, false);
+    const bool saved = withOwnLoop ([this] { return te::EditFileOperations (*edit).save (false, true, false); });
     if (saved)
         neverSaved = false;
     return saved;
@@ -179,7 +216,7 @@ juce::File Song::saveCopyAs (const juce::File& newFile)
         return {};
 
     // Clip paths are relative to the song file, and the folder layout is the same, so they stay valid.
-    return te::EditFileOperations (*edit).writeToFile (newFile, false) ? newFile : juce::File();
+    return withOwnLoop ([&] { return te::EditFileOperations (*edit).writeToFile (newFile, false); }) ? newFile : juce::File();
 }
 
 juce::File Song::nextUntitled (const juce::File& folder)

@@ -48,28 +48,21 @@ struct Session
 {
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file)
         : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport),
-          arrangement (song.getEdit()), mixer (song.getEdit(), storage), beat (song.getEdit())
+          arrangement (song.getEdit(), selection), mixer (song.getEdit(), storage, selection), beat (song, selection)
     {
-        // One selection for every view: the arrangement keeps it, the mixer, Beat view and device panel follow.
-        arrangement.onTrackSelected = [this] (wwd::te::Track* track)
-        {
-            mixer.setSelectedTrack (track);
-            beat.setTrack (track);
-            devicePanel.setTrack (track);
-        };
+        selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
         beat.onRowSelected = [this] (wwd::te::Plugin* sampler) { devicePanel.highlight (sampler); };
-        mixer.onTrackSelected = [this] (wwd::te::Track* track) { arrangement.selectTrack (track); };
-        arrangement.onTrackSelected (arrangement.getSelectedTrack());
     }
 
     wwd::Song song;
     wwd::MidiLearn midiLearn { song.getEdit() };
     wwd::Transport transport;
     wwd::TransportBar transportBar;
+    wwd::Selection selection { song.getEdit() };   // one for every view, owned by none of them
     wwd::ArrangementView arrangement;
     wwd::MixerView mixer;
     wwd::BeatView beat;
-    wwd::DevicePanel devicePanel;
+    wwd::DevicePanel devicePanel { selection };
     std::unique_ptr<wwd::RoutingWindow> routing;   // made when first shown; goes with the song
 };
 
@@ -344,16 +337,12 @@ private:
         session->arrangement.onShowBeat = [this] { showView (wwd::View::beat); };
         session->arrangement.onOpenPattern = [this] (wwd::te::Clip& clip)
         {
-            session->arrangement.selectTrack (clip.getTrack());
+            session->selection.selectTrack (clip.getTrack());
             session->beat.showClip (clip);
             showView (wwd::View::beat);
         };
         session->devicePanel.onNotice = session->beat.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
-        session->arrangement.onTrackSelected = [this, select = session->arrangement.onTrackSelected] (wwd::te::Track* track)
-        {
-            select (track);
-            updateBrowser();
-        };
+        session->selection.addChangeListener (this);   // the browser shows itself for a track with a Sampler
         addChildComponent (session->arrangement);
         addChildComponent (session->mixer);
         addChildComponent (session->beat);
@@ -374,7 +363,6 @@ private:
 
     bool save()
     {
-        const wwd::BeatView::SongLoopForSaving songLoop (session->beat);
         const bool saved = session->song.save();
         if (! saved)
             statusBar.showNotice ("Couldn't save " + session->song.getFile().getFullPathName());
@@ -420,9 +408,7 @@ private:
                                       return;
                                   }
 
-                                  if (const auto copy = [&] { const wwd::BeatView::SongLoopForSaving songLoop (session->beat);
-                                                              return session->song.saveCopyAs (target); }();
-                                      copy != juce::File())
+                                  if (const auto copy = session->song.saveCopyAs (target); copy != juce::File())
                                       open (copy);
                                   else
                                       statusBar.showNotice ("Couldn't save to " + target.getFullPathName());
@@ -445,7 +431,7 @@ private:
     {
         if (shownView == wwd::View::beat)
             return true;
-        auto* track = session->arrangement.getSelectedTrack();
+        auto* track = session->selection.getTrack();
         return track != nullptr && ! track->pluginList.getPluginsOfType<wwd::SamplerPlugin>().isEmpty();
     }
 
@@ -473,8 +459,14 @@ private:
     }
 
     // Scan progress in the status strip, then a summary when it ends.
-    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    void changeListenerCallback (juce::ChangeBroadcaster* source) override
     {
+        if (session != nullptr && source == &session->selection)
+        {
+            updateBrowser();
+            return;
+        }
+
         if (const auto status = pluginScanner.getStatus(); status.isNotEmpty())
         {
             statusBar.showNotice (status);

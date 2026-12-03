@@ -341,7 +341,7 @@ private:
 };
 
 //==============================================================================
-BeatView::BeatView (te::Edit& e) : edit (e)
+BeatView::BeatView (Song& s, Selection& sel) : song (s), edit (s.getEdit()), selection (sel)
 {
     ThemeLookAndFeel::setTextStyle (title, TextStyle::title);
     hint.setJustificationType (juce::Justification::centred);
@@ -408,10 +408,15 @@ BeatView::BeatView (te::Edit& e) : edit (e)
     for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &viewport, &hint })
         addAndMakeVisible (c);
     lookAndFeelChanged();
+    selection.addChangeListener (this);
+    setTrack (selection.getTrack());
     startTimerHz (30);
 }
 
-BeatView::~BeatView() = default;
+BeatView::~BeatView()
+{
+    selection.removeChangeListener (this);
+}
 
 void BeatView::setTrack (te::Track* newTrack)
 {
@@ -507,46 +512,10 @@ te::Clip* BeatView::editedClip()
     return nullptr;
 }
 
-BeatView::SongLoopForSaving::SongLoopForSaving (BeatView& v) : view (v), wasOn (v.edit.getTransport().looping.get())
-{
-    view.returnSongLoop();
-}
-
-BeatView::SongLoopForSaving::~SongLoopForSaving()
-{
-    if (view.isVisible())
-        view.borrowLoop (wasOn);
-}
-
-void BeatView::borrowLoop (bool on)
-{
-    auto& transport = edit.getTransport();
-    songLoop = SongLoop { transport.getLoopRange(), transport.looping.get() };
-    turnLoopOn = on;
-    updateLoop();
-}
-
 void BeatView::updateLoop()
 {
-    auto& transport = edit.getTransport();
-    auto* clip = editedClip();
-    if (clip == nullptr)
-        return;
-    if (transport.getLoopRange() != clip->getEditTimeRange())
-        transport.setLoopRange (clip->getEditTimeRange());
-    if (turnLoopOn)
-        transport.looping = true;
-    turnLoopOn = false;
-}
-
-void BeatView::returnSongLoop()
-{
-    if (songLoop.has_value())
-    {
-        edit.getTransport().setLoopRange (songLoop->range);
-        edit.getTransport().looping = songLoop->on;
-    }
-    songLoop.reset();
+    if (auto* clip = editedClip())
+        song.borrowLoop (clip->getEditTimeRange());   // the view may show before there's a clip to loop
 }
 
 void BeatView::selectRow (int index)
@@ -562,9 +531,9 @@ void BeatView::visibilityChanged()
 {
     // Showing borrows the song's loop for the edited clip, with Loop on; hiding gives it back as it was.
     if (isVisible())
-        borrowLoop (true);
+        updateLoop();
     else
-        returnSongLoop();
+        song.returnLoop();
 }
 
 void BeatView::timerCallback()
@@ -575,7 +544,7 @@ void BeatView::timerCallback()
     for (auto& button : modeButtons)
         button.setVisible (beat);
     hint.setVisible (! beat);
-    if (songLoop.has_value())
+    if (isVisible())
         updateLoop();   // follows the edited clip as it moves or changes length
 
     const auto samplers = beat ? rowsOf (*track) : juce::Array<SamplerPlugin*>();

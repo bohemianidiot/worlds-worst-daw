@@ -38,6 +38,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/PluginWindow.cpp
     ui/PluginsSection.cpp
     ui/RoutingWindow.cpp
+    ui/Selection.cpp
     ui/SettingsWindow.cpp
     ui/StatusBar.cpp
     ui/TransportBar.cpp

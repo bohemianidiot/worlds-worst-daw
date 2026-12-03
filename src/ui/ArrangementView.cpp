@@ -86,7 +86,7 @@ public:
         g.setColour (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio);
         g.fillRect (getLocalBounds().withWidth (t.size.typeStripe).withTrimmedBottom (t.line));
 
-        if (view.getSelectedTrack() == track.get())
+        if (view.selection.getTrack() == track.get())
         {
             g.setColour (t.roles.accent);
             g.drawRect (getLocalBounds().withTrimmedBottom (t.line), t.line);
@@ -128,7 +128,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        view.selectTrack (track.get());
+        view.selection.selectTrack (track.get());
         if (! e.mods.isPopupMenu())
             return;
 
@@ -152,7 +152,7 @@ private:
 };
 
 //==============================================================================
-ArrangementView::ArrangementView (te::Edit& e) : edit (e)
+ArrangementView::ArrangementView (te::Edit& e, Selection& s) : edit (e), selection (s)
 {
     addAndMakeVisible (headerColumn);
     headerColumn.addAndMakeVisible (addTrack);
@@ -163,7 +163,7 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
         const auto add = [this] (auto addFn)
         {
             edit.getUndoManager().beginNewTransaction();
-            selectTrack (addFn (edit));
+            selection.selectTrack (addFn (edit));
         };
         menu.addItem ("Audio track", [add] { add (addAudioTrack); });
         juce::PopupMenu instruments;
@@ -188,13 +188,21 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
     };
 
     edit.state.addListener (this);
+    selection.addChangeListener (this);
     rebuildHeaders();
-    selectTrack (te::getAudioTracks (edit).getFirst());
 }
 
 ArrangementView::~ArrangementView()
 {
+    selection.removeChangeListener (this);
     edit.state.removeListener (this);
+}
+
+void ArrangementView::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    for (auto& header : headers)
+        header->repaint();
+    repaint();
 }
 
 juce::Rectangle<int> ArrangementView::rulerArea() const
@@ -399,7 +407,7 @@ void ArrangementView::paint (juce::Graphics& g)
                 }
             }
 
-            if (clip->itemID == selected)
+            if (selection.isSelected (*clip))
             {
                 g.setColour (t.roles.accent);
                 g.drawRoundedRectangle (r.toFloat().reduced (lw / 2), (float) t.radius.s, lw);
@@ -477,26 +485,9 @@ void ArrangementView::rebuildHeaders()
             headerColumn.addAndMakeVisible (*headers.emplace_back (std::make_unique<TrackHeader> (*this, *track)));
     }
 
-    if (selectedTrack.isValid() && getSelectedTrack() == nullptr)   // deleted, or its adding undone
-        selectTrack (nullptr);
-
     // Drop thumbnails of clips that are gone.
     std::erase_if (thumbnails, [this] (auto& entry) { return te::findClipForID (edit, entry.first) == nullptr; });
     resized();
-}
-
-void ArrangementView::selectTrack (te::Track* track)
-{
-    selectedTrack = track != nullptr ? track->itemID : te::EditItemID();
-    for (auto& header : headers)
-        header->repaint();
-    if (onTrackSelected != nullptr)
-        onTrackSelected (track);
-}
-
-te::Track* ArrangementView::getSelectedTrack() const
-{
-    return te::findTrackForID (edit, selectedTrack);
 }
 
 void ArrangementView::handleAsyncUpdate()
@@ -551,7 +542,8 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     Drag mode = Drag::none;
     if (auto* clip = clipAt (e.getPosition(), mode))
     {
-        selected = clip->itemID;
+        selection.selectClips ({ clip });
+        dragClip = clip->itemID;
         edit.getUndoManager().beginNewTransaction();
         if (e.mods.isPopupMenu())
         {
@@ -565,7 +557,8 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     }
     else
     {
-        selected = {};
+        selection.selectClips ({});
+        dragClip = {};
         if (! transport.isRecording())
             transport.setPosition (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) e.x))));
     }
@@ -690,7 +683,7 @@ void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
     if (auto* clip = addPatternClip (*track, patternId (currentPattern (*track)), range))
     {
         overwriteUnder (*clip);
-        selected = clip->itemID;
+        selection.selectClips ({ clip });
     }
     repaint();
 }
@@ -723,7 +716,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         return;
     }
 
-    auto* clip = te::findClipForID (edit, selected);
+    auto* clip = te::findClipForID (edit, dragClip);
     if (clip == nullptr || drag == Drag::none)
         return;
 
@@ -768,7 +761,7 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
 {
     // A clip dropped onto others replaces what it covers, as a new take does (same undo step as the drag).
     if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::move || drag == Drag::trimStart || drag == Drag::trimEnd))
-        if (auto* clip = te::findClipForID (edit, selected))
+        if (auto* clip = te::findClipForID (edit, dragClip))
             overwriteUnder (*clip);
 
     drag = Drag::none;
@@ -813,14 +806,14 @@ void ArrangementView::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
 
 void ArrangementView::deleteSelection()
 {
-    auto* clip = te::findClipForID (edit, selected);
-    if (clip == nullptr)
+    const auto clips = selection.getClips();
+    if (clips.isEmpty())
         return;
 
     edit.getUndoManager().beginNewTransaction();
-    clip->removeFromParent();
-    selected = {};
-    repaint();
+    for (auto* clip : clips)
+        clip->removeFromParent();
+    selection.selectClips ({});
 }
 
 bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Point<int> position)
@@ -864,7 +857,7 @@ void ArrangementView::dropSounds (const juce::Array<juce::File>& files, juce::Po
 
 void ArrangementView::loadSound (const juce::File& file)
 {
-    if (auto* track = dynamic_cast<te::AudioTrack*> (getSelectedTrack()); track != nullptr && takesSounds (*track))
+    if (auto* track = dynamic_cast<te::AudioTrack*> (selection.getTrack()); track != nullptr && takesSounds (*track))
         drop (track, edit.getTransport().getPosition(), { file });
 }
 
@@ -876,6 +869,6 @@ void ArrangementView::drop (te::AudioTrack* track, te::TimePosition start, const
     if (problem.isNotEmpty() && onNotice != nullptr)
         onNotice (problem);
     if (te::getAudioTracks (edit).size() > count)   // the new track
-        selectTrack (te::getAudioTracks (edit).getLast());
+        selection.selectTrack (te::getAudioTracks (edit).getLast());
 }
 } // namespace wwd

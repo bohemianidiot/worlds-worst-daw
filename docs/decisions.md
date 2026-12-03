@@ -130,3 +130,6 @@ Supersedes the CLAP half of "VST3 + CLAP now". JUCE 8.0.6 can't host CLAP, so it
 
 ## 2026-12-03 — Device panel direction: faces, tiles, signal flow (DRAFT)
 The device panel redesign (M10) aims at: a card per device with a visual face (curve, meter, waveform) and up to 8 large plain-named controls, the rest behind an expand arrow; any device collapsing to a slim tile; a thin level meter between devices so the signal flow shows; the track's colour along the panel; category icons. Resizable and pop-out panels come from 7.6's window mechanism, which grows into 11.3's workspaces. Shown first as an interactive prototype (`prototypes/device-panel/`) for Stephen to try before it's specced.
+
+## 2026-12-03 — The Beat view's selected row stays in the song
+Narrows Checkpoint 1's "nothing a view does for itself is written into the song". The selected row is what the keys play (the pattern player reads it on the audio thread), so it's part of how the song plays, not view state; the current pattern goes with it. The Beat view's borrowed loop is the part that never reaches the file (`Song::borrowLoop`).

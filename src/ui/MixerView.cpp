@@ -557,8 +557,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (view.onTrackSelected != nullptr)
-            view.onTrackSelected (track.get());
+        view.selection.selectTrack (track.get());
         if (! isMain && e.mods.isPopupMenu() && e.eventComponent == this && name.getBounds().contains (e.getPosition()))
             showColourMenu();
     }
@@ -670,7 +669,7 @@ private:
 };
 
 //==============================================================================
-MixerView::MixerView (te::Edit& e, AppPropertyStorage& s) : edit (e), storage (s)
+MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel) : edit (e), storage (s), selection (sel)
 {
     zoom.setSliderStyle (juce::Slider::LinearHorizontal);
     zoom.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
@@ -687,15 +686,18 @@ MixerView::MixerView (te::Edit& e, AppPropertyStorage& s) : edit (e), storage (s
     addAndMakeVisible (viewport);
     mainStrip = std::make_unique<Strip> (*this, mainTrack (edit));
     addAndMakeVisible (*mainStrip);
+    selection.addChangeListener (this);
     timerCallback();
     startTimerHz (30);
 }
 
-MixerView::~MixerView() = default;
-
-void MixerView::setSelectedTrack (te::Track* track)
+MixerView::~MixerView()
 {
-    selected = track != nullptr ? track->itemID : te::EditItemID();
+    selection.removeChangeListener (this);
+}
+
+void MixerView::changeListenerCallback (juce::ChangeBroadcaster*)
+{
     for (auto& strip : strips)
         strip->repaint();
     mainStrip->repaint();

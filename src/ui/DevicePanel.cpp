@@ -364,16 +364,16 @@ private:
     void soundsGone() override { setToggleState (false, juce::dontSendNotification); }
     void dropSounds (const juce::Array<juce::File>& files, juce::Point<int>) override
     {
-        auto& track = *panel.track;
-        track.edit.getUndoManager().beginNewTransaction();
-        if (auto* sampler = dynamic_cast<SamplerPlugin*> (setInstrument (track, track.edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}))))
+        auto& target = *panel.track;
+        target.edit.getUndoManager().beginNewTransaction();
+        if (auto* sampler = dynamic_cast<SamplerPlugin*> (setInstrument (target, target.edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}))))
             if (const auto error = loadSample (*sampler, files[0]); error.isNotEmpty() && panel.onNotice != nullptr)
                 panel.onNotice (error);
     }
 };
 
 //==============================================================================
-DevicePanel::DevicePanel()
+DevicePanel::DevicePanel (Selection& s) : selection (s)
 {
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (false, true);
@@ -385,10 +385,15 @@ DevicePanel::DevicePanel()
     addDevice.onClick = [this] { showAddMenu(); };
     content.addAndMakeVisible (addDevice);
     lookAndFeelChanged();
+    selection.addChangeListener (this);
+    setTrack (selection.getTrack());
     startTimerHz (30);
 }
 
-DevicePanel::~DevicePanel() = default;
+DevicePanel::~DevicePanel()
+{
+    selection.removeChangeListener (this);
+}
 
 void DevicePanel::setTrack (te::Track* newTrack)
 {

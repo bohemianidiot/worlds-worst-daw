@@ -2,6 +2,8 @@
 
 #include "engine/Beat.h"
 #include "SoundDrop.h"
+#include "Selection.h"
+#include "engine/Song.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -14,30 +16,18 @@ namespace wwd
     like the other views, so it follows every change, undo included. */
 class BeatView final : public juce::Component,
                        public SoundDropTarget,
-                       private juce::Timer
+                       private juce::Timer,
+                       private juce::ChangeListener
 {
 public:
-    explicit BeatView (te::Edit&);
+    /** Shows the selected track: a beat track's rows, anything else the hint. While the view shows it borrows the
+        song's loop for the edited clip (Song::borrowLoop), so saving never writes it. */
+    BeatView (Song&, Selection&);
     ~BeatView() override;
 
-    /** The selected track: a beat track shows its rows, anything else the hint. */
-    void setTrack (te::Track*);
-
-    /** Shows a pattern clip's pattern, with Loop on that clip (a double-click on the clip). Call after setTrack with
-        the clip's track (selecting it does that). */
+    /** Shows a pattern clip's pattern, with Loop on that clip (a double-click on the clip). Select the clip's track
+        first. */
     void showClip (te::Clip&);
-
-    /** While the view shows it borrows the song's loop for the edited clip. A save holds one of these, so the file gets
-        the song's own loop; the view borrows it again afterwards. */
-    class SongLoopForSaving
-    {
-    public:
-        explicit SongLoopForSaving (BeatView&);
-        ~SongLoopForSaving();
-    private:
-        BeatView& view;
-        bool wasOn;
-    };
 
     /** A row was picked: the device panel shows its Sampler. */
     std::function<void (te::Plugin*)> onRowSelected;
@@ -57,7 +47,9 @@ public:
 private:
     class Row;
 
+    Song& song;
     te::Edit& edit;
+    Selection& selection;
     te::Track::Ptr track;
     juce::Label title, hint, swingLabel;
     juce::Slider swing;
@@ -69,10 +61,6 @@ private:
     std::vector<std::unique_ptr<Row>> rows;
     te::EditItemID loopClip;              // the pattern clip being edited
 
-    /** The song's loop, put aside while the view shows (it loops the edited clip instead) and given back when hidden. */
-    struct SongLoop { te::TimeRange range; bool on; };
-    std::optional<SongLoop> songLoop;
-    bool turnLoopOn = false;              // on once a clip to loop is there (the view may open before one is)
     int playingStep = -1;
     int stepSize = 0, stepGap = 0;        // grown from the theme's sizes to fill the view's width (layoutRows)
     std::optional<StepValue> mode;        // what a step edits: nothing (Steps: on/off) or one of its values
@@ -81,9 +69,9 @@ private:
 
     bool showsBeatTrack() const { return track != nullptr && isBeatTrack (*track); }
     te::Clip* editedClip();
-    void borrowLoop (bool on);
+    void setTrack (te::Track*);
     void updateLoop();
-    void returnSongLoop();
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { setTrack (selection.getTrack()); }
     void selectRow (int index);
     void showPatternMenu();
     void askPatternName();

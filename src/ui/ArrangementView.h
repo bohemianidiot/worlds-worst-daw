@@ -2,6 +2,7 @@
 
 #include "engine/Song.h"
 #include "SoundDrop.h"
+#include "Selection.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -13,20 +14,16 @@ class ArrangementView final : public juce::Component,
                               public juce::SettableTooltipClient,
                               public SoundDropTarget,
                               private juce::ValueTree::Listener,
-                              private juce::AsyncUpdater
+                              private juce::AsyncUpdater,
+                              private juce::ChangeListener
 {
 public:
-    explicit ArrangementView (te::Edit&);
+    /** Clicking a header selects its track, adding a track selects it, clicking a clip selects it (all in `selection`). */
+    ArrangementView (te::Edit&, Selection&);
     ~ArrangementView() override;
 
-    /** Removes the selected clip, if any. */
+    /** Removes the selected clips, if any, as one undo step. */
     void deleteSelection();
-
-    /** The track whose devices the device panel shows (the mixer shares it). Clicking a header selects it; so does
-        adding a track. */
-    void selectTrack (te::Track*);
-    te::Track* getSelectedTrack() const;
-    std::function<void (te::Track*)> onTrackSelected;
 
     /** Asks for the Beat view (a beat track was just added). */
     std::function<void()> onShowBeat;
@@ -66,6 +63,7 @@ private:
     Drag rulerDragAt (int x) const;
 
     te::Edit& edit;
+    Selection& selection;
     juce::Component headerColumn;   // clips the headers below the ruler
     std::vector<std::unique_ptr<TrackHeader>> headers;
     juce::TextButton addTrack { "+ Track" };
@@ -76,7 +74,7 @@ private:
     double pixelsPerSecond = 0.0;   // set from the theme on first layout
     int scrollY = 0;
     float playheadX = -1.0f;
-    te::EditItemID selected, selectedTrack;
+    te::EditItemID dragClip;        // the clip being moved or trimmed
 
     /** Sounds dragged over the lanes: where they'd go (`track` == the track count: a new track under the rest). */
     struct SoundsOver
@@ -123,6 +121,7 @@ private:
     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override               { triggerAsyncUpdate(); }
     void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override        { triggerAsyncUpdate(); }
     void handleAsyncUpdate() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ArrangementView)
 };

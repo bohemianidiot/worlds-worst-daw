@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Devices.h"
+#include "Selection.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -9,17 +10,16 @@ namespace wwd
     (see docs/systems/devices.md). It polls the chain and the parameters at 30 Hz, so it follows every change,
     whoever made it. */
 class DevicePanel final : public juce::Component,
-                          private juce::Timer
+                          private juce::Timer,
+                          private juce::ChangeListener
 {
 public:
-    DevicePanel();
+    /** Shows the selected track's chain. */
+    explicit DevicePanel (Selection&);
     ~DevicePanel() override;
 
     /** Called with a short message for the status strip (a sample that couldn't load). */
     std::function<void (const juce::String&)> onNotice;
-
-    /** The track whose chain is shown, or none. */
-    void setTrack (te::Track*);
 
     /** Scrolls to a device's card and outlines it (a beat row picked in the Beat view); nullptr for none. */
     void highlight (te::Plugin*);
@@ -33,6 +33,7 @@ private:
     class Card;
     class InstrumentSlot;
 
+    Selection& selection;
     te::Track::Ptr track;
     te::Plugin::Ptr highlighted;
     juce::Viewport viewport;
@@ -47,6 +48,8 @@ private:
         Sampler is a new row and the plugins are greyed. */
     juce::PopupMenu instrumentMenu();
 
+    void setTrack (te::Track*);
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { setTrack (selection.getTrack()); }
     void timerCallback() override;
     void layoutCards();
 

@@ -30,6 +30,12 @@ public:
     /** The song file inside a new folder `<parent>/<name>/`, copying assets/ there. Returns the new file, or {} on failure. */
     juce::File saveCopyAs (const juce::File& newFile);
 
+    /** A view borrows the transport's loop (the Beat view loops the pattern clip it edits): the song's own loop is put
+        aside (and the loop turned on) the first time, and the loop is set to `range`. Every save writes the song's own
+        loop, so a borrowed one never reaches the file. returnLoop() puts the song's own back. */
+    void borrowLoop (te::TimeRange range);
+    void returnLoop();
+
     /** A new, unused song file: <folder>/Untitled/Untitled.wwdsong, then "Untitled 2", ... */
     static juce::File nextUntitled (const juce::File& folder);
 
@@ -42,6 +48,12 @@ private:
     std::unique_ptr<te::Edit> edit;
     juce::String loadError;
     bool neverSaved = false;   // created by this Song and not saved by the user yet
+
+    struct Loop { te::TimeRange range; bool on; };
+    std::optional<Loop> ownLoop;   // the song's own loop while a view borrows the transport's
+
+    /** Runs `write` with the song's own loop in the transport, then puts the borrowed one back. */
+    bool withOwnLoop (const std::function<bool()>& write);
 
     void recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>&) override;
 
