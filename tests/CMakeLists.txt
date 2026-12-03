@@ -10,6 +10,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     SongTest.cpp
     EditingTest.cpp
     GridTest.cpp
+    SongWatcherTest.cpp
     DevicesTest.cpp
     UtilityTest.cpp
     MixerTest.cpp
@@ -34,6 +35,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/StockDsp.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/SongWatcher.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeLookAndFeel.cpp

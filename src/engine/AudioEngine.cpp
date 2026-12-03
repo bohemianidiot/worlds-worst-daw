@@ -43,6 +43,9 @@ static float clampUiScale (double s) { return (float) juce::jlimit (0.75, 2.0, s
 float AppPropertyStorage::getUiScale()                    { return clampUiScale (getPropertiesFile().getDoubleValue ("uiScale", 1.0)); }
 void AppPropertyStorage::setUiScale (float s)             { getPropertiesFile().setValue ("uiScale", clampUiScale (s)); }
 
+juce::String AppPropertyStorage::getWindowState (const juce::String& key)          { return getPropertiesFile().getValue ("window." + key); }
+void AppPropertyStorage::setWindowState (const juce::String& key, const juce::String& s) { getPropertiesFile().setValue ("window." + key, s); }
+
 int AppPropertyStorage::getStripWidth (int fallback)     { return getPropertiesFile().getIntValue ("stripWidth", fallback); }
 void AppPropertyStorage::setStripWidth (int w)            { getPropertiesFile().setValue ("stripWidth", w); }
 

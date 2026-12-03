@@ -660,7 +660,8 @@ private:
 };
 
 //==============================================================================
-MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel) : edit (e), storage (s), selection (sel)
+MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel, SongWatcher& w)
+    : edit (e), storage (s), selection (sel), watcher (w)
 {
     zoom.setSliderStyle (juce::Slider::LinearHorizontal);
     zoom.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
@@ -678,12 +679,13 @@ MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel) : edit
     mainStrip = std::make_unique<Strip> (*this, mainTrack (edit));
     addAndMakeVisible (*mainStrip);
     selection.addChangeListener (this);
-    timerCallback();
-    startTimerHz (30);
+    watcher.add (*this);
+    songChanged();
 }
 
 MixerView::~MixerView()
 {
+    watcher.remove (*this);
     selection.removeChangeListener (this);
 }
 
@@ -694,7 +696,7 @@ void MixerView::changeListenerCallback (juce::ChangeBroadcaster*)
     mainStrip->repaint();
 }
 
-void MixerView::timerCallback()
+void MixerView::songChanged()
 {
     const auto tracks = te::getAudioTracks (edit);
     if ((int) strips.size() != tracks.size()
@@ -705,7 +707,11 @@ void MixerView::timerCallback()
             content.addAndMakeVisible (*strips.emplace_back (std::make_unique<Strip> (*this, *track)));
         resized();
     }
+    frame();
+}
 
+void MixerView::frame()
+{
     loudnessOf (edit)->update();   // integrated loudness keeps counting while the mixer is hidden
     if (! isShowing())
         return;   // the song keeps the values; nothing to draw

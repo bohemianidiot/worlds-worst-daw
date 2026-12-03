@@ -1,0 +1,41 @@
+#include "SongWatcher.h"
+
+namespace wwd
+{
+SongWatcher::SongWatcher (te::Edit& e) : edit (e)
+{
+    edit.state.addListener (this);
+    startTimerHz (60);   // the display's rate, so playheads move smoothly
+}
+
+SongWatcher::~SongWatcher()
+{
+    edit.state.removeListener (this);
+}
+
+void SongWatcher::add (Listener& listener)
+{
+    listeners.add (&listener);
+}
+
+void SongWatcher::remove (Listener& listener)
+{
+    listeners.remove (&listener);
+}
+
+void SongWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
+{
+    if (! tree.hasType (te::IDs::TRANSPORT) || id == te::IDs::looping || id == te::IDs::loopPoint1 || id == te::IDs::loopPoint2)
+        triggerAsyncUpdate();
+}
+
+void SongWatcher::handleAsyncUpdate()
+{
+    listeners.call ([] (Listener& l) { l.songChanged(); });
+}
+
+void SongWatcher::timerCallback()
+{
+    listeners.call ([] (Listener& l) { l.frame(); });
+}
+} // namespace wwd

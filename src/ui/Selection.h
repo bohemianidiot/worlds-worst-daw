@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/AudioEngine.h"
+#include "SongWatcher.h"
 
 namespace wwd
 {
@@ -8,11 +8,10 @@ namespace wwd
     the song's session; every view reads and writes it, and none of them owns it. Selected things that go away (deleted,
     or their adding undone) drop out by themselves. Listeners hear about every change straight away. */
 class Selection final : public juce::ChangeBroadcaster,
-                        private juce::ValueTree::Listener,
-                        private juce::AsyncUpdater
+                        private SongWatcher::Listener
 {
 public:
-    explicit Selection (te::Edit&);
+    Selection (te::Edit&, SongWatcher&);
     ~Selection() override;
 
     te::Track* getTrack() const;
@@ -27,13 +26,13 @@ public:
 
 private:
     te::Edit& edit;
+    SongWatcher& watcher;
     te::EditItemID track;
     juce::Array<te::EditItemID> clips;
 
     void changed() { sendSynchronousChangeMessage(); }
 
-    void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override { triggerAsyncUpdate(); }
-    void handleAsyncUpdate() override;
+    void songChanged() override;   // drops what went away
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Selection)
 };

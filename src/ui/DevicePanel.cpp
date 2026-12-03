@@ -373,7 +373,7 @@ private:
 };
 
 //==============================================================================
-DevicePanel::DevicePanel (Selection& s) : selection (s)
+DevicePanel::DevicePanel (Selection& s, SongWatcher& w) : selection (s), watcher (w)
 {
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (false, true);
@@ -387,11 +387,12 @@ DevicePanel::DevicePanel (Selection& s) : selection (s)
     lookAndFeelChanged();
     selection.addChangeListener (this);
     setTrack (selection.getTrack());
-    startTimerHz (30);
+    watcher.add (*this);
 }
 
 DevicePanel::~DevicePanel()
 {
+    watcher.remove (*this);
     selection.removeChangeListener (this);
 }
 
@@ -402,7 +403,7 @@ void DevicePanel::setTrack (te::Track* newTrack)
 
     track = newTrack;
     cards.clear();
-    timerCallback();
+    refresh();
 }
 
 void DevicePanel::highlight (te::Plugin* plugin)
@@ -416,7 +417,7 @@ void DevicePanel::highlight (te::Plugin* plugin)
     }
 }
 
-void DevicePanel::timerCallback()
+void DevicePanel::refresh()
 {
     const auto chain = track != nullptr ? deviceChain (*track) : juce::Array<te::Plugin*>();
     if (chain.size() != (int) cards.size()

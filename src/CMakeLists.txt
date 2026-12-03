@@ -34,6 +34,8 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/BeatView.cpp
     ui/BrowserPanel.cpp
     ui/SoundDrop.cpp
+    ui/SongWatcher.cpp
+    ui/ViewWindow.cpp
     ui/DevicePanel.cpp
     ui/Knob.cpp
     ui/MixerView.cpp

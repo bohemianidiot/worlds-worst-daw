@@ -15,13 +15,12 @@ namespace wwd
 class ArrangementView final : public juce::Component,
                               public juce::SettableTooltipClient,
                               public SoundDropTarget,
-                              private juce::ValueTree::Listener,
-                              private juce::AsyncUpdater,
+                              private SongWatcher::Listener,
                               private juce::ChangeListener
 {
 public:
     /** Clicking a header selects its track, adding a track selects it, clicking a clip selects it (all in `selection`). */
-    ArrangementView (te::Edit&, Selection&);
+    ArrangementView (te::Edit&, Selection&, SongWatcher&);
     ~ArrangementView() override;
 
     /** Removes the selected clips, if any, as one undo step. */
@@ -70,13 +69,13 @@ private:
 
     te::Edit& edit;
     Selection& selection;
+    SongWatcher& watcher;
     juce::Component headerColumn;   // clips the headers below the ruler
     std::vector<std::unique_ptr<TrackHeader>> headers;
     juce::TextButton addTrack { "+ Track" };
     juce::TextButton gridButton;   // over the headers, beside the ruler: shows and sets the grid
     void showGridMenu();
     std::map<te::EditItemID, std::unique_ptr<te::SmartThumbnail>> thumbnails;
-    juce::VBlankAttachment vblank { this, [this] { updatePlayhead(); } };
 
     double viewStart = 0.0;         // seconds at the left edge of the lanes
     double pixelsPerSecond = 0.0;   // set from the theme on first layout
@@ -141,18 +140,8 @@ private:
     void rebuildHeaders();
     void updatePlayhead();
 
-    // The transport writes its position into the Edit continuously while playing; the playhead has its own redraw.
-    // Of the transport, only the loop (the ruler's band) needs a repaint.
-    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id) override
-    {
-        if (! tree.hasType (te::IDs::TRANSPORT))
-            triggerAsyncUpdate();
-        else if (id == te::IDs::looping || id == te::IDs::loopPoint1 || id == te::IDs::loopPoint2)
-            repaint (rulerArea());
-    }
-    void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override               { triggerAsyncUpdate(); }
-    void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override        { triggerAsyncUpdate(); }
-    void handleAsyncUpdate() override;
+    void songChanged() override;
+    void frame() override { if (isShowing()) updatePlayhead(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ArrangementView)

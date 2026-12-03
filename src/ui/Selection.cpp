@@ -2,14 +2,14 @@
 
 namespace wwd
 {
-Selection::Selection (te::Edit& e) : edit (e)
+Selection::Selection (te::Edit& e, SongWatcher& w) : edit (e), watcher (w)
 {
-    edit.state.addListener (this);
+    watcher.add (*this);
 }
 
 Selection::~Selection()
 {
-    edit.state.removeListener (this);
+    watcher.remove (*this);
 }
 
 te::Track* Selection::getTrack() const
@@ -60,7 +60,7 @@ void Selection::toggleClip (te::Clip& clip)
     changed();
 }
 
-void Selection::handleAsyncUpdate()
+void Selection::songChanged()
 {
     const auto before = clips.size();
     clips.removeIf ([this] (const auto& id) { return te::findClipForID (edit, id) == nullptr; });

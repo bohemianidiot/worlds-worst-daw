@@ -153,7 +153,7 @@ private:
 };
 
 //==============================================================================
-ArrangementView::ArrangementView (te::Edit& e, Selection& s) : edit (e), selection (s)
+ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w) : edit (e), selection (s), watcher (w)
 {
     addAndMakeVisible (headerColumn);
     headerColumn.addAndMakeVisible (addTrack);
@@ -193,9 +193,9 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s) : edit (e), selecti
     gridButton.setTooltip ("Grid: what moves, trims, the loop and drops snap to. Hold Alt for free.");
     gridButton.onClick = [this] { showGridMenu(); };
 
-    edit.state.addListener (this);
+    watcher.add (*this);
     selection.addChangeListener (this);
-    handleAsyncUpdate();
+    songChanged();
 }
 
 void ArrangementView::showGridMenu()
@@ -231,7 +231,7 @@ te::TimePosition ArrangementView::snapped (te::TimePosition time) const
 ArrangementView::~ArrangementView()
 {
     selection.removeChangeListener (this);
-    edit.state.removeListener (this);
+    watcher.remove (*this);
 }
 
 void ArrangementView::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -403,11 +403,11 @@ void ArrangementView::paint (juce::Graphics& g)
 
     // The grid: a line per step while steps stay gridStep apart (bar lines stronger, below).
     const auto viewFrom = te::TimePosition::fromSeconds (viewStart);
-    const auto stepBeats = gridBeats (gridOf (edit), tempo, viewFrom, pixelsPerSecond, t.size.gridStep);
-    if (stepBeats > 0.0 && stepBeats * pixelsPerSecond / tempo.getBeatsPerSecondAt (viewFrom) >= t.size.gridStep)
+    const auto lineBeats = gridBeats (gridOf (edit), tempo, viewFrom, pixelsPerSecond, t.size.gridStep);
+    if (lineBeats > 0.0 && lineBeats * pixelsPerSecond / tempo.getBeatsPerSecondAt (viewFrom) >= t.size.gridStep)
     {
         g.setColour (t.roles.grid);
-        for (auto beat = std::floor (tempo.toBeats (viewFrom).inBeats() / stepBeats) * stepBeats;; beat += stepBeats)
+        for (auto beat = std::floor (tempo.toBeats (viewFrom).inBeats() / lineBeats) * lineBeats;; beat += lineBeats)
         {
             const auto x = timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds());
             if (x >= (float) getWidth())
@@ -602,7 +602,7 @@ void ArrangementView::rebuildHeaders()
     resized();
 }
 
-void ArrangementView::handleAsyncUpdate()
+void ArrangementView::songChanged()
 {
     gridButton.setButtonText (gridName (gridOf (edit)));
     rebuildHeaders();
@@ -910,7 +910,6 @@ void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
 void ArrangementView::mouseDrag (const juce::MouseEvent& e)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    auto& tempo = edit.tempoSequence;
     const auto snap = [this] (te::TimePosition time) { return snapped (time); };
     const auto at = [] (double s) { return te::TimePosition::fromSeconds (std::max (0.0, s)); };
 

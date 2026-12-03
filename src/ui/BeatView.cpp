@@ -341,7 +341,7 @@ private:
 };
 
 //==============================================================================
-BeatView::BeatView (Song& s, Selection& sel) : song (s), edit (s.getEdit()), selection (sel)
+BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w) : song (s), edit (s.getEdit()), selection (sel), watcher (w)
 {
     ThemeLookAndFeel::setTextStyle (title, TextStyle::title);
     hint.setJustificationType (juce::Justification::centred);
@@ -397,7 +397,7 @@ BeatView::BeatView (Song& s, Selection& sel) : song (s), edit (s.getEdit()), sel
         edit.getUndoManager().beginNewTransaction();
         if (auto* sampler = addRow (*track))
         {
-            timerCallback();
+            refresh();
             selectRow (rowsOf (*track).indexOf (sampler));
         }
     };
@@ -410,11 +410,12 @@ BeatView::BeatView (Song& s, Selection& sel) : song (s), edit (s.getEdit()), sel
     lookAndFeelChanged();
     selection.addChangeListener (this);
     setTrack (selection.getTrack());
-    startTimerHz (30);
+    watcher.add (*this);
 }
 
 BeatView::~BeatView()
 {
+    watcher.remove (*this);
     selection.removeChangeListener (this);
 }
 
@@ -425,7 +426,7 @@ void BeatView::setTrack (te::Track* newTrack)
     track = newTrack;
     loopClip = {};
     rows.clear();
-    timerCallback();
+    refresh();
 }
 
 void BeatView::showClip (te::Clip& clip)
@@ -434,7 +435,7 @@ void BeatView::showClip (te::Clip& clip)
         return;
     setCurrentPattern (*track, patternIdOf (clip));
     loopClip = clip.itemID;
-    timerCallback();
+    refresh();
 }
 
 void BeatView::showPatternMenu()
@@ -449,13 +450,13 @@ void BeatView::showPatternMenu()
         {
             edit.getUndoManager().beginNewTransaction();
             f();
-            timerCallback();
+            refresh();
         };
     };
     const auto pick = [this] (int id)
     {
         setCurrentPattern (*track, id);
-        timerCallback();
+        refresh();
     };
 
     juce::PopupMenu menu;
@@ -536,7 +537,7 @@ void BeatView::visibilityChanged()
         song.returnLoop();
 }
 
-void BeatView::timerCallback()
+void BeatView::refresh()
 {
     const auto beat = showsBeatTrack();
     for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &viewport })
@@ -650,7 +651,7 @@ void BeatView::dropOnRow (const juce::Array<juce::File>& files, int row)
     const auto problem = dropSamples (*track, files, row < (int) rows.size() ? &rows[(size_t) row]->getSampler() : nullptr);
     if (problem.isNotEmpty() && onNotice != nullptr)
         onNotice (problem);
-    timerCallback();
+    refresh();
 }
 
 void BeatView::paint (juce::Graphics& g)

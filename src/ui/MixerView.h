@@ -7,15 +7,16 @@
 namespace wwd
 {
 /** The mixer (see docs/systems/mixer.md): one channel strip per track, left to right in track order, scrolling
-    sideways, with the Main strip fixed at the right edge and a zoom bar for the strip width below. It polls the song
-    at 30 Hz, like the device panel, so it follows every change whoever made it. */
+    sideways, with the Main strip fixed at the right edge and a zoom bar for the strip width below. Strips follow the
+    song's tracks on songChanged() and read their values and meters every frame(), so they follow every change whoever
+    made it (a fader under MIDI learn included). */
 class MixerView final : public juce::Component,
-                        private juce::Timer,
+                        private SongWatcher::Listener,
                         private juce::ChangeListener
 {
 public:
     /** The selected track's strip is outlined; clicking a strip selects its track. */
-    MixerView (te::Edit&, AppPropertyStorage&, Selection&);
+    MixerView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&);
     ~MixerView() override;
 
     void paint (juce::Graphics&) override;
@@ -36,9 +37,11 @@ private:
     std::vector<std::unique_ptr<Strip>> strips;
     std::unique_ptr<Strip> mainStrip;
     Selection& selection;
+    SongWatcher& watcher;
 
     bool isSelected (const te::Track& track) const { return selection.getTrack() == &track; }
-    void timerCallback() override;
+    void songChanged() override;
+    void frame() override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MixerView)

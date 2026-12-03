@@ -17,6 +17,7 @@
 #include "ui/SettingsWindow.h"
 #include "ui/StatusBar.h"
 #include "ui/TransportBar.h"
+#include "ui/ViewWindow.h"
 #include "ui/theme/ThemeManager.h"
 
 namespace
@@ -47,7 +48,8 @@ enum CommandIDs
     duplicateClips,
     copyClips,
     cutClips,
-    pasteClips
+    pasteClips,
+    openInWindow
 };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -55,7 +57,8 @@ struct Session
 {
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file)
         : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport),
-          arrangement (song.getEdit(), selection), mixer (song.getEdit(), storage, selection), beat (song, selection)
+          arrangement (song.getEdit(), selection, watcher), mixer (song.getEdit(), storage, selection, watcher),
+          beat (song, selection, watcher)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
         beat.onRowSelected = [this] (wwd::te::Plugin* sampler) { devicePanel.highlight (sampler); };
@@ -65,11 +68,12 @@ struct Session
     wwd::MidiLearn midiLearn { song.getEdit() };
     wwd::Transport transport;
     wwd::TransportBar transportBar;
-    wwd::Selection selection { song.getEdit() };   // one for every view, owned by none of them
+    wwd::SongWatcher watcher { song.getEdit() };   // how every view hears about the song
+    wwd::Selection selection { song.getEdit(), watcher };   // one for every view, owned by none of them
     wwd::ArrangementView arrangement;
     wwd::MixerView mixer;
     wwd::BeatView beat;
-    wwd::DevicePanel devicePanel { selection };
+    wwd::DevicePanel devicePanel { selection, watcher };
     std::unique_ptr<wwd::RoutingWindow> routing;   // made when first shown; goes with the song
 };
 
@@ -96,7 +100,7 @@ public:
         {
             if (session == nullptr)
                 return;
-            if (shownView == wwd::View::beat)
+            if (isOpen (wwd::View::beat))
                 session->beat.loadSound (file);
             else if (shownView == wwd::View::arrangement)
                 session->arrangement.loadSound (file);
@@ -172,9 +176,9 @@ public:
             session->devicePanel.setBounds (area.removeFromBottom (t.size.devicePanel));
             if (browser.isVisible())
                 browser.setBounds (area.removeFromLeft (std::min (browser.getWantedWidth(), area.getWidth() / 2)));
-            session->arrangement.setBounds (area);
-            session->mixer.setBounds (area);
-            session->beat.setBounds (area);
+            for (auto view : allViews)
+                if (windows.count (view) == 0)
+                    viewOf (view).setBounds (area);
         }
     }
 
@@ -193,7 +197,7 @@ public:
         else if (index == 1)
             add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips });
         else if (index == 2)
-            add ({ showArrangement, showMixer, showBeat, showRouting, toggleBrowser, findSound });
+            add ({ showArrangement, showMixer, showBeat, openInWindow, showRouting, toggleBrowser, findSound });
         else
             add ({ showSettings });
 
@@ -209,7 +213,7 @@ public:
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs,
                              undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting, toggleBrowser, findSound,
-                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips });
+                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, openInWindow });
     }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
@@ -243,15 +247,19 @@ public:
                 break;
             case showArrangement:
                 set ("Arrangement", "Shows the arrangement", "View", '1', ctrl);
-                info.setTicked (session != nullptr && shownView == wwd::View::arrangement);
+                info.setTicked (session != nullptr && isOpen (wwd::View::arrangement));
                 break;
             case showMixer:
                 set ("Mixer", "Shows the mixer", "View", '2', ctrl);
-                info.setTicked (session != nullptr && shownView == wwd::View::mixer);
+                info.setTicked (session != nullptr && isOpen (wwd::View::mixer));
                 break;
             case showBeat:
                 set ("Beat", "Shows the selected beat track's steps", "View", '3', ctrl);
-                info.setTicked (session != nullptr && shownView == wwd::View::beat);
+                info.setTicked (session != nullptr && isOpen (wwd::View::beat));
+                break;
+            case openInWindow:
+                set ("Open in window", "Moves the shown view into a window of its own", "View", 'w', ctrl | juce::ModifierKeys::shiftModifier);   // DRAFT
+                info.setActive (session != nullptr && windowed.size() + 1 < std::size (allViews));   // one view stays in the main window
                 break;
             case showRouting:
                 info.setInfo ("Routing...", "Opens the routing matrix", "View", 0);
@@ -338,6 +346,16 @@ public:
                 }
                 return true;
             }
+            case openInWindow:
+                windowed.insert (shownView);
+                openWindow (shownView);
+                for (auto view : allViews)
+                    if (windowed.count (view) == 0)
+                    {
+                        showView (view);
+                        break;
+                    }
+                return true;
             case showArrangement: showView (wwd::View::arrangement); return true;
             case showMixer:       showView (wwd::View::mixer); return true;
             case showBeat:        showView (wwd::View::beat); return true;
@@ -365,7 +383,54 @@ private:
     wwd::ThemeManager& themeManager;
     wwd::PluginScanner& pluginScanner;
     bool wasScanning = false;
-    wwd::View shownView = wwd::View::arrangement;   // the middle of the window, kept across songs
+    // Views (docs/systems/windows.md): one shows in the middle of the main window, any others may have windows of
+    // their own. Both are kept across songs; the windows themselves go and come back with each song's views.
+    static constexpr wwd::View allViews[] { wwd::View::arrangement, wwd::View::mixer, wwd::View::beat };
+    static juce::String nameOf (wwd::View view)
+    {
+        return view == wwd::View::mixer ? "Mixer" : view == wwd::View::beat ? "Beat" : "Arrangement";
+    }
+    wwd::View shownView = wwd::View::arrangement;   // never a windowed one
+    std::set<wwd::View> windowed;
+    std::map<wwd::View, std::unique_ptr<wwd::ViewWindow>> windows;
+
+    /** Shown in the main window, or in a window of its own. */
+    bool isOpen (wwd::View view) const { return shownView == view || windowed.count (view) > 0; }
+
+    juce::Component& viewOf (wwd::View view)
+    {
+        if (view == wwd::View::mixer)
+            return session->mixer;
+        if (view == wwd::View::beat)
+            return session->beat;
+        return session->arrangement;
+    }
+
+    void openWindow (wwd::View view)
+    {
+        const auto name = nameOf (view);
+        windows[view] = std::make_unique<wwd::ViewWindow> (name + " - " + appName, name.toLowerCase(), viewOf (view),
+                                                           audioEngine.getStorage(), getKeyMappings());
+        windows[view]->onClose = [this, view]
+        {
+            // Not from inside the window's own button handler: dock once it has returned.
+            juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), view]
+            {
+                if (safe != nullptr && safe->session != nullptr)
+                    safe->dock (view);
+            });
+        };
+        commandManager.commandStatusChanged();
+    }
+
+    void dock (wwd::View view)
+    {
+        windows.erase (view);
+        windowed.erase (view);
+        addChildComponent (viewOf (view));
+        showView (view);
+        resized();
+    }
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
     wwd::StatusBar statusBar;
@@ -383,6 +448,7 @@ private:
     /** Tracktion stops reaching the song (MIDI controllers, learn) before it goes. */
     void closeSession()
     {
+        windows.clear();   // they show the session's views
         uiBehaviour().setOpenEdit (nullptr);
         session.reset();
     }
@@ -407,6 +473,8 @@ private:
         addChildComponent (session->arrangement);
         addChildComponent (session->mixer);
         addChildComponent (session->beat);
+        for (auto view : windowed)
+            openWindow (view);
         addAndMakeVisible (session->devicePanel);
         showView (shownView);
         if (const auto error = session->song.getLoadError(); error.isNotEmpty())
@@ -478,10 +546,15 @@ private:
 
     void showView (wwd::View view)
     {
+        if (const auto window = windows.find (view); window != windows.end())
+        {
+            window->second->toFront (true);
+            return;
+        }
         shownView = view;
-        session->arrangement.setVisible (view == wwd::View::arrangement);
-        session->mixer.setVisible (view == wwd::View::mixer);
-        session->beat.setVisible (view == wwd::View::beat);
+        for (auto docked : allViews)
+            if (windows.count (docked) == 0)
+                viewOf (docked).setVisible (docked == view);
         session->transportBar.setView (view);
         updateBrowser();
         commandManager.commandStatusChanged();   // the View menu's tick
@@ -490,7 +563,7 @@ private:
     /** Sample work: the Beat view, or a selected track with a Sampler on it. The browser shows itself for it. */
     bool isSampleWork()
     {
-        if (shownView == wwd::View::beat)
+        if (isOpen (wwd::View::beat))
             return true;
         auto* track = session->selection.getTrack();
         return track != nullptr && ! track->pluginList.getPluginsOfType<wwd::SamplerPlugin>().isEmpty();

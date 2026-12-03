@@ -12,17 +12,17 @@ namespace wwd
     a mute button, its name over its waveform and 16 steps, the step under the playhead lit. The header holds the
     pattern picker, Swing and the edit modes: Steps, or a per-step Velocity, Pitch or Chance. While it shows, the song's
     loop repeats the pattern clip being edited.
-    Sounds dropped on a row (from the browser or Explorer) replace its sound; below the rows they add rows. It polls the song at 30 Hz
-    like the other views, so it follows every change, undo included. */
+    Sounds dropped on a row (from the browser or Explorer) replace its sound; below the rows they add rows. It reads the song on every
+    change and every frame (SongWatcher), like the other views, so it follows every change, undo included. */
 class BeatView final : public juce::Component,
                        public SoundDropTarget,
-                       private juce::Timer,
+                       private SongWatcher::Listener,
                        private juce::ChangeListener
 {
 public:
     /** Shows the selected track: a beat track's rows, anything else the hint. While the view shows it borrows the
         song's loop for the edited clip (Song::borrowLoop), so saving never writes it. */
-    BeatView (Song&, Selection&);
+    BeatView (Song&, Selection&, SongWatcher&);
     ~BeatView() override;
 
     /** Shows a pattern clip's pattern, with Loop on that clip (a double-click on the clip). Select the clip's track
@@ -50,6 +50,7 @@ private:
     Song& song;
     te::Edit& edit;
     Selection& selection;
+    SongWatcher& watcher;
     te::Track::Ptr track;
     juce::Label title, hint, swingLabel;
     juce::Slider swing;
@@ -77,7 +78,10 @@ private:
     void askPatternName();
     void layoutRows();
     int rowAt (int y);
-    void timerCallback() override;
+    /** Reads the song: rows or cards for what's there, and their values. */
+    void refresh();
+    void songChanged() override { refresh(); }
+    void frame() override { if (isShowing()) refresh(); }
 
     bool wantsSounds (const juce::Array<juce::File>&) override { return showsBeatTrack(); }
     bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override;

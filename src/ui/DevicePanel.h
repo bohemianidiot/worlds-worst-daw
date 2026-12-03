@@ -7,15 +7,15 @@
 namespace wwd
 {
 /** The strip along the bottom of the window: the selected track's device chain, one card per device, left to right
-    (see docs/systems/devices.md). It polls the chain and the parameters at 30 Hz, so it follows every change,
-    whoever made it. */
+    (see docs/systems/devices.md). It reads the chain and the parameters on every song change and every frame
+    (SongWatcher), so it follows every change, whoever made it. */
 class DevicePanel final : public juce::Component,
-                          private juce::Timer,
+                          private SongWatcher::Listener,
                           private juce::ChangeListener
 {
 public:
     /** Shows the selected track's chain. */
-    explicit DevicePanel (Selection&);
+    DevicePanel (Selection&, SongWatcher&);
     ~DevicePanel() override;
 
     /** Called with a short message for the status strip (a sample that couldn't load). */
@@ -34,6 +34,7 @@ private:
     class InstrumentSlot;
 
     Selection& selection;
+    SongWatcher& watcher;
     te::Track::Ptr track;
     te::Plugin::Ptr highlighted;
     juce::Viewport viewport;
@@ -50,7 +51,10 @@ private:
 
     void setTrack (te::Track*);
     void changeListenerCallback (juce::ChangeBroadcaster*) override { setTrack (selection.getTrack()); }
-    void timerCallback() override;
+    /** Reads the song: rows or cards for what's there, and their values. */
+    void refresh();
+    void songChanged() override { refresh(); }
+    void frame() override { if (isShowing()) refresh(); }
     void layoutCards();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DevicePanel)
