@@ -47,7 +47,56 @@ double compensatedLatency (te::Edit& edit)
     double largest = 0.0;
     for (auto* track : te::getAudioTracks (edit))
         largest = std::max (largest, trackLatency (*track));
-    return largest;
+    return largest + trackLatency (*edit.getMasterTrack());   // Main's own devices delay everything on top
+}
+
+void updateSoloedBuses (te::Edit& edit)
+{
+    const auto tracks = te::getAudioTracks (edit);
+    juce::Array<te::AudioTrack*> heard, kept;   // heard: audible because of solo; kept: buses only a send makes audible
+
+    if (edit.areAnyTracksSolo())
+    {
+        for (auto* track : tracks)
+            if (track->isSolo (true))
+                heard.add (track);
+
+        const auto hasSoloedInput = [] (te::AudioTrack& bus)
+        {
+            for (auto* input : bus.getInputTracks())
+                if (input->isSolo (true))
+                    return true;
+            return false;
+        };
+        const auto keep = [&] (te::AudioTrack* bus)
+        {
+            if (bus != nullptr && ! bus->isSolo (true) && ! hasSoloedInput (*bus))
+                kept.addIfNotAlreadyThere (bus);
+            if (bus != nullptr)
+                heard.addIfNotAlreadyThere (bus);
+        };
+
+        for (int i = 0; i < heard.size(); ++i)   // grows as buses are reached
+        {
+            auto* track = heard[i];
+            for (auto* send : sendsOf (*track))
+                keep (busOf (*send));
+            if (kept.contains (track))
+                keep (outputOf (*track));   // a kept bus's own output path isn't covered by Tracktion's solo
+            else if (auto* out = outputOf (*track))
+                heard.addIfNotAlreadyThere (out);
+        }
+    }
+
+    for (auto* track : tracks)
+        if (track->isSoloIsolate (false) != kept.contains (track))
+            track->setSoloIsolate (kept.contains (track));
+}
+
+void toggleSolo (te::Track& track)
+{
+    track.setSolo (! track.isSolo (false));
+    updateSoloedBuses (track.edit);
 }
 
 juce::String displayName (te::Track& track)

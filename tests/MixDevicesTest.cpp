@@ -118,6 +118,18 @@ public:
             expectWithinAbsoluteError (limiter.getGainReduction(), 7.0f, 0.1f, "+6 dBFS peaks against a -1 dBFS ceiling");
             expect (limiter.getReadout().text.startsWith ("GR  7."));
         }
+
+        beginTest ("Limiter: Boost turns a quiet tone up, and the ceiling still holds");
+        {
+            auto& limiter = dynamic_cast<wwd::LimiterPlugin&> (*create (wwd::LimiterPlugin::xmlTypeName));
+            limiter.boost->setParameter (12.0f, juce::dontSendNotification);
+            auto quiet = sine (440.0, -20.0f, 9600);
+            process (limiter, quiet);
+            expectWithinAbsoluteError (juce::Decibels::gainToDecibels (quiet.getMagnitude (4800, 4800)), -8.0f, 0.1f, "-20 dBFS + 12 dB");
+            auto loud = sine (440.0, -6.0f, 9600);
+            process (limiter, loud);
+            expect (loud.getMagnitude (0, loud.getNumSamples()) <= juce::Decibels::decibelsToGain (-1.0f) * 1.0001f);
+        }
     }
 };
 

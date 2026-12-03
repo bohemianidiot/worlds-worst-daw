@@ -130,10 +130,11 @@ public:
     /** The largest gain reduction in the last processed block, in dB (positive). */
     float getGainReduction() const { return gainReduction.load(); }
 
-    te::AutomatableParameter::Ptr ceiling, release;
+    te::AutomatableParameter::Ptr boost, ceiling, release;
 
 private:
     double rate = 48000.0;
+    juce::SmoothedValue<float> boostGain;
     int lookahead = 72, writePos = 0, targetPos = 0;   // writePos walks the delay line and the minima
     juce::AudioBuffer<float> delayLine;
     std::vector<float> targets;   // the last `lookahead + 1` samples' target gains

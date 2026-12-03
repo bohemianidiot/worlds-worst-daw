@@ -303,6 +303,7 @@ const char* LimiterPlugin::xmlTypeName = "wwdLimiter";
 
 LimiterPlugin::LimiterPlugin (te::PluginCreationInfo info) : StockPlugin (info)
 {
+    boost = addFloat ("boost", "Boost", { 0.0f, 24.0f }, 0.0f, db);   // turns it up before limiting: louder, never over the ceiling
     ceiling = addFloat ("ceiling", "Ceiling", { -12.0f, 0.0f }, -1.0f, db);   // DRAFT default
     release = addFloat ("release", "Release", skewed (1.0f, 500.0f, 50.0f), 50.0f, ms);
 }
@@ -324,6 +325,8 @@ void LimiterPlugin::initialise (const te::PluginInitialisationInfo& info)
     delayLine.setSize (2, lookahead);
     targets.resize ((size_t) lookahead + 1);
     minima.resize ((size_t) lookahead);
+    boostGain.reset (rate, smoothingSeconds);
+    boostGain.setCurrentAndTargetValue (dsp::dbToGain (boost->getCurrentValue()));
     reset();
 }
 
@@ -351,9 +354,14 @@ void LimiterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     const auto limit = dsp::dbToGain (ceiling->getCurrentValue());
     const auto releaseCoef = dsp::coefficient (rate, release->getCurrentValue());
     float smallestGain = 1.0f;
+    boostGain.setTargetValue (dsp::dbToGain (boost->getCurrentValue()));
 
     for (int i = 0; i < fc.bufferNumSamples; ++i)
     {
+        const auto pushed = boostGain.getNextValue();
+        left[i] *= pushed;
+        right[i] *= pushed;
+
         // The gain each incoming sample needs, then the smallest over the lookahead window...
         const auto peak = std::max (std::abs (left[i]), std::abs (right[i]));
         targets[(size_t) targetPos] = peak > limit ? limit / peak : 1.0f;

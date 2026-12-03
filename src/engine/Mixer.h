@@ -26,8 +26,18 @@ te::LevelMeterPlugin* meterOf (te::Track&);
     playback graph delays every other path by as much, so all tracks stay in time (delay compensation, always on). */
 double trackLatency (te::Track&);
 
-/** The largest track latency in the song: what delay compensation adds to playback. */
+/** What delay compensation adds to playback: the largest track latency, plus Main's own devices. */
 double compensatedLatency (te::Edit&);
+
+/** Keeps the buses a soloed track sends to audible (and where those buses lead), by solo-isolating them; every other
+    bus loses its isolate. Tracktion's solo already keeps a soloed track's output path audible, but not its sends.
+    Called on solo clicks and the main window's timer (sends and outputs change too); writes only what changed.
+    Known limit: Tracktion's isolate also makes audible every track whose output reaches an isolated bus, directly or
+    through other buses (e.g. a reverb return that outputs into a group bus lets that group's other tracks through). */
+void updateSoloedBuses (te::Edit&);
+
+/** Flips a track's solo and updates the buses kept audible by it. */
+void toggleSolo (te::Track&);
 
 /** "Main" for the master track, else the track's name. */
 juce::String displayName (te::Track&);

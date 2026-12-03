@@ -25,7 +25,7 @@ public:
         monitor.setTooltip ("Input monitoring: hear the input through the track.");
         input.setTooltip ("Input: what this track records from.");
         mute.onClick    = [this] { track->setMute (! track->isMuted (false)); };
-        solo.onClick    = [this] { track->setSolo (! track->isSolo (false)); };
+        solo.onClick    = [this] { toggleSolo (*track); };
         monitor.onClick = [this] { setMonitoring (*track, ! isMonitoring (*track)); refresh(); };
         input.onChange  = [this] { setTrackInput (*track, input.getSelectedItemIndex()); refresh(); };
 

@@ -419,6 +419,7 @@ private:
 
     void timerCallback() override
     {
+        wwd::updateSoloedBuses (session->song.getEdit());
         const auto pdc = wwd::compensatedLatency (session->song.getEdit());
         statusBar.setReadoutSuffix (pdc > 0.0 ? juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 PDC ")) + wwd::formatMs (pdc) : juce::String());
 

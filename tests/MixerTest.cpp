@@ -178,6 +178,13 @@ public:
             add (*tracks[1], wwd::LimiterPlugin::xmlTypeName);
             expectWithinAbsoluteError (wwd::trackLatency (*tracks[1]), 0.0015, 1e-9);
             expectWithinAbsoluteError (wwd::compensatedLatency (*pdcEdit), 0.0015, 1e-9);
+            {
+                auto withMain = te::createEmptyEdit (t.engine, {});   // Main's devices delay everything on top
+                wwd::ensureMainChain (*withMain);
+                for (auto* track : { static_cast<te::Track*> (te::getAudioTracks (*withMain)[0]), &wwd::mainTrack (*withMain) })
+                    wwd::insertDevice (*track, withMain->getPluginCache().createNewPlugin (wwd::LimiterPlugin::xmlTypeName, {}));
+                expectWithinAbsoluteError (wwd::compensatedLatency (*withMain), 0.003, 1e-9);
+            }
 
             const auto render = [&] { return renderSecond (*pdcEdit); };
 
@@ -224,6 +231,30 @@ public:
 
             wwd::undo (*routed);
             expect (! wwd::isPreFader (send), "pre/post is one undo step");
+        }
+
+        beginTest ("Solo: a soloed track's send bus stays audible");
+        {
+            auto routed = te::createEmptyEdit (t.engine, {});
+            routed->clickTrackEnabled = false;
+            wwd::ensureMainChain (*routed);
+            auto& source = *te::getAudioTracks (*routed)[0];
+            wwd::insertDevice (source, routed->getPluginCache().createNewPlugin (ImpulseSource::xmlTypeName, {}));
+            auto& bus = *wwd::addBus (*routed);
+            wwd::setPreFader (*wwd::addSend (source, bus), true);
+            wwd::faderOf (source)->setVolumeDb (-100.0f);   // only the bus reaches Main
+            auto& main = wwd::mainTrack (*routed);
+            const auto play = [&] { renderSecond (*routed); };
+
+            source.setSolo (true);
+            expect (meteredPeak (main, play) < -90.0f, "Tracktion's solo alone mutes the bus");
+            wwd::updateSoloedBuses (*routed);
+            expect (bus.isSoloIsolate (false) && ! source.isSoloIsolate (false));
+            expect (meteredPeak (main, play) > -1.0f, "the bus a soloed track sends to is heard");
+
+            source.setSolo (false);
+            wwd::updateSoloedBuses (*routed);
+            expect (! bus.isSoloIsolate (false), "no solo, no isolate");
         }
 
         beginTest ("Outputs: a track can go to a bus, never into a loop; a bus device goes after the return");

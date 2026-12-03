@@ -393,7 +393,7 @@ public:
             pan = std::make_unique<Knob> (*faderOf (t)->panParam);
             addAndMakeVisible (*pan);
             mute.onClick = [this] { track->setMute (! track->isMuted (false)); };
-            solo.onClick = [this] { track->setSolo (! track->isSolo (false)); };
+            solo.onClick = [this] { toggleSolo (*track); };
             for (auto* b : { &mute, &solo })
             {
                 b->setWantsKeyboardFocus (false);   // Space and R stay transport shortcuts
@@ -402,9 +402,9 @@ public:
         }
         if (isMain)
         {
-            const char* captions[] = { "M", "S", "I", "RMS" };
-            const char* tips[] = { "Momentary loudness (400 ms), LUFS", "Short-term loudness (3 s), LUFS",
-                                   "Integrated loudness since Reset, LUFS", "RMS (300 ms), dBFS" };
+            const char* captions[] = { "Now", "3 s", "Song", "Avg" };   // DRAFT plain labels
+            const char* tips[] = { "Loudness right now (last 0.4 s), in LUFS", "Loudness over the last 3 seconds, in LUFS",
+                                   "Loudness of everything played since Reset, in LUFS", "Average level over the last 0.3 s (RMS), in dBFS" };
             for (size_t i = 0; i < loudness.size(); ++i)
             {
                 auto& row = loudness[i];
