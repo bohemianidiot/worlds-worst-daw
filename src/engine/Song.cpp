@@ -241,8 +241,18 @@ void overwriteUnder (te::Clip& clip)
 
     const auto range = clip.getEditTimeRange();
     juce::Array<te::Clip*> under;
+    // Two clips in a crossfade overlap on purpose at one edge (editing.md, 7.4): leave that overlap alone. One inside
+    // the other is never a crossfade.
+    const auto crossfades = [&clip, range] (te::Clip& other)
+    {
+        auto* a = dynamic_cast<te::AudioClipBase*> (&clip);
+        auto* b = dynamic_cast<te::AudioClipBase*> (&other);
+        const auto otherRange = other.getEditTimeRange();
+        return a != nullptr && b != nullptr && a->getAutoCrossfade() && b->getAutoCrossfade()
+            && ! range.contains (otherRange) && ! otherRange.contains (range);
+    };
     for (auto* other : owner->getClips())
-        if (other != &clip && other->getEditTimeRange().overlaps (range))
+        if (other != &clip && other->getEditTimeRange().overlaps (range) && ! crossfades (*other))
             under.add (other);
 
     for (auto* other : under)

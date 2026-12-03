@@ -3,7 +3,6 @@
 #include "engine/Mixer.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
-#include <tracktion_engine/testing/tracktion_EnginePlayer.h>
 
 namespace
 {
@@ -60,21 +59,6 @@ private:
 };
 const char* ToneSource::xmlTypeName = "test-tone";
 
-
-/** One second of the song's output (left channel) at 48 kHz, from the start. */
-juce::AudioBuffer<float> renderSecond (te::Edit& edit)
-{
-    te::HostedAudioDeviceInterface::Parameters params;
-    params.sampleRate = testRate;
-    params.blockSize = 256;
-    auto player = te::test_utilities::createEnginePlayer (edit, params);
-    player->process (48000);
-    auto out = player->getOutput();
-    juce::AudioBuffer<float> copy (1, 48000);
-    copy.copyFrom (0, 0, out.getChannel (0).data.data, 48000);
-    edit.getTransport().stop (false, false);
-    return copy;
-}
 
 /** The peak a track's meter saw while `play` ran, in dB. */
 float meteredPeak (te::Track& track, const std::function<void()>& play)
@@ -186,7 +170,7 @@ public:
                 expectWithinAbsoluteError (wwd::compensatedLatency (*withMain), 0.003, 1e-9);
             }
 
-            const auto render = [&] { return renderSecond (*pdcEdit); };
+            const auto render = [&] { return wwd::test::renderSecond (*pdcEdit); };
 
             // Both impulses together: one spike, nothing earlier or later.
             const auto both = render();
@@ -218,7 +202,7 @@ public:
             expect (wwd::busOf (send) == &bus);
             expect (wwd::deviceChain (source).size() == 1 && wwd::deviceChain (bus).isEmpty(), "strips show sends and returns, not cards");
 
-            const auto play = [&] { renderSecond (*routed); };
+            const auto play = [&] { wwd::test::renderSecond (*routed); };
             const auto sourcePeak = meteredPeak (source, play);
             expect (sourcePeak > -1.0f);
             expectWithinAbsoluteError (meteredPeak (bus, play), sourcePeak, 0.1f);
@@ -244,7 +228,7 @@ public:
             wwd::setPreFader (*wwd::addSend (source, bus), true);
             wwd::faderOf (source)->setVolumeDb (-100.0f);   // only the bus reaches Main
             auto& main = wwd::mainTrack (*routed);
-            const auto play = [&] { renderSecond (*routed); };
+            const auto play = [&] { wwd::test::renderSecond (*routed); };
 
             source.setSolo (true);
             expect (meteredPeak (main, play) < -90.0f, "Tracktion's solo alone mutes the bus");
@@ -267,11 +251,11 @@ public:
             auto& bus2 = *wwd::addBus (*routed);
             expectEquals (bus2.getName(), juce::String ("Bus 2"));
 
-            const auto direct = renderSecond (*routed).getMagnitude (0, 0, 48000);
+            const auto direct = wwd::test::renderSecond (*routed).getMagnitude (0, 0, 48000);
             wwd::setOutput (source, &bus1);
             expect (wwd::outputOf (source) == &bus1);
-            expect (meteredPeak (bus1, [&] { renderSecond (*routed); }) > -1.0f, "the bus receives the track");
-            expectWithinAbsoluteError (renderSecond (*routed).getMagnitude (0, 0, 48000), direct, direct * 0.02f,
+            expect (meteredPeak (bus1, [&] { wwd::test::renderSecond (*routed); }) > -1.0f, "the bus receives the track");
+            expectWithinAbsoluteError (wwd::test::renderSecond (*routed).getMagnitude (0, 0, 48000), direct, direct * 0.02f,
                                        "through the bus, Main hears the track once, not twice");
             expect (wwd::busesFor (bus1).contains (&bus2));
             wwd::setOutput (bus1, &bus2);
@@ -356,13 +340,13 @@ public:
             // compressor initialised and only calls initialiseWithoutStopping.
             comp.baseClassInitialise ({ {}, testRate, 256 });
 
-            renderSecond (*keyedEdit);
+            wwd::test::renderSecond (*keyedEdit);
             expectWithinAbsoluteError (comp.getGainReduction(), 0.0f, 0.01f, "unkeyed, its silent input never compresses");
 
             expect (wwd::sidechainSources (comp).contains (&source) && ! wwd::sidechainSources (comp).contains (&target));
             wwd::setSidechain (comp, &source);
             expect (wwd::sidechainOf (comp) == &source);
-            renderSecond (*keyedEdit);
+            wwd::test::renderSecond (*keyedEdit);
             expect (comp.getGainReduction() > 10.0f, "keyed by a -6 dBFS tone against -30 dB, picked while playing");
             comp.baseClassDeinitialise();
 

@@ -11,6 +11,11 @@ juce::String describeDevice (juce::AudioIODevice*);
 /** Latency in ms to one decimal, e.g. "4.1 ms". */
 juce::String formatMs (int samples, double sampleRate);
 juce::String formatMs (double seconds);
+/** What Tracktion reports for no signal. */
+constexpr float silenceDb = -100.0f;
+
+/** Minus infinity at silenceDb and below (what Tracktion reports for silence), or the level to one decimal with its sign: "+1.5", "-12.0". */
+juce::String formatDb (float dB);
 
 /** The bottom strip: the device readout (click to open Settings) and, on the right, a short notice while there is one,
     otherwise what the control under the mouse does (its tooltip), like an info line. */

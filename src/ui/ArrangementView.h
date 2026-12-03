@@ -3,6 +3,7 @@
 #include "engine/Song.h"
 #include "SoundDrop.h"
 #include "Selection.h"
+#include "engine/Editing.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -46,6 +47,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
@@ -57,7 +59,7 @@ private:
 
     /** A pattern clip's steps as a dot per on step and row, with a line where each repeat starts. */
     void drawPattern (juce::Graphics&, te::Clip&, juce::Rectangle<int> area);
-    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade };
 
     /** What a press in the ruler at x does: an end of the loop band moves that end, anything else the playhead. */
     Drag rulerDragAt (int x) const;
@@ -93,8 +95,32 @@ private:
     void drop (te::AudioTrack*, te::TimePosition, const juce::Array<juce::File>&);
 
     Drag drag = Drag::none;
-    te::ClipPosition dragFrom;
+    te::ClipPosition dragFrom;          // the clip under the mouse, as the drag began
+    std::vector<ClipFrom> movedFrom;    // every selected clip, as a move began
+    int dragTrackFrom = 0;
+    float gainFrom = 0.0f;
+    te::EditItemID crossfadeLeft;       // the clip before the join whose crossfade is dragged
+    double joinFrom = 0.0;              // where that join was, in seconds
     double dragMouseFrom = 0.0;
+    juce::Rectangle<int> box;           // the selection box being drawn
+    juce::Array<te::Clip*> boxKeeps;    // clips selected before a Ctrl box began
+    te::EditItemID hovered;             // the clip under the mouse: only it shows its fade handles
+
+    /** Where a clip's gain line sits in its bounds: 0 dB a fifth down, -48 dB (and silence) at the bottom (DRAFT). */
+    static float gainY (juce::Rectangle<int> clipArea, float db);
+    static float gainAt (juce::Rectangle<int> clipArea, float y);
+    void selectInBox();
+    /** Where an audio clip's handles sit (x): its fade-in and fade-out squares' centres, and the join with the clip
+        before it, if it has one. Hit-testing and drawing both use this. */
+    struct Handles
+    {
+        float fadeIn = 0.0f, fadeOut = 0.0f;
+        te::AudioClipBase* left = nullptr;
+        float join = 0.0f;
+    };
+    Handles handlesOf (te::AudioClipBase&) const;
+    /** An audio clip's fade curves and, when it's hovered, its fade handles. (Join handles are drawn after every clip.) */
+    void drawFades (juce::Graphics&, te::AudioClipBase&, juce::Rectangle<int> clipArea);
 
     juce::Rectangle<int> rulerArea() const;
     juce::Rectangle<int> lanesArea() const;

@@ -16,6 +16,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Beat.cpp
     engine/Browser.cpp
     engine/Devices.cpp
+    engine/Editing.cpp
     engine/LoudnessMeter.cpp
     engine/MidiLearn.cpp
     engine/MixDevices.cpp

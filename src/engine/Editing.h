@@ -1,0 +1,71 @@
+#pragma once
+
+#include "AudioEngine.h"
+
+namespace wwd
+{
+/** Clip edits on several clips at once (see docs/systems/editing.md, 7.3). Each joins the caller's undo step. */
+
+/** Whether a clip with this state can live on `track`: audio clips on audio tracks, MIDI clips on MIDI tracks, and a
+    pattern clip only on the beat track it came from (its pattern lives there). */
+bool takesClip (te::Track& track, const juce::ValueTree& clipState, te::EditItemID fromTrack);
+
+/** A clip as it was when a drag began. */
+struct ClipFrom
+{
+    te::Clip::Ptr clip;
+    te::ClipPosition position;
+    int track = 0;   // its index in te::getAudioTracks
+};
+std::vector<ClipFrom> clipsFrom (const juce::Array<te::Clip*>&);
+
+/** Puts every clip `delta` from where it was and `trackOffset` tracks below its own; a clip whose target track doesn't
+    take it stays on its own track. Call overwriteUnder on them when the drag ends. */
+void moveClips (const std::vector<ClipFrom>&, te::TimeDuration delta, int trackOffset);
+
+/** Splits each clip that `time` falls inside; returns the right-hand halves. */
+juce::Array<te::Clip*> splitClips (const juce::Array<te::Clip*>&, te::TimePosition time);
+
+/** Copies the clips to right after the last one ends, keeping their layout, replacing what they cover. Returns the
+    copies. */
+juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>&);
+
+/** Fades on audio clips (docs/systems/editing.md, 7.4): equal-power curves; zero length removes one. */
+void setFadeIn (te::AudioClipBase&, te::TimeDuration);
+void setFadeOut (te::AudioClipBase&, te::TimeDuration);
+
+/** The clip on the same track that ends where `right` starts (within 1 ms), or overlaps its start in a crossfade. */
+te::AudioClipBase* clipBefore (te::AudioClipBase& right);
+
+/** Where two clips join: where they touch, or the middle of the crossfade they're in. */
+te::TimePosition joinOf (te::AudioClipBase& left, te::AudioClipBase& right);
+
+/** A crossfade up to `length` long, centred on `join`: both clips grow into each other by the same amount, as far as
+    both their audio goes (and never past each other), and Tracktion fades across the overlap with equal-power curves. Zero length removes
+    it, the clips meeting at `join` again. */
+void crossfade (te::AudioClipBase& left, te::AudioClipBase& right, te::TimePosition join, te::TimeDuration length);
+
+/** Copied clips, app-wide, so they paste into any song (docs/systems/editing.md, 7.3). */
+class ClipClipboard
+{
+public:
+    void copy (const juce::Array<te::Clip*>&);
+    bool isEmpty() const { return entries.empty(); }
+
+    /** Adds the copied clips with their first one on `firstTrack` at `time`, the rest in the same layout on the tracks
+        below, replacing what they cover; a clip with no track that takes it is left out. Audio is copied into the
+        song's assets/. Returns the new clips. */
+    juce::Array<te::Clip*> paste (te::Edit&, te::Track& firstTrack, te::TimePosition time) const;
+
+private:
+    struct Entry
+    {
+        juce::ValueTree state;
+        int trackOffset = 0;
+        te::TimeDuration startOffset;
+        te::EditItemID fromTrack;
+        juce::File audio;   // an audio clip's source file
+    };
+    std::vector<Entry> entries;
+};
+} // namespace wwd

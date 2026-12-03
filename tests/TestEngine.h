@@ -2,6 +2,7 @@
 
 #include "engine/Devices.h"
 #include "engine/Sampler.h"
+#include <tracktion_engine/testing/tracktion_EnginePlayer.h>
 
 namespace wwd::test
 {
@@ -26,6 +27,34 @@ struct TestEngine
     TestEngine() { registerStockDevices (engine); }
     ~TestEngine() { folder.deleteRecursively(); }
 };
+
+/** A 1 s, 48 kHz sine WAV. */
+inline void writeTone (const juce::File& file)
+{
+    file.getParentDirectory().createDirectory();
+    juce::AudioBuffer<float> buffer (1, 48000);
+    for (int i = 0; i < buffer.getNumSamples(); ++i)
+        buffer.setSample (0, i, 0.5f * std::sin ((float) i * 0.05f));
+
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (new juce::FileOutputStream (file), 48000.0, 1, 24, {}, 0));
+    writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+}
+
+/** One second of the song's output (left channel) at 48 kHz, from the start. */
+inline juce::AudioBuffer<float> renderSecond (te::Edit& edit)
+{
+    te::HostedAudioDeviceInterface::Parameters params;
+    params.sampleRate = 48000.0;
+    params.blockSize = 256;
+    auto player = te::test_utilities::createEnginePlayer (edit, params);
+    player->process (48000);
+    auto out = player->getOutput();
+    juce::AudioBuffer<float> copy (1, 48000);
+    copy.copyFrom (0, 0, out.getChannel (0).data.data, 48000);
+    edit.getTransport().stop (false, false);
+    return copy;
+}
 
 /** Waits up to 5 s for a Sampler's load to finish (a stalled load fails the test rather than hanging it). */
 inline void waitForLoad (SamplerPlugin& sampler)

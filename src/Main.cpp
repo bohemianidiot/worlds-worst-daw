@@ -1,5 +1,6 @@
 #include "engine/AudioEngine.h"
 #include "engine/Devices.h"
+#include "engine/Editing.h"
 #include "engine/Browser.h"
 #include "engine/Preview.h"
 #include "engine/MidiLearn.h"
@@ -40,7 +41,13 @@ enum CommandIDs
     showBeat,
     showRouting,
     toggleBrowser,
-    findSound
+    findSound,
+    selectAll,
+    splitClips,
+    duplicateClips,
+    copyClips,
+    cutClips,
+    pasteClips
 };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -184,7 +191,7 @@ public:
         if (index == 0)
             add ({ newSong, openSong, saveSong, saveSongAs });
         else if (index == 1)
-            add ({ undo, redo, deleteSelection });
+            add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips });
         else if (index == 2)
             add ({ showArrangement, showMixer, showBeat, showRouting, toggleBrowser, findSound });
         else
@@ -201,7 +208,8 @@ public:
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs,
-                             undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting, toggleBrowser, findSound });
+                             undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting, toggleBrowser, findSound,
+                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips });
     }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
@@ -253,6 +261,15 @@ public:
                 info.setTicked (browser.isVisible());
                 break;
             case findSound:       set ("Find a sound", "Searches your sample folders", "View", 'f', ctrl); break;
+            case selectAll:       set ("Select all clips", "Selects every clip in the song", "Edit", 'a', ctrl); break;
+            case splitClips:      set ("Split", "Splits the selected clips (or the selected track's) at the playhead", "Edit", 'e', ctrl); break;
+            case duplicateClips:  set ("Duplicate", "Copies the selected clips to right after them", "Edit", 'd', ctrl); break;
+            case copyClips:       set ("Copy", "Copies the selected clips", "Edit", 'c', ctrl); break;
+            case cutClips:        set ("Cut", "Copies the selected clips and removes them", "Edit", 'x', ctrl); break;
+            case pasteClips:
+                set ("Paste", "Pastes copied clips at the playhead, from the selected track down", "Edit", 'v', ctrl);
+                info.setActive (! clipboard.isEmpty());
+                break;
             default: break;
         }
     }
@@ -278,6 +295,49 @@ public:
             case undo:            wwd::undo (edit); return true;
             case redo:            wwd::redo (edit); return true;
             case deleteSelection: session->arrangement.deleteSelection(); return true;
+            case selectAll:
+            {
+                juce::Array<wwd::te::Clip*> clips;
+                for (auto* track : wwd::te::getAudioTracks (edit))
+                    clips.addArray (track->getClips());
+                session->selection.selectClips (clips);
+                return true;
+            }
+            case splitClips:
+            {
+                auto clips = session->selection.getClips();
+                if (auto* track = dynamic_cast<wwd::te::ClipTrack*> (session->selection.getTrack()); clips.isEmpty() && track != nullptr)
+                    clips.addArray (track->getClips());
+                edit.getUndoManager().beginNewTransaction();
+                clips.addArray (wwd::splitClips (clips, edit.getTransport().getPosition()));
+                session->selection.selectClips (clips);
+                return true;
+            }
+            case duplicateClips:
+                edit.getUndoManager().beginNewTransaction();
+                session->selection.selectClips (wwd::duplicateClips (session->selection.getClips()));
+                return true;
+            case copyClips:
+                clipboard.copy (session->selection.getClips());
+                commandManager.commandStatusChanged();
+                return true;
+            case cutClips:
+                clipboard.copy (session->selection.getClips());
+                commandManager.commandStatusChanged();
+                session->arrangement.deleteSelection();
+                return true;
+            case pasteClips:
+            {
+                auto* track = session->selection.getTrack();
+                if (track == nullptr)
+                    track = wwd::te::getAudioTracks (edit).getFirst();
+                if (track != nullptr)
+                {
+                    edit.getUndoManager().beginNewTransaction();
+                    session->selection.selectClips (clipboard.paste (edit, *track, edit.getTransport().getPosition()));
+                }
+                return true;
+            }
             case showArrangement: showView (wwd::View::arrangement); return true;
             case showMixer:       showView (wwd::View::mixer); return true;
             case showBeat:        showView (wwd::View::beat); return true;
@@ -312,6 +372,7 @@ private:
     juce::TooltipWindow tooltips { this };
     wwd::Places places;
     wwd::Preview preview;     // survives song changes
+    wwd::ClipClipboard clipboard;   // app-wide, so clips paste into another song
     wwd::BrowserPanel browser;
     std::unique_ptr<Session> session;
     std::unique_ptr<wwd::SettingsWindow> settingsWindow;

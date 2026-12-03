@@ -8,18 +8,7 @@ namespace
 namespace te = tracktion;
 using namespace std::literals;
 
-/** A 1 s, 48 kHz sine WAV. */
-void writeTone (const juce::File& file)
-{
-    file.getParentDirectory().createDirectory();
-    juce::AudioBuffer<float> buffer (1, 48000);
-    for (int i = 0; i < buffer.getNumSamples(); ++i)
-        buffer.setSample (0, i, 0.5f * std::sin ((float) i * 0.05f));
-
-    juce::WavAudioFormat wav;
-    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (new juce::FileOutputStream (file), 48000.0, 1, 24, {}, 0));
-    writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
-}
+using wwd::test::writeTone;
 
 class SongTest final : public juce::UnitTest
 {

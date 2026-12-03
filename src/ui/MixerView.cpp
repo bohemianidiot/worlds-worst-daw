@@ -14,15 +14,6 @@ constexpr float meterHotDb = -12.0f;       // green below, amber above
 constexpr float meterFallDbPerSecond = 24.0f;
 constexpr double peakHoldSeconds = 1.5;
 
-constexpr float silenceDb = -100.0f;       // what Tracktion reports for no signal
-
-/** −∞, or the level to one decimal with its sign: "+1.5", "-12.0". */
-juce::String formatDb (float dB)
-{
-    if (dB <= silenceDb)
-        return juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92\xe2\x88\x9e"));   // −∞
-    return (dB > 0.0f ? "+" : "") + juce::String (dB, 1);
-}
 
 float meterProportion (float dB)
 {

@@ -13,6 +13,13 @@ juce::String formatMs (double seconds)
     return juce::String (seconds * 1000.0, 1) + " ms";
 }
 
+juce::String formatDb (float dB)
+{
+    if (dB <= silenceDb)
+        return juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92\xe2\x88\x9e"));   // minus infinity
+    return (dB > 0.0f ? "+" : "") + juce::String (dB, 1);
+}
+
 juce::String describeDevice (juce::AudioIODevice* device)
 {
     if (device == nullptr || ! device->isOpen())

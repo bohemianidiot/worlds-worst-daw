@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "StatusBar.h"
 #include "engine/Beat.h"
 #include "engine/Devices.h"
 #include "engine/Mixer.h"
@@ -253,6 +254,20 @@ te::Clip* ArrangementView::clipAt (juce::Point<int> p, Drag& mode) const
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto tracks = te::getAudioTracks (edit);
 
+    const auto near = [&] (float x) { return std::abs ((float) p.x - x) <= (float) t.size.fadeHandle; };
+    const auto onTop = [&] (juce::Rectangle<int> r) { return r.contains (p) && p.y < r.getY() + t.size.fadeHandle * 2; };
+
+    // Join handles first: a crossfade's join sits over both clips' fade handles, and it should win.
+    for (int i = 0; i < tracks.size(); ++i)
+        for (auto* clip : tracks[i]->getClips())
+            if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+                if (const auto h = handlesOf (*audio); h.left != nullptr && near (h.join)
+                    && (onTop (clipBounds (*clip, i)) || onTop (clipBounds (*h.left, i))))
+                {
+                    mode = Drag::crossfade;
+                    return clip;
+                }
+
     for (int i = 0; i < tracks.size(); ++i)
     {
         for (auto* clip : tracks[i]->getClips())
@@ -261,8 +276,26 @@ te::Clip* ArrangementView::clipAt (juce::Point<int> p, Drag& mode) const
             if (! r.contains (p))
                 continue;
 
+            if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip); audio != nullptr && onTop (r))
+            {
+                const auto h = handlesOf (*audio);
+                if (near (h.fadeIn))
+                {
+                    mode = Drag::fadeIn;
+                    return clip;
+                }
+                if (near (h.fadeOut))
+                {
+                    mode = Drag::fadeOut;
+                    return clip;
+                }
+            }
+
             const auto grab = std::min (t.size.edgeGrab, r.getWidth() / 3);
             mode = p.x < r.getX() + grab ? Drag::trimStart : p.x >= r.getRight() - grab ? Drag::trimEnd : Drag::move;
+            if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip); audio != nullptr && mode == Drag::move
+                && std::abs ((float) p.y - gainY (r, audio->getGainDB())) <= (float) t.size.edgeGrab / 2)
+                mode = Drag::gain;
             return clip;
         }
     }
@@ -370,7 +403,10 @@ void ArrangementView::paint (juce::Graphics& g)
             g.setColour (t.roles.clipName);
             g.setFont (t.font (TextStyle::small));
             const auto pattern = isPatternClip (*clip);
-            g.drawText (pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip))) : clip->getName(),
+            const auto* audio = dynamic_cast<te::AudioClipBase*> (clip);
+            const auto gain = audio != nullptr ? audio->getGainDB() : 0.0f;
+            g.drawText (pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip)))
+                                : clip->getName() + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
                         title, juce::Justification::centredLeft, true);
 
             if (pattern)
@@ -382,7 +418,10 @@ void ArrangementView::paint (juce::Graphics& g)
                 const auto pos = clip->getPosition();
                 const auto from = te::TimePosition() + pos.getOffset();
                 g.setColour (t.roles.clipWave);
-                thumbnailFor (*wave)->drawChannels (g, inner, { from, from + pos.getLength() }, 1.0f);
+                thumbnailFor (*wave)->drawChannels (g, inner, { from, from + pos.getLength() }, juce::Decibels::decibelsToGain (gain));
+                g.setColour (t.roles.clipGain);
+                g.fillRect ((float) r.getX(), gainY (r, gain), (float) r.getWidth(), lw);
+                drawFades (g, *wave, r);
             }
             else if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
             {
@@ -413,6 +452,28 @@ void ArrangementView::paint (juce::Graphics& g)
                 g.drawRoundedRectangle (r.toFloat().reduced (lw / 2), (float) t.radius.s, lw);
             }
         }
+    }
+
+    // Crossfade handles last, over both clips of their join: a diamond where either clip is hovered.
+    for (auto* track : tracks)
+        for (auto* clip : track->getClips())
+            if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+                if (const auto h = handlesOf (*audio); h.left != nullptr && (clip->itemID == hovered || h.left->itemID == hovered))
+                {
+                    const auto size = (float) t.size.fadeHandle;
+                    const auto top = (float) clipBounds (*clip, tracks.indexOf (track)).getY();
+                    juce::Path diamond;
+                    diamond.addPolygon ({ h.join, top + size * 0.75f }, 4, size * 0.75f, 0.0f);
+                    g.setColour (t.roles.accent);
+                    g.fillPath (diamond);
+                }
+
+    if (drag == Drag::box)
+    {
+        g.setColour (t.roles.selectionBox);
+        g.fillRect (box);
+        g.setColour (t.roles.accent);
+        g.drawRect (box, t.line);
     }
     g.restoreState();
 
@@ -542,28 +603,118 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     Drag mode = Drag::none;
     if (auto* clip = clipAt (e.getPosition(), mode))
     {
-        selection.selectClips ({ clip });
+        if (e.mods.isCtrlDown() && ! e.mods.isPopupMenu() && mode != Drag::gain)   // Ctrl on the gain line: a fine drag
+        {
+            selection.toggleClip (*clip);   // Ctrl-click adds or removes; no drag
+            return;
+        }
+        if (! selection.isSelected (*clip))
+            selection.selectClips ({ clip });
         dragClip = clip->itemID;
         edit.getUndoManager().beginNewTransaction();
         if (e.mods.isPopupMenu())
         {
             showClipMenu (*clip);
-            repaint();
             return;
         }
         drag = mode;
         dragFrom = clip->getPosition();
+        dragTrackFrom = te::getAudioTracks (edit).indexOf (dynamic_cast<te::AudioTrack*> (clip->getTrack()));
+        movedFrom = clipsFrom (selection.getClips());
+        if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+        {
+            gainFrom = audio->getGainDB();
+            if (auto* left = mode == Drag::crossfade ? clipBefore (*audio) : nullptr)
+            {
+                crossfadeLeft = left->itemID;
+                joinFrom = joinOf (*left, *audio).inSeconds();
+            }
+        }
         dragMouseFrom = xToTime ((float) e.x);
     }
     else
     {
-        selection.selectClips ({});
+        // Empty lane space: a press moves the playhead; a drag draws a selection box (Ctrl keeps what's selected).
+        boxKeeps = e.mods.isCtrlDown() ? selection.getClips() : juce::Array<te::Clip*>();
+        selection.selectClips (boxKeeps);
         dragClip = {};
-        if (! transport.isRecording())
-            transport.setPosition (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) e.x))));
+        drag = Drag::box;
+        box = { e.x, e.y, 0, 0 };
     }
+}
 
-    repaint();
+void ArrangementView::selectInBox()
+{
+    auto clips = boxKeeps;
+    const auto tracks = te::getAudioTracks (edit);
+    for (int i = 0; i < tracks.size(); ++i)
+        for (auto* clip : tracks[i]->getClips())
+            if (clipBounds (*clip, i).intersects (box))
+                clips.addIfNotAlreadyThere (clip);
+    selection.selectClips (clips);
+}
+
+ArrangementView::Handles ArrangementView::handlesOf (te::AudioClipBase& clip) const
+{
+    const auto half = (float) ThemeLookAndFeel::theme (*this).size.fadeHandle / 2;
+    Handles h;
+    h.fadeIn = timeToX ((clip.getPosition().getStart() + clip.getFadeIn()).inSeconds()) + half;
+    h.fadeOut = timeToX ((clip.getPosition().getEnd() - clip.getFadeOut()).inSeconds()) - half;
+    h.left = clipBefore (clip);
+    if (h.left != nullptr)
+        h.join = timeToX (joinOf (*h.left, clip).inSeconds());
+    return h;
+}
+
+void ArrangementView::drawFades (juce::Graphics& g, te::AudioClipBase& clip, juce::Rectangle<int> r)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto area = r.toFloat();
+    const auto shade = [&] (float x0, float x1, bool in)
+    {
+        // An equal-power curve: silence at the clip's edge, full level where the fade ends; shaded above it.
+        juce::Path p;
+        p.startNewSubPath (in ? x0 : x1, area.getY());
+        for (int i = 0; i <= 16; ++i)
+        {
+            const auto f = (float) i / 16.0f;
+            const auto level = std::sin (f * juce::MathConstants<float>::halfPi);
+            const auto x = in ? x0 + f * (x1 - x0) : x1 - f * (x1 - x0);
+            p.lineTo (x, area.getBottom() - level * area.getHeight());
+        }
+        p.lineTo (in ? x1 : x0, area.getY());
+        p.closeSubPath();
+        g.setColour (t.roles.clipFade);
+        g.fillPath (p);
+    };
+
+    const auto inEnd = timeToX ((clip.getPosition().getStart() + clip.getFadeIn()).inSeconds());
+    const auto outStart = timeToX ((clip.getPosition().getEnd() - clip.getFadeOut()).inSeconds());
+    if (inEnd > area.getX() + 1.0f)
+        shade (area.getX(), inEnd, true);
+    if (outStart < area.getRight() - 1.0f)
+        shade (outStart, area.getRight(), false);
+
+    const auto size = (float) t.size.fadeHandle;
+    const auto handles = handlesOf (clip);
+    if (clip.itemID == hovered)
+    {
+        g.setColour (t.roles.clipName);
+        g.fillRect (juce::Rectangle<float> (size, size).withCentre ({ handles.fadeIn, area.getY() + size / 2 }));
+        g.fillRect (juce::Rectangle<float> (size, size).withCentre ({ handles.fadeOut, area.getY() + size / 2 }));
+    }
+}
+
+float ArrangementView::gainY (juce::Rectangle<int> r, float db)
+{
+    const auto norm = juce::jlimit (0.0f, 1.0f, (db + 48.0f) / 60.0f);
+    return (float) r.getBottom() - 1.0f - norm * (float) (r.getHeight() - 2);
+}
+
+float ArrangementView::gainAt (juce::Rectangle<int> r, float y)
+{
+    const auto norm = ((float) r.getBottom() - 1.0f - y) / (float) (r.getHeight() - 2);
+    return norm <= 0.0f ? silenceDb : std::min (12.0f, norm * 60.0f - 48.0f);
 }
 
 ArrangementView::Drag ArrangementView::rulerDragAt (int x) const
@@ -669,8 +820,23 @@ void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
     Drag mode = Drag::none;
     if (auto* clip = clipAt (e.getPosition(), mode))
     {
-        if (isPatternClip (*clip) && onOpenPattern != nullptr)
+        if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip); audio != nullptr
+            && (mode == Drag::gain || mode == Drag::fadeIn || mode == Drag::fadeOut || mode == Drag::crossfade))
+        {
+            edit.getUndoManager().beginNewTransaction();
+            if (mode == Drag::gain)
+                audio->setGainDB (0.0f);
+            else if (mode == Drag::fadeIn)
+                setFadeIn (*audio, {});
+            else if (mode == Drag::fadeOut)
+                setFadeOut (*audio, {});
+            else if (auto* left = clipBefore (*audio))
+                crossfade (*left, *audio, joinOf (*left, *audio), {});
+        }
+        else if (isPatternClip (*clip) && onOpenPattern != nullptr)
+        {
             onOpenPattern (*clip);
+        }
         return;
     }
 
@@ -716,6 +882,14 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         return;
     }
 
+    if (drag == Drag::box)
+    {
+        box = juce::Rectangle<int> (e.getMouseDownPosition(), e.getPosition());
+        selectInBox();
+        repaint();
+        return;
+    }
+
     auto* clip = te::findClipForID (edit, dragClip);
     if (clip == nullptr || drag == Drag::none)
         return;
@@ -729,11 +903,19 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
     {
         case Drag::move:
         {
-            clip->setStart (snap (at (start + delta)), false, true);
-            if (auto* target = trackAt (e.y); target != nullptr && target != clip->getTrack() && ! isBus (*target))   // a bus holds no clips
-                clip->moveTo (*target);
+            // Every selected clip moves by what snaps the one under the mouse, and as many tracks as it moved.
+            const auto offset = juce::jmax (0, te::getAudioTracks (edit).indexOf (trackAt (e.y))) - dragTrackFrom;
+            moveClips (movedFrom, snap (at (start + delta)) - dragFrom.getStart(), trackAt (e.y) != nullptr ? offset : 0);
             break;
         }
+        case Drag::gain:
+            if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+            {
+                const auto r = clipBounds (*clip, te::getAudioTracks (edit).indexOf (dynamic_cast<te::AudioTrack*> (clip->getTrack())));
+                const auto fine = e.mods.isCtrlDown() ? 0.1f : 1.0f;
+                audio->setGainDB (gainAt (r, gainY (r, gainFrom) + fine * (float) (e.y - e.getMouseDownY())));
+            }
+            break;
         case Drag::trimStart:
             clip->setStart (at (trimmedStart (snap (at (start + delta)).inSeconds(), dragFrom, minLength)),
                             true, false);   // keeps the audio where it was
@@ -746,6 +928,22 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
             clip->setEnd (at (trimmedEnd (snap (at (end + delta)).inSeconds(), dragFrom, sourceLength, minLength)), true);
             break;
         }
+        case Drag::fadeIn:
+        case Drag::fadeOut:
+            if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+            {
+                const auto here = xToTime ((float) e.x);
+                const auto length = te::TimeDuration::fromSeconds (juce::jlimit (0.0, end - start, drag == Drag::fadeIn ? here - start : end - here));
+                drag == Drag::fadeIn ? setFadeIn (*audio, length) : setFadeOut (*audio, length);
+            }
+            break;
+        case Drag::crossfade:
+            if (auto* left = dynamic_cast<te::AudioClipBase*> (te::findClipForID (edit, crossfadeLeft)))
+                if (auto* right = dynamic_cast<te::AudioClipBase*> (clip))
+                    crossfade (*left, *right, te::TimePosition::fromSeconds (joinFrom),
+                               te::TimeDuration::fromSeconds (2.0 * std::abs (xToTime ((float) e.x) - joinFrom)));
+            break;
+        case Drag::box:
         case Drag::ruler:
         case Drag::loopNew:
         case Drag::loopStart:
@@ -760,11 +958,22 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
 void ArrangementView::mouseUp (const juce::MouseEvent& e)
 {
     // A clip dropped onto others replaces what it covers, as a new take does (same undo step as the drag).
-    if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::move || drag == Drag::trimStart || drag == Drag::trimEnd))
+    if (e.mouseWasDraggedSinceMouseDown() && drag == Drag::move)
+        for (const auto& moved : movedFrom)
+            overwriteUnder (*moved.clip);
+    if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::trimStart || drag == Drag::trimEnd))
         if (auto* clip = te::findClipForID (edit, dragClip))
             overwriteUnder (*clip);
 
+    if (drag == Drag::box)
+    {
+        if (! e.mouseWasDraggedSinceMouseDown() && ! edit.getTransport().isRecording())   // a click: the playhead goes there
+            edit.getTransport().setPosition (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) e.x))));
+        repaint();
+    }
     drag = Drag::none;
+    movedFrom.clear();
+    boxKeeps.clear();
 }
 
 void ArrangementView::mouseMove (const juce::MouseEvent& e)
@@ -773,11 +982,31 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
     const auto inRuler = rulerArea().contains (e.getPosition());
     if (inRuler)
         mode = rulerDragAt (e.x);
-    else
-        clipAt (e.getPosition(), mode);
+    auto* clip = inRuler ? nullptr : clipAt (e.getPosition(), mode);
+    if (const auto id = clip != nullptr ? clip->itemID : te::EditItemID(); id != hovered)
+    {
+        hovered = id;
+        repaint();
+    }
     setMouseCursor (mode == Drag::trimStart || mode == Drag::trimEnd || mode == Drag::loopStart || mode == Drag::loopEnd
-                        ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
-    setTooltip (inRuler ? "Click or drag to move the playhead. Shift-drag to set the loop; drag its ends to change it. Snaps to beats; hold Alt for free." : juce::String());
+                    || mode == Drag::fadeIn || mode == Drag::fadeOut || mode == Drag::crossfade
+                        ? juce::MouseCursor::LeftRightResizeCursor
+                        : mode == Drag::gain ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+    setTooltip (inRuler ? "Click or drag to move the playhead. Shift-drag to set the loop; drag its ends to change it. Snaps to beats; hold Alt for free."
+              : mode == Drag::gain ? "Clip gain: drag up or down (Ctrl for fine), double-click for 0 dB."
+              : mode == Drag::fadeIn || mode == Drag::fadeOut ? "Fade: drag in or out. Double-click to remove it."
+              : mode == Drag::crossfade ? "Crossfade: drag sideways to set its length. Double-click to remove it."
+              : mode == Drag::move ? "Click to select, Ctrl-click to add or remove, drag to move every selected clip. Drag on empty space to select with a box."
+                                   : juce::String());
+}
+
+void ArrangementView::mouseExit (const juce::MouseEvent&)
+{
+    if (hovered.isValid())
+    {
+        hovered = {};
+        repaint();
+    }
 }
 
 void ArrangementView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
