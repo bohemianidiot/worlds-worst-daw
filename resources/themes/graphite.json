@@ -122,6 +122,7 @@
     "browser.widthMin": 180,
     "browser.widthMax": 600,
     "browser.row": 22,
+    "browser.result": 40,
     "browser.indent": 14,
     "browser.preview": 80
   }

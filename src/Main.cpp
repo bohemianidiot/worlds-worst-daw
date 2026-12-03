@@ -39,7 +39,8 @@ enum CommandIDs
     showMixer,
     showBeat,
     showRouting,
-    toggleBrowser
+    toggleBrowser,
+    findSound
 };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -89,6 +90,7 @@ public:
         audioEngine.getDeviceManager().addAudioCallback (&preview);
         addChildComponent (browser);
         browser.onWidthChanged = [this] { resized(); };
+        browser.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
 
         pluginScanner.addChangeListener (this);
         commandManager.registerAllCommandsForTarget (this);
@@ -181,7 +183,7 @@ public:
         else if (index == 1)
             add ({ undo, redo, deleteSelection });
         else if (index == 2)
-            add ({ showArrangement, showMixer, showBeat, showRouting, toggleBrowser });
+            add ({ showArrangement, showMixer, showBeat, showRouting, toggleBrowser, findSound });
         else
             add ({ showSettings });
 
@@ -196,7 +198,7 @@ public:
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs,
-                             undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting, toggleBrowser });
+                             undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting, toggleBrowser, findSound });
     }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
@@ -247,6 +249,7 @@ public:
                 set ("Browser", "Shows or hides the sample browser", "View", 'b', ctrl);
                 info.setTicked (browser.isVisible());
                 break;
+            case findSound:       set ("Find a sound", "Searches your sample folders", "View", 'f', ctrl); break;
             default: break;
         }
     }
@@ -284,6 +287,11 @@ public:
             case toggleBrowser:
                 audioEngine.getStorage().setBrowserShown (isSampleWork(), ! browser.isVisible());
                 updateBrowser();
+                return true;
+            case findSound:
+                if (! browser.isVisible())
+                    perform ({ toggleBrowser });
+                browser.focusSearch();
                 return true;
             default:              return false;
         }

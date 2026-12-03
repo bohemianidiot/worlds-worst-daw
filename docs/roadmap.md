@@ -67,7 +67,7 @@ Build what everything else depends on first, so nothing gets built twice:
 ## Milestone 6 — Find sounds
 
 - [x] 6.1 Browser panel ([spec](systems/browser.md)): shows itself for sample work; your sample folders (panel and Settings), folder tree, preview through the main output.
-- [ ] 6.2 Search across every place ([spec](systems/browser.md)).
+- [x] 6.2 Search across every place ([spec](systems/browser.md)).
 - [ ] 6.3 Drag sounds onto beat rows, Samplers and the arrangement ([spec](systems/browser.md)).
 
 ## Later milestones (rough order, specced when we get there)

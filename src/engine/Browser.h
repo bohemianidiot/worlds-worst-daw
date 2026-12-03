@@ -46,7 +46,76 @@ struct BrowserEntry
     folders are skipped. Reads the disk: call it on browserThread(). */
 std::vector<BrowserEntry> listFolder (const juce::File&);
 
-/** The one background thread for the browser's disk work (listing folders, building the search index, decoding
-    previews), in order. It lives until the app quits. */
+/** The background thread for the browser's quick disk work (listing folders, checking places, decoding previews), in
+    order. It lives until the app quits. Indexing has its own thread, so a big walk never holds up a listing. */
 juce::ThreadPool& browserThread();
+
+//==============================================================================
+/** One place's sounds for search: each one's path inside the place and its lower-cased search text (that path). */
+struct PlaceIndex
+{
+    struct Sound
+    {
+        juce::String path;   // relative, '/' between folders
+        juce::String text;   // lower case
+    };
+
+    juce::File place;
+    std::vector<Sound> sounds;
+    bool capped = false;     // it stopped at the cap
+    bool missing = false;    // the folder wasn't there
+};
+
+/** Walks a place for the sounds a Sampler can load, skipping hidden and system files and folders, up to `cap` sounds.
+    Adds to `counted` as it goes (for "Indexing... 12,400 sounds"), and gives up between folders once `stop` is set.
+    Reads the disk. */
+PlaceIndex indexPlace (const juce::File& place, std::atomic<int>* counted = nullptr, int cap = 200000,
+                       const std::atomic<bool>* stop = nullptr);
+
+struct SearchResults
+{
+    struct Result
+    {
+        juce::File file, place;
+        juce::String folder;   // inside the place, '/' between folders; empty at its top
+    };
+    std::vector<Result> shown;   // the first `limit`
+    int total = 0;
+};
+
+/** The sounds whose path inside their place holds every word of `query` (in any order, ignoring case): names starting
+    with one of the words first, then the rest, each A-Z by name. */
+SearchResults search (const std::vector<std::shared_ptr<const PlaceIndex>>&, const juce::String& query, int limit = 500);
+
+/** Every place's index, built in the background and swapped in whole on the message thread, so search never locks or
+    touches the disk. Broadcasts a change when an index lands. */
+class SoundIndex final : public juce::ChangeBroadcaster
+{
+public:
+    SoundIndex();
+    ~SoundIndex() override;
+
+    /** Builds the places not indexed yet (and those indexed while missing that are back), and drops the ones no longer
+        listed. */
+    void update (const Places&);
+    /** Builds every place again (Refresh). */
+    void refresh (const Places&);
+
+    SearchResults search (const juce::String& query, int limit = 500) const;
+
+    /** While any place is being indexed: the sounds counted so far; -1 otherwise. */
+    int getIndexing() const;
+
+    /** Called on the message thread when a place hits the cap, in plain words. */
+    std::function<void (const juce::String&)> onNotice;
+
+private:
+    struct Building;
+    std::shared_ptr<Building> building;   // also held by builds in progress
+    std::map<juce::File, std::shared_ptr<const PlaceIndex>> indexes;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // builds that land after the index has gone do nothing
+
+    bool isBuilding (const juce::File& place) const;
+    void build (const juce::File& place);
+};
 } // namespace wwd

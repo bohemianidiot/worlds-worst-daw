@@ -82,6 +82,49 @@ public:
             folder.deleteRecursively();
         }
 
+        beginTest ("Index: counts every sound in a place; a missing place is empty; it stops at the cap");
+        {
+            const auto place = tempFolder();
+            for (auto* path : { "808 Kit/Kick Hard.wav", "808 Kit/Snare.wav", "Other/Kick.wav", "Big Kick.wav", "Deep/Er/Pad.flac",
+                                "Other/readme.txt", "Secret/Hidden.wav" })
+            {
+                place.getChildFile (path).getParentDirectory().createDirectory();
+                place.getChildFile (path).replaceWithText ("x");
+            }
+            SetFileAttributesW (place.getChildFile ("Secret").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_HIDDEN);
+
+            std::atomic<int> counted { 0 };
+            const auto index = std::make_shared<const wwd::PlaceIndex> (wwd::indexPlace (place, &counted));
+            expectEquals ((int) index->sounds.size(), 5);
+            expectEquals (counted.load(), 5);
+            expect (! index->capped);
+            expect (wwd::indexPlace (place.getChildFile ("Gone")).sounds.empty());
+            const auto capped = wwd::indexPlace (place, nullptr, 3);
+            expect (capped.capped && capped.sounds.size() == 3);
+
+            beginTest ("Search: every word, in the name or a folder, any order, ignoring case; names starting with a word first");
+            const std::vector<std::shared_ptr<const wwd::PlaceIndex>> all { index };
+            const auto kick808 = wwd::search (all, "kick 808");
+            expectEquals (kick808.total, 1);
+            expect (kick808.shown[0].file == place.getChildFile ("808 Kit/Kick Hard.wav"));
+            expectEquals (kick808.shown[0].folder, juce::String ("808 Kit"));
+            expect (kick808.shown[0].place == place);
+
+            juce::StringArray order;
+            for (const auto& r : wwd::search (all, "KICK").shown)
+                order.add (r.file.getFileName());
+            expectEquals (order.joinIntoString ("|"), juce::String ("Kick Hard.wav|Kick.wav|Big Kick.wav"));
+
+            const auto limited = wwd::search (all, "kick", 2);
+            expect (limited.shown.size() == 2 && limited.total == 3);
+            expectEquals (wwd::search (all, "  ").total, 0);
+            expectEquals (wwd::search (all, "deep pad").shown[0].folder, juce::String ("Deep/Er"));
+            expectEquals (wwd::search (all, "big").shown[0].folder, juce::String());   // at the top of the place
+
+            SetFileAttributesW (place.getChildFile ("Secret").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_NORMAL);
+            place.deleteRecursively();
+        }
+
         beginTest ("Places round-trip through the preferences");
         {
             const auto prefs = tempFolder();

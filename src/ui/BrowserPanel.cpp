@@ -4,6 +4,15 @@ namespace wwd
 {
 namespace
 {
+/** 12400 -> "12,400". */
+juce::String thousands (int n)
+{
+    auto text = juce::String (n);
+    for (auto i = text.length() - 3; i > 0; i -= 3)
+        text = text.substring (0, i) + "," + text.substring (i);
+    return text;
+}
+
 juce::String formatSeconds (double s)
 {
     if (s < 60.0)
@@ -164,6 +173,8 @@ private:
 
     void fill (const std::vector<BrowserEntry>& entries)
     {
+        if (panel.revealing.getParentDirectory() == folder)   // found or gone: either way, the reveal ends here
+            juce::MessageManager::callAsync ([p = juce::Component::SafePointer<BrowserPanel> (&panel)] { if (p != nullptr) p->revealing = juce::File(); });
         clearSubItems();
         for (const auto& entry : entries)
         {
@@ -176,7 +187,14 @@ private:
             }
             else
             {
-                addSubItem (new SoundItem (panel, entry.file));
+                auto* item = new SoundItem (panel, entry.file);
+                addSubItem (item);
+                if (entry.file == panel.revealing)
+                {
+                    item->setSelected (true, true);
+                    if (auto* view = getOwnerView())
+                        view->scrollToKeepItemVisible (item);
+                }
             }
         }
         if (entries.empty())
@@ -185,7 +203,7 @@ private:
 };
 
 //==============================================================================
-/** The tree, with the panel's keys: Up/Down preview what they land on, Esc stops the preview. */
+/** The tree: Up/Down preview what they land on. */
 class BrowserPanel::Tree final : public juce::TreeView
 {
 public:
@@ -198,12 +216,6 @@ public:
 
     bool keyPressed (const juce::KeyPress& key) override
     {
-        if (key == juce::KeyPress::escapeKey)
-        {
-            panel.preview.stop();
-            return true;
-        }
-
         const auto* before = getSelectedItem (0);
         const bool handled = TreeView::keyPressed (key);
         if (auto* sound = dynamic_cast<SoundItem*> (getSelectedItem (0)); sound != nullptr && sound != before)
@@ -296,6 +308,7 @@ public:
         menu.addItem ("Move up", index > 0, false, [&list, index] { list.move (index, -1); });
         menu.addItem ("Move down", index < list.getFolders().size() - 1, false, [&list, index] { list.move (index, 1); });
         menu.addItem ("Remove from places", [&list, index] { list.remove (index); });
+        menu.addItem ("Refresh", [p = &panel] { p->refresh(); });
         menu.addSeparator();
         menu.addItem ("Show in Explorer", [folder] { folder.startAsProcess(); });
         menu.showMenuAsync ({});
@@ -452,23 +465,140 @@ private:
 };
 
 //==============================================================================
+/** Search results: each sound's name, and under it, dimmer, its place and folder. Clicking one previews it, as Up and
+    Down do, the same as in the tree. */
+class BrowserPanel::ResultList final : public juce::Component,
+                                       private juce::ListBoxModel
+{
+public:
+    explicit ResultList (BrowserPanel& p) : panel (p)
+    {
+        list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+        list.onKeyMove = [this] { if (const auto row = list.getSelectedRow(); isRow (row)) panel.soundSelected (found.shown[(size_t) row].file); };
+        addAndMakeVisible (list);
+    }
+
+    void show (SearchResults r)
+    {
+        found = std::move (r);
+        list.deselectAllRows();
+        list.updateContent();
+        list.repaint();
+        resized();
+    }
+
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds();
+        footer = found.total > (int) found.shown.size() ? area.removeFromBottom (t.size.browserRow) : juce::Rectangle<int>();
+        list.setBounds (area);
+        list.setRowHeight (t.size.browserResult);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        if (footer.isEmpty())
+            return;
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        g.setColour (t.roles.textFaint);
+        g.setFont (t.font (TextStyle::small));
+        g.drawText (thousands ((int) found.shown.size()) + " of " + thousands (found.total)
+                        + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\x94 type more to narrow it")),   // DRAFT wording
+                    footer.reduced (t.space.s, 0), juce::Justification::centredLeft, true);
+    }
+
+private:
+    /** A list that says when the keys move its selection. */
+    struct Keys final : juce::ListBox
+    {
+        using ListBox::ListBox;
+        std::function<void()> onKeyMove;
+
+        bool keyPressed (const juce::KeyPress& key) override
+        {
+            const auto before = getSelectedRow();
+            const bool handled = ListBox::keyPressed (key);
+            if (getSelectedRow() != before && onKeyMove != nullptr)
+                onKeyMove();
+            return handled;
+        }
+    };
+
+    BrowserPanel& panel;
+    Keys list { {}, this };
+    SearchResults found;
+    juce::Rectangle<int> footer;
+
+    bool isRow (int row) const { return juce::isPositiveAndBelow (row, (int) found.shown.size()); }
+    int getNumRows() override  { return (int) found.shown.size(); }
+
+    void paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected) override
+    {
+        if (! isRow (row))
+            return;
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto& r = found.shown[(size_t) row];
+        if (selected)
+            g.fillAll (t.roles.surfaceHighlight);
+        auto area = juce::Rectangle<int> (w, h).reduced (t.space.s, 0);
+        g.setColour (t.roles.browserSound);
+        g.setFont (t.font (TextStyle::body));
+        g.drawText (r.file.getFileName(), area.removeFromTop (t.size.browserRow), juce::Justification::centredLeft, true);
+        g.setColour (t.roles.browserPath);
+        g.setFont (t.font (TextStyle::small));
+        g.drawText (r.place.getFileName() + (r.folder.isEmpty() ? juce::String() : dot + r.folder.replace ("/", dot)), area,
+                    juce::Justification::topLeft, true);
+    }
+
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (! isRow (row))
+            return;
+        const auto r = found.shown[(size_t) row];
+        if (! e.mods.isPopupMenu())
+        {
+            panel.soundSelected (r.file);
+            return;
+        }
+        juce::PopupMenu menu;   // DRAFT wording
+        menu.addItem ("Show in folder", [p = &panel, r] { p->showInFolder (r.file, r.place); });
+        menu.addItem ("Show in Explorer", [file = r.file] { file.revealToUser(); });
+        menu.showMenuAsync ({});
+    }
+};
+
+//==============================================================================
 BrowserPanel::BrowserPanel (Places& p, Preview& pr, AppPropertyStorage& s)
     : places (p), preview (pr), storage (s),
       placeList (std::make_unique<PlaceList> (*this)), tree (std::make_unique<Tree> (*this)),
-      strip (std::make_unique<PreviewStrip> (preview, storage))
+      strip (std::make_unique<PreviewStrip> (preview, storage)), results (std::make_unique<ResultList> (*this))
 {
+    searchBox.onTextChange = [this] { runSearch(); };
+    searchBox.onEscapeKey = [this] { searchBox.clear(); runSearch(); };
+    clearSearch.onClick = [this] { searchBox.clear(); runSearch(); };
+    clearSearch.setTooltip ("Clear the search");
+    soundIndex.onNotice = [this] (const juce::String& message) { if (onNotice != nullptr) onNotice (message); };
+
+    addAndMakeVisible (searchBox);
+    addChildComponent (clearSearch);
     addAndMakeVisible (*placeList);
     addAndMakeVisible (*tree);
+    addChildComponent (*results);
     addAndMakeVisible (*strip);
     places.addChangeListener (this);
+    soundIndex.addChangeListener (this);
+    soundIndex.update (places);
     width = storage.getBrowserWidth (ThemeLookAndFeel::theme (*this).size.browserWidth);
     showPlace (places.getFolders()[0]);
-    startTimer (2000);   // look for missing places coming back
+    timerCallback();
+    startTimer (500);
 }
 
 BrowserPanel::~BrowserPanel()
 {
     places.removeChangeListener (this);
+    soundIndex.removeChangeListener (this);
     tree->setRootItem (nullptr);
 }
 
@@ -491,8 +621,13 @@ void BrowserPanel::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds().withTrimmedRight (t.size.edgeGrab);
     strip->setBounds (area.removeFromBottom (t.size.browserPreview));
+    auto top = area.removeFromTop (t.size.row + 2 * t.space.s).reduced (t.space.s);
+    if (clearSearch.isVisible())
+        clearSearch.setBounds (top.removeFromRight (top.getHeight()));
+    searchBox.setBounds (top);
     placeList->setBounds (area.removeFromTop (placeList->getIdealHeight()));
     tree->setBounds (area);
+    results->setBounds (area);
     tree->setIndentSize (t.size.browserIndent);
 }
 
@@ -526,6 +661,52 @@ void BrowserPanel::mouseDrag (const juce::MouseEvent& e)
     storage.setBrowserWidth (width);
     if (onWidthChanged != nullptr)
         onWidthChanged();
+}
+
+bool BrowserPanel::keyPressed (const juce::KeyPress& key)
+{
+    if (key == juce::KeyPress::F5Key)
+        refresh();
+    else if (key == juce::KeyPress::escapeKey)
+        preview.stop();
+    else
+        return false;
+    return true;
+}
+
+void BrowserPanel::focusSearch()
+{
+    searchBox.grabKeyboardFocus();
+    searchBox.selectAll();
+}
+
+void BrowserPanel::runSearch()
+{
+    const auto searching = searchBox.getText().trim().isNotEmpty();
+    if (searching)
+        results->show (soundIndex.search (searchBox.getText()));
+    results->setVisible (searching);
+    tree->setVisible (! searching);
+    clearSearch.setVisible (searchBox.getText().isNotEmpty());
+    resized();
+}
+
+void BrowserPanel::refresh()
+{
+    soundIndex.refresh (places);
+    if (root != nullptr)
+        root->list();
+}
+
+void BrowserPanel::showInFolder (const juce::File& sound, const juce::File& place)
+{
+    searchBox.clear();
+    runSearch();
+    for (auto folder = sound.getParentDirectory(); folder.isAChildOf (place); folder = folder.getParentDirectory())
+        openFolders.insert (folder);
+    revealing = sound;
+    shownPlace = juce::File();   // list it again, opening the way down to the sound
+    showPlace (place);
 }
 
 void BrowserPanel::soundSelected (const juce::File& file)
@@ -590,8 +771,16 @@ void BrowserPanel::showSoundMenu (const juce::File& file)
     menu.showMenuAsync ({});
 }
 
-void BrowserPanel::changeListenerCallback (juce::ChangeBroadcaster*)
+void BrowserPanel::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    if (source == &soundIndex)
+    {
+        if (results->isVisible())
+            runSearch();
+        return;
+    }
+
+    soundIndex.update (places);
     const auto& folders = places.getFolders();
     showPlace (folders.contains (shownPlace) ? shownPlace : folders[0]);
 
@@ -606,6 +795,15 @@ void BrowserPanel::changeListenerCallback (juce::ChangeBroadcaster*)
 
 void BrowserPanel::timerCallback()
 {
-    places.checkMissing();
+    const auto counted = soundIndex.getIndexing();
+    const auto hint = counted >= 0 ? juce::String (juce::CharPointer_UTF8 ("Indexing\xe2\x80\xa6 ")) + thousands (counted) + " sounds"
+                                   : juce::String ("Search");   // DRAFT wording
+    if (hint != searchBox.getTextToShowWhenEmpty())
+    {
+        searchBox.setTextToShowWhenEmpty (hint, ThemeLookAndFeel::theme (*this).roles.textFaint);
+        searchBox.repaint();
+    }
+    if (++ticks % 4 == 0)
+        places.checkMissing();   // a missing place may come back
 }
 } // namespace wwd

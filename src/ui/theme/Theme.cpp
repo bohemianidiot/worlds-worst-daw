@@ -144,6 +144,7 @@ const Token tokens[] = {
     WWD_TOKEN ("size/browser.widthMin", size.browserWidthMin, 0, 4000),
     WWD_TOKEN ("size/browser.widthMax", size.browserWidthMax, 0, 4000),
     WWD_TOKEN ("size/browser.row", size.browserRow, 0, 4000),
+    WWD_TOKEN ("size/browser.result", size.browserResult, 0, 4000),
     WWD_TOKEN ("size/browser.indent", size.browserIndent, 0, 4000),
     WWD_TOKEN ("size/browser.preview", size.browserPreview, 0, 4000),
 };
