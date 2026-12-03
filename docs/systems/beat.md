@@ -109,7 +109,7 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 ## Theme tokens added (DRAFT values)
 | Token | Graphite | Use |
 | --- | --- | --- |
-| `size.beat.step` | 22 | step button width and height |
+| `size.beat.step` | 22 | step button width and height at the smallest; steps, their gaps and the rows grow with the view's width up to 3x (Stephen, 2026-12-02: "make the sequencer UI bigger"; DRAFT cap) |
 | `size.beat.stepGap` | 3 | gap between steps (doubled between groups of 4) |
 | `size.beat.rowName` | 180 | row name + waveform width |
 | `size.beat.row` | 30 | row height |

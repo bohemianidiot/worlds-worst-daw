@@ -222,7 +222,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 
     /** How far to drag for a value's whole range: 4 rows' height, or 16 with Ctrl for fine moves (DRAFT feel). */
-    double dragPixels (bool fine) const { return (fine ? 16.0 : 4.0) * ThemeLookAndFeel::theme (*this).size.beatRow; }
+    double dragPixels (bool fine) const { return (fine ? 16.0 : 4.0) * getHeight(); }
 
     int index() { return rowsOf (*view.track).indexOf (sampler.get()); }
 
@@ -248,9 +248,8 @@ private:
 
     juce::Rectangle<int> stepArea (int step) const
     {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto x = stepsLeft() + step * (t.size.beatStep + t.size.beatStepGap) + (step / 4) * t.size.beatStepGap;
-        return { x, (getHeight() - t.size.beatStep) / 2, t.size.beatStep, t.size.beatStep };
+        const auto x = stepsLeft() + step * (view.stepSize + view.stepGap) + (step / 4) * view.stepGap;
+        return { x, (getHeight() - view.stepSize) / 2, view.stepSize, view.stepSize };
     }
 
     /** The step under x, counting the gaps as the step to their left; -1 outside the steps. */
@@ -615,14 +614,21 @@ void BeatView::timerCallback()
 
 void BeatView::layoutRows()
 {
+    // Steps (and their gaps, and the rows around them) grow with the view's width, from the theme's sizes up to 3x,
+    // so a big window gets big pads (DRAFT cap). Narrower than the theme's sizes, the view scrolls sideways.
     const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto width = t.size.toggle + t.space.s + t.size.beatRowName + t.space.m
-                       + patternSteps * (t.size.beatStep + t.size.beatStepGap) + (patternSteps / 4) * t.size.beatStepGap;
+    const auto left = t.size.toggle + t.space.s + t.size.beatRowName + t.space.m;
+    const auto gapsPerStep = (double) (patternSteps + patternSteps / 4) / patternSteps * t.size.beatStepGap / t.size.beatStep;
+    const auto room = viewport.getWidth() - viewport.getScrollBarThickness() - left;
+    stepSize = juce::jlimit (t.size.beatStep, 3 * t.size.beatStep, (int) (room / (patternSteps * (1.0 + gapsPerStep))));
+    stepGap = t.size.beatStepGap * stepSize / t.size.beatStep;   // rounded down, so the steps never overshoot the room
+    const auto rowHeight = stepSize + t.size.beatRow - t.size.beatStep;
+    const auto width = left + patternSteps * (stepSize + stepGap) + (patternSteps / 4) * stepGap;
     int y = 0;
     for (auto& row : rows)
     {
-        row->setBounds (0, y, width, t.size.beatRow);
-        y += t.size.beatRow;
+        row->setBounds (0, y, width, rowHeight);
+        y += rowHeight;
     }
     addRowButton.setBounds (0, y + t.space.s, t.size.button, t.size.row);
     content.setSize (width, addRowButton.getBottom() + t.space.m);

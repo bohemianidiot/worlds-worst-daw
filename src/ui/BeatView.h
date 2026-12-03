@@ -75,6 +75,7 @@ private:
     std::optional<SongLoop> songLoop;
     bool turnLoopOn = false;              // on once a clip to loop is there (the view may open before one is)
     int playingStep = -1;
+    int stepSize = 0, stepGap = 0;        // grown from the theme's sizes to fill the view's width (layoutRows)
     std::optional<StepValue> mode;        // what a step edits: nothing (Steps: on/off) or one of its values
     int dropRow = -1;                     // while files are dragged over: the row they'd replace, rows.size() for
                                           // "below the rows", -1 for nowhere
