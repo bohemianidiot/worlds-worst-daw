@@ -1,0 +1,53 @@
+# Export, autosave and crash recovery (roadmap 7.7)
+
+Status: **Draft by Claude**, 2026-12-03, per decisions.md "Pace". Defaults, names and the shortcut are DRAFT.
+
+A finished song has to leave the app, and an unfinished one must never be lost. Export writes the song or the loop as WAV, as one mix or as stems; autosave keeps a copy of unsaved work beside the song, and a song whose autosave was left behind (the app crashed or was killed) comes back with that work.
+
+## What Stephen will notice
+
+### Export
+- **File ▸ Export…** (**Ctrl+Shift+E**, DRAFT) asks three things and goes:
+  - **What:** *Mix* (everything through Main, Main's devices included) or *Stems*.
+  - **Range:** *Whole song* (from the start to where the last clip ends, plus up to 4 s for reverbs and delays to ring out, cut at silence) or *Loop* (exactly what's looping now, no tail, so it loops cleanly; with the Beat view showing, that's the pattern clip it loops).
+  - **Format:** 24-bit (default), 16-bit or 32-bit float WAV, at the interface's sample rate.
+- **Stems** are one file per thing Main hears: each track that outputs to Main, and each bus with everything routed into it (a vocal routed to a vocal bus is in that bus's stem, not in one of its own). Each stem has its track's devices and fader; Main's devices are left out. A track with nothing on it still gets its stem, silent, so stems line up when imported elsewhere.
+- **Known limit:** what reaches a bus through a **send** (a reverb return) isn't in any stem yet: Tracktion renders a send only together with its source track's own output. Without sends, the stems played together are the mix before Main's devices. (ux-backlog: "Stems with sends".)
+- Files go in the song's **`exports/`** folder: `My Song.wav` for a mix, `My Song stems/02 Vox.wav` for stems (numbered in track order). Nothing is overwritten: a second export is `My Song 2.wav`.
+- While it renders, a progress window with **Cancel** sits over the app: playback stops, and the song can't play or change until it's done (Tracktion renders with the song's own devices). When it's done Explorer opens with the file selected. A cancelled or failed export leaves no files behind.
+- *Connect the interface first* if there's no audio device (the export uses its sample rate); *Nothing to export* if no track plays into Main.
+- *Set a loop first* in the status strip if *Loop* is chosen with no loop.
+
+### Autosave and crash recovery
+- While a song has unsaved changes, it's written to `<Song>.wwdsong.autosave` beside the song file every minute (DRAFT), never while recording or exporting, and not again until something changes. It's written quietly: no wait cursor, nothing heard. The song file itself is only written by Save.
+- Saving, or closing the song (after the unsaved-changes prompt, whatever you answered), deletes the autosave. So an autosave that's still there means the app didn't close properly.
+- **Opening a song with an autosave left behind opens the autosave's content**, marked unsaved, with a notice: *Recovered unsaved changes from <time> (the app didn't close properly). Save to keep them.* Saving keeps them; closing without saving throws them away and leaves the song file as it was.
+- **At launch**, if any song in Documents\WorldsWorstDAW has an autosave left behind, the newest of them opens (recovered) instead of a new Untitled song. No dialog: the work is back, and nothing is written until you save. A recovered Untitled that was never saved is still tidied away if you close it without saving.
+- **A song open in another copy of the app is never "recovered":** an open song holds a system lock, and both the launch's search and opening a song skip recovery for a song whose lock is taken.
+
+## Technical design
+- **`src/engine/Export.{h,cpp}`**:
+  - `songRange (edit)`: 0 to the last clip's end (4 beats if there are none).
+  - `exportRenders (edit, folder, name, range, stems, bitDepth, sampleRate)` → `te::Renderer::Parameters`, one per file. Stereo always; `checkNodesForAudio` off (silent stems still render); `endAllowance` 4 s for the song range, none for the loop; `useMasterPlugins` for the mix only.
+  - Tracks to render are bits by index in `te::getAllTracks`. The mix sets every bit (an empty set renders nothing, despite Tracktion's comment). Stems set one bit each and skip tracks whose output is a bus: Tracktion renders a bus with whatever feeds it, and a track routed into a bus that isn't rendered is silent. (`te::toBitSet` isn't used: in 3.2.0 it sets every track's bit.)
+  - `RenderBatch (renders)`: makes the folders and builds every render task (`te::render_utils::createRenderTask`) on the message thread, as `te::EditRenderer` does (building one calls back to the message thread, which would deadlock against a join). `run (progress, cancel)` runs them in turn on whatever thread calls it, freeing each when it's done; on failure or cancel it deletes every file of the batch and the folders it made. Tests run it directly.
+  - `Exporter`: a `RenderBatch` run on a `std::thread`, holding an `Edit::ScopedRenderStatus` begun on the message thread and ended on the render thread before the result is posted; the result comes back through `MessageManager::callAsync`, guarded by a token made fresh per export (a cancelled export's result never arrives); `cancel()` stops and joins.
+  - **Nothing else touches the song while it renders**: `MainComponent` holds a modal progress window (`juce::AlertWindow`, Cancel) for the whole export, `Transport::play` / `toggleRecord` refuse while `edit.isRendering()` (MIDI-learned transport buttons included), and autosave waits. `MainComponent` re-allocates the playback context when it's done.
+- **Autosave** in `Song`: a `juce::Timer` calls `autosave()`: `flushState`, then a copy of the state (the song's own loop patched into the copy's transport, and `wwdNeverSaved` on a song never saved) written as XML, unless it's the same text as last time. It doesn't clear the unsaved flag. `save()` and `~Song` delete the autosave. The constructor loads an autosave's state when one exists, binding the Edit to the song's own file (`Edit::Options::editFileRetriever`), takes `neverSaved` from it, and marks it changed. `Song::findUnfinished (folder)` looks in each song folder one level down for `<Name>.wwdsong` with its autosave beside it, and returns the newest. Each open `Song` holds a `juce::InterProcessLock` named from its path; `findUnfinished` skips songs whose lock is taken, and the constructor doesn't recover one. (Not a single-instance app: Tracktion's plugin scanner runs as a second copy of the exe.)
+
+## Tests
+- Mix of a 1 s clip: `Song.wav`, at least 1 s and under 5 s long, not silent. A second export is `Song 2.wav`.
+- Loop 0.25–0.75 s: a 0.5 s file.
+- Stems with tracks *Track 1, Vox (to Bus 1), Bass (empty), Bus 1*: files `01 Track 1`, `03 Bass`, `04 Bus 1` in `Song stems/`; Bass silent; the bus stem has Vox in it.
+- Known limit pinned: a track to Main with a send to a bus gives a dry stem and a silent bus stem.
+- A cancelled export leaves none of its files.
+- Autosave: not written without changes, nor rewritten when nothing changed since; a clean close deletes it; one left behind is found by `findUnfinished` and opens with its content, bound to the song file; saving deletes it and the song file then has the content. A recovered never-saved song closed without saving is tidied away.
+
+## Steps
+- **7.7** Export (mix, stems, song or loop range, formats), autosave and crash recovery.
+
+## Playtest (Stephen)
+- Export the whole song as a mix: Explorer opens on it; it plays in another player as it did in the app, reverb tail included.
+- Export stems, drop them in another DAW at 0: they line up and together sound like the mix (minus anything on Main).
+- Loop export of a 4-bar loop: loops cleanly in another player.
+- Make changes, wait a minute, kill the app in Task Manager, relaunch: the song opens with the changes and the notice.

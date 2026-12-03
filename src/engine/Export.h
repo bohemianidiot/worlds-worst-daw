@@ -1,0 +1,64 @@
+#pragma once
+
+#include "AudioEngine.h"
+
+namespace wwd
+{
+/** Export (docs/systems/export.md, 7.7): the song or the loop to WAV, as one mix or as stems. */
+enum class ExportRange { song, loop };
+
+/** From 0 to where the last clip ends (4 beats of silence if there are no clips). */
+te::TimeRange songRange (te::Edit&);
+
+/** What to render: one mix of everything through Main, or stems: one file per track that outputs to Main and per bus
+    (with everything routed or sent into it), so the stems add up to the mix before Main's devices. Files go in
+    `folder` (stems in "<name> stems"), named after `name` (the song) or numbered tracks ("02 Vox"); a name already
+    used gets " 2", " 3", ... */
+std::vector<te::Renderer::Parameters> exportRenders (te::Edit&, const juce::File& folder, const juce::String& name,
+                                                     ExportRange, bool stems, int bitDepth, double sampleRate);
+
+/** The renders, ready to run: their folders made and Tracktion's render tasks built (on the message thread, as
+    te::EditRenderer does). run() can then go on any thread. */
+class RenderBatch
+{
+public:
+    explicit RenderBatch (const std::vector<te::Renderer::Parameters>&);
+
+    /** Runs each task to the end, updating `progress` (0..1 over all of them), stopping when `cancel` is set. Returns
+        "" when every file was written, else the problem in plain words; then none of the files are left behind. */
+    juce::String run (std::atomic<float>& progress, const std::atomic<bool>& cancel);
+
+private:
+    struct Task
+    {
+        juce::File file;
+        std::unique_ptr<std::atomic<float>> progress = std::make_unique<std::atomic<float>> (0.0f);
+        std::unique_ptr<te::Renderer::RenderTask> task;
+    };
+    std::vector<Task> tasks;
+    juce::String error;   // from building the tasks
+    juce::Array<juce::File> made;   // folders it made, removed again if it fails
+
+    juce::String fail (const juce::String&);
+};
+
+/** A RenderBatch run on a background thread while the song waits (the caller keeps it from playing or being edited:
+    the render uses the song's own devices). The result comes back on the message thread. */
+class Exporter
+{
+public:
+    ~Exporter() { cancel(); }
+
+    /** `onDone` gets "" when every file was written, else the problem in plain words. Not called after cancel(). */
+    void start (std::vector<te::Renderer::Parameters>, std::function<void (const juce::String& error)> onDone);
+    bool isRunning() const { return thread.joinable() && ! finished; }
+    float getProgress() const { return progress; }
+    void cancel();
+
+private:
+    std::thread thread;
+    std::atomic<float> progress { 0.0f };
+    std::atomic<bool> cancelled { false }, finished { false };
+    std::shared_ptr<bool> token;   // a fresh one per export: a cancelled export's result never arrives
+};
+} // namespace wwd

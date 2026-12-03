@@ -7,6 +7,8 @@ Transport::Transport (te::Edit& e, AppPropertyStorage& s) : edit (e), storage (s
 
 void Transport::play()
 {
+    if (edit.isRendering())   // an export has the song's devices (export.md)
+        return;
     auto& transport = edit.getTransport();
     playStart = transport.getPosition();
     transport.play (false);
@@ -19,6 +21,8 @@ void Transport::toggleRecord()
         stop();
         return;
     }
+    if (edit.isRendering())
+        return;
 
     auto& transport = edit.getTransport();
     playStart = transport.getPosition();

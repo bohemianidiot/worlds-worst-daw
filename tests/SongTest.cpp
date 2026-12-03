@@ -322,6 +322,67 @@ public:
             wwd::deviceChain (*track)[0]->deleteFromParent();
             expect (wwd::kindOf (*track) == wwd::TrackKind::midi);
         }
+
+        beginTest ("An autosave left behind (the app didn't close) opens instead, unsaved; a clean close leaves none");
+        {
+            const auto file = t.folder.getChildFile ("Crash").getChildFile ("Crash.wwdsong");
+            const auto autosave = file.getSiblingFile ("Crash.wwdsong.autosave");
+            const auto kept = t.folder.getChildFile ("kept.autosave");
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.save());
+                song.autosave();
+                expect (! autosave.existsAsFile(), "nothing to autosave without changes");
+                te::getAudioTracks (song.getEdit())[0]->setName ("Changed");
+                song.getEdit().markAsChanged();   // Tracktion flags it asynchronously; no message loop here
+                song.autosave();
+                expect (autosave.existsAsFile());
+                const auto written = autosave.getLastModificationTime();
+                juce::Thread::sleep (20);
+                song.autosave();
+                expect (autosave.getLastModificationTime() == written, "unchanged since the last one: not rewritten");
+                expect (autosave.copyFileTo (kept));   // what a crash would leave
+            }
+            expect (! autosave.existsAsFile(), "a clean close deletes it");
+            expect (wwd::Song::findUnfinished (t.folder) == juce::File());
+
+            expect (kept.moveFileTo (autosave));
+            expect (wwd::Song::findUnfinished (t.folder) == file);
+            {
+                wwd::Song open (t.engine, file.getSiblingFile ("Other.wwdsong"));   // unrelated: no effect
+                expect (wwd::Song::findUnfinished (t.folder) == file);
+            }
+            {
+                wwd::Song recovered (t.engine, file);
+                expect (recovered.getLoadError().startsWith ("Recovered"));
+                expectEquals (te::getAudioTracks (recovered.getEdit())[0]->getName(), juce::String ("Changed"));
+                expect (recovered.getFile() == file);
+                expect (recovered.save());
+                expect (! autosave.existsAsFile(), "saving deletes it");
+            }
+            wwd::Song reopened (t.engine, file);
+            expectEquals (te::getAudioTracks (reopened.getEdit())[0]->getName(), juce::String ("Changed"));
+        }
+
+        beginTest ("A recovered song that was never saved is still tidied away when closed without saving");
+        {
+            const auto folder = t.folder.getChildFile ("Never");
+            const auto file = folder.getChildFile ("Never.wwdsong");
+            const auto kept = t.folder.getChildFile ("never.autosave");
+            {
+                wwd::Song song (t.engine, file);   // new: created here, never saved
+                song.getEdit().markAsChanged();
+                song.autosave();
+                expect (file.getSiblingFile ("Never.wwdsong.autosave").copyFileTo (kept));
+            }
+            expect (! folder.exists());
+            expect (folder.createDirectory() && file.create() && kept.moveFileTo (file.getSiblingFile ("Never.wwdsong.autosave")));
+            {
+                wwd::Song recovered (t.engine, file);
+                expect (recovered.getLoadError().startsWith ("Recovered"));
+            }
+            expect (! folder.exists(), "closed without saving: tidied away");
+        }
     }
 };
 

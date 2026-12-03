@@ -58,12 +58,46 @@ void assignFreeInput (te::AudioTrack& track)
         }
     }
 }
+const juce::Identifier neverSavedID ("wwdNeverSaved");   // in an autosave only
+
+/** A lock held while a song is open, so another copy of the app (a second launch, a check with a temporary settings
+    folder) knows the song's autosave belongs to a live song, not a crash. */
+std::unique_ptr<juce::InterProcessLock> lockFor (const juce::File& file)
+{
+    return std::make_unique<juce::InterProcessLock> ("WorldsWorstDAW-song-" + juce::String::toHexString (file.getFullPathName().toLowerCase().hashCode64()));
+}
+
+bool isOpenElsewhere (const juce::File& file)
+{
+    auto lock = lockFor (file);
+    return ! lock->enter (0);
+}
 } // namespace
 
 //==============================================================================
 Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 {
-    if (file.existsAsFile())
+    openLock = lockFor (file);
+    const auto openElsewhere = ! openLock->enter (0);
+    const auto recovery = autosaveFile();
+    const auto recovering = file.existsAsFile() && recovery.existsAsFile() && ! openElsewhere;
+    if (recovering)
+    {
+        // Load the autosave's content but keep the song's own file: saving writes there.
+        if (auto state = te::loadEditFromFile (engine, recovery, te::ProjectItemID()); state.isValid())
+        {
+            neverSaved = state[neverSavedID];
+            state.removeProperty (neverSavedID, nullptr);
+            edit = te::Edit::createEdit ({ engine, state, te::ProjectItemID::fromProperty (state, te::IDs::projectID),
+                                           te::Edit::forEditing, nullptr, te::Edit::getDefaultNumUndoLevels(),
+                                           [f = file] { return f; }, {} });
+            recovered = edit != nullptr;
+            loadError = "Recovered unsaved changes from " + recovery.getLastModificationTime().toString (true, true, false)
+                        + " (the app didn't close properly). Save to keep them.";
+        }
+    }
+
+    if (edit == nullptr && file.existsAsFile())
     {
         edit = te::loadEditFromFile (engine, file);
         if (edit == nullptr)   // never bind an empty song to this path: saving would overwrite a recoverable file
@@ -100,20 +134,28 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     ensureTrackColours (*edit);   // songs made before 4.4, and a new song's first tracks
     edit->getTransport().addListener (this);
 
-    // Opening isn't a change. The undo manager reports setup edits asynchronously, so clear the flag after those land.
+    // Opening isn't a change (a recovery is: it's unsaved). The undo manager reports setup edits asynchronously, so
+    // set the flag after those land.
     edit->getUndoManager().clearUndoHistory();
     juce::MessageManager::callAsync ([song = juce::WeakReference<Song> (this)]
     {
-        if (song != nullptr)
+        if (song == nullptr)
+            return;
+        if (song->recovered)
+            song->edit->markAsChanged();
+        else
             song->edit->resetChangedStatus();
     });
+    startTimer (60 * 1000);   // DRAFT: autosave every minute
 }
 
 Song::~Song()
 {
+    stopTimer();
     edit->getTransport().removeListener (this);
     edit->getTransport().stop (false, true);
     edit.reset();   // release the files before deleting them
+    autosaveFile().deleteFile();   // a clean close: the unsaved-changes prompt has already run
 
     // Belt and braces: delete only if the folder still holds nothing but this song and its assets/.
     const auto folder = file.getParentDirectory();
@@ -203,8 +245,53 @@ bool Song::save()
 {
     const bool saved = withOwnLoop ([this] { return te::EditFileOperations (*edit).save (false, true, false); });
     if (saved)
+    {
         neverSaved = false;
+        autosaveFile().deleteFile();
+        lastAutosave = {};
+    }
     return saved;
+}
+
+void Song::autosave()
+{
+    // Not while a take is recording (it lands in the song when it stops) or an export renders the song's devices.
+    if (! hasUnsavedChanges() || edit->getTransport().isRecording() || edit->isRendering())
+        return;
+
+    // Written straight from the state (not EditFileOperations: no wait cursor, no lowered audio priority), with the
+    // song's own loop put into the copy rather than into the transport, so nothing is heard.
+    edit->flushState();
+    auto state = edit->state.createCopy();
+    if (ownLoop.has_value())
+    {
+        auto transport = state.getChildWithName (te::IDs::TRANSPORT);
+        transport.setProperty (te::IDs::loopPoint1, ownLoop->range.getStart().inSeconds(), nullptr);
+        transport.setProperty (te::IDs::loopPoint2, ownLoop->range.getEnd().inSeconds(), nullptr);
+        transport.setProperty (te::IDs::looping, ownLoop->on, nullptr);
+    }
+    if (neverSaved)
+        state.setProperty (neverSavedID, true, nullptr);   // so a recovered Untitled is still tidied away if not saved
+
+    const auto text = state.toXmlString();
+    if (text == lastAutosave)   // nothing new since the last one
+        return;
+    if (autosaveFile().replaceWithText (text))
+        lastAutosave = text;
+}
+
+juce::File Song::findUnfinished (const juce::File& folder)
+{
+    juce::File newest;
+    for (const auto& dir : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findDirectories))
+    {
+        const auto song = dir.getFile().getChildFile (dir.getFile().getFileName() + extension);
+        const auto autosave = song.getSiblingFile (song.getFileName() + ".autosave");
+        if (song.existsAsFile() && autosave.existsAsFile() && ! isOpenElsewhere (song)
+            && (newest == juce::File() || autosave.getLastModificationTime() > newest.getSiblingFile (newest.getFileName() + ".autosave").getLastModificationTime()))
+            newest = song;
+    }
+    return newest;
 }
 
 juce::File Song::saveCopyAs (const juce::File& newFile)

@@ -5,14 +5,19 @@
 namespace wwd
 {
 /** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
-    Owns the Edit for that file. The file always exists on disk, so clip paths are stored relative to it. */
-class Song final : private te::TransportControl::Listener
+    Owns the Edit for that file. The file always exists on disk, so clip paths are stored relative to it.
+    Autosave (docs/systems/export.md, 7.7): while there are unsaved changes, <Name>.wwdsong.autosave beside it is
+    rewritten every minute (DRAFT); saving or closing deletes it, so one left behind means the app didn't close. */
+class Song final : private te::TransportControl::Listener,
+                   private juce::Timer
 {
 public:
     static constexpr const char* extension = ".wwdsong";
 
     /** Opens `file`, or creates a new song there if it doesn't exist. A file that exists but can't be read is left
-        untouched: a new Untitled song opens instead, and getLoadError() says why. */
+        untouched: a new Untitled song opens instead, and getLoadError() says why. A song with an autosave left behind
+        opens from the autosave, with unsaved changes (the file itself is untouched until you save), and
+        getLoadError() says so. */
     Song (te::Engine&, const juce::File& file);
 
     /** A song created here and never saved is deleted with its folder (the unsaved-changes prompt has already run). */
@@ -26,6 +31,13 @@ public:
     juce::String getLoadError() const   { return loadError; }
 
     bool save();
+
+    /** Writes the autosave now if there are unsaved changes (the timer does this every minute). */
+    void autosave();
+
+    /** A song in `folder` (one level of song folders down) with an autosave left behind, the newest; {} if none. A
+        song open in another copy of the app isn't one. */
+    static juce::File findUnfinished (const juce::File& folder);
 
     /** The song file inside a new folder `<parent>/<name>/`, copying assets/ there. Returns the new file, or {} on failure. */
     juce::File saveCopyAs (const juce::File& newFile);
@@ -48,6 +60,12 @@ private:
     std::unique_ptr<te::Edit> edit;
     juce::String loadError;
     bool neverSaved = false;   // created by this Song and not saved by the user yet
+    bool recovered = false;    // opened from an autosave left behind
+    juce::String lastAutosave; // what the autosave holds, so an unchanged song isn't rewritten every minute
+    std::unique_ptr<juce::InterProcessLock> openLock;   // held while open: its autosave isn't a crash's
+
+    juce::File autosaveFile() const { return file.getSiblingFile (file.getFileName() + ".autosave"); }
+    void timerCallback() override { autosave(); }
 
     struct Loop { te::TimeRange range; bool on; };
     std::optional<Loop> ownLoop;   // the song's own loop while a view borrows the transport's

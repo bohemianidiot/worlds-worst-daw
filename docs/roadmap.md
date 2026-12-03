@@ -86,11 +86,11 @@ The director found the features on course and the layers under them patched one 
 
 - [x] 7.1 Track kinds: every track stores audio / MIDI / beat / bus. Empty MIDI tracks; pick or swap a track's instrument at any time ([spec](systems/arrangement.md)).
 - [x] 7.2 Session state: selection and view state owned by the open song's session, not the views; the Beat view's loop never written to the song ([spec](systems/arrangement.md)).
-- [ ] 7.3 Clip editing II: multi-select, split, duplicate, copy/paste, clip gain ([spec](systems/editing.md)).
-- [ ] 7.4 Fades and crossfades with handles on the clip ([spec](systems/editing.md)).
-- [ ] 7.5 Grid and snap: snap value, triplets, off, follows zoom ([spec](systems/editing.md)).
-- [ ] 7.6 Any view in its own window (the Beat view first; one mechanism for every view), and one refresh model for every view ([spec](systems/windows.md)).
-- [ ] 7.7 Export the song or loop range to WAV, and stems per track or bus. Autosave and crash recovery ([spec](systems/export.md)).
+- [x] 7.3 Clip editing II: multi-select, split, duplicate, copy/paste, clip gain ([spec](systems/editing.md)).
+- [x] 7.4 Fades and crossfades with handles on the clip ([spec](systems/editing.md)).
+- [x] 7.5 Grid and snap: snap value, triplets, off, follows zoom ([spec](systems/editing.md)).
+- [x] 7.6 Any view in its own window (the Beat view first; one mechanism for every view), and one refresh model for every view ([spec](systems/windows.md)).
+- [x] 7.7 Export the song or loop range to WAV, and stems per track or bus. Autosave and crash recovery ([spec](systems/export.md)).
 
 After M7: a simplify session (CLAUDE.md workflow 6) and the first `docs/line-count.md` entry since it started.
 

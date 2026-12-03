@@ -1,6 +1,7 @@
 #include "engine/AudioEngine.h"
 #include "engine/Devices.h"
 #include "engine/Editing.h"
+#include "engine/Export.h"
 #include "engine/Browser.h"
 #include "engine/Preview.h"
 #include "engine/MidiLearn.h"
@@ -49,7 +50,8 @@ enum CommandIDs
     copyClips,
     cutClips,
     pasteClips,
-    openInWindow
+    openInWindow,
+    exportAudio
 };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -119,7 +121,11 @@ public:
         if (const auto notice = themeManager.takeNotice(); notice.isNotEmpty())   // a theme problem at startup
             statusBar.showNotice (notice);
 
-        openNew();   // every launch starts a new song
+        // Every launch starts a new song, unless one wasn't closed properly: that one opens, recovered (export.md).
+        if (const auto unfinished = wwd::Song::findUnfinished (wwd::Song::defaultFolder()); unfinished.existsAsFile())
+            open (unfinished);
+        else
+            openNew();
         startTimer (500);   // window title: song name and unsaved marker
     }
 
@@ -193,7 +199,7 @@ public:
         const auto add = [&] (std::initializer_list<int> ids) { for (auto id : ids) menu.addCommandItem (&commandManager, id); };
 
         if (index == 0)
-            add ({ newSong, openSong, saveSong, saveSongAs });
+            add ({ newSong, openSong, saveSong, saveSongAs, exportAudio });
         else if (index == 1)
             add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips });
         else if (index == 2)
@@ -211,7 +217,7 @@ public:
 
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
-        commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs,
+        commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
                              undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting, toggleBrowser, findSound,
                              selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, openInWindow });
     }
@@ -236,6 +242,10 @@ public:
             case openSong:        set ("Open...", "Opens a song", "File", 'o', ctrl); break;
             case saveSong:        set ("Save", "Saves the song", "File", 's', ctrl); break;
             case saveSongAs:      set ("Save As...", "Saves a copy in a new song folder", "File", 's', ctrl | juce::ModifierKeys::shiftModifier); break;
+            case exportAudio:
+                set ("Export...", "Writes the song or the loop to WAV: a mix or stems", "File", 'e', ctrl | juce::ModifierKeys::shiftModifier);   // DRAFT
+                info.setActive (session != nullptr);
+                break;
             case undo:            set ("Undo", "Undoes the last edit", "Edit", 'z', ctrl); break;
             case redo:
                 set ("Redo", "Redoes the last undone edit", "Edit", 'z', ctrl | juce::ModifierKeys::shiftModifier);
@@ -295,6 +305,7 @@ public:
             case newSong:         confirmDiscard ([this] { openNew(); }); return true;
             case openSong:        confirmDiscard ([this] { chooseSongToOpen(); }); return true;
             case saveSong:        save(); return true;
+            case exportAudio:     showExport(); return true;
             case saveSongAs:
                 if (session->transport.isRecording())
                     session->transport.stop();
@@ -440,6 +451,9 @@ private:
     wwd::ClipClipboard clipboard;   // app-wide, so clips paste into another song
     wwd::BrowserPanel browser;
     std::unique_ptr<Session> session;
+    wwd::Exporter exporter;   // after the session, so it stops before the song it renders goes
+    std::unique_ptr<juce::AlertWindow> exportWindow;   // modal while the exporter runs
+    double exportProgress = 0.0;                       // its bar
     std::unique_ptr<wwd::SettingsWindow> settingsWindow;
     std::unique_ptr<juce::FileChooser> chooser;
 
@@ -448,7 +462,9 @@ private:
     /** Tracktion stops reaching the song (MIDI controllers, learn) before it goes. */
     void closeSession()
     {
-        windows.clear();   // they show the session's views
+        exporter.cancel();   // it renders the song
+        exportWindow = nullptr;
+        windows.clear();     // they show the session's views
         uiBehaviour().setOpenEdit (nullptr);
         session.reset();
     }
@@ -481,6 +497,74 @@ private:
             statusBar.showNotice (error);
         resized();
         timerCallback();
+    }
+
+    /** File ▸ Export (docs/systems/export.md): what, which range and which format, then the files go to the song's
+        exports/ folder in the background, with progress in the status strip. */
+    void showExport()
+    {
+        auto* window = new juce::AlertWindow ("Export", "WAV files go to the song's exports folder.", juce::MessageBoxIconType::NoIcon, this);
+        window->addComboBox ("what", { "Mix", "Stems (each track to Main, each bus)" }, "What");
+        window->addComboBox ("range", { "Whole song", "Loop" }, "Range");
+        window->addComboBox ("format", { "24-bit", "16-bit", "32-bit float" }, "Format");   // DRAFT default 24-bit
+        window->addButton ("Export", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([this, window] (int result)
+        {
+            if (result != 1 || session == nullptr)
+                return;
+            const auto stems = window->getComboBoxComponent ("what")->getSelectedItemIndex() == 1;
+            const auto range = window->getComboBoxComponent ("range")->getSelectedItemIndex() == 1 ? wwd::ExportRange::loop : wwd::ExportRange::song;
+            const int bitDepths[] { 24, 16, 32 };
+            const auto bitDepth = bitDepths[juce::jmax (0, window->getComboBoxComponent ("format")->getSelectedItemIndex())];
+            startExport (range, stems, bitDepth);
+        }), true);
+    }
+
+    /** The export runs on a background thread behind a modal progress window: the song can't play or change while
+        Tracktion renders it with its own devices (export.md). */
+    void startExport (wwd::ExportRange range, bool stems, int bitDepth)
+    {
+        auto& edit = session->song.getEdit();
+        if (range == wwd::ExportRange::loop && edit.getTransport().getLoopRange().getLength() <= wwd::te::TimeDuration())
+            return statusBar.showNotice ("Set a loop first (Shift-drag on the ruler), or export the whole song.");
+        auto* device = audioEngine.getDeviceManager().getCurrentAudioDevice();
+        if (device == nullptr)
+            return statusBar.showNotice ("Export uses the interface's sample rate: connect it first.");
+
+        const auto folder = session->song.getFile().getSiblingFile ("exports");
+        auto renders = wwd::exportRenders (edit, folder, session->song.getName(), range, stems, bitDepth, device->getCurrentSampleRate());
+        if (renders.empty())
+            return statusBar.showNotice ("Nothing to export: no track plays into Main.");
+
+        session->transport.stop();
+        const auto first = renders.front().destFile;
+        exportProgress = 0.0;
+        exportWindow = std::make_unique<juce::AlertWindow> ("Exporting", first.getParentDirectory().getFullPathName(),
+                                                           juce::MessageBoxIconType::NoIcon, this);
+        exportWindow->addProgressBarComponent (exportProgress);
+        exportWindow->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        exportWindow->enterModalState (true, juce::ModalCallbackFunction::create ([this] (int)
+        {
+            if (exporter.isRunning())   // Cancel (not the window closing because the export finished)
+            {
+                exporter.cancel();
+                finishExport ("Export cancelled.", {});
+            }
+        }), false);
+
+        exporter.start (std::move (renders), [this, first] (const juce::String& error) { finishExport (error, first); });
+    }
+
+    void finishExport (const juce::String& error, const juce::File& first)
+    {
+        exportWindow = nullptr;
+        if (session != nullptr)
+            session->song.getEdit().getTransport().ensureContextAllocated();   // the render had playback's devices
+        if (error.isNotEmpty())
+            return statusBar.showNotice (error);
+        statusBar.showNotice ("Exported to " + first.getParentDirectory().getFullPathName());
+        first.revealToUser();
     }
 
     /** A new song, named after the old one has gone (a never-saved Untitled frees its name when it closes). */
@@ -616,6 +700,7 @@ private:
 
     void timerCallback() override
     {
+        exportProgress = exporter.getProgress();
         updateBrowser();   // a Sampler added to or removed from the selected track
         wwd::updateSoloedBuses (session->song.getEdit());
         const auto pdc = wwd::compensatedLatency (session->song.getEdit());
@@ -667,6 +752,7 @@ class Application final : public juce::JUCEApplication
 public:
     const juce::String getApplicationName() override { return appName; }
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
+
 
     // The engine (which owns the settings) and the theme are created before the window and destroyed after it.
     // `--settings=<folder>` runs on a separate settings folder (and so a separate last song), for test runs that must

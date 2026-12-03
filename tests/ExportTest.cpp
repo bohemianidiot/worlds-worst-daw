@@ -1,0 +1,136 @@
+#include "engine/Export.h"
+#include "engine/Mixer.h"
+#include "engine/Song.h"
+#include "TestEngine.h"
+
+namespace
+{
+namespace te = tracktion;
+
+te::ClipPosition at (double start, double length)
+{
+    return { te::TimeRange (te::TimePosition::fromSeconds (start), te::TimeDuration::fromSeconds (length)) };
+}
+
+/** A written WAV's length in seconds and its peak, or {-1, 0} if it can't be read. */
+std::pair<double, float> readBack (const juce::File& file)
+{
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (file.createInputStream().release(), true));
+    if (reader == nullptr)
+        return { -1.0, 0.0f };
+    juce::AudioBuffer<float> buffer ((int) reader->numChannels, (int) reader->lengthInSamples);
+    reader->read (&buffer, 0, (int) reader->lengthInSamples, 0, true, true);
+    return { (double) reader->lengthInSamples / reader->sampleRate, buffer.getMagnitude (0, buffer.getNumSamples()) };
+}
+
+class ExportTest final : public juce::UnitTest
+{
+public:
+    ExportTest() : UnitTest ("Export: mix, loop, stems", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        wwd::test::TestEngine t;
+        const auto tone = t.folder.getChildFile ("tone.wav");
+        wwd::test::writeTone (tone);
+        const auto out = t.folder.getChildFile ("exports");
+
+        auto edit = te::createEmptyEdit (t.engine, {});
+        wwd::applySongDefaults (*edit);
+        auto* vox = wwd::addAudioTrack (*edit);
+        vox->setName ("Vox");
+        auto* bass = wwd::addAudioTrack (*edit);
+        bass->setName ("Bass");
+        te::insertWaveClip (*vox, "a", tone, at (0.0, 1.0), te::DeleteExistingClips::no);
+        auto* bus = wwd::addBus (*edit);
+        wwd::setOutput (*vox, bus);
+
+        const auto render = [&] (wwd::ExportRange range, bool stems)
+        {
+            const auto renders = wwd::exportRenders (*edit, out, "Song", range, stems, 24, 48000.0);
+            std::atomic<float> progress { 0.0f };
+            std::atomic<bool> cancel { false };
+            const te::Edit::ScopedRenderStatus status (*edit, true);
+            wwd::RenderBatch batch (renders);
+            expectEquals (batch.run (progress, cancel), juce::String());
+            expectEquals (progress.load(), 1.0f);
+            return renders;
+        };
+
+        beginTest ("The song range ends where the last clip ends");
+        expectWithinAbsoluteError (wwd::songRange (*edit).getEnd().inSeconds(), 1.0, 1e-9);
+
+        beginTest ("A mix of the song: the clips, with the tail cut at silence");
+        {
+            const auto renders = render (wwd::ExportRange::song, false);
+            expectEquals ((int) renders.size(), 1);
+            expectEquals (renders[0].destFile.getFileName(), juce::String ("Song.wav"));
+            const auto [length, peak] = readBack (renders[0].destFile);
+            expectGreaterOrEqual (length, 1.0);
+            expectLessThan (length, 5.0);
+            expectGreaterThan (peak, 0.1f);
+        }
+
+        beginTest ("A second export of the same name doesn't overwrite the first");
+        expectEquals (render (wwd::ExportRange::song, false)[0].destFile.getFileName(), juce::String ("Song 2.wav"));
+
+        beginTest ("A loop export is exactly the loop long");
+        {
+            edit->getTransport().setLoopRange ({ te::TimePosition::fromSeconds (0.25), te::TimePosition::fromSeconds (0.75) });
+            const auto [length, peak] = readBack (render (wwd::ExportRange::loop, false)[0].destFile);
+            expectWithinAbsoluteError (length, 0.5, 0.01);
+            expectGreaterThan (peak, 0.1f);
+        }
+
+        beginTest ("Stems: one per track to Main and per bus, numbered in track order; a track routed into a bus is in the bus's stem");
+        {
+            const auto renders = render (wwd::ExportRange::song, true);
+            juce::StringArray names;
+            for (const auto& r : renders)
+                names.add (r.destFile.getFileName());
+            expectEquals (names.joinIntoString (", "), juce::String ("01 Track 1.wav, 03 Bass.wav, 04 Bus 1.wav"));
+            expectEquals (renders[0].destFile.getParentDirectory().getFileName(), juce::String ("Song stems"));
+            expectLessThan (readBack (renders[1].destFile).second, 0.001f);      // Bass: no clips
+            expectGreaterThan (readBack (renders[2].destFile).second, 0.1f);    // the bus, with Vox in it
+        }
+
+        beginTest ("Known limit: a send's signal isn't in a bus's stem (Tracktion renders a send only with its source track)");
+        {
+            auto sends = te::createEmptyEdit (t.engine, {});
+            wwd::applySongDefaults (*sends);
+            auto* keys = te::getAudioTracks (*sends)[0];
+            te::insertWaveClip (*keys, "k", tone, at (0.0, 1.0), te::DeleteExistingClips::no);
+            auto* reverb = wwd::addBus (*sends);
+            wwd::addSend (*keys, *reverb);
+            const auto renders = wwd::exportRenders (*sends, out.getChildFile ("sends"), "Sends", wwd::ExportRange::song, true, 24, 48000.0);
+            std::atomic<float> progress { 0.0f };
+            std::atomic<bool> cancel { false };
+            {
+                const te::Edit::ScopedRenderStatus status (*sends, true);
+                wwd::RenderBatch batch (renders);
+                expectEquals (batch.run (progress, cancel), juce::String());
+            }
+            expectEquals ((int) renders.size(), 2);
+            expectGreaterThan (readBack (renders[0].destFile).second, 0.1f);   // Keys, dry
+            expectLessThan (readBack (renders[1].destFile).second, 0.001f);    // the bus: the send isn't in it (yet)
+        }
+
+        beginTest ("A cancelled export leaves no files behind");
+        {
+            const auto renders = wwd::exportRenders (*edit, out.getChildFile ("cancelled"), "Song", wwd::ExportRange::song, true, 24, 48000.0);
+            std::atomic<float> progress { 0.0f };
+            std::atomic<bool> cancel { true };
+            {
+                const te::Edit::ScopedRenderStatus status (*edit, true);
+                wwd::RenderBatch batch (renders);
+                expectEquals (batch.run (progress, cancel), juce::String ("Export cancelled."));
+            }
+            for (const auto& r : renders)
+                expect (! r.destFile.exists(), r.destFile.getFileName());
+        }
+    }
+};
+
+const ExportTest exportTest;
+} // namespace

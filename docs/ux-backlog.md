@@ -8,6 +8,7 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Stock devices feel bare** (mixer.md, 2026-12-02): EQ curve with draggable bands and analyser, compressor GR meter and transfer curve, limiter meters, plain names, compressor defaults that don't pump, named presets. *Spec gap, L.* Roadmap 10.1–10.3, shaped by the device-panel prototype.
 - **Device panel redesign.** Direction in decisions.md (faces, tiles, signal flow); try `prototypes/device-panel/index.html` and react. *Change of mind, L.* Roadmap 10.1.
 - **Pillar 9 is still DRAFT** (pitch.md, since 2026-11-21). Confirm or edit it at a playtest. *Stephen's call, S.*
+- **Stems with sends** (export.md, 7.7): what a send feeds a bus (a reverb return) isn't in any stem, because Tracktion renders a send only with its source track's own output. Needs the source's direct output silenced for that one render (a render-only route). *Spec gap, M.*
 - **MIDI mappings are per song.** A global controller map (KeyLab knobs mean the same thing in every song) fits pillar 9 better. *Spec gap, M.* Decide with 11.2.
 
 ## From Checkpoint 1's director pass (2026-12-03)
@@ -18,4 +19,5 @@ Scheduled: track kinds (7.1), session state and the Beat loop (7.2), one refresh
 - The Sampler card's file filter is a hand-written list instead of the Sampler's own (`DevicePanel.cpp`). *Bug, S.*
 - App preferences are 20 getters on `AppPropertyStorage` in `AudioEngine.h`, UI ones mixed in. *Clean-up, S.*
 - Drops only know sounds; presets (10.3), MIDI files (8.3) and devices will need typed payloads. *Design note for those steps.*
+- From 7.6: the transport bar's VBlank readout and the routing window's 10 Hz poll aren't on SongWatcher yet. *Clean-up, S.*
 - Racks (10.5) should be designed to hold beat rows, so per-row effects (19.2) don't need a second design.
