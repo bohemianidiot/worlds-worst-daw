@@ -205,3 +205,7 @@ Small instruments and effects as one editable file that runs at full speed, relo
 ## Parking lot (unscheduled until needed)
 
 Piano and strings as multisampled instruments (needs licensed samples), multiband dynamics, pitch correction, audio-to-MIDI, stem separation, MP3 export, KeyLab DAW-mode integration, VST2 hosting, plugin sandboxing, more than one interface at a time, and an installer so the friend can test.
+
+## Process ideas (to discuss)
+
+- **Agent roles** (Stephen, 2026-12-03): split parts of the workflow into roles, e.g. planner/manager, developer, UX/visual designer, and a musical tester (musician, producer and developer in one). Developer and tester may not need to be separate. Most promising: a **director** agent that watches the whole project, checking each milestone and revision against the pitch's pillars, the roadmap's intent and `decisions.md` so the work stays intentional. The existing `reviewer` agent checks a diff against its spec; the director would check direction. Discuss at Checkpoint 1 or 2, then write any agreed roles into `.claude/agents/` and CLAUDE.md. A tester agent can render audio and check it by numbers, but can't listen, so playtests stay Stephen's.
