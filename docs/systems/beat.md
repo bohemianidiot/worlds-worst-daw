@@ -45,7 +45,7 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 - **Voices:** up to 16 notes at once per Sampler (DRAFT). A 17th steals the oldest, with a 5 ms fade so it doesn't click.
 
 ### The beat track and step sequencer (5.2)
-- **+ Track ▸ Beat track** adds a track named `Beat N` with **4 empty rows**, Pattern 1, and one pattern clip at bar 1, 4 bars long, and switches to the Beat view on it. Its header shows a `Beat` badge where an audio track has R / I / input (DRAFT: beat tracks don't record in this milestone).
+- **+ Track ▸ Beat track** adds a track named `Beat N` with **4 empty rows**, Pattern 1, and one pattern clip at bar 1, 4 bars long, and switches to the Beat view on it. Its header shows a `Beat` badge where an audio track has R / I / input (DRAFT: beat tracks don't record in this milestone; they stay armed so the keys play them, and Rec leaves them out).
 - **Beat view:** a third view tab, *Beat* (Ctrl+3), beside Arrangement and Mixer. It shows the selected beat track's current pattern. With no beat track selected it reads `Select a beat track, or add one with + Track ▸ Beat track` (DRAFT).
 - **Header row** (left to right): the track name, the pattern picker (5.4), **Swing** (5.3), **Loop** (button) and the edit-mode buttons (5.3).
   - **Loop** (lit = on, on when the view opens): the transport loops the pattern clip being edited (Tracktion's transport loop over that clip's range), so pressing Play repeats the beat. Turning it off, or leaving the Beat view, turns transport looping off.
@@ -101,8 +101,8 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
   ```
   A `ROW` is keyed by its Sampler's item ID, so reordering or removing rows can't shift steps onto the wrong sound. Value lists are one line per row, so a song diff shows which row changed. `steps` is 16 in this milestone; the data allows more later.
 - **Pattern clips** are Tracktion `MidiClip`s with no notes and our properties `pattern="1"` and `chanceSeed="…"`. Move, trim, delete, overwrite, undo and save already work for MIDI clips; only the drawing and menus are new. The arrangement recognises them by the `pattern` property.
-- **Playback (the audio-thread part, call it out in the commit):** whenever a pattern, a pattern clip, the tempo or the time signature changes, the message thread builds a **schedule** for that track: a sorted array of note events in edit seconds (start, row channel, note = 60 + step pitch, velocity, and note-off one step later), with swing applied and chance already rolled from `hash (chanceSeed, repeat index, row, step)`. It's handed to the `PatternPlayer` by the same lock-free pointer swap as the Sampler's sample data. `applyToBuffer` binary-searches the block's edit-time range and writes the events into the block's MIDI buffer at their sample offsets, and it sends all-notes-off when playback stops or jumps. No allocation, locks or logging. Because events come from the edit timeline, loop, seek and export are exact.
-  - The player also: rewrites live MIDI input to the selected row's channel; plays audition notes the UI posts through a small lock-free FIFO (clicking a row name or a step); and publishes the current step (an atomic) for the Beat view's playhead.
+- **Playback (the audio-thread part, call it out in the commit):** whenever a pattern, a pattern clip, the tempo or the time signature changes, the message thread builds a **schedule** for that track: a sorted array of note events in edit seconds (start, row channel, note = 60 + step pitch, velocity, and note-off when the next step starts, swing included), with swing applied and chance already rolled from `hash (chanceSeed, repeat index, row, step)`. It's handed to the `PatternPlayer` by the same lock-free pointer swap as the Sampler's sample data. `applyToBuffer` binary-searches the block's edit-time range and writes the events into the block's MIDI buffer at their sample offsets, and it sends all-notes-off when playback stops or jumps (a seek, or the loop wrapping). No allocation, locks or logging. Because events come from the edit timeline, loop, seek and export are exact.
+  - The player also: rewrites live MIDI input to the selected row's channel; plays audition notes the UI posts through a small lock-free FIFO (clicking a row name or a step). The Beat view works out the step under the playhead itself, from the transport position and the clip (`stepAt`), so the audio thread does nothing extra for it.
 - **Beat view** (`BeatView`, beside `ArrangementView` and `MixerView`): polls the song at 30 Hz like the others, reads and writes the `PatternPlayer` state through small `Pattern` helpers in `src/engine/Beat.{h,cpp}` (which also builds the schedule, so it's testable without UI). Every edit is one undo step; a drag is one undo step.
 - **Not reused from Tracktion:** `StepClip` and `SamplerPlugin`, for the reasons above.
 
@@ -113,9 +113,9 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 | `size.beat.stepGap` | 3 | gap between steps (doubled between groups of 4) |
 | `size.beat.rowName` | 180 | row name + waveform width |
 | `size.beat.row` | 30 | row height |
-| `roles.beat.stepOff` | as `surface.field` | an off step |
+| `roles.beat.stepOff` | #26282D | an off step |
 | `roles.beat.stepOn` | accent | an on step |
-| `roles.beat.stepShade` | a step darker than `stepOff` | every other group of 4 |
+| `roles.beat.stepShade` | #1D1F23 | an off step in every other group of 4 |
 | `roles.beat.stepPlaying` | `text.primary` | outline of the step under the playhead |
 | `roles.beat.value` | accent, lighter | value fill in Velocity/Pitch/Chance modes |
 | `roles.beat.wave` | as `roles.clip.wave` | row waveform |

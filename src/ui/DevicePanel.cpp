@@ -1,6 +1,7 @@
 #include "DevicePanel.h"
 #include "Knob.h"
 #include "engine/MixDevices.h"
+#include "engine/Beat.h"
 #include "engine/Mixer.h"
 #include "engine/Sampler.h"
 #include "StatusBar.h"
@@ -188,8 +189,9 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         const Surface panel { t.roles.surfacePanel, t.roles.surfacePanel, 0.0f, 0.0f };
+        const auto outlined = devicePanel.getHighlighted() == plugin.get();
         ThemeLookAndFeel::drawSurface (g, *this, t, getLocalBounds().toFloat(), panel, ThemeLookAndFeel::Edge::raised,
-                                       (float) t.radius.m, t.roles.edge);
+                                       (float) t.radius.m, outlined ? t.roles.accent : t.roles.edge);
     }
 
     void resized() override
@@ -363,6 +365,17 @@ void DevicePanel::setTrack (te::Track* newTrack)
     timerCallback();
 }
 
+void DevicePanel::highlight (te::Plugin* plugin)
+{
+    highlighted = plugin;
+    for (auto& card : cards)
+    {
+        card->repaint();
+        if (&card->getPlugin() == plugin)
+            viewport.setViewPosition (std::max (0, card->getX() - ThemeLookAndFeel::theme (*this).space.m), 0);
+    }
+}
+
 void DevicePanel::timerCallback()
 {
     const auto chain = track != nullptr ? deviceChain (*track) : juce::Array<te::Plugin*>();
@@ -403,19 +416,27 @@ void DevicePanel::layoutCards()
 
 void DevicePanel::showAddMenu()
 {
+    // On a beat track a Sampler is a new row; other instruments don't fit its rows.
+    const auto beat = isBeatTrack (*track);
     juce::PopupMenu instruments, effects;
-    instruments.addItem (SamplerPlugin::getPluginName(), [t = track]
+    instruments.addItem (SamplerPlugin::getPluginName(), ! beat || rowsOf (*track).size() < maxRows, false, [t = track, beat]
     {
         t->edit.getUndoManager().beginNewTransaction();
-        insertDevice (*t, t->edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}));
+        if (beat)
+            addRow (*t);
+        else
+            insertDevice (*t, t->edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}));
     });
     instruments.addSeparator();
     for (const auto& d : availablePlugins (track->edit.engine))
-        (d.isInstrument ? instruments : effects).addItem (d.name, [t = track, d]
+    {
+        auto& menu = d.isInstrument ? instruments : effects;
+        menu.addItem (d.name, ! (beat && d.isInstrument), false, [t = track, d]
         {
             t->edit.getUndoManager().beginNewTransaction();
             insertPlugin (*t, d);
         });
+    }
 
     juce::PopupMenu stock;
     for (const auto& device : stockDevices())

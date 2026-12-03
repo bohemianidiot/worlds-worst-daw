@@ -14,7 +14,9 @@ target_sources(WorldsWorstDAWTests PRIVATE
     MixDevicesTest.cpp
     LoudnessTest.cpp
     SamplerTest.cpp
+    BeatTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/LoudnessMeter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp

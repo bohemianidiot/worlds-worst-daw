@@ -60,6 +60,13 @@ const Token tokens[] = {
     WWD_COLOUR ("roles/track.midi", roles.trackMidi),
     WWD_TOKEN ("roles/track.palette", trackPalette, 0, 0),
     WWD_COLOUR ("roles/grid", roles.grid),
+    WWD_COLOUR ("roles/beat.stepOff", roles.beatStepOff),
+    WWD_COLOUR ("roles/beat.stepOn", roles.beatStepOn),
+    WWD_COLOUR ("roles/beat.stepShade", roles.beatStepShade),
+    WWD_COLOUR ("roles/beat.stepPlaying", roles.beatStepPlaying),
+    WWD_COLOUR ("roles/beat.value", roles.beatValue),
+    WWD_COLOUR ("roles/beat.wave", roles.beatWave),
+    WWD_COLOUR ("roles/beat.clipDot", roles.beatClipDot),
 
     WWD_SURFACE ("raised", raised),
     WWD_SURFACE ("raisedHover", raisedHover),
@@ -121,6 +128,10 @@ const Token tokens[] = {
     WWD_TOKEN ("size/strip.widthMax", size.stripWidthMax, 0, 4000),
     WWD_TOKEN ("size/fader", size.fader, 0, 4000),
     WWD_TOKEN ("size/meter", size.meter, 0, 4000),
+    WWD_TOKEN ("size/beat.step", size.beatStep, 0, 4000),
+    WWD_TOKEN ("size/beat.stepGap", size.beatStepGap, 0, 4000),
+    WWD_TOKEN ("size/beat.rowName", size.beatRowName, 0, 4000),
+    WWD_TOKEN ("size/beat.row", size.beatRow, 0, 4000),
 };
 
 #undef WWD_SURFACE

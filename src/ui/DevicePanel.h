@@ -21,6 +21,10 @@ public:
     /** The track whose chain is shown, or none. */
     void setTrack (te::Track*);
 
+    /** Scrolls to a device's card and outlines it (a beat row picked in the Beat view); nullptr for none. */
+    void highlight (te::Plugin*);
+    te::Plugin* getHighlighted() const { return highlighted.get(); }
+
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
@@ -29,6 +33,7 @@ private:
     class Card;
 
     te::Track::Ptr track;
+    te::Plugin::Ptr highlighted;
     juce::Viewport viewport;
     juce::Component content;
     std::vector<std::unique_ptr<Card>> cards;

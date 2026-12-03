@@ -260,18 +260,22 @@ te::AudioTrack* addMidiTrack (te::Edit& edit, te::Plugin::Ptr instrument)
     auto* track = te::getAudioTracks (edit).getLast();
     track->setName ("MIDI " + juce::String (te::getAudioTracks (edit).size()));
     insertDevice (*track, instrument);
+    connectKeys (*track);
+    ensureTrackColours (edit);
+    return track;
+}
 
-    for (auto* input : trackInputs (edit))
+void connectKeys (te::AudioTrack& track)
+{
+    for (auto* input : trackInputs (track.edit))
     {
         if (isMidi (*input))
         {
-            [[maybe_unused]] auto result = input->setTarget (track->itemID, false, &edit.getUndoManager(), 0);
-            input->setRecordingEnabled (track->itemID, true);   // armed, so the keyboard plays it straight away (DRAFT)
-            break;
+            [[maybe_unused]] auto result = input->setTarget (track.itemID, false, &track.edit.getUndoManager(), 0);
+            input->setRecordingEnabled (track.itemID, true);
+            return;
         }
     }
-    ensureTrackColours (edit);
-    return track;
 }
 
 juce::StringArray inputNames (te::AudioTrack& track)

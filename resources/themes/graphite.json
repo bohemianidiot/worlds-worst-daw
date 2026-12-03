@@ -49,7 +49,14 @@
     "track.audio": "#5F8FB0",
     "track.midi": "#C09A5B",
     "track.palette": [ "#5F8FB0", "#C09A5B", "#6FA387", "#A77DB8", "#C7746B", "#5FA9A9", "#B3A55B", "#8A8FC4" ],
-    "grid": "#1F2024"
+    "grid": "#1F2024",
+    "beat.stepOff": "#26282D",
+    "beat.stepOn": "teal",
+    "beat.stepShade": "#1D1F23",
+    "beat.stepPlaying": "#E4E6EA",
+    "beat.value": "#8FD3D8",
+    "beat.wave": "#8FD3D8",
+    "beat.clipDot": "#A3A7AF"
   },
   "surfaces": {
     "raised": { "top": "#2A2C31", "bottom": "#222428", "highlight": 0.07, "shade": 0.40 },
@@ -98,6 +105,10 @@
     "strip.widthMin": 64,
     "strip.widthMax": 140,
     "fader": 220,
-    "meter": 6
+    "meter": 6,
+    "beat.step": 22,
+    "beat.stepGap": 3,
+    "beat.rowName": 180,
+    "beat.row": 30
   }
 }

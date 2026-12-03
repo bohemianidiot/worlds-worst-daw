@@ -24,6 +24,9 @@ public:
     te::Track* getSelectedTrack() const;
     std::function<void (te::Track*)> onTrackSelected;
 
+    /** Asks for the Beat view (a beat track was just added). */
+    std::function<void()> onShowBeat;
+
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;

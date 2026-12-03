@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "engine/Beat.h"
 #include "engine/Devices.h"
 #include "engine/Mixer.h"
 #include "engine/Sampler.h"
@@ -65,11 +66,13 @@ public:
         arm.setEnabled (getTrackInput (*track) > 0);
         monitor.setEnabled (getTrackInput (*track) > 0);
 
-        // A bus has no input: a B badge stands where its record controls would be.
-        const auto bus = isBus (*track);
+        // A bus has no input: a B badge stands where its record controls would be. A beat track's keys are always
+        // connected and it doesn't record yet: a Beat badge stands there instead.
+        const auto bus = isBus (*track), beat = isBeatTrack (*track);
         for (auto* c : std::initializer_list<juce::Component*> { &arm, &monitor, &input })
-            c->setVisible (! bus);
-        badge.setVisible (bus);
+            c->setVisible (! bus && ! beat);
+        badge.setVisible (bus || beat);
+        badge.setText (beat ? "Beat" : "B", juce::dontSendNotification);
     }
 
     void paint (juce::Graphics& g) override
@@ -104,7 +107,9 @@ public:
 
         area.removeFromLeft (t.space.xs);
         input.setBounds (area);
-        badge.setBounds (arm.getBounds());
+        badge.setBounds (isBeatTrack (*track) ? arm.getBounds().getUnion (input.getBounds()).withX (monitor.getRight() + t.space.xs)
+                                                                                 .withRight (input.getRight())
+                                              : arm.getBounds());
     }
 
     void lookAndFeelChanged() override
@@ -169,6 +174,12 @@ ArrangementView::ArrangementView (te::Edit& e) : edit (e)
         for (const auto& d : availableInstruments (edit.engine))
             instruments.addItem (d.name, [add, d] { add ([d] (te::Edit& e) { return addMidiTrack (e, createHosted (e, d)); }); });
         menu.addSubMenu ("MIDI track", instruments);
+        menu.addItem ("Beat track", [this, add]
+        {
+            add (addBeatTrack);
+            if (onShowBeat != nullptr)
+                onShowBeat();
+        });
         menu.addItem ("Bus", [add] { add (addBus); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addTrack));
     };

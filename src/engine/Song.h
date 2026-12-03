@@ -79,6 +79,9 @@ te::AudioTrack* addAudioTrack (te::Edit&);
 /** Appends a MIDI track: `instrument` on it, on the first MIDI input, armed. */
 te::AudioTrack* addMidiTrack (te::Edit&, te::Plugin::Ptr instrument);
 
+/** Puts the track on the first MIDI input, armed, so the keys play it straight away (DRAFT). */
+void connectKeys (te::AudioTrack&);
+
 /** True for a track with an instrument on it. Its inputs are MIDI inputs; other tracks' are audio inputs. */
 bool isMidiTrack (te::AudioTrack&);
 

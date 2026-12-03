@@ -1,4 +1,5 @@
 #include "Transport.h"
+#include "Beat.h"
 
 namespace wwd
 {
@@ -21,6 +22,7 @@ void Transport::toggleRecord()
 
     auto& transport = edit.getTransport();
     playStart = transport.getPosition();
+    setBeatTracksArmed (edit, false);   // beat tracks don't record (yet); Stop arms them again for the keys
     transport.record (false);
 }
 
@@ -29,6 +31,7 @@ void Transport::stop()
     auto& transport = edit.getTransport();
     const bool wasPlaying = transport.isPlaying();
     transport.stop (false, false);
+    setBeatTracksArmed (edit, true);
 
     if (storage.getStopBehaviour() == StopBehaviour::returnToPlayStart)
     {

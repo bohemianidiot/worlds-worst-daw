@@ -5,6 +5,7 @@
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "ui/ArrangementView.h"
+#include "ui/BeatView.h"
 #include "ui/DevicePanel.h"
 #include "ui/MixerView.h"
 #include "ui/PluginWindow.h"
@@ -32,6 +33,7 @@ enum CommandIDs
     deleteSelection,
     showArrangement,
     showMixer,
+    showBeat,
     showRouting
 };
 
@@ -40,14 +42,16 @@ struct Session
 {
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file)
         : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport),
-          arrangement (song.getEdit()), mixer (song.getEdit(), storage)
+          arrangement (song.getEdit()), mixer (song.getEdit(), storage), beat (song.getEdit())
     {
-        // One selection for both views: the arrangement keeps it, the mixer and device panel follow.
+        // One selection for every view: the arrangement keeps it, the mixer, Beat view and device panel follow.
         arrangement.onTrackSelected = [this] (wwd::te::Track* track)
         {
             mixer.setSelectedTrack (track);
+            beat.setTrack (track);
             devicePanel.setTrack (track);
         };
+        beat.onRowSelected = [this] (wwd::te::Plugin* sampler) { devicePanel.highlight (sampler); };
         mixer.onTrackSelected = [this] (wwd::te::Track* track) { arrangement.selectTrack (track); };
         arrangement.onTrackSelected (arrangement.getSelectedTrack());
     }
@@ -58,6 +62,7 @@ struct Session
     wwd::TransportBar transportBar;
     wwd::ArrangementView arrangement;
     wwd::MixerView mixer;
+    wwd::BeatView beat;
     wwd::DevicePanel devicePanel;
     std::unique_ptr<wwd::RoutingWindow> routing;   // made when first shown; goes with the song
 };
@@ -143,6 +148,7 @@ public:
             session->devicePanel.setBounds (area.removeFromBottom (t.size.devicePanel));
             session->arrangement.setBounds (area);
             session->mixer.setBounds (area);
+            session->beat.setBounds (area);
         }
     }
 
@@ -161,7 +167,7 @@ public:
         else if (index == 1)
             add ({ undo, redo, deleteSelection });
         else if (index == 2)
-            add ({ showArrangement, showMixer, showRouting });
+            add ({ showArrangement, showMixer, showBeat, showRouting });
         else
             add ({ showSettings });
 
@@ -176,7 +182,7 @@ public:
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, newSong, openSong, saveSong, saveSongAs,
-                             undo, redo, deleteSelection, showArrangement, showMixer, showRouting });
+                             undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting });
     }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
@@ -209,11 +215,15 @@ public:
                 break;
             case showArrangement:
                 set ("Arrangement", "Shows the arrangement", "View", '1', ctrl);
-                info.setTicked (session != nullptr && ! mixerShown);
+                info.setTicked (session != nullptr && shownView == wwd::View::arrangement);
                 break;
             case showMixer:
                 set ("Mixer", "Shows the mixer", "View", '2', ctrl);
-                info.setTicked (session != nullptr && mixerShown);
+                info.setTicked (session != nullptr && shownView == wwd::View::mixer);
+                break;
+            case showBeat:
+                set ("Beat", "Shows the selected beat track's steps", "View", '3', ctrl);
+                info.setTicked (session != nullptr && shownView == wwd::View::beat);
                 break;
             case showRouting:
                 info.setInfo ("Routing...", "Opens the routing matrix", "View", 0);
@@ -242,8 +252,9 @@ public:
             case undo:            wwd::undo (edit); return true;
             case redo:            wwd::redo (edit); return true;
             case deleteSelection: session->arrangement.deleteSelection(); return true;
-            case showArrangement: showView (false); return true;
-            case showMixer:       showView (true); return true;
+            case showArrangement: showView (wwd::View::arrangement); return true;
+            case showMixer:       showView (wwd::View::mixer); return true;
+            case showBeat:        showView (wwd::View::beat); return true;
             case showRouting:
                 if (session->routing == nullptr)
                     session->routing = std::make_unique<wwd::RoutingWindow> (edit);
@@ -259,7 +270,7 @@ private:
     wwd::ThemeManager& themeManager;
     wwd::PluginScanner& pluginScanner;
     bool wasScanning = false;
-    bool mixerShown = false;   // the middle of the window: arrangement or mixer, kept across songs
+    wwd::View shownView = wwd::View::arrangement;   // the middle of the window, kept across songs
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
     wwd::StatusBar statusBar;
@@ -283,12 +294,14 @@ private:
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
         addAndMakeVisible (session->transportBar);
-        session->transportBar.onShowView = [this] (bool mixer) { showView (mixer); };
+        session->transportBar.onShowView = [this] (wwd::View view) { showView (view); };
+        session->arrangement.onShowBeat = [this] { showView (wwd::View::beat); };
         session->devicePanel.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         addChildComponent (session->arrangement);
         addChildComponent (session->mixer);
+        addChildComponent (session->beat);
         addAndMakeVisible (session->devicePanel);
-        showView (mixerShown);
+        showView (shownView);
         if (const auto error = session->song.getLoadError(); error.isNotEmpty())
             statusBar.showNotice (error);
         resized();
@@ -356,12 +369,13 @@ private:
                               });
     }
 
-    void showView (bool mixer)
+    void showView (wwd::View view)
     {
-        mixerShown = mixer;
-        session->arrangement.setVisible (! mixer);
-        session->mixer.setVisible (mixer);
-        session->transportBar.setMixerShown (mixer);
+        shownView = view;
+        session->arrangement.setVisible (view == wwd::View::arrangement);
+        session->mixer.setVisible (view == wwd::View::mixer);
+        session->beat.setVisible (view == wwd::View::beat);
+        session->transportBar.setView (view);
         commandManager.commandStatusChanged();   // the View menu's tick
     }
 
