@@ -190,7 +190,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
   | `header` | `material` (a role, default `card`), `divider` true / false | track headers and the corner above them (theme-adoption.md) |
   | `ruler` | `material` (default `inset`), `ticks` true / false | the arrangement's ruler |
   | `selection` | `width` (0 hides it), `color` (default `accent`), `glow` | the outline on the selected track, strip or row, on its own shape |
-  | `scrollbar` | `width` (0: `size.scrollbar`), `radius` (−1: fully round), `color` (default `edge`) | scrollbar thumbs |
+  | `scrollbar` | `width`, the whole bar as `size.scrollbar` is (0: `size.scrollbar`), `radius` (−1: fully round), `color` (default `edge`) | scrollbar thumbs |
   | `fader` | `track` (a role, default `inset`), `width` (0: `size.sliderTrack`) | fader and slider grooves; their ends follow the material's radius |
 
   A `grid`, `ticks`, `screen` or `dividers` key left unset **follows `adjust.detail`** (see Adjust).

@@ -540,10 +540,7 @@ void ArrangementView::paint (juce::Graphics& g)
             }
 
             if (selection.isSelected (*clip))
-            {
-                g.setColour (t.roles.accent);
-                g.drawRoundedRectangle (r.toFloat().reduced (lw / 2), part.radius, lw);
-            }
+                paintSelection (g, t, r.toFloat(), part.radius, "arrangement/clip");
         }
     }
 

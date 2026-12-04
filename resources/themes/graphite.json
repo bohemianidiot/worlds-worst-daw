@@ -189,6 +189,9 @@
     }
   },
   "parts": {
+    "header": {
+      "divider": false
+    },
     "clip": {
       "colour": "role",
       "wave": "clip.wave",

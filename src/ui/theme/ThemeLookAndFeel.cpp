@@ -595,7 +595,7 @@ int ThemeLookAndFeel::getDefaultMenuBarHeight()
 int ThemeLookAndFeel::getDefaultScrollbarWidth()
 {
     const auto width = current.parts.scrollbar.width;
-    return width > 0.0f ? juce::roundToInt (width) + 2 * current.space.xxs : current.size.scrollbar;
+    return width > 0.0f ? juce::roundToInt (width) : current.size.scrollbar;   // the whole bar, as size.scrollbar is
 }
 
 void ThemeLookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int x, int y, int width, int height,

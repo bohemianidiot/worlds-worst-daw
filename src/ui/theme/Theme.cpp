@@ -787,6 +787,7 @@ struct Key
 };
 
 const char* decalKinds = "brackets|dots|crosses|screws|squares|diamonds|ticks|notches|path";
+const char* materialChoices = "panel|card|raised|active|inset|knob|screen";   // as roleKey spells them
 
 const Key materialKeys[] = {
     { "fill", Kind::fill }, { "opacity", Kind::number, 0, 1 },
@@ -817,11 +818,11 @@ const Key partKeys[] = {
     { "knobArc/show", Kind::boolean }, { "knobArc/width", Kind::number, 1, 8 },
     { "grid/lines", Kind::integer, 0, 4 }, { "screen/grid", Kind::integer, 0, 12 }, { "screen/guides", Kind::boolean },
     { "list/dividers", Kind::boolean },
-    { "header/material", Kind::choice, 0, 0, "panel|card|raised|active|inset|knob|screen" }, { "header/divider", Kind::boolean },
-    { "ruler/material", Kind::choice, 0, 0, "panel|card|raised|active|inset|knob|screen" }, { "ruler/ticks", Kind::boolean },
+    { "header/material", Kind::choice, 0, 0, materialChoices }, { "header/divider", Kind::boolean },
+    { "ruler/material", Kind::choice, 0, 0, materialChoices }, { "ruler/ticks", Kind::boolean },
     { "selection/width", Kind::number, 0, 6 }, { "selection/color", Kind::colour }, { "selection/glow", Kind::number, 0, 24 },
     { "scrollbar/width", Kind::number, 0, 24 }, { "scrollbar/radius", Kind::number, -1, 12 }, { "scrollbar/color", Kind::colour },
-    { "fader/track", Kind::choice, 0, 0, "panel|card|raised|active|inset|knob|screen" }, { "fader/width", Kind::number, 0, 24 },
+    { "fader/track", Kind::choice, 0, 0, materialChoices }, { "fader/width", Kind::number, 0, 24 },
 };
 
 const char* fontSlots[] { "ui", "head", "list", "num", "button" };
@@ -2404,7 +2405,7 @@ struct TextCheck
     Zone zone;
     juce::Colour surface;
     std::optional<MaterialRole> ownText;   // the material's own text colour, not the text roles
-    bool clipName = false;                 // clip.name over a clip
+    juce::String element;                  // the element whose material that is, if any
 };
 
 /** Text sits on panels (over the background) and on cards, screens and lit buttons (over the panel). */
@@ -2416,37 +2417,23 @@ std::vector<TextCheck> textChecks (const ResolvedTheme& r)
         const auto& t = r.zones[i];
         const auto [dark, light] = backdropExtremes (t.background);
         const auto panels = surfacesOf (t.material (MaterialRole::panel), { dark, light });
-        // Text sits on panels, cards, lit things and screens, and on headers in whatever material their part picks.
-        std::vector<std::pair<MaterialRole, juce::String>> surfaces { { MaterialRole::panel, {} }, { MaterialRole::card, {} },
-                                                                      { MaterialRole::screen, {} }, { MaterialRole::active, {} },
-                                                                      { t.parts.header.material, {} } };
+        // Text sits on panels and cards, on screens and lit things that have their own text colour, and on headers in
+        // whatever material their part picks (in that material's own text colour if it has one, else the text roles).
+        std::vector<std::pair<MaterialRole, juce::String>> surfaces { { MaterialRole::panel, {} }, { MaterialRole::card, {} } };
+        for (auto role : { MaterialRole::screen, MaterialRole::active })
+            if (t.material (role).text.has_value())
+                surfaces.push_back ({ role, {} });
+        surfaces.push_back ({ t.parts.header.material, {} });
         if (themedZones[i] == Zone::arrangement)
             surfaces.push_back ({ t.partsOf ("arrangement/header").header.material, "arrangement/header" });
         for (const auto& [role, element] : surfaces)
         {
             const auto& m = t.material (role, element);
-            const auto own = m.text.has_value();
-            if ((role == MaterialRole::screen || role == MaterialRole::active) && ! own)
-                continue;
+            const auto own = m.text.has_value() ? std::optional (role) : std::nullopt;
             for (auto surface : role == MaterialRole::panel ? panels : surfacesOf (m, panels))
-                checks.push_back ({ themedZones[i], surface, own ? std::optional (role) : std::nullopt });
+                checks.push_back ({ themedZones[i], surface, own, element });
         }
-
-        // Clip names over each track colour's clips (as the arrangement fills them), over the lane.
-        if (themedZones[i] == Zone::arrangement)
-        {
-            const auto& clip = t.partsOf ("arrangement/clip").clip;
-            for (auto under : panels)
-            {
-                const auto lane = over (t.roles.trackLane, under);
-                if (clip.trackColour)
-                    for (auto colour : t.trackPalette)
-                        checks.push_back ({ themedZones[i], over (colour.withAlpha (clip.fill), lane), std::nullopt, true });
-                else
-                    for (auto fill : { t.roles.clipFill, t.roles.clipMidiFill })
-                        checks.push_back ({ themedZones[i], over (fill, lane), std::nullopt, true });
-            }
-        }
+        // Clip names need no check: they're readable by construction (textOn).
     }
     return checks;
 }
@@ -2454,10 +2441,8 @@ std::vector<TextCheck> textChecks (const ResolvedTheme& r)
 std::vector<juce::Colour> textsFor (const ResolvedTheme& r, const TextCheck& check)
 {
     const auto& t = r.zone (check.zone);
-    if (check.clipName)
-        return { textOn (t.roles.clipName, check.surface) };
     if (check.ownText.has_value())
-        return { lineColour (*t.material (*check.ownText).text, check.surface) };
+        return { lineColour (*t.material (*check.ownText, check.element).text, check.surface) };
     return { t.roles.textPrimary, t.roles.textMuted };
 }
 
@@ -2474,8 +2459,10 @@ std::optional<std::vector<std::pair<juce::String, juce::var>>> textFix (const Re
     std::vector<juce::Colour> roleSurfaces;
     std::map<MaterialRole, std::vector<juce::Colour>> ownSurfaces;
     for (const auto& check : textChecks (r))
-        if (! check.clipName)   // clip names fall back to ink (textOn): no edit does better
-            (check.ownText.has_value() ? ownSurfaces[*check.ownText] : roleSurfaces).push_back (check.surface);
+        if (! check.ownText.has_value())
+            roleSurfaces.push_back (check.surface);
+        else if (r.zone (check.zone).material (*check.ownText, check.element).text == r.theme.material (*check.ownText).text)
+            ownSurfaces[*check.ownText].push_back (check.surface);   // an element's own text edit isn't the role's to fix
 
     const auto fix = [&] (const juce::String& path, juce::Colour text, const std::vector<juce::Colour>& surfaces)
     {

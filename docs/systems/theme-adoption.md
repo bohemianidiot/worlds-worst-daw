@@ -61,8 +61,8 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 - Lanes, grid lines and clips stay as they are (they're parts already).
 - Mixer strips, the colour mark and the Main strip use `card` and `track.mark` as they do now. Their selection uses `selection`.
 - Test (same source test): in views, no `fillAll`, `fillRect`, `drawRect` or `fillRoundedRectangle` that takes a `roles.surface*` colour.
-- Readability guard: covers `header`, and **clip names** against each track colour at the clip's fill.
-- A clip's name is drawn in `clip.name` where that reads at 4.5:1 on the clip, else in white or black, whichever reads better (one fixed colour can't read on every track colour: Signal's lime clips). The guard checks names as drawn.
+- Readability guard: covers `header` in its part's material. **Clip names** are readable by construction (below), tested once on `textOn` rather than per theme.
+- A clip's name is drawn in `clip.name` where that reads at 4.5:1 on the clip, else in white or black, whichever reads better (one fixed colour can't read on every track colour: Signal's lime clips).
 - List row highlights are one painter (`paintRowHighlight`), not hand fills.
 
 ### 3. Panels and layout (11.13) `[F]`
@@ -97,7 +97,7 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 
 ### 6. Presets retuned on real content (11.16)
 - Each preset is checked on the demo song at 150% against its prototype shot and retuned **in the app** (theme files, live reload). Values may move; names stay DRAFT.
-- Every preset in both modes passes the readability guard, which now includes headers and clip names.
+- Every preset in both modes passes the readability guard, which now includes headers.
 
 ### 7. Frame cost (11.17)
 - `frames.txt` for every preset on the demo song: each must meet theme-engine.md's budget (≤ 4 ms a frame, Lava with motion ≤ 8 ms) on Stephen's PC. Run with Release and the app closed, since a running Release copy locks the exe.
@@ -108,14 +108,14 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 - `ThemeText`: Terminal's `case: uppercase` uppercases a `title`, never a `readout`; tracking widens `width`.
 - `Panel::insetsFor`: radius 22 → at least 6; a 2 px bevel → at least 2; a screw decal of 10 px at inset 4 → at least 14.
 - Balanced wrap: 7 chips that fit 6 per row make rows of 4 + 3.
-- Readability: every shipped preset's clip names and headers pass in both modes.
+- Readability: every shipped preset's headers pass in both modes; clip names read at 4.5:1 on any fill (`textOn` test).
 - Background slice: two windows at different screen positions sample the same colour at the same screen point.
 - Existing theme tests stay green; Graphite's snapshot is unchanged apart from intended fixes (the commit says which).
 
 ## Steps
 - **11.10** The audit: demo song, Settings over the main window, `tools/audit.ps1`, side-by-side `index.html` with the prototype.
 - **11.11** Text through `ThemeText`; source-rule test.
-- **11.12** Surfaces: `header`, `ruler`, `selection`, `scrollbar` and `fader` parts; source-rule test; readability guard for headers and clip names.
+- **11.12** Surfaces: `header`, `ruler`, `selection`, `scrollbar` and `fader` parts; source-rule test; readability guard for headers; clip names by construction.
 - **11.13** `Panel`, insets, FlexBox and Grid layout, measured widths, balanced wrap, the default `Workspace` tree, Settings on the same rules. `[F]`
 - **11.14** Painter parity: edge light, pixel ring, thumbs, concentric content.
 - **11.15** Data and words: plain colour names, zone track colours on marks, one screen-space background, empty states.

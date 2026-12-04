@@ -757,6 +757,16 @@ public:
 
     void runTest() override
     {
+        beginTest ("Clip names read at 4.5:1 on any fill: their own colour where it does, else ink");
+        for (auto text : { juce::Colour (0xffffffff), juce::Colour (0xff101010), juce::Colour (0xffc8ff3c) })
+            for (int hue = 0; hue < 12; ++hue)
+                for (auto brightness : { 0.15f, 0.5f, 0.95f })
+                {
+                    const auto fill = juce::Colour::fromHSV ((float) hue / 12.0f, 0.8f, brightness, 1.0f);
+                    expectGreaterOrEqual (wwd::contrastRatio (wwd::textOn (text, fill), fill), 4.5);
+                }
+        expectEquals (wwd::textOn (juce::Colour (0xffffffff), juce::Colour (0xff101010)).toString(), juce::String ("ffffffff"));
+
         beginTest ("Pixel effect: block averages, thin lines survive");
         {
             auto known = image (8, 8);
