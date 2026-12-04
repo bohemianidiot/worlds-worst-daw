@@ -1,4 +1,5 @@
 #include "BrowserPanel.h"
+#include "StyleMenu.h"
 #include "SoundDrop.h"
 
 namespace wwd
@@ -336,7 +337,7 @@ public:
         menu.addItem ("Refresh", [p = &panel] { p->refresh(); });
         menu.addSeparator();
         menu.addItem ("Show in Explorer", [folder] { folder.startAsProcess(); });
-        menu.showMenuAsync ({});
+        styleMenu::show (std::move (menu));
     }
 
     juce::String getTooltip() override
@@ -603,7 +604,7 @@ private:
         juce::PopupMenu menu;   // DRAFT wording
         menu.addItem ("Show in folder", [p = &panel, r] { p->showInFolder (r.file, r.place); });
         menu.addItem ("Show in Explorer", [file = r.file] { file.revealToUser(); });
-        menu.showMenuAsync ({});
+        styleMenu::show (std::move (menu));
     }
 };
 
@@ -800,14 +801,14 @@ void BrowserPanel::showFolderMenu (const juce::File& folder)
     juce::PopupMenu menu;   // DRAFT wording
     menu.addItem ("Add to places", ! places.getFolders().contains (folder), false, [this, folder] { places.add (folder); });
     menu.addItem ("Show in Explorer", [folder] { folder.startAsProcess(); });
-    menu.showMenuAsync ({});
+    styleMenu::show (std::move (menu));
 }
 
 void BrowserPanel::showSoundMenu (const juce::File& file)
 {
     juce::PopupMenu menu;   // DRAFT wording
     menu.addItem ("Show in Explorer", [file] { file.revealToUser(); });
-    menu.showMenuAsync ({});
+    styleMenu::show (std::move (menu));
 }
 
 void BrowserPanel::changeListenerCallback (juce::ChangeBroadcaster* source)

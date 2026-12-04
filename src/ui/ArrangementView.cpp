@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "StyleMenu.h"
 #include "StatusBar.h"
 #include "engine/Beat.h"
 #include "engine/Devices.h"
@@ -16,6 +17,7 @@ class ArrangementView::TrackHeader final : public juce::Component
 public:
     TrackHeader (ArrangementView& v, te::AudioTrack& t) : view (v), track (&t)
     {
+        tagElement (*this, "arrangement/track");
         name.setEditable (false, true);   // double-click renames
         name.onTextChange = [this] { rename (*track, name.getText()); };
         name.setInterceptsMouseClicks (false, true);
@@ -146,7 +148,7 @@ public:
         {
             deleteTrack (*track);   // destroys this header via the edit change
         });
-        menu.showMenuAsync ({});
+        styleMenu::show (std::move (menu));
     }
 
 private:
@@ -680,6 +682,19 @@ void ArrangementView::updatePlayhead()
 }
 
 //==============================================================================
+const char* ArrangementView::elementAt (juce::Point<int> p) const
+{
+    if (! lanesArea().contains (p))
+        return nullptr;
+    Drag mode = Drag::none;
+    if (clipAt (p, mode) != nullptr)
+        return "arrangement/clip";
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    if (std::abs ((float) p.x - timeToX (edit.getTransport().getPosition().inSeconds())) <= (float) t.space.s)
+        return "arrangement/playhead";
+    return "arrangement/track";
+}
+
 void ArrangementView::mouseDown (const juce::MouseEvent& e)
 {
     drag = Drag::none;
@@ -864,7 +879,7 @@ void ArrangementView::showClipMenu (te::Clip& clip)
         menu.addItem ("Make unique", onClip ([] (te::Clip& c) { makeUnique (c); }));
         menu.addItem ("New chance roll", onClip ([] (te::Clip& c) { newChanceRoll (c); }));
     }
-    menu.showMenuAsync ({});
+    styleMenu::show (std::move (menu));
 }
 
 void ArrangementView::drawPattern (juce::Graphics& g, te::Clip& clip, juce::Rectangle<int> area)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Song.h"
+#include "StyleMenu.h"
 #include "SoundDrop.h"
 #include "Selection.h"
 #include "engine/Editing.h"
@@ -15,10 +16,14 @@ namespace wwd
 class ArrangementView final : public juce::Component,
                               public juce::SettableTooltipClient,
                               public SoundDropTarget,
+                              public DrawsElements,
                               private SongWatcher::Listener,
                               private juce::ChangeListener
 {
 public:
+    /** The clip, playhead or track lane under a point (the style editor's tiers). */
+    const char* elementAt (juce::Point<int>) const override;
+
     /** Clicking a header selects its track, adding a track selects it, clicking a clip selects it (all in `selection`). */
     ArrangementView (te::Edit&, Selection&, SongWatcher&);
     ~ArrangementView() override;

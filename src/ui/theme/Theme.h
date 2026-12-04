@@ -307,6 +307,46 @@ bool sameTokens (const Theme&, const Theme&);
 /** WCAG 2 contrast ratio between two opaque colours: 1 (equal) to 21 (black on white). */
 double contrastRatio (juce::Colour, juce::Colour);
 
+/** Theme JSON by '/' path ("materials/panel/radius"): what the Appearance page reads and writes. */
+namespace themeJson
+{
+    juce::var get (const juce::var& root, const juce::String& path);
+    void set (juce::var& root, const juce::String& path, const juce::var& value);   // makes the objects on the way
+    void remove (juce::var& root, const juce::String& path);                         // and any parent left empty
+    juce::var clone (const juce::var&);
+    /** Two layers of edits, `over` on top: a null in `over` is kept, so it still removes when the edits meet the theme. */
+    juce::var merge (const juce::var& under, const juce::var& over);
+    bool same (const juce::var&, const juce::var&);
+}
+
+/** A colour value as theme files write it ("accent", "#FF000080", "mix(n0, #FFFFFF, 0.2)") in a merged theme; none if
+    it isn't one. Ink and backdrop-relative colours come out as they'd look over the theme's own background. */
+std::optional<juce::Colour> colourValue (const juce::var& merged, const juce::var& value);
+
+/** A draft as theme-file lines that mean the same on their own (theme-engine.md "Saving"): the chosen variant and any
+    picked look baked in, `adjust.look` back to "theme". `chain` is the theme the draft sits on. */
+juce::var bakeDraft (const std::vector<ThemeFile>& chain, const juce::var& draft);
+
+/** The readability guard (theme-engine.md "Readability guard"): the worst text contrast over any text-carrying
+    material in any zone, glass checked over the background's darkest and lightest points. */
+struct Readability
+{
+    double ratio = 21.0;
+    Zone zone = Zone::window;
+    bool passes() const { return ratio >= 4.5; }
+};
+Readability readability (const ResolvedTheme&);
+/** Edits ('/' path, value) that make the text pass: text moved towards white or black. Empty if it already passes. */
+std::vector<std::pair<juce::String, juce::var>> readabilityFix (const ResolvedTheme&);
+
+/** The Appearance page's Rendering cost line: Light, Medium or Heavy, and what drives it. */
+struct RenderingCost
+{
+    juce::String level;
+    juce::StringArray drivers;   // "glass on 6 surfaces", "moving background", ...
+};
+RenderingCost renderingCost (const ResolvedTheme&);
+
 /** `top` composited over an opaque `under`. */
 juce::Colour over (juce::Colour top, juce::Colour under);
 

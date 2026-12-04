@@ -30,7 +30,9 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/StockDsp.cpp
     engine/Transport.cpp
     engine/UtilityPlugin.cpp
-    ui/AppearanceSection.cpp
+    ui/AppearanceControls.cpp
+    ui/AppearancePage.cpp
+    ui/ColourPicker.cpp
     ui/ArrangementView.cpp
     ui/BeatView.cpp
     ui/BrowserPanel.cpp
@@ -47,6 +49,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/Selection.cpp
     ui/SettingsWindow.cpp
     ui/StatusBar.cpp
+    ui/StyleMenu.cpp
     ui/TransportBar.cpp
     ui/theme/Elements.cpp
     ui/theme/Fonts.cpp

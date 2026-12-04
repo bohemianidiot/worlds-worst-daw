@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "StyleMenu.h"
 #include "ui/theme/Elements.h"
 #include "ui/theme/PostEffect.h"
 #include "Knob.h"
@@ -345,7 +346,7 @@ private:
     {
         juce::PopupMenu menu;
         menu.addItem ("Remove send", [s = send] { removeDevice (*s); });   // the strip drops this row on its next poll
-        menu.showMenuAsync ({});
+        styleMenu::show (std::move (menu));
     }
 };
 
@@ -663,15 +664,15 @@ private:
         const auto& t = ThemeLookAndFeel::theme (*this);
         juce::PopupMenu colours;
         for (int i = 0; i < (int) t.trackPalette.size(); ++i)
-            colours.addColouredItem (i + 1, "Colour " + juce::String (i + 1), t.trackPalette[(size_t) i], true,
-                                     t.wrapTrackColour (colourIndex (*track)) == i);
+        {
+            juce::PopupMenu::Item item ("Colour " + juce::String (i + 1));
+            item.setColour (t.trackPalette[(size_t) i]).setTicked (t.wrapTrackColour (colourIndex (*track)) == i)
+                .setAction ([tr = track, i] { setColourIndex (*tr, i); });
+            colours.addItem (std::move (item));
+        }
         juce::PopupMenu menu;
         menu.addSubMenu ("Colour", colours);
-        menu.showMenuAsync ({}, [tr = track] (int result)
-        {
-            if (result > 0)
-                setColourIndex (*tr, result - 1);
-        });
+        styleMenu::show (std::move (menu));
     }
 };
 

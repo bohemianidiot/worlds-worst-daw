@@ -17,7 +17,7 @@ Stephen's brief: "the happy marriage of Android or Linux and Apple". Complete fr
   - **Type & density:** an overall text size, then five kinds of text (main, headings, lists and files, numbers, buttons and tabs), each with its own font and size. A font button opens a list where each font is drawn in itself: stock fonts (Windows ones and a few Google fonts with flair), plus Add a Google font… and Load a font file…;
   - **Effects:** pixels, dither (with a monochrome switch), scanlines, bloom and screen tint, each with an **On** row: the kinds of thing it covers (lit things, screens, clips, meters, knobs and faders, whole panels, the background). Text and buttons that aren't on are never touched unless you pick Whole panels;
   - a **Rendering cost** line says, in words, what the current look costs.
-- **Style: right-click anything, choose Style…** The window's right-click menu holds the thing's own commands (MIDI map…, Rename track…) and Style items for it, its panel and everything. The Style tab shows the **tiers** under the click, widest first: Everything › the panel › each kind of thing it sits in › the thing itself (Everything › Devices › Card › Knob). Pick a tier and edit it with the same full set of controls at every tier (colour, opacity, gradient, glass, corners, outline, shadow, glow, edge light, grain, text colour). **Where** narrows any edit to the panel you clicked. Things that aren't surfaces (a track, clips, meters, the playhead, knob rings) have their own controls.
+- **Style: right-click anything, choose Style…** The window's right-click menu holds the thing's own commands (MIDI map…, Rename track…) and Style items for it, its panel and everything. The Style tab shows the **tiers** under the click, widest first: Everything › the panel › each kind of thing it sits in › the thing itself (Everything › Devices › Card › Knob). Pick a tier and edit it with the same full set of controls at every tier (colour, opacity, gradient, glass, corners, outline, shadow, glow, edge light, grain, text colour). **Where** narrows any edit to the panel you clicked. Things that aren't surfaces (a track, clips, meters, the playhead, knob rings) have their own controls. The Settings window itself offers no Style items: it's styled with the rest of the app, from Everything.
 - **Menus are plain.** Right-click menus, the colour picker and other popovers look the same on every theme: opaque, in the window theme's card colour and text, a hairline edge and a soft shadow. No decals, glow, grain, glass or zone colours.
 - **One colour picker everywhere:** the theme's colours, the track colours, your recent and saved colours, and your colour groups. Your colour library belongs to you, not to a theme.
 - **Edits are a draft until you save.** The header shows the theme's name and "unsaved changes". **Save as** writes a theme file of your own (built-in presets are never changed); **Save** updates your own theme; **Revert** drops the draft; **Delete** removes your theme. The Code tab shows the draft as theme-file lines and takes edits as you type; your saved theme files live in your themes folder and reload when you edit them in any editor (1.4's live reload).
@@ -366,12 +366,12 @@ A zone with whole-panel effects repaints through an offscreen image; artwork lay
 ### Readability guard
 `contrastRatio` (v1) is extended per zone:
 - `text.primary` and `text.muted` against each material that carries text: `panel`, `card`, `screen` with its own `text`, `active` with `text`.
-- For gradients, both ends. For glass, the tint composited over the **darkest and lightest** backdrop sample under that zone.
-- Below 4.5:1, the Appearance page shows an amber line under Rendering cost, for example "Text is hard to read on Mixer (3.1:1)", with a **Fix** button. Fix raises the glass tint alpha, or moves `text.*` towards white or black, until the ratio passes, and writes that to your file.
+- For gradients, both ends. For glass, the tint composited over the **darkest and lightest** backdrop sample under that zone. Panels sit over the background; cards, screens and lit buttons sit over the panel, so they're composited over the panel's colours.
+- Below 4.5:1, the Appearance page shows an amber line under Rendering cost, for example "Text is hard to read on Mixer (3.1:1)", with a **Fix** button. Fix first moves `text.*` (and a material's own `text`) towards white or black. Where no single text colour can pass on every surface (a see-through glass panel over a light background beside a dark card), it also raises the window's glass tint alpha, a tenth at a time, until one can. It writes those to your draft.
 - Shipped presets must pass in every zone (a test).
 
 ## Appearance page
-Replaces 1.4's Appearance section with its own page in Settings. UI scale stays as in 1.4. The Font preference moves into `adjust.font` (migrated once).
+Replaces 1.4's Appearance section with its own page in Settings: the Settings window has two pages, **General** (Audio, Preferences, Plugins, Browser) and **Appearance**. UI scale stays as in 1.4. The Font preference moves into `adjust.fonts.ui` (migrated once): into your selected theme's file, or, on a preset, into a new theme of yours called "<Preset> (mine)", which is then selected. A font that's no longer installed gets a notice instead.
 
 | Group | Control | Writes |
 | --- | --- | --- |
@@ -398,7 +398,7 @@ Replaces 1.4's Appearance section with its own page in Settings. UI scale stays 
 | Depth & light | Shadows, Inner shading, Glow, Edge light (to 400%), Edge width, Glass blur sliders, and a line saying what edge light is | `adjust.shadow`, `.inner`, `.glow`, `.edge`, `.edgeWidth`, `.blur` |
 | | Light from: a dial. With a light point, the dial moves that point around the centre, and a line says so | `light.angle`, or the light point's `x`, `y` |
 | Type & density | Text size slider (all text), with a line saying what each kind of text covers | `adjust.text` |
-| | Main text, Headings, Lists and files, Numbers, Buttons and tabs: per row, a font button drawn in its font (Theme's when unset) and a size slider. The button opens a list: Theme's font, every stock font drawn in itself (Google ones marked), Add a Google font…, Load a font file… (.ttf, .otf, .woff, .woff2). Reset on the row resets both | `adjust.fonts.<slot>`, `adjust.sizes.<slot>`, `adjust.webFonts` |
+| | Main text, Headings, Lists and files, Numbers, Buttons and tabs: per row, a font button drawn in its font (Theme's when unset) and a size slider. The button opens a list: Theme's font, every stock font drawn in itself (Google ones marked), Add a Google font…, Load a font file… (.ttf, .otf, .woff, .woff2; .woff and .woff2 load only where Windows reads them). Reset on the row resets both. **Not built yet:** downloading Google fonts (new network I/O, waiting on Stephen's OK); until then Google fonts in the stock list show only if installed in Windows, and a line under Density says so | `adjust.fonts.<slot>`, `adjust.sizes.<slot>`, `adjust.webFonts` |
 | | Density: Compact / Normal / Roomy | `adjust.space` (0.8 / 1 / 1.2) |
 | Effects | Pixels: Off 2 3 4 6. Dither and Monochrome, Scanlines, Bloom sliders, Bloom colour (own colours or one). Screen tint: None / Green / Amber / Ice | `post.*` |
 | | Under each effect that's on, **On**: a chip per kind it can take (Lit things, Screens, Clips, Meters, Knobs and faders, Whole panels, Background), toggled on and off | `post.on.<effect>` |
@@ -407,7 +407,7 @@ Replaces 1.4's Appearance section with its own page in Settings. UI scale stays 
 | | Track grid, Meter ticks, Screen grid, List dividers: Follow, or a value | `parts.grid.lines`, `parts.meter.ticks`, `parts.screen.grid`, `parts.list.dividers` |
 | — | Rendering cost line, readability line with Fix | — |
 
-**Every setting row, on both tabs:** right-click for **Undo** (this setting's own last value, up to 20 steps; a drag or a run of picks within 0.7 s is one step) and **Reset to theme** (removes the lines this setting writes from your draft); double-click the setting's name to reset. A setting learns which lines it writes by running its own setter once without writing, so reset works on edits from an earlier session too. Ctrl+Z (the app's undo) is separate and covers whole edits.
+**Every setting row, on both tabs:** right-click for **Undo** (this setting's own last value, up to 20 steps; a drag or a run of picks within 0.7 s is one step) and **Reset to theme** (removes the lines this setting writes from your draft); double-click the setting's name to reset. A setting learns which lines it writes by running its own setter once without writing, so reset works on edits from an earlier session too. Ctrl+Z (the app's undo) is separate and covers whole edits (not wired yet: the app's undo covers song edits only).
 
 ### Style tab: the style editor
 - **Right-click** anything in the window (outside text fields and plugin windows) opens its context menu, drawn plain (see Menus are plain, above; it uses the window theme, never the zone's): the thing's own commands first (MIDI map… on a control, Rename track… on a track; each system adds its own), then **Style <kind>s…**, **Style <panel>…** and **Style everything…**. Each opens the Style tab at that tier. Without a selection the tab says how to start.
@@ -428,7 +428,7 @@ Recent, Saved and groups are your **colour library**: `%APPDATA%\WorldsWorstDAW\
 - The Style tab and the Settings tab write the same draft. Nothing is a second-class path.
 
 ### Saving
-- **Edits are a draft** held in memory per theme: switching themes keeps each draft until you leave the page. The gallery marks a theme with a draft with ●, and the header shows "unsaved changes".
+- **Edits are a draft** held in memory per theme: switching themes, or closing Settings, keeps each draft until you quit the app (unsaved drafts aren't kept across runs). The gallery marks a theme with a draft with ●, and the header shows "unsaved changes".
 - **Save as…** asks for a name and writes `themes\<Name>.json`: `"extends": "<Preset>"` plus the draft, with the chosen variant and any picked look **baked in** (the look's materials merged under your edits, `adjust.look` back to `theme`), so the file means the same on its own. Built-in presets are never written.
 - **Save** (your themes only) merges the draft into the file. **Revert** drops the draft. **Delete** (your themes only) asks, then removes the file.
 - Your themes appear in the gallery after the presets, tagged YOURS.
@@ -531,7 +531,7 @@ JUCE `UnitTest`s, no windows, as in v1.
   - the Style items in the window's context menu; the Style tab: tiers with outlines, Where, material and part controls;
   - the colour picker and the colour library;
   - drafts, Save / Save as / Revert / Delete, with pruning and baking;
-  - the gallery with live thumbnails and New theme from scratch; the five font slots with sizes, the font list drawn in each font, loading a font file, Google fonts by name, and the stock list as `fonts.json`;
+  - the gallery with live thumbnails and New theme from scratch; the five font slots with sizes, the font list drawn in each font, loading a font file, and the stock list as `fonts.json` (Google fonts by name: left for later, see the Appearance page table);
   - rendering cost, the readability guard with Fix;
   - the Font preference migrated into `adjust.fonts.ui`.
 
@@ -561,11 +561,12 @@ src/ui/theme/Material.{h,cpp}              paintMaterial, PaintContext, paintOut
 src/ui/theme/Elements.{h,cpp}              element registry and zone marks: tagElement, elementOf, zoneOf
 src/ui/theme/RenderCaches.{h,cpp}          backdrop, glass levels, shadow/glow masks, grain tile
 src/ui/theme/PostEffect.{h,cpp}            pixel, dither, tint, bloom, scanlines; PanelPostEffect (whole panels), PostLayer (artwork)
-src/ui/theme/ThemeManager.{h,cpp}          + zone themes, drafts and saving, cost and readability reports
+src/ui/theme/ThemeManager.{h,cpp}          + zone themes, drafts and saving, ColourLibrary (recent, saved, groups in colours.json)
 src/ui/theme/ThemeLookAndFeel.{h,cpp}      draws every widget through paintMaterial
-src/ui/AppearancePage.{h,cpp}              replaces AppearanceSection: Settings, Style and Code tabs
-src/ui/StyleEditor.{h,cpp}                 tiers, outlines, material and part controls (opened from the context menu)
-src/ui/ColourPicker.{h,cpp}                + ColourLibrary: recent, saved and groups in colours.json
+src/ui/AppearancePage.{h,cpp}              replaces AppearanceSection: Settings, Style (tiers, outlines, material and part controls) and Code tabs
+src/ui/AppearanceControls.{h,cpp}          a setting with its undo and reset; the row controls (choice, chips, number, switch, colour)
+src/ui/StyleMenu.{h,cpp}                   the Style items in context menus, and the tiers under a right-click
+src/ui/ColourPicker.{h,cpp}                the colour picker popover
 src/ui/FrameTimeOverlay.{h,cpp}            View → Show frame time
 ```
 

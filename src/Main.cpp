@@ -120,6 +120,12 @@ public:
         addAndMakeVisible (menuBar);
         addAndMakeVisible (statusBar);
         statusBar.onClick = [this] { openSettings(); };
+        wwd::styleMenu::open = [this] (const wwd::StyleTarget& target)
+        {
+            openSettings();
+            settingsWindow->showStyle (target);
+        };
+        wwd::styleMenu::installFallback();
         audioEngine.onNotice = themeManager.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
 
         if (const auto notice = themeManager.takeNotice(); notice.isNotEmpty())   // a theme problem at startup
@@ -142,12 +148,13 @@ public:
         pluginScanner.removeChangeListener (this);
         audioEngine.onNotice = nullptr;
         themeManager.onNotice = nullptr;
+        wwd::styleMenu::open = nullptr;
     }
 
     juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
 
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, loads a test tone as a clip, writes
-        each view, then the open Settings window, as PNGs into the folder, then quits. For checking the look without
+        each view, then the Settings window (General, Appearance, the Appearance sheet at full length, and the Style tab for a mixer strip), as PNGs into the folder, then quits. For checking the look without
         driving the app by hand. */
     void snapshot (const juce::File& folder)
     {
@@ -184,6 +191,32 @@ public:
             steps->push_back ([this, view, shoot] { shoot (nameOf (view).toLowerCase(), *getTopLevelComponent()); });
         }
         steps->push_back ([this, shoot] { shoot ("settings", *settingsWindow); });
+        steps->push_back ([this] { settingsWindow->showAppearance(); });
+        steps->push_back ([this, shoot] { shoot ("appearance", *settingsWindow); });
+        steps->push_back ([this, shoot]
+        {
+            // The page's whole sheet, past what the window shows.
+            std::function<juce::Component* (juce::Component&)> scrolled = [&scrolled] (juce::Component& c) -> juce::Component*
+            {
+                if (auto* v = dynamic_cast<juce::Viewport*> (&c); v != nullptr && v->isShowing() && v->getViewedComponent() != nullptr)
+                    return v->getViewedComponent();
+                for (auto* child : c.getChildren())
+                    if (auto* found = scrolled (*child))
+                        return found;
+                return nullptr;
+            };
+            if (auto* sheet = scrolled (*settingsWindow))
+                shoot ("appearance-full", *sheet);
+        });
+        steps->push_back ([this]
+        {
+            // The Style tab, as a right-click on the first mixer strip would open it.
+            showView (wwd::View::mixer);
+            auto* top = getTopLevelComponent();
+            if (auto* c = top->getComponentAt (top->getWidth() / 12, top->getHeight() / 2))
+                wwd::styleMenu::open (wwd::styleMenu::tiersAt (*c, c->getLocalPoint (top, juce::Point<int> (top->getWidth() / 12, top->getHeight() / 2))));
+        });
+        steps->push_back ([this, shoot] { shoot ("style", *settingsWindow); });
         steps->push_back ([] { juce::JUCEApplication::getInstance()->quit(); });
         runSteps (steps, 0, 1500);
     }

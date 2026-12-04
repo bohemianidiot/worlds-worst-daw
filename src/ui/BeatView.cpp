@@ -1,4 +1,5 @@
 #include "BeatView.h"
+#include "StyleMenu.h"
 #include "engine/Devices.h"
 
 namespace wwd
@@ -307,7 +308,7 @@ private:
         menu.addItem ("Move up", index() > 0, false, undoable ([s = sampler] { moveRow (*s, -1); }));
         menu.addItem ("Move down", index() < rowCount - 1, false, undoable ([s = sampler] { moveRow (*s, 1); }));
         menu.addItem ("Remove row", undoable ([s = sampler] { removeRow (*s); }));   // the view drops this row on its next poll
-        menu.showMenuAsync ({});
+        styleMenu::show (std::move (menu));
     }
 
     void rename()

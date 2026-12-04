@@ -1,0 +1,25 @@
+{
+  "_comment": "DRAFT stock font list (theme-engine.md, adjust.webFonts). A Windows font by family name, or a Google font marked google: true, which shows once it's installed (downloading Google fonts isn't built yet).",
+  "fonts": [
+    { "name": "Inter" },
+    { "name": "Segoe UI" },
+    { "name": "Bahnschrift" },
+    { "name": "Atkinson Hyperlegible" },
+    { "name": "Cascadia Code" },
+    { "name": "Consolas" },
+    { "name": "Georgia" },
+    { "name": "Cambria" },
+    { "name": "Gabriola" },
+    { "name": "Segoe Print" },
+    { "name": "Ink Free" },
+    { "name": "Impact" },
+    { "name": "JetBrains Mono" },
+    { "name": "Pirata One", "google": true },
+    { "name": "UnifrakturMaguntia", "google": true },
+    { "name": "Press Start 2P", "google": true },
+    { "name": "Orbitron", "google": true },
+    { "name": "Bungee", "google": true },
+    { "name": "Monoton", "google": true },
+    { "name": "Syne", "google": true }
+  ]
+}

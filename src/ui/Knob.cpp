@@ -1,4 +1,5 @@
 #include "Knob.h"
+#include "StyleMenu.h"
 #include "engine/MidiLearn.h"
 
 namespace wwd
@@ -19,7 +20,7 @@ void showParameterMenu (te::AutomatableParameter& parameter)
             param->getEdit().getUndoManager().beginNewTransaction();
             setPinned (*param, false);
         });
-    menu.showMenuAsync ({});
+    styleMenu::show (std::move (menu));
 }
 
 void Dial::mouseDown (const juce::MouseEvent& e)

@@ -2255,4 +2255,307 @@ bool sameTokens (const Theme& a, const Theme& b)
     }
     return a.palette == b.palette && a.trackPalette == b.trackPalette;
 }
+//==============================================================================
+// The Appearance page's view of theme JSON
+
+namespace themeJson
+{
+juce::var get (const juce::var& root, const juce::String& path) { return wwd::get (root, path); }
+void set (juce::var& root, const juce::String& path, const juce::var& value) { setPath (root, path, value); }
+
+void remove (juce::var& root, const juce::String& path)
+{
+    removePath (root, path);
+    for (auto parent = path.upToLastOccurrenceOf ("/", false, false); parent.isNotEmpty();
+         parent = parent.upToLastOccurrenceOf ("/", false, false))
+    {
+        const auto* p = findPath (root, parent);
+        if (p == nullptr || ! isObj (*p) || p->getDynamicObject()->getProperties().size() > 0)
+            break;
+        removePath (root, parent);
+        if (! parent.contains ("/"))
+            break;
+    }
+}
+
+juce::var clone (const juce::var& v) { return wwd::clone (v); }
+juce::var merge (const juce::var& under, const juce::var& over) { return wwd::merge (under, over, true); }
+bool same (const juce::var& a, const juce::var& b) { return juce::JSON::toString (a, true) == juce::JSON::toString (b, true); }
+} // namespace themeJson
+
+std::optional<juce::Colour> colourValue (const juce::var& merged, const juce::var& value)
+{
+    juce::String problem;
+    const auto line = parseLine (value, nameScope (merged, true), problem);
+    if (! line.has_value() || problem.isNotEmpty())
+        return std::nullopt;
+    if (line->kind == LineColour::Kind::fixed)
+        return line->colour;
+    return lineColour (*line, colourValue (merged, get (merged, "roles/surface")).value_or (juce::Colours::black));
+}
+
+juce::var bakeDraft (const std::vector<ThemeFile>& chain, const juce::var& draft)
+{
+    auto u = isObj (draft) ? clone (draft) : emptyObject();
+    juce::var out = emptyObject(), variants;
+    for (const auto& file : chain)
+        if (file.shipped && isObj (file.json["variants"]))
+            variants = file.json["variants"];   // a preset's own; a parent's are dropped
+
+    if (const auto variant = u["variant"].toString(); variant.isNotEmpty() && isObj (variants[variant.toRawUTF8()]))
+    {
+        out = clone (variants[variant.toRawUTF8()]);
+        u.getDynamicObject()->removeProperty ("variant");
+    }
+
+    if (const auto look = get (u, "adjust/look"); look.isString() && look != "theme")
+    {
+        const auto L = lookJson (look.toString());
+        out.getDynamicObject()->setProperty ("materials", mergeMaterials (mergeMaterials (out["materials"], L["materials"]), u["materials"]));
+        u.getDynamicObject()->removeProperty ("materials");
+        for (auto* key : { "roles", "post" })
+            if (isObj (L[key]))
+            {
+                out.getDynamicObject()->setProperty (key, merge (merge (out[key], L[key]), u[key], true));
+                u.getDynamicObject()->removeProperty (key);
+            }
+        setPath (u, "adjust/look", "theme");
+    }
+    return merge (out, u, true);
+}
+
+//==============================================================================
+// Readability guard and rendering cost
+
+namespace
+{
+/** The darkest and lightest colours the background shows (its base, gradient stops, and each point over the base). */
+std::pair<juce::Colour, juce::Colour> backdropExtremes (const Background& b)
+{
+    std::vector<juce::Colour> samples;
+    if (b.kind == Background::Kind::gradient)
+        for (const auto& stop : b.stops)
+            samples.push_back (stop.colour);
+    else
+        samples.push_back (b.base);
+    if (b.kind == Background::Kind::freeform)
+        for (const auto& l : b.lights)
+            samples.push_back (over (l.colour.withMultipliedAlpha (l.a), b.base.withAlpha (1.0f)));
+    if (samples.empty())
+        samples.push_back (b.base);
+    const auto lum = [] (juce::Colour c) { return relativeLuminance (c.withAlpha (1.0f)); };
+    const auto [lo, hi] = std::minmax_element (samples.begin(), samples.end(), [&] (auto x, auto y) { return lum (x) < lum (y); });
+    return { lo->withAlpha (1.0f), hi->withAlpha (1.0f) };
+}
+
+/** The opaque colours a material can show under text: each end of its fill, over each colour under it. */
+std::vector<juce::Colour> surfacesOf (const Material& m, const std::vector<juce::Colour>& under)
+{
+    std::vector<juce::Colour> fills;
+    if (m.fill.kind == Fill::Kind::glass)
+        fills.push_back (m.glass.tint.approx());
+    else if (m.fill.kind == Fill::Kind::mesh)
+        fills.push_back (m.fill.base.approx());
+    else
+        for (const auto& c : m.fill.colours)
+            fills.push_back (c.approx());
+
+    std::vector<juce::Colour> out;
+    for (auto fill : fills)
+        for (auto u : under)
+            out.push_back (over (fill.withMultipliedAlpha (m.opacity), u));
+    return out;
+}
+
+struct TextCheck
+{
+    Zone zone;
+    juce::Colour surface;
+    std::optional<MaterialRole> ownText;   // the material's own text colour, not the text roles
+};
+
+/** Text sits on panels (over the background) and on cards, screens and lit buttons (over the panel). */
+std::vector<TextCheck> textChecks (const ResolvedTheme& r)
+{
+    std::vector<TextCheck> checks;
+    for (size_t i = 0; i < themedZones.size(); ++i)
+    {
+        const auto& t = r.zones[i];
+        const auto [dark, light] = backdropExtremes (t.background);
+        const auto panels = surfacesOf (t.material (MaterialRole::panel), { dark, light });
+        for (auto role : { MaterialRole::panel, MaterialRole::card, MaterialRole::screen, MaterialRole::active })
+        {
+            const auto& m = t.material (role);
+            const auto own = m.text.has_value();
+            if ((role == MaterialRole::screen || role == MaterialRole::active) && ! own)
+                continue;
+            for (auto surface : role == MaterialRole::panel ? panels : surfacesOf (m, panels))
+                checks.push_back ({ themedZones[i], surface, own ? std::optional (role) : std::nullopt });
+        }
+    }
+    return checks;
+}
+
+std::vector<juce::Colour> textsFor (const ResolvedTheme& r, const TextCheck& check)
+{
+    const auto& t = r.zone (check.zone);
+    if (check.ownText.has_value())
+        return { lineColour (*t.material (*check.ownText).text, check.surface) };
+    return { t.roles.textPrimary, t.roles.textMuted };
+}
+
+bool passes (juce::Colour text, const std::vector<juce::Colour>& surfaces)
+{
+    return std::all_of (surfaces.begin(), surfaces.end(), [&] (auto s) { return contrastRatio (over (text, s), s) >= 4.5; });
+}
+
+/** Moves each text colour towards white or black (whichever its surfaces are further from) just far enough that every
+    surface passes. Empty if some text can't pass that way. */
+std::optional<std::vector<std::pair<juce::String, juce::var>>> textFix (const ResolvedTheme& r)
+{
+    std::vector<std::pair<juce::String, juce::var>> edits;
+    std::vector<juce::Colour> roleSurfaces;
+    std::map<MaterialRole, std::vector<juce::Colour>> ownSurfaces;
+    for (const auto& check : textChecks (r))
+        (check.ownText.has_value() ? ownSurfaces[*check.ownText] : roleSurfaces).push_back (check.surface);
+
+    const auto fix = [&] (const juce::String& path, juce::Colour text, const std::vector<juce::Colour>& surfaces)
+    {
+        if (passes (text, surfaces))
+            return true;
+        double mean = 0;
+        for (auto s : surfaces)
+            mean += relativeLuminance (s) / (double) surfaces.size();
+        const auto target = mean < 0.18 ? juce::Colours::white : juce::Colours::black;
+        for (int step = 1; step <= 20; ++step)
+            if (const auto c = text.withAlpha (1.0f).interpolatedWith (target, (float) step / 20.0f); passes (c, surfaces))
+            {
+                edits.emplace_back (path, hexOf (c));
+                return true;
+            }
+        return false;
+    };
+
+    auto ok = fix ("roles/text.primary", r.theme.roles.textPrimary, roleSurfaces)
+           && fix ("roles/text.muted", r.theme.roles.textMuted, roleSurfaces);
+    for (const auto& [role, surfaces] : ownSurfaces)
+        ok = ok && fix (juce::String ("materials/") + roleKey (role) + "/text",
+                        lineColour (r.theme.material (role).text.value_or (LineColour {}), surfaces.front()), surfaces);
+    return ok ? std::optional (edits) : std::nullopt;
+}
+} // namespace
+
+Readability readability (const ResolvedTheme& r)
+{
+    Readability worst;
+    for (const auto& check : textChecks (r))
+        for (auto text : textsFor (r, check))
+            if (const auto ratio = contrastRatio (over (text, check.surface), check.surface); ratio < worst.ratio)
+                worst = { ratio, check.zone };
+    return worst;
+}
+
+std::vector<std::pair<juce::String, juce::var>> readabilityFix (const ResolvedTheme& r)
+{
+    if (auto edits = textFix (r))
+        return *edits;
+
+    // Text alone can't pass on light and dark glass at once: make the window's glass tints less see-through, a step at a
+    // time, until it can.
+    std::vector<MaterialRole> glass;
+    for (auto role : materialRoles)
+        if (r.theme.material (role).fill.kind == Fill::Kind::glass)
+            glass.push_back (role);
+    for (int step = 1; step <= 10 && ! glass.empty(); ++step)
+    {
+        auto tried = r;
+        for (auto* t : [&] { std::vector<Theme*> all { &tried.theme }; for (auto& z : tried.zones) all.push_back (&z); return all; }())
+            for (auto role : glass)
+                if (auto& m = t->materials[(size_t) role]; m.fill.kind == Fill::Kind::glass)
+                {
+                    const auto tint = m.glass.tint.approx();
+                    m.glass.tint = tint.withAlpha (juce::jmax (tint.getFloatAlpha(), (float) step / 10.0f));
+                }
+        if (auto edits = textFix (tried))
+        {
+            const auto lookGlass = [&] (MaterialRole role)
+            {
+                const auto own = get (r.merged, juce::String ("materials/") + roleKey (role) + "/glass");
+                return isObj (own) ? own : get (lookJson (get (r.merged, "adjust/look").toString()), juce::String ("materials/") + roleKey (role) + "/glass");
+            };
+            for (auto role : glass)
+            {
+                // The whole glass object (a property replaces whole), its tint's colour kept by name where it has one.
+                auto g = isObj (lookGlass (role)) ? clone (lookGlass (role)) : emptyObject();
+                const auto was = g["tint"].toString();
+                const auto alpha = juce::jmax (r.theme.material (role).glass.tint.approx().getFloatAlpha(), (float) step / 10.0f);
+                g.getDynamicObject()->setProperty ("tint", was.contains ("@") ? was.upToLastOccurrenceOf ("@", false, false) + "@" + juce::String (alpha, 2)
+                                                                             : hexOf (tried.theme.material (role).glass.tint.approx()));
+                edits->emplace_back (juce::String ("materials/") + roleKey (role) + "/glass", g);
+            }
+            return *edits;
+        }
+    }
+    return {};
+}
+
+RenderingCost renderingCost (const ResolvedTheme& r)
+{
+    float points = 0;
+    RenderingCost cost;
+
+    int glass = 0, glows = 0;
+    for (const auto& t : r.zones)
+        for (const auto& m : t.materials)
+        {
+            glass += m.fill.kind == Fill::Kind::glass ? 1 : 0;
+            glows += m.glow.has_value() && m.glow->strength > 0 ? 1 : 0;
+        }
+    if (glass > 0)
+    {
+        cost.drivers.add ("glass on " + juce::String (glass) + (glass > 1 ? " surfaces" : " surface"));
+        points += 1 + 0.4f * (float) glass;
+    }
+    if (r.theme.background.kind == Background::Kind::freeform && r.theme.background.motion > 0)
+    {
+        cost.drivers.add ("moving background");
+        points += 4;
+    }
+
+    const auto effects = [] (const PostSpec& p)
+    {
+        using E = PostSpec::Effect;
+        float pts = 0;
+        juce::StringArray what;
+        if (p.active (E::pixel))     { pts += 1.5f;  what.add ("pixels"); }
+        if (p.active (E::dither))    { pts += 1.5f;  what.add ("dither"); }
+        if (p.active (E::bloom))     { pts += 2.25f; what.add ("bloom"); }
+        if (p.active (E::scanlines)) { pts += 0.3f;  what.add ("scanlines"); }
+        return std::pair { pts, what.joinIntoString (" + ") };
+    };
+    if (const auto [pts, what] = effects (r.theme.post); pts > 0)
+    {
+        cost.drivers.add (what + " on the whole window");
+        points += 2 * pts;
+    }
+    for (size_t i = 0; i < themedZones.size(); ++i)
+    {
+        const auto& post = r.zones[i].post;
+        const auto [windowPts, windowWhat] = effects (r.theme.post);
+        if (const auto [pts, what] = effects (post); pts > 0 && what != windowWhat)
+        {
+            cost.drivers.add (what + " on " + zoneLabel (themedZones[i]).toLowerCase());
+            points += pts;
+        }
+    }
+    if (glows > 0)
+    {
+        cost.drivers.add ("glow on " + juce::String (glows));
+        points += 0.05f * (float) glows;
+    }
+
+    cost.level = points < 2 ? "Light" : points < 6 ? "Medium" : "Heavy";
+    return cost;
+}
+
 } // namespace wwd

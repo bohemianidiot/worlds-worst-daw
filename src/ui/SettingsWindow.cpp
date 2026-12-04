@@ -1,5 +1,5 @@
 #include "SettingsWindow.h"
-#include "AppearanceSection.h"
+#include "AppearancePage.h"
 #include "BrowserPanel.h"
 #include "PluginsSection.h"
 #include "StatusBar.h"
@@ -208,12 +208,11 @@ class Content final : public juce::Component,
                       private juce::AsyncUpdater
 {
 public:
-    Content (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager, PluginScanner& scanner,
-             Places& places)
+    Content (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, PluginScanner& scanner, Places& places)
         : selector (dm, 0, 256, 0, 256, false, false, true, false), latency (dm), preferences (storage),
-          appearance (themeManager), plugins (scanner), browser (places)
+          plugins (scanner), browser (places)
     {
-        const char* names[numSections] = { "Audio", "Preferences", "Appearance", "Plugins", "Browser" };
+        const char* names[numSections] = { "Audio", "Preferences", "Plugins", "Browser" };
         for (int i = 0; i < numSections; ++i)
         {
             headings[i].setText (names[i], juce::dontSendNotification);
@@ -221,7 +220,7 @@ public:
             addAndMakeVisible (headings[i]);
         }
 
-        for (auto* c : std::initializer_list<juce::Component*> { &selector, &latency, &preferences, &appearance, &plugins, &browser })
+        for (auto* c : std::initializer_list<juce::Component*> { &selector, &latency, &preferences, &plugins, &browser })
             addAndMakeVisible (c);
         plugins.onHeightChanged = [this] { triggerAsyncUpdate(); };
 
@@ -229,8 +228,6 @@ public:
     }
 
     ~Content() override { selector.removeComponentListener (this); }
-
-    AppearanceSection& getAppearance() { return appearance; }
 
     /** Places the sections for `width` and sizes this to fit them. */
     void layout (int width)
@@ -252,10 +249,8 @@ public:
         place (headings[1], t.size.row, t.space.s);
         place (preferences, Preferences::numRows * t.size.row, t.space.xxl);
         place (headings[2], t.size.row, t.space.s);
-        place (appearance, AppearanceSection::numRows * t.size.row + (AppearanceSection::numRows - 1) * t.space.s, t.space.xxl);
-        place (headings[3], t.size.row, t.space.s);
         place (plugins, plugins.getIdealHeight(), t.space.xxl);
-        place (headings[4], t.size.row, t.space.s);
+        place (headings[3], t.size.row, t.space.s);
         place (browser, BrowserSection::numRows * t.size.row, t.space.xl);
 
         setSize (width, y);
@@ -265,7 +260,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const juce::Component* lastOfSection[numSections] = { &latency, &preferences, &appearance, &plugins, &browser };
+        const juce::Component* lastOfSection[numSections] = { &latency, &preferences, &plugins, &browser };
 
         for (int i = 0; i < numSections; ++i)
             paintMaterial (g, headings[i].getBounds().getUnion (lastOfSection[i]->getBounds()).expanded (t.space.m).toFloat(),
@@ -275,12 +270,11 @@ public:
     void lookAndFeelChanged() override { layout (getWidth()); }
 
 private:
-    static constexpr int numSections = 5;
+    static constexpr int numSections = 4;
     juce::Label headings[numSections];
     juce::AudioDeviceSelectorComponent selector;
     LatencyRows latency;
     Preferences preferences;
-    AppearanceSection appearance;
     PluginsSection plugins;
     BrowserSection browser;
 
@@ -295,32 +289,59 @@ private:
 };
 } // namespace
 
-/** Scrolls the sections vertically; they always fill its width. */
-class SettingsWindow::View final : public juce::Viewport
+/** Two pages: General (the sections, scrolling, always filling the width) and Appearance. */
+class SettingsWindow::View final : public juce::Component
 {
 public:
     View (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager, PluginScanner& scanner,
           Places& places)
-        : content (dm, storage, themeManager, scanner, places)
+        : content (dm, storage, scanner, places), appearance (themeManager)
     {
-        setViewedComponent (&content, false);
-        setScrollBarsShown (true, false);
+        general.setViewedComponent (&content, false);
+        general.setScrollBarsShown (true, false);
+        for (auto* b : { &generalTab, &appearanceTab })
+        {
+            b->setClickingTogglesState (false);
+            addAndMakeVisible (b);
+        }
+        generalTab.onClick = [this] { showPage (0); };
+        appearanceTab.onClick = [this] { showPage (1); };
+        addAndMakeVisible (general);
+        addChildComponent (appearance);
+        showPage (0);
         const auto& t = ThemeLookAndFeel::theme (*this);
         setSize (t.size.settingsWidth, t.size.settingsHeight);
     }
 
-    void resized() override
+    void showPage (int page)
     {
-        Viewport::resized();
-        content.layout (getWidth() - getScrollBarThickness());
+        generalTab.setToggleState (page == 0, juce::dontSendNotification);
+        appearanceTab.setToggleState (page == 1, juce::dontSendNotification);
+        general.setVisible (page == 0);
+        appearance.setVisible (page == 1);
     }
 
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds();
+        auto tabs = area.removeFromTop (t.size.row + t.space.m).reduced (t.space.xl, 0).withTrimmedTop (t.space.m);
+        for (auto* b : { &generalTab, &appearanceTab })
+            b->setBounds (tabs.removeFromLeft (t.size.button * 4));
+        general.setBounds (area);
+        appearance.setBounds (area);
+        content.layout (general.getWidth() - general.getScrollBarThickness());
+    }
+
+    juce::TextButton generalTab { "General" }, appearanceTab { "Appearance" };
+    juce::Viewport general;
     Content content;
+    AppearancePage appearance;
 };
 
 SettingsWindow::SettingsWindow (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager,
                                 PluginScanner& scanner, Places& places)
-    : ThemedWindow ("Settings", closeButton), view (new View (dm, storage, themeManager, scanner, places))
+    : ThemedWindow ("Settings", closeButton), themes (themeManager), view (new View (dm, storage, themeManager, scanner, places))
 {
     ThemeLookAndFeel::setZone (*view, Zone::settings);
     setContentOwned (view, true);
@@ -333,6 +354,17 @@ void SettingsWindow::visibilityChanged()
 {
     ThemedWindow::visibilityChanged();
     if (isVisible())
-        view->content.getAppearance().refresh();
+        themes.rescan();
+}
+
+void SettingsWindow::showAppearance()
+{
+    view->showPage (1);
+}
+
+void SettingsWindow::showStyle (const StyleTarget& target)
+{
+    view->appearance.showStyle (target);
+    view->showPage (1);
 }
 } // namespace wwd

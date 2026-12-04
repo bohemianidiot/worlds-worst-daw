@@ -8,6 +8,11 @@ ThemeManager::ThemeManager (AppPropertyStorage& s)
     : storage (s), folder (s.getAppPrefsFolder().getChildFile ("themes"))
 {
     juce::Desktop::getInstance().setGlobalScaleFactor (storage.getUiScale());
+    fonts::registerBundled();   // before the font migration looks fonts up (graphiteFile registers them too, for tests)
+    for (const auto& file : getFontsFolder().findChildFiles (juce::File::findFiles, false, "*.ttf;*.otf;*.woff;*.woff2"))
+        fonts::registerFile (file);
+    migrateFontChoice();
+    loadColourLibrary();
     reload();
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     startTimer (500);
@@ -61,20 +66,28 @@ std::vector<ThemeManager::UserTheme> ThemeManager::scanUserThemes() const
     return themes;
 }
 
-juce::StringArray ThemeManager::themeNames() const
+void ThemeManager::rescan()
 {
-    juce::StringArray names { shippedName };
+    juce::StringArray now { shippedName };
     for (const auto& theme : scanUserThemes())
-        names.add (theme.displayName);
-    return names;
+        now.add (theme.displayName);
+    if (std::exchange (names, now) != now)
+        sendChangeMessage();
 }
 
 //==============================================================================
-void ThemeManager::reload()
+std::optional<ThemeManager::UserTheme> ThemeManager::findUser (const juce::String& name) const
 {
-    const auto selected = storage.getThemeName();
+    for (const auto& user : scanUserThemes())
+        if (user.displayName == name)
+            return user;
+    return std::nullopt;
+}
+
+ThemeManager::Chain ThemeManager::chainFor (const juce::String& selected) const
+{
     const auto users = scanUserThemes();
-    const auto findUser = [&] (const juce::String& name) -> const UserTheme*
+    const auto findIn = [&] (const juce::String& name) -> const UserTheme*
     {
         for (const auto& user : users)
             if (user.displayName == name)
@@ -82,95 +95,82 @@ void ThemeManager::reload()
         return nullptr;
     };
 
-    // Follow `extends` from the selected theme down to Graphite: chain[0] is the selected theme.
-    std::vector<std::pair<juce::String, juce::var>> chain;
-    std::vector<juce::File> files;
-    juce::StringArray problems;
-    juce::String failure;   // the selected theme can't be used at all
-
+    // Follow `extends` from the theme down to Graphite: links[0] is the theme itself.
+    Chain out;
+    std::vector<std::pair<juce::String, juce::var>> links;
     for (auto name = selected; name != shippedName;)
     {
-        const auto* user = findUser (name);
+        const auto* user = findIn (name);
         if (user == nullptr)
         {
-            if (chain.empty())
-            {
-                failure = "Theme \"" + name + "\" isn't in the themes folder.";
-            }
+            if (links.empty())
+                out.failure = "Theme \"" + name + "\" isn't in the themes folder.";
             else
-            {
-                problems.add ("extends \"" + name + "\" isn't a theme");
-            }
+                out.problems.add ("extends \"" + name + "\" isn't a theme");
             break;
         }
 
-        files.push_back (user->file);
+        out.watched.push_back (user->file);
         juce::var json;
         const auto parsed = juce::JSON::parse (user->file.loadFileAsString(), json);
         if (parsed.failed() || ! json.isObject())
         {
-            failure = "Theme \"" + name + "\": the file can't be read ("
-                      + (parsed.failed() ? parsed.getErrorMessage() : juce::String ("not a JSON object")) + ").";
+            out.failure = "Theme \"" + name + "\": the file can't be read ("
+                          + (parsed.failed() ? parsed.getErrorMessage() : juce::String ("not a JSON object")) + ").";
             break;
         }
 
-        chain.emplace_back (name, json);
+        links.emplace_back (name, json);
         const auto parent = json.getProperty ("extends", shippedName).toString();
-
-        if (std::any_of (chain.begin(), chain.end(), [&] (const auto& link) { return link.first == parent; }))
+        if (std::any_of (links.begin(), links.end(), [&] (const auto& link) { return link.first == parent; }))
         {
-            problems.add ("extends \"" + parent + "\" makes a loop");
-            chain.resize (1);   // a loop has no order to apply, so the selected theme extends Graphite
+            out.problems.add ("extends \"" + parent + "\" makes a loop");
+            links.resize (1);   // a loop has no order to apply, so the theme extends Graphite
             break;
         }
-
         name = parent;
     }
 
-    if (failure.isNotEmpty() && started)
+    out.files.push_back (graphiteFile());
+    if (out.failure.isEmpty())
+        for (auto link = links.rbegin(); link != links.rend(); ++link)
+            out.files.push_back ({ link->first, link->second, false, folder });
+    return out;
+}
+
+void ThemeManager::reload()
+{
+    rescan();
+    const auto selected = storage.getThemeName();
+    auto c = chainFor (selected);
+
+    if (c.failure.isNotEmpty() && started)
     {
         // An editor saving half a file, or deleting then renaming it: never flash. Keep watching the old files too,
         // so the fix (or the file coming back) is noticed.
         for (const auto& stamp : watched)
-            if (std::find (files.begin(), files.end(), stamp.file) == files.end())
-                files.push_back (stamp.file);
+            if (std::find (c.watched.begin(), c.watched.end(), stamp.file) == c.watched.end())
+                c.watched.push_back (stamp.file);
 
-        watched = stampsOf (files);
-        notice (failure + " Keeping the current look.");
+        watched = stampsOf (c.watched);
+        notice (c.failure + " Keeping the current look.");
         return;
     }
 
-    watched = stampsOf (files);
+    watched = stampsOf (c.watched);
     juce::StringArray notices;
+    if (c.failure.isNotEmpty())
+        notices.add (c.failure + " Using " + shippedName + ".");
 
-    if (failure.isNotEmpty())
-    {
-        notices.add (failure + " Using " + shippedName + ".");
-        chain.clear();
-    }
-
-    // Graphite, then the user's files from the root up; the Font preference rides on top as a draft.
-    std::vector<ThemeFile> themeFiles { graphiteFile() };
-    for (auto link = chain.rbegin(); link != chain.rend(); ++link)
-        themeFiles.push_back ({ link->first, link->second, false, folder });
-
-    juce::var draft;
-    if (const auto choice = storage.getFontChoice(); choice != "theme")
-    {
-        if (fonts::find (choice).has_value())
-            draft = juce::JSON::parse ("{ \"adjust\": { \"fonts\": { \"ui\": " + juce::JSON::toString (choice) + " } } }");
-        else
-            notices.add ("Font \"" + choice + "\" isn't installed. Using the theme's font.");
-    }
-
-    auto result = resolveTheme (themeFiles, draft);
-    problems.addArray (result.problems);
-    result.theme.name = chain.empty() ? juce::String (shippedName) : selected;
-    resolved = result;
+    chain = c.files;
+    const auto plain = resolveTheme (chain);
+    themeOnly = plain.merged;
+    auto problems = c.problems;
+    problems.addArray (plain.problems);
 
     if (! problems.isEmpty())
     {
-        const auto parent = chain.size() > 1 ? chain[1].first : juce::String (shippedName);
+        const auto parent = chain.size() > 2 ? chain[chain.size() - 2].name : juce::String (shippedName);
         notices.add ("Theme \"" + selected + "\": " + problems[0]
                 + (problems.size() > 1 ? " (+" + juce::String (problems.size() - 1) + " more)" : juce::String())
                 + ". Using " + parent + " for those.");
@@ -179,7 +179,21 @@ void ThemeManager::reload()
     if (! notices.isEmpty())
         notice (notices.joinIntoString (" "));
 
-    apply (result);
+    resolveDraft();
+}
+
+void ThemeManager::resolveDraft()
+{
+    auto result = resolveTheme (chain, getDraft());
+    result.theme.name = chain.size() > 1 ? chain.back().name : juce::String (shippedName);
+    resolved = result;
+    apply (resolved);
+}
+
+ResolvedTheme ThemeManager::preview (const juce::String& theme) const
+{
+    const auto it = drafts.find (theme);
+    return resolveTheme (chainFor (theme).files, it != drafts.end() ? it->second : juce::var());
 }
 
 void ThemeManager::apply (const ResolvedTheme& theme)
@@ -194,6 +208,7 @@ void ThemeManager::apply (const ResolvedTheme& theme)
         ThemeLookAndFeel::updatePostEffects (*desktop.getComponent (i));
         desktop.getComponent (i)->sendLookAndFeelChange();   // repaints; ThemedWindows also update their title bar
     }
+    sendChangeMessage();
 }
 
 void ThemeManager::notice (const juce::String& message)
@@ -211,12 +226,6 @@ void ThemeManager::selectTheme (const juce::String& name)
     reload();
 }
 
-void ThemeManager::setFontChoice (const juce::String& choice)
-{
-    storage.setFontChoice (choice);
-    reload();
-}
-
 void ThemeManager::setUiScale (float scale)
 {
     storage.setUiScale (scale);
@@ -224,28 +233,224 @@ void ThemeManager::setUiScale (float scale)
     apply (resolved);   // windows re-fit their displays on the look-and-feel change
 }
 
-void ThemeManager::duplicateTheme()
+//==============================================================================
+bool ThemeManager::hasVariant (const juce::String& mode) const
+{
+    for (const auto& file : chain)
+        if (file.shipped && file.json["variants"].getDynamicObject() != nullptr && file.json["variants"].hasProperty (mode))
+            return true;
+    return false;
+}
+
+const juce::var& ThemeManager::getDraft() const
+{
+    static const juce::var none;
+    const auto it = drafts.find (getSelectedTheme());
+    return it != drafts.end() ? it->second : none;
+}
+
+bool ThemeManager::hasDraft (const juce::String& theme) const
+{
+    const auto it = drafts.find (theme);
+    return it != drafts.end() && it->second.getDynamicObject() != nullptr && it->second.getDynamicObject()->getProperties().size() > 0;
+}
+
+void ThemeManager::setDraft (const juce::var& draft)
+{
+    drafts[getSelectedTheme()] = themeJson::clone (draft);
+    triggerAsyncUpdate();
+}
+
+void ThemeManager::edit (const juce::String& path, const juce::var& value)
+{
+    if (recording != nullptr)
+    {
+        recording->paths.insert (path);
+        if (recording->dry)
+            return;
+    }
+
+    auto& draft = drafts[getSelectedTheme()];
+    const auto theirs = themeJson::get (themeOnly, path);
+    // Off (0) on an effect the theme never had is no line either; elsewhere 0 is a value like any other.
+    const auto empty = value.isVoid() || (path.startsWith ("post/") && (value.isInt() || value.isDouble()) && (double) value == 0.0);
+    if (themeJson::same (value, theirs) || (theirs.isVoid() && empty))
+        themeJson::remove (draft, path);
+    else
+        themeJson::set (draft, path, value);
+    triggerAsyncUpdate();
+}
+
+void ThemeManager::clear (const juce::String& path)
+{
+    if (recording != nullptr)
+    {
+        recording->paths.insert (path);
+        if (recording->dry)
+            return;
+    }
+    themeJson::remove (drafts[getSelectedTheme()], path);
+    triggerAsyncUpdate();
+}
+
+juce::File ThemeManager::writeTheme (const juce::String& name, const juce::var& json)
 {
     folder.createDirectory();
+    auto out = themeJson::clone (json);
+    out.getDynamicObject()->setProperty ("name", name);
+    const auto file = folder.getChildFile (juce::File::createLegalFileName (name) + ".json");
+    file.replaceWithText (juce::JSON::toString (out, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
+    return file;
+}
 
-    auto base = resolved.theme.name + " copy";
-    for (int n = 2; folder.getChildFile (base + ".json").exists(); ++n)
-        base = resolved.theme.name + " copy " + juce::String (n);
+juce::String ThemeManager::save()
+{
+    const auto name = getSelectedTheme();
+    const auto user = findUser (name);
+    if (! isOwn (name) || ! user.has_value())
+        return name + " is built in: use Save as to keep your changes.";
 
-    // The whole look as one file (every key, zones included), extending Graphite so keys added later still resolve.
-    auto* out = new juce::DynamicObject();
-    out->setProperty ("name", base);
-    out->setProperty ("extends", shippedName);
-    for (const auto& property : resolved.merged.getDynamicObject()->getProperties())
-        if (property.name.toString() != "name" && property.name.toString() != "extends")
-            out->setProperty (property.name, property.value);
+    const auto file = juce::JSON::parse (user->file.loadFileAsString());
+    if (! file.isObject())
+        return "Theme \"" + name + "\": the file can't be read, so it isn't changed. Use Save as.";
+    user->file.replaceWithText (juce::JSON::toString (themeJson::merge (file, bakeDraft (chain, getDraft())),
+                                                      juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
+    drafts.erase (name);
+    reload();
+    return {};
+}
 
-    const auto file = folder.getChildFile (base + ".json");
-    file.replaceWithText (juce::JSON::toString (juce::var (out), juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
+juce::String ThemeManager::saveAs (const juce::String& raw)
+{
+    const auto name = raw.trim();
+    if (name.isEmpty())
+        return "A theme needs a name.";
+    if (themeNames().contains (name))
+        return "There's already a theme called \"" + name + "\". Pick another name.";
 
-    for (const auto& user : scanUserThemes())
-        if (user.file == file)
-            selectTheme (user.displayName);
+    const auto from = getSelectedTheme();
+    const auto baked = bakeDraft (chain, getDraft());
+    juce::var json;
+    if (const auto user = findUser (from); isOwn (from) && user.has_value())
+        json = themeJson::merge (juce::JSON::parse (user->file.loadFileAsString()), baked);
+    else
+        json = themeJson::merge (juce::JSON::parse ("{ \"extends\": " + juce::JSON::toString (from) + " }"), baked);
+
+    writeTheme (name, json);
+    drafts.erase (from);
+    selectTheme (name);
+    return {};
+}
+
+void ThemeManager::revert()
+{
+    drafts.erase (getSelectedTheme());
+    triggerAsyncUpdate();
+}
+
+void ThemeManager::deleteSelected()
+{
+    const auto name = getSelectedTheme();
+    if (const auto user = findUser (name); isOwn (name) && user.has_value())
+        user->file.moveToTrash();
+    drafts.erase (name);
+    selectTheme (shippedName);
+}
+
+juce::String ThemeManager::newTheme (const juce::String& raw)
+{
+    const auto name = raw.trim();
+    if (name.isEmpty())
+        return "A theme needs a name.";
+    if (themeNames().contains (name))
+        return "There's already a theme called \"" + name + "\". Pick another name.";
+
+    // DRAFT: Graphite's tokens with the Flat look, no effects, zone colours, lights or clip glow, and grey track colours.
+    // Graphite's own panel touches (the transport's gradient, the mixer's square strips) get the Flat look's surfaces.
+    writeTheme (name, juce::JSON::parse (R"({ "extends": "Graphite",
+        "adjust": { "look": "flat", "zoneColours": false },
+        "zones": { "transport": { "materials": { "panel": { "fill": "surface", "edge": null, "stroke": { "width": 1, "color": "divider" }, "radius": 6 } } },
+                   "mixer": { "materials": { "card": { "fill": "surface.card", "stroke": { "width": 1, "color": "edge" }, "radius": 8 } } } },
+        "background": { "kind": "solid", "base": "n0", "grain": 0 },
+        "tracks": ["#8A8F98", "#8A8F98", "#8A8F98", "#8A8F98", "#8A8F98"],
+        "parts": { "track": { "lane": 0 }, "clip": { "glow": 0 } } })"));
+    selectTheme (name);
+    return {};
+}
+
+//==============================================================================
+void ThemeManager::migrateFontChoice()
+{
+    // 1.4's Font preference becomes `adjust.fonts.ui` in a theme of yours, once (theme-engine.md "Appearance page").
+    const auto choice = storage.getFontChoice();
+    if (choice == "theme")
+        return;
+    storage.setFontChoice ("theme");
+    if (! fonts::find (choice).has_value())
+    {
+        notice ("Your font \"" + choice + "\" isn't installed any more, so the theme's font is used.");
+        return;
+    }
+
+    const auto selected = storage.getThemeName();
+    auto user = findUser (selected);
+    auto json = user.has_value() ? juce::JSON::parse (user->file.loadFileAsString())
+                                 : juce::JSON::parse ("{ \"extends\": " + juce::JSON::toString (selected) + " }");
+    if (! json.isObject())
+        return;
+    themeJson::set (json, "adjust/fonts/ui", choice);
+    if (user.has_value())
+        user->file.replaceWithText (juce::JSON::toString (json, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
+    else
+    {
+        auto name = selected + " (mine)";
+        for (int n = 2; findUser (name).has_value(); ++n)
+            name = selected + " (mine " + juce::String (n) + ")";
+        writeTheme (name, json);
+        storage.setThemeName (name);
+    }
+}
+
+void ThemeManager::loadColourLibrary()
+{
+    const auto json = juce::JSON::parse (storage.getAppPrefsFolder().getChildFile ("colours.json").loadFileAsString());
+    const auto strings = [] (const juce::var& v)
+    {
+        juce::StringArray out;
+        if (const auto* a = v.getArray())
+            for (const auto& c : *a)
+                out.add (c.toString());
+        return out;
+    };
+    colours.recent = strings (json["recent"]);
+    colours.saved = strings (json["saved"]);
+    if (const auto* groups = json["groups"].getArray())
+        for (const auto& g : *groups)
+            colours.groups.push_back ({ g["name"].toString(), strings (g["colours"]) });
+}
+
+void ThemeManager::saveColourLibrary()
+{
+    const auto array = [] (const juce::StringArray& s)
+    {
+        juce::Array<juce::var> out;
+        for (const auto& c : s)
+            out.add (c);
+        return juce::var (out);
+    };
+    auto* root = new juce::DynamicObject();
+    root->setProperty ("recent", array (colours.recent));
+    root->setProperty ("saved", array (colours.saved));
+    juce::Array<juce::var> groups;
+    for (const auto& g : colours.groups)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("name", g.name);
+        o->setProperty ("colours", array (g.colours));
+        groups.add (juce::var (o));
+    }
+    root->setProperty ("groups", groups);
+    storage.getAppPrefsFolder().getChildFile ("colours.json").replaceWithText (juce::JSON::toString (juce::var (root)) + "\n");
 }
 
 //==============================================================================

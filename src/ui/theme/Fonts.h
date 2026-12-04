@@ -20,10 +20,13 @@ namespace fonts
 /** Registers the bundled fonts from the embedded binary data. Call once, before the first window. */
 void registerBundled();
 
-/** The bundled family names, in the order the Font setting lists them. */
-juce::StringArray bundledNames();
-
-/** Looks a family up by name: the bundled fonts first, then installed Windows fonts. */
+/** Looks a family up by name: the bundled fonts and font files you loaded first, then installed Windows fonts. */
 std::optional<FontFamily> find (const juce::String& name);
+
+/** Registers a font file (.ttf, .otf, .woff, .woff2) and returns its family name; empty if it can't be read. */
+juce::String registerFile (const juce::File&);
+
+/** The stock font list (resources/themes/fonts.json, DRAFT) that's usable here, then the font files you loaded. */
+juce::StringArray stockNames();
 } // namespace fonts
 } // namespace wwd
