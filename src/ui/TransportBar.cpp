@@ -1,4 +1,5 @@
 #include "TransportBar.h"
+#include "ui/theme/Elements.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -50,6 +51,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
     loopButton.onClick = [this] { toggleLoop (edit); };
     ThemeLookAndFeel::setTextStyle (playButton, TextStyle::strong);
 
+    tagElement (position, "transport/position");
     position.setJustificationType (juce::Justification::centred);
     ThemeLookAndFeel::setTextStyle (position, TextStyle::readout);
 
@@ -97,6 +99,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
 
     lookAndFeelChanged();
     refresh();
+    ThemeLookAndFeel::setZone (*this, Zone::transport);
 }
 
 void TransportBar::setView (View view)
@@ -110,11 +113,9 @@ void TransportBar::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto bounds = getLocalBounds().toFloat();
-    ThemeLookAndFeel::drawSurface (g, *this, t, bounds, t.surfaces.strip, ThemeLookAndFeel::Edge::raised, 0.0f,
-                                   juce::Colours::transparentBlack);
-    ThemeLookAndFeel::drawDivider (g, *this, t, bounds, false);
-    ThemeLookAndFeel::drawSurface (g, *this, t, position.getBounds().toFloat(), t.surfaces.inset,
-                                   ThemeLookAndFeel::Edge::inset, (float) t.radius.m, t.roles.edge);
+    paintPanel (g, *this, t, bounds);
+    paintDivider (g, *this, t, bounds, Side::bottom);
+    paintMaterial (g, position.getBounds().toFloat(), t.material (MaterialRole::screen, "transport/position"), { t, this });
 }
 
 void TransportBar::resized()

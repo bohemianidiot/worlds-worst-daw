@@ -38,7 +38,9 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/SongWatcher.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/Elements.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/Material.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeLookAndFeel.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp)
@@ -48,6 +50,7 @@ target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src
 target_compile_definitions(WorldsWorstDAWTests PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_PLUGINHOST_VST3=1
+    WWD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:WorldsWorstDAW,JUCE_VERSION>")
 
 target_link_libraries(WorldsWorstDAWTests

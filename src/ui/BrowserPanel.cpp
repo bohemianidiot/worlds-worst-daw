@@ -65,8 +65,13 @@ void paintRowName (juce::Graphics& g, const Theme& t, const juce::String& name, 
         g.setColour (t.roles.surfaceHighlight);
         g.fillRect (0, 0, width, height);
     }
+    if (t.partsOf ("browser/list").listDividers)
+    {
+        g.setColour (t.roles.divider);
+        g.fillRect (0, height - t.line, width, t.line);
+    }
     g.setColour (colour);
-    g.setFont (t.font (TextStyle::body));
+    g.setFont (t.font (TextStyle::list));
     g.drawText (name, 0, 0, width - t.space.xs, height, juce::Justification::centredLeft, true);
 }
 } // namespace
@@ -407,7 +412,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        ThemeLookAndFeel::drawDivider (g, *this, t, getLocalBounds().toFloat(), true);
+        paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::top);
 
         const auto* shown = preview.getInfo();
         g.setFont (t.font (TextStyle::small));
@@ -627,6 +632,7 @@ BrowserPanel::BrowserPanel (Places& p, Preview& pr, AppPropertyStorage& s)
     showPlace (places.getFolders()[0]);
     timerCallback();
     startTimer (500);
+    ThemeLookAndFeel::setZone (*this, Zone::browser);
 }
 
 BrowserPanel::~BrowserPanel()
@@ -645,9 +651,8 @@ int BrowserPanel::getWantedWidth() const
 void BrowserPanel::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    g.fillAll (t.roles.browserBg);
-    g.setColour (t.roles.divider);
-    g.fillRect ((float) getWidth() - (float) t.line, 0.0f, (float) t.line, (float) getHeight());
+    paintPanel (g, *this, t, getLocalBounds().toFloat());
+    paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::right);
 }
 
 void BrowserPanel::resized()

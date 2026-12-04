@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "ui/theme/Elements.h"
 #include "Knob.h"
 #include "StatusBar.h"
 #include "engine/LoudnessMeter.h"
@@ -30,6 +31,7 @@ class MixerView::Fader final : public juce::Component,
 public:
     explicit Fader (te::AutomatableParameter& p) : param (&p), gesture (p)
     {
+        tagElement (*this, "mixer/strip/fader");
         setTooltip ("Volume. Drag, Ctrl-drag for fine moves, double-click for 0 dB, right-click to learn MIDI.");
         refresh();
     }
@@ -54,15 +56,18 @@ public:
 
         // The groove, and a tick at unity across it.
         const auto groove = juce::Rectangle<float> ((float) t.size.sliderTrack, travel.getHeight()).withCentre ({ centreX, travel.getCentreY() });
-        ThemeLookAndFeel::drawSurface (g, *this, t, groove, t.surfaces.inset, ThemeLookAndFeel::Edge::inset,
-                                       groove.getWidth() * 0.5f, juce::Colours::transparentBlack);
+        PaintContext grooveCtx { t, this };
+        grooveCtx.outline = juce::Colours::transparentBlack;
+        paintMaterial (g, groove, t.material (MaterialRole::inset), grooveCtx, groove.getWidth() * 0.5f);
         g.setColour (t.roles.textFaint);
         g.fillRect (juce::Rectangle<float> ((float) getWidth(), lw).withCentre ({ centreX, yFor (unity()) }));
 
         // The cap, with a line at its centre that reads the level.
         const auto cap = capBounds();
-        ThemeLookAndFeel::drawSurface (g, *this, t, cap, isMouseButtonDown() ? t.surfaces.pressed : t.surfaces.raised,
-                                       ThemeLookAndFeel::Edge::raised, (float) t.radius.s, t.roles.edge);
+        PaintContext capCtx { t, this };
+        capCtx.outline = t.roles.edge;
+        paintMaterial (g, cap, t.material (isMouseButtonDown() ? MaterialRole::active : MaterialRole::raised, "mixer/strip/fader"),
+                       capCtx, (float) t.radius.s);
         g.setColour (t.roles.textPrimary);
         g.fillRect (juce::Rectangle<float> (cap.getWidth() - 2.0f * (float) t.space.xs, lw).withCentre (cap.getCentre()));
     }
@@ -149,6 +154,7 @@ class MixerView::Meter final : public juce::Component,
 public:
     explicit Meter (te::LevelMeterPlugin& p) : plugin (&p)
     {
+        tagElement (*this, "mixer/strip/meter");
         setTooltip ("Level. Click to clear the red clip light.");
         listen (&plugin->measurer);
     }
@@ -195,7 +201,7 @@ public:
 
         for (const auto& c : channels)
         {
-            auto bar = area.removeFromLeft ((float) t.size.meter);
+            auto bar = area.removeFromLeft (t.partsOf ("mixer/strip/meter").meter.width);
             area.removeFromLeft ((float) t.space.xxs);
             g.setColour (t.roles.surfaceField);
             g.fillRect (bar);
@@ -232,7 +238,7 @@ public:
     int widthNeeded() const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        return 2 * t.size.meter + t.space.xxs;
+        return 2 * (int) std::ceil (t.partsOf ("mixer/strip/meter").meter.width) + t.space.xxs;
     }
 
 private:
@@ -348,6 +354,7 @@ public:
     Strip (MixerView& v, te::Track& t)
         : view (v), track (&t), isMain (t.isMasterTrack()), fader (*faderOf (t)->volParam), meter (*meterOf (t))
     {
+        tagElement (*this, "mixer/strip");
         name.setJustificationType (juce::Justification::centred);
         name.setInterceptsMouseClicks (false, false);
         name.setEditable (false, ! isMain);
@@ -448,12 +455,15 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        g.fillAll (t.roles.surfaceStrip);
-        g.setColour (t.roles.divider);
-        g.fillRect (getWidth() - t.line, 0, t.line, getHeight());
+        const auto bounds = getLocalBounds().toFloat();
+        paintMaterial (g, bounds, t.material (MaterialRole::card, "mixer/strip"), { t, this });
+        paintDivider (g, *this, t, bounds, Side::right);
 
-        g.setColour (isMain ? t.roles.accent : t.trackColour (colourIndex (*track)));
-        g.fillRect (getLocalBounds().withHeight (t.space.xs).withTrimmedRight (t.line));
+        if (const auto& mark = t.parts.track.mark; mark.show)
+        {
+            g.setColour (isMain ? t.roles.accent : t.trackColour (colourIndex (*track)));
+            g.fillRect (getLocalBounds().withHeight (t.space.xs).withTrimmedRight (t.line));
+        }
 
         if (isBus (*track))
         {
@@ -681,6 +691,7 @@ MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel, SongWa
     selection.addChangeListener (this);
     watcher.add (*this);
     songChanged();
+    ThemeLookAndFeel::setZone (*this, Zone::mixer);
 }
 
 MixerView::~MixerView()
@@ -722,7 +733,7 @@ void MixerView::frame()
 
 void MixerView::paint (juce::Graphics& g)
 {
-    g.fillAll (ThemeLookAndFeel::theme (*this).roles.surfaceWindow);
+    paintPanel (g, *this, ThemeLookAndFeel::theme (*this), getLocalBounds().toFloat());
 }
 
 void MixerView::resized()

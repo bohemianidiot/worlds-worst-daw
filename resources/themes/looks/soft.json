@@ -1,0 +1,82 @@
+{
+ "materials": {
+  "panel": {
+   "fill": "surface",
+   "shadow": {
+    "kind": "soft",
+    "size": 20,
+    "offset": 7,
+    "light": "mix(surface, #FFFFFF, 0.7)@0.8",
+    "dark": "mix(surface, #000000, 0.6)@0.6"
+   },
+   "radius": 18
+  },
+  "card": {
+   "fill": "surface.card",
+   "shadow": {
+    "kind": "soft",
+    "size": 12,
+    "offset": 4,
+    "light": "mix(surface, #FFFFFF, 0.7)@0.7",
+    "dark": "mix(surface, #000000, 0.6)@0.55"
+   },
+   "radius": 14
+  },
+  "raised": {
+   "fill": "surface",
+   "shadow": {
+    "kind": "soft",
+    "size": 7,
+    "offset": 3,
+    "light": "mix(surface, #FFFFFF, 0.7)@0.8",
+    "dark": "mix(surface, #000000, 0.6)@0.6"
+   },
+   "radius": 10
+  },
+  "active": {
+   "fill": "accent",
+   "text": "accent.on",
+   "inner": {
+    "kind": "inset",
+    "size": 5,
+    "offset": 2,
+    "light": "#FFFFFF@0.25",
+    "dark": "#000000@0.3"
+   },
+   "radius": 10
+  },
+  "inset": {
+   "fill": "surface",
+   "inner": {
+    "kind": "inset",
+    "size": 5,
+    "offset": 2,
+    "light": "mix(surface, #FFFFFF, 0.7)@0.7",
+    "dark": "mix(surface, #000000, 0.6)@0.6"
+   },
+   "radius": 8
+  },
+  "knob": {
+   "fill": "surface",
+   "shadow": {
+    "kind": "soft",
+    "size": 8,
+    "offset": 3,
+    "light": "mix(surface, #FFFFFF, 0.7)@0.8",
+    "dark": "mix(surface, #000000, 0.6)@0.6"
+   },
+   "radius": 999
+  },
+  "screen": {
+   "fill": "surface",
+   "inner": {
+    "kind": "inset",
+    "size": 7,
+    "offset": 3,
+    "light": "mix(surface, #FFFFFF, 0.7)@0.7",
+    "dark": "mix(surface, #000000, 0.6)@0.6"
+   },
+   "radius": 12
+  }
+ }
+}

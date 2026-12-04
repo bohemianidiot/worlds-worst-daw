@@ -1,0 +1,64 @@
+{
+ "materials": {
+  "panel": {
+   "fill": "none",
+   "stroke": {
+    "width": 1,
+    "color": "edge",
+    "style": "full"
+   },
+   "radius": 4
+  },
+  "card": {
+   "fill": "none",
+   "stroke": {
+    "width": 1,
+    "color": "edge",
+    "style": "full"
+   },
+   "radius": 6
+  },
+  "raised": {
+   "fill": "none",
+   "stroke": {
+    "width": 1,
+    "color": "text.faint",
+    "style": "full"
+   },
+   "radius": 4
+  },
+  "active": {
+   "fill": "accent@0.15",
+   "text": "accent",
+   "stroke": {
+    "width": 1,
+    "color": "accent",
+    "style": "full"
+   },
+   "radius": 4
+  },
+  "inset": {
+   "fill": "text.primary@0.06",
+   "radius": 3
+  },
+  "knob": {
+   "fill": "none",
+   "stroke": {
+    "width": 1.5,
+    "color": "text.muted",
+    "style": "full"
+   },
+   "radius": 999
+  },
+  "screen": {
+   "fill": "none",
+   "stroke": {
+    "width": 1,
+    "color": "edge",
+    "style": "corners",
+    "length": 8
+   },
+   "radius": 0
+  }
+ }
+}

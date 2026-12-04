@@ -1,4 +1,5 @@
 #include "DevicePanel.h"
+#include "ui/theme/Elements.h"
 #include "Knob.h"
 #include "engine/MixDevices.h"
 #include "engine/Beat.h"
@@ -89,6 +90,7 @@ class DevicePanel::Card final : public juce::Component,
 public:
     Card (DevicePanel& owner, te::Plugin& p) : devicePanel (owner), plugin (&p), sampler (dynamic_cast<SamplerPlugin*> (&p))
     {
+        tagElement (*this, "devices/card");
         name.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (name, TextStyle::label);
         on.setTooltip ("On / bypass");
@@ -190,10 +192,10 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const Surface panel { t.roles.surfacePanel, t.roles.surfacePanel, 0.0f, 0.0f };
-        const auto outlined = soundOver || devicePanel.getHighlighted() == plugin.get();
-        ThemeLookAndFeel::drawSurface (g, *this, t, getLocalBounds().toFloat(), panel, ThemeLookAndFeel::Edge::raised,
-                                       (float) t.radius.m, outlined ? t.roles.accent : t.roles.edge);
+        PaintContext ctx { t, this };
+        if (soundOver || devicePanel.getHighlighted() == plugin.get())
+            ctx.outline = t.roles.accent;
+        paintMaterial (g, getLocalBounds().toFloat(), t.material (MaterialRole::card, "devices/card"), ctx);
     }
 
     void resized() override
@@ -388,6 +390,7 @@ DevicePanel::DevicePanel (Selection& s, SongWatcher& w) : selection (s), watcher
     selection.addChangeListener (this);
     setTrack (selection.getTrack());
     watcher.add (*this);
+    ThemeLookAndFeel::setZone (*this, Zone::devices);
 }
 
 DevicePanel::~DevicePanel()
@@ -531,8 +534,8 @@ void DevicePanel::showAddMenu()
 void DevicePanel::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    g.fillAll (t.roles.surfaceStrip);
-    ThemeLookAndFeel::drawDivider (g, *this, t, getLocalBounds().toFloat(), true);
+    paintPanel (g, *this, t, getLocalBounds().toFloat());
+    paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::top);
 }
 
 void DevicePanel::resized()

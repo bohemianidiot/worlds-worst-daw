@@ -265,13 +265,11 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const Surface panel { t.roles.surfacePanel, t.roles.surfacePanel, 0.0f, 0.0f };
         const juce::Component* lastOfSection[numSections] = { &latency, &preferences, &appearance, &plugins, &browser };
 
         for (int i = 0; i < numSections; ++i)
-            ThemeLookAndFeel::drawSurface (g, *this, t, headings[i].getBounds().getUnion (lastOfSection[i]->getBounds())
-                                                            .expanded (t.space.m).toFloat(),
-                                           panel, ThemeLookAndFeel::Edge::raised, (float) t.radius.m, t.roles.edge);
+            paintMaterial (g, headings[i].getBounds().getUnion (lastOfSection[i]->getBounds()).expanded (t.space.m).toFloat(),
+                           t.material (MaterialRole::card, "settings/section"), { t, this });
     }
 
     void lookAndFeelChanged() override { layout (getWidth()); }
@@ -324,6 +322,7 @@ SettingsWindow::SettingsWindow (juce::AudioDeviceManager& dm, AppPropertyStorage
                                 PluginScanner& scanner, Places& places)
     : ThemedWindow ("Settings", closeButton), view (new View (dm, storage, themeManager, scanner, places))
 {
+    ThemeLookAndFeel::setZone (*view, Zone::settings);
     setContentOwned (view, true);
     setResizable (true, false);
     centreWithSize (getWidth(), getHeight());

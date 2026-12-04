@@ -1,0 +1,123 @@
+#include "Elements.h"
+
+namespace wwd
+{
+namespace
+{
+const juce::Identifier elementProperty { "wwdElement" };
+const juce::Identifier zoneProperty { "wwdZone" };
+
+struct Generic
+{
+    const char* suffix;
+    const char* label;
+    MaterialRole role;
+    const char* part;
+    const char* outputs;
+};
+
+// Widgets every zone has. A knob also carries its value ring (the knobArc part).
+const Generic generics[] = {
+    { "button", "Button", MaterialRole::raised, nullptr, "fill, outline, text" },
+    { "menu", "Drop-down", MaterialRole::raised, nullptr, "fill, outline, text" },
+    { "field", "Field", MaterialRole::inset, nullptr, "fill, outline, text" },
+    { "knob", "Knob", MaterialRole::knob, "knobArc", "fill, outline, ring" },
+    { "slider", "Slider", MaterialRole::inset, nullptr, "fill, outline" },
+    { "switch", "Switch", MaterialRole::inset, nullptr, "fill, outline" },
+};
+
+std::vector<ElementInfo> build()
+{
+    std::vector<ElementInfo> list;
+    list.push_back ({ "window", "Window bars", Zone::window, MaterialRole::panel, nullptr, "fill, outline" });
+    for (auto zone : themedZones)
+    {
+        static std::vector<std::unique_ptr<juce::String>> labels;   // ElementInfo holds plain pointers
+        labels.push_back (std::make_unique<juce::String> (zoneLabel (zone)));
+        list.push_back ({ zoneKey (zone), labels.back()->toRawUTF8(), zone, MaterialRole::panel, nullptr, "fill, outline" });
+    }
+
+    // Things with names of their own (DRAFT list; each system adds its own).
+    const ElementInfo named[] = {
+        { "transport/position", "Position display", Zone::transport, MaterialRole::screen, nullptr, "fill, outline, text" },
+        { "browser/list", "Sound list", Zone::browser, std::nullopt, "list", "rows, dividers" },
+        { "arrangement/track", "Track", Zone::arrangement, std::nullopt, "track", "mark, lane" },
+        { "arrangement/clip", "Clip", Zone::arrangement, std::nullopt, "clip", "fill, lines, outline" },
+        { "arrangement/grid", "Grid", Zone::arrangement, std::nullopt, "grid", "lines" },
+        { "arrangement/playhead", "Playhead", Zone::arrangement, std::nullopt, "playhead", "line" },
+        { "mixer/strip", "Strip", Zone::mixer, MaterialRole::card, nullptr, "fill, outline" },
+        { "mixer/strip/fader", "Fader", Zone::mixer, MaterialRole::raised, nullptr, "fill, outline" },
+        { "mixer/strip/meter", "Meter", Zone::mixer, std::nullopt, "meter", "bars, ticks" },
+        { "devices/card", "Device", Zone::devices, MaterialRole::card, nullptr, "fill, outline" },
+        { "settings/section", "Section", Zone::settings, MaterialRole::card, nullptr, "fill, outline" },
+    };
+    list.insert (list.end(), std::begin (named), std::end (named));
+
+    static std::vector<std::unique_ptr<juce::String>> names;
+    for (auto zone : std::array<Zone, 8> { Zone::window, Zone::transport, Zone::browser, Zone::arrangement, Zone::mixer,
+                                           Zone::devices, Zone::beat, Zone::settings })
+        for (const auto& g : generics)
+        {
+            names.push_back (std::make_unique<juce::String> (juce::String (zone == Zone::window ? "window" : zoneKey (zone)) + "/" + g.suffix));
+            list.push_back ({ names.back()->toRawUTF8(), g.label, zone, g.role, g.part, g.outputs });
+        }
+    return list;
+}
+} // namespace
+
+const std::vector<ElementInfo>& allElements()
+{
+    static const auto list = build();
+    return list;
+}
+
+const ElementInfo* findElement (const juce::String& name)
+{
+    for (const auto& e : allElements())
+        if (name == e.name)
+            return &e;
+    return nullptr;
+}
+
+void tagElement (juce::Component& c, const char* name)
+{
+    jassert (findElement (name) != nullptr);
+    c.getProperties().set (elementProperty, juce::String (name));
+}
+
+void markZone (juce::Component& c, Zone z)
+{
+    c.getProperties().set (zoneProperty, (int) z);
+}
+
+Zone zoneOf (const juce::Component& c)
+{
+    for (auto* p = &c; p != nullptr; p = p->getParentComponent())
+        if (const auto* z = p->getProperties().getVarPointer (zoneProperty))
+            return (Zone) (int) *z;
+    return Zone::window;
+}
+
+const ElementInfo* elementOf (const juce::Component& c)
+{
+    if (const auto* tagged = c.getProperties().getVarPointer (elementProperty))
+        return findElement (tagged->toString());
+
+    const char* suffix = nullptr;
+    if (dynamic_cast<const juce::ComboBox*> (&c) != nullptr)
+        suffix = "menu";
+    else if (dynamic_cast<const juce::ToggleButton*> (&c) != nullptr)
+        suffix = "switch";
+    else if (dynamic_cast<const juce::Button*> (&c) != nullptr)
+        suffix = "button";
+    else if (dynamic_cast<const juce::TextEditor*> (&c) != nullptr)
+        suffix = "field";
+    else if (auto* slider = dynamic_cast<const juce::Slider*> (&c))
+        suffix = slider->isRotary() ? "knob" : slider->isBar() ? "field" : "slider";
+
+    if (suffix == nullptr)
+        return nullptr;
+    const auto zone = zoneOf (c);
+    return findElement (juce::String (zone == Zone::window ? "window" : zoneKey (zone)) + "/" + suffix);
+}
+} // namespace wwd

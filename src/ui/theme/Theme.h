@@ -1,72 +1,246 @@
 #pragma once
 
 #include "Fonts.h"
+#include <array>
 #include <map>
+#include <memory>
 #include <variant>
 
 namespace wwd
 {
-/** How a rectangle is filled: a vertical gradient with a 1 px inner line at the top and bottom.
-    Raised controls draw white-at-`highlight` on top and black-at-`shade` below; inset ones the reverse. */
-struct Surface
+/** A part of the window with a theme of its own (theme-engine.md "Zones"). `window` is the chrome around them
+    (menu bar, status strip) and the theme every zone starts from. */
+enum class Zone { window, transport, browser, arrangement, mixer, devices, beat, settings };
+constexpr std::array<Zone, 7> themedZones { Zone::transport, Zone::browser, Zone::arrangement, Zone::mixer,
+                                            Zone::devices, Zone::beat, Zone::settings };
+const char* zoneKey (Zone);     // "transport", ...; "" for the window
+juce::String zoneLabel (Zone);  // "Transport", "Tracks", ...
+
+/** How a kind of surface is painted. Components ask for a material by role, never for a colour. */
+enum class MaterialRole { panel, card, raised, active, inset, knob, screen };
+constexpr std::array<MaterialRole, 7> materialRoles { MaterialRole::panel, MaterialRole::card, MaterialRole::raised,
+                                                      MaterialRole::active, MaterialRole::inset, MaterialRole::knob,
+                                                      MaterialRole::screen };
+const char* roleKey (MaterialRole);   // "panel", ...
+
+/** A colour that may depend on what's painted under it (`backdrop`). Most are fixed. */
+class ThemeColour
 {
-    juce::Colour top, bottom;
-    float highlight = 0.0f, shade = 0.0f;
+public:
+    struct Expr;
+
+    ThemeColour() = default;
+    ThemeColour (juce::Colour c) : fixed (c) {}
+    ThemeColour (std::shared_ptr<const Expr> e, juce::Colour approx) : fixed (approx), expr (std::move (e)) {}
+
+    /** The colour over `backdrop` (the background colour under the thing being painted). */
+    juce::Colour at (juce::Colour backdrop) const;
+    /** The colour over the theme's own background base: for previews and checks. */
+    juce::Colour approx() const { return fixed; }
+    bool usesBackdrop() const   { return expr != nullptr; }
+    bool operator== (const ThemeColour& o) const { return fixed == o.fixed && (expr == nullptr) == (o.expr == nullptr); }
+
+private:
+    juce::Colour fixed;
+    std::shared_ptr<const Expr> expr;
+};
+
+/** A colour for lines drawn on a surface: a fixed colour (drawn as ink where it would vanish), or ink. */
+struct LineColour
+{
+    enum class Kind { fixed, ink, inkLight, inkDark } kind = Kind::ink;
+    juce::Colour colour;
+    float alpha = 0.85f;   // ink's alpha
+    bool operator== (const LineColour&) const = default;
+};
+
+struct Fill
+{
+    enum class Kind { none, solid, linear, radial, mesh, glass } kind = Kind::none;
+    std::vector<ThemeColour> colours;   // solid: one; linear and radial: two or more, evenly spaced
+    float angle = 180.0f;               // linear, degrees as in CSS (180 = downwards)
+    juce::Point<float> at { 0.5f, 0.5f };   // radial centre, as fractions of the box
+
+    struct Blob
+    {
+        float x = 0.5f, y = 0.5f, r = 0.5f, a = 1.0f;
+        ThemeColour colour;
+    };
+    std::vector<Blob> mesh;
+    ThemeColour base;   // mesh
+
+    /** About what colour it is: the first colour, or the mesh's base. */
+    juce::Colour main() const;
+};
+
+struct Material
+{
+    Fill fill;
+    float opacity = 1.0f;
+
+    struct Glass { float blur = 20.0f, reflection = 0.0f, saturate = 1.0f; ThemeColour tint; } glass;
+    float reflection = 0.0f;
+
+    struct Stroke { float width = 1.0f; ThemeColour colour; bool corners = false; float length = 8.0f; };
+    std::optional<Stroke> stroke;
+
+    /** The lit and shaded inner edges. `strength` is the Edge light setting (or a boost). */
+    struct Edge { std::optional<ThemeColour> top, bottom; float width = 1.0f, soft = 0.0f, strength = 1.0f; };
+    std::optional<Edge> edge;
+
+    /** Outside (drop, soft) or inside (inset, bevel, bevelIn) the shape. `strength` includes the Shadows or
+        Inner shading setting. */
+    struct Depth
+    {
+        enum class Kind { drop, soft, inset, bevel, bevelIn } kind = Kind::drop;
+        float size = 8.0f, offset = 3.0f, strength = 1.0f;
+        ThemeColour colour, light, dark;
+    };
+    std::optional<Depth> shadow, inner;
+
+    struct Glow { float size = 12.0f, strength = 0.0f, k = 1.0f; ThemeColour colour; };   // k: the Glow setting
+    std::optional<Glow> glow;
+
+    struct Decals { juce::String kind; juce::Path path; float size = 8.0f, width = 1.0f, inset = 0.0f; ThemeColour colour; };
+    std::optional<Decals> decals;
+
+    float grain = 0.0f;
+    std::optional<LineColour> text;   // text and drawings inside it (a screen's, a lit button's)
+    float radius = 0.0f;
+    bool fullyRound = false;          // radius 999
+    bool pixel = false;               // shape: pixel
+};
+
+/** Things that aren't surfaces but carry style (theme-engine.md "parts"), with the Detail level already applied. */
+struct Parts
+{
+    struct Clip
+    {
+        bool trackColour = true;   // false: the clip.fill / clip.midiFill roles
+        float fill = 0.38f;        // alpha of the track colour
+        LineColour wave;
+        float radius = 3.0f, outline = 0.0f, glow = 0.0f;
+    } clip;
+
+    struct Track
+    {
+        struct Mark { bool show = true, trackColour = true; float width = 3.0f, radius = 0.0f, inset = 0.0f, glow = 0.0f; } mark;
+        float lane = 0.0f;
+    } track;
+
+    struct Meter { float width = 6.0f, radius = 0.0f, glow = 0.0f; int ticks = 0; } meter;
+    struct Playhead { float width = 1.0f, glow = 0.0f; } playhead;
+    struct KnobArc { bool show = true; float width = 3.0f; } knobArc;
+    int gridLines = 2;       // 0 none, 1 bars, 2 the editing grid, 3 at least eighths, 4 at least sixteenths
+    int screenGrid = 0;      // divisions over device screens
+    bool screenGuides = true;
+    bool listDividers = false;
+};
+
+struct Background
+{
+    enum class Kind { solid, gradient, freeform } kind = Kind::solid;
+    juce::Colour base;
+    struct Stop { juce::Colour colour; float at = 0.0f; };
+    float gradientAngle = 180.0f;
+    std::vector<Stop> stops;
+    struct Light { float x = 0.5f, y = 0.5f, r = 0.5f, a = 0.5f; juce::Colour colour; bool isLight = false; };
+    std::vector<Light> lights;
+    float spread = 0.25f, grain = 0.0f, motion = 0.0f;
+};
+
+/** The image pass (theme-engine.md "Post effects"). */
+struct PostSpec
+{
+    enum class Kind { lit, screens, clips, meters, controls, panels, background };
+    enum class Effect { pixel, dither, tint, bloom, scanlines };
+
+    int pixel = 0;   // 0, or a block size of 2-8
+    float dither = 0.0f, scanlines = 0.0f, bloom = 0.0f;
+    bool ditherMono = false;
+    std::optional<juce::Colour> bloomColour, tint;
+    std::map<Effect, std::vector<Kind>> on;   // unset effects take their defaults (aims())
+
+    bool active (Effect) const;
+    std::vector<Kind> aims (Effect) const;
+    bool aimsAt (Effect e, Kind k) const;
+    bool any() const;
+};
+
+struct Cables
+{
+    enum class Style { none, curve, straight } style = Style::none;
+    float width = 2.0f, glow = 0.0f, sag = 30.0f;
+    std::vector<juce::Colour> colours;
 };
 
 enum class TitleBar { dark, light };
 
-/** What a piece of text is, which picks its font, weight and size. */
+/** What a piece of text is, which picks its font slot, weight and size. */
 enum class TextStyle
 {
-    body,      // controls, labels, menus
-    small,     // status strip, units
-    label,     // section captions
-    title,     // section headings (strong)
+    body,      // controls, labels, menus (main text)
+    small,     // status strip, units (main text)
+    label,     // section captions (main text)
+    title,     // headings: panel, device and track names (strong)
     strong,    // the Play label
-    readout    // numbers that change while you watch (fixed-width)
+    readout,   // numbers that change while you watch (fixed-width)
+    list,      // lists and files (the browser)
+    button     // buttons and tabs
 };
 
-/** Every value the UI draws with. Components read these members only (see docs/systems/theme.md).
-    Lengths are logical px. Adding a token means one member here and one row in the token table (Theme.cpp). */
+/** Every value the UI draws with, resolved for one zone. Components read these members only (see docs/systems/theme.md
+    and theme-engine.md). Lengths are logical px. */
 struct Theme
 {
     juce::String name;
+    Zone zone = Zone::window;
+    bool dark = true;
     TitleBar titleBar = TitleBar::dark;
 
-    /** Named base colours, in file order. Nothing draws from them directly. */
+    /** Named base colours, resolved. Nothing draws from them directly. */
     std::vector<std::pair<juce::String, juce::Colour>> palette;
-
-    /** Colour tokens spelled as a palette name, by JSON path. They follow that palette entry when it changes. */
-    std::map<juce::String, juce::String> paletteRefs;
 
     struct Roles
     {
-        juce::Colour surfaceWindow, surfaceStrip, surfacePanel, surfaceField, surfaceHighlight, divider, edge,
+        juce::Colour surface, surfaceCard, surfaceControl,
+            surfaceWindow, surfaceStrip, surfacePanel, surfaceField, surfaceHighlight, divider, edge,
             textPrimary, textMuted, textFaint, textDisabled, accent, accentDeep, accentOn, focus,
-            statePlay, stateRecord, stateWarning, meterOk, meterHot, meterClip, meterPeakHold, switchKnob,
+            statePlay, stateRecord, stateWarning, meterOk, meterHot, meterClip, meterPeakHold, switchKnob, knobTrack,
             playhead, clipFill, clipMidiFill, clipWave, clipName, clipFade, clipGain, trackLane, trackAudio, trackMidi, grid, gridBar, selectionBox, rulerLoop, rulerLoopOff,
             beatStepOff, beatStepOn, beatStepShade, beatStepPlaying, beatValue, beatWave, beatClipDot,
-            browserBg, browserFolder, browserSound, browserPath, browserWave, browserPosition;
+            browserFolder, browserSound, browserPath, browserWave, browserPosition;
     } roles;
 
-    /** Track colours, in the order new tracks take them (`roles.track.palette`, hex colours only). A resolved theme
-        always has at least one. */
+    /** Track colours, in the order new tracks take them. A resolved theme always has at least one. */
     std::vector<juce::Colour> trackPalette;
 
     /** A track's palette index wrapped onto the palette (any int, a hand-edited negative one included). */
     int wrapTrackColour (int index) const { const auto n = (int) trackPalette.size(); return ((index % n) + n) % n; }
     juce::Colour trackColour (int index) const { return trackPalette[(size_t) wrapTrackColour (index)]; }
 
-    struct Surfaces
-    {
-        Surface raised, raisedHover, pressed, inset, strip;
-    } surfaces;
+    std::array<Material, materialRoles.size()> materials;
+    std::map<juce::String, Material> elementMaterials;   // `elements.<name>` on a role, merged over the role's
+    Parts parts;
+    std::map<juce::String, Parts> elementParts;          // `elements.<name>` on a part
+
+    /** The material for a role, or the one an element of that role has of its own. */
+    const Material& material (MaterialRole, const juce::String& element = {}) const;
+    const Parts& partsOf (const juce::String& element) const;
+
+    Background background;
+    float lightAngle = 0.0f;   // degrees clockwise from up, to where the light comes from
+    int gap = 0;               // space between zones; 0 docks them
+    PostSpec post;
+    Cables cables;
 
     struct Type
     {
-        struct { FontFamily ui, readout; } fonts;
+        struct { FontFamily ui, readout, head, list, button; } fonts;
+        struct { float ui = 1, head = 1, list = 1, num = 1, button = 1; } scale;   // per slot
         struct { float small = 0, body = 0, label = 0, title = 0; } sizes;
+        bool uppercase = false, lowercase = false;
+        float tracking = 0.0f;   // em
     } type;
 
     struct { int xxs = 0, xs = 0, s = 0, m = 0, l = 0, xl = 0, xxl = 0; } space;
@@ -85,29 +259,52 @@ struct Theme
     } size;
 
     juce::Font font (TextStyle) const;
+    /** Text as the theme spells it (upper or lower case). Numbers and typed text are never changed. */
+    juce::String cased (const juce::String&) const;
 };
 
+/** One theme file, as read. `shipped` files are presets; the others are the user's (their edits re-apply in every
+    zone, like the draft). */
+struct ThemeFile
+{
+    juce::String name;
+    juce::var json;
+    bool shipped = false;
+    juce::File folder;   // where `file:` decals and fonts live (user themes)
+};
+
+/** A theme resolved for the window and every zone. */
 struct ResolvedTheme
 {
-    Theme theme;
-    juce::StringArray problems;   // "roles.accent "#3FC1C" isn't a colour", ...
+    Theme theme;                                     // the window's
+    std::array<Theme, themedZones.size()> zones;     // in themedZones order
+    juce::StringArray problems;                      // "roles.accent "#3FC1C" isn't a colour", ...
+    juce::var merged;                                // the window theme as one file (no zones or variants)
+
+    const Theme& zone (Zone) const;
 };
 
-/** Applies a parsed theme file on top of `parent`'s resolved values. Each key that validates replaces the parent's
-    value; each one that doesn't is a problem and keeps the parent's. `extends` is the caller's business: pass the
-    resolved parent (a default-constructed Theme for a shipped theme, which defines every key). */
-ResolvedTheme resolveTheme (const juce::var& json, const Theme& parent);
+/** Resolves a chain of theme files, root (Graphite) first, with the unsaved draft on top (theme-engine.md
+    "Resolving"). Each bad key is a problem and keeps the value it would have had without it. */
+ResolvedTheme resolveTheme (const std::vector<ThemeFile>& chain, const juce::var& draft = {});
 
-/** The theme as a file with every key spelled out, in the token table's order. Colours that name a palette entry
-    keep the name. */
-juce::var themeToJson (const Theme&);
+/** The stock looks (`resources/themes/looks`), by name. */
+juce::StringArray lookNames();
 
-/** Token paths (as problems spell them) that `json` leaves out. A shipped theme must have none. */
+/** Token paths (as problems spell them) that `json` leaves out. A shipped root theme must have none. */
 juce::StringArray missingTokens (const juce::var& json);
 
-/** True if every token and the palette match. The name isn't compared. */
-bool sameTokens (Theme, Theme);
+/** True if every token in the token table, the palette and the track colours match. Materials, parts and the
+    name aren't compared. */
+bool sameTokens (const Theme&, const Theme&);
 
 /** WCAG 2 contrast ratio between two opaque colours: 1 (equal) to 21 (black on white). */
 double contrastRatio (juce::Colour, juce::Colour);
+
+/** `top` composited over an opaque `under`. */
+juce::Colour over (juce::Colour top, juce::Colour under);
+
+/** The colour lines take on `surface` (theme-engine.md "ink"): `light` picks light or dark ink (for a set of clips,
+    decided once); unset, it's picked for this surface. A fixed colour is kept unless it falls under 1.3:1. */
+juce::Colour lineColour (const LineColour&, juce::Colour surface, std::optional<bool> light = {});
 } // namespace wwd

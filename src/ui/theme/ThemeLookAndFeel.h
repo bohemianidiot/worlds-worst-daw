@@ -1,39 +1,39 @@
 #pragma once
 
-#include "Theme.h"
+#include "Material.h"
 
 namespace wwd
 {
-/** JUCE's default LookAndFeel for the whole app: every colour ID, font and draw call comes from the current Theme,
-    so stock widgets (including the audio device selector) need no per-component code. */
+/** JUCE's default LookAndFeel for the whole app, and one per zone (theme-engine.md "Per-zone themes in code"): every
+    colour ID, font and draw call comes from that zone's Theme, and every surface is painted by paintMaterial, so stock
+    widgets (including the audio device selector) need no per-component code. */
 class ThemeLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
-    /** Sets every colour ID from the tokens and keeps the theme for the draw calls. */
-    void apply (const Theme&);
+    ThemeLookAndFeel();
+
+    /** The window's LookAndFeel takes the window theme and hands each zone LookAndFeel its zone's theme. */
+    void apply (const ResolvedTheme&);
     const Theme& getTheme() const { return current; }
+
+    /** The LookAndFeel for a zone (this one for Zone::window). */
+    ThemeLookAndFeel& forZone (Zone);
 
     /** The theme of a component's LookAndFeel. Layout code reads sizes and fonts from it. */
     static const Theme& theme (const juce::Component&);
 
+    /** Makes a component a zone root: it and everything inside it draw with that zone's theme. */
+    static void setZone (juce::Component&, Zone);
+
     /** Picks the font of a Label, TextButton or Slider text box. Components default to TextStyle::body. */
     static void setTextStyle (juce::Component&, TextStyle);
-
-    enum class Edge { raised, inset };
-
-    /** Fills `area` (local to `component`) with a surface: its gradient, the inner top and bottom lines, and a 1 px
-        outline unless `outline` is transparent. Lines snap to whole physical pixels. */
-    static void drawSurface (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area,
-                             const Surface&, Edge, float radius, juce::Colour outline);
-
-    /** A `line`-thick divider along one side of `area`, snapped to physical pixels. */
-    static void drawDivider (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, bool top);
 
     /** Stock JUCE widgets that ask for the default font get the theme's ui font. */
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
 
     // Buttons
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
+    void drawButtonText (juce::Graphics&, juce::TextButton&, bool highlighted, bool down) override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool highlighted, bool down) override;
     void drawTickBox (juce::Graphics&, juce::Component&, float x, float y, float w, float h,
@@ -44,6 +44,7 @@ public:
     juce::Font getComboBoxFont (juce::ComboBox&) override;
     void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
     juce::Font getLabelFont (juce::Label&) override;
+    void drawLabel (juce::Graphics&, juce::Label&) override;
     void fillTextEditorBackground (juce::Graphics&, int width, int height, juce::TextEditor&) override;
     void drawTextEditorOutline (juce::Graphics&, int width, int height, juce::TextEditor&) override;
 
@@ -80,9 +81,15 @@ public:
     void drawTooltip (juce::Graphics&, const juce::String& text, int width, int height) override;
 
 private:
-    Theme current;
+    explicit ThemeLookAndFeel (Zone);
 
+    Theme current;
+    Zone zone = Zone::window;
+    std::array<std::unique_ptr<ThemeLookAndFeel>, themedZones.size()> zones;   // the window's only
+
+    void applyTheme (const Theme&);
     juce::Font fontFor (const juce::Component&) const;
+    const Material& materialOf (const juce::Component&, MaterialRole) const;
     void drawChevron (juce::Graphics&, juce::Rectangle<float> area, bool pointsRight) const;
 };
 } // namespace wwd

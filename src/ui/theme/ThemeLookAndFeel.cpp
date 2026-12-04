@@ -1,4 +1,5 @@
 #include "ThemeLookAndFeel.h"
+#include "Elements.h"
 
 namespace wwd
 {
@@ -6,63 +7,14 @@ namespace
 {
 const juce::Identifier textStyleProperty { "textStyle" };
 
-/** Converts logical positions to whole physical pixels, so 1 px lines never smear across two at 125% or 150%.
-    Snapping works in top-level window coordinates, where a physical pixel boundary is a whole multiple of 1 / scale. */
-struct PixelGrid
+/** Menus and tooltips are plain: opaque and outlined, whatever the zone's look. */
+void plainBox (juce::Graphics& g, const Theme& t, int width, int height)
 {
-    PixelGrid (juce::Graphics& g, const juce::Component* c)
-        : scale (g.getInternalContext().getPhysicalPixelScaleFactor()),
-          origin (c != nullptr ? c->getTopLevelComponent()->getLocalPoint (c, juce::Point<float>()) : juce::Point<float>())
-    {
-    }
-
-    float x (float v) const { return std::round ((v + origin.x) * scale) / scale - origin.x; }
-    float y (float v) const { return std::round ((v + origin.y) * scale) / scale - origin.y; }
-
-    juce::Rectangle<float> snap (juce::Rectangle<float> r) const
-    {
-        return juce::Rectangle<float>::leftTopRightBottom (x (r.getX()), y (r.getY()), x (r.getRight()), y (r.getBottom()));
-    }
-
-    float line (int logical) const { return std::max (1.0f, std::round ((float) logical * scale)) / scale; }
-
-    float scale;
-    juce::Point<float> origin;
-};
-
-void drawOutline (juce::Graphics& g, const PixelGrid& grid, const Theme& t, juce::Rectangle<float> area, float radius,
-                  juce::Colour colour)
-{
-    const auto r = grid.snap (area);
-    const auto lw = grid.line (t.line);
-    g.setColour (colour);
-    g.drawRoundedRectangle (r.reduced (lw / 2), std::min (radius, r.getHeight() / 2), lw);
-}
-
-void fillSurface (juce::Graphics& g, const PixelGrid& grid, const Theme& t, juce::Rectangle<float> area,
-                  const Surface& s, ThemeLookAndFeel::Edge edge, float radius, juce::Colour outline)
-{
-    const auto r = grid.snap (area);
-    const auto lw = grid.line (t.line);
-    radius = std::min ({ radius, r.getWidth() / 2, r.getHeight() / 2 });
-
-    g.setGradientFill (juce::ColourGradient::vertical (s.top, r.getY(), s.bottom, r.getBottom()));
-    g.fillRoundedRectangle (r, radius);
-
-    // Raised: light above, dark below. Inset: the reverse.
-    const auto light = juce::Colours::white.withAlpha (s.highlight);
-    const auto dark = juce::Colours::black.withAlpha (s.shade);
-    const bool raised = edge == ThemeLookAndFeel::Edge::raised;
-    const auto inner = outline.isTransparent() ? r : r.reduced (lw);
-    const auto span = inner.reduced (std::max (0.0f, radius - lw), 0);
-
-    g.setColour (raised ? light : dark);
-    g.fillRect (span.withHeight (lw));
-    g.setColour (raised ? dark : light);
-    g.fillRect (span.withTop (inner.getBottom() - lw).withHeight (lw));
-
-    if (! outline.isTransparent())
-        drawOutline (g, grid, t, r, radius, outline);
+    Material plain;
+    plain.fill.kind = Fill::Kind::solid;
+    plain.fill.colours = { t.roles.surfacePanel };
+    plain.stroke = Material::Stroke { 1.0f, t.roles.edge };
+    paintMaterial (g, { (float) width, (float) height }, plain, { t });
 }
 
 void drawTick (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
@@ -78,31 +30,63 @@ void drawTick (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colou
 } // namespace
 
 //==============================================================================
-void ThemeLookAndFeel::apply (const Theme& t)
+ThemeLookAndFeel::ThemeLookAndFeel()
+{
+    for (size_t i = 0; i < themedZones.size(); ++i)
+        zones[i].reset (new ThemeLookAndFeel (themedZones[i]));
+}
+
+ThemeLookAndFeel::ThemeLookAndFeel (Zone z) : zone (z) {}
+
+void ThemeLookAndFeel::apply (const ResolvedTheme& resolved)
+{
+    applyTheme (resolved.theme);
+    for (size_t i = 0; i < themedZones.size(); ++i)
+        zones[i]->applyTheme (resolved.zones[i]);
+}
+
+ThemeLookAndFeel& ThemeLookAndFeel::forZone (Zone z)
+{
+    for (size_t i = 0; i < themedZones.size(); ++i)
+        if (themedZones[i] == z && zones[i] != nullptr)
+            return *zones[i];
+    return *this;
+}
+
+void ThemeLookAndFeel::setZone (juce::Component& c, Zone z)
+{
+    auto* window = dynamic_cast<ThemeLookAndFeel*> (&juce::LookAndFeel::getDefaultLookAndFeel());
+    jassert (window != nullptr);   // ThemeManager sets ThemeLookAndFeel as the default before any window exists
+    markZone (c, z);
+    c.setLookAndFeel (&window->forZone (z));
+}
+
+void ThemeLookAndFeel::applyTheme (const Theme& t)
 {
     current = t;
     const auto& r = t.roles;
-    const auto& s = t.surfaces;
+    const auto raised = t.material (MaterialRole::raised).fill.main();
+    const auto inset = t.material (MaterialRole::inset).fill.main();
     const auto none = juce::Colours::transparentBlack;
 
     // The scheme covers every colour ID set below as a baseline, including ones we don't list.
-    setColourScheme ({ r.surfaceWindow, s.raised.top, r.surfacePanel, r.edge, r.textPrimary,
+    setColourScheme ({ r.surfaceWindow, raised, r.surfacePanel, r.edge, r.textPrimary,
                        r.accentDeep, r.textPrimary, r.surfaceHighlight, r.textPrimary });
 
     const std::pair<int, juce::Colour> ids[] = {
         { juce::ResizableWindow::backgroundColourId,         r.surfaceWindow },
         { juce::DocumentWindow::textColourId,                r.textPrimary },
-        { juce::TextButton::buttonColourId,                  s.raised.top },
-        { juce::TextButton::buttonOnColourId,                s.pressed.top },
+        { juce::TextButton::buttonColourId,                  raised },
+        { juce::TextButton::buttonOnColourId,                t.material (MaterialRole::active).fill.main() },
         { juce::TextButton::textColourOffId,                 r.textPrimary },
         { juce::TextButton::textColourOnId,                  r.textPrimary },
         { juce::ToggleButton::textColourId,                  r.textPrimary },
         { juce::ToggleButton::tickColourId,                  r.accent },
         { juce::ToggleButton::tickDisabledColourId,          r.textDisabled },
-        { juce::ComboBox::backgroundColourId,                s.raised.top },
+        { juce::ComboBox::backgroundColourId,                raised },
         { juce::ComboBox::textColourId,                      r.textPrimary },
         { juce::ComboBox::outlineColourId,                   r.edge },
-        { juce::ComboBox::buttonColourId,                    s.raised.top },
+        { juce::ComboBox::buttonColourId,                    raised },
         { juce::ComboBox::arrowColourId,                     r.textFaint },
         { juce::ComboBox::focusedOutlineColourId,            r.focus },
         { juce::PopupMenu::backgroundColourId,               r.surfacePanel },
@@ -130,11 +114,11 @@ void ThemeLookAndFeel::apply (const Theme& t)
         { juce::ScrollBar::backgroundColourId,               none },
         { juce::ScrollBar::thumbColourId,                    r.edge },
         { juce::ScrollBar::trackColourId,                    none },
-        { juce::Slider::backgroundColourId,                  s.inset.top },
-        { juce::Slider::thumbColourId,                       s.raised.top },
+        { juce::Slider::backgroundColourId,                  inset },
+        { juce::Slider::thumbColourId,                       raised },
         { juce::Slider::trackColourId,                       r.accent },
         { juce::Slider::rotarySliderFillColourId,            r.accent },
-        { juce::Slider::rotarySliderOutlineColourId,         s.inset.top },
+        { juce::Slider::rotarySliderOutlineColourId,         inset },
         { juce::Slider::textBoxTextColourId,                 r.textPrimary },
         { juce::Slider::textBoxBackgroundColourId,           none },
         { juce::Slider::textBoxHighlightColourId,            r.surfaceHighlight },
@@ -169,21 +153,10 @@ juce::Font ThemeLookAndFeel::fontFor (const juce::Component& c) const
     return current.font ((TextStyle) (int) c.getProperties().getWithDefault (textStyleProperty, (int) TextStyle::body));
 }
 
-void ThemeLookAndFeel::drawSurface (juce::Graphics& g, const juce::Component& c, const Theme& t,
-                                    juce::Rectangle<float> area, const Surface& s, Edge edge, float radius,
-                                    juce::Colour outline)
+const Material& ThemeLookAndFeel::materialOf (const juce::Component& c, MaterialRole role) const
 {
-    fillSurface (g, PixelGrid (g, &c), t, area, s, edge, radius, outline);
-}
-
-void ThemeLookAndFeel::drawDivider (juce::Graphics& g, const juce::Component& c, const Theme& t,
-                                    juce::Rectangle<float> area, bool top)
-{
-    const PixelGrid grid (g, &c);
-    const auto lw = grid.line (t.line);
-    const auto r = grid.snap (area);
-    g.setColour (t.roles.divider);
-    g.fillRect (r.withTop (top ? r.getY() : r.getBottom() - lw).withHeight (lw));
+    const auto* element = elementOf (c);
+    return current.material (role, element != nullptr ? juce::String (element->name) : juce::String());
 }
 
 void ThemeLookAndFeel::drawChevron (juce::Graphics& g, juce::Rectangle<float> area, bool pointsRight) const
@@ -223,15 +196,35 @@ juce::Typeface::Ptr ThemeLookAndFeel::getTypefaceForFont (const juce::Font& font
 void ThemeLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour&,
                                              bool highlighted, bool down)
 {
-    const auto& t = current;
-    const bool pressedIn = down || button.getToggleState();
-    const auto& surface = pressedIn ? t.surfaces.pressed : highlighted ? t.surfaces.raisedHover : t.surfaces.raised;
-    const auto outline = button.hasKeyboardFocus (true) ? t.roles.focus
-                         : button.getToggleState()      ? t.roles.accentDeep
-                                                        : t.roles.edge;
+    const bool on = down || button.getToggleState();
+    const auto& m = materialOf (button, on ? MaterialRole::active : MaterialRole::raised);
+    PaintContext ctx { current, &button, highlighted && ! on };
+    if (button.hasKeyboardFocus (true))
+        ctx.outline = current.roles.focus;
+    paintMaterial (g, button.getLocalBounds().toFloat(), m, ctx);
+}
 
-    drawSurface (g, button, t, button.getLocalBounds().toFloat(), surface, pressedIn ? Edge::inset : Edge::raised,
-                 (float) t.radius.m, outline);
+void ThemeLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool down)
+{
+    // A colour set on the button wins; else the material's text colour.
+    const bool on = button.getToggleState();
+    const auto id = on ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId;
+    const auto& m = materialOf (button, on || down ? MaterialRole::active : MaterialRole::raised);
+    const auto colour = button.isColourSpecified (id) ? button.findColour (id) : textColour (m, button.findColour (id));
+
+    const auto font = getTextButtonFont (button, button.getHeight());
+    g.setFont (font);
+    g.setColour (colour.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
+
+    const int yIndent = std::min (4, button.proportionOfHeight (0.3f));
+    const int cornerSize = std::min (button.getHeight(), button.getWidth()) / 2;
+    const int fontHeight = juce::roundToInt (font.getHeight() * 0.6f);
+    const int leftIndent = std::min (fontHeight, 2 + cornerSize / (button.isConnectedOnLeft() ? 4 : 2));
+    const int rightIndent = std::min (fontHeight, 2 + cornerSize / (button.isConnectedOnRight() ? 4 : 2));
+    const int textWidth = button.getWidth() - leftIndent - rightIndent;
+    if (textWidth > 0)
+        g.drawFittedText (current.cased (button.getButtonText()), leftIndent, yIndent, textWidth,
+                          button.getHeight() - yIndent * 2, juce::Justification::centred, 2);
 }
 
 juce::Font ThemeLookAndFeel::getTextButtonFont (juce::TextButton& button, int)
@@ -248,8 +241,9 @@ void ThemeLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& 
                                         (float) t.size.switchWidth, trackHeight);
     const bool on = button.getToggleState();
 
-    drawSurface (g, button, t, track, t.surfaces.inset, Edge::inset, trackHeight / 2,
-                 button.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge);
+    PaintContext trackCtx { t, &button };
+    trackCtx.outline = button.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
+    paintMaterial (g, track, materialOf (button, MaterialRole::inset), trackCtx, trackHeight / 2);
 
     if (on)
     {
@@ -258,15 +252,17 @@ void ThemeLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& 
         g.fillRoundedRectangle (fill, fill.getHeight() / 2);
     }
 
+    // The thumb is a knob in the switch.knob colour, without its outline.
     const auto knobSize = trackHeight - 2.0f * (float) t.space.xxs;
     const auto knobX = on ? track.getRight() - (float) t.space.xxs - knobSize : track.getX() + (float) t.space.xxs;
-    const Surface knob { t.roles.switchKnob, t.roles.switchKnob, t.surfaces.raised.highlight, t.surfaces.raised.shade };
-    drawSurface (g, button, t, { knobX, track.getCentreY() - knobSize / 2, knobSize, knobSize }, knob, Edge::raised,
-                 knobSize / 2, juce::Colours::transparentBlack);
+    PaintContext knobCtx { t, &button };
+    knobCtx.outline = juce::Colours::transparentBlack;
+    knobCtx.fill = ThemeColour (t.roles.switchKnob);
+    paintMaterial (g, { knobX, track.getCentreY() - knobSize / 2, knobSize, knobSize }, t.material (MaterialRole::knob), knobCtx);
 
     g.setColour (button.isEnabled() ? button.findColour (juce::ToggleButton::textColourId) : t.roles.textDisabled);
     g.setFont (fontFor (button));
-    g.drawFittedText (button.getButtonText(),
+    g.drawFittedText (t.cased (button.getButtonText()),
                       bounds.withTrimmedLeft ((float) (t.size.switchWidth + t.space.s)).toNearestInt(),
                       juce::Justification::centredLeft, 1);
 }
@@ -276,7 +272,7 @@ void ThemeLookAndFeel::drawTickBox (juce::Graphics& g, juce::Component& c, float
 {
     const auto& t = current;
     const juce::Rectangle<float> box (x, y, w, h);
-    drawSurface (g, c, t, box, t.surfaces.inset, Edge::inset, (float) t.radius.s, t.roles.edge);
+    paintMaterial (g, box, materialOf (c, MaterialRole::inset), { t, &c }, (float) t.radius.s);
 
     if (ticked)
         drawTick (g, box, enabled ? t.roles.accent : t.roles.textDisabled);
@@ -287,9 +283,10 @@ void ThemeLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, b
                                      juce::ComboBox& box)
 {
     const auto& t = current;
-    const auto& surface = down ? t.surfaces.pressed : box.isMouseOver (true) ? t.surfaces.raisedHover : t.surfaces.raised;
-    drawSurface (g, box, t, { (float) width, (float) height }, surface, down ? Edge::inset : Edge::raised,
-                 (float) t.radius.m, box.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge);
+    PaintContext ctx { t, &box, ! down && box.isMouseOver (true) };
+    if (box.hasKeyboardFocus (true))
+        ctx.outline = t.roles.focus;
+    paintMaterial (g, { (float) width, (float) height }, materialOf (box, down ? MaterialRole::active : MaterialRole::raised), ctx);
 
     drawChevron (g, { (float) (width - 2 * t.space.m), 0.0f, (float) t.space.m, (float) height }, false);
 }
@@ -312,17 +309,39 @@ juce::Font ThemeLookAndFeel::getLabelFont (juce::Label& label)
     return fontFor (label);
 }
 
-void ThemeLookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
+void ThemeLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
 {
-    drawSurface (g, editor, current, { (float) width, (float) height }, current.surfaces.inset, Edge::inset,
-                 (float) current.radius.m, juce::Colours::transparentBlack);
+    // As JUCE's, with the theme's case on text that isn't typed in.
+    g.fillAll (label.findColour (juce::Label::backgroundColourId));
+    if (! label.isBeingEdited())
+    {
+        const auto alpha = label.isEnabled() ? 1.0f : 0.5f;
+        const auto font = getLabelFont (label);
+        g.setColour (label.findColour (juce::Label::textColourId).withMultipliedAlpha (alpha));
+        g.setFont (font);
+        const auto area = getLabelBorderSize (label).subtractedFrom (label.getLocalBounds());
+        const auto editable = label.isEditableOnSingleClick() || label.isEditableOnDoubleClick();
+        g.drawFittedText (editable ? label.getText() : current.cased (label.getText()), area, label.getJustificationType(),
+                          std::max (1, (int) ((float) area.getHeight() / font.getHeight())), label.getMinimumHorizontalScale());
+        g.setColour (label.findColour (juce::Label::outlineColourId).withMultipliedAlpha (alpha));
+    }
+    else if (label.isEnabled())
+    {
+        g.setColour (label.findColour (juce::Label::outlineColourId));
+    }
+    g.drawRect (label.getLocalBounds());
 }
 
-void ThemeLookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
+void ThemeLookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
 {
-    const bool focused = editor.hasKeyboardFocus (true) && ! editor.isReadOnly();
-    drawOutline (g, PixelGrid (g, &editor), current, { (float) width, (float) height }, (float) current.radius.m,
-                 focused ? current.roles.focus : current.roles.edge);
+    PaintContext ctx { current, &editor };
+    ctx.outline = editor.hasKeyboardFocus (true) && ! editor.isReadOnly() ? current.roles.focus : current.roles.edge;
+    paintMaterial (g, { (float) width, (float) height }, materialOf (editor, MaterialRole::inset), ctx);
+}
+
+void ThemeLookAndFeel::drawTextEditorOutline (juce::Graphics&, int, int, juce::TextEditor&)
+{
+    // The field's material draws its own outline (fillTextEditorBackground).
 }
 
 //==============================================================================
@@ -331,13 +350,13 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
                                          juce::Slider& slider)
 {
     const auto& t = current;
-    const auto outline = slider.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
+    PaintContext ctx { t, &slider };
+    ctx.outline = slider.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
 
     // A bar (the BPM field) is an inset field; its text box draws the value on top.
     if (slider.isBar())
     {
-        drawSurface (g, slider, t, juce::Rectangle<int> (x, y, width, height).toFloat(), t.surfaces.inset,
-                     Edge::inset, (float) t.radius.m, outline);
+        paintMaterial (g, juce::Rectangle<int> (x, y, width, height).toFloat(), materialOf (slider, MaterialRole::inset), ctx);
         return;
     }
 
@@ -349,7 +368,7 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
 
     const auto trackHeight = (float) t.size.sliderTrack;
     const juce::Rectangle<float> track ((float) x, (float) y + ((float) height - trackHeight) / 2, (float) width, trackHeight);
-    drawSurface (g, slider, t, track, t.surfaces.inset, Edge::inset, trackHeight / 2, outline);
+    paintMaterial (g, track, materialOf (slider, MaterialRole::inset), ctx, trackHeight / 2);
 
     const auto fill = track.withRight (sliderPos);
     g.setGradientFill (juce::ColourGradient::horizontal (t.roles.accentDeep, fill.getX(), t.roles.accent, fill.getRight()));
@@ -358,43 +377,52 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
     if (slider.isEnabled() && slider.isMouseOverOrDragging())
     {
         const auto d = (float) t.size.sliderThumb;
-        drawSurface (g, slider, t, juce::Rectangle<float> (d, d).withCentre ({ sliderPos, track.getCentreY() }),
-                     t.surfaces.raised, Edge::raised, d / 2, t.roles.edge);
+        PaintContext thumb { t, &slider };
+        thumb.outline = t.roles.edge;
+        paintMaterial (g, juce::Rectangle<float> (d, d).withCentre ({ sliderPos, track.getCentreY() }),
+                       t.material (MaterialRole::knob), thumb);
     }
 }
 
 void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
                                          float startAngle, float endAngle, juce::Slider& slider)
 {
-    // A raised cap inside an inset arc; the arc fills from the start, or from the slider's "arcOrigin" (0-1).
+    // A knob cap inside its value ring; the ring fills from the start, or from the slider's "arcOrigin" (0-1). The cap
+    // never turns (light belongs to the scene): only the pointer and the ring move.
     const auto& t = current;
-    const auto arcWidth = (float) t.size.knobArc;
+    const auto* element = elementOf (slider);
+    const auto& arcPart = t.partsOf (element != nullptr ? element->name : "").knobArc;
+    const auto arcWidth = arcPart.width;
     const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat();
     const auto d = std::min (bounds.getWidth(), bounds.getHeight());
     const auto ring = juce::Rectangle<float> (d, d).withCentre (bounds.getCentre()).reduced (arcWidth / 2);
     const auto valueAngle = startAngle + sliderPos * (endAngle - startAngle);
     const auto fromAngle = startAngle + (float) slider.getProperties().getWithDefault ("arcOrigin", 0.0) * (endAngle - startAngle);
 
-    const auto arc = [&] (float from, float to)
+    if (arcPart.show)
     {
-        juce::Path p;
-        p.addCentredArc (ring.getCentreX(), ring.getCentreY(), ring.getWidth() / 2, ring.getHeight() / 2, 0, from, to, true);
-        return p;
-    };
-    const juce::PathStrokeType stroke (arcWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
-
-    g.setColour (t.roles.surfaceField);
-    g.strokePath (arc (startAngle, endAngle), stroke);
-    g.setColour (slider.isEnabled() ? t.roles.accent : t.roles.textDisabled);
-    g.strokePath (arc (std::min (fromAngle, valueAngle), std::max (fromAngle, valueAngle)), stroke);
+        const auto arc = [&] (float from, float to)
+        {
+            juce::Path p;
+            p.addCentredArc (ring.getCentreX(), ring.getCentreY(), ring.getWidth() / 2, ring.getHeight() / 2, 0, from, to, true);
+            return p;
+        };
+        const juce::PathStrokeType stroke (arcWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+        g.setColour (t.roles.knobTrack);
+        g.strokePath (arc (startAngle, endAngle), stroke);
+        g.setColour (slider.isEnabled() ? t.roles.accent : t.roles.textDisabled);
+        g.strokePath (arc (std::min (fromAngle, valueAngle), std::max (fromAngle, valueAngle)), stroke);
+    }
 
     const auto cap = ring.reduced (arcWidth + (float) t.space.xxs);
-    drawSurface (g, slider, t, cap, slider.isMouseButtonDown() ? t.surfaces.pressed : t.surfaces.raised, Edge::raised,
-                 cap.getWidth() / 2, slider.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge);
+    const auto& m = materialOf (slider, slider.isMouseButtonDown() ? MaterialRole::active : MaterialRole::knob);
+    PaintContext ctx { t, &slider };
+    ctx.outline = slider.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
+    paintMaterial (g, cap, m, ctx, m.pixel ? std::nullopt : std::optional<float> (cap.getWidth() / 2));
 
     const auto tip = cap.getCentre().getPointOnCircumference (cap.getWidth() / 2 - (float) t.space.xxs, valueAngle);
     const auto base = cap.getCentre().getPointOnCircumference (cap.getWidth() / 4, valueAngle);
-    g.setColour (t.roles.textPrimary);
+    g.setColour (textColour (m, t.roles.textPrimary));
     g.drawLine ({ base, tip }, (float) t.line * 2);
 }
 
@@ -413,9 +441,10 @@ juce::Label* ThemeLookAndFeel::createSliderTextBox (juce::Slider& slider)
 void ThemeLookAndFeel::drawLevelMeter (juce::Graphics& g, int width, int height, float level)
 {
     const auto& t = current;
-    const PixelGrid grid (g, nullptr);
     const juce::Rectangle<float> area ((float) width, (float) height);
-    fillSurface (g, grid, t, area, t.surfaces.inset, Edge::inset, (float) t.radius.s, t.roles.edge);
+    PaintContext ctx { t };
+    ctx.outline = t.roles.edge;
+    paintMaterial (g, area, t.material (MaterialRole::inset), ctx, (float) t.radius.s);
 
     g.setColour (t.roles.meterOk);
     const auto inner = area.reduced ((float) t.line);
@@ -425,8 +454,7 @@ void ThemeLookAndFeel::drawLevelMeter (juce::Graphics& g, int width, int height,
 //==============================================================================
 void ThemeLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
 {
-    g.fillAll (current.roles.surfacePanel);
-    drawOutline (g, PixelGrid (g, nullptr), current, { (float) width, (float) height }, 0.0f, current.roles.edge);
+    plainBox (g, current, width, height);
 }
 
 void ThemeLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator,
@@ -441,7 +469,7 @@ void ThemeLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectang
     {
         const auto r = area.toFloat().reduced ((float) t.space.s, 0);
         g.setColour (t.roles.edge);
-        g.fillRect (r.withTop (grid.y (r.getCentreY())).withHeight (grid.line (t.line)));
+        g.fillRect (r.withTop (grid.y (r.getCentreY())).withHeight (grid.line ((float) t.line)));
         return;
     }
 
@@ -487,8 +515,8 @@ juce::Font ThemeLookAndFeel::getPopupMenuFont()
 
 void ThemeLookAndFeel::drawMenuBarBackground (juce::Graphics& g, int width, int height, bool, juce::MenuBarComponent& bar)
 {
-    g.fillAll (current.roles.surfaceStrip);
-    drawDivider (g, bar, current, { (float) width, (float) height }, false);
+    paintPanel (g, bar, current, { (float) width, (float) height });
+    paintDivider (g, bar, current, { (float) width, (float) height }, Side::bottom);
 }
 
 void ThemeLookAndFeel::drawMenuBarItem (juce::Graphics& g, int width, int height, int itemIndex,
@@ -500,7 +528,7 @@ void ThemeLookAndFeel::drawMenuBarItem (juce::Graphics& g, int width, int height
 
     if (active)
     {
-        g.setColour (t.surfaces.raisedHover.top);
+        g.setColour (t.material (MaterialRole::raised).fill.main().interpolatedWith (t.roles.textPrimary, 0.025f));
         g.fillRoundedRectangle (juce::Rectangle<float> ((float) width, (float) height).reduced (0, (float) t.space.xxs),
                                 (float) t.radius.s);
     }
@@ -553,8 +581,7 @@ juce::Rectangle<int> ThemeLookAndFeel::getTooltipBounds (const juce::String& tip
 void ThemeLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height)
 {
     const auto& t = current;
-    g.fillAll (t.roles.surfacePanel);
-    drawOutline (g, PixelGrid (g, nullptr), t, { (float) width, (float) height }, 0.0f, t.roles.edge);
+    plainBox (g, t, width, height);
     g.setColour (t.roles.textPrimary);
     g.setFont (t.font (TextStyle::body));
     g.drawFittedText (text, 0, 0, width, height, juce::Justification::centred, 1);

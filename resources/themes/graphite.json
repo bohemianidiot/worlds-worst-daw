@@ -1,6 +1,9 @@
 {
   "name": "Graphite",
-  "window": { "titleBar": "dark" },
+  "format": 2,
+  "window": {
+    "titleBar": "dark"
+  },
   "palette": {
     "n0": "#0D0E10",
     "n1": "#121315",
@@ -17,6 +20,9 @@
     "amber": "#E3B341"
   },
   "roles": {
+    "surface": "surface.strip",
+    "surface.card": "surface.panel",
+    "surface.control": "#2A2C31",
     "surface.window": "n1",
     "surface.strip": "n2",
     "surface.panel": "n4",
@@ -40,6 +46,7 @@
     "meter.clip": "red",
     "meter.peakHold": "#E4E6EA",
     "switch.knob": "#E4E6EA",
+    "knob.track": "surface.field",
     "playhead": "#E4E6EA",
     "clip.fill": "#2B4A4D",
     "clip.midiFill": "#4A402E",
@@ -50,7 +57,6 @@
     "track.lane": "#16171A",
     "track.audio": "#5F8FB0",
     "track.midi": "#C09A5B",
-    "track.palette": [ "#5F8FB0", "#C09A5B", "#6FA387", "#A77DB8", "#C7746B", "#5FA9A9", "#B3A55B", "#8A8FC4" ],
     "grid": "#1F2024",
     "grid.bar": "#2A2C31",
     "selection.box": "#3FC1C91F",
@@ -63,26 +69,173 @@
     "beat.value": "#8FD3D8",
     "beat.wave": "#35585B",
     "beat.clipDot": "#A3A7AF",
-    "browser.bg": "n2",
     "browser.folder": "#A3A7AF",
     "browser.sound": "#E4E6EA",
     "browser.path": "#A3A7AF",
     "browser.wave": "#8FD3D8",
     "browser.position": "#E4E6EA"
   },
-  "surfaces": {
-    "raised": { "top": "#2A2C31", "bottom": "#222428", "highlight": 0.07, "shade": 0.40 },
-    "raisedHover": { "top": "#2F3137", "bottom": "#26282C", "highlight": 0.09, "shade": 0.40 },
-    "pressed": { "top": "#1C1D21", "bottom": "#212327", "highlight": 0.04, "shade": 0.45 },
-    "inset": { "top": "#141518", "bottom": "#1A1B1F", "highlight": 0.04, "shade": 0.50 },
-    "strip": { "top": "#202125", "bottom": "#1A1B1E", "highlight": 0.05, "shade": 0.00 }
+  "tracks": [
+    "#5F8FB0",
+    "#C09A5B",
+    "#6FA387",
+    "#A77DB8",
+    "#C7746B",
+    "#5FA9A9",
+    "#B3A55B",
+    "#8A8FC4"
+  ],
+  "light": {
+    "angle": 0
+  },
+  "materials": {
+    "panel": {
+      "fill": "surface",
+      "stroke": {
+        "width": 1,
+        "color": "divider"
+      },
+      "radius": 0
+    },
+    "card": {
+      "fill": "surface.card",
+      "stroke": {
+        "width": 1,
+        "color": "edge"
+      },
+      "radius": 5
+    },
+    "raised": {
+      "fill": {
+        "linear": [
+          "#2A2C31",
+          "#222428"
+        ]
+      },
+      "edge": {
+        "top": "#FFFFFF@0.07",
+        "bottom": "#000000@0.4"
+      },
+      "stroke": {
+        "width": 1,
+        "color": "edge"
+      },
+      "radius": 5
+    },
+    "active": {
+      "fill": {
+        "linear": [
+          "#1C1D21",
+          "#212327"
+        ]
+      },
+      "edge": {
+        "top": "#000000@0.45",
+        "bottom": "#FFFFFF@0.04"
+      },
+      "stroke": {
+        "width": 1,
+        "color": "accent.deep"
+      },
+      "radius": 5
+    },
+    "inset": {
+      "fill": {
+        "linear": [
+          "#141518",
+          "#1A1B1F"
+        ]
+      },
+      "edge": {
+        "top": "#000000@0.5",
+        "bottom": "#FFFFFF@0.04"
+      },
+      "stroke": {
+        "width": 1,
+        "color": "edge"
+      },
+      "radius": 5
+    },
+    "knob": {
+      "fill": {
+        "linear": [
+          "#2A2C31",
+          "#222428"
+        ]
+      },
+      "edge": {
+        "top": "#FFFFFF@0.07",
+        "bottom": "#000000@0.4"
+      },
+      "stroke": {
+        "width": 1,
+        "color": "edge"
+      },
+      "radius": 999
+    },
+    "screen": {
+      "fill": {
+        "linear": [
+          "#141518",
+          "#1A1B1F"
+        ]
+      },
+      "edge": {
+        "top": "#000000@0.5",
+        "bottom": "#FFFFFF@0.04"
+      },
+      "stroke": {
+        "width": 1,
+        "color": "edge"
+      },
+      "radius": 5
+    }
+  },
+  "parts": {
+    "clip": {
+      "colour": "role",
+      "wave": "clip.wave",
+      "radius": 3
+    },
+    "track": {
+      "mark": {
+        "colour": "type",
+        "width": 3
+      }
+    },
+    "meter": {
+      "width": 6
+    },
+    "playhead": {
+      "width": 1
+    }
   },
   "type": {
-    "fonts": { "ui": "Inter", "readout": "JetBrains Mono" },
-    "sizes": { "small": 11, "body": 12, "label": 13, "title": 16 }
+    "fonts": {
+      "ui": "Inter",
+      "readout": "JetBrains Mono"
+    },
+    "sizes": {
+      "small": 11,
+      "body": 12,
+      "label": 13,
+      "title": 16
+    }
   },
-  "space": { "xxs": 2, "xs": 4, "s": 6, "m": 8, "l": 12, "xl": 16, "xxl": 24 },
-  "radius": { "s": 3, "m": 5, "l": 8 },
+  "space": {
+    "xxs": 2,
+    "xs": 4,
+    "s": 6,
+    "m": 8,
+    "l": 12,
+    "xl": 16,
+    "xxl": 24
+  },
+  "radius": {
+    "s": 3,
+    "m": 5,
+    "l": 8
+  },
   "line": 1,
   "size": {
     "row": 24,
@@ -131,5 +284,44 @@
     "browser.result": 40,
     "browser.indent": 14,
     "browser.preview": 80
+  },
+  "zones": {
+    "transport": {
+      "materials": {
+        "panel": {
+          "fill": {
+            "linear": [
+              "#202125",
+              "#1A1B1E"
+            ]
+          },
+          "edge": {
+            "top": "#FFFFFF@0.05"
+          }
+        }
+      }
+    },
+    "arrangement": {
+      "roles": {
+        "surface": "surface.window"
+      }
+    },
+    "mixer": {
+      "roles": {
+        "surface": "surface.window"
+      },
+      "materials": {
+        "card": {
+          "fill": "surface.strip",
+          "radius": 0,
+          "stroke": null
+        }
+      }
+    },
+    "beat": {
+      "roles": {
+        "surface": "surface.window"
+      }
+    }
   }
 }

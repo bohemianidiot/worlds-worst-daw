@@ -411,6 +411,7 @@ BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w) : song (s), edit (s
     selection.addChangeListener (this);
     setTrack (selection.getTrack());
     watcher.add (*this);
+    ThemeLookAndFeel::setZone (*this, Zone::beat);
 }
 
 BeatView::~BeatView()
@@ -656,7 +657,7 @@ void BeatView::dropOnRow (const juce::Array<juce::File>& files, int row)
 
 void BeatView::paint (juce::Graphics& g)
 {
-    g.fillAll (ThemeLookAndFeel::theme (*this).roles.surfaceWindow);
+    paintPanel (g, *this, ThemeLookAndFeel::theme (*this), getLocalBounds().toFloat());
 }
 
 void BeatView::paintOverChildren (juce::Graphics& g)

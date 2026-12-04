@@ -17,11 +17,15 @@ ThemeManager::~ThemeManager()
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
-ResolvedTheme ThemeManager::graphite()
+ThemeFile ThemeManager::graphiteFile()
 {
     fonts::registerBundled();
-    const auto json = juce::JSON::parse (juce::String::fromUTF8 (BinaryData::graphite_json, BinaryData::graphite_jsonSize));
-    return resolveTheme (json, {});
+    return { shippedName, juce::JSON::parse (juce::String::fromUTF8 (BinaryData::graphite_json, BinaryData::graphite_jsonSize)), true };
+}
+
+ResolvedTheme ThemeManager::graphite()
+{
+    return resolveTheme ({ graphiteFile() });
 }
 
 juce::String ThemeManager::takeNotice()
@@ -138,22 +142,30 @@ void ThemeManager::reload()
     watched = stampsOf (files);
     juce::StringArray notices;
 
-    auto theme = graphite().theme;
     if (failure.isNotEmpty())
     {
         notices.add (failure + " Using " + shippedName + ".");
         chain.clear();
     }
 
+    // Graphite, then the user's files from the root up; the Font preference rides on top as a draft.
+    std::vector<ThemeFile> themeFiles { graphiteFile() };
     for (auto link = chain.rbegin(); link != chain.rend(); ++link)
+        themeFiles.push_back ({ link->first, link->second, false, folder });
+
+    juce::var draft;
+    if (const auto choice = storage.getFontChoice(); choice != "theme")
     {
-        auto result = resolveTheme (link->second, theme);
-        theme = std::move (result.theme);
-        problems.addArray (result.problems);
+        if (fonts::find (choice).has_value())
+            draft = juce::JSON::parse ("{ \"adjust\": { \"fonts\": { \"ui\": " + juce::JSON::toString (choice) + " } } }");
+        else
+            notices.add ("Font \"" + choice + "\" isn't installed. Using the theme's font.");
     }
 
-    theme.name = chain.empty() ? juce::String (shippedName) : selected;
-    resolved = theme;
+    auto result = resolveTheme (themeFiles, draft);
+    problems.addArray (result.problems);
+    result.theme.name = chain.empty() ? juce::String (shippedName) : selected;
+    resolved = result;
 
     if (! problems.isEmpty())
     {
@@ -163,21 +175,13 @@ void ThemeManager::reload()
                 + ". Using " + parent + " for those.");
     }
 
-    if (const auto choice = storage.getFontChoice(); choice != "theme")
-    {
-        if (const auto family = fonts::find (choice))
-            theme.type.fonts.ui = *family;
-        else
-            notices.add ("Font \"" + choice + "\" isn't installed. Using the theme's font.");
-    }
-
     if (! notices.isEmpty())
         notice (notices.joinIntoString (" "));
 
-    apply (theme);
+    apply (result);
 }
 
-void ThemeManager::apply (const Theme& theme)
+void ThemeManager::apply (const ResolvedTheme& theme)
 {
     lookAndFeel.apply (theme);
     started = true;
@@ -212,24 +216,23 @@ void ThemeManager::setUiScale (float scale)
 {
     storage.setUiScale (scale);
     juce::Desktop::getInstance().setGlobalScaleFactor (storage.getUiScale());
-    apply (getTheme());   // windows re-fit their displays on the look-and-feel change
+    apply (resolved);   // windows re-fit their displays on the look-and-feel change
 }
 
 void ThemeManager::duplicateTheme()
 {
     folder.createDirectory();
 
-    auto base = resolved.name + " copy";
+    auto base = resolved.theme.name + " copy";
     for (int n = 2; folder.getChildFile (base + ".json").exists(); ++n)
-        base = resolved.name + " copy " + juce::String (n);
+        base = resolved.theme.name + " copy " + juce::String (n);
 
-    // Every key, plus `extends` so keys added in later versions still get Graphite's values.
-    const auto full = themeToJson (resolved);
+    // The whole look as one file (every key, zones included), extending Graphite so keys added later still resolve.
     auto* out = new juce::DynamicObject();
     out->setProperty ("name", base);
     out->setProperty ("extends", shippedName);
-    for (const auto& property : full.getDynamicObject()->getProperties())
-        if (property.name.toString() != "name")
+    for (const auto& property : resolved.merged.getDynamicObject()->getProperties())
+        if (property.name.toString() != "name" && property.name.toString() != "extends")
             out->setProperty (property.name, property.value);
 
     const auto file = folder.getChildFile (base + ".json");

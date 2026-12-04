@@ -25,7 +25,7 @@ foreach(font IN LISTS WWD_FONT_FILES)
 endforeach()
 
 # Shipped themes and bundled fonts, embedded in the exe (and the tests) as BinaryData.
-file(GLOB WWD_THEME_FILES "${PROJECT_SOURCE_DIR}/resources/themes/*.json")
+file(GLOB WWD_THEME_FILES "${PROJECT_SOURCE_DIR}/resources/themes/*.json" "${PROJECT_SOURCE_DIR}/resources/themes/looks/*.json")
 juce_add_binary_data(WorldsWorstDAWResources SOURCES ${WWD_THEME_FILES} ${WWD_FONT_FILES})
 
 add_subdirectory(src)

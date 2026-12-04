@@ -74,8 +74,8 @@ void StatusBar::showNotice (const juce::String& text)
 void StatusBar::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    g.fillAll (t.roles.surfaceStrip);
-    ThemeLookAndFeel::drawDivider (g, *this, t, getLocalBounds().toFloat(), true);
+    paintPanel (g, *this, t, getLocalBounds().toFloat());
+    paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::top);
 }
 
 void StatusBar::resized()

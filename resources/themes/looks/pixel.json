@@ -1,0 +1,91 @@
+{
+ "materials": {
+  "panel": {
+   "fill": "surface",
+   "stroke": {
+    "width": 1,
+    "color": "mix(surface, #000000, 0.8)",
+    "style": "full"
+   },
+   "inner": {
+    "kind": "bevel",
+    "size": 2,
+    "light": "#FFFFFF@0.5",
+    "dark": "#000000@0.45"
+   },
+   "radius": 0
+  },
+  "card": {
+   "fill": "surface.card",
+   "stroke": {
+    "width": 1,
+    "color": "mix(surface, #000000, 0.8)",
+    "style": "full"
+   },
+   "inner": {
+    "kind": "bevel",
+    "size": 2,
+    "light": "#FFFFFF@0.4",
+    "dark": "#000000@0.4"
+   },
+   "radius": 0
+  },
+  "raised": {
+   "fill": "surface.control",
+   "stroke": {
+    "width": 1,
+    "color": "mix(surface, #000000, 0.8)",
+    "style": "full"
+   },
+   "inner": {
+    "kind": "bevel",
+    "size": 2,
+    "light": "#FFFFFF@0.55",
+    "dark": "#000000@0.45"
+   },
+   "radius": 0
+  },
+  "active": {
+   "fill": "accent",
+   "text": "accent.on",
+   "inner": {
+    "kind": "bevelIn",
+    "size": 2,
+    "light": "#FFFFFF@0.4",
+    "dark": "#000000@0.45"
+   },
+   "radius": 0
+  },
+  "inset": {
+   "fill": "surface.field",
+   "inner": {
+    "kind": "bevelIn",
+    "size": 2,
+    "light": "#FFFFFF@0.35",
+    "dark": "#000000@0.5"
+   },
+   "radius": 0
+  },
+  "knob": {
+   "fill": "surface.control",
+   "inner": {
+    "kind": "bevel",
+    "size": 2,
+    "light": "#FFFFFF@0.55",
+    "dark": "#000000@0.45"
+   },
+   "radius": 0,
+   "shape": "pixel"
+  },
+  "screen": {
+   "fill": "surface.field",
+   "inner": {
+    "kind": "bevelIn",
+    "size": 2,
+    "light": "#FFFFFF@0.35",
+    "dark": "#000000@0.5"
+   },
+   "radius": 0
+  }
+ }
+}

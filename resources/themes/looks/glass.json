@@ -1,0 +1,85 @@
+{
+ "materials": {
+  "panel": {
+   "fill": "glass",
+   "glass": {
+    "blur": 26,
+    "tint": "surface@0.45",
+    "reflection": 0.3,
+    "saturate": 1.2
+   },
+   "stroke": {
+    "width": 1,
+    "color": "#FFFFFF1A",
+    "style": "full"
+   },
+   "edge": {
+    "top": "mix(backdrop, #FFFFFF, 0.6)@0.3"
+   },
+   "shadow": {
+    "kind": "drop",
+    "size": 30,
+    "offset": 10,
+    "color": "mix(backdrop, #000000, 0.7)@0.5"
+   },
+   "radius": 18
+  },
+  "card": {
+   "fill": "#FFFFFF0D",
+   "stroke": {
+    "width": 1,
+    "color": "#FFFFFF17",
+    "style": "full"
+   },
+   "edge": {
+    "top": "#FFFFFF@0.14"
+   },
+   "radius": 14
+  },
+  "raised": {
+   "fill": "#FFFFFF14",
+   "edge": {
+    "top": "#FFFFFF@0.2"
+   },
+   "radius": 10
+  },
+  "active": {
+   "fill": "accent",
+   "text": "accent.on",
+   "glow": {
+    "size": 12,
+    "color": "accent",
+    "strength": 0.35
+   },
+   "radius": 10
+  },
+  "inset": {
+   "fill": "#00000033",
+   "edge": {
+    "top": "#000000@0.3"
+   },
+   "radius": 8
+  },
+  "knob": {
+   "fill": {
+    "radial": [
+     "#FFFFFF33",
+     "#FFFFFF0A"
+    ],
+    "at": "35% 30%"
+   },
+   "edge": {
+    "top": "#FFFFFF@0.3"
+   },
+   "radius": 999
+  },
+  "screen": {
+   "fill": "#0000002E",
+   "edge": {
+    "top": "#000000@0.3",
+    "bottom": "#FFFFFF@0.1"
+   },
+   "radius": 12
+  }
+ }
+}

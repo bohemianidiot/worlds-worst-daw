@@ -1,0 +1,61 @@
+#pragma once
+
+#include "Theme.h"
+
+namespace wwd
+{
+/** Converts logical positions to whole physical pixels, so 1 px lines never smear across two at 125% or 150%.
+    Snapping works in top-level window coordinates, where a physical pixel boundary is a whole multiple of 1 / scale. */
+struct PixelGrid
+{
+    PixelGrid (juce::Graphics&, const juce::Component*);
+
+    float x (float v) const { return std::round ((v + origin.x) * scale) / scale - origin.x; }
+    float y (float v) const { return std::round ((v + origin.y) * scale) / scale - origin.y; }
+    juce::Rectangle<float> snap (juce::Rectangle<float>) const;
+    /** A line `logical` px wide, at least one physical pixel. */
+    float line (float logical) const { return std::max (1.0f, std::round (logical * scale)) / scale; }
+
+    float scale;
+    juce::Point<float> origin;
+};
+
+/** What paintMaterial needs besides the material (theme-engine.md "Painting a material"). */
+struct PaintContext
+{
+    const Theme& theme;
+    const juce::Component* component = nullptr;   // for pixel snapping and concentric corners
+    bool hover = false;                           // the fill lifts slightly towards the text colour
+    std::optional<juce::Colour> outline;          // replaces the stroke's colour (focus); transparent hides the stroke
+    std::optional<ThemeColour> fill;              // replaces the fill's colour (a switch knob, a track-coloured mark)
+};
+
+/** Paints a material into `area` (local to the context's component): fill, edge light, stroke and decals, in that
+    order. `radius` replaces the material's own (a v1 radius token, a switch track's pill). Every surface in the app
+    is painted by this. */
+void paintMaterial (juce::Graphics&, juce::Rectangle<float> area, const Material&, const PaintContext&,
+                    std::optional<float> radius = {});
+
+/** A zone's container: its panel material without a stroke (docked panels are divided by paintDivider). */
+void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area);
+
+/** A `line`-thick divider along the top or bottom of `area` (or its left or right side), snapped to physical pixels. */
+enum class Side { top, bottom, left, right };
+void paintDivider (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, Side);
+
+/** The radius a material actually gets in a box: fully round is half the short side up to 48 px and 16 px above,
+    never more than half the short side. */
+float materialRadius (const Material&, juce::Rectangle<float> box, std::optional<float> radius = {});
+
+/** A box `inset` px into a container corner of `containerRadius` follows its curve (concentric corners). */
+float concentricRadius (float radius, float containerRadius, float inset);
+
+/** Padding that keeps content clear of a corner: round(min(r, 40) × 0.29). */
+int cornerPadding (float radius);
+
+/** The colour of text and lines inside a material: its `text`, else `fallback`. */
+juce::Colour textColour (const Material&, juce::Colour fallback);
+
+/** Tells concentric corners what a container's corner radius is. Zone roots and cards set it. */
+void setContainerRadius (juce::Component&, float radius);
+} // namespace wwd

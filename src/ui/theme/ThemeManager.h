@@ -47,8 +47,12 @@ public:
         The watcher calls this when a watched file changes. */
     void reload();
 
-    /** The shipped Graphite theme, resolved from the embedded file. */
+    /** The shipped Graphite theme, as a file and resolved. */
+    static ThemeFile graphiteFile();
     static ResolvedTheme graphite();
+
+    /** The selected theme for the window and every zone. */
+    const ResolvedTheme& getResolved() const { return resolved; }
 
 private:
     struct UserTheme
@@ -68,13 +72,13 @@ private:
     AppPropertyStorage& storage;
     juce::File folder;
     ThemeLookAndFeel lookAndFeel;
-    Theme resolved;               // the selected theme before the Font preference; Duplicate writes this
+    ResolvedTheme resolved;       // the selected theme; Duplicate writes its merged file
     std::vector<Stamp> watched;   // the selected user file and the user files it extends
     juce::String pendingNotice;
     bool started = false;         // false until the first load: an unreadable file then falls back to Graphite
 
     std::vector<UserTheme> scanUserThemes() const;
-    void apply (const Theme&);
+    void apply (const ResolvedTheme&);
     void notice (const juce::String&);
     std::vector<Stamp> stampsOf (const std::vector<juce::File>&) const;
     void timerCallback() override;

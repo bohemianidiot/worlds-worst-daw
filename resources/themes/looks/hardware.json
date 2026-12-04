@@ -1,0 +1,142 @@
+{
+ "materials": {
+  "panel": {
+   "fill": {
+    "linear": [
+     "mix(surface, #FFFFFF, 0.08)",
+     "mix(surface, #000000, 0.08)"
+    ]
+   },
+   "stroke": {
+    "width": 1,
+    "color": "#00000033",
+    "style": "full"
+   },
+   "edge": {
+    "top": "#FFFFFF@0.35",
+    "bottom": "#000000@0.25"
+   },
+   "shadow": {
+    "kind": "drop",
+    "size": 8,
+    "offset": 3,
+    "color": "#000000@0.35"
+   },
+   "decals": {
+    "kind": "screws",
+    "size": 7,
+    "color": "#00000066",
+    "inset": 5
+   },
+   "radius": 6
+  },
+  "card": {
+   "fill": {
+    "linear": [
+     "mix(surface.card, #FFFFFF, 0.06)",
+     "mix(surface.card, #000000, 0.06)"
+    ]
+   },
+   "stroke": {
+    "width": 1,
+    "color": "#00000026",
+    "style": "full"
+   },
+   "edge": {
+    "top": "#FFFFFF@0.25",
+    "bottom": "#000000@0.2"
+   },
+   "radius": 5
+  },
+  "raised": {
+   "fill": {
+    "linear": [
+     "mix(surface.control, #FFFFFF, 0.15)",
+     "mix(surface.control, #000000, 0.1)"
+    ]
+   },
+   "stroke": {
+    "width": 1,
+    "color": "#00000040",
+    "style": "full"
+   },
+   "edge": {
+    "top": "#FFFFFF@0.5",
+    "bottom": "#000000@0.25"
+   },
+   "shadow": {
+    "kind": "drop",
+    "size": 5,
+    "offset": 3,
+    "color": "#000000@0.45"
+   },
+   "radius": 6
+  },
+  "active": {
+   "fill": {
+    "linear": [
+     "mix(accent, #FFFFFF, 0.2)",
+     "mix(accent, #000000, 0.1)"
+    ]
+   },
+   "text": "accent.on",
+   "edge": {
+    "top": "#FFFFFF@0.45",
+    "bottom": "#000000@0.25"
+   },
+   "shadow": {
+    "kind": "drop",
+    "size": 5,
+    "offset": 3,
+    "color": "#000000@0.45"
+   },
+   "radius": 6
+  },
+  "inset": {
+   "fill": "surface.field",
+   "inner": {
+    "kind": "inset",
+    "size": 3,
+    "offset": 1,
+    "light": "#FFFFFF@0.2",
+    "dark": "#000000@0.45"
+   },
+   "radius": 3
+  },
+  "knob": {
+   "fill": {
+    "radial": [
+     "#5A5856",
+     "#1C1C1B"
+    ],
+    "at": "38% 32%"
+   },
+   "edge": {
+    "top": "#FFFFFF@0.25"
+   },
+   "shadow": {
+    "kind": "drop",
+    "size": 7,
+    "offset": 4,
+    "color": "#000000@0.55"
+   },
+   "radius": 999
+  },
+  "screen": {
+   "fill": {
+    "linear": [
+     "#1F201E",
+     "#0E0F0E"
+    ]
+   },
+   "text": "accent",
+   "reflection": 0.45,
+   "stroke": {
+    "width": 1,
+    "color": "#000000",
+    "style": "full"
+   },
+   "radius": 5
+  }
+ }
+}

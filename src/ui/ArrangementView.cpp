@@ -81,11 +81,16 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         g.fillAll (t.roles.surfaceStrip);
-        ThemeLookAndFeel::drawDivider (g, *this, t, getLocalBounds().toFloat(), false);
+        paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::bottom);
 
-        // The track type at a glance: a stripe down the left edge.
-        g.setColour (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio);
-        g.fillRect (getLocalBounds().withWidth (t.size.typeStripe).withTrimmedBottom (t.line));
+        // The track's mark down the left edge: its type or its colour. A hidden mark keeps its space.
+        if (const auto& mark = t.partsOf ("arrangement/track").track.mark; mark.show)
+        {
+            g.setColour (! mark.trackColour ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
+                                            : t.trackColour (colourIndex (*track)));
+            g.fillRoundedRectangle (getLocalBounds().withTrimmedBottom (t.line).toFloat().reduced (0, mark.inset)
+                                        .withWidth (mark.width), mark.radius);
+        }
 
         if (view.selection.getTrack() == track.get())
         {
@@ -196,6 +201,7 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w) : e
     watcher.add (*this);
     selection.addChangeListener (this);
     songChanged();
+    ThemeLookAndFeel::setZone (*this, Zone::arrangement);
 }
 
 void ArrangementView::showGridMenu()
@@ -361,13 +367,13 @@ void ArrangementView::paint (juce::Graphics& g)
     const auto ruler = rulerArea();
     const auto lw = (float) t.line;
 
-    g.fillAll (t.roles.surfaceWindow);
+    paintPanel (g, *this, t, getLocalBounds().toFloat());
 
     // Corner above the headers, and the ruler.
     g.setColour (t.roles.surfaceStrip);
     g.fillRect (getLocalBounds().withWidth (t.size.trackHeader).withHeight (t.size.ruler));
     g.fillRect (ruler);
-    ThemeLookAndFeel::drawDivider (g, *this, t, getLocalBounds().withHeight (t.size.ruler).toFloat(), false);
+    paintDivider (g, *this, t, getLocalBounds().withHeight (t.size.ruler).toFloat(), Side::bottom);
 
     // Track lanes.
     const auto tracks = te::getAudioTracks (edit);
@@ -376,6 +382,11 @@ void ArrangementView::paint (juce::Graphics& g)
         const juce::Rectangle<int> lane (lanes.getX(), trackTop (i), lanes.getWidth(), t.size.track);
         g.setColour (t.roles.trackLane);
         g.fillRect (lane.getIntersection (lanes));
+        if (const auto tint = t.partsOf ("arrangement/track").track.lane; tint > 0.0f)
+        {
+            g.setColour (t.trackColour (colourIndex (*tracks[i])).withAlpha (tint));
+            g.fillRect (lane.getIntersection (lanes));
+        }
         g.setColour (t.roles.divider);
         g.fillRect ((float) lane.getX(), (float) lane.getBottom() - lw, (float) lane.getWidth(), lw);
     }
@@ -403,7 +414,11 @@ void ArrangementView::paint (juce::Graphics& g)
 
     // The grid: a line per step while steps stay gridStep apart (bar lines stronger, below).
     const auto viewFrom = te::TimePosition::fromSeconds (viewStart);
-    const auto lineBeats = gridBeats (gridOf (edit), tempo, viewFrom, pixelsPerSecond, t.size.gridStep);
+    // Grid detail: none, bars only, the editing grid, or at least eighths or sixteenths.
+    const auto gridLines = t.partsOf ("arrangement/grid").gridLines;
+    auto lineBeats = gridLines >= 2 ? gridBeats (gridOf (edit), tempo, viewFrom, pixelsPerSecond, t.size.gridStep) : 0.0;
+    if (gridLines >= 3)
+        lineBeats = std::min (lineBeats > 0.0 ? lineBeats : 1.0, gridLines == 3 ? 0.5 : 0.25);
     if (lineBeats > 0.0 && lineBeats * pixelsPerSecond / tempo.getBeatsPerSecondAt (viewFrom) >= t.size.gridStep)
     {
         g.setColour (t.roles.grid);
@@ -420,8 +435,11 @@ void ArrangementView::paint (juce::Graphics& g)
     for (int bar = firstBar; timeToX (barAt (bar)) < (float) getWidth(); ++bar)
     {
         const auto x = timeToX (barAt (bar));
-        g.setColour (t.roles.gridBar);
-        g.fillRect (x, (float) lanes.getY(), lw, (float) lanes.getHeight());
+        if (gridLines >= 1)
+        {
+            g.setColour (t.roles.gridBar);
+            g.fillRect (x, (float) lanes.getY(), lw, (float) lanes.getHeight());
+        }
 
         if (bar % step == 0)
         {
@@ -445,8 +463,18 @@ void ArrangementView::paint (juce::Graphics& g)
             if (! r.intersects (lanes))
                 continue;
 
-            g.setColour (dynamic_cast<te::MidiClip*> (clip) != nullptr ? t.roles.clipMidiFill : t.roles.clipFill);
-            g.fillRoundedRectangle (r.toFloat(), (float) t.radius.s);
+            const auto& part = t.partsOf ("arrangement/clip").clip;
+            const auto trackColour = t.trackColour (colourIndex (*tracks[i]));
+            const auto fill = part.trackColour ? over (trackColour.withAlpha (part.fill), t.roles.trackLane.isOpaque() ? t.roles.trackLane : over (t.roles.trackLane, t.roles.surface))
+                                               : dynamic_cast<te::MidiClip*> (clip) != nullptr ? t.roles.clipMidiFill : t.roles.clipFill;
+            const auto lines = lineColour (part.wave, fill);
+            g.setColour (fill);
+            g.fillRoundedRectangle (r.toFloat(), part.radius);
+            if (part.outline > 0.0f)
+            {
+                g.setColour (trackColour);
+                g.drawRoundedRectangle (r.toFloat().reduced (part.outline / 2), part.radius, part.outline);
+            }
 
             auto inner = r.reduced (t.space.xs, t.space.xxs);
             const auto title = inner.removeFromTop (t.size.row - t.space.s);
@@ -467,7 +495,7 @@ void ArrangementView::paint (juce::Graphics& g)
             {
                 const auto pos = clip->getPosition();
                 const auto from = te::TimePosition() + pos.getOffset();
-                g.setColour (t.roles.clipWave);
+                g.setColour (lines);
                 thumbnailFor (*wave)->drawChannels (g, inner, { from, from + pos.getLength() }, juce::Decibels::decibelsToGain (gain));
                 g.setColour (t.roles.clipGain);
                 g.fillRect ((float) r.getX(), gainY (r, gain), (float) r.getWidth(), lw);
@@ -485,7 +513,7 @@ void ArrangementView::paint (juce::Graphics& g)
                 }
 
                 const auto rowHeight = (float) inner.getHeight() / (float) std::max (1, high - low + 1);
-                g.setColour (t.roles.clipWave);
+                g.setColour (lines);
                 for (auto* note : notes)
                 {
                     const auto x1 = timeToX (note->getEditStartTime (*midi).inSeconds());
@@ -499,7 +527,7 @@ void ArrangementView::paint (juce::Graphics& g)
             if (selection.isSelected (*clip))
             {
                 g.setColour (t.roles.accent);
-                g.drawRoundedRectangle (r.toFloat().reduced (lw / 2), (float) t.radius.s, lw);
+                g.drawRoundedRectangle (r.toFloat().reduced (lw / 2), part.radius, lw);
             }
         }
     }
@@ -548,7 +576,7 @@ void ArrangementView::paint (juce::Graphics& g)
     if (playheadX >= (float) lanes.getX())
     {
         g.setColour (t.roles.playhead);
-        g.fillRect (playheadX, (float) ruler.getY(), lw, (float) getHeight());
+        g.fillRect (playheadX, (float) ruler.getY(), lw * t.partsOf ("arrangement/playhead").playhead.width, (float) getHeight());
     }
 }
 

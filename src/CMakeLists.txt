@@ -47,7 +47,9 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/SettingsWindow.cpp
     ui/StatusBar.cpp
     ui/TransportBar.cpp
+    ui/theme/Elements.cpp
     ui/theme/Fonts.cpp
+    ui/theme/Material.cpp
     ui/theme/Theme.cpp
     ui/theme/ThemedWindow.cpp
     ui/theme/ThemeLookAndFeel.cpp

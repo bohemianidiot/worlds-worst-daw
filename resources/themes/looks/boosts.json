@@ -1,0 +1,84 @@
+{
+ "panel": {
+  "glow": {
+   "size": 34,
+   "color": "accent",
+   "strength": 0.35
+  },
+  "shadow": {
+   "kind": "drop",
+   "size": 30,
+   "offset": 10,
+   "color": "mix(backdrop, #000000, 0.75)@0.6"
+  },
+  "edge": {
+   "top": "#FFFFFF@0.2"
+  }
+ },
+ "card": {
+  "glow": {
+   "size": 22,
+   "color": "accent",
+   "strength": 0.3
+  },
+  "shadow": {
+   "kind": "drop",
+   "size": 16,
+   "offset": 5,
+   "color": "mix(backdrop, #000000, 0.75)@0.5"
+  },
+  "edge": {
+   "top": "#FFFFFF@0.2"
+  }
+ },
+ "screen": {
+  "glow": {
+   "size": 26,
+   "color": "fill",
+   "strength": 0.6
+  },
+  "edge": {
+   "top": "#FFFFFF@0.25"
+  }
+ },
+ "active": {
+  "glow": {
+   "size": 18,
+   "color": "fill",
+   "strength": 0.6
+  },
+  "shadow": {
+   "kind": "drop",
+   "size": 8,
+   "offset": 3,
+   "color": "#000000@0.4"
+  }
+ },
+ "raised": {
+  "shadow": {
+   "kind": "drop",
+   "size": 6,
+   "offset": 2,
+   "color": "#000000@0.35"
+  },
+  "edge": {
+   "top": "#FFFFFF@0.25"
+  }
+ },
+ "knob": {
+  "glow": {
+   "size": 10,
+   "color": "accent",
+   "strength": 0.35
+  },
+  "shadow": {
+   "kind": "drop",
+   "size": 7,
+   "offset": 3,
+   "color": "#000000@0.45"
+  },
+  "edge": {
+   "top": "#FFFFFF@0.3"
+  }
+ }
+}

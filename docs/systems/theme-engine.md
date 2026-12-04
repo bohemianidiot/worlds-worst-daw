@@ -220,7 +220,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 Every theme has both modes. A theme that declares the other mode in `variants` (Porcelain's Smoke) uses it. Otherwise `adjust.flip` derives it: every near-neutral colour (chroma ≤ 0.15, alpha ≥ 0.5) in the palette, roles, materials, zones and background has its HSL lightness inverted; saturated colours, track colours and names stay. The flip runs on the theme's own values, before the look and before your edits, so what you set is kept as you set it. The Mode control writes `variant` where the theme has one, else `adjust.flip`, and a line says which.
 
 ### Wells follow their panel
-A **well** is a surface sunk into its panel, not an object on it: track lanes, grid lines, and fields (search boxes, device screens on most themes). Its roles are `lane`, `grid`, `grid.bar` and `surface.field`. When a theme gives one as a solid near-neutral colour, it's read as **the black or white tint that gives that colour over the theme's `surface`**: `#16171A` on a `#17181B` panel becomes `#0000000A`. Over a solid panel nothing changes; under Glass or a see-through panel, lanes and fields are as see-through as their panel instead of staying solid boxes. Like Light and Dark, this runs on the theme's own values before the look and your edits, so a solid lane you pick yourself stays solid. Objects on a panel (buttons, knobs, cards, clips) keep their own fills.
+A **well** is a surface sunk into its panel, not an object on it: the track lane (`track.lane`). When a theme gives it as a solid near-neutral colour, it's read as **the black or white tint that gives that colour over the zone's `surface`**: `#16171A` on a `#17181B` panel becomes `#0000000A`. Over a solid panel nothing changes; under Glass or a see-through panel, lanes are as see-through as their panel instead of staying solid boxes. Grid lines aren't converted: they cross lanes, lane dividers and each other, and as tints they'd stack where the theme's solid lines cover. A look that wants see-through grid lines writes them as tints itself (`screen`'s `accent@0.08`). Fields aren't converted either: they're the `inset` material, which each look writes in see-through terms where it wants that (Glass's `#00000033`), because fields sit on cards and strips as often as on panels. Like Light and Dark, this runs on the theme's own values before the look and your edits, so a solid lane you pick yourself stays solid. Objects on a panel (buttons, knobs, cards, clips) keep their own fills.
 
 ### Adjust (the meta-parameters)
 `adjust` keys are multipliers and picks applied **after** everything else is resolved, so a preset's own proportions survive:
@@ -233,7 +233,7 @@ A **well** is a surface sunk into its panel, not an object on it: track lanes, g
 - `flip`: true draws the theme in its other mode (see Light and Dark below);
 - `border`: `theme` / `none` / `line` / `corners`, for `panel` and `card` (Corners defaults to 2 px brackets 12 px long). `borderWidth` (0.5–4 px), `borderColor` and `cornerLength` (4–40 px) then refine whatever stroke `panel` and `card` end up with;
 - `decals`: `theme` / `none` / any decal kind, for `panel` and `card`; `decalSize` (4–24 px) and `decalColor` refine them;
-- `zoneColours`: where panel colours come from. `false` (one accent: every zone's `palette` is ignored), `true` (the theme's own zone palettes), or `"tracks"` (each zone takes the next track colour as its `accent`, and the one after as `accent2`). Your own zone palette (from the style editor) wins over all three;
+- `zoneColours`: where panel colours come from. `false` (one accent: every zone's `palette` is ignored), `true` (the theme's own zone palettes), or `"tracks"` (each zone takes the next track colour as its `accent`). Your own zone palette (from the style editor) wins over all three;
 - `fonts`: `{ ui, head, list, num, button }`, a font per kind of text: main text; headings (panel, device and track names); lists and files (the browser); numbers (transport clock, tempo, ruler, device readouts); buttons and tabs. Unset, each takes the theme's (`type.ui`, `type.head`, `type.list`, `type.readout`, `type.button`), and headings, lists and buttons follow your main font when neither you nor the theme names one. v1's Font preference becomes `fonts.ui`. A font file you load is copied into your themes folder and registered when a theme names it. Files from before round 6 (`font`, `headFont`, `headScale`) are read as `fonts.ui`, `fonts.head`, `sizes.head`;
 - `sizes`: `{ ui, head, list, num, button }`, 0.6–2.4 each, on top of `text`;
 - `webFonts`: Google Fonts the theme uses, by family name. The app downloads each once (they're under free licences) into the fonts folder beside your themes and registers it; offline, the name falls back to the main font. **The stock list is data** (`resources/themes/fonts.json`: name plus either a CSS-style family list or `google`), so favourite fonts become stock by adding a line. DRAFT list: the Windows fonts (Inter, Segoe UI, Bahnschrift, Atkinson Hyperlegible, Cascadia Code, Consolas, Georgia, Cambria, Gabriola, Segoe Print, Ink Free, Impact) and a few Google fonts with flair (Pirata One and UnifrakturMaguntia blackletter, Press Start 2P pixel, Orbitron, Bungee, Monoton, Syne).
@@ -250,7 +250,7 @@ A look replaces whole materials, and is always applied **before** the edits at i
 1. Follow `extends` to the root. Each file merges onto its parent; the parent's `variants` are dropped.
 2. If your file names `"variant"` and the preset declares it, merge the variant.
 3. Apply `adjust.look` (global), then merge your draft (unsaved edits). Generate `tracks` from `trackRange` if set.
-4. **For each zone:** take the result without its `zones` and `variants` (the window's `post` stays, so effects are universal), apply the zone's own look if it has one, merge the preset's `zones.<zone>`, merge your window-wide edits again (all but `palette`, `post`, `adjust` and the window-only keys, so your edits beat the preset's zone), then your draft's `zones.<zone>` (where `post: null` drops the preset's zone post), then finalize. Finalizing resolves colours, applies `adjust` (with its boosts) and derives the paint values.
+4. **For each zone:** take the result without its `zones` and `variants` (the window's `post` stays, so effects are universal), apply the zone's own look if it has one, merge the preset's `zones.<zone>`, merge your window-wide edits again (all but `palette`, `post`, `adjust` and the window-only keys, so your edits beat the preset's zone), then your draft's `zones.<zone>` (where `post: null` drops the preset's zone post), then finalize. A zone's own `post` (yours, else the preset's) replaces the window's whole rather than merging into it. Finalizing resolves colours, applies `adjust` (with its boosts) and derives the paint values.
 
 Every zone gets its own resolved `Theme`. The window-level one (for `background`, `light`, `layout`) is step 3 finalized.
 
@@ -258,7 +258,7 @@ New problem strings:
 - `materials.panel.shadow.kind "inset" isn't drop or soft` (and `inner.kind` must be inset, bevel or bevelIn)
 - `zones.mixer.background is window-wide and is ignored in a zone`
 - `adjust.look "glas" isn't a look`
-- `"backdrop" only works inside a material`
+- `roles.edge "backdrop" only works inside a material`
 
 ## Rendering in JUCE
 
@@ -279,7 +279,7 @@ What JUCE can't do cheaply:
   Both are Stephen's call. They're parked as step 11.9 below, not designed here. The fixed post effects cover all four boards.
 
 ### Painting a material
-One function, `paintMaterial (Graphics&, const Path& shape, const Material&, const PaintContext&)`, used by `ThemeLookAndFeel` and by every custom `paint()`. No component paints a surface any other way. It paints in this order:
+One function, `paintMaterial (Graphics&, Rectangle<float> area, const Material&, const PaintContext&, radius)`, used by `ThemeLookAndFeel` and by every custom `paint()`. No component paints a surface any other way. It paints in this order:
 
 1. `shadow` (drop or soft) and glow: **outside** the shape.
 2. Fill: solid, gradient, radial or mesh, or glass (the blurred backdrop region plus tint).
@@ -552,8 +552,10 @@ JUCE `UnitTest`s, no windows, as in v1.
 ```
 resources/themes/*.json                    shipped presets, format 2 (DRAFT)
 resources/themes/looks/*.json              stock looks: flat, outline, soft, glass, hardware, pixel, screen
+resources/themes/looks/boosts.json         the Boosts adjust: per-role extra glow and shine
 src/ui/theme/Theme.{h,cpp}                 + Material, Background, PostSpec, Zone themes; resolver pipeline; colour expressions; v1 migration
-src/ui/theme/Material.{h,cpp}              paintMaterial, PaintContext, MaterialHost
+src/ui/theme/Material.{h,cpp}              paintMaterial, PaintContext, paintPanel, paintDivider, corner helpers
+src/ui/theme/Elements.{h,cpp}              element registry and zone marks: tagElement, elementOf, zoneOf
 src/ui/theme/RenderCaches.{h,cpp}          backdrop, glass levels, shadow/glow masks, grain tile
 src/ui/theme/PostEffect.{h,cpp}            ImageEffectFilter: pixel, dither, tint, bloom, scanlines
 src/ui/theme/ThemeManager.{h,cpp}          + zone themes, drafts and saving, cost and readability reports

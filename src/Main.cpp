@@ -90,7 +90,8 @@ class MainComponent final : public juce::Component,
                             private juce::Timer
 {
 public:
-    MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm, wwd::PluginScanner& ps)
+    /** Opens `song` if it's given, else the unfinished song or a new one. */
+    MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm, wwd::PluginScanner& ps, const juce::File& song)
         : audioEngine (e), themeManager (tm), pluginScanner (ps), statusBar (e.getDeviceManager()),
           places (e.getStorage()), preview (&e.getEngine().getDeviceManager()), browser (places, preview, e.getStorage())
     {
@@ -122,7 +123,9 @@ public:
             statusBar.showNotice (notice);
 
         // Every launch starts a new song, unless one wasn't closed properly: that one opens, recovered (export.md).
-        if (const auto unfinished = wwd::Song::findUnfinished (wwd::Song::defaultFolder()); unfinished.existsAsFile())
+        if (song != juce::File())
+            open (song);
+        else if (const auto unfinished = wwd::Song::findUnfinished (wwd::Song::defaultFolder()); unfinished.existsAsFile())
             open (unfinished);
         else
             openNew();
@@ -139,6 +142,50 @@ public:
     }
 
     juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
+
+    /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, loads a test tone as a clip, writes
+        each view, then the open Settings window, as PNGs into the folder, then quits. For checking the look without
+        driving the app by hand. */
+    void snapshot (const juce::File& folder)
+    {
+        folder.createDirectory();
+        const auto tone = folder.getChildFile ("tone.wav");
+        {
+            juce::AudioBuffer<float> buffer (1, 88200);
+            for (int i = 0; i < buffer.getNumSamples(); ++i)
+                buffer.setSample (0, i, 0.6f * std::sin ((float) i * 0.02f) * std::sin ((float) i * 0.00007f));
+            tone.deleteFile();   // FileOutputStream appends
+            std::unique_ptr<juce::AudioFormatWriter> writer (juce::WavAudioFormat().createWriterFor (
+                new juce::FileOutputStream (tone), 44100.0, 1, 16, {}, 0));
+            if (writer != nullptr)
+                writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+        }
+        session->arrangement.loadSound (tone);
+        openSettings();
+
+        const auto shoot = [this, folder] (const juce::String& name, juce::Component& c)
+        {
+            const auto image = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
+            juce::FileOutputStream out (folder.getChildFile (name + ".png"));
+            out.setPosition (0);
+            out.truncate();
+            juce::PNGImageFormat().writeImageToStream (image, out);
+        };
+
+        auto steps = std::make_shared<std::vector<std::function<void()>>>();
+        for (auto view : allViews)
+            steps->push_back ([this, view, shoot]
+            {
+                showView (view);
+                shoot (nameOf (view).toLowerCase(), *this);
+            });
+        steps->push_back ([this, shoot] { shoot ("settings", *settingsWindow); });
+        steps->push_back ([] { juce::JUCEApplication::getInstance()->quit(); });
+
+        // Each view gets half a second to lay out and paint before it's captured.
+        for (size_t i = 0; i < steps->size(); ++i)
+            juce::Timer::callAfterDelay (1500 + 500 * (int) i, [steps, i] { (*steps)[i](); });
+    }
 
     /** Runs `then` once the song's unsaved changes are saved or discarded; never if the user cancels. */
     void confirmDiscard (std::function<void()> then)
@@ -716,10 +763,11 @@ private:
 class MainWindow final : public wwd::ThemedWindow
 {
 public:
-    MainWindow (wwd::AudioEngine& audioEngine, wwd::ThemeManager& themeManager, wwd::PluginScanner& pluginScanner)
+    MainWindow (wwd::AudioEngine& audioEngine, wwd::ThemeManager& themeManager, wwd::PluginScanner& pluginScanner,
+                const juce::File& song)
         : ThemedWindow (appName, allButtons)
     {
-        auto* content = new MainComponent (audioEngine, themeManager, pluginScanner);
+        auto* content = new MainComponent (audioEngine, themeManager, pluginScanner, song);
         setContentOwned (content, false);
 
         // On the window, not the content: keys travel up from whatever has focus, and land on the
@@ -762,14 +810,25 @@ public:
         if (wwd::te::PluginManager::startChildProcessPluginScan (commandLine))
             return;   // this is the plugin-scan child process: no window, it quits when the scan ends
 
-        const auto settings = commandLine.fromFirstOccurrenceOf ("--settings=", false, false).trim().unquoted();
+        const auto option = [&] (const char* name)
+        {
+            return commandLine.fromFirstOccurrenceOf (name, false, false).upToFirstOccurrenceOf (" --", false, false).trim().unquoted();
+        };
+        const auto settings = option ("--settings=");
+        const auto snapshot = option ("--snapshot=");
         audioEngine = std::make_unique<wwd::AudioEngine> (settings.isNotEmpty() ? std::make_unique<wwd::AppPropertyStorage> (juce::File (settings))
                                                                                 : std::make_unique<wwd::AppPropertyStorage>(),
                                                           std::make_unique<wwd::AppUIBehaviour>());
         themeManager = std::make_unique<wwd::ThemeManager> (audioEngine->getStorage());
         pluginScanner = std::make_unique<wwd::PluginScanner> (audioEngine->getEngine(),
                                                              audioEngine->getStorage().getAppPrefsFolder().getChildFile ("PluginScanCrashes.txt"));
-        window = std::make_unique<MainWindow> (*audioEngine, *themeManager, *pluginScanner);
+        // A snapshot works on a song of its own, never one of yours.
+        const auto snapshotSong = snapshot.isEmpty() ? juce::File()
+                                                      : juce::File (snapshot).getChildFile ("song").getChildFile (juce::String ("song") + wwd::Song::extension);
+        window = std::make_unique<MainWindow> (*audioEngine, *themeManager, *pluginScanner, snapshotSong);
+        if (snapshot.isNotEmpty())
+            return static_cast<MainComponent*> (window->getContentComponent())->snapshot (juce::File (snapshot));
+
         pluginScanner->scan();   // new or changed plugins only
     }
 

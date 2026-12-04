@@ -4,8 +4,23 @@
 namespace
 {
 using wwd::contrastRatio;
+using wwd::MaterialRole;
+using wwd::Zone;
 
 juce::var parse (const char* json) { return juce::JSON::parse (juce::String (json)); }
+
+/** Graphite with a user file (or a draft) over it, as the app resolves a user theme. */
+wwd::ResolvedTheme overGraphite (const char* json, const char* draft = nullptr)
+{
+    return wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), { "test", parse (json), false } },
+                              draft != nullptr ? parse (draft) : juce::var());
+}
+
+bool close (juce::Colour a, juce::Colour b, int tolerance = 1)
+{
+    return std::abs (a.getRed() - b.getRed()) <= tolerance && std::abs (a.getGreen() - b.getGreen()) <= tolerance
+           && std::abs (a.getBlue() - b.getBlue()) <= tolerance && std::abs (a.getAlpha() - b.getAlpha()) <= tolerance;
+}
 
 class ShippedThemeTest final : public juce::UnitTest
 {
@@ -25,6 +40,48 @@ public:
         expectEquals (resolved.theme.type.fonts.ui.name, juce::String ("Inter"));
         expect (resolved.theme.type.fonts.readout.regular != nullptr && resolved.theme.type.fonts.readout.strong != nullptr);
         expect (resolved.theme.roles.accent == juce::Colour (0xff3fc1c9));   // via the palette name "teal"
+
+        beginTest ("Every stock look resolves over Graphite with zero problems");
+        for (const auto& look : wwd::lookNames())
+        {
+            const auto r = overGraphite ((R"({ "adjust": { "look": ")" + look + R"(" } })").toRawUTF8());
+            expectEquals (r.problems.joinIntoString (", "), juce::String(), look);
+        }
+    }
+};
+
+class FormatOneTest final : public juce::UnitTest
+{
+public:
+    FormatOneTest() : UnitTest ("Theme: format 1 still loads", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        beginTest ("Graphite v1 and Graphite v2 resolve to equal paint");
+        const auto v1 = wwd::resolveTheme ({ { "Graphite", juce::JSON::parse (juce::File (WWD_TEST_DATA).getChildFile ("graphite-v1.json")), true } });
+        const auto v2 = wwd::ThemeManager::graphite();
+        expectEquals (v1.problems.joinIntoString (", "), juce::String());
+        expect (wwd::sameTokens (v1.theme, v2.theme));
+
+        const auto sameFill = [&] (const wwd::Material& a, const wwd::Material& b, const juce::String& what)
+        {
+            expect (a.fill.kind == b.fill.kind, what);
+            expectEquals ((int) a.fill.colours.size(), (int) b.fill.colours.size(), what);
+            for (size_t i = 0; i < std::min (a.fill.colours.size(), b.fill.colours.size()); ++i)
+                expect (a.fill.colours[i].approx() == b.fill.colours[i].approx(), what);
+            expect (a.edge.has_value() == b.edge.has_value(), what);
+            if (a.edge && b.edge)
+            {
+                expect (a.edge->top.has_value() == b.edge->top.has_value() && a.edge->bottom.has_value() == b.edge->bottom.has_value(), what);
+                if (a.edge->top && b.edge->top)
+                    expect (close (a.edge->top->approx(), b.edge->top->approx()), what + " edge top");
+                if (a.edge->bottom && b.edge->bottom)
+                    expect (close (a.edge->bottom->approx(), b.edge->bottom->approx()), what + " edge bottom");
+            }
+        };
+        for (auto role : { MaterialRole::raised, MaterialRole::active, MaterialRole::inset, MaterialRole::knob })
+            sameFill (v1.theme.material (role), v2.theme.material (role), wwd::roleKey (role));
+        sameFill (v1.zone (Zone::transport).material (MaterialRole::panel), v2.zone (Zone::transport).material (MaterialRole::panel), "transport panel");
     }
 };
 
@@ -41,8 +98,13 @@ public:
 
         const auto t = wwd::ThemeManager::graphite().theme;
         const auto& r = t.roles;
-        const auto& s = t.surfaces;
-        const auto ends = [] (const wwd::Surface& surface) { return std::vector { surface.top, surface.bottom }; };
+        const auto ends = [&] (MaterialRole role)
+        {
+            std::vector<juce::Colour> out;
+            for (const auto& c : t.material (role).fill.colours)
+                out.push_back (c.approx());
+            return out;
+        };
 
         const auto check = [&] (const juce::String& token, juce::Colour text, std::vector<juce::Colour> backgrounds, double minimum)
         {
@@ -53,36 +115,40 @@ public:
         };
 
         beginTest ("Main and secondary text: 4.5:1");
-        std::vector surfaces { r.surfaceWindow, r.surfaceStrip, r.surfacePanel, r.surfaceField,
-                               s.raised.top, s.raised.bottom, s.inset.top, s.inset.bottom };
+        std::vector surfaces { r.surfaceWindow, r.surfaceStrip, r.surfacePanel, r.surfaceField };
+        for (auto role : { MaterialRole::raised, MaterialRole::inset })
+            for (auto c : ends (role))
+                surfaces.push_back (c);
         check ("text.primary", r.textPrimary, surfaces, 4.5);
         check ("text.muted", r.textMuted, surfaces, 4.5);
 
         beginTest ("Accent, play and warning: 4.5:1");
-        check ("accent", r.accent, ends (s.raised), 4.5);
-        check ("state.play", r.statePlay, ends (s.raised), 4.5);
+        check ("accent", r.accent, ends (MaterialRole::raised), 4.5);
+        check ("state.play", r.statePlay, ends (MaterialRole::raised), 4.5);
         check ("accent.on", r.accentOn, { r.accent }, 4.5);
         check ("state.warning", r.stateWarning, { r.surfaceStrip }, 4.5);
 
         beginTest ("Faint text: 3:1");
-        check ("text.faint", r.textFaint, { r.surfacePanel, s.inset.top, s.inset.bottom, s.raised.top, s.raised.bottom }, 3.0);
+        auto faint = ends (MaterialRole::raised);
+        for (auto c : ends (MaterialRole::inset))
+            faint.push_back (c);
+        faint.push_back (r.surfacePanel);
+        check ("text.faint", r.textFaint, faint, 3.0);
     }
 };
 
 class ValidationTest final : public juce::UnitTest
 {
 public:
-    ValidationTest() : UnitTest ("Theme: validation", "WorldsWorstDAW") {}
+    ValidationTest() : UnitTest ("Theme: validation and colours", "WorldsWorstDAW") {}
 
     void runTest() override
     {
         const auto graphite = wwd::ThemeManager::graphite().theme;
 
-        const auto resolve = [&] (const char* json) { return wwd::resolveTheme (parse (json), graphite); };
-
         beginTest ("A bad hex is a problem and keeps the parent's value");
         {
-            const auto r = resolve (R"({ "roles": { "accent": "#3FC1C", "edge": "#112233" } })");
+            const auto r = overGraphite (R"({ "roles": { "accent": "#3FC1C", "edge": "#112233" } })");
             expectEquals (r.problems.joinIntoString ("|"), juce::String ("roles.accent \"#3FC1C\" isn't a colour"));
             expect (r.theme.roles.accent == graphite.roles.accent);
             expect (r.theme.roles.edge == juce::Colour (0xff112233));
@@ -90,50 +156,228 @@ public:
 
         beginTest ("An out-of-range number is a problem");
         {
-            const auto r = resolve (R"({ "space": { "m": 65 }, "surfaces": { "raised": { "shade": 1.5 } }, "line": "x" })");
+            const auto r = overGraphite (R"({ "space": { "m": 65 }, "materials": { "raised": { "opacity": 1.5 } }, "line": "x" })");
             expectEquals (r.problems.size(), 3);
             expectEquals (r.problems[0], juce::String::fromUTF8 ("space.m \"65\" is out of range (0\xe2\x80\x93" "64)"));
+            expectEquals (r.problems[1], juce::String::fromUTF8 ("materials.raised.opacity \"1.5\" is out of range (0\xe2\x80\x93" "1)"));
             expect (r.problems[2].endsWith ("isn't a number"));
             expectEquals (r.theme.space.m, graphite.space.m);
-            expectEquals (r.theme.surfaces.raised.shade, graphite.surfaces.raised.shade);
+            expectEquals (r.theme.material (MaterialRole::raised).opacity, 1.0f);
         }
 
         beginTest ("An unknown key is a problem");
         {
-            const auto r = resolve (R"({ "roles": { "acent": "#FF0000" }, "sise": { "row": 20 } })");
+            const auto r = overGraphite (R"({ "roles": { "acent": "#FF0000" }, "sise": { "row": 20 } })");
             expectEquals (r.problems.joinIntoString ("|"),
                           juce::String ("roles.acent \"#FF0000\" isn't a known key|sise.row \"20\" isn't a known key"));
             expect (wwd::sameTokens (r.theme, graphite));
         }
 
-        beginTest ("A role naming another role is a problem");
+        beginTest ("A role may name another role; a loop is a problem");
         {
-            const auto r = resolve (R"({ "roles": { "focus": "accent" } })");
-            expectEquals (r.problems.joinIntoString ("|"), juce::String ("roles.focus \"accent\" isn't a colour"));
+            expect (overGraphite (R"({ "roles": { "focus": "accent" } })").theme.roles.focus == graphite.roles.accent);
+            const auto r = overGraphite (R"({ "roles": { "focus": "focus" } })");
+            expect (r.problems.size() == 1 && r.problems[0].startsWith ("roles.focus"));
             expect (r.theme.roles.focus == graphite.roles.focus);
+        }
+
+        beginTest ("mix and @");
+        {
+            const auto r = overGraphite (R"J({ "roles": { "focus": "mix(#000000, #FFFFFF, 0.5)", "edge": "#FF0000@0.5" } })J");
+            expect (r.problems.isEmpty());
+            expect (close (r.theme.roles.focus, juce::Colour (0xff808080)));
+            expect (close (r.theme.roles.edge, juce::Colour (0x80ff0000)));
+        }
+
+        beginTest ("backdrop outside a material is a problem; inside one it's fine");
+        {
+            expectEquals (overGraphite (R"({ "roles": { "edge": "backdrop" } })").problems.size(), 1);
+            const auto r = overGraphite (R"J({ "materials": { "card": { "fill": "mix(backdrop, #FFFFFF, 0.5)" } } })J");
+            expect (r.problems.isEmpty());
+            expect (r.theme.material (MaterialRole::card).fill.colours.front().usesBackdrop());
         }
 
         beginTest ("An unknown font is a problem");
         {
-            const auto r = resolve (R"({ "type": { "fonts": { "ui": "No Such Font 123" } } })");
+            const auto r = overGraphite (R"({ "type": { "fonts": { "ui": "No Such Font 123" } } })");
             expectEquals (r.problems.joinIntoString ("|"),
                           juce::String ("type.fonts.ui \"No Such Font 123\" isn't an installed font"));
             expectEquals (r.theme.type.fonts.ui.name, juce::String ("Inter"));
         }
 
-        beginTest ("A role may name a palette entry defined later in the file");
-        {
-            const auto r = resolve (R"({ "roles": { "accent": "pink" }, "palette": { "pink": "#FF00FF" } })");
-            expect (r.problems.isEmpty());
-            expect (r.theme.roles.accent == juce::Colour (0xffff00ff));
-        }
-
         beginTest ("Colours named by palette follow a palette change");
         {
-            const auto r = resolve (R"({ "palette": { "teal": "#FF0000" } })");
+            const auto r = overGraphite (R"({ "palette": { "teal": "#FF0000" } })");
             expect (r.problems.isEmpty());
             expect (r.theme.roles.accent == juce::Colour (0xffff0000));
         }
+    }
+};
+
+class MergingTest final : public juce::UnitTest
+{
+public:
+    MergingTest() : UnitTest ("Theme: merging, zones and adjust", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        const auto graphite = wwd::ThemeManager::graphite();
+
+        beginTest ("Merging: null clears a stroke, radial replaces linear, unset keeps, arrays replace");
+        {
+            const auto r = overGraphite (R"({ "materials": { "raised": { "stroke": null, "fill": { "radial": ["#FF0000", "#00FF00"] } } }, "tracks": ["#FF0000"] })");
+            expect (r.problems.isEmpty());
+            const auto& m = r.theme.material (MaterialRole::raised);
+            expect (! m.stroke.has_value());
+            expect (m.fill.kind == wwd::Fill::Kind::radial);
+            expect (m.edge.has_value());   // not named, so the parent's
+            expectEquals ((int) r.theme.trackPalette.size(), 1);
+        }
+
+        beginTest ("Zones: a zone's palette changes a derived role there only");
+        {
+            const auto r = overGraphite (R"J({ "roles": { "accent.deep": "mix(accent, #000000, 0.5)" }, "zones": { "mixer": { "palette": { "teal": "#FF0000" } } } })J");
+            expect (r.problems.isEmpty());
+            expect (close (r.zone (Zone::mixer).roles.accentDeep, juce::Colour (0xff800000)));
+            expect (r.zone (Zone::arrangement).roles.accent == graphite.theme.roles.accent);
+        }
+
+        beginTest ("Zones: zoneColours false drops a preset's zone palettes; your own still wins");
+        {
+            const auto preset = juce::JSON::parse (R"({ "zones": { "mixer": { "palette": { "teal": "#FF0000" } } } })");
+            const auto chain = [&] (const char* mine)
+            {
+                return wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), { "preset", preset, true },
+                                            { "mine", juce::JSON::parse (mine), false } });
+            };
+            expect (chain ("{}").zone (Zone::mixer).roles.accent == juce::Colour (0xffff0000));
+            const auto off = chain (R"({ "adjust": { "zoneColours": false } })");
+            expect (off.problems.isEmpty());
+            expect (off.zone (Zone::mixer).roles.accent == graphite.theme.roles.accent);
+            const auto own = chain (R"({ "adjust": { "zoneColours": false }, "zones": { "mixer": { "palette": { "teal": "#00FF00" } } } })");
+            expect (own.zone (Zone::mixer).roles.accent == juce::Colour (0xff00ff00));
+        }
+
+        beginTest ("Zones: zone colours from tracks, a zone look under the zone's edits, background is window-wide");
+        {
+            const auto tracks = overGraphite (R"({ "adjust": { "zoneColours": "tracks" } })");
+            for (size_t i = 0; i < wwd::themedZones.size(); ++i)
+                expect (tracks.zone (wwd::themedZones[i]).roles.accent == tracks.theme.trackColour ((int) i));
+
+            const auto look = overGraphite (R"({ "zones": { "devices": { "adjust": { "look": "flat" }, "materials": { "card": { "radius": 2 } } } } })");
+            expect (look.problems.isEmpty());
+            expectEquals (look.zone (Zone::devices).material (MaterialRole::card).radius, 2.0f);
+            expect (! look.zone (Zone::devices).material (MaterialRole::active).edge.has_value());   // flat's, not Graphite's
+
+            const auto bg = overGraphite (R"({ "zones": { "mixer": { "background": { "base": "#FF0000" } } } })");
+            expectEquals (bg.problems.size(), 1);
+        }
+
+        beginTest ("Zones: window post reaches every zone, a zone's replaces it, null restores it");
+        {
+            const auto r = overGraphite (R"({ "post": { "dither": 0.5 }, "zones": { "mixer": { "post": { "bloom": 0.3 } } } })");
+            expectEquals (r.zone (Zone::arrangement).post.dither, 0.5f);
+            expectEquals (r.zone (Zone::mixer).post.bloom, 0.3f);
+            expectEquals (r.zone (Zone::mixer).post.dither, 0.0f);
+            const auto restored = overGraphite (R"({ "post": { "dither": 0.5 }, "zones": { "mixer": { "post": { "bloom": 0.3 } } } })",
+                                                R"({ "zones": { "mixer": { "post": null } } })");
+            expectEquals (restored.zone (Zone::mixer).post.dither, 0.5f);
+            expectEquals (restored.zone (Zone::mixer).post.bloom, 0.0f);
+        }
+
+        beginTest ("Parts: a hidden mark; a repeatable track range; a clip edit reaches every zone");
+        {
+            const auto r = overGraphite (R"({ "parts": { "track": { "mark": { "show": false } }, "clip": { "fill": 0.6 } },
+                                             "trackRange": { "hue": 10, "span": 200, "sat": 0.6, "light": 0.5, "count": 5, "shuffle": 7 } })");
+            expect (r.problems.isEmpty());
+            expect (! r.zone (Zone::arrangement).parts.track.mark.show);
+            expectEquals (r.zone (Zone::arrangement).parts.clip.fill, 0.6f);
+            expectEquals ((int) r.theme.trackPalette.size(), 5);
+            expect (overGraphite (R"({ "trackRange": { "hue": 10, "span": 200, "sat": 0.6, "light": 0.5, "count": 5, "shuffle": 7 } })").theme.trackPalette
+                    == r.theme.trackPalette);
+        }
+
+        beginTest ("Detail: 0 hides grid, ticks and dividers; a part's own key wins");
+        {
+            const auto r = overGraphite (R"({ "adjust": { "detail": 0 }, "parts": { "meter": { "ticks": 12 } } })");
+            const auto& p = r.theme.parts;
+            expectEquals (p.gridLines, 0);
+            expectEquals (p.screenGrid, 0);
+            expect (! p.screenGuides && ! p.listDividers);
+            expectEquals (p.meter.ticks, 12);
+        }
+
+        beginTest ("Adjust: radius, shadow, inner, vibrance, glow boost");
+        {
+            const auto r = overGraphite (R"({ "adjust": { "radius": 2, "vibrance": 0 }, "roles": { "edge": "#555555" } })");
+            expectEquals (r.theme.material (MaterialRole::raised).radius, 10.0f);
+            expect (r.theme.material (MaterialRole::knob).fullyRound);
+            const auto accent = r.theme.roles.accent;
+            expect (accent.getRed() == accent.getGreen() && accent.getGreen() == accent.getBlue());
+            expect (r.theme.roles.edge == juce::Colour (0xff555555));   // greys are unchanged
+
+            const auto depth = overGraphite (R"({ "materials": { "card": { "shadow": { "kind": "drop" }, "inner": { "kind": "inset" } } }, "adjust": { "shadow": 0 } })");
+            expect (! depth.theme.material (MaterialRole::card).shadow.has_value());
+            expect (depth.theme.material (MaterialRole::card).inner.has_value());
+
+            const auto glow = overGraphite (R"({ "adjust": { "glow": 1.5 } })");
+            const auto& g = glow.theme.material (MaterialRole::screen).glow;
+            expect (g.has_value() && std::abs (g->k - 0.5f) < 1e-4f);
+        }
+
+        beginTest ("Wells: Graphite's lane is a tint that gives its colour over the zone's surface");
+        {
+            const auto& t = graphite.zone (Zone::arrangement);
+            expect (! t.roles.trackLane.isOpaque());
+            expect (close (wwd::over (t.roles.trackLane, t.roles.surface), juce::Colour (0xff16171a)));
+            const auto mine = overGraphite (R"({ "roles": { "track.lane": "#203040" } })");
+            expect (mine.zone (Zone::arrangement).roles.trackLane == juce::Colour (0xff203040));
+        }
+
+        beginTest ("Light and Dark: flip inverts greys, keeps colours, and resolves cleanly");
+        {
+            const auto r = overGraphite (R"({ "adjust": { "flip": true } })");
+            expect (r.problems.isEmpty());
+            expect (! r.theme.dark);
+            expect (r.theme.roles.surface.getPerceivedBrightness() > 0.8f);
+            expect (r.theme.roles.accent == graphite.theme.roles.accent);
+            expect (r.theme.trackPalette == graphite.theme.trackPalette);
+            expect (contrastRatio (r.theme.roles.textPrimary, r.theme.roles.surface) >= 4.5);
+        }
+
+        beginTest ("Light and Dark: a user theme's flip applies under its own edits");
+        {
+            const auto r = overGraphite (R"({ "adjust": { "flip": true }, "roles": { "surface.window": "#102030" } })");
+            expect (r.problems.isEmpty());
+            expect (! r.theme.dark);
+            expect (r.theme.roles.surfaceWindow == juce::Colour (0xff102030));
+        }
+    }
+};
+
+class PaintRulesTest final : public juce::UnitTest
+{
+public:
+    PaintRulesTest() : UnitTest ("Theme: ink and corners", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        beginTest ("Ink: dark on a bright clip, light on a dark one; a fixed line that vanishes becomes ink");
+        const wwd::LineColour ink;
+        expect (wwd::lineColour (ink, juce::Colour (0xffff9a1a)).getPerceivedBrightness() < 0.4f);
+        expect (wwd::lineColour (ink, juce::Colour (0xff2a2c31)).getPerceivedBrightness() > 0.6f);
+        const wwd::LineColour same { wwd::LineColour::Kind::fixed, juce::Colour (0xff5f8fb0) };
+        expect (wwd::lineColour (same, juce::Colour (0xff5f8fb0)) != juce::Colour (0xff5f8fb0));
+
+        beginTest ("Corners: fully round, concentric, padding");
+        wwd::Material round;
+        round.fullyRound = true;
+        expectEquals (wwd::materialRadius (round, { 40.0f, 40.0f }), 20.0f);
+        expectEquals (wwd::materialRadius (round, { 100.0f, 60.0f }), 16.0f);
+        expectEquals (wwd::concentricRadius (20.0f, 20.0f, 8.0f), 12.0f);
+        expectEquals (wwd::concentricRadius (20.0f, 4.0f, 8.0f), 1.0f);
+        expectEquals (wwd::cornerPadding (20.0f), 6);
+        expectEquals (wwd::cornerPadding (100.0f), 12);
     }
 };
 
@@ -162,11 +406,10 @@ public:
 
         beginTest ("Partial override changes only that key");
         {
-            const auto r = wwd::resolveTheme (parse (R"({ "extends": "Graphite", "roles": { "accent": "#FF0000" } })"), graphite);
+            const auto r = overGraphite (R"({ "extends": "Graphite", "roles": { "accent": "#FF0000" } })");
             expect (r.problems.isEmpty());
             auto expected = graphite;
             expected.roles.accent = juce::Colour (0xffff0000);
-            expected.paletteRefs.erase ("roles/accent");
             expect (wwd::sameTokens (r.theme, expected));
         }
 
@@ -181,6 +424,7 @@ public:
             expect (manager.getTheme().roles.accent == juce::Colour (0xffff0000));
             expect (manager.getTheme().roles.edge == juce::Colour (0xff00ff00));
             expect (manager.getTheme().roles.focus == graphite.roles.focus);
+            expect (manager.getResolved().zone (Zone::mixer).roles.accent == juce::Colour (0xffff0000));
         }
 
         beginTest ("Extends cycle: a problem, and the theme extends Graphite");
@@ -247,10 +491,11 @@ public:
             const auto json = juce::JSON::parse (file);
             expectEquals (json["extends"].toString(), juce::String ("Graphite"));
             expect (wwd::missingTokens (json).isEmpty());
-            const auto r = wwd::resolveTheme (json, {});
+            const auto r = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), { "copy", json, false } });
             expect (r.problems.isEmpty());
             expect (wwd::sameTokens (r.theme, graphite));
             expect (wwd::sameTokens (manager.getTheme(), graphite));
+            expect (wwd::sameTokens (manager.getResolved().zone (Zone::transport), wwd::ThemeManager::graphite().zone (Zone::transport)));
 
             manager.duplicateTheme();   // of "Graphite copy"
             expect (s.themes.getChildFile ("Graphite copy copy.json").existsAsFile());
@@ -302,8 +547,11 @@ public:
 };
 
 const ShippedThemeTest shippedThemeTest;
+const FormatOneTest formatOneTest;
 const UserThemeTest userThemeTest;
 const AppearancePreferencesTest appearancePreferencesTest;
 const ContrastTest contrastTest;
 const ValidationTest validationTest;
+const MergingTest mergingTest;
+const PaintRulesTest paintRulesTest;
 } // namespace
