@@ -190,7 +190,10 @@ void ThemeManager::apply (const ResolvedTheme& theme)
 
     auto& desktop = juce::Desktop::getInstance();
     for (int i = 0; i < desktop.getNumComponents(); ++i)
+    {
+        ThemeLookAndFeel::updatePostEffects (*desktop.getComponent (i));
         desktop.getComponent (i)->sendLookAndFeelChange();   // repaints; ThemedWindows also update their title bar
+    }
 }
 
 void ThemeManager::notice (const juce::String& message)

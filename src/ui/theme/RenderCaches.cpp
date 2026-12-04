@@ -3,6 +3,7 @@
 #include <shellapi.h>
 
 #include "RenderCaches.h"
+#include "PostEffect.h"
 
 namespace wwd
 {
@@ -107,11 +108,13 @@ Backdrop* Backdrop::of (const juce::Component* c)
     return found != backdrops().end() ? found->second : nullptr;
 }
 
-void Backdrop::setBackground (const Background& b)
+void Backdrop::setBackground (const Background& b, const PostSpec& p)
 {
     background = b;
+    post = p;
     moveLights();
     image = {};
+    glassLevels.clear();
     if (moving())
         startTimerHz (30);
     else
@@ -138,6 +141,7 @@ void Backdrop::timerCallback()
     frozenMs = now - startMs;
     moveLights();
     image = {};
+    glassLevels.clear();
     window.repaint();   // the background is under everything, so the whole window
 }
 
@@ -177,36 +181,80 @@ std::optional<float> Backdrop::lightAngle() const
     return {};
 }
 
-void Backdrop::render (juce::Image& out, float scale) const
+void Backdrop::render (juce::Image& out, float scale, float physical) const
 {
     const auto w = (float) window.getWidth(), h = (float) window.getHeight();
-    out = juce::Image (juce::Image::RGB, std::max (1, juce::roundToInt (w * scale)), std::max (1, juce::roundToInt (h * scale)), false);
-    juce::Image::BitmapData data (out, juce::Image::BitmapData::writeOnly);
-    for (int y = 0; y < data.height; ++y)
-        for (int x = 0; x < data.width; ++x)
-            data.setPixelColour (x, y, backgroundAt (background, lights, ((float) x + 0.5f) / scale, ((float) y + 0.5f) / scale, w, h));
+    out = juce::Image (juce::Image::ARGB, std::max (1, juce::roundToInt (w * scale)), std::max (1, juce::roundToInt (h * scale)), false,
+                       juce::SoftwareImageType());
+    {
+        juce::Image::BitmapData data (out, juce::Image::BitmapData::writeOnly);
+        for (int y = 0; y < data.height; ++y)
+            for (int x = 0; x < data.width; ++x)
+                data.setPixelColour (x, y, backgroundAt (background, lights, ((float) x + 0.5f) / scale, ((float) y + 0.5f) / scale, w, h));
+    }
+
+    // The window's pixels and dither, where aimed at the background (block sizes are physical px).
+    const auto block = std::max (1, juce::roundToInt ((float) post.pixel * scale / physical));
+    if (post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background))
+        Post::pixelate (out, block);
+    if (post.aimsAt (PostSpec::Effect::dither, PostSpec::Kind::background))
+        Post::dither (out, post.dither, post.ditherMono, post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background) ? block : 1);
+    out = juce::NativeImageType().convert (out);
+}
+
+const juce::Image* Backdrop::glass (float blur, float saturate, float& pixelsPerPx)
+{
+    if (! image.isValid())
+        return nullptr;   // a solid background, or not painted yet
+    pixelsPerPx = imageScale;
+    const std::pair<int, int> key { juce::roundToInt (blur * 100), juce::roundToInt (saturate * 100) };
+    if (const auto found = glassLevels.find (key); found != glassLevels.end())
+        return &found->second;
+
+    auto level = image.createCopy().convertedToFormat (juce::Image::ARGB);
+    level = juce::SoftwareImageType().convert (level);
+    if (std::abs (saturate - 1.0f) > 0.01f)
+    {
+        juce::Image::BitmapData d (level, juce::Image::BitmapData::readWrite);
+        for (int y = 0; y < d.height; ++y)
+            for (int x = 0; x < d.width; ++x)
+            {
+                const auto p = d.getPixelColour (x, y);
+                const auto l = Post::luma (p.getFloatRed(), p.getFloatGreen(), p.getFloatBlue());
+                const auto sat = [&] (float c) { return juce::jlimit (0.0f, 1.0f, l + (c - l) * saturate); };
+                d.setPixelColour (x, y, juce::Colour::fromFloatRGBA (sat (p.getFloatRed()), sat (p.getFloatGreen()), sat (p.getFloatBlue()), 1.0f));
+            }
+    }
+    RenderCaches::blur (level, blur / 2 * imageScale);   // a CSS blur radius: sigma blur / 2
+    return &glassLevels.emplace (key, juce::NativeImageType().convert (level)).first->second;
 }
 
 void Backdrop::paint (juce::Graphics& g)
 {
     const auto physical = g.getInternalContext().getPhysicalPixelScaleFactor();
-    if (background.kind == Background::Kind::solid)
+    if (background.kind == Background::Kind::solid)   // pixels and dither leave a flat colour as it is
     {
+        image = {};
         g.fillAll (background.base.withAlpha (1.0f));
     }
     else
     {
-        // A moving background renders at quarter resolution; its lights have no edges, so it looks the same.
-        const auto scale = moving() ? physical / 4.0f : physical;
+        // A moving background renders at quarter resolution; its lights have no edges, so it looks the same. Pixels
+        // or dither on it have edges, so then it stays at full resolution.
+        const auto quarter = moving() && ! post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background)
+                                      && ! post.aimsAt (PostSpec::Effect::dither, PostSpec::Kind::background);
+        const auto scale = quarter ? physical / 4.0f : physical;
         if (! image.isValid() || imageScale != scale
             || image.getWidth() != std::max (1, juce::roundToInt ((float) window.getWidth() * scale))
             || image.getHeight() != std::max (1, juce::roundToInt ((float) window.getHeight() * scale)))
         {
-            render (image, scale);
+            render (image, scale, physical);
             imageScale = scale;
+            glassLevels.clear();
         }
         juce::Graphics::ScopedSaveState state (g);
-        g.setImageResamplingQuality (moving() ? juce::Graphics::highResamplingQuality : juce::Graphics::lowResamplingQuality);
+        g.setOpacity (1.0f);   // images draw at the current colour's opacity
+        g.setImageResamplingQuality (quarter ? juce::Graphics::highResamplingQuality : juce::Graphics::lowResamplingQuality);
         g.drawImageTransformed (image, juce::AffineTransform::scale ((float) window.getWidth() / (float) image.getWidth(),
                                                                      (float) window.getHeight() / (float) image.getHeight()));
     }

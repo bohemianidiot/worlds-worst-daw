@@ -30,6 +30,9 @@ const ElementInfo* elementOf (const juce::Component&);
 /** The zone a component sits in: the nearest ancestor (or itself) set with ThemeLookAndFeel::setZone. */
 Zone zoneOf (const juce::Component&);
 
+/** The zone a component is the root of, if it is one. */
+std::optional<Zone> zoneRootOf (const juce::Component&);
+
 /** Marks a component as the root of a zone (ThemeLookAndFeel::setZone does this and sets the zone's LookAndFeel). */
 void markZone (juce::Component&, Zone);
 } // namespace wwd

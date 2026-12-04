@@ -1,5 +1,6 @@
 #include "MixerView.h"
 #include "ui/theme/Elements.h"
+#include "ui/theme/PostEffect.h"
 #include "Knob.h"
 #include "StatusBar.h"
 #include "engine/LoudnessMeter.h"
@@ -58,7 +59,10 @@ public:
         const auto groove = juce::Rectangle<float> ((float) t.size.sliderTrack, travel.getHeight()).withCentre ({ centreX, travel.getCentreY() });
         PaintContext grooveCtx { t, this };
         grooveCtx.outline = juce::Colours::transparentBlack;
-        paintMaterial (g, groove, t.material (MaterialRole::inset), grooveCtx, groove.getWidth() * 0.5f);
+        {
+            PostLayer layer (g, *this, Post::Kind::controls, groove);
+            paintMaterial (layer.graphics(), groove, t.material (MaterialRole::inset), grooveCtx, groove.getWidth() * 0.5f);
+        }
         g.setColour (t.roles.textFaint);
         g.fillRect (juce::Rectangle<float> ((float) getWidth(), lw).withCentre ({ centreX, yFor (unity()) }));
 
@@ -191,10 +195,12 @@ public:
             repaint();
     }
 
-    void paint (juce::Graphics& g) override
+    void paint (juce::Graphics& out) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds().toFloat();
+        PostLayer layer (out, *this, Post::Kind::meters, area);
+        auto& g = layer.graphics();
         g.setColour (clipped ? t.roles.meterClip : t.roles.surfaceField);
         g.fillRect (area.removeFromTop ((float) t.space.s));
         area.removeFromTop ((float) t.space.xxs);

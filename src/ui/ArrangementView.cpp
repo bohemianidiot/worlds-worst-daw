@@ -5,6 +5,7 @@
 #include "engine/Mixer.h"
 #include "engine/Sampler.h"
 #include "engine/Transport.h"
+#include "theme/PostEffect.h"
 
 namespace wwd
 {
@@ -86,10 +87,11 @@ public:
         // The track's mark down the left edge: its type or its colour. A hidden mark keeps its space.
         if (const auto& mark = t.partsOf ("arrangement/track").track.mark; mark.show)
         {
-            g.setColour (! mark.trackColour ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
-                                            : t.trackColour (colourIndex (*track)));
-            g.fillRoundedRectangle (getLocalBounds().withTrimmedBottom (t.line).toFloat().reduced (0, mark.inset)
-                                        .withWidth (mark.width), mark.radius);
+            const auto bar = getLocalBounds().withTrimmedBottom (t.line).toFloat().reduced (0, mark.inset).withWidth (mark.width);
+            PostLayer layer (g, *this, Post::Kind::lit, bar.withWidth (mark.width + Post::bloomReach (t.post, Post::Kind::lit)));
+            layer.graphics().setColour (! mark.trackColour ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
+                                                           : t.trackColour (colourIndex (*track)));
+            layer.graphics().fillRoundedRectangle (bar, mark.radius);
         }
 
         if (view.selection.getTrack() == track.get())
@@ -468,60 +470,69 @@ void ArrangementView::paint (juce::Graphics& g)
             const auto fill = part.trackColour ? over (trackColour.withAlpha (part.fill), t.roles.trackLane.isOpaque() ? t.roles.trackLane : over (t.roles.trackLane, t.roles.surface))
                                                : dynamic_cast<te::MidiClip*> (clip) != nullptr ? t.roles.clipMidiFill : t.roles.clipFill;
             const auto lines = lineColour (part.wave, fill);
-            g.setColour (fill);
-            g.fillRoundedRectangle (r.toFloat(), part.radius);
-            if (part.outline > 0.0f)
-            {
-                g.setColour (trackColour);
-                g.drawRoundedRectangle (r.toFloat().reduced (part.outline / 2), part.radius, part.outline);
-            }
-
             auto inner = r.reduced (t.space.xs, t.space.xxs);
             const auto title = inner.removeFromTop (t.size.row - t.space.s);
-            g.setColour (t.roles.clipName);
-            g.setFont (t.font (TextStyle::small));
             const auto pattern = isPatternClip (*clip);
             const auto* audio = dynamic_cast<te::AudioClipBase*> (clip);
             const auto gain = audio != nullptr ? audio->getGainDB() : 0.0f;
+
+            // The clip's artwork goes through the post effects aimed at clips; its name and handles never do.
+            {
+                PostLayer layer (g, *this, Post::Kind::clips, r.toFloat().getIntersection (lanes.toFloat()));
+                auto& art = layer.graphics();
+                art.setColour (fill);
+                art.fillRoundedRectangle (r.toFloat(), part.radius);
+                if (part.outline > 0.0f)
+                {
+                    art.setColour (trackColour);
+                    art.drawRoundedRectangle (r.toFloat().reduced (part.outline / 2), part.radius, part.outline);
+                }
+
+                if (pattern)
+                {
+                    drawPattern (art, *clip, inner);
+                }
+                else if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
+                {
+                    const auto pos = clip->getPosition();
+                    const auto from = te::TimePosition() + pos.getOffset();
+                    art.setColour (lines);
+                    thumbnailFor (*wave)->drawChannels (art, inner, { from, from + pos.getLength() }, juce::Decibels::decibelsToGain (gain));
+                }
+                else if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
+                {
+                    // Notes as bars, the lowest to highest note spread over the clip's height.
+                    const auto& notes = midi->getSequence().getNotes();
+                    int low = 127, high = 0;
+                    for (auto* note : notes)
+                    {
+                        low = std::min (low, note->getNoteNumber());
+                        high = std::max (high, note->getNoteNumber());
+                    }
+
+                    const auto rowHeight = (float) inner.getHeight() / (float) std::max (1, high - low + 1);
+                    art.setColour (lines);
+                    for (auto* note : notes)
+                    {
+                        const auto x1 = timeToX (note->getEditStartTime (*midi).inSeconds());
+                        const auto x2 = timeToX (note->getEditEndTime (*midi).inSeconds());
+                        const auto y = (float) inner.getBottom() - (float) (note->getNoteNumber() - low + 1) * rowHeight;
+                        art.fillRect (juce::Rectangle<float> (x1, y, std::max (lw, x2 - x1), std::max (lw, rowHeight - lw))
+                                          .getIntersection (inner.toFloat()));
+                    }
+                }
+            }
+
+            g.setColour (t.roles.clipName);
+            g.setFont (t.font (TextStyle::small));
             g.drawText (pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip)))
                                 : clip->getName() + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
                         title, juce::Justification::centredLeft, true);
-
-            if (pattern)
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
             {
-                drawPattern (g, *clip, inner);
-            }
-            else if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
-            {
-                const auto pos = clip->getPosition();
-                const auto from = te::TimePosition() + pos.getOffset();
-                g.setColour (lines);
-                thumbnailFor (*wave)->drawChannels (g, inner, { from, from + pos.getLength() }, juce::Decibels::decibelsToGain (gain));
                 g.setColour (t.roles.clipGain);
                 g.fillRect ((float) r.getX(), gainY (r, gain), (float) r.getWidth(), lw);
                 drawFades (g, *wave, r);
-            }
-            else if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
-            {
-                // Notes as bars, the lowest to highest note spread over the clip's height.
-                const auto& notes = midi->getSequence().getNotes();
-                int low = 127, high = 0;
-                for (auto* note : notes)
-                {
-                    low = std::min (low, note->getNoteNumber());
-                    high = std::max (high, note->getNoteNumber());
-                }
-
-                const auto rowHeight = (float) inner.getHeight() / (float) std::max (1, high - low + 1);
-                g.setColour (lines);
-                for (auto* note : notes)
-                {
-                    const auto x1 = timeToX (note->getEditStartTime (*midi).inSeconds());
-                    const auto x2 = timeToX (note->getEditEndTime (*midi).inSeconds());
-                    const auto y = (float) inner.getBottom() - (float) (note->getNoteNumber() - low + 1) * rowHeight;
-                    g.fillRect (juce::Rectangle<float> (x1, y, std::max (lw, x2 - x1), std::max (lw, rowHeight - lw))
-                                    .getIntersection (inner.toFloat()));
-                }
             }
 
             if (selection.isSelected (*clip))
@@ -575,8 +586,10 @@ void ArrangementView::paint (juce::Graphics& g)
     // Playhead.
     if (playheadX >= (float) lanes.getX())
     {
-        g.setColour (t.roles.playhead);
-        g.fillRect (playheadX, (float) ruler.getY(), lw * t.partsOf ("arrangement/playhead").playhead.width, (float) getHeight());
+        const auto line = juce::Rectangle<float> (playheadX, (float) ruler.getY(), lw * t.partsOf ("arrangement/playhead").playhead.width, (float) getHeight());
+        PostLayer layer (g, *this, Post::Kind::lit, line.expanded (Post::bloomReach (t.post, Post::Kind::lit), 0));
+        layer.graphics().setColour (t.roles.playhead);
+        layer.graphics().fillRect (line);
     }
 }
 
@@ -656,9 +669,12 @@ void ArrangementView::updatePlayhead()
     const auto x = timeToX (now);
     if (x != playheadX)
     {
-        const auto lw = ThemeLookAndFeel::theme (*this).line;
-        repaint (juce::roundToInt (playheadX) - lw, 0, 3 * lw, getHeight());
-        repaint (juce::roundToInt (x) - lw, 0, 3 * lw, getHeight());
+        // The playhead, a line either side, and its bloom if lit things glow.
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto reach = t.line * (1 + juce::roundToInt (t.partsOf ("arrangement/playhead").playhead.width))
+                         + (int) std::ceil (Post::bloomReach (t.post, Post::Kind::lit));
+        repaint (juce::roundToInt (playheadX) - reach, 0, 2 * reach, getHeight());
+        repaint (juce::roundToInt (x) - reach, 0, 2 * reach, getHeight());
         playheadX = x;
     }
 }

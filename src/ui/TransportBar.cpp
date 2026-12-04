@@ -1,6 +1,7 @@
 #include "TransportBar.h"
 #include "ui/theme/Elements.h"
 #include "theme/ThemeLookAndFeel.h"
+#include "theme/PostEffect.h"
 
 namespace wwd
 {
@@ -115,7 +116,11 @@ void TransportBar::paint (juce::Graphics& g)
     const auto bounds = getLocalBounds().toFloat();
     paintPanel (g, *this, t, bounds);
     paintDivider (g, *this, t, bounds, Side::bottom);
-    paintMaterial (g, position.getBounds().toFloat(), t.material (MaterialRole::screen, "transport/position"), { t, this });
+    {
+        // The screen goes through the effects aimed at screens; its digits are a label over it, never touched.
+        PostLayer layer (g, *this, Post::Kind::screens, position.getBounds().toFloat());
+        paintMaterial (layer.graphics(), position.getBounds().toFloat(), t.material (MaterialRole::screen, "transport/position"), { t, this });
+    }
 }
 
 void TransportBar::resized()

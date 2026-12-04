@@ -39,7 +39,7 @@ void ThemedWindow::lookAndFeelChanged()
     DocumentWindow::lookAndFeelChanged();
     // The backdrop paints the background; this colour is what Windows shows before the first paint.
     setBackgroundColour (ThemeLookAndFeel::theme (*this).roles.surfaceWindow);
-    backdrop.setBackground (ThemeLookAndFeel::theme (*this).background);
+    backdrop.setBackground (ThemeLookAndFeel::theme (*this).background, ThemeLookAndFeel::theme (*this).post);
     applyTitleBar();
     fitToScreen();
 }

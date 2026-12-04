@@ -175,20 +175,27 @@ public:
             juce::PNGImageFormat().writeImageToStream (image, out);
         };
 
+        // One step after another, each shown for a second before its shot (shadows and glows reach their host a frame
+        // after a control changes), so a slow frame can't swap a view under a shot.
         auto steps = std::make_shared<std::vector<std::function<void()>>>();
         for (auto view : allViews)
-            steps->push_back ([this, view, shoot]
-            {
-                showView (view);
-                // A frame later: shadows and glows reach their host one frame after a control changes.
-                juce::Timer::callAfterDelay (400, [this, view, shoot] { shoot (nameOf (view).toLowerCase(), *getTopLevelComponent()); });
-            });
+        {
+            steps->push_back ([this, view] { showView (view); });
+            steps->push_back ([this, view, shoot] { shoot (nameOf (view).toLowerCase(), *getTopLevelComponent()); });
+        }
         steps->push_back ([this, shoot] { shoot ("settings", *settingsWindow); });
         steps->push_back ([] { juce::JUCEApplication::getInstance()->quit(); });
+        runSteps (steps, 0, 1500);
+    }
 
-        // Each view gets a second to lay out and paint before the next.
-        for (size_t i = 0; i < steps->size(); ++i)
-            juce::Timer::callAfterDelay (1500 + 1000 * (int) i, [steps, i] { (*steps)[i](); });
+    static void runSteps (std::shared_ptr<std::vector<std::function<void()>>> steps, size_t i, int delayMs)
+    {
+        juce::Timer::callAfterDelay (delayMs, [steps, i]
+        {
+            (*steps)[i]();
+            if (i + 1 < steps->size())
+                runSteps (steps, i + 1, 1000);
+        });
     }
 
     /** Runs `then` once the song's unsaved changes are saved or discarded; never if the user cancels. */

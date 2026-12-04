@@ -127,7 +127,7 @@ Every key is optional. A missing material falls back to `panel`.
 | `glow` | `{ size, color, strength 0–1 }` | soft outer glow / bloom around the shape |
 | `decals` | `{ kind: brackets \| dots \| crosses \| screws \| squares \| diamonds \| ticks \| notches \| path, path: "<SVG path>", size, width, color, inset }` | a mark at each corner, mirrored per corner, drawn **over** a corner-bracket stroke (the two never replace each other). `inset` < 0 places it outside the shape. `path` is SVG path data in a 16-unit box, or `"file:corner.svg"` beside the theme: the way to add decals without code. |
 | `grain` | 0–1 | noise over the fill |
-| `text` | colour | text colour inside this material (a saturated screen with dark text) |
+| `text` | colour | text colour inside this material (a saturated screen with dark text). It beats the colours a button sets for its state (record red, solo accent): a theme that fills lit buttons with the accent sets it so their labels stay readable |
 | `radius` | 0–64, or 999 for fully round | corner radius. Fully round is half the short side on controls (short side ≤ 48 px) and 16 px on anything bigger, so a large box never becomes an oval. |
 | `shape` | `"round"` (default) or `"pixel"` | `pixel` draws a round control (a knob) as a stepped circle on an 8 × 8 grid of vector cells: round, but pixel art. Edge cells facing the light take the `inner` (else `shadow`) light colour, those facing away its dark one. |
 
@@ -214,7 +214,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 | `bloom` | 0–1 | lit things glow whole, in their own colour. On anything else (whole panels, screens, clips, meters) only what's **brighter than the panel under it** glows: the threshold is the panel's perceived lightness + 0.2 for a whole panel (0.55–0.97) and + 0.1 for artwork (0.45–0.97). So on a light theme, artwork doesn't bloom and a bloom colour can never fill the screen |
 | `bloomColor` | colour | unset: each bright part glows in its own colour. Set: one colour for all |
 | `tint` | colour | monochrome phosphor: luminance mapped onto the colour |
-| `on` | `{ <effect>: [kind…] }` | **what** each effect covers, by kind of thing, not by panel: `lit` (buttons and tabs that are on, track marks, the playhead, meter fills), `screens` (device faces and visualizers), `clips`, `meters`, `controls` (knobs and fader tracks), `panels` (whole panels, text and all) and `background` (the window's, from the window's `post` only). Which kinds each effect can take: pixels and dither: screens, clips, meters, controls, background; bloom: lit, screens, clips, meters, panels; tint: screens, clips, meters, panels; scanlines: screens, clips, meters, controls, panels. Unset: bloom on lit, screens, clips and meters; tint and scanlines on panels; pixels on screens, clips, meters and controls; dither on those and the background. An effect on whole panels isn't applied again to what's inside. To aim an effect at one panel only, give that panel its own `post` (style editor). |
+| `on` | `{ <effect>: [kind…] }` | **what** each effect covers, by kind of thing, not by panel: `lit` (buttons and tabs that are on, track marks, the playhead), `screens` (device faces and visualizers), `clips`, `meters`, `controls` (knobs and fader tracks), `panels` (whole panels, text and all) and `background` (the window's, from the window's `post` only). Which kinds each effect can take: pixels and dither: screens, clips, meters, controls, background; bloom: lit, screens, clips, meters, panels; tint: screens, clips, meters, panels; scanlines: screens, clips, meters, controls, panels. Unset: bloom on lit, screens, clips and meters; tint and scanlines on panels; pixels on screens, clips, meters and controls; dither on those and the background. An effect on whole panels isn't applied again to what's inside. To aim an effect at one panel only, give that panel its own `post` (style editor). |
 
 ### Light and Dark
 Every theme has both modes. A theme that declares the other mode in `variants` (Porcelain's Smoke) uses it. Otherwise `adjust.flip` derives it: every near-neutral colour (chroma ≤ 0.15, alpha ≥ 0.5) in the palette, roles, materials, zones and background has its HSL lightness inverted; saturated colours, track colours and names stay. The flip runs on the theme's own values, before the look and before your edits, so what you set is kept as you set it. The Mode control writes `variant` where the theme has one, else `adjust.flip`, and a line says which.
@@ -306,18 +306,18 @@ One function, `paintMaterial (Graphics&, Rectangle<float> area, const Material&,
 | Cache | Key | Made by | Invalidated |
 | --- | --- | --- | --- |
 | **Backdrop** (per window) | window size × physical scale × background tokens | gradient and lights computed per pixel on the CPU (JUCE has no screen or multiply blending) into an `Image` | resize, scale change, theme change, each animation frame |
-| **Glass levels** | backdrop × blur radius × saturate | `applyGaussianBlurEffect` on a copy (GPU) | with the backdrop |
+| **Glass levels** | backdrop × blur radius × saturate | a copy of the backdrop image saturated and blurred (three box passes on the CPU, at the backdrop's resolution) | with the backdrop |
 | **Shadow / glow masks** | physical size × radius × blur (× offset, inner) | single-channel image, blurred once (three box passes ≈ a Gaussian of sigma blur / 2), tinted at draw time | theme change; all let go past 64 MB |
 | **Grain tile** | none | 128 × 128 noise, tiled through a 1 / scale transform so one noise pixel is one physical pixel | never |
 
-A glass panel draws its window-aligned rectangle of the right glass level at 1:1 physical pixels, then tints it. Nothing is ever stretched.
+A glass panel draws its window-aligned rectangle of the right glass level, then tints it: at 1:1 physical pixels on a still background, drawn up smoothly from quarter resolution on a moving one (it has no edges).
 
 ### Crispness (CLAUDE.md UI rules)
 This replaces theme.md's "no cached images" line with a sharper rule:
 - **Anything with an edge is vector, every frame:** shapes, strokes, text, decals, icons, waveforms. 1 px lines stay snapped to physical pixels as in v1.
 - **Only edgeless content may be raster:** blur, shadow, glow, the background's light field, grain. It's cached at physical resolution and never scaled.
 - One exception: a **moving** background renders at quarter resolution and is drawn up with high-quality resampling. Its lights have no edges, so it looks identical, and it's 16× cheaper per frame. (The prototype does exactly this.)
-- Pixel effects scale by **integer** blocks with nearest-neighbour. That's the intended look and it stays sharp.
+- Pixel effects average **whole** blocks of physical pixels in place. That's the intended look and it stays sharp. A moving background with pixels or dither on it renders at full resolution.
 
 ### Moving backgrounds
 - `background.motion > 0` redraws the backdrop (and its glass levels) on a timer at 30 fps, capped by the display.
@@ -326,23 +326,24 @@ This replaces theme.md's "no cached images" line with a sharper rule:
 - Each frame repaints the whole window: the background is under everything, and JUCE has no layers to repaint it alone. This is the moving background's cost on the Appearance page.
 
 ### Post effects
-Each zone whose resolved `post` aims tint, bloom or scanlines at it (`post.on`) gets a `PostEffect` (`ImageEffectFilter`) via `setComponentEffect` on its root. Window `post` reaches every zone through resolution, so there is no separate window pass and an effect never applies twice.
-- **Kind targets:** each component of an aimed kind (lit button, waveform, face, meter, knob, fader track) gets its own `PostEffect` with the effects `post.on` aims at its kind and not already at its panel. Text components never do; a button only while it's on.
+Each zone whose resolved `post` aims tint, bloom or scanlines at whole panels (`post.on`) gets a `PanelPostEffect` (`ImageEffectFilter`) via `setComponentEffect` on its root. Window `post` reaches every zone through resolution, so there is no separate window pass and an effect never applies twice.
+- **Kind targets:** artwork of an aimed kind (screens, clip artwork, meters, knob and fader tracks, the playhead and track marks) is painted through a `PostLayer`: drawn into an offscreen image of just its area, run through the effects `post.on` aims at its kind and not already at its panel, then drawn back 1:1. Text is drawn after the layer, so it's never touched.
+- **lit:** a button or tab that's on blooms (unless its material has a glow of its own, which wins) as a glow of its own material colour (size `(1.5 + 5 × bloom) × 2`, strength `0.4 + 1.1 × bloom`), drawn with the other outside layers; the playhead and track marks use a `PostLayer`.
+- **background:** pixels and dither aimed at `background` (window `post` only) run once on the backdrop image when it's rendered.
 - **pixel and dither** run on artwork only:
-  1. sample the image down by `pixel` (box average, then coverage ≥ 25% made opaque), with block origins on the component's top-left, so partial repaints never shimmer;
-  2. dither if asked;
-  3. draw back up by integer `pixel` with `ResamplingQuality::lowResamplingQuality`.
+  1. each `pixel` × `pixel` block becomes the average of what's in it (coverage ≥ 25% drawn opaque, less cleared), with blocks counted from the component's top-left snapped to the window's pixel grid, so partial repaints never shimmer;
+  2. dither if asked.
 
-  Repaint rectangles are rounded out to the block grid.
-- **dither:** Bayer 4×4 threshold to `round(2 + 6 × (1 − dither))` levels per channel, done on the reduced image (cheap); with `ditherMono`, on its luminance.
-- **tint:** colour matrix before pixelating.
+  Layer areas are rounded out to the block grid.
+- **dither:** Bayer 4×4 threshold to `round(2 + 6 × (1 − dither))` levels per channel, in cells of `pixel` px; with `ditherMono`, on its luminance.
+- **tint:** luminance mapped onto the tint colour, after pixels and dither, so the result is a pure phosphor.
 - **bloom:**
   1. threshold a quarter-size copy at the panel-relative level in the table above (lit things: no threshold), keeping colour or flooding `bloomColor`;
-  2. Gaussian-blur it (GPU);
+  2. blur it (three box passes on the CPU, as the masks);
   3. draw it under the image.
 - **scanlines:** vector lines drawn over the result, not baked in.
 
-A zone with post effects always repaints through an offscreen image, which is the cost the Appearance page shows.
+A zone with whole-panel effects repaints through an offscreen image; artwork layers cover only their own area. These are the costs the Appearance page shows.
 
 ### Performance budget and the cost line
 - **Budget:** on Stephen's PC (Ryzen 9 5950X, RTX 2060 Super) at 2560 × 1440 and 150% scaling, with playback running:
@@ -559,7 +560,7 @@ src/ui/theme/Theme.{h,cpp}                 + Material, Background, PostSpec, Zon
 src/ui/theme/Material.{h,cpp}              paintMaterial, PaintContext, paintOutsideLayers, paintPanel, paintDivider, corner helpers
 src/ui/theme/Elements.{h,cpp}              element registry and zone marks: tagElement, elementOf, zoneOf
 src/ui/theme/RenderCaches.{h,cpp}          backdrop, glass levels, shadow/glow masks, grain tile
-src/ui/theme/PostEffect.{h,cpp}            ImageEffectFilter: pixel, dither, tint, bloom, scanlines
+src/ui/theme/PostEffect.{h,cpp}            pixel, dither, tint, bloom, scanlines; PanelPostEffect (whole panels), PostLayer (artwork)
 src/ui/theme/ThemeManager.{h,cpp}          + zone themes, drafts and saving, cost and readability reports
 src/ui/theme/ThemeLookAndFeel.{h,cpp}      draws every widget through paintMaterial
 src/ui/AppearancePage.{h,cpp}              replaces AppearanceSection: Settings, Style and Code tabs

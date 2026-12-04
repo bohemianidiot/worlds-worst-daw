@@ -17,8 +17,13 @@ public:
     /** The window's backdrop, if it has one: found through the component's top-level window. */
     static Backdrop* of (const juce::Component*);
 
-    void setBackground (const Background&);
+    /** The background, and the window's post effects (pixels and dither aimed at `background`). */
+    void setBackground (const Background&, const PostSpec&);
     void paint (juce::Graphics&);
+
+    /** The background blurred by `blur` logical px and saturated (a glass level), with how many of its pixels make
+        one logical px; nullptr for a solid background, which blurs to itself. Made once per level, per backdrop. */
+    const juce::Image* glass (float blur, float saturate, float& pixelsPerPx);
 
     /** The background colour under a point in the window's coordinates. */
     juce::Colour colourAt (juce::Point<float>) const;
@@ -28,13 +33,15 @@ public:
 private:
     void timerCallback() override;
     void moveLights();   // where the lights are now, kept in `lights`
-    void render (juce::Image&, float scale) const;
+    void render (juce::Image&, float scale, float physical) const;
     bool moving() const;
 
     juce::Component& window;
     Background background;
+    PostSpec post;
     std::vector<Background::Light> lights;
     juce::Image image;
+    std::map<std::pair<int, int>, juce::Image> glassLevels;   // (blur, saturate) × 100
     float imageScale = 0.0f;
     double startMs = juce::Time::getMillisecondCounterHiRes();
     double frozenMs = 0.0;   // where reduced motion stopped the lights

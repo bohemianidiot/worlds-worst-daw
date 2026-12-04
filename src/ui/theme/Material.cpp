@@ -326,7 +326,7 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
             }
 
     // The scene: the background under the shape, and where the light comes from (a light point wins).
-    const auto* scene = Backdrop::of (ctx.component);
+    auto* scene = Backdrop::of (ctx.component);
     const auto backdrop = scene != nullptr ? scene->colourAt (ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, r.getCentre()))
                                            : t.background.base;
     const auto lightAngle = scene != nullptr ? scene->lightAngle().value_or (t.lightAngle) : t.lightAngle;
@@ -367,7 +367,7 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     juce::Path shape;
     shape.addRoundedRectangle (r, radius);
 
-    // 2. Fill. (Glass shows its tint until the backdrop's glass levels exist, 11.6.)
+    // 2. Fill.
     const auto& f = m.fill;
     if (ctx.fill.has_value())
     {
@@ -381,6 +381,23 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     }
     else if (f.kind == Fill::Kind::glass)
     {
+        // Frosted glass: the window's background under the shape, blurred and saturated (a cached glass level),
+        // then the tint. It sees the background only, never other components (theme-engine.md "What we have").
+        float pixelsPerPx = 1.0f;
+        if (const auto* level = scene != nullptr ? scene->glass (m.glass.blur, m.glass.saturate, pixelsPerPx) : nullptr)
+        {
+            juce::Graphics::ScopedSaveState state (g);
+            g.reduceClipRegion (shape);
+            const auto at = ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, juce::Point<float>());
+            g.setOpacity (1.0f);   // images draw at the current colour's opacity
+            g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+            g.drawImageTransformed (*level, juce::AffineTransform::scale (1.0f / pixelsPerPx).translated (-at));
+        }
+        else
+        {
+            g.setColour (backdrop);
+            g.fillPath (shape);
+        }
         g.setColour (colourOf (m.glass.tint));
         g.fillPath (shape);
     }

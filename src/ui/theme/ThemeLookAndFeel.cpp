@@ -58,12 +58,23 @@ void ThemeLookAndFeel::setZone (juce::Component& c, Zone z)
     auto* window = dynamic_cast<ThemeLookAndFeel*> (&juce::LookAndFeel::getDefaultLookAndFeel());
     jassert (window != nullptr);   // ThemeManager sets ThemeLookAndFeel as the default before any window exists
     markZone (c, z);
-    c.setLookAndFeel (&window->forZone (z));
+    auto& lf = window->forZone (z);
+    c.setLookAndFeel (&lf);
+    c.setComponentEffect (lf.panelEffect.any() ? &lf.panelEffect : nullptr);
+}
+
+void ThemeLookAndFeel::updatePostEffects (juce::Component& c)
+{
+    if (const auto z = zoneRootOf (c))
+        setZone (c, *z);
+    for (auto* child : c.getChildren())
+        updatePostEffects (*child);
 }
 
 void ThemeLookAndFeel::applyTheme (const Theme& t)
 {
     current = t;
+    panelEffect.setTheme (t);
     const auto& r = t.roles;
     const auto raised = t.material (MaterialRole::raised).fill.main();
     const auto inset = t.material (MaterialRole::inset).fill.main();
@@ -201,16 +212,30 @@ void ThemeLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& bu
     PaintContext ctx { current, &button, highlighted && ! on };
     if (button.hasKeyboardFocus (true))
         ctx.outline = current.roles.focus;
+
+    // Bloom aimed at lit things (and not already at the whole panel): a button that's on glows whole, in its own
+    // colour or the bloom colour. A material's own glow wins.
+    const auto& post = current.post;
+    const auto lit = Post::effectsOn (post, Post::Kind::lit);
+    if (button.getToggleState() && std::find (lit.begin(), lit.end(), Post::Effect::bloom) != lit.end() && ! m.glow.has_value())
+    {
+        auto glowing = m;
+        glowing.glow = Material::Glow { Post::bloomSize (post.bloom) * 2, Post::bloomStrength (post.bloom), 1.0f,
+                                    post.bloomColour.value_or (m.fill.main()) };
+        paintMaterial (g, button.getLocalBounds().toFloat(), glowing, ctx);
+        return;
+    }
     paintMaterial (g, button.getLocalBounds().toFloat(), m, ctx);
 }
 
 void ThemeLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool down)
 {
-    // A colour set on the button wins; else the material's text colour.
+    // The material's own text colour wins (a theme that fills lit buttons with the accent sets one); else a colour
+    // set on the button (a state colour); else the default.
     const bool on = button.getToggleState();
     const auto id = on ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId;
     const auto& m = materialOf (button, on || down ? MaterialRole::active : MaterialRole::raised);
-    const auto colour = button.isColourSpecified (id) ? button.findColour (id) : textColour (m, button.findColour (id));
+    const auto colour = textColour (m, button.findColour (id));
 
     const auto font = getTextButtonFont (button, button.getHeight());
     g.setFont (font);
@@ -368,11 +393,14 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
 
     const auto trackHeight = (float) t.size.sliderTrack;
     const juce::Rectangle<float> track ((float) x, (float) y + ((float) height - trackHeight) / 2, (float) width, trackHeight);
-    paintMaterial (g, track, materialOf (slider, MaterialRole::inset), ctx, trackHeight / 2);
-
-    const auto fill = track.withRight (sliderPos);
-    g.setGradientFill (juce::ColourGradient::horizontal (t.roles.accentDeep, fill.getX(), t.roles.accent, fill.getRight()));
-    g.fillRoundedRectangle (fill, trackHeight / 2);
+    {
+        PostLayer layer (g, slider, Post::Kind::controls, track);
+        auto& art = layer.graphics();
+        paintMaterial (art, track, materialOf (slider, MaterialRole::inset), ctx, trackHeight / 2);
+        const auto fill = track.withRight (sliderPos);
+        art.setGradientFill (juce::ColourGradient::horizontal (t.roles.accentDeep, fill.getX(), t.roles.accent, fill.getRight()));
+        art.fillRoundedRectangle (fill, trackHeight / 2);
+    }
 
     if (slider.isEnabled() && slider.isMouseOverOrDragging())
     {
@@ -399,6 +427,8 @@ void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
     const auto valueAngle = startAngle + sliderPos * (endAngle - startAngle);
     const auto fromAngle = startAngle + (float) slider.getProperties().getWithDefault ("arcOrigin", 0.0) * (endAngle - startAngle);
 
+    PostLayer layer (g, slider, Post::Kind::controls, bounds);
+    auto& art = layer.graphics();
     if (arcPart.show)
     {
         const auto arc = [&] (float from, float to)
@@ -408,22 +438,22 @@ void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
             return p;
         };
         const juce::PathStrokeType stroke (arcWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
-        g.setColour (t.roles.knobTrack);
-        g.strokePath (arc (startAngle, endAngle), stroke);
-        g.setColour (slider.isEnabled() ? t.roles.accent : t.roles.textDisabled);
-        g.strokePath (arc (std::min (fromAngle, valueAngle), std::max (fromAngle, valueAngle)), stroke);
+        art.setColour (t.roles.knobTrack);
+        art.strokePath (arc (startAngle, endAngle), stroke);
+        art.setColour (slider.isEnabled() ? t.roles.accent : t.roles.textDisabled);
+        art.strokePath (arc (std::min (fromAngle, valueAngle), std::max (fromAngle, valueAngle)), stroke);
     }
 
     const auto cap = ring.reduced (arcWidth + (float) t.space.xxs);
     const auto& m = materialOf (slider, slider.isMouseButtonDown() ? MaterialRole::active : MaterialRole::knob);
     PaintContext ctx { t, &slider };
     ctx.outline = slider.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
-    paintMaterial (g, cap, m, ctx, m.pixel ? std::nullopt : std::optional<float> (cap.getWidth() / 2));
+    paintMaterial (art, cap, m, ctx, m.pixel ? std::nullopt : std::optional<float> (cap.getWidth() / 2));
 
     const auto tip = cap.getCentre().getPointOnCircumference (cap.getWidth() / 2 - (float) t.space.xxs, valueAngle);
     const auto base = cap.getCentre().getPointOnCircumference (cap.getWidth() / 4, valueAngle);
-    g.setColour (textColour (m, t.roles.textPrimary));
-    g.drawLine ({ base, tip }, (float) t.line * 2);
+    art.setColour (textColour (m, t.roles.textPrimary));
+    art.drawLine ({ base, tip }, (float) t.line * 2);
 }
 
 int ThemeLookAndFeel::getSliderThumbRadius (juce::Slider&)

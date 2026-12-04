@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Material.h"
+#include "PostEffect.h"
 
 namespace wwd
 {
@@ -22,8 +23,12 @@ public:
     /** The theme of a component's LookAndFeel. Layout code reads sizes and fonts from it. */
     static const Theme& theme (const juce::Component&);
 
-    /** Makes a component a zone root: it and everything inside it draw with that zone's theme. */
+    /** Makes a component a zone root: it and everything inside it draw with that zone's theme, and it wears the
+        zone's whole-panel post effects. */
     static void setZone (juce::Component&, Zone);
+
+    /** Puts each zone root at or under `c` in its zone's current whole-panel post effects (after a theme change). */
+    static void updatePostEffects (juce::Component& c);
 
     /** Picks the font of a Label, TextButton or Slider text box. Components default to TextStyle::body. */
     static void setTextStyle (juce::Component&, TextStyle);
@@ -85,6 +90,7 @@ private:
 
     Theme current;
     Zone zone = Zone::window;
+    PanelPostEffect panelEffect;
     std::array<std::unique_ptr<ThemeLookAndFeel>, themedZones.size()> zones;   // the window's only
 
     void applyTheme (const Theme&);

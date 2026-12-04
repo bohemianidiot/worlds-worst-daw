@@ -90,6 +90,13 @@ void markZone (juce::Component& c, Zone z)
     c.getProperties().set (zoneProperty, (int) z);
 }
 
+std::optional<Zone> zoneRootOf (const juce::Component& c)
+{
+    if (const auto* z = c.getProperties().getVarPointer (zoneProperty))
+        return (Zone) (int) *z;
+    return std::nullopt;
+}
+
 Zone zoneOf (const juce::Component& c)
 {
     for (auto* p = &c; p != nullptr; p = p->getParentComponent())

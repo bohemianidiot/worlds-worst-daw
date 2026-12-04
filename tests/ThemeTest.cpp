@@ -1,7 +1,9 @@
 #include "ui/theme/ThemeManager.h"
 #include "ui/theme/Material.h"
 #include "ui/theme/RenderCaches.h"
+#include "ui/theme/PostEffect.h"
 #include "BinaryData.h"
+#include <set>
 
 namespace
 {
@@ -600,7 +602,7 @@ public:
             juce::Component window;
             window.setSize (1000, 1000);
             wwd::Backdrop backdrop (window);
-            backdrop.setBackground (field.theme.background);
+            backdrop.setBackground (field.theme.background, {});
             expect (backdrop.lightAngle().has_value());
             expectWithinAbsoluteError (backdrop.lightAngle().value_or (0.0f), -45.0f, 0.01f);
             expect (same (paint (field.theme, field.theme.material (MaterialRole::card), &window),
@@ -609,11 +611,126 @@ public:
             // Moving the point re-lights the scene.
             auto moved = field.theme.background;
             moved.lights.front().x = 1.0f;
-            backdrop.setBackground (moved);
+            backdrop.setBackground (moved, {});
             expectWithinAbsoluteError (backdrop.lightAngle().value_or (0.0f), 45.0f, 0.01f);
             for (auto zone : { Zone::mixer, Zone::devices })
                 expect (! same (paint (field.zone (zone), field.zone (zone).material (MaterialRole::card), &window),
                                 paint (pointed.zone (zone), pointed.zone (zone).material (MaterialRole::card), nullptr)));
+        }
+    }
+};
+
+class PostEffectTest final : public juce::UnitTest
+{
+public:
+    PostEffectTest() : UnitTest ("Theme: post effects", "WorldsWorstDAW") {}
+
+    static juce::Image image (int w, int h)
+    {
+        return juce::Image (juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+    }
+
+    void runTest() override
+    {
+        beginTest ("Pixel effect: block averages, thin lines survive");
+        {
+            auto known = image (8, 8);
+            for (int y = 0; y < 8; ++y)
+                for (int x = 0; x < 8; ++x)
+                    known.setPixelAt (x, y, juce::Colour::greyLevel ((x % 2) == 0 ? 0.0f : 1.0f));
+            wwd::Post::pixelate (known, 2);
+            for (int y = 0; y < 8; ++y)
+                for (int x = 0; x < 8; ++x)
+                    expect (close (known.getPixelAt (x, y), juce::Colour::greyLevel (0.5f)));
+
+            auto line = image (8, 8);
+            for (int x = 0; x < 8; ++x)
+                line.setPixelAt (x, 3, juce::Colours::white);   // half of each 2×2 block on rows 2-3
+            wwd::Post::pixelate (line, 2);
+            expect (line.getPixelAt (0, 2) == juce::Colours::white && line.getPixelAt (0, 3) == juce::Colours::white);
+            expect (line.getPixelAt (0, 1).isTransparent() && line.getPixelAt (0, 4).isTransparent());
+
+            auto dot = image (8, 8);
+            dot.setPixelAt (5, 5, juce::Colours::white);        // one pixel of a 2×2 block: exactly a quarter
+            wwd::Post::pixelate (dot, 2);
+            expect (dot.getPixelAt (4, 4) == juce::Colours::white && dot.getPixelAt (5, 5) == juce::Colours::white);
+        }
+
+        beginTest ("Pixel layer: a partial repaint gives the same blocks as a full one");
+        {
+            // A knob track (controls) at an odd place in its window, painted whole, then with a clip one pixel in.
+            wwd::ThemeLookAndFeel lookAndFeel;
+            lookAndFeel.apply (overGraphite (R"({ "post": { "pixel": 3 } })"));
+            juce::Component window, control;
+            window.setLookAndFeel (&lookAndFeel);
+            window.setBounds (0, 0, 40, 40);
+            window.addChildComponent (control);
+            control.setBounds (5, 7, 30, 30);
+
+            const auto paint = [&] (juce::Rectangle<int> clip)
+            {
+                auto out = image (30, 30);
+                juce::Graphics g (out);
+                g.reduceClipRegion (clip);
+                wwd::PostLayer layer (g, control, wwd::Post::Kind::controls, control.getLocalBounds().toFloat());
+                for (int y = 0; y < 30; ++y)
+                    for (int x = 0; x < 30; ++x)
+                    {
+                        layer.graphics().setColour (juce::Colour ((juce::uint8) (x * 8), (juce::uint8) (y * 8), 128));
+                        layer.graphics().fillRect (x, y, 1, 1);
+                    }
+                return out;
+            };
+            const auto whole = paint ({ 30, 30 }), part = paint ({ 4, 5, 20, 20 });
+            bool same = true;
+            for (int y = 5; y < 25; ++y)
+                for (int x = 4; x < 24; ++x)
+                    same = same && whole.getPixelAt (x, y) == part.getPixelAt (x, y);
+            expect (same);
+            // Blocks start at the control's top-left.
+            expect (whole.getPixelAt (0, 0) == whole.getPixelAt (0, 2) && whole.getPixelAt (0, 2) != whole.getPixelAt (0, 3));
+            window.setLookAndFeel (nullptr);
+        }
+
+        beginTest ("Dither: a flat colour stays flat; a gradient gets few levels; mono is grey");
+        {
+            auto flat = image (8, 8);
+            flat.clear (flat.getBounds(), juce::Colours::black);
+            wwd::Post::dither (flat, 1.0f, false, 1);
+            expect (flat.getPixelAt (3, 3) == juce::Colours::black);
+
+            auto ramp = image (64, 4);
+            for (int x = 0; x < 64; ++x)
+                for (int y = 0; y < 4; ++y)
+                    ramp.setPixelAt (x, y, juce::Colour::fromFloatRGBA ((float) x / 63.0f, 0.2f, 0.7f, 1.0f));
+            wwd::Post::dither (ramp, 1.0f, true, 1);
+            std::set<juce::uint8> levels;
+            for (int x = 0; x < 64; ++x)
+            {
+                const auto p = ramp.getPixelAt (x, 1);
+                expect (p.getRed() == p.getGreen() && p.getGreen() == p.getBlue());
+                levels.insert (p.getRed());
+            }
+            expectEquals ((int) levels.size(), 2);   // full dither: two levels
+        }
+
+        beginTest ("Effects by kind: an effect on whole panels isn't doubled on artwork; text kinds never pixelate");
+        {
+            const auto r = overGraphite (R"({ "post": { "pixel": 3, "tint": "#33FF66", "scanlines": 0.4,
+                                                       "on": { "scanlines": ["clips", "screens"], "tint": ["panels", "clips"] } } })");
+            expect (r.problems.isEmpty());
+            const auto& post = r.theme.post;
+            using K = wwd::PostSpec::Kind;
+            using E = wwd::PostSpec::Effect;
+            const auto clips = wwd::Post::effectsOn (post, K::clips);
+            expect (std::count (clips.begin(), clips.end(), E::pixel) == 1);
+            expect (std::count (clips.begin(), clips.end(), E::scanlines) == 1);
+            expect (std::count (clips.begin(), clips.end(), E::tint) == 0);   // tint is on the whole panel already
+            const auto panels = wwd::Post::effectsOn (post, K::panels);
+            expect (std::count (panels.begin(), panels.end(), E::tint) == 1);
+            expect (std::count (panels.begin(), panels.end(), E::pixel) == 0);
+            expect (std::count (panels.begin(), panels.end(), E::scanlines) == 0);
+            expect (wwd::Post::effectsOn (post, K::lit).empty());
         }
     }
 };
@@ -627,4 +744,5 @@ const ValidationTest validationTest;
 const MergingTest mergingTest;
 const PaintRulesTest paintRulesTest;
 const RenderingTest renderingTest;
+const PostEffectTest postEffectTest;
 } // namespace
