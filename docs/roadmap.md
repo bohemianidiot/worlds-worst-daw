@@ -123,7 +123,7 @@ Extra agenda before add-ons and customisation are specced: brainstorm tools and 
 
 ## Milestone 11 — Make it yours
 
-Two systems, two build sessions: actions, shortcuts and workspaces (11.1–11.3), then the theme engine (11.4–11.8; prototype in `prototypes/theme-engine/`).
+Two systems, two build sessions: the theme engine (11.4–11.8; prototype in `prototypes/theme-engine/`) is **built now, right after Milestone 7** (Stephen's call, 2026-12-03), ahead of Milestones 8–10; actions, shortcuts and workspaces (11.1–11.3) stay here. 10.1 then builds its device panels on theme materials directly.
 
 - [ ] 11.1 Every command is a named action; command palette to search and run any of them. `[F]`
 - [ ] 11.2 Shortcut editor (shortcuts as user data); map any action to a MIDI button.
