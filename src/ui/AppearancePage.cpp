@@ -1658,7 +1658,7 @@ void AppearancePage::buildSettings()
         [&tm] (const juce::var& v)
         {
             // The theme's own variant if its preset declares one; otherwise the other mode is derived (adjust.flip).
-            const auto own = tm.themeValueAt ("mode").toString();
+            const auto own = tm.themeValueAt ("mode").toString().isEmpty() ? juce::String ("dark") : tm.themeValueAt ("mode").toString();   // a theme without "mode" is dark
             const auto declared = tm.hasVariant (v.toString());
             if (declared && v != own) tm.edit ("variant", v); else tm.clear ("variant");
             if (! declared && v != own) tm.edit ("adjust/flip", true); else tm.clear ("adjust/flip");

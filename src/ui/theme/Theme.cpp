@@ -2299,8 +2299,8 @@ juce::var bakeDraft (const std::vector<ThemeFile>& chain, const juce::var& draft
     auto u = isObj (draft) ? clone (draft) : emptyObject();
     juce::var out = emptyObject(), variants;
     for (const auto& file : chain)
-        if (file.shipped && isObj (file.json["variants"]))
-            variants = file.json["variants"];   // a preset's own; a parent's are dropped
+        if (file.shipped)
+            variants = file.json["variants"];   // the last preset's own; a parent's are dropped
 
     if (const auto variant = u["variant"].toString(); variant.isNotEmpty() && isObj (variants[variant.toRawUTF8()]))
     {

@@ -29,6 +29,31 @@ ThemeFile ThemeManager::graphiteFile()
     return { shippedName, juce::JSON::parse (juce::String::fromUTF8 (BinaryData::graphite_json, BinaryData::graphite_jsonSize)), true };
 }
 
+const std::vector<ThemeFile>& ThemeManager::presets()
+{
+    // The shipped presets besides Graphite: resources/themes/presets/preset-*.json, by name (DRAFT taste, 11.8).
+    static const auto files = []
+    {
+        std::vector<ThemeFile> out;
+        for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
+            if (juce::String (BinaryData::originalFilenames[i]).startsWith ("preset-"))
+            {
+                int size = 0;
+                const auto* data = BinaryData::getNamedResource (BinaryData::namedResourceList[i], size);
+                const auto json = juce::JSON::parse (juce::String::fromUTF8 (data, size));
+                out.push_back ({ json["name"].toString(), json, true });
+            }
+        std::sort (out.begin(), out.end(), [] (const ThemeFile& a, const ThemeFile& b) { return a.name < b.name; });
+        return out;
+    }();
+    return files;
+}
+
+bool ThemeManager::isOwn (const juce::String& theme) const
+{
+    return theme != shippedName && std::none_of (presets().begin(), presets().end(), [&] (const ThemeFile& p) { return p.name == theme; });
+}
+
 ResolvedTheme ThemeManager::graphite()
 {
     return resolveTheme ({ graphiteFile() });
@@ -47,6 +72,8 @@ std::vector<ThemeManager::UserTheme> ThemeManager::scanUserThemes() const
                { return a.getFileName().compareIgnoreCase (b.getFileName()) < 0; });
 
     juce::StringArray taken { shippedName };
+    for (const auto& p : presets())
+        taken.add (p.name);
     std::vector<UserTheme> themes;
 
     for (const auto& file : files)
@@ -69,6 +96,8 @@ std::vector<ThemeManager::UserTheme> ThemeManager::scanUserThemes() const
 void ThemeManager::rescan()
 {
     juce::StringArray now { shippedName };
+    for (const auto& p : presets())
+        now.add (p.name);
     for (const auto& theme : scanUserThemes())
         now.add (theme.displayName);
     if (std::exchange (names, now) != now)
@@ -97,10 +126,16 @@ ThemeManager::Chain ThemeManager::chainFor (const juce::String& selected) const
 
     // Follow `extends` from the theme down to Graphite: links[0] is the theme itself.
     Chain out;
-    std::vector<std::pair<juce::String, juce::var>> links;
+    std::vector<ThemeFile> links;
     for (auto name = selected; name != shippedName;)
     {
         const auto* user = findIn (name);
+        const auto preset = std::find_if (presets().begin(), presets().end(), [&] (const ThemeFile& p) { return p.name == name; });
+        if (user == nullptr && preset != presets().end())
+        {
+            links.push_back (*preset);   // a preset extends Graphite
+            break;
+        }
         if (user == nullptr)
         {
             if (links.empty())
@@ -120,9 +155,9 @@ ThemeManager::Chain ThemeManager::chainFor (const juce::String& selected) const
             break;
         }
 
-        links.emplace_back (name, json);
+        links.push_back ({ name, json, false, folder });
         const auto parent = json.getProperty ("extends", shippedName).toString();
-        if (std::any_of (links.begin(), links.end(), [&] (const auto& link) { return link.first == parent; }))
+        if (std::any_of (links.begin(), links.end(), [&] (const auto& link) { return link.name == parent; }))
         {
             out.problems.add ("extends \"" + parent + "\" makes a loop");
             links.resize (1);   // a loop has no order to apply, so the theme extends Graphite
@@ -134,7 +169,7 @@ ThemeManager::Chain ThemeManager::chainFor (const juce::String& selected) const
     out.files.push_back (graphiteFile());
     if (out.failure.isEmpty())
         for (auto link = links.rbegin(); link != links.rend(); ++link)
-            out.files.push_back ({ link->first, link->second, false, folder });
+            out.files.push_back (*link);
     return out;
 }
 
@@ -236,10 +271,9 @@ void ThemeManager::setUiScale (float scale)
 //==============================================================================
 bool ThemeManager::hasVariant (const juce::String& mode) const
 {
-    for (const auto& file : chain)
-        if (file.shipped && file.json["variants"].getDynamicObject() != nullptr && file.json["variants"].hasProperty (mode))
-            return true;
-    return false;
+    // The last preset's own variants: a parent's aren't inherited.
+    const auto preset = std::find_if (chain.rbegin(), chain.rend(), [] (const ThemeFile& f) { return f.shipped; });
+    return preset != chain.rend() && preset->json["variants"].getDynamicObject() != nullptr && preset->json["variants"].hasProperty (mode);
 }
 
 const juce::var& ThemeManager::getDraft() const

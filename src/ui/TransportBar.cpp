@@ -164,6 +164,8 @@ void TransportBar::lookAndFeelChanged()
     loopButton.setColour (juce::TextButton::textColourOnId, t.roles.accent);
     for (auto* tab : { &arrangementTab, &mixerTab, &beatTab })
         tab->setColour (juce::TextButton::textColourOnId, t.roles.accent);
+    // The clock's digits in its screen's own text colour, where the screen has one.
+    position.setColour (juce::Label::textColourId, textColour (t.material (MaterialRole::screen, "transport/position"), t.roles.textPrimary));
     clickVolume.setTextBoxStyle (juce::Slider::TextBoxRight, false, t.size.button, t.size.row);
     resized();
     repaint();

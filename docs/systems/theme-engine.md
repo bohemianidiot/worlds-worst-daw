@@ -56,7 +56,7 @@ Around them sit four more parts:
 
 ## Theme files, format 2
 
-UTF-8 JSON, as in v1, with `"format": 2`. Shipped presets are `resources/themes/*.json`. User themes are `%APPDATA%\WorldsWorstDAW\themes\*.json`, or a folder `themes\<Name>\theme.json`, which may sit beside the SVG decals and fonts it uses.
+UTF-8 JSON, as in v1, with `"format": 2`. Shipped presets are `resources/themes/graphite.json` and `resources/themes/presets/preset-*.json`. User themes are `%APPDATA%\WorldsWorstDAW\themes\*.json`, or a folder `themes\<Name>\theme.json`, which may sit beside the SVG decals and fonts it uses.
 
 ```json
 {
@@ -540,6 +540,14 @@ JUCE `UnitTest`s, no windows, as in v1.
   - Graphite light, Orbit, Porcelain / Smoke, Lava, Signal, Console 70, Terminal;
   - cables tokens drawn by the device chain and the routing view (dormant until M10's cards if those aren't built yet).
 
+  As built: the cable tokens are read and resolved for every preset, and nothing draws them yet, because the device panel has no cables and the routing view is a matrix. They wait for M10's cards. Every preset in both modes resolves with no problems and passes the readability guard (a test). To pass, a few DRAFT values moved from the prototype:
+  - lit buttons get dark text on bright accents (Console 70's orange, Lava's browser and devices zones, Signal's screens via `ink.dark`);
+  - Lava's lit buttons are the zone accent darkened;
+  - Signal's mixer pink is lighter;
+  - the dark screens and CRT panels of Console 70 and Terminal carry a little colour, so the derived Dark/Light flip leaves them dark.
+
+  Graphite's own zone touches (the transport gradient, the square mixer strips) are pinned back to each preset's panel and card. Known gap: the guard checks materials, not role-painted strips (track headers paint `surface.strip`), so a preset's zone that darkens its panel also sets `surface.strip`.
+
   Tests: shipped presets.
 - **11.9 Shader layer (parked):** decide OpenGL context vs Direct2D custom effects with Stephen before speccing.
 
@@ -553,7 +561,8 @@ JUCE `UnitTest`s, no windows, as in v1.
 
 ## Code layout
 ```
-resources/themes/*.json                    shipped presets, format 2 (DRAFT)
+resources/themes/graphite.json             Graphite, with its light variant (Graphite light)
+resources/themes/presets/preset-*.json     the other shipped presets, format 2 (DRAFT); each extends Graphite
 resources/themes/looks/*.json              stock looks: flat, outline, soft, glass, hardware, pixel, screen
 resources/themes/looks/boosts.json         the Boosts adjust: per-role extra glow and shine
 src/ui/theme/Theme.{h,cpp}                 + Material, Background, PostSpec, Zone themes; resolver pipeline; colour expressions; v1 migration

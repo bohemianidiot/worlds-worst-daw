@@ -38,7 +38,7 @@ public:
     /** The notice from a load that happened before onNotice was connected (e.g. at startup), then clears it. */
     juce::String takeNotice();
 
-    /** Graphite, then every user theme by display name (a repeated name gets " (2)", " (3)", ...), as of the last
+    /** Graphite, the other presets, then every user theme by display name (a repeated name gets " (2)", " (3)", ...), as of the last
         load or rescan. */
     const juce::StringArray& themeNames() const { return names; }
     /** Reads the themes folder again (themes added outside the app); a change message if the list changed. */
@@ -46,7 +46,7 @@ public:
     /** Whether the selected theme's preset declares its own "light" or "dark" variant. */
     bool hasVariant (const juce::String& mode) const;
     /** Not a shipped preset. */
-    bool isOwn (const juce::String& theme) const { return theme != shippedName; }
+    bool isOwn (const juce::String& theme) const;
 
     juce::String getSelectedTheme() const    { return storage.getThemeName(); }
     void selectTheme (const juce::String& name);
@@ -61,6 +61,9 @@ public:
     /** Resolves the selected theme and applies it. An unreadable file keeps the current look once the app is running.
         The watcher calls this when a watched file changes. */
     void reload();
+
+    /** The other shipped presets (DRAFT), by name. Each extends Graphite. */
+    static const std::vector<ThemeFile>& presets();
 
     /** The shipped Graphite theme, as a file and resolved. */
     static ThemeFile graphiteFile();

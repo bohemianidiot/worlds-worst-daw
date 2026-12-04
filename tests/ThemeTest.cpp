@@ -552,6 +552,8 @@ public:
                           juce::String ("Atkinson Hyperlegible"));
         }
 
+        presets();   // its own frame: resolved themes are large, and run() holds many
+
         beginTest ("Readability guard and rendering cost");
         {
             expect (wwd::readability (wwd::ThemeManager::graphite()).passes());
@@ -575,7 +577,46 @@ public:
             s.write ("b.json", R"({ "name": "Mine" })");
             s.write ("c.json", R"({ "name": "Graphite" })");
             wwd::ThemeManager manager (s.storage);
-            expectEquals (manager.themeNames().joinIntoString ("|"), juce::String ("Graphite|Mine|Mine (2)|Graphite (2)"));
+            expectEquals (manager.themeNames().joinIntoString ("|"), juce::String ("Graphite|Console 70|Lava|Orbit|Porcelain|Signal|Terminal|Mine|Mine (2)|Graphite (2)"));
+        }
+    }
+
+private:
+    void presets()
+    {
+        beginTest ("Every shipped preset resolves cleanly and reads well, in both modes");
+        {
+            std::vector<std::pair<juce::String, std::vector<wwd::ThemeFile>>> chains { { "Graphite", { wwd::ThemeManager::graphiteFile() } } };
+            for (const auto& preset : wwd::ThemeManager::presets())
+                chains.push_back ({ preset.name, { wwd::ThemeManager::graphiteFile(), preset } });
+            expectEquals ((int) chains.size(), 7);
+            for (const auto& [name, chain] : chains)
+                for (const juce::String mode : { "dark", "light" })
+                {
+                    // The mode a preset doesn't have: its own variant, else flipped (the Mode control's rule).
+                    const auto& own = chain.back().json;
+                    juce::var draft = juce::JSON::parse ("{}");
+                    if (own["mode"].toString().isNotEmpty() ? own["mode"].toString() != mode : mode != "dark")
+                        draft = juce::JSON::parse (own["variants"][mode.toRawUTF8()].isObject() ? "{ \"variant\": \"" + mode + "\" }"
+                                                                                                 : juce::String (R"({ "adjust": { "flip": true } })"));
+                    const auto r = wwd::resolveTheme (chain, draft);
+                    expect (r.problems.isEmpty(), name + " " + mode + ": " + r.problems.joinIntoString ("; "));
+                    const auto read = wwd::readability (r);
+                    expect (read.passes(), name + " " + mode + ": text " + juce::String (read.ratio, 2) + ":1 on " + wwd::zoneLabel (read.zone));
+                }
+            const auto& presets = wwd::ThemeManager::presets();
+            const auto orbitFile = std::find_if (presets.begin(), presets.end(), [] (const auto& p) { return p.name == "Orbit"; });
+            expect (orbitFile != presets.end());
+            const auto orbit = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), *orbitFile });
+            expect (orbit.theme.cables.style == wwd::Cables::Style::curve && orbit.theme.cables.colours.size() == 4);
+            expect (wwd::ThemeManager::graphite().theme.cables.style == wwd::Cables::Style::none);
+
+            // Variants aren't inherited: Orbit has no light of its own, so it flips; Graphite's light isn't taken.
+            const auto orbitLight = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), *orbitFile }, juce::JSON::parse (R"({ "variant": "light" })"));
+            expect (! orbitLight.problems.isEmpty());
+            expect (orbitLight.theme.roles.accent == orbit.theme.roles.accent);
+            const auto flipped = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), *orbitFile }, juce::JSON::parse (R"({ "adjust": { "flip": true } })"));
+            expect (flipped.theme.trackPalette == orbit.theme.trackPalette);   // track colours stay under the flip
         }
     }
 };

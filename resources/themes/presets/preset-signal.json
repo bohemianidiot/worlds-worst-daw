@@ -1,0 +1,193 @@
+{
+  "name": "Signal",
+  "format": 2,
+  "extends": "Graphite",
+  "palette": {
+    "n1": "#000000",
+    "accent": "#C6FF3D"
+  },
+  "roles": {
+    "beat.clipDot": "text.muted",
+    "beat.stepOff": "surface.control",
+    "beat.stepOn": "accent",
+    "beat.stepPlaying": "text.primary",
+    "beat.stepShade": "surface.field",
+    "beat.value": "clip.wave",
+    "beat.wave": "clip.wave@0.5",
+    "browser.folder": "text.muted",
+    "browser.path": "text.muted",
+    "browser.position": "text.primary",
+    "browser.sound": "text.primary",
+    "browser.wave": "clip.wave",
+    "clip.gain": "text.primary@0.5",
+    "clip.name": "text.primary",
+    "clip.fade": "#00000059",
+    "meter.peakHold": "text.primary",
+    "switch.knob": "text.primary",
+    "text.disabled": "text.faint@0.6",
+    "focus": "accent@0.5",
+    "ruler.loop": "accent@0.45",
+    "ruler.loopOff": "edge",
+    "selection.box": "accent@0.12",
+    "surface.control": "#262629",
+    "surface.field": "#000000",
+    "divider": "#000000",
+    "edge": "#2A2A2D",
+    "text.primary": "#F7F7F5",
+    "text.muted": "#A9A9A6",
+    "text.faint": "#7A7A77",
+    "accent.on": "#0A0A0A",
+    "surface.highlight": "accent@0.2",
+    "track.lane": "#FFFFFF04",
+    "grid": "#FFFFFF0A",
+    "grid.bar": "#FFFFFF17",
+    "playhead": "accent",
+    "clip.wave": "accent",
+    "knob.track": "#2A2A2D",
+    "meter.ok": "accent",
+    "meter.hot": "mix(accent, #FFFFFF, 0.45)",
+    "surface.strip": "#0E0E0F",
+    "surface.window": "surface.strip",
+    "surface.panel": "#19191B"
+  },
+  "tracks": [
+    "#C6FF3D",
+    "#FFD60A",
+    "#FF6A1A",
+    "#FF5C80",
+    "#B57BFF"
+  ],
+  "parts": {
+    "clip": {
+      "fill": 0.92,
+      "wave": "ink",
+      "radius": 8,
+      "glow": 10,
+      "colour": "track"
+    },
+    "track": {
+      "mark": {
+        "width": 4,
+        "radius": 4,
+        "glow": 8
+      }
+    },
+    "meter": {
+      "width": 5,
+      "radius": 3,
+      "glow": 3
+    }
+  },
+  "type": {
+    "fonts": {
+      "readout": "Bahnschrift"
+    }
+  },
+  "background": {
+    "kind": "solid",
+    "base": "n1"
+  },
+  "layout": {
+    "gap": 8
+  },
+  "materials": {
+    "panel": {
+      "fill": "surface",
+      "stroke": null,
+      "radius": 24
+    },
+    "card": {
+      "fill": "surface.card",
+      "stroke": null,
+      "radius": 18
+    },
+    "raised": {
+      "fill": "surface.control",
+      "stroke": null,
+      "edge": null,
+      "radius": 999
+    },
+    "active": {
+      "fill": "accent",
+      "text": "ink.dark",
+      "stroke": null,
+      "glow": {
+        "size": 14,
+        "color": "accent",
+        "strength": 0.45
+      },
+      "radius": 999
+    },
+    "inset": {
+      "fill": "#000000",
+      "edge": null,
+      "radius": 999
+    },
+    "knob": {
+      "fill": {
+        "radial": [
+          "#2C2C30",
+          "#0A0A0B"
+        ],
+        "at": "40% 35%"
+      },
+      "stroke": null,
+      "edge": {
+        "top": "#FFFFFF@0.12"
+      },
+      "radius": 999
+    },
+    "screen": {
+      "fill": "accent",
+      "text": "ink.dark",
+      "stroke": null,
+      "glow": {
+        "size": 22,
+        "color": "accent",
+        "strength": 0.4
+      },
+      "radius": 14
+    }
+  },
+  "zones": {
+    "transport": {
+      "palette": {
+        "accent": "#C6FF3D"
+      },
+      "materials": {
+        "panel": {
+          "fill": "surface",
+          "stroke": null,
+          "radius": 24
+        }
+      }
+    },
+    "browser": {
+      "palette": {
+        "accent": "#FFD60A"
+      }
+    },
+    "arrangement": {
+      "palette": {
+        "accent": "#FF6A1A"
+      }
+    },
+    "mixer": {
+      "palette": {
+        "accent": "#FF5C80"
+      },
+      "materials": {
+        "card": {
+          "fill": "surface.card",
+          "stroke": null,
+          "radius": 18
+        }
+      }
+    },
+    "devices": {
+      "palette": {
+        "accent": "#B57BFF"
+      }
+    }
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "name": "Orbit",
+  "format": 2,
+  "extends": "Graphite",
+  "palette": {
+    "n1": "#050607",
+    "n2": "#08090B",
+    "accent": "#ECEAE3",
+    "orange": "#F08A24",
+    "blue": "#3BA7F0",
+    "violet": "#9277F2",
+    "green": "#45D483"
+  },
+  "roles": {
+    "beat.clipDot": "text.muted",
+    "beat.stepOff": "surface.control",
+    "beat.stepOn": "accent",
+    "beat.stepPlaying": "text.primary",
+    "beat.stepShade": "surface.field",
+    "beat.value": "clip.wave",
+    "beat.wave": "clip.wave@0.5",
+    "browser.folder": "text.muted",
+    "browser.path": "text.muted",
+    "browser.position": "text.primary",
+    "browser.sound": "text.primary",
+    "browser.wave": "clip.wave",
+    "clip.gain": "text.primary@0.5",
+    "clip.name": "text.primary",
+    "clip.fade": "#00000059",
+    "meter.peakHold": "text.primary",
+    "switch.knob": "text.primary",
+    "text.disabled": "text.faint@0.6",
+    "focus": "accent@0.5",
+    "ruler.loop": "accent@0.45",
+    "ruler.loopOff": "edge",
+    "selection.box": "accent@0.12",
+    "surface.control": "#FFFFFF0D",
+    "surface.field": "#FFFFFF0A",
+    "divider": "#FFFFFF1A",
+    "edge": "#FFFFFF2E",
+    "text.primary": "#ECEAE3",
+    "text.muted": "#9A9B98",
+    "text.faint": "#6A6C70",
+    "accent.on": "#050607",
+    "surface.highlight": "#FFFFFF14",
+    "track.lane": "#FFFFFF04",
+    "grid": "#FFFFFF0A",
+    "grid.bar": "#FFFFFF17",
+    "playhead": "orange",
+    "clip.wave": "#ECEAE3",
+    "knob.track": "#FFFFFF14",
+    "meter.ok": "#ECEAE3",
+    "meter.hot": "orange",
+    "surface.strip": "#FFFFFF05",
+    "surface.window": "surface.strip",
+    "surface.panel": "#FFFFFF08"
+  },
+  "tracks": [
+    "#ECEAE3",
+    "#F08A24",
+    "#3BA7F0",
+    "#9277F2",
+    "#45D483"
+  ],
+  "parts": {
+    "clip": {
+      "fill": 0.14,
+      "wave": "ink",
+      "radius": 0,
+      "colour": "track"
+    }
+  },
+  "type": {
+    "size": 11,
+    "case": "uppercase",
+    "tracking": 0.08
+  },
+  "background": {
+    "kind": "freeform",
+    "base": "n1",
+    "grain": 0.05,
+    "lights": [
+      {
+        "x": 0.92,
+        "y": 0.95,
+        "r": 0.75,
+        "color": "orange",
+        "a": 0.13
+      },
+      {
+        "x": 0.05,
+        "y": 0.0,
+        "r": 0.7,
+        "color": "blue",
+        "a": 0.09
+      }
+    ]
+  },
+  "layout": {
+    "gap": 12
+  },
+  "materials": {
+    "panel": {
+      "fill": "surface",
+      "stroke": {
+        "width": 1,
+        "color": "#FFFFFF14",
+        "style": "full"
+      },
+      "decals": {
+        "kind": "brackets",
+        "size": 10,
+        "width": 1.5,
+        "color": "text.primary@0.75",
+        "inset": 0
+      },
+      "radius": 0
+    },
+    "card": {
+      "fill": "surface.card",
+      "stroke": {
+        "width": 1,
+        "color": "#FFFFFF38",
+        "style": "corners",
+        "length": 7
+      },
+      "decals": {
+        "kind": "crosses",
+        "size": 7,
+        "width": 1,
+        "color": "text.faint",
+        "inset": -10
+      },
+      "radius": 0
+    },
+    "raised": {
+      "fill": "none",
+      "edge": null,
+      "stroke": {
+        "width": 1,
+        "color": "#FFFFFF59",
+        "style": "full"
+      },
+      "radius": 0
+    },
+    "active": {
+      "fill": "accent",
+      "text": "accent.on",
+      "stroke": {
+        "width": 1,
+        "color": "accent",
+        "style": "full"
+      },
+      "glow": {
+        "size": 14,
+        "color": "accent",
+        "strength": 0.45
+      },
+      "radius": 0
+    },
+    "inset": {
+      "fill": "#FFFFFF0D",
+      "edge": null,
+      "radius": 0
+    },
+    "knob": {
+      "fill": "n2",
+      "edge": null,
+      "stroke": {
+        "width": 1,
+        "color": "#FFFFFFAA",
+        "style": "full"
+      },
+      "glow": {
+        "size": 8,
+        "color": "accent",
+        "strength": 0.18
+      },
+      "radius": 999
+    },
+    "screen": {
+      "fill": "#FFFFFF06",
+      "stroke": {
+        "width": 1,
+        "color": "#FFFFFF30",
+        "style": "corners",
+        "length": 6
+      },
+      "radius": 0
+    }
+  },
+  "cables": {
+    "style": "curve",
+    "width": 2,
+    "colors": [
+      "orange",
+      "blue",
+      "violet",
+      "green"
+    ],
+    "glow": 0.6,
+    "sag": 40
+  },
+  "post": {
+    "bloom": 0.3
+  },
+  "zones": {
+    "transport": {
+      "materials": {
+        "panel": {
+          "fill": "surface",
+          "stroke": {
+            "width": 1,
+            "color": "#FFFFFF14",
+            "style": "full"
+          },
+          "decals": {
+            "kind": "brackets",
+            "size": 10,
+            "width": 1.5,
+            "color": "text.primary@0.75",
+            "inset": 0
+          },
+          "radius": 0
+        }
+      }
+    },
+    "mixer": {
+      "materials": {
+        "card": {
+          "fill": "surface.card",
+          "stroke": {
+            "width": 1,
+            "color": "#FFFFFF38",
+            "style": "corners",
+            "length": 7
+          },
+          "decals": {
+            "kind": "crosses",
+            "size": 7,
+            "width": 1,
+            "color": "text.faint",
+            "inset": -10
+          },
+          "radius": 0
+        }
+      }
+    }
+  }
+}
