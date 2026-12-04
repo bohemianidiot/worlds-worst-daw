@@ -164,7 +164,9 @@ public:
 
             auto inner = card.reduced (t.space.xs);
             const auto label = inner.removeFromBottom (t.size.row);
-            paintThumb (g, inner.toFloat(), previews[(size_t) i].theme);
+            // Concentric with the card's corners.
+            const auto cardRadius = materialRadius (frame, card.toFloat());
+            paintThumb (g, inner.toFloat(), concentricRadius (cardRadius, cardRadius, (float) t.space.xs), previews[(size_t) i].theme);
 
             g.setColour (selected ? textColour (frame, t.roles.textPrimary) : t.roles.textPrimary);
             const auto tag = (themes.hasDraft (names[i]) ? juce::String (juce::CharPointer_UTF8 ("\xe2\x97\x8f ")) : juce::String())
@@ -209,8 +211,12 @@ private:
         return m.fill.kind == Fill::Kind::glass ? m.glass.tint.approx() : m.fill.main().withMultipliedAlpha (m.opacity);
     }
 
-    static void paintThumb (juce::Graphics& g, juce::Rectangle<float> r, const Theme& p)
+    static void paintThumb (juce::Graphics& g, juce::Rectangle<float> r, float radius, const Theme& p)
     {
+        juce::Graphics::ScopedSaveState state (g);
+        juce::Path rounded;
+        rounded.addRoundedRectangle (r, radius);
+        g.reduceClipRegion (rounded);
         const auto& b = p.background;
         g.setColour (b.base.withAlpha (1.0f));
         if (b.kind == Background::Kind::gradient && b.stops.size() >= 2)

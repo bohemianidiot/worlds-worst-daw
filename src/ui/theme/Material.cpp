@@ -467,8 +467,9 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     juce::Path innerShape;
     innerShape.addRoundedRectangle (inner, std::max (0.0f, radius - sw));
 
-    // The part of the inner shape that moving it by `shift` uncovers: a band along the side facing away from `shift`.
-    const auto band = [&] (juce::Point<float> shift, juce::Colour colour, bool straightRunOnly)
+    // The part of the inner shape that moving it by `shift` uncovers: a band along the whole side facing away from
+    // `shift`, corners included (the prototype's inset-shadow look).
+    const auto band = [&] (juce::Point<float> shift, juce::Colour colour)
     {
         auto p = innerShape;
         auto moved = innerShape;
@@ -477,15 +478,6 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         p.setUsingNonZeroWinding (false);
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (innerShape);
-        // Light straight from a side lights that side's straight run only, as a lit edge would; diagonal light
-        // wraps the corners between its two sides.
-        if (const auto ir = std::max (0.0f, radius - std::max (sw, grid.line ((float) t.line)));
-            straightRunOnly && std::abs (std::remainder (lightAngle, 90.0f)) < 0.01f && ir > 0.0f)
-        {
-            juce::Path run;
-            run.addRectangle (std::abs (shift.x) < 0.01f ? inner.reduced (ir, 0) : inner.reduced (0, ir));
-            g.reduceClipRegion (run);
-        }
         g.setColour (colour);
         g.fillPath (p);
     };
@@ -510,8 +502,8 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
             const auto sign = [] (float v) { return std::abs (v) < 0.01f ? 0.0f : v > 0 ? 1.0f : -1.0f; };
             const juce::Point<float> side (sign (u.x), sign (u.y) != 0.0f ? sign (u.y) : -1.0f);
             const auto sg = d.kind == Material::Depth::Kind::bevel ? 1.0f : -1.0f;
-            band (-side * (sg * w), d.light.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity), false);
-            band (side * (sg * w), d.dark.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity), false);
+            band (-side * (sg * w), d.light.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity));
+            band (side * (sg * w), d.dark.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity));
         }
     }
 
@@ -525,9 +517,9 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
             return colour.withAlpha (juce::jlimit (0.0f, 1.0f, colour.getFloatAlpha() * m.edge->strength));
         };
         if (m.edge->top)
-            band (-shift, edgeColour (*m.edge->top), true);
+            band (-shift, edgeColour (*m.edge->top));
         if (m.edge->bottom)
-            band (shift, edgeColour (*m.edge->bottom), true);
+            band (shift, edgeColour (*m.edge->bottom));
     }
 
     // 7. Stroke: a full outline, or brackets at the corners.
