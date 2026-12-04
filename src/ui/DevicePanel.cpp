@@ -382,8 +382,8 @@ DevicePanel::DevicePanel (Selection& s, SongWatcher& w) : selection (s), watcher
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (false, true);
     addAndMakeVisible (viewport);
-    hint.setJustificationType (juce::Justification::centred);
-    hint.setInterceptsMouseClicks (false, false);   // it lies over the whole panel, + Device included
+    hint.setJustificationType (juce::Justification::centredLeft);
+    hint.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (hint);
     addDevice.setWantsKeyboardFocus (false);
     addDevice.onClick = [this] { showAddMenu(); };
@@ -443,10 +443,18 @@ void DevicePanel::refresh()
         layoutCards();
     }
 
-    hint.setText (track == nullptr ? "Select a track to see its devices" : "No devices on " + displayName (*track),
-                  juce::dontSendNotification);
-    hint.setVisible (cards.empty() && instrumentSlot == nullptr);
+    const auto text = track == nullptr ? juce::String ("Select a track to see its devices")
+                                       : "No devices on " + displayName (*track) + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7"));
+    const auto emptyChanged = std::exchange (wasEmpty, isEmpty()) != isEmpty();
+    if (text != hint.getText() || emptyChanged)
+    {
+        hint.setText (text, juce::dontSendNotification);
+        hint.setVisible (isEmpty());
+        resized();   // + Device follows the hint
+    }
     addDevice.setEnabled (track != nullptr);
+    if (emptyChanged && onEmptyChanged != nullptr)
+        onEmptyChanged();
 
     bool relayout = false;
     for (auto& card : cards)
@@ -458,8 +466,9 @@ void DevicePanel::refresh()
 void DevicePanel::layoutCards()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto height = viewport.getHeight() - viewport.getScrollBarThickness();
-    int x = t.space.m;
+    // Empty: one line, + Device after the hint.
+    const auto height = viewport.getHeight() - (isEmpty() ? 0 : viewport.getScrollBarThickness());
+    int x = isEmpty() ? hint.getRight() + t.space.s : t.space.m;
     if (instrumentSlot != nullptr)
     {
         instrumentSlot->setBounds (x, 0, t.size.knobCell * 3, height);
@@ -534,9 +543,11 @@ void DevicePanel::showAddMenu()
 
 void DevicePanel::resized()
 {
+    const auto& t = ThemeLookAndFeel::theme (*this);
     const auto area = getLocalBounds();
     viewport.setBounds (area);
-    hint.setBounds (area);
+    hint.setBounds (area.withWidth (juce::roundToInt (ThemeText::width (t, TextStyle::body, hint.getText())) + 2 * t.space.m)
+                        .withHeight (t.size.row));
     layoutCards();
 }
 

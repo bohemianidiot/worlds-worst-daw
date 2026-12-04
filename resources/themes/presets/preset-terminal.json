@@ -232,6 +232,7 @@
         "#FFB000"
       ],
       "parts": {
+        "track": { "mark": { "colour": "track" } },
         "clip": {
           "fill": 0.16,
           "wave": "#39FF7A",

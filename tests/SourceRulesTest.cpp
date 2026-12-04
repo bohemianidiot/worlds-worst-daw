@@ -71,6 +71,13 @@ public:
         auto wide = tight;
         wide.type.tracking = 0.1f;
         expectGreaterThan (wwd::ThemeText::width (wide, TextStyle::body, "Metronome"), wwd::ThemeText::width (tight, TextStyle::body, "Metronome"));
+        beginTest ("colour values read as plain names, never keys");
+        expectEquals (wwd::colourName ("magenta"), juce::String ("Theme: Magenta"));
+        expectEquals (wwd::colourName ("deepBlue"), juce::String ("Theme: Deep blue"));
+        expectEquals (wwd::colourName ("surface"), juce::String ("Theme: Control surface"));
+        expectEquals (wwd::colourName ("n1"), juce::String ("Theme: Neutral 1"));
+        expectEquals (wwd::colourName ("#3fc1c9"), juce::String ("#3FC1C9"));
+        expectEquals (wwd::colourName ("accent@0.5"), juce::String ("Theme: Accent at 50%"));
     }
 };
 

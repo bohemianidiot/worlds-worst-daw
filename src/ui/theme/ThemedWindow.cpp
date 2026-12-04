@@ -51,6 +51,18 @@ void ThemedWindow::paint (juce::Graphics& g)
     backdrop.paint (g);
 }
 
+void ThemedWindow::moved()
+{
+    DocumentWindow::moved();
+    backdrop.moved();
+}
+
+void ThemedWindow::resized()
+{
+    DocumentWindow::resized();
+    backdrop.moved();
+}
+
 void ThemedWindow::parentHierarchyChanged()
 {
     DocumentWindow::parentHierarchyChanged();

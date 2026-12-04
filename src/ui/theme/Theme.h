@@ -364,4 +364,8 @@ juce::Colour lineColour (const LineColour&, juce::Colour surface, std::optional<
 /** Text on a surface that changes under it (a clip in any track colour): `text` where it reads at 4.5:1, else white or
     black, whichever reads better. */
 juce::Colour textOn (juce::Colour text, juce::Colour surface);
+
+/** A theme colour value as people read it: "Theme: Magenta" for a palette entry, "Theme: Control surface" for a role,
+    the hex for a literal, "at 50%" for an alpha. Never a key like n1. */
+juce::String colourName (const juce::String& value);
 } // namespace wwd

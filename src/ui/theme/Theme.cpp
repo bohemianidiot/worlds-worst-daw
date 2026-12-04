@@ -113,6 +113,55 @@ juce::String hexOf (juce::Colour c)
            + (c.isOpaque() ? juce::String() : juce::String::toHexString ((int) c.getAlpha()).paddedLeft ('0', 2).toUpperCase());
 }
 
+/** Plain names for the roles, as colour fields show them (DRAFT wording). The Code tab keeps the keys. */
+const std::pair<const char*, const char*> rolePlainNames[] = {
+    { "surface", "Control surface" }, { "surface.card", "Card" }, { "surface.control", "Control" }, { "surface.window", "Window" },
+    { "surface.strip", "Strip" }, { "surface.panel", "Panel" }, { "surface.field", "Field" }, { "surface.highlight", "Highlight" },
+    { "divider", "Divider" }, { "edge", "Edge" }, { "text.primary", "Text" }, { "text.muted", "Quiet text" },
+    { "text.faint", "Faint text" }, { "text.disabled", "Disabled text" }, { "accent", "Accent" }, { "accent.deep", "Deep accent" },
+    { "accent.on", "Text on accent" }, { "focus", "Focus" }, { "state.play", "Play" }, { "state.record", "Record" },
+    { "state.warning", "Warning" }, { "meter.ok", "Meter" }, { "meter.hot", "Hot meter" }, { "meter.clip", "Clipping" },
+    { "meter.peakHold", "Meter peak" }, { "switch.knob", "Switch knob" }, { "knob.track", "Knob ring" }, { "playhead", "Playhead" },
+    { "clip.fill", "Audio clip" }, { "clip.midiFill", "MIDI clip" }, { "clip.wave", "Waveform" }, { "clip.name", "Clip name" },
+    { "clip.fade", "Fade" }, { "clip.gain", "Gain line" }, { "track.lane", "Lane" }, { "track.audio", "Audio track" },
+    { "track.midi", "MIDI track" }, { "grid", "Grid" }, { "grid.bar", "Bar line" }, { "selection.box", "Selection box" },
+    { "ruler.loop", "Loop" }, { "ruler.loopOff", "Loop (off)" }, { "beat.stepOff", "Step off" }, { "beat.stepOn", "Step on" },
+    { "beat.stepShade", "Step shade" }, { "beat.stepPlaying", "Playing step" }, { "beat.value", "Step value" },
+    { "beat.wave", "Beat waveform" }, { "beat.clipDot", "Beat dot" }, { "browser.folder", "Folder" }, { "browser.sound", "Sound" },
+    { "browser.path", "Path" }, { "browser.wave", "Browser waveform" }, { "browser.position", "Preview position" },
+};
+} // namespace
+
+juce::String colourName (const juce::String& value)
+{
+    if (value.isEmpty())
+        return {};
+    const auto base = value.upToFirstOccurrenceOf ("@", false, false).trim();
+    const auto alpha = value.contains ("@") ? juce::String (" at ") + juce::String (juce::roundToInt (value.fromFirstOccurrenceOf ("@", false, false).getFloatValue() * 100)) + "%"
+                                            : juce::String();
+    if (base.startsWith ("#"))
+        return base.toUpperCase() + alpha;
+    if (base == "ink")
+        return "Ink (light or dark)" + alpha;
+    if (base == "inkLight" || base == "inkDark")
+        return (base == "inkLight" ? "Light ink" : "Dark ink") + alpha;
+    if (base.contains ("("))
+        return "Theme: a mix" + alpha;
+    for (const auto& [key, name] : rolePlainNames)
+        if (base == key)
+            return juce::String ("Theme: ") + name + alpha;
+    if (base.length() >= 2 && base[0] == 'n' && base.substring (1).containsOnly ("0123456789"))
+        return "Theme: Neutral " + base.substring (1) + alpha;
+    // A palette entry's own name, in words: "deepBlue" is "Deep blue".
+    juce::String words;
+    for (auto c : base)
+        words << (juce::CharacterFunctions::isUpperCase (c) && words.isNotEmpty() ? juce::String (" ") + juce::String::charToString (juce::CharacterFunctions::toLowerCase (c))
+                                                                                  : juce::String::charToString (c));
+    return "Theme: " + words.substring (0, 1).toUpperCase() + words.substring (1).replace (".", " ") + alpha;
+}
+
+namespace
+{
 /** The arguments of "mix(a, b, t)", split at top-level commas. */
 juce::StringArray splitArgs (const juce::String& s)
 {

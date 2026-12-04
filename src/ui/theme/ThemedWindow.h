@@ -20,11 +20,16 @@ public:
     void lookAndFeelChanged() override;
     void parentHierarchyChanged() override;   // also called when the native window is (re)created
     void paint (juce::Graphics&) override;
+    void moved() override;
+    void resized() override;
 
     /** When the latest paint of this window began (high-resolution ticks): for View → Show frame time. */
     juce::int64 paintStarted = 0;
 
 protected:
+    /** This window's area is the background field every window paints its slice of (the main window). */
+    void makeBackgroundField() { backdrop.makeField(); }
+
     /** The smallest size of the area inside the window. None by default. */
     virtual juce::Point<int> minimumContentSize() const { return {}; }
 

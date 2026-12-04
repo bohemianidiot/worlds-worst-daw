@@ -1,4 +1,5 @@
 #include "BeatView.h"
+#include "Panel.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "engine/Devices.h"
@@ -342,7 +343,7 @@ private:
 BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w) : song (s), edit (s.getEdit()), selection (sel), watcher (w)
 {
     ThemeLookAndFeel::setTextStyle (title, TextStyle::title);
-    hint.setJustificationType (juce::Justification::centred);
+    hint.setJustificationType (juce::Justification::centredLeft);
     hint.setText ("Select a beat track, or add one with + Track > Beat track", juce::dontSendNotification);   // DRAFT wording
 
     patternButton.setWantsKeyboardFocus (false);
@@ -652,6 +653,16 @@ void BeatView::dropOnRow (const juce::Array<juce::File>& files, int row)
     refresh();
 }
 
+void BeatView::paint (juce::Graphics& g)
+{
+    // No beat track: the hint sits in a card at the top, where the pattern would start (DRAFT).
+    if (hint.isVisible())
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        paintMaterial (g, hint.getBounds().toFloat(), t.material (MaterialRole::card), { t, this });
+    }
+}
+
 void BeatView::paintOverChildren (juce::Graphics& g)
 {
     if (dropRow < 0)
@@ -677,7 +688,10 @@ void BeatView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds().reduced (t.space.l);
-    hint.setBounds (getLocalBounds());
+    const auto cardInset = Panel::insetsFor (t, t.material (MaterialRole::card));
+    hint.setBounds (area.withSize (juce::roundToInt (ThemeText::width (t, TextStyle::body, hint.getText())) + 2 * (cardInset + t.space.m),
+                                   t.size.row + 2 * cardInset));
+    hint.setBorderSize ({ 0, cardInset + t.space.m, 0, cardInset + t.space.m });
     auto header = area.removeFromTop (t.size.row);
     for (int i = (int) modeButtons.size(); --i >= 0;)
     {
@@ -697,7 +711,7 @@ void BeatView::resized()
 void BeatView::lookAndFeelChanged()
 {
     const auto& r = ThemeLookAndFeel::theme (*this).roles;
-    hint.setColour (juce::Label::textColourId, r.textFaint);
+    hint.setColour (juce::Label::textColourId, r.textMuted);
     title.setColour (juce::Label::textColourId, r.textPrimary);
     swingLabel.setColour (juce::Label::textColourId, r.textMuted);
     for (auto& button : modeButtons)

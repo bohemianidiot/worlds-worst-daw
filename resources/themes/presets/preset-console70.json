@@ -271,6 +271,7 @@
         "#A9A39A"
       ],
       "parts": {
+        "track": { "mark": { "colour": "track" } },
         "clip": {
           "fill": 0.22,
           "wave": "ink",

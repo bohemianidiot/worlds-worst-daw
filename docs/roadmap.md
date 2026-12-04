@@ -142,7 +142,7 @@ Theme adoption ([spec](systems/theme-adoption.md)), built now, before Milestone 
 - [x] 11.12 Surfaces through materials and parts (headers, ruler, selection, scrollbars, faders).
 - [x] 11.13 Panels and layout: content insets from materials, FlexBox/Grid with measured sizes, the default workspace tree, Settings on the same rules. `[F]` Left for 11.16: the Settings rows' label column and hint spacing (the Audio section is JUCE's device selector); other views still lay out by rectangles, FlexBox only where widths are measured (transport).
 - [x] 11.14 Painter parity with the prototype (edge light, pixel ring, thumbs, concentric content).
-- [ ] 11.15 Data and words: plain colour names, zone track colours on marks, one screen-space background, empty states.
+- [x] 11.15 Data and words: plain colour names, zone track colours on marks, one screen-space background, empty states.
 - [ ] 11.16 Presets retuned on the demo song at 150%.
 - [ ] 11.17 Frame cost measured and fixed where over budget.
 

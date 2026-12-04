@@ -286,7 +286,7 @@ void ColourField::resized()
 void ColourField::refresh()
 {
     const auto v = value.get();
-    name.setText (v.isVoid() ? juce::String ("from theme") : v.isString() ? v.toString() : juce::String ("gradient"),
+    name.setText (v.isVoid() ? juce::String ("From the theme") : v.isString() ? colourName (v.toString()) : juce::String ("Gradient"),
                   juce::dontSendNotification);
     name.setColour (juce::Label::textColourId, theme().roles.textMuted);
     repaint();

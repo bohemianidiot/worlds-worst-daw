@@ -17,6 +17,12 @@ public:
     /** The window's backdrop, if it has one: found through the component's top-level window. */
     static Backdrop* of (const juce::Component*);
 
+    /** Makes this window's screen area the field every backdrop paints its slice of (the main window), so all the
+        app's windows share one background. Without a field, each window is its own. */
+    void makeField();
+    /** The window moved or resized: repaints its slice, or every window's when it's the field. */
+    void moved();
+
     /** The background, and the window's post effects (pixels and dither aimed at `background`). */
     void setBackground (const Background&, const PostSpec&);
     void paint (juce::Graphics&);
@@ -25,7 +31,7 @@ public:
         one logical px; nullptr for a solid background, which blurs to itself. Made once per level, per backdrop. */
     const juce::Image* glass (float blur, float saturate, float& pixelsPerPx);
 
-    /** The background colour under a point in the window's coordinates. */
+    /** The background colour under a point in the window's coordinates (taken from the shared field). */
     juce::Colour colourAt (juce::Point<float>) const;
     /** Degrees clockwise from up towards the light point, from the window's centre; none without a light point. */
     std::optional<float> lightAngle() const;
@@ -35,6 +41,8 @@ private:
     void moveLights();   // where the lights are now, kept in `lights`
     void render (juce::Image&, float scale, float physical) const;
     bool moving() const;
+    juce::Rectangle<float> field() const;   // in screen coordinates
+    juce::Point<float> origin() const;      // the window's top-left in the field
 
     juce::Component& window;
     Background background;
@@ -43,8 +51,8 @@ private:
     juce::Image image;
     std::map<std::pair<int, int>, juce::Image> glassLevels;   // (blur, saturate) × 100
     float imageScale = 0.0f;
-    double startMs = juce::Time::getMillisecondCounterHiRes();
-    double frozenMs = 0.0;   // where reduced motion stopped the lights
+    juce::Rectangle<float> imageArea;   // the window's area in the field, and the field's size, it was rendered for
+    juce::Point<float> imageField;
 };
 
 /** Blurred alpha masks for outer shadows, glows and inner shading, keyed by shape, blur and physical scale (the

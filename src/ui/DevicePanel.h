@@ -21,6 +21,11 @@ public:
     /** Called with a short message for the status strip (a sample that couldn't load). */
     std::function<void (const juce::String&)> onNotice;
 
+    /** No cards: the panel shrinks to one line, "No devices on Bass · + Device" (theme-adoption.md, DRAFT). */
+    bool isEmpty() const { return cards.empty() && instrumentSlot == nullptr; }
+    /** Called when isEmpty() changes, for the window to resize the panel. */
+    std::function<void()> onEmptyChanged;
+
     /** Scrolls to a device's card and outlines it (a beat row picked in the Beat view); nullptr for none. */
     void highlight (te::Plugin*);
     te::Plugin* getHighlighted() const { return highlighted.get(); }
@@ -42,6 +47,7 @@ private:
     juce::Label hint;
     juce::TextButton addDevice { "+ Device" };
     std::unique_ptr<InstrumentSlot> instrumentSlot;   // first on a MIDI track with no instrument
+    bool wasEmpty = false;
 
     void showAddMenu();
     /** Sampler, then each instrument plugin. On a MIDI track each one replaces the instrument; on a beat track the

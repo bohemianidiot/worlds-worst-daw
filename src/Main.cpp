@@ -304,7 +304,7 @@ public:
                          if (id == "transport")
                              return session->transportPanel.heightFor (t.size.row);
                          if (id == "devices")
-                             return session->devicesPanel.heightFor (t.size.devicePanel);
+                             return session->devicesPanel.heightFor (session->devicePanel.isEmpty() ? t.size.row : t.size.devicePanel);
                          if (id == "browser")
                              return browserPanel.widthFor (std::min (browser.getWantedWidth(), area.getWidth() / 2));
                          return 0;   // the view takes what's left
@@ -644,6 +644,7 @@ private:
             session->beat.showClip (clip);
             showView (wwd::View::beat);
         };
+        session->devicePanel.onEmptyChanged = [this] { resized(); };
         session->devicePanel.onNotice = session->beat.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         session->selection.addChangeListener (this);   // the browser shows itself for a track with a Sampler
         for (auto view : allViews)
@@ -889,6 +890,7 @@ public:
         setResizable (true, false);
         const auto& t = wwd::ThemeLookAndFeel::theme (*this);
         centreWithSize (t.size.windowWidth, t.size.windowHeight);
+        makeBackgroundField();   // every window paints its slice of the main window's background
         setVisible (true);
         fitToScreen();
     }
