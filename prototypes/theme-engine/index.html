@@ -15,13 +15,14 @@
   #grain { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
   #side { width: 340px; flex: none; position: relative; z-index: 5; display: flex; flex-direction: column;
           font-size: var(--fs); letter-spacing: var(--trk); color: var(--tx); overflow: hidden; }
-  #app { flex: 1; position: relative; min-width: 0; }   /* no z-index: panels may blend with the window background */
-  .bk { position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; }
+  #app { flex: 1; position: relative; min-width: 0; }
   #daw { position: absolute; inset: 0; display: grid; }
   #cables { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
   .zw { position: relative; min-width: 0; min-height: 0; }
   .zone { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; color: var(--tx);
           font-family: var(--font); font-size: var(--fs); letter-spacing: var(--trk); }
+  .sub { margin: 8px 0; padding: 6px 8px 2px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(127,127,127,.3); }
+  .subh { font-weight: 600; margin-bottom: 2px; }
   .scanfx::after { content: ''; position: absolute; inset: 0; background: var(--scanbg); pointer-events: none; border-radius: inherit; z-index: 5; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; } .chips .chip { padding: 2px 8px; border-radius: 10px; cursor: pointer; font-size: calc(var(--fs) - 1px);
     box-shadow: inset 0 0 0 1px rgba(127,127,127,.4); color: var(--tx2); } .chips .chip.on { background: var(--ac); color: var(--acOn); box-shadow: none; }
@@ -235,7 +236,7 @@
     "meter.ok": "green", "meter.hot": "amber", "meter.clip": "red", "knob.track": "field"
   },
   "tracks": ["#5F8FB0", "#C09A5B", "#6FA387", "#A77DB8", "#C7746B"],
-  "parts": { "clip":     { "fill": 0.38, "wave": "text.primary@0.75", "radius": 3, "outline": 0 },
+  "parts": { "clip":     { "fill": 0.38, "wave": "ink", "radius": 3, "outline": 0 },
              "track":    { "mark": { "show": true, "width": 3, "radius": 2, "inset": 6, "glow": 0 }, "lane": 0 },
              "meter":    { "width": 6, "radius": 0, "glow": 0 },
              "playhead": { "width": 1, "glow": 6 },
@@ -268,7 +269,7 @@
       "roles": { "surface.control": "#F7F8F9", "text.primary": "#1B1D21", "text.muted": "#4F535B", "text.faint": "#767B84", "accent.on": "#FFFFFF",
                  "lane": "#EEF0F2", "grid": "#E1E3E7", "grid.bar": "#CDD1D7", "playhead": "#1B1D21", "wave": "#1E7F86", "knob.track": "#D9DCE1" },
       "tracks": ["#3F7AA6", "#B07F2E", "#4E8F6A", "#8E5FA6", "#B85A4F"],
-      "parts": { "clip": { "wave": "text.primary@0.65" } },
+      "parts": { "clip": { "wave": "ink" } },
       "materials": {
         "raised": { "fill": { "linear": ["#FFFFFF", "#F0F1F3"] }, "edge": { "top": "#FFFFFF@0.9", "bottom": "#000000@0.08" } },
         "inset":  { "fill": { "linear": ["#E2E4E8", "#EAECEF"] }, "edge": { "top": "#000000@0.08", "bottom": "#FFFFFF@0.6" } },
@@ -292,7 +293,7 @@
     "knob.track": "#FFFFFF14", "meter.ok": "#ECEAE3", "meter.hot": "orange"
   },
   "tracks": ["#ECEAE3", "#F08A24", "#3BA7F0", "#9277F2", "#45D483"],
-  "parts": { "clip": { "fill": 0.14, "wave": "text.primary@0.85", "radius": 0 } },
+  "parts": { "clip": { "fill": 0.14, "wave": "ink", "radius": 0 } },
   "type": { "size": 11, "case": "uppercase", "tracking": 0.08 },
   "background": { "kind": "freeform", "base": "n1", "grain": 0.05,
     "lights": [ { "x": 0.92, "y": 0.95, "r": 0.75, "color": "orange", "a": 0.13 },
@@ -330,7 +331,7 @@
     "knob.track": "#0000001A", "meter.ok": "#2A2C31", "meter.hot": "#80848D"
   },
   "tracks": ["#8B909A", "#6B707A", "#A3A7B0", "#585C65", "#9A9EA7"],
-  "parts": { "clip": { "fill": 0.38, "wave": "#FFFFFFE6", "radius": 6 } },
+  "parts": { "clip": { "fill": 0.38, "wave": "ink", "radius": 6 } },
   "type": { "ui": "'Segoe UI Variable Display', 'Segoe UI', Inter, sans-serif" },
   "light": { "angle": -35 },
   "background": { "kind": "gradient", "base": "n1", "gradient": { "angle": 160, "stops": [{ "color": "#EEEFF2", "at": 0 }, { "color": "#D8DAE0", "at": 1 }] } },
@@ -363,7 +364,7 @@
         "knob.track": "#FFFFFF1A", "meter.ok": "#ECEDF0", "meter.hot": "#AEB1B8"
       },
       "tracks": ["#9AA0AD", "#C8CCD4", "#7C8290", "#B3B8C2", "#6B7180"],
-      "parts": { "clip": { "fill": 0.3, "wave": "#FFFFFFD9" } },
+      "parts": { "clip": { "fill": 0.3, "wave": "ink" } },
       "background": { "kind": "freeform", "base": "#16171A", "grain": 0.035,
         "lights": [ { "x": 0.15, "y": 0.1, "r": 0.8, "color": "#8D93A3", "a": 0.4 },
                     { "x": 0.9, "y": 0.85, "r": 0.75, "color": "#4A4F5C", "a": 0.55 },
@@ -400,7 +401,7 @@
     "knob.track": "#FFFFFF1A", "meter.ok": "accent", "meter.hot": "sun"
   },
   "tracks": ["#FF3D9A", "#FF8A1F", "#7B3DFF", "#2E6BFF", "#FFD23F"],
-  "parts": { "clip": { "fill": 0.55, "wave": "#FFFFFFD0", "radius": 8 } },
+  "parts": { "clip": { "fill": 0.55, "wave": "ink", "radius": 8 } },
   "type": { "ui": "'Segoe UI Variable Display', 'Segoe UI', Inter, sans-serif" },
   "background": { "kind": "freeform", "base": "n1", "grain": 0.05, "motion": 0.4, "spread": 0.45,
     "lights": [ { "x": 0.15, "y": 0.2, "r": 0.55, "color": "magenta", "a": 0.75 },
@@ -448,7 +449,7 @@
     "knob.track": "#2A2A2D", "meter.ok": "accent", "meter.hot": "#FFFFFF"
   },
   "tracks": ["#C6FF3D", "#FFD60A", "#FF6A1A", "#FF2E63", "#B57BFF"],
-  "parts": { "clip": { "fill": 0.92, "wave": "#000000A6", "radius": 8 }, "track": { "mark": { "width": 4, "radius": 4, "glow": 6 } }, "meter": { "radius": 3, "glow": 6 } },
+  "parts": { "clip": { "fill": 0.92, "wave": "ink", "radius": 8 }, "track": { "mark": { "width": 4, "radius": 4, "glow": 6 } }, "meter": { "radius": 3, "glow": 6 } },
   "type": { "readout": "Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif" },
   "background": { "kind": "solid", "base": "n1" },
   "layout": { "gap": 8 },
@@ -485,7 +486,7 @@
     "knob.track": "#0000001F", "meter.ok": "green", "meter.hot": "amber"
   },
   "tracks": ["#FF5B14", "#262624", "#8E8A82", "#E0382E", "#B9B5AD"],
-  "parts": { "clip": { "fill": 0.85, "wave": "#FFFFFFCC", "radius": 3 } },
+  "parts": { "clip": { "fill": 0.85, "wave": "ink", "radius": 3 } },
   "type": { "ui": "'Helvetica Neue', Helvetica, Arial, sans-serif", "size": 11 },
   "light": { "angle": -20 },
   "background": { "kind": "gradient", "base": "#BFBBB3", "gradient": { "angle": 160, "stops": [{ "color": "#C9C5BD", "at": 0 }, { "color": "#AEAAA2", "at": 1 }] } },
@@ -511,7 +512,7 @@
       "roles": { "text.primary": "#F1ECE3", "text.muted": "#A9A39A", "text.faint": "#857F76", "lane": "#FFFFFF05", "grid": "#FFFFFF0A",
                  "grid.bar": "#FFFFFF17", "playhead": "#FF6A2A", "wave": "#FF6A2A", "highlight": "#FF6A2A33" },
       "tracks": ["#FF6A2A", "#F1ECE3", "#E0382E", "#FFB23A", "#A9A39A"],
-      "parts": { "clip": { "fill": 0.22, "wave": "#FF6A2A" } },
+      "parts": { "clip": { "fill": 0.22, "wave": "ink" } },
       "materials": {
         "panel":  { "fill": { "linear": ["#1F201E", "#0E0F0E"] }, "reflection": 0.4, "stroke": { "width": 2, "color": "#8E8A82", "style": "full" },
                     "edge": { "top": "#000000@0.6", "bottom": "#FFFFFF@0.25" }, "decals": null, "radius": 8 },
@@ -537,7 +538,7 @@
     "knob.track": "#6C7278", "meter.ok": "green", "meter.hot": "amber"
   },
   "tracks": ["#2BC45E", "#FFB000", "#3A8DFF", "#FF4A3A", "#C4C8CC"],
-  "parts": { "clip": { "fill": 0.7, "wave": "#000000A0", "radius": 0 }, "track": { "mark": { "width": 4, "radius": 0 } } },
+  "parts": { "clip": { "fill": 0.7, "wave": "ink", "radius": 0 }, "track": { "mark": { "width": 4, "radius": 0 } } },
   "type": { "ui": "Consolas, 'Lucida Console', monospace", "readout": "Consolas, 'Lucida Console', monospace", "case": "uppercase", "tracking": 0.04 },
   "background": { "kind": "solid", "base": "#8D9399" },
   "layout": { "gap": 4 },
@@ -770,6 +771,7 @@ function resolveColor(T, v, R, depth) {
   if (v == null) return TRANSPARENT;
   v = String(v).trim();
   if (v === 'none' || v === 'transparent') return TRANSPARENT;
+  if (/^ink(@|$)/.test(v)) return { r: 128, g: 128, b: 128, a: 1 };   // ink only means something on a surface (lineOn); elsewhere it's a neutral grey
   const m = v.match(/^mix\((.*)\)$/);
   if (m) { const [a, b, t] = splitArgs(m[1]); return mixC(resolveColor(T, a, R, depth + 1), resolveColor(T, b, R, depth + 1), parseFloat(t)); }
   const at = v.lastIndexOf('@');
@@ -950,10 +952,24 @@ function overlayFor(el) {
 }
 const PADDED = new Set(['panel', 'card', 'screen']);
 /** auto: a dark fill multiplies (things under it get darker, never grey), a light one screens. */
-function blendMode(m, R) {
-  const b = m.blend; if (!b || b === 'normal') return null; if (b !== 'auto') return b;
-  const f = m.fill, c = R.col(typeof f === 'string' && f !== 'glass' && f !== 'none' ? f : isObj(f) && (f.linear || f.radial) ? (f.linear || f.radial)[0] : 'surface');
-  return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255 < 0.5 ? 'multiply' : 'screen';
+/** Contrast, as WCAG measures it. */
+const relLum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+const contrastOf = (a, b) => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const over = (top, under) => ({ ...mixC({ ...under, a: 1 }, { ...top, a: 1 }, top.a), a: 1 });
+/** Ink: the colour for lines drawn on a surface (waveforms, notes, device-screen drawings). Light on a dark surface, dark on a
+ *  light one (the switch is where white and black contrast equally), tinted by the surface so it stays in the family. */
+function inkOn(under, a = 0.85) { const t = relLum(under) < 0.18 ? { r: 255, g: 255, b: 255, a: 1 } : { r: 0, g: 0, b: 0, a: 1 }; return { ...mixC({ ...under, a: 1 }, t, 0.8), a }; }
+/** A line colour against its surface: `ink` (or `ink@a`) is resolved against it; a fixed colour that falls under 2.5:1 becomes ink. */
+function lineOn(R, v, under) {
+  const k = /^ink(?:@([0-9.]+))?$/.exec(v || 'ink'); if (k) return inkOn(under, k[1] ? +k[1] : 0.85);
+  const c = R.col(v); return contrastOf(over(c, under), under) < 2.5 ? inkOn(under, Math.max(c.a, 0.6)) : c;
+}
+/** About what colour a material's fill is, over what's behind it: for lines drawn on it. */
+function fillUnder(m, R) {
+  const f = m.fill, base = R.ctx, a = m.opacity ?? 1;
+  if (f === 'glass') return over(R.col((m.glass || {}).tint || 'surface@0.5'), base);
+  if (!f || f === 'none') return base;
+  const c = R.col(typeof f === 'string' ? f : (f.linear || f.radial || [f.base || 'surface'])[0]); return over(mulA(c, a), base);
 }
 /** A round control as pixel art: a stepped circle on an 8 × 8 grid, vector (never a stretched bitmap). Edge cells facing the
     scene's light take the light colour, those facing away the dark one, so the light stays where the light is. */
@@ -1002,21 +1018,17 @@ function skin(el, name, R) {
   else layers.push(...fillLayers(m.fill, R, m.opacity ?? 1));
   el.style.background = layers.length ? layers.join(', ') : 'transparent';
   el.style.backdropFilter = backdrop;
-  // blend: the fill mixes with what's under it. It sits on its own layer so text and controls inside never blend.
-  const mode = blendMode(m, R); let bk = el.querySelector(':scope > .bk');
-  if (mode) { if (!bk) { bk = document.createElement('div'); bk.className = 'bk'; el.prepend(bk); }
-    bk.style.background = el.style.background; bk.style.mixBlendMode = mode; el.style.background = 'transparent';
-    const host = el.parentElement && el.parentElement.closest('.skinned'); if (host) host.style.isolation = 'isolate'; }
-  else if (bk) bk.remove();
   // shadows: stroke, edge light, depth, glow
   const sh = [], [ux, uy] = R.light;
   const st = m.stroke;
   if (st && (st.style || 'full') === 'full' && st.width) sh.push(`inset 0 0 0 ${st.width}px ${R.css(st.color || 'edge')}`);
   const kE = m.edge && m.edge.boost !== undefined ? m.edge.boost : A.edge;
   if (m.edge && kE > 0) {
-    const ex = Math.round(-ux), ey = Math.round(-uy) || 1;
-    if (m.edge.top) sh.push(`inset ${ex}px ${ey}px 0 ${rgba(mulA(R.col(m.edge.top), kE))}`);
-    if (m.edge.bottom) sh.push(`inset ${-ex}px ${-ey}px 0 ${rgba(mulA(R.col(m.edge.bottom), kE))}`);
+    // a line along the lit side (and an optional dark one opposite), `width` px thick and `soft` px blurred
+    // it sits just inside the outline: the outline is drawn on top and would otherwise cover a 1 px edge completely
+    const sw = st && (st.style || 'full') === 'full' ? st.width || 0 : 0, w = (A.edgeWidth ?? m.edge.width ?? 1) + sw, sf = m.edge.soft || 0, ex = (-ux * w).toFixed(1), ey = (-uy * w).toFixed(1);
+    if (m.edge.top) sh.push(`inset ${ex}px ${ey}px ${sf}px ${rgba(mulA(R.col(m.edge.top), kE))}`);
+    if (m.edge.bottom) sh.push(`inset ${-ex}px ${-ey}px ${sf}px ${rgba(mulA(R.col(m.edge.bottom), kE))}`);
   }
   // depth: an outer shadow and an inner shading, each with its own strength
   for (const [d, kA] of [[m.shadow, A.shadow], [m.inner, A.inner]]) {
@@ -1042,6 +1054,7 @@ function skin(el, name, R) {
   // text colour carried by the material (screens, active buttons)
   if (m.text) { const c = R.css(m.text); el.style.color = c; el.style.setProperty('--tx', c); el.style.setProperty('--face', c); el.style.setProperty('--tx2', rgba(mulA(R.col(m.text), 0.75))); el.style.setProperty('--tx3', rgba(mulA(R.col(m.text), 0.55))); el._textSet = true; }
   else if (el._textSet) { el.style.removeProperty('color'); ['--tx', '--face', '--tx2', '--tx3'].forEach(p => el.style.removeProperty(p)); el._textSet = false; }
+  if (name === 'screen') el.style.setProperty('--face', rgba(lineOn(R, m.text || 'accent', fillUnder(m, R))));   // screen drawings keep contrast with the screen
   // overlay: grain and corner decals (corner-only strokes are brackets in the stroke's colour)
   const ov = overlayFor(el);
   Object.assign(ov.querySelector('.grn').style, grainCss(m.grain || 0));
@@ -1106,7 +1119,12 @@ const ART_KINDS = { clips: { label: 'Clips', art: '.clip svg', box: '.clip' }, s
   meters: { label: 'Meters', art: '.meter, .mini-meter', box: '.meter, .mini-meter' }, knobs: { label: 'Knobs', art: '.kb', box: '.kb' }, faders: { label: 'Faders', art: '.ftrack', box: '.ftrack' } };
 const FX = ['pixel', 'dither', 'tint', 'bloom', 'scanlines'], ART_ONLY = ['pixel', 'dither'];
 /** An effect's targets: post.on.<effect>, a list of panel and artwork names. Unset: pixels and dither on all artwork, the rest on every panel. */
-const fxOn = (P, fx) => (P.on && P.on[fx]) || (ART_ONLY.includes(fx) ? Object.keys(ART_KINDS) : ZONES);
+const fxOn = (P, fx) => (P.on && P.on[fx]) || (fx === 'dither' ? [...Object.keys(ART_KINDS), 'background'] : fx === 'pixel' ? Object.keys(ART_KINDS) : ZONES);
+/** The window background takes pixels and dither (the window's own post only; zones don't own the background). */
+function backgroundFx(P, R) {
+  const list = ART_ONLY.filter(fx => fxActive(P, fx) && fxOn(P, fx).includes('background'));
+  bgCanvas.style.filter = fxFilter('post-background', fxChain(list, P, R), ['0', '0', '100%', '100%']) || '';
+}
 const fxActive = (P, fx) => fx === 'pixel' ? Math.round(P.pixel || 0) > 1 : !!P[fx];
 function fxFilter(id, body, region = ['-10%', '-10%', '120%', '120%']) {
   let f = document.getElementById(id);
@@ -1119,15 +1137,19 @@ function fxFilter(id, body, region = ['-10%', '-10%', '120%', '120%']) {
 /** One filter chain, in a fixed order: pixels, dither (clipped back to the artwork's own shape), tint, bloom. */
 function fxChain(list, P, R) {
   const p = Math.max(1, Math.round(P.pixel || 0)); let z = '', last = 'SourceGraphic', n = 0; const out = () => 'r' + (++n);
-  if (list.includes('pixel')) { const hp = Math.floor(p / 2), o = out();       // each block takes the colour at its centre, so edges stay hard
-    z += `<feFlood x="${hp}" y="${hp}" width="1" height="1" flood-color="#fff"/><feComposite width="${p}" height="${p}"/><feTile result="grid"/>` +
-         `<feComposite in="${last}" in2="grid" operator="in"/><feMorphology operator="dilate" radius="${hp}" result="${o}"/>`; last = o; }
-  if (list.includes('dither')) { const q = list.includes('pixel') ? p : 1, lv = Math.max(2, Math.round(6 - P.dither * 3)), tbl = Array.from({ length: lv }, (_, i) => (i / (lv - 1)).toFixed(3)).join(' '), o = out();
+  if (list.includes('pixel')) { const hp = Math.floor(p / 2), o = out();
+    // each block is the average of what's in it (a box filter read at the block's centre), and any block a quarter covered is
+    // drawn solid, so a 1 px line or a thin note becomes a row of blocks instead of vanishing between block centres
+    z += `<feConvolveMatrix in="${last}" order="${p}" kernelMatrix="${Array(p * p).fill(1).join(' ')}" divisor="${p * p}" edgeMode="none" result="avg"/>` +
+         `<feComponentTransfer in="avg" result="cov"><feFuncA type="discrete" tableValues="0 1 1 1"/></feComponentTransfer>` +
+         `<feFlood x="${hp}" y="${hp}" width="1" height="1" flood-color="#fff"/><feComposite width="${p}" height="${p}"/><feTile result="grid"/>` +
+         `<feComposite in="cov" in2="grid" operator="in"/><feMorphology operator="dilate" radius="${hp}" result="${o}"/>`; last = o; }
+  if (list.includes('dither')) { const q = list.includes('pixel') ? p : 1, lv = Math.max(2, Math.round(2 + (1 - P.dither) * 6)), tbl = Array.from({ length: lv }, (_, i) => (i / (lv - 1)).toFixed(3)).join(' '), o = out();
     const grey = P.ditherMono ? `<feColorMatrix in="${last}" type="matrix" values="${'0.2126 0.7152 0.0722 0 0 '.repeat(3)}0 0 0 1 0" result="g${n}"/>` : '';
     z += grey + `<feImage href="${bayerURL(q)}" x="0" y="0" width="${4 * q}" height="${4 * q}" result="b0"/><feTile in="b0" result="bayer"/>` +
-         `<feComposite in="${grey ? 'g' + n : last}" in2="bayer" operator="arithmetic" k1="0" k2="1" k3="${(0.5 / (lv - 1)).toFixed(3)}" k4="${(-0.25 / (lv - 1)).toFixed(3)}" result="dz"/>` +
+         `<feComposite in="${grey ? 'g' + n : last}" in2="bayer" operator="arithmetic" k1="0" k2="1" k3="${(1 / (lv - 1)).toFixed(3)}" k4="${(-0.5 / (lv - 1)).toFixed(3)}" result="dz"/>` +
          `<feComponentTransfer in="dz" result="${o}"><feFuncR type="discrete" tableValues="${tbl}"/><feFuncG type="discrete" tableValues="${tbl}"/><feFuncB type="discrete" tableValues="${tbl}"/></feComponentTransfer>`; last = o; }
-  if (last !== 'SourceGraphic') { const o = out(); z += `<feComposite in="${last}" in2="SourceGraphic" operator="in" result="${o}"/>`; last = o; }   // never paint outside the artwork
+  if (last !== 'SourceGraphic' && !list.includes('pixel')) { const o = out(); z += `<feComposite in="${last}" in2="SourceGraphic" operator="in" result="${o}"/>`; last = o; }   // dither never paints outside the artwork (pixels may round its edge out to whole blocks)
   if (list.includes('tint')) { const c = R.col(P.tint), o = out();
     z += `<feColorMatrix in="${last}" type="matrix" values="${[c.r, c.g, c.b].map(k => k / 255).map(k => `${(0.2126 * k * 1.4).toFixed(3)} ${(0.7152 * k * 1.4).toFixed(3)} ${(0.0722 * k * 1.4).toFixed(3)} 0 0`).join(' ')} 0 0 0 1 0" result="${o}"/>`; last = o; }
   if (list.includes('bloom')) {     // only bright parts glow: luminance over a threshold, blurred, added under the image
@@ -1321,9 +1343,11 @@ function applyAll() {
     skin(el, 'panel', R); setVars(el, R); skinTree(el, R);
     el.querySelectorAll('[data-ti]').forEach(e => { if (e.dataset.ti === '') return; const tc = R.col(R.T.tracks[+e.dataset.ti % R.T.tracks.length]); e.style.setProperty('--tc', rgba(tc));
       if (e.classList.contains('clip')) { const cl = R.T.parts.clip; e.style.background = rgba(mulA(tc, cl.fill)); e.style.borderRadius = (cl.radius * R.A.radius) + 'px';
-        e.style.boxShadow = cl.outline ? `inset 0 0 0 ${cl.outline}px ${rgba(tc)}` : ''; e.querySelectorAll('.wv').forEach(w => w.setAttribute('fill', R.css(cl.wave))); } });
+        e.style.boxShadow = cl.outline ? `inset 0 0 0 ${cl.outline}px ${rgba(tc)}` : ''; const under = over(mulA(tc, cl.fill), over(R.col('lane'), R.col('surface')));
+        e.querySelectorAll('.wv').forEach(w => w.setAttribute('fill', rgba(lineOn(R, cl.wave, under)))); } });
     postFx(el, R.T.post, R, el.parentElement.querySelector('.scan'));
   }
+  backgroundFx(T.post || {}, G);
   syncSettings(G);                                // after the zones: the Style tab shows what the zone really resolved to
   skin(side, 'panel', G); skinTree(side, G);
   requestAnimationFrame(drawCables);
@@ -1499,8 +1523,19 @@ function buildSettings() {
     soft: 'Soft: shapes rise out of the surface with a lit side and a shadow side, like moulded plastic.', glass: 'Glass: panels blur and tint what is behind them.',
     hardware: 'Hardware: brushed panels, raised buttons, screws in the corners, like a rack unit.', pixel: 'Pixel: square corners, hard bevels and stepped knobs, like an old computer.' };
   const lkh = h('div', 'hint', pn); updaters.push(T => { lkh.textContent = LOOK_HINT[T.adjust.look] || LOOK_HINT.theme; });
-  slider(row(pn, 'Corners'), T => T.adjust.radius, v => setPath('adjust.radius', v), 0, 2.5, 0.05, pct);
   slider(row(pn, 'Gaps'), T => T.layout.gap, v => setPath('layout.gap', v), 0, 24, 1, v => v + ' px');
+  // the two big surfaces, directly: the same values the style editor's Everything › Panel and › Card write
+  for (const [key, label] of [['panel', 'Panel'], ['card', 'Card']]) {
+    const mat = () => state.G.mat(key), fillOf = () => { const f = mat().fill; return typeof f === 'string' && f !== 'glass' && f !== 'none' ? f : null; };
+    colourField(row(pn, label + ' colour'), fillOf, v => setPath(`materials.${key}.fill`, v));
+    slider(row(pn, label + ' opacity'), () => mat().opacity ?? 1, v => setPath(`materials.${key}.opacity`, v), 0, 1, 0.05, pct);
+    slider(row(pn, label + ' corners'), () => mat().radius === 999 ? 40 : Math.min(40, mat().radius || 0), v => setPath(`materials.${key}.radius`, v), 0, 40, 1, v => v + ' px');
+    const own = h('div', 'hint', pn);
+    updaters.push(T => { const zs = ZONES.filter(z => ((T._userZones[z] || {}).materials || {})[key] || ((T._presetZones[z] || {}).materials || {})[key]);
+      own.textContent = zs.length ? `${zs.map(z => ZONE_LABEL[z]).join(', ')} ${zs.length > 1 ? 'have their' : 'has its'} own ${key} style; right-click it and choose Style to change that.` : '';
+      own.style.display = zs.length ? '' : 'none'; }); }
+  slider(row(pn, 'Round everything'), T => T.adjust.radius, v => setPath('adjust.radius', v), 0, 2.5, 0.05, pct);
+  h('div', 'hint', pn, 'Round everything scales every corner at once, buttons and knobs too. Panel corners show when Gaps is above 0 (docked panels have no corners to round).');
   seg(row(pn, 'Borders'), [['theme', 'Theme'], ['none', 'None'], ['line', 'Line'], ['corners', 'Corners']], T => T.adjust.border, v => setPath('adjust.border', v === 'theme' ? undefined : v));
   const bo = h('div', '', pn), hasStroke = () => !!(state.G.mat('panel').stroke || state.G.mat('card').stroke);
   slider(row(bo, 'Border width'), () => (state.G.mat('card').stroke || state.G.mat('panel').stroke || {}).width ?? 1, v => setPath('adjust.borderWidth', v), 0.5, 4, 0.5, v => v + ' px');
@@ -1519,7 +1554,9 @@ function buildSettings() {
   slider(row(dl, 'Shadows'), T => T.adjust.shadow, v => setPath('adjust.shadow', v), 0, 2, 0.05, pct);
   slider(row(dl, 'Inner shading'), T => T.adjust.inner, v => setPath('adjust.inner', v), 0, 2, 0.05, pct);
   slider(row(dl, 'Glow'), T => T.adjust.glow, v => setPath('adjust.glow', v), 0, 2, 0.05, pct);
-  slider(row(dl, 'Edge light'), T => T.adjust.edge, v => setPath('adjust.edge', v), 0, 2, 0.05, pct);
+  slider(row(dl, 'Edge light'), T => T.adjust.edge, v => setPath('adjust.edge', v), 0, 4, 0.05, pct);
+  slider(row(dl, 'Edge width'), T => T.adjust.edgeWidth ?? 1, v => setPath('adjust.edgeWidth', v), 1, 6, 0.5, v => v + ' px');
+  h('div', 'hint', dl, 'Edge light is a thin bright line on the side of each surface facing the light (and a dark one opposite, on some themes): it makes things look lit. Above 100% it also appears where a theme had none.');
   slider(row(dl, 'Glass blur'), T => T.adjust.blur, v => setPath('adjust.blur', v), 0, 2, 0.05, pct);
   const lr = row(dl, 'Light from'); const dial = h('div', 'dial', lr); dial.dataset.m = 'inset'; const dot = h('i', '', dial); const dv = h('div', 'slv', lr);
   const lh = h('div', 'hint', dl);
@@ -1571,14 +1608,15 @@ function fxBlock(sec, pathFn, getFn, zones = ZONES) {
   const g = (T, k) => getFn(T)[k] || 0, set = k => v => setPath(pathFn() + '.' + k, v);
   // Where: chips for panels and kinds of artwork; an effect can sit on the tracks panel and the device screens, say
   const where = fx => { const w = h('div', '', sec), r = row(w, 'Where'), ch = h('div', 'chips', r);
-    const opts = [...(ART_ONLY.includes(fx) ? [] : zones.map(z => [z, ZONE_LABEL[z] + (zones.length > 1 ? ' panel' : ' (whole panel)')])), ...Object.entries(ART_KINDS).map(([k, K]) => [k, K.label])];
+    const opts = [...(ART_ONLY.includes(fx) ? [] : zones.map(z => [z, ZONE_LABEL[z] + (zones.length > 1 ? ' panel' : ' (whole panel)')])), ...Object.entries(ART_KINDS).map(([k, K]) => [k, K.label]),
+                  ...(ART_ONLY.includes(fx) && zones.length > 1 ? [['background', 'Background']] : [])];
     const chips = opts.map(([k, l]) => { const c = h('div', 'chip', ch, l); c.onclick = () => { const cur = fxOn(getFn(state.T), fx).filter(x => opts.some(o => o[0] === x));
       setPath(`${pathFn()}.on.${fx}`, cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]); }; return [k, c]; });
     updaters.push(T => { w.style.display = fxActive(getFn(T), fx) ? '' : 'none'; const on = fxOn(getFn(T), fx); chips.forEach(([k, c]) => c.classList.toggle('on', on.includes(k))); }); };
   seg(row(sec, 'Pixels'), [[0, 'Off'], [2, '2'], [3, '3'], [4, '4'], [6, '6']], T => g(T, 'pixel'), set('pixel')); where('pixel');
   slider(row(sec, 'Dither'), T => g(T, 'dither'), set('dither'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
   const mo = row(sec, 'Monochrome'); toggle(mo, T => !!getFn(T).ditherMono, set('ditherMono')); updaters.push(T => { mo.parentElement.style.display = g(T, 'dither') ? '' : 'none'; }); where('dither');
-  h('div', 'hint', sec, 'Pixels and dither touch artwork only (waveforms, device screens, meters, knobs, faders); text stays sharp.');
+  h('div', 'hint', sec, 'Pixels and dither touch artwork and the background only; text stays sharp. Dither shows on shading and gradients (screens, knobs, meters, a gradient or freeform background); a flat colour stays flat.');
   slider(row(sec, 'Scanlines'), T => g(T, 'scanlines'), set('scanlines'), 0, 1, 0.05, v => v ? pct(v) : 'Off'); where('scanlines');
   slider(row(sec, 'Bloom'), T => g(T, 'bloom'), set('bloom'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
   const bc = h('div', '', sec); colourField(row(bc, 'Bloom colour'), () => (getFn(state.T) || {}).bloomColor || null, set('bloomColor'), [[undefined, 'Own colours']]);
@@ -1626,10 +1664,12 @@ const LIB_KEY = 'wwd-theme-engine-colours';
 const LIB = (() => { try { return { recent: [], saved: [], groups: [], ...JSON.parse(localStorage.getItem(LIB_KEY) || '{}') }; } catch (e) { return { recent: [], saved: [], groups: [] }; } })();
 function saveLib() { try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); } catch (e) { /* storage blocked: lasts until the page closes */ } }
 function openPicker(anchor, current, onPick) {
-  const old = document.getElementById('cp'); if (old) old.remove();
+  closePicker();
   const R = zoneR(), cp = h('div', '', document.body); cp.id = 'cp';
   let cur = current && current !== 'none' && typeof current === 'string' ? current : toHex(R.col('accent'));
-  const choose = v => { cur = v; onPick(v); if (/^#/.test(v)) { LIB.recent = [v, ...LIB.recent.filter(x => x !== v)].slice(0, 12); saveLib(); } paint(); };
+  const start = cur, choose = v => { cur = v; onPick(v); paint(); };
+  // Recent takes the colour you ended on, once, when the picker closes: dragging through the wheel isn't fifty picks
+  cp._close = () => { if (cur !== start && /^#/.test(cur)) { LIB.recent = [cur, ...LIB.recent.filter(x => x !== cur)].slice(0, 12); saveLib(); } };
   const top = h('div', 'cprow', cp), big = h('div', 'cpbig', top), hex = h('input', 'cphex', top); hex.spellcheck = false;
   const nat = h('input', '', top); nat.type = 'color'; nat.style.cssText = 'width:0;height:0;opacity:0;position:absolute';
   btn(top, 'Wheel…', 'sm').onclick = () => nat.click(); nat.oninput = () => choose(nat.value.toUpperCase());
@@ -1654,7 +1694,9 @@ function openPicker(anchor, current, onPick) {
   const r = anchor.getBoundingClientRect(), W = cp.offsetWidth, H = cp.offsetHeight;
   cp.style.left = Math.min(r.left, innerWidth - W - 6) + 'px'; cp.style.top = (r.bottom + H + 6 > innerHeight ? Math.max(6, r.top - H - 6) : r.bottom + 6) + 'px';
 }
-addEventListener('pointerdown', e => { const c = document.getElementById('cp'); if (c && !c.contains(e.target) && !e.target.closest('.sws')) c.remove(); }, true);
+function closePicker() { const c = document.getElementById('cp'); if (c) { c._close(); c.remove(); } }
+addEventListener('pointerdown', e => { const c = document.getElementById('cp'); if (c && !c.contains(e.target) && !e.target.closest('.sws, .gst')) closePicker(); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
 const zoneOf = () => { const L = state.style.levels[0]; return L ? L.zone : null; };
 const zoneR = () => state.Z[zoneOf()] || state.G;
 function buildStyle() {
@@ -1693,8 +1735,7 @@ function materialFields(ms, keys, pathOf) {
       v => { const f = m().fill, c = toHex(zoneR().col(isObj(f) ? (f.linear || f.radial)[0] : f === 'glass' || f === 'none' || !f ? 'surface' : f));
         set('fill', v === 'solid' ? c : v === 'gradient' ? { linear: [c, `mix(${c}, #000000, 0.3)`] } : v); });
   slider(row(ms, 'Opacity'), () => m().opacity ?? 1, v => set('opacity', v), 0, 1, 0.02, pct);
-  seg(row(ms, 'Blend'), [['normal', 'Normal'], ['auto', 'Auto'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay']], () => m().blend || 'normal', v => set('blend', v === 'normal' ? undefined : v));
-  h('div', 'hint', ms, 'Opacity lets what is behind show through without blurring it: the cheap way to translucency (Glass blurs it too, heavier). Blend says how it mixes: Auto darkens under a dark fill and lightens under a light one, so stacked layers never turn grey.');
+  h('div', 'hint', ms, 'Opacity lets what is behind show through without blurring it: the cheap way to translucency (Glass blurs it too, heavier).');
   colourField(row(ms, 'Colour'), () => { const f = m().fill; return isObj(f) ? (f.linear || f.radial || [])[0] : f === 'glass' ? (m().glass || {}).tint : f; },
       v => { const f = m().fill; if (f === 'glass') set('glass', { ...(m().glass || {}), tint: v + '80' });
         else if (isObj(f) && (f.linear || f.radial)) set('fill', { ...f, [f.radial ? 'radial' : 'linear']: [v, `mix(${v}, #000000, 0.3)`] }); else set('fill', v); });
@@ -1710,8 +1751,9 @@ function materialFields(ms, keys, pathOf) {
                bevelIn: { size: 2, light: '#FFFFFF@0.5', dark: '#000000@0.45' } };
   const depthFields = (key, label, kinds, hint) => {
     const d = () => m()[key] || {};
-    seg(row(ms, label), [['none', 'None'], ...kinds], () => d().kind || 'none', v => set(key, v === 'none' ? null : { ...SH[v], ...(d().kind === v ? d() : {}), kind: v }));
-    const box = h('div', '', ms); h('div', 'hint', box, hint);
+    const grp = h('div', 'sub', ms); h('div', 'subh', grp, label); h('div', 'hint', grp, hint);
+    seg(row(grp, 'Kind'), [['none', 'None'], ...kinds], () => d().kind || 'none', v => set(key, v === 'none' ? null : { ...SH[v], ...(d().kind === v ? d() : {}), kind: v }));
+    const box = h('div', '', grp);
     slider(row(box, 'Size'), () => d().size ?? 8, v => set(key, { ...d(), size: v }), 0, 60, 1, v => v + ' px');
     const off = row(box, 'Distance'); slider(off, () => d().offset ?? 3, v => set(key, { ...d(), offset: v }), 0, 30, 1, v => v + ' px');
     slider(row(box, 'Strength'), () => d().strength ?? 1, v => set(key, { ...d(), strength: v }), 0, 2, 0.05, pct);
@@ -1721,8 +1763,8 @@ function materialFields(ms, keys, pathOf) {
     colourField(row(lc, 'Lit side'), () => d().light, v => set(key, { ...d(), light: v }));
     colourField(row(lc, 'Dark side'), () => d().dark, v => set(key, { ...d(), dark: v }));
     styleUpd.push(() => { const k = d().kind; box.style.display = k ? '' : 'none'; off.parentElement.style.display = /^bevel/.test(k) ? 'none' : ''; cc.style.display = k === 'drop' ? '' : 'none'; lc.style.display = k && k !== 'drop' ? '' : 'none'; }); };
-  depthFields('shadow', 'Shadow', [['drop', 'Drop'], ['soft', 'Soft']], 'Outside: Drop falls away from the light; Soft adds a lit side too, so the shape seems to rise out of the surface.');
-  depthFields('inner', 'Inner', [['inset', 'Inset'], ['bevel', 'Bevel'], ['bevelIn', 'Bevel in']], 'Inside: Inset sinks the shape in; Bevel draws a hard lit edge and a dark edge, raised or pressed in.');
+  depthFields('shadow', 'Shadow · outside the shape', [['drop', 'Drop'], ['soft', 'Soft']], 'Drop falls away from the light; Soft adds a lit side too, so the shape seems to rise out of the surface. Works together with Inner shading.');
+  depthFields('inner', 'Inner shading · inside the shape', [['inset', 'Inset'], ['bevel', 'Bevel'], ['bevelIn', 'Bevel in']], 'Inset sinks the shape in; Bevel draws a hard lit edge and a dark edge, raised or pressed in. Works together with the shadow.');
   const g = () => m().glow || {};
   slider(row(ms, 'Glow'), () => g().strength || 0, v => set('glow', v ? { size: 14, color: 'accent', ...g(), strength: v } : null), 0, 1, 0.05, v => v ? pct(v) : 'Off');
   const gsh = h('div', '', ms);
@@ -1730,7 +1772,14 @@ function materialFields(ms, keys, pathOf) {
   colourField(row(gsh, 'Glow colour'), () => g().color || 'accent', v => set('glow', { ...g(), color: v }), [['accent', 'Accent']]);
   styleUpd.push(() => { gsh.style.display = g().strength ? '' : 'none'; });
   const alphaOf = v => v ? zoneR().col(v).a : 0;
-  slider(row(ms, 'Edge light'), () => alphaOf((m().edge || {}).top), v => set('edge', v ? { ...(m().edge || {}), top: `#FFFFFF@${v}` } : null), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  const eg = h('div', 'sub', ms); h('div', 'subh', eg, 'Edge light'); h('div', 'hint', eg, 'A line on the side facing the light, and optionally a dark one on the far side.');
+  const e = () => m().edge || {};
+  slider(row(eg, 'Lit edge'), () => alphaOf(e().top), v => set('edge', v || e().bottom ? { ...e(), top: v ? `#FFFFFF@${v}` : undefined } : null), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  slider(row(eg, 'Dark edge'), () => alphaOf(e().bottom), v => set('edge', v || e().top ? { ...e(), bottom: v ? `#000000@${v}` : undefined } : null), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  const eo = h('div', '', eg);
+  slider(row(eo, 'Width'), () => e().width ?? 1, v => set('edge', { ...e(), width: v }), 1, 8, 0.5, v => v + ' px');
+  slider(row(eo, 'Softness'), () => e().soft || 0, v => set('edge', { ...e(), soft: v }), 0, 12, 1, v => v ? v + ' px' : 'Sharp');
+  styleUpd.push(() => { eo.style.display = e().top || e().bottom ? '' : 'none'; });
   slider(row(ms, 'Grain'), () => m().grain || 0, v => set('grain', v), 0, 0.2, 0.005, v => v ? Math.round(v * 500) + '%' : 'Off');
   colourField(row(ms, 'Text'), () => m().text, v => set('text', v), [[undefined, 'Theme']]);
   btn(h('div', 'btnrow', ms), 'Reset to theme').onclick = () => keys.forEach(k => setPath(pathOf(k), undefined));
@@ -1748,7 +1797,7 @@ function partFields(ps, key, path) {
   if (key === 'clip') { slider(row(ps, 'Fill'), () => v().fill ?? 0.4, set('fill'), 0, 1, 0.02, pct);
     slider(row(ps, 'Corners'), () => v().radius ?? 3, set('radius'), 0, 16, 1, x => x + ' px');
     slider(row(ps, 'Outline'), () => v().outline || 0, set('outline'), 0, 3, 0.5, x => x ? x + ' px' : 'None');
-    colourField(row(ps, 'Wave'), () => v().wave, set('wave'), [['text.primary@0.75', 'Text']]); }
+    colourField(row(ps, 'Wave'), () => v().wave, set('wave'), [['ink', 'Contrast']]); h('div', 'hint', ps, 'Contrast: light on a dark clip, dark on a light one, in the clip’s own hue. A fixed colour that gets too close to the clip switches to contrast by itself.'); }
   if (key === 'meter') { slider(row(ps, 'Width'), () => v().width ?? 6, set('width'), 2, 16, 1, x => x + ' px');
     slider(row(ps, 'Rounding'), () => v().radius ?? 0, set('radius'), 0, 8, 0.5, x => x + ' px');
     slider(row(ps, 'Glow'), () => v().glow || 0, set('glow'), 0, 16, 1, x => x ? x + ' px' : 'Off'); }
