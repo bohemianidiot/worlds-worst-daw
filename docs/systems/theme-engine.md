@@ -1,6 +1,6 @@
 # Theme engine (roadmap 11.4–11.8)
 
-Status: **DRAFT**, 2026-12-03, revised five times the same day after Stephen's playtests of the prototype (tiers and the style editor, universal effects, parts, a colour system with a picker and library, explicit saving, artwork-only pixels; then plain menus, a gradient builder, freeform backgrounds with a light point, separate shadow and inner shading, border and decal controls, heading fonts, and effects you aim at panels or kinds of artwork; then contrast-keeping line colours (`ink`), panel and card surfaces on the Settings tab, pixels that keep thin lines, a dither you can see, a tunable edge light, and no blend modes; then per-setting undo and reset, a Detail level for grid lines, ticks and dividers, and a direction for opening every on-screen element to styling). Extends [theme.md](theme.md) (tokens v1, built in 1.3–1.4), which stays true for everything this file doesn't change. The format, the pipeline, the rendering rules and the Appearance page are Claude's design for Stephen to mark up. Every preset's look, name and the default values are **DRAFT taste** (CLAUDE.md "Taste sections"). The prototype is `prototypes/theme-engine/index.html`. Open it in Edge; `index.html#Lava` or `#Porcelain/dark` opens straight into a look.
+Status: **DRAFT**, 2026-12-03, revised five times the same day after Stephen's playtests of the prototype (tiers and the style editor, universal effects, parts, a colour system with a picker and library, explicit saving, artwork-only pixels; then plain menus, a gradient builder, freeform backgrounds with a light point, separate shadow and inner shading, border and decal controls, heading fonts, and effects you aim at panels or kinds of artwork; then contrast-keeping line colours (`ink`), panel and card surfaces on the Settings tab, pixels that keep thin lines, a dither you can see, a tunable edge light, and no blend modes; then per-setting undo and reset, a Detail level for grid lines, ticks and dividers, and a direction for opening every on-screen element to styling; then Light and Dark on every theme, one wave polarity per panel, clip glow, effects aimed at kinds of thing with bloom kept to lit things, and five font slots with their own sizes). Extends [theme.md](theme.md) (tokens v1, built in 1.3–1.4), which stays true for everything this file doesn't change. The format, the pipeline, the rendering rules and the Appearance page are Claude's design for Stephen to mark up. Every preset's look, name and the default values are **DRAFT taste** (CLAUDE.md "Taste sections"). The prototype is `prototypes/theme-engine/index.html`. Open it in Edge; `index.html#Lava` or `#Porcelain/dark` opens straight into a look.
 
 Stephen's brief: "the happy marriage of Android or Linux and Apple". Complete freedom for people who write their own theme, and a clean, understandable settings page with presets for everyone else. Everything combinable, with good performance. The four reference boards are kept outside git at `%USERPROFILE%\Documents\WorldsWorstDAW-references\theme-boards\1–4.webp`.
 
@@ -9,13 +9,13 @@ Stephen's brief: "the happy marriage of Android or Linux and Apple". Complete fr
 - **Appearance becomes a real page** (Settings → Appearance) with three tabs: **Settings**, **Style** and **Code**.
 - **Settings** holds the quick, whole-window controls:
   - a **gallery of presets** with live thumbnails;
-  - **Colour:** mode, accent, intensity, and where panel colours come from;
+  - **Colour:** mode (Dark / Light, on every theme), accent, intensity, and where panel colours come from;
   - **Track colours:** your own list, or generated from a colour range;
   - **Background:** solid, a gradient you build on a bar (any number of colour stops, any direction), or freeform (soft points of colour you drag, with motion; lava is freeform that moves). One freeform point can be **the light**: everything is lit from its side, and when it drifts the light moves with it;
   - **Panels:** a look (each explained in a line), corners, gaps, borders with their width, colour and bracket length, and corner decals with their size and colour. Decals and corner brackets can be on together;
   - **Depth & light:** shadows (outside) and inner shading (inside) as separate sliders, glow, edge light, glass blur, a light-direction dial;
-  - **Type & density:** a main font and a separate heading font and size, chosen from chips that each show their font; fonts with flair (blackletter, pixel, display); your own font file, or a Google font by name;
-  - **Effects:** pixels, dither (with a monochrome switch), scanlines, bloom and screen tint, each with a **Where** row: the panels and the kinds of artwork (clips, device screens, meters, knobs, faders) it covers;
+  - **Type & density:** an overall text size, then five kinds of text (main, headings, lists and files, numbers, buttons and tabs), each with its own font and size. A font button opens a list where each font is drawn in itself: stock fonts (Windows ones and a few Google fonts with flair), plus Add a Google font… and Load a font file…;
+  - **Effects:** pixels, dither (with a monochrome switch), scanlines, bloom and screen tint, each with an **On** row: the kinds of thing it covers (lit things, screens, clips, meters, knobs and faders, whole panels, the background). Text and buttons that aren't on are never touched unless you pick Whole panels;
   - a **Rendering cost** line says, in words, what the current look costs.
 - **Style: right-click anything, choose Style…** The window's right-click menu holds the thing's own commands (MIDI map…, Rename track…) and Style items for it, its panel and everything. The Style tab shows the **tiers** under the click, widest first: Everything › the panel › each kind of thing it sits in › the thing itself (Everything › Devices › Card › Knob). Pick a tier and edit it with the same full set of controls at every tier (colour, opacity, gradient, glass, corners, outline, shadow, glow, edge light, grain, text colour). **Where** narrows any edit to the panel you clicked. Things that aren't surfaces (a track, clips, meters, the playhead, knob rings) have their own controls.
 - **Menus are plain.** Right-click menus, the colour picker and other popovers look the same on every theme: opaque, in the window theme's card colour and text, a hairline edge and a soft shadow. No decals, glow, grain, glass or zone colours.
@@ -85,8 +85,8 @@ UTF-8 JSON, as in v1, with `"format": 2`. Shipped presets are `resources/themes/
   "post":     { "bloom": 0.3 },
   "cables":   { "style": "curve", "width": 3, "colors": ["#FFFFFF"], "glow": 0.5, "sag": 34 },
   "adjust":   { "look": "theme", "radius": 1, "shadow": 1, "inner": 1, "glow": 1, "edge": 1, "blur": 1, "vibrance": 1,
-                "space": 1, "text": 1, "border": "theme", "decals": "theme", "zoneColours": true, "font": "theme",
-                "headFont": "theme", "headScale": 1 },
+                "space": 1, "text": 1, "border": "theme", "decals": "theme", "zoneColours": true,
+                "fonts": { "num": "Orbitron" }, "sizes": { "head": 1.2 }, "flip": false },
   "variants": { "light": { "mode": "light", "palette": { "...": "..." } } }
 }
 ```
@@ -99,10 +99,10 @@ A colour value is any of:
 - `name@alpha`, which multiplies that colour's alpha (`text.primary@0.2`);
 - `mix(a, b, t)`, which interpolates in sRGB and may nest (`mix(accent, #000000, 0.3)`);
 - `backdrop`: the background colour under the centre of the thing being painted. Only allowed inside materials. It makes shadows, edge light and glass tints match coloured lighting (board 1);
-- `ink` / `ink@alpha`: a colour for **lines drawn on a surface** (waveforms and notes on clips, drawings on device screens). It's resolved against that surface: light on a dark one, dark on a light one (switching where white and black contrast equally), mixed 20% towards the surface so it stays in its hue. A clip's surface is the real stack under it: its fill over the lane over its panel's fill over the window background (translucent layers, like Orbit's near-clear panels, must never be read as solid); a screen's is its material fill over what's behind it;
+- `ink` / `ink.light` / `ink.dark`, each with an optional `@alpha`: a colour for **lines drawn on a surface** (waveforms and notes on clips, drawings on device screens), mixed 20% towards the surface so it stays in its hue. `ink.light` and `ink.dark` are always light or dark. Plain `ink` picks one for you, **once per panel, for every clip in it**: light if the panel's clips are dark on average, else dark. The average is over the track colours as drawn: each clip fill over the lane over its panel's fill over the window background (translucent layers, like Orbit's near-clear panels, must never be read as solid). So a yellow clip among dark ones keeps the same light waves as its neighbours. On a screen, `ink` is picked against that screen's fill over what's behind it;
 - `none`.
 
-**Lines keep contrast.** Wherever a line colour meets its surface (a clip's `wave`, a screen's drawing colour, which is its `text` or else `accent`), a colour that falls under 2.5:1 against that surface is drawn as `ink` instead. So an orange clip's orange waveform never disappears, whatever you set.
+**Lines never vanish.** Wherever a fixed line colour meets its surface (a clip's `wave`, a screen's drawing colour, which is its `text` or else `accent`), it's drawn as you set it, unless it falls under 1.3:1 against that surface (orange waves on an orange clip), where it's drawn as `ink` instead.
 
 ### Merging
 The same rules hold for `extends`, variants, zones, looks and your overrides:
@@ -178,7 +178,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 
   | Part | Keys | What |
   | --- | --- | --- |
-  | `clip` | `fill` (alpha of the track colour), `wave` (colour, default `ink`), `radius`, `outline` (px, in the track colour) | arrangement clips |
+  | `clip` | `fill` (alpha of the track colour), `wave` (colour, default `ink`; in Settings and the style editor: Contrast / Light lines / Dark lines / a colour), `radius`, `outline` (px, in the track colour), `glow` (px, in the track colour) | arrangement clips |
   | `track` | `mark: { show, width, radius, inset, glow }`, `lane` (0–0.4: the lane tinted with the track colour) | a track: its colour mark on the header and mixer strip, and its lane. A hidden mark keeps its space, so names don't shift. |
   | `meter` | `width`, `radius`, `glow` | level meters |
   | `playhead` | `width`, `glow` | the playhead line |
@@ -211,10 +211,16 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 | `dither` | 0–1 | 4×4 ordered (Bayer) dither with a full step of threshold, down to `round(2 + 6 × (1 − dither))` levels per channel (8 at a touch, 2 at full). It shows on shading and gradients (screens, knobs, meters, a gradient or freeform background); a flat colour stays flat. Artwork and the background only, inside the artwork's shape. |
 | `ditherMono` | true / false | greyscale before dithering: a one-colour dither (combine with `tint` for a green or amber screen) |
 | `scanlines` | 0–1 | dark lines every `max(2, pixel)+1` px, plus a slight CRT vignette |
-| `bloom` | 0–1 | bright parts glow: what's above about 63% luminance is blurred and laid under the image (light-on-dark; on a light theme it mostly haloes panel edges) |
+| `bloom` | 0–1 | lit things glow whole, in their own colour. On anything else (whole panels, screens, clips, meters) only what's **brighter than the panel under it** glows: the threshold is the panel's perceived lightness + 0.2 for a whole panel (0.55–0.97) and + 0.1 for artwork (0.45–0.97). So on a light theme, artwork doesn't bloom and a bloom colour can never fill the screen |
 | `bloomColor` | colour | unset: each bright part glows in its own colour. Set: one colour for all |
 | `tint` | colour | monochrome phosphor: luminance mapped onto the colour |
-| `on` | `{ <effect>: [target…] }` | **where** each effect goes. A target is a zone name (the whole panel), a kind of artwork: `clips`, `screens` (device faces and visualizers), `meters`, `knobs`, `faders`, or `background` (the window's, for pixels and dither, from the window's `post` only). Unset: pixels on every kind of artwork, dither on every kind of artwork and the background, the rest on every panel. Pixels and dither never take whole panels. An effect on a whole panel isn't applied again to the artwork inside it. Example: scanlines and bloom on `["arrangement", "screens"]` light the tracks panel and every device visualizer and nothing else. |
+| `on` | `{ <effect>: [kind…] }` | **what** each effect covers, by kind of thing, not by panel: `lit` (buttons and tabs that are on, track marks, the playhead, meter fills), `screens` (device faces and visualizers), `clips`, `meters`, `controls` (knobs and fader tracks), `panels` (whole panels, text and all) and `background` (the window's, from the window's `post` only). Which kinds each effect can take: pixels and dither: screens, clips, meters, controls, background; bloom: lit, screens, clips, meters, panels; tint: screens, clips, meters, panels; scanlines: screens, clips, meters, controls, panels. Unset: bloom on lit, screens, clips and meters; tint and scanlines on panels; pixels on screens, clips, meters and controls; dither on those and the background. An effect on whole panels isn't applied again to what's inside. To aim an effect at one panel only, give that panel its own `post` (style editor). |
+
+### Light and Dark
+Every theme has both modes. A theme that declares the other mode in `variants` (Porcelain's Smoke) uses it. Otherwise `adjust.flip` derives it: every near-neutral colour (chroma ≤ 0.15, alpha ≥ 0.5) in the palette, roles, materials, zones and background has its HSL lightness inverted; saturated colours, track colours and names stay. The flip runs on the theme's own values, before the look and before your edits, so what you set is kept as you set it. The Mode control writes `variant` where the theme has one, else `adjust.flip`, and a line says which.
+
+### Wells follow their panel
+A **well** is a surface sunk into its panel, not an object on it: track lanes, grid lines, and fields (search boxes, device screens on most themes). Its roles are `lane`, `grid`, `grid.bar` and `surface.field`. When a theme gives one as a solid near-neutral colour, it's read as **the black or white tint that gives that colour over the theme's `surface`**: `#16171A` on a `#17181B` panel becomes `#0000000A`. Over a solid panel nothing changes; under Glass or a see-through panel, lanes and fields are as see-through as their panel instead of staying solid boxes. Like Light and Dark, this runs on the theme's own values before the look and your edits, so a solid lane you pick yourself stays solid. Objects on a panel (buttons, knobs, cards, clips) keep their own fills.
 
 ### Adjust (the meta-parameters)
 `adjust` keys are multipliers and picks applied **after** everything else is resolved, so a preset's own proportions survive:
@@ -223,13 +229,14 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 - `detail` 0–4 (Bare, Clean, Normal, Detailed, Cockpit; default 2): the line work. Per level, grid lines / meter ticks / screen grid / list dividers are 0/0/0/off, 1/0/0/off, 2/0/0/off, 3/6/4/on, 4/12/8/on, and screen guides show from Normal up. A part's own key wins;
 - `vibrance` 0–1.6: scales saturation of every resolved colour (greys are unaffected);
 - `space` 0.75–1.3: scales `space.*`, `size.row` and track heights;
-- `text` 0.85–1.3: scales type sizes;
+- `text` 0.6–1.8: scales all type;
+- `flip`: true draws the theme in its other mode (see Light and Dark below);
 - `border`: `theme` / `none` / `line` / `corners`, for `panel` and `card` (Corners defaults to 2 px brackets 12 px long). `borderWidth` (0.5–4 px), `borderColor` and `cornerLength` (4–40 px) then refine whatever stroke `panel` and `card` end up with;
 - `decals`: `theme` / `none` / any decal kind, for `panel` and `card`; `decalSize` (4–24 px) and `decalColor` refine them;
 - `zoneColours`: where panel colours come from. `false` (one accent: every zone's `palette` is ignored), `true` (the theme's own zone palettes), or `"tracks"` (each zone takes the next track colour as its `accent`, and the one after as `accent2`). Your own zone palette (from the style editor) wins over all three;
-- `font`: `theme`, or a font name (v1's Font preference moves here). A font file you load is copied into your themes folder and registered when a theme names it;
-- `headFont` (`theme` = `type.head`, else the main font) and `headScale` 0.8–2.2: the heading font and its size against body text;
-- `webFonts`: Google Fonts the theme uses, by family name. The app downloads each once (they're under free licences) into the fonts folder beside your themes and registers it; offline, the name falls back to the main font. The stock list adds a few with flair (DRAFT picks: Pirata One and UnifrakturMaguntia blackletter, Press Start 2P pixel, Orbitron, Bungee, Monoton, Syne) to the Windows fonts (Segoe UI, Bahnschrift, Cascadia Code, Consolas, Georgia, Cambria, Gabriola, Segoe Print, Ink Free, Impact).
+- `fonts`: `{ ui, head, list, num, button }`, a font per kind of text: main text; headings (panel, device and track names); lists and files (the browser); numbers (transport clock, tempo, ruler, device readouts); buttons and tabs. Unset, each takes the theme's (`type.ui`, `type.head`, `type.list`, `type.readout`, `type.button`), and headings, lists and buttons follow your main font when neither you nor the theme names one. v1's Font preference becomes `fonts.ui`. A font file you load is copied into your themes folder and registered when a theme names it. Files from before round 6 (`font`, `headFont`, `headScale`) are read as `fonts.ui`, `fonts.head`, `sizes.head`;
+- `sizes`: `{ ui, head, list, num, button }`, 0.6–2.4 each, on top of `text`;
+- `webFonts`: Google Fonts the theme uses, by family name. The app downloads each once (they're under free licences) into the fonts folder beside your themes and registers it; offline, the name falls back to the main font. **The stock list is data** (`resources/themes/fonts.json`: name plus either a CSS-style family list or `google`), so favourite fonts become stock by adding a line. DRAFT list: the Windows fonts (Inter, Segoe UI, Bahnschrift, Atkinson Hyperlegible, Cascadia Code, Consolas, Georgia, Cambria, Gabriola, Segoe Print, Ink Free, Impact) and a few Google fonts with flair (Pirata One and UnifrakturMaguntia blackletter, Press Start 2P pixel, Orbitron, Bungee, Monoton, Syne).
 
 **Stock looks** are shipped theme fragments, `resources/themes/looks/<look>.json`. They're data, not code. Each holds a full set of the seven materials written only in roles, so it takes on any theme's colours. The `screen` look also sets roles and post: a glowing monochrome screen in the zone's accent.
 
@@ -318,7 +325,7 @@ This replaces theme.md's "no cached images" line with a sharper rule:
 
 ### Post effects
 Each zone whose resolved `post` aims tint, bloom or scanlines at it (`post.on`) gets a `PostEffect` (`ImageEffectFilter`) via `setComponentEffect` on its root. Window `post` reaches every zone through resolution, so there is no separate window pass and an effect never applies twice.
-- **Artwork targets:** each artwork component (waveform, face, meter, knob, fader track) gets its own `PostEffect` with the effects `post.on` aims at its kind and not already at its panel. Text components never do.
+- **Kind targets:** each component of an aimed kind (lit button, waveform, face, meter, knob, fader track) gets its own `PostEffect` with the effects `post.on` aims at its kind and not already at its panel. Text components never do; a button only while it's on.
 - **pixel and dither** run on artwork only:
   1. sample the image down by `pixel` (box average, then coverage ≥ 25% made opaque), with block origins on the component's top-left, so partial repaints never shimmer;
   2. dither if asked;
@@ -328,7 +335,7 @@ Each zone whose resolved `post` aims tint, bloom or scanlines at it (`post.on`) 
 - **dither:** Bayer 4×4 threshold to `round(2 + 6 × (1 − dither))` levels per channel, done on the reduced image (cheap); with `ditherMono`, on its luminance.
 - **tint:** colour matrix before pixelating.
 - **bloom:**
-  1. threshold a quarter-size copy at about 63% luminance (keeping colour, or flooding `bloomColor`);
+  1. threshold a quarter-size copy at the panel-relative level in the table above (lit things: no threshold), keeping colour or flooding `bloomColor`;
   2. Gaussian-blur it (GPU);
   3. draw it under the image.
 - **scanlines:** vector lines drawn over the result, not baked in.
@@ -366,7 +373,8 @@ Replaces 1.4's Appearance section with its own page in Settings. UI scale stays 
 | Group | Control | Writes |
 | --- | --- | --- |
 | Theme | gallery: thumbnail per preset and per user theme (background, panel, card, accent, raised), name, DRAFT tag on shipped ones | the selected theme (preference, as in 1.4) |
-| Colour | Mode: Dark / Light. Enabled only when the theme declares the other `variants` entry. | `variant` |
+| | **New theme from scratch…**: asks a name and makes a theme of yours that extends Graphite with every flourish off: Flat look, no effects, no zone overrides, a solid background, one accent, grey track colours, no clip glow (DRAFT) | a new theme file |
+| Colour | Mode: Dark / Light, on every theme. A line says whether the theme has its own other mode or it's derived | `variant` or `adjust.flip` |
 | | Accent: 10 swatches + colour picker | `palette.accent` |
 | | Intensity slider | `adjust.vibrance` |
 | | Panel colours: One accent / Theme's / Track colours | `adjust.zoneColours` |
@@ -386,13 +394,11 @@ Replaces 1.4's Appearance section with its own page in Settings. UI scale stays 
 | | Decals: Theme / None / one chip per kind. With decals: Decal size, Decal colour (or Theme) | `adjust.decals`, `.decalSize`, `.decalColor` |
 | Depth & light | Shadows, Inner shading, Glow, Edge light (to 400%), Edge width, Glass blur sliders, and a line saying what edge light is | `adjust.shadow`, `.inner`, `.glow`, `.edge`, `.edgeWidth`, `.blur` |
 | | Light from: a dial. With a light point, the dial moves that point around the centre, and a line says so | `light.angle`, or the light point's `x`, `y` |
-| Type & density | Font and Heading font: Theme / one chip per font, each drawn in its own font | `adjust.font`, `adjust.headFont` |
-| | Heading size slider | `adjust.headScale` |
-| | Google font: a name field and Add | `adjust.webFonts`, then `adjust.font` |
-| | Load font file… (.ttf, .otf, .woff, .woff2) | copies the file, then `adjust.font` |
-| | Text size slider. Density: Compact / Normal / Roomy | `adjust.text`, `adjust.space` (0.8 / 1 / 1.2) |
+| Type & density | Text size slider (all text), with a line saying what each kind of text covers | `adjust.text` |
+| | Main text, Headings, Lists and files, Numbers, Buttons and tabs: per row, a font button drawn in its font (Theme's when unset) and a size slider. The button opens a list: Theme's font, every stock font drawn in itself (Google ones marked), Add a Google font…, Load a font file… (.ttf, .otf, .woff, .woff2). Reset on the row resets both | `adjust.fonts.<slot>`, `adjust.sizes.<slot>`, `adjust.webFonts` |
+| | Density: Compact / Normal / Roomy | `adjust.space` (0.8 / 1 / 1.2) |
 | Effects | Pixels: Off 2 3 4 6. Dither and Monochrome, Scanlines, Bloom sliders, Bloom colour (own colours or one). Screen tint: None / Green / Amber / Ice | `post.*` |
-| | Under each effect that's on, **Where**: chips for each panel and each kind of artwork, toggled on and off (in a panel's own effects: that panel, and the artwork kinds) | `post.on.<effect>` |
+| | Under each effect that's on, **On**: a chip per kind it can take (Lit things, Screens, Clips, Meters, Knobs and faders, Whole panels, Background), toggled on and off | `post.on.<effect>` |
 | | One line per panel that has its own effects, with **Same as window** | `zones.<z>.post: null` |
 | Detail | Detail: Bare / Clean / Normal / Detailed / Cockpit | `adjust.detail` |
 | | Track grid, Meter ticks, Screen grid, List dividers: Follow, or a value | `parts.grid.lines`, `parts.meter.ticks`, `parts.screen.grid`, `parts.list.dividers` |
@@ -476,6 +482,8 @@ JUCE `UnitTest`s, no windows, as in v1.
 - **Effects:** a zone with `pixel: 3` pixelates its waveforms and faces and leaves every text component untouched; bloom with no `bloomColor` keeps each part's colour; `on.scanlines: ["arrangement", "screens"]` gives the tracks panel and every device face scanlines and nothing else; an effect on a panel isn't doubled on its artwork.
 - **Light point:** a freeform point at the top-left of the window gives the same paint as `light.angle` pointing there; moving it re-lights every zone.
 - **Detail:** `detail 0` gives no grid, ticks, screen grid, guides or dividers; `parts.meter.ticks: 12` at `detail 0` still ticks meters.
+- **Wells:** Graphite's `lane` resolves to a black tint that, over its `surface`, gives the original colour within 1 per channel; a lane you set yourself is untouched; under the Glass look, a lane shows the background through it.
+- **Light and Dark:** every preset with `adjust.flip` resolves with zero problems and passes the readability guard; saturated colours and track colours are unchanged.
 - **Ink:** `ink` on a 90% orange clip is dark; on a dark grey lane-coloured clip it's light; a fixed `wave` equal to the clip colour is drawn as ink.
 - **Corners:** fully round is half the short side up to 48 px and 16 px above; a box in a 20 px corner 8 px in gets radius 12; padding is `round(min(r, 40) × 0.29)`.
 - **Adjust:** `shadow 0` removes every outer shadow and leaves inner shading; `inner 0` the reverse; `radius 2` doubles every radius but 999; `vibrance 0` turns accents grey and leaves greys equal; `glow 1.5` gives a screen with no glow the table's glow at half strength.
@@ -495,7 +503,7 @@ JUCE `UnitTest`s, no windows, as in v1.
   - per-zone LookAndFeels and the zone list;
   - the **element registry**: every component registers its name, zone, role or part and outputs (see "Where this goes"); the style editor's tiers come from it;
   - every custom `paint()` and every `ThemeLookAndFeel` override moved onto material roles, and the parts (`parts.*`) read from the theme;
-  - concentric corners and corner padding; `opacity`; `ink` and the line-contrast rule; the pixel knob shape; knob bodies that don't rotate;
+  - concentric corners and corner padding; `opacity`; `ink` (per-panel polarity, `ink.light`, `ink.dark`) and the line-contrast rule; wells following their panel; Light and Dark by `adjust.flip`; the pixel knob shape; knob bodies that don't rotate;
   - Graphite rewritten as format 2 and checked identical; the v1 → v2 migration in the resolver.
 
   Tests: format 1, merging, colours, zones, adjust.
@@ -520,9 +528,9 @@ JUCE `UnitTest`s, no windows, as in v1.
   - the Style items in the window's context menu; the Style tab: tiers with outlines, Where, material and part controls;
   - the colour picker and the colour library;
   - drafts, Save / Save as / Revert / Delete, with pruning and baking;
-  - the gallery with live thumbnails; heading font and size; loading a font file; Google fonts by name;
+  - the gallery with live thumbnails and New theme from scratch; the five font slots with sizes, the font list drawn in each font, loading a font file, Google fonts by name, and the stock list as `fonts.json`;
   - rendering cost, the readability guard with Fix;
-  - the Font preference migrated into `adjust.font`.
+  - the Font preference migrated into `adjust.fonts.ui`.
 
   Tests: saving round trip.
 - **11.8 DRAFT presets:**
