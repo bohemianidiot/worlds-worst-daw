@@ -1,22 +1,24 @@
 # Theme engine (roadmap 11.4–11.8)
 
-Status: **DRAFT**, 2026-12-03. Extends [theme.md](theme.md) (tokens v1, built in 1.3–1.4), which stays true for everything this file doesn't change. The format, the pipeline, the rendering rules and the Appearance page are Claude's design for Stephen to mark up. Every preset's look, name and the default values are **DRAFT taste** (CLAUDE.md "Taste sections"). The prototype is `prototypes/theme-engine/index.html`. Open it in Edge; `index.html#Lava` or `#Porcelain/dark` opens straight into a look.
+Status: **DRAFT**, 2026-12-03, revised the same day after Stephen's first playtest of the prototype (tiers and the style editor, universal effects, parts, a colour system, explicit saving). Extends [theme.md](theme.md) (tokens v1, built in 1.3–1.4), which stays true for everything this file doesn't change. The format, the pipeline, the rendering rules and the Appearance page are Claude's design for Stephen to mark up. Every preset's look, name and the default values are **DRAFT taste** (CLAUDE.md "Taste sections"). The prototype is `prototypes/theme-engine/index.html`. Open it in Edge; `index.html#Lava` or `#Porcelain/dark` opens straight into a look.
 
 Stephen's brief: "the happy marriage of Android or Linux and Apple". Complete freedom for people who write their own theme, and a clean, understandable settings page with presets for everyone else. Everything combinable, with good performance. The four reference boards are kept outside git at `%USERPROFILE%\Documents\WorldsWorstDAW-references\theme-boards\1–4.webp`.
 
 ## What Stephen will notice
 
-- **Appearance becomes a real page** (Settings → Appearance), in seven groups:
+- **Appearance becomes a real page** (Settings → Appearance) with three tabs: **Settings**, **Style** and **Code**.
+- **Settings** holds the quick, whole-window controls:
   - a **gallery of presets** with live thumbnails;
-  - **Colour:** mode, accent, intensity, colour per panel;
+  - **Colour:** mode, accent, intensity, and where panel colours come from;
+  - **Track colours:** your own list, or generated from a colour range;
   - **Background:** solid, gradient, lights or lava, with draggable light points, motion and grain;
   - **Panels:** look, corners, gaps, borders, corner decals;
   - **Depth & light:** depth, glow, edge light, glass blur, a light-direction dial;
-  - **Type & density;**
-  - **Effects:** pixels, dither, scanlines, bloom and screen tint, for the whole window or one zone;
-  - **Zones:** give one part of the window its own look and colour.
-  - A **Rendering cost** line says, in words, what the current look costs.
-- **Every control writes one line of a theme file.** The first change to a shipped preset creates `<Preset> (mine).json` in your themes folder. It extends the preset and holds only what you changed. **Edit as file** opens it in your editor, and saving it repaints the app (1.4's live reload). Clicking around and writing code are the same thing, so neither is a second-class path.
+  - **Type & density**, including loading your own font file;
+  - **Effects:** pixels, dither, scanlines, bloom and screen tint over the whole window;
+  - a **Rendering cost** line says, in words, what the current look costs.
+- **Style: right-click anything to style it** (like MIDI learn). The Style tab shows the **tiers** under the click, widest first: Everything › the panel › each kind of thing it sits in › the thing itself (Everything › Devices › Card › Knob). Pick a tier and edit it with the same full set of controls at every tier (colour, opacity, gradient, glass, corners, outline, shadow, glow, edge light, grain, text colour). **Where** narrows any edit to the panel you clicked. Parts that aren't surfaces (the track colour mark, clips, meters, the playhead, knob rings) have their own controls.
+- **Edits are a draft until you save.** The header shows the theme's name and "unsaved changes". **Save as** writes a theme file of your own (built-in presets are never changed); **Save** updates your own theme; **Revert** drops the draft; **Delete** removes your theme. The Code tab shows the draft as theme-file lines and takes edits as you type; your saved theme files live in your themes folder and reload when you edit them in any editor (1.4's live reload).
 - **Looks that can't happen today:**
   - hollow line frames with corner brackets;
   - soft white-on-white depth;
@@ -34,8 +36,11 @@ A theme is layered. Each layer only names the one before it:
 1. **Palette:** raw colours (`accent`, `n1`, `orange`). Unchanged from v1.
 2. **Roles:** what colours mean (`text.primary`, `surface.card`, `meter.ok`). Unchanged from v1, plus four surface roles (below).
 3. **Materials:** how a kind of surface is painted. A material has fill, glass, stroke, edge light, depth, glow, decals and grain. Components ask for a material by its role (`panel`, `card`, `raised`, `active`, `inset`, `knob`, `screen`), never for a colour.
-4. **Zones:** a part of the window (transport, browser, arrangement, mixer, devices, beat, settings). A zone is a theme overlay scoped to that part, so it can change any palette entry, role, material or post effect there.
-5. **Post effects:** an optional image pass over a zone or the whole window: pixels, dither, scanlines, bloom, tint.
+4. **Parts:** things that aren't surfaces but carry style: the track colour mark, clips, meters, the playhead, knob rings. Each has a few named keys (`parts`).
+5. **Zones:** a part of the window (transport, browser, arrangement, mixer, devices, beat, settings), shown to Stephen as a **panel**. A zone is a theme overlay scoped to that part, so it can change any palette entry, role, material, part or post effect there.
+6. **Post effects:** an optional image pass: pixels, dither, scanlines, bloom, tint. Set once for the whole window, and every zone wears it unless that zone has its own.
+
+**Tiers.** Every edit lands at one tier, and the narrower tier wins: the whole window (`materials.*`, `parts.*`, `post`) → a zone (`zones.<z>.…`) → one kind of thing. "Everything" is not a separate key: it writes the same value into every material at once, so each kind can still be refined afterwards. This is what the style editor walks through.
 
 Around them sit four more parts:
 - `background`: what's behind the panels;
@@ -55,7 +60,11 @@ UTF-8 JSON, as in v1, with `"format": 2`. Shipped presets are `resources/themes/
   "palette":  { "accent": "#FF3D9A", "accent2": "#FF8A1F", "violet": "#7B3DFF" },
   "roles":    { "surface": "#120F18", "text.primary": "#F6F2FA", "highlight": "accent@0.25" },
   "tracks":   ["#FF3D9A", "#FF8A1F", "#7B3DFF"],
-  "clips":    { "fill": 0.55, "wave": "#FFFFFFD0", "radius": 8 },
+  "trackRange": null,
+  "parts":    { "clip": { "fill": 0.55, "wave": "#FFFFFFD0", "radius": 8, "outline": 0 },
+                "stripe": { "show": true, "width": 3, "radius": 2, "inset": 6, "glow": 0 },
+                "meter": { "width": 6, "radius": 0, "glow": 0 }, "playhead": { "width": 1, "glow": 6 },
+                "knobArc": { "show": true, "width": 3 } },
   "type":     { "ui": "Inter", "readout": "JetBrains Mono", "size": 12, "case": "none", "tracking": 0 },
   "light":    { "angle": -45 },
   "background": { "kind": "lava", "base": "n1", "grain": 0.08, "motion": 0.4,
@@ -68,7 +77,7 @@ UTF-8 JSON, as in v1, with `"format": 2`. Shipped presets are `resources/themes/
                "depth": { "kind": "drop", "size": 40, "offset": 14, "color": "mix(backdrop, #000000, 0.75)@0.6" }, "radius": 22 }
   },
   "zones":    { "devices": { "palette": { "accent": "#FF8A1F" } },
-                "arrangement": { "adjust": { "look": "screen" }, "post": { "scanlines": 0.3 } } },
+                "arrangement": { "adjust": { "look": "screen" }, "post": { "scanlines": 0.25, "bloom": 0.35 } } },
   "post":     { "bloom": 0.3 },
   "cables":   { "style": "curve", "width": 3, "colors": ["#FFFFFF"], "glow": 0.5, "sag": 34 },
   "adjust":   { "look": "theme", "radius": 1, "depth": 1, "glow": 1, "edge": 1, "blur": 1, "vibrance": 1,
@@ -100,16 +109,24 @@ Every key is optional. A missing material falls back to `panel`.
 | Key | Value | What it draws |
 | --- | --- | --- |
 | `fill` | colour · `{ "linear": [c…], "angle": deg }` · `{ "radial": [c…], "at": "x% y%" }` · `{ "mesh": [{x,y,r,color,a}…], "base": c }` · `"glass"` · `"none"` | the shape's fill. Mesh is the lava-lamp / multi-point fill: radial blobs over a base. |
+| `opacity` | 0–1, default 1 | multiplies the fill's alpha. The background shows through unblurred: the cheap way to translucency (no backdrop cache, no blur). |
 | `glass` | `{ blur 0–64, tint colour, reflection 0–1, saturate 0.5–2 }` | with `fill: "glass"`: the backdrop under the shape, blurred, saturated, then tinted |
 | `reflection` | 0–1 | a diagonal sheen from the light side (glossy screens, glass) |
 | `stroke` | `{ width 0–4, color, style: "full" \| "corners", length }` | outline, or only corner brackets of `length` |
 | `edge` | `{ top: colour, bottom: colour }` | 1 px inner highlight on the side facing the light, and shade on the far side (v1's `highlight`/`shade`) |
-| `depth` | `{ kind, size, offset, color \| light + dark }` | `drop` (shadow away from the light), `soft` (light and dark pair, the soft-UI look), `inset` (pressed in), `bevel` / `bevelIn` (hard two-sided pixel bevel of `size` px) |
+| `depth` | `{ kind, size, offset, strength 0–2, color \| light + dark }` | `drop` (shadow away from the light), `soft` (light and dark pair, the soft-UI look), `inset` (pressed in), `bevel` / `bevelIn` (hard two-sided pixel bevel of `size` px) |
 | `glow` | `{ size, color, strength 0–1 }` | soft outer glow / bloom around the shape |
 | `decals` | `{ kind: brackets \| dots \| crosses \| screws \| path, path: "<SVG path>", size, width, color, inset }` | a mark at each corner, mirrored per corner. `inset` < 0 places it outside the shape. `path` is SVG path data in a 16-unit box, or `"file:corner.svg"` beside the theme. |
 | `grain` | 0–1 | noise over the fill |
 | `text` | colour | text colour inside this material (a saturated screen with dark text) |
-| `radius` | 0–64, or 999 for fully round | corner radius |
+| `radius` | 0–64, or 999 for fully round | corner radius. Fully round is half the short side on controls (short side ≤ 48 px) and 16 px on anything bigger, so a large box never becomes an oval. |
+| `shape` | `"round"` (default) or `"pixel"` | `pixel` draws a round control (a knob) as a stepped circle on a 6 × 6 grid: round, but pixel art |
+
+**Corners move content.** A material with corners keeps what's inside clear of them:
+- `panel`, `card` and `screen` get inner padding of `round(min(radius, 40) × 0.29)` px (the inset at which a corner's curve clears a square box), or their own padding if that's larger;
+- a box sitting in its container's corner follows the container's curve: its radius is at most the container's radius minus its distance from the edge (concentric corners), never less than 1 px.
+
+**Light belongs to the scene, not the control.** Shading, edge light, reflection and shadows come from `light.angle` and never turn with a control. A knob's body stays still and only its pointer and ring rotate, so the lit side of a knob stays lit at any value.
 
 **Material roles**, and what components use them for:
 
@@ -144,25 +161,35 @@ Every key is optional. A missing material falls back to `panel`.
 - which side `edge.top` and a bevel's light side are on;
 - the sheen direction of `reflection`.
 
-### Layout, type, tracks, clips, cables
+### Layout, type, tracks, parts, cables
 - **`layout.gap`** (0–32): space between zones. 0 is today's docked panels with dividers. Above 0, panels float on the background as modular tiles (board 1).
 - **`type`:** adds `case` (`none` / `uppercase` / `lowercase`) and `tracking` (em) to v1's fonts and sizes. `type.size` is the body size; v1's named sizes scale with it.
-- **`tracks`:** v1's `track.palette`, moved to the top level so a zone can recolour tracks.
-- **`clips`:** `fill` (alpha of the track colour), `wave` (colour), `radius`.
+- **`tracks`:** v1's `track.palette`, moved to the top level so a zone can recolour tracks. New tracks take them in order.
+- **`trackRange`:** `null`, or `{ hue 0–360, span 0–360, sat 0–1, light 0–1, count 2–12, shuffle }`. When set, `tracks` is generated: `count` colours spread evenly from `hue` across `span` degrees at that saturation and lightness, in order, or shuffled by the seed `shuffle` (so the result is repeatable). Setting `tracks` by hand clears it.
+- **`parts`:**
+
+  | Part | Keys | What |
+  | --- | --- | --- |
+  | `clip` | `fill` (alpha of the track colour), `wave` (colour), `radius`, `outline` (px, in the track colour) | arrangement clips |
+  | `stripe` | `show`, `width`, `radius`, `inset`, `glow` (px) | the track colour mark on track headers and mixer strips |
+  | `meter` | `width`, `radius`, `glow` | level meters |
+  | `playhead` | `width`, `glow` | the playhead line |
+  | `knobArc` | `show`, `width` | the value ring around knobs |
+
 - **`cables`:**
   - `style`: `none` / `curve` / `straight` (straight is orthogonal runs);
   - `width`;
   - `colors`: cycled per cable;
   - `glow`;
-  - `sag`: px, capped at 35% of the cable's length.
+  - `sag`: px. A cable shorter than 140 px is drawn straight (neighbouring cards in a chain line up); longer ones sag by 15% of the length past 140 px, up to `sag`.
 
-  The device chain (M10) and the routing view draw cables from these tokens. Graphite's style is `none`.
+  Cables only join things in the same container (a device chain, the routing view). A cable from one panel into another (a mixer strip into a sidechain input) is never drawn across the window. Graphite's style is `none`.
 
 ### Zones
-`zones.<zone>` is a partial theme: any palette entries, roles, tracks, clips, materials, `adjust` or `post`. The zones are `transport`, `browser`, `arrangement`, `mixer`, `devices`, `beat` and `settings`, and each new view adds its own. `background`, `light` and `layout` are window-wide and ignored inside a zone (that's a problem notice).
+`zones.<zone>` is a partial theme: any palette entries, roles, tracks, parts, materials, `adjust` or `post`. The zones are `transport`, `browser`, `arrangement`, `mixer`, `devices`, `beat` and `settings`, and each new view adds its own. `background`, `light` and `layout` are window-wide and ignored inside a zone (that's a problem notice).
 
 ### Post effects
-`post` (the whole window) and `zones.<zone>.post`:
+**Effects are universal.** `post` is the whole window's, and every zone wears it. A zone with its own `zones.<zone>.post` (merged over the window's) wears that instead. `"post": null` in your file on a zone means **same as window**, even where the preset gave that zone its own. Setting any effect to 0 turns it off; 0 on something the theme never had is removed from your file, not written.
 
 | Key | Range | Effect |
 | --- | --- | --- |
@@ -176,31 +203,30 @@ Every key is optional. A missing material falls back to `panel`.
 ### Adjust (the meta-parameters)
 `adjust` keys are multipliers and picks applied **after** everything else is resolved, so a preset's own proportions survive:
 - `look`: `theme`, or a stock look (`flat`, `outline`, `soft`, `glass`, `hardware`, `pixel`, `screen`);
-- `radius`, `depth`, `glow`, `edge`, `blur`: 0–2.5 multipliers on every material's radius, shadow strength and offset, glow, edge-light alpha and glass blur;
+- `radius`, `depth`, `glow`, `edge`, `blur`: 0–2.5 multipliers on every material's radius, shadow strength and offset, glow, edge-light alpha and glass blur. Above 1, `depth`, `glow` and `edge` also **add** the effect to materials that have none, from a small built-in table of defaults per role (a soft accent glow on screens and lit buttons, a drop shadow on cards, a top edge light), at strength `value − 1`. So the sliders always do something, on every theme;
 - `vibrance` 0–1.6: scales saturation of every resolved colour (greys are unaffected);
 - `space` 0.75–1.3: scales `space.*`, `size.row` and track heights;
 - `text` 0.85–1.3: scales type sizes;
 - `border`: `theme` / `none` / `line` / `corners`, for `panel` and `card`;
 - `decals`: `theme` / `none` / `brackets` / `dots` / `crosses` / `screws`, for `panel` and `card`;
-- `zoneColours` bool: false ignores every zone's `palette`;
-- `font`: `theme`, or a font name (v1's Font preference moves here).
+- `zoneColours`: where panel colours come from. `false` (one accent: every zone's `palette` is ignored), `true` (the theme's own zone palettes), or `"tracks"` (each zone takes the next track colour as its `accent`, and the one after as `accent2`). Your own zone palette (from the style editor) wins over all three;
+- `font`: `theme`, or a font name (v1's Font preference moves here). A font file you load is copied into your themes folder and registered when a theme names it.
 
 **Stock looks** are shipped theme fragments, `resources/themes/looks/<look>.json`. They're data, not code. Each holds a full set of the seven materials written only in roles, so it takes on any theme's colours. The `screen` look also sets roles and post: a glowing monochrome screen in the zone's accent.
 
-A look replaces whole materials:
-- set globally, it's applied before zones, so a preset's zone materials still win;
-- set on a zone, it's applied last for that zone.
+A look replaces whole materials, and is always applied **before** the edits at its own tier, so an edit is never overwritten by a look:
+- set globally, it's applied before your window-level edits and before zones;
+- set on a zone, it's applied to that zone's base before the zone's own materials and your zone edits.
 
 ### Resolving
 `resolveTheme` keeps v1's contract: per-key validation, a problem list, and a bad key keeps the parent's value. The order is:
 
 1. Follow `extends` to the root. Each file merges onto its parent; the parent's `variants` are dropped.
 2. If your file names `"variant"` and the preset declares it, merge the variant.
-3. Merge your overrides (the `(mine)` file).
-4. Apply `adjust.look` (global).
-5. **For each zone:** take the result without its `zones`, `variants` and `post`, merge `zones.<zone>`, apply the zone's own look if it has one, then finalize. Finalizing resolves colours, applies `adjust` and derives the paint values.
+3. Apply `adjust.look` (global), then merge your draft (unsaved edits). Generate `tracks` from `trackRange` if set.
+4. **For each zone:** take the result without its `zones` and `variants` (the window's `post` stays, so effects are universal), apply the zone's own look if it has one, merge the preset's `zones.<zone>`, then your draft's `zones.<zone>` (where `post: null` drops the preset's zone post), then finalize. Finalizing resolves colours, applies `adjust` (with its boosts) and derives the paint values.
 
-Every zone gets its own resolved `Theme`. The window-level one (for `background`, `light`, `layout`, window `post`) is step 4 finalized.
+Every zone gets its own resolved `Theme`. The window-level one (for `background`, `light`, `layout`) is step 3 finalized.
 
 New problem strings:
 - `materials.panel.depth.kind "blur" isn't drop, soft, inset, bevel or bevelIn`
@@ -272,7 +298,7 @@ This replaces theme.md's "no cached images" line with a sharper rule:
 - Glass and any material using `backdrop` repaint with it. Other components don't.
 
 ### Post effects
-A zone with `post` gets a `PostEffect` (`ImageEffectFilter`) via `setComponentEffect`. `post` on the window goes on the main content component.
+Each zone whose resolved `post` has any effect gets a `PostEffect` (`ImageEffectFilter`) via `setComponentEffect` on its root. Window `post` reaches every zone through resolution, so there is no separate window pass and an effect never applies twice.
 - **pixel:**
   1. box-average the image down by `pixel`, with each block's origin on the zone's top-left, so partial repaints never shimmer;
   2. dither if asked;
@@ -323,7 +349,10 @@ Replaces 1.4's Appearance section with its own page in Settings. UI scale stays 
 | Colour | Mode: Dark / Light. Enabled only when the theme declares the other `variants` entry. | `variant` |
 | | Accent: 10 swatches + colour picker | `palette.accent` |
 | | Intensity slider | `adjust.vibrance` |
-| | Colour per panel switch | `adjust.zoneColours` |
+| | Panel colours: One accent / Theme's / Track colours | `adjust.zoneColours` |
+| Track colours | Source: Your list / Colour range | `trackRange` (null for a list) |
+| | Your list: a swatch per colour (click for a picker), + and − | `tracks` |
+| | Colour range: Start hue, Spread, Saturation, Lightness, How many; In order / Shuffle | `trackRange.*` |
 | Background | Style: Solid / Gradient / Lights / Lava | `background.kind` |
 | | Lights: a preview of the background with draggable dots (shown for Lights / Lava) | `background.lights` |
 | | Motion, Grain sliders | `background.motion`, `background.grain` |
@@ -332,22 +361,31 @@ Replaces 1.4's Appearance section with its own page in Settings. UI scale stays 
 | | Borders: Theme / None / Line / Corners. Decals: Theme / None / brackets / dots / crosses / screws | `adjust.border`, `adjust.decals` |
 | Depth & light | Depth, Glow, Edge light, Glass blur sliders | `adjust.depth`, `.glow`, `.edge`, `.blur` |
 | | Light from: a dial | `light.angle` |
-| Type & density | Font: Theme / Inter / Segoe UI / Bahnschrift / JetBrains Mono / Atkinson | `adjust.font` |
+| Type & density | Font: Theme / Inter / Segoe UI / Bahnschrift / JetBrains Mono / Atkinson / fonts you loaded | `adjust.font` |
+| | Load font file… (.ttf, .otf, .woff, .woff2) | copies the file, then `adjust.font` |
 | | Text size slider. Density: Compact / Normal / Roomy | `adjust.text`, `adjust.space` (0.8 / 1 / 1.2) |
-| Effects | Apply to: Window / one zone | (target) |
-| | Pixels: Off 2 3 4 6. Dither, Scanlines, Bloom sliders. Screen tint: None / Green / Amber / Ice | `post.*` or `zones.<z>.post.*` |
-| Zones | Zone picker. Look: Same / the stock looks / Screen. Colour: none + 8 swatches | `zones.<z>.adjust.look`, `zones.<z>.palette.accent` |
+| Effects | Pixels: Off 2 3 4 6. Dither, Scanlines, Bloom sliders. Screen tint: None / Green / Amber / Ice | `post.*` |
+| | One line per panel that has its own effects, with **Same as window** | `zones.<z>.post: null` |
 | — | Rendering cost line, readability line with Fix | — |
-| — | **Edit as file**, **Reset this theme**, **Open themes folder**, **Duplicate** (1.4) | — |
 
-- **The `(mine)` file.**
-  - The first change to a shipped preset writes `<Preset> (mine).json` with `"extends": "<Preset>"` and selects it.
-  - Later changes rewrite only the keys the page owns, in the table's order. Keys you added by hand are kept untouched.
-  - The gallery shows `(mine)` files under their preset.
-  - **Reset** deletes the file and selects the preset again.
-- **Writes are debounced:** 300 ms after the last slider move. Dragging previews live without touching the disk.
-- **A setting equal to the parent's value is removed** from the file, not written. So the file stays the true list of what you changed (the prototype's `prune`).
-- The prototype's **Code** tab stands in for **Edit as file**. It shows the file live, applies edits as you type, and reports problems with the app's wording.
+### Style tab: the style editor
+- **Right-click** anything in the window (outside text fields and plugin windows) opens the Style tab on it. Without a click it says how to start.
+- **Tier buttons**, widest first: **Everything**, the **panel** (zone), then each styled thing between the panel and the click (a card, then a knob in it). Hovering a tier outlines it in the window; clicking selects it. The thing clicked is selected first.
+- **Where:** Whole window / Only in <panel> (for a panel: Every panel / Only this one). It picks the tier the edit is written to: `materials.<role>` or `zones.<z>.materials.<role>`, likewise for parts.
+- **Everything** writes each edit into all seven materials at once.
+- **A panel** also shows: its look (`zones.<z>.adjust.look`), its accent (`zones.<z>.palette.accent`, or Theme), and **Own effects** (off = same as window; on copies the window's effects into `zones.<z>.post` to edit).
+- **Material controls**, the same at every tier: Fill (Colour / Gradient / Glass / None), Opacity, Colour, Blur (glass), Corners and Fully round, Outline and its colour, Shadow (None / Drop / Soft / Inset / Bevel) with Size, Distance and Strength, Glow with size and colour, Edge light, Grain, Text colour, **Reset to theme**. Each writes one property of the material, replacing it whole (the merge rule).
+- **Part controls** are the `parts` keys of that part, plus Reset to theme.
+- The Style tab and the Settings tab write the same draft. Nothing is a second-class path.
+
+### Saving
+- **Edits are a draft** held in memory per theme: switching themes keeps each draft until you leave the page. The gallery marks a theme with a draft with ●, and the header shows "unsaved changes".
+- **Save as…** asks for a name and writes `themes\<Name>.json`: `"extends": "<Preset>"` plus the draft, with the chosen variant and any picked look **baked in** (the look's materials merged under your edits, `adjust.look` back to `theme`), so the file means the same on its own. Built-in presets are never written.
+- **Save** (your themes only) merges the draft into the file. **Revert** drops the draft. **Delete** (your themes only) asks, then removes the file.
+- Your themes appear in the gallery after the presets, tagged YOURS.
+- **A setting equal to the theme's own value is removed** from the draft (the prototype's `prune`), so the file stays the true list of what you changed.
+- Editing a saved theme file in any editor live-reloads it, as in 1.4.
+- The prototype's **Code** tab stands in for the draft view: it shows the draft live, applies edits as you type, and reports problems in the app's wording. The prototype keeps saved themes in the browser's local storage.
 
 ## DRAFT presets
 One per board direction, plus Graphite. All DRAFT: names, palettes and effects are for Stephen to react to.
@@ -357,10 +395,10 @@ One per board direction, plus Graphite. All DRAFT: names, palettes and effects a
 | **Graphite** (+ light variant) | today | Unchanged: graphite neutrals, teal, docked panels, 1 px edges. The light variant is the long-promised light theme. |
 | **Orbit** | 1 Minimal spaceship | Near-black, panels as hollow 1 px frames with bright corner brackets, cross marks off the card corners, uppercase tracked labels, white glow on active buttons, faint orange and blue light field with grain, orange/blue/violet/green patch cables, light bloom. 12 px gaps. |
 | **Porcelain** (+ dark variant "Smoke") | 2 Material without colour | White on white, soft two-sided depth, graphite accent, 16 px gaps. Smoke is its dark twin: frosted glass panels over a grey light field, with lighter matte cards inside. |
-| **Lava** | 3 Vibrant colour | Animated lava-lamp background in magenta, violet, orange and blue with grain. Glass panels whose edge light and shadows take the colour under them. Each zone has its own accent pair. Device faces are lava-filled screens. |
-| **Signal** | 3 Vibrant colour (flat) | Black, big round cards, each zone one saturated colour (lime, yellow, orange, pink, violet) with black text on its screens. Bahnschrift numbers. |
+| **Lava** | 3 Vibrant colour | Animated lava-lamp background in magenta, violet, orange and blue with light grain. Glass panels with a touch of grain, whose edge light and shadows take the colour under them. Each zone has its own accent pair. Device faces are lava-filled screens. |
+| **Signal** | 3 Vibrant colour (flat) | Black, big round cards, each zone one saturated colour (lime, yellow, orange, pink, violet) with black text on its screens, which glow in their colour, as do lit buttons. Wide glowing track marks and rounded glowing meters. Bahnschrift numbers. |
 | **Console 70** | 4 Mid-century hardware | Warm light body, rubber buttons with shadows, round dark knobs with shape-aware shadows, screws in panel corners, orange highlight, and the track area as a glossy dark screen with orange waveforms (a zone). Helvetica-style type. Behaviour reference only: no product names or art. |
-| **Terminal** | 4 Pixel / sci-fi | Light grey panels with hard two-sided bevels, square everything, uppercase mono. The track area is a green CRT zone with 2 px pixels, dither, scanlines and bloom. |
+| **Terminal** | 4 Pixel / sci-fi | Light grey panels with hard two-sided bevels, square boxes, stepped pixel-circle knobs, uppercase mono. The track area is a green CRT zone with soft scanlines and bloom, readable by default; pixels and dither are one slider away. |
 
 ## Code-level customisation, now and later
 - **Now (11.4–11.8):** theme files (format 2) with live reload, `extends`, variants, zones, looks, SVG decal paths and decal files, and fonts bundled in a theme folder (`.ttf` / `.otf` registered when the theme loads, released when it unloads). Every visual property in this spec is a file key.
@@ -381,24 +419,29 @@ JUCE `UnitTest`s, no windows, as in v1.
 - **Colours:** `mix`, `@`, a role naming a role, a 12-hop chain gives a problem, `backdrop` outside a material gives a problem, a bad hex keeps the parent's value.
 - **Zones:**
   - a zone's palette override changes `accent.deep` (derived by `mix`) in that zone only;
-  - `adjust.zoneColours: false` drops zone palettes;
-  - a zone look applies after the zone overlay;
+  - `adjust.zoneColours: false` drops zone palettes, `"tracks"` gives zone n track colour n;
+  - a zone look applies before the zone's own materials, so an edit survives it;
+  - window `post` reaches every zone; a zone's own `post` replaces it; `post: null` in the draft restores the window's;
   - `background` in a zone is a problem.
-- **Adjust:** `depth 0` removes every shadow; `radius 2` doubles every radius but 999; `vibrance 0` turns accents grey and leaves greys equal.
+- **Parts and colours:** `parts.stripe.show: false` hides every track mark; `trackRange` with the same values and seed gives the same colours.
+- **Corners:** fully round is half the short side up to 48 px and 16 px above; a box in a 20 px corner 8 px in gets radius 12; padding is `round(min(r, 40) × 0.29)`.
+- **Adjust:** `depth 0` removes every shadow; `radius 2` doubles every radius but 999; `vibrance 0` turns accents grey and leaves greys equal; `glow 1.5` gives a screen with no glow the table's glow at half strength.
 - **Shipped presets:** every file resolves with zero problems; each defines every v1 token through its chain; contrast passes in every zone, with glass checked against its backdrop extremes.
 - **Pixel effect:** pixelating a known 8 × 8 image by 2 gives the expected block averages, and block origins don't move when the repaint area does.
 - **Caches:** the same shape painted twice makes one shadow mask; a theme change empties the caches.
-- **The `(mine)` file round trip:**
-  - Appearance changes written then re-read give the same theme;
-  - setting a value back to the parent's removes the key;
-  - a hand-added key survives a page write.
+- **Saving round trip:**
+  - a draft saved as a new theme, then re-read, resolves to the same paint as before saving, with a variant and a look baked in;
+  - setting a value back to the theme's removes the key; 0 on an effect the theme never had removes it;
+  - Save on your theme merges the draft and leaves an empty draft;
+  - a hand-added key survives a page save.
 
 ## Steps
 - **11.4 Theme engine core** `[F]`:
   - format 2, the resolver pipeline, materials, colour expressions, merging rules and stock looks as data;
   - `paintMaterial` with fill, gradient, radial, mesh, stroke, corners, edge, decals and radius;
   - per-zone LookAndFeels and the zone list;
-  - every custom `paint()` and every `ThemeLookAndFeel` override moved onto material roles;
+  - every custom `paint()` and every `ThemeLookAndFeel` override moved onto material roles, and the parts (`parts.*`) read from the theme;
+  - concentric corners and corner padding; `opacity`; the pixel knob shape; knob bodies that don't rotate;
   - Graphite rewritten as format 2 and checked identical; the v1 → v2 migration in the resolver.
 
   Tests: format 1, merging, colours, zones, adjust.
@@ -417,14 +460,15 @@ JUCE `UnitTest`s, no windows, as in v1.
   - the repaint grid rounding.
 
   Tests: pixel effect.
-- **11.7 Appearance page:**
-  - the page as tabled;
-  - the `(mine)` file writer with debounce and pruning;
-  - the gallery with live thumbnails;
+- **11.7 Appearance page and style editor:**
+  - the Settings tab as tabled, track colours with ranges, panel colours from tracks;
+  - the Style tab: right-click, tiers with outlines, Where, material and part controls;
+  - drafts, Save / Save as / Revert / Delete, with pruning and baking;
+  - the gallery with live thumbnails; loading a font file;
   - rendering cost, the readability guard with Fix;
   - the Font preference migrated into `adjust.font`.
 
-  Tests: `(mine)` round trip.
+  Tests: saving round trip.
 - **11.8 DRAFT presets:**
   - Graphite light, Orbit, Porcelain / Smoke, Lava, Signal, Console 70, Terminal;
   - cables tokens drawn by the device chain and the routing view (dormant until M10's cards if those aren't built yet).
@@ -436,8 +480,8 @@ JUCE `UnitTest`s, no windows, as in v1.
 1. Graphite looks and feels exactly as before, and its frame time hasn't moved.
 2. Each DRAFT preset looks like its prototype screenshot, within what Direct2D draws differently from a browser.
 3. Lava with motion plays a song smoothly at 150% scaling. Frame time is within budget, and Windows' "Animation effects" off stops the motion.
-4. Every Appearance control changes the look within a frame, and the `(mine)` file in Notepad shows exactly the lines changed. Editing that file in Notepad changes the page's controls.
-5. Terminal's track area shows sharp square pixels at 100%, 125%, 150% and 200%, with no shimmer while the playhead moves. Text and 1 px lines elsewhere stay crisp.
+4. Every Appearance control changes the look within a frame. Right-click a knob, pick Everything, and an edit reaches every surface; pick Only in Devices, and it stays there. Save as, then open the file in Notepad: it shows exactly the lines changed, and editing it changes the page's controls.
+5. Terminal's track area, with Pixels set to 2, shows sharp square pixels at 100%, 125%, 150% and 200%, with no shimmer while the playhead moves. Text and 1 px lines elsewhere stay crisp.
 6. Set Glass with a very light background: the readability line appears, and Fix makes the text pass.
 
 ## Code layout
@@ -448,9 +492,10 @@ src/ui/theme/Theme.{h,cpp}                 + Material, Background, PostSpec, Zon
 src/ui/theme/Material.{h,cpp}              paintMaterial, PaintContext, MaterialHost
 src/ui/theme/RenderCaches.{h,cpp}          backdrop, glass levels, shadow/glow masks, grain tile
 src/ui/theme/PostEffect.{h,cpp}            ImageEffectFilter: pixel, dither, tint, bloom, scanlines
-src/ui/theme/ThemeManager.{h,cpp}          + zone themes, the (mine) writer, cost and readability reports
+src/ui/theme/ThemeManager.{h,cpp}          + zone themes, drafts and saving, cost and readability reports
 src/ui/theme/ThemeLookAndFeel.{h,cpp}      draws every widget through paintMaterial
-src/ui/AppearancePage.{h,cpp}              replaces AppearanceSection
+src/ui/AppearancePage.{h,cpp}              replaces AppearanceSection: Settings, Style and Code tabs
+src/ui/StyleEditor.{h,cpp}                 right-click tiers, outlines, material and part controls
 src/ui/FrameTimeOverlay.{h,cpp}            View → Show frame time
 ```
 

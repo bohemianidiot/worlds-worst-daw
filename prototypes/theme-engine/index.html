@@ -60,7 +60,7 @@
   .tracks { flex: 1; position: relative; overflow: hidden; }
   .trk { display: flex; height: var(--trkH); }
   .th { width: var(--hdr); flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 0; }
-  .th .stripe { width: 3px; align-self: stretch; margin: 6px 6px 6px 0; border-radius: 2px; background: var(--tc); }
+  .th .stripe { display: var(--stD); width: var(--stW); align-self: stretch; margin: var(--stI) 6px var(--stI) 0; border-radius: var(--stR); background: var(--tc); box-shadow: var(--stG); flex: none; }
   .th .tn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lane { flex: 1; position: relative; margin: 3px 0; background:
             linear-gradient(90deg, var(--gridBar) 0 1px, transparent 1px) 0 0 / 6.25% 100%,
@@ -69,17 +69,18 @@
   .clip .cn { position: absolute; left: 5px; top: 2px; font-size: calc(var(--fs) - 2px); color: var(--tx); white-space: nowrap; text-transform: var(--case); z-index: 1; }
   .clip svg { position: absolute; left: 0; right: 0; bottom: 2px; width: 100%; height: 72%; }
   .phwrap { position: absolute; top: 0; bottom: 0; right: 0; left: var(--hdr); pointer-events: none; }
-  .playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ph); box-shadow: 0 0 6px var(--ph); }
+  .playhead { position: absolute; top: 0; bottom: 0; width: var(--phW); background: var(--ph); box-shadow: var(--phG); pointer-events: auto; }
+  .playhead::before { content: ''; position: absolute; inset: 0 -4px; }
 
   /* mixer */
   .strips { flex: 1; display: flex; gap: 6px; padding: 4px var(--sp) var(--sp); min-height: 0; }
   .strip { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 6px; }
   .strip .sn { font-size: calc(var(--fs) - 1px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .strip .sc { width: 70%; height: 3px; border-radius: 2px; background: var(--tc); flex: none; }
+  .strip .sc { display: var(--stD); width: 70%; height: var(--stW); border-radius: var(--stR); background: var(--tc); box-shadow: var(--stG); flex: none; }
   .fz { flex: 1; width: 100%; display: flex; justify-content: center; gap: 7px; min-height: 0; }
   .ftrack { width: 6px; position: relative; }
   .fthumb { position: absolute; left: 50%; width: 26px; height: 14px; transform: translate(-50%, -50%); cursor: ns-resize; }
-  .meter { width: 6px; position: relative; overflow: hidden; }
+  .meter { width: var(--meW); position: relative; overflow: hidden; border-radius: var(--meR) !important; filter: var(--meG); }
   .meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, var(--mOk) 0 65%, var(--mHot) 85%, var(--mClip)); }
   .strip .bts { display: flex; gap: 3px; }
 
@@ -96,8 +97,9 @@
   .knob { display: flex; flex-direction: column; align-items: center; cursor: ns-resize; }
   .kb { width: 40px; height: 40px; position: relative; }
   .kb svg { position: absolute; inset: 0; }
-  .kt { stroke: var(--ktrack); } .kf { stroke: var(--ac); }
+  .kt { stroke: var(--ktrack); } .kf { stroke: var(--ac); } .kt, .kf { stroke-width: var(--kaW); visibility: var(--kaD); }
   .cap { position: absolute; left: 8px; top: 8px; width: 24px; height: 24px; }
+  .cap .ptr { position: absolute; inset: 0; z-index: 1; }
   .cap i { position: absolute; left: 50%; top: 3px; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: var(--tx); }
   .kl { font-size: calc(var(--fs) - 2px); color: var(--tx2); text-transform: var(--case); white-space: nowrap; }
   .card .jl, .card .jr { position: absolute; top: 44%; }
@@ -107,6 +109,8 @@
   /* settings sidebar */
   .shead { padding: 14px 16px 8px; flex: none; }
   .shead .t { font-size: calc(var(--fs) + 4px); font-weight: 600; text-transform: var(--case); }
+  .shead .ttl { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .shead .ttl b { font-weight: 600; } .shead .ttl .dirty { color: var(--tx3); } .shead .ttl .dirty.on { color: var(--ac); font-size: calc(var(--fs) - 2px); }
   .shead .s { color: var(--tx3); margin-top: 3px; font-size: calc(var(--fs) - 1px); line-height: 1.4; }
   .tabs { display: flex; margin: 4px 16px 6px; padding: 3px; gap: 3px; flex: none; }
   .tabs .tab { flex: 1; text-align: center; padding: 4px 0; cursor: pointer; color: var(--tx2); text-transform: var(--case); }
@@ -142,6 +146,10 @@
   .map .ld { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; cursor: grab; box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.5); }
   .dial { width: 40px; height: 40px; border-radius: 50%; position: relative; cursor: grab; flex: none; }
   .dial i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--ac); margin: -4px 0 0 -4px; }
+  #hilite { position: fixed; pointer-events: none; z-index: 30; outline: 2px dashed var(--hlc, #fff); outline-offset: 2px; border-radius: 4px; display: none;
+            box-shadow: 0 0 0 9999px rgba(0,0,0,.18); transition: all .08s; }
+  .crumbs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
+  .crumbs .btn { height: 22px; }
   .hint { color: var(--tx3); font-size: calc(var(--fs) - 2px); line-height: 1.45; margin-top: 4px; }
   .cost { margin-top: 16px; padding: 10px 12px; }
   .cost b { text-transform: var(--case); }
@@ -156,15 +164,19 @@
 <body>
 <canvas id="bg"></canvas>
 <div id="grain"></div>
+<div id="hilite"></div>
 <svg width="0" height="0" style="position:absolute"><defs id="fxdefs">
   <filter id="cableGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs></svg>
 
 <aside id="side" data-zone="settings">
   <div class="shead"><div class="t">Appearance</div>
-    <div class="s">Theme engine prototype · DRAFT. Every control writes one line of your theme file: open <b>Code</b> to see it, or edit the file directly.</div></div>
-  <div class="tabs" data-m="inset"><div class="tab" data-tab="settings">Settings</div><div class="tab" data-tab="code">Code</div></div>
+    <div class="s">Theme engine prototype · DRAFT. Right-click anything in the window to style it.</div>
+    <div class="ttl"><b id="curName"></b><span class="dirty" id="dirty"></span></div>
+    <div class="btnrow" id="saveRow"></div></div>
+  <div class="tabs" data-m="inset"><div class="tab" data-tab="settings">Settings</div><div class="tab" data-tab="style">Style</div><div class="tab" data-tab="code">Code</div></div>
   <div class="scroll" id="settingsPane"></div>
+  <div class="scroll" id="stylePane" style="display:none"></div>
   <div class="scroll" id="codePane" style="display:none"></div>
 </aside>
 
@@ -176,7 +188,6 @@
     <div class="zw" style="grid-area:m"><section class="zone" data-zone="mixer"></section><div class="scan"></div></div>
     <div class="zw" style="grid-area:d"><section class="zone" data-zone="devices"></section><div class="scan"></div></div>
   </div>
-  <div class="scan" id="dawScan"></div>
   <svg id="cables"></svg>
   <div id="fps"></div>
 </main>
@@ -198,7 +209,11 @@
     "meter.ok": "green", "meter.hot": "amber", "meter.clip": "red", "knob.track": "field"
   },
   "tracks": ["#5F8FB0", "#C09A5B", "#6FA387", "#A77DB8", "#C7746B"],
-  "clips": { "fill": 0.38, "wave": "text.primary@0.75", "radius": 3 },
+  "parts": { "clip":     { "fill": 0.38, "wave": "text.primary@0.75", "radius": 3, "outline": 0 },
+             "stripe":   { "show": true, "width": 3, "radius": 2, "inset": 6, "glow": 0 },
+             "meter":    { "width": 6, "radius": 0, "glow": 0 },
+             "playhead": { "width": 1, "glow": 6 },
+             "knobArc":  { "show": true, "width": 3 } },
   "type": { "ui": "Inter, 'Segoe UI', system-ui, sans-serif", "readout": "'JetBrains Mono', Consolas, monospace", "size": 12, "case": "none", "tracking": 0 },
   "light": { "angle": -45 },
   "background": { "kind": "solid", "base": "n1", "gradient": ["n2", "n0"], "lights": [], "grain": 0, "motion": 0 },
@@ -216,6 +231,7 @@
   "cables": { "style": "none", "width": 2, "colors": ["accent"], "glow": 0, "sag": 30 },
   "zones": {},
   "post": {},
+  "trackRange": null,
   "adjust": { "look": "theme", "radius": 1, "depth": 1, "glow": 1, "edge": 1, "blur": 1, "vibrance": 1, "space": 1, "text": 1,
               "border": "theme", "decals": "theme", "zoneColours": true, "font": "theme" },
   "variants": {
@@ -225,7 +241,7 @@
       "roles": { "surface.control": "#F7F8F9", "text.primary": "#1B1D21", "text.muted": "#4F535B", "text.faint": "#767B84", "accent.on": "#FFFFFF",
                  "lane": "#EEF0F2", "grid": "#E1E3E7", "grid.bar": "#CDD1D7", "playhead": "#1B1D21", "wave": "#1E7F86", "knob.track": "#D9DCE1" },
       "tracks": ["#3F7AA6", "#B07F2E", "#4E8F6A", "#8E5FA6", "#B85A4F"],
-      "clips": { "wave": "text.primary@0.65" },
+      "parts": { "clip": { "wave": "text.primary@0.65" } },
       "materials": {
         "raised": { "fill": { "linear": ["#FFFFFF", "#F0F1F3"] }, "edge": { "top": "#FFFFFF@0.9", "bottom": "#000000@0.08" } },
         "inset":  { "fill": { "linear": ["#E2E4E8", "#EAECEF"] }, "edge": { "top": "#000000@0.08", "bottom": "#FFFFFF@0.6" } },
@@ -249,7 +265,7 @@
     "knob.track": "#FFFFFF14", "meter.ok": "#ECEAE3", "meter.hot": "orange"
   },
   "tracks": ["#ECEAE3", "#F08A24", "#3BA7F0", "#9277F2", "#45D483"],
-  "clips": { "fill": 0.14, "wave": "text.primary@0.85", "radius": 0 },
+  "parts": { "clip": { "fill": 0.14, "wave": "text.primary@0.85", "radius": 0 } },
   "type": { "size": 11, "case": "uppercase", "tracking": 0.08 },
   "background": { "kind": "field", "base": "n1", "grain": 0.05,
     "lights": [ { "x": 0.92, "y": 0.95, "r": 0.75, "color": "orange", "a": 0.13 },
@@ -287,7 +303,7 @@
     "knob.track": "#0000001A", "meter.ok": "#2A2C31", "meter.hot": "#80848D"
   },
   "tracks": ["#8B909A", "#6B707A", "#A3A7B0", "#585C65", "#9A9EA7"],
-  "clips": { "fill": 0.38, "wave": "#FFFFFFE6", "radius": 6 },
+  "parts": { "clip": { "fill": 0.38, "wave": "#FFFFFFE6", "radius": 6 } },
   "type": { "ui": "'Segoe UI Variable Display', 'Segoe UI', Inter, sans-serif" },
   "light": { "angle": -35 },
   "background": { "kind": "gradient", "base": "n1", "gradient": ["#EEEFF2", "#D8DAE0"] },
@@ -320,7 +336,7 @@
         "knob.track": "#FFFFFF1A", "meter.ok": "#ECEDF0", "meter.hot": "#AEB1B8"
       },
       "tracks": ["#9AA0AD", "#C8CCD4", "#7C8290", "#B3B8C2", "#6B7180"],
-      "clips": { "fill": 0.3, "wave": "#FFFFFFD9" },
+      "parts": { "clip": { "fill": 0.3, "wave": "#FFFFFFD9" } },
       "background": { "kind": "field", "base": "#16171A", "grain": 0.035,
         "lights": [ { "x": 0.15, "y": 0.1, "r": 0.8, "color": "#8D93A3", "a": 0.4 },
                     { "x": 0.9, "y": 0.85, "r": 0.75, "color": "#4A4F5C", "a": 0.55 },
@@ -357,9 +373,9 @@
     "knob.track": "#FFFFFF1A", "meter.ok": "accent", "meter.hot": "sun"
   },
   "tracks": ["#FF3D9A", "#FF8A1F", "#7B3DFF", "#2E6BFF", "#FFD23F"],
-  "clips": { "fill": 0.55, "wave": "#FFFFFFD0", "radius": 8 },
+  "parts": { "clip": { "fill": 0.55, "wave": "#FFFFFFD0", "radius": 8 } },
   "type": { "ui": "'Segoe UI Variable Display', 'Segoe UI', Inter, sans-serif" },
-  "background": { "kind": "lava", "base": "n1", "grain": 0.08, "motion": 0.4,
+  "background": { "kind": "lava", "base": "n1", "grain": 0.05, "motion": 0.4,
     "lights": [ { "x": 0.15, "y": 0.2, "r": 0.55, "color": "magenta", "a": 0.75 },
                 { "x": 0.75, "y": 0.15, "r": 0.5, "color": "violet", "a": 0.7 },
                 { "x": 0.55, "y": 0.75, "r": 0.55, "color": "orange", "a": 0.65 },
@@ -370,7 +386,7 @@
     "panel":  { "fill": "glass", "glass": { "blur": 36, "tint": "#0C0A12@0.5", "reflection": 0.25, "saturate": 1.3 },
                 "stroke": { "width": 1, "color": "#FFFFFF1A", "style": "full" },
                 "edge": { "top": "mix(backdrop, #FFFFFF, 0.6)@0.4", "bottom": null },
-                "depth": { "kind": "drop", "size": 40, "offset": 14, "color": "mix(backdrop, #000000, 0.75)@0.6" }, "radius": 22 },
+                "depth": { "kind": "drop", "size": 40, "offset": 14, "color": "mix(backdrop, #000000, 0.75)@0.6" }, "grain": 0.03, "radius": 22 },
     "card":   { "fill": "#FFFFFF0A", "stroke": { "width": 1, "color": "#FFFFFF14", "style": "full" }, "edge": { "top": "#FFFFFF@0.12", "bottom": null }, "radius": 16 },
     "raised": { "fill": "#FFFFFF14", "stroke": null, "edge": { "top": "#FFFFFF@0.22", "bottom": null }, "radius": 999 },
     "active": { "fill": { "linear": ["accent", "accent2"], "angle": 135 }, "text": "#FFFFFF", "stroke": null,
@@ -379,7 +395,7 @@
     "knob":   { "fill": { "radial": ["#4A4458", "#17141E"], "at": "35% 30%" }, "stroke": null, "edge": { "top": "#FFFFFF@0.25", "bottom": null },
                 "glow": { "size": 10, "color": "accent", "strength": 0.25 }, "radius": 999 },
     "screen": { "fill": { "mesh": [ { "x": 0.2, "y": 0.3, "r": 0.9, "color": "accent", "a": 0.9 }, { "x": 0.95, "y": 0.9, "r": 0.8, "color": "accent2", "a": 0.85 } ], "base": "#140F1C" },
-                "grain": 0.14, "stroke": null, "edge": { "top": "#FFFFFF@0.35", "bottom": null }, "text": "#FFFFFF", "radius": 12 }
+                "grain": 0.05, "stroke": null, "edge": { "top": "#FFFFFF@0.35", "bottom": null }, "text": "#FFFFFF", "radius": 12 }
   },
   "zones": {
     "transport":   { "palette": { "accent": "#FF3D9A", "accent2": "#7B3DFF" } },
@@ -405,7 +421,7 @@
     "knob.track": "#2A2A2D", "meter.ok": "accent", "meter.hot": "#FFFFFF"
   },
   "tracks": ["#C6FF3D", "#FFD60A", "#FF6A1A", "#FF2E63", "#B57BFF"],
-  "clips": { "fill": 0.92, "wave": "#000000A6", "radius": 8 },
+  "parts": { "clip": { "fill": 0.92, "wave": "#000000A6", "radius": 8 }, "stripe": { "width": 4, "radius": 4, "glow": 6 }, "meter": { "radius": 3, "glow": 6 } },
   "type": { "readout": "Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif" },
   "background": { "kind": "solid", "base": "n1" },
   "layout": { "gap": 8 },
@@ -413,10 +429,10 @@
     "panel":  { "fill": "surface", "stroke": null, "radius": 24 },
     "card":   { "fill": "surface.card", "stroke": null, "radius": 18 },
     "raised": { "fill": "surface.control", "stroke": null, "edge": null, "radius": 999 },
-    "active": { "fill": "accent", "text": "accent.on", "stroke": null, "radius": 999 },
+    "active": { "fill": "accent", "text": "accent.on", "stroke": null, "glow": { "size": 14, "color": "accent", "strength": 0.45 }, "radius": 999 },
     "inset":  { "fill": "#000000", "edge": null, "radius": 999 },
     "knob":   { "fill": { "radial": ["#2C2C30", "#0A0A0B"], "at": "40% 35%" }, "stroke": null, "edge": { "top": "#FFFFFF@0.12" }, "radius": 999 },
-    "screen": { "fill": "accent", "text": "accent.on", "stroke": null, "radius": 14 }
+    "screen": { "fill": "accent", "text": "accent.on", "stroke": null, "glow": { "size": 22, "color": "accent", "strength": 0.4 }, "radius": 14 }
   },
   "zones": {
     "transport":   { "palette": { "accent": "#C6FF3D" } },
@@ -442,7 +458,7 @@
     "knob.track": "#0000001F", "meter.ok": "green", "meter.hot": "amber"
   },
   "tracks": ["#FF5B14", "#262624", "#8E8A82", "#E0382E", "#B9B5AD"],
-  "clips": { "fill": 0.85, "wave": "#FFFFFFCC", "radius": 3 },
+  "parts": { "clip": { "fill": 0.85, "wave": "#FFFFFFCC", "radius": 3 } },
   "type": { "ui": "'Helvetica Neue', Helvetica, Arial, sans-serif", "size": 11 },
   "light": { "angle": -20 },
   "background": { "kind": "gradient", "base": "#BFBBB3", "gradient": ["#C9C5BD", "#AEAAA2"] },
@@ -468,7 +484,7 @@
       "roles": { "text.primary": "#F1ECE3", "text.muted": "#A9A39A", "text.faint": "#857F76", "lane": "#FFFFFF05", "grid": "#FFFFFF0A",
                  "grid.bar": "#FFFFFF17", "playhead": "#FF6A2A", "wave": "#FF6A2A", "highlight": "#FF6A2A33" },
       "tracks": ["#FF6A2A", "#F1ECE3", "#E0382E", "#FFB23A", "#A9A39A"],
-      "clips": { "fill": 0.22, "wave": "#FF6A2A" },
+      "parts": { "clip": { "fill": 0.22, "wave": "#FF6A2A" } },
       "materials": {
         "panel":  { "fill": { "linear": ["#1F201E", "#0E0F0E"] }, "reflection": 0.4, "stroke": { "width": 2, "color": "#8E8A82", "style": "full" },
                     "edge": { "top": "#000000@0.6", "bottom": "#FFFFFF@0.25" }, "decals": null, "radius": 8 },
@@ -494,7 +510,7 @@
     "knob.track": "#6C7278", "meter.ok": "green", "meter.hot": "amber"
   },
   "tracks": ["#2BC45E", "#FFB000", "#3A8DFF", "#FF4A3A", "#C4C8CC"],
-  "clips": { "fill": 0.7, "wave": "#000000A0", "radius": 0 },
+  "parts": { "clip": { "fill": 0.7, "wave": "#000000A0", "radius": 0 }, "stripe": { "width": 4, "radius": 0 } },
   "type": { "ui": "Consolas, 'Lucida Console', monospace", "readout": "Consolas, 'Lucida Console', monospace", "case": "uppercase", "tracking": 0.04 },
   "background": { "kind": "solid", "base": "#8D9399" },
   "layout": { "gap": 4 },
@@ -509,7 +525,7 @@
                 "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.45" }, "radius": 0 },
     "inset":  { "fill": "surface.field", "edge": null, "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.5" }, "radius": 0 },
     "knob":   { "fill": "surface.control", "stroke": { "width": 1, "color": "edge", "style": "full" }, "edge": null,
-                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.9", "dark": "#000000@0.45" }, "radius": 2 },
+                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.9", "dark": "#000000@0.45" }, "radius": 0, "shape": "pixel" },
     "screen": { "fill": "#07140C", "text": "#39FF7A", "stroke": { "width": 1, "color": "edge", "style": "full" },
                 "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.5" }, "radius": 0 }
   },
@@ -519,14 +535,14 @@
       "roles": { "text.primary": "#39FF7A", "text.muted": "#2BD965", "text.faint": "#1FA84C", "lane": "#39FF7A05", "grid": "#39FF7A12",
                  "grid.bar": "#39FF7A26", "playhead": "#B8FFD0", "wave": "#39FF7A", "highlight": "#39FF7A22", "edge": "#39FF7A40" },
       "tracks": ["#39FF7A", "#FFB000", "#39FF7A", "#7CFFB0", "#FFB000"],
-      "clips": { "fill": 0.16, "wave": "#39FF7A" },
+      "parts": { "clip": { "fill": 0.16, "wave": "#39FF7A" } },
       "materials": {
         "panel":  { "fill": "#04100A", "stroke": { "width": 1, "color": "#22262A" }, "depth": { "kind": "bevelIn", "size": 3, "light": "#FFFFFF@0.5", "dark": "#000000@0.6" } },
         "raised": { "fill": "#39FF7A14", "stroke": { "width": 1, "color": "#39FF7A66" }, "depth": null },
         "active": { "fill": "#39FF7A", "text": "#04100A", "depth": null },
         "inset":  { "fill": "#000000", "depth": null }
       },
-      "post": { "pixel": 2, "dither": 0.4, "scanlines": 0.3, "bloom": 0.5 }
+      "post": { "scanlines": 0.25, "bloom": 0.35 }
     }
   }
 }
@@ -588,7 +604,7 @@
     "raised": { "fill": "surface.control", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.55", "dark": "#000000@0.45" }, "radius": 0 },
     "active": { "fill": "accent", "text": "accent.on", "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.4", "dark": "#000000@0.45" }, "radius": 0 },
     "inset":  { "fill": "surface.field", "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.35", "dark": "#000000@0.5" }, "radius": 0 },
-    "knob":   { "fill": "surface.control", "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.55", "dark": "#000000@0.45" }, "radius": 0 },
+    "knob":   { "fill": "surface.control", "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.55", "dark": "#000000@0.45" }, "radius": 0, "shape": "pixel" },
     "screen": { "fill": "surface.field", "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.35", "dark": "#000000@0.5" }, "radius": 0 } } },
   "screen": {
     "roles": { "text.primary": "accent", "text.muted": "accent@0.8", "text.faint": "accent@0.6", "lane": "accent@0.03", "grid": "accent@0.08",
@@ -650,22 +666,51 @@ function applyLook(T, name) {
   if (L.roles) T.roles = merge(T.roles, L.roles);
   if (L.post) T.post = merge(T.post || {}, L.post);
 }
-/** preset chain → its variant → your overrides → the global look. Zones are resolved separately (zoneTheme). */
-function compose(presetName, user) {
+/** The preset as shipped (chain + chosen variant), before your edits: what "back to the preset's value" means. */
+function presetBase(presetName, variant) {
   let T = chain(presetName);
-  const u = clone(user || {}); const variant = u.variant; delete u.variant; delete u.extends;
   if (variant && T.variants && T.variants[variant]) T = merge(T, T.variants[variant]);
-  T = merge(T, u);
-  T.variant = variant || null;
-  if (T.adjust.look && T.adjust.look !== 'theme') applyLook(T, T.adjust.look);
   return T;
 }
+/** preset chain → its variant → the chosen look (replaces the preset's materials) → your edits on top.
+    Zones are resolved separately (zoneTheme). */
+function compose(presetName, user) {
+  const u = clone(user || {}); const variant = u.variant; delete u.variant; delete u.extends;
+  let T = presetBase(presetName, variant);
+  const look = (u.adjust && u.adjust.look) || T.adjust.look;
+  if (look && look !== 'theme') applyLook(T, look);
+  T._presetZones = clone(T.zones || {});
+  T = merge(T, u);
+  if (T.trackRange) T.tracks = rangeColours(T.trackRange);
+  T._userZones = clone(u.zones || {});
+  T.variant = variant || null;
+  return T;
+}
+/** A zone: the window theme, then the preset's zone overlay, then the zone's look, then your zone edits.
+    Effects: the window's, unless the zone sets its own (a zone "post": null means "same as the window"). */
+/** Track colours spread across a hue range: evenly, or shuffled with a seed so the result is repeatable. */
+function rangeColours(g) {
+  const n = Math.max(1, Math.round(g.count ?? 6)), out = [];
+  for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1), hue = ((g.hue ?? 0) + (g.span ?? 300) * t) % 360;
+    out.push(hslHex(hue, g.sat ?? 0.75, g.light ?? 0.6)); }
+  if (g.shuffle) { const r = rand(g.shuffle); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } }
+  return out;
+}
+function hslHex(hh, s, l) { const f = n => { const k = (n + hh / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return '#' + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(); }
 function zoneTheme(T, z) {
-  const zo = clone((T.zones || {})[z] || {});
-  if (T.adjust.zoneColours === false) delete zo.palette;
-  const base = clone(T); delete base.zones; delete base.variants; base.post = {};
-  const zt = merge(base, zo);
-  if (zo.adjust && zo.adjust.look && zo.adjust.look !== 'theme') applyLook(zt, zo.adjust.look);
+  const pz = clone(T._presetZones[z] || {}), uz = clone(T._userZones[z] || {});
+  const zc = T.adjust.zoneColours;
+  if (zc === false) { delete pz.palette; delete uz.palette; }
+  if (zc === 'tracks') { const tr = T.tracks, i = ZONES.indexOf(z); pz.palette = { accent: tr[i % tr.length], accent2: tr[(i + 1) % tr.length] };
+    if (uz.palette) delete uz.palette.accent2; }
+  for (const o of [pz, uz]) if (o.post === null) delete o.post;
+  const usePresetPost = !(z in T._userZones && T._userZones[z].post === null);
+  if (!usePresetPost) delete pz.post;
+  const base = clone(T); delete base.zones; delete base.variants; delete base._presetZones; delete base._userZones;
+  const look = (uz.adjust && uz.adjust.look) || (pz.adjust && pz.adjust.look);
+  if (look && look !== 'theme' && look !== T.adjust.look) applyLook(base, look);
+  const zt = merge(merge(base, pz), uz);
   return finalize(zt);
 }
 
@@ -677,7 +722,7 @@ function parseHex(h) {
   return { r: parseInt(s.slice(0, 2), 16), g: parseInt(s.slice(2, 4), 16), b: parseInt(s.slice(4, 6), 16), a: s.length === 8 ? parseInt(s.slice(6), 16) / 255 : 1 };
 }
 const rgba = c => `rgba(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)},${(+c.a).toFixed(3)})`;
-const toHex = c => '#' + hex2(Math.round(c.r)) + hex2(Math.round(c.g)) + hex2(Math.round(c.b));
+const toHex = c => ('#' + hex2(Math.round(c.r)) + hex2(Math.round(c.g)) + hex2(Math.round(c.b))).toUpperCase();
 const mixC = (a, b, t) => ({ r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t });
 const withA = (c, a) => ({ ...c, a });
 const mulA = (c, k) => ({ ...c, a: Math.max(0, Math.min(1, c.a * k)) });
@@ -725,8 +770,23 @@ function materialFor(R, name) {
     if (A.decals && A.decals !== 'theme')
       m.decals = A.decals === 'none' ? null : { kind: A.decals, size: A.decals === 'screws' ? 7 : 9, width: 1.5, color: 'text.faint', inset: A.decals === 'screws' ? 5 : 3 };
   }
+  // Boosts: above 100%, a slider adds its effect where the theme has none, so it never does nothing (spec "Adjust").
+  const fillCol = typeof m.fill === 'string' && m.fill !== 'glass' && m.fill !== 'none' ? m.fill : 'accent';
+  const B = BOOSTS[name] || {};
+  if (A.glow > 1 && !(m.glow && m.glow.strength) && B.glow) m.glow = { ...B.glow, color: B.glow.color === 'fill' ? fillCol : B.glow.color, boost: A.glow - 1 };
+  if (A.depth > 1 && !(m.depth && m.depth.kind) && B.depth) m.depth = { ...B.depth, boost: A.depth - 1 };
+  if (A.edge > 1 && !m.edge && B.edge) m.edge = { ...B.edge, boost: A.edge - 1 };
   return m;
 }
+/** What each boost adds, per material role. Data, not code: in the app this is resources/themes/looks/_boost.json. */
+const BOOSTS = {
+  panel:  { glow: { size: 34, color: 'accent', strength: 0.35 }, depth: { kind: 'drop', size: 30, offset: 10, color: 'mix(backdrop, #000000, 0.75)@0.6' }, edge: { top: '#FFFFFF@0.2' } },
+  card:   { glow: { size: 22, color: 'accent', strength: 0.3 },  depth: { kind: 'drop', size: 16, offset: 5, color: 'mix(backdrop, #000000, 0.75)@0.5' }, edge: { top: '#FFFFFF@0.2' } },
+  screen: { glow: { size: 26, color: 'fill', strength: 0.6 },    edge: { top: '#FFFFFF@0.25' } },
+  active: { glow: { size: 18, color: 'fill', strength: 0.6 },    depth: { kind: 'drop', size: 8, offset: 3, color: '#000000@0.4' } },
+  raised: { depth: { kind: 'drop', size: 6, offset: 2, color: '#000000@0.35' }, edge: { top: '#FFFFFF@0.25' } },
+  knob:   { glow: { size: 10, color: 'accent', strength: 0.35 }, depth: { kind: 'drop', size: 7, offset: 3, color: '#000000@0.45' }, edge: { top: '#FFFFFF@0.3' } },
+};
 
 // ============================== backdrop (spec: "Backgrounds") ==============================
 const bgCanvas = document.getElementById('bg'), bgx = bgCanvas.getContext('2d');
@@ -806,12 +866,13 @@ function grainCss(amount) {   // one noise pixel per physical pixel: generated, 
 }
 
 // ============================== painting a material (spec: "Materials") ==============================
-function fillLayers(f, R) {
+function fillLayers(f, R, op = 1) {
+  const css = c => rgba(mulA(R.col(c), op));
   if (f == null || f === 'none') return [];
-  if (typeof f === 'string') return [R.css(f)];
-  if (f.linear) { const a = f.angle ?? 180; return [`linear-gradient(${a}deg, ${f.linear.map(R.css).join(', ')})`]; }
-  if (f.radial) return [`radial-gradient(circle at ${f.at || '50% 50%'}, ${f.radial.map(R.css).join(', ')})`];
-  if (f.mesh) return [...f.mesh.map(p => `radial-gradient(circle at ${p.x * 100}% ${p.y * 100}%, ${rgba(mulA(R.col(p.color), p.a ?? 1))} 0%, transparent ${p.r * 100}%)`), R.css(f.base || 'surface')];
+  if (typeof f === 'string') return [css(f)];
+  if (f.linear) { const a = f.angle ?? 180; return [`linear-gradient(${a}deg, ${f.linear.map(css).join(', ')})`]; }
+  if (f.radial) return [`radial-gradient(circle at ${f.at || '50% 50%'}, ${f.radial.map(css).join(', ')})`];
+  if (f.mesh) return [...f.mesh.map(p => `radial-gradient(circle at ${p.x * 100}% ${p.y * 100}%, ${rgba(mulA(R.col(p.color), (p.a ?? 1) * op))} 0%, transparent ${p.r * 100}%)`), css(f.base || 'surface')];
   return [];
 }
 const DECAL = {
@@ -828,14 +889,31 @@ function overlayFor(el) {
   if (host !== el) ov.style.borderRadius = el.style.borderRadius;
   return ov;
 }
-function clearSkin(el) { el.removeAttribute('style'); const ov = el.querySelector(':scope > .ov'); if (ov) ov.remove(); }
+const PADDED = new Set(['panel', 'card', 'screen']);
+// a stepped circle on a 6x6 grid: a round knob that still reads as pixel art
+const PIXEL_CIRCLE = (() => { const w = [2, 4, 6, 6, 4, 2], L = [], Rr = [];
+  w.forEach((n, y) => { const x0 = (6 - n) / 2; L.push([x0, y], [x0, y + 1]); Rr.push([6 - x0, y], [6 - x0, y + 1]); });
+  return 'polygon(' + [...Rr, ...L.reverse()].map(([x, y]) => `${(x / 6 * 100).toFixed(2)}% ${(y / 6 * 100).toFixed(2)}%`).join(', ') + ')'; })();
+function clearSkin(el) { el.removeAttribute('style'); el.classList.remove('skinned'); const ov = el.querySelector(':scope > .ov'); if (ov) ov.remove(); }
 const skinned = new Set();
 function skin(el, name, R) {
   const m = R.mat(name), A = R.A;
   const r = el.getBoundingClientRect();
   R.ctx = bgAt(r.left + r.width / 2, r.top + r.height / 2); R.usedBackdrop = false;
   if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
-  el.style.borderRadius = (m.radius === 999 ? 999 : (m.radius || 0) * A.radius) + 'px';
+  // corners: a pill is half the short side; a box nested in a corner follows its container's curve (outer minus inset)
+  const short = Math.min(r.width, r.height);
+  let rad = m.radius === 999 ? (short <= 48 ? short / 2 : 16) : (m.radius || 0) * A.radius;
+  const outer = el.parentElement && el.parentElement.closest('.skinned');
+  if (outer && outer._rad > 0 && m.radius !== 999) { const o = outer.getBoundingClientRect(), d = Math.min(r.left - o.left, r.top - o.top, o.right - r.right, o.bottom - r.bottom);
+    if (d >= 0 && d < outer._rad) rad = Math.min(rad, Math.max(1, outer._rad - d)); }
+  el._rad = rad; el.classList.add('skinned');
+  el.style.borderRadius = rad + 'px';
+  el.style.clipPath = m.shape === 'pixel' ? PIXEL_CIRCLE : '';
+  // content keeps clear of round corners: padding grows with the radius (spec: "Corners move content")
+  if (PADDED.has(name) && m.radius !== 999) { if (el._pad0 === undefined) el._pad0 = parseFloat(getComputedStyle(el).paddingTop) || 0;
+    const p = Math.round(Math.min(rad, 40) * 0.29); el.style.setProperty('--rpad', p + 'px');
+    el.style.padding = el.classList.contains('zone') ? p + 'px' : ''; if (!el.classList.contains('zone') && p > el._pad0) el.style.padding = p + 'px'; }
   // fill, glass, reflection
   const layers = [];
   const refl = m.reflection || (m.glass && m.glass.reflection) || 0;
@@ -843,19 +921,20 @@ function skin(el, name, R) {
     layers.push(`linear-gradient(${deg.toFixed(0)}deg, rgba(255,255,255,${(0.3 * refl).toFixed(3)}) 0%, rgba(255,255,255,${(0.07 * refl).toFixed(3)}) 38%, rgba(255,255,255,0) 52%)`); }
   let backdrop = 'none';
   if (m.fill === 'glass') { const g = m.glass || {}; layers.push(R.css(g.tint || 'surface@0.5')); backdrop = `blur(${((g.blur ?? 20) * A.blur).toFixed(1)}px) saturate(${g.saturate ?? 1})`; }
-  else layers.push(...fillLayers(m.fill, R));
+  else layers.push(...fillLayers(m.fill, R, m.opacity ?? 1));
   el.style.background = layers.length ? layers.join(', ') : 'transparent';
   el.style.backdropFilter = backdrop;
   // shadows: stroke, edge light, depth, glow
   const sh = [], [ux, uy] = R.light;
   const st = m.stroke;
   if (st && (st.style || 'full') === 'full' && st.width) sh.push(`inset 0 0 0 ${st.width}px ${R.css(st.color || 'edge')}`);
-  if (m.edge && A.edge > 0) {
+  const kE = m.edge && m.edge.boost !== undefined ? m.edge.boost : A.edge;
+  if (m.edge && kE > 0) {
     const ex = Math.round(-ux), ey = Math.round(-uy) || 1;
-    if (m.edge.top) sh.push(`inset ${ex}px ${ey}px 0 ${rgba(mulA(R.col(m.edge.top), A.edge))}`);
-    if (m.edge.bottom) sh.push(`inset ${-ex}px ${-ey}px 0 ${rgba(mulA(R.col(m.edge.bottom), A.edge))}`);
+    if (m.edge.top) sh.push(`inset ${ex}px ${ey}px 0 ${rgba(mulA(R.col(m.edge.top), kE))}`);
+    if (m.edge.bottom) sh.push(`inset ${-ex}px ${-ey}px 0 ${rgba(mulA(R.col(m.edge.bottom), kE))}`);
   }
-  const d = m.depth, k = A.depth;
+  const d = m.depth, k = d && d.boost !== undefined ? d.boost : A.depth * (d && d.strength !== undefined ? d.strength : 1);
   if (d && d.kind && k > 0) {
     const s = (d.size ?? 8) * Math.min(1.6, 0.4 + 0.6 * k), o = (d.offset ?? 3) * k;
     const px = v => v.toFixed(1) + 'px';
@@ -867,8 +946,9 @@ function skin(el, name, R) {
       sh.push(`inset ${-sg * sx * w}px ${-sg * sy * w}px 0 ${rgba(mulA(R.col(d.light), k))}`, `inset ${sg * sx * w}px ${sg * sy * w}px 0 ${rgba(mulA(R.col(d.dark), k))}`);
     }
   }
-  const gl = m.glow;
-  if (gl && A.glow > 0 && gl.strength) sh.push(`0 0 ${((gl.size ?? 12) * Math.min(2, A.glow)).toFixed(1)}px ${rgba(mulA(R.col(gl.color || 'accent'), Math.min(1, gl.strength * A.glow)))}`);
+  const gl = m.glow, kG = gl && gl.boost !== undefined ? gl.boost : A.glow;
+  if (gl && kG > 0 && gl.strength) { const size = (gl.size ?? 12) * Math.min(3, 0.5 + kG * 0.5), a = Math.min(1, gl.strength * kG), c = R.col(gl.color || 'accent');
+    sh.push(`0 0 ${size.toFixed(1)}px ${rgba(mulA(c, a))}`); if (kG > 1.2) sh.push(`0 0 ${(size * 2.2).toFixed(1)}px ${rgba(mulA(c, a * 0.5))}`); }
   el.style.boxShadow = sh.length ? sh.join(', ') : 'none';
   // text colour carried by the material (screens, active buttons)
   if (m.text) { const c = R.css(m.text); el.style.color = c; el.style.setProperty('--tx', c); el.style.setProperty('--face', c); el.style.setProperty('--tx2', rgba(mulA(R.col(m.text), 0.75))); el.style.setProperty('--tx3', rgba(mulA(R.col(m.text), 0.55))); el._textSet = true; }
@@ -910,6 +990,11 @@ function setVars(el, R) {
     '--fs': (T.type.size * A.text).toFixed(1) + 'px', '--case': T.type.case || 'none', '--trk': (T.type.tracking || 0) + 'em',
     '--row': Math.round(24 * A.space) + 'px', '--sp': Math.round(8 * A.space) + 'px', '--spS': Math.round(6 * A.space) + 'px',
     '--trkH': Math.round(54 * A.space) + 'px', '--hdr': Math.round(150 * Math.min(1.2, A.space)) + 'px' };
+  const P = T.parts || {}, st = P.stripe || {}, me = P.meter || {}, ph = P.playhead || {}, ka = P.knobArc || {};
+  Object.assign(v, { '--stD': st.show === false ? 'none' : 'block', '--stW': (st.width ?? 3) + 'px', '--stR': (st.radius ?? 2) + 'px', '--stI': (st.inset ?? 6) + 'px',
+    '--stG': st.glow ? `0 0 ${st.glow}px var(--tc)` : 'none', '--meW': (me.width ?? 6) + 'px', '--meR': (me.radius ?? 0) + 'px',
+    '--meG': me.glow ? `drop-shadow(0 0 ${me.glow / 2}px ${c('meter.ok')})` : 'none', '--phW': (ph.width ?? 1) + 'px', '--phG': ph.glow ? `0 0 ${ph.glow}px ${c('playhead')}` : 'none',
+    '--kaD': ka.show === false ? 'hidden' : 'visible', '--kaW': String(ka.width ?? 3), '--hlc': c('accent') });
   for (const k in v) el.style.setProperty(k, v[k]);
 }
 
@@ -956,7 +1041,7 @@ function postFx(el, P, R, scanEl) {
 // ============================== the DAW mock (built once; only skins change) ==============================
 const h = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
 const Z = z => document.querySelector(`.zone[data-zone="${z}"]`);
-const state = { preset: 'Graphite', user: {}, tab: 'settings', fxTarget: 'all', zoneSel: 'arrangement', show: { browser: true, mixer: true, devices: true }, playing: true, pos: 0 };
+const state = { preset: 'Graphite', user: {}, Z: {}, tab: 'settings', style: { levels: [], i: 0, scope: 'all' }, show: { browser: true, mixer: true, devices: true }, playing: true, pos: 0 };
 const btn = (parent, text, cls = '') => { const b = h('div', 'btn ' + cls, parent, text); b.dataset.m = 'raised'; return b; };
 
 function buildTransport() {
@@ -996,11 +1081,11 @@ function buildArrangement() {
                   ['Vox', [[4, 3, 'vox_take3'], [9, 5, 'vox_take3']]], ['Pad', [[0, 16, 'Pad']]]];
   tracks.forEach(([name, clips], ti) => {
     const row = h('div', 'trk', tr); row.dataset.ti = ti;
-    const th = h('div', 'th', row); h('div', 'stripe', th); h('div', 'tn', th, name);
+    const th = h('div', 'th', row); h('div', 'stripe', th).dataset.part = 'stripe'; h('div', 'tn', th, name);
     btn(th, 'M', 'sm'); const so = btn(th, 'S', 'sm'); if (ti === 3) so.classList.add('on');
     const lane = h('div', 'lane', row);
     clips.forEach(([st, len, cn, midi], ci) => {
-      const c = h('div', 'clip', lane); c.dataset.ti = ti; c.style.left = (st / 16 * 100) + '%'; c.style.width = `calc(${len / 16 * 100}% - 2px)`;
+      const c = h('div', 'clip', lane); c.dataset.ti = ti; c.dataset.part = 'clip'; c.style.left = (st / 16 * 100) + '%'; c.style.width = `calc(${len / 16 * 100}% - 2px)`;
       h('div', 'cn', c, cn);
       const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); c.appendChild(svg);
       if (midi) { const r = rand(ti * 31 + ci * 7 + 3); for (let i = 0; i < len * 3; i++) { const n = document.createElementNS(NS, 'rect');
@@ -1008,17 +1093,17 @@ function buildArrangement() {
       else { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', wavePath(ti * 13 + ci * 5 + 7)); p.setAttribute('class', 'wv'); svg.appendChild(p); }
     });
   });
-  const pw = h('div', 'phwrap', z); h('div', 'playhead', pw).id = 'playhead';
+  const pw = h('div', 'phwrap', z); const ph = h('div', 'playhead', pw); ph.id = 'playhead'; ph.dataset.part = 'playhead';
 }
 function knob(parent, label, v) {
   const k = h('div', 'knob', parent); k._v = v;
   const kb = h('div', 'kb', k);
-  kb.innerHTML = `<svg viewBox="0 0 40 40"><path class="kt" fill="none" stroke-width="3" stroke-linecap="round"/><path class="kf" fill="none" stroke-width="3" stroke-linecap="round"/></svg>`;
-  const cap = h('div', 'cap', kb); cap.dataset.m = 'knob'; h('i', '', cap);
+  kb.innerHTML = `<svg viewBox="0 0 40 40" data-part="knobArc"><path class="kt" fill="none" stroke-linecap="round"/><path class="kf" fill="none" stroke-linecap="round"/></svg>`;
+  const cap = h('div', 'cap', kb); cap.dataset.m = 'knob'; const ptr = h('b', 'ptr', cap); h('i', '', ptr);
   h('div', 'kl', k, label);
   const arc = (a0, a1) => { const P = a => { const r = (a - 90) * Math.PI / 180; return `${(20 + 17 * Math.cos(r)).toFixed(2)} ${(20 + 17 * Math.sin(r)).toFixed(2)}`; }; return `M${P(a0)} A17 17 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${P(a1)}`; };
   k.draw = () => { const a = -135 + k._v * 270; kb.querySelector('.kt').setAttribute('d', arc(-135, 135)); kb.querySelector('.kf').setAttribute('d', k._v > 0.003 ? arc(-135, a) : '');
-    cap.style.transform = `rotate(${a}deg)`; };
+    ptr.style.transform = `rotate(${a}deg)`; };
   k.draw();
   k.onpointerdown = e => { k.setPointerCapture(e.pointerId); const y0 = e.clientY, v0 = k._v;
     k.onpointermove = ev => { k._v = Math.min(1, Math.max(0, v0 + (y0 - ev.clientY) / 150)); k.draw(); };
@@ -1030,13 +1115,13 @@ function buildMixer() {
   const st = h('div', 'strips', z);
   ['Drums', 'Bass', 'Keys', 'Vox', 'Main'].forEach((n, i) => {
     const s = h('div', 'strip', st); s.dataset.m = 'card'; s.dataset.ti = i < 4 ? i : '';
-    h('div', 'sc', s); h('div', 'sn lbl', s, n);
+    h('div', 'sc', s).dataset.part = 'stripe'; h('div', 'sn lbl', s, n);
     knob(s, '', 0.5).querySelector('.kl').remove();
     const fz = h('div', 'fz', s);
     const ft = h('div', 'ftrack', fz); ft.dataset.m = 'inset';
     const th = h('div', 'fthumb', ft); th.dataset.m = 'raised'; th.style.top = (28 + i * 6) + '%';
     th.onpointerdown = e => { th.setPointerCapture(e.pointerId); th.onpointermove = ev => { const r = ft.getBoundingClientRect(); th.style.top = Math.min(100, Math.max(0, (ev.clientY - r.top) / r.height * 100)) + '%'; }; th.onpointerup = () => th.onpointermove = null; };
-    const me = h('div', 'meter', fz); me.dataset.m = 'inset'; h('i', '', me).className = 'mfill';
+    const me = h('div', 'meter', fz); me.dataset.m = 'inset'; me.dataset.part = 'meter'; h('i', '', me).className = 'mfill';
     const b = h('div', 'bts', s); btn(b, 'M', 'sm'); btn(b, 'S', 'sm');
     const j = h('div', 'jack', s); j.dataset.m = 'inset'; j.dataset.jack = 'strip' + i + ':out';
   });
@@ -1090,13 +1175,13 @@ function drawCables() {
   svg.innerHTML = '';
   if (!C.style || C.style === 'none' || !state.show.devices) return;
   const links = [['sampler:out', 'eq:in'], ['eq:out', 'comp:in'], ['comp:out', 'lim:in']];
-  if (state.show.mixer) links.push(['strip0:out', 'comp:sc']);
   links.forEach(([a, b], i) => {
     const p = jackPos(a), q = jackPos(b); if (!p || !q) return;
-    const col = R.css(C.colors[i % C.colors.length]), sag = Math.min(C.sag ?? 30, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.35);
+    const col = R.css(C.colors[i % C.colors.length]), len = Math.hypot(q[0] - p[0], q[1] - p[1]), sag = len < 140 ? 0 : Math.min(C.sag ?? 30, (len - 140) * 0.15);
     let d;
     if (C.style === 'straight') { const mx = (p[0] + q[0]) / 2; d = Math.abs(p[1] - q[1]) < 2 ? `M${p[0]} ${p[1]} L${q[0]} ${q[1]}` : `M${p[0]} ${p[1]} H${p[0] + 12} V${q[1] + 18} H${q[0]} V${q[1]}`; }
-    else { const dx = Math.max(30, Math.abs(q[0] - p[0]) * 0.4); d = `M${p[0]} ${p[1]} C${p[0] + dx} ${p[1] + sag}, ${q[0] - (a.startsWith('strip') ? -dx : dx)} ${q[1] + sag}, ${q[0]} ${q[1]}`; }
+    else if (!sag && Math.abs(q[1] - p[1]) < 2) d = `M${p[0]} ${p[1]} L${q[0]} ${q[1]}`;
+    else { const dx = Math.max(20, Math.abs(q[0] - p[0]) * 0.4); d = `M${p[0]} ${p[1]} C${p[0] + dx} ${p[1] + sag}, ${q[0] - dx} ${q[1] + sag}, ${q[0]} ${q[1]}`; }
     if (C.glow > 0) svg.insertAdjacentHTML('beforeend', `<path d="${d}" fill="none" stroke="${col}" stroke-width="${C.width * 3}" stroke-opacity="${C.glow * 0.6}" filter="url(#cableGlow)"/>`);
     svg.insertAdjacentHTML('beforeend', `<path d="${d}" fill="none" stroke="${col}" stroke-width="${C.width}" stroke-linecap="round"/>`);
     for (const pt of [p, q]) svg.insertAdjacentHTML('beforeend', `<circle cx="${pt[0]}" cy="${pt[1]}" r="${C.width + 1}" fill="${col}"/>`);
@@ -1119,10 +1204,10 @@ function applyAll() {
     const R = zoneTheme(T, z); state.Z[z] = R; const el = Z(z);
     skin(el, 'panel', R); setVars(el, R); skinTree(el, R);
     el.querySelectorAll('[data-ti]').forEach(e => { if (e.dataset.ti === '') return; const tc = R.col(R.T.tracks[+e.dataset.ti % R.T.tracks.length]); e.style.setProperty('--tc', rgba(tc));
-      if (e.classList.contains('clip')) { const cl = R.T.clips; e.style.background = rgba(mulA(tc, cl.fill)); e.style.borderRadius = (cl.radius * R.A.radius) + 'px'; e.querySelectorAll('.wv').forEach(w => w.setAttribute('fill', R.css(cl.wave))); } });
+      if (e.classList.contains('clip')) { const cl = R.T.parts.clip; e.style.background = rgba(mulA(tc, cl.fill)); e.style.borderRadius = (cl.radius * R.A.radius) + 'px';
+        e.style.boxShadow = cl.outline ? `inset 0 0 0 ${cl.outline}px ${rgba(tc)}` : ''; e.querySelectorAll('.wv').forEach(w => w.setAttribute('fill', R.css(cl.wave))); } });
     postFx(el, R.T.post, R, el.parentElement.querySelector('.scan'));
   }
-  postFx(document.getElementById('daw'), T.post, G, document.getElementById('dawScan'));
   requestAnimationFrame(drawCables);
   renderCode(); renderCost();
 }
@@ -1133,14 +1218,16 @@ function schedule() { if (pending) return; pending = true; requestAnimationFrame
 function setPath(path, v) {
   const parts = path.split('.'); let o = overlayOf();
   for (let i = 0; i < parts.length - 1; i++) o = isObj(o[parts[i]]) ? o[parts[i]] : (o[parts[i]] = {});
-  if (v === undefined) delete o[parts[parts.length - 1]]; else o[parts[parts.length - 1]] = v;
-  prune(overlayOf()); schedule();
+  const key = parts[parts.length - 1], base = getPath(presetBase(state.preset, overlayOf().variant), path);
+  const same = JSON.stringify(v) === JSON.stringify(base) || (base === undefined && (v === 0 || v === null));   // Off on something the theme never had
+  if (v === undefined || same) delete o[key]; else o[key] = v;
+  prune(overlayOf()); markDirty(); schedule();
 }
 function prune(o) { for (const k in o) if (isObj(o[k])) { prune(o[k]); if (!Object.keys(o[k]).length) delete o[k]; } }
 const getPath = (T, path) => path.split('.').reduce((o, k) => o == null ? undefined : o[k], T);
 
 // ============================== Settings page: the meta-parameters (spec: "Appearance") ==============================
-const updaters = [];
+let updaters = [];
 function section(parent, title, right) { const s = h('div', 'sec', parent); const hd = h('div', 'sech', s); h('span', '', hd, title); if (right) hd.appendChild(right); return s; }
 function row(sec, label) { const r = h('div', 'row', sec); h('div', 'rl lbl', r, label); return h('div', 'rc', r); }
 function seg(parent, options, get, set, enabled) {
@@ -1160,6 +1247,7 @@ function slider(parent, get, set, min, max, step, fmt) {
 function toggle(parent, get, set) { const s = h('div', 'sw', parent); s.dataset.m = 'inset'; const k = h('div', 'swk', s); k.dataset.m = 'knob';
   s.onclick = () => set(!get(state.T)); updaters.push(T => { const on = !!get(T); s.classList.toggle('on', on); s.dataset.m = on ? 'active' : 'inset'; }); }
 const pct = v => Math.round(v * 100) + '%';
+const FONTS = [["Inter, 'Segoe UI', sans-serif", 'Inter'], ["'Segoe UI', sans-serif", 'Segoe'], ["Bahnschrift, 'Segoe UI', sans-serif", 'Bahnschrift'], ["Consolas, monospace", 'Mono'], ["'Atkinson Hyperlegible', Verdana, sans-serif", 'Atkinson']];
 const ACCENTS = ['#3FC1C9', '#4C8DFF', '#9277F2', '#FF3D9A', '#FF5B14', '#FFD23F', '#C6FF3D', '#39FF7A', '#ECEAE3', '#2A2C31'];
 
 function buildSettings() {
@@ -1168,12 +1256,13 @@ function buildSettings() {
   const gal = h('div', 'gallery', section(P, 'Theme'));
   for (const name of ORDER) {
     const c = h('div', 'pcard', gal); c.dataset.preset = name;
-    const pv = h('div', 'pv', c); const pn = h('div', 'pn lbl', c); h('b', '', pn, name); h('span', '', pn, 'DRAFT');
-    c.onclick = () => { state.preset = name; schedule(); };
+    const pv = h('div', 'pv', c); const pn = h('div', 'pn lbl', c); h('b', '', pn, name); c._tag = h('span', '', pn, 'DRAFT');
+    c.onclick = () => { state.preset = name; state.style.levels = []; if (state.tab === 'style') buildStyle(); schedule(); };
     c._pv = pv;
   }
   updaters.push(T => { for (const c of gal.children) { const R = finalize(compose(c.dataset.preset, state.user[c.dataset.preset]));
     const sel = c.dataset.preset === state.preset; c.dataset.m = sel ? 'active' : 'raised';
+    c._tag.textContent = (isDirty(c.dataset.preset) ? '● ' : '') + (THEMES[c.dataset.preset].mine ? 'YOURS' : 'DRAFT');
     c._pv.style.background = bgCss(R); c._pv.innerHTML = '';
     const p1 = R.mat('panel'), p2 = R.mat('card'), ac = R.css('accent');
     const blk = (l, t, w, hh, f) => { const i = h('i', '', c._pv); Object.assign(i.style, { left: l + '%', top: t + '%', width: w + '%', height: hh + '%', background: f }); return i; };
@@ -1190,7 +1279,28 @@ function buildSettings() {
   const pick = h('label', 'sws pick', ac); const inp = h('input', '', pick); inp.type = 'color'; inp.oninput = () => setPath('palette.accent', inp.value.toUpperCase());
   updaters.push(T => { const cur = (T.palette.accent || '').toUpperCase(); sw.forEach(([c, s]) => s.classList.toggle('sel', c === cur)); });
   slider(row(col, 'Intensity'), T => T.adjust.vibrance, v => setPath('adjust.vibrance', v), 0, 1.6, 0.05, pct);
-  toggle(row(col, 'Colour per panel'), T => T.adjust.zoneColours !== false, v => setPath('adjust.zoneColours', v));
+  seg(row(col, 'Panel colours'), [[false, 'One accent'], [true, "Theme's"], ['tracks', 'Track colours']], T => T.adjust.zoneColours ?? true, v => setPath('adjust.zoneColours', v));
+  h('div', 'hint', col, 'One accent: every panel uses the accent above. Theme’s: the panels the theme colours itself. Track colours: each panel takes the next track colour. Right-click a panel to give it its own.');
+
+  const tc = section(P, 'Track colours');
+  seg(row(tc, 'Source'), [['list', 'Your list'], ['range', 'Colour range']], T => T.trackRange ? 'range' : 'list',
+      v => setPath('trackRange', v === 'range' ? { hue: 300, span: 240, sat: 0.75, light: 0.6, count: 6, shuffle: 0 } : null));
+  const tl = row(tc, 'Colours'); const list = h('div', '', tl); list.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;align-items:center';
+  updaters.push(T => { list.innerHTML = ''; const fixed = !T.trackRange;
+    T.tracks.forEach((c, i) => { const s = h('label', 'sws', list); s.style.background = state.G.css(c); s.style.position = 'relative'; s.style.overflow = 'hidden';
+      if (fixed) { const inp = h('input', '', s); inp.type = 'color'; inp.value = toHex(state.G.col(c)); inp.style.cssText = 'position:absolute;inset:-6px;opacity:0;cursor:pointer';
+        inp.onchange = () => { const t = clone(state.T.tracks); t[i] = inp.value.toUpperCase(); setPath('tracks', t); }; } });
+    if (fixed) { const add = btn(list, '+', 'sm'); add.onclick = () => setPath('tracks', [...state.T.tracks, hslHex(rand(state.T.tracks.length * 7 + 1)() * 360, 0.75, 0.6)]); skin(add, 'raised', state.G);
+      const rm = btn(list, '−', 'sm'); rm.onclick = () => state.T.tracks.length > 1 && setPath('tracks', state.T.tracks.slice(0, -1)); skin(rm, 'raised', state.G); } });
+  const rg = h('div', '', tc), gr = k => T => (T.trackRange || {})[k] ?? 0, gs = k => v => setPath('trackRange', { ...state.T.trackRange, [k]: v });
+  slider(row(rg, 'Start hue'), gr('hue'), gs('hue'), 0, 360, 5, v => v + '°');
+  slider(row(rg, 'Spread'), gr('span'), gs('span'), 0, 360, 5, v => v + '°');
+  slider(row(rg, 'Saturation'), gr('sat'), gs('sat'), 0, 1, 0.05, pct);
+  slider(row(rg, 'Lightness'), gr('light'), gs('light'), 0.2, 0.85, 0.05, pct);
+  slider(row(rg, 'How many'), gr('count'), gs('count'), 2, 12, 1, v => String(v));
+  const sh = row(rg, 'Order'); btn(sh, 'In order', 'sm').onclick = () => gs('shuffle')(0); btn(sh, 'Shuffle', 'sm').onclick = () => gs('shuffle')(1 + Math.floor(Math.random() * 9999));
+  updaters.push(T => { rg.style.display = T.trackRange ? '' : 'none'; });
+  h('div', 'hint', tc, 'New tracks take these in order. Right-click a part (a clip, a track mark) to style how track colour is used.');
 
   const bg = section(P, 'Background');
   seg(row(bg, 'Style'), [['solid', 'Solid'], ['gradient', 'Gradient'], ['field', 'Lights'], ['lava', 'Lava']], T => T.background.kind, v => setPath('background.kind', v));
@@ -1221,61 +1331,233 @@ function buildSettings() {
   dial.onpointerdown = e => { dial.setPointerCapture(e.pointerId); const mv = ev => { const r = dial.getBoundingClientRect(); const a = Math.atan2(ev.clientX - r.left - r.width / 2, -(ev.clientY - r.top - r.height / 2)) * 180 / Math.PI; setPath('light.angle', Math.round(a)); }; mv(e); dial.onpointermove = mv; dial.onpointerup = () => dial.onpointermove = null; };
 
   const ty = section(P, 'Type & density');
-  seg(row(ty, 'Font'), [['theme', 'Theme'], ["Inter, 'Segoe UI', sans-serif", 'Inter'], ["'Segoe UI', sans-serif", 'Segoe'], ["Bahnschrift, 'Segoe UI', sans-serif", 'Bahnschrift'], ["Consolas, monospace", 'Mono'], ["'Atkinson Hyperlegible', Verdana, sans-serif", 'Atkinson']],
+  seg(row(ty, 'Font'), [['theme', 'Theme'], ...FONTS],
       T => T.adjust.font, v => setPath('adjust.font', v === 'theme' ? undefined : v));
   slider(row(ty, 'Text size'), T => T.adjust.text, v => setPath('adjust.text', v), 0.85, 1.3, 0.05, pct);
   seg(row(ty, 'Density'), [[0.8, 'Compact'], [1, 'Normal'], [1.2, 'Roomy']], T => T.adjust.space, v => setPath('adjust.space', v === 1 ? undefined : v));
+  const fr = row(ty, 'Your font'); const lf = btn(fr, 'Load font file…'); const ff = h('input', '', fr); ff.type = 'file'; ff.accept = '.ttf,.otf,.woff,.woff2'; ff.style.display = 'none';
+  lf.onclick = () => ff.click();
+  ff.onchange = async () => { const f = ff.files[0]; if (!f) return; const name = f.name.replace(/\.[^.]+$/, '');
+    try { const face = new FontFace(name, await f.arrayBuffer()); await face.load(); document.fonts.add(face); FONTS.push([`'${name}', 'Segoe UI', sans-serif`, name]);
+      setPath('adjust.font', `'${name}', 'Segoe UI', sans-serif`); rebuildSettings(); } catch (e) { alert(`"${f.name}" isn't a font this can read.`); } };
 
   const fx = section(P, 'Effects');
-  const fxPath = () => state.fxTarget === 'all' ? 'post' : `zones.${state.fxTarget}.post`;
-  const fxGet = (T, k) => (getPath(T, fxPath()) || {})[k] || 0;
-  seg(row(fx, 'Apply to'), [['all', 'Window'], ...ZONES.map(z => [z, ZONE_LABEL[z]])], () => state.fxTarget, v => { state.fxTarget = v; schedule(); });
-  seg(row(fx, 'Pixels'), [[0, 'Off'], [2, '2'], [3, '3'], [4, '4'], [6, '6']], T => fxGet(T, 'pixel'), v => setPath(fxPath() + '.pixel', v || undefined));
-  slider(row(fx, 'Dither'), T => fxGet(T, 'dither'), v => setPath(fxPath() + '.dither', v || undefined), 0, 1, 0.05, v => v ? pct(v) : 'Off');
-  slider(row(fx, 'Scanlines'), T => fxGet(T, 'scanlines'), v => setPath(fxPath() + '.scanlines', v || undefined), 0, 1, 0.05, v => v ? pct(v) : 'Off');
-  slider(row(fx, 'Bloom'), T => fxGet(T, 'bloom'), v => setPath(fxPath() + '.bloom', v || undefined), 0, 1, 0.05, v => v ? pct(v) : 'Off');
-  seg(row(fx, 'Screen tint'), [[0, 'None'], ['#39FF7A', 'Green'], ['#FFB000', 'Amber'], ['#7FC8FF', 'Ice']], T => fxGet(T, 'tint'), v => setPath(fxPath() + '.tint', v || undefined));
-
-  const zs = section(P, 'Zones');
-  seg(row(zs, 'Zone'), ZONES.map(z => [z, ZONE_LABEL[z]]), () => state.zoneSel, v => { state.zoneSel = v; schedule(); });
-  seg(row(zs, 'Look'), [['inherit', 'Same'], ['flat', 'Flat'], ['outline', 'Outline'], ['soft', 'Soft'], ['glass', 'Glass'], ['hardware', 'Hardware'], ['pixel', 'Pixel'], ['screen', 'Screen']],
-      T => (getPath(T, `zones.${state.zoneSel}.adjust.look`)) || 'inherit', v => setPath(`zones.${state.zoneSel}.adjust.look`, v === 'inherit' ? undefined : v));
-  const zc = row(zs, 'Colour');
-  const zsw = [['', 'none'], ...ACCENTS.slice(0, 8).map(c => [c, c])].map(([c, bgc]) => { const s = h('div', 'sws', zc); s.style.background = c || 'transparent'; if (!c) { s.textContent = '×'; s.style.cssText += ';display:grid;place-items:center;color:var(--tx3)'; }
-    s.onclick = () => setPath(`zones.${state.zoneSel}.palette.accent`, c || undefined); return [c, s]; });
-  updaters.push(T => { const cur = (getPath(overlayOf(), `zones.${state.zoneSel}.palette.accent`) || ''); zsw.forEach(([c, s]) => s.classList.toggle('sel', c === cur)); });
-  h('div', 'hint', zs, 'A zone is a part of the window that can wear its own look: the hardware body around a glowing track screen, or each panel in its own colour.');
+  h('div', 'hint', fx, 'Effects cover the whole window. To give one part its own, right-click it and pick its panel in Style.');
+  fxBlock(fx, () => 'post', T => T.post || {});
+  const own = h('div', '', fx);
+  updaters.push(T => { own.innerHTML = '';
+    for (const z of ZONES) { if (!zoneHasOwnFx(T, z)) continue;
+      const r = h('div', 'row', own); h('div', 'rl lbl', r, ZONE_LABEL[z]); const c = h('div', 'rc', r); h('span', 'faint', c, (fxSummary(state.Z[z] ? state.Z[z].T.post : {}) || 'no effects') + ' ');
+      const b = btn(c, 'Same as window', 'sm'); b.onclick = () => setZoneOwnFx(z, false); skin(b, 'raised', state.G); } });
 
   const cost = h('div', 'cost', P); cost.dataset.m = 'card'; cost.id = 'cost';
-  const reset = btn(h('div', 'btnrow', P), 'Reset this theme'); reset.onclick = () => { state.user[state.preset] = {}; schedule(); };
 }
-function syncSettings(G) { for (const u of updaters) u(state.T, G); }
+// ---- effects: one block for the window and for a zone that has its own
+function fxBlock(sec, pathFn, getFn) {
+  const g = (T, k) => getFn(T)[k] || 0, set = k => v => setPath(pathFn() + '.' + k, v);
+  seg(row(sec, 'Pixels'), [[0, 'Off'], [2, '2'], [3, '3'], [4, '4'], [6, '6']], T => g(T, 'pixel'), set('pixel'));
+  slider(row(sec, 'Dither'), T => g(T, 'dither'), set('dither'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  slider(row(sec, 'Scanlines'), T => g(T, 'scanlines'), set('scanlines'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  slider(row(sec, 'Bloom'), T => g(T, 'bloom'), set('bloom'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  seg(row(sec, 'Screen tint'), [[0, 'None'], ['#39FF7A', 'Green'], ['#FFB000', 'Amber'], ['#7FC8FF', 'Ice']], T => g(T, 'tint'), set('tint'));
+}
+const fxSummary = p => p ? [p.pixel > 1 && 'pixels', p.dither && 'dither', p.scanlines && 'scanlines', p.bloom && 'bloom', p.tint && 'tint'].filter(Boolean).join(' + ') : '';
+function zoneHasOwnFx(T, z) { const u = T._userZones[z]; if (u && 'post' in u) return u.post !== null; return !!(T._presetZones[z] && T._presetZones[z].post); }
+function setZoneOwnFx(z, on) {
+  if (on) setPath(`zones.${z}.post`, clone(state.T.post || {}));
+  else setPath(`zones.${z}.post`, state.T._presetZones[z] && state.T._presetZones[z].post ? null : undefined);
+}
+
+// ============================== Style editor: right-click anything (spec: "Style editor") ==============================
+const MAT_LABEL = { panel: 'Panel', card: 'Card', raised: 'Button', active: 'Lit button', inset: 'Field', knob: 'Knob', screen: 'Screen' };
+const PART_LABEL = { stripe: 'Track colour mark', clip: 'Clip', meter: 'Meter', playhead: 'Playhead', knobArc: 'Knob ring' };
+let styleUpd = [];
+/** The styleable levels under a point, outermost (the zone) first: materials by role, parts by name. */
+function levelsAt(t) {
+  const out = [];
+  for (let e = t; e && e.id !== 'daw'; e = e.parentElement) {
+    if (e.dataset && e.dataset.part) out.push({ kind: 'part', el: e, key: e.dataset.part });
+    if (e.dataset && e.dataset.m) out.push({ kind: 'mat', el: e, key: e.dataset.m === 'raised' && e.classList.contains('on') ? 'active' : e.dataset.m });
+    if (e.classList && e.classList.contains('zone')) { out.push({ kind: 'zone', el: e, key: 'panel' }, { kind: 'all', el: document.getElementById('daw'), key: '*', zone: e.dataset.zone }); break; }
+  }
+  return out.reverse();
+}
+function placeHilite() {
+  const hl = document.getElementById('hilite'), S = state.style, L = S.levels[S.hover ?? S.i];
+  if (state.tab !== 'style' || !L || !L.el.isConnected) { hl.style.display = 'none'; return; }
+  const r = L.el.getBoundingClientRect(); Object.assign(hl.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+}
+function colourField(parent, get, set, extra) {   // a swatch that opens a picker, plus optional named choices
+  const w = h('div', '', parent); w.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%';
+  const pick = h('label', 'sws pick', w); const inp = h('input', '', pick); inp.type = 'color';
+  inp.oninput = () => set(inp.value.toUpperCase());
+  const lab = h('span', 'faint', w); lab.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(var(--fs) - 2px)';
+  (extra || []).forEach(([v, l]) => { const b = btn(w, l, 'sm'); b.onclick = () => set(v); });
+  styleUpd.push(() => { const v = get(), R = zoneR();
+    if (!v || v === 'none') { pick.style.background = ''; lab.textContent = v || 'from theme'; return; }
+    const c = R.col(v); pick.style.background = rgba(c); inp.value = toHex(c); lab.textContent = typeof v === 'string' ? v : 'gradient'; });
+}
+const zoneOf = () => { const L = state.style.levels[0]; return L ? L.zone : null; };
+const zoneR = () => state.Z[zoneOf()] || state.G;
+function buildStyle() {
+  const P = document.getElementById('stylePane'); P.innerHTML = ''; styleUpd = [];
+  const keep = updaters; updaters = styleUpd;
+  const S = state.style, L = S.levels[S.i];
+  if (!L || !L.el.isConnected) { h('div', 'hint', P, 'Right-click anything in the window (a panel, a card, a knob, a clip, a meter, the playhead) to style it here. Then click the levels above it to style what it sits in.'); updaters = keep; return; }
+  const z = zoneOf();
+  const cr = h('div', 'crumbs', P);
+  S.levels.forEach((l, i) => { const b = btn(cr, (i ? '› ' : '') + (l.kind === 'all' ? 'Everything' : l.kind === 'zone' ? ZONE_LABEL[z] : l.kind === 'part' ? PART_LABEL[l.key] : MAT_LABEL[l.key]), 'sm' + (i === S.i ? ' on' : ''));
+    b.onclick = () => { S.i = i; buildStyle(); schedule(); }; b.onmouseenter = () => { S.hover = i; }; b.onmouseleave = () => { S.hover = undefined; }; });
+  h('div', 'hint', P, 'Tiers, widest first: Everything (every surface at once), the panel, then each kind of thing in it. An edit applies to every element of that kind; Where narrows it to this panel.');
+  if (L.kind === 'zone') {
+    const zs = section(P, ZONE_LABEL[z] + ' panel');
+    seg(row(zs, 'Look'), [['inherit', 'Same'], ['flat', 'Flat'], ['outline', 'Outline'], ['soft', 'Soft'], ['glass', 'Glass'], ['hardware', 'Hardware'], ['pixel', 'Pixel'], ['screen', 'Screen']],
+        T => getPath(T, `zones.${z}.adjust.look`) || 'inherit', v => setPath(`zones.${z}.adjust.look`, v === 'inherit' ? undefined : v));
+    colourField(row(zs, 'Accent'), () => getPath(state.T, `zones.${z}.palette.accent`) || null, v => setPath(`zones.${z}.palette.accent`, v), [[undefined, 'Theme']]);
+    toggle(row(zs, 'Own effects'), T => zoneHasOwnFx(T, z), v => setZoneOwnFx(z, v));
+    const fxs = h('div', '', zs); fxBlock(fxs, () => `zones.${z}.post`, () => zoneR().T.post || {});
+    styleUpd.push(T => { fxs.style.display = zoneHasOwnFx(T, z) ? '' : 'none'; });
+  }
+  const sc = section(P, L.kind === 'zone' ? 'Panel surface' : L.kind === 'all' ? 'Every surface' : 'Applies to');
+  if (L.kind === 'all') h('div', 'hint', sc, 'Sets the same value on every surface kind (panels, cards, buttons, fields, knobs, screens) at once. Refine any of them afterwards at its own tier.');
+  seg(row(sc, 'Where'), [['all', L.kind === 'zone' ? 'Every panel' : 'Whole window'], ['zone', L.kind === 'zone' ? 'Only this one' : 'Only in ' + ZONE_LABEL[z]]], () => S.scope, v => { S.scope = v; buildStyle(); schedule(); });
+  const pre = () => S.scope === 'zone' ? `zones.${z}.` : '';
+  if (L.kind === 'part') partFields(sc, L.key, () => `${pre()}parts.${L.key}`);
+  else materialFields(sc, L.kind === 'all' ? Object.keys(MAT_LABEL) : [L.key], k => `${pre()}materials.${k}`);
+  updaters = keep;
+  if (state.T) syncSettings(state.G);
+}
+function materialFields(ms, keys, pathOf) {
+  const m = () => (zoneR().T.materials || {})[keys[0]] || {};
+  const set = (k, v) => keys.forEach(key => setPath(`${pathOf(key)}.${k}`, typeof v === 'function' ? v(key) : v));
+  seg(row(ms, 'Fill'), [['solid', 'Colour'], ['gradient', 'Gradient'], ['glass', 'Glass'], ['none', 'None']],
+      () => { const f = m().fill; return f === 'glass' ? 'glass' : f === 'none' || !f ? 'none' : isObj(f) ? 'gradient' : 'solid'; },
+      v => { const f = m().fill, c = toHex(zoneR().col(isObj(f) ? (f.linear || f.radial)[0] : f === 'glass' || f === 'none' || !f ? 'surface' : f));
+        set('fill', v === 'solid' ? c : v === 'gradient' ? { linear: [c, `mix(${c}, #000000, 0.3)`] } : v); });
+  slider(row(ms, 'Opacity'), () => m().opacity ?? 1, v => set('opacity', v), 0, 1, 0.02, pct);
+  h('div', 'hint', ms, 'Opacity lets the background through without blurring it: the cheap way to translucency. Glass blurs it too (heavier).');
+  colourField(row(ms, 'Colour'), () => { const f = m().fill; return isObj(f) ? (f.linear || f.radial || [])[0] : f === 'glass' ? (m().glass || {}).tint : f; },
+      v => { const f = m().fill; if (f === 'glass') set('glass', { ...(m().glass || {}), tint: v + '80' });
+        else if (isObj(f) && (f.linear || f.radial)) set('fill', { ...f, [f.radial ? 'radial' : 'linear']: [v, `mix(${v}, #000000, 0.3)`] }); else set('fill', v); });
+  const gl = h('div', '', ms);
+  slider(row(gl, 'Blur'), () => (m().glass || {}).blur ?? 20, v => set('glass', { ...(m().glass || {}), blur: v }), 0, 60, 1, v => v + ' px');
+  styleUpd.push(() => { gl.style.display = m().fill === 'glass' ? '' : 'none'; });
+  slider(row(ms, 'Corners'), () => Math.min(m().radius ?? 0, 40), v => set('radius', v), 0, 40, 1, v => m().radius === 999 ? 'round' : v + ' px');
+  toggle(row(ms, 'Fully round'), () => m().radius === 999, v => set('radius', v ? 999 : 8));
+  slider(row(ms, 'Outline'), () => (m().stroke || {}).width || 0, v => set('stroke', v ? { color: 'edge', style: 'full', ...(m().stroke || {}), width: v } : null), 0, 4, 0.5, v => v ? v + ' px' : 'None');
+  colourField(row(ms, 'Outline colour'), () => (m().stroke || {}).color, v => set('stroke', { width: 1, style: 'full', ...(m().stroke || {}), color: v }));
+  const SH = { drop: { size: 12, offset: 4, color: '#000000@0.45' }, soft: { size: 8, offset: 3, light: 'mix(surface, #FFFFFF, 0.6)@0.7', dark: '#000000@0.45' },
+               inset: { size: 6, offset: 2, light: '#FFFFFF@0.1', dark: '#000000@0.5' }, bevel: { size: 2, light: '#FFFFFF@0.5', dark: '#000000@0.45' } };
+  const d = () => m().depth || {};
+  seg(row(ms, 'Shadow'), [['none', 'None'], ['drop', 'Drop'], ['soft', 'Soft'], ['inset', 'Inset'], ['bevel', 'Bevel']], () => d().kind || 'none',
+      v => set('depth', v === 'none' ? null : { ...SH[v], ...(d().kind === v ? d() : {}), kind: v }));
+  const dsh = h('div', '', ms);
+  slider(row(dsh, 'Size'), () => d().size ?? 8, v => set('depth', { ...d(), size: v }), 0, 60, 1, v => v + ' px');
+  slider(row(dsh, 'Distance'), () => d().offset ?? 3, v => set('depth', { ...d(), offset: v }), 0, 30, 1, v => v + ' px');
+  slider(row(dsh, 'Strength'), () => d().strength ?? 1, v => set('depth', { ...d(), strength: v }), 0, 2, 0.05, pct);
+  styleUpd.push(() => { dsh.style.display = d().kind ? '' : 'none'; });
+  const g = () => m().glow || {};
+  slider(row(ms, 'Glow'), () => g().strength || 0, v => set('glow', v ? { size: 14, color: 'accent', ...g(), strength: v } : null), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  const gsh = h('div', '', ms);
+  slider(row(gsh, 'Glow size'), () => g().size ?? 12, v => set('glow', { ...g(), size: v }), 2, 60, 1, v => v + ' px');
+  colourField(row(gsh, 'Glow colour'), () => g().color || 'accent', v => set('glow', { ...g(), color: v }), [['accent', 'Accent']]);
+  styleUpd.push(() => { gsh.style.display = g().strength ? '' : 'none'; });
+  const alphaOf = v => v ? zoneR().col(v).a : 0;
+  slider(row(ms, 'Edge light'), () => alphaOf((m().edge || {}).top), v => set('edge', v ? { ...(m().edge || {}), top: `#FFFFFF@${v}` } : null), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  slider(row(ms, 'Grain'), () => m().grain || 0, v => set('grain', v), 0, 0.2, 0.005, v => v ? Math.round(v * 500) + '%' : 'Off');
+  colourField(row(ms, 'Text'), () => m().text, v => set('text', v), [[undefined, 'Theme']]);
+  btn(h('div', 'btnrow', ms), 'Reset to theme').onclick = () => keys.forEach(k => setPath(pathOf(k), undefined));
+}
+function partFields(ps, key, path) {
+  const v = () => ((zoneR().T.parts || {})[key]) || {}, set = k => x => setPath(`${path()}.${k}`, x);
+  if (key === 'stripe') { toggle(row(ps, 'Show'), () => v().show !== false, set('show'));
+    slider(row(ps, 'Width'), () => v().width ?? 3, set('width'), 1, 12, 1, x => x + ' px');
+    slider(row(ps, 'Rounding'), () => v().radius ?? 2, set('radius'), 0, 6, 0.5, x => x + ' px');
+    slider(row(ps, 'Inset'), () => v().inset ?? 6, set('inset'), 0, 16, 1, x => x + ' px');
+    slider(row(ps, 'Glow'), () => v().glow || 0, set('glow'), 0, 20, 1, x => x ? x + ' px' : 'Off'); }
+  if (key === 'clip') { slider(row(ps, 'Fill'), () => v().fill ?? 0.4, set('fill'), 0, 1, 0.02, pct);
+    slider(row(ps, 'Corners'), () => v().radius ?? 3, set('radius'), 0, 16, 1, x => x + ' px');
+    slider(row(ps, 'Outline'), () => v().outline || 0, set('outline'), 0, 3, 0.5, x => x ? x + ' px' : 'None');
+    colourField(row(ps, 'Wave'), () => v().wave, set('wave'), [['text.primary@0.75', 'Text']]); }
+  if (key === 'meter') { slider(row(ps, 'Width'), () => v().width ?? 6, set('width'), 2, 16, 1, x => x + ' px');
+    slider(row(ps, 'Rounding'), () => v().radius ?? 0, set('radius'), 0, 8, 0.5, x => x + ' px');
+    slider(row(ps, 'Glow'), () => v().glow || 0, set('glow'), 0, 16, 1, x => x ? x + ' px' : 'Off'); }
+  if (key === 'playhead') { slider(row(ps, 'Width'), () => v().width ?? 1, set('width'), 1, 4, 0.5, x => x + ' px');
+    slider(row(ps, 'Glow'), () => v().glow ?? 6, set('glow'), 0, 20, 1, x => x ? x + ' px' : 'Off'); }
+  if (key === 'knobArc') { toggle(row(ps, 'Show'), () => v().show !== false, set('show'));
+    slider(row(ps, 'Width'), () => v().width ?? 3, set('width'), 1, 6, 0.5, x => x + ' px'); }
+  btn(h('div', 'btnrow', ps), 'Reset to theme').onclick = () => setPath(path(), undefined);
+}
+
+// ============================== Saving: edits are a draft until you save (spec: "Saving") ==============================
+const STORE = 'wwd-theme-engine-themes';
+const isDirty = name => { const u = state.user[name] || {}; return Object.keys(u).some(k => !(k === 'variant' && name === state.hashPreset && u.variant === state.loadedVariant)); };
+function markDirty() { renderHeader(); }
+function loadSaved() { let all = {}; try { all = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) {}
+  for (const n in all) { THEMES[n] = { ...all[n], mine: true }; if (!ORDER.includes(n)) ORDER.push(n); } rebuildSettings(); }
+function persist() { const all = {}; for (const n of ORDER) if (THEMES[n].mine) { const t = clone(THEMES[n]); delete t.mine; all[n] = t; }
+  try { localStorage.setItem(STORE, JSON.stringify(all)); } catch (e) { /* storage blocked (a preview pane): your themes last until you close the page */ } }
+/** Your edits as theme-file lines that mean the same on their own: the chosen variant and any look baked in. */
+function bake(name) {
+  const u = clone(state.user[name] || {}), base = THEMES[name]; let out = {};
+  if (u.variant && base.variants && base.variants[u.variant]) out = clone(base.variants[u.variant]);
+  delete u.variant;
+  if (u.adjust && u.adjust.look && u.adjust.look !== 'theme') { const L = LOOKS[u.adjust.look] || {};
+    out.materials = mergeMaterials(mergeMaterials(out.materials || {}, L.materials || {}), u.materials || {});
+    if (L.roles) out.roles = merge(merge(out.roles || {}, L.roles), u.roles || {});
+    if (L.post) out.post = merge(merge(out.post || {}, L.post), u.post || {});
+    delete u.materials; delete u.roles; delete u.post; u.adjust.look = 'theme'; }
+  return merge(out, u);
+}
+function saveTheme() { const n = state.preset; if (!THEMES[n].mine) return saveAs();
+  const t = merge(THEMES[n], bake(n)); delete t.variants; THEMES[n] = t; state.user[n] = {}; persist(); schedule(); }
+function saveAs() { const n0 = state.preset, mine = THEMES[n0].mine; let name = prompt('Name your theme', mine ? n0 + ' 2' : n0 + ' (mine)');
+  if (!name) return; name = name.trim(); if (THEMES[name] && !THEMES[name].mine) { alert(`"${name}" is a built-in theme. Pick another name.`); return; }
+  const t = mine ? merge(THEMES[n0], bake(n0)) : { extends: n0, ...bake(n0) };
+  Object.assign(t, { name, mine: true }); delete t.variants;
+  THEMES[name] = t; if (!ORDER.includes(name)) ORDER.push(name);
+  state.user[n0] = {}; state.preset = name; persist(); rebuildSettings(); schedule(); }
+function deleteTheme() { const n = state.preset; if (!THEMES[n].mine || !confirm(`Delete your theme "${n}"? This can't be undone.`)) return;
+  delete THEMES[n]; ORDER.splice(ORDER.indexOf(n), 1); delete state.user[n]; state.preset = 'Graphite'; persist(); rebuildSettings(); schedule(); }
+const hdr = {};
+function buildHeader() { const r = document.getElementById('saveRow');
+  hdr.save = btn(r, 'Save', 'sm'); hdr.save.onclick = saveTheme; hdr.as = btn(r, 'Save as…', 'sm'); hdr.as.onclick = saveAs;
+  hdr.rev = btn(r, 'Revert', 'sm'); hdr.rev.onclick = () => { state.user[state.preset] = {}; schedule(); };
+  hdr.del = btn(r, 'Delete', 'sm'); hdr.del.onclick = deleteTheme; }
+function renderHeader() { if (!hdr.save) return; const n = state.preset, d = isDirty(n), mine = !!THEMES[n].mine;
+  document.getElementById('curName').textContent = n;
+  document.getElementById('dirty').classList.toggle('on', d);
+  document.getElementById('dirty').textContent = d ? '● unsaved changes' : mine ? 'your theme' : 'built-in: Save as keeps your changes';
+  hdr.save.style.display = mine ? '' : 'none'; hdr.del.style.display = mine ? '' : 'none';
+  for (const b of [hdr.save, hdr.rev]) b.classList.toggle('dis', !d); }
+
+function syncSettings(G) { for (const u of updaters) u(state.T, G); for (const u of styleUpd) u(state.T, G); renderHeader(); }
 
 // ---- the Code tab: your theme file, live ----
 let codeDirty = false;
 function buildCode() {
   const P = document.getElementById('codePane');
-  h('div', 'hint', P, 'This is your theme file: it extends the preset and holds only what you changed. Edit it here (applies as you type) or download it and edit it in any editor. In the app, this file lives in your themes folder and reloads when you save it.');
+  h('div', 'hint', P, 'Your unsaved changes, as theme-file lines on top of the theme. Edit them here (applies as you type). Save as writes a theme file of your own; in the app it lives in your themes folder and reloads when you edit it in any editor.');
   const box = h('div', '', P); box.dataset.m = 'inset'; box.style.marginTop = '8px';
   const ta = h('textarea', '', box); ta.id = 'code'; ta.spellcheck = false;
   const note = h('div', 'notice', P); note.id = 'codeNote';
   const br = h('div', 'btnrow', P);
   const showRes = btn(br, 'Show resolved'); showRes.onclick = () => { showRes.classList.toggle('on'); reskin(showRes); ta.readOnly = showRes.classList.contains('on'); renderCode(true); };
-  btn(br, 'Download').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'application/json' })); a.download = `${state.preset} (mine).json`; a.click(); };
+  btn(br, 'Download').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'application/json' })); a.download = `${state.preset}.json`; a.click(); };
   const ld = btn(br, 'Load file…'); const fi = h('input', '', br); fi.type = 'file'; fi.accept = '.json'; fi.style.display = 'none'; ld.onclick = () => fi.click();
-  fi.onchange = async () => { const f = fi.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (j.extends && THEMES[j.extends] && !j.palette && !j.materials) { state.preset = j.extends; state.user[j.extends] = j; }
+  fi.onchange = async () => { const f = fi.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (j.extends && THEMES[j.extends] && !j.palette && !j.materials) { state.preset = j.extends; delete j.extends; state.user[state.preset] = j; }
       else { j.name = j.name || f.name.replace(/\.json$/, ''); if (!j.extends && j.name !== 'Graphite') j.extends = 'Graphite'; THEMES[j.name] = j; if (!ORDER.includes(j.name)) ORDER.push(j.name); state.preset = j.name; rebuildSettings(); }
       schedule(); } catch (e) { note.textContent = `Theme "${f.name}": the file can't be read (${e.message}). Keeping the current look.`; } };
   ta.oninput = () => { if (ta.readOnly) return; codeDirty = true; clearTimeout(ta._t); ta._t = setTimeout(() => {
     try { const j = JSON.parse(ta.value); delete j.extends; state.user[state.preset] = j; note.textContent = ''; codeDirty = true; applyAll(); codeDirty = false; }
-    catch (e) { note.textContent = `Theme "${state.preset} (mine)": the file can't be read (${e.message}). Keeping the current look.`; } }, 250); };
+    catch (e) { note.textContent = `Your changes to "${state.preset}" can't be read (${e.message}). Keeping the current look.`; } }, 250); };
 }
 function renderCode(force) {
   const ta = document.getElementById('code'); if (!ta) return;
   const resolved = document.querySelector('#codePane .btn.on');
   if (!codeDirty || force) {
     if (resolved) { const T = clone(state.T); delete T.variants; ta.value = JSON.stringify(T, null, 2); }
-    else ta.value = JSON.stringify({ name: `${state.preset} (mine)`, extends: state.preset, ...overlayOf() }, null, 2);
+    else ta.value = JSON.stringify({ extends: state.preset, ...overlayOf() }, null, 2);
   }
   const note = document.getElementById('codeNote'); if (note && !note.textContent.includes("can't be read")) note.textContent = problems.size ? [...problems][0] + (problems.size > 1 ? ` (+${problems.size - 1} more)` : '') : '';
 }
@@ -1302,6 +1584,7 @@ function frame(now) {
   if (fpsAcc > 500) { document.getElementById('fps').textContent = Math.round(1000 * fpsN / fpsAcc) + ' fps'; fpsAcc = 0; fpsN = 0; }
   if (state.playing) state.pos = (state.pos + dt / 32000) % 1;
   const ph = document.getElementById('playhead'); if (ph) ph.style.left = (state.pos * 100) + '%';
+  placeHilite();
   const beats = state.pos * 64, bar = Math.floor(beats / 4) + 1, beat = Math.floor(beats % 4) + 1, tick = Math.floor((beats % 1) * 960);
   const pr = document.getElementById('posReadout'); if (pr) pr.textContent = `${String(bar).padStart(3, '0')}.${beat}.${String(tick).padStart(3, '0')}`;
   const env = state.playing ? Math.exp(-((beats % 1) * 4)) : 0;
@@ -1319,14 +1602,18 @@ function frame(now) {
 // ============================== start ==============================
 buildTransport(); buildBrowser(); buildArrangement(); buildMixer(); buildDevices();
 buildSettings(); buildCode();
-document.querySelectorAll('.tab').forEach(t => { t.dataset.m = t.dataset.tab === state.tab ? 'active' : ''; t.onclick = () => { state.tab = t.dataset.tab;
-  document.getElementById('settingsPane').style.display = state.tab === 'settings' ? '' : 'none'; document.getElementById('codePane').style.display = state.tab === 'code' ? '' : 'none';
-  document.querySelectorAll('.tab').forEach(x => { if (x.dataset.tab === state.tab) x.dataset.m = 'active'; else { delete x.dataset.m; clearSkin(x); } }); codeDirty = false; applyAll(); }; });
-document.querySelectorAll('.tab').forEach(t => { if (!t.dataset.m) delete t.dataset.m; });
+function openTab(name) { state.tab = name;
+  for (const k of ['settings', 'style', 'code']) document.getElementById(k + 'Pane').style.display = k === name ? '' : 'none';
+  document.querySelectorAll('.tab').forEach(x => { if (x.dataset.tab === name) x.dataset.m = 'active'; else { delete x.dataset.m; clearSkin(x); } });
+  codeDirty = false; if (name === 'style') buildStyle(); schedule(); }
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => openTab(t.dataset.tab));
+document.getElementById('daw').addEventListener('contextmenu', e => { e.preventDefault(); const L = levelsAt(e.target); if (!L.length) return;
+  Object.assign(state.style, { levels: L, i: L.length - 1 }); openTab('style'); });
+loadSaved(); buildHeader();
 addEventListener('resize', () => schedule());
 { const [p, v] = decodeURIComponent(location.hash.slice(1)).split('/');      // index.html#Porcelain/dark opens that look
-  if (THEMES[p]) { state.preset = p; if (v) state.user[p] = { variant: v }; } }
-applyAll();
+  if (THEMES[p]) { state.preset = p; if (v) state.user[p] = { variant: v }; state.loadedVariant = v; } }
+openTab('settings'); applyAll();
 requestAnimationFrame(frame);
 </script>
 </body>
