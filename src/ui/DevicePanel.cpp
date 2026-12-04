@@ -315,7 +315,7 @@ private:
 
     int textWidth (const juce::String& text, TextStyle style) const
     {
-        return juce::roundToInt (juce::GlyphArrangement::getStringWidth (ThemeLookAndFeel::theme (*this).font (style), text));
+        return juce::roundToInt (ThemeText::width (ThemeLookAndFeel::theme (*this), style, text));
     }
 
     int readoutWidth() const

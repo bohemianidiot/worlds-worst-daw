@@ -43,7 +43,7 @@ private:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         juce::AttributedString a;
-        a.append (s, t.font (TextStyle::small), t.roles.textMuted);
+        a.append (ThemeText::spelled (t, TextStyle::small, s), t.font (TextStyle::small), t.roles.textMuted);
         a.setWordWrap (juce::AttributedString::byWord);
         juce::TextLayout l;
         l.createLayout (a, (float) std::max (1, width));
@@ -834,7 +834,8 @@ private:
         void getIdealSize (int& w, int& h) override
         {
             const auto f = makeFont (*fonts::find (name), size);
-            w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (f, name)) + 2 * ThemeLookAndFeel::theme (*this).space.xxl;
+            const auto& t = ThemeLookAndFeel::theme (*this);
+            w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (f, ThemeText::spelled (t, TextStyle::body, name))) + 2 * t.space.xxl;
             h = juce::roundToInt (f.getHeight() + 2 * ThemeLookAndFeel::theme (*this).space.s);
         }
         void paint (juce::Graphics& g) override
@@ -1599,7 +1600,7 @@ void AppearancePage::resized()
     {
         if (! b.isVisible())
             return;
-        const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (t.font (TextStyle::button), b.getButtonText())) + 2 * t.space.m;
+        const auto w = ThemeText::fitWidth (t, TextStyle::button, b.getButtonText());
         b.setBounds (fromRight ? line.removeFromRight (w) : line.removeFromLeft (w));
         fromRight ? line.removeFromRight (t.space.xs) : line.removeFromLeft (t.space.xs);
     };
@@ -2035,7 +2036,7 @@ void AppearancePage::buildStyle()
             const auto& t = theme();
             for (auto* b : buttons)
             {
-                const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (t.font (TextStyle::button), b->getButtonText())) + 2 * t.space.m;
+                const auto w = ThemeText::fitWidth (t, TextStyle::button, b->getButtonText());
                 b->setBounds (area.removeFromLeft (w).withHeight (t.size.row));
                 area.removeFromLeft (t.space.xs);
             }

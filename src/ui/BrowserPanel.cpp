@@ -301,11 +301,11 @@ public:
             if (panel.places.isMissing (folder))
             {
                 g.setColour (t.roles.stateWarning);
-                ThemeText::draw (g, t, TextStyle::body, "Missing", row.toFloat(), juce::Justification::centredRight);   // DRAFT wording
-                row.removeFromRight (juce::roundToInt (ThemeText::width (t, TextStyle::body, "Missing")) + t.space.s);
+                ThemeText::draw (g, t, TextStyle::list, "Missing", row.toFloat(), juce::Justification::centredRight);   // DRAFT wording
+                row.removeFromRight (juce::roundToInt (ThemeText::width (t, TextStyle::list, "Missing")) + t.space.s);
             }
             g.setColour (t.roles.textPrimary);
-            ThemeText::draw (g, t, TextStyle::body, folder.getFileName(), row.toFloat(), juce::Justification::centredLeft);
+            ThemeText::draw (g, t, TextStyle::list, folder.getFileName(), row.toFloat(), juce::Justification::centredLeft);
         }
     }
 
@@ -401,7 +401,7 @@ public:
         volume.setBounds (area.removeFromRight (std::min (area.getHeight(), t.size.knob)));
         area.removeFromRight (t.space.xs);
         const auto switchWidth = t.size.switchWidth + t.space.s
-                                 + juce::GlyphArrangement::getStringWidthInt (t.font (TextStyle::body), previewSwitch.getButtonText()) + t.space.xs;
+                                 + juce::roundToInt (ThemeText::width (t, TextStyle::body, previewSwitch.getButtonText())) + t.space.xs;
         previewSwitch.setBounds (area.removeFromRight (switchWidth).withSizeKeepingCentre (switchWidth, t.size.row));
         area.removeFromRight (t.space.s);
         wave = area;
@@ -831,9 +831,9 @@ void BrowserPanel::timerCallback()
     const auto counted = soundIndex.getIndexing();
     const auto hint = counted >= 0 ? juce::String (juce::CharPointer_UTF8 ("Indexing\xe2\x80\xa6 ")) + thousands (counted) + " sounds"
                                    : juce::String ("Search");   // DRAFT wording
-    if (hint != searchBox.getTextToShowWhenEmpty())
+    if (const auto spelled = ThemeText::spelled (ThemeLookAndFeel::theme (*this), TextStyle::body, hint); spelled != searchBox.getTextToShowWhenEmpty())
     {
-        searchBox.setTextToShowWhenEmpty (ThemeText::spelled (ThemeLookAndFeel::theme (*this), TextStyle::body, hint), ThemeLookAndFeel::theme (*this).roles.textFaint);
+        searchBox.setTextToShowWhenEmpty (spelled, ThemeLookAndFeel::theme (*this).roles.textFaint);
         searchBox.repaint();
     }
     if (++ticks % 4 == 0)

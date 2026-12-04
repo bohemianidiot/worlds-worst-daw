@@ -1,4 +1,5 @@
 #include "TransportBar.h"
+#include "theme/ThemeText.h"
 #include "ui/theme/Elements.h"
 #include "theme/ThemeLookAndFeel.h"
 #include "theme/PostEffect.h"
@@ -137,7 +138,7 @@ void TransportBar::resized()
     // The tabs sit together, sized to their names, with a gap before the transport.
     const auto tabWidth = [&] (juce::TextButton& tab)
     {
-        return juce::roundToInt (juce::GlyphArrangement::getStringWidth (t.font (TextStyle::body), tab.getButtonText())) + 2 * t.space.m;
+        return ThemeText::fitWidth (t, TextStyle::body, tab.getButtonText());
     };
     arrangementTab.setBounds (area.removeFromLeft (tabWidth (arrangementTab)));
     mixerTab.setBounds (area.removeFromLeft (tabWidth (mixerTab)));

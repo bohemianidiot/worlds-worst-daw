@@ -78,11 +78,10 @@ namespace
 std::vector<juce::Rectangle<int>> flow (const juce::OwnedArray<Press>& buttons, const Theme& t, int width)
 {
     std::vector<juce::Rectangle<int>> out;
-    const auto font = t.font (TextStyle::button);
     int x = 0, y = 0;
     for (auto* b : buttons)
     {
-        const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, b->getButtonText())) + 2 * t.space.m;
+        const auto w = ThemeText::fitWidth (t, TextStyle::button, b->getButtonText());
         if (x > 0 && x + w > width)
         {
             x = 0;
@@ -271,10 +270,9 @@ void ColourField::resized()
     auto area = getLocalBounds();
     swatch.setBounds (area.removeFromLeft (t.size.row * 2).withHeight (t.size.row));
     area.removeFromLeft (t.space.s);
-    const auto font = t.font (TextStyle::button);
     for (auto i = extras.size(); --i >= 0;)
     {
-        const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, extras[i]->getButtonText())) + 2 * t.space.m;
+        const auto w = ThemeText::fitWidth (t, TextStyle::button, extras[i]->getButtonText());
         extras[i]->setBounds (area.removeFromRight (w).withHeight (t.size.row));
         area.removeFromRight (t.space.xs);
     }

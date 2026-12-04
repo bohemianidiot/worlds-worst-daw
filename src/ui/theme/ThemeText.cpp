@@ -30,4 +30,8 @@ float width (const Theme& t, TextStyle style, const juce::String& text)
 {
     return juce::GlyphArrangement::getStringWidth (t.font (style), spelled (t, style, text));
 }
+int fitWidth (const Theme& t, TextStyle style, const juce::String& text)
+{
+    return juce::roundToInt (width (t, style, text)) + 2 * t.space.m;
+}
 } // namespace wwd::ThemeText

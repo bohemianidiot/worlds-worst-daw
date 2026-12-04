@@ -16,11 +16,14 @@ namespace ThemeText
     void draw (juce::Graphics&, const Theme&, TextStyle, const juce::String& text, juce::Rectangle<float> area,
                juce::Justification, int maxLines = 1);
 
-    /** draw() in a font of its own (a font list's previews), with the theme's case for main text. */
+    /** draw() in a font of its own, as a font list previews it: the theme's case, but the font's own tracking. */
     void draw (juce::Graphics&, const Theme&, const juce::Font&, const juce::String& text, juce::Rectangle<float> area,
                juce::Justification);
 
     /** The width the text takes in one line, as draw() spells it. */
     float width (const Theme&, TextStyle, const juce::String& text);
+
+    /** The width of a control sized to its text: width() plus space.m each side. */
+    int fitWidth (const Theme&, TextStyle, const juce::String& text);
 }
 } // namespace wwd
