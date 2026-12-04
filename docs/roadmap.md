@@ -127,13 +127,24 @@ Two systems, two build sessions: the theme engine (11.4–11.8; prototype in `pr
 
 - [ ] 11.1 Every command is a named action; command palette to search and run any of them. `[F]`
 - [ ] 11.2 Shortcut editor (shortcuts as user data); map any action to a MIDI button.
-- [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering).
+- [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering). Direction (Stephen, 2026-12-04): Adobe-level (After Effects, Illustrator): every panel collapsible, draggable, snappable, groupable as tabs or floating; Mixer and Beat become panels, not only tabs. Builds on 11.13's `Panel` and `Workspace` tree ([theme-adoption.md](systems/theme-adoption.md)).
 - [x] 11.4 Theme engine core ([spec](systems/theme-engine.md)): theme format 2 (materials, zones, adjust, stock looks as data), one material painter, a theme per zone; Graphite unchanged. `[F]`
 - [x] 11.5 Backgrounds, depth and light ([spec](systems/theme-engine.md)): gradient, light-field and moving backgrounds; drop, soft and bevel depth, glow, reflection, grain; render caches; frame-time readout.
 - [x] 11.6 Glass and post effects ([spec](systems/theme-engine.md)): frosted glass over the background; pixels, dither, scanlines, bloom and tint per zone.
 - [x] 11.7 Appearance page and style editor ([spec](systems/theme-engine.md)): presets gallery, meta-parameters, track colours, right-click styling by tier (everything, panel, kind), rendering cost, readability guard; edits are a draft until Save / Save as.
 - [x] 11.8 DRAFT preset themes ([spec](systems/theme-engine.md)): Graphite light, Orbit, Porcelain/Smoke, Lava, Signal, Console 70, Terminal; cable tokens.
 - [ ] 11.9 Shader layer (parked: needs Stephen's call on OpenGL vs Direct2D custom effects).
+
+Theme adoption ([spec](systems/theme-adoption.md)), built now, before Milestone 8: Stephen's first look at 11.4–11.8 found every screen half on the engine ([diagnosis](theme-diagnosis.md)).
+
+- [ ] 11.10 The audit: demo song, every preset × screen at the display's scaling, side by side with the prototype.
+- [ ] 11.11 Text through one helper (font slots, case, tracking everywhere).
+- [ ] 11.12 Surfaces through materials and parts (headers, ruler, selection, scrollbars, faders).
+- [ ] 11.13 Panels and layout: content insets from materials, FlexBox/Grid with measured sizes, the default workspace tree, Settings on the same rules. `[F]`
+- [ ] 11.14 Painter parity with the prototype (edge light, pixel ring, thumbs, concentric content).
+- [ ] 11.15 Data and words: plain colour names, zone track colours on marks, one screen-space background, empty states.
+- [ ] 11.16 Presets retuned on the demo song at 150%.
+- [ ] 11.17 Frame cost measured and fixed where over budget.
 
 ## Milestone 12 — Add-ons
 
