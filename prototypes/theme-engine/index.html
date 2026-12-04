@@ -22,6 +22,9 @@
   .zw { position: relative; min-width: 0; min-height: 0; }
   .zone { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; color: var(--tx);
           font-family: var(--font); font-size: var(--fs); letter-spacing: var(--trk); }
+  .scanfx::after { content: ''; position: absolute; inset: 0; background: var(--scanbg); pointer-events: none; border-radius: inherit; z-index: 5; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; } .chips .chip { padding: 2px 8px; border-radius: 10px; cursor: pointer; font-size: calc(var(--fs) - 1px);
+    box-shadow: inset 0 0 0 1px rgba(127,127,127,.4); color: var(--tx2); } .chips .chip.on { background: var(--ac); color: var(--acOn); box-shadow: none; }
   .scan { position: absolute; inset: 0; pointer-events: none; z-index: 7; border-radius: inherit; }
   .ov { position: absolute; inset: 0; pointer-events: none; z-index: 3; border-radius: inherit; }
   .ov .grn { position: absolute; inset: 0; border-radius: inherit; }
@@ -44,7 +47,7 @@
 
   /* browser */
   .zh { display: flex; align-items: center; gap: 6px; padding: var(--sp) var(--sp) 4px calc(var(--sp) * 1.5); color: var(--tx2); font-size: calc(var(--fs) - 1px); flex: none; }
-  .zh b { color: var(--tx); font-weight: 600; }
+  .zh b { color: var(--tx); font-weight: 600; font-family: var(--hfont); font-size: calc(var(--fs) * var(--hs)); }
   .search { margin: 4px var(--sp) var(--sp); height: calc(var(--row) - 2px); display: flex; align-items: center; padding: 0 8px; color: var(--tx3); flex: none; }
   .blist { flex: 1; overflow: hidden; padding: 0 4px; }
   .brow { height: var(--row); display: flex; align-items: center; gap: 7px; padding: 0 8px; border-radius: 4px; color: var(--tx2); cursor: default; white-space: nowrap; }
@@ -62,7 +65,7 @@
   .trk { display: flex; height: var(--trkH); }
   .th { width: var(--hdr); flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 0; }
   .th .stripe { visibility: var(--stD); width: var(--stW); align-self: stretch; margin: var(--stI) 6px var(--stI) 0; border-radius: var(--stR); background: var(--tc); box-shadow: var(--stG); flex: none; }
-  .th .tn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .th .tn { flex: 1; font-family: var(--hfont); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lane { flex: 1; position: relative; margin: 3px 0; background:
             linear-gradient(90deg, var(--gridBar) 0 1px, transparent 1px) 0 0 / 6.25% 100%,
             linear-gradient(90deg, var(--grid) 0 1px, transparent 1px) 0 0 / 1.5625% 100%,
@@ -90,7 +93,7 @@
   .chain { flex: 1; display: flex; gap: 26px; padding: 4px calc(var(--sp) * 2) var(--sp); align-items: stretch; min-height: 0; overflow: hidden; }
   .card { flex: none; display: flex; flex-direction: column; min-height: 0; }
   .chd { display: flex; align-items: center; gap: 7px; padding: 7px 9px 5px; flex: none; }
-  .chd .cn { flex: 1; font-weight: 600; white-space: nowrap; text-transform: var(--case); }
+  .chd .cn { flex: 1; font-weight: 600; font-family: var(--hfont); font-size: calc(var(--fs) * var(--hs)); white-space: nowrap; text-transform: var(--case); }
   .chd .cr { font-family: var(--mono); font-size: calc(var(--fs) - 2px); color: var(--tx3); }
   .cbody { flex: 1; display: flex; gap: 8px; padding: 0 9px 9px; align-items: stretch; min-height: 0; position: relative; }
   .face { width: 150px; flex: none; position: relative; overflow: hidden; }
@@ -124,6 +127,7 @@
   .row { display: flex; align-items: center; gap: 10px; min-height: calc(var(--row) + 4px); }
   .rl { width: 92px; flex: none; color: var(--tx2); }
   .rc { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .txt { flex: 1; min-width: 0; font: inherit; padding: 4px 6px; border: 0; border-radius: 4px; background: rgba(127,127,127,.15); color: var(--tx); }
   .seg { display: flex; flex-wrap: wrap; padding: 2px; gap: 2px; width: 100%; }
   .sego { flex: 1 0 auto; text-align: center; padding: 3px 6px; cursor: pointer; color: var(--tx2); font-size: calc(var(--fs) - 1px); white-space: nowrap; text-transform: var(--case); }
   .sego.dis { opacity: .35; pointer-events: none; }
@@ -147,6 +151,12 @@
   .pcard .pn span { color: var(--tx3); font-size: calc(var(--fs) - 3px); }
   .map { position: relative; height: 130px; width: 100%; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(127,127,127,.3); }
   .map .ld { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; cursor: grab; touch-action: none; box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.5); }
+  .map .ld.sun::after { content: '☀'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: #fff; text-shadow: 0 0 3px #000; }
+  .gbox { width: 100%; } .gbar { height: 22px; border-radius: 5px; cursor: copy; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+  .gstops { position: relative; height: 18px; margin: 0 2px; }
+  .gst { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 3px; cursor: grab; touch-action: none; box-shadow: 0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.5); }
+  .gst::before { content: ''; position: absolute; left: 3px; top: -6px; border: 3px solid transparent; border-bottom-color: #fff; }
+  .gst.sel { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ac), 0 1px 3px rgba(0,0,0,.5); }
   .map .ld.sel { box-shadow: 0 0 0 2px #fff, 0 0 0 5px rgba(255,255,255,.35), 0 1px 4px rgba(0,0,0,.5); }
   .dial { width: 40px; height: 40px; border-radius: 50%; position: relative; cursor: grab; flex: none; }
   .dial i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--ac); margin: -4px 0 0 -4px; }
@@ -232,7 +242,8 @@
              "knobArc":  { "show": true, "width": 3 } },
   "type": { "ui": "Inter, 'Segoe UI', system-ui, sans-serif", "readout": "'JetBrains Mono', Consolas, monospace", "size": 12, "case": "none", "tracking": 0 },
   "light": { "angle": -45 },
-  "background": { "kind": "solid", "base": "n1", "gradient": ["n2", "n0"], "lights": [], "grain": 0, "motion": 0 },
+  "background": { "kind": "solid", "base": "n1", "gradient": { "angle": 160, "stops": [{ "color": "n2", "at": 0 }, { "color": "n0", "at": 1 }] },
+                  "lights": [], "spread": 0.25, "grain": 0, "motion": 0 },
   "layout": { "gap": 0 },
   "materials": {
     "panel":  { "fill": "surface", "stroke": { "width": 1, "color": "divider", "style": "full" }, "radius": 0 },
@@ -248,7 +259,7 @@
   "zones": {},
   "post": {},
   "trackRange": null,
-  "adjust": { "look": "theme", "radius": 1, "depth": 1, "glow": 1, "edge": 1, "blur": 1, "vibrance": 1, "space": 1, "text": 1,
+  "adjust": { "look": "theme", "radius": 1, "shadow": 1, "inner": 1, "glow": 1, "edge": 1, "blur": 1, "vibrance": 1, "space": 1, "text": 1,
               "border": "theme", "decals": "theme", "zoneColours": true, "font": "theme" },
   "variants": {
     "light": {
@@ -283,7 +294,7 @@
   "tracks": ["#ECEAE3", "#F08A24", "#3BA7F0", "#9277F2", "#45D483"],
   "parts": { "clip": { "fill": 0.14, "wave": "text.primary@0.85", "radius": 0 } },
   "type": { "size": 11, "case": "uppercase", "tracking": 0.08 },
-  "background": { "kind": "field", "base": "n1", "grain": 0.05,
+  "background": { "kind": "freeform", "base": "n1", "grain": 0.05,
     "lights": [ { "x": 0.92, "y": 0.95, "r": 0.75, "color": "orange", "a": 0.13 },
                 { "x": 0.05, "y": 0.0, "r": 0.7, "color": "blue", "a": 0.09 } ] },
   "layout": { "gap": 12 },
@@ -322,23 +333,23 @@
   "parts": { "clip": { "fill": 0.38, "wave": "#FFFFFFE6", "radius": 6 } },
   "type": { "ui": "'Segoe UI Variable Display', 'Segoe UI', Inter, sans-serif" },
   "light": { "angle": -35 },
-  "background": { "kind": "gradient", "base": "n1", "gradient": ["#EEEFF2", "#D8DAE0"] },
+  "background": { "kind": "gradient", "base": "n1", "gradient": { "angle": 160, "stops": [{ "color": "#EEEFF2", "at": 0 }, { "color": "#D8DAE0", "at": 1 }] } },
   "layout": { "gap": 16 },
   "materials": {
     "panel":  { "fill": { "linear": ["#E9EAEE", "#E0E1E5"] }, "stroke": { "width": 1, "color": "#FFFFFF80", "style": "full" },
-                "depth": { "kind": "soft", "size": 22, "offset": 8, "light": "#FFFFFF@0.9", "dark": "#A3A8B5@0.55" }, "radius": 20 },
+                "shadow": { "kind": "soft", "size": 22, "offset": 8, "light": "#FFFFFF@0.9", "dark": "#A3A8B5@0.55" }, "radius": 20 },
     "card":   { "fill": "surface.card", "stroke": null,
-                "depth": { "kind": "soft", "size": 12, "offset": 5, "light": "#FFFFFF@0.85", "dark": "#A3A8B5@0.5" }, "radius": 14 },
+                "shadow": { "kind": "soft", "size": 12, "offset": 5, "light": "#FFFFFF@0.85", "dark": "#A3A8B5@0.5" }, "radius": 14 },
     "raised": { "fill": { "linear": ["#EEEFF2", "#E2E3E7"] }, "stroke": null, "edge": null,
-                "depth": { "kind": "soft", "size": 7, "offset": 3, "light": "#FFFFFF@0.9", "dark": "#A3A8B5@0.55" }, "radius": 10 },
+                "shadow": { "kind": "soft", "size": 7, "offset": 3, "light": "#FFFFFF@0.9", "dark": "#A3A8B5@0.55" }, "radius": 10 },
     "active": { "fill": { "linear": ["#3A3C42", "#222428"] }, "text": "#FFFFFF", "stroke": null,
-                "depth": { "kind": "drop", "size": 8, "offset": 3, "color": "#2A2C31@0.35" }, "radius": 10 },
+                "shadow": { "kind": "drop", "size": 8, "offset": 3, "color": "#2A2C31@0.35" }, "radius": 10 },
     "inset":  { "fill": "surface.field", "edge": null,
-                "depth": { "kind": "inset", "size": 5, "offset": 2, "light": "#FFFFFF@0.8", "dark": "#9DA2AE@0.55" }, "radius": 8 },
+                "inner": { "kind": "inset", "size": 5, "offset": 2, "light": "#FFFFFF@0.8", "dark": "#9DA2AE@0.55" }, "radius": 8 },
     "knob":   { "fill": { "radial": ["#F5F6F8", "#DCDDE2"], "at": "35% 30%" }, "stroke": null, "edge": null,
-                "depth": { "kind": "soft", "size": 8, "offset": 3, "light": "#FFFFFF@0.95", "dark": "#A3A8B5@0.6" }, "radius": 999 },
+                "shadow": { "kind": "soft", "size": 8, "offset": 3, "light": "#FFFFFF@0.95", "dark": "#A3A8B5@0.6" }, "radius": 999 },
     "screen": { "fill": "surface.field", "stroke": null,
-                "depth": { "kind": "inset", "size": 7, "offset": 3, "light": "#FFFFFF@0.8", "dark": "#9DA2AE@0.5" }, "radius": 12 }
+                "inner": { "kind": "inset", "size": 7, "offset": 3, "light": "#FFFFFF@0.8", "dark": "#9DA2AE@0.5" }, "radius": 12 }
   },
   "variants": {
     "dark": {
@@ -353,22 +364,22 @@
       },
       "tracks": ["#9AA0AD", "#C8CCD4", "#7C8290", "#B3B8C2", "#6B7180"],
       "parts": { "clip": { "fill": 0.3, "wave": "#FFFFFFD9" } },
-      "background": { "kind": "field", "base": "#16171A", "grain": 0.035,
+      "background": { "kind": "freeform", "base": "#16171A", "grain": 0.035,
         "lights": [ { "x": 0.15, "y": 0.1, "r": 0.8, "color": "#8D93A3", "a": 0.4 },
                     { "x": 0.9, "y": 0.85, "r": 0.75, "color": "#4A4F5C", "a": 0.55 },
                     { "x": 0.55, "y": 0.45, "r": 0.35, "color": "#D5D9E2", "a": 0.12 } ] },
       "materials": {
         "panel":  { "fill": "glass", "glass": { "blur": 28, "tint": "#24262C@0.5", "reflection": 0.35, "saturate": 1.1 },
                     "stroke": { "width": 1, "color": "#FFFFFF1A", "style": "full" }, "edge": { "top": "#FFFFFF@0.16" },
-                    "depth": { "kind": "drop", "size": 34, "offset": 12, "color": "mix(backdrop, #000000, 0.7)@0.55" } },
-        "card":   { "fill": "#FFFFFF0D", "stroke": { "width": 1, "color": "#FFFFFF14", "style": "full" }, "edge": { "top": "#FFFFFF@0.14" }, "depth": null },
-        "raised": { "fill": "#FFFFFF14", "edge": { "top": "#FFFFFF@0.2" }, "depth": { "kind": "drop", "size": 6, "offset": 2, "color": "#000000@0.25" } },
-        "active": { "fill": "#ECEDF0", "text": "#1A1B1E", "depth": { "kind": "drop", "size": 12, "offset": 2, "color": "#000000@0.3" },
+                    "shadow": { "kind": "drop", "size": 34, "offset": 12, "color": "mix(backdrop, #000000, 0.7)@0.55" } },
+        "card":   { "fill": "#FFFFFF0D", "stroke": { "width": 1, "color": "#FFFFFF14", "style": "full" }, "edge": { "top": "#FFFFFF@0.14" }, "shadow": null, "inner": null },
+        "raised": { "fill": "#FFFFFF14", "edge": { "top": "#FFFFFF@0.2" }, "shadow": { "kind": "drop", "size": 6, "offset": 2, "color": "#000000@0.25" } },
+        "active": { "fill": "#ECEDF0", "text": "#1A1B1E", "shadow": { "kind": "drop", "size": 12, "offset": 2, "color": "#000000@0.3" },
                     "glow": { "size": 12, "color": "#FFFFFF", "strength": 0.15 } },
-        "inset":  { "fill": "#00000038", "depth": { "kind": "inset", "size": 4, "offset": 1, "light": "#FFFFFF@0.06", "dark": "#000000@0.35" } },
+        "inset":  { "fill": "#00000038", "inner": { "kind": "inset", "size": 4, "offset": 1, "light": "#FFFFFF@0.06", "dark": "#000000@0.35" } },
         "knob":   { "fill": { "radial": ["#5A5E68", "#2A2C32"], "at": "35% 30%" }, "edge": { "top": "#FFFFFF@0.25" },
-                    "depth": { "kind": "drop", "size": 8, "offset": 3, "color": "#000000@0.4" } },
-        "screen": { "fill": "#0000002E", "depth": { "kind": "inset", "size": 6, "offset": 2, "light": "#FFFFFF@0.05", "dark": "#000000@0.35" } }
+                    "shadow": { "kind": "drop", "size": 8, "offset": 3, "color": "#000000@0.4" } },
+        "screen": { "fill": "#0000002E", "inner": { "kind": "inset", "size": 6, "offset": 2, "light": "#FFFFFF@0.05", "dark": "#000000@0.35" } }
       }
     }
   }
@@ -391,7 +402,7 @@
   "tracks": ["#FF3D9A", "#FF8A1F", "#7B3DFF", "#2E6BFF", "#FFD23F"],
   "parts": { "clip": { "fill": 0.55, "wave": "#FFFFFFD0", "radius": 8 } },
   "type": { "ui": "'Segoe UI Variable Display', 'Segoe UI', Inter, sans-serif" },
-  "background": { "kind": "lava", "base": "n1", "grain": 0.05, "motion": 0.4,
+  "background": { "kind": "freeform", "base": "n1", "grain": 0.05, "motion": 0.4, "spread": 0.45,
     "lights": [ { "x": 0.15, "y": 0.2, "r": 0.55, "color": "magenta", "a": 0.75 },
                 { "x": 0.75, "y": 0.15, "r": 0.5, "color": "violet", "a": 0.7 },
                 { "x": 0.55, "y": 0.75, "r": 0.55, "color": "orange", "a": 0.65 },
@@ -402,7 +413,7 @@
     "panel":  { "fill": "glass", "glass": { "blur": 36, "tint": "#0C0A12@0.5", "reflection": 0.25, "saturate": 1.3 },
                 "stroke": { "width": 1, "color": "#FFFFFF1A", "style": "full" },
                 "edge": { "top": "mix(backdrop, #FFFFFF, 0.6)@0.4", "bottom": null },
-                "depth": { "kind": "drop", "size": 40, "offset": 14, "color": "mix(backdrop, #000000, 0.75)@0.6" }, "grain": 0.03, "radius": 22 },
+                "shadow": { "kind": "drop", "size": 40, "offset": 14, "color": "mix(backdrop, #000000, 0.75)@0.6" }, "grain": 0.03, "radius": 22 },
     "card":   { "fill": "#FFFFFF0A", "stroke": { "width": 1, "color": "#FFFFFF14", "style": "full" }, "edge": { "top": "#FFFFFF@0.12", "bottom": null }, "radius": 16 },
     "raised": { "fill": "#FFFFFF14", "stroke": null, "edge": { "top": "#FFFFFF@0.22", "bottom": null }, "radius": 999 },
     "active": { "fill": { "linear": ["accent", "accent2"], "angle": 135 }, "text": "#FFFFFF", "stroke": null,
@@ -477,21 +488,21 @@
   "parts": { "clip": { "fill": 0.85, "wave": "#FFFFFFCC", "radius": 3 } },
   "type": { "ui": "'Helvetica Neue', Helvetica, Arial, sans-serif", "size": 11 },
   "light": { "angle": -20 },
-  "background": { "kind": "gradient", "base": "#BFBBB3", "gradient": ["#C9C5BD", "#AEAAA2"] },
+  "background": { "kind": "gradient", "base": "#BFBBB3", "gradient": { "angle": 160, "stops": [{ "color": "#C9C5BD", "at": 0 }, { "color": "#AEAAA2", "at": 1 }] } },
   "layout": { "gap": 6 },
   "materials": {
     "panel":  { "fill": { "linear": ["#E2DFD9", "#D3D0C9"] }, "stroke": { "width": 1, "color": "#00000026", "style": "full" },
-                "edge": { "top": "#FFFFFF@0.75", "bottom": "#000000@0.12" }, "depth": { "kind": "drop", "size": 6, "offset": 2, "color": "#4A463F@0.35" },
+                "edge": { "top": "#FFFFFF@0.75", "bottom": "#000000@0.12" }, "shadow": { "kind": "drop", "size": 6, "offset": 2, "color": "#4A463F@0.35" },
                 "decals": { "kind": "screws", "size": 7, "color": "#00000059", "inset": 5 }, "radius": 6 },
     "card":   { "fill": { "linear": ["#DCD9D2", "#CDCAC3"] }, "stroke": { "width": 1, "color": "#0000001F", "style": "full" },
                 "edge": { "top": "#FFFFFF@0.6", "bottom": "#000000@0.1" }, "radius": 5 },
     "raised": { "fill": { "linear": ["#F4F2EE", "#DAD7D0"] }, "stroke": { "width": 1, "color": "#0000002E", "style": "full" },
-                "edge": { "top": "#FFFFFF@0.9", "bottom": "#000000@0.18" }, "depth": { "kind": "drop", "size": 5, "offset": 3, "color": "#4A463F@0.5" }, "radius": 6 },
+                "edge": { "top": "#FFFFFF@0.9", "bottom": "#000000@0.18" }, "shadow": { "kind": "drop", "size": 5, "offset": 3, "color": "#4A463F@0.5" }, "radius": 6 },
     "active": { "fill": { "linear": ["#FF7A3D", "#EE4F0C"] }, "text": "#FFFFFF", "stroke": { "width": 1, "color": "#B8400C", "style": "full" },
-                "edge": { "top": "#FFFFFF@0.45", "bottom": "#000000@0.2" }, "depth": { "kind": "drop", "size": 5, "offset": 3, "color": "#4A463F@0.5" }, "radius": 6 },
-    "inset":  { "fill": "#BDBAB3", "edge": null, "depth": { "kind": "inset", "size": 3, "offset": 1, "light": "#FFFFFF@0.5", "dark": "#000000@0.35" }, "radius": 3 },
+                "edge": { "top": "#FFFFFF@0.45", "bottom": "#000000@0.2" }, "shadow": { "kind": "drop", "size": 5, "offset": 3, "color": "#4A463F@0.5" }, "radius": 6 },
+    "inset":  { "fill": "#BDBAB3", "edge": null, "inner": { "kind": "inset", "size": 3, "offset": 1, "light": "#FFFFFF@0.5", "dark": "#000000@0.35" }, "radius": 3 },
     "knob":   { "fill": { "radial": ["#55534F", "#1E1E1C"], "at": "38% 32%" }, "stroke": null, "edge": { "top": "#FFFFFF@0.25" },
-                "depth": { "kind": "drop", "size": 7, "offset": 4, "color": "#3A362F@0.55" }, "radius": 999 },
+                "shadow": { "kind": "drop", "size": 7, "offset": 4, "color": "#3A362F@0.55" }, "radius": 999 },
     "screen": { "fill": { "linear": ["#1F201E", "#0E0F0E"] }, "text": "#FF6A2A", "stroke": { "width": 1, "color": "#000000", "style": "full" },
                 "reflection": 0.45, "edge": { "top": "#000000@0.6" }, "radius": 5 }
   },
@@ -504,8 +515,8 @@
       "materials": {
         "panel":  { "fill": { "linear": ["#1F201E", "#0E0F0E"] }, "reflection": 0.4, "stroke": { "width": 2, "color": "#8E8A82", "style": "full" },
                     "edge": { "top": "#000000@0.6", "bottom": "#FFFFFF@0.25" }, "decals": null, "radius": 8 },
-        "raised": { "fill": "#FFFFFF0F", "edge": { "top": "#FFFFFF@0.12", "bottom": null }, "stroke": { "width": 1, "color": "#FFFFFF1A" }, "depth": null },
-        "inset":  { "fill": "#00000080", "depth": null }
+        "raised": { "fill": "#FFFFFF0F", "edge": { "top": "#FFFFFF@0.12", "bottom": null }, "stroke": { "width": 1, "color": "#FFFFFF1A" }, "shadow": null, "inner": null },
+        "inset":  { "fill": "#00000080", "shadow": null, "inner": null }
       }
     }
   }
@@ -532,18 +543,18 @@
   "layout": { "gap": 4 },
   "materials": {
     "panel":  { "fill": "surface", "stroke": { "width": 1, "color": "edge", "style": "full" }, "edge": null,
-                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.85", "dark": "#000000@0.4" }, "radius": 0 },
+                "inner": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.85", "dark": "#000000@0.4" }, "radius": 0 },
     "card":   { "fill": "surface.card", "stroke": { "width": 1, "color": "edge", "style": "full" },
-                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.7", "dark": "#000000@0.35" }, "radius": 0 },
+                "inner": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.7", "dark": "#000000@0.35" }, "radius": 0 },
     "raised": { "fill": "surface.control", "stroke": { "width": 1, "color": "edge", "style": "full" }, "edge": null,
-                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.9", "dark": "#000000@0.45" }, "radius": 0 },
+                "inner": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.9", "dark": "#000000@0.45" }, "radius": 0 },
     "active": { "fill": "accent", "text": "accent.on", "stroke": { "width": 1, "color": "edge", "style": "full" },
-                "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.45" }, "radius": 0 },
-    "inset":  { "fill": "surface.field", "edge": null, "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.5" }, "radius": 0 },
+                "inner": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.45" }, "radius": 0 },
+    "inset":  { "fill": "surface.field", "edge": null, "inner": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.5" }, "radius": 0 },
     "knob":   { "fill": "surface.control", "stroke": { "width": 1, "color": "edge", "style": "full" }, "edge": null,
-                "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.9", "dark": "#000000@0.45" }, "radius": 0, "shape": "pixel" },
+                "inner": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.9", "dark": "#000000@0.45" }, "radius": 0, "shape": "pixel" },
     "screen": { "fill": "#07140C", "text": "#39FF7A", "stroke": { "width": 1, "color": "edge", "style": "full" },
-                "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.5" }, "radius": 0 }
+                "inner": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.6", "dark": "#000000@0.5" }, "radius": 0 }
   },
   "cables": { "style": "straight", "width": 3, "colors": ["#22262A"], "glow": 0, "sag": 0 },
   "zones": {
@@ -553,10 +564,10 @@
       "tracks": ["#39FF7A", "#FFB000", "#39FF7A", "#7CFFB0", "#FFB000"],
       "parts": { "clip": { "fill": 0.16, "wave": "#39FF7A" } },
       "materials": {
-        "panel":  { "fill": "#04100A", "stroke": { "width": 1, "color": "#22262A" }, "depth": { "kind": "bevelIn", "size": 3, "light": "#FFFFFF@0.5", "dark": "#000000@0.6" } },
-        "raised": { "fill": "#39FF7A14", "stroke": { "width": 1, "color": "#39FF7A66" }, "depth": null },
-        "active": { "fill": "#39FF7A", "text": "#04100A", "depth": null },
-        "inset":  { "fill": "#000000", "depth": null }
+        "panel":  { "fill": "#04100A", "stroke": { "width": 1, "color": "#22262A" }, "inner": { "kind": "bevelIn", "size": 3, "light": "#FFFFFF@0.5", "dark": "#000000@0.6" } },
+        "raised": { "fill": "#39FF7A14", "stroke": { "width": 1, "color": "#39FF7A66" }, "shadow": null, "inner": null },
+        "active": { "fill": "#39FF7A", "text": "#04100A", "shadow": null, "inner": null },
+        "inset":  { "fill": "#000000", "shadow": null, "inner": null }
       },
       "post": { "scanlines": 0.25, "bloom": 0.35 }
     }
@@ -585,16 +596,16 @@
     "knob":   { "fill": "none", "stroke": { "width": 1.5, "color": "text.muted", "style": "full" }, "radius": 999 },
     "screen": { "fill": "none", "stroke": { "width": 1, "color": "edge", "style": "corners", "length": 8 }, "radius": 0 } } },
   "soft": { "materials": {
-    "panel":  { "fill": "surface", "depth": { "kind": "soft", "size": 20, "offset": 7, "light": "mix(surface, #FFFFFF, 0.7)@0.8", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 18 },
-    "card":   { "fill": "surface.card", "depth": { "kind": "soft", "size": 12, "offset": 4, "light": "mix(surface, #FFFFFF, 0.7)@0.7", "dark": "mix(surface, #000000, 0.6)@0.55" }, "radius": 14 },
-    "raised": { "fill": "surface", "depth": { "kind": "soft", "size": 7, "offset": 3, "light": "mix(surface, #FFFFFF, 0.7)@0.8", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 10 },
-    "active": { "fill": "accent", "text": "accent.on", "depth": { "kind": "inset", "size": 5, "offset": 2, "light": "#FFFFFF@0.25", "dark": "#000000@0.3" }, "radius": 10 },
-    "inset":  { "fill": "surface", "depth": { "kind": "inset", "size": 5, "offset": 2, "light": "mix(surface, #FFFFFF, 0.7)@0.7", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 8 },
-    "knob":   { "fill": "surface", "depth": { "kind": "soft", "size": 8, "offset": 3, "light": "mix(surface, #FFFFFF, 0.7)@0.8", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 999 },
-    "screen": { "fill": "surface", "depth": { "kind": "inset", "size": 7, "offset": 3, "light": "mix(surface, #FFFFFF, 0.7)@0.7", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 12 } } },
+    "panel":  { "fill": "surface", "shadow": { "kind": "soft", "size": 20, "offset": 7, "light": "mix(surface, #FFFFFF, 0.7)@0.8", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 18 },
+    "card":   { "fill": "surface.card", "shadow": { "kind": "soft", "size": 12, "offset": 4, "light": "mix(surface, #FFFFFF, 0.7)@0.7", "dark": "mix(surface, #000000, 0.6)@0.55" }, "radius": 14 },
+    "raised": { "fill": "surface", "shadow": { "kind": "soft", "size": 7, "offset": 3, "light": "mix(surface, #FFFFFF, 0.7)@0.8", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 10 },
+    "active": { "fill": "accent", "text": "accent.on", "inner": { "kind": "inset", "size": 5, "offset": 2, "light": "#FFFFFF@0.25", "dark": "#000000@0.3" }, "radius": 10 },
+    "inset":  { "fill": "surface", "inner": { "kind": "inset", "size": 5, "offset": 2, "light": "mix(surface, #FFFFFF, 0.7)@0.7", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 8 },
+    "knob":   { "fill": "surface", "shadow": { "kind": "soft", "size": 8, "offset": 3, "light": "mix(surface, #FFFFFF, 0.7)@0.8", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 999 },
+    "screen": { "fill": "surface", "inner": { "kind": "inset", "size": 7, "offset": 3, "light": "mix(surface, #FFFFFF, 0.7)@0.7", "dark": "mix(surface, #000000, 0.6)@0.6" }, "radius": 12 } } },
   "glass": { "materials": {
     "panel":  { "fill": "glass", "glass": { "blur": 26, "tint": "surface@0.45", "reflection": 0.3, "saturate": 1.2 }, "stroke": { "width": 1, "color": "#FFFFFF1A", "style": "full" },
-                "edge": { "top": "mix(backdrop, #FFFFFF, 0.6)@0.3" }, "depth": { "kind": "drop", "size": 30, "offset": 10, "color": "mix(backdrop, #000000, 0.7)@0.5" }, "radius": 18 },
+                "edge": { "top": "mix(backdrop, #FFFFFF, 0.6)@0.3" }, "shadow": { "kind": "drop", "size": 30, "offset": 10, "color": "mix(backdrop, #000000, 0.7)@0.5" }, "radius": 18 },
     "card":   { "fill": "#FFFFFF0D", "stroke": { "width": 1, "color": "#FFFFFF17", "style": "full" }, "edge": { "top": "#FFFFFF@0.14" }, "radius": 14 },
     "raised": { "fill": "#FFFFFF14", "edge": { "top": "#FFFFFF@0.2" }, "radius": 10 },
     "active": { "fill": "accent", "text": "accent.on", "glow": { "size": 12, "color": "accent", "strength": 0.35 }, "radius": 10 },
@@ -603,25 +614,25 @@
     "screen": { "fill": "#0000002E", "edge": { "top": "#000000@0.3", "bottom": "#FFFFFF@0.1" }, "radius": 12 } } },
   "hardware": { "materials": {
     "panel":  { "fill": { "linear": ["mix(surface, #FFFFFF, 0.08)", "mix(surface, #000000, 0.08)"] }, "stroke": { "width": 1, "color": "#00000033", "style": "full" },
-                "edge": { "top": "#FFFFFF@0.35", "bottom": "#000000@0.25" }, "depth": { "kind": "drop", "size": 8, "offset": 3, "color": "#000000@0.35" },
+                "edge": { "top": "#FFFFFF@0.35", "bottom": "#000000@0.25" }, "shadow": { "kind": "drop", "size": 8, "offset": 3, "color": "#000000@0.35" },
                 "decals": { "kind": "screws", "size": 7, "color": "#00000066", "inset": 5 }, "radius": 6 },
     "card":   { "fill": { "linear": ["mix(surface.card, #FFFFFF, 0.06)", "mix(surface.card, #000000, 0.06)"] }, "stroke": { "width": 1, "color": "#00000026", "style": "full" },
                 "edge": { "top": "#FFFFFF@0.25", "bottom": "#000000@0.2" }, "radius": 5 },
     "raised": { "fill": { "linear": ["mix(surface.control, #FFFFFF, 0.15)", "mix(surface.control, #000000, 0.1)"] }, "stroke": { "width": 1, "color": "#00000040", "style": "full" },
-                "edge": { "top": "#FFFFFF@0.5", "bottom": "#000000@0.25" }, "depth": { "kind": "drop", "size": 5, "offset": 3, "color": "#000000@0.45" }, "radius": 6 },
+                "edge": { "top": "#FFFFFF@0.5", "bottom": "#000000@0.25" }, "shadow": { "kind": "drop", "size": 5, "offset": 3, "color": "#000000@0.45" }, "radius": 6 },
     "active": { "fill": { "linear": ["mix(accent, #FFFFFF, 0.2)", "mix(accent, #000000, 0.1)"] }, "text": "accent.on", "edge": { "top": "#FFFFFF@0.45", "bottom": "#000000@0.25" },
-                "depth": { "kind": "drop", "size": 5, "offset": 3, "color": "#000000@0.45" }, "radius": 6 },
-    "inset":  { "fill": "surface.field", "depth": { "kind": "inset", "size": 3, "offset": 1, "light": "#FFFFFF@0.2", "dark": "#000000@0.45" }, "radius": 3 },
-    "knob":   { "fill": { "radial": ["#5A5856", "#1C1C1B"], "at": "38% 32%" }, "edge": { "top": "#FFFFFF@0.25" }, "depth": { "kind": "drop", "size": 7, "offset": 4, "color": "#000000@0.55" }, "radius": 999 },
+                "shadow": { "kind": "drop", "size": 5, "offset": 3, "color": "#000000@0.45" }, "radius": 6 },
+    "inset":  { "fill": "surface.field", "inner": { "kind": "inset", "size": 3, "offset": 1, "light": "#FFFFFF@0.2", "dark": "#000000@0.45" }, "radius": 3 },
+    "knob":   { "fill": { "radial": ["#5A5856", "#1C1C1B"], "at": "38% 32%" }, "edge": { "top": "#FFFFFF@0.25" }, "shadow": { "kind": "drop", "size": 7, "offset": 4, "color": "#000000@0.55" }, "radius": 999 },
     "screen": { "fill": { "linear": ["#1F201E", "#0E0F0E"] }, "text": "accent", "reflection": 0.45, "stroke": { "width": 1, "color": "#000000", "style": "full" }, "radius": 5 } } },
   "pixel": { "materials": {
-    "panel":  { "fill": "surface", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.5", "dark": "#000000@0.45" }, "radius": 0 },
-    "card":   { "fill": "surface.card", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.4", "dark": "#000000@0.4" }, "radius": 0 },
-    "raised": { "fill": "surface.control", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.55", "dark": "#000000@0.45" }, "radius": 0 },
-    "active": { "fill": "accent", "text": "accent.on", "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.4", "dark": "#000000@0.45" }, "radius": 0 },
-    "inset":  { "fill": "surface.field", "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.35", "dark": "#000000@0.5" }, "radius": 0 },
-    "knob":   { "fill": "surface.control", "depth": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.55", "dark": "#000000@0.45" }, "radius": 0, "shape": "pixel" },
-    "screen": { "fill": "surface.field", "depth": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.35", "dark": "#000000@0.5" }, "radius": 0 } } },
+    "panel":  { "fill": "surface", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "inner": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.5", "dark": "#000000@0.45" }, "radius": 0 },
+    "card":   { "fill": "surface.card", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "inner": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.4", "dark": "#000000@0.4" }, "radius": 0 },
+    "raised": { "fill": "surface.control", "stroke": { "width": 1, "color": "mix(surface, #000000, 0.8)", "style": "full" }, "inner": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.55", "dark": "#000000@0.45" }, "radius": 0 },
+    "active": { "fill": "accent", "text": "accent.on", "inner": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.4", "dark": "#000000@0.45" }, "radius": 0 },
+    "inset":  { "fill": "surface.field", "inner": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.35", "dark": "#000000@0.5" }, "radius": 0 },
+    "knob":   { "fill": "surface.control", "inner": { "kind": "bevel", "size": 2, "light": "#FFFFFF@0.55", "dark": "#000000@0.45" }, "radius": 0, "shape": "pixel" },
+    "screen": { "fill": "surface.field", "inner": { "kind": "bevelIn", "size": 2, "light": "#FFFFFF@0.35", "dark": "#000000@0.5" }, "radius": 0 } } },
   "screen": {
     "roles": { "text.primary": "accent", "text.muted": "accent@0.8", "text.faint": "accent@0.6", "lane": "accent@0.03", "grid": "accent@0.08",
                "grid.bar": "accent@0.18", "playhead": "mix(accent, #FFFFFF, 0.6)", "wave": "accent", "highlight": "accent@0.15", "edge": "accent@0.3" },
@@ -774,38 +785,51 @@ function resolveColor(T, v, R, depth) {
 
 function finalize(T) {
   const R = { T, A: Object.assign({}, THEMES.Graphite.adjust, T.adjust || {}), ctx: null };
-  const ang = ((T.light && T.light.angle) ?? -45) * Math.PI / 180;
-  R.light = [Math.sin(ang), -Math.cos(ang)];            // unit vector pointing towards the light
+  if (T.adjust && T.adjust.depth !== undefined) { R.A.shadow = T.adjust.shadow ?? T.adjust.depth; R.A.inner = T.adjust.inner ?? T.adjust.depth; }   // files from before round 3
+  const B = T.background = { ...T.background };
+  if (B.kind === 'field' || B.kind === 'lava') { B.spread = B.spread ?? (B.kind === 'lava' ? 0.45 : 0.25); B.kind = 'freeform'; }   // files from before round 3
+  if (Array.isArray(B.gradient)) B.gradient = { angle: 160, stops: B.gradient.map((color, i, a) => ({ color, at: i / Math.max(1, a.length - 1) })) };
+  setLight(R, lightPoint(T) || null);
   R.col = v => clampC(resolveColor(T, v, R, 0));
   R.css = v => rgba(R.col(v));
   R.mat = name => materialFor(R, name);
   return R;
 }
+/** The freeform point marked as the light, if any. Its direction from the window's centre sets the light angle. */
+function lightPoint(T) { const B = T.background; return B.kind === 'freeform' ? (B.lights || []).find(L => L.light) : null; }
+function pointAngle(L) { return Math.atan2((L.x - 0.5) * innerWidth, -(L.y - 0.5) * innerHeight) * 180 / Math.PI; }
+function setLight(R, L) {
+  R.lightAngle = L ? pointAngle(L) : ((R.T.light && R.T.light.angle) ?? -45);
+  const a = R.lightAngle * Math.PI / 180; R.light = [Math.sin(a), -Math.cos(a)];      // unit vector pointing towards the light
+}
 function materialFor(R, name) {
   const T = R.T, A = R.A;
   const m = clone((T.materials || {})[name] || (T.materials || {}).panel || {});
+  if (m.depth !== undefined) { if (m.depth) m[/^(drop|soft)$/.test(m.depth.kind) ? 'shadow' : 'inner'] = m.depth; delete m.depth; }   // files from before round 3
   if (name === 'panel' || name === 'card') {
     if (A.border && A.border !== 'theme')
-      m.stroke = A.border === 'none' ? null : { width: 1, color: (m.stroke && m.stroke.color) || 'edge', style: A.border === 'corners' ? 'corners' : 'full', length: 10 };
+      m.stroke = A.border === 'none' ? null : { width: A.border === 'corners' ? 2 : 1, color: (m.stroke && m.stroke.color) || 'edge', style: A.border === 'corners' ? 'corners' : 'full', length: 12 };
+    if (m.stroke) Object.assign(m.stroke, A.borderWidth !== undefined && { width: A.borderWidth }, A.borderColor && { color: A.borderColor }, A.cornerLength && { length: A.cornerLength });
     if (A.decals && A.decals !== 'theme')
       m.decals = A.decals === 'none' ? null : { kind: A.decals, size: A.decals === 'screws' ? 7 : 9, width: 1.5, color: 'text.faint', inset: A.decals === 'screws' ? 5 : 3 };
+    if (m.decals) Object.assign(m.decals, A.decalSize && { size: A.decalSize }, A.decalColor && { color: A.decalColor });
   }
   // Boosts: above 100%, a slider adds its effect where the theme has none, so it never does nothing (spec "Adjust").
   const fillCol = typeof m.fill === 'string' && m.fill !== 'glass' && m.fill !== 'none' ? m.fill : 'accent';
   const B = BOOSTS[name] || {};
   if (A.glow > 1 && !(m.glow && m.glow.strength) && B.glow) m.glow = { ...B.glow, color: B.glow.color === 'fill' ? fillCol : B.glow.color, boost: A.glow - 1 };
-  if (A.depth > 1 && !(m.depth && m.depth.kind) && B.depth) m.depth = { ...B.depth, boost: A.depth - 1 };
+  if (A.shadow > 1 && !(m.shadow && m.shadow.kind) && B.shadow) m.shadow = { ...B.shadow, boost: A.shadow - 1 };
   if (A.edge > 1 && !m.edge && B.edge) m.edge = { ...B.edge, boost: A.edge - 1 };
   return m;
 }
 /** What each boost adds, per material role. Data, not code: in the app this is resources/themes/looks/_boost.json. */
 const BOOSTS = {
-  panel:  { glow: { size: 34, color: 'accent', strength: 0.35 }, depth: { kind: 'drop', size: 30, offset: 10, color: 'mix(backdrop, #000000, 0.75)@0.6' }, edge: { top: '#FFFFFF@0.2' } },
-  card:   { glow: { size: 22, color: 'accent', strength: 0.3 },  depth: { kind: 'drop', size: 16, offset: 5, color: 'mix(backdrop, #000000, 0.75)@0.5' }, edge: { top: '#FFFFFF@0.2' } },
+  panel:  { glow: { size: 34, color: 'accent', strength: 0.35 }, shadow: { kind: 'drop', size: 30, offset: 10, color: 'mix(backdrop, #000000, 0.75)@0.6' }, edge: { top: '#FFFFFF@0.2' } },
+  card:   { glow: { size: 22, color: 'accent', strength: 0.3 },  shadow: { kind: 'drop', size: 16, offset: 5, color: 'mix(backdrop, #000000, 0.75)@0.5' }, edge: { top: '#FFFFFF@0.2' } },
   screen: { glow: { size: 26, color: 'fill', strength: 0.6 },    edge: { top: '#FFFFFF@0.25' } },
-  active: { glow: { size: 18, color: 'fill', strength: 0.6 },    depth: { kind: 'drop', size: 8, offset: 3, color: '#000000@0.4' } },
-  raised: { depth: { kind: 'drop', size: 6, offset: 2, color: '#000000@0.35' }, edge: { top: '#FFFFFF@0.25' } },
-  knob:   { glow: { size: 10, color: 'accent', strength: 0.35 }, depth: { kind: 'drop', size: 7, offset: 3, color: '#000000@0.45' }, edge: { top: '#FFFFFF@0.3' } },
+  active: { glow: { size: 18, color: 'fill', strength: 0.6 },    shadow: { kind: 'drop', size: 8, offset: 3, color: '#000000@0.4' } },
+  raised: { shadow: { kind: 'drop', size: 6, offset: 2, color: '#000000@0.35' }, edge: { top: '#FFFFFF@0.25' } },
+  knob:   { glow: { size: 10, color: 'accent', strength: 0.35 }, shadow: { kind: 'drop', size: 7, offset: 3, color: '#000000@0.45' }, edge: { top: '#FFFFFF@0.3' } },
 };
 
 // ============================== backdrop (spec: "Backgrounds") ==============================
@@ -834,20 +858,20 @@ function drawBackground(R, t) {
   bgx.globalCompositeOperation = 'source-over';
   const base = R.col(B.base || 'surface');
   if (B.kind === 'gradient') {
-    const g = bgx.createLinearGradient(0, 0, w * 0.35, hgt); const st = B.gradient || [B.base, B.base];
-    st.forEach((c, i) => g.addColorStop(i / Math.max(1, st.length - 1), R.css(c))); bgx.fillStyle = g;
+    const [x0, y0, x1, y1] = gradLine(B.gradient.angle, w, hgt), g = bgx.createLinearGradient(x0, y0, x1, y1);
+    gradStops(B.gradient).forEach(S => g.addColorStop(S.at, R.css(S.color))); bgx.fillStyle = g;
   } else bgx.fillStyle = rgba(withA(base, 1));
   bgx.fillRect(0, 0, w, hgt);
   curLights = [];
-  if (B.kind === 'field' || B.kind === 'lava') {
+  if (B.kind === 'freeform') {
     curLights = animatedLights(R, t);
     const lum = (base.r * 0.3 + base.g * 0.59 + base.b * 0.11) / 255;
     bgx.globalCompositeOperation = lum < 0.5 ? 'screen' : 'multiply';
     const big = Math.max(w, hgt);
     for (const L of curLights) {
-      const c = R.col(L.color), a = (L.a ?? 0.5) * (B.kind === 'lava' ? 1 : 1);
+      const c = R.col(L.color), a = L.a ?? 0.5;
       const g = bgx.createRadialGradient(L.x * w, L.y * hgt, 0, L.x * w, L.y * hgt, L.r * big);
-      g.addColorStop(0, rgba(withA(c, a))); g.addColorStop(B.kind === 'lava' ? 0.45 : 0.25, rgba(withA(c, a * 0.6))); g.addColorStop(1, rgba(withA(c, 0)));
+      g.addColorStop(0, rgba(withA(c, a))); g.addColorStop(B.spread ?? 0.25, rgba(withA(c, a * 0.6))); g.addColorStop(1, rgba(withA(c, 0)));
       bgx.fillStyle = g; bgx.fillRect(0, 0, w, hgt);
     }
   }
@@ -856,7 +880,8 @@ function drawBackground(R, t) {
 function bgAt(px, py) {
   const R = bgR; if (!R) return { r: 0, g: 0, b: 0, a: 1 };
   const B = R.T.background; let c = withA(R.col(B.base || 'surface'), 1);
-  if (B.kind === 'gradient') { const st = (B.gradient || [B.base]).map(R.col); const t = Math.min(1, Math.max(0, py / innerHeight)); c = withA(mixC(st[0], st[st.length - 1], t), 1); }
+  if (B.kind === 'gradient') { const [x0, y0, x1, y1] = gradLine(B.gradient.angle, innerWidth, innerHeight), dx = x1 - x0, dy = y1 - y0;
+    c = withA(gradAt(R, B.gradient, ((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy)), 1); }
   const big = Math.max(innerWidth, innerHeight), lum = (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) / 255;
   for (const L of curLights) {
     const d = Math.hypot(px - L.x * innerWidth, py - L.y * innerHeight) / (L.r * big);
@@ -867,10 +892,20 @@ function bgAt(px, py) {
   }
   return c;
 }
+/** Gradients: stops at 0–1 along a line through the centre at an angle (0° = upwards, 90° = to the right, as in CSS),
+ *  long enough that the corners get the end colours. */
+function gradLine(deg, w, hgt) { const a = (deg ?? 180) * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), L = (Math.abs(w * dx) + Math.abs(hgt * dy)) / 2;
+  return [w / 2 - dx * L, hgt / 2 - dy * L, w / 2 + dx * L, hgt / 2 + dy * L]; }
+const gradStops = G => [...(G.stops || [])].sort((a, b) => a.at - b.at);
+function gradAt(R, G, t) { const st = gradStops(G); t = Math.min(1, Math.max(0, t));
+  if (t <= st[0].at) return R.col(st[0].color);
+  for (let i = 1; i < st.length; i++) if (t <= st[i].at) return mixC(R.col(st[i - 1].color), R.col(st[i].color), (t - st[i - 1].at) / Math.max(1e-6, st[i].at - st[i - 1].at));
+  return R.col(st[st.length - 1].color); }
+const gradCss = (R, G, deg) => `linear-gradient(${deg}deg, ${gradStops(G).map(S => `${R.css(S.color)} ${(S.at * 100).toFixed(1)}%`).join(', ')})`;
 function bgCss(R) {    // the same background as CSS, for previews
   const B = R.T.background, base = rgba(withA(R.col(B.base || 'surface'), 1));
-  if (B.kind === 'gradient') return `linear-gradient(160deg, ${(B.gradient || [B.base, B.base]).map(R.css).join(', ')})`;
-  if (B.kind !== 'field' && B.kind !== 'lava') return base;
+  if (B.kind === 'gradient') return gradCss(R, B.gradient, B.gradient.angle);
+  if (B.kind !== 'freeform') return base;
   return lightsOf(R).map(L => `radial-gradient(circle at ${L.x * 100}% ${L.y * 100}%, ${rgba(withA(R.col(L.color), L.a ?? 0.5))} 0%, transparent ${L.r * 140}%)`).join(', ') + ', ' + base;
 }
 let noiseURL = null;
@@ -900,12 +935,16 @@ const DECAL = {
   dots:     (s, w, c) => `<circle cx="${s / 2}" cy="${s / 2}" r="${Math.max(1, s / 5)}" fill="${c}"/>`,
   crosses:  (s, w, c) => `<path d="M${s / 2} 0 V${s} M0 ${s / 2} H${s}" fill="none" stroke="${c}" stroke-width="${w}"/>`,
   screws:   (s, w, c) => `<circle cx="${s / 2}" cy="${s / 2}" r="${s / 2 - 0.5}" fill="${c}"/><path d="M${s * 0.22} ${s * 0.62} L${s * 0.78} ${s * 0.38}" stroke="rgba(255,255,255,.55)" stroke-width="1"/>`,
-};
+  squares:  (s, w, c) => `<rect x="${s * 0.25}" y="${s * 0.25}" width="${s / 2}" height="${s / 2}" fill="${c}"/>`,
+  diamonds: (s, w, c) => `<path d="M${s / 2} ${s * 0.1} L${s * 0.9} ${s / 2} L${s / 2} ${s * 0.9} L${s * 0.1} ${s / 2}Z" fill="${c}"/>`,
+  ticks:    (s, w, c) => `<path d="M${s * 0.15} ${s * 0.85} L${s * 0.85} ${s * 0.15}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`,
+  notches:  (s, w, c) => `<path d="M0 0 H${s} L0 ${s}Z" fill="${c}"/>`,
+};   // a theme can also draw its own: { "kind": "path", "path": "<SVG path in a 16×16 box>" }
 const CORNERS = [['tl', 'left', 'top', ''], ['tr', 'right', 'top', 'scaleX(-1)'], ['bl', 'left', 'bottom', 'scaleY(-1)'], ['br', 'right', 'bottom', 'scale(-1,-1)']];
 function overlayFor(el) {
   const host = el.classList.contains('zone') ? el.parentElement : el;
   let ov = host.querySelector(':scope > .ov');
-  if (!ov) { ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = '<div class="grn"></div>' + CORNERS.map(c => `<span class="dc ${c[0]}"></span>`).join(''); host.appendChild(ov); }
+  if (!ov) { ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = '<div class="grn"></div>' + CORNERS.map(c => `<span class="dc ${c[0]}"></span>`).join('') + CORNERS.map(c => `<span class="dc dd ${c[0]}"></span>`).join(''); host.appendChild(ov); }
   if (host !== el) ov.style.borderRadius = el.style.borderRadius;
   return ov;
 }
@@ -922,7 +961,7 @@ const PIXEL_ROWS = [4, 6, 8, 8, 8, 8, 6, 4];
 function pixelShape(el, m, R) {
   const n = 8, inside = (x, y) => y >= 0 && y < n && Math.abs(x + 0.5 - n / 2) <= PIXEL_ROWS[y] / 2;
   const f = m.fill, base = typeof f === 'string' && f !== 'glass' && f !== 'none' ? R.css(f) : isObj(f) && (f.linear || f.radial) ? R.css((f.linear || f.radial)[0]) : R.css('surface.control');
-  const d = m.depth || {}, lit = R.css(d.light || '#FFFFFF@0.5'), shade = R.css(d.dark || '#000000@0.45'), [lx, ly] = R.light;   // towards the light
+  const d = m.inner || m.shadow || {}, lit = R.css(d.light || '#FFFFFF@0.5'), shade = R.css(d.dark || '#000000@0.45'), [lx, ly] = R.light;   // towards the light
   let cells = '';
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (!inside(x, y)) continue;
     cells += `<rect x="${x}" y="${y}" width="1" height="1" fill="${base}"/>`;
@@ -979,8 +1018,10 @@ function skin(el, name, R) {
     if (m.edge.top) sh.push(`inset ${ex}px ${ey}px 0 ${rgba(mulA(R.col(m.edge.top), kE))}`);
     if (m.edge.bottom) sh.push(`inset ${-ex}px ${-ey}px 0 ${rgba(mulA(R.col(m.edge.bottom), kE))}`);
   }
-  const d = m.depth, k = d && d.boost !== undefined ? d.boost : A.depth * (d && d.strength !== undefined ? d.strength : 1);
-  if (d && d.kind && k > 0) {
+  // depth: an outer shadow and an inner shading, each with its own strength
+  for (const [d, kA] of [[m.shadow, A.shadow], [m.inner, A.inner]]) {
+    const k = d && d.boost !== undefined ? d.boost : kA * (d && d.strength !== undefined ? d.strength : 1);
+    if (!(d && d.kind && k > 0)) continue;
     const s = (d.size ?? 8) * Math.min(1.6, 0.4 + 0.6 * k), o = (d.offset ?? 3) * k;
     const px = v => v.toFixed(1) + 'px';
     if (d.kind === 'drop') sh.push(`${px(-ux * o)} ${px(-uy * o)} ${px(s)} ${rgba(mulA(R.col(d.color || '#000000@0.4'), Math.min(1.5, k)))}`);
@@ -996,7 +1037,7 @@ function skin(el, name, R) {
     sh.push(`0 0 ${(size * 0.3).toFixed(1)}px ${(size * 0.08 * a).toFixed(1)}px ${rgba(mulA(c, a))}`, `0 0 ${size.toFixed(1)}px ${rgba(mulA(c, a * 0.75))}`);
     if (kG > 1.2) sh.push(`0 0 ${(size * 2.2).toFixed(1)}px ${rgba(mulA(c, a * 0.5))}`); }
   el.style.boxShadow = sh.length ? sh.join(', ') : 'none';
-  el.style.filter = '';
+  el.style.filter = el._fx || '';       // a post effect set on this element stays through re-skins
   if (m.shape === 'pixel') pixelShape(el, m, R);
   // text colour carried by the material (screens, active buttons)
   if (m.text) { const c = R.css(m.text); el.style.color = c; el.style.setProperty('--tx', c); el.style.setProperty('--face', c); el.style.setProperty('--tx2', rgba(mulA(R.col(m.text), 0.75))); el.style.setProperty('--tx3', rgba(mulA(R.col(m.text), 0.55))); el._textSet = true; }
@@ -1006,18 +1047,14 @@ function skin(el, name, R) {
   Object.assign(ov.querySelector('.grn').style, grainCss(m.grain || 0));
   let dk = m.decals && m.decals.kind ? m.decals : null;
   const cornerStroke = st && st.style === 'corners' ? { kind: 'brackets', size: st.length || 8, width: st.width || 1, color: st.color || 'edge', inset: 0 } : null;
-  const spans = ov.querySelectorAll('.dc');
-  const draw = (D, which) => {
+  // corner brackets and decals each have their own four spans, so a panel can have both
+  const draw = (D, sel) => ov.querySelectorAll(sel).forEach((sp, i) => {
+    if (!D) { sp.innerHTML = ''; return; }
     const s = D.size || 8, w = D.width || 1, c = R.css(D.color || 'text.faint'), ins = D.inset ?? 0;
     const svg = D.kind === 'path' ? `<path d="${D.path}" fill="${c}" transform="scale(${s / 16})"/>` : (DECAL[D.kind] || DECAL.dots)(s, w, c);
-    spans.forEach((sp, i) => { if (which !== undefined && which !== i) return;
-      const [, hx, vy, tf] = CORNERS[i]; sp.style.cssText = `${hx}:${ins}px;${vy}:${ins}px;width:${s}px;height:${s}px;transform:${tf}`;
-      sp.innerHTML = `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" overflow="visible">${svg}</svg>`; });
-  };
-  spans.forEach(sp => { sp.innerHTML = ''; });
-  if (cornerStroke) draw(cornerStroke);
-  if (dk) draw(dk);
-  if (cornerStroke && dk) spans.forEach((sp, i) => { /* both: decal wins, stroke corners stay */ });
+    const [, hx, vy, tf] = CORNERS[i]; sp.style.cssText = `${hx}:${ins}px;${vy}:${ins}px;width:${s}px;height:${s}px;transform:${tf}`;
+    sp.innerHTML = `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" overflow="visible">${svg}</svg>`; });
+  draw(cornerStroke, '.dc:not(.dd)'); draw(dk, '.dd');
   if (R.usedBackdrop) el.dataset.backdrop = '1'; else delete el.dataset.backdrop;
   el._skin = [name, R]; skinned.add(el);
   return m;
@@ -1029,12 +1066,21 @@ function skinTree(root, R) {
     skin(el, el.dataset.m === 'raised' && el.classList.contains('on') ? 'active' : el.dataset.m, R);
   }
 }
+/** Menus and popovers: one plain look everywhere, from the window theme. Always opaque, a hairline edge and a soft
+ *  shadow; no decals, glow, grain, glass or zone colours, so a menu reads the same on every theme. */
+function menuSkin(el, R) {
+  const opaque = v => { const c = R.col(v); if (c.a >= 1) return c; const b = R.col(R.T.background.base || 'n1'); return { ...mixC({ ...b, a: 1 }, c, c.a), a: 1 }; };
+  setVars(el, R);
+  Object.assign(el.style, { background: rgba(opaque('surface.card')), color: rgba(opaque('text.primary')), border: '1px solid ' + rgba(opaque('edge')),
+    borderRadius: Math.min(8, Math.round(((R.T.materials.card || {}).radius ?? 6) * R.A.radius)) + 'px' });
+}
 function setVars(el, R) {
   const T = R.T, A = R.A, c = v => R.css(v);
   const v = { '--tx': c('text.primary'), '--tx2': c('text.muted'), '--tx3': c('text.faint'), '--ac': c('accent'), '--acOn': c('accent.on'),
     '--hl': c('highlight'), '--lane': c('lane'), '--grid': c('grid'), '--gridBar': c('grid.bar'), '--ph': c('playhead'), '--wave': c('wave'),
     '--mOk': c('meter.ok'), '--mHot': c('meter.hot'), '--mClip': c('meter.clip'), '--ktrack': c('knob.track'), '--face': c('accent'),
     '--font': A.font && A.font !== 'theme' ? A.font : T.type.ui, '--mono': T.type.readout,
+    '--hfont': A.headFont && A.headFont !== 'theme' ? A.headFont : A.font && A.font !== 'theme' ? A.font : T.type.head || T.type.ui, '--hs': String(A.headScale ?? 1),
     '--fs': (T.type.size * A.text).toFixed(1) + 'px', '--case': T.type.case || 'none', '--trk': (T.type.tracking || 0) + 'em',
     '--row': Math.round(24 * A.space) + 'px', '--sp': Math.round(8 * A.space) + 'px', '--spS': Math.round(6 * A.space) + 'px',
     '--trkH': Math.round(54 * A.space) + 'px', '--hdr': Math.round(150 * Math.min(1.2, A.space)) + 'px' };
@@ -1054,7 +1100,14 @@ function bayerURL(p) {
   return c.toDataURL();
 }
 /** Artwork a pixel effect may touch. Text, numbers and labels are never pixelated: they stay vector and readable. */
-const ART = '.clip svg, .face, .meter, .mini-meter, .kb, .ftrack';
+/** Where an effect can go: whole panels, or one kind of artwork wherever it is. Pixels and dither only ever touch artwork:
+ *  text, numbers and labels stay vector and readable. `art` takes the filter; `box` takes scanlines. */
+const ART_KINDS = { clips: { label: 'Clips', art: '.clip svg', box: '.clip' }, screens: { label: 'Device screens', art: '.face', box: '.face' },
+  meters: { label: 'Meters', art: '.meter, .mini-meter', box: '.meter, .mini-meter' }, knobs: { label: 'Knobs', art: '.kb', box: '.kb' }, faders: { label: 'Faders', art: '.ftrack', box: '.ftrack' } };
+const FX = ['pixel', 'dither', 'tint', 'bloom', 'scanlines'], ART_ONLY = ['pixel', 'dither'];
+/** An effect's targets: post.on.<effect>, a list of panel and artwork names. Unset: pixels and dither on all artwork, the rest on every panel. */
+const fxOn = (P, fx) => (P.on && P.on[fx]) || (ART_ONLY.includes(fx) ? Object.keys(ART_KINDS) : ZONES);
+const fxActive = (P, fx) => fx === 'pixel' ? Math.round(P.pixel || 0) > 1 : !!P[fx];
 function fxFilter(id, body, region = ['-10%', '-10%', '120%', '120%']) {
   let f = document.getElementById(id);
   if (!body) { if (f) f.remove(); return null; }
@@ -1063,39 +1116,43 @@ function fxFilter(id, body, region = ['-10%', '-10%', '120%', '120%']) {
   ['x', 'y', 'width', 'height'].forEach((k, i) => f.setAttribute(k, region[i]));
   f.innerHTML = body; return `url(#${id})`;
 }
-function postFx(el, P, R, scanEl) {
-  P = P || {};
-  const id = 'post-' + el.dataset.zone, p = Math.max(1, Math.round(P.pixel || 0)), dither = P.dither || 0, tint = P.tint;
-  // the whole zone: tint, then bloom (only bright parts glow: luminance over a threshold, blurred, added under the image)
-  let z = '', last = 'SourceGraphic';
-  if (tint) { const c = R.col(tint), r = c.r / 255, g = c.g / 255, b = c.b / 255;
-    z += `<feColorMatrix in="${last}" type="matrix" values="${[r, g, b].map(k => `${(0.2126 * k * 1.4).toFixed(3)} ${(0.7152 * k * 1.4).toFixed(3)} ${(0.0722 * k * 1.4).toFixed(3)} 0 0`).join(' ')} 0 0 0 1 0" result="img"/>`; last = 'img'; }
-  if (P.bloom > 0) {
+/** One filter chain, in a fixed order: pixels, dither (clipped back to the artwork's own shape), tint, bloom. */
+function fxChain(list, P, R) {
+  const p = Math.max(1, Math.round(P.pixel || 0)); let z = '', last = 'SourceGraphic', n = 0; const out = () => 'r' + (++n);
+  if (list.includes('pixel')) { const hp = Math.floor(p / 2), o = out();       // each block takes the colour at its centre, so edges stay hard
+    z += `<feFlood x="${hp}" y="${hp}" width="1" height="1" flood-color="#fff"/><feComposite width="${p}" height="${p}"/><feTile result="grid"/>` +
+         `<feComposite in="${last}" in2="grid" operator="in"/><feMorphology operator="dilate" radius="${hp}" result="${o}"/>`; last = o; }
+  if (list.includes('dither')) { const q = list.includes('pixel') ? p : 1, lv = Math.max(2, Math.round(6 - P.dither * 3)), tbl = Array.from({ length: lv }, (_, i) => (i / (lv - 1)).toFixed(3)).join(' '), o = out();
+    const grey = P.ditherMono ? `<feColorMatrix in="${last}" type="matrix" values="${'0.2126 0.7152 0.0722 0 0 '.repeat(3)}0 0 0 1 0" result="g${n}"/>` : '';
+    z += grey + `<feImage href="${bayerURL(q)}" x="0" y="0" width="${4 * q}" height="${4 * q}" result="b0"/><feTile in="b0" result="bayer"/>` +
+         `<feComposite in="${grey ? 'g' + n : last}" in2="bayer" operator="arithmetic" k1="0" k2="1" k3="${(0.5 / (lv - 1)).toFixed(3)}" k4="${(-0.25 / (lv - 1)).toFixed(3)}" result="dz"/>` +
+         `<feComponentTransfer in="dz" result="${o}"><feFuncR type="discrete" tableValues="${tbl}"/><feFuncG type="discrete" tableValues="${tbl}"/><feFuncB type="discrete" tableValues="${tbl}"/></feComponentTransfer>`; last = o; }
+  if (last !== 'SourceGraphic') { const o = out(); z += `<feComposite in="${last}" in2="SourceGraphic" operator="in" result="${o}"/>`; last = o; }   // never paint outside the artwork
+  if (list.includes('tint')) { const c = R.col(P.tint), o = out();
+    z += `<feColorMatrix in="${last}" type="matrix" values="${[c.r, c.g, c.b].map(k => k / 255).map(k => `${(0.2126 * k * 1.4).toFixed(3)} ${(0.7152 * k * 1.4).toFixed(3)} ${(0.0722 * k * 1.4).toFixed(3)} 0 0`).join(' ')} 0 0 0 1 0" result="${o}"/>`; last = o; }
+  if (list.includes('bloom')) {     // only bright parts glow: luminance over a threshold, blurred, added under the image
     z += `<feColorMatrix in="${last}" type="luminanceToAlpha" result="lum"/>` +
          `<feComponentTransfer in="lum" result="mask"><feFuncA type="linear" slope="3.5" intercept="-2.2"/></feComponentTransfer>` +   // ≈ luminance above 63%
          (P.bloomColor ? `<feFlood flood-color="${R.css(P.bloomColor)}"/><feComposite in2="mask" operator="in" result="bright"/>`
                        : `<feComposite in="${last}" in2="mask" operator="in" result="bright"/>`) +                              // each bright part in its own colour
          `<feGaussianBlur in="bright" stdDeviation="${(1.5 + P.bloom * 5).toFixed(1)}" result="blur"/>` +
          `<feComponentTransfer in="blur" result="halo"><feFuncA type="linear" slope="${(0.6 + P.bloom * 1.6).toFixed(2)}"/></feComponentTransfer>` +
-         `<feMerge><feMergeNode in="halo"/><feMergeNode in="${last}"/></feMerge>`;
-  }
-  el.style.filter = fxFilter(id, z) || 'none';
-  // artwork only: pixels (each block takes the colour at its centre, so edges stay hard) and dither
-  let a = '', src = 'SourceGraphic';
-  if (p > 1) { const hp = Math.floor(p / 2);
-    a += `<feFlood x="${hp}" y="${hp}" width="1" height="1" flood-color="#fff"/><feComposite width="${p}" height="${p}"/><feTile result="grid"/>` +
-         `<feComposite in="SourceGraphic" in2="grid" operator="in"/><feMorphology operator="dilate" radius="${hp}" result="px"/>`; src = 'px'; }
-  if (dither > 0) { const q = Math.max(1, p), lv = Math.max(2, Math.round(6 - dither * 3)), tbl = Array.from({ length: lv }, (_, i) => (i / (lv - 1)).toFixed(3)).join(' ');
-    a += `<feImage href="${bayerURL(q)}" x="0" y="0" width="${4 * q}" height="${4 * q}" result="b0"/><feTile in="b0" result="bayer"/>` +
-         `<feComposite in="${src}" in2="bayer" operator="arithmetic" k1="0" k2="1" k3="${(0.5 / (lv - 1)).toFixed(3)}" k4="${(-0.25 / (lv - 1)).toFixed(3)}" result="dz"/>` +
-         `<feComponentTransfer in="dz"><feFuncR type="discrete" tableValues="${tbl}"/><feFuncG type="discrete" tableValues="${tbl}"/><feFuncB type="discrete" tableValues="${tbl}"/></feComponentTransfer>`; }
-  if (a) a += `<feComposite in2="SourceGraphic" operator="in"/>`;   // never paint outside the artwork's own shape
-  const art = fxFilter(id + '-art', a, ['0', '0', '100%', '100%']);
-  el.querySelectorAll(ART).forEach(e => { e.style.filter = art || ''; });
-  if (scanEl) {
-    const k = P.scanlines || 0, sp = Math.max(2, p);
-    scanEl.style.background = k > 0 ? `repeating-linear-gradient(180deg, rgba(0,0,0,${(0.55 * k).toFixed(3)}) 0 1px, transparent 1px ${sp + 1}px), radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,${(0.5 * k).toFixed(3)}) 100%)` : 'none';
-    scanEl.style.borderRadius = el.style.borderRadius || '0';
+         `<feMerge><feMergeNode in="halo"/><feMergeNode in="${last}"/></feMerge>`; }
+  return z;
+}
+const scanBg = (k, p) => `repeating-linear-gradient(180deg, rgba(0,0,0,${(0.55 * k).toFixed(3)}) 0 1px, transparent 1px ${Math.max(2, p) + 1}px), radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,${(0.5 * k).toFixed(3)}) 100%)`;
+function postFx(el, P, R, scanEl) {
+  P = P || {}; const zone = el.dataset.zone, on = fx => fxActive(P, fx) && fxOn(P, fx).includes(zone);
+  // the whole panel: tint, bloom, scanlines
+  el._fx = fxFilter('post-' + zone, fxChain(['tint', 'bloom'].filter(on), P, R)) || ''; el.style.filter = el._fx;
+  if (scanEl) { scanEl.style.background = on('scanlines') ? scanBg(P.scanlines, P.pixel || 0) : 'none'; scanEl.style.borderRadius = el.style.borderRadius || '0'; }
+  // each kind of artwork: whatever targets it and isn't already on the whole panel
+  for (const [k, K] of Object.entries(ART_KINDS)) {
+    const list = FX.filter(fx => fx !== 'scanlines' && fxActive(P, fx) && fxOn(P, fx).includes(k) && !on(fx)), bloom = list.includes('bloom');
+    const f = fxFilter(`post-${zone}-${k}`, fxChain(list, P, R), bloom ? undefined : ['0', '0', '100%', '100%']) || '';
+    el.querySelectorAll(K.art).forEach(e => { e._fx = f; e.style.filter = f; });
+    const sc = fxActive(P, 'scanlines') && fxOn(P, 'scanlines').includes(k) && !on('scanlines');
+    el.querySelectorAll(K.box).forEach(e => { e.classList.toggle('scanfx', sc); if (sc) e.style.setProperty('--scanbg', scanBg(P.scanlines, P.pixel || 0)); });
   }
 }
 
@@ -1251,7 +1308,7 @@ function drawCables() {
 function overlayOf() { return state.user[state.preset] || (state.user[state.preset] = {}); }
 function applyAll() {
   problems.clear(); skinned.clear();
-  const T = compose(state.preset, overlayOf()); state.T = T;
+  const T = compose(state.preset, overlayOf()); state.T = T; loadWebFonts(T.adjust.webFonts);
   const G = finalize(T); state.G = G;
   layoutDaw();
   drawBackground(G, performance.now());
@@ -1308,7 +1365,17 @@ function slider(parent, get, set, min, max, step, fmt) {
 function toggle(parent, get, set) { const s = h('div', 'sw', parent); s.dataset.m = 'inset'; const k = h('div', 'swk', s); k.dataset.m = 'knob';
   s.onclick = () => set(!get(state.T)); updaters.push(T => { const on = !!get(T); s.classList.toggle('on', on); s.dataset.m = on ? 'active' : 'inset'; }); }
 const pct = v => Math.round(v * 100) + '%';
-const FONTS = [["Inter, 'Segoe UI', sans-serif", 'Inter'], ["'Segoe UI', sans-serif", 'Segoe'], ["Bahnschrift, 'Segoe UI', sans-serif", 'Bahnschrift'], ["Consolas, monospace", 'Mono'], ["'Atkinson Hyperlegible', Verdana, sans-serif", 'Atkinson']];
+/** Fonts on every Windows 10/11 machine, plus a few with flair from Google Fonts (free licences; the app downloads the file once). */
+const FONTS = [["Inter, 'Segoe UI', sans-serif", 'Inter'], ["'Segoe UI', sans-serif", 'Segoe'], ["Bahnschrift, 'Segoe UI', sans-serif", 'Bahnschrift'],
+  ["'Cascadia Code', Consolas, monospace", 'Cascadia'], ["Consolas, monospace", 'Mono'], ["'Atkinson Hyperlegible', Verdana, sans-serif", 'Atkinson'],
+  ["Georgia, serif", 'Georgia'], ["Cambria, serif", 'Cambria'], ["Gabriola, serif", 'Gabriola'], ["'Segoe Print', cursive", 'Segoe Print'], ["'Ink Free', cursive", 'Ink Free'],
+  ["Impact, sans-serif", 'Impact']];
+const WEB_FONTS = ['Pirata One', 'UnifrakturMaguntia', 'Press Start 2P', 'Orbitron', 'Bungee', 'Monoton', 'Syne'];   // DRAFT picks: blackletter, pixel, display
+const webFont = name => `'${name}', 'Segoe UI', sans-serif`;
+function loadWebFonts(names) {     // prototype only: the app downloads the font file into your fonts folder instead
+  for (const n of names || []) { const id = 'gf-' + n.replace(/\W/g, ''); if (document.getElementById(id)) continue;
+    const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(n)}&display=swap`; document.head.appendChild(l); }
+}
 const ACCENTS = ['#3FC1C9', '#4C8DFF', '#9277F2', '#FF3D9A', '#FF5B14', '#FFD23F', '#C6FF3D', '#39FF7A', '#ECEAE3', '#2A2C31'];
 
 function buildSettings() {
@@ -1372,22 +1439,47 @@ function buildSettings() {
   h('div', 'hint', tc, 'New tracks take these in order. Right-click a track or a clip and choose Style to change how track colour is used.');
 
   const bg = section(P, 'Background');
-  seg(row(bg, 'Style'), [['solid', 'Solid'], ['gradient', 'Gradient'], ['field', 'Lights'], ['lava', 'Lava']], T => T.background.kind, v => setPath('background.kind', v));
-  colourField(row(bg, 'Colour'), () => state.T.background.base, v => setPath('background.base', v));
-  const gw = h('div', '', bg);
-  colourField(row(gw, 'From'), () => (state.T.background.gradient || [])[0], v => setPath('background.gradient', [v, (state.T.background.gradient || [])[1] || v]));
-  colourField(row(gw, 'To'), () => (state.T.background.gradient || [])[1], v => setPath('background.gradient', [(state.T.background.gradient || [])[0] || v, v]));
-  updaters.push(T => { gw.style.display = T.background.kind === 'gradient' ? '' : 'none'; });
-  // lights: drag a dot to move it, click one to colour or size it. Dots are kept between repaints so a drag never drops.
-  const lw = h('div', '', bg), map = h('div', 'map', row(lw, 'Lights')), dots = [];
+  seg(row(bg, 'Style'), [['solid', 'Solid'], ['gradient', 'Gradient'], ['freeform', 'Freeform']], T => T.background.kind, v => setPath('background.kind', v));
+  const bw = h('div', '', bg); colourField(row(bw, 'Colour'), () => state.T.background.base, v => setPath('background.base', v));
+  const bgHint = h('div', 'hint', bg);
+  updaters.push(T => { const k = T.background.kind; bw.style.display = k === 'gradient' ? 'none' : '';
+    bgHint.textContent = k === 'freeform' ? 'Freeform: soft points of colour over the base colour. Drag them; Motion makes them drift. Mark one as the light and everything is lit from its side.'
+      : k === 'gradient' ? 'Click the bar to add a colour, drag a stop to move it, click a stop to change its colour.' : ''; });
+  // gradient builder: the bar shows the gradient; stops below it drag, click to recolour; click the bar to add
+  const gw = h('div', '', bg), gbox = h('div', 'gbox', row(gw, 'Gradient')), bar = h('div', 'gbar', gbox), stopsEl = h('div', 'gstops', gbox), handles = [];
+  const grad = () => clone(state.T.background.gradient), gsel = () => Math.min(state.stopSel || 0, grad().stops.length - 1);
+  bar.onclick = e => { const r = bar.getBoundingClientRect(), t = +Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)).toFixed(3), G = grad();
+    G.stops.push({ color: toHex(gradAt(state.G, G, t)), at: t }); state.stopSel = G.stops.length - 1; setPath('background.gradient', G); };
+  const gr2 = row(gw, 'Direction'), gdial = h('div', 'dial', gr2); gdial.dataset.m = 'inset'; const gdot = h('i', '', gdial), gdv = h('div', 'slv', gr2);
+  gdial.onpointerdown = e => { gdial.setPointerCapture(e.pointerId); const mv = ev => { const r = gdial.getBoundingClientRect();
+      const a = Math.round(Math.atan2(ev.clientX - r.left - r.width / 2, -(ev.clientY - r.top - r.height / 2)) * 180 / Math.PI / 5) * 5;
+      setPath('background.gradient', { ...grad(), angle: (a + 360) % 360 }); }; mv(e); gdial.onpointermove = mv; gdial.onpointerup = () => gdial.onpointermove = null; };
+  const gb2 = row(gw, ''); btn(gb2, 'Remove stop', 'sm').onclick = () => { const G = grad(); if (G.stops.length > 2) { G.stops.splice(gsel(), 1); state.stopSel = 0; setPath('background.gradient', G); } };
+  btn(gb2, 'Reverse', 'sm').onclick = () => { const G = grad(); G.stops.forEach(S => S.at = +(1 - S.at).toFixed(3)); setPath('background.gradient', G); };
+  updaters.push((T, G) => { gw.style.display = T.background.kind === 'gradient' ? '' : 'none'; const D = T.background.gradient;
+    bar.style.background = gradCss(G, D, 90) + ', repeating-conic-gradient(#999 0 25%, #ccc 0 50%) 0 0 / 10px 10px';
+    const a = D.angle * Math.PI / 180; gdot.style.left = (50 + 34 * Math.sin(a)) + '%'; gdot.style.top = (50 - 34 * Math.cos(a)) + '%'; gdv.textContent = D.angle + '°';
+    while (handles.length < D.stops.length) { const i = handles.length, hd = h('div', 'gst', stopsEl); handles.push(hd);
+      hd.onpointerdown = e => { e.preventDefault(); hd.setPointerCapture(e.pointerId); state.stopSel = i; let moved = false; const x0 = e.clientX;
+        hd.onpointermove = ev => { if (Math.abs(ev.clientX - x0) < 3 && !moved) return; moved = true; const r = stopsEl.getBoundingClientRect(), G2 = grad();
+          G2.stops[i].at = +Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)).toFixed(3); setPath('background.gradient', G2); };
+        hd.onpointerup = () => { hd.onpointermove = null; if (!moved) openPicker(hd, grad().stops[i].color, v => { const G2 = grad(); G2.stops[i].color = v; setPath('background.gradient', G2); }); };
+        schedule(); }; }
+    handles.forEach((hd, i) => { const S = D.stops[i]; hd.style.display = S ? '' : 'none'; if (!S) return;
+      Object.assign(hd.style, { left: S.at * 100 + '%', background: G.css(S.color) }); hd.classList.toggle('sel', i === gsel()); hd.title = Math.round(S.at * 100) + '%'; }); });
+  // freeform points: drag a dot to move it, click one to colour or size it. Dots are kept between repaints so a drag never drops.
+  const lw = h('div', '', bg), map = h('div', 'map', row(lw, 'Points')), dots = [];
   const lights = () => clone(lightsOf(state.G)), sel = () => Math.min(state.lightSel || 0, lights().length - 1);
+  const setL = f => { const L = lights(); f(L, L[sel()]); setPath('background.lights', L); };
   const ls = h('div', '', lw);
-  colourField(row(ls, 'Light colour'), () => (lights()[sel()] || {}).color, v => { const L = lights(); L[sel()].color = v; setPath('background.lights', L); });
-  slider(row(ls, 'Light size'), () => (lights()[sel()] || {}).r ?? 0.5, v => { const L = lights(); L[sel()].r = v; setPath('background.lights', L); }, 0.1, 1, 0.05, pct);
-  slider(row(ls, 'Light strength'), () => (lights()[sel()] || {}).a ?? 0.6, v => { const L = lights(); L[sel()].a = v; setPath('background.lights', L); }, 0, 1, 0.05, pct);
-  const lb = row(ls, ''); btn(lb, '+ Add light', 'sm').onclick = () => { const L = lights(); L.push({ x: 0.5, y: 0.5, r: 0.45, color: 'accent', a: 0.6 }); state.lightSel = L.length - 1; setPath('background.lights', L); };
+  colourField(row(ls, 'Point colour'), () => (lights()[sel()] || {}).color, v => setL((L, P) => P.color = v));
+  slider(row(ls, 'Size'), () => (lights()[sel()] || {}).r ?? 0.5, v => setL((L, P) => P.r = v), 0.1, 1, 0.05, pct);
+  slider(row(ls, 'Strength'), () => (lights()[sel()] || {}).a ?? 0.6, v => setL((L, P) => P.a = v), 0, 1, 0.05, pct);
+  toggle(row(ls, 'Is the light'), () => !!(lights()[sel()] || {}).light, v => setL((L, P) => { L.forEach(Q => delete Q.light); if (v) P.light = true; }));
+  const lb = row(ls, ''); btn(lb, '+ Add point', 'sm').onclick = () => setL(L => { L.push({ x: 0.5, y: 0.5, r: 0.45, color: 'accent', a: 0.6 }); state.lightSel = L.length - 1; });
   btn(lb, 'Remove', 'sm').onclick = () => { const L = lights(); if (L.length > 1) { L.splice(sel(), 1); state.lightSel = 0; setPath('background.lights', L); } };
-  updaters.push((T, G) => { lw.style.display = (T.background.kind === 'field' || T.background.kind === 'lava') ? '' : 'none';
+  slider(row(lw, 'Spread'), T => T.background.spread ?? 0.25, v => setPath('background.spread', v), 0.05, 0.9, 0.05, pct);
+  updaters.push((T, G) => { lw.style.display = T.background.kind === 'freeform' ? '' : 'none';
     map.style.background = bgCss(G); const L = lightsOf(G);
     while (dots.length < L.length) { const i = dots.length, d = h('div', 'ld', map); dots.push(d);
       d.onpointerdown = e => { e.preventDefault(); d.setPointerCapture(e.pointerId); state.lightSel = i;
@@ -1395,32 +1487,68 @@ function buildSettings() {
           A[i].x = +Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)).toFixed(3); A[i].y = +Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)).toFixed(3); setPath('background.lights', A); };
         d.onpointerup = () => { d.onpointermove = null; }; schedule(); }; }
     dots.forEach((d, i) => { const l = L[i]; d.style.display = l ? '' : 'none'; if (!l) return;
-      Object.assign(d.style, { left: l.x * 100 + '%', top: l.y * 100 + '%', background: G.css(l.color) }); d.classList.toggle('sel', i === sel()); }); });
-  slider(row(bg, 'Motion'), T => T.background.motion || 0, v => setPath('background.motion', v), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+      Object.assign(d.style, { left: l.x * 100 + '%', top: l.y * 100 + '%', background: G.css(l.color) }); d.classList.toggle('sel', i === sel()); d.classList.toggle('sun', !!l.light); }); });
+  slider(row(lw, 'Motion'), T => T.background.motion || 0, v => setPath('background.motion', v), 0, 1, 0.05, v => v ? pct(v) : 'Off');
   slider(row(bg, 'Grain'), T => T.background.grain || 0, v => setPath('background.grain', v), 0, 0.2, 0.005, v => Math.round(v * 500) + '%');
 
   const pn = section(P, 'Panels');
   seg(row(pn, 'Look'), [['theme', 'Theme'], ['flat', 'Flat'], ['outline', 'Outline'], ['soft', 'Soft'], ['glass', 'Glass'], ['hardware', 'Hardware'], ['pixel', 'Pixel']],
       T => T.adjust.look, v => setPath('adjust.look', v === 'theme' ? undefined : v));
+  const LOOK_HINT = { theme: 'A look restyles every panel, card, button and knob at once, keeping the theme\'s colours. Theme keeps the preset\'s own.',
+    flat: 'Flat: solid fills and thin outlines, no shadows or shine.', outline: 'Outline: no fills, only lines. Very light, very quiet.',
+    soft: 'Soft: shapes rise out of the surface with a lit side and a shadow side, like moulded plastic.', glass: 'Glass: panels blur and tint what is behind them.',
+    hardware: 'Hardware: brushed panels, raised buttons, screws in the corners, like a rack unit.', pixel: 'Pixel: square corners, hard bevels and stepped knobs, like an old computer.' };
+  const lkh = h('div', 'hint', pn); updaters.push(T => { lkh.textContent = LOOK_HINT[T.adjust.look] || LOOK_HINT.theme; });
   slider(row(pn, 'Corners'), T => T.adjust.radius, v => setPath('adjust.radius', v), 0, 2.5, 0.05, pct);
   slider(row(pn, 'Gaps'), T => T.layout.gap, v => setPath('layout.gap', v), 0, 24, 1, v => v + ' px');
   seg(row(pn, 'Borders'), [['theme', 'Theme'], ['none', 'None'], ['line', 'Line'], ['corners', 'Corners']], T => T.adjust.border, v => setPath('adjust.border', v === 'theme' ? undefined : v));
-  seg(row(pn, 'Decals'), [['theme', 'Theme'], ['none', 'None'], ['brackets', '⌜ ⌝'], ['dots', '• •'], ['crosses', '+ +'], ['screws', '⊘']], T => T.adjust.decals, v => setPath('adjust.decals', v === 'theme' ? undefined : v));
+  const bo = h('div', '', pn), hasStroke = () => !!(state.G.mat('panel').stroke || state.G.mat('card').stroke);
+  slider(row(bo, 'Border width'), () => (state.G.mat('card').stroke || state.G.mat('panel').stroke || {}).width ?? 1, v => setPath('adjust.borderWidth', v), 0.5, 4, 0.5, v => v + ' px');
+  colourField(row(bo, 'Border colour'), () => state.T.adjust.borderColor, v => setPath('adjust.borderColor', v), [[undefined, 'Theme']]);
+  const cl = row(bo, 'Bracket length'); slider(cl, () => (state.G.mat('card').stroke || {}).length ?? 12, v => setPath('adjust.cornerLength', v), 4, 40, 1, v => v + ' px');
+  updaters.push(() => { bo.style.display = hasStroke() ? '' : 'none'; cl.parentElement.style.display = [state.G.mat('card').stroke, state.G.mat('panel').stroke].some(s => s && s.style === 'corners') ? '' : 'none'; });
+  seg(row(pn, 'Decals'), [['theme', 'Theme'], ['none', 'None'], ['brackets', '⌜'], ['dots', '•'], ['crosses', '+'], ['screws', '⊘'], ['squares', '▪'], ['diamonds', '◆'], ['ticks', '╱'], ['notches', '◤']],
+      T => T.adjust.decals, v => setPath('adjust.decals', v === 'theme' ? undefined : v));
+  const de = h('div', '', pn);
+  slider(row(de, 'Decal size'), () => (state.G.mat('card').decals || state.G.mat('panel').decals || {}).size ?? 9, v => setPath('adjust.decalSize', v), 4, 24, 1, v => v + ' px');
+  colourField(row(de, 'Decal colour'), () => state.T.adjust.decalColor, v => setPath('adjust.decalColor', v), [[undefined, 'Theme']]);
+  h('div', 'hint', de, 'Decals sit in the corners, on top of any corner brackets. A theme file can draw its own decal as an SVG path.');
+  updaters.push(() => { de.style.display = state.G.mat('card').decals || state.G.mat('panel').decals ? '' : 'none'; });
 
   const dl = section(P, 'Depth & light');
-  slider(row(dl, 'Depth'), T => T.adjust.depth, v => setPath('adjust.depth', v), 0, 2, 0.05, pct);
+  slider(row(dl, 'Shadows'), T => T.adjust.shadow, v => setPath('adjust.shadow', v), 0, 2, 0.05, pct);
+  slider(row(dl, 'Inner shading'), T => T.adjust.inner, v => setPath('adjust.inner', v), 0, 2, 0.05, pct);
   slider(row(dl, 'Glow'), T => T.adjust.glow, v => setPath('adjust.glow', v), 0, 2, 0.05, pct);
   slider(row(dl, 'Edge light'), T => T.adjust.edge, v => setPath('adjust.edge', v), 0, 2, 0.05, pct);
   slider(row(dl, 'Glass blur'), T => T.adjust.blur, v => setPath('adjust.blur', v), 0, 2, 0.05, pct);
   const lr = row(dl, 'Light from'); const dial = h('div', 'dial', lr); dial.dataset.m = 'inset'; const dot = h('i', '', dial); const dv = h('div', 'slv', lr);
-  updaters.push(T => { const a = (T.light.angle ?? -45) * Math.PI / 180; dot.style.left = (50 + 34 * Math.sin(a)) + '%'; dot.style.top = (50 - 34 * Math.cos(a)) + '%'; dv.textContent = Math.round(T.light.angle) + '°'; });
-  dial.onpointerdown = e => { dial.setPointerCapture(e.pointerId); const mv = ev => { const r = dial.getBoundingClientRect(); const a = Math.atan2(ev.clientX - r.left - r.width / 2, -(ev.clientY - r.top - r.height / 2)) * 180 / Math.PI; setPath('light.angle', Math.round(a)); }; mv(e); dial.onpointermove = mv; dial.onpointerup = () => dial.onpointermove = null; };
+  const lh = h('div', 'hint', dl);
+  updaters.push((T, G) => { const a = G.lightAngle * Math.PI / 180; dot.style.left = (50 + 34 * Math.sin(a)) + '%'; dot.style.top = (50 - 34 * Math.cos(a)) + '%'; dv.textContent = Math.round(G.lightAngle) + '°';
+    lh.textContent = lightPoint(T) ? 'The light follows the freeform point marked as the light. Turning this moves that point around the centre.' : 'Sets which side edge light, shadows and shading come from. Mark a freeform background point as the light to link them.'; });
+  dial.onpointerdown = e => { dial.setPointerCapture(e.pointerId); const mv = ev => { const r = dial.getBoundingClientRect(); const a = Math.atan2(ev.clientX - r.left - r.width / 2, -(ev.clientY - r.top - r.height / 2));
+      const L = clone(state.T.background.lights || []), P = lightPoint(state.T) && L.find(Q => Q.light);
+      if (!P) return setPath('light.angle', Math.round(a * 180 / Math.PI));
+      const d = Math.max(0.2 * Math.min(innerWidth, innerHeight), Math.hypot((P.x - 0.5) * innerWidth, (P.y - 0.5) * innerHeight));
+      P.x = +Math.min(1, Math.max(0, 0.5 + d * Math.sin(a) / innerWidth)).toFixed(3); P.y = +Math.min(1, Math.max(0, 0.5 - d * Math.cos(a) / innerHeight)).toFixed(3); setPath('background.lights', L); };
+    mv(e); dial.onpointermove = mv; dial.onpointerup = () => dial.onpointermove = null; };
 
   const ty = section(P, 'Type & density');
-  seg(row(ty, 'Font'), [['theme', 'Theme'], ...FONTS],
-      T => T.adjust.font, v => setPath('adjust.font', v === 'theme' ? undefined : v));
+  const fontSeg = (label, key) => { const r = row(ty, label);
+    seg(r, [['theme', 'Theme'], ...FONTS, ...WEB_FONTS.map(n => [webFont(n), n])], T => T.adjust[key] ?? 'theme', v => {
+      const n = WEB_FONTS.find(x => webFont(x) === v); if (n) setPath('adjust.webFonts', [...new Set([...(state.T.adjust.webFonts || []), n])]);
+      setPath('adjust.' + key, v === 'theme' ? undefined : v); });
+    r.querySelectorAll('.sego').forEach((b, i) => { if (!i) return; const sp = document.createElement('span'); sp.textContent = b.textContent;     // each chip in its own font
+      sp.style.fontFamily = i <= FONTS.length ? FONTS[i - 1][0] : webFont(WEB_FONTS[i - 1 - FONTS.length]); b.textContent = ''; b.appendChild(sp); }); };
+  loadWebFonts(WEB_FONTS);       // so the chips show each font
+  fontSeg('Font', 'font');
+  fontSeg('Heading font', 'headFont');
+  slider(row(ty, 'Heading size'), T => T.adjust.headScale ?? 1, v => setPath('adjust.headScale', v), 0.8, 2.2, 0.05, pct);
+  h('div', 'hint', ty, 'Headings are panel titles, device names and track names. Leave Heading font on Theme to use the main font.');
   slider(row(ty, 'Text size'), T => T.adjust.text, v => setPath('adjust.text', v), 0.85, 1.3, 0.05, pct);
   seg(row(ty, 'Density'), [[0.8, 'Compact'], [1, 'Normal'], [1.2, 'Roomy']], T => T.adjust.space, v => setPath('adjust.space', v === 1 ? undefined : v));
+  const gfr = row(ty, 'Google font'), gfi = h('input', 'txt', gfr); gfi.placeholder = 'Name, e.g. Pirata One'; gfi.spellcheck = false;
+  btn(gfr, 'Add', 'sm').onclick = () => { const n = gfi.value.trim(); if (!n) return; loadWebFonts([n]); WEB_FONTS.push(n);
+    setPath('adjust.webFonts', [...new Set([...(state.T.adjust.webFonts || []), n])]); setPath('adjust.font', webFont(n)); rebuildSettings(); };
   const fr = row(ty, 'Your font'); const lf = btn(fr, 'Load font file…'); const ff = h('input', '', fr); ff.type = 'file'; ff.accept = '.ttf,.otf,.woff,.woff2'; ff.style.display = 'none';
   lf.onclick = () => ff.click();
   ff.onchange = async () => { const f = ff.files[0]; if (!f) return; const name = f.name.replace(/\.[^.]+$/, '');
@@ -1428,7 +1556,7 @@ function buildSettings() {
       setPath('adjust.font', `'${name}', 'Segoe UI', sans-serif`); rebuildSettings(); } catch (e) { alert(`"${f.name}" isn't a font this can read.`); } };
 
   const fx = section(P, 'Effects');
-  h('div', 'hint', fx, 'Effects cover the whole window. To give one panel its own, right-click it and choose Style.');
+  h('div', 'hint', fx, 'Each effect has a Where row: pick the panels and the kinds of artwork it covers. To give one panel a different set, right-click it and choose Style.');
   fxBlock(fx, () => 'post', T => T.post || {});
   const own = h('div', '', fx);
   updaters.push(T => { own.innerHTML = '';
@@ -1439,15 +1567,24 @@ function buildSettings() {
   const cost = h('div', 'cost', P); cost.dataset.m = 'card'; cost.id = 'cost';
 }
 // ---- effects: one block for the window and for a zone that has its own
-function fxBlock(sec, pathFn, getFn) {
+function fxBlock(sec, pathFn, getFn, zones = ZONES) {
   const g = (T, k) => getFn(T)[k] || 0, set = k => v => setPath(pathFn() + '.' + k, v);
-  seg(row(sec, 'Pixels'), [[0, 'Off'], [2, '2'], [3, '3'], [4, '4'], [6, '6']], T => g(T, 'pixel'), set('pixel'));
-  h('div', 'hint', sec, 'Pixels and dither touch artwork only (waveforms, device screens, meters, knobs); text stays sharp. Bloom makes bright parts glow, in their own colour or one you pick.');
+  // Where: chips for panels and kinds of artwork; an effect can sit on the tracks panel and the device screens, say
+  const where = fx => { const w = h('div', '', sec), r = row(w, 'Where'), ch = h('div', 'chips', r);
+    const opts = [...(ART_ONLY.includes(fx) ? [] : zones.map(z => [z, ZONE_LABEL[z] + (zones.length > 1 ? ' panel' : ' (whole panel)')])), ...Object.entries(ART_KINDS).map(([k, K]) => [k, K.label])];
+    const chips = opts.map(([k, l]) => { const c = h('div', 'chip', ch, l); c.onclick = () => { const cur = fxOn(getFn(state.T), fx).filter(x => opts.some(o => o[0] === x));
+      setPath(`${pathFn()}.on.${fx}`, cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]); }; return [k, c]; });
+    updaters.push(T => { w.style.display = fxActive(getFn(T), fx) ? '' : 'none'; const on = fxOn(getFn(T), fx); chips.forEach(([k, c]) => c.classList.toggle('on', on.includes(k))); }); };
+  seg(row(sec, 'Pixels'), [[0, 'Off'], [2, '2'], [3, '3'], [4, '4'], [6, '6']], T => g(T, 'pixel'), set('pixel')); where('pixel');
   slider(row(sec, 'Dither'), T => g(T, 'dither'), set('dither'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
-  slider(row(sec, 'Scanlines'), T => g(T, 'scanlines'), set('scanlines'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  const mo = row(sec, 'Monochrome'); toggle(mo, T => !!getFn(T).ditherMono, set('ditherMono')); updaters.push(T => { mo.parentElement.style.display = g(T, 'dither') ? '' : 'none'; }); where('dither');
+  h('div', 'hint', sec, 'Pixels and dither touch artwork only (waveforms, device screens, meters, knobs, faders); text stays sharp.');
+  slider(row(sec, 'Scanlines'), T => g(T, 'scanlines'), set('scanlines'), 0, 1, 0.05, v => v ? pct(v) : 'Off'); where('scanlines');
   slider(row(sec, 'Bloom'), T => g(T, 'bloom'), set('bloom'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
-  colourField(row(sec, 'Bloom colour'), () => (getFn(state.T) || {}).bloomColor || null, set('bloomColor'), [[undefined, 'Own colours']]);
-  seg(row(sec, 'Screen tint'), [[0, 'None'], ['#39FF7A', 'Green'], ['#FFB000', 'Amber'], ['#7FC8FF', 'Ice']], T => g(T, 'tint'), set('tint'));
+  const bc = h('div', '', sec); colourField(row(bc, 'Bloom colour'), () => (getFn(state.T) || {}).bloomColor || null, set('bloomColor'), [[undefined, 'Own colours']]);
+  updaters.push(T => { bc.style.display = g(T, 'bloom') ? '' : 'none'; }); where('bloom');
+  h('div', 'hint', sec, 'Bloom makes bright parts glow, in their own colour or one you pick.');
+  seg(row(sec, 'Screen tint'), [[0, 'None'], ['#39FF7A', 'Green'], ['#FFB000', 'Amber'], ['#7FC8FF', 'Ice']], T => g(T, 'tint'), set('tint')); where('tint');
 }
 const fxSummary = p => p ? [p.pixel > 1 && 'pixels', p.dither && 'dither', p.scanlines && 'scanlines', p.bloom && 'bloom', p.tint && 'tint'].filter(Boolean).join(' + ') : '';
 function zoneHasOwnFx(T, z) { const u = T._userZones[z]; if (u && 'post' in u) return u.post !== null; return !!(T._presetZones[z] && T._presetZones[z].post); }
@@ -1490,7 +1627,7 @@ const LIB = (() => { try { return { recent: [], saved: [], groups: [], ...JSON.p
 function saveLib() { try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); } catch (e) { /* storage blocked: lasts until the page closes */ } }
 function openPicker(anchor, current, onPick) {
   const old = document.getElementById('cp'); if (old) old.remove();
-  const R = zoneR(), cp = h('div', '', document.body); cp.id = 'cp'; cp.dataset.m = 'card';
+  const R = zoneR(), cp = h('div', '', document.body); cp.id = 'cp';
   let cur = current && current !== 'none' && typeof current === 'string' ? current : toHex(R.col('accent'));
   const choose = v => { cur = v; onPick(v); if (/^#/.test(v)) { LIB.recent = [v, ...LIB.recent.filter(x => x !== v)].slice(0, 12); saveLib(); } paint(); };
   const top = h('div', 'cprow', cp), big = h('div', 'cpbig', top), hex = h('input', 'cphex', top); hex.spellcheck = false;
@@ -1513,7 +1650,7 @@ function openPicker(anchor, current, onPick) {
       remove: v => { LIB.saved = LIB.saved.filter(x => x !== v); saveLib(); paint(); } });
     LIB.groups.forEach(g => group(g.name, g.colours.map(v => [v]))); };
   body.remove(); paint();
-  skin(cp, 'card', state.G); setVars(cp, state.G);
+  menuSkin(cp, state.G); cp.querySelectorAll('[data-m]').forEach(b => skin(b, b.dataset.m, state.G));
   const r = anchor.getBoundingClientRect(), W = cp.offsetWidth, H = cp.offsetHeight;
   cp.style.left = Math.min(r.left, innerWidth - W - 6) + 'px'; cp.style.top = (r.bottom + H + 6 > innerHeight ? Math.max(6, r.top - H - 6) : r.bottom + 6) + 'px';
 }
@@ -1536,7 +1673,7 @@ function buildStyle() {
         T => getPath(T, `zones.${z}.adjust.look`) || 'inherit', v => setPath(`zones.${z}.adjust.look`, v === 'inherit' ? undefined : v));
     colourField(row(zs, 'Accent'), () => getPath(state.T, `zones.${z}.palette.accent`) || null, v => setPath(`zones.${z}.palette.accent`, v), [[undefined, 'Theme']]);
     toggle(row(zs, 'Own effects'), T => zoneHasOwnFx(T, z), v => setZoneOwnFx(z, v));
-    const fxs = h('div', '', zs); fxBlock(fxs, () => `zones.${z}.post`, () => zoneR().T.post || {});
+    const fxs = h('div', '', zs); fxBlock(fxs, () => `zones.${z}.post`, () => zoneR().T.post || {}, [z]);
     styleUpd.push(T => { fxs.style.display = zoneHasOwnFx(T, z) ? '' : 'none'; });
   }
   const sc = section(P, L.kind === 'zone' ? 'Panel surface' : L.kind === 'all' ? 'Every surface' : 'Applies to');
@@ -1569,15 +1706,23 @@ function materialFields(ms, keys, pathOf) {
   slider(row(ms, 'Outline'), () => (m().stroke || {}).width || 0, v => set('stroke', v ? { color: 'edge', style: 'full', ...(m().stroke || {}), width: v } : null), 0, 4, 0.5, v => v ? v + ' px' : 'None');
   colourField(row(ms, 'Outline colour'), () => (m().stroke || {}).color, v => set('stroke', { width: 1, style: 'full', ...(m().stroke || {}), color: v }));
   const SH = { drop: { size: 12, offset: 4, color: '#000000@0.45' }, soft: { size: 8, offset: 3, light: 'mix(surface, #FFFFFF, 0.6)@0.7', dark: '#000000@0.45' },
-               inset: { size: 6, offset: 2, light: '#FFFFFF@0.1', dark: '#000000@0.5' }, bevel: { size: 2, light: '#FFFFFF@0.5', dark: '#000000@0.45' } };
-  const d = () => m().depth || {};
-  seg(row(ms, 'Shadow'), [['none', 'None'], ['drop', 'Drop'], ['soft', 'Soft'], ['inset', 'Inset'], ['bevel', 'Bevel']], () => d().kind || 'none',
-      v => set('depth', v === 'none' ? null : { ...SH[v], ...(d().kind === v ? d() : {}), kind: v }));
-  const dsh = h('div', '', ms);
-  slider(row(dsh, 'Size'), () => d().size ?? 8, v => set('depth', { ...d(), size: v }), 0, 60, 1, v => v + ' px');
-  slider(row(dsh, 'Distance'), () => d().offset ?? 3, v => set('depth', { ...d(), offset: v }), 0, 30, 1, v => v + ' px');
-  slider(row(dsh, 'Strength'), () => d().strength ?? 1, v => set('depth', { ...d(), strength: v }), 0, 2, 0.05, pct);
-  styleUpd.push(() => { dsh.style.display = d().kind ? '' : 'none'; });
+               inset: { size: 6, offset: 2, light: '#FFFFFF@0.1', dark: '#000000@0.5' }, bevel: { size: 2, light: '#FFFFFF@0.5', dark: '#000000@0.45' },
+               bevelIn: { size: 2, light: '#FFFFFF@0.5', dark: '#000000@0.45' } };
+  const depthFields = (key, label, kinds, hint) => {
+    const d = () => m()[key] || {};
+    seg(row(ms, label), [['none', 'None'], ...kinds], () => d().kind || 'none', v => set(key, v === 'none' ? null : { ...SH[v], ...(d().kind === v ? d() : {}), kind: v }));
+    const box = h('div', '', ms); h('div', 'hint', box, hint);
+    slider(row(box, 'Size'), () => d().size ?? 8, v => set(key, { ...d(), size: v }), 0, 60, 1, v => v + ' px');
+    const off = row(box, 'Distance'); slider(off, () => d().offset ?? 3, v => set(key, { ...d(), offset: v }), 0, 30, 1, v => v + ' px');
+    slider(row(box, 'Strength'), () => d().strength ?? 1, v => set(key, { ...d(), strength: v }), 0, 2, 0.05, pct);
+    const cc = h('div', '', box);
+    colourField(row(cc, 'Colour'), () => d().color, v => set(key, { ...d(), color: v }));
+    const lc = h('div', '', box);
+    colourField(row(lc, 'Lit side'), () => d().light, v => set(key, { ...d(), light: v }));
+    colourField(row(lc, 'Dark side'), () => d().dark, v => set(key, { ...d(), dark: v }));
+    styleUpd.push(() => { const k = d().kind; box.style.display = k ? '' : 'none'; off.parentElement.style.display = /^bevel/.test(k) ? 'none' : ''; cc.style.display = k === 'drop' ? '' : 'none'; lc.style.display = k && k !== 'drop' ? '' : 'none'; }); };
+  depthFields('shadow', 'Shadow', [['drop', 'Drop'], ['soft', 'Soft']], 'Outside: Drop falls away from the light; Soft adds a lit side too, so the shape seems to rise out of the surface.');
+  depthFields('inner', 'Inner', [['inset', 'Inset'], ['bevel', 'Bevel'], ['bevelIn', 'Bevel in']], 'Inside: Inset sinks the shape in; Bevel draws a hard lit edge and a dark edge, raised or pressed in.');
   const g = () => m().glow || {};
   slider(row(ms, 'Glow'), () => g().strength || 0, v => set('glow', v ? { size: 14, color: 'accent', ...g(), strength: v } : null), 0, 1, 0.05, v => v ? pct(v) : 'Off');
   const gsh = h('div', '', ms);
@@ -1617,7 +1762,7 @@ function partFields(ps, key, path) {
 /** The window's right-click menu (DRAFT). In the app it holds the thing's own commands; the prototype shows the styling ones. */
 function contextMenu(e, L) {
   const old = document.getElementById('ctx'); if (old) old.remove();
-  const m = h('div', '', document.body); m.id = 'ctx'; m.dataset.m = 'card';
+  const m = h('div', '', document.body); m.id = 'ctx';
   const inner = L[L.length - 1], zone = L.find(l => l.kind === 'zone');
   const name = l => l.kind === 'zone' ? ZONE_LABEL[l.el.dataset.zone] + ' panel' : l.kind === 'part' ? PART_LABEL[l.key] : MAT_LABEL[l.key];
   const item = (label, on, hint) => { const it = h('div', 'ci' + (on ? '' : ' dis'), m, label); if (hint) h('span', '', it, hint);
@@ -1628,7 +1773,7 @@ function contextMenu(e, L) {
   if (inner.kind === 'part' || inner.kind === 'mat') item(`Style ${name(inner).toLowerCase()}s…`, () => open(L.length - 1));
   item(`Style ${name(zone)}…`, () => open(L.indexOf(zone)));
   item('Style everything…', () => open(0));
-  skin(m, 'card', state.Z[zone.el.dataset.zone] || state.G); setVars(m, state.Z[zone.el.dataset.zone] || state.G);
+  menuSkin(m, state.G);
   const W = m.offsetWidth, H = m.offsetHeight;
   m.style.left = Math.min(e.clientX, innerWidth - W - 4) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - H - 4) + 'px';
 }
@@ -1710,7 +1855,7 @@ function renderCost() {
   const T = state.T, items = []; let pts = 0;
   const glass = [...skinned].filter(e => e.style.backdropFilter && e.style.backdropFilter !== 'none').length;
   if (glass) { items.push(`glass on ${glass} surface${glass > 1 ? 's' : ''}`); pts += 1 + glass * 0.4; }
-  if ((T.background.motion || 0) > 0 && (T.background.kind === 'lava' || T.background.kind === 'field')) { items.push('moving background (redraws glass every frame)'); pts += 4; }
+  if ((T.background.motion || 0) > 0 && T.background.kind === 'freeform') { items.push('moving background (redraws glass every frame)'); pts += 4; }
   const posts = [['all', T.post], ...ZONES.map(z => [z, (T.zones[z] || {}).post])].filter(([, p]) => p && (p.pixel > 1 || p.dither || p.bloom || p.scanlines));
   for (const [z, p] of posts) { const what = [p.pixel > 1 && 'pixels', p.dither && 'dither', p.bloom && 'bloom', p.scanlines && 'scanlines'].filter(Boolean).join(' + ');
     items.push(`${what} on ${ZONE_LABEL[z].toLowerCase()}`); pts += (z === 'all' ? 3 : 1.5) * ((p.pixel > 1) + (p.dither > 0) + (p.bloom > 0) * 1.5 + (p.scanlines > 0) * 0.2); }
@@ -1736,9 +1881,12 @@ function frame(now) {
   const mm = document.getElementById('mainMeter'); if (mm) mm.style.width = (state.playing ? 55 + 35 * env : 0) + '%';
   const gr = document.getElementById('grBar'); if (gr) gr.setAttribute('height', (8 + 40 * env).toFixed(1));
   document.querySelectorAll('.lb').forEach((b, i) => { const v = state.playing ? 0.3 + 0.6 * env * (0.7 + 0.3 * Math.sin(i + now / 200)) : 0; b.setAttribute('y', (100 - 80 * v).toFixed(1)); b.setAttribute('height', (80 * v).toFixed(1)); });
-  if (state.T && (state.T.background.motion || 0) > 0 && (state.T.background.kind === 'lava' || state.T.background.kind === 'field')) {
+  if (state.T && (state.T.background.motion || 0) > 0 && state.T.background.kind === 'freeform') {
     drawBackground(state.G, now);
-    if (now - lastBackdropSkin > 250) { lastBackdropSkin = now; for (const el of skinned) if (el.dataset.backdrop && el._skin) skin(el, el._skin[0], el._skin[1]); }
+    if (now - lastBackdropSkin > 250) { lastBackdropSkin = now;
+      const i = (state.T.background.lights || []).findIndex(L => L.light), moved = i >= 0 && curLights[i];
+      if (moved) for (const R of [state.G, ...Object.values(state.Z)]) setLight(R, moved);
+      for (const el of skinned) if ((moved || el.dataset.backdrop) && el._skin) skin(el, el._skin[0], el._skin[1]); }
   }
   requestAnimationFrame(frame);
 }
