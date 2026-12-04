@@ -1,4 +1,5 @@
 #include "PluginsSection.h"
+#include "theme/ThemeText.h"
 #include "engine/Devices.h"
 #include "theme/ThemeLookAndFeel.h"
 
@@ -87,12 +88,11 @@ void PluginsSection::paintListBoxItem (int row, juce::Graphics& g, int width, in
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto& d = plugins.getReference (row);
     auto area = juce::Rectangle<int> (width, height).reduced (t.space.s, 0);
-    g.setFont (t.font (TextStyle::body));
     g.setColour (t.roles.textPrimary);
-    g.drawText (d.name, area.removeFromLeft (area.getWidth() / 2), juce::Justification::centredLeft, true);
+    ThemeText::draw (g, t, TextStyle::list, d.name, area.removeFromLeft (area.getWidth() / 2).toFloat(), juce::Justification::centredLeft);
     g.setColour (t.roles.textMuted);
-    g.drawText (d.pluginFormatName, area.removeFromRight (t.size.button), juce::Justification::centredRight, false);
-    g.drawText (d.manufacturerName, area, juce::Justification::centredLeft, true);
+    ThemeText::draw (g, t, TextStyle::list, d.pluginFormatName, area.removeFromRight (t.size.button).toFloat(), juce::Justification::centredRight);
+    ThemeText::draw (g, t, TextStyle::list, d.manufacturerName, area.toFloat(), juce::Justification::centredLeft);
 }
 
 void PluginsSection::resized()

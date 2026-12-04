@@ -1,11 +1,17 @@
 #include "ThemeLookAndFeel.h"
 #include "Elements.h"
+#include "ThemeText.h"
 
 namespace wwd
 {
 namespace
 {
 const juce::Identifier textStyleProperty { "textStyle" };
+
+TextStyle styleOf (const juce::Component& c)
+{
+    return (TextStyle) (int) c.getProperties().getWithDefault (textStyleProperty, (int) TextStyle::body);
+}
 
 /** Menus and tooltips are plain: opaque and outlined, whatever the zone's look. */
 void plainBox (juce::Graphics& g, const Theme& t, int width, int height)
@@ -161,7 +167,7 @@ void ThemeLookAndFeel::setTextStyle (juce::Component& c, TextStyle style)
 
 juce::Font ThemeLookAndFeel::fontFor (const juce::Component& c) const
 {
-    return current.font ((TextStyle) (int) c.getProperties().getWithDefault (textStyleProperty, (int) TextStyle::body));
+    return current.font (styleOf (c));
 }
 
 const Material& ThemeLookAndFeel::materialOf (const juce::Component& c, MaterialRole role) const
@@ -248,7 +254,7 @@ void ThemeLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& butt
     const int rightIndent = std::min (fontHeight, 2 + cornerSize / (button.isConnectedOnRight() ? 4 : 2));
     const int textWidth = button.getWidth() - leftIndent - rightIndent;
     if (textWidth > 0)
-        g.drawFittedText (current.cased (button.getButtonText()), leftIndent, yIndent, textWidth,
+        g.drawFittedText (ThemeText::spelled (current, styleOf (button), button.getButtonText()), leftIndent, yIndent, textWidth,
                           button.getHeight() - yIndent * 2, juce::Justification::centred, 2);
 }
 
@@ -287,7 +293,7 @@ void ThemeLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& 
 
     g.setColour (button.isEnabled() ? button.findColour (juce::ToggleButton::textColourId) : t.roles.textDisabled);
     g.setFont (fontFor (button));
-    g.drawFittedText (t.cased (button.getButtonText()),
+    g.drawFittedText (ThemeText::spelled (t, styleOf (button), button.getButtonText()),
                       bounds.withTrimmedLeft ((float) (t.size.switchWidth + t.space.s)).toNearestInt(),
                       juce::Justification::centredLeft, 1);
 }
@@ -336,7 +342,7 @@ juce::Font ThemeLookAndFeel::getLabelFont (juce::Label& label)
 
 void ThemeLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
 {
-    // As JUCE's, with the theme's case on text that isn't typed in.
+    // As JUCE's, with the theme's case (while it's being typed, the editor shows the text as it is).
     g.fillAll (label.findColour (juce::Label::backgroundColourId));
     if (! label.isBeingEdited())
     {
@@ -345,8 +351,7 @@ void ThemeLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
         g.setColour (label.findColour (juce::Label::textColourId).withMultipliedAlpha (alpha));
         g.setFont (font);
         const auto area = getLabelBorderSize (label).subtractedFrom (label.getLocalBounds());
-        const auto editable = label.isEditableOnSingleClick() || label.isEditableOnDoubleClick();
-        g.drawFittedText (editable ? label.getText() : current.cased (label.getText()), area, label.getJustificationType(),
+        g.drawFittedText (ThemeText::spelled (current, styleOf (label), label.getText()), area, label.getJustificationType(),
                           std::max (1, (int) ((float) area.getHeight() / font.getHeight())), label.getMinimumHorizontalScale());
         g.setColour (label.findColour (juce::Label::outlineColourId).withMultipliedAlpha (alpha));
     }
@@ -525,17 +530,17 @@ void ThemeLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectang
     if (shortcutKeyText.isNotEmpty())
     {
         g.setColour (isActive ? t.roles.textFaint : t.roles.textDisabled);
-        g.drawFittedText (shortcutKeyText, content.toNearestInt(), juce::Justification::centredRight, 1);
+        g.drawFittedText (ThemeText::spelled (t, TextStyle::body, shortcutKeyText), content.toNearestInt(), juce::Justification::centredRight, 1);
     }
 
     g.setColour (! isActive ? t.roles.textDisabled : textColour != nullptr ? *textColour : t.roles.textPrimary);
-    g.drawFittedText (text, content.toNearestInt(), juce::Justification::centredLeft, 1);
+    g.drawFittedText (ThemeText::spelled (t, TextStyle::body, text), content.toNearestInt(), juce::Justification::centredLeft, 1);
 }
 
 void ThemeLookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int,
                                                   int& idealWidth, int& idealHeight)
 {
-    LookAndFeel_V4::getIdealPopupMenuItemSize (text, isSeparator, current.size.row, idealWidth, idealHeight);
+    LookAndFeel_V4::getIdealPopupMenuItemSize (ThemeText::spelled (current, TextStyle::body, text), isSeparator, current.size.row, idealWidth, idealHeight);
 }
 
 juce::Font ThemeLookAndFeel::getPopupMenuFont()
@@ -565,7 +570,12 @@ void ThemeLookAndFeel::drawMenuBarItem (juce::Graphics& g, int width, int height
 
     g.setColour (active ? t.roles.textPrimary : t.roles.textMuted);
     g.setFont (getMenuBarFont (bar, itemIndex, itemText));
-    g.drawFittedText (itemText, 0, 0, width, height, juce::Justification::centred, 1);
+    g.drawFittedText (ThemeText::spelled (t, TextStyle::body, itemText), 0, 0, width, height, juce::Justification::centred, 1);
+}
+
+int ThemeLookAndFeel::getMenuBarItemWidth (juce::MenuBarComponent&, int, const juce::String& itemText)
+{
+    return juce::roundToInt (ThemeText::width (current, TextStyle::body, itemText)) + 2 * current.space.m;
 }
 
 juce::Font ThemeLookAndFeel::getMenuBarFont (juce::MenuBarComponent&, int, const juce::String&)
@@ -601,7 +611,7 @@ juce::Rectangle<int> ThemeLookAndFeel::getTooltipBounds (const juce::String& tip
                                                          juce::Rectangle<int> parentArea)
 {
     const auto& t = current;
-    const auto w = juce::GlyphArrangement::getStringWidthInt (t.font (TextStyle::body), tipText) + 2 * t.space.m;
+    const auto w = juce::roundToInt (ThemeText::width (t, TextStyle::body, tipText)) + 2 * t.space.m;
     const auto h = t.size.row;
     const auto x = screenPos.x > parentArea.getCentreX() ? screenPos.x - (w + t.space.l) : screenPos.x + t.space.xxl;
     const auto y = screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + t.space.s) : screenPos.y + t.space.s;
@@ -614,6 +624,6 @@ void ThemeLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text,
     plainBox (g, t, width, height);
     g.setColour (t.roles.textPrimary);
     g.setFont (t.font (TextStyle::body));
-    g.drawFittedText (text, 0, 0, width, height, juce::Justification::centred, 1);
+    g.drawFittedText (ThemeText::spelled (t, TextStyle::body, text), 0, 0, width, height, juce::Justification::centred, 1);
 }
 } // namespace wwd

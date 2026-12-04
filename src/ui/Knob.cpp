@@ -88,7 +88,7 @@ Knob::Knob (te::AutomatableParameter& p) : param (&p), isSwitch (hasTwoStates (p
     {
         label->setJustificationType (juce::Justification::centred);
         label->setInterceptsMouseClicks (false, false);
-        ThemeLookAndFeel::setTextStyle (*label, TextStyle::small);
+        ThemeLookAndFeel::setTextStyle (*label, label == &value ? TextStyle::readout : TextStyle::small);   // a value is a number: never cased
     }
     name.setText (param->getParameterName(), juce::dontSendNotification);
     addAndMakeVisible (name);

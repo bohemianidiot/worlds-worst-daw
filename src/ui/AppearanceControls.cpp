@@ -1,4 +1,5 @@
 #include "AppearanceControls.h"
+#include "theme/ThemeText.h"
 #include "ColourPicker.h"
 
 namespace wwd::appearance
@@ -208,9 +209,8 @@ void Number::paint (juce::Graphics& g)
     paintMaterial (g, thumb, knob, { t, this });
 
     g.setColour (t.roles.textMuted);
-    g.setFont (t.font (TextStyle::readout));
-    g.drawText (format (shown), getLocalBounds().removeFromRight (juce::roundToInt ((float) t.size.caption * 0.5f)),
-                juce::Justification::centredRight, false);
+    ThemeText::draw (g, t, TextStyle::readout, format (shown), getLocalBounds().removeFromRight (juce::roundToInt ((float) t.size.caption * 0.5f)).toFloat(),
+                     juce::Justification::centredRight);
 }
 
 void Number::mouseDown (const juce::MouseEvent& e)

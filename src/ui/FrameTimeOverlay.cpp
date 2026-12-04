@@ -1,4 +1,5 @@
 #include "FrameTimeOverlay.h"
+#include "theme/ThemeText.h"
 #include "theme/Material.h"
 #include "theme/ThemeLookAndFeel.h"
 #include "theme/ThemedWindow.h"
@@ -48,8 +49,7 @@ void FrameTimeOverlay::frameDone (juce::Graphics& g)
     const auto text = frames.empty() ? juce::String ("Frame: -")
                                      : "Frame " + juce::String (frames.back().second, 1) + " ms, worst " + juce::String (worst(), 1);
     g.setColour (textColour (screen, t.roles.textPrimary));
-    g.setFont (t.font (TextStyle::readout));
-    g.drawText (text, box.reduced ((float) t.space.s, 0), juce::Justification::centredLeft, false);
+    ThemeText::draw (g, t, TextStyle::readout, text, box.reduced ((float) t.space.s, 0), juce::Justification::centredLeft);
 }
 
 double FrameTimeOverlay::worst() const

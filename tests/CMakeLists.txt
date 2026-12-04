@@ -20,6 +20,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     SamplerTest.cpp
     BeatTest.cpp
     BrowserTest.cpp
+    SourceRulesTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp
@@ -45,7 +46,8 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/theme/RenderCaches.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeLookAndFeel.cpp
-    ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp)
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeText.cpp)
 
 target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
@@ -53,6 +55,7 @@ target_compile_definitions(WorldsWorstDAWTests PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_PLUGINHOST_VST3=1
     WWD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    WWD_SOURCE_DIR="${PROJECT_SOURCE_DIR}/src"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:WorldsWorstDAW,JUCE_VERSION>")
 
 target_link_libraries(WorldsWorstDAWTests

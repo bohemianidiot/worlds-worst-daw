@@ -1,4 +1,5 @@
 #include "DevicePanel.h"
+#include "theme/ThemeText.h"
 #include "ui/theme/Elements.h"
 #include "Knob.h"
 #include "engine/MixDevices.h"
@@ -21,7 +22,7 @@ public:
     explicit PinPicker (te::Plugin& p) : plugin (&p)
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        search.setTextToShowWhenEmpty ("Search parameters", t.roles.textFaint);
+        search.setTextToShowWhenEmpty (ThemeText::spelled (t, TextStyle::body, "Search parameters"), t.roles.textFaint);
         search.onTextChange = [this] { filter(); };
         addAndMakeVisible (search);
         addAndMakeVisible (list);
@@ -63,9 +64,8 @@ private:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         g.setColour (t.roles.textPrimary);
-        g.setFont (t.font (TextStyle::body));
-        g.drawText (matches[row]->getParameterName(), juce::Rectangle<int> (width, height).reduced (t.space.s, 0),
-                    juce::Justification::centredLeft, true);
+        ThemeText::draw (g, t, TextStyle::list, matches[row]->getParameterName(), juce::Rectangle<float> ((float) width, (float) height).reduced ((float) t.space.s, 0),
+                         juce::Justification::centredLeft);
     }
 
     void listBoxItemClicked (int row, const juce::MouseEvent&) override

@@ -2097,11 +2097,6 @@ juce::Font Theme::font (TextStyle style) const
     return make (type.fonts.ui, type.sizes.body, type.scale.ui, false);
 }
 
-juce::String Theme::cased (const juce::String& text) const
-{
-    return type.uppercase ? text.toUpperCase() : type.lowercase ? text.toLowerCase() : text;
-}
-
 const Theme& ResolvedTheme::zone (Zone z) const
 {
     for (size_t i = 0; i < themedZones.size(); ++i)

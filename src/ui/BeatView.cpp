@@ -1,4 +1,5 @@
 #include "BeatView.h"
+#include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "engine/Devices.h"
 
@@ -86,8 +87,7 @@ public:
         const auto status = sampler->getStatus();
         g.setColour (status == SamplerPlugin::Status::missing ? t.roles.stateWarning
                      : status == SamplerPlugin::Status::empty ? t.roles.textMuted : t.roles.textPrimary);
-        g.setFont (t.font (TextStyle::body));
-        g.drawText (rowName(), name.reduced ((float) t.space.s, 0.0f), juce::Justification::centredLeft, true);
+        ThemeText::draw (g, t, TextStyle::body, rowName(), name.reduced ((float) t.space.s, 0.0f), juce::Justification::centredLeft);
 
         if (index() == selectedRow (*view.track))
         {

@@ -59,6 +59,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/theme/RenderCaches.cpp
     ui/theme/Theme.cpp
     ui/theme/ThemedWindow.cpp
+    ui/theme/ThemeText.cpp
     ui/theme/ThemeLookAndFeel.cpp
     ui/theme/ThemeManager.cpp)
 

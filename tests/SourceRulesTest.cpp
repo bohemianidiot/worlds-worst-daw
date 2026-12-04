@@ -1,0 +1,74 @@
+#include "ui/theme/ThemeManager.h"
+#include "ui/theme/ThemeText.h"
+#include <regex>
+
+namespace
+{
+/** Lines in src/ui (comments aside) that match `pattern`, as "File.cpp:12", outside the `allowed` files. */
+juce::StringArray matchingLines (const std::regex& pattern, const juce::StringArray& allowed)
+{
+    juce::StringArray found;
+    const juce::File ui (juce::String (WWD_SOURCE_DIR) + "/ui");
+    for (const auto& file : ui.findChildFiles (juce::File::findFiles, true, "*.cpp;*.h"))
+    {
+        if (allowed.contains (file.getFileName()))
+            continue;
+        juce::StringArray lines;
+        file.readLines (lines);
+        for (int i = 0; i < lines.size(); ++i)
+        {
+            const auto code = lines[i].upToFirstOccurrenceOf ("//", false, false).toStdString();
+            if (std::regex_search (code, pattern))
+                found.add (file.getFileName() + ":" + juce::String (i + 1));
+        }
+    }
+    return found;
+}
+
+class SourceRulesTest final : public juce::UnitTest
+{
+public:
+    SourceRulesTest() : UnitTest ("Source rules: text and surfaces through the theme", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        beginTest ("no raw text drawing outside ThemeText and the LookAndFeel");
+        const std::regex text (R"(\b(drawText|drawFittedText|drawSingleLineText|drawMultiLineText)\s*\()");
+        expectEquals (matchingLines (text, { "ThemeText.cpp", "ThemeLookAndFeel.cpp" }).joinIntoString (", "), juce::String());
+    }
+};
+
+wwd::Theme presetTheme (const juce::String& name)
+{
+    for (const auto& file : wwd::ThemeManager::presets())
+        if (file.name == name)
+            return wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), file }).theme;
+    return wwd::ThemeManager::graphite().theme;
+}
+
+class ThemeTextTest final : public juce::UnitTest
+{
+public:
+    ThemeTextTest() : UnitTest ("ThemeText: case and tracking", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        using wwd::TextStyle;
+        const auto terminal = presetTheme ("Terminal");
+
+        beginTest ("Terminal's uppercase applies to a title, never to a readout");
+        expectEquals (wwd::ThemeText::spelled (terminal, TextStyle::title, "Track 1"), juce::String ("TRACK 1"));
+        expectEquals (wwd::ThemeText::spelled (terminal, TextStyle::readout, "1.1.000 dB"), juce::String ("1.1.000 dB"));
+        expectEquals (wwd::ThemeText::spelled (wwd::ThemeManager::graphite().theme, TextStyle::title, "Track 1"), juce::String ("Track 1"));
+
+        beginTest ("tracking widens text");
+        auto tight = wwd::ThemeManager::graphite().theme;
+        auto wide = tight;
+        wide.type.tracking = 0.1f;
+        expectGreaterThan (wwd::ThemeText::width (wide, TextStyle::body, "Metronome"), wwd::ThemeText::width (tight, TextStyle::body, "Metronome"));
+    }
+};
+
+const SourceRulesTest sourceRulesTest;
+const ThemeTextTest themeTextTest;
+} // namespace

@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "ui/theme/Elements.h"
 #include "ui/theme/PostEffect.h"
@@ -475,8 +476,7 @@ public:
         if (isBus (*track))
         {
             g.setColour (t.roles.textMuted);
-            g.setFont (t.font (TextStyle::small));
-            g.drawText ("B", name.getBounds().withX (name.getX() - t.size.toggle).withWidth (t.size.toggle), juce::Justification::centred);
+            ThemeText::draw (g, t, TextStyle::small, "B", name.getBounds().withX (name.getX() - t.size.toggle).withWidth (t.size.toggle).toFloat(), juce::Justification::centred);
         }
 
         // The output picker shows where it goes in that bus's colour.

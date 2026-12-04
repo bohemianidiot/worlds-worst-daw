@@ -1,4 +1,5 @@
 #include "SettingsWindow.h"
+#include "theme/ThemeText.h"
 #include "AppearancePage.h"
 #include "BrowserPanel.h"
 #include "PluginsSection.h"
@@ -181,14 +182,13 @@ private:
         if (selected)
             g.fillAll (t.roles.surfaceHighlight);
         auto area = juce::Rectangle<int> (width, height).reduced (t.space.s, 0);
-        g.setFont (t.font (TextStyle::body));
         if (places.isMissing (folder))
         {
             g.setColour (t.roles.stateWarning);
-            g.drawText ("Missing", area.removeFromRight (t.size.button), juce::Justification::centredRight, false);
+            ThemeText::draw (g, t, TextStyle::body, "Missing", area.removeFromRight (t.size.button).toFloat(), juce::Justification::centredRight);
         }
         g.setColour (t.roles.textPrimary);
-        g.drawText (folder.getFullPathName(), area, juce::Justification::centredLeft, true);
+        ThemeText::draw (g, t, TextStyle::list, folder.getFullPathName(), area.toFloat(), juce::Justification::centredLeft);
     }
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override

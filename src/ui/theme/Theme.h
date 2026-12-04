@@ -265,8 +265,6 @@ struct Theme
     } size;
 
     juce::Font font (TextStyle) const;
-    /** Text as the theme spells it (upper or lower case). Numbers and typed text are never changed. */
-    juce::String cased (const juce::String&) const;
 };
 
 /** One theme file, as read. `shipped` files are presets; the others are the user's (their edits re-apply in every

@@ -1,0 +1,33 @@
+#include "ThemeText.h"
+
+namespace wwd::ThemeText
+{
+juce::String spelled (const Theme& t, TextStyle style, const juce::String& text)
+{
+    if (style == TextStyle::readout)
+        return text;
+    return t.type.uppercase ? text.toUpperCase() : t.type.lowercase ? text.toLowerCase() : text;
+}
+
+void draw (juce::Graphics& g, const Theme& t, TextStyle style, const juce::String& text, juce::Rectangle<float> area,
+           juce::Justification justification, int maxLines)
+{
+    g.setFont (t.font (style));
+    if (maxLines <= 1)
+        g.drawText (spelled (t, style, text), area, justification, true);
+    else
+        g.drawFittedText (spelled (t, style, text), area.toNearestInt(), justification, maxLines, 1.0f);
+}
+
+void draw (juce::Graphics& g, const Theme& t, const juce::Font& font, const juce::String& text, juce::Rectangle<float> area,
+           juce::Justification justification)
+{
+    g.setFont (font);
+    g.drawText (spelled (t, TextStyle::body, text), area, justification, true);
+}
+
+float width (const Theme& t, TextStyle style, const juce::String& text)
+{
+    return juce::GlyphArrangement::getStringWidth (t.font (style), spelled (t, style, text));
+}
+} // namespace wwd::ThemeText

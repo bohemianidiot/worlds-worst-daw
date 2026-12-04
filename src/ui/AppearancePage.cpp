@@ -1,4 +1,5 @@
 #include "AppearancePage.h"
+#include "theme/ThemeText.h"
 #include "ColourPicker.h"
 
 namespace wwd
@@ -165,13 +166,14 @@ public:
             const auto label = inner.removeFromBottom (t.size.row);
             paintThumb (g, inner.toFloat(), previews[(size_t) i].theme);
 
-            g.setFont (t.font (TextStyle::small));
             g.setColour (selected ? textColour (frame, t.roles.textPrimary) : t.roles.textPrimary);
             const auto tag = (themes.hasDraft (names[i]) ? juce::String (juce::CharPointer_UTF8 ("\xe2\x97\x8f ")) : juce::String())
                              + (themes.isOwn (names[i]) ? "YOURS" : "DRAFT");
-            g.drawText (names[i], label.reduced (t.space.xs, 0), juce::Justification::centredLeft, true);
+            const auto text = label.reduced (t.space.xs, 0).toFloat();
+            const auto tagWidth = ThemeText::width (t, TextStyle::small, tag);
+            ThemeText::draw (g, t, TextStyle::small, names[i], text.withTrimmedRight (tagWidth + (float) t.space.xs), juce::Justification::centredLeft);
             g.setColour (t.roles.textMuted);
-            g.drawText (tag, label.reduced (t.space.xs, 0), juce::Justification::centredRight, false);
+            ThemeText::draw (g, t, TextStyle::small, tag, text, juce::Justification::centredRight);
         }
     }
 
@@ -335,8 +337,7 @@ public:
             }
             paintMaterial (g, r, t.material (MaterialRole::raised), { t, this });
             g.setColour (t.roles.textPrimary);
-            g.setFont (t.font (TextStyle::button));
-            g.drawText (i == count() ? "+" : juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")), r, juce::Justification::centred, false);
+            ThemeText::draw (g, t, TextStyle::button, i == count() ? "+" : juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")), r, juce::Justification::centred);
         }
     }
 
@@ -418,9 +419,8 @@ public:
         for (size_t i = 0; i < groups.size(); ++i)
         {
             auto r = juce::Rectangle<int> (0, (int) i * t.size.row, getWidth(), t.size.row).reduced (0, t.space.xs);
-            g.setFont (t.font (TextStyle::small));
             g.setColour (t.roles.textPrimary);
-            g.drawText (groups[i].name, r.removeFromLeft (t.size.caption), juce::Justification::centredLeft, true);
+            ThemeText::draw (g, t, TextStyle::small, groups[i].name, r.removeFromLeft (t.size.caption).toFloat(), juce::Justification::centredLeft);
             const auto w = (float) r.getWidth() / (float) std::max (1, groups[i].colours.size());
             for (int c = 0; c < groups[i].colours.size(); ++c)
             {
@@ -483,9 +483,8 @@ public:
         g.setColour (t.roles.accent);
         g.fillEllipse (juce::Rectangle<float> ((float) t.space.s, (float) t.space.s).withCentre (dot));
         g.setColour (t.roles.textMuted);
-        g.setFont (t.font (TextStyle::readout));
-        g.drawText (juce::String (juce::roundToInt (numberOr (value.get(), 0))) + juce::String (juce::CharPointer_UTF8 ("\xc2\xb0")),
-                    getLocalBounds().withTrimmedLeft (dial().getRight() + t.space.s), juce::Justification::centredLeft, false);
+        ThemeText::draw (g, t, TextStyle::readout, juce::String (juce::roundToInt (numberOr (value.get(), 0))) + juce::String (juce::CharPointer_UTF8 ("\xc2\xb0")),
+                         getLocalBounds().withTrimmedLeft (dial().getRight() + t.space.s).toFloat(), juce::Justification::centredLeft);
     }
 
     void mouseDown (const juce::MouseEvent& e) override { mouseDrag (e); }
@@ -714,8 +713,7 @@ public:
             g.drawEllipse (d, i == selected ? 2.0f * (float) t.line : (float) t.line);
             if ((bool) (*list)[i]["light"])
             {
-                g.setFont (t.font (TextStyle::small));
-                g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x98\x80")), d.translated (d.getWidth(), 0), juce::Justification::centred, false);
+                ThemeText::draw (g, t, TextStyle::small, juce::String (juce::CharPointer_UTF8 ("\xe2\x98\x80")), d.translated (d.getWidth(), 0), juce::Justification::centred);
             }
         }
     }
@@ -801,9 +799,9 @@ public:
         const auto r = button().toFloat();
         paintMaterial (g, r, t.material (MaterialRole::raised), { t, this });
         g.setColour (t.roles.textPrimary);
-        g.setFont (makeFont (font(), t.font (TextStyle::button).getHeightInPoints()));
-        g.drawText (value.get().isVoid() ? juce::String ("Theme's (" + font().name + ")") : font().name, r.reduced ((float) t.space.s, 0),
-                    juce::Justification::centredLeft, true);
+        ThemeText::draw (g, t, makeFont (font(), t.font (TextStyle::button).getHeightInPoints()),
+                         value.get().isVoid() ? juce::String ("Theme's (" + font().name + ")") : font().name, r.reduced ((float) t.space.s, 0),
+                         juce::Justification::centredLeft);
     }
 
     void mouseUp (const juce::MouseEvent& e) override
@@ -845,8 +843,7 @@ private:
             if (isItemHighlighted())
                 g.fillAll (t.roles.surfaceHighlight);
             g.setColour (t.roles.textPrimary);
-            g.setFont (makeFont (*fonts::find (name), size));
-            g.drawText (name, getLocalBounds().withTrimmedLeft (t.space.xxl), juce::Justification::centredLeft, true);
+            ThemeText::draw (g, t, makeFont (*fonts::find (name), size), name, getLocalBounds().withTrimmedLeft (t.space.xxl).toFloat(), juce::Justification::centredLeft);
         }
         juce::String name;
         float size;
@@ -920,15 +917,14 @@ public:
     {
         const auto& t = theme();
         auto area = getLocalBounds();
-        g.setFont (t.font (TextStyle::body));
         g.setColour (t.roles.textPrimary);
-        g.drawText ("Rendering cost: " + cost.level + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 "))
-                        + (cost.drivers.isEmpty() ? juce::String ("flat fills, gradients and lines only") : cost.drivers.joinIntoString (juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 ")))),
-                    area.removeFromTop (t.size.row), juce::Justification::centredLeft, true);
+        ThemeText::draw (g, t, TextStyle::body, "Rendering cost: " + cost.level + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 "))
+                             + (cost.drivers.isEmpty() ? juce::String ("flat fills, gradients and lines only") : cost.drivers.joinIntoString (juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 ")))),
+                         area.removeFromTop (t.size.row).toFloat(), juce::Justification::centredLeft);
         if (! readable)
         {
             g.setColour (t.roles.stateWarning);
-            g.drawText (problem, area.withTrimmedRight (t.size.button + t.space.s), juce::Justification::centredLeft, true);
+            ThemeText::draw (g, t, TextStyle::body, problem, area.withTrimmedRight (t.size.button + t.space.s).toFloat(), juce::Justification::centredLeft);
         }
     }
 

@@ -1,4 +1,5 @@
 #include "RoutingWindow.h"
+#include "theme/ThemeText.h"
 #include "engine/Devices.h"
 #include "theme/ThemeLookAndFeel.h"
 
@@ -29,13 +30,12 @@ public:
         g.fillAll (t.roles.surfaceWindow);
         const auto rows = te::getAudioTracks (edit);
         const auto columns = destinations();
-        g.setFont (t.font (TextStyle::small));
 
         for (int c = 0; c < columns.size(); ++c)
         {
             g.setColour (t.roles.textMuted);
-            g.drawText (columns[c] != nullptr ? columns[c]->getName() : juce::String ("Main"),
-                        cell (0, c), juce::Justification::centred, true);
+            ThemeText::draw (g, t, TextStyle::small, columns[c] != nullptr ? columns[c]->getName() : juce::String ("Main"),
+                             cell (0, c).toFloat(), juce::Justification::centred);
         }
 
         for (int r = 0; r < rows.size(); ++r)
@@ -46,7 +46,7 @@ public:
             g.setColour (t.trackColour (colourIndex (row)));
             g.fillRect (rowArea.withWidth (t.size.typeStripe));
             g.setColour (t.roles.textPrimary);
-            g.drawText (row.getName(), rowArea.withTrimmedLeft (t.space.s), juce::Justification::centredLeft, true);
+            ThemeText::draw (g, t, TextStyle::small, row.getName(), rowArea.withTrimmedLeft (t.space.s).toFloat(), juce::Justification::centredLeft);
 
             for (int c = 0; c < columns.size(); ++c)
             {
@@ -78,7 +78,7 @@ public:
                 if (keys (row, bus))
                 {
                     g.setColour (t.roles.textMuted);
-                    g.drawText ("SC", area.reduced ((float) t.space.xxs), juce::Justification::bottomRight, false);
+                    ThemeText::draw (g, t, TextStyle::small, "SC", area.reduced ((float) t.space.xxs).toFloat(), juce::Justification::bottomRight);
                 }
             }
         }

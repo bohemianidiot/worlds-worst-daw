@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "StatusBar.h"
 #include "engine/Beat.h"
@@ -450,9 +451,9 @@ void ArrangementView::paint (juce::Graphics& g)
             g.setColour (t.roles.textFaint);
             g.fillRect (x, (float) ruler.getBottom() - (float) t.space.s, lw, (float) t.space.s);
             g.setColour (t.roles.textMuted);
-            g.drawText (juce::String (bar + 1), juce::Rectangle<float> (x + (float) t.space.xs, (float) ruler.getY(),
-                                                                       (float) t.size.rulerStep, (float) ruler.getHeight()),
-                        juce::Justification::centredLeft, false);
+            ThemeText::draw (g, t, TextStyle::readout, juce::String (bar + 1), juce::Rectangle<float> (x + (float) t.space.xs, (float) ruler.getY(),
+                                                                                                   (float) t.size.rulerStep, (float) ruler.getHeight()),
+                             juce::Justification::centredLeft);
         }
     }
 
@@ -526,10 +527,9 @@ void ArrangementView::paint (juce::Graphics& g)
             }
 
             g.setColour (t.roles.clipName);
-            g.setFont (t.font (TextStyle::small));
-            g.drawText (pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip)))
-                                : clip->getName() + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
-                        title, juce::Justification::centredLeft, true);
+            ThemeText::draw (g, t, TextStyle::small, pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip)))
+                                                             : clip->getName() + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
+                             title.toFloat(), juce::Justification::centredLeft);
             if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
             {
                 g.setColour (t.roles.clipGain);

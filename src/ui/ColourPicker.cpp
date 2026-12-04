@@ -1,4 +1,5 @@
 #include "ColourPicker.h"
+#include "theme/ThemeText.h"
 #include "AppearanceControls.h"
 
 namespace wwd::appearance
@@ -135,10 +136,9 @@ public:
         g.fillRoundedRectangle (big.toFloat(), (float) t.radius.s);
         g.setColour (colour());
         g.fillRoundedRectangle (big.toFloat().reduced ((float) t.line), (float) t.radius.s);
-        g.setFont (t.font (TextStyle::label));
         g.setColour (t.roles.textMuted);
         for (const auto& [area, text] : headings)
-            g.drawText (text, area, juce::Justification::bottomLeft, true);
+            ThemeText::draw (g, t, TextStyle::label, text, area.toFloat(), juce::Justification::bottomLeft);
     }
 
     void resized() override

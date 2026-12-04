@@ -1,4 +1,5 @@
 #include "BrowserPanel.h"
+#include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "SoundDrop.h"
 
@@ -49,8 +50,7 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (panel);
         g.setColour (t.roles.textFaint);
-        g.setFont (t.font (TextStyle::small));
-        g.drawText (message, 0, 0, width, height, juce::Justification::centredLeft, true);
+        ThemeText::draw (g, t, TextStyle::small, message, { (float) width, (float) height }, juce::Justification::centredLeft);
     }
 
 private:
@@ -72,8 +72,7 @@ void paintRowName (juce::Graphics& g, const Theme& t, const juce::String& name, 
         g.fillRect (0, height - t.line, width, t.line);
     }
     g.setColour (colour);
-    g.setFont (t.font (TextStyle::list));
-    g.drawText (name, 0, 0, width - t.space.xs, height, juce::Justification::centredLeft, true);
+    ThemeText::draw (g, t, TextStyle::list, name, { (float) (width - t.space.xs), (float) height }, juce::Justification::centredLeft);
 }
 } // namespace
 
@@ -283,9 +282,8 @@ public:
         if (folders.isEmpty())
         {
             g.setColour (t.roles.textMuted);
-            g.setFont (t.font (TextStyle::body));
-            g.drawFittedText ("Add a folder of samples to browse it here",   // DRAFT wording
-                              area.removeFromTop (2 * t.size.browserRow), juce::Justification::centredLeft, 2);
+            ThemeText::draw (g, t, TextStyle::body, "Add a folder of samples to browse it here",   // DRAFT wording
+                             area.removeFromTop (2 * t.size.browserRow).toFloat(), juce::Justification::centredLeft, 2);
             return;
         }
 
@@ -300,15 +298,14 @@ public:
             }
 
             row.reduce (t.space.s, 0);
-            g.setFont (t.font (TextStyle::body));
             if (panel.places.isMissing (folder))
             {
                 g.setColour (t.roles.stateWarning);
-                g.drawText ("Missing", row, juce::Justification::centredRight, false);   // DRAFT wording
-                row.removeFromRight (juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), "Missing") + t.space.s);
+                ThemeText::draw (g, t, TextStyle::body, "Missing", row.toFloat(), juce::Justification::centredRight);   // DRAFT wording
+                row.removeFromRight (juce::roundToInt (ThemeText::width (t, TextStyle::body, "Missing")) + t.space.s);
             }
             g.setColour (t.roles.textPrimary);
-            g.drawText (folder.getFileName(), row, juce::Justification::centredLeft, true);
+            ThemeText::draw (g, t, TextStyle::body, folder.getFileName(), row.toFloat(), juce::Justification::centredLeft);
         }
     }
 
@@ -416,11 +413,10 @@ public:
         paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::top);
 
         const auto* shown = preview.getInfo();
-        g.setFont (t.font (TextStyle::small));
         if (shown == nullptr)
         {
             g.setColour (t.roles.textFaint);
-            g.drawText ("Select a sound to hear it", info, juce::Justification::centredLeft, true);   // DRAFT wording
+            ThemeText::draw (g, t, TextStyle::small, "Select a sound to hear it", info.toFloat(), juce::Justification::centredLeft);   // DRAFT wording
             return;
         }
 
@@ -436,7 +432,7 @@ public:
             text += dot + "can't be read";   // DRAFT wording
         }
         g.setColour (t.roles.textMuted);
-        g.drawText (text, info, juce::Justification::centredLeft, true);
+        ThemeText::draw (g, t, TextStyle::small, text, info.toFloat(), juce::Justification::centredLeft);
 
         if (shown->wave == nullptr || shown->wave->empty())
             return;
@@ -529,10 +525,9 @@ public:
             return;
         const auto& t = ThemeLookAndFeel::theme (*this);
         g.setColour (t.roles.textFaint);
-        g.setFont (t.font (TextStyle::small));
-        g.drawText (thousands ((int) found.shown.size()) + " of " + thousands (found.total)
-                        + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\x94 type more to narrow it")),   // DRAFT wording
-                    footer.reduced (t.space.s, 0), juce::Justification::centredLeft, true);
+        ThemeText::draw (g, t, TextStyle::small, thousands ((int) found.shown.size()) + " of " + thousands (found.total)
+                             + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\x94 type more to narrow it")),   // DRAFT wording
+                         footer.reduced (t.space.s, 0).toFloat(), juce::Justification::centredLeft);
     }
 
 private:
@@ -570,12 +565,10 @@ private:
             g.fillAll (t.roles.surfaceHighlight);
         auto area = juce::Rectangle<int> (w, h).reduced (t.space.s, 0);
         g.setColour (t.roles.browserSound);
-        g.setFont (t.font (TextStyle::body));
-        g.drawText (r.file.getFileName(), area.removeFromTop (t.size.browserRow), juce::Justification::centredLeft, true);
+        ThemeText::draw (g, t, TextStyle::list, r.file.getFileName(), area.removeFromTop (t.size.browserRow).toFloat(), juce::Justification::centredLeft);
         g.setColour (t.roles.browserPath);
-        g.setFont (t.font (TextStyle::small));
-        g.drawText (r.place.getFileName() + (r.folder.isEmpty() ? juce::String() : dot + r.folder.replace ("/", dot)), area,
-                    juce::Justification::topLeft, true);
+        ThemeText::draw (g, t, TextStyle::small, r.place.getFileName() + (r.folder.isEmpty() ? juce::String() : dot + r.folder.replace ("/", dot)),
+                         area.toFloat(), juce::Justification::topLeft);
     }
 
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { if (isRow (row)) panel.load (found.shown[(size_t) row].file); }
@@ -840,7 +833,7 @@ void BrowserPanel::timerCallback()
                                    : juce::String ("Search");   // DRAFT wording
     if (hint != searchBox.getTextToShowWhenEmpty())
     {
-        searchBox.setTextToShowWhenEmpty (hint, ThemeLookAndFeel::theme (*this).roles.textFaint);
+        searchBox.setTextToShowWhenEmpty (ThemeText::spelled (ThemeLookAndFeel::theme (*this), TextStyle::body, hint), ThemeLookAndFeel::theme (*this).roles.textFaint);
         searchBox.repaint();
     }
     if (++ticks % 4 == 0)
