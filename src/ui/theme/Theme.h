@@ -95,10 +95,16 @@ struct Material
         enum class Kind { drop, soft, inset, bevel, bevelIn } kind = Kind::drop;
         float size = 8.0f, offset = 3.0f, strength = 1.0f;
         ThemeColour colour, light, dark;
+        bool operator== (const Depth&) const = default;
     };
     std::optional<Depth> shadow, inner;
 
-    struct Glow { float size = 12.0f, strength = 0.0f, k = 1.0f; ThemeColour colour; };   // k: the Glow setting
+    struct Glow
+    {
+        float size = 12.0f, strength = 0.0f, k = 1.0f;   // k: the Glow setting
+        ThemeColour colour;
+        bool operator== (const Glow&) const = default;
+    };
     std::optional<Glow> glow;
 
     struct Decals { juce::String kind; juce::Path path; float size = 8.0f, width = 1.0f, inset = 0.0f; ThemeColour colour; };

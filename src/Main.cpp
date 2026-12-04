@@ -17,6 +17,8 @@
 #include "ui/RoutingWindow.h"
 #include "ui/SettingsWindow.h"
 #include "ui/StatusBar.h"
+#include "ui/FrameTimeOverlay.h"
+#include "ui/theme/Material.h"
 #include "ui/TransportBar.h"
 #include "ui/ViewWindow.h"
 #include "ui/theme/ThemeManager.h"
@@ -51,7 +53,8 @@ enum CommandIDs
     cutClips,
     pasteClips,
     openInWindow,
-    exportAudio
+    exportAudio,
+    showFrameTime
 };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -177,14 +180,15 @@ public:
             steps->push_back ([this, view, shoot]
             {
                 showView (view);
-                shoot (nameOf (view).toLowerCase(), *this);
+                // A frame later: shadows and glows reach their host one frame after a control changes.
+                juce::Timer::callAfterDelay (400, [this, view, shoot] { shoot (nameOf (view).toLowerCase(), *getTopLevelComponent()); });
             });
         steps->push_back ([this, shoot] { shoot ("settings", *settingsWindow); });
         steps->push_back ([] { juce::JUCEApplication::getInstance()->quit(); });
 
-        // Each view gets half a second to lay out and paint before it's captured.
+        // Each view gets a second to lay out and paint before the next.
         for (size_t i = 0; i < steps->size(); ++i)
-            juce::Timer::callAfterDelay (1500 + 500 * (int) i, [steps, i] { (*steps)[i](); });
+            juce::Timer::callAfterDelay (1500 + 1000 * (int) i, [steps, i] { (*steps)[i](); });
     }
 
     /** Runs `then` once the song's unsaved changes are saved or discarded; never if the user cancels. */
@@ -219,16 +223,24 @@ public:
     void resized() override
     {
         const auto& t = wwd::ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds();
+        // Above 0, `gap` floats the panels on the background as tiles.
+        const auto gap = t.gap;
+        auto area = getLocalBounds().reduced (gap);
         menuBar.setBounds (area.removeFromTop (getLookAndFeel().getDefaultMenuBarHeight()));
+        area.removeFromTop (gap);
         statusBar.setBounds (area.removeFromBottom (t.size.strip));
-
+        area.removeFromBottom (gap);
         if (session != nullptr)
         {
             session->transportBar.setBounds (area.removeFromTop (t.size.strip));
+            area.removeFromTop (gap);
             session->devicePanel.setBounds (area.removeFromBottom (t.size.devicePanel));
+            area.removeFromBottom (gap);
             if (browser.isVisible())
+            {
                 browser.setBounds (area.removeFromLeft (std::min (browser.getWantedWidth(), area.getWidth() / 2)));
+                area.removeFromLeft (gap);
+            }
             for (auto view : allViews)
                 if (windows.count (view) == 0)
                     viewOf (view).setBounds (area);
@@ -236,6 +248,10 @@ public:
     }
 
     void lookAndFeelChanged() override { resized(); }
+
+    // Floating panels (`gap` > 0) cast their shadows and glows on the background.
+    void paint (juce::Graphics& g) override { wwd::paintOutsideLayers (g, *this); }
+    void paintOverChildren (juce::Graphics& g) override { frameTime.frameDone (g); }
 
     // MenuBarModel
     juce::StringArray getMenuBarNames() override { return { "File", "Edit", "View", "Options" }; }
@@ -250,7 +266,7 @@ public:
         else if (index == 1)
             add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips });
         else if (index == 2)
-            add ({ showArrangement, showMixer, showBeat, openInWindow, showRouting, toggleBrowser, findSound });
+            add ({ showArrangement, showMixer, showBeat, openInWindow, showRouting, toggleBrowser, findSound, showFrameTime });
         else
             add ({ showSettings });
 
@@ -266,7 +282,7 @@ public:
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
                              undo, redo, deleteSelection, showArrangement, showMixer, showBeat, showRouting, toggleBrowser, findSound,
-                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, openInWindow });
+                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, openInWindow, showFrameTime });
     }
 
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
@@ -326,6 +342,10 @@ public:
                 info.setTicked (browser.isVisible());
                 break;
             case findSound:       set ("Find a sound", "Searches your sample folders", "View", 'f', ctrl); break;
+            case showFrameTime:
+                info.setInfo ("Show frame time", "Shows how long the window takes to paint", "View", 0);
+                info.setTicked (frameTime.isShown());
+                break;
             case selectAll:       set ("Select all clips", "Selects every clip in the song", "Edit", 'a', ctrl); break;
             case splitClips:      set ("Split", "Splits the selected clips (or the selected track's) at the playhead", "Edit", 'e', ctrl); break;
             case duplicateClips:  set ("Duplicate", "Copies the selected clips to right after them", "Edit", 'd', ctrl); break;
@@ -427,6 +447,9 @@ public:
                 audioEngine.getStorage().setBrowserShown (isSampleWork(), ! browser.isVisible());
                 updateBrowser();
                 return true;
+            case showFrameTime:
+                frameTime.setShown (! frameTime.isShown());
+                return true;
             case findSound:
                 if (! browser.isVisible())
                     perform ({ toggleBrowser });
@@ -492,6 +515,7 @@ private:
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
     wwd::StatusBar statusBar;
+    wwd::FrameTimeOverlay frameTime { *this };
     juce::TooltipWindow tooltips { this };
     wwd::Places places;
     wwd::Preview preview;     // survives song changes

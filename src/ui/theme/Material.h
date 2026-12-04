@@ -30,16 +30,22 @@ struct PaintContext
     std::optional<ThemeColour> fill;              // replaces the fill's colour (a switch knob, a track-coloured mark)
 };
 
-/** Paints a material into `area` (local to the context's component): fill, edge light, stroke and decals, in that
-    order. `radius` replaces the material's own (a v1 radius token, a switch track's pill). Every surface in the app
-    is painted by this. */
+/** Paints a material into `area` (local to the context's component): shadow and glow, fill, reflection, grain, inner
+    shading, edge light, stroke and decals, in that order. `radius` replaces the material's own (a v1 radius token, a
+    switch track's pill). Every surface in the app is painted by this.
+    A material painted across the context component's whole bounds hands its shadow and glow to the parent, which
+    paints them outside it (JUCE clips a component to its bounds); that surface then paints its own children's. */
 void paintMaterial (juce::Graphics&, juce::Rectangle<float> area, const Material&, const PaintContext&,
                     std::optional<float> radius = {});
 
-/** A zone's container: its panel material without a stroke (docked panels are divided by paintDivider). */
+/** Paints the shadows and glows of `host`'s children that paint a material across their bounds.
+    Surfaces painted by paintMaterial do this themselves; a container that paints no surface calls it in paint(). */
+void paintOutsideLayers (juce::Graphics&, const juce::Component& host);
+
+/** A zone's container: its panel material, without a stroke while docked (`gap` 0: divided by paintDivider). */
 void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area);
 
-/** A `line`-thick divider along the top or bottom of `area` (or its left or right side), snapped to physical pixels. */
+/** A `line`-thick divider (none when panels float, `gap` > 0) along the top or bottom of `area` (or its left or right side), snapped to physical pixels. */
 enum class Side { top, bottom, left, right };
 void paintDivider (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, Side);
 

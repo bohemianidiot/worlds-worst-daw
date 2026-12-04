@@ -1,4 +1,5 @@
 #include "ThemeManager.h"
+#include "RenderCaches.h"
 #include "BinaryData.h"
 
 namespace wwd
@@ -184,6 +185,7 @@ void ThemeManager::reload()
 void ThemeManager::apply (const ResolvedTheme& theme)
 {
     lookAndFeel.apply (theme);
+    RenderCaches::clear();
     started = true;
 
     auto& desktop = juce::Desktop::getInstance();

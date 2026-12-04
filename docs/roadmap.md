@@ -129,7 +129,7 @@ Two systems, two build sessions: the theme engine (11.4–11.8; prototype in `pr
 - [ ] 11.2 Shortcut editor (shortcuts as user data); map any action to a MIDI button.
 - [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering).
 - [x] 11.4 Theme engine core ([spec](systems/theme-engine.md)): theme format 2 (materials, zones, adjust, stock looks as data), one material painter, a theme per zone; Graphite unchanged. `[F]`
-- [ ] 11.5 Backgrounds, depth and light ([spec](systems/theme-engine.md)): gradient, light-field and moving backgrounds; drop, soft and bevel depth, glow, reflection, grain; render caches; frame-time readout.
+- [x] 11.5 Backgrounds, depth and light ([spec](systems/theme-engine.md)): gradient, light-field and moving backgrounds; drop, soft and bevel depth, glow, reflection, grain; render caches; frame-time readout.
 - [ ] 11.6 Glass and post effects ([spec](systems/theme-engine.md)): frosted glass over the background; pixels, dither, scanlines, bloom and tint per zone.
 - [ ] 11.7 Appearance page and style editor ([spec](systems/theme-engine.md)): presets gallery, meta-parameters, track colours, right-click styling by tier (everything, panel, kind), rendering cost, readability guard; edits are a draft until Save / Save as.
 - [ ] 11.8 DRAFT preset themes ([spec](systems/theme-engine.md)): Graphite light, Orbit, Porcelain/Smoke, Lava, Signal, Console 70, Terminal; cable tokens.

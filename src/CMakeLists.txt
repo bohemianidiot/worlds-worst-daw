@@ -34,6 +34,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/ArrangementView.cpp
     ui/BeatView.cpp
     ui/BrowserPanel.cpp
+    ui/FrameTimeOverlay.cpp
     ui/SoundDrop.cpp
     ui/SongWatcher.cpp
     ui/ViewWindow.cpp
@@ -50,6 +51,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/theme/Elements.cpp
     ui/theme/Fonts.cpp
     ui/theme/Material.cpp
+    ui/theme/RenderCaches.cpp
     ui/theme/Theme.cpp
     ui/theme/ThemedWindow.cpp
     ui/theme/ThemeLookAndFeel.cpp

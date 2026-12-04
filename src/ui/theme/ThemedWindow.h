@@ -1,11 +1,12 @@
 #pragma once
 
-#include <juce_gui_basics/juce_gui_basics.h>
+#include "RenderCaches.h"
 
 namespace wwd
 {
-/** A top-level window with a native title bar that follows the theme: its background, and a dark or light
-    Windows title bar (`window.titleBar`), reapplied whenever Windows recreates the native window. */
+/** A top-level window with a native title bar that follows the theme: its background (painted from the window's
+    Backdrop), and a dark or light Windows title bar (`window.titleBar`), reapplied whenever Windows recreates the
+    native window. */
 class ThemedWindow : public juce::DocumentWindow
 {
 public:
@@ -18,6 +19,10 @@ public:
 
     void lookAndFeelChanged() override;
     void parentHierarchyChanged() override;   // also called when the native window is (re)created
+    void paint (juce::Graphics&) override;
+
+    /** When the latest paint of this window began (high-resolution ticks): for View → Show frame time. */
+    juce::int64 paintStarted = 0;
 
 protected:
     /** The smallest size of the area inside the window. None by default. */
@@ -25,5 +30,7 @@ protected:
 
 private:
     void applyTitleBar();
+
+    Backdrop backdrop { *this };
 };
 } // namespace wwd

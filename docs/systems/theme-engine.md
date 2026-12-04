@@ -296,17 +296,19 @@ One function, `paintMaterial (Graphics&, Rectangle<float> area, const Material&,
 - the physical pixel scale.
 
 **Shadows and glow outside a component's bounds:** JUCE clips each component to its bounds, so a component's own shadow can't be drawn by it.
-- A **`MaterialHost`** (every zone root, the device chain, the mixer's strip row) paints its direct children's outside layers (shadow, glow) in its own `paint()`, before the children draw.
-- Children register a material role with `MaterialHost::setMaterial (child, "card")`.
-- Shape-aware shadows (round knobs, pill buttons) come free, because the shadow is the same `Path`.
+- A component that paints a material across its **whole bounds** (a button, a card, a zone root) doesn't paint its own shadow and glow. `paintMaterial` records them, and the nearest **host** paints them outside it, before the children draw.
+- A host is any component that painted a surface across its own bounds; it covers its children and the children of plain containers inside it that paint no surface. A container that paints no surface itself but must show its children's shadows (the main window's content, for floating panels) calls `paintOutsideLayers` in its `paint()`. Nothing registers by hand.
+- When a component's shadow or glow changes (a button turns on), its area of the window repaints, so the host catches up one frame later.
+- A material painted inside a component (a fader cap, a clip) paints its own shadow and glow, clipped to that component.
+- Shape-aware shadows (round knobs, pill buttons) come free, because the shadow is the same shape.
 
 ### Caches: blurs are drawn once
 | Cache | Key | Made by | Invalidated |
 | --- | --- | --- | --- |
-| **Backdrop** (per window) | window size × physical scale × background tokens | fills and lights painted into a Direct2D `Image` | resize, scale change, theme change, each animation frame |
+| **Backdrop** (per window) | window size × physical scale × background tokens | gradient and lights computed per pixel on the CPU (JUCE has no screen or multiply blending) into an `Image` | resize, scale change, theme change, each animation frame |
 | **Glass levels** | backdrop × blur radius × saturate | `applyGaussianBlurEffect` on a copy (GPU) | with the backdrop |
-| **Shadow / glow masks** | path bounds × radius × size × physical scale | single-channel image, blurred once, tinted at draw time | shape size or theme change |
-| **Grain tile** | physical scale | 128 × 128 noise at one noise pixel per physical pixel, tiled | scale change |
+| **Shadow / glow masks** | physical size × radius × blur (× offset, inner) | single-channel image, blurred once (three box passes ≈ a Gaussian of sigma blur / 2), tinted at draw time | theme change; all let go past 64 MB |
+| **Grain tile** | none | 128 × 128 noise, tiled through a 1 / scale transform so one noise pixel is one physical pixel | never |
 
 A glass panel draws its window-aligned rectangle of the right glass level at 1:1 physical pixels, then tints it. Nothing is ever stretched.
 
@@ -321,7 +323,7 @@ This replaces theme.md's "no cached images" line with a sharper rule:
 - `background.motion > 0` redraws the backdrop (and its glass levels) on a timer at 30 fps, capped by the display.
 - It pauses while the window is minimized or another app is fullscreen.
 - **Reduce motion:** Windows' "Animation effects" off (`SPI_GETCLIENTAREAANIMATION`) or the Appearance **Motion** slider at 0 freezes the lights where they are.
-- Glass and any material using `backdrop` repaint with it. Other components don't.
+- Each frame repaints the whole window: the background is under everything, and JUCE has no layers to repaint it alone. This is the moving background's cost on the Appearance page.
 
 ### Post effects
 Each zone whose resolved `post` aims tint, bloom or scanlines at it (`post.on`) gets a `PostEffect` (`ImageEffectFilter`) via `setComponentEffect` on its root. Window `post` reaches every zone through resolution, so there is no separate window pass and an effect never applies twice.
@@ -511,7 +513,7 @@ JUCE `UnitTest`s, no windows, as in v1.
   - `background` (solid, gradient with stops and angle, freeform with spread and motion) on a per-window backdrop cache; the light point;
   - `light`;
   - shadow (drop, soft) and inner (inset, bevel); glow; reflection; grain; decals over corner brackets;
-  - `MaterialHost` painting outside layers; shadow, glow and grain caches;
+  - hosts painting outside layers; shadow, glow and grain caches;
   - moving backgrounds with reduce-motion;
   - View → Show frame time.
 
@@ -554,7 +556,7 @@ resources/themes/*.json                    shipped presets, format 2 (DRAFT)
 resources/themes/looks/*.json              stock looks: flat, outline, soft, glass, hardware, pixel, screen
 resources/themes/looks/boosts.json         the Boosts adjust: per-role extra glow and shine
 src/ui/theme/Theme.{h,cpp}                 + Material, Background, PostSpec, Zone themes; resolver pipeline; colour expressions; v1 migration
-src/ui/theme/Material.{h,cpp}              paintMaterial, PaintContext, paintPanel, paintDivider, corner helpers
+src/ui/theme/Material.{h,cpp}              paintMaterial, PaintContext, paintOutsideLayers, paintPanel, paintDivider, corner helpers
 src/ui/theme/Elements.{h,cpp}              element registry and zone marks: tagElement, elementOf, zoneOf
 src/ui/theme/RenderCaches.{h,cpp}          backdrop, glass levels, shadow/glow masks, grain tile
 src/ui/theme/PostEffect.{h,cpp}            ImageEffectFilter: pixel, dither, tint, bloom, scanlines

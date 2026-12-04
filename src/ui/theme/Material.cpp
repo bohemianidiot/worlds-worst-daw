@@ -1,10 +1,12 @@
 #include "Material.h"
+#include "RenderCaches.h"
 
 namespace wwd
 {
 namespace
 {
 const juce::Identifier radiusProperty { "wwdRadius" };
+const juce::Identifier surfaceProperty { "wwdSurface" };   // paints a material across its bounds: a host
 
 juce::Colour lift (juce::Colour c, juce::Colour towards, float t)
 {
@@ -61,9 +63,10 @@ void paintDecals (juce::Graphics& g, juce::Rectangle<float> r, const Material::D
     }
 }
 
-/** A round control drawn as a stepped circle on 8 × 8 vector cells; cells facing the light take the edge's light. */
+/** A round control drawn as a stepped circle on 8 × 8 vector cells. Cells facing the light take the inner shading's
+    (else the shadow's, else the edge's) light colour, those facing away its dark one. */
 void paintPixelShape (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> r, juce::Colour fill,
-                      const Material& m, const PaintContext& ctx, float lightAngle)
+                      const Material& m, float lightAngle, juce::Colour backdrop)
 {
     const auto d = std::min (r.getWidth(), r.getHeight());
     const auto box = juce::Rectangle<float> (d, d).withCentre (r.getCentre());
@@ -75,23 +78,187 @@ void paintPixelShape (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<
     };
     const auto rad = juce::degreesToRadians (lightAngle);
     const int lx = juce::roundToInt (std::sin (rad)), ly = juce::roundToInt (-std::cos (rad));
-    const auto backdrop = ctx.theme.roles.surface;
+    // A drop shadow has no light and dark of its own.
+    const auto& depth = m.inner.has_value() ? m.inner
+                      : m.shadow.has_value() && m.shadow->kind == Material::Depth::Kind::soft ? m.shadow : std::nullopt;
+    std::optional<juce::Colour> lit, shade;
+    if (depth.has_value())
+    {
+        lit = depth->light.at (backdrop);
+        shade = depth->dark.at (backdrop);
+    }
+    else if (m.edge.has_value())
+    {
+        if (m.edge->top)    lit = m.edge->top->at (backdrop);
+        if (m.edge->bottom) shade = m.edge->bottom->at (backdrop);
+    }
     for (int cy = 0; cy < 8; ++cy)
         for (int cx = 0; cx < 8; ++cx)
         {
             if (! inside (cx, cy))
                 continue;
             auto c = fill;
-            if (m.edge)
-            {
-                if (m.edge->top && ! inside (cx + lx, cy + ly))
-                    c = over (m.edge->top->at (backdrop), c).withAlpha (c.getFloatAlpha());
-                else if (m.edge->bottom && ! inside (cx - lx, cy - ly))
-                    c = over (m.edge->bottom->at (backdrop), c).withAlpha (c.getFloatAlpha());
-            }
+            if (lit && ! inside (cx + lx, cy + ly))
+                c = over (*lit, c).withAlpha (c.getFloatAlpha());
+            else if (shade && ! inside (cx - lx, cy - ly))
+                c = over (*shade, c).withAlpha (c.getFloatAlpha());
             g.setColour (c);
             g.fillRect (grid.snap ({ box.getX() + (float) cx * cell, box.getY() + (float) cy * cell, cell, cell }));
         }
+}
+
+juce::Point<float> towardsLight (float angle)
+{
+    const auto a = juce::degreesToRadians (angle);
+    return { std::sin (a), -std::cos (a) };
+}
+
+/** As CSS: the line through the box's centre at `angle`, just long enough that the corners take the end colours. */
+std::pair<juce::Point<float>, juce::Point<float>> gradientLine (juce::Rectangle<float> r, float angle)
+{
+    const auto dir = towardsLight (angle);
+    const auto half = (std::abs (r.getWidth() * dir.x) + std::abs (r.getHeight() * dir.y)) / 2;
+    return { r.getCentre() - dir * half, r.getCentre() + dir * half };
+}
+
+/** A cached blurred mask of the shape (or, `inner`, of the area around it), tinted and moved by `offset`. */
+void paintMask (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> r, float radius, float blur, bool inner,
+                juce::Point<float> offset, juce::Colour colour)
+{
+    if (colour.isTransparent())
+        return;
+    const auto s = grid.scale;
+    const auto& m = RenderCaches::mask (juce::roundToInt (r.getWidth() * s), juce::roundToInt (r.getHeight() * s),
+                                        radius * s, blur * s, inner, (int) std::ceil (std::max (std::abs (offset.x), std::abs (offset.y)) * s));
+    // Whole physical pixels, so the mask is drawn 1:1 and never resampled.
+    const auto at = juce::Point<float> (r.getX() + std::round (offset.x * s) / s, r.getY() + std::round (offset.y * s) / s);
+    g.setColour (colour);
+    g.drawImageTransformed (m.image, juce::AffineTransform::translation ((float) -m.pad.x, (float) -m.pad.y)
+                                         .scaled (1.0f / s).translated (at), true);
+}
+
+/** What a component that paints a material across its whole bounds needs its parent to paint outside it. */
+struct Outside
+{
+    juce::Component::SafePointer<juce::Component> component;
+    std::optional<Material::Depth> shadow;
+    std::optional<Material::Glow> glow;
+    float radius = 0.0f, lightAngle = 0.0f, opacity = 1.0f;
+    juce::Colour backdrop;
+    juce::Rectangle<int> area;   // where it was in the window when recorded
+
+    bool sameAs (const Outside& o) const
+    {
+        return shadow == o.shadow && glow == o.glow && radius == o.radius && lightAngle == o.lightAngle
+            && opacity == o.opacity && backdrop == o.backdrop && area == o.area;
+    }
+
+    /** How far outside the shape it reaches. */
+    float reach() const
+    {
+        auto r = 0.0f;
+        if (shadow) r = std::max (r, shadow->size * 1.6f * 1.5f + shadow->offset * 2 + 2);
+        if (glow)   r = std::max (r, glow->size * 3 * 2.2f * 1.5f + 2);
+        return r;
+    }
+};
+
+std::map<const juce::Component*, Outside>& outsides()
+{
+    static std::map<const juce::Component*, Outside> map;
+    return map;
+}
+
+/** Repaints the window around a component's old shadow and glow, and forgets them, when it hides or goes away. */
+struct OutsideWatcher final : juce::ComponentListener
+{
+    static void repaintAround (const Outside& o)
+    {
+        if (o.component != nullptr)
+            if (auto* window = o.component->getTopLevelComponent())
+                window->repaint (o.area.expanded (juce::roundToInt (std::ceil (o.reach()))));
+    }
+    void forget (juce::Component& c)
+    {
+        if (const auto found = outsides().find (&c); found != outsides().end())
+        {
+            repaintAround (found->second);
+            outsides().erase (found);
+        }
+        c.removeComponentListener (this);
+    }
+    void componentVisibilityChanged (juce::Component& c) override { if (! c.isShowing()) forget (c); }
+    void componentBeingDeleted (juce::Component& c) override      { forget (c); }
+};
+
+OutsideWatcher& watcher()
+{
+    static OutsideWatcher w;
+    return w;
+}
+
+/** Keeps what `c` needs painted outside it; when that changes (or it moves), the window repaints around the old and
+    the new, so the host catches up a frame later. */
+void recordOutside (const juce::Component& c, Outside o)
+{
+    auto& map = outsides();
+    const auto found = map.find (&c);
+    auto* window = c.getTopLevelComponent();
+    o.area = window->getLocalArea (&c, c.getLocalBounds());
+    if (found != map.end() ? found->second.sameAs (o) : ! o.shadow.has_value() && ! o.glow.has_value())
+        return;
+
+    auto& mutableC = const_cast<juce::Component&> (c);
+    if (found != map.end())
+        OutsideWatcher::repaintAround (found->second);
+    if (! o.shadow.has_value() && ! o.glow.has_value())
+    {
+        map.erase (&c);
+        mutableC.removeComponentListener (&watcher());
+        return;
+    }
+    o.component = &mutableC;
+    map[&c] = o;
+    mutableC.addComponentListener (&watcher());
+    OutsideWatcher::repaintAround (o);
+}
+
+/** 1. Outer shadow (drop, soft) and glow, outside the shape only. */
+void paintOutside (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> r, const Outside& o)
+{
+    juce::Graphics::ScopedSaveState state (g);
+    juce::Path outside;
+    outside.addRectangle (r.expanded (o.reach() + 4));
+    outside.addRoundedRectangle (r, o.radius);
+    outside.setUsingNonZeroWinding (false);
+    g.reduceClipRegion (outside);
+
+    const auto u = towardsLight (o.lightAngle);
+    const auto colour = [&] (const ThemeColour& c, float k) { return c.at (o.backdrop).withMultipliedAlpha (k * o.opacity); };
+    if (o.shadow && o.shadow->strength > 0.0f)
+    {
+        const auto& d = *o.shadow;
+        const auto k = d.strength;
+        const auto blur = d.size * std::min (1.6f, 0.4f + 0.6f * k);
+        const auto off = d.offset * k;
+        if (d.kind == Material::Depth::Kind::drop)
+            paintMask (g, grid, r, o.radius, blur, false, -u * off, colour (d.colour, std::min (1.5f, k)));
+        else if (d.kind == Material::Depth::Kind::soft)
+        {
+            paintMask (g, grid, r, o.radius, blur, false, u * off, colour (d.light, std::min (1.3f, k)));
+            paintMask (g, grid, r, o.radius, blur, false, -u * off, colour (d.dark, std::min (1.5f, k)));
+        }
+    }
+    if (o.glow && o.glow->strength > 0.0f && o.glow->k > 0.0f)
+    {
+        const auto& gl = *o.glow;
+        const auto size = gl.size * std::min (3.0f, 0.5f + gl.k * 0.5f);
+        const auto a = std::min (1.0f, gl.strength * gl.k);
+        paintMask (g, grid, r, o.radius, size * 0.3f, false, {}, colour (gl.colour, a));
+        paintMask (g, grid, r, o.radius, size, false, {}, colour (gl.colour, a * 0.75f));
+        if (gl.k > 1.2f)
+            paintMask (g, grid, r, o.radius, size * 2.2f, false, {}, colour (gl.colour, a * 0.5f));
+    }
 }
 } // namespace
 
@@ -158,7 +325,13 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
                 break;
             }
 
-    const auto backdrop = t.roles.surface;
+    // The scene: the background under the shape, and where the light comes from (a light point wins).
+    const auto* scene = Backdrop::of (ctx.component);
+    const auto backdrop = scene != nullptr ? scene->colourAt (ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, r.getCentre()))
+                                           : t.background.base;
+    const auto lightAngle = scene != nullptr ? scene->lightAngle().value_or (t.lightAngle) : t.lightAngle;
+    const auto u = towardsLight (lightAngle);
+
     const auto colourOf = [&] (const ThemeColour& c)
     {
         auto out = c.at (backdrop);
@@ -167,6 +340,19 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         return out.withMultipliedAlpha (m.opacity);
     };
 
+    // 1. Outside the shape: a component painting across its whole bounds hands this to its parent (JUCE clips it to
+    //    its bounds); anything smaller paints it here.
+    const Outside outside { nullptr, m.shadow, m.glow, radius, lightAngle, m.opacity, backdrop };
+    const bool wholeComponent = ctx.component != nullptr && r.contains (ctx.component->getLocalBounds().toFloat().reduced (0.5f));
+    if (wholeComponent)
+    {
+        // Marked for good: a component's own surface is what it is, whatever state it paints.
+        const_cast<juce::Component*> (ctx.component)->getProperties().set (surfaceProperty, true);
+        recordOutside (*ctx.component, outside);
+    }
+    else if (m.shadow.has_value() || m.glow.has_value())
+        paintOutside (g, grid, r, outside);
+
     if (m.pixel && m.fullyRound)
     {
         const auto fill = ctx.fill ? colourOf (*ctx.fill)
@@ -174,14 +360,14 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
                         : m.fill.kind == Fill::Kind::glass ? colourOf (m.glass.tint)
                         : m.fill.colours.empty()           ? juce::Colours::transparentBlack
                                                            : colourOf (m.fill.colours.front());
-        paintPixelShape (g, grid, r, fill, m, ctx, t.lightAngle);
+        paintPixelShape (g, grid, r, fill, m, lightAngle, backdrop);
         return;
     }
 
     juce::Path shape;
     shape.addRoundedRectangle (r, radius);
 
-    // 1. Fill. (Glass shows its tint until the backdrop exists, 11.6.)
+    // 2. Fill. (Glass shows its tint until the backdrop's glass levels exist, 11.6.)
     const auto& f = m.fill;
     if (ctx.fill.has_value())
     {
@@ -200,15 +386,11 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     }
     else if (f.kind == Fill::Kind::linear || f.kind == Fill::Kind::radial)
     {
-        const auto c = r.getCentre();
         juce::ColourGradient gradient;
         if (f.kind == Fill::Kind::linear)
         {
-            // As CSS: the line through the centre at `angle`, just long enough that the corners take the end colours.
-            const auto a = juce::degreesToRadians (f.angle);
-            const juce::Point<float> dir (std::sin (a), -std::cos (a));
-            const auto half = (std::abs (r.getWidth() * dir.x) + std::abs (r.getHeight() * dir.y)) / 2;
-            gradient = juce::ColourGradient (colourOf (f.colours.front()), c - dir * half, colourOf (f.colours.back()), c + dir * half, false);
+            const auto [from, to] = gradientLine (r, f.angle);
+            gradient = juce::ColourGradient (colourOf (f.colours.front()), from, colourOf (f.colours.back()), to, false);
         }
         else
         {
@@ -237,44 +419,96 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         }
     }
 
+    // 3. Reflection: a sheen from the light side.
+    if (const auto reflection = m.reflection > 0.0f ? m.reflection : f.kind == Fill::Kind::glass ? m.glass.reflection : 0.0f; reflection > 0.0f)
+    {
+        const auto [from, to] = gradientLine (r, lightAngle + 180.0f);
+        // White: the sheen is light itself, not a theme colour (as in the prototype).
+        juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.3f * reflection), from, juce::Colours::white.withAlpha (0.0f), to, false);
+        sheen.addColour (0.38, juce::Colours::white.withAlpha (0.07f * reflection));
+        sheen.addColour (0.52, juce::Colours::white.withAlpha (0.0f));
+        g.setGradientFill (sheen);
+        g.fillPath (shape);
+    }
+
+    // 4. Grain: noise over the fill, one noise pixel per physical pixel.
+    if (m.grain > 0.0f)
+    {
+        juce::Graphics::ScopedSaveState state (g);
+        g.setFillType (juce::FillType (RenderCaches::grain(), juce::AffineTransform::scale (1.0f / grid.scale)));
+        g.setOpacity (juce::jlimit (0.0f, 1.0f, m.grain));
+        g.fillPath (shape);
+    }
+
     // A focus or highlight outline shows on any material, at `line` width where the material has no stroke.
     const bool stroked = ctx.outline.has_value() ? ! ctx.outline->isTransparent() : m.stroke.has_value();
     const auto sw = stroked ? grid.line ((m.stroke.has_value() ? m.stroke->width : 1.0f) * (float) t.line) : 0.0f;
 
+    const auto inner = r.reduced (sw);
+    juce::Path innerShape;
+    innerShape.addRoundedRectangle (inner, std::max (0.0f, radius - sw));
+
+    // The part of the inner shape that moving it by `shift` uncovers: a band along the side facing away from `shift`.
+    const auto band = [&] (juce::Point<float> shift, juce::Colour colour, bool straightRunOnly)
+    {
+        auto p = innerShape;
+        auto moved = innerShape;
+        moved.applyTransform (juce::AffineTransform::translation (shift));
+        p.addPath (moved);
+        p.setUsingNonZeroWinding (false);
+        juce::Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (innerShape);
+        // Light straight from a side lights that side's straight run only, as a lit edge would; diagonal light
+        // wraps the corners between its two sides.
+        if (const auto ir = std::max (0.0f, radius - std::max (sw, grid.line ((float) t.line)));
+            straightRunOnly && std::abs (std::remainder (lightAngle, 90.0f)) < 0.01f && ir > 0.0f)
+        {
+            juce::Path run;
+            run.addRectangle (std::abs (shift.x) < 0.01f ? inner.reduced (ir, 0) : inner.reduced (0, ir));
+            g.reduceClipRegion (run);
+        }
+        g.setColour (colour);
+        g.fillPath (p);
+    };
+
+    // 5. Inner shading: pressed in (inset), or a hard two-sided bevel.
+    if (m.inner.has_value() && m.inner->strength > 0.0f)
+    {
+        const auto& d = *m.inner;
+        const auto k = d.strength;
+        if (d.kind == Material::Depth::Kind::inset)
+        {
+            juce::Graphics::ScopedSaveState state (g);
+            g.reduceClipRegion (shape);
+            const auto blur = d.size * std::min (1.6f, 0.4f + 0.6f * k);
+            const auto off = d.offset * k;
+            paintMask (g, grid, r, radius, blur, true, -u * off, d.dark.at (backdrop).withMultipliedAlpha (std::min (1.5f, k) * m.opacity));
+            paintMask (g, grid, r, radius, blur, true, u * off, d.light.at (backdrop).withMultipliedAlpha (std::min (1.3f, k) * m.opacity));
+        }
+        else if (d.kind == Material::Depth::Kind::bevel || d.kind == Material::Depth::Kind::bevelIn)
+        {
+            const auto w = grid.line (std::max (1.0f, std::round (d.size)));
+            const auto sign = [] (float v) { return std::abs (v) < 0.01f ? 0.0f : v > 0 ? 1.0f : -1.0f; };
+            const juce::Point<float> side (sign (u.x), sign (u.y) != 0.0f ? sign (u.y) : -1.0f);
+            const auto sg = d.kind == Material::Depth::Kind::bevel ? 1.0f : -1.0f;
+            band (-side * (sg * w), d.light.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity), false);
+            band (side * (sg * w), d.dark.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity), false);
+        }
+    }
+
     // 6. Edge light: a band on the side facing the light, shade on the far side, just inside the outline.
     if (m.edge.has_value())
     {
-        const auto inner = r.reduced (sw);
-        juce::Path innerShape;
-        innerShape.addRoundedRectangle (inner, std::max (0.0f, radius - sw));
-        const auto a = juce::degreesToRadians (t.lightAngle);
-        const auto ew = grid.line (m.edge->width);
-        const juce::Point<float> towardsLight (std::sin (a) * ew, -std::cos (a) * ew);
-        const auto band = [&] (juce::Point<float> shift, const ThemeColour& colour)
+        const auto shift = u * grid.line (m.edge->width);
+        const auto edgeColour = [&] (const ThemeColour& c)
         {
-            auto p = innerShape;
-            auto moved = innerShape;
-            moved.applyTransform (juce::AffineTransform::translation (shift));
-            p.addPath (moved);
-            p.setUsingNonZeroWinding (false);
-            juce::Graphics::ScopedSaveState state (g);
-            g.reduceClipRegion (innerShape);
-            // Light straight from a side lights that side's straight run only, as a lit edge would; diagonal light
-            // wraps the corners between its two sides.
-            if (const auto ir = std::max (0.0f, radius - std::max (sw, grid.line ((float) t.line))); std::abs (std::remainder (t.lightAngle, 90.0f)) < 0.01f && ir > 0.0f)
-            {
-                juce::Path run;
-                run.addRectangle (std::abs (shift.x) < 0.01f ? inner.reduced (ir, 0) : inner.reduced (0, ir));
-                g.reduceClipRegion (run);
-            }
-            const auto c = colour.at (backdrop);
-            g.setColour (c.withAlpha (juce::jlimit (0.0f, 1.0f, c.getFloatAlpha() * m.edge->strength)));
-            g.fillPath (p);
+            const auto colour = c.at (backdrop);
+            return colour.withAlpha (juce::jlimit (0.0f, 1.0f, colour.getFloatAlpha() * m.edge->strength));
         };
         if (m.edge->top)
-            band (-towardsLight, *m.edge->top);
+            band (-shift, edgeColour (*m.edge->top), true);
         if (m.edge->bottom)
-            band (towardsLight, *m.edge->bottom);
+            band (shift, edgeColour (*m.edge->bottom), true);
     }
 
     // 7. Stroke: a full outline, or brackets at the corners.
@@ -304,17 +538,52 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     // 8. Decals, over a corner-bracket stroke.
     if (m.decals.has_value())
         paintDecals (g, r, *m.decals, m.decals->colour.at (backdrop));
+
+    // A surface is a host: its children's shadows and glows go over it, under them.
+    if (wholeComponent)
+        paintOutsideLayers (g, *ctx.component);
+}
+
+void paintOutsideLayers (juce::Graphics& g, const juce::Component& host)
+{
+    if (outsides().empty())
+        return;
+    const PixelGrid grid (g, &host);
+    // Children, and the children of containers that paint no surface of their own (a surface paints its own),
+    // clipped to every container on the way (a viewport shows only part of what's in it).
+    const std::function<void (const juce::Component&, juce::Rectangle<int>)> visit = [&] (const juce::Component& parent, juce::Rectangle<int> clip)
+    {
+        for (auto* child : parent.getChildren())
+        {
+            const auto bounds = host.getLocalArea (child, child->getLocalBounds());
+            if (! child->isVisible() || ! bounds.intersects (clip))
+                continue;
+            if (const auto found = outsides().find (child); found != outsides().end())
+            {
+                juce::Graphics::ScopedSaveState state (g);
+                if (&parent != &host)
+                    g.reduceClipRegion (clip);
+                paintOutside (g, grid, grid.snap (bounds.toFloat()), found->second);
+            }
+            if (! child->getProperties().contains (surfaceProperty))
+                visit (*child, clip.getIntersection (bounds));
+        }
+    };
+    visit (host, host.getLocalBounds());
 }
 
 void paintPanel (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area)
 {
     auto panel = t.material (MaterialRole::panel);
-    panel.stroke.reset();   // docked panels are divided by paintDivider
+    if (t.gap == 0)
+        panel.stroke.reset();   // docked panels are divided by paintDivider
     paintMaterial (g, area, panel, { t, &c }, t.gap == 0 ? std::optional<float> (0.0f) : std::nullopt);
 }
 
 void paintDivider (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area, Side side)
 {
+    if (t.gap > 0)
+        return;   // floating panels have their own outline
     const PixelGrid grid (g, &c);
     const auto lw = grid.line ((float) t.line);
     const auto r = grid.snap (area);

@@ -1,4 +1,6 @@
 #include "ui/theme/ThemeManager.h"
+#include "ui/theme/Material.h"
+#include "ui/theme/RenderCaches.h"
 #include "BinaryData.h"
 
 namespace
@@ -546,6 +548,76 @@ public:
     }
 };
 
+class RenderingTest final : public juce::UnitTest
+{
+public:
+    RenderingTest() : UnitTest ("Theme: caches and light", "WorldsWorstDAW") {}
+
+    static juce::Image paint (const wwd::Theme& t, const wwd::Material& m, const juce::Component* c)
+    {
+        juce::Image image (juce::Image::ARGB, 80, 60, true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        wwd::paintMaterial (g, { 20, 15, 40, 30 }, m, { t, c });
+        return image;
+    }
+
+    static bool same (const juce::Image& a, const juce::Image& b)
+    {
+        for (int y = 0; y < a.getHeight(); ++y)
+            for (int x = 0; x < a.getWidth(); ++x)
+                if (a.getPixelAt (x, y) != b.getPixelAt (x, y))
+                    return false;
+        return true;
+    }
+
+    void runTest() override
+    {
+        beginTest ("Caches: the same shape painted twice makes one shadow mask; a theme change empties them");
+        {
+            const auto r = overGraphite (R"({ "materials": { "card": { "shadow": { "kind": "drop", "size": 8, "color": "#000000@0.5" } } } })");
+            expect (r.problems.isEmpty());
+            const auto& card = r.theme.material (MaterialRole::card);
+            wwd::RenderCaches::clear();
+            const auto first = paint (r.theme, card, nullptr);
+            paint (r.theme, card, nullptr);
+            expectEquals ((int) wwd::RenderCaches::size(), 1);
+            expect (first.getPixelAt (40, 47).getAlpha() > 0);   // the shadow, below the shape (light from above)
+
+            TempSettings s;
+            wwd::ThemeManager manager (s.storage);
+            manager.reload();
+            expectEquals ((int) wwd::RenderCaches::size(), 0);
+        }
+
+        beginTest ("Light point: a freeform point at the top-left gives the same paint as light.angle pointing there");
+        {
+            const auto pointed = overGraphite (R"({ "light": { "angle": -45 }, "materials": { "card": { "edge": { "top": "#FFFFFF", "width": 2 } } } })");
+            const auto field = overGraphite (R"({ "background": { "kind": "freeform", "base": "#121315",
+                "lights": [ { "x": 0, "y": 0, "r": 0.5, "a": 0.5, "color": "#FF0000", "light": true } ] },
+                "materials": { "card": { "edge": { "top": "#FFFFFF", "width": 2 } } } })");
+            expect (field.problems.isEmpty());
+
+            juce::Component window;
+            window.setSize (1000, 1000);
+            wwd::Backdrop backdrop (window);
+            backdrop.setBackground (field.theme.background);
+            expect (backdrop.lightAngle().has_value());
+            expectWithinAbsoluteError (backdrop.lightAngle().value_or (0.0f), -45.0f, 0.01f);
+            expect (same (paint (field.theme, field.theme.material (MaterialRole::card), &window),
+                          paint (pointed.theme, pointed.theme.material (MaterialRole::card), nullptr)));
+
+            // Moving the point re-lights the scene.
+            auto moved = field.theme.background;
+            moved.lights.front().x = 1.0f;
+            backdrop.setBackground (moved);
+            expectWithinAbsoluteError (backdrop.lightAngle().value_or (0.0f), 45.0f, 0.01f);
+            for (auto zone : { Zone::mixer, Zone::devices })
+                expect (! same (paint (field.zone (zone), field.zone (zone).material (MaterialRole::card), &window),
+                                paint (pointed.zone (zone), pointed.zone (zone).material (MaterialRole::card), nullptr)));
+        }
+    }
+};
+
 const ShippedThemeTest shippedThemeTest;
 const FormatOneTest formatOneTest;
 const UserThemeTest userThemeTest;
@@ -554,4 +626,5 @@ const ContrastTest contrastTest;
 const ValidationTest validationTest;
 const MergingTest mergingTest;
 const PaintRulesTest paintRulesTest;
+const RenderingTest renderingTest;
 } // namespace
