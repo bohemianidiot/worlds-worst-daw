@@ -137,7 +137,7 @@ Two systems, two build sessions: the theme engine (11.4–11.8; prototype in `pr
 
 Theme adoption ([spec](systems/theme-adoption.md)), built now, before Milestone 8: Stephen's first look at 11.4–11.8 found every screen half on the engine ([diagnosis](theme-diagnosis.md)).
 
-- [ ] 11.10 The audit: demo song, every preset × screen at the display's scaling, side by side with the prototype.
+- [x] 11.10 The audit: demo song, every preset × screen at the display's scaling, side by side with the prototype.
 - [ ] 11.11 Text through one helper (font slots, case, tracking everywhere).
 - [ ] 11.12 Surfaces through materials and parts (headers, ruler, selection, scrollbars, faders).
 - [ ] 11.13 Panels and layout: content insets from materials, FlexBox/Grid with measured sizes, the default workspace tree, Settings on the same rules. `[F]`

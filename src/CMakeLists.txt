@@ -12,6 +12,7 @@ set_source_files_properties("${juce_generated}/WorldsWorstDAW_resources.rc" PROP
 
 target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
+    DemoSong.cpp
     engine/AudioEngine.cpp
     engine/Beat.cpp
     engine/Browser.cpp

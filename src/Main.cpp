@@ -1,3 +1,4 @@
+#include "DemoSong.h"
 #include "engine/AudioEngine.h"
 #include "engine/Devices.h"
 #include "engine/Editing.h"
@@ -153,37 +154,31 @@ public:
 
     juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
 
-    /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, loads a test tone as a clip, writes
-        each view (and its frame times, frames.txt), then the Settings window (General, Appearance, the Appearance sheet at full length, and the Style tab for a mixer strip), as PNGs into the folder, then quits. For checking the look without
-        driving the app by hand. */
+    /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, builds the demo song, writes
+        each view (and its frame times, frames.txt), then the Settings window (General, Appearance, the Appearance sheet
+        at full length, the Style tab for a mixer strip, and Settings over the main window as they sit on screen), as
+        PNGs into the folder, then quits. tools/audit.ps1 runs it for every preset. */
     void snapshot (const juce::File& folder)
     {
-        folder.createDirectory();
-        const auto tone = folder.getChildFile ("tone.wav");
-        {
-            juce::AudioBuffer<float> buffer (1, 88200);
-            for (int i = 0; i < buffer.getNumSamples(); ++i)
-                buffer.setSample (0, i, 0.6f * std::sin ((float) i * 0.02f) * std::sin ((float) i * 0.00007f));
-            tone.deleteFile();   // FileOutputStream appends
-            std::unique_ptr<juce::AudioFormatWriter> writer (juce::WavAudioFormat().createWriterFor (
-                new juce::FileOutputStream (tone), 44100.0, 1, 16, {}, 0));
-            if (writer != nullptr)
-                writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
-        }
-        session->arrangement.loadSound (tone);
+        wwd::buildDemoSong (session->song.getEdit(), folder.getChildFile ("sounds"));
+        session->selection.selectTrack (wwd::te::getAudioTracks (session->song.getEdit()).getFirst());
         openSettings();
 
-        const auto shoot = [this, folder] (const juce::String& name, juce::Component& c)
+        // At the display's own scaling, so a shot shows what the screen shows (effects included).
+        const auto imageOf = [] (juce::Component& c)
         {
-            // At the display's own scaling, so a shot shows what the screen shows (effects included).
             const auto* peer = c.getPeer();
             const auto scale = (peer != nullptr ? (float) peer->getPlatformScaleFactor() : 1.0f) * juce::Desktop::getInstance().getGlobalScaleFactor();
-            const auto image = c.createComponentSnapshot (c.getLocalBounds(), true, scale);
+            return std::pair { c.createComponentSnapshot (c.getLocalBounds(), true, scale), scale };
+        };
+        const auto write = [folder] (const juce::String& name, const juce::Image& image)
+        {
             juce::FileOutputStream out (folder.getChildFile (name + ".png"));
             out.setPosition (0);
             out.truncate();
             juce::PNGImageFormat().writeImageToStream (image, out);
         };
+        const auto shoot = [imageOf, write] (const juce::String& name, juce::Component& c) { write (name, imageOf (c).first); };
 
         // One step after another, each shown for a second before its shot (shadows and glows reach their host a frame
         // after a control changes), so a slow frame can't swap a view under a shot.
@@ -234,6 +229,15 @@ public:
                 wwd::styleMenu::open (wwd::styleMenu::tiersAt (*c, c->getLocalPoint (top, juce::Point<int> (top->getWidth() / 12, top->getHeight() / 2))));
         });
         steps->push_back ([this, shoot] { shoot ("style", *settingsWindow); });
+        steps->push_back ([this, imageOf, write]
+        {
+            // Settings over the main window, each where it sits on screen.
+            auto& main = *getTopLevelComponent();
+            auto [image, scale] = imageOf (main);
+            const auto offset = (settingsWindow->getScreenPosition() - main.getScreenPosition()).toFloat() * scale;
+            juce::Graphics (image).drawImageAt (imageOf (*settingsWindow).first, juce::roundToInt (offset.x), juce::roundToInt (offset.y));
+            write ("settings-over-main", image);
+        });
         steps->push_back ([] { juce::JUCEApplication::getInstance()->quit(); });
         runSteps (steps, 0, 1500);
     }

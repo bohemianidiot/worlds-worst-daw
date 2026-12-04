@@ -29,11 +29,12 @@ Stephen's note (2026-12-04): After Effects and Illustrator are the model. Every 
 
 ### 0. An audit you can rerun (11.10)
 - `--snapshot` builds a **demo song** instead of one tone, so every preset is judged on content like the prototype's (DRAFT content):
-  - five audio tracks with clips (the test tone at different lengths and gains), one MIDI track with a clip;
+  - five audio tracks with clips (a synthesised sound each, at different lengths and gains), one MIDI track with a clip;
   - one Beat track with a pattern of eight rows;
   - a stock EQ and compressor on track 1;
   - one bus with a send.
 - It shoots at the display's scaling (done in a0a2feb) every view plus Settings (General, Appearance at full length, Style). It also shoots **Settings over the main window**, as both windows actually appear on screen.
+- The first track is selected, so the shots show a selection and the device panel shows its EQ and compressor.
 - `tools/audit.ps1 [-Themes …]` runs it for every shipped preset in isolated settings folders, on Windows audio, never ASIO (a busy interface pops a driver dialog that blocks the run). It writes `build/audit/<preset>/*.png` and `frames.txt`, plus one `index.html` showing each preset × screen beside the prototype's shot of the same preset.
 - **Every step below ends with this audit.** The commit message lists the defects it removed and any left, by preset and screen.
 
