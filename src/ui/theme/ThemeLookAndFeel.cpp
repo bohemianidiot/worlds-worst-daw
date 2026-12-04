@@ -442,16 +442,16 @@ void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
     auto& art = layer.graphics();
     if (arcPart.show)
     {
-        const auto colourAt = [&] (float angle)
-        {
-            const auto lit = angle >= std::min (fromAngle, valueAngle) && angle <= std::max (fromAngle, valueAngle);
-            return lit ? (slider.isEnabled() ? t.roles.accent : t.roles.textDisabled) : t.roles.knobTrack;
-        };
+        const auto lit = slider.isEnabled() ? t.roles.accent : t.roles.textDisabled;
+        const auto lo = std::min (fromAngle, valueAngle), hi = std::max (fromAngle, valueAngle);
         if (m.pixel)
         {
-            // Stepped cells on the cap's 8 x 8 grid: those whose centre lies on the ring, within its sweep.
-            const auto cell = cap.getWidth() / 8.0f;
-            const auto centre = ring.getCentre();
+            // Stepped cells on the cap's 8 x 8 grid (snapped as paintMaterial snaps the cap): those whose centre lies
+            // on the ring, within its sweep.
+            const PixelGrid grid (art, &slider);
+            const auto snapped = grid.snap (cap);
+            const auto cell = snapped.getWidth() / 8.0f;
+            const auto centre = snapped.getCentre();
             const auto outer = ring.getWidth() / 2 + arcWidth / 2;
             const auto inner = std::min (outer - cell, ring.getWidth() / 2 - arcWidth / 2);
             const auto n = (int) std::ceil (outer / cell);
@@ -465,8 +465,8 @@ void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
                         angle += juce::MathConstants<float>::twoPi;
                     if (distance < inner || distance > outer || angle > endAngle)
                         continue;
-                    art.setColour (colourAt (angle));
-                    art.fillRect (juce::Rectangle<float> (cell, cell).withPosition (centre + at * cell - juce::Point<float> (cell, cell) / 2));
+                    art.setColour (angle >= lo && angle <= hi ? lit : t.roles.knobTrack);
+                    art.fillRect (grid.snap (juce::Rectangle<float> (cell, cell).withPosition (centre + at * cell - juce::Point<float> (cell, cell) / 2)));
                 }
         }
         else
@@ -480,8 +480,8 @@ void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
             const juce::PathStrokeType stroke (arcWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
             art.setColour (t.roles.knobTrack);
             art.strokePath (arc (startAngle, endAngle), stroke);
-            art.setColour (colourAt (valueAngle));
-            art.strokePath (arc (std::min (fromAngle, valueAngle), std::max (fromAngle, valueAngle)), stroke);
+            art.setColour (lit);
+            art.strokePath (arc (lo, hi), stroke);
         }
     }
 

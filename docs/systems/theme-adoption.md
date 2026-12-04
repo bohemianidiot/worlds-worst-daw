@@ -88,7 +88,7 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 ### 4. Painter parity (11.14)
 - **Edge light** paints the whole side facing the light, corners included: the shape minus itself shifted by the edge width towards the light, clipped to the shape. That's the prototype's inset-shadow look. `straightRunOnly` goes.
 - **Pixel ring**: when the knob material is `pixel`, the value ring is drawn as stepped cells on the same 8 × 8 grid ratio, not as a smooth arc.
-- **Switch and slider thumbs** ask for a circle (as knobs do), so a pixel material steps them and a square theme's thumb follows the material.
+- **Switch and slider thumbs** ask for a circle (as knob caps do), so a pixel material steps them. Like a knob cap, a thumb stays round in a square theme; its fill, outline and depth follow the material.
 - **Concentric content**: thumbnails, fields and screens painted inside a rounded card take `concentricRadius`.
 - The audit's `index.html` puts the prototype's shot and the app's side by side, so each of these is checked by eye.
 
