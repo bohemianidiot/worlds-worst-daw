@@ -120,7 +120,6 @@ Every surface also has a 1 px `edge` outline at `radius.m`, except strips, which
 | `radius.pill` | — (computed: half the height) | — |
 | `line` | 1 | edge and divider thickness |
 | `size.row` | 24 | `rowHeight`; also the menu bar and popup-menu item height |
-| `size.strip` | 32 | `stripHeight` |
 | `size.caption` | 120 | `labelWidth` |
 | `size.button` | 60 | `buttonWidth` |
 | `size.field` | 120 | `fieldWidth` |

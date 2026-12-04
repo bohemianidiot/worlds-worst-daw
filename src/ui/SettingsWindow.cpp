@@ -2,6 +2,7 @@
 #include "theme/ThemeText.h"
 #include "AppearancePage.h"
 #include "BrowserPanel.h"
+#include "Panel.h"
 #include "PluginsSection.h"
 #include "StatusBar.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -235,8 +236,11 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         selector.setItemHeight (t.size.row);
 
-        const int x = t.space.xl, w = width - 2 * t.space.xl;
-        int y = t.space.xl;
+        // Each section is a card whose content keeps clear of its corners, outline and bevel (the panel rule).
+        const auto pad = cardPadding();
+        const int x = t.space.m + pad, w = width - 2 * x;
+        int y = x;
+        const auto between = 2 * pad + t.space.m;   // card to card
         const auto place = [&] (juce::Component& c, int height, int gapAfter)
         {
             c.setBounds (x, y, w, height);   // the selector may change its own height here
@@ -245,13 +249,13 @@ public:
 
         place (headings[0], t.size.row, t.space.s);
         place (selector, selector.getHeight(), t.space.m);
-        place (latency, LatencyRows::numRows * t.size.row, t.space.xxl);
+        place (latency, LatencyRows::numRows * t.size.row, between);
         place (headings[1], t.size.row, t.space.s);
-        place (preferences, Preferences::numRows * t.size.row, t.space.xxl);
+        place (preferences, Preferences::numRows * t.size.row, between);
         place (headings[2], t.size.row, t.space.s);
-        place (plugins, plugins.getIdealHeight(), t.space.xxl);
+        place (plugins, plugins.getIdealHeight(), between);
         place (headings[3], t.size.row, t.space.s);
-        place (browser, BrowserSection::numRows * t.size.row, t.space.xl);
+        place (browser, BrowserSection::numRows * t.size.row, x);
 
         setSize (width, y);
         repaint();
@@ -263,7 +267,7 @@ public:
         const juce::Component* lastOfSection[numSections] = { &latency, &preferences, &plugins, &browser };
 
         for (int i = 0; i < numSections; ++i)
-            paintMaterial (g, headings[i].getBounds().getUnion (lastOfSection[i]->getBounds()).expanded (t.space.m).toFloat(),
+            paintMaterial (g, headings[i].getBounds().getUnion (lastOfSection[i]->getBounds()).expanded (cardPadding()).toFloat(),
                            t.material (MaterialRole::card, "settings/section"), { t, this });
     }
 
@@ -271,6 +275,12 @@ public:
 
 private:
     static constexpr int numSections = 4;
+
+    int cardPadding() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return std::max (t.space.m, Panel::insetsFor (t, t.material (MaterialRole::card, "settings/section")));
+    }
     juce::Label headings[numSections];
     juce::AudioDeviceSelectorComponent selector;
     LatencyRows latency;

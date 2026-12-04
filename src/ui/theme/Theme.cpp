@@ -538,7 +538,6 @@ const Token tokens[] = {
     WWD_TOKEN ("line", line, 1, 4),
 
     WWD_TOKEN ("size/row", size.row, 0, 4000),
-    WWD_TOKEN ("size/strip", size.strip, 0, 4000),
     WWD_TOKEN ("size/caption", size.caption, 0, 4000),
     WWD_TOKEN ("size/button", size.button, 0, 4000),
     WWD_TOKEN ("size/field", size.field, 0, 4000),
@@ -1331,6 +1330,7 @@ juce::var migrate (const juce::var& file)
         removePath (out, "roles/track.palette");
     }
     removePath (out, "roles/browser.bg");   // the browser's background is its panel now
+    removePath (out, "size/strip");         // the strips are sized by their panels now (11.13)
 
     for (auto [from, to] : { std::pair { "type/ui", "type/fonts/ui" }, { "type/readout", "type/fonts/readout" },
                              { "type/head", "type/fonts/head" }, { "type/list", "type/fonts/list" }, { "type/button", "type/fonts/button" },
@@ -1618,7 +1618,7 @@ private:
     void readScale (Theme& t)
     {
         const auto k = A.num ("space", 1.0f);
-        if (k == 1.0f)
+        if (k == 1.0f || zone == Zone::settings)   // Settings keeps its spacing, so a dense theme can't crush it (DRAFT)
             return;
         for (auto* v : { &t.space.xxs, &t.space.xs, &t.space.s, &t.space.m, &t.space.l, &t.space.xl, &t.space.xxl, &t.size.row, &t.size.track })
             *v = juce::roundToInt ((float) *v * k);

@@ -5,7 +5,7 @@ Status: **Draft by Claude**, 2026-11-22, per decisions.md "Pace". Taste choices 
 A track holds a chain of devices: hosted plugins (Vital first) and stock devices, all with the same parameters, the same generic panel and the same MIDI learn. Tracktion Engine supplies most of the machinery. Our code is the UI and some glue.
 
 ## What Stephen will notice
-- **Device panel** (3.1) along the bottom of the window, `size.devicePanel` tall (DRAFT 200). It shows the **selected track's** chain left to right, scrolling sideways when it's wider than the window. Click a track header to select it (accent outline). A new track is selected straight away; a song opens with its first track selected (DRAFT).
+- **Device panel** (3.1) along the bottom of the window, `size.devicePanel` of content (DRAFT 200; its panel adds the header and insets). It shows the **selected track's** chain left to right, scrolling sideways when it's wider than the window. Click a track header to select it (accent outline). A new track is selected straight away; a song opens with its first track selected (DRAFT).
 - **Device card**: a header with an on/off switch (bypass), the name, **Edit** (opens the plugin's own window, plugins only) and ✕ (remove, undoable). If the plugin adds latency, the header shows it (`+5.3 ms`). The body is a grid of knobs, one per parameter, with its name and value.
   - Stock devices show every parameter.
   - Plugins show **pinned** parameters only (Vital has hundreds). Moving a control in the plugin's window pins it. **+** opens a searchable list to pin more. Right-click a knob → *Unpin*. Pins save with the song.
@@ -20,7 +20,7 @@ A track holds a chain of devices: hosted plugins (Vital first) and stock devices
 ## Theme tokens added
 | Token | Graphite (DRAFT) | Use |
 | --- | --- | --- |
-| `size.devicePanel` | 200 | device panel height |
+| `size.devicePanel` | 200 | device panel content height (the panel adds its header and insets) |
 | `size.knob` | 32 | knob diameter |
 | `size.knobCell` | 68 | width of one knob with its name and value |
 | `size.knobArc` | 3 | knob value-arc thickness |

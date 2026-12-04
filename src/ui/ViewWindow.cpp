@@ -3,12 +3,13 @@
 
 namespace wwd
 {
-ViewWindow::ViewWindow (const juce::String& title, const juce::String& k, juce::Component& view, AppPropertyStorage& s,
+ViewWindow::ViewWindow (const juce::String& title, const juce::String& k, Panel& panel, AppPropertyStorage& s,
                         juce::KeyListener* shortcuts)
     : ThemedWindow (title, closeButton), key (k), storage (s)
 {
-    setContentNonOwned (&view, false);
-    view.setVisible (true);
+    panel.setDividers ({});   // alone in its window
+    setContentNonOwned (&panel, false);
+    panel.setVisible (true);
     if (shortcuts != nullptr)
         addKeyListener (shortcuts);   // the menu bar's commands answer from here too
     setResizable (true, false);

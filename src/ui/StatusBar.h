@@ -35,7 +35,6 @@ public:
     /** Shows a message beside the readout for a few seconds. */
     void showNotice (const juce::String&);
 
-    void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
     void mouseUp (const juce::MouseEvent&) override;

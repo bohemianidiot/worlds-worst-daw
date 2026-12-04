@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "Panel.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "ui/theme/Elements.h"
@@ -506,8 +507,8 @@ public:
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds().withTrimmedRight (t.line).reduced (t.space.xs, 0);
-        area.removeFromTop (t.space.xs);
+        // Clear of the card's corners, outline and bevel, as a panel's content is.
+        auto area = getLocalBounds().withTrimmedRight (t.line).reduced (Panel::insetsFor (t, t.material (MaterialRole::card, "mixer/strip")));
         auto nameRow = area.removeFromTop (t.size.row);
         if (isBus (*track))
             nameRow.removeFromLeft (t.size.toggle);   // room for the B
@@ -543,7 +544,6 @@ public:
         }
 
         // The fader takes what's left above the level and latency readouts, up to its full travel (size.fader).
-        area.removeFromBottom (t.space.s);
         latency.setBounds (area.removeFromBottom (t.size.row));
         level.setBounds (area.removeFromBottom (t.size.row));
         area.removeFromBottom (t.space.s);
@@ -705,7 +705,6 @@ MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel, SongWa
     selection.addChangeListener (this);
     watcher.add (*this);
     songChanged();
-    ThemeLookAndFeel::setZone (*this, Zone::mixer);
 }
 
 MixerView::~MixerView()
@@ -743,11 +742,6 @@ void MixerView::frame()
     for (auto& strip : strips)
         strip->refresh();
     mainStrip->refresh();
-}
-
-void MixerView::paint (juce::Graphics& g)
-{
-    paintPanel (g, *this, ThemeLookAndFeel::theme (*this), getLocalBounds().toFloat());
 }
 
 void MixerView::resized()

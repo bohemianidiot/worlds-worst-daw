@@ -264,7 +264,7 @@ struct Theme
 
     struct
     {
-        int row = 0, strip = 0, caption = 0, button = 0, field = 0, fieldWide = 0,
+        int row = 0, caption = 0, button = 0, field = 0, fieldWide = 0,
             sliderTrack = 0, sliderThumb = 0, switchWidth = 0, scrollbar = 0,
             settingsWidth = 0, settingsHeight = 0, windowWidth = 0, windowHeight = 0, windowMinWidth = 0, windowMinHeight = 0,
             track = 0, trackHeader = 0, typeStripe = 0, ruler = 0, rulerStep = 0, toggle = 0, edgeGrab = 0, fadeHandle = 0, gridStep = 0, pixelsPerSecond = 0,

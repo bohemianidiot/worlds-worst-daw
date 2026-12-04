@@ -25,7 +25,6 @@ public:
     void highlight (te::Plugin*);
     te::Plugin* getHighlighted() const { return highlighted.get(); }
 
-    void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
 

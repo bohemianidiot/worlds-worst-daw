@@ -1,5 +1,6 @@
 #include "AppearanceControls.h"
 #include "theme/ThemeText.h"
+#include "Panel.h"
 #include "ColourPicker.h"
 
 namespace wwd::appearance
@@ -74,21 +75,24 @@ const Theme& Control::theme() const { return ThemeLookAndFeel::theme (*this); }
 //==============================================================================
 namespace
 {
-/** Buttons in rows, each as wide as its text, wrapping to the width. */
+/** Buttons in rows, each as wide as its text, wrapping to the width in balanced rows (never one orphan). */
 std::vector<juce::Rectangle<int>> flow (const juce::OwnedArray<Press>& buttons, const Theme& t, int width)
 {
-    std::vector<juce::Rectangle<int>> out;
-    int x = 0, y = 0;
+    std::vector<int> widths;
     for (auto* b : buttons)
+        widths.push_back (ThemeText::fitWidth (t, TextStyle::button, b->getButtonText()));
+
+    std::vector<juce::Rectangle<int>> out;
+    size_t i = 0;
+    int y = 0;
+    for (auto count : balancedRows (widths, width, t.space.xs))
     {
-        const auto w = ThemeText::fitWidth (t, TextStyle::button, b->getButtonText());
-        if (x > 0 && x + w > width)
+        for (int x = 0, k = 0; k < count; ++k, ++i)
         {
-            x = 0;
-            y += t.size.row + t.space.xs;
+            out.push_back ({ x, y, widths[i], t.size.row });
+            x += widths[i] + t.space.xs;
         }
-        out.push_back ({ x, y, w, t.size.row });
-        x += w + t.space.xs;
+        y += t.size.row + t.space.xs;
     }
     return out;
 }

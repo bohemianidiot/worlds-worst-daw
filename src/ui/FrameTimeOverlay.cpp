@@ -19,13 +19,18 @@ void FrameTimeOverlay::setShown (bool on)
     content.repaint (area());
 }
 
+void FrameTimeOverlay::setViewArea (juce::Rectangle<int> area)
+{
+    content.repaint (this->area());
+    view = area;
+}
+
 juce::Rectangle<int> FrameTimeOverlay::area() const
 {
-    // Over the top-right of the view, below the menu bar and the transport.
+    // Over the top-right of the view.
     const auto& t = ThemeLookAndFeel::theme (content);
-    const auto top = content.getLookAndFeel().getDefaultMenuBarHeight() + t.size.strip + t.space.s;
     return juce::Rectangle<int> (2 * t.size.fieldWide, t.size.row)
-        .withPosition (content.getWidth() - 2 * t.size.fieldWide - t.space.s, top);
+        .withPosition (view.getRight() - 2 * t.size.fieldWide - t.space.s, view.getY() + t.space.s);
 }
 
 void FrameTimeOverlay::frameDone (juce::Graphics& g)

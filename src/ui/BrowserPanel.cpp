@@ -620,7 +620,6 @@ BrowserPanel::BrowserPanel (Places& p, Preview& pr, AppPropertyStorage& s)
     showPlace (places.getFolders()[0]);
     timerCallback();
     startTimer (500);
-    ThemeLookAndFeel::setZone (*this, Zone::browser);
 }
 
 BrowserPanel::~BrowserPanel()
@@ -634,13 +633,6 @@ int BrowserPanel::getWantedWidth() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     return juce::jlimit (t.size.browserWidthMin, t.size.browserWidthMax, width);
-}
-
-void BrowserPanel::paint (juce::Graphics& g)
-{
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    paintPanel (g, *this, t, getLocalBounds().toFloat());
-    paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::right);
 }
 
 void BrowserPanel::resized()

@@ -19,7 +19,6 @@ public:
     MixerView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&);
     ~MixerView() override;
 
-    void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
 

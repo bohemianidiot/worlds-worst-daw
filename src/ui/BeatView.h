@@ -35,7 +35,6 @@ public:
     /** Something went wrong (a file that isn't audio), in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
 
-    void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;

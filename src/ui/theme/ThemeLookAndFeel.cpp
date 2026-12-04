@@ -551,10 +551,9 @@ juce::Font ThemeLookAndFeel::getPopupMenuFont()
     return current.font (TextStyle::body);
 }
 
-void ThemeLookAndFeel::drawMenuBarBackground (juce::Graphics& g, int width, int height, bool, juce::MenuBarComponent& bar)
+void ThemeLookAndFeel::drawMenuBarBackground (juce::Graphics&, int, int, bool, juce::MenuBarComponent&)
 {
-    paintPanel (g, bar, current, { (float) width, (float) height });
-    paintDivider (g, bar, current, { (float) width, (float) height }, Side::bottom);
+    // Its Panel paints the surface.
 }
 
 void ThemeLookAndFeel::drawMenuBarItem (juce::Graphics& g, int width, int height, int itemIndex,

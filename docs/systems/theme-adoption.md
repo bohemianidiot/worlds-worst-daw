@@ -79,8 +79,11 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
   - the status strip at the bottom.
   
   `gap` spaces the panels. 11.3 later makes the tree editable (drag, dock, tab groups, float, collapse, saved workspaces) and saves it. Here it's only built and laid out.
+  - A split gives each panel its own size along it (the strips their content's height plus the panel's insets; the browser its width) and the rest to the view. Each panel gets a divider on the sides it shares with a later panel, while docked.
+  - Panel titles (DRAFT): Sounds, Arrangement / Mixer / Beat, Devices. The view in a window of its own takes its panel with it.
 - **Settings** is laid out by the same `Panel` and FlexBox rules: section cards with a header, a label column, `space.m` between rows and `space.l` between a row and its hint, hints aligned to the controls. **Settings spacing is fixed** (its own zone's `space` scale, not `adjust.space`) so a dense theme can't crush it (DRAFT).
-- The menu bar and status strip are panels too, with no header.
+- The menu bar, transport and status strip are panels too, with no header. The menu bar and status strip hold one line of body text; the transport one row of controls.
+- Mixer strips and device cards keep their content inside `Panel::insetsFor` of their card material (device cards never tighter than `space.m`).
 
 ### 4. Painter parity (11.14)
 - **Edge light** paints the whole side facing the light, corners included: the shape minus itself shifted by the edge width towards the light, clipped to the shape. That's the prototype's inset-shadow look. `straightRunOnly` goes.

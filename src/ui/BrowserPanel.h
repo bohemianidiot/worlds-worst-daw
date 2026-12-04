@@ -21,7 +21,6 @@ public:
     int getWantedWidth() const;
     std::function<void()> onWidthChanged;
 
-    void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
     void mouseMove (const juce::MouseEvent&) override;

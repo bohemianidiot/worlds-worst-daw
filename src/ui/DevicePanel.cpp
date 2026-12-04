@@ -1,4 +1,5 @@
 #include "DevicePanel.h"
+#include "Panel.h"
 #include "theme/ThemeText.h"
 #include "ui/theme/Elements.h"
 #include "Knob.h"
@@ -201,7 +202,8 @@ public:
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds().reduced (t.space.m);
+        // Clear of the card's corners, outline, bevel and decals (the panel rule), and never tighter than space.m.
+        auto area = getLocalBounds().reduced (std::max (t.space.m, Panel::insetsFor (t, t.material (MaterialRole::card, "devices/card"))));
         auto header = area.removeFromTop (t.size.row);
         on.setBounds (header.removeFromLeft (t.size.switchWidth));
         header.removeFromLeft (t.space.s);
@@ -390,7 +392,6 @@ DevicePanel::DevicePanel (Selection& s, SongWatcher& w) : selection (s), watcher
     selection.addChangeListener (this);
     setTrack (selection.getTrack());
     watcher.add (*this);
-    ThemeLookAndFeel::setZone (*this, Zone::devices);
 }
 
 DevicePanel::~DevicePanel()
@@ -531,17 +532,9 @@ void DevicePanel::showAddMenu()
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addDevice));
 }
 
-void DevicePanel::paint (juce::Graphics& g)
-{
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    paintPanel (g, *this, t, getLocalBounds().toFloat());
-    paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::top);
-}
-
 void DevicePanel::resized()
 {
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto area = getLocalBounds().withTrimmedTop (t.space.m);
+    const auto area = getLocalBounds();
     viewport.setBounds (area);
     hint.setBounds (area);
     layoutCards();

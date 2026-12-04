@@ -22,6 +22,7 @@
 #include "ui/theme/Material.h"
 #include "ui/TransportBar.h"
 #include "ui/ViewWindow.h"
+#include "ui/Workspace.h"
 #include "ui/theme/ThemeManager.h"
 
 namespace
@@ -80,11 +81,17 @@ struct Session
     wwd::MixerView mixer;
     wwd::BeatView beat;
     wwd::DevicePanel devicePanel { selection, watcher };
+    // Each in its zone's panel (DRAFT titles; the transport has none).
+    wwd::Panel transportPanel { wwd::Zone::transport, {}, transportBar };
+    wwd::Panel arrangementPanel { wwd::Zone::arrangement, "Arrangement", arrangement };
+    wwd::Panel mixerPanel { wwd::Zone::mixer, "Mixer", mixer };
+    wwd::Panel beatPanel { wwd::Zone::beat, "Beat", beat };
+    wwd::Panel devicesPanel { wwd::Zone::devices, "Devices", devicePanel };
     std::unique_ptr<wwd::RoutingWindow> routing;   // made when first shown; goes with the song
 };
 
-// Menu bar and transport strip on top; the browser and a view in the middle; the device panel and status strip along
-// the bottom. Shortcuts go through JUCE's command manager, so menus show them and a later shortcut editor can remap
+// Panels laid out by the workspace tree (Workspace::standard): menu bar and transport on top, the browser and a view in
+// the middle, the device panel and status strip along the bottom. Shortcuts go through JUCE's command manager, so menus show them and a later shortcut editor can remap
 // them.
 class MainComponent final : public juce::Component,
                             public juce::MenuBarModel,
@@ -100,7 +107,7 @@ public:
           places (e.getStorage()), preview (&e.getEngine().getDeviceManager()), browser (places, preview, e.getStorage())
     {
         audioEngine.getDeviceManager().addAudioCallback (&preview);
-        addChildComponent (browser);
+        addChildComponent (browserPanel);
         browser.onWidthChanged = [this] { resized(); };
         browser.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         browser.onLoad = [this] (const juce::File& file)
@@ -118,8 +125,8 @@ public:
         commandManager.setFirstCommandTarget (this);
         setApplicationCommandManagerToWatch (&commandManager);
 
-        addAndMakeVisible (menuBar);
-        addAndMakeVisible (statusBar);
+        addAndMakeVisible (menuPanel);
+        addAndMakeVisible (statusPanel);
         statusBar.onClick = [this] { openSettings(); };
         wwd::styleMenu::open = [this] (const wwd::StyleTarget& target)
         {
@@ -285,27 +292,45 @@ public:
     {
         const auto& t = wwd::ThemeLookAndFeel::theme (*this);
         // Above 0, `gap` floats the panels on the background as tiles.
-        const auto gap = t.gap;
-        auto area = getLocalBounds().reduced (gap);
-        menuBar.setBounds (area.removeFromTop (getLookAndFeel().getDefaultMenuBarHeight()));
-        area.removeFromTop (gap);
-        statusBar.setBounds (area.removeFromBottom (t.size.strip));
-        area.removeFromBottom (gap);
+        const auto area = getLocalBounds().reduced (t.gap);
+        const auto textLine = juce::roundToInt (t.font (wwd::TextStyle::body).getHeight()) + 2 * t.space.xxs;   // menu and status
+        wwd::layOut (wwd::Workspace::standard(), area, t.gap, [this] (const juce::String& id) { return panelNamed (id); },
+                     [&] (const juce::String& id)
+                     {
+                         if (id == "menu")
+                             return menuPanel.heightFor (textLine);
+                         if (id == "status")
+                             return statusPanel.heightFor (textLine);
+                         if (id == "transport")
+                             return session->transportPanel.heightFor (t.size.row);
+                         if (id == "devices")
+                             return session->devicesPanel.heightFor (t.size.devicePanel);
+                         if (id == "browser")
+                             return browserPanel.widthFor (std::min (browser.getWantedWidth(), area.getWidth() / 2));
+                         return 0;   // the view takes what's left
+                     });
         if (session != nullptr)
-        {
-            session->transportBar.setBounds (area.removeFromTop (t.size.strip));
-            area.removeFromTop (gap);
-            session->devicePanel.setBounds (area.removeFromBottom (t.size.devicePanel));
-            area.removeFromBottom (gap);
-            if (browser.isVisible())
-            {
-                browser.setBounds (area.removeFromLeft (std::min (browser.getWantedWidth(), area.getWidth() / 2)));
-                area.removeFromLeft (gap);
-            }
-            for (auto view : allViews)
-                if (windows.count (view) == 0)
-                    viewOf (view).setBounds (area);
-        }
+            frameTime.setViewArea (panelOf (shownView).getBounds());
+    }
+
+    /** The panel the workspace tree names, or nullptr while it takes no room. */
+    wwd::Panel* panelNamed (const juce::String& id)
+    {
+        if (id == "menu")
+            return &menuPanel;
+        if (id == "status")
+            return &statusPanel;
+        if (session == nullptr)
+            return nullptr;
+        if (id == "browser")
+            return browserPanel.isVisible() ? &browserPanel : nullptr;
+        if (id == "transport")
+            return &session->transportPanel;
+        if (id == "devices")
+            return &session->devicesPanel;
+        if (id == "view")
+            return windows.count (shownView) == 0 ? &panelOf (shownView) : nullptr;   // shownView is never windowed
+        return nullptr;
     }
 
     void lookAndFeelChanged() override { resized(); }
@@ -400,7 +425,7 @@ public:
                 break;
             case toggleBrowser:
                 set ("Browser", "Shows or hides the sample browser", "View", 'b', ctrl);
-                info.setTicked (browser.isVisible());
+                info.setTicked (browserPanel.isVisible());
                 break;
             case findSound:       set ("Find a sound", "Searches your sample folders", "View", 'f', ctrl); break;
             case showFrameTime:
@@ -505,14 +530,14 @@ public:
                 session->routing->toFront (true);
                 return true;
             case toggleBrowser:
-                audioEngine.getStorage().setBrowserShown (isSampleWork(), ! browser.isVisible());
+                audioEngine.getStorage().setBrowserShown (isSampleWork(), ! browserPanel.isVisible());
                 updateBrowser();
                 return true;
             case showFrameTime:
                 frameTime.setShown (! frameTime.isShown());
                 return true;
             case findSound:
-                if (! browser.isVisible())
+                if (! browserPanel.isVisible())
                     perform ({ toggleBrowser });
                 browser.focusSearch();
                 return true;
@@ -539,19 +564,19 @@ private:
     /** Shown in the main window, or in a window of its own. */
     bool isOpen (wwd::View view) const { return shownView == view || windowed.count (view) > 0; }
 
-    juce::Component& viewOf (wwd::View view)
+    wwd::Panel& panelOf (wwd::View view)
     {
         if (view == wwd::View::mixer)
-            return session->mixer;
+            return session->mixerPanel;
         if (view == wwd::View::beat)
-            return session->beat;
-        return session->arrangement;
+            return session->beatPanel;
+        return session->arrangementPanel;
     }
 
     void openWindow (wwd::View view)
     {
         const auto name = nameOf (view);
-        windows[view] = std::make_unique<wwd::ViewWindow> (name + " - " + appName, name.toLowerCase(), viewOf (view),
+        windows[view] = std::make_unique<wwd::ViewWindow> (name + " - " + appName, name.toLowerCase(), panelOf (view),
                                                            audioEngine.getStorage(), getKeyMappings());
         windows[view]->onClose = [this, view]
         {
@@ -569,9 +594,8 @@ private:
     {
         windows.erase (view);
         windowed.erase (view);
-        addChildComponent (viewOf (view));
+        addChildComponent (panelOf (view));
         showView (view);
-        resized();
     }
     juce::ApplicationCommandManager commandManager;
     juce::MenuBarComponent menuBar { this };
@@ -583,6 +607,9 @@ private:
     wwd::Preview preview;     // survives song changes
     wwd::ClipClipboard clipboard;   // app-wide, so clips paste into another song
     wwd::BrowserPanel browser;
+    wwd::Panel menuPanel { wwd::Zone::window, {}, menuBar };
+    wwd::Panel statusPanel { wwd::Zone::window, {}, statusBar };
+    wwd::Panel browserPanel { wwd::Zone::browser, "Sounds", browser };   // DRAFT title
     std::unique_ptr<Session> session;
     wwd::Exporter exporter;   // after the session, so it stops before the song it renders goes
     std::unique_ptr<juce::AlertWindow> exportWindow;   // modal while the exporter runs
@@ -608,7 +635,7 @@ private:
         audioEngine.configureInputs();
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
-        addAndMakeVisible (session->transportBar);
+        addAndMakeVisible (session->transportPanel);
         session->transportBar.onShowView = [this] (wwd::View view) { showView (view); };
         session->arrangement.onShowBeat = [this] { showView (wwd::View::beat); };
         session->arrangement.onOpenPattern = [this] (wwd::te::Clip& clip)
@@ -619,12 +646,11 @@ private:
         };
         session->devicePanel.onNotice = session->beat.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         session->selection.addChangeListener (this);   // the browser shows itself for a track with a Sampler
-        addChildComponent (session->arrangement);
-        addChildComponent (session->mixer);
-        addChildComponent (session->beat);
+        for (auto view : allViews)
+            addChildComponent (panelOf (view));
         for (auto view : windowed)
             openWindow (view);
-        addAndMakeVisible (session->devicePanel);
+        addAndMakeVisible (session->devicesPanel);
         showView (shownView);
         if (const auto error = session->song.getLoadError(); error.isNotEmpty())
             statusBar.showNotice (error);
@@ -771,8 +797,9 @@ private:
         shownView = view;
         for (auto docked : allViews)
             if (windows.count (docked) == 0)
-                viewOf (docked).setVisible (docked == view);
+                panelOf (docked).setVisible (docked == view);
         session->transportBar.setView (view);
+        resized();
         updateBrowser();
         commandManager.commandStatusChanged();   // the View menu's tick
     }
@@ -791,9 +818,9 @@ private:
     {
         if (session == nullptr)
             return;
-        if (const auto shown = audioEngine.getStorage().getBrowserShown (isSampleWork()); shown != browser.isVisible())
+        if (const auto shown = audioEngine.getStorage().getBrowserShown (isSampleWork()); shown != browserPanel.isVisible())
         {
-            browser.setVisible (shown);
+            browserPanel.setVisible (shown);
             resized();
             commandManager.commandStatusChanged();
         }

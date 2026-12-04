@@ -71,16 +71,9 @@ void StatusBar::showNotice (const juce::String& text)
     message.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.stateWarning);
 }
 
-void StatusBar::paint (juce::Graphics& g)
-{
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    paintPanel (g, *this, t, getLocalBounds().toFloat());
-    paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::top);
-}
-
 void StatusBar::resized()
 {
-    auto area = getLocalBounds().reduced (ThemeLookAndFeel::theme (*this).space.m, 0);
+    auto area = getLocalBounds();   // its panel keeps it clear of the edges
     readout.setBounds (area.removeFromLeft (area.getWidth() / 2));
     message.setBounds (area);
 }

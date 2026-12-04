@@ -206,7 +206,6 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w) : e
     watcher.add (*this);
     selection.addChangeListener (this);
     songChanged();
-    ThemeLookAndFeel::setZone (*this, Zone::arrangement);
 }
 
 void ArrangementView::showGridMenu()
@@ -371,8 +370,6 @@ void ArrangementView::paint (juce::Graphics& g)
     const auto lanes = lanesArea();
     const auto ruler = rulerArea();
     const auto lw = (float) t.line;
-
-    paintPanel (g, *this, t, getLocalBounds().toFloat());
 
     // Corner above the headers, and the ruler.
     paintHeader (g, *this, t, getLocalBounds().withWidth (t.size.trackHeader).withHeight (t.size.ruler).toFloat(), "arrangement/header", Side::right);

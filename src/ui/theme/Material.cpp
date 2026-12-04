@@ -591,12 +591,21 @@ void paintOutsideLayers (juce::Graphics& g, const juce::Component& host)
     visit (host, host.getLocalBounds());
 }
 
+Material panelMaterial (const Theme& t)
+{
+    auto m = t.material (MaterialRole::panel);
+    if (t.gap == 0)
+    {
+        m.stroke.reset();   // docked panels are divided by paintDivider, and have no corners
+        m.radius = 0.0f;
+        m.fullyRound = false;
+    }
+    return m;
+}
+
 void paintPanel (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area)
 {
-    auto panel = t.material (MaterialRole::panel);
-    if (t.gap == 0)
-        panel.stroke.reset();   // docked panels are divided by paintDivider
-    paintMaterial (g, area, panel, { t, &c }, t.gap == 0 ? std::optional<float> (0.0f) : std::nullopt);
+    paintMaterial (g, area, panelMaterial (t), { t, &c });
 }
 
 void paintHeader (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area,

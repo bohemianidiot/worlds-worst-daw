@@ -101,7 +101,6 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
 
     lookAndFeelChanged();
     refresh();
-    ThemeLookAndFeel::setZone (*this, Zone::transport);
 }
 
 void TransportBar::setView (View view)
@@ -114,9 +113,6 @@ void TransportBar::setView (View view)
 void TransportBar::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto bounds = getLocalBounds().toFloat();
-    paintPanel (g, *this, t, bounds);
-    paintDivider (g, *this, t, bounds, Side::bottom);
     {
         // The screen goes through the effects aimed at screens; its digits are a label over it, never touched.
         PostLayer layer (g, *this, Post::Kind::screens, position.getBounds().toFloat());
@@ -126,34 +122,44 @@ void TransportBar::paint (juce::Graphics& g)
 
 void TransportBar::resized()
 {
+    // Each control as wide as its text needs (the token sizes are minimums), in one row centred on the strip.
     const auto& t = ThemeLookAndFeel::theme (*this);
-    auto area = getLocalBounds().reduced (t.space.m, (getHeight() - t.size.row) / 2);
-    const auto take = [&] (int width)
+    const auto fit = [&] (TextStyle style, std::initializer_list<juce::String> texts, int minimum)
     {
-        auto r = area.removeFromLeft (width);
-        area.removeFromLeft (t.space.m);
-        return r;
+        auto w = minimum;
+        for (const auto& text : texts)
+            w = std::max (w, ThemeText::fitWidth (t, style, text));
+        return (float) w;
+    };
+    const auto widestItem = [&] (juce::ComboBox& box)
+    {
+        auto w = t.size.button;
+        for (int i = 0; i < box.getNumItems(); ++i)
+            w = std::max (w, ThemeText::fitWidth (t, TextStyle::body, box.getItemText (i)) + 2 * t.space.m + t.space.xs);   // + the arrow
+        return (float) w;
     };
 
-    // The tabs sit together, sized to their names, with a gap before the transport.
-    const auto tabWidth = [&] (juce::TextButton& tab)
+    juce::FlexBox row;
+    row.alignItems = juce::FlexBox::AlignItems::center;
+    const auto add = [&] (juce::Component& c, float width, int gapBefore)
     {
-        return ThemeText::fitWidth (t, TextStyle::body, tab.getButtonText());
+        row.items.add (juce::FlexItem (c).withWidth (width).withHeight ((float) t.size.row).withMargin ({ 0, 0, 0, (float) gapBefore }));
     };
-    arrangementTab.setBounds (area.removeFromLeft (tabWidth (arrangementTab)));
-    mixerTab.setBounds (area.removeFromLeft (tabWidth (mixerTab)));
-    beatTab.setBounds (take (tabWidth (beatTab)));
-    area.removeFromLeft (t.space.l);
-    playButton.setBounds (take (t.size.button));
-    recordButton.setBounds (take (t.size.button));
-    loopButton.setBounds (take (t.size.button));
-    position.setBounds (take (t.size.fieldWide));
-    bpm.setBounds (take (t.size.field));
-    numerator.setBounds (take (t.size.button));
-    denominator.setBounds (take (t.size.button));
-    countIn.setBounds (take (t.size.field));
-    metronome.setBounds (take (t.size.field));
-    clickVolume.setBounds (take (t.size.fieldWide));
+    // The tabs sit together, with a gap before the transport.
+    add (arrangementTab, fit (TextStyle::body, { arrangementTab.getButtonText() }, 0), 0);
+    add (mixerTab, fit (TextStyle::body, { mixerTab.getButtonText() }, 0), 0);
+    add (beatTab, fit (TextStyle::body, { beatTab.getButtonText() }, 0), 0);
+    add (playButton, fit (TextStyle::strong, { "Play", "Stop" }, t.size.button), t.space.m + t.space.l);
+    add (recordButton, fit (TextStyle::body, { recordButton.getButtonText() }, t.size.button), t.space.m);
+    add (loopButton, fit (TextStyle::body, { loopButton.getButtonText() }, t.size.button), t.space.m);
+    add (position, fit (TextStyle::readout, { "999.9.999   99:99.999" }, t.size.fieldWide), t.space.m);
+    add (bpm, fit (TextStyle::readout, { "999.00 BPM" }, t.size.field), t.space.m);
+    add (numerator, widestItem (numerator), t.space.m);
+    add (denominator, widestItem (denominator), t.space.m);
+    add (countIn, widestItem (countIn), t.space.m);
+    add (metronome, (float) (t.size.switchWidth + t.space.s) + fit (TextStyle::body, { metronome.getButtonText() }, 0), t.space.m);
+    add (clickVolume, (float) (t.size.button + clickVolume.getTextBoxWidth()), t.space.m);
+    row.performLayout (getLocalBounds());
 }
 
 void TransportBar::lookAndFeelChanged()
@@ -167,7 +173,7 @@ void TransportBar::lookAndFeelChanged()
         tab->setColour (juce::TextButton::textColourOnId, t.roles.accent);
     // The clock's digits in its screen's own text colour, where the screen has one.
     position.setColour (juce::Label::textColourId, textColour (t.material (MaterialRole::screen, "transport/position"), t.roles.textPrimary));
-    clickVolume.setTextBoxStyle (juce::Slider::TextBoxRight, false, t.size.button, t.size.row);
+    clickVolume.setTextBoxStyle (juce::Slider::TextBoxRight, false, ThemeText::fitWidth (t, TextStyle::readout, "100%"), t.size.row);
     resized();
     repaint();
 }

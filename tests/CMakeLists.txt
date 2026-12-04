@@ -21,6 +21,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     BeatTest.cpp
     BrowserTest.cpp
     SourceRulesTest.cpp
+    PanelTest.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp
@@ -47,7 +48,9 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeLookAndFeel.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp
-    ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeText.cpp)
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeText.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/Panel.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/Workspace.cpp)
 
 target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src)
 

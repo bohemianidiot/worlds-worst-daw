@@ -42,7 +42,9 @@ void paintMaterial (juce::Graphics&, juce::Rectangle<float> area, const Material
     Surfaces painted by paintMaterial do this themselves; a container that paints no surface calls it in paint(). */
 void paintOutsideLayers (juce::Graphics&, const juce::Component& host);
 
-/** A zone's container: its panel material, without a stroke while docked (`gap` 0: divided by paintDivider). */
+/** The zone's panel material as panels paint it: without corners or outline while docked (gap 0). */
+Material panelMaterial (const Theme&);
+/** A zone's container: panelMaterial, painted (docked panels are divided by paintDivider). */
 void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area);
 
 /** A `line`-thick divider (none when panels float, `gap` > 0) along the top or bottom of `area` (or its left or right side), snapped to physical pixels. */

@@ -15,6 +15,8 @@ public:
 
     bool isShown() const { return shown; }
     void setShown (bool);
+    /** Where the view sits in the content: the readout goes in its top-right corner. */
+    void setViewArea (juce::Rectangle<int>);
 
     /** Call at the end of the content's paintOverChildren. */
     void frameDone (juce::Graphics&);
@@ -29,6 +31,7 @@ private:
 
     juce::Component& content;
     bool shown = false;
+    juce::Rectangle<int> view;
     std::deque<std::pair<double, double>> frames;   // (when, ms)
 };
 } // namespace wwd
