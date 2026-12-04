@@ -62,6 +62,8 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 - Mixer strips, the colour mark and the Main strip use `card` and `track.mark` as they do now. Their selection uses `selection`.
 - Test (same source test): in views, no `fillAll`, `fillRect`, `drawRect` or `fillRoundedRectangle` that takes a `roles.surface*` colour.
 - Readability guard: covers `header`, and **clip names** against each track colour at the clip's fill.
+- A clip's name is drawn in `clip.name` where that reads at 4.5:1 on the clip, else in white or black, whichever reads better (one fixed colour can't read on every track colour: Signal's lime clips). The guard checks names as drawn.
+- List row highlights are one painter (`paintRowHighlight`), not hand fills.
 
 ### 3. Panels and layout (11.13) `[F]`
 - **`Panel`** (`src/ui/Panel.{h,cpp}`): the container for a zone. It owns a header (name; later the drag handle, tab strip and collapse chevron) and holds one content component.

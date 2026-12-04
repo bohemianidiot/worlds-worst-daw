@@ -90,10 +90,7 @@ public:
         ThemeText::draw (g, t, TextStyle::body, rowName(), name.reduced ((float) t.space.s, 0.0f), juce::Justification::centredLeft);
 
         if (index() == selectedRow (*view.track))
-        {
-            g.setColour (t.roles.accent);
-            g.drawRoundedRectangle (name.reduced ((float) t.line), (float) t.radius.s, (float) t.line * 2.0f);
-        }
+            paintSelection (g, t, name, (float) t.radius.s);
 
         const auto pattern = currentPattern (*view.track);
         for (int step = 0; step < patternSteps; ++step)

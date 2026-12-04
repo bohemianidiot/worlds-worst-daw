@@ -4,14 +4,15 @@
 
 namespace
 {
-/** Lines in src/ui (comments aside) that match `pattern`, as "File.cpp:12", outside the `allowed` files. */
+/** Lines in src/ui (comments aside) that match `pattern`, as "File.cpp:12", outside the `allowed` files (a folder
+    name allows every file in it). */
 juce::StringArray matchingLines (const std::regex& pattern, const juce::StringArray& allowed)
 {
     juce::StringArray found;
     const juce::File ui (juce::String (WWD_SOURCE_DIR) + "/ui");
     for (const auto& file : ui.findChildFiles (juce::File::findFiles, true, "*.cpp;*.h"))
     {
-        if (allowed.contains (file.getFileName()))
+        if (allowed.contains (file.getFileName()) || allowed.contains (file.getParentDirectory().getFileName()))
             continue;
         juce::StringArray lines;
         file.readLines (lines);
@@ -35,6 +36,10 @@ public:
         beginTest ("no raw text drawing outside ThemeText and the LookAndFeel");
         const std::regex text (R"(\b(drawText|drawFittedText|drawSingleLineText|drawMultiLineText)\s*\()");
         expectEquals (matchingLines (text, { "ThemeText.cpp", "ThemeLookAndFeel.cpp" }).joinIntoString (", "), juce::String());
+
+        beginTest ("views paint no surface colour by hand: surfaces are materials and parts");
+        const std::regex surface (R"((setColour|fillAll)\s*\([^;]*roles\.surface)");
+        expectEquals (matchingLines (surface, { "theme" }).joinIntoString (", "), juce::String());
     }
 };
 

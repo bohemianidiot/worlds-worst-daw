@@ -62,10 +62,7 @@ void paintRowName (juce::Graphics& g, const Theme& t, const juce::String& name, 
                    int width, int height)
 {
     if (selected)
-    {
-        g.setColour (t.roles.surfaceHighlight);
-        g.fillRect (0, 0, width, height);
-    }
+        paintRowHighlight (g, t, juce::Rectangle<int> (width, height).toFloat());
     if (t.partsOf ("browser/list").listDividers)
     {
         g.setColour (t.roles.divider);
@@ -292,10 +289,7 @@ public:
             auto row = area.removeFromTop (t.size.browserRow);
             const bool selected = folder == panel.shownPlace;
             if (selected)
-            {
-                g.setColour (t.roles.surfaceHighlight);
-                g.fillRoundedRectangle (row.toFloat(), (float) t.radius.s);
-            }
+                paintRowHighlight (g, t, row.toFloat());
 
             row.reduce (t.space.s, 0);
             if (panel.places.isMissing (folder))
@@ -562,7 +556,7 @@ private:
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto& r = found.shown[(size_t) row];
         if (selected)
-            g.fillAll (t.roles.surfaceHighlight);
+            paintRowHighlight (g, t, juce::Rectangle<int> (w, h).toFloat());
         auto area = juce::Rectangle<int> (w, h).reduced (t.space.s, 0);
         g.setColour (t.roles.browserSound);
         ThemeText::draw (g, t, TextStyle::list, r.file.getFileName(), area.removeFromTop (t.size.browserRow).toFloat(), juce::Justification::centredLeft);

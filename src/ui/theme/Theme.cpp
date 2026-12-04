@@ -356,6 +356,14 @@ juce::Colour lineColour (const LineColour& lc, juce::Colour surface, std::option
                : lc.colour;
 }
 
+juce::Colour textOn (juce::Colour text, juce::Colour surface)
+{
+    const auto opaque = surface.withAlpha (1.0f);
+    if (contrastRatio (over (text, opaque), opaque) >= 4.5)
+        return text;
+    return contrastRatio (juce::Colours::white, opaque) >= contrastRatio (juce::Colours::black, opaque) ? juce::Colours::white : juce::Colours::black;
+}
+
 juce::Colour Fill::main() const
 {
     if (kind == Kind::mesh)
@@ -809,6 +817,11 @@ const Key partKeys[] = {
     { "knobArc/show", Kind::boolean }, { "knobArc/width", Kind::number, 1, 8 },
     { "grid/lines", Kind::integer, 0, 4 }, { "screen/grid", Kind::integer, 0, 12 }, { "screen/guides", Kind::boolean },
     { "list/dividers", Kind::boolean },
+    { "header/material", Kind::choice, 0, 0, "panel|card|raised|active|inset|knob|screen" }, { "header/divider", Kind::boolean },
+    { "ruler/material", Kind::choice, 0, 0, "panel|card|raised|active|inset|knob|screen" }, { "ruler/ticks", Kind::boolean },
+    { "selection/width", Kind::number, 0, 6 }, { "selection/color", Kind::colour }, { "selection/glow", Kind::number, 0, 24 },
+    { "scrollbar/width", Kind::number, 0, 24 }, { "scrollbar/radius", Kind::number, -1, 12 }, { "scrollbar/color", Kind::colour },
+    { "fader/track", Kind::choice, 0, 0, "panel|card|raised|active|inset|knob|screen" }, { "fader/width", Kind::number, 0, 24 },
 };
 
 const char* fontSlots[] { "ui", "head", "list", "num", "button" };
@@ -1910,6 +1923,30 @@ private:
         out.knobArc.show = get (P, "knobArc/show").isBool() ? (bool) get (P, "knobArc/show") : true;
         out.knobArc.width = number (get (P, "knobArc/width"), out.knobArc.width);
 
+        const auto role = [&] (const juce::var& v, MaterialRole fallback)
+        {
+            for (auto r : materialRoles)
+                if (v.toString() == roleKey (r))
+                    return r;
+            return fallback;
+        };
+        const auto flag = [&] (const char* path, bool fallback) { return get (P, path).isBool() ? (bool) get (P, path) : fallback; };
+        const auto colour = [&] (const char* path) -> std::optional<juce::Colour>
+        {
+            juce::String p;
+            if (get (P, path).isVoid())
+                return {};
+            if (const auto c = parseColour (get (P, path), scope, p))
+                return c->approx();
+            problem (juce::String ("parts/") + path, get (P, path), p);   // and it stays unset
+            return {};
+        };
+        out.header = { role (get (P, "header/material"), out.header.material), flag ("header/divider", true) };
+        out.ruler = { role (get (P, "ruler/material"), out.ruler.material), flag ("ruler/ticks", true) };
+        out.selection = { number (get (P, "selection/width"), 1.0f), number (get (P, "selection/glow"), 0.0f), colour ("selection/color") };
+        out.scrollbar = { number (get (P, "scrollbar/width"), 0.0f), number (get (P, "scrollbar/radius"), -1.0f), colour ("scrollbar/color") };
+        out.fader = { role (get (P, "fader/track"), out.fader.track), number (get (P, "fader/width"), 0.0f) };
+
         // Detail: Bare, Clean, Normal, Detailed, Cockpit. A part's own key wins.
         struct Level { int grid, ticks, screen; bool dividers; };
         constexpr Level levels[] { { 0, 0, 0, false }, { 1, 0, 0, false }, { 2, 0, 0, false }, { 3, 6, 4, true }, { 4, 12, 8, true } };
@@ -2367,6 +2404,7 @@ struct TextCheck
     Zone zone;
     juce::Colour surface;
     std::optional<MaterialRole> ownText;   // the material's own text colour, not the text roles
+    bool clipName = false;                 // clip.name over a clip
 };
 
 /** Text sits on panels (over the background) and on cards, screens and lit buttons (over the panel). */
@@ -2378,14 +2416,36 @@ std::vector<TextCheck> textChecks (const ResolvedTheme& r)
         const auto& t = r.zones[i];
         const auto [dark, light] = backdropExtremes (t.background);
         const auto panels = surfacesOf (t.material (MaterialRole::panel), { dark, light });
-        for (auto role : { MaterialRole::panel, MaterialRole::card, MaterialRole::screen, MaterialRole::active })
+        // Text sits on panels, cards, lit things and screens, and on headers in whatever material their part picks.
+        std::vector<std::pair<MaterialRole, juce::String>> surfaces { { MaterialRole::panel, {} }, { MaterialRole::card, {} },
+                                                                      { MaterialRole::screen, {} }, { MaterialRole::active, {} },
+                                                                      { t.parts.header.material, {} } };
+        if (themedZones[i] == Zone::arrangement)
+            surfaces.push_back ({ t.partsOf ("arrangement/header").header.material, "arrangement/header" });
+        for (const auto& [role, element] : surfaces)
         {
-            const auto& m = t.material (role);
+            const auto& m = t.material (role, element);
             const auto own = m.text.has_value();
             if ((role == MaterialRole::screen || role == MaterialRole::active) && ! own)
                 continue;
             for (auto surface : role == MaterialRole::panel ? panels : surfacesOf (m, panels))
                 checks.push_back ({ themedZones[i], surface, own ? std::optional (role) : std::nullopt });
+        }
+
+        // Clip names over each track colour's clips (as the arrangement fills them), over the lane.
+        if (themedZones[i] == Zone::arrangement)
+        {
+            const auto& clip = t.partsOf ("arrangement/clip").clip;
+            for (auto under : panels)
+            {
+                const auto lane = over (t.roles.trackLane, under);
+                if (clip.trackColour)
+                    for (auto colour : t.trackPalette)
+                        checks.push_back ({ themedZones[i], over (colour.withAlpha (clip.fill), lane), std::nullopt, true });
+                else
+                    for (auto fill : { t.roles.clipFill, t.roles.clipMidiFill })
+                        checks.push_back ({ themedZones[i], over (fill, lane), std::nullopt, true });
+            }
         }
     }
     return checks;
@@ -2394,6 +2454,8 @@ std::vector<TextCheck> textChecks (const ResolvedTheme& r)
 std::vector<juce::Colour> textsFor (const ResolvedTheme& r, const TextCheck& check)
 {
     const auto& t = r.zone (check.zone);
+    if (check.clipName)
+        return { textOn (t.roles.clipName, check.surface) };
     if (check.ownText.has_value())
         return { lineColour (*t.material (*check.ownText).text, check.surface) };
     return { t.roles.textPrimary, t.roles.textMuted };
@@ -2412,7 +2474,8 @@ std::optional<std::vector<std::pair<juce::String, juce::var>>> textFix (const Re
     std::vector<juce::Colour> roleSurfaces;
     std::map<MaterialRole, std::vector<juce::Colour>> ownSurfaces;
     for (const auto& check : textChecks (r))
-        (check.ownText.has_value() ? ownSurfaces[*check.ownText] : roleSurfaces).push_back (check.surface);
+        if (! check.clipName)   // clip names fall back to ink (textOn): no edit does better
+            (check.ownText.has_value() ? ownSurfaces[*check.ownText] : roleSurfaces).push_back (check.surface);
 
     const auto fix = [&] (const juce::String& path, juce::Colour text, const std::vector<juce::Colour>& surfaces)
     {

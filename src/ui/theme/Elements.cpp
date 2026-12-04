@@ -42,6 +42,8 @@ std::vector<ElementInfo> build()
         { "transport/position", "Position display", Zone::transport, MaterialRole::screen, nullptr, "fill, outline, text" },
         { "browser/list", "Sound list", Zone::browser, std::nullopt, "list", "rows, dividers" },
         { "arrangement/track", "Track", Zone::arrangement, std::nullopt, "track", "mark, lane" },
+        { "arrangement/header", "Track header", Zone::arrangement, std::nullopt, "header", "fill, divider" },
+        { "arrangement/ruler", "Ruler", Zone::arrangement, std::nullopt, "ruler", "fill, ticks" },
         { "arrangement/clip", "Clip", Zone::arrangement, std::nullopt, "clip", "fill, lines, outline" },
         { "arrangement/grid", "Grid", Zone::arrangement, std::nullopt, "grid", "lines" },
         { "arrangement/playhead", "Playhead", Zone::arrangement, std::nullopt, "playhead", "line" },

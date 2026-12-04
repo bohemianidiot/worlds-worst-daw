@@ -137,6 +137,15 @@ struct Parts
     struct Meter { float width = 6.0f, radius = 0.0f, glow = 0.0f; int ticks = 0; } meter;
     struct Playhead { float width = 1.0f, glow = 0.0f; } playhead;
     struct KnobArc { bool show = true; float width = 3.0f; } knobArc;
+    /** A panel's slim header strip, track headers and the corner above them (DRAFT defaults: today's Graphite). */
+    struct Header { MaterialRole material = MaterialRole::card; bool divider = true; } header;
+    struct Ruler { MaterialRole material = MaterialRole::inset; bool ticks = true; } ruler;
+    /** The outline around the selected track, strip or row, on that thing's own shape. Unset colour: the accent. */
+    struct Selection { float width = 1.0f, glow = 0.0f; std::optional<juce::Colour> colour; } selection;
+    /** Width 0: size.scrollbar. A negative radius: fully round. Unset colour: edge (text.faint while hovered). */
+    struct Scrollbar { float width = 0.0f, radius = -1.0f; std::optional<juce::Colour> colour; } scrollbar;
+    /** Fader and slider grooves: their material, and a width (0: size.sliderTrack). Caps follow the material's radius. */
+    struct Fader { MaterialRole track = MaterialRole::inset; float width = 0.0f; } fader;
     int gridLines = 2;       // 0 none, 1 bars, 2 the editing grid, 3 at least eighths, 4 at least sixteenths
     int screenGrid = 0;      // divisions over device screens
     bool screenGuides = true;
@@ -351,4 +360,8 @@ juce::Colour over (juce::Colour top, juce::Colour under);
 /** The colour lines take on `surface` (theme-engine.md "ink"): `light` picks light or dark ink (for a set of clips,
     decided once); unset, it's picked for this surface. A fixed colour is kept unless it falls under 1.3:1. */
 juce::Colour lineColour (const LineColour&, juce::Colour surface, std::optional<bool> light = {});
+
+/** Text on a surface that changes under it (a clip in any track colour): `text` where it reads at 4.5:1, else white or
+    black, whichever reads better. */
+juce::Colour textOn (juce::Colour text, juce::Colour surface);
 } // namespace wwd

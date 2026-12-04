@@ -58,12 +58,14 @@ public:
         const auto lw = (float) t.line;
 
         // The groove, and a tick at unity across it.
-        const auto groove = juce::Rectangle<float> ((float) t.size.sliderTrack, travel.getHeight()).withCentre ({ centreX, travel.getCentreY() });
+        const auto& fader = t.parts.fader;
+        const auto groove = juce::Rectangle<float> (fader.width > 0.0f ? fader.width : (float) t.size.sliderTrack, travel.getHeight())
+                                .withCentre ({ centreX, travel.getCentreY() });
         PaintContext grooveCtx { t, this };
         grooveCtx.outline = juce::Colours::transparentBlack;
         {
             PostLayer layer (g, *this, Post::Kind::controls, groove);
-            paintMaterial (layer.graphics(), groove, t.material (MaterialRole::inset), grooveCtx, groove.getWidth() * 0.5f);
+            paintMaterial (layer.graphics(), groove, t.material (fader.track), grooveCtx);
         }
         g.setColour (t.roles.textFaint);
         g.fillRect (juce::Rectangle<float> ((float) getWidth(), lw).withCentre ({ centreX, yFor (unity()) }));
@@ -203,16 +205,21 @@ public:
         auto area = getLocalBounds().toFloat();
         PostLayer layer (out, *this, Post::Kind::meters, area);
         auto& g = layer.graphics();
-        g.setColour (clipped ? t.roles.meterClip : t.roles.surfaceField);
-        g.fillRect (area.removeFromTop ((float) t.space.s));
+        // The wells are inset surfaces in the meter's shape; the clip light fills its well red.
+        const auto& part = t.partsOf ("mixer/strip/meter").meter;
+        PaintContext well { t, this };
+        well.outline = juce::Colours::transparentBlack;
+        if (clipped)
+            well.fill = ThemeColour (t.roles.meterClip);
+        paintMaterial (g, area.removeFromTop ((float) t.space.s), t.material (MaterialRole::inset), well, part.radius);
+        well.fill.reset();
         area.removeFromTop ((float) t.space.xxs);
 
         for (const auto& c : channels)
         {
-            auto bar = area.removeFromLeft (t.partsOf ("mixer/strip/meter").meter.width);
+            auto bar = area.removeFromLeft (part.width);
             area.removeFromLeft ((float) t.space.xxs);
-            g.setColour (t.roles.surfaceField);
-            g.fillRect (bar);
+            paintMaterial (g, bar, t.material (MaterialRole::inset), well, part.radius);
 
             const auto heightAt = [&] (float dB) { return bar.getHeight() * meterProportion (dB); };
             const auto level = heightAt (c.level);
@@ -492,8 +499,8 @@ public:
         if (! view.isSelected (*track))
             return;
         const auto& t = ThemeLookAndFeel::theme (*this);
-        g.setColour (t.roles.accent);
-        g.drawRect (getLocalBounds().withTrimmedRight (t.line), t.line);
+        const auto bounds = getLocalBounds().toFloat();
+        paintSelection (g, t, bounds, materialRadius (t.material (MaterialRole::card, "mixer/strip"), bounds));
     }
 
     void resized() override

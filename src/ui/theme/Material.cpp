@@ -599,6 +599,41 @@ void paintPanel (juce::Graphics& g, const juce::Component& c, const Theme& t, ju
     paintMaterial (g, area, panel, { t, &c }, t.gap == 0 ? std::optional<float> (0.0f) : std::nullopt);
 }
 
+void paintHeader (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area,
+                  const juce::String& element, Side divider)
+{
+    const auto& part = t.partsOf (element).header;
+    paintMaterial (g, area, t.material (part.material, element), { t, &c });
+    if (part.divider)
+        paintDivider (g, c, t, area, divider);
+}
+
+void paintRuler (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area, const juce::String& element)
+{
+    paintMaterial (g, area, t.material (t.partsOf (element).ruler.material, element), { t, &c });
+}
+
+void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> area, float radius, const juce::String& element)
+{
+    const auto& part = t.partsOf (element).selection;
+    if (part.width <= 0.0f)
+        return;
+    const auto colour = part.colour.value_or (t.roles.accent);
+    const auto box = area.reduced (part.width / 2);
+    juce::Path outline;
+    outline.addRoundedRectangle (box, std::max (0.0f, radius - part.width / 2));
+    if (part.glow > 0.0f)
+        juce::DropShadow (colour.withMultipliedAlpha (0.6f), juce::roundToInt (part.glow), {}).drawForPath (g, outline);
+    g.setColour (colour);
+    g.strokePath (outline, juce::PathStrokeType (part.width));
+}
+
+void paintRowHighlight (juce::Graphics& g, const Theme& t, juce::Rectangle<float> area)
+{
+    g.setColour (t.roles.surfaceHighlight);
+    g.fillRoundedRectangle (area, (float) t.radius.s);
+}
+
 void paintDivider (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area, Side side)
 {
     if (t.gap > 0)

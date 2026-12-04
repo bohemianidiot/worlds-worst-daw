@@ -180,7 +180,7 @@ private:
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto folder = places.getFolders()[row];
         if (selected)
-            g.fillAll (t.roles.surfaceHighlight);
+            paintRowHighlight (g, t, juce::Rectangle<int> (width, height).toFloat());
         auto area = juce::Rectangle<int> (width, height).reduced (t.space.s, 0);
         if (places.isMissing (folder))
         {

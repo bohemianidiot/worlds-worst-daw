@@ -842,7 +842,7 @@ private:
         {
             const auto& t = ThemeLookAndFeel::theme (*this);
             if (isItemHighlighted())
-                g.fillAll (t.roles.surfaceHighlight);
+                paintRowHighlight (g, t, getLocalBounds().toFloat());
             g.setColour (t.roles.textPrimary);
             ThemeText::draw (g, t, makeFont (*fonts::find (name), size), name, getLocalBounds().withTrimmedLeft (t.space.xxl).toFloat(), juce::Justification::centredLeft);
         }
@@ -1438,6 +1438,14 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
     {
         s.row ("Lines", std::make_unique<Choice> (tm, Choice::Options { { {}, "Follow" }, { 0, "None" }, { 1, "Bars" }, { 2, "Beats" }, { 3, "1/8" }, { 4, "1/16" } },
                                                  at (tm, path + "/lines"), to (tm, path + "/lines")));
+    }
+    else if (key == "header" || key == "ruler")
+    {
+        Choice::Options roles;
+        for (auto r : materialRoles)
+            roles.push_back ({ juce::String (roleKey (r)), juce::String (roleKey (r)).substring (0, 1).toUpperCase() + juce::String (roleKey (r)).substring (1) });
+        s.row ("Surface", std::make_unique<Choice> (tm, roles, at (tm, path + "/material"), to (tm, path + "/material")));
+        flag (key == "header" ? "Divider" : "Ticks", key == "header" ? "divider" : "ticks");
     }
     else if (key == "list")
     {

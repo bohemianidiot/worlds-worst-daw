@@ -49,6 +49,20 @@ void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Re
 enum class Side { top, bottom, left, right };
 void paintDivider (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, Side);
 
+/** The `header` part (theme-adoption.md): its material across `area`, and its divider along `side` if it has one.
+    `element` picks an element's own parts and material ("arrangement/track"). */
+void paintHeader (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area,
+                  const juce::String& element, Side divider = Side::bottom);
+
+/** The `ruler` part's material across `area`. */
+void paintRuler (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, const juce::String& element);
+
+/** The `selection` part: an outline just inside `area`, on the selected thing's own shape (`radius`). */
+void paintSelection (juce::Graphics&, const Theme&, juce::Rectangle<float> area, float radius, const juce::String& element = {});
+
+/** A highlighted list row (the browser, folder lists, font menus). */
+void paintRowHighlight (juce::Graphics&, const Theme&, juce::Rectangle<float> area);
+
 /** The radius a material actually gets in a box: fully round is half the short side up to 48 px and 16 px above,
     never more than half the short side. */
 float materialRadius (const Material&, juce::Rectangle<float> box, std::optional<float> radius = {});

@@ -27,7 +27,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        g.fillAll (t.roles.surfaceWindow);
+        paintPanel (g, *this, t, getLocalBounds().toFloat());
         const auto rows = te::getAudioTracks (edit);
         const auto columns = destinations();
 

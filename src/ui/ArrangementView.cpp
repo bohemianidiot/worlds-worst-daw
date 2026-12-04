@@ -84,8 +84,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        g.fillAll (t.roles.surfaceStrip);
-        paintDivider (g, *this, t, getLocalBounds().toFloat(), Side::bottom);
+        paintHeader (g, *this, t, getLocalBounds().toFloat(), "arrangement/header");
 
         // The track's mark down the left edge: its type or its colour. A hidden mark keeps its space.
         if (const auto& mark = t.partsOf ("arrangement/track").track.mark; mark.show)
@@ -99,8 +98,9 @@ public:
 
         if (view.selection.getTrack() == track.get())
         {
-            g.setColour (t.roles.accent);
-            g.drawRect (getLocalBounds().withTrimmedBottom (t.line), t.line);
+            const auto bounds = getLocalBounds().toFloat();
+            const auto& header = t.material (t.partsOf ("arrangement/header").header.material, "arrangement/header");
+            paintSelection (g, t, bounds, materialRadius (header, bounds), "arrangement/header");
         }
     }
 
@@ -375,9 +375,8 @@ void ArrangementView::paint (juce::Graphics& g)
     paintPanel (g, *this, t, getLocalBounds().toFloat());
 
     // Corner above the headers, and the ruler.
-    g.setColour (t.roles.surfaceStrip);
-    g.fillRect (getLocalBounds().withWidth (t.size.trackHeader).withHeight (t.size.ruler));
-    g.fillRect (ruler);
+    paintHeader (g, *this, t, getLocalBounds().withWidth (t.size.trackHeader).withHeight (t.size.ruler).toFloat(), "arrangement/header", Side::right);
+    paintRuler (g, *this, t, ruler.toFloat(), "arrangement/ruler");
     paintDivider (g, *this, t, getLocalBounds().withHeight (t.size.ruler).toFloat(), Side::bottom);
 
     // Track lanes.
@@ -436,7 +435,7 @@ void ArrangementView::paint (juce::Graphics& g)
         }
     }
 
-    g.setFont (t.font (TextStyle::small));
+    const auto ticks = t.partsOf ("arrangement/ruler").ruler.ticks;
     for (int bar = firstBar; timeToX (barAt (bar)) < (float) getWidth(); ++bar)
     {
         const auto x = timeToX (barAt (bar));
@@ -448,8 +447,11 @@ void ArrangementView::paint (juce::Graphics& g)
 
         if (bar % step == 0)
         {
-            g.setColour (t.roles.textFaint);
-            g.fillRect (x, (float) ruler.getBottom() - (float) t.space.s, lw, (float) t.space.s);
+            if (ticks)
+            {
+                g.setColour (t.roles.textFaint);
+                g.fillRect (x, (float) ruler.getBottom() - (float) t.space.s, lw, (float) t.space.s);
+            }
             g.setColour (t.roles.textMuted);
             ThemeText::draw (g, t, TextStyle::readout, juce::String (bar + 1), juce::Rectangle<float> (x + (float) t.space.xs, (float) ruler.getY(),
                                                                                                    (float) t.size.rulerStep, (float) ruler.getHeight()),
@@ -526,7 +528,7 @@ void ArrangementView::paint (juce::Graphics& g)
                 }
             }
 
-            g.setColour (t.roles.clipName);
+            g.setColour (textOn (t.roles.clipName, fill));
             ThemeText::draw (g, t, TextStyle::small, pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip)))
                                                              : clip->getName() + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
                              title.toFloat(), juce::Justification::centredLeft);

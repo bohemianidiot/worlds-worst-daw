@@ -396,15 +396,18 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
         return;
     }
 
-    const auto trackHeight = (float) t.size.sliderTrack;
+    // The groove is the fader part's material; the filled part follows its corners.
+    const auto& fader = t.parts.fader;
+    const auto trackHeight = fader.width > 0.0f ? fader.width : (float) t.size.sliderTrack;
     const juce::Rectangle<float> track ((float) x, (float) y + ((float) height - trackHeight) / 2, (float) width, trackHeight);
     {
         PostLayer layer (g, slider, Post::Kind::controls, track);
         auto& art = layer.graphics();
-        paintMaterial (art, track, materialOf (slider, MaterialRole::inset), ctx, trackHeight / 2);
+        const auto& m = materialOf (slider, fader.track);
+        paintMaterial (art, track, m, ctx);
         const auto fill = track.withRight (sliderPos);
         art.setGradientFill (juce::ColourGradient::horizontal (t.roles.accentDeep, fill.getX(), t.roles.accent, fill.getRight()));
-        art.fillRoundedRectangle (fill, trackHeight / 2);
+        art.fillRoundedRectangle (fill, materialRadius (m, track));
     }
 
     if (slider.isEnabled() && slider.isMouseOverOrDragging())
@@ -591,7 +594,8 @@ int ThemeLookAndFeel::getDefaultMenuBarHeight()
 //==============================================================================
 int ThemeLookAndFeel::getDefaultScrollbarWidth()
 {
-    return current.size.scrollbar;
+    const auto width = current.parts.scrollbar.width;
+    return width > 0.0f ? juce::roundToInt (width) + 2 * current.space.xxs : current.size.scrollbar;
 }
 
 void ThemeLookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int x, int y, int width, int height,
@@ -603,8 +607,12 @@ void ThemeLookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int x
                            .toFloat()
                            .reduced ((float) current.space.xxs);
 
-    g.setColour (isMouseOver || isMouseDown ? current.roles.textFaint : current.roles.edge);
-    g.fillRoundedRectangle (thumb, std::min (thumb.getWidth(), thumb.getHeight()) / 2);
+    const auto& part = current.parts.scrollbar;
+    const auto hover = isMouseOver || isMouseDown;
+    g.setColour (part.colour.has_value() ? (hover ? part.colour->interpolatedWith (current.roles.textPrimary, 0.3f) : *part.colour)
+                                         : (hover ? current.roles.textFaint : current.roles.edge));
+    const auto round = std::min (thumb.getWidth(), thumb.getHeight()) / 2;
+    g.fillRoundedRectangle (thumb, part.radius < 0.0f ? round : std::min (part.radius, round));
 }
 
 juce::Rectangle<int> ThemeLookAndFeel::getTooltipBounds (const juce::String& tipText, juce::Point<int> screenPos,

@@ -139,7 +139,7 @@ Theme adoption ([spec](systems/theme-adoption.md)), built now, before Milestone 
 
 - [x] 11.10 The audit: demo song, every preset × screen at the display's scaling, side by side with the prototype.
 - [x] 11.11 Text through one helper (font slots, case, tracking everywhere).
-- [ ] 11.12 Surfaces through materials and parts (headers, ruler, selection, scrollbars, faders).
+- [x] 11.12 Surfaces through materials and parts (headers, ruler, selection, scrollbars, faders).
 - [ ] 11.13 Panels and layout: content insets from materials, FlexBox/Grid with measured sizes, the default workspace tree, Settings on the same rules. `[F]`
 - [ ] 11.14 Painter parity with the prototype (edge light, pixel ring, thumbs, concentric content).
 - [ ] 11.15 Data and words: plain colour names, zone track colours on marks, one screen-space background, empty states.
