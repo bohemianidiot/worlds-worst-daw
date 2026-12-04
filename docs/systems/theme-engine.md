@@ -1,6 +1,6 @@
 # Theme engine (roadmap 11.4–11.8)
 
-Status: **DRAFT**, 2026-12-03, revised four times the same day after Stephen's playtests of the prototype (tiers and the style editor, universal effects, parts, a colour system with a picker and library, explicit saving, artwork-only pixels; then plain menus, a gradient builder, freeform backgrounds with a light point, separate shadow and inner shading, border and decal controls, heading fonts, and effects you aim at panels or kinds of artwork; then contrast-keeping line colours (`ink`), panel and card surfaces on the Settings tab, pixels that keep thin lines, a dither you can see, a tunable edge light, and no blend modes). Extends [theme.md](theme.md) (tokens v1, built in 1.3–1.4), which stays true for everything this file doesn't change. The format, the pipeline, the rendering rules and the Appearance page are Claude's design for Stephen to mark up. Every preset's look, name and the default values are **DRAFT taste** (CLAUDE.md "Taste sections"). The prototype is `prototypes/theme-engine/index.html`. Open it in Edge; `index.html#Lava` or `#Porcelain/dark` opens straight into a look.
+Status: **DRAFT**, 2026-12-03, revised five times the same day after Stephen's playtests of the prototype (tiers and the style editor, universal effects, parts, a colour system with a picker and library, explicit saving, artwork-only pixels; then plain menus, a gradient builder, freeform backgrounds with a light point, separate shadow and inner shading, border and decal controls, heading fonts, and effects you aim at panels or kinds of artwork; then contrast-keeping line colours (`ink`), panel and card surfaces on the Settings tab, pixels that keep thin lines, a dither you can see, a tunable edge light, and no blend modes; then per-setting undo and reset, a Detail level for grid lines, ticks and dividers, and a direction for opening every on-screen element to styling). Extends [theme.md](theme.md) (tokens v1, built in 1.3–1.4), which stays true for everything this file doesn't change. The format, the pipeline, the rendering rules and the Appearance page are Claude's design for Stephen to mark up. Every preset's look, name and the default values are **DRAFT taste** (CLAUDE.md "Taste sections"). The prototype is `prototypes/theme-engine/index.html`. Open it in Edge; `index.html#Lava` or `#Porcelain/dark` opens straight into a look.
 
 Stephen's brief: "the happy marriage of Android or Linux and Apple". Complete freedom for people who write their own theme, and a clean, understandable settings page with presets for everyone else. Everything combinable, with good performance. The four reference boards are kept outside git at `%USERPROFILE%\Documents\WorldsWorstDAW-references\theme-boards\1–4.webp`.
 
@@ -29,6 +29,8 @@ Stephen's brief: "the happy marriage of Android or Linux and Apple". Complete fr
   - rubber buttons with real shadows and a glossy screen;
   - pixel-art screens with dither and scanlines;
   - combinations of any of these, per zone.
+- **Every setting can be undone or reset on its own.** Right-click a setting's row: **Undo** steps that one setting back (its own history, not the app's), **Reset to theme** drops your edit. Double-clicking the setting's name resets it too.
+- **Detail** sets how many lines the window draws, from **Bare** (a clean floating void, no grids or guides) to **Cockpit** (sixteenth-note grid, ticked meters, gridded device screens, divided lists). Each kind of line follows it or takes its own value.
 - **Graphite still looks exactly as it does now** and costs no more to draw. Effects are opt-in per theme.
 
 ## Concepts
@@ -97,7 +99,7 @@ A colour value is any of:
 - `name@alpha`, which multiplies that colour's alpha (`text.primary@0.2`);
 - `mix(a, b, t)`, which interpolates in sRGB and may nest (`mix(accent, #000000, 0.3)`);
 - `backdrop`: the background colour under the centre of the thing being painted. Only allowed inside materials. It makes shadows, edge light and glass tints match coloured lighting (board 1);
-- `ink` / `ink@alpha`: a colour for **lines drawn on a surface** (waveforms and notes on clips, drawings on device screens). It's resolved against that surface: light on a dark one, dark on a light one (switching where white and black contrast equally), mixed 20% towards the surface so it stays in its hue. A clip's surface is its fill over the lane; a screen's is its material fill over what's behind it;
+- `ink` / `ink@alpha`: a colour for **lines drawn on a surface** (waveforms and notes on clips, drawings on device screens). It's resolved against that surface: light on a dark one, dark on a light one (switching where white and black contrast equally), mixed 20% towards the surface so it stays in its hue. A clip's surface is the real stack under it: its fill over the lane over its panel's fill over the window background (translucent layers, like Orbit's near-clear panels, must never be read as solid); a screen's is its material fill over what's behind it;
 - `none`.
 
 **Lines keep contrast.** Wherever a line colour meets its surface (a clip's `wave`, a screen's drawing colour, which is its `text` or else `accent`), a colour that falls under 2.5:1 against that surface is drawn as `ink` instead. So an orange clip's orange waveform never disappears, whatever you set.
@@ -181,6 +183,12 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
   | `meter` | `width`, `radius`, `glow` | level meters |
   | `playhead` | `width`, `glow` | the playhead line |
   | `knobArc` | `show`, `width` | the value ring around knobs |
+  | `grid` | `lines` 0–4 | arrangement grid: none, bars, beats, eighths, sixteenths |
+  | `meter` (also) | `ticks` 0–24 | tick lines across level meters |
+  | `screen` | `grid` 0–12, `guides` true / false | a grid of divisions over device screens; a screen's own guide lines (the EQ's level lines) |
+  | `list` | `dividers` true / false | lines between list rows (the browser, menus of items) |
+
+  A `grid`, `ticks`, `screen` or `dividers` key left unset **follows `adjust.detail`** (see Adjust).
 
 - **`cables`:**
   - `style`: `none` / `curve` / `straight` (straight is orthogonal runs);
@@ -212,6 +220,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 `adjust` keys are multipliers and picks applied **after** everything else is resolved, so a preset's own proportions survive:
 - `look`: `theme`, or a stock look (`flat`, `outline`, `soft`, `glass`, `hardware`, `pixel`, `screen`);
 - `radius`, `shadow`, `inner`, `glow`, `edge`, `blur`: multipliers (0–2.5; `edge` 0–4) on every material's radius, shadow strength and offset, inner-shading strength, glow, edge-light alpha and glass blur. `edgeWidth` (1–6 px) sets every edge light's width; Above 1, `shadow`, `glow` and `edge` also **add** the effect to materials that have none, from a small built-in table of defaults per role (a soft accent glow on screens and lit buttons, a drop shadow on cards, a top edge light), at strength `value − 1`. So the sliders always do something, on every theme;
+- `detail` 0–4 (Bare, Clean, Normal, Detailed, Cockpit; default 2): the line work. Per level, grid lines / meter ticks / screen grid / list dividers are 0/0/0/off, 1/0/0/off, 2/0/0/off, 3/6/4/on, 4/12/8/on, and screen guides show from Normal up. A part's own key wins;
 - `vibrance` 0–1.6: scales saturation of every resolved colour (greys are unaffected);
 - `space` 0.75–1.3: scales `space.*`, `size.row` and track heights;
 - `text` 0.85–1.3: scales type sizes;
@@ -385,7 +394,11 @@ Replaces 1.4's Appearance section with its own page in Settings. UI scale stays 
 | Effects | Pixels: Off 2 3 4 6. Dither and Monochrome, Scanlines, Bloom sliders, Bloom colour (own colours or one). Screen tint: None / Green / Amber / Ice | `post.*` |
 | | Under each effect that's on, **Where**: chips for each panel and each kind of artwork, toggled on and off (in a panel's own effects: that panel, and the artwork kinds) | `post.on.<effect>` |
 | | One line per panel that has its own effects, with **Same as window** | `zones.<z>.post: null` |
+| Detail | Detail: Bare / Clean / Normal / Detailed / Cockpit | `adjust.detail` |
+| | Track grid, Meter ticks, Screen grid, List dividers: Follow, or a value | `parts.grid.lines`, `parts.meter.ticks`, `parts.screen.grid`, `parts.list.dividers` |
 | — | Rendering cost line, readability line with Fix | — |
+
+**Every setting row, on both tabs:** right-click for **Undo** (this setting's own last value, up to 20 steps; a drag or a run of picks within 0.7 s is one step) and **Reset to theme** (removes the lines this setting writes from your draft); double-click the setting's name to reset. A setting learns which lines it writes by running its own setter once without writing, so reset works on edits from an earlier session too. Ctrl+Z (the app's undo) is separate and covers whole edits.
 
 ### Style tab: the style editor
 - **Right-click** anything in the window (outside text fields and plugin windows) opens its context menu, drawn plain (see Menus are plain, above; it uses the window theme, never the zone's): the thing's own commands first (MIDI map… on a control, Rename track… on a track; each system adds its own), then **Style <kind>s…**, **Style <panel>…** and **Style everything…**. Each opens the Style tab at that tier. Without a selection the tab says how to start.
@@ -427,6 +440,15 @@ One per board direction, plus Graphite. All DRAFT: names, palettes and effects a
 | **Console 70** | 4 Mid-century hardware | Warm light body, rubber buttons with shadows, round dark knobs with shape-aware shadows, screws in panel corners, orange highlight, and the track area as a glossy dark screen with orange waveforms (a zone). Helvetica-style type. Behaviour reference only: no product names or art. |
 | **Terminal** | 4 Pixel / sci-fi | Light grey panels with hard two-sided bevels, square boxes, stepped pixel-circle knobs, uppercase mono. The track area is a green CRT zone with soft scanlines and bloom, readable by default; pixels and dither are one slider away. |
 
+## Where this goes: everything on screen is open (direction, DRAFT)
+Stephen's aim (fourth playtest): the theme engine shouldn't be limited to the sliders someone thought of. The app has a fixed set of things it shows (panels, clips, meters, scopes, knobs, the playhead…); anyone should be able to make each of them look any way at all, hide it, or make it react, while the DAW keeps working. One person wants a black void with a single green line wobbling to their input. A DJ wants every macro lit in its own colour in its own corner, flashing when triggered. A dyslexic user on a cheap laptop wants a calm, readable, fast window. Tiers, materials and parts are the start of this; four things finish it:
+1. **An element registry.** Every component the app draws registers once, by name, with its zone, its material role or part, and the outputs it paints (fills, lines, text, values). The Style tab's tiers, the Code tab's completions and the docs all read this registry, so a thing is styleable because it exists, not because someone added a slider. Theme files can address one element by name (`"elements": { "mixer/strip/meter": { … } }`) as well as by kind. **This is the one piece to build in 11.4**, because adding it later means revisiting every component.
+2. **Anything can be hidden or reduced** (`"visible": false`, or `"chrome": false` for a frame without its decoration) without losing what it does: shortcuts, MIDI and the other views still reach it.
+3. **Signal bindings.** Any visual property can follow a live value: a track's or the input's level, a MIDI note or CC, a macro, the beat. `{ "bind": "macro:3", "to": "glow.strength", "range": [0, 1] }` lights a section when its macro moves. The audio thread only publishes atomics (CLAUDE.md real-time rules); painting reads them on the UI timer.
+4. **Visualizers are elements you place**: scope, spectrum, level and the like, sized and placed through 11.3's workspaces, so "only a scope" is a layout plus a theme.
+
+Accessibility is the same system at the calm end: a DRAFT **Calm** preset (Atkinson Hyperlegible, high contrast, Detail Bare, no motion or effects, the cheapest path), and the readability guard stays on for every theme. Points 2–4 are proposed as roadmap steps after M10's device cards (ux-backlog "Everything on screen is open"); point 1 is in 11.4 now.
+
 ## Code-level customisation, now and later
 - **Now (11.4–11.8):** theme files (format 2) with live reload, `extends`, variants, zones, looks, SVG decal paths and decal files, and fonts bundled in a theme folder (`.ttf` / `.otf` registered when the theme loads, released when it unloads). Every visual property in this spec is a file key.
 - **M12 (add-ons):** the scripting engine may register **custom painters**: a named material property (`"painter": "my-addon.hexgrid"`) that draws into the same `PaintContext`, and custom decals. Specced with M12. The design here leaves that hook: materials are data plus one paint function.
@@ -453,6 +475,7 @@ JUCE `UnitTest`s, no windows, as in v1.
 - **Parts and colours:** `parts.track.mark.show: false` hides every track mark and keeps the name where it was; `trackRange` with the same values and seed gives the same colours; an edit to `parts.clip.fill` reaches a zone whose preset sets its own clip fill.
 - **Effects:** a zone with `pixel: 3` pixelates its waveforms and faces and leaves every text component untouched; bloom with no `bloomColor` keeps each part's colour; `on.scanlines: ["arrangement", "screens"]` gives the tracks panel and every device face scanlines and nothing else; an effect on a panel isn't doubled on its artwork.
 - **Light point:** a freeform point at the top-left of the window gives the same paint as `light.angle` pointing there; moving it re-lights every zone.
+- **Detail:** `detail 0` gives no grid, ticks, screen grid, guides or dividers; `parts.meter.ticks: 12` at `detail 0` still ticks meters.
 - **Ink:** `ink` on a 90% orange clip is dark; on a dark grey lane-coloured clip it's light; a fixed `wave` equal to the clip colour is drawn as ink.
 - **Corners:** fully round is half the short side up to 48 px and 16 px above; a box in a 20 px corner 8 px in gets radius 12; padding is `round(min(r, 40) × 0.29)`.
 - **Adjust:** `shadow 0` removes every outer shadow and leaves inner shading; `inner 0` the reverse; `radius 2` doubles every radius but 999; `vibrance 0` turns accents grey and leaves greys equal; `glow 1.5` gives a screen with no glow the table's glow at half strength.
@@ -470,6 +493,7 @@ JUCE `UnitTest`s, no windows, as in v1.
   - format 2, the resolver pipeline, materials, colour expressions, merging rules and stock looks as data;
   - `paintMaterial` with fill, gradient, radial, mesh, stroke, corners, edge, decals and radius;
   - per-zone LookAndFeels and the zone list;
+  - the **element registry**: every component registers its name, zone, role or part and outputs (see "Where this goes"); the style editor's tiers come from it;
   - every custom `paint()` and every `ThemeLookAndFeel` override moved onto material roles, and the parts (`parts.*`) read from the theme;
   - concentric corners and corner padding; `opacity`; `ink` and the line-contrast rule; the pixel knob shape; knob bodies that don't rotate;
   - Graphite rewritten as format 2 and checked identical; the v1 → v2 migration in the resolver.

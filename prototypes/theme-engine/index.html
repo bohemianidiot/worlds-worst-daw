@@ -51,6 +51,7 @@
   .zh b { color: var(--tx); font-weight: 600; font-family: var(--hfont); font-size: calc(var(--fs) * var(--hs)); }
   .search { margin: 4px var(--sp) var(--sp); height: calc(var(--row) - 2px); display: flex; align-items: center; padding: 0 8px; color: var(--tx3); flex: none; }
   .blist { flex: 1; overflow: hidden; padding: 0 4px; }
+  .brow + .brow { box-shadow: 0 -1px 0 var(--ldiv); }
   .brow { height: var(--row); display: flex; align-items: center; gap: 7px; padding: 0 8px; border-radius: 4px; color: var(--tx2); cursor: default; white-space: nowrap; }
   .brow.sel { background: var(--hl); color: var(--tx); }
   .brow .ico { width: 8px; height: 8px; border-radius: 2px; background: var(--tx3); flex: none; }
@@ -68,8 +69,10 @@
   .th .stripe { visibility: var(--stD); width: var(--stW); align-self: stretch; margin: var(--stI) 6px var(--stI) 0; border-radius: var(--stR); background: var(--tc); box-shadow: var(--stG); flex: none; }
   .th .tn { flex: 1; font-family: var(--hfont); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lane { flex: 1; position: relative; margin: 3px 0; background:
-            linear-gradient(90deg, var(--gridBar) 0 1px, transparent 1px) 0 0 / 6.25% 100%,
-            linear-gradient(90deg, var(--grid) 0 1px, transparent 1px) 0 0 / 1.5625% 100%,
+            linear-gradient(90deg, var(--gl1) 0 1px, transparent 1px) 0 0 / 6.25% 100%,
+            linear-gradient(90deg, var(--gl2) 0 1px, transparent 1px) 0 0 / 1.5625% 100%,
+            linear-gradient(90deg, var(--gl3) 0 1px, transparent 1px) 0 0 / 0.78125% 100%,
+            linear-gradient(90deg, var(--gl4) 0 1px, transparent 1px) 0 0 / 0.390625% 100%,
             linear-gradient(color-mix(in srgb, var(--tc) var(--lt), transparent), color-mix(in srgb, var(--tc) var(--lt), transparent)), var(--lane); }
   .clip { position: absolute; top: 2px; bottom: 2px; overflow: hidden; }
   .clip .cn { position: absolute; left: 5px; top: 2px; font-size: calc(var(--fs) - 2px); color: var(--tx); white-space: nowrap; text-transform: var(--case); z-index: 1; }
@@ -87,6 +90,11 @@
   .ftrack { width: 6px; position: relative; }
   .fthumb { position: absolute; left: 50%; width: 26px; height: 14px; transform: translate(-50%, -50%); cursor: ns-resize; }
   .meter { width: var(--meW); position: relative; overflow: hidden; border-radius: var(--meR) !important; filter: var(--meG); }
+  .meter::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background: repeating-linear-gradient(0deg, transparent 0 calc(var(--mtk) - 1px), var(--mtkC) calc(var(--mtk) - 1px) var(--mtk)); }
+  .face .guide { visibility: var(--guide); }
+  .face::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, var(--fgC) 0 1px, transparent 1px) 0 0 / var(--fg) 100%, linear-gradient(0deg, var(--fgC) 0 1px, transparent 1px) 0 0 / 100% var(--fg); }
   .meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, var(--mOk) 0 65%, var(--mHot) 85%, var(--mClip)); }
   .strip .bts { display: flex; gap: 3px; }
 
@@ -174,6 +182,7 @@
   #ctx { position: fixed; z-index: 40; min-width: 200px; padding: 4px; font-family: var(--font); font-size: var(--fs); color: var(--tx); box-shadow: 0 8px 24px rgba(0,0,0,.35) !important; }
   #ctx .ci { padding: 6px 10px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
   #ctx .ci:hover { background: var(--hl); } #ctx .ci.dis { color: var(--tx3); cursor: default; } #ctx .ci.dis:hover { background: none; }
+  .row .rl { cursor: default; user-select: none; }
   #ctx .ci span { color: var(--tx3); font-size: calc(var(--fs) - 2px); }
   .crumbs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
   .crumbs .btn { height: 22px; }
@@ -260,7 +269,7 @@
   "zones": {},
   "post": {},
   "trackRange": null,
-  "adjust": { "look": "theme", "radius": 1, "shadow": 1, "inner": 1, "glow": 1, "edge": 1, "blur": 1, "vibrance": 1, "space": 1, "text": 1,
+  "adjust": { "look": "theme", "radius": 1, "detail": 2, "shadow": 1, "inner": 1, "glow": 1, "edge": 1, "blur": 1, "vibrance": 1, "space": 1, "text": 1,
               "border": "theme", "decals": "theme", "zoneColours": true, "font": "theme" },
   "variants": {
     "light": {
@@ -955,7 +964,7 @@ const PADDED = new Set(['panel', 'card', 'screen']);
 /** Contrast, as WCAG measures it. */
 const relLum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
 const contrastOf = (a, b) => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-const over = (top, under) => ({ ...mixC({ ...under, a: 1 }, { ...top, a: 1 }, top.a), a: 1 });
+const over = (top, under) => ({ ...mixC({ ...under, a: 1 }, { ...top, a: 1 }, top.a), a: 1 });   // `under` must be opaque: build stacks up from the background
 /** Ink: the colour for lines drawn on a surface (waveforms, notes, device-screen drawings). Light on a dark surface, dark on a
  *  light one (the switch is where white and black contrast equally), tinted by the surface so it stays in the family. */
 function inkOn(under, a = 0.85) { const t = relLum(under) < 0.18 ? { r: 255, g: 255, b: 255, a: 1 } : { r: 0, g: 0, b: 0, a: 1 }; return { ...mixC({ ...under, a: 1 }, t, 0.8), a }; }
@@ -1102,8 +1111,21 @@ function setVars(el, R) {
     '--stG': st.glow ? `0 0 ${st.glow}px var(--tc)` : 'none', '--meW': (me.width ?? 6) + 'px', '--meR': (me.radius ?? 0) + 'px',
     '--meG': me.glow ? `drop-shadow(0 0 ${me.glow / 2}px ${c('meter.ok')})` : 'none', '--phW': (ph.width ?? 1) + 'px', '--phG': ph.glow ? `0 0 ${ph.glow}px ${c('playhead')}` : 'none',
     '--kaD': ka.show === false ? 'hidden' : 'visible', '--kaW': String(ka.width ?? 3), '--hlc': c('accent') });
+  const D = detailOf(T, A), off = 'transparent', gb = c('grid.bar'), g = c('grid');
+  Object.assign(v, { '--gl1': D.grid >= 1 ? gb : off, '--gl2': D.grid >= 2 ? g : off, '--gl3': D.grid >= 3 ? g : off, '--gl4': D.grid >= 4 ? rgba(mulA(R.col('grid'), 0.6)) : off,
+    '--mtk': D.ticks ? (100 / D.ticks).toFixed(3) + '%' : '100%', '--mtkC': D.ticks ? rgba(mulA(R.col('surface.field'), 0.9)) : off,
+    '--fg': D.screen ? (100 / D.screen).toFixed(3) + '%' : '100%', '--fgC': D.screen ? rgba(mulA(R.col('accent'), 0.13)) : off,
+    '--ldiv': D.dividers ? c('divider') : off, '--guide': D.guides ? 'visible' : 'hidden' });
   for (const k in v) el.style.setProperty(k, v[k]);
 }
+/** How much line work the window shows (spec: "Detail"): 0 Bare … 4 Cockpit. Each kind of line follows the level unless its
+ *  part sets its own: arrangement grid lines (0 none, 1 bars, 2 beats, 3 eighths, 4 sixteenths), meter ticks (count),
+ *  device-screen grid (divisions), list dividers (on or off). */
+const DETAIL = [{ grid: 0, ticks: 0, screen: 0, dividers: 0 }, { grid: 1, ticks: 0, screen: 0, dividers: 0 }, { grid: 2, ticks: 0, screen: 0, dividers: 0 },
+                { grid: 3, ticks: 6, screen: 4, dividers: 1 }, { grid: 4, ticks: 12, screen: 8, dividers: 1 }];
+function detailOf(T, A) { const P = T.parts || {}, d = DETAIL[Math.round(A.detail ?? 2)] || DETAIL[2];
+  return { grid: (P.grid || {}).lines ?? d.grid, ticks: (P.meter || {}).ticks ?? d.ticks, screen: (P.screen || {}).grid ?? d.screen, dividers: (P.list || {}).dividers ?? d.dividers,
+  guides: (P.screen || {}).guides ?? (Math.round(A.detail ?? 2) >= 2) }; }   // a screen's own guide lines (the EQ's level lines) go at Bare and Clean
 
 // ============================== post effects (spec: "Post effects") ==============================
 const NS = 'http://www.w3.org/2000/svg';
@@ -1284,7 +1306,7 @@ function buildDevices() {
   const sv = inner => `<svg viewBox="0 0 150 100" preserveAspectRatio="none">${inner}</svg>`;
   card('sampler', 'Sampler', 'kick.wav', () => sv(`<path d="${wavePath(5, 60).replace(/(\d+\.?\d*) (\d+\.?\d*)/g, (m, x, y) => `${(x * 1.5).toFixed(1)} ${(y * 0.8 + 10).toFixed(1)}`)}" fill="var(--face)" fill-opacity=".35" stroke="var(--face)" stroke-width="1" vector-effect="non-scaling-stroke"/>
      <path d="M8 90 L22 18 L60 40 L118 40 L142 90" fill="none" stroke="var(--tx)" stroke-opacity=".8" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`), [['Attack', 0.05], ['Decay', 0.5], ['Tune', 0.5], ['Volume', 0.7]]);
-  card('eq', 'EQ', '4 bands', () => sv(`${[25, 50, 75].map(y => `<line x1="0" x2="150" y1="${y}" y2="${y}" stroke="var(--face)" stroke-opacity=".15"/>`).join('')}
+  card('eq', 'EQ', '4 bands', () => sv(`${[25, 50, 75].map(y => `<line class="guide" x1="0" x2="150" y1="${y}" y2="${y}" stroke="var(--face)" stroke-opacity=".15"/>`).join('')}
      <path d="M0 70 C20 70 22 38 40 40 S70 62 85 60 S110 30 125 34 S145 45 150 45 L150 100 L0 100Z" fill="var(--face)" fill-opacity=".22"/>
      <path d="M0 70 C20 70 22 38 40 40 S70 62 85 60 S110 30 125 34 S145 45 150 45" fill="none" stroke="var(--face)" stroke-width="2" vector-effect="non-scaling-stroke"/>
      ${[[40, 40], [85, 60], [125, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="var(--face)"/>`).join('')}`), [['Low', 0.6], ['Mid', 0.35], ['High', 0.62], ['Q', 0.4]]);
@@ -1343,7 +1365,8 @@ function applyAll() {
     skin(el, 'panel', R); setVars(el, R); skinTree(el, R);
     el.querySelectorAll('[data-ti]').forEach(e => { if (e.dataset.ti === '') return; const tc = R.col(R.T.tracks[+e.dataset.ti % R.T.tracks.length]); e.style.setProperty('--tc', rgba(tc));
       if (e.classList.contains('clip')) { const cl = R.T.parts.clip; e.style.background = rgba(mulA(tc, cl.fill)); e.style.borderRadius = (cl.radius * R.A.radius) + 'px';
-        e.style.boxShadow = cl.outline ? `inset 0 0 0 ${cl.outline}px ${rgba(tc)}` : ''; const under = over(mulA(tc, cl.fill), over(R.col('lane'), R.col('surface')));
+        e.style.boxShadow = cl.outline ? `inset 0 0 0 ${cl.outline}px ${rgba(tc)}` : ''; const cr = e.getBoundingClientRect(), base = withA(bgAt(cr.left + cr.width / 2, cr.top + cr.height / 2), 1);   // translucent layers stack on the real background
+        R.ctx = base; const under = [R.col('lane'), mulA(tc, cl.fill)].reduce((u, c) => over(c, u), fillUnder(R.mat('panel'), R));
         e.querySelectorAll('.wv').forEach(w => w.setAttribute('fill', rgba(lineOn(R, cl.wave, under)))); } });
     postFx(el, R.T.post, R, el.parentElement.querySelector('.scan'));
   }
@@ -1358,6 +1381,7 @@ function reskin(el) { const zone = el.closest('[data-zone]'); const R = zone && 
 let pending = false;
 function schedule() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; applyAll(); }); }
 function setPath(path, v) {
+  if (recording) recording.add(path); if (dryRun) return;      // a setting learning which lines it writes (see `tracked`)
   const parts = path.split('.'); let o = overlayOf();
   for (let i = 0; i < parts.length - 1; i++) o = isObj(o[parts[i]]) ? o[parts[i]] : (o[parts[i]] = {});
   const key = parts[parts.length - 1], base = getPath(presetBase(state.preset, overlayOf().variant), path);
@@ -1371,14 +1395,34 @@ const getPath = (T, path) => path.split('.').reduce((o, k) => o == null ? undefi
 // ============================== Settings page: the meta-parameters (spec: "Appearance") ==============================
 let updaters = [];
 function section(parent, title, right) { const s = h('div', 'sec', parent); const hd = h('div', 'sech', s); h('span', '', hd, title); if (right) hd.appendChild(right); return s; }
+/** Every setting remembers its own history and the lines it writes, so each can be undone or reset on its own:
+ *  right-click its row for Undo and Reset to theme, or double-click its name to reset. A drag or a run of picks within
+ *  0.7 s is one step. */
+let recording = null, dryRun = false;
+const say = v => v === undefined || v === null ? 'theme' : typeof v === 'number' ? String(+v.toFixed(2)) : typeof v === 'boolean' ? (v ? 'on' : 'off') : typeof v === 'string' ? (v.length > 18 ? v.slice(0, 16) + '…' : v) : 'before';
+function tracked(parent, get, set) {
+  const ctl = { hist: [], paths: new Set(), t: 0, get: () => get(state.T) };
+  const run = (v, paths) => { recording = paths; try { set(v); } finally { recording = null; } };
+  const wrapped = v => { const now = performance.now(); if (now - ctl.t > 700) ctl.hist = [...ctl.hist, clone(ctl.get())].slice(-20); ctl.t = now; run(v, ctl.paths); };
+  ctl.undo = () => { if (ctl.hist.length) { const v = ctl.hist.pop(); ctl.t = 0; run(v, ctl.paths); } };
+  ctl.reset = () => { dryRun = true; try { run(ctl.get(), ctl.paths); } finally { dryRun = false; }    // learn this setting's lines without writing
+    ctl.hist = [...ctl.hist, clone(ctl.get())].slice(-20); for (const p of ctl.paths) setPath(p, undefined); };
+  const r = parent.closest && parent.closest('.row');
+  if (r && !r._ctl) { r._ctl = ctl; r.querySelector('.rl').ondblclick = ctl.reset;
+    r.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); const prev = ctl.hist[ctl.hist.length - 1];
+      menuAt(e.clientX, e.clientY, [[ctl.hist.length ? `Undo (back to ${say(prev)})` : 'Undo', ctl.hist.length ? ctl.undo : null], ['Reset to theme', ctl.reset, 'double-click the name']]); }; }
+  return wrapped;
+}
 function row(sec, label) { const r = h('div', 'row', sec); h('div', 'rl lbl', r, label); return h('div', 'rc', r); }
 function seg(parent, options, get, set, enabled) {
+  set = tracked(parent, get, set);
   const w = h('div', 'seg', parent); w.dataset.m = 'inset';
   const bs = options.map(([v, l]) => { const b = h('div', 'sego', w, l); b.onclick = () => set(v); return [v, b]; });
   updaters.push(T => bs.forEach(([v, b]) => { const on = get(T) === v; if (on) b.dataset.m = 'active'; else { delete b.dataset.m; clearSkin(b); }
     b.classList.toggle('dis', !!enabled && !enabled(T, v)); }));
 }
 function slider(parent, get, set, min, max, step, fmt) {
+  set = tracked(parent, get, set);
   const w = h('div', 'sl', parent), t = h('div', 'slt', w); t.dataset.m = 'inset'; const f = h('div', 'slf', t); const k = h('div', 'slk', w); k.dataset.m = 'knob';
   const v = h('div', 'slv', parent);
   const pos = val => (val - min) / (max - min);
@@ -1386,7 +1430,7 @@ function slider(parent, get, set, min, max, step, fmt) {
   w.onpointerdown = e => { w.setPointerCapture(e.pointerId); const mv = ev => { const r = t.getBoundingClientRect(); let x = min + Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * (max - min); x = Math.round(x / step) * step; set(+x.toFixed(3)); };
     mv(e); w.onpointermove = mv; w.onpointerup = () => w.onpointermove = null; };
 }
-function toggle(parent, get, set) { const s = h('div', 'sw', parent); s.dataset.m = 'inset'; const k = h('div', 'swk', s); k.dataset.m = 'knob';
+function toggle(parent, get, set) { set = tracked(parent, get, set); const s = h('div', 'sw', parent); s.dataset.m = 'inset'; const k = h('div', 'swk', s); k.dataset.m = 'knob';
   s.onclick = () => set(!get(state.T)); updaters.push(T => { const on = !!get(T); s.classList.toggle('on', on); s.dataset.m = on ? 'active' : 'inset'; }); }
 const pct = v => Math.round(v * 100) + '%';
 /** Fonts on every Windows 10/11 machine, plus a few with flair from Google Fonts (free licences; the app downloads the file once). */
@@ -1569,6 +1613,15 @@ function buildSettings() {
       P.x = +Math.min(1, Math.max(0, 0.5 + d * Math.sin(a) / innerWidth)).toFixed(3); P.y = +Math.min(1, Math.max(0, 0.5 - d * Math.cos(a) / innerHeight)).toFixed(3); setPath('background.lights', L); };
     mv(e); dial.onpointermove = mv; dial.onpointerup = () => dial.onpointermove = null; };
 
+  const dt = section(P, 'Detail');
+  seg(row(dt, 'Detail'), [[0, 'Bare'], [1, 'Clean'], [2, 'Normal'], [3, 'Detailed'], [4, 'Cockpit']], T => T.adjust.detail ?? 2, v => setPath('adjust.detail', v));
+  h('div', 'hint', dt, 'How many lines the window draws: from a clean floating void to a cockpit of grids and ticks. Each kind below follows it, or takes its own.');
+  const lineSeg = (label, path, opts) => seg(row(dt, label), [[undefined, 'Follow'], ...opts], T => getPath(T, path), v => setPath(path, v));
+  lineSeg('Track grid', 'parts.grid.lines', [[0, 'None'], [1, 'Bars'], [2, 'Beats'], [3, '1/8'], [4, '1/16']]);
+  lineSeg('Meter ticks', 'parts.meter.ticks', [[0, 'None'], [4, '4'], [6, '6'], [12, '12'], [24, '24']]);
+  lineSeg('Screen grid', 'parts.screen.grid', [[0, 'None'], [2, '2'], [4, '4'], [8, '8'], [12, '12']]);
+  lineSeg('List dividers', 'parts.list.dividers', [[0, 'Off'], [1, 'On']]);
+
   const ty = section(P, 'Type & density');
   const fontSeg = (label, key) => { const r = row(ty, label);
     seg(r, [['theme', 'Theme'], ...FONTS, ...WEB_FONTS.map(n => [webFont(n), n])], T => T.adjust[key] ?? 'theme', v => {
@@ -1651,6 +1704,7 @@ function placeHilite() {
   const r = L.el.getBoundingClientRect(); Object.assign(hl.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
 }
 function colourField(parent, get, set, extra) {   // a swatch that opens the colour picker, plus optional named choices
+  set = tracked(parent, get, set);
   const w = h('div', '', parent); w.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%';
   const pick = h('div', 'sws pick', w); pick.onclick = () => openPicker(pick, get(), set);
   const lab = h('span', 'faint', w); lab.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(var(--fs) - 2px)';
@@ -1809,22 +1863,27 @@ function partFields(ps, key, path) {
 }
 
 /** The window's right-click menu (DRAFT). In the app it holds the thing's own commands; the prototype shows the styling ones. */
-function contextMenu(e, L) {
+/** A plain menu at a point (spec: "Menus are plain"). Items are [label, action or null for greyed, hint]. */
+function menuAt(x, y, items) {
   const old = document.getElementById('ctx'); if (old) old.remove();
   const m = h('div', '', document.body); m.id = 'ctx';
-  const inner = L[L.length - 1], zone = L.find(l => l.kind === 'zone');
+  for (const [label, on, hint] of items) { const it = h('div', 'ci' + (on ? '' : ' dis'), m, label); if (hint) h('span', '', it, hint);
+    if (on) it.onclick = () => { m.remove(); on(); }; }
+  menuSkin(m, state.G);
+  const W = m.offsetWidth, H = m.offsetHeight;
+  m.style.left = Math.min(x, innerWidth - W - 4) + 'px'; m.style.top = Math.min(y, innerHeight - H - 4) + 'px';
+}
+function contextMenu(e, L) {
+  const items = [], inner = L[L.length - 1], zone = L.find(l => l.kind === 'zone');
   const name = l => l.kind === 'zone' ? ZONE_LABEL[l.el.dataset.zone] + ' panel' : l.kind === 'part' ? PART_LABEL[l.key] : MAT_LABEL[l.key];
-  const item = (label, on, hint) => { const it = h('div', 'ci' + (on ? '' : ' dis'), m, label); if (hint) h('span', '', it, hint);
-    if (on) it.onclick = () => { m.remove(); on(); }; return it; };
+  const item = (label, on, hint) => items.push([label, on, hint]);
   const open = i => { Object.assign(state.style, { levels: L, i }); openTab('style'); };
   if (inner.key === 'knob' || inner.key === 'knobArc' || inner.el.closest('.fthumb')) item('MIDI map…', null, 'not in this prototype');
   if (inner.kind === 'part' && inner.key === 'track') item('Rename track…', null, 'not in this prototype');
   if (inner.kind === 'part' || inner.kind === 'mat') item(`Style ${name(inner).toLowerCase()}s…`, () => open(L.length - 1));
   item(`Style ${name(zone)}…`, () => open(L.indexOf(zone)));
   item('Style everything…', () => open(0));
-  menuSkin(m, state.G);
-  const W = m.offsetWidth, H = m.offsetHeight;
-  m.style.left = Math.min(e.clientX, innerWidth - W - 4) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - H - 4) + 'px';
+  menuAt(e.clientX, e.clientY, items);
 }
 
 // ============================== Saving: edits are a draft until you save (spec: "Saving") ==============================
