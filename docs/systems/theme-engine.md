@@ -1,6 +1,6 @@
 # Theme engine (roadmap 11.4–11.8)
 
-Status: **DRAFT**, 2026-12-03, revised the same day after Stephen's first playtest of the prototype (tiers and the style editor, universal effects, parts, a colour system, explicit saving). Extends [theme.md](theme.md) (tokens v1, built in 1.3–1.4), which stays true for everything this file doesn't change. The format, the pipeline, the rendering rules and the Appearance page are Claude's design for Stephen to mark up. Every preset's look, name and the default values are **DRAFT taste** (CLAUDE.md "Taste sections"). The prototype is `prototypes/theme-engine/index.html`. Open it in Edge; `index.html#Lava` or `#Porcelain/dark` opens straight into a look.
+Status: **DRAFT**, 2026-12-03, revised twice the same day after Stephen's playtests of the prototype (tiers and the style editor, universal effects, parts, a colour system with a picker and library, explicit saving, blend, artwork-only pixels). Extends [theme.md](theme.md) (tokens v1, built in 1.3–1.4), which stays true for everything this file doesn't change. The format, the pipeline, the rendering rules and the Appearance page are Claude's design for Stephen to mark up. Every preset's look, name and the default values are **DRAFT taste** (CLAUDE.md "Taste sections"). The prototype is `prototypes/theme-engine/index.html`. Open it in Edge; `index.html#Lava` or `#Porcelain/dark` opens straight into a look.
 
 Stephen's brief: "the happy marriage of Android or Linux and Apple". Complete freedom for people who write their own theme, and a clean, understandable settings page with presets for everyone else. Everything combinable, with good performance. The four reference boards are kept outside git at `%USERPROFILE%\Documents\WorldsWorstDAW-references\theme-boards\1–4.webp`.
 
@@ -17,7 +17,8 @@ Stephen's brief: "the happy marriage of Android or Linux and Apple". Complete fr
   - **Type & density**, including loading your own font file;
   - **Effects:** pixels, dither, scanlines, bloom and screen tint over the whole window;
   - a **Rendering cost** line says, in words, what the current look costs.
-- **Style: right-click anything to style it** (like MIDI learn). The Style tab shows the **tiers** under the click, widest first: Everything › the panel › each kind of thing it sits in › the thing itself (Everything › Devices › Card › Knob). Pick a tier and edit it with the same full set of controls at every tier (colour, opacity, gradient, glass, corners, outline, shadow, glow, edge light, grain, text colour). **Where** narrows any edit to the panel you clicked. Parts that aren't surfaces (the track colour mark, clips, meters, the playhead, knob rings) have their own controls.
+- **Style: right-click anything, choose Style…** The window's right-click menu holds the thing's own commands (MIDI map…, Rename track…) and Style items for it, its panel and everything. The Style tab shows the **tiers** under the click, widest first: Everything › the panel › each kind of thing it sits in › the thing itself (Everything › Devices › Card › Knob). Pick a tier and edit it with the same full set of controls at every tier (colour, opacity, gradient, glass, corners, outline, shadow, glow, edge light, grain, text colour). **Where** narrows any edit to the panel you clicked. Things that aren't surfaces (a track, clips, meters, the playhead, knob rings) have their own controls.
+- **One colour picker everywhere:** the theme's colours, the track colours, your recent and saved colours, and your colour groups. Your colour library belongs to you, not to a theme.
 - **Edits are a draft until you save.** The header shows the theme's name and "unsaved changes". **Save as** writes a theme file of your own (built-in presets are never changed); **Save** updates your own theme; **Revert** drops the draft; **Delete** removes your theme. The Code tab shows the draft as theme-file lines and takes edits as you type; your saved theme files live in your themes folder and reload when you edit them in any editor (1.4's live reload).
 - **Looks that can't happen today:**
   - hollow line frames with corner brackets;
@@ -36,11 +37,11 @@ A theme is layered. Each layer only names the one before it:
 1. **Palette:** raw colours (`accent`, `n1`, `orange`). Unchanged from v1.
 2. **Roles:** what colours mean (`text.primary`, `surface.card`, `meter.ok`). Unchanged from v1, plus four surface roles (below).
 3. **Materials:** how a kind of surface is painted. A material has fill, glass, stroke, edge light, depth, glow, decals and grain. Components ask for a material by its role (`panel`, `card`, `raised`, `active`, `inset`, `knob`, `screen`), never for a colour.
-4. **Parts:** things that aren't surfaces but carry style: the track colour mark, clips, meters, the playhead, knob rings. Each has a few named keys (`parts`).
+4. **Parts:** things that aren't surfaces but carry style: a track (its colour mark and lane tint), clips, meters, the playhead, knob rings. Each has a few named keys (`parts`).
 5. **Zones:** a part of the window (transport, browser, arrangement, mixer, devices, beat, settings), shown to Stephen as a **panel**. A zone is a theme overlay scoped to that part, so it can change any palette entry, role, material, part or post effect there.
 6. **Post effects:** an optional image pass: pixels, dither, scanlines, bloom, tint. Set once for the whole window, and every zone wears it unless that zone has its own.
 
-**Tiers.** Every edit lands at one tier, and the narrower tier wins: the whole window (`materials.*`, `parts.*`, `post`) → a zone (`zones.<z>.…`) → one kind of thing. "Everything" is not a separate key: it writes the same value into every material at once, so each kind can still be refined afterwards. This is what the style editor walks through.
+**Tiers.** Every edit lands at one tier. Your edits beat the theme's at every tier (an edit to every clip changes the clips inside a panel the theme styled specially), and among your own edits the narrower tier wins: the whole window (`materials.*`, `parts.*`, `post`) → a zone (`zones.<z>.…`) → one kind of thing. "Everything" is not a separate key: it writes the same value into every material at once, so each kind can still be refined afterwards. This is what the style editor walks through.
 
 Around them sit four more parts:
 - `background`: what's behind the panels;
@@ -62,7 +63,7 @@ UTF-8 JSON, as in v1, with `"format": 2`. Shipped presets are `resources/themes/
   "tracks":   ["#FF3D9A", "#FF8A1F", "#7B3DFF"],
   "trackRange": null,
   "parts":    { "clip": { "fill": 0.55, "wave": "#FFFFFFD0", "radius": 8, "outline": 0 },
-                "stripe": { "show": true, "width": 3, "radius": 2, "inset": 6, "glow": 0 },
+                "track": { "mark": { "show": true, "width": 3, "radius": 2, "inset": 6, "glow": 0 }, "lane": 0 },
                 "meter": { "width": 6, "radius": 0, "glow": 0 }, "playhead": { "width": 1, "glow": 6 },
                 "knobArc": { "show": true, "width": 3 } },
   "type":     { "ui": "Inter", "readout": "JetBrains Mono", "size": 12, "case": "none", "tracking": 0 },
@@ -110,6 +111,7 @@ Every key is optional. A missing material falls back to `panel`.
 | --- | --- | --- |
 | `fill` | colour · `{ "linear": [c…], "angle": deg }` · `{ "radial": [c…], "at": "x% y%" }` · `{ "mesh": [{x,y,r,color,a}…], "base": c }` · `"glass"` · `"none"` | the shape's fill. Mesh is the lava-lamp / multi-point fill: radial blobs over a base. |
 | `opacity` | 0–1, default 1 | multiplies the fill's alpha. The background shows through unblurred: the cheap way to translucency (no backdrop cache, no blur). |
+| `blend` | `normal` (default), `auto`, `multiply`, `screen`, `overlay` | how the fill mixes with what's under it. Only the fill blends; text and controls inside never do. `auto` multiplies a dark fill and screens a light one, so stacked translucent layers stay dark (or light) instead of turning grey. Direct2D's blend effect. |
 | `glass` | `{ blur 0–64, tint colour, reflection 0–1, saturate 0.5–2 }` | with `fill: "glass"`: the backdrop under the shape, blurred, saturated, then tinted |
 | `reflection` | 0–1 | a diagonal sheen from the light side (glossy screens, glass) |
 | `stroke` | `{ width 0–4, color, style: "full" \| "corners", length }` | outline, or only corner brackets of `length` |
@@ -120,7 +122,7 @@ Every key is optional. A missing material falls back to `panel`.
 | `grain` | 0–1 | noise over the fill |
 | `text` | colour | text colour inside this material (a saturated screen with dark text) |
 | `radius` | 0–64, or 999 for fully round | corner radius. Fully round is half the short side on controls (short side ≤ 48 px) and 16 px on anything bigger, so a large box never becomes an oval. |
-| `shape` | `"round"` (default) or `"pixel"` | `pixel` draws a round control (a knob) as a stepped circle on a 6 × 6 grid: round, but pixel art |
+| `shape` | `"round"` (default) or `"pixel"` | `pixel` draws a round control (a knob) as a stepped circle on an 8 × 8 grid of vector cells: round, but pixel art. Edge cells facing the light take `depth.light`, those facing away `depth.dark`. |
 
 **Corners move content.** A material with corners keeps what's inside clear of them:
 - `panel`, `card` and `screen` get inner padding of `round(min(radius, 40) × 0.29)` px (the inset at which a corner's curve clears a square box), or their own padding if that's larger;
@@ -165,13 +167,13 @@ Every key is optional. A missing material falls back to `panel`.
 - **`layout.gap`** (0–32): space between zones. 0 is today's docked panels with dividers. Above 0, panels float on the background as modular tiles (board 1).
 - **`type`:** adds `case` (`none` / `uppercase` / `lowercase`) and `tracking` (em) to v1's fonts and sizes. `type.size` is the body size; v1's named sizes scale with it.
 - **`tracks`:** v1's `track.palette`, moved to the top level so a zone can recolour tracks. New tracks take them in order.
-- **`trackRange`:** `null`, or `{ hue 0–360, span 0–360, sat 0–1, light 0–1, count 2–12, shuffle }`. When set, `tracks` is generated: `count` colours spread evenly from `hue` across `span` degrees at that saturation and lightness, in order, or shuffled by the seed `shuffle` (so the result is repeatable). Setting `tracks` by hand clears it.
+- **`trackRange`:** `null`, or `{ hue 0–360, span 0–360, sat 0–1, light 0–1, count 2–12, shuffle }`. When set, `tracks` is generated: `count` colours spread evenly from `hue` across `span` degrees at that saturation and lightness, in order, or shuffled by the seed `shuffle` (so the result is repeatable). Editing a colour in `tracks` turns a range into a plain list (Keep as list does the same).
 - **`parts`:**
 
   | Part | Keys | What |
   | --- | --- | --- |
   | `clip` | `fill` (alpha of the track colour), `wave` (colour), `radius`, `outline` (px, in the track colour) | arrangement clips |
-  | `stripe` | `show`, `width`, `radius`, `inset`, `glow` (px) | the track colour mark on track headers and mixer strips |
+  | `track` | `mark: { show, width, radius, inset, glow }`, `lane` (0–0.4: the lane tinted with the track colour) | a track: its colour mark on the header and mixer strip, and its lane. A hidden mark keeps its space, so names don't shift. |
   | `meter` | `width`, `radius`, `glow` | level meters |
   | `playhead` | `width`, `glow` | the playhead line |
   | `knobArc` | `show`, `width` | the value ring around knobs |
@@ -193,11 +195,11 @@ Every key is optional. A missing material falls back to `panel`.
 
 | Key | Range | Effect |
 | --- | --- | --- |
-| `pixel` | 0, 2–8 | block size in physical px. Each block is the average of what's under it. |
-| `dither` | 0–1 | 4×4 ordered (Bayer) dither to fewer levels; 1 is fewest |
+| `pixel` | 0, 2–8 | block size in physical px. Each block takes the colour at its centre, so edges stay hard. **Artwork only:** waveforms, device faces, meters, knobs, fader tracks. Text, numbers and labels are never pixelated. |
+| `dither` | 0–1 | 4×4 ordered (Bayer) dither to fewer levels; 1 is fewest. Artwork only, inside its own shape. |
 | `scanlines` | 0–1 | dark lines every `max(2, pixel)+1` px, plus a slight CRT vignette |
-| `bloom` | 0–1 | bright parts glow (light-on-dark) |
-| `bloomColor` | colour | defaults to `text.primary` |
+| `bloom` | 0–1 | bright parts glow: what's above about 63% luminance is blurred and laid under the image (light-on-dark; on a light theme it mostly haloes panel edges) |
+| `bloomColor` | colour | unset: each bright part glows in its own colour. Set: one colour for all |
 | `tint` | colour | monochrome phosphor: luminance mapped onto the colour |
 
 ### Adjust (the meta-parameters)
@@ -224,7 +226,7 @@ A look replaces whole materials, and is always applied **before** the edits at i
 1. Follow `extends` to the root. Each file merges onto its parent; the parent's `variants` are dropped.
 2. If your file names `"variant"` and the preset declares it, merge the variant.
 3. Apply `adjust.look` (global), then merge your draft (unsaved edits). Generate `tracks` from `trackRange` if set.
-4. **For each zone:** take the result without its `zones` and `variants` (the window's `post` stays, so effects are universal), apply the zone's own look if it has one, merge the preset's `zones.<zone>`, then your draft's `zones.<zone>` (where `post: null` drops the preset's zone post), then finalize. Finalizing resolves colours, applies `adjust` (with its boosts) and derives the paint values.
+4. **For each zone:** take the result without its `zones` and `variants` (the window's `post` stays, so effects are universal), apply the zone's own look if it has one, merge the preset's `zones.<zone>`, merge your window-wide edits again (all but `palette`, `post`, `adjust` and the window-only keys, so your edits beat the preset's zone), then your draft's `zones.<zone>` (where `post: null` drops the preset's zone post), then finalize. Finalizing resolves colours, applies `adjust` (with its boosts) and derives the paint values.
 
 Every zone gets its own resolved `Theme`. The window-level one (for `background`, `light`, `layout`) is step 3 finalized.
 
@@ -298,19 +300,19 @@ This replaces theme.md's "no cached images" line with a sharper rule:
 - Glass and any material using `backdrop` repaint with it. Other components don't.
 
 ### Post effects
-Each zone whose resolved `post` has any effect gets a `PostEffect` (`ImageEffectFilter`) via `setComponentEffect` on its root. Window `post` reaches every zone through resolution, so there is no separate window pass and an effect never applies twice.
-- **pixel:**
-  1. box-average the image down by `pixel`, with each block's origin on the zone's top-left, so partial repaints never shimmer;
+Each zone whose resolved `post` has tint, bloom or scanlines gets a `PostEffect` (`ImageEffectFilter`) via `setComponentEffect` on its root. Window `post` reaches every zone through resolution, so there is no separate window pass and an effect never applies twice.
+- **pixel and dither** run on artwork only: each artwork component (waveform, face, meter, knob, fader track) gets the effect, text components never do.
+  1. sample the image down by `pixel` (nearest, the block's centre), with block origins on the component's top-left, so partial repaints never shimmer;
   2. dither if asked;
   3. draw back up by integer `pixel` with `ResamplingQuality::lowResamplingQuality`.
 
-  Repaint rectangles in that zone are rounded out to the block grid.
+  Repaint rectangles are rounded out to the block grid.
 - **dither:** Bayer 4×4 threshold to `6 − 3 × dither` levels per channel, done on the reduced image (cheap).
 - **tint:** colour matrix before pixelating.
 - **bloom:**
-  1. threshold a quarter-size copy at 70% luminance;
+  1. threshold a quarter-size copy at about 63% luminance (keeping colour, or flooding `bloomColor`);
   2. Gaussian-blur it (GPU);
-  3. add it back over the image.
+  3. draw it under the image.
 - **scanlines:** vector lines drawn over the result, not baked in.
 
 A zone with post effects always repaints through an offscreen image, which is the cost the Appearance page shows.
@@ -350,11 +352,12 @@ Replaces 1.4's Appearance section with its own page in Settings. UI scale stays 
 | | Accent: 10 swatches + colour picker | `palette.accent` |
 | | Intensity slider | `adjust.vibrance` |
 | | Panel colours: One accent / Theme's / Track colours | `adjust.zoneColours` |
-| Track colours | Source: Your list / Colour range | `trackRange` (null for a list) |
-| | Your list: a swatch per colour (click for a picker), + and − | `tracks` |
-| | Colour range: Start hue, Spread, Saturation, Lightness, How many; In order / Shuffle | `trackRange.*` |
+| Track colours | A swatch per colour (click for the picker), + and − | `tracks` |
+| | Generate from a range…: Start hue, Spread, Saturation, Lightness, How many; In order / Shuffle; Keep as list | `trackRange.*` |
+| | Save as a group; Your groups (click to use, right-click to delete) | your colour library |
 | Background | Style: Solid / Gradient / Lights / Lava | `background.kind` |
-| | Lights: a preview of the background with draggable dots (shown for Lights / Lava) | `background.lights` |
+| | Colour (the base); From and To for a gradient | `background.base`, `background.gradient` |
+| | Lights (Lights / Lava): a preview with dots you drag; click one for Light colour, Light size, Light strength; + Add light, Remove | `background.lights` |
 | | Motion, Grain sliders | `background.motion`, `background.grain` |
 | Panels | Look: Theme / Flat / Outline / Soft / Glass / Hardware / Pixel | `adjust.look` |
 | | Corners, Gaps sliders | `adjust.radius`, `layout.gap` |
@@ -364,18 +367,26 @@ Replaces 1.4's Appearance section with its own page in Settings. UI scale stays 
 | Type & density | Font: Theme / Inter / Segoe UI / Bahnschrift / JetBrains Mono / Atkinson / fonts you loaded | `adjust.font` |
 | | Load font file… (.ttf, .otf, .woff, .woff2) | copies the file, then `adjust.font` |
 | | Text size slider. Density: Compact / Normal / Roomy | `adjust.text`, `adjust.space` (0.8 / 1 / 1.2) |
-| Effects | Pixels: Off 2 3 4 6. Dither, Scanlines, Bloom sliders. Screen tint: None / Green / Amber / Ice | `post.*` |
+| Effects | Pixels: Off 2 3 4 6. Dither, Scanlines, Bloom sliders, Bloom colour (own colours or one). Screen tint: None / Green / Amber / Ice | `post.*` |
 | | One line per panel that has its own effects, with **Same as window** | `zones.<z>.post: null` |
 | — | Rendering cost line, readability line with Fix | — |
 
 ### Style tab: the style editor
-- **Right-click** anything in the window (outside text fields and plugin windows) opens the Style tab on it. Without a click it says how to start.
+- **Right-click** anything in the window (outside text fields and plugin windows) opens its context menu: the thing's own commands first (MIDI map… on a control, Rename track… on a track; each system adds its own), then **Style <kind>s…**, **Style <panel>…** and **Style everything…**. Each opens the Style tab at that tier. Without a selection the tab says how to start.
 - **Tier buttons**, widest first: **Everything**, the **panel** (zone), then each styled thing between the panel and the click (a card, then a knob in it). Hovering a tier outlines it in the window; clicking selects it. The thing clicked is selected first.
 - **Where:** Whole window / Only in <panel> (for a panel: Every panel / Only this one). It picks the tier the edit is written to: `materials.<role>` or `zones.<z>.materials.<role>`, likewise for parts.
 - **Everything** writes each edit into all seven materials at once.
 - **A panel** also shows: its look (`zones.<z>.adjust.look`), its accent (`zones.<z>.palette.accent`, or Theme), and **Own effects** (off = same as window; on copies the window's effects into `zones.<z>.post` to edit).
-- **Material controls**, the same at every tier: Fill (Colour / Gradient / Glass / None), Opacity, Colour, Blur (glass), Corners and Fully round, Outline and its colour, Shadow (None / Drop / Soft / Inset / Bevel) with Size, Distance and Strength, Glow with size and colour, Edge light, Grain, Text colour, **Reset to theme**. Each writes one property of the material, replacing it whole (the merge rule).
-- **Part controls** are the `parts` keys of that part, plus Reset to theme.
+- **Material controls**, the same at every tier: Fill (Colour / Gradient / Glass / None), Opacity, Blend, Colour, Blur (glass), Corners and Fully round, Outline and its colour, Shadow (None / Drop / Soft / Inset / Bevel) with Size, Distance and Strength, Glow with size and colour, Edge light, Grain, Text colour, **Reset to theme**. Each writes one property of the material, replacing it whole (the merge rule).
+- **Part controls** are the `parts` keys of that part, plus Reset to theme. Right-clicking a track styles every track (its mark and lane tint); a single clip's or track's own colour is song data, not theme (see ux-backlog).
+
+### The colour picker and your colour library
+Every colour control opens the same picker:
+- the current colour, its hex (also accepts a palette or role name), an opacity slider and **Wheel…** for any colour;
+- **Theme colours:** the theme's palette entries. Picking one writes its name, so it follows the theme;
+- **Track colours**, **Recent** (last 12 picked), **Saved** (+ saves the current colour, right-click removes) and each of **your groups**.
+
+Recent, Saved and groups are your **colour library**: `%APPDATA%\WorldsWorstDAW\colours.json`, shared by every theme and every song. The prototype keeps it in the browser's local storage.
 - The Style tab and the Settings tab write the same draft. Nothing is a second-class path.
 
 ### Saving
@@ -423,7 +434,9 @@ JUCE `UnitTest`s, no windows, as in v1.
   - a zone look applies before the zone's own materials, so an edit survives it;
   - window `post` reaches every zone; a zone's own `post` replaces it; `post: null` in the draft restores the window's;
   - `background` in a zone is a problem.
-- **Parts and colours:** `parts.stripe.show: false` hides every track mark; `trackRange` with the same values and seed gives the same colours.
+- **Parts and colours:** `parts.track.mark.show: false` hides every track mark and keeps the name where it was; `trackRange` with the same values and seed gives the same colours; an edit to `parts.clip.fill` reaches a zone whose preset sets its own clip fill.
+- **Effects:** a zone with `pixel: 3` pixelates its waveforms and faces and leaves every text component untouched; bloom with no `bloomColor` keeps each part's colour.
+- **Blend:** `auto` on a dark fill gives multiply, on a light one screen; text inside a blended card is drawn unblended.
 - **Corners:** fully round is half the short side up to 48 px and 16 px above; a box in a 20 px corner 8 px in gets radius 12; padding is `round(min(r, 40) × 0.29)`.
 - **Adjust:** `depth 0` removes every shadow; `radius 2` doubles every radius but 999; `vibrance 0` turns accents grey and leaves greys equal; `glow 1.5` gives a screen with no glow the table's glow at half strength.
 - **Shipped presets:** every file resolves with zero problems; each defines every v1 token through its chain; contrast passes in every zone, with glass checked against its backdrop extremes.
@@ -441,7 +454,7 @@ JUCE `UnitTest`s, no windows, as in v1.
   - `paintMaterial` with fill, gradient, radial, mesh, stroke, corners, edge, decals and radius;
   - per-zone LookAndFeels and the zone list;
   - every custom `paint()` and every `ThemeLookAndFeel` override moved onto material roles, and the parts (`parts.*`) read from the theme;
-  - concentric corners and corner padding; `opacity`; the pixel knob shape; knob bodies that don't rotate;
+  - concentric corners and corner padding; `opacity` and `blend`; the pixel knob shape; knob bodies that don't rotate;
   - Graphite rewritten as format 2 and checked identical; the v1 → v2 migration in the resolver.
 
   Tests: format 1, merging, colours, zones, adjust.
@@ -461,8 +474,9 @@ JUCE `UnitTest`s, no windows, as in v1.
 
   Tests: pixel effect.
 - **11.7 Appearance page and style editor:**
-  - the Settings tab as tabled, track colours with ranges, panel colours from tracks;
-  - the Style tab: right-click, tiers with outlines, Where, material and part controls;
+  - the Settings tab as tabled, track colours with ranges and groups, panel colours from tracks, background colours and the lights editor;
+  - the Style items in the window's context menu; the Style tab: tiers with outlines, Where, material and part controls;
+  - the colour picker and the colour library;
   - drafts, Save / Save as / Revert / Delete, with pruning and baking;
   - the gallery with live thumbnails; loading a font file;
   - rendering cost, the readability guard with Fix;
@@ -495,7 +509,8 @@ src/ui/theme/PostEffect.{h,cpp}            ImageEffectFilter: pixel, dither, tin
 src/ui/theme/ThemeManager.{h,cpp}          + zone themes, drafts and saving, cost and readability reports
 src/ui/theme/ThemeLookAndFeel.{h,cpp}      draws every widget through paintMaterial
 src/ui/AppearancePage.{h,cpp}              replaces AppearanceSection: Settings, Style and Code tabs
-src/ui/StyleEditor.{h,cpp}                 right-click tiers, outlines, material and part controls
+src/ui/StyleEditor.{h,cpp}                 tiers, outlines, material and part controls (opened from the context menu)
+src/ui/ColourPicker.{h,cpp}                + ColourLibrary: recent, saved and groups in colours.json
 src/ui/FrameTimeOverlay.{h,cpp}            View → Show frame time
 ```
 

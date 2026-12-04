@@ -12,10 +12,11 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-select: none; }
   body { display: flex; font-family: var(--font); color: var(--tx); }
   #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
-  #grain { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+  #grain { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
   #side { width: 340px; flex: none; position: relative; z-index: 5; display: flex; flex-direction: column;
           font-size: var(--fs); letter-spacing: var(--trk); color: var(--tx); overflow: hidden; }
-  #app { flex: 1; position: relative; z-index: 2; min-width: 0; }
+  #app { flex: 1; position: relative; min-width: 0; }   /* no z-index: panels may blend with the window background */
+  .bk { position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; }
   #daw { position: absolute; inset: 0; display: grid; }
   #cables { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
   .zw { position: relative; min-width: 0; min-height: 0; }
@@ -60,11 +61,12 @@
   .tracks { flex: 1; position: relative; overflow: hidden; }
   .trk { display: flex; height: var(--trkH); }
   .th { width: var(--hdr); flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 0; }
-  .th .stripe { display: var(--stD); width: var(--stW); align-self: stretch; margin: var(--stI) 6px var(--stI) 0; border-radius: var(--stR); background: var(--tc); box-shadow: var(--stG); flex: none; }
+  .th .stripe { visibility: var(--stD); width: var(--stW); align-self: stretch; margin: var(--stI) 6px var(--stI) 0; border-radius: var(--stR); background: var(--tc); box-shadow: var(--stG); flex: none; }
   .th .tn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lane { flex: 1; position: relative; margin: 3px 0; background:
             linear-gradient(90deg, var(--gridBar) 0 1px, transparent 1px) 0 0 / 6.25% 100%,
-            linear-gradient(90deg, var(--grid) 0 1px, transparent 1px) 0 0 / 1.5625% 100%, var(--lane); }
+            linear-gradient(90deg, var(--grid) 0 1px, transparent 1px) 0 0 / 1.5625% 100%,
+            linear-gradient(color-mix(in srgb, var(--tc) var(--lt), transparent), color-mix(in srgb, var(--tc) var(--lt), transparent)), var(--lane); }
   .clip { position: absolute; top: 2px; bottom: 2px; overflow: hidden; }
   .clip .cn { position: absolute; left: 5px; top: 2px; font-size: calc(var(--fs) - 2px); color: var(--tx); white-space: nowrap; text-transform: var(--case); z-index: 1; }
   .clip svg { position: absolute; left: 0; right: 0; bottom: 2px; width: 100%; height: 72%; }
@@ -76,7 +78,7 @@
   .strips { flex: 1; display: flex; gap: 6px; padding: 4px var(--sp) var(--sp); min-height: 0; }
   .strip { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 6px; }
   .strip .sn { font-size: calc(var(--fs) - 1px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .strip .sc { display: var(--stD); width: 70%; height: var(--stW); border-radius: var(--stR); background: var(--tc); box-shadow: var(--stG); flex: none; }
+  .strip .sc { visibility: var(--stD); width: 70%; height: var(--stW); border-radius: var(--stR); background: var(--tc); box-shadow: var(--stG); flex: none; }
   .fz { flex: 1; width: 100%; display: flex; justify-content: center; gap: 7px; min-height: 0; }
   .ftrack { width: 6px; position: relative; }
   .fthumb { position: absolute; left: 50%; width: 26px; height: 14px; transform: translate(-50%, -50%); cursor: ns-resize; }
@@ -98,7 +100,8 @@
   .kb { width: 40px; height: 40px; position: relative; }
   .kb svg { position: absolute; inset: 0; }
   .kt { stroke: var(--ktrack); } .kf { stroke: var(--ac); } .kt, .kf { stroke-width: var(--kaW); visibility: var(--kaD); }
-  .cap { position: absolute; left: 8px; top: 8px; width: 24px; height: 24px; }
+  .cap { position: absolute; left: 20%; top: 20%; width: 60%; height: 60%; }
+  .strip .kb { width: 32px; height: 32px; }
   .cap .ptr { position: absolute; inset: 0; z-index: 1; }
   .cap i { position: absolute; left: 50%; top: 3px; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: var(--tx); }
   .kl { font-size: calc(var(--fs) - 2px); color: var(--tx2); text-transform: var(--case); white-space: nowrap; }
@@ -142,12 +145,25 @@
   .pcard .pv i { position: absolute; border-radius: 3px; }
   .pcard .pn { display: flex; justify-content: space-between; padding: 5px 2px 1px; font-size: calc(var(--fs) - 1px); }
   .pcard .pn span { color: var(--tx3); font-size: calc(var(--fs) - 3px); }
-  .map { position: relative; height: 92px; width: 100%; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(127,127,127,.3); }
-  .map .ld { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; cursor: grab; box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.5); }
+  .map { position: relative; height: 130px; width: 100%; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(127,127,127,.3); }
+  .map .ld { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; cursor: grab; touch-action: none; box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.5); }
+  .map .ld.sel { box-shadow: 0 0 0 2px #fff, 0 0 0 5px rgba(255,255,255,.35), 0 1px 4px rgba(0,0,0,.5); }
   .dial { width: 40px; height: 40px; border-radius: 50%; position: relative; cursor: grab; flex: none; }
   .dial i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--ac); margin: -4px 0 0 -4px; }
   #hilite { position: fixed; pointer-events: none; z-index: 30; outline: 2px dashed var(--hlc, #fff); outline-offset: 2px; border-radius: 4px; display: none;
             box-shadow: 0 0 0 9999px rgba(0,0,0,.18); transition: all .08s; }
+  #cp { position: fixed; z-index: 45; width: 252px; padding: 10px; font-family: var(--font); font-size: var(--fs); color: var(--tx); box-shadow: 0 8px 24px rgba(0,0,0,.35) !important; }
+  #cp .cprow { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; } #cp .cprow input[type=range] { flex: 1; }
+  #cp .cpbig { width: 34px; height: 34px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(127,127,127,.4); flex: none; }
+  #cp .cphex { flex: 1; min-width: 0; font: 12px Consolas, monospace; padding: 5px 6px; border: 0; border-radius: 4px; background: rgba(127,127,127,.15); color: var(--tx); }
+  #cp .cph { color: var(--tx3); font-size: calc(var(--fs) - 2px); margin: 6px 0 4px; text-transform: var(--case); }
+  #cp .cpsw { display: flex; flex-wrap: wrap; gap: 5px; } #cp .sws { width: 20px; height: 20px; }
+  .grpstrip { display: flex; height: 18px; border-radius: 4px; overflow: hidden; cursor: pointer; margin: 0 6px 6px 0; box-shadow: inset 0 0 0 1px rgba(127,127,127,.3); }
+  .grpstrip i { width: 12px; }
+  #ctx { position: fixed; z-index: 40; min-width: 200px; padding: 4px; font-family: var(--font); font-size: var(--fs); color: var(--tx); box-shadow: 0 8px 24px rgba(0,0,0,.35) !important; }
+  #ctx .ci { padding: 6px 10px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
+  #ctx .ci:hover { background: var(--hl); } #ctx .ci.dis { color: var(--tx3); cursor: default; } #ctx .ci.dis:hover { background: none; }
+  #ctx .ci span { color: var(--tx3); font-size: calc(var(--fs) - 2px); }
   .crumbs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
   .crumbs .btn { height: 22px; }
   .hint { color: var(--tx3); font-size: calc(var(--fs) - 2px); line-height: 1.45; margin-top: 4px; }
@@ -171,7 +187,7 @@
 
 <aside id="side" data-zone="settings">
   <div class="shead"><div class="t">Appearance</div>
-    <div class="s">Theme engine prototype · DRAFT. Right-click anything in the window to style it.</div>
+    <div class="s">Theme engine prototype · DRAFT. Right-click anything in the window and choose Style.</div>
     <div class="ttl"><b id="curName"></b><span class="dirty" id="dirty"></span></div>
     <div class="btnrow" id="saveRow"></div></div>
   <div class="tabs" data-m="inset"><div class="tab" data-tab="settings">Settings</div><div class="tab" data-tab="style">Style</div><div class="tab" data-tab="code">Code</div></div>
@@ -210,7 +226,7 @@
   },
   "tracks": ["#5F8FB0", "#C09A5B", "#6FA387", "#A77DB8", "#C7746B"],
   "parts": { "clip":     { "fill": 0.38, "wave": "text.primary@0.75", "radius": 3, "outline": 0 },
-             "stripe":   { "show": true, "width": 3, "radius": 2, "inset": 6, "glow": 0 },
+             "track":    { "mark": { "show": true, "width": 3, "radius": 2, "inset": 6, "glow": 0 }, "lane": 0 },
              "meter":    { "width": 6, "radius": 0, "glow": 0 },
              "playhead": { "width": 1, "glow": 6 },
              "knobArc":  { "show": true, "width": 3 } },
@@ -421,7 +437,7 @@
     "knob.track": "#2A2A2D", "meter.ok": "accent", "meter.hot": "#FFFFFF"
   },
   "tracks": ["#C6FF3D", "#FFD60A", "#FF6A1A", "#FF2E63", "#B57BFF"],
-  "parts": { "clip": { "fill": 0.92, "wave": "#000000A6", "radius": 8 }, "stripe": { "width": 4, "radius": 4, "glow": 6 }, "meter": { "radius": 3, "glow": 6 } },
+  "parts": { "clip": { "fill": 0.92, "wave": "#000000A6", "radius": 8 }, "track": { "mark": { "width": 4, "radius": 4, "glow": 6 } }, "meter": { "radius": 3, "glow": 6 } },
   "type": { "readout": "Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif" },
   "background": { "kind": "solid", "base": "n1" },
   "layout": { "gap": 8 },
@@ -510,7 +526,7 @@
     "knob.track": "#6C7278", "meter.ok": "green", "meter.hot": "amber"
   },
   "tracks": ["#2BC45E", "#FFB000", "#3A8DFF", "#FF4A3A", "#C4C8CC"],
-  "parts": { "clip": { "fill": 0.7, "wave": "#000000A0", "radius": 0 }, "stripe": { "width": 4, "radius": 0 } },
+  "parts": { "clip": { "fill": 0.7, "wave": "#000000A0", "radius": 0 }, "track": { "mark": { "width": 4, "radius": 0 } } },
   "type": { "ui": "Consolas, 'Lucida Console', monospace", "readout": "Consolas, 'Lucida Console', monospace", "case": "uppercase", "tracking": 0.04 },
   "background": { "kind": "solid", "base": "#8D9399" },
   "layout": { "gap": 4 },
@@ -683,10 +699,14 @@ function compose(presetName, user) {
   T = merge(T, u);
   if (T.trackRange) T.tracks = rangeColours(T.trackRange);
   T._userZones = clone(u.zones || {});
+  // your window-wide edits, re-applied in each zone over the preset's zone overlay: your edits beat the preset at every tier
+  const uw = clone(u); for (const k of ['zones', 'post', 'palette', 'adjust', 'background', 'light', 'layout']) delete uw[k];
+  if (u.trackRange) uw.tracks = T.tracks;
+  T._userWin = uw;
   T.variant = variant || null;
   return T;
 }
-/** A zone: the window theme, then the preset's zone overlay, then the zone's look, then your zone edits.
+/** A zone: the window theme, the zone's look, the preset's zone overlay, your window edits again, then your zone edits.
     Effects: the window's, unless the zone sets its own (a zone "post": null means "same as the window"). */
 /** Track colours spread across a hue range: evenly, or shuffled with a seed so the result is repeatable. */
 function rangeColours(g) {
@@ -707,10 +727,10 @@ function zoneTheme(T, z) {
   for (const o of [pz, uz]) if (o.post === null) delete o.post;
   const usePresetPost = !(z in T._userZones && T._userZones[z].post === null);
   if (!usePresetPost) delete pz.post;
-  const base = clone(T); delete base.zones; delete base.variants; delete base._presetZones; delete base._userZones;
+  const base = clone(T); for (const k of ['zones', 'variants', '_presetZones', '_userZones', '_userWin']) delete base[k];
   const look = (uz.adjust && uz.adjust.look) || (pz.adjust && pz.adjust.look);
   if (look && look !== 'theme' && look !== T.adjust.look) applyLook(base, look);
-  const zt = merge(merge(base, pz), uz);
+  const zt = merge(merge(merge(base, pz), T._userWin), uz);
   return finalize(zt);
 }
 
@@ -890,10 +910,30 @@ function overlayFor(el) {
   return ov;
 }
 const PADDED = new Set(['panel', 'card', 'screen']);
-// a stepped circle on a 6x6 grid: a round knob that still reads as pixel art
-const PIXEL_CIRCLE = (() => { const w = [2, 4, 6, 6, 4, 2], L = [], Rr = [];
-  w.forEach((n, y) => { const x0 = (6 - n) / 2; L.push([x0, y], [x0, y + 1]); Rr.push([6 - x0, y], [6 - x0, y + 1]); });
-  return 'polygon(' + [...Rr, ...L.reverse()].map(([x, y]) => `${(x / 6 * 100).toFixed(2)}% ${(y / 6 * 100).toFixed(2)}%`).join(', ') + ')'; })();
+/** auto: a dark fill multiplies (things under it get darker, never grey), a light one screens. */
+function blendMode(m, R) {
+  const b = m.blend; if (!b || b === 'normal') return null; if (b !== 'auto') return b;
+  const f = m.fill, c = R.col(typeof f === 'string' && f !== 'glass' && f !== 'none' ? f : isObj(f) && (f.linear || f.radial) ? (f.linear || f.radial)[0] : 'surface');
+  return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255 < 0.5 ? 'multiply' : 'screen';
+}
+/** A round control as pixel art: a stepped circle on an 8 × 8 grid, vector (never a stretched bitmap). Edge cells facing the
+    scene's light take the light colour, those facing away the dark one, so the light stays where the light is. */
+const PIXEL_ROWS = [4, 6, 8, 8, 8, 8, 6, 4];
+function pixelShape(el, m, R) {
+  const n = 8, inside = (x, y) => y >= 0 && y < n && Math.abs(x + 0.5 - n / 2) <= PIXEL_ROWS[y] / 2;
+  const f = m.fill, base = typeof f === 'string' && f !== 'glass' && f !== 'none' ? R.css(f) : isObj(f) && (f.linear || f.radial) ? R.css((f.linear || f.radial)[0]) : R.css('surface.control');
+  const d = m.depth || {}, lit = R.css(d.light || '#FFFFFF@0.5'), shade = R.css(d.dark || '#000000@0.45'), [lx, ly] = R.light;   // towards the light
+  let cells = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (!inside(x, y)) continue;
+    cells += `<rect x="${x}" y="${y}" width="1" height="1" fill="${base}"/>`;
+    let nx = 0, ny = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!inside(x + dx, y + dy)) { nx += dx; ny += dy; }
+    const k = (nx * lx + ny * ly) / (Math.hypot(nx, ny) * Math.hypot(lx, ly) || 1);
+    if (nx || ny) { if (k > 0.25) cells += `<rect x="${x}" y="${y}" width="1" height="1" fill="${lit}"/>`; else if (k < -0.25) cells += `<rect x="${x}" y="${y}" width="1" height="1" fill="${shade}"/>`; } }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges">${cells}</svg>`;
+  el.style.background = `url("data:image/svg+xml,${encodeURIComponent(svg)}") center / 100% 100% no-repeat`;
+  el.style.boxShadow = 'none'; el.style.borderRadius = '0';
+  const gl = m.glow; el.style.filter = gl && gl.strength ? `drop-shadow(0 0 ${((gl.size ?? 10) / 2).toFixed(1)}px ${R.css(gl.color || 'accent')})` : '';
+}
 function clearSkin(el) { el.removeAttribute('style'); el.classList.remove('skinned'); const ov = el.querySelector(':scope > .ov'); if (ov) ov.remove(); }
 const skinned = new Set();
 function skin(el, name, R) {
@@ -909,7 +949,6 @@ function skin(el, name, R) {
     if (d >= 0 && d < outer._rad) rad = Math.min(rad, Math.max(1, outer._rad - d)); }
   el._rad = rad; el.classList.add('skinned');
   el.style.borderRadius = rad + 'px';
-  el.style.clipPath = m.shape === 'pixel' ? PIXEL_CIRCLE : '';
   // content keeps clear of round corners: padding grows with the radius (spec: "Corners move content")
   if (PADDED.has(name) && m.radius !== 999) { if (el._pad0 === undefined) el._pad0 = parseFloat(getComputedStyle(el).paddingTop) || 0;
     const p = Math.round(Math.min(rad, 40) * 0.29); el.style.setProperty('--rpad', p + 'px');
@@ -924,6 +963,12 @@ function skin(el, name, R) {
   else layers.push(...fillLayers(m.fill, R, m.opacity ?? 1));
   el.style.background = layers.length ? layers.join(', ') : 'transparent';
   el.style.backdropFilter = backdrop;
+  // blend: the fill mixes with what's under it. It sits on its own layer so text and controls inside never blend.
+  const mode = blendMode(m, R); let bk = el.querySelector(':scope > .bk');
+  if (mode) { if (!bk) { bk = document.createElement('div'); bk.className = 'bk'; el.prepend(bk); }
+    bk.style.background = el.style.background; bk.style.mixBlendMode = mode; el.style.background = 'transparent';
+    const host = el.parentElement && el.parentElement.closest('.skinned'); if (host) host.style.isolation = 'isolate'; }
+  else if (bk) bk.remove();
   // shadows: stroke, edge light, depth, glow
   const sh = [], [ux, uy] = R.light;
   const st = m.stroke;
@@ -948,8 +993,11 @@ function skin(el, name, R) {
   }
   const gl = m.glow, kG = gl && gl.boost !== undefined ? gl.boost : A.glow;
   if (gl && kG > 0 && gl.strength) { const size = (gl.size ?? 12) * Math.min(3, 0.5 + kG * 0.5), a = Math.min(1, gl.strength * kG), c = R.col(gl.color || 'accent');
-    sh.push(`0 0 ${size.toFixed(1)}px ${rgba(mulA(c, a))}`); if (kG > 1.2) sh.push(`0 0 ${(size * 2.2).toFixed(1)}px ${rgba(mulA(c, a * 0.5))}`); }
+    sh.push(`0 0 ${(size * 0.3).toFixed(1)}px ${(size * 0.08 * a).toFixed(1)}px ${rgba(mulA(c, a))}`, `0 0 ${size.toFixed(1)}px ${rgba(mulA(c, a * 0.75))}`);
+    if (kG > 1.2) sh.push(`0 0 ${(size * 2.2).toFixed(1)}px ${rgba(mulA(c, a * 0.5))}`); }
   el.style.boxShadow = sh.length ? sh.join(', ') : 'none';
+  el.style.filter = '';
+  if (m.shape === 'pixel') pixelShape(el, m, R);
   // text colour carried by the material (screens, active buttons)
   if (m.text) { const c = R.css(m.text); el.style.color = c; el.style.setProperty('--tx', c); el.style.setProperty('--face', c); el.style.setProperty('--tx2', rgba(mulA(R.col(m.text), 0.75))); el.style.setProperty('--tx3', rgba(mulA(R.col(m.text), 0.55))); el._textSet = true; }
   else if (el._textSet) { el.style.removeProperty('color'); ['--tx', '--face', '--tx2', '--tx3'].forEach(p => el.style.removeProperty(p)); el._textSet = false; }
@@ -990,8 +1038,8 @@ function setVars(el, R) {
     '--fs': (T.type.size * A.text).toFixed(1) + 'px', '--case': T.type.case || 'none', '--trk': (T.type.tracking || 0) + 'em',
     '--row': Math.round(24 * A.space) + 'px', '--sp': Math.round(8 * A.space) + 'px', '--spS': Math.round(6 * A.space) + 'px',
     '--trkH': Math.round(54 * A.space) + 'px', '--hdr': Math.round(150 * Math.min(1.2, A.space)) + 'px' };
-  const P = T.parts || {}, st = P.stripe || {}, me = P.meter || {}, ph = P.playhead || {}, ka = P.knobArc || {};
-  Object.assign(v, { '--stD': st.show === false ? 'none' : 'block', '--stW': (st.width ?? 3) + 'px', '--stR': (st.radius ?? 2) + 'px', '--stI': (st.inset ?? 6) + 'px',
+  const P = T.parts || {}, st = (P.track || {}).mark || {}, me = P.meter || {}, ph = P.playhead || {}, ka = P.knobArc || {};
+  Object.assign(v, { '--stD': st.show === false ? 'hidden' : 'visible', '--lt': ((P.track || {}).lane || 0) * 100 + '%', '--stW': (st.width ?? 3) + 'px', '--stR': (st.radius ?? 2) + 'px', '--stI': (st.inset ?? 6) + 'px',
     '--stG': st.glow ? `0 0 ${st.glow}px var(--tc)` : 'none', '--meW': (me.width ?? 6) + 'px', '--meR': (me.radius ?? 0) + 'px',
     '--meG': me.glow ? `drop-shadow(0 0 ${me.glow / 2}px ${c('meter.ok')})` : 'none', '--phW': (ph.width ?? 1) + 'px', '--phG': ph.glow ? `0 0 ${ph.glow}px ${c('playhead')}` : 'none',
     '--kaD': ka.show === false ? 'hidden' : 'visible', '--kaW': String(ka.width ?? 3), '--hlc': c('accent') });
@@ -1005,35 +1053,48 @@ function bayerURL(p) {
   for (let i = 0; i < 16; i++) { const v = Math.round((B[i] + 0.5) / 16 * 255); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect((i % 4) * p, Math.floor(i / 4) * p, p, p); }
   return c.toDataURL();
 }
+/** Artwork a pixel effect may touch. Text, numbers and labels are never pixelated: they stay vector and readable. */
+const ART = '.clip svg, .face, .meter, .mini-meter, .kb, .ftrack';
+function fxFilter(id, body, region = ['-10%', '-10%', '120%', '120%']) {
+  let f = document.getElementById(id);
+  if (!body) { if (f) f.remove(); return null; }
+  if (!f) { f = document.createElementNS(NS, 'filter'); f.id = id; document.getElementById('fxdefs').appendChild(f); }
+  f.setAttribute('color-interpolation-filters', 'sRGB');
+  ['x', 'y', 'width', 'height'].forEach((k, i) => f.setAttribute(k, region[i]));
+  f.innerHTML = body; return `url(#${id})`;
+}
 function postFx(el, P, R, scanEl) {
   P = P || {};
-  const id = 'post-' + (el.dataset.zone || el.id), parts = [];
-  const p = Math.max(1, Math.round(P.pixel || 0)), dither = P.dither || 0, tint = P.tint;
-  let f = document.getElementById(id);
-  if (p > 1 || dither > 0 || tint) {
-    if (!f) { f = document.createElementNS(NS, 'filter'); f.id = id; document.getElementById('fxdefs').appendChild(f); }
-    ['x', 'y'].forEach(a => f.setAttribute(a, '0')); ['width', 'height'].forEach(a => f.setAttribute(a, '100%'));
-    f.setAttribute('color-interpolation-filters', 'sRGB');
-    let s = '', last = 'SourceGraphic';
-    if (tint) { const c = R.col(tint), r = c.r / 255, g = c.g / 255, b = c.b / 255;
-      s += `<feColorMatrix in="${last}" type="matrix" values="${[r, g, b].map(k => `${(0.2126 * k * 1.4).toFixed(3)} ${(0.7152 * k * 1.4).toFixed(3)} ${(0.0722 * k * 1.4).toFixed(3)} 0 0`).join(' ')} 0 0 0 1 0" result="tint"/>`; last = 'tint'; }
-    if (p > 1) { const hp = Math.floor(p / 2);
-      s += `<feGaussianBlur in="${last}" stdDeviation="${(p * 0.35).toFixed(2)}" result="avg"/>` +    // ≈ box average, so thin text survives
-           `<feFlood x="${hp}" y="${hp}" width="1" height="1" flood-color="#fff"/><feComposite width="${p}" height="${p}"/><feTile result="grid"/>` +
-           `<feComposite in="avg" in2="grid" operator="in"/><feMorphology operator="dilate" radius="${hp}" result="px"/>`; last = 'px'; }
-    if (dither > 0) { const q = Math.max(1, p), lv = Math.max(2, Math.round(6 - dither * 3)), tbl = Array.from({ length: lv }, (_, i) => (i / (lv - 1)).toFixed(3)).join(' ');
-      s += `<feImage href="${bayerURL(q)}" x="0" y="0" width="${4 * q}" height="${4 * q}" result="b0"/><feTile in="b0" result="bayer"/>` +
-           `<feComposite in="${last}" in2="bayer" operator="arithmetic" k1="0" k2="1" k3="${(0.5 / (lv - 1)).toFixed(3)}" k4="${(-0.25 / (lv - 1)).toFixed(3)}" result="dz"/>` +
-           `<feComponentTransfer in="dz"><feFuncR type="discrete" tableValues="${tbl}"/><feFuncG type="discrete" tableValues="${tbl}"/><feFuncB type="discrete" tableValues="${tbl}"/></feComponentTransfer>`; }
-    f.innerHTML = s;
-    parts.push(`url(#${id})`);
-  } else if (f) f.remove();
-  if (P.bloom > 0) { const c = R.col(P.bloomColor || 'text.primary');
-    parts.push(`drop-shadow(0 0 ${(1.5 + P.bloom * 5).toFixed(1)}px ${rgba(withA(c, 0.25 + 0.45 * P.bloom))})`); }
-  el.style.filter = parts.join(' ') || 'none';
+  const id = 'post-' + el.dataset.zone, p = Math.max(1, Math.round(P.pixel || 0)), dither = P.dither || 0, tint = P.tint;
+  // the whole zone: tint, then bloom (only bright parts glow: luminance over a threshold, blurred, added under the image)
+  let z = '', last = 'SourceGraphic';
+  if (tint) { const c = R.col(tint), r = c.r / 255, g = c.g / 255, b = c.b / 255;
+    z += `<feColorMatrix in="${last}" type="matrix" values="${[r, g, b].map(k => `${(0.2126 * k * 1.4).toFixed(3)} ${(0.7152 * k * 1.4).toFixed(3)} ${(0.0722 * k * 1.4).toFixed(3)} 0 0`).join(' ')} 0 0 0 1 0" result="img"/>`; last = 'img'; }
+  if (P.bloom > 0) {
+    z += `<feColorMatrix in="${last}" type="luminanceToAlpha" result="lum"/>` +
+         `<feComponentTransfer in="lum" result="mask"><feFuncA type="linear" slope="3.5" intercept="-2.2"/></feComponentTransfer>` +   // ≈ luminance above 63%
+         (P.bloomColor ? `<feFlood flood-color="${R.css(P.bloomColor)}"/><feComposite in2="mask" operator="in" result="bright"/>`
+                       : `<feComposite in="${last}" in2="mask" operator="in" result="bright"/>`) +                              // each bright part in its own colour
+         `<feGaussianBlur in="bright" stdDeviation="${(1.5 + P.bloom * 5).toFixed(1)}" result="blur"/>` +
+         `<feComponentTransfer in="blur" result="halo"><feFuncA type="linear" slope="${(0.6 + P.bloom * 1.6).toFixed(2)}"/></feComponentTransfer>` +
+         `<feMerge><feMergeNode in="halo"/><feMergeNode in="${last}"/></feMerge>`;
+  }
+  el.style.filter = fxFilter(id, z) || 'none';
+  // artwork only: pixels (each block takes the colour at its centre, so edges stay hard) and dither
+  let a = '', src = 'SourceGraphic';
+  if (p > 1) { const hp = Math.floor(p / 2);
+    a += `<feFlood x="${hp}" y="${hp}" width="1" height="1" flood-color="#fff"/><feComposite width="${p}" height="${p}"/><feTile result="grid"/>` +
+         `<feComposite in="SourceGraphic" in2="grid" operator="in"/><feMorphology operator="dilate" radius="${hp}" result="px"/>`; src = 'px'; }
+  if (dither > 0) { const q = Math.max(1, p), lv = Math.max(2, Math.round(6 - dither * 3)), tbl = Array.from({ length: lv }, (_, i) => (i / (lv - 1)).toFixed(3)).join(' ');
+    a += `<feImage href="${bayerURL(q)}" x="0" y="0" width="${4 * q}" height="${4 * q}" result="b0"/><feTile in="b0" result="bayer"/>` +
+         `<feComposite in="${src}" in2="bayer" operator="arithmetic" k1="0" k2="1" k3="${(0.5 / (lv - 1)).toFixed(3)}" k4="${(-0.25 / (lv - 1)).toFixed(3)}" result="dz"/>` +
+         `<feComponentTransfer in="dz"><feFuncR type="discrete" tableValues="${tbl}"/><feFuncG type="discrete" tableValues="${tbl}"/><feFuncB type="discrete" tableValues="${tbl}"/></feComponentTransfer>`; }
+  if (a) a += `<feComposite in2="SourceGraphic" operator="in"/>`;   // never paint outside the artwork's own shape
+  const art = fxFilter(id + '-art', a, ['0', '0', '100%', '100%']);
+  el.querySelectorAll(ART).forEach(e => { e.style.filter = art || ''; });
   if (scanEl) {
-    const a = P.scanlines || 0, sp = Math.max(2, p);
-    scanEl.style.background = a > 0 ? `repeating-linear-gradient(180deg, rgba(0,0,0,${(0.55 * a).toFixed(3)}) 0 1px, transparent 1px ${sp + 1}px), radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,${(0.5 * a).toFixed(3)}) 100%)` : 'none';
+    const k = P.scanlines || 0, sp = Math.max(2, p);
+    scanEl.style.background = k > 0 ? `repeating-linear-gradient(180deg, rgba(0,0,0,${(0.55 * k).toFixed(3)}) 0 1px, transparent 1px ${sp + 1}px), radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,${(0.5 * k).toFixed(3)}) 100%)` : 'none';
     scanEl.style.borderRadius = el.style.borderRadius || '0';
   }
 }
@@ -1080,8 +1141,8 @@ function buildArrangement() {
   const tracks = [['Drums', [[0, 4, 'Beat 1'], [4, 4, 'Beat 1'], [8, 8, 'Beat 2']]], ['Bass', [[2, 6, 'bass_di'], [10, 6, 'bass_di']]], ['Keys', [[0, 8, 'Keys', 1], [8, 4, 'Keys', 1]]],
                   ['Vox', [[4, 3, 'vox_take3'], [9, 5, 'vox_take3']]], ['Pad', [[0, 16, 'Pad']]]];
   tracks.forEach(([name, clips], ti) => {
-    const row = h('div', 'trk', tr); row.dataset.ti = ti;
-    const th = h('div', 'th', row); h('div', 'stripe', th).dataset.part = 'stripe'; h('div', 'tn', th, name);
+    const row = h('div', 'trk', tr); row.dataset.ti = ti; row.dataset.part = 'track';
+    const th = h('div', 'th', row); h('div', 'stripe', th); h('div', 'tn', th, name);
     btn(th, 'M', 'sm'); const so = btn(th, 'S', 'sm'); if (ti === 3) so.classList.add('on');
     const lane = h('div', 'lane', row);
     clips.forEach(([st, len, cn, midi], ci) => {
@@ -1115,7 +1176,7 @@ function buildMixer() {
   const st = h('div', 'strips', z);
   ['Drums', 'Bass', 'Keys', 'Vox', 'Main'].forEach((n, i) => {
     const s = h('div', 'strip', st); s.dataset.m = 'card'; s.dataset.ti = i < 4 ? i : '';
-    h('div', 'sc', s).dataset.part = 'stripe'; h('div', 'sn lbl', s, n);
+    s.dataset.part = 'track'; h('div', 'sc', s); h('div', 'sn lbl', s, n);
     knob(s, '', 0.5).querySelector('.kl').remove();
     const fz = h('div', 'fz', s);
     const ft = h('div', 'ftrack', fz); ft.dataset.m = 'inset';
@@ -1197,8 +1258,6 @@ function applyAll() {
   Object.assign(document.getElementById('grain').style, grainCss((T.background && T.background.grain) || 0));
   setVars(document.body, G);
   const side = document.getElementById('side'); setVars(side, G);
-  syncSettings(G);
-  skin(side, 'panel', G); skinTree(side, G);
   state.Z = {};
   for (const z of ZONES) {
     const R = zoneTheme(T, z); state.Z[z] = R; const el = Z(z);
@@ -1208,6 +1267,8 @@ function applyAll() {
         e.style.boxShadow = cl.outline ? `inset 0 0 0 ${cl.outline}px ${rgba(tc)}` : ''; e.querySelectorAll('.wv').forEach(w => w.setAttribute('fill', R.css(cl.wave))); } });
     postFx(el, R.T.post, R, el.parentElement.querySelector('.scan'));
   }
+  syncSettings(G);                                // after the zones: the Style tab shows what the zone really resolved to
+  skin(side, 'panel', G); skinTree(side, G);
   requestAnimationFrame(drawCables);
   renderCode(); renderCost();
 }
@@ -1276,40 +1337,65 @@ function buildSettings() {
       (T, v) => { const t = chain(state.preset); return v === t.mode || !!(THEMES[state.preset].variants || {})[v]; });
   const ac = row(col, 'Accent');
   const sw = ACCENTS.map(c => { const s = h('div', 'sws', ac); s.style.background = c; s.onclick = () => setPath('palette.accent', c); return [c, s]; });
-  const pick = h('label', 'sws pick', ac); const inp = h('input', '', pick); inp.type = 'color'; inp.oninput = () => setPath('palette.accent', inp.value.toUpperCase());
+  const pick = h('div', 'sws pick', ac); pick.onclick = () => openPicker(pick, state.T.palette.accent, v => setPath('palette.accent', v));
   updaters.push(T => { const cur = (T.palette.accent || '').toUpperCase(); sw.forEach(([c, s]) => s.classList.toggle('sel', c === cur)); });
   slider(row(col, 'Intensity'), T => T.adjust.vibrance, v => setPath('adjust.vibrance', v), 0, 1.6, 0.05, pct);
   seg(row(col, 'Panel colours'), [[false, 'One accent'], [true, "Theme's"], ['tracks', 'Track colours']], T => T.adjust.zoneColours ?? true, v => setPath('adjust.zoneColours', v));
   h('div', 'hint', col, 'One accent: every panel uses the accent above. Theme’s: the panels the theme colours itself. Track colours: each panel takes the next track colour. Right-click a panel to give it its own.');
 
   const tc = section(P, 'Track colours');
-  seg(row(tc, 'Source'), [['list', 'Your list'], ['range', 'Colour range']], T => T.trackRange ? 'range' : 'list',
-      v => setPath('trackRange', v === 'range' ? { hue: 300, span: 240, sat: 0.75, light: 0.6, count: 6, shuffle: 0 } : null));
   const tl = row(tc, 'Colours'); const list = h('div', '', tl); list.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;align-items:center';
-  updaters.push(T => { list.innerHTML = ''; const fixed = !T.trackRange;
-    T.tracks.forEach((c, i) => { const s = h('label', 'sws', list); s.style.background = state.G.css(c); s.style.position = 'relative'; s.style.overflow = 'hidden';
-      if (fixed) { const inp = h('input', '', s); inp.type = 'color'; inp.value = toHex(state.G.col(c)); inp.style.cssText = 'position:absolute;inset:-6px;opacity:0;cursor:pointer';
-        inp.onchange = () => { const t = clone(state.T.tracks); t[i] = inp.value.toUpperCase(); setPath('tracks', t); }; } });
-    if (fixed) { const add = btn(list, '+', 'sm'); add.onclick = () => setPath('tracks', [...state.T.tracks, hslHex(rand(state.T.tracks.length * 7 + 1)() * 360, 0.75, 0.6)]); skin(add, 'raised', state.G);
-      const rm = btn(list, '−', 'sm'); rm.onclick = () => state.T.tracks.length > 1 && setPath('tracks', state.T.tracks.slice(0, -1)); skin(rm, 'raised', state.G); } });
+  updaters.push(T => { list.innerHTML = '';
+    T.tracks.forEach((c, i) => { const sw = h('div', 'sws', list); sw.style.background = state.G.css(c); sw.title = 'Click to change';
+      sw.onclick = () => openPicker(sw, c, v => { const t = clone(state.T.tracks); t[i] = v; setPath('trackRange', null); setPath('tracks', t); }); });
+    const add = btn(list, '+', 'sm'); add.onclick = () => { const t = [...state.T.tracks, hslHex(rand(state.T.tracks.length * 7 + 1)() * 360, 0.75, 0.6)]; setPath('trackRange', null); setPath('tracks', t); }; skin(add, 'raised', state.G);
+    const rm = btn(list, '−', 'sm'); rm.onclick = () => { if (state.T.tracks.length < 2) return; const t = state.T.tracks.slice(0, -1); setPath('trackRange', null); setPath('tracks', t); }; skin(rm, 'raised', state.G); });
+  const gb = row(tc, '');
+  btn(gb, 'Generate from a range…', 'sm').onclick = () => setPath('trackRange', state.T.trackRange ? null : { hue: 300, span: 240, sat: 0.75, light: 0.6, count: 6, shuffle: 0 });
+  btn(gb, 'Save as a group', 'sm').onclick = () => { const n = prompt('Name this colour group', 'My colours'); if (n) { LIB.groups.push({ name: n, colours: clone(state.T.tracks) }); saveLib(); schedule(); } };
   const rg = h('div', '', tc), gr = k => T => (T.trackRange || {})[k] ?? 0, gs = k => v => setPath('trackRange', { ...state.T.trackRange, [k]: v });
+  h('div', 'hint', rg, 'A range spreads colours across part of the colour wheel. Keep it as a list to edit single colours.');
   slider(row(rg, 'Start hue'), gr('hue'), gs('hue'), 0, 360, 5, v => v + '°');
   slider(row(rg, 'Spread'), gr('span'), gs('span'), 0, 360, 5, v => v + '°');
   slider(row(rg, 'Saturation'), gr('sat'), gs('sat'), 0, 1, 0.05, pct);
   slider(row(rg, 'Lightness'), gr('light'), gs('light'), 0.2, 0.85, 0.05, pct);
   slider(row(rg, 'How many'), gr('count'), gs('count'), 2, 12, 1, v => String(v));
   const sh = row(rg, 'Order'); btn(sh, 'In order', 'sm').onclick = () => gs('shuffle')(0); btn(sh, 'Shuffle', 'sm').onclick = () => gs('shuffle')(1 + Math.floor(Math.random() * 9999));
+  btn(row(rg, ''), 'Keep as list', 'sm').onclick = () => { const t = clone(state.T.tracks); setPath('trackRange', null); setPath('tracks', t); };
   updaters.push(T => { rg.style.display = T.trackRange ? '' : 'none'; });
-  h('div', 'hint', tc, 'New tracks take these in order. Right-click a part (a clip, a track mark) to style how track colour is used.');
+  const grp = h('div', '', tc);
+  updaters.push(() => { grp.innerHTML = ''; if (!LIB.groups.length) return; const r = row(grp, 'Your groups');
+    LIB.groups.forEach((g, gi) => { const strip = h('div', 'grpstrip', r); strip.title = g.name + ' (click to use, right-click to delete)';
+      g.colours.forEach(c => { h('i', '', strip).style.background = c; });
+      strip.onclick = () => { setPath('trackRange', null); setPath('tracks', clone(g.colours)); };
+      strip.oncontextmenu = e => { e.preventDefault(); if (confirm(`Delete the group "${g.name}"?`)) { LIB.groups.splice(gi, 1); saveLib(); schedule(); } }; }); });
+  h('div', 'hint', tc, 'New tracks take these in order. Right-click a track or a clip and choose Style to change how track colour is used.');
 
   const bg = section(P, 'Background');
   seg(row(bg, 'Style'), [['solid', 'Solid'], ['gradient', 'Gradient'], ['field', 'Lights'], ['lava', 'Lava']], T => T.background.kind, v => setPath('background.kind', v));
-  const mapRow = row(bg, 'Lights'); const map = h('div', 'map', mapRow);
-  updaters.push((T, G) => { map.style.background = bgCss(G); map.innerHTML = ''; mapRow.parentElement.style.display = (T.background.kind === 'field' || T.background.kind === 'lava') ? '' : 'none';
-    lightsOf(G).forEach((L, i) => { const d = h('div', 'ld', map); d.style.left = L.x * 100 + '%'; d.style.top = L.y * 100 + '%'; d.style.background = G.css(L.color);
-      d.onpointerdown = e => { d.setPointerCapture(e.pointerId); d.onpointermove = ev => { const r = map.getBoundingClientRect(); const ls = clone(lightsOf(state.G));
-        ls[i].x = +Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)).toFixed(3); ls[i].y = +Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)).toFixed(3); setPath('background.lights', ls); };
-        d.onpointerup = () => d.onpointermove = null; }; }); });
+  colourField(row(bg, 'Colour'), () => state.T.background.base, v => setPath('background.base', v));
+  const gw = h('div', '', bg);
+  colourField(row(gw, 'From'), () => (state.T.background.gradient || [])[0], v => setPath('background.gradient', [v, (state.T.background.gradient || [])[1] || v]));
+  colourField(row(gw, 'To'), () => (state.T.background.gradient || [])[1], v => setPath('background.gradient', [(state.T.background.gradient || [])[0] || v, v]));
+  updaters.push(T => { gw.style.display = T.background.kind === 'gradient' ? '' : 'none'; });
+  // lights: drag a dot to move it, click one to colour or size it. Dots are kept between repaints so a drag never drops.
+  const lw = h('div', '', bg), map = h('div', 'map', row(lw, 'Lights')), dots = [];
+  const lights = () => clone(lightsOf(state.G)), sel = () => Math.min(state.lightSel || 0, lights().length - 1);
+  const ls = h('div', '', lw);
+  colourField(row(ls, 'Light colour'), () => (lights()[sel()] || {}).color, v => { const L = lights(); L[sel()].color = v; setPath('background.lights', L); });
+  slider(row(ls, 'Light size'), () => (lights()[sel()] || {}).r ?? 0.5, v => { const L = lights(); L[sel()].r = v; setPath('background.lights', L); }, 0.1, 1, 0.05, pct);
+  slider(row(ls, 'Light strength'), () => (lights()[sel()] || {}).a ?? 0.6, v => { const L = lights(); L[sel()].a = v; setPath('background.lights', L); }, 0, 1, 0.05, pct);
+  const lb = row(ls, ''); btn(lb, '+ Add light', 'sm').onclick = () => { const L = lights(); L.push({ x: 0.5, y: 0.5, r: 0.45, color: 'accent', a: 0.6 }); state.lightSel = L.length - 1; setPath('background.lights', L); };
+  btn(lb, 'Remove', 'sm').onclick = () => { const L = lights(); if (L.length > 1) { L.splice(sel(), 1); state.lightSel = 0; setPath('background.lights', L); } };
+  updaters.push((T, G) => { lw.style.display = (T.background.kind === 'field' || T.background.kind === 'lava') ? '' : 'none';
+    map.style.background = bgCss(G); const L = lightsOf(G);
+    while (dots.length < L.length) { const i = dots.length, d = h('div', 'ld', map); dots.push(d);
+      d.onpointerdown = e => { e.preventDefault(); d.setPointerCapture(e.pointerId); state.lightSel = i;
+        d.onpointermove = ev => { const r = map.getBoundingClientRect(), A = lights();
+          A[i].x = +Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)).toFixed(3); A[i].y = +Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)).toFixed(3); setPath('background.lights', A); };
+        d.onpointerup = () => { d.onpointermove = null; }; schedule(); }; }
+    dots.forEach((d, i) => { const l = L[i]; d.style.display = l ? '' : 'none'; if (!l) return;
+      Object.assign(d.style, { left: l.x * 100 + '%', top: l.y * 100 + '%', background: G.css(l.color) }); d.classList.toggle('sel', i === sel()); }); });
   slider(row(bg, 'Motion'), T => T.background.motion || 0, v => setPath('background.motion', v), 0, 1, 0.05, v => v ? pct(v) : 'Off');
   slider(row(bg, 'Grain'), T => T.background.grain || 0, v => setPath('background.grain', v), 0, 0.2, 0.005, v => Math.round(v * 500) + '%');
 
@@ -1342,7 +1428,7 @@ function buildSettings() {
       setPath('adjust.font', `'${name}', 'Segoe UI', sans-serif`); rebuildSettings(); } catch (e) { alert(`"${f.name}" isn't a font this can read.`); } };
 
   const fx = section(P, 'Effects');
-  h('div', 'hint', fx, 'Effects cover the whole window. To give one part its own, right-click it and pick its panel in Style.');
+  h('div', 'hint', fx, 'Effects cover the whole window. To give one panel its own, right-click it and choose Style.');
   fxBlock(fx, () => 'post', T => T.post || {});
   const own = h('div', '', fx);
   updaters.push(T => { own.innerHTML = '';
@@ -1356,9 +1442,11 @@ function buildSettings() {
 function fxBlock(sec, pathFn, getFn) {
   const g = (T, k) => getFn(T)[k] || 0, set = k => v => setPath(pathFn() + '.' + k, v);
   seg(row(sec, 'Pixels'), [[0, 'Off'], [2, '2'], [3, '3'], [4, '4'], [6, '6']], T => g(T, 'pixel'), set('pixel'));
+  h('div', 'hint', sec, 'Pixels and dither touch artwork only (waveforms, device screens, meters, knobs); text stays sharp. Bloom makes bright parts glow, in their own colour or one you pick.');
   slider(row(sec, 'Dither'), T => g(T, 'dither'), set('dither'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
   slider(row(sec, 'Scanlines'), T => g(T, 'scanlines'), set('scanlines'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
   slider(row(sec, 'Bloom'), T => g(T, 'bloom'), set('bloom'), 0, 1, 0.05, v => v ? pct(v) : 'Off');
+  colourField(row(sec, 'Bloom colour'), () => (getFn(state.T) || {}).bloomColor || null, set('bloomColor'), [[undefined, 'Own colours']]);
   seg(row(sec, 'Screen tint'), [[0, 'None'], ['#39FF7A', 'Green'], ['#FFB000', 'Amber'], ['#7FC8FF', 'Ice']], T => g(T, 'tint'), set('tint'));
 }
 const fxSummary = p => p ? [p.pixel > 1 && 'pixels', p.dither && 'dither', p.scanlines && 'scanlines', p.bloom && 'bloom', p.tint && 'tint'].filter(Boolean).join(' + ') : '';
@@ -1370,7 +1458,7 @@ function setZoneOwnFx(z, on) {
 
 // ============================== Style editor: right-click anything (spec: "Style editor") ==============================
 const MAT_LABEL = { panel: 'Panel', card: 'Card', raised: 'Button', active: 'Lit button', inset: 'Field', knob: 'Knob', screen: 'Screen' };
-const PART_LABEL = { stripe: 'Track colour mark', clip: 'Clip', meter: 'Meter', playhead: 'Playhead', knobArc: 'Knob ring' };
+const PART_LABEL = { track: 'Track', clip: 'Clip', meter: 'Meter', playhead: 'Playhead', knobArc: 'Knob ring' };
 let styleUpd = [];
 /** The styleable levels under a point, outermost (the zone) first: materials by role, parts by name. */
 function levelsAt(t) {
@@ -1387,23 +1475,56 @@ function placeHilite() {
   if (state.tab !== 'style' || !L || !L.el.isConnected) { hl.style.display = 'none'; return; }
   const r = L.el.getBoundingClientRect(); Object.assign(hl.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
 }
-function colourField(parent, get, set, extra) {   // a swatch that opens a picker, plus optional named choices
+function colourField(parent, get, set, extra) {   // a swatch that opens the colour picker, plus optional named choices
   const w = h('div', '', parent); w.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%';
-  const pick = h('label', 'sws pick', w); const inp = h('input', '', pick); inp.type = 'color';
-  inp.oninput = () => set(inp.value.toUpperCase());
+  const pick = h('div', 'sws pick', w); pick.onclick = () => openPicker(pick, get(), set);
   const lab = h('span', 'faint', w); lab.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(var(--fs) - 2px)';
   (extra || []).forEach(([v, l]) => { const b = btn(w, l, 'sm'); b.onclick = () => set(v); });
-  styleUpd.push(() => { const v = get(), R = zoneR();
+  updaters.push(() => { const v = get(), R = zoneR();
     if (!v || v === 'none') { pick.style.background = ''; lab.textContent = v || 'from theme'; return; }
-    const c = R.col(v); pick.style.background = rgba(c); inp.value = toHex(c); lab.textContent = typeof v === 'string' ? v : 'gradient'; });
+    const c = R.col(v); pick.style.background = rgba(c); lab.textContent = typeof v === 'string' ? v : 'gradient'; });
 }
+/** Your colour library: recent and saved colours and colour groups. It belongs to you, not to a theme, so every theme sees it. */
+const LIB_KEY = 'wwd-theme-engine-colours';
+const LIB = (() => { try { return { recent: [], saved: [], groups: [], ...JSON.parse(localStorage.getItem(LIB_KEY) || '{}') }; } catch (e) { return { recent: [], saved: [], groups: [] }; } })();
+function saveLib() { try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); } catch (e) { /* storage blocked: lasts until the page closes */ } }
+function openPicker(anchor, current, onPick) {
+  const old = document.getElementById('cp'); if (old) old.remove();
+  const R = zoneR(), cp = h('div', '', document.body); cp.id = 'cp'; cp.dataset.m = 'card';
+  let cur = current && current !== 'none' && typeof current === 'string' ? current : toHex(R.col('accent'));
+  const choose = v => { cur = v; onPick(v); if (/^#/.test(v)) { LIB.recent = [v, ...LIB.recent.filter(x => x !== v)].slice(0, 12); saveLib(); } paint(); };
+  const top = h('div', 'cprow', cp), big = h('div', 'cpbig', top), hex = h('input', 'cphex', top); hex.spellcheck = false;
+  const nat = h('input', '', top); nat.type = 'color'; nat.style.cssText = 'width:0;height:0;opacity:0;position:absolute';
+  btn(top, 'Wheel…', 'sm').onclick = () => nat.click(); nat.oninput = () => choose(nat.value.toUpperCase());
+  hex.onchange = () => { const v = hex.value.trim(); if (v) choose(/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v) ? '#' + v.toUpperCase() : v); };
+  const al = h('div', 'cprow', cp); h('span', 'faint', al, 'Opacity'); const alpha = h('input', '', al); alpha.type = 'range'; alpha.min = 0; alpha.max = 100;
+  alpha.oninput = () => { const c = R.col(cur); choose(toHex(c) + (+alpha.value < 100 ? hex2(Math.round(alpha.value * 2.55)).toUpperCase() : '')); };
+  const group = (title, colours, opts = {}) => { if (!colours.length && !opts.always) return; h('div', 'cph', cp, title); const g = h('div', 'cpsw', cp);
+    colours.forEach(([v, name]) => { const sw = h('div', 'sws', g); sw.style.background = R.css(v); sw.title = name || v; sw.onclick = () => choose(v);
+      if (opts.remove) sw.oncontextmenu = e => { e.preventDefault(); opts.remove(v); }; });
+    if (opts.add) { const b = btn(g, '+', 'sm'); b.title = 'Save the current colour'; b.onclick = opts.add; } };
+  const body = h('div', '', cp);
+  const paint = () => { const c = R.col(cur); big.style.background = rgba(c); hex.value = cur; alpha.value = Math.round(c.a * 100); nat.value = toHex(c);
+    while (cp.children.length > 2) cp.lastChild.remove();
+    group('Theme colours', Object.keys(state.T.palette || {}).map(k => [k, k + ' (follows the theme)']));
+    group('Track colours', (state.T.tracks || []).map(v => [v]));
+    group('Recent', LIB.recent.map(v => [v]));
+    group('Saved (right-click to remove)', LIB.saved.map(v => [v]), { always: true, add: () => { const v = /^#/.test(cur) ? cur : toHex(R.col(cur)); if (!LIB.saved.includes(v)) LIB.saved.push(v); saveLib(); paint(); },
+      remove: v => { LIB.saved = LIB.saved.filter(x => x !== v); saveLib(); paint(); } });
+    LIB.groups.forEach(g => group(g.name, g.colours.map(v => [v]))); };
+  body.remove(); paint();
+  skin(cp, 'card', state.G); setVars(cp, state.G);
+  const r = anchor.getBoundingClientRect(), W = cp.offsetWidth, H = cp.offsetHeight;
+  cp.style.left = Math.min(r.left, innerWidth - W - 6) + 'px'; cp.style.top = (r.bottom + H + 6 > innerHeight ? Math.max(6, r.top - H - 6) : r.bottom + 6) + 'px';
+}
+addEventListener('pointerdown', e => { const c = document.getElementById('cp'); if (c && !c.contains(e.target) && !e.target.closest('.sws')) c.remove(); }, true);
 const zoneOf = () => { const L = state.style.levels[0]; return L ? L.zone : null; };
 const zoneR = () => state.Z[zoneOf()] || state.G;
 function buildStyle() {
   const P = document.getElementById('stylePane'); P.innerHTML = ''; styleUpd = [];
   const keep = updaters; updaters = styleUpd;
   const S = state.style, L = S.levels[S.i];
-  if (!L || !L.el.isConnected) { h('div', 'hint', P, 'Right-click anything in the window (a panel, a card, a knob, a clip, a meter, the playhead) to style it here. Then click the levels above it to style what it sits in.'); updaters = keep; return; }
+  if (!L || !L.el.isConnected) { h('div', 'hint', P, 'Right-click anything in the window (a panel, a card, a knob, a track, a clip, a meter, the playhead) and choose Style. Then click the levels above it to style what it sits in.'); updaters = keep; return; }
   const z = zoneOf();
   const cr = h('div', 'crumbs', P);
   S.levels.forEach((l, i) => { const b = btn(cr, (i ? '› ' : '') + (l.kind === 'all' ? 'Everything' : l.kind === 'zone' ? ZONE_LABEL[z] : l.kind === 'part' ? PART_LABEL[l.key] : MAT_LABEL[l.key]), 'sm' + (i === S.i ? ' on' : ''));
@@ -1435,7 +1556,8 @@ function materialFields(ms, keys, pathOf) {
       v => { const f = m().fill, c = toHex(zoneR().col(isObj(f) ? (f.linear || f.radial)[0] : f === 'glass' || f === 'none' || !f ? 'surface' : f));
         set('fill', v === 'solid' ? c : v === 'gradient' ? { linear: [c, `mix(${c}, #000000, 0.3)`] } : v); });
   slider(row(ms, 'Opacity'), () => m().opacity ?? 1, v => set('opacity', v), 0, 1, 0.02, pct);
-  h('div', 'hint', ms, 'Opacity lets the background through without blurring it: the cheap way to translucency. Glass blurs it too (heavier).');
+  seg(row(ms, 'Blend'), [['normal', 'Normal'], ['auto', 'Auto'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay']], () => m().blend || 'normal', v => set('blend', v === 'normal' ? undefined : v));
+  h('div', 'hint', ms, 'Opacity lets what is behind show through without blurring it: the cheap way to translucency (Glass blurs it too, heavier). Blend says how it mixes: Auto darkens under a dark fill and lightens under a light one, so stacked layers never turn grey.');
   colourField(row(ms, 'Colour'), () => { const f = m().fill; return isObj(f) ? (f.linear || f.radial || [])[0] : f === 'glass' ? (m().glass || {}).tint : f; },
       v => { const f = m().fill; if (f === 'glass') set('glass', { ...(m().glass || {}), tint: v + '80' });
         else if (isObj(f) && (f.linear || f.radial)) set('fill', { ...f, [f.radial ? 'radial' : 'linear']: [v, `mix(${v}, #000000, 0.3)`] }); else set('fill', v); });
@@ -1470,11 +1592,14 @@ function materialFields(ms, keys, pathOf) {
 }
 function partFields(ps, key, path) {
   const v = () => ((zoneR().T.parts || {})[key]) || {}, set = k => x => setPath(`${path()}.${k}`, x);
-  if (key === 'stripe') { toggle(row(ps, 'Show'), () => v().show !== false, set('show'));
-    slider(row(ps, 'Width'), () => v().width ?? 3, set('width'), 1, 12, 1, x => x + ' px');
-    slider(row(ps, 'Rounding'), () => v().radius ?? 2, set('radius'), 0, 6, 0.5, x => x + ' px');
-    slider(row(ps, 'Inset'), () => v().inset ?? 6, set('inset'), 0, 16, 1, x => x + ' px');
-    slider(row(ps, 'Glow'), () => v().glow || 0, set('glow'), 0, 20, 1, x => x ? x + ' px' : 'Off'); }
+  if (key === 'track') { const mk = () => v().mark || {}, sm = k => x => setPath(`${path()}.mark.${k}`, x);
+    slider(row(ps, 'Lane tint'), () => v().lane || 0, set('lane'), 0, 0.4, 0.01, x => x ? pct(x) : 'Off');
+    h('div', 'hint', ps, 'Colour mark: the strip of track colour beside the name and on mixer strips.');
+    toggle(row(ps, 'Show mark'), () => mk().show !== false, sm('show'));
+    slider(row(ps, 'Mark width'), () => mk().width ?? 3, sm('width'), 1, 12, 1, x => x + ' px');
+    slider(row(ps, 'Rounding'), () => mk().radius ?? 2, sm('radius'), 0, 6, 0.5, x => x + ' px');
+    slider(row(ps, 'Inset'), () => mk().inset ?? 6, sm('inset'), 0, 16, 1, x => x + ' px');
+    slider(row(ps, 'Mark glow'), () => mk().glow || 0, sm('glow'), 0, 20, 1, x => x ? x + ' px' : 'Off'); }
   if (key === 'clip') { slider(row(ps, 'Fill'), () => v().fill ?? 0.4, set('fill'), 0, 1, 0.02, pct);
     slider(row(ps, 'Corners'), () => v().radius ?? 3, set('radius'), 0, 16, 1, x => x + ' px');
     slider(row(ps, 'Outline'), () => v().outline || 0, set('outline'), 0, 3, 0.5, x => x ? x + ' px' : 'None');
@@ -1487,6 +1612,25 @@ function partFields(ps, key, path) {
   if (key === 'knobArc') { toggle(row(ps, 'Show'), () => v().show !== false, set('show'));
     slider(row(ps, 'Width'), () => v().width ?? 3, set('width'), 1, 6, 0.5, x => x + ' px'); }
   btn(h('div', 'btnrow', ps), 'Reset to theme').onclick = () => setPath(path(), undefined);
+}
+
+/** The window's right-click menu (DRAFT). In the app it holds the thing's own commands; the prototype shows the styling ones. */
+function contextMenu(e, L) {
+  const old = document.getElementById('ctx'); if (old) old.remove();
+  const m = h('div', '', document.body); m.id = 'ctx'; m.dataset.m = 'card';
+  const inner = L[L.length - 1], zone = L.find(l => l.kind === 'zone');
+  const name = l => l.kind === 'zone' ? ZONE_LABEL[l.el.dataset.zone] + ' panel' : l.kind === 'part' ? PART_LABEL[l.key] : MAT_LABEL[l.key];
+  const item = (label, on, hint) => { const it = h('div', 'ci' + (on ? '' : ' dis'), m, label); if (hint) h('span', '', it, hint);
+    if (on) it.onclick = () => { m.remove(); on(); }; return it; };
+  const open = i => { Object.assign(state.style, { levels: L, i }); openTab('style'); };
+  if (inner.key === 'knob' || inner.key === 'knobArc' || inner.el.closest('.fthumb')) item('MIDI map…', null, 'not in this prototype');
+  if (inner.kind === 'part' && inner.key === 'track') item('Rename track…', null, 'not in this prototype');
+  if (inner.kind === 'part' || inner.kind === 'mat') item(`Style ${name(inner).toLowerCase()}s…`, () => open(L.length - 1));
+  item(`Style ${name(zone)}…`, () => open(L.indexOf(zone)));
+  item('Style everything…', () => open(0));
+  skin(m, 'card', state.Z[zone.el.dataset.zone] || state.G); setVars(m, state.Z[zone.el.dataset.zone] || state.G);
+  const W = m.offsetWidth, H = m.offsetHeight;
+  m.style.left = Math.min(e.clientX, innerWidth - W - 4) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - H - 4) + 'px';
 }
 
 // ============================== Saving: edits are a draft until you save (spec: "Saving") ==============================
@@ -1607,8 +1751,9 @@ function openTab(name) { state.tab = name;
   document.querySelectorAll('.tab').forEach(x => { if (x.dataset.tab === name) x.dataset.m = 'active'; else { delete x.dataset.m; clearSkin(x); } });
   codeDirty = false; if (name === 'style') buildStyle(); schedule(); }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => openTab(t.dataset.tab));
-document.getElementById('daw').addEventListener('contextmenu', e => { e.preventDefault(); const L = levelsAt(e.target); if (!L.length) return;
-  Object.assign(state.style, { levels: L, i: L.length - 1 }); openTab('style'); });
+document.getElementById('daw').addEventListener('contextmenu', e => { e.preventDefault(); const L = levelsAt(e.target); if (L.length) contextMenu(e, L); });
+addEventListener('pointerdown', e => { const m = document.getElementById('ctx'); if (m && !m.contains(e.target)) m.remove(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { const m = document.getElementById('ctx'); if (m) m.remove(); } });
 loadSaved(); buildHeader();
 addEventListener('resize', () => schedule());
 { const [p, v] = decodeURIComponent(location.hash.slice(1)).split('/');      // index.html#Porcelain/dark opens that look
