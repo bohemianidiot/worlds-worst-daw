@@ -175,7 +175,10 @@ public:
 
         const auto shoot = [this, folder] (const juce::String& name, juce::Component& c)
         {
-            const auto image = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
+            // At the display's own scaling, so a shot shows what the screen shows (effects included).
+            const auto* peer = c.getPeer();
+            const auto scale = (peer != nullptr ? (float) peer->getPlatformScaleFactor() : 1.0f) * juce::Desktop::getInstance().getGlobalScaleFactor();
+            const auto image = c.createComponentSnapshot (c.getLocalBounds(), true, scale);
             juce::FileOutputStream out (folder.getChildFile (name + ".png"));
             out.setPosition (0);
             out.truncate();
