@@ -39,7 +39,7 @@ This system makes every pixel the app draws come from a theme: named colours, gr
 
 There are three layers. Components only ever read the last one.
 
-1. **Palette:** named base colours (`n1`, `teal`, …). It's raw material, and nothing draws from it directly.
+1. **Palette:** named base colours (`n1`, `accent`, …). It's raw material, and nothing draws from it directly.
 2. **Tokens:** what things mean (`surface.panel`, `text.muted`, `accent`, `space.m`). Colour tokens point at palette names or give a literal hex.
 3. **Components:** read tokens only, through the LookAndFeel or `Theme`. No component contains a colour, size, font name or radius.
 
@@ -53,17 +53,17 @@ All lengths are in **logical px**. JUCE multiplies them by Windows scaling × UI
 | `surface.strip` | `n2` #17181B | menu bar, status strip |
 | `surface.panel` | `n4` #1D1E22 | Settings sections, popup menus, tooltips |
 | `surface.field` | `field` #141518 | text-editor and list backgrounds |
-| `surface.highlight` | `tealDim` #1E5F63 | highlighted menu or list row |
+| `surface.highlight` | `mix(accent, #000000, 0.51)` #1F5F62 | highlighted menu or list row |
 | `divider` | `n0` #0D0E10 | 1 px lines between strips |
 | `edge` | `n9` #2C2E33 | outline of windows, panels, popups |
 | `text.primary` | #E4E6EA | main text |
 | `text.muted` | #A3A7AF | captions, menu bar items, status readout |
 | `text.faint` | #71757D | units, chevrons, hints (never alone) |
 | `text.disabled` | #4E5259 | disabled controls, placeholder copy |
-| `accent` | `teal` #3FC1C9 | on / selected / focus, slider fill end |
-| `accent.deep` | `tealDeep` #2A8C92 | slider fill start, switch track start |
-| `accent.on` | `tealInk` #0B2426 | text on a solid accent fill |
-| `focus` | `tealDim` #1E5F63 | 1 px keyboard-focus ring |
+| `accent` | `accent` #3FC1C9 (the palette entry) | on / selected / focus, slider fill end |
+| `accent.deep` | `mix(accent, #000000, 0.28)` #2D8B91 | slider fill start, switch track start |
+| `accent.on` | `mix(accent, #000000, 0.81)` #0C2526 | text on a solid accent fill |
+| `focus` | `mix(accent, #000000, 0.51)` #1F5F62 | 1 px keyboard-focus ring |
 | `state.play` | `green` #4CC38A | Play label |
 | `state.record` | `red` #E5534B | Record (later), meter clip |
 | `state.warning` | `amber` #E3B341 | notices, meter hot |
@@ -137,7 +137,7 @@ Every surface also has a 1 px `edge` outline at `radius.m`, except strips, which
 
 ### Window chrome
 `window.titleBar`: `"dark"` or `"light"` (Graphite: `"dark"`). Windows keep their native title bars, so Snap layouts and Windows' own crisp rendering still work. On Windows 11 and 10 (20H1+), the app asks Windows for a dark title bar with `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)` on every top-level window when the window is created and on every theme change. Older builds ignore it.
-- Every top-level window derives from **`ThemedWindow`** (a `DocumentWindow` with a native title bar). It sets the title bar whenever Windows (re)creates the native window (`parentHierarchyChanged`) and on every theme change (`lookAndFeelChanged`), along with its `surface.window` background.
+- Every top-level window derives from **`ThemedWindow`** (a `DocumentWindow` with a native title bar). It sets the title bar whenever Windows (re)creates the native window (`parentHierarchyChanged`) and on every theme change (`lookAndFeelChanged`), along with its native background: the backdrop's base colour, always opaque (theme-engine.md, Crispness).
 
 ## Theme files
 
@@ -148,8 +148,8 @@ UTF-8 JSON. Shipped Graphite, in full shape (abbreviated here):
 {
   "name": "Graphite",
   "window": { "titleBar": "dark" },
-  "palette": { "n0": "#0D0E10", "n1": "#121315", "teal": "#3FC1C9", "...": "..." },
-  "roles": { "surface.window": "n1", "accent": "teal", "text.primary": "#E4E6EA", "...": "..." },
+  "palette": { "n0": "#0D0E10", "n1": "#121315", "accent": "#3FC1C9", "...": "..." },
+  "roles": { "surface.window": "n1", "accent": "accent", "text.primary": "#E4E6EA", "...": "..." },
   "surfaces": {
     "raised": { "top": "#2A2C31", "bottom": "#222428", "highlight": 0.07, "shade": 0.40 },
     "...": {}
@@ -168,7 +168,7 @@ UTF-8 JSON. Shipped Graphite, in full shape (abbreviated here):
 - **Optional `extends`:** a user theme may name another theme (shipped or user, by `name`). Any key it leaves out comes from that theme, so a user theme can be as small as `{ "name": "Red accent", "extends": "Graphite", "roles": { "accent": "#E5534B" } }`. With no `extends`, a user theme extends Graphite. Chains may be any length. A missing parent is an error, and the theme that names it extends Graphite instead. A cycle is an error, and the selected theme extends Graphite directly (a loop has no order to apply).
 - **Unknown keys** are reported as problems (they're nearly always typos) and otherwise ignored.
 - **Nesting:** sections are JSON objects, and keys inside `roles` and `size` may contain dots (`"surface.window"`, `"slider.track"`). Problems spell paths with dots throughout (`roles.surface.window`).
-- **Palette names follow the palette:** a colour spelled as a palette name keeps pointing at that name, so a theme that only changes `palette.teal` recolours every token that names `teal`.
+- **Palette names follow the palette:** a colour spelled as a palette name keeps pointing at that name, so a theme that only changes `palette.accent` recolours every token that names `accent` (in Graphite: the accent and its shades).
 
 ### Where they live
 - **Shipped themes** live in `resources/themes/*.json` and are embedded in the exe with `juce_add_binary_data`. They're read-only, and a shipped theme must define every key (a test checks this).

@@ -43,7 +43,7 @@ public:
         expectEquals (resolved.theme.name, juce::String ("Graphite"));
         expectEquals (resolved.theme.type.fonts.ui.name, juce::String ("Inter"));
         expect (resolved.theme.type.fonts.readout.regular != nullptr && resolved.theme.type.fonts.readout.strong != nullptr);
-        expect (resolved.theme.roles.accent == juce::Colour (0xff3fc1c9));   // via the palette name "teal"
+        expect (resolved.theme.roles.accent == juce::Colour (0xff3fc1c9));   // via the palette entry "accent"
 
         beginTest ("Every stock look resolves over Graphite with zero problems");
         for (const auto& look : wwd::lookNames())
@@ -211,9 +211,13 @@ public:
 
         beginTest ("Colours named by palette follow a palette change");
         {
-            const auto r = overGraphite (R"({ "palette": { "teal": "#FF0000" } })");
+            const auto r = overGraphite (R"({ "palette": { "accent": "#FF0000" } })");
             expect (r.problems.isEmpty());
             expect (r.theme.roles.accent == juce::Colour (0xffff0000));
+            // Graphite's accent shades follow, so no teal is left behind (focus, highlight, switches, the loop).
+            expect (close (r.theme.roles.accentDeep, juce::Colour (0xffb80000)));
+            expect (close (r.theme.roles.focus, juce::Colour (0xff7d0000)));
+            expect (close (r.theme.roles.rulerLoop, r.theme.roles.focus) && close (r.theme.roles.surfaceHighlight, r.theme.roles.focus));
         }
     }
 };
@@ -240,7 +244,7 @@ public:
 
         beginTest ("Zones: a zone's palette changes a derived role there only");
         {
-            const auto r = overGraphite (R"J({ "roles": { "accent.deep": "mix(accent, #000000, 0.5)" }, "zones": { "mixer": { "palette": { "teal": "#FF0000" } } } })J");
+            const auto r = overGraphite (R"J({ "roles": { "accent.deep": "mix(accent, #000000, 0.5)" }, "zones": { "mixer": { "palette": { "accent": "#FF0000" } } } })J");
             expect (r.problems.isEmpty());
             expect (close (r.zone (Zone::mixer).roles.accentDeep, juce::Colour (0xff800000)));
             expect (r.zone (Zone::arrangement).roles.accent == graphite.theme.roles.accent);
@@ -248,7 +252,7 @@ public:
 
         beginTest ("Zones: zoneColours false drops a preset's zone palettes; your own still wins");
         {
-            const auto preset = juce::JSON::parse (R"({ "zones": { "mixer": { "palette": { "teal": "#FF0000" } } } })");
+            const auto preset = juce::JSON::parse (R"({ "zones": { "mixer": { "palette": { "accent": "#FF0000" } } } })");
             const auto chain = [&] (const char* mine)
             {
                 return wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), { "preset", preset, true },
@@ -258,7 +262,7 @@ public:
             const auto off = chain (R"({ "adjust": { "zoneColours": false } })");
             expect (off.problems.isEmpty());
             expect (off.zone (Zone::mixer).roles.accent == graphite.theme.roles.accent);
-            const auto own = chain (R"({ "adjust": { "zoneColours": false }, "zones": { "mixer": { "palette": { "teal": "#00FF00" } } } })");
+            const auto own = chain (R"({ "adjust": { "zoneColours": false }, "zones": { "mixer": { "palette": { "accent": "#00FF00" } } } })");
             expect (own.zone (Zone::mixer).roles.accent == juce::Colour (0xff00ff00));
         }
 
@@ -382,6 +386,23 @@ public:
         expectEquals (wwd::concentricRadius (20.0f, 4.0f, 8.0f), 1.0f);
         expectEquals (wwd::cornerPadding (20.0f), 6);
         expectEquals (wwd::cornerPadding (100.0f), 12);
+
+        beginTest ("Pixel shape: a round control is a stepped circle even when the material's corners are square");
+        {
+            const auto r = overGraphite (R"({ "materials": { "knob": { "fill": "#FF0000", "radius": 0, "shape": "pixel", "inner": null, "shadow": null, "stroke": null, "edge": null } } })");
+            expect (r.problems.isEmpty());
+            const auto& knob = r.theme.material (MaterialRole::knob);
+            const auto paint = [&] (float radius)
+            {
+                juce::Image out (juce::Image::ARGB, 16, 16, true, juce::SoftwareImageType());
+                juce::Graphics g (out);
+                wwd::paintMaterial (g, { 16.0f, 16.0f }, knob, { r.theme }, radius);
+                return out;
+            };
+            const auto circle = paint (8.0f);   // a knob cap asks for a circle
+            expect (circle.getPixelAt (0, 0).isTransparent() && circle.getPixelAt (8, 8) == juce::Colour (0xffff0000));
+            expect (! paint (0.0f).getPixelAt (0, 0).isTransparent());   // a square box stays square
+        }
     }
 };
 
@@ -835,6 +856,23 @@ public:
             expect (std::count (panels.begin(), panels.end(), E::pixel) == 0);
             expect (std::count (panels.begin(), panels.end(), E::scanlines) == 0);
             expect (wwd::Post::effectsOn (post, K::lit).empty());
+        }
+
+        beginTest ("A whole-panel effect draws the panel at its own size at 150%");
+        {
+            struct White final : juce::Component
+            {
+                void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::white); }
+            } panel;
+            wwd::PanelPostEffect effect;
+            effect.setTheme (overGraphite (R"({ "post": { "tint": "#33FF66", "scanlines": 0.3 } })").theme);
+            expect (effect.any());
+            panel.setBounds (0, 0, 40, 20);
+            panel.setComponentEffect (&effect);
+            const auto shot = panel.createComponentSnapshot (panel.getLocalBounds(), true, 1.5f);
+            expect (shot.getWidth() == 60 && shot.getHeight() == 30);
+            expect (! shot.getPixelAt (58, 28).isTransparent());   // it was drawn at 1 / 1.5 of its size
+            panel.setComponentEffect (nullptr);
         }
     }
 };

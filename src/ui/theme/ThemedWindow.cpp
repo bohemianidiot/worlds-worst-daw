@@ -37,8 +37,9 @@ void ThemedWindow::fitToScreen()
 void ThemedWindow::lookAndFeelChanged()
 {
     DocumentWindow::lookAndFeelChanged();
-    // The backdrop paints the background; this colour is what Windows shows before the first paint.
-    setBackgroundColour (ThemeLookAndFeel::theme (*this).roles.surfaceWindow);
+    // The backdrop paints the background; its base is what Windows shows before the first paint. Always opaque: a
+    // see-through colour makes JUCE rebuild this native window as a slow layered one (Orbit's window role is clear).
+    setBackgroundColour (ThemeLookAndFeel::theme (*this).background.base.withAlpha (1.0f));
     backdrop.setBackground (ThemeLookAndFeel::theme (*this).background, ThemeLookAndFeel::theme (*this).post);
     applyTitleBar();
     fitToScreen();

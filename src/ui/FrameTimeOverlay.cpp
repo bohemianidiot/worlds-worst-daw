@@ -45,14 +45,28 @@ void FrameTimeOverlay::frameDone (juce::Graphics& g)
     const auto& screen = t.material (MaterialRole::screen);
     const auto box = area().toFloat();
     paintMaterial (g, box, screen, { t, &content });
-    auto worst = 0.0;
-    for (const auto& f : frames)
-        worst = std::max (worst, f.second);
     const auto text = frames.empty() ? juce::String ("Frame: -")
-                                     : "Frame " + juce::String (frames.back().second, 1) + " ms, worst " + juce::String (worst, 1);
+                                     : "Frame " + juce::String (frames.back().second, 1) + " ms, worst " + juce::String (worst(), 1);
     g.setColour (textColour (screen, t.roles.textPrimary));
     g.setFont (t.font (TextStyle::readout));
     g.drawText (text, box.reduced ((float) t.space.s, 0), juce::Justification::centredLeft, false);
+}
+
+double FrameTimeOverlay::worst() const
+{
+    auto out = 0.0;
+    for (const auto& f : frames)
+        out = std::max (out, f.second);
+    return out;
+}
+
+juce::String FrameTimeOverlay::report() const
+{
+    auto sum = 0.0;
+    for (const auto& f : frames)
+        sum += f.second;
+    return juce::String ((int) frames.size()) + " frames, mean " + juce::String (frames.empty() ? 0.0 : sum / (double) frames.size(), 1)
+           + " ms, worst " + juce::String (worst(), 1) + " ms";
 }
 
 void FrameTimeOverlay::timerCallback()

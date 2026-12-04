@@ -100,7 +100,7 @@ All sizes and colours are theme tokens (decisions.md, "Values are settings by de
 | `roles.clip.name` | `#E4E6EA` | clip name |
 | `roles.track.lane` | `#16171A` | track lane background |
 | `roles.grid` | `#1F2024` | bar lines in lanes |
-| `roles.ruler.loop` | `tealDim` (DRAFT) | loop band in the ruler, Loop on |
+| `roles.ruler.loop` | `mix(accent, #000000, 0.51)` (DRAFT) | loop band in the ruler, Loop on |
 | `roles.ruler.loopOff` | `n9` (DRAFT) | loop band in the ruler, Loop off |
 | `size.track` | 72 | track height |
 | `size.trackHeader` | 220 | header column width |

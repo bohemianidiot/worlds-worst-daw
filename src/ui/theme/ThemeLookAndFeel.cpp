@@ -448,7 +448,7 @@ void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
     const auto& m = materialOf (slider, slider.isMouseButtonDown() ? MaterialRole::active : MaterialRole::knob);
     PaintContext ctx { t, &slider };
     ctx.outline = slider.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
-    paintMaterial (art, cap, m, ctx, m.pixel ? std::nullopt : std::optional<float> (cap.getWidth() / 2));
+    paintMaterial (art, cap, m, ctx, cap.getWidth() / 2);
 
     const auto tip = cap.getCentre().getPointOnCircumference (cap.getWidth() / 2 - (float) t.space.xxs, valueAngle);
     const auto base = cap.getCentre().getPointOnCircumference (cap.getWidth() / 4, valueAngle);

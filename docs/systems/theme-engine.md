@@ -314,6 +314,7 @@ A glass panel draws its window-aligned rectangle of the right glass level, then 
 
 ### Crispness (CLAUDE.md UI rules)
 This replaces theme.md's "no cached images" line with a sharper rule:
+- **Windows are opaque.** The window's native background is the backdrop's base colour at full opacity; a see-through one makes JUCE rebuild the window as a layered one (slow, and it can drop behind the main window).
 - **Anything with an edge is vector, every frame:** shapes, strokes, text, decals, icons, waveforms. 1 px lines stay snapped to physical pixels as in v1.
 - **Only edgeless content may be raster:** blur, shadow, glow, the background's light field, grain. It's cached at physical resolution and never scaled.
 - One exception: a **moving** background renders at quarter resolution and is drawn up with high-quality resampling. Its lights have no edges, so it looks identical, and it's 16× cheaper per frame. (The prototype does exactly this.)
@@ -441,7 +442,7 @@ One per board direction, plus Graphite. All DRAFT: names, palettes and effects a
 
 | Preset | Board | Look |
 | --- | --- | --- |
-| **Graphite** (+ light variant) | today | Unchanged: graphite neutrals, teal, docked panels, 1 px edges. The light variant is the long-promised light theme. |
+| **Graphite** (+ light variant) | today | Unchanged: graphite neutrals, teal, docked panels, 1 px edges. The light variant is the long-promised light theme. Its accent is `palette.accent`, and its accent shades (`accent.deep`, `accent.on`, `focus`, `surface.highlight`, `ruler.loop`, `selection.box`, `beat.stepOn`) are mixes of it, so a preset or the Accent control that sets `palette.accent` recolours every one (2026-12-04: they named Graphite's teal, which leaked into every preset; the dark shades moved by at most 3 per channel, the light variant's by up to 9). |
 | **Orbit** | 1 Minimal spaceship | Near-black, panels as hollow 1 px frames with bright corner brackets, cross marks off the card corners, uppercase tracked labels, white glow on active buttons, faint orange and blue light field with grain, orange/blue/violet/green patch cables, light bloom. 12 px gaps. |
 | **Porcelain** (+ dark variant "Smoke") | 2 Material without colour | White on white, soft two-sided depth, graphite accent, 16 px gaps. Smoke is its dark twin: frosted glass panels over a grey light field, with lighter matte cards inside. |
 | **Lava** | 3 Vibrant colour | Animated lava-lamp background in magenta, violet, orange and blue with light grain. Glass panels with a touch of grain, whose edge light and shadows take the colour under them. Each zone has its own accent pair. Device faces are lava-filled screens. |

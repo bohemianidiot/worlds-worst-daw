@@ -310,6 +310,8 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         return;
 
     auto radius = materialRadius (m, r, radiusIn);
+    // A pixel material draws anything round (a knob cap) as a stepped circle, whatever its own corner radius.
+    const bool pixelCircle = m.pixel && std::abs (r.getWidth() - r.getHeight()) < 1.0f && radius >= r.getWidth() / 2 - 0.5f;
 
     // Concentric corners: a box in its container's corner follows the container's curve.
     if (ctx.component != nullptr && radius > 0.0f)
@@ -353,7 +355,7 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     else if (m.shadow.has_value() || m.glow.has_value())
         paintOutside (g, grid, r, outside);
 
-    if (m.pixel && m.fullyRound)
+    if (pixelCircle)
     {
         const auto fill = ctx.fill ? colourOf (*ctx.fill)
                         : m.fill.kind == Fill::Kind::mesh  ? colourOf (m.fill.base)

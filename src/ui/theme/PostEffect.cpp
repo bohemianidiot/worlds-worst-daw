@@ -169,16 +169,15 @@ void PanelPostEffect::applyEffect (juce::Image& image, juce::Graphics& g, float 
     if (has (Post::Effect::tint))
         Post::tint (image, *post.tint);
 
+    // JUCE has already scaled `g` by 1 / scale (Component's effect path), so the image goes back 1:1 at its own size.
     juce::Graphics::ScopedSaveState state (g);
     g.setOpacity (alpha);
-    const auto area = image.getBounds().toFloat() / scale;
-    g.addTransform (juce::AffineTransform::scale (1.0f / scale));
     if (has (Post::Effect::bloom))
         Post::paintBloom (g, image, image.getBounds().toFloat(), post.bloom, threshold, post.bloomColour, scale);
     g.drawImageAt (image, 0, 0);
     g.addTransform (juce::AffineTransform::scale (scale));
     if (has (Post::Effect::scanlines))
-        Post::paintScanlines (g, area, post.scanlines, post.pixel);
+        Post::paintScanlines (g, image.getBounds().toFloat() / scale, post.scanlines, post.pixel);
 }
 
 //==============================================================================

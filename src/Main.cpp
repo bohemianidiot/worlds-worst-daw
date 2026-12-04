@@ -154,7 +154,7 @@ public:
     juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
 
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, loads a test tone as a clip, writes
-        each view, then the Settings window (General, Appearance, the Appearance sheet at full length, and the Style tab for a mixer strip), as PNGs into the folder, then quits. For checking the look without
+        each view (and its frame times, frames.txt), then the Settings window (General, Appearance, the Appearance sheet at full length, and the Style tab for a mixer strip), as PNGs into the folder, then quits. For checking the look without
         driving the app by hand. */
     void snapshot (const juce::File& folder)
     {
@@ -185,10 +185,24 @@ public:
         // One step after another, each shown for a second before its shot (shadows and glows reach their host a frame
         // after a control changes), so a slow frame can't swap a view under a shot.
         auto steps = std::make_shared<std::vector<std::function<void()>>>();
+        // Each view is also repainted whole for a second, its paint times written to frames.txt (the budget in
+        // theme-engine.md, measured as View > Show frame time does).
+        folder.getChildFile ("frames.txt").replaceWithText ({});
         for (auto view : allViews)
         {
             steps->push_back ([this, view] { showView (view); });
-            steps->push_back ([this, view, shoot] { shoot (nameOf (view).toLowerCase(), *getTopLevelComponent()); });
+            steps->push_back ([this, view, shoot]
+            {
+                shoot (nameOf (view).toLowerCase(), *getTopLevelComponent());
+                frameTime.setShown (true);
+                repaintEveryFrame.startTimerHz (60);
+            });
+            steps->push_back ([this, view, folder]
+            {
+                repaintEveryFrame.stopTimer();
+                folder.getChildFile ("frames.txt").appendText (nameOf (view) + ": " + frameTime.report() + "\n");
+                frameTime.setShown (false);
+            });
         }
         steps->push_back ([this, shoot] { shoot ("settings", *settingsWindow); });
         steps->push_back ([this] { settingsWindow->showAppearance(); });
@@ -556,6 +570,7 @@ private:
     juce::MenuBarComponent menuBar { this };
     wwd::StatusBar statusBar;
     wwd::FrameTimeOverlay frameTime { *this };
+    juce::TimedCallback repaintEveryFrame { [this] { getTopLevelComponent()->repaint(); } };   // --snapshot's frame timing
     juce::TooltipWindow tooltips { this };
     wwd::Places places;
     wwd::Preview preview;     // survives song changes
