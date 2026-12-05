@@ -106,6 +106,21 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 ### 7. Frame cost (11.17)
 - `frames.txt` for every preset on the demo song: each must meet theme-engine.md's budget (≤ 4 ms a frame, Lava with motion ≤ 8 ms) on Stephen's PC. Run with Release and the app closed, since a running Release copy locks the exe.
 - If whole-panel effects miss the budget, they stop re-rendering the whole panel per repaint (e.g. scanlines become a vector overlay drawn in the panel's `paintOverChildren`; tint and bloom render only the repainted area). Show Stephen the numbers first if the fix changes how an effect looks.
+- **Baseline (2026-12-04, Release, whole-window repaint at 150%, demo song, mean/worst ms):** every preset misses the budget, so the cost isn't only the effects. Profile before fixing.
+
+  | Preset | Arrangement | Mixer | Beat |
+  |---|---|---|---|
+  | Graphite | 6.2 / 11.6 | 8.7 / 12.2 | 5.0 / 6.6 |
+  | Graphite light | 6.0 / 7.5 | 8.8 / 12.2 | 5.2 / 6.1 |
+  | Console 70 | 9.0 / 11.2 | 13.7 / 17.0 | 8.6 / 10.1 |
+  | Lava | 27.4 / 32.9 | 28.7 / 37.1 | 26.8 / 33.1 |
+  | Orbit | 13.9 / 15.2 | 8.7 / 10.7 | 6.0 / 10.0 |
+  | Porcelain | 10.0 / 12.7 | 12.0 / 14.8 | 6.9 / 8.6 |
+  | Porcelain dark | 10.9 / 13.3 | 12.8 / 14.8 | 8.0 / 9.1 |
+  | Signal | 9.7 / 12.1 | 9.8 / 13.9 | 4.2 / 5.8 |
+  | Terminal | 31.1 / 35.0 | 8.8 / 10.2 | 5.2 / 8.1 |
+
+  Measured before the device faces (10.2) landed; re-measure with them.
 
 ## Tests
 - Source rules: no raw text drawing outside `ThemeText` and the LookAndFeel; no raw surface fills or outlines in views.
