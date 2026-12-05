@@ -78,6 +78,12 @@ public:
         expectEquals (wwd::colourName ("n1"), juce::String ("Theme: Neutral 1"));
         expectEquals (wwd::colourName ("#3fc1c9"), juce::String ("#3FC1C9"));
         expectEquals (wwd::colourName ("accent@0.5"), juce::String ("Theme: Accent at 50%"));
+        expectEquals (wwd::colourName ("mix(accent@0.5, edge, 0.3)"), juce::String ("Theme: A mix"));
+        // Every role has a plain name (a missing one would keep its key's dot or camel case).
+        const auto roles = wwd::ThemeManager::graphiteFile().json["roles"];
+        expect (roles.getDynamicObject() != nullptr);
+        for (const auto& [key, value] : roles.getDynamicObject()->getProperties())
+            expect (! wwd::colourName (key.toString()).contains ("."), key.toString() + " has no plain name");
     }
 };
 

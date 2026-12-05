@@ -16,7 +16,7 @@
 param(
     [string[]] $Themes,   # default: every shipped preset and each of its variants ("Graphite light")
     [ValidateSet('Debug', 'Release')] [string] $Config = 'Debug',
-    [string] $Device = 'LG Ultra HD (NVIDIA High Definition Audio)',
+    [string[]] $Device = @('LG Ultra HD (NVIDIA High Definition Audio)', 'Digital Audio (S/PDIF) (High Definition Audio Device)'),   # the first present one
     [int] $TimeoutSeconds = 180
 )
 
@@ -44,6 +44,13 @@ $prototype = ([System.Uri] (Join-Path $root 'prototypes\theme-engine\index.html'
 
 function Escape-Xml([string] $s) { [System.Security.SecurityElement]::Escape($s) }
 
+# A Windows audio output that is there now. When the asked-for device is missing the app falls back to the first
+# device that works, which is ASIO on the interface: never let a run start that way.
+function Find-Output {
+    $present = Get-PnpDevice -Class AudioEndpoint -Status OK -ErrorAction SilentlyContinue | ForEach-Object FriendlyName
+    $Device | Where-Object { $present -contains $_ } | Select-Object -First 1
+}
+
 foreach ($name in $Themes) {
     # "Graphite light" is Graphite's light variant: a user theme in the run's own settings folder picks it.
     $parts = $name -split ' (?=light$|dark$)'
@@ -64,12 +71,14 @@ foreach ($name in $Themes) {
         @{ name = $theme; format = 2; extends = $preset; variant = $variant } | ConvertTo-Json |
             Set-Content -Encoding utf8 (Join-Path $settings "themes\audit.json")
     }
+    $output = Find-Output
+    if (-not $output) { throw "None of these Windows audio outputs is present: $($Device -join '; '). Not running (the app would fall back to ASIO)." }
     @"
 <?xml version="1.0" encoding="UTF-8"?>
 <PROPERTIES>
   <VALUE name="theme" val="$(Escape-Xml $theme)"/>
   <VALUE name="wantedDeviceType" val="Windows Audio"/>
-  <VALUE name="wantedDeviceName" val="$(Escape-Xml $Device)"/>
+  <VALUE name="wantedDeviceName" val="$(Escape-Xml $output)"/>
 </PROPERTIES>
 "@ | Set-Content -Encoding utf8 (Join-Path $settings 'Settings.xml')
 
@@ -81,6 +90,10 @@ foreach ($name in $Themes) {
         continue
     }
     Write-Host " app done" -NoNewline
+    # What the app actually opened: a run that ended up anywhere but Windows audio is stopped here.
+    $opened = ([xml] (Get-Content -Raw (Join-Path $settings 'Settings.xml'))).PROPERTIES.VALUE |
+        Where-Object name -eq 'audio_device_setup' | ForEach-Object { $_.DEVICESETUP.deviceType }
+    if ($opened -and $opened -ne 'Windows Audio') { throw "$name opened $opened, not Windows audio. Stopping the audit." }
 
     if ($edge) {
         $hash = [System.Uri]::EscapeDataString($preset) + $(if ($variant) { "/$variant" } else { '' })

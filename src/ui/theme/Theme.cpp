@@ -130,15 +130,17 @@ const std::pair<const char*, const char*> rolePlainNames[] = {
     { "beat.wave", "Beat waveform" }, { "beat.clipDot", "Beat dot" }, { "browser.folder", "Folder" }, { "browser.sound", "Sound" },
     { "browser.path", "Path" }, { "browser.wave", "Browser waveform" }, { "browser.position", "Preview position" },
 };
+
+int topLevelAt (const juce::String&);
 } // namespace
 
 juce::String colourName (const juce::String& value)
 {
     if (value.isEmpty())
         return {};
-    const auto base = value.upToFirstOccurrenceOf ("@", false, false).trim();
-    const auto alpha = value.contains ("@") ? juce::String (" at ") + juce::String (juce::roundToInt (value.fromFirstOccurrenceOf ("@", false, false).getFloatValue() * 100)) + "%"
-                                            : juce::String();
+    const auto at = topLevelAt (value);   // as the parser reads it: an alpha inside a mix is the mix's own
+    const auto base = (at < 0 ? value : value.substring (0, at)).trim();
+    const auto alpha = at < 0 ? juce::String() : " at " + juce::String (juce::roundToInt (value.substring (at + 1).getFloatValue() * 100)) + "%";
     if (base.startsWith ("#"))
         return base.toUpperCase() + alpha;
     if (base == "ink")
@@ -146,18 +148,18 @@ juce::String colourName (const juce::String& value)
     if (base == "inkLight" || base == "inkDark")
         return (base == "inkLight" ? "Light ink" : "Dark ink") + alpha;
     if (base.contains ("("))
-        return "Theme: a mix" + alpha;
+        return "Theme: A mix" + alpha;
     for (const auto& [key, name] : rolePlainNames)
         if (base == key)
             return juce::String ("Theme: ") + name + alpha;
     if (base.length() >= 2 && base[0] == 'n' && base.substring (1).containsOnly ("0123456789"))
         return "Theme: Neutral " + base.substring (1) + alpha;
-    // A palette entry's own name, in words: "deepBlue" is "Deep blue".
+    // A palette entry's own name, in words: "deepBlue" is "Deep blue". (Role keys have dots and are all in the table.)
     juce::String words;
     for (auto c : base)
         words << (juce::CharacterFunctions::isUpperCase (c) && words.isNotEmpty() ? juce::String (" ") + juce::String::charToString (juce::CharacterFunctions::toLowerCase (c))
                                                                                   : juce::String::charToString (c));
-    return "Theme: " + words.substring (0, 1).toUpperCase() + words.substring (1).replace (".", " ") + alpha;
+    return "Theme: " + words.substring (0, 1).toUpperCase() + words.substring (1) + alpha;
 }
 
 namespace

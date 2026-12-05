@@ -546,14 +546,16 @@ void DevicePanel::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto area = getLocalBounds();
     viewport.setBounds (area);
-    hint.setBounds (area.withWidth (juce::roundToInt (ThemeText::width (t, TextStyle::body, hint.getText())) + 2 * t.space.m)
+    // The hint as wide as its text, leaving room for + Device after it.
+    const auto room = area.getWidth() - t.size.button * 3 / 2 - t.space.s;   // + Device's width (layoutCards)
+    hint.setBounds (area.withWidth (std::min (room, juce::roundToInt (ThemeText::width (t, TextStyle::body, hint.getText())) + 2 * t.space.m))
                         .withHeight (t.size.row));
     layoutCards();
 }
 
 void DevicePanel::lookAndFeelChanged()
 {
-    hint.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textFaint);
+    hint.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);   // as every empty-state hint
     resized();
 }
 } // namespace wwd

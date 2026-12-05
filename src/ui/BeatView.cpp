@@ -690,7 +690,7 @@ void BeatView::resized()
     auto area = getLocalBounds().reduced (t.space.l);
     const auto cardInset = Panel::insetsFor (t, t.material (MaterialRole::card));
     hint.setBounds (area.withSize (juce::roundToInt (ThemeText::width (t, TextStyle::body, hint.getText())) + 2 * (cardInset + t.space.m),
-                                   t.size.row + 2 * cardInset));
+                                   t.size.row + 2 * cardInset).getIntersection (area));
     hint.setBorderSize ({ 0, cardInset + t.space.m, 0, cardInset + t.space.m });
     auto header = area.removeFromTop (t.size.row);
     for (int i = (int) modeButtons.size(); --i >= 0;)

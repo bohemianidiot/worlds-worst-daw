@@ -386,14 +386,15 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         // Frosted glass: the window's background under the shape, blurred and saturated (a cached glass level),
         // then the tint. It sees the background only, never other components (theme-engine.md "What we have").
         float pixelsPerPx = 1.0f;
-        if (const auto* level = scene != nullptr ? scene->glass (m.glass.blur, m.glass.saturate, pixelsPerPx) : nullptr)
+        juce::Point<float> topLeft;
+        if (const auto* level = scene != nullptr ? scene->glass (m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft) : nullptr)
         {
             juce::Graphics::ScopedSaveState state (g);
             g.reduceClipRegion (shape);
             const auto at = ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, juce::Point<float>());
             g.setOpacity (1.0f);   // images draw at the current colour's opacity
             g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-            g.drawImageTransformed (*level, juce::AffineTransform::scale (1.0f / pixelsPerPx).translated (-at));
+            g.drawImageTransformed (*level, juce::AffineTransform::scale (1.0f / pixelsPerPx).translated (topLeft - at));
         }
         else
         {

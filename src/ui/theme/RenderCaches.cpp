@@ -98,9 +98,19 @@ Backdrop*& fieldOwner()
     return owner;
 }
 
-// One clock for every window's moving lights, so the field moves as one.
-double clockStart = juce::Time::getMillisecondCounterHiRes();
+// One clock for the field's moving lights.
+double& clockStart()
+{
+    static double start = juce::Time::getMillisecondCounterHiRes();
+    return start;
+}
 double clockFrozen = 0.0;   // where reduced motion stopped the lights
+
+void repaintAll()
+{
+    for (auto& [w, b] : backdrops())
+        const_cast<juce::Component*> (w)->repaint();
+}
 } // namespace
 
 Backdrop::Backdrop (juce::Component& w) : window (w)
@@ -112,27 +122,46 @@ Backdrop::~Backdrop()
 {
     backdrops().erase (&window);
     if (fieldOwner() == this)
+    {
         fieldOwner() = nullptr;
+        repaintAll();   // the others become fields of their own
+    }
+}
+
+Backdrop& Backdrop::host()
+{
+    return fieldOwner() != nullptr ? *fieldOwner() : *this;
+}
+
+const Backdrop& Backdrop::host() const
+{
+    return fieldOwner() != nullptr ? *fieldOwner() : *this;
 }
 
 void Backdrop::makeField()
 {
     fieldOwner() = this;
-    moved();
+    setBackground (background, post);
+    repaintAll();
 }
 
 void Backdrop::moved()
 {
-    if (fieldOwner() != this)
-        return window.repaint();
-    for (auto& [w, b] : backdrops())
-        const_cast<juce::Component*> (w)->repaint();
+    // The field's image is in field coordinates: a window moving shows another slice of it; the field moving moves
+    // every other window's slice.
+    if (fieldOwner() == this)
+        repaintAll();
+    else
+        window.repaint();
 }
 
 juce::Rectangle<float> Backdrop::field() const
 {
-    const auto* owner = fieldOwner();
-    return (owner != nullptr ? owner->window : window).getScreenBounds().toFloat();
+    // A minimised main window reports a far-off place: keep its last one.
+    const auto& h = host();
+    if (const auto* peer = h.window.getPeer(); peer == nullptr || ! peer->isMinimised())
+        h.lastField = h.window.getScreenBounds().toFloat();
+    return h.lastField;
 }
 
 juce::Point<float> Backdrop::origin() const
@@ -155,7 +184,8 @@ void Backdrop::setBackground (const Background& b, const PostSpec& p)
     moveLights();
     image = {};
     glassLevels.clear();
-    if (moving())
+    // The field's host animates it for every window.
+    if (moving() && &host() == this)
         startTimerHz (30);
     else
         stopTimer();
@@ -169,21 +199,23 @@ bool Backdrop::moving() const
 
 void Backdrop::timerCallback()
 {
+    if (&host() != this)
+        return stopTimer();
     // Frozen where they are while reduce motion is on; not repainted while nobody can see them.
     const auto* peer = window.getPeer();
     const auto now = juce::Time::getMillisecondCounterHiRes();
     if (! animationsOn())
     {
-        clockStart = now - clockFrozen;
+        clockStart() = now - clockFrozen;
         return;
     }
-    clockFrozen = now - clockStart;
+    clockFrozen = now - clockStart();
     if (peer == nullptr || peer->isMinimised() || otherAppFullscreen())
         return;
     moveLights();
     image = {};
     glassLevels.clear();
-    window.repaint();   // the background is under everything, so the whole window
+    repaintAll();   // the background is under everything, so every window whole
 }
 
 void Backdrop::moveLights()
@@ -203,16 +235,18 @@ void Backdrop::moveLights()
 
 juce::Colour Backdrop::colourAt (juce::Point<float> p) const
 {
+    const auto& h = host();
     const auto f = field();
     const auto at = origin() + p;
-    return backgroundAt (background, lights, at.x, at.y, f.getWidth(), f.getHeight());
+    return backgroundAt (h.background, h.lights, at.x, at.y, f.getWidth(), f.getHeight());
 }
 
 std::optional<float> Backdrop::lightAngle() const
 {
-    if (background.kind != Background::Kind::freeform)
+    const auto& h = host();
+    if (h.background.kind != Background::Kind::freeform)
         return {};
-    for (const auto& L : lights)
+    for (const auto& L : h.lights)
         if (L.isLight)
         {
             // From the window's centre, in the field.
@@ -226,40 +260,51 @@ std::optional<float> Backdrop::lightAngle() const
     return {};
 }
 
-void Backdrop::render (juce::Image& out, float scale, float physical) const
+void Backdrop::render (float scale, float physical)
 {
-    const auto w = (float) window.getWidth(), h = (float) window.getHeight();
+    // The field, grown to take in every window off its edge, so each window draws its slice without a render.
     const auto f = field();
-    const auto o = origin();
-    out = juce::Image (juce::Image::ARGB, std::max (1, juce::roundToInt (w * scale)), std::max (1, juce::roundToInt (h * scale)), false,
-                       juce::SoftwareImageType());
+    auto region = juce::Rectangle<float> (f.getWidth(), f.getHeight());
+    for (auto& [w, b] : backdrops())
+        if (w->isShowing())
+            region = region.getUnion (juce::Rectangle<float> ((float) w->getWidth(), (float) w->getHeight()).withPosition (b->origin()));
+    region = region.getSmallestIntegerContainer().toFloat();
+
+    image = juce::Image (juce::Image::ARGB, std::max (1, juce::roundToInt (region.getWidth() * scale)),
+                         std::max (1, juce::roundToInt (region.getHeight() * scale)), false, juce::SoftwareImageType());
     {
-        juce::Image::BitmapData data (out, juce::Image::BitmapData::writeOnly);
+        juce::Image::BitmapData data (image, juce::Image::BitmapData::writeOnly);
         for (int y = 0; y < data.height; ++y)
             for (int x = 0; x < data.width; ++x)
-                data.setPixelColour (x, y, backgroundAt (background, lights, o.x + ((float) x + 0.5f) / scale, o.y + ((float) y + 0.5f) / scale,
-                                                         f.getWidth(), f.getHeight()));
+                data.setPixelColour (x, y, backgroundAt (background, lights, region.getX() + ((float) x + 0.5f) / scale,
+                                                         region.getY() + ((float) y + 0.5f) / scale, f.getWidth(), f.getHeight()));
     }
 
     // The window's pixels and dither, where aimed at the background (block sizes are physical px).
     const auto block = std::max (1, juce::roundToInt ((float) post.pixel * scale / physical));
     if (post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background))
-        Post::pixelate (out, block);
+        Post::pixelate (image, block);
     if (post.aimsAt (PostSpec::Effect::dither, PostSpec::Kind::background))
-        Post::dither (out, post.dither, post.ditherMono, post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background) ? block : 1);
-    out = juce::NativeImageType().convert (out);
+        Post::dither (image, post.dither, post.ditherMono, post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background) ? block : 1);
+    image = juce::NativeImageType().convert (image);
+    imageScale = scale;
+    imageRegion = region;
+    imageField = { f.getWidth(), f.getHeight() };
+    glassLevels.clear();
 }
 
-const juce::Image* Backdrop::glass (float blur, float saturate, float& pixelsPerPx)
+const juce::Image* Backdrop::glass (float blur, float saturate, float& pixelsPerPx, juce::Point<float>& topLeft)
 {
-    if (! image.isValid())
+    auto& h = host();
+    if (! h.image.isValid())
         return nullptr;   // a solid background, or not painted yet
-    pixelsPerPx = imageScale;
+    pixelsPerPx = h.imageScale;
+    topLeft = h.imageRegion.getPosition() - origin();
     const std::pair<int, int> key { juce::roundToInt (blur * 100), juce::roundToInt (saturate * 100) };
-    if (const auto found = glassLevels.find (key); found != glassLevels.end())
+    if (const auto found = h.glassLevels.find (key); found != h.glassLevels.end())
         return &found->second;
 
-    auto level = image.createCopy().convertedToFormat (juce::Image::ARGB);
+    auto level = h.image.createCopy().convertedToFormat (juce::Image::ARGB);
     level = juce::SoftwareImageType().convert (level);
     if (std::abs (saturate - 1.0f) > 0.01f)
     {
@@ -273,48 +318,44 @@ const juce::Image* Backdrop::glass (float blur, float saturate, float& pixelsPer
                 d.setPixelColour (x, y, juce::Colour::fromFloatRGBA (sat (p.getFloatRed()), sat (p.getFloatGreen()), sat (p.getFloatBlue()), 1.0f));
             }
     }
-    RenderCaches::blur (level, blur / 2 * imageScale);   // a CSS blur radius: sigma blur / 2
-    return &glassLevels.emplace (key, juce::NativeImageType().convert (level)).first->second;
+    RenderCaches::blur (level, blur / 2 * h.imageScale);   // a CSS blur radius: sigma blur / 2
+    return &h.glassLevels.emplace (key, juce::NativeImageType().convert (level)).first->second;
 }
 
 void Backdrop::paint (juce::Graphics& g)
 {
+    auto& h = host();
+    const auto& bg = h.background;
     const auto physical = g.getInternalContext().getPhysicalPixelScaleFactor();
-    if (background.kind == Background::Kind::solid)   // pixels and dither leave a flat colour as it is
+    if (bg.kind == Background::Kind::solid)   // pixels and dither leave a flat colour as it is
     {
-        image = {};
-        g.fillAll (background.base.withAlpha (1.0f));
+        h.image = {};
+        g.fillAll (bg.base.withAlpha (1.0f));
     }
     else
     {
         // A moving background renders at quarter resolution; its lights have no edges, so it looks the same. Pixels
         // or dither on it have edges, so then it stays at full resolution.
-        const auto quarter = moving() && ! post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background)
-                                      && ! post.aimsAt (PostSpec::Effect::dither, PostSpec::Kind::background);
+        const auto quarter = h.moving() && ! h.post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background)
+                                        && ! h.post.aimsAt (PostSpec::Effect::dither, PostSpec::Kind::background);
         const auto scale = quarter ? physical / 4.0f : physical;
-        // Its slice of the field: rendered again when the window or the field moves or resizes.
-        const juce::Rectangle<float> area (origin(), juce::Point<float> ((float) window.getWidth(), (float) window.getHeight()) + origin());
+        // The field's one image, rendered again only when it no longer covers this window (or the field resized).
         const auto f = field();
-        if (! image.isValid() || imageScale != scale || area != imageArea || f.getBottomRight() - f.getPosition() != imageField)
-        {
-            render (image, scale, physical);
-            imageScale = scale;
-            imageArea = area;
-            imageField = f.getBottomRight() - f.getPosition();
-            glassLevels.clear();
-        }
+        const juce::Rectangle<float> area (origin(), origin() + juce::Point<float> ((float) window.getWidth(), (float) window.getHeight()));
+        if (! h.image.isValid() || h.imageScale != scale || ! h.imageRegion.contains (area)
+            || h.imageField != juce::Point<float> (f.getWidth(), f.getHeight()))
+            h.render (scale, physical);
         juce::Graphics::ScopedSaveState state (g);
         g.setOpacity (1.0f);   // images draw at the current colour's opacity
         g.setImageResamplingQuality (quarter ? juce::Graphics::highResamplingQuality : juce::Graphics::lowResamplingQuality);
-        g.drawImageTransformed (image, juce::AffineTransform::scale ((float) window.getWidth() / (float) image.getWidth(),
-                                                                     (float) window.getHeight() / (float) image.getHeight()));
+        g.drawImageTransformed (h.image, juce::AffineTransform::scale (1.0f / h.imageScale).translated (h.imageRegion.getPosition() - origin()));
     }
 
-    if (background.grain > 0.0f)
+    if (bg.grain > 0.0f)
     {
         juce::Graphics::ScopedSaveState state (g);
         g.setFillType (juce::FillType (RenderCaches::grain(), juce::AffineTransform::scale (1.0f / physical)));
-        g.setOpacity (juce::jlimit (0.0f, 1.0f, background.grain));
+        g.setOpacity (juce::jlimit (0.0f, 1.0f, bg.grain));
         g.fillRect (window.getLocalBounds());
     }
 }

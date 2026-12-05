@@ -4,9 +4,11 @@
 
 namespace wwd
 {
-/** A window's background (theme-engine.md "Background", "Light", "Moving backgrounds"): painted into an image at
-    physical resolution once, redrawn only when the window's size, scale or background changes, or on each frame of a
-    moving background (at quarter resolution, which its edgeless lights hide). It also answers what colour is behind
+/** A window's background (theme-engine.md "Background", "Light", "Moving backgrounds"). Every window shows its slice
+    of one field, the main window's screen area (theme-adoption.md "One background in screen space"): the field's host
+    paints it into one image at physical resolution, grown to take in windows off its edge, and redraws it only when
+    the field resizes, the scale or background changes, a window leaves the image, or on each frame of a moving
+    background (at quarter resolution, which its edgeless lights hide). It also answers what colour is behind
     a point (`backdrop`) and where the light comes from when the background has a light point. Message thread only. */
 class Backdrop final : private juce::Timer
 {
@@ -27,9 +29,10 @@ public:
     void setBackground (const Background&, const PostSpec&);
     void paint (juce::Graphics&);
 
-    /** The background blurred by `blur` logical px and saturated (a glass level), with how many of its pixels make
-        one logical px; nullptr for a solid background, which blurs to itself. Made once per level, per backdrop. */
-    const juce::Image* glass (float blur, float saturate, float& pixelsPerPx);
+    /** The field blurred by `blur` logical px and saturated (a glass level), with how many of its pixels make one
+        logical px and where its top-left lies in the window; nullptr for a solid background, which blurs to itself.
+        Made once per level, for the whole field. */
+    const juce::Image* glass (float blur, float saturate, float& pixelsPerPx, juce::Point<float>& topLeft);
 
     /** The background colour under a point in the window's coordinates (taken from the shared field). */
     juce::Colour colourAt (juce::Point<float>) const;
@@ -39,7 +42,9 @@ public:
 private:
     void timerCallback() override;
     void moveLights();   // where the lights are now, kept in `lights`
-    void render (juce::Image&, float scale, float physical) const;
+    void render (float scale, float physical);   // the host's image of the field
+    Backdrop& host();                            // the field's backdrop, or this one without a field
+    const Backdrop& host() const;
     bool moving() const;
     juce::Rectangle<float> field() const;   // in screen coordinates
     juce::Point<float> origin() const;      // the window's top-left in the field
@@ -51,8 +56,9 @@ private:
     juce::Image image;
     std::map<std::pair<int, int>, juce::Image> glassLevels;   // (blur, saturate) × 100
     float imageScale = 0.0f;
-    juce::Rectangle<float> imageArea;   // the window's area in the field, and the field's size, it was rendered for
-    juce::Point<float> imageField;
+    juce::Rectangle<float> imageRegion;   // what the image covers, in field coordinates
+    juce::Point<float> imageField;        // the field's size it was rendered for
+    mutable juce::Rectangle<float> lastField;   // the field's place while its window isn't minimised
 };
 
 /** Blurred alpha masks for outer shadows, glows and inner shading, keyed by shape, blur and physical scale (the

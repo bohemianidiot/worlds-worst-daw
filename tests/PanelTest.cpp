@@ -1,5 +1,6 @@
 #include "ui/Workspace.h"
 #include "ui/theme/ThemeManager.h"
+#include "ui/theme/RenderCaches.h"
 
 namespace
 {
@@ -63,5 +64,34 @@ public:
     }
 };
 
+class BackgroundFieldTest final : public juce::UnitTest
+{
+public:
+    BackgroundFieldTest() : UnitTest ("Background: one field across windows", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        beginTest ("two windows at different screen places sample the same colour at the same screen point");
+        auto t = wwd::ThemeManager::graphite().theme;
+        t.background.kind = wwd::Background::Kind::freeform;
+        t.background.lights = { { 0.3f, 0.4f, 0.6f, 0.8f, juce::Colours::orange, false }, { 0.8f, 0.7f, 0.5f, 0.6f, juce::Colours::magenta, false } };
+        juce::Component main, other;
+        main.setBounds (0, 0, 800, 600);
+        other.setBounds (500, 400, 400, 300);   // partly off the field's edge
+        wwd::Backdrop mainBackdrop (main), otherBackdrop (other);
+        mainBackdrop.setBackground (t.background, t.post);
+        otherBackdrop.setBackground (t.background, t.post);
+        mainBackdrop.makeField();
+        for (const juce::Point<float> screen : { juce::Point<float> (550, 450), { 700, 590 }, { 850, 650 } })
+        {
+            const auto inMain = mainBackdrop.colourAt (screen);
+            const auto inOther = otherBackdrop.colourAt (screen - juce::Point<float> (500, 400));
+            expectEquals (inOther.toString(), inMain.toString());
+        }
+        expect (mainBackdrop.colourAt ({ 240, 240 }) != mainBackdrop.colourAt ({ 790, 10 }));   // not one flat colour
+    }
+};
+
 const PanelTest panelTest;
+const BackgroundFieldTest backgroundFieldTest;
 } // namespace
