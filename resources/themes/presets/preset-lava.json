@@ -65,10 +65,15 @@
   ],
   "parts": {
     "clip": {
-      "fill": 0.55,
+      "fill": 0.7,
       "wave": "ink",
       "radius": 8,
       "colour": "track"
+    },
+    "track": {
+      "mark": {
+        "colour": "track"
+      }
     }
   },
   "type": {

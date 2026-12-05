@@ -177,6 +177,12 @@ Backdrop* Backdrop::of (const juce::Component* c)
     return found != backdrops().end() ? found->second : nullptr;
 }
 
+juce::Colour Backdrop::behind (const juce::Component& c, juce::Point<float> at, const Theme& t)
+{
+    const auto* scene = of (&c);
+    return scene != nullptr ? scene->colourAt (c.getTopLevelComponent()->getLocalPoint (&c, at)) : t.background.base;
+}
+
 void Backdrop::setBackground (const Background& b, const PostSpec& p)
 {
     background = b;

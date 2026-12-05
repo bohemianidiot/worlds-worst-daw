@@ -178,8 +178,8 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 
   | Part | Keys | What |
   | --- | --- | --- |
-  | `clip` | `fill` (alpha of the track colour), `wave` (colour, default `ink`; in Settings and the style editor: Contrast / Light lines / Dark lines / a colour), `radius`, `outline` (px, in the track colour), `glow` (px, in the track colour) | arrangement clips |
-  | `track` | `mark: { show, width, radius, inset, glow }`, `lane` (0–0.4: the lane tinted with the track colour) | a track: its colour mark on the header and mixer strip, and its lane. A hidden mark keeps its space, so names don't shift. |
+  | `clip` | `colour` (`track`, or `role`: Graphite's `clip.fill` roles), `fill` (alpha of the track colour, drawn translucent over the lane, so grid lines show through; effects aimed at clips work on that translucent colour), `wave` (colour, default `ink`; in Settings and the style editor: Contrast / Light lines / Dark lines / a colour), `radius`, `outline` (px, in the track colour), `glow` (px, in the track colour) | arrangement clips |
+  | `track` | `mark: { show, width, radius, inset, glow, colour }` (`colour`: `track`, every preset's, or `type`, Graphite's audio/MIDI roles), `lane` (0–0.4: the lane tinted with the track colour) | a track: its colour mark on the header and mixer strip, and its lane. A hidden mark keeps its space, so names don't shift. |
   | `meter` | `width`, `radius`, `glow` | level meters |
   | `playhead` | `width`, `glow` | the playhead line |
   | `knobArc` | `show`, `width` | the value ring around knobs |

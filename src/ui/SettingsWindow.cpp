@@ -11,6 +11,15 @@ namespace wwd
 {
 namespace
 {
+/** A caption and its control on the General page, in the device selector's own columns (JUCE lays it out: captions
+    right-aligned before 35% of the width, controls from there across the next 60%), so the page has one label column. */
+void placeRow (juce::Label& caption, juce::Component& control, juce::Rectangle<int> row)
+{
+    const auto left = row.getX() + row.proportionOfWidth (0.35f);
+    caption.setBounds (row.withRight (left));
+    control.setBounds (row.withX (left).withWidth (row.proportionOfWidth (0.6f)));
+}
+
 class LatencyRows final : public juce::Component,
                           private juce::ChangeListener
 {
@@ -25,6 +34,7 @@ public:
         {
             addAndMakeVisible (label);
             ThemeLookAndFeel::setTextStyle (label, TextStyle::label);
+            label.setJustificationType (juce::Justification::centredRight);   // placeRow's column
         }
         for (auto& label : values)
         {
@@ -47,11 +57,7 @@ public:
         auto area = getLocalBounds();
 
         for (int i = 0; i < numRows; ++i)
-        {
-            auto row = area.removeFromTop (t.size.row);
-            captions[i].setBounds (row.removeFromLeft (t.size.caption));
-            values[i].setBounds (row);
-        }
+            placeRow (captions[i], values[i], area.removeFromTop (t.size.row));
     }
 
     void lookAndFeelChanged() override
@@ -87,6 +93,7 @@ public:
     {
         stopCaption.setText ("Stop", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (stopCaption, TextStyle::label);
+        stopCaption.setJustificationType (juce::Justification::centredRight);   // placeRow's column
 
         // Item index = StopBehaviour value.
         stopBehaviour.addItemList ({ "Return to where Play began", "Stay where stopped (Stop again: go to start)" }, 1);
@@ -105,9 +112,7 @@ public:
 
     void resized() override
     {
-        auto area = getLocalBounds();
-        stopCaption.setBounds (area.removeFromLeft (ThemeLookAndFeel::theme (*this).size.caption));
-        stopBehaviour.setBounds (area);
+        placeRow (stopCaption, stopBehaviour, getLocalBounds());
     }
 
     void lookAndFeelChanged() override
@@ -329,6 +334,12 @@ public:
         appearanceTab.setToggleState (page == 1, juce::dontSendNotification);
         general.setVisible (page == 0);
         appearance.setVisible (page == 1);
+    }
+
+    /** The window is one panel, as each of the main window's is: no text sits on the bare background. */
+    void paint (juce::Graphics& g) override
+    {
+        paintPanel (g, *this, ThemeLookAndFeel::theme (*this), getLocalBounds().toFloat());
     }
 
     void resized() override

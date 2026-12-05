@@ -69,6 +69,15 @@
       "wave": "ink",
       "radius": 6,
       "colour": "track"
+    },
+    "track": {
+      "mark": {
+        "colour": "track"
+      }
+    },
+    "selection": {
+      "color": "accent@0.35",
+      "glow": 8
     }
   },
   "type": {

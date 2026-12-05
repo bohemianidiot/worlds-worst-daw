@@ -68,6 +68,11 @@
       "wave": "ink",
       "radius": 0,
       "colour": "track"
+    },
+    "track": {
+      "mark": {
+        "colour": "track"
+      }
     }
   },
   "type": {

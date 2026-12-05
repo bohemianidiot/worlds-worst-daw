@@ -329,8 +329,7 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
 
     // The scene: the background under the shape, and where the light comes from (a light point wins).
     auto* scene = Backdrop::of (ctx.component);
-    const auto backdrop = scene != nullptr ? scene->colourAt (ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, r.getCentre()))
-                                           : t.background.base;
+    const auto backdrop = Backdrop::behind (*ctx.component, r.getCentre(), t);
     const auto lightAngle = scene != nullptr ? scene->lightAngle().value_or (t.lightAngle) : t.lightAngle;
     const auto u = towardsLight (lightAngle);
 
@@ -584,6 +583,12 @@ void paintOutsideLayers (juce::Graphics& g, const juce::Component& host)
     visit (host, host.getLocalBounds());
 }
 
+juce::Colour shownOver (const Material& m, juce::Colour under)
+{
+    const auto fill = m.fill.kind == Fill::Kind::glass ? m.glass.tint.approx() : m.fill.main();
+    return over (fill.withMultipliedAlpha (m.opacity), under);
+}
+
 Material panelMaterial (const Theme& t)
 {
     auto m = t.material (MaterialRole::panel);
@@ -615,6 +620,15 @@ void paintRuler (juce::Graphics& g, const juce::Component& c, const Theme& t, ju
     paintMaterial (g, area, t.material (t.partsOf (element).ruler.material, element), { t, &c });
 }
 
+void paintGlow (juce::Graphics& g, juce::Rectangle<float> shape, float radius, juce::Colour colour, float glow)
+{
+    if (glow <= 0.0f)
+        return;
+    juce::Path p;
+    p.addRoundedRectangle (shape, radius);
+    juce::DropShadow (colour.withMultipliedAlpha (0.6f), juce::roundToInt (glow), {}).drawForPath (g, p);
+}
+
 void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> area, float radius, const juce::String& element)
 {
     const auto& part = t.partsOf (element).selection;
@@ -622,10 +636,9 @@ void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> a
         return;
     const auto colour = part.colour.value_or (t.roles.accent);
     const auto box = area.reduced (part.width / 2);
+    paintGlow (g, box, std::max (0.0f, radius - part.width / 2), colour, part.glow);
     juce::Path outline;
     outline.addRoundedRectangle (box, std::max (0.0f, radius - part.width / 2));
-    if (part.glow > 0.0f)
-        juce::DropShadow (colour.withMultipliedAlpha (0.6f), juce::roundToInt (part.glow), {}).drawForPath (g, outline);
     g.setColour (colour);
     g.strokePath (outline, juce::PathStrokeType (part.width));
 }

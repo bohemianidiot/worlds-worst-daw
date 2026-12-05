@@ -70,7 +70,8 @@
     "track": {
       "mark": {
         "width": 4,
-        "radius": 0
+        "radius": 0,
+        "colour": "track"
       }
     }
   },
@@ -232,7 +233,6 @@
         "#FFB000"
       ],
       "parts": {
-        "track": { "mark": { "colour": "track" } },
         "clip": {
           "fill": 0.16,
           "wave": "#39FF7A",

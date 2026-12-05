@@ -143,7 +143,7 @@ Theme adoption ([spec](systems/theme-adoption.md)), built now, before Milestone 
 - [x] 11.13 Panels and layout: content insets from materials, FlexBox/Grid with measured sizes, the default workspace tree, Settings on the same rules. `[F]` Left for 11.16: the Settings rows' label column and hint spacing (the Audio section is JUCE's device selector); other views still lay out by rectangles, FlexBox only where widths are measured (transport).
 - [x] 11.14 Painter parity with the prototype (edge light, pixel ring, thumbs, concentric content).
 - [x] 11.15 Data and words: plain colour names, zone track colours on marks, one screen-space background, empty states.
-- [ ] 11.16 Presets retuned on the demo song at 150%.
+- [x] 11.16 Presets retuned on the demo song at 150%. Every preset's track marks follow track colour (Graphite keeps its audio/MIDI colours); track-coloured clips are translucent over the lane (Orbit's were flattened onto white); Porcelain's selection is soft; mixer strips line up whatever their sends; Settings rows share one label column and one gap.
 - [ ] 11.17 Frame cost measured and fixed where over budget.
 
 ## Milestone 12 — Add-ons

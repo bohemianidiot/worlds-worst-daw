@@ -42,6 +42,8 @@ void paintMaterial (juce::Graphics&, juce::Rectangle<float> area, const Material
     Surfaces painted by paintMaterial do this themselves; a container that paints no surface calls it in paint(). */
 void paintOutsideLayers (juce::Graphics&, const juce::Component& host);
 
+/** The opaque colour a material shows over `under`: its fill (a glass's tint, a gradient's first colour) at its opacity. */
+juce::Colour shownOver (const Material&, juce::Colour under);
 /** The zone's panel material as panels paint it: without corners or outline while docked (gap 0). */
 Material panelMaterial (const Theme&);
 /** A zone's container: panelMaterial, painted (docked panels are divided by paintDivider). */
@@ -59,6 +61,8 @@ void paintHeader (juce::Graphics&, const juce::Component&, const Theme&, juce::R
 /** The `ruler` part's material across `area`. */
 void paintRuler (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, const juce::String& element);
 
+/** A soft glow of `colour` around a rounded rectangle, `glow` px wide (a part's `glow` key: marks, clips, selection). */
+void paintGlow (juce::Graphics&, juce::Rectangle<float> shape, float radius, juce::Colour, float glow);
 /** The `selection` part: an outline just inside `area`, on the selected thing's own shape (`radius`). */
 void paintSelection (juce::Graphics&, const Theme&, juce::Rectangle<float> area, float radius, const juce::String& element = {});
 

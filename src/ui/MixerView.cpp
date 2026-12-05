@@ -448,6 +448,14 @@ public:
 
     te::Track& getTrack() { return *track; }
 
+    int sendCount() const { return (int) sendRows.size(); }
+    /** Room for `n` sends, the most any strip has, so every strip's pan, buttons and fader sit at the same height. */
+    void setSendSlots (int n)
+    {
+        if (std::exchange (sendSlots, n) != n)
+            resized();
+    }
+
     void refresh()
     {
         if (! name.isBeingEdited())
@@ -477,8 +485,11 @@ public:
 
         if (const auto& mark = t.parts.track.mark; mark.show)
         {
-            g.setColour (isMain ? t.roles.accent : t.trackColour (colourIndex (*track)));
-            g.fillRect (getLocalBounds().withHeight (t.space.xs).withTrimmedRight (t.line));
+            const auto colour = isMain ? t.roles.accent : t.trackColour (colourIndex (*track));
+            const auto bar = getLocalBounds().withHeight (t.space.xs).withTrimmedRight (t.line).toFloat();
+            paintGlow (g, bar, 0.0f, colour, mark.glow);
+            g.setColour (colour);
+            g.fillRect (bar);
         }
 
         if (isBus (*track))
@@ -521,6 +532,7 @@ public:
             area.removeFromTop (t.space.s);
             for (auto& row : sendRows)
                 row->setBounds (area.removeFromTop (t.size.row));
+            area.removeFromTop (t.size.row * std::max (0, sendSlots - (int) sendRows.size()));   // rows below line up across strips
             addSend.setBounds (area.removeFromTop (t.size.row));
             area.removeFromTop (t.space.s);
             pan->setBounds (area.removeFromTop (knobHeight()));
@@ -592,6 +604,7 @@ private:
     juce::Array<te::AudioTrack*> outputChoices;   // the buses after "Main", as the picker lists them
     juce::StringArray outputNames;
     std::vector<std::unique_ptr<SendRow>> sendRows;
+    int sendSlots = 0;
     juce::TextButton addSend { "+ Send" };
     struct LoudnessRow { juce::Label caption, value; };
     std::array<LoudnessRow, 4> loudness;   // Main only: momentary, short-term, integrated, RMS
@@ -633,6 +646,7 @@ private:
             for (auto* send : sends)
                 addAndMakeVisible (*sendRows.emplace_back (std::make_unique<SendRow> (*send)));
             resized();
+            view.resized();   // every strip makes room for the most sends
         }
         for (auto& row : sendRows)
             row->refresh();
@@ -761,9 +775,13 @@ void MixerView::resized()
     // Strips fill the height; the scrollbar appears below them only when they don't fit across.
     const auto across = (int) strips.size() * width;
     const auto height = area.getHeight() - (across > area.getWidth() ? viewport.getScrollBarThickness() : 0);
+    int sends = 0;
+    for (auto& strip : strips)
+        sends = std::max (sends, strip->sendCount());
     int x = 0;
     for (auto& strip : strips)
     {
+        strip->setSendSlots (sends);
         strip->setBounds (x, 0, width, height);
         x += width;
     }

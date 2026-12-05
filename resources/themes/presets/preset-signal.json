@@ -69,7 +69,8 @@
       "mark": {
         "width": 4,
         "radius": 4,
-        "glow": 8
+        "glow": 8,
+        "colour": "track"
       }
     },
     "meter": {

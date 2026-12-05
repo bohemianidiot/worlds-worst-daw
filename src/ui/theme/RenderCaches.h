@@ -18,6 +18,9 @@ public:
 
     /** The window's backdrop, if it has one: found through the component's top-level window. */
     static Backdrop* of (const juce::Component*);
+    /** The background colour under a point of a component (its own coordinates): its window's slice of the field, or
+        the theme's base colour where it has no backdrop. */
+    static juce::Colour behind (const juce::Component&, juce::Point<float>, const Theme&);
 
     /** Makes this window's screen area the field every backdrop paints its slice of (the main window), so all the
         app's windows share one background. Without a field, each window is its own. */

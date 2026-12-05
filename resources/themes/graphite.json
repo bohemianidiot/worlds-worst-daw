@@ -82,6 +82,9 @@
     "#B3A55B",
     "#8A8FC4"
   ],
+  "background": {
+    "base": "n1"
+  },
   "light": {
     "angle": 0
   },

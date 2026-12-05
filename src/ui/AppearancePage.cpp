@@ -31,7 +31,7 @@ public:
     int heightFor (int width) const
     {
         const auto s = text();
-        return s.isEmpty() ? 0 : juce::roundToInt (layout (s, width).getHeight()) + ThemeLookAndFeel::theme (*this).space.s;
+        return s.isEmpty() ? 0 : juce::roundToInt (layout (s, width).getHeight());
     }
 
     void paint (juce::Graphics& g) override { layout (text(), getWidth()).draw (g, getLocalBounds().toFloat()); }
@@ -59,6 +59,7 @@ public:
     {
         caption.setText (text, juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (caption, TextStyle::label);
+        caption.setBorderSize ({});   // the caption's text starts where the hints' does
         addAndMakeVisible (caption);
         addAndMakeVisible (*control);
         addMouseListener (this, true);
@@ -975,6 +976,7 @@ public:
     {
         auto label = std::make_unique<juce::Label> (title, title);
         ThemeLookAndFeel::setTextStyle (*label, TextStyle::title);
+        label->setBorderSize ({});   // in line with the captions and hints below it
         add (std::move (label), Kind::heading);
     }
 
@@ -1014,15 +1016,19 @@ public:
         {
             if (! item.comp->isVisible())
                 continue;
+            const auto h = item.kind == Kind::heading ? t.size.row
+                         : item.kind == Kind::hint    ? static_cast<Hint*> (item.comp.get())->heightFor (w)
+                                                      : static_cast<Row*> (item.comp.get())->heightFor (w);
             if (item.kind == Kind::heading)
             {
                 if (! cards.empty())
                     y += t.space.xxl;
                 cards.push_back ({ x, y, w, 0 });
             }
-            const auto h = item.kind == Kind::heading ? t.size.row
-                         : item.kind == Kind::hint    ? static_cast<Hint*> (item.comp.get())->heightFor (w)
-                                                      : static_cast<Row*> (item.comp.get())->heightFor (w);
+            else if (h > 0 && ! cards.empty() && y > cards.back().getY())
+            {
+                y += t.space.xs;   // every item in a card is spaced from the one above by the same gap
+            }
             item.comp->setBounds (x, y, w, h);
             y += h;
             if (! cards.empty())

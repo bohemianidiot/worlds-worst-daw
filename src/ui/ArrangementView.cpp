@@ -8,6 +8,7 @@
 #include "engine/Sampler.h"
 #include "engine/Transport.h"
 #include "theme/PostEffect.h"
+#include "theme/RenderCaches.h"
 
 namespace wwd
 {
@@ -90,9 +91,11 @@ public:
         if (const auto& mark = t.partsOf ("arrangement/track").track.mark; mark.show)
         {
             const auto bar = getLocalBounds().withTrimmedBottom (t.line).toFloat().reduced (0, mark.inset).withWidth (mark.width);
+            const auto colour = ! mark.trackColour ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
+                                                   : t.trackColour (colourIndex (*track));
+            paintGlow (g, bar, mark.radius, colour, mark.glow);
             PostLayer layer (g, *this, Post::Kind::lit, bar.withWidth (mark.width + Post::bloomReach (t.post, Post::Kind::lit)));
-            layer.graphics().setColour (! mark.trackColour ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
-                                                           : t.trackColour (colourIndex (*track)));
+            layer.graphics().setColour (colour);
             layer.graphics().fillRoundedRectangle (bar, mark.radius);
         }
 
@@ -456,7 +459,10 @@ void ArrangementView::paint (juce::Graphics& g)
         }
     }
 
-    // Clips.
+    // Clips. A track-coloured fill is translucent, as drawn; its lines contrast with it over what's really under it: the
+    // track's lane over the panel over the window's background (a near-clear layer is never read as solid).
+    const auto panel = shownOver (panelMaterial (t), Backdrop::behind (*this, lanes.getCentre().toFloat(), t));
+    const auto laneTint = t.partsOf ("arrangement/track").track.lane;
     g.saveState();
     g.reduceClipRegion (lanes);
     for (int i = 0; i < tracks.size(); ++i)
@@ -469,15 +475,18 @@ void ArrangementView::paint (juce::Graphics& g)
 
             const auto& part = t.partsOf ("arrangement/clip").clip;
             const auto trackColour = t.trackColour (colourIndex (*tracks[i]));
-            const auto fill = part.trackColour ? over (trackColour.withAlpha (part.fill), t.roles.trackLane.isOpaque() ? t.roles.trackLane : over (t.roles.trackLane, t.roles.surface))
+            const auto fill = part.trackColour ? trackColour.withAlpha (part.fill)
                                                : dynamic_cast<te::MidiClip*> (clip) != nullptr ? t.roles.clipMidiFill : t.roles.clipFill;
-            const auto lines = lineColour (part.wave, fill);
+            const auto under = over (trackColour.withAlpha (laneTint), over (t.roles.trackLane, panel));
+            const auto drawn = over (fill, under);
+            const auto lines = lineColour (part.wave, drawn);
             auto inner = r.reduced (t.space.xs, t.space.xxs);
             const auto title = inner.removeFromTop (t.size.row - t.space.s);
             const auto pattern = isPatternClip (*clip);
             const auto* audio = dynamic_cast<te::AudioClipBase*> (clip);
             const auto gain = audio != nullptr ? audio->getGainDB() : 0.0f;
 
+            paintGlow (g, r.toFloat(), part.radius, trackColour, part.glow);
             // The clip's artwork goes through the post effects aimed at clips; its name and handles never do.
             {
                 PostLayer layer (g, *this, Post::Kind::clips, r.toFloat().getIntersection (lanes.toFloat()));
@@ -525,7 +534,7 @@ void ArrangementView::paint (juce::Graphics& g)
                 }
             }
 
-            g.setColour (textOn (t.roles.clipName, fill));
+            g.setColour (textOn (t.roles.clipName, drawn));
             ThemeText::draw (g, t, TextStyle::small, pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip)))
                                                              : clip->getName() + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
                              title.toFloat(), juce::Justification::centredLeft);

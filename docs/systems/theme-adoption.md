@@ -101,6 +101,7 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 ### 6. Presets retuned on real content (11.16)
 - Each preset is checked on the demo song at 150% against its prototype shot and retuned **in the app** (theme files, live reload). Values may move; names stay DRAFT.
 - Every preset in both modes passes the readability guard, which now includes headers.
+- The Settings window is one panel, like each of the main window's, so no text sits on the bare background (its title row did, unreadable on Graphite light, whose background was missing).
 
 ### 7. Frame cost (11.17)
 - `frames.txt` for every preset on the demo song: each must meet theme-engine.md's budget (≤ 4 ms a frame, Lava with motion ≤ 8 ms) on Stephen's PC. Run with Release and the app closed, since a running Release copy locks the exe.

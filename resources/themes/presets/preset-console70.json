@@ -66,6 +66,11 @@
       "wave": "ink",
       "radius": 3,
       "colour": "track"
+    },
+    "track": {
+      "mark": {
+        "colour": "track"
+      }
     }
   },
   "type": {
@@ -271,7 +276,6 @@
         "#A9A39A"
       ],
       "parts": {
-        "track": { "mark": { "colour": "track" } },
         "clip": {
           "fill": 0.22,
           "wave": "ink",
