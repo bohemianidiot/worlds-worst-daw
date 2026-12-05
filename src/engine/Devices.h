@@ -54,7 +54,9 @@ class ParameterGesture
 public:
     explicit ParameterGesture (te::AutomatableParameter& p) : param (p) {}
 
-    void begin();
+    /** `newStep` false: this drag joins the undo step a gesture on another parameter just began (an EQ handle moves
+        frequency and gain as one move). */
+    void begin (bool newStep = true);
     void set (float normalised);
     void end();
 

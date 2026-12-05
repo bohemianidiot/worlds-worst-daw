@@ -52,5 +52,12 @@ The 4OSC was silent in the app. On 2026-11-22 every engine path was checked and 
 - **3.4** Utility.
 - **3.5** MIDI learn.
 
+## Faces (DRAFT, built early at Stephen's request, 2026-12-04; part of roadmap 10.1–10.2)
+A stock device's card shows a **face** left of its knobs: a screen three knob columns wide (DRAFT), as tall as the knobs, in the theme's `screen` material (element `devices/screen`, so Style reaches it), with its lines in the screen's own text colour (else the accent), the theme's `parts.screen.grid` over it, its own guide lines when `parts.screen.guides` is on, and the effects aimed at screens. It repaints only when what it shows changes (polled 30 times a second); nothing is read from the audio thread but the gain reduction the devices already publish.
+- **EQ:** the response curve, 20 Hz–20 kHz across and ±18 dB up, computed from the same filter sections the EQ plays (so the picture is the sound), filled to 0 dB. A handle per band, filled while on. Drag a handle: frequency across, gain up and down (cuts move across only), one undo step. Mouse wheel over a handle: its Q (a cut's slope, a step per notch; one turn of the wheel is one undo step); off the handles the wheel scrolls the panel. Double-click a handle: the band on or off. Guides: ±12 and 0 dB; 100 Hz, 1 kHz, 10 kHz.
+- **Compressor:** the transfer curve (level in across, level out up, −60 to 0 dB, makeup and Mix included), with the 1:1 line and the threshold as guides, and the gain reduction now as a bar down the right edge (0–24 dB).
+- **Limiter:** the gain reduction over the last three seconds, hanging from the top (0–12 dB; guides at 3, 6, 9 dB).
+- Not yet: the EQ's analyser (it needs a lock-free tap of the audio), plugin and Sampler faces, the slim collapsed tile.
+
 ## Redesign direction (DRAFT, Checkpoint 1; built in roadmap 10.1)
 Try `prototypes/device-panel/index.html` (open it in a browser). Each device is a card with a **face** (EQ curve, compressor gain-reduction and transfer curve, Sampler waveform, a plugin's name and maker) over **up to 8 large, plain-named controls**; an arrow shows the rest. Any card **collapses** to a slim tile (category icon, name, a tiny live visual). A thin **level meter between devices** shows the signal as it passes through the chain; a bypassed device dims its stretch. The track's colour runs along the panel's top, and the panel's top edge drags it taller. The prototype is throwaway; what survives a playtest gets specced with the device UI kit.

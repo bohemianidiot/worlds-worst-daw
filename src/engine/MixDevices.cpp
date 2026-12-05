@@ -146,7 +146,6 @@ void EqPlugin::updateFilters (int steps)
     for (size_t i = 0; i < bands.size(); ++i)
     {
         auto& band = bands[i];
-        const auto& spec = bandSpecs[i];
         const auto [logFrequency, targetGain, targetQ] = targetsFor (i);
         band.logFrequency.setTargetValue (logFrequency);
         band.smoothedGain.setTargetValue (targetGain);
@@ -155,17 +154,51 @@ void EqPlugin::updateFilters (int steps)
         const auto frequency = std::exp ((double) band.logFrequency.skip (steps));
         const auto gain = (double) band.smoothedGain.skip (steps);
         const auto q = (double) band.smoothedQ.skip (steps);
-
-        if (! spec.isCut)
-            band.stages[0].set (spec.shape, rate, frequency, q, gain);
-        else if (! steep (band))   // a cut's slope is a switch: read as it is, never smoothed
-            band.stages[0].set (spec.shape, rate, frequency, juce::MathConstants<double>::sqrt2 / 2.0, 0.0);   // Butterworth, 12 dB/oct
-        else
-        {
-            band.stages[0].set (spec.shape, rate, frequency, 0.5412, 0.0);   // 4th-order Butterworth, 24 dB/oct
-            band.stages[1].set (spec.shape, rate, frequency, 1.3066, 0.0);
-        }
+        setStages (i, band.stages, rate, frequency, q, gain);
     }
+}
+
+int EqPlugin::setStages (size_t i, dsp::Biquad (&stages)[2], double atRate, double frequency, double q, double gain) const
+{
+    const auto& spec = bandSpecs[i];
+    if (! spec.isCut)
+    {
+        stages[0].set (spec.shape, atRate, frequency, q, gain);
+        return 1;
+    }
+    if (! steep (bands[i]))   // a cut's slope is a switch: read as it is, never smoothed
+    {
+        stages[0].set (spec.shape, atRate, frequency, juce::MathConstants<double>::sqrt2 / 2.0, 0.0);   // Butterworth, 12 dB/oct
+        return 1;
+    }
+    stages[0].set (spec.shape, atRate, frequency, 0.5412, 0.0);   // 4th-order Butterworth, 24 dB/oct
+    stages[1].set (spec.shape, atRate, frequency, 1.3066, 0.0);
+    return 2;
+}
+
+double EqPlugin::responseDb (double frequency) const
+{
+    double total = 0.0;
+    for (size_t i = 0; i < bands.size(); ++i)
+    {
+        if (! isOn (i))
+            continue;
+        const auto [logFrequency, gain, q] = targetsFor (i);
+        dsp::Biquad stages[2];
+        for (int s = 0, n = setStages (i, stages, rate, std::exp ((double) logFrequency), q, gain); s < n; ++s)
+            total += stages[s].magnitudeDb (frequency, rate);
+    }
+    return total;
+}
+
+bool EqPlugin::isOn (size_t i) const
+{
+    return bands[i].on->getCurrentValue() >= 0.5f;
+}
+
+bool EqPlugin::isCut (size_t i)
+{
+    return bandSpecs[i].isCut;
 }
 
 void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
@@ -183,7 +216,7 @@ void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         {
             auto& band = bands[i];
             const auto& spec = bandSpecs[i];
-            if (spec.isCut && band.on->getCurrentValue() < 0.5f)
+            if (spec.isCut && ! isOn (i))
                 continue;
 
             const auto stages = spec.isCut && steep (band) ? 2 : 1;
@@ -200,6 +233,15 @@ void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
 
 //==============================================================================
 const char* CompressorPlugin::xmlTypeName = "wwdCompressor";
+
+float CompressorPlugin::outputDb (float inputDb) const
+{
+    // The same gain applyToBuffer applies once the envelope settles: compressed and made up, then blended with the dry.
+    const auto slope = 1.0f - 1.0f / ratio->getCurrentValue();
+    const auto reduction = dsp::softKneeReduction (inputDb - threshold->getCurrentValue(), knee->getCurrentValue(), slope);
+    const auto amount = mix->getCurrentValue() / 100.0f;
+    return inputDb + dsp::gainToDb ((1.0f - amount) + amount * dsp::dbToGain (makeup->getCurrentValue() - reduction));
+}
 
 CompressorPlugin::CompressorPlugin (te::PluginCreationInfo info) : StockPlugin (info)
 {
@@ -277,13 +319,7 @@ void CompressorPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         const auto peak = std::max (std::abs (keyLeft[i]), std::abs (keyRight[i]));
         envelope = peak > envelope ? peak : envelope * releaseCoef;
 
-        // Gain computer with a soft knee (`kneeDb` wide, centred on the threshold).
-        const auto over = dsp::gainToDb (envelope) - thresholdDb;
-        float target = 0.0f;
-        if (2.0f * over >= kneeDb)
-            target = slope * over;
-        else if (kneeDb > 0.0f && 2.0f * over > -kneeDb)
-            target = slope * (over + kneeDb / 2.0f) * (over + kneeDb / 2.0f) / (2.0f * kneeDb);
+        const auto target = dsp::softKneeReduction (dsp::gainToDb (envelope) - thresholdDb, kneeDb, slope);
 
         const auto coef = target > reductionDb ? attackCoef : releaseCoef;
         reductionDb = coef * reductionDb + (1.0f - coef) * target;

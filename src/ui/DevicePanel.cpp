@@ -1,4 +1,5 @@
 #include "DevicePanel.h"
+#include "DeviceFace.h"
 #include "Panel.h"
 #include "theme/ThemeText.h"
 #include "ui/theme/Elements.h"
@@ -125,6 +126,8 @@ public:
         pin.setVisible (isHosted (*plugin));
         sample.setVisible (sampler != nullptr);
         sidechain.setVisible (takesSidechain());
+        if ((face = DeviceFace::forPlugin (*plugin)) != nullptr)
+            addAndMakeVisible (*face);
         rebuildKnobs();
         lookAndFeelChanged();
     }
@@ -187,7 +190,7 @@ public:
                             + (takesSidechain() ? t.size.field + t.space.s : 0)
                             + t.size.toggle + 2 * t.space.s + (isHosted (*plugin) ? t.size.button + t.size.toggle + 2 * t.space.s : 0)
                             + (sampler != nullptr ? t.size.button + t.space.s : 0);
-        return 2 * t.space.m + std::max (header, columns * t.size.knobCell);
+        return 2 * inset() + std::max (header, faceWidth() + columns * t.size.knobCell);
     }
 
     void paint (juce::Graphics& g) override
@@ -202,8 +205,7 @@ public:
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        // Clear of the card's corners, outline, bevel and decals (the panel rule), and never tighter than space.m.
-        auto area = getLocalBounds().reduced (std::max (t.space.m, Panel::insetsFor (t, t.material (MaterialRole::card, "devices/card"))));
+        auto area = getLocalBounds().reduced (inset());
         auto header = area.removeFromTop (t.size.row);
         on.setBounds (header.removeFromLeft (t.size.switchWidth));
         header.removeFromLeft (t.space.s);
@@ -230,6 +232,8 @@ public:
         name.setBounds (header);
 
         area.removeFromTop (t.space.xs);
+        if (face != nullptr)
+            face->setBounds (area.removeFromLeft (faceWidth()).withTrimmedRight (t.space.m));
         const auto rows = std::max (1, area.getHeight() / cellHeight());
         for (int i = 0; i < (int) knobs.size(); ++i)
             knobs[(size_t) i]->setBounds (area.getX() + (i / rows) * t.size.knobCell, area.getY() + (i % rows) * cellHeight(),
@@ -277,6 +281,21 @@ private:
     juce::TextButton edit { "Edit" }, pin { "+" }, sample { juce::String (juce::CharPointer_UTF8 ("Sample\xe2\x80\xa6")) };
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
     std::vector<std::unique_ptr<Knob>> knobs;
+    std::unique_ptr<DeviceFace> face;   // a stock device's screen, left of the knobs
+
+    /** Clear of the card's corners, outline, bevel and decals (the panel rule), and never tighter than space.m. */
+    int inset() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return std::max (t.space.m, Panel::insetsFor (t, t.material (MaterialRole::card, "devices/card")));
+    }
+
+    /** The face and its gap to the knobs: three knob columns wide (DRAFT). */
+    int faceWidth() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return face != nullptr ? 3 * t.size.knobCell + t.space.m : 0;
+    }
 
     void chooseSample()
     {
@@ -335,7 +354,7 @@ private:
     int bodyHeight (int height) const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        return height - 2 * t.space.m - t.size.row - t.space.xs;
+        return height - 2 * inset() - t.size.row - t.space.xs;
     }
 
     void rebuildKnobs()

@@ -51,6 +51,7 @@ std::vector<ElementInfo> build()
         { "mixer/strip/fader", "Fader", Zone::mixer, MaterialRole::raised, nullptr, "fill, outline" },
         { "mixer/strip/meter", "Meter", Zone::mixer, std::nullopt, "meter", "bars, ticks" },
         { "devices/card", "Device", Zone::devices, MaterialRole::card, nullptr, "fill, outline" },
+        { "devices/screen", "Device screen", Zone::devices, MaterialRole::screen, nullptr, "fill, outline, text" },
         { "settings/section", "Section", Zone::settings, MaterialRole::card, nullptr, "fill, outline" },
     };
     list.insert (list.end(), std::begin (named), std::end (named));

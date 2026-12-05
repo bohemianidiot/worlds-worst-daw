@@ -1,5 +1,7 @@
 #include "StockDsp.h"
 
+#include <complex>
+
 namespace wwd::dsp
 {
 void Biquad::set (Shape shape, double sampleRate, double frequency, double q, double gainDb)
@@ -29,5 +31,13 @@ void Biquad::set (Shape shape, double sampleRate, double frequency, double q, do
     }
 
     b0 = c[0] / c[3]; b1 = c[1] / c[3]; b2 = c[2] / c[3]; a1 = c[4] / c[3]; a2 = c[5] / c[3];
+}
+
+double Biquad::magnitudeDb (double frequency, double sampleRate) const
+{
+    const auto w = juce::MathConstants<double>::twoPi * frequency / sampleRate;
+    const auto once = std::polar (1.0, -w), twice = std::polar (1.0, -2.0 * w);   // z^-1, z^-2 on the unit circle
+    const auto h = (b0 + b1 * once + b2 * twice) / (1.0 + a1 * once + a2 * twice);
+    return 20.0 * std::log10 (std::max (std::abs (h), 1.0e-6));
 }
 } // namespace wwd::dsp

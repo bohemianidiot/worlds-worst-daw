@@ -67,9 +67,17 @@ public:
     };
     std::array<Band, 6> bands;
 
+    /** The whole EQ's boost or cut at `frequency` in dB, at the values set now (what playback glides to). Message
+        thread: for the response curve. */
+    double responseDb (double frequency) const;
+    bool isOn (size_t band) const;
+    static bool isCut (size_t band);   // the low and high cuts: no gain, a slope for Q
+
 private:
     double rate = 48000.0;
     std::tuple<float, float, float> targetsFor (size_t band) const;   // log frequency, gain, Q (or slope)
+    /** The band's filter sections at these values: one, or two for a 24 dB/oct cut. Returns how many. */
+    int setStages (size_t band, dsp::Biquad (&stages)[2], double atRate, double frequency, double q, double gain) const;
     void updateFilters (int steps);
     static bool steep (const Band& band) { return band.q->getCurrentValue() >= 0.5f; }   // a cut at 24 dB/oct
 };
@@ -97,6 +105,8 @@ public:
 
     /** The largest gain reduction in the last processed block, in dB (positive). */
     float getGainReduction() const { return gainReduction.load(); }
+    /** The level out for a steady level in, in dB, at the values set now: the transfer curve (makeup included). */
+    float outputDb (float inputDb) const;
 
     te::AutomatableParameter::Ptr threshold, ratio, attack, release, knee, makeup, mix;
 

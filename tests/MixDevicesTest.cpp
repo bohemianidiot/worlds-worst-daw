@@ -59,6 +59,10 @@ public:
             bell.gain->setParameter (6.0f, juce::dontSendNotification);
             expectWithinAbsoluteError (gainAt (*plugin, 1000.0), 6.0f, 0.2f);
             expectWithinAbsoluteError (gainAt (*plugin, 100.0), 0.0f, 0.2f);
+            // The face's curve is what you hear.
+            const auto& eq = dynamic_cast<wwd::EqPlugin&> (*plugin);
+            expectWithinAbsoluteError ((float) eq.responseDb (1000.0), 6.0f, 0.05f);
+            expectWithinAbsoluteError ((float) eq.responseDb (100.0), gainAt (*plugin, 100.0), 0.2f);
         }
 
         beginTest ("EQ: low cut at 100 Hz is 3 dB down at 100 Hz, at both slopes");
@@ -72,6 +76,11 @@ public:
             cut.q->setParameter (1.0f, juce::dontSendNotification);
             expectWithinAbsoluteError (gainAt (*plugin, 100.0), -3.0f, 0.5f);
             expect (gainAt (*plugin, 25.0) < -44.0f, "24 dB/oct");
+            const auto& eq = dynamic_cast<wwd::EqPlugin&> (*plugin);
+            expectWithinAbsoluteError ((float) eq.responseDb (100.0), -3.0f, 0.1f);
+            expect (eq.responseDb (25.0) < -44.0, "the curve shows the steep slope too");
+            cut.on->setParameter (0.0f, juce::dontSendNotification);
+            expectWithinAbsoluteError ((float) eq.responseDb (25.0), 0.0f, 0.05f);   // a cut that's off draws flat
         }
 
         beginTest ("EQ: at its defaults it changes nothing");
@@ -93,6 +102,10 @@ public:
             expectWithinAbsoluteError (tailPeakDb (buffer, 4800), -17.0f, 0.5f);
             expectWithinAbsoluteError (comp.getGainReduction(), 9.0f, 0.5f);
             expect (comp.getReadout().text.startsWith ("GR  9."), "the readout keeps a fixed width");
+            expectWithinAbsoluteError (comp.outputDb (-8.0f), -17.0f, 0.01f);   // the face's transfer curve agrees
+            expectWithinAbsoluteError (comp.outputDb (-30.0f), -30.0f, 0.01f);  // below the threshold: untouched
+            comp.mix->setParameter (50.0f, juce::dontSendNotification);          // half dry: 9 dB GR blends to -3.6 dB
+            expectWithinAbsoluteError (comp.outputDb (-8.0f), -8.0f + juce::Decibels::gainToDecibels (0.5f + 0.5f * juce::Decibels::decibelsToGain (-9.0f)), 0.01f);
         }
 
         beginTest ("Limiter: a +6 dBFS burst never passes the -1 dBFS ceiling, and it reports 1.5 ms of latency");

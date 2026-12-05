@@ -112,7 +112,7 @@ After M7: a simplify session (CLAUDE.md workflow 6) and the first `docs/line-cou
 ## Milestone 10 — Devices you can see
 
 - [ ] 10.1 Device panel redesign and a device UI kit (curves, meters, waveforms, plain names, icons). Cards and panels paint through one surface-painting call by role (card, raised, inset, knob, screen), so 11.4 moves them onto theme materials without a rewrite.
-- [ ] 10.2 EQ with response curve, draggable bands and analyser; compressor gain-reduction meter, transfer curve and better defaults; limiter meters.
+- [ ] 10.2 EQ with response curve, draggable bands and analyser; compressor gain-reduction meter, transfer curve and better defaults; limiter meters. Built early (devices.md "Faces"): the EQ curve with draggable bands, the compressor's transfer curve and GR bar, the limiter's GR history. Left: the analyser, compressor defaults.
 - [ ] 10.3 Presets for every device and plugin: save, browse in the browser panel, DRAFT starting presets.
 - [ ] 10.4 Sampler waveform editor: start, end, loop.
 - [ ] 10.5 Saved and nested device chains (racks, part 1).

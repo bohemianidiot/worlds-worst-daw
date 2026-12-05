@@ -163,10 +163,11 @@ void writeOutsideUndo (te::AutomatableParameter& param)
 }
 } // namespace
 
-void ParameterGesture::begin()
+void ParameterGesture::begin (bool newStep)
 {
     dragging = true;
-    param.getEdit().getUndoManager().beginNewTransaction();
+    if (newStep)
+        param.getEdit().getUndoManager().beginNewTransaction();
     writeOutsideUndo (param);
     param.parameterChangeGestureBegin();
 }
