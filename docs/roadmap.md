@@ -146,7 +146,7 @@ Theme adoption ([spec](systems/theme-adoption.md)), built now, before Milestone 
 - [x] 11.16 Presets retuned on the demo song at 150%. Every preset's track marks follow track colour (Graphite keeps its audio/MIDI colours); track-coloured clips are translucent over the lane (Orbit's were flattened onto white); Porcelain's selection is soft; mixer strips line up whatever their sends; Settings rows share one label column and one gap.
 - [ ] 11.17 Frame cost measured and fixed where over budget.
 
-Next, still before Milestone 8 (Stephen, 2026-12-04, decisions.md "Docking panels and longer beats come next"): **11.3** (dockable panels and workspaces; needs its spec first, `[F]`), then **19.1** (beat patterns of any length and metre), pulled forward from Milestones 11 and 19.
+Next, still before Milestone 8 (Stephen, 2026-12-04, decisions.md "Docking panels and longer beats come next"): **11.3** (dockable panels and workspaces; needs its spec first, `[F]`), pulled forward from Milestone 11 because every panel built after it must fit it. 19.1 (beat patterns of any length and metre) stays in Beat II unless 16 steps start blocking real beats.
 
 ## Milestone 12 — Add-ons
 
@@ -209,7 +209,7 @@ Small instruments and effects as one editable file that runs at full speed, relo
 
 ## Milestone 19 — Beat II
 
-- [ ] 19.1 Pattern lengths beyond 16 steps; pattern variations. Pulled forward: built after 11.3. Stephen (2026-12-04): FL-style, each pattern its own length (any number of steps) and its own metre and step size (e.g. 7/8, 5/4, triplet 16ths), so longer unique sequences don't need many short patterns; works with the song's time signature changes.
+- [ ] 19.1 Pattern lengths beyond 16 steps; pattern variations. Stephen (2026-12-04): FL-style, each pattern its own length (any number of steps) and its own metre and step size (e.g. 7/8, 5/4, triplet 16ths), so longer unique sequences don't need many short patterns; works with the song's time signature changes.
 - [ ] 19.2 Choke groups; per-row mixer channels and effects.
 - [ ] 19.3 Slicing a loop into rows.
 - [ ] 19.4 Stock drum kit (licensing and taste).
