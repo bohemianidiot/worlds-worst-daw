@@ -127,7 +127,7 @@ Two systems, two build sessions: the theme engine (11.4–11.8; prototype in `pr
 
 - [ ] 11.1 Every command is a named action; command palette to search and run any of them. `[F]`
 - [ ] 11.2 Shortcut editor (shortcuts as user data); map any action to a MIDI button.
-- [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering). `[F]` Pulled forward: built right after 11.17. Direction (Stephen, 2026-12-04): Adobe-level (After Effects, Illustrator): every panel collapsible, draggable, snappable, groupable as tabs or floating; Mixer and Beat become panels, not only tabs. Builds on 11.13's `Panel` and `Workspace` tree ([theme-adoption.md](systems/theme-adoption.md)).
+- [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering). `[F]` Pulled forward: built right after 11.17 and the floor (11.18–11.20). Direction (Stephen, 2026-12-04): Adobe-level (After Effects, Illustrator): every panel collapsible, draggable, snappable, groupable as tabs or floating; Mixer and Beat become panels, not only tabs. Builds on 11.13's `Panel` and `Workspace` tree ([theme-adoption.md](systems/theme-adoption.md)).
 - [x] 11.4 Theme engine core ([spec](systems/theme-engine.md)): theme format 2 (materials, zones, adjust, stock looks as data), one material painter, a theme per zone; Graphite unchanged. `[F]`
 - [x] 11.5 Backgrounds, depth and light ([spec](systems/theme-engine.md)): gradient, light-field and moving backgrounds; drop, soft and bevel depth, glow, reflection, grain; render caches; frame-time readout.
 - [x] 11.6 Glass and post effects ([spec](systems/theme-engine.md)): frosted glass over the background; pixels, dither, scanlines, bloom and tint per zone.
@@ -146,7 +146,13 @@ Theme adoption ([spec](systems/theme-adoption.md)), built now, before Milestone 
 - [x] 11.16 Presets retuned on the demo song at 150%. Every preset's track marks follow track colour (Graphite keeps its audio/MIDI colours); track-coloured clips are translucent over the lane (Orbit's were flattened onto white); Porcelain's selection is soft; mixer strips line up whatever their sends; Settings rows share one label column and one gap.
 - [ ] 11.17 Frame cost measured and fixed where over budget.
 
-Next, still before Milestone 8 (Stephen, 2026-12-04, decisions.md "Docking panels and longer beats come next"): **11.3** (dockable panels and workspaces; needs its spec first, `[F]`), pulled forward from Milestone 11 because every panel built after it must fit it. 19.1 (beat patterns of any length and metre) stays in Beat II unless 16 steps start blocking real beats.
+The floor, before 11.3 (Stephen's audit decisions, 2026-12-08, decisions.md "The floor before docking"): the things that lose work come before any more structure. Numbered here so links hold; they aren't customisation.
+
+- [ ] 11.18 Mac foundation: the app builds and runs on macOS (guard the `dwmapi` link and `<windows.h>` include, a cross-platform build and launch path beside `build.ps1`/`Launch.cmd`); CI that builds and tests Windows and macOS on every push; decide AU hosting and record it in decisions.md. `[F]`
+- [ ] 11.19 Crash-safe multitrack recorder: takes are durable on disk while recording; autosave keeps running while recording; at launch, takes no clip refers to are found and offered back as clips; a test kills the app mid-take on several tracks and checks every take is recovered and plays. Audio-thread changes called out. `[F]`
+- [ ] 11.20 Portability proof: a test song (audio, samples, a plugin, automation) saved on one OS opens identically on the other, in CI, both directions; no machine-specific paths in the song file; plugins identified so the same plugin is found at its Mac or Windows location.
+
+Then, still before Milestone 8 (Stephen, 2026-12-04, decisions.md "Docking panels and longer beats come next"): **11.3** (dockable panels and workspaces; needs its spec first, `[F]`), pulled forward from Milestone 11 because every panel built after it must fit it. 19.1 (beat patterns of any length and metre) stays in Beat II unless 16 steps start blocking real beats.
 
 ## Milestone 12 — Add-ons
 
@@ -229,4 +235,4 @@ Small instruments and effects as one editable file that runs at full speed, relo
 
 ## Parking lot (unscheduled until needed)
 
-Piano and strings as multisampled instruments (needs licensed samples), multiband dynamics, pitch correction, audio-to-MIDI, stem separation, MP3 export, KeyLab DAW-mode integration, VST2 hosting, plugin sandboxing, more than one interface at a time, and an installer so the friend can test.
+Piano and strings as multisampled instruments (needs licensed samples), multiband dynamics, pitch correction, audio-to-MIDI, stem separation, MP3 export, KeyLab DAW-mode integration, VST2 hosting, plugin sandboxing, more than one interface at a time and detailed multi-input hardware planning, an iPad companion remote mixer (iPad itself is out of scope), and an installer so the friend can test.

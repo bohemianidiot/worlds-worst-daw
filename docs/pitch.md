@@ -1,6 +1,6 @@
 # The World's Worst DAW — Pitch
 
-A Windows desktop DAW (digital audio workstation) for two home producers, built on open engines and released under GPLv3. Right now it has one developer (Stephen). The friend is a target user, not a contributor yet.
+A Windows and macOS desktop DAW (digital audio workstation) for two home producers, built on open engines and released under GPLv3. Right now it has one developer (Stephen). The friend is a target user, not a contributor yet.
 
 The name is a joke. The bar isn't: it should feel sleek, fast and fun, and pull the best ideas from Ableton, FL Studio and Pro Tools into one coherent tool.
 
@@ -16,7 +16,7 @@ Both work at a desk with a USB audio interface and a USB MIDI controller. Anythi
 | Stephen | Windows 11 | Ryzen 9 5950X / RTX 2060 Super     | Focusrite Scarlett 2i2               | Arturia KeyLab 61 MkII | ? | Vital, as many VSTs as possible |
 | Friend  | Windows    | AMD / AMD                          | Steinberg UR44C (USB 2.0 or 3.0)     | Generic USB MIDI keyboard | ? | ? |
 
-macOS and Linux are out of scope. Both interfaces have ASIO drivers, so ASIO is the main target and WASAPI is the fallback.
+Windows and macOS are equal targets: every milestone must build and work correctly on both (CI builds both; Stephen tests on his MacBook each milestone), though Mac polish may follow. On Windows, ASIO is the main target and WASAPI the fallback (both interfaces have ASIO drivers); on macOS, Core Audio. A song folder opens on either OS with no machine-specific paths. Linux and iPad are out of scope. *(2026-12-08, decisions.md "macOS is an equal target".)*
 
 ## Design pillars
 
@@ -40,7 +40,7 @@ Each pillar names a reference DAW. The reference describes the behavior and qual
 | Edit model (tracks, clips, tempo, automation, rendering) | Tracktion Engine | GPLv3 |
 | Time-stretch / pitch-shift | Signalsmith Stretch | MIT |
 | Own device format; hosting | CLAP for own devices; host VST3 + CLAP | MIT |
-| Build | C++20, CMake, MSVC (Visual Studio 2022) | — |
+| Build | C++20, CMake; MSVC (Visual Studio 2022) on Windows, Clang (Xcode) on macOS; CI builds both | — |
 
 Reference project worth reading before big architecture calls: MAGDA, an open-source DAW (GPLv3) built on Tracktion Engine.
 
@@ -48,8 +48,8 @@ Reference project worth reading before big architecture calls: MAGDA, an open-so
 
 | Area | First build | Later | Not planned |
 | --- | --- | --- | --- |
-| Platform | Windows 10/11 | — | macOS, Linux, mobile |
-| Audio I/O | ASIO (Scarlett 2i2, UR44C), WASAPI fallback, low-latency monitoring | Multiple interfaces | HDX, Dante |
+| Platform | Windows 10/11 and macOS, equal in correctness | — | Linux, iPad, other mobile |
+| Audio I/O | ASIO (Scarlett 2i2, UR44C), WASAPI fallback, Core Audio on macOS, low-latency monitoring | Multiple interfaces | HDX, Dante |
 | Timeline | Arrangement, tempo/time-sig changes, markers, loop/punch | Clip-launch grid, record jam to arrangement | Video tracks |
 | Beat making | Step sequencer, drum sampler | Pattern variations, slicing | — |
 | Audio editing | Trim, fade, crossfade, takes/comping, warp markers, clip transpose | Audio-to-MIDI, stem separation | — |
@@ -58,8 +58,8 @@ Reference project worth reading before big architecture calls: MAGDA, an open-so
 | Modulation | Macros, LFO, envelope, drag-to-assign, MIDI learn | Modulating third-party plugins | — |
 | Mixer | Inserts, sends, buses, sidechain, groups, LUFS, routing matrix | VCAs | Surround, Atmos |
 | UI | Dark + light theme, dockable panels, workspaces | Theme editor | — |
-| Collaboration | Git-friendly project folder, shared assets, freeze, change notes | Conflict viewer | Live co-editing, custom cloud |
-| Plugins | VST3 and CLAP hosting, plugin scanner that survives bad plugins | VST2 (see decisions.md), sandboxing | AAX, AU |
+| Collaboration | Git-friendly project folder that opens on Windows and macOS (no machine-specific paths), shared assets, freeze, change notes | Conflict viewer | Live co-editing, custom cloud |
+| Plugins | VST3 and CLAP hosting, plugin scanner that survives bad plugins | AU (decided in roadmap 11.18), VST2 (see decisions.md), sandboxing | AAX |
 | MIDI controllers | Any class-compliant USB keyboard; MIDI learn for knobs/faders | KeyLab-specific DAW-mode integration | Control-surface protocols (Mackie/HUI) |
 
 The order things get built in is in [roadmap.md](roadmap.md).
