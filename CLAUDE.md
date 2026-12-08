@@ -1,9 +1,10 @@
+
 # The World's Worst DAW
 
-Windows desktop DAW, GPLv3. Vision: `docs/pitch.md`. Build order: `docs/roadmap.md`. Past decisions: `docs/decisions.md`. Read the pitch and the relevant `docs/systems/<name>.md` before touching a system.
+Desktop DAW for Windows and macOS, GPLv3. Vision: `docs/pitch.md`. Build order: `docs/roadmap.md`. Past decisions: `docs/decisions.md`. Read the pitch and the relevant `docs/systems/<name>.md` before touching a system.
 
 ## Stack
-- C++20, CMake + Ninja, MSVC (Visual Studio 2022), Windows 10/11 only.
+- C++20, CMake + Ninja. Windows 10/11 with MSVC (Visual Studio 2022) and macOS with Clang (Xcode), both equal targets. CI builds and tests on both.
 - JUCE, Tracktion Engine, Signalsmith Stretch, CLAP SDK, all as git submodules under `external/`, pinned to commits recorded in `decisions.md`.
 - Don't add or swap a dependency without asking.
 
@@ -14,7 +15,7 @@ Windows desktop DAW, GPLv3. Vision: `docs/pitch.md`. Build order: `docs/roadmap.
 - Open the app: double-click `Launch.cmd` (builds Release, opens the app and returns; arguments go to the app). `.\build.ps1 -Run` builds Debug and waits for the app to close, failing if it exits non-zero. Debugger: open the folder in VS Community, pick `WorldsWorstDAW`, F5.
 - Tests: `.\build.ps1 -Test` (JUCE `UnitTest`s in `tests/`, run through CTest; ends with a PASS/FAIL line)
 
-"Playtest" = build, open the app, and check the step's spec by ear and eye on a real interface (Scarlett 2i2 or UR44C).
+"Playtest" = build, open the app, and check the step's spec by ear and eye on a real interface (Scarlett 2i2).
 
 ## Workflow
 1. **New system:** start in plan mode. Read the pitch, then interview the user with questions instead of guessing. Write `docs/systems/<name>.md`. The user marks it up until a stranger could build from it.
