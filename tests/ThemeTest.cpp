@@ -710,6 +710,12 @@ public:
             expectEquals ((int) wwd::RenderCaches::size(), 1);
             expect (first.getPixelAt (40, 47).getAlpha() > 0);   // the shadow, below the shape (light from above)
 
+            // Edge and bevel bands share the cache, never a shadow mask's entry, and one shape makes one band.
+            const auto& band = wwd::RenderCaches::band (40, 20, 4.0f, 1.0f, { 0.0f, 1.5f });
+            expect (&band == &wwd::RenderCaches::band (40, 20, 4.0f, 1.0f, { 0.0f, 1.5f }));
+            expectEquals ((int) wwd::RenderCaches::size(), 2);
+            expect (&band.image != &wwd::RenderCaches::mask (40, 20, 4.0f, 1.0f, false).image);
+
             TempSettings s;
             wwd::ThemeManager manager (s.storage);
             manager.reload();

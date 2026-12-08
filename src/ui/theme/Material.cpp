@@ -463,23 +463,15 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     const bool stroked = ctx.outline.has_value() ? ! ctx.outline->isTransparent() : m.stroke.has_value();
     const auto sw = stroked ? grid.line ((m.stroke.has_value() ? m.stroke->width : 1.0f) * (float) t.line) : 0.0f;
 
-    const auto inner = r.reduced (sw);
-    juce::Path innerShape;
-    innerShape.addRoundedRectangle (inner, std::max (0.0f, radius - sw));
-
-    // The part of the inner shape that moving it by `shift` uncovers: a band along the whole side facing away from
-    // `shift`, corners included (the prototype's inset-shadow look).
+    // The part of the inner shape (inside the stroke) that moving it by `shift` uncovers: a band along the whole side
+    // facing away from `shift`, corners included (the prototype's inset-shadow look). A cached mask, drawn 1:1.
     const auto band = [&] (juce::Point<float> shift, juce::Colour colour)
     {
-        auto p = innerShape;
-        auto moved = innerShape;
-        moved.applyTransform (juce::AffineTransform::translation (shift));
-        p.addPath (moved);
-        p.setUsingNonZeroWinding (false);
-        juce::Graphics::ScopedSaveState state (g);
-        g.reduceClipRegion (innerShape);
+        const auto s = grid.scale;
+        const auto& mask = RenderCaches::band (juce::roundToInt (r.getWidth() * s), juce::roundToInt (r.getHeight() * s),
+                                               radius * s, sw * s, shift * s);
         g.setColour (colour);
-        g.fillPath (p);
+        g.drawImageTransformed (mask.image, juce::AffineTransform::scale (1.0f / s).translated (r.getPosition()), true);
     };
 
     // 5. Inner shading: pressed in (inset), or a hard two-sided bevel.

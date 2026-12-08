@@ -266,6 +266,19 @@ std::optional<float> Backdrop::lightAngle() const
     return {};
 }
 
+juce::Image Backdrop::fieldImage (juce::Rectangle<float> region, float scale) const
+{
+    const auto f = field();
+    juce::Image out (juce::Image::ARGB, std::max (1, juce::roundToInt (region.getWidth() * scale)),
+                     std::max (1, juce::roundToInt (region.getHeight() * scale)), false, juce::SoftwareImageType());
+    juce::Image::BitmapData data (out, juce::Image::BitmapData::writeOnly);
+    for (int y = 0; y < data.height; ++y)
+        for (int x = 0; x < data.width; ++x)
+            data.setPixelColour (x, y, backgroundAt (background, lights, region.getX() + ((float) x + 0.5f) / scale,
+                                                     region.getY() + ((float) y + 0.5f) / scale, f.getWidth(), f.getHeight()));
+    return out;
+}
+
 void Backdrop::render (float scale, float physical)
 {
     // The field, grown to take in every window off its edge, so each window draws its slice without a render.
@@ -276,15 +289,7 @@ void Backdrop::render (float scale, float physical)
             region = region.getUnion (juce::Rectangle<float> ((float) w->getWidth(), (float) w->getHeight()).withPosition (b->origin()));
     region = region.getSmallestIntegerContainer().toFloat();
 
-    image = juce::Image (juce::Image::ARGB, std::max (1, juce::roundToInt (region.getWidth() * scale)),
-                         std::max (1, juce::roundToInt (region.getHeight() * scale)), false, juce::SoftwareImageType());
-    {
-        juce::Image::BitmapData data (image, juce::Image::BitmapData::writeOnly);
-        for (int y = 0; y < data.height; ++y)
-            for (int x = 0; x < data.width; ++x)
-                data.setPixelColour (x, y, backgroundAt (background, lights, region.getX() + ((float) x + 0.5f) / scale,
-                                                         region.getY() + ((float) y + 0.5f) / scale, f.getWidth(), f.getHeight()));
-    }
+    image = fieldImage (region, scale);
 
     // The window's pixels and dither, where aimed at the background (block sizes are physical px).
     const auto block = std::max (1, juce::roundToInt ((float) post.pixel * scale / physical));
@@ -304,14 +309,18 @@ const juce::Image* Backdrop::glass (float blur, float saturate, float& pixelsPer
     auto& h = host();
     if (! h.image.isValid())
         return nullptr;   // a solid background, or not painted yet
-    pixelsPerPx = h.imageScale;
+    // A blur has no detail finer than its sigma (blur / 2, a CSS radius), so the level is drawn from the field itself
+    // at about three pixels per sigma, never finer than the field's image: a big blur costs little, even while the
+    // lights move. Pixels and dither on the background don't survive a blur, so the level leaves them out.
+    const auto sigma = blur / 2;
+    const auto levelScale = std::min (h.imageScale, 3.0f / std::max (1.0f, sigma));
+    pixelsPerPx = levelScale;
     topLeft = h.imageRegion.getPosition() - origin();
     const std::pair<int, int> key { juce::roundToInt (blur * 100), juce::roundToInt (saturate * 100) };
     if (const auto found = h.glassLevels.find (key); found != h.glassLevels.end())
         return &found->second;
 
-    auto level = h.image.createCopy().convertedToFormat (juce::Image::ARGB);
-    level = juce::SoftwareImageType().convert (level);
+    auto level = h.fieldImage (h.imageRegion, levelScale);
     if (std::abs (saturate - 1.0f) > 0.01f)
     {
         juce::Image::BitmapData d (level, juce::Image::BitmapData::readWrite);
@@ -324,7 +333,7 @@ const juce::Image* Backdrop::glass (float blur, float saturate, float& pixelsPer
                 d.setPixelColour (x, y, juce::Colour::fromFloatRGBA (sat (p.getFloatRed()), sat (p.getFloatGreen()), sat (p.getFloatBlue()), 1.0f));
             }
     }
-    RenderCaches::blur (level, blur / 2 * h.imageScale);   // a CSS blur radius: sigma blur / 2
+    RenderCaches::blur (level, sigma * levelScale);
     return &h.glassLevels.emplace (key, juce::NativeImageType().convert (level)).first->second;
 }
 
@@ -371,7 +380,7 @@ namespace RenderCaches
 {
 namespace
 {
-using Key = std::tuple<int, int, int, int, bool, int>;
+using Key = std::tuple<int, int, int, int, int, int, int>;   // w, h, radius, blur or inset, kind, x, y
 std::map<Key, Mask>& masks()
 {
     static std::map<Key, Mask> map;
@@ -417,7 +426,7 @@ void blur (juce::Image& image, float sigma)
 
 const Mask& mask (int w, int h, float radius, float blur, bool inner, int offset)
 {
-    const Key key { w, h, juce::roundToInt (radius * 4), juce::roundToInt (blur * 4), inner, inner ? offset : 0 };
+    const Key key { w, h, juce::roundToInt (radius * 4), juce::roundToInt (blur * 4), inner ? 1 : 0, inner ? offset : 0, 0 };
     auto& map = masks();
     if (const auto found = map.find (key); found != map.end())
         return found->second;
@@ -440,6 +449,33 @@ const Mask& mask (int w, int h, float radius, float blur, bool inner, int offset
         g.fillPath (shape);
     }
     RenderCaches::blur (m.image, blur / 2);
+    m.image = juce::NativeImageType().convert (m.image);   // drawn by the GPU from here on
+    bytes += (size_t) m.image.getWidth() * (size_t) m.image.getHeight();
+    return map.emplace (key, std::move (m)).first->second;
+}
+
+const Mask& band (int w, int h, float radius, float inset, juce::Point<float> shift)
+{
+    const Key key { w, h, juce::roundToInt (radius * 4), juce::roundToInt (inset * 4), 2, juce::roundToInt (shift.x * 4), juce::roundToInt (shift.y * 4) };
+    shift = { (float) std::get<5> (key) / 4, (float) std::get<6> (key) / 4 };   // the shift the key stands for
+    auto& map = masks();
+    if (const auto found = map.find (key); found != map.end())
+        return found->second;
+    if (bytes > (size_t) 64 << 20)
+        clear();
+
+    Mask m { juce::Image (juce::Image::SingleChannel, std::max (1, w), std::max (1, h), true, juce::SoftwareImageType()), {} };
+    {
+        juce::Graphics g (m.image);
+        juce::Path shape;
+        shape.addRoundedRectangle (juce::Rectangle<float> ((float) w, (float) h).reduced (inset), std::max (0.0f, radius - inset));
+        auto uncovered = shape;
+        uncovered.addPath (shape, juce::AffineTransform::translation (shift));
+        uncovered.setUsingNonZeroWinding (false);
+        g.reduceClipRegion (shape);
+        g.setColour (juce::Colours::white);
+        g.fillPath (uncovered);
+    }
     m.image = juce::NativeImageType().convert (m.image);   // drawn by the GPU from here on
     bytes += (size_t) m.image.getWidth() * (size_t) m.image.getHeight();
     return map.emplace (key, std::move (m)).first->second;

@@ -120,7 +120,13 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
   | Signal | 9.7 / 12.1 | 9.8 / 13.9 | 4.2 / 5.8 |
   | Terminal | 31.1 / 35.0 | 8.8 / 10.2 | 5.2 / 8.1 |
 
-  Measured before the device faces (10.2) landed; re-measure with them.
+  Measured before the device faces (10.2) landed.
+- **After the first fixes (2026-12-08, same method, device faces included):** edge-light and bevel bands became cached masks, and glass levels are drawn straight from the field at blur resolution (theme-engine.md "Render caches"). Arrangement / Mixer / Beat, mean ms: Graphite 5.0 / 7.4 / 3.7, Graphite light 5.0 / 7.4 / 3.7, Console 70 7.6 / 12.0 / 7.1, Lava 20.4 / 23.4 / 18.8, Orbit 15.9 / 10.8 / 7.8, Porcelain 9.2 / 11.6 / 6.8, Porcelain dark 10.0 / 11.0 / 7.2, Signal 8.8 / 9.1 / 3.1, Terminal 22.1 / 7.2 / 4.2.
+- **What's left, by measured cost (per whole-window frame, 150%):**
+  - Bloom (Terminal's arrangement, Orbit): the zone paints into a CPU image so it can glow, about 7 ms, plus the glow itself, about 6 ms. Next: paint into a GPU image and read back only the quarter-size copy the glow needs.
+  - Lava's moving background: the field is recomputed per pixel each animation frame, about 6 ms, and its glass level, about 4 ms. Next: precompute each light's falloff, or render the moving field smaller.
+  - Every preset: about 10–35 µs per surface paint even after the bands (fills through `fillPath`, gradients), knobs 0.6–3 ms, button text up to 1 ms on the mixer, shadow hand-off (`outsideLayers`) about 2 ms on Porcelain.
+  - Watch: band masks are keyed by exact size, so a zoom or resize misses the cache for every clip until it settles. Profile a zoom drag before relying on them for clips.
 
 ## Tests
 - Source rules: no raw text drawing outside `ThemeText` and the LookAndFeel; no raw surface fills or outlines in views.

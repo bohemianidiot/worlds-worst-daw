@@ -46,6 +46,7 @@ private:
     void timerCallback() override;
     void moveLights();   // where the lights are now, kept in `lights`
     void render (float scale, float physical);   // the host's image of the field
+    juce::Image fieldImage (juce::Rectangle<float> region, float scale) const;   // the field's colours, software
     Backdrop& host();                            // the field's backdrop, or this one without a field
     const Backdrop& host() const;
     bool moving() const;
@@ -79,6 +80,10 @@ namespace RenderCaches
         (reaching `offset` px further in, for the shading's offset), blurred by `blur` physical pixels (a CSS blur
         radius: a Gaussian of sigma blur / 2). */
     const Mask& mask (int w, int h, float radius, float blur, bool inner, int offset = 0);
+    /** The part of a `w` × `h` rounded rectangle, `inset` px inside its edge, that moving it by `shift` uncovers: a band
+        along the side facing away from `shift`, corners included (edge light and bevels). Physical pixels, no pad; the
+        shift keeps a quarter-pixel fraction, so a light at an angle still gets its anti-aliased sliver. */
+    const Mask& band (int w, int h, float radius, float inset, juce::Point<float> shift);
     /** A blur of an image's premultiplied pixels (three box passes, close to a Gaussian of `sigma` pixels). */
     void blur (juce::Image&, float sigma);
     const juce::Image& grain();
