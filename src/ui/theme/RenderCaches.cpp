@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
+#include <set>
 
 #include "RenderCaches.h"
 #include "PostEffect.h"
@@ -308,7 +309,7 @@ std::optional<float> Backdrop::lightAngle() const
 juce::Image Backdrop::fieldImage (juce::Rectangle<float> region, float scale, float saturate) const
 {
     const auto f = field();
-    const FieldColours colours (background, lights, f.getWidth(), f.getHeight());
+    const FieldColours palette (background, lights, f.getWidth(), f.getHeight());
     juce::Image out (juce::Image::ARGB, std::max (1, juce::roundToInt (region.getWidth() * scale)),
                      std::max (1, juce::roundToInt (region.getHeight() * scale)), false, juce::SoftwareImageType());
     juce::Image::BitmapData data (out, juce::Image::BitmapData::writeOnly);
@@ -320,7 +321,7 @@ juce::Image Backdrop::fieldImage (juce::Rectangle<float> region, float scale, fl
         auto* pixel = reinterpret_cast<juce::PixelARGB*> (data.getLinePointer (y));
         for (int x = 0; x < data.width; ++x, ++pixel)
         {
-            auto [r, g, b] = colours.at (region.getX() + ((float) x + 0.5f) / scale, fy);
+            auto [r, g, b] = palette.at (region.getX() + ((float) x + 0.5f) / scale, fy);
             if (saturated)
             {
                 const auto l = Post::luma (r, g, b);
@@ -526,6 +527,194 @@ const Mask& band (int w, int h, float radius, float inset, juce::Point<float> sh
     return map.emplace (key, std::move (m)).first->second;
 }
 
+namespace
+{
+/** A graphics context that draws nothing and hashes every command, in physical pixels from the area's top-left,
+    rounded to 1/64 px, so the same surface hashes alike wherever it sits. */
+class DrawingHash final : public juce::LowLevelGraphicsContext
+{
+public:
+    juce::uint64 hash = 14695981039346656037ull;   // FNV-1a
+
+    bool isVectorDevice() const override { return false; }
+    void setOrigin (juce::Point<int> o) override { addTransform (juce::AffineTransform::translation (o.toFloat())); }
+    void addTransform (const juce::AffineTransform& t) override { state.transform = t.followedBy (state.transform); }
+    float getPhysicalPixelScaleFactor() const override { return state.transform.getDeterminant() > 0 ? std::sqrt (state.transform.getDeterminant()) : 1.0f; }
+
+    bool clipToRectangle (const juce::Rectangle<int>& r) override { add (1); add (r.toFloat()); return true; }
+    bool clipToRectangleList (const juce::RectangleList<int>& list) override { add (2); for (auto r : list) add (r.toFloat()); return true; }
+    void excludeClipRectangle (const juce::Rectangle<int>& r) override { add (3); add (r.toFloat()); }
+    void clipToPath (const juce::Path& p, const juce::AffineTransform& t) override { add (4); add (p, t); }
+    void clipToImageAlpha (const juce::Image& i, const juce::AffineTransform& t) override { add (5); add (i, t); }
+    bool clipRegionIntersects (const juce::Rectangle<int>&) override { return true; }
+    juce::Rectangle<int> getClipBounds() const override { return { -(1 << 20), -(1 << 20), 1 << 21, 1 << 21 }; }
+    bool isClipEmpty() const override { return false; }
+
+    void saveState() override { add (6); saved.push_back (state); }
+    void restoreState() override { add (7); if (! saved.empty()) { state = saved.back(); saved.pop_back(); } }
+    void beginTransparencyLayer (float opacity) override { add (8); add (opacity); }
+    void endTransparencyLayer() override { add (9); }
+
+    void setFill (const juce::FillType& f) override { state.fill = f; }
+    void setOpacity (float o) override { state.fill.setOpacity (o); }
+    void setInterpolationQuality (juce::Graphics::ResamplingQuality q) override { add (10); add ((int) q); }
+
+    void fillAll() override { add (18); addFill(); }   // what's filled is the clip, hashed already (a mask through clipToImageAlpha)
+    void fillRect (const juce::Rectangle<int>& r, bool replace) override { add (11); add ((int) replace); add (r.toFloat()); addFill(); }
+    void fillRect (const juce::Rectangle<float>& r) override { add (12); add (r); addFill(); }
+    void fillRectList (const juce::RectangleList<float>& list) override { add (13); for (auto r : list) add (r); addFill(); }
+    void fillPath (const juce::Path& p, const juce::AffineTransform& t) override { add (14); add (p, t); addFill(); }
+    void drawImage (const juce::Image& i, const juce::AffineTransform& t) override { add (15); add (i, t); addFill(); }
+    void drawLine (const juce::Line<float>& l) override { add (16); add (l.getStart()); add (l.getEnd()); addFill(); }
+    void setFont (const juce::Font& f) override { font = f; }
+    const juce::Font& getFont() override { return font; }
+    void drawGlyphs (juce::Span<const uint16_t> glyphs, juce::Span<const juce::Point<float>> at, const juce::AffineTransform& t) override
+    {
+        add (17);
+        add (font.getHeight());
+        add (font.getTypefacePtr().get());
+        for (auto glyph : glyphs) add ((int) glyph);
+        for (auto p : at) add (p.transformedBy (t));
+        addFill();
+    }
+    uint64_t getFrameId() const override { return 0; }
+
+private:
+    struct State { juce::AffineTransform transform; juce::FillType fill; };
+    State state;
+    std::vector<State> saved;
+    juce::Font font { juce::FontOptions() };
+
+    void add (juce::uint64 v)
+    {
+        for (int i = 0; i < 8; ++i)
+            hash = (hash ^ ((v >> (8 * i)) & 0xff)) * 1099511628211ull;
+    }
+    void add (int v) { add ((juce::uint64) (juce::int64) v); }
+    void add (float v) { add ((juce::uint64) (juce::int64) std::llround ((double) v * 64.0)); }
+    void add (const void* p) { add ((juce::uint64) reinterpret_cast<std::uintptr_t> (p)); }
+    void add (juce::Point<float> p) { p = p.transformedBy (state.transform); add (p.x); add (p.y); }
+    void add (juce::Rectangle<float> r) { add (r.getTopLeft()); add (r.getBottomRight()); }
+    void add (const juce::AffineTransform& t)
+    {
+        const auto full = t.followedBy (state.transform);
+        for (auto v : { full.mat00, full.mat01, full.mat02, full.mat10, full.mat11, full.mat12 }) add (v);
+    }
+    void add (const juce::Path& p, const juce::AffineTransform& t)
+    {
+        add ((int) p.isUsingNonZeroWinding());
+        for (juce::Path::Iterator i (p); i.next();)
+        {
+            add ((int) i.elementType);
+            // Only the points this element uses: the others still hold an earlier element's.
+            const auto points = i.elementType == juce::Path::Iterator::cubicTo     ? 3
+                              : i.elementType == juce::Path::Iterator::quadraticTo ? 2
+                              : i.elementType == juce::Path::Iterator::closePath   ? 0 : 1;
+            const std::pair<float, float> xy[] { { i.x1, i.y1 }, { i.x2, i.y2 }, { i.x3, i.y3 } };
+            for (int n = 0; n < points; ++n)
+                add (juce::Point<float> (xy[n].first, xy[n].second).transformedBy (t));
+        }
+    }
+    void add (const juce::Image& i, const juce::AffineTransform& t)
+    {
+        add (i.getPixelData().get());   // cached masks only: they live as long as the surfaces drawn from them
+        add (i.getWidth());
+        add (i.getHeight());
+        add (t);
+    }
+    void addFill()
+    {
+        const auto& f = state.fill;
+        add ((juce::uint64) f.colour.getARGB());
+        add (f.getOpacity());
+        if (f.isGradient())
+        {
+            const auto& gr = *f.gradient;
+            add ((int) gr.isRadial);
+            add (gr.point1.transformedBy (f.transform));
+            add (gr.point2.transformedBy (f.transform));
+            for (int i = 0; i < gr.getNumColours(); ++i)
+            {
+                add ((juce::uint64) gr.getColour (i).getARGB());
+                add ((float) gr.getColourPosition (i));
+            }
+        }
+        if (f.isTiledImage())
+            add (f.image, f.transform);
+    }
+};
+
+struct Surface { juce::Image image; };
+size_t surfaceBytes = 0;   // their own budget: going over lets go of the surfaces only, never the masks
+int generation = 0;        // counts clear(): a key made across one holds freed masks' addresses
+std::map<juce::uint64, Surface>& surfaces()
+{
+    static std::map<juce::uint64, Surface> map;
+    return map;
+}
+std::set<juce::uint64>& seenOnce()
+{
+    static std::set<juce::uint64> set;
+    return set;
+}
+} // namespace
+
+juce::uint64 drawingKey (const juce::AffineTransform& toArea, const std::function<void (juce::Graphics&)>& paint)
+{
+    DrawingHash hash;
+    {
+        juce::Graphics g (hash);
+        g.addTransform (toArea);
+        paint (g);
+    }
+    return hash.hash;
+}
+
+void paintSurface (juce::Graphics& g, juce::Rectangle<float> area, float scale, const std::function<void (juce::Graphics&)>& paint)
+{
+    const auto w = juce::roundToInt (area.getWidth() * scale), h = juce::roundToInt (area.getHeight() * scale);
+    if (w <= 0 || h <= 0)
+        return;
+    // Rendered the way the target renders (the GPU, or the CPU for a software image), so it's the same pixels.
+    const auto onCpu = dynamic_cast<juce::LowLevelGraphicsSoftwareRenderer*> (&g.getInternalContext()) != nullptr;
+    const auto toArea = juce::AffineTransform::translation (-area.getPosition()).scaled (scale);
+    const auto before = generation;
+    const auto key = drawingKey (toArea, paint) ^ ((juce::uint64) w << 40) ^ ((juce::uint64) h << 20) ^ (juce::uint64) onCpu;
+
+    auto& map = surfaces();
+    juce::Image image;
+    if (auto found = map.find (key); found != map.end())
+        image = found->second.image;
+    else
+    {
+        auto& seen = seenOnce();
+        if (seen.size() > 4096)
+            seen.clear();   // a moving background makes every frame's surfaces new
+        if (seen.insert (key).second)
+            return paint (g);   // first use: drawn directly
+        if (surfaceBytes > (size_t) 64 << 20)
+        {
+            map.clear();
+            surfaceBytes = 0;
+        }
+        image = onCpu ? juce::Image (juce::Image::ARGB, w, h, true, juce::SoftwareImageType())
+                      : juce::Image (juce::Image::ARGB, w, h, true, juce::NativeImageType());
+        {
+            juce::Graphics ig (image);
+            ig.addTransform (toArea);
+            paint (ig);
+        }
+        if (generation == before)
+        {
+            surfaceBytes += (size_t) w * (size_t) h * 4;
+            map.emplace (key, Surface { image });
+        }
+    }
+    juce::Graphics::ScopedSaveState state (g);
+    g.setOpacity (1.0f);   // images draw at the current colour's opacity
+    g.drawImageTransformed (image, juce::AffineTransform::scale (1.0f / scale).translated (area.getPosition()));
+}
+
 const juce::Image& grain()
 {
     // Overlay-like noise: lighter and darker than the middle in equal measure, the same every run. White and black
@@ -547,13 +736,16 @@ const juce::Image& grain()
 
 size_t size()
 {
-    return masks().size();
+    return masks().size() + surfaces().size();
 }
 
 void clear()
 {
     masks().clear();
-    bytes = 0;
+    surfaces().clear();   // they may hold masks' pixels in their keys
+    seenOnce().clear();
+    bytes = surfaceBytes = 0;
+    ++generation;
 }
 } // namespace RenderCaches
 } // namespace wwd

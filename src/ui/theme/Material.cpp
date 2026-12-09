@@ -368,179 +368,188 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     juce::Path shape;
     shape.addRoundedRectangle (r, radius);
 
-    // 2. Fill.
+    // 2.–8. The surface itself, inside its shape: one cached image, unless it shows the background through it (glass)
+    // or depends on where it sits (grain, one noise pixel per physical pixel of the window).
     const auto& f = m.fill;
-    if (ctx.fill.has_value())
+    const auto surface = [&] (juce::Graphics& out)
     {
-        g.setColour (colourOf (*ctx.fill));
-        g.fillPath (shape);
-    }
-    else if (f.kind == Fill::Kind::solid)
-    {
-        g.setColour (colourOf (f.colours.front()));
-        g.fillPath (shape);
-    }
-    else if (f.kind == Fill::Kind::glass)
-    {
-        // Frosted glass: the window's background under the shape, blurred and saturated (a cached glass level),
-        // then the tint. It sees the background only, never other components (theme-engine.md "What we have").
-        float pixelsPerPx = 1.0f;
-        juce::Point<float> topLeft;
-        if (const auto* level = scene != nullptr ? scene->glass (m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft) : nullptr)
+        // 2. Fill.
+        if (ctx.fill.has_value())
         {
-            juce::Graphics::ScopedSaveState state (g);
-            g.reduceClipRegion (shape);
-            const auto at = ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, juce::Point<float>());
-            g.setOpacity (1.0f);   // images draw at the current colour's opacity
-            g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-            g.drawImageTransformed (*level, juce::AffineTransform::scale (1.0f / pixelsPerPx).translated (topLeft - at));
+            out.setColour (colourOf (*ctx.fill));
+            out.fillPath (shape);
         }
-        else
+        else if (f.kind == Fill::Kind::solid)
         {
-            g.setColour (backdrop);
-            g.fillPath (shape);
+            out.setColour (colourOf (f.colours.front()));
+            out.fillPath (shape);
         }
-        g.setColour (colourOf (m.glass.tint));
-        g.fillPath (shape);
-    }
-    else if (f.kind == Fill::Kind::linear || f.kind == Fill::Kind::radial)
-    {
-        juce::ColourGradient gradient;
-        if (f.kind == Fill::Kind::linear)
+        else if (f.kind == Fill::Kind::glass)
         {
-            const auto [from, to] = gradientLine (r, f.angle);
-            gradient = juce::ColourGradient (colourOf (f.colours.front()), from, colourOf (f.colours.back()), to, false);
-        }
-        else
-        {
-            const juce::Point<float> at (r.getX() + f.at.x * r.getWidth(), r.getY() + f.at.y * r.getHeight());
-            const auto reach = std::max ({ at.getDistanceFrom (r.getTopLeft()), at.getDistanceFrom (r.getTopRight()),
-                                           at.getDistanceFrom (r.getBottomLeft()), at.getDistanceFrom (r.getBottomRight()) });
-            gradient = juce::ColourGradient (colourOf (f.colours.front()), at, colourOf (f.colours.back()), at.translated (reach, 0), true);
-        }
-        for (size_t i = 1; i + 1 < f.colours.size(); ++i)
-            gradient.addColour ((double) i / (double) (f.colours.size() - 1), colourOf (f.colours[i]));
-        g.setGradientFill (gradient);
-        g.fillPath (shape);
-    }
-    else if (f.kind == Fill::Kind::mesh)
-    {
-        g.setColour (colourOf (f.base));
-        g.fillPath (shape);
-        const auto longer = std::max (r.getWidth(), r.getHeight());
-        for (const auto& blob : f.mesh)
-        {
-            const auto colour = colourOf (blob.colour);
-            const juce::Point<float> at (r.getX() + blob.x * r.getWidth(), r.getY() + blob.y * r.getHeight());
-            g.setGradientFill (juce::ColourGradient (colour.withMultipliedAlpha (blob.a), at, colour.withAlpha (0.0f),
-                                                     at.translated (std::max (1.0f, blob.r * longer), 0), true));
-            g.fillPath (shape);
-        }
-    }
-
-    // 3. Reflection: a sheen from the light side.
-    if (const auto reflection = m.reflection > 0.0f ? m.reflection : f.kind == Fill::Kind::glass ? m.glass.reflection : 0.0f; reflection > 0.0f)
-    {
-        const auto [from, to] = gradientLine (r, lightAngle + 180.0f);
-        // White: the sheen is light itself, not a theme colour (as in the prototype).
-        juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.3f * reflection), from, juce::Colours::white.withAlpha (0.0f), to, false);
-        sheen.addColour (0.38, juce::Colours::white.withAlpha (0.07f * reflection));
-        sheen.addColour (0.52, juce::Colours::white.withAlpha (0.0f));
-        g.setGradientFill (sheen);
-        g.fillPath (shape);
-    }
-
-    // 4. Grain: noise over the fill, one noise pixel per physical pixel.
-    if (m.grain > 0.0f)
-    {
-        juce::Graphics::ScopedSaveState state (g);
-        g.setFillType (juce::FillType (RenderCaches::grain(), juce::AffineTransform::scale (1.0f / grid.scale)));
-        g.setOpacity (juce::jlimit (0.0f, 1.0f, m.grain));
-        g.fillPath (shape);
-    }
-
-    // A focus or highlight outline shows on any material, at `line` width where the material has no stroke.
-    const bool stroked = ctx.outline.has_value() ? ! ctx.outline->isTransparent() : m.stroke.has_value();
-    const auto sw = stroked ? grid.line ((m.stroke.has_value() ? m.stroke->width : 1.0f) * (float) t.line) : 0.0f;
-
-    // The part of the inner shape (inside the stroke) that moving it by `shift` uncovers: a band along the whole side
-    // facing away from `shift`, corners included (the prototype's inset-shadow look). A cached mask, drawn 1:1.
-    const auto band = [&] (juce::Point<float> shift, juce::Colour colour)
-    {
-        const auto s = grid.scale;
-        const auto& mask = RenderCaches::band (juce::roundToInt (r.getWidth() * s), juce::roundToInt (r.getHeight() * s),
-                                               radius * s, sw * s, shift * s);
-        g.setColour (colour);
-        g.drawImageTransformed (mask.image, juce::AffineTransform::scale (1.0f / s).translated (r.getPosition()), true);
-    };
-
-    // 5. Inner shading: pressed in (inset), or a hard two-sided bevel.
-    if (m.inner.has_value() && m.inner->strength > 0.0f)
-    {
-        const auto& d = *m.inner;
-        const auto k = d.strength;
-        if (d.kind == Material::Depth::Kind::inset)
-        {
-            juce::Graphics::ScopedSaveState state (g);
-            g.reduceClipRegion (shape);
-            const auto blur = d.size * std::min (1.6f, 0.4f + 0.6f * k);
-            const auto off = d.offset * k;
-            paintMask (g, grid, r, radius, blur, true, -u * off, d.dark.at (backdrop).withMultipliedAlpha (std::min (1.5f, k) * m.opacity));
-            paintMask (g, grid, r, radius, blur, true, u * off, d.light.at (backdrop).withMultipliedAlpha (std::min (1.3f, k) * m.opacity));
-        }
-        else if (d.kind == Material::Depth::Kind::bevel || d.kind == Material::Depth::Kind::bevelIn)
-        {
-            const auto w = grid.line (std::max (1.0f, std::round (d.size)));
-            const auto sign = [] (float v) { return std::abs (v) < 0.01f ? 0.0f : v > 0 ? 1.0f : -1.0f; };
-            const juce::Point<float> side (sign (u.x), sign (u.y) != 0.0f ? sign (u.y) : -1.0f);
-            const auto sg = d.kind == Material::Depth::Kind::bevel ? 1.0f : -1.0f;
-            band (-side * (sg * w), d.light.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity));
-            band (side * (sg * w), d.dark.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity));
-        }
-    }
-
-    // 6. Edge light: a band on the side facing the light, shade on the far side, just inside the outline.
-    if (m.edge.has_value())
-    {
-        const auto shift = u * grid.line (m.edge->width);
-        const auto edgeColour = [&] (const ThemeColour& c)
-        {
-            const auto colour = c.at (backdrop);
-            return colour.withAlpha (juce::jlimit (0.0f, 1.0f, colour.getFloatAlpha() * m.edge->strength));
-        };
-        if (m.edge->top)
-            band (-shift, edgeColour (*m.edge->top));
-        if (m.edge->bottom)
-            band (shift, edgeColour (*m.edge->bottom));
-    }
-
-    // 7. Stroke: a full outline, or brackets at the corners.
-    if (stroked)
-    {
-        g.setColour (ctx.outline.has_value() ? *ctx.outline : m.stroke->colour.at (backdrop));
-        const auto s = r.reduced (sw / 2);
-        if (! m.stroke.has_value() || ! m.stroke->corners)
-        {
-            g.drawRoundedRectangle (s, radius, sw);
-        }
-        else
-        {
-            const auto L = std::min ({ m.stroke->length, s.getWidth() / 2, s.getHeight() / 2 });
-            juce::Path p;
-            for (auto [corner, dx, dy] : { std::tuple { s.getTopLeft(), 1.0f, 1.0f }, { s.getTopRight(), -1.0f, 1.0f },
-                                           { s.getBottomLeft(), 1.0f, -1.0f }, { s.getBottomRight(), -1.0f, -1.0f } })
+            // Frosted glass: the window's background under the shape, blurred and saturated (a cached glass level),
+            // then the tint. It sees the background only, never other components (theme-engine.md "What we have").
+            float pixelsPerPx = 1.0f;
+            juce::Point<float> topLeft;
+            if (const auto* level = scene != nullptr ? scene->glass (m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft) : nullptr)
             {
-                p.startNewSubPath (corner.translated (0, dy * L));
-                p.lineTo (corner);
-                p.lineTo (corner.translated (dx * L, 0));
+                juce::Graphics::ScopedSaveState state (out);
+                out.reduceClipRegion (shape);
+                const auto at = ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, juce::Point<float>());
+                out.setOpacity (1.0f);   // images draw at the current colour's opacity
+                out.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+                out.drawImageTransformed (*level, juce::AffineTransform::scale (1.0f / pixelsPerPx).translated (topLeft - at));
             }
-            g.strokePath (p, juce::PathStrokeType (sw, juce::PathStrokeType::mitered, juce::PathStrokeType::square));
+            else
+            {
+                out.setColour (backdrop);
+                out.fillPath (shape);
+            }
+            out.setColour (colourOf (m.glass.tint));
+            out.fillPath (shape);
         }
-    }
+        else if (f.kind == Fill::Kind::linear || f.kind == Fill::Kind::radial)
+        {
+            juce::ColourGradient gradient;
+            if (f.kind == Fill::Kind::linear)
+            {
+                const auto [from, to] = gradientLine (r, f.angle);
+                gradient = juce::ColourGradient (colourOf (f.colours.front()), from, colourOf (f.colours.back()), to, false);
+            }
+            else
+            {
+                const juce::Point<float> at (r.getX() + f.at.x * r.getWidth(), r.getY() + f.at.y * r.getHeight());
+                const auto reach = std::max ({ at.getDistanceFrom (r.getTopLeft()), at.getDistanceFrom (r.getTopRight()),
+                                               at.getDistanceFrom (r.getBottomLeft()), at.getDistanceFrom (r.getBottomRight()) });
+                gradient = juce::ColourGradient (colourOf (f.colours.front()), at, colourOf (f.colours.back()), at.translated (reach, 0), true);
+            }
+            for (size_t i = 1; i + 1 < f.colours.size(); ++i)
+                gradient.addColour ((double) i / (double) (f.colours.size() - 1), colourOf (f.colours[i]));
+            out.setGradientFill (gradient);
+            out.fillPath (shape);
+        }
+        else if (f.kind == Fill::Kind::mesh)
+        {
+            out.setColour (colourOf (f.base));
+            out.fillPath (shape);
+            const auto longer = std::max (r.getWidth(), r.getHeight());
+            for (const auto& blob : f.mesh)
+            {
+                const auto colour = colourOf (blob.colour);
+                const juce::Point<float> at (r.getX() + blob.x * r.getWidth(), r.getY() + blob.y * r.getHeight());
+                out.setGradientFill (juce::ColourGradient (colour.withMultipliedAlpha (blob.a), at, colour.withAlpha (0.0f),
+                                                         at.translated (std::max (1.0f, blob.r * longer), 0), true));
+                out.fillPath (shape);
+            }
+        }
 
-    // 8. Decals, over a corner-bracket stroke.
-    if (m.decals.has_value())
-        paintDecals (g, r, *m.decals, m.decals->colour.at (backdrop));
+        // 3. Reflection: a sheen from the light side.
+        if (const auto reflection = m.reflection > 0.0f ? m.reflection : f.kind == Fill::Kind::glass ? m.glass.reflection : 0.0f; reflection > 0.0f)
+        {
+            const auto [from, to] = gradientLine (r, lightAngle + 180.0f);
+            // White: the sheen is light itself, not a theme colour (as in the prototype).
+            juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.3f * reflection), from, juce::Colours::white.withAlpha (0.0f), to, false);
+            sheen.addColour (0.38, juce::Colours::white.withAlpha (0.07f * reflection));
+            sheen.addColour (0.52, juce::Colours::white.withAlpha (0.0f));
+            out.setGradientFill (sheen);
+            out.fillPath (shape);
+        }
+
+        // 4. Grain: noise over the fill, one noise pixel per physical pixel.
+        if (m.grain > 0.0f)
+        {
+            juce::Graphics::ScopedSaveState state (out);
+            out.setFillType (juce::FillType (RenderCaches::grain(), juce::AffineTransform::scale (1.0f / grid.scale)));
+            out.setOpacity (juce::jlimit (0.0f, 1.0f, m.grain));
+            out.fillPath (shape);
+        }
+
+        // A focus or highlight outline shows on any material, at `line` width where the material has no stroke.
+        const bool stroked = ctx.outline.has_value() ? ! ctx.outline->isTransparent() : m.stroke.has_value();
+        const auto sw = stroked ? grid.line ((m.stroke.has_value() ? m.stroke->width : 1.0f) * (float) t.line) : 0.0f;
+
+        // The part of the inner shape (inside the stroke) that moving it by `shift` uncovers: a band along the whole side
+        // facing away from `shift`, corners included (the prototype's inset-shadow look). A cached mask, drawn 1:1.
+        const auto band = [&] (juce::Point<float> shift, juce::Colour colour)
+        {
+            const auto s = grid.scale;
+            const auto& mask = RenderCaches::band (juce::roundToInt (r.getWidth() * s), juce::roundToInt (r.getHeight() * s),
+                                                   radius * s, sw * s, shift * s);
+            out.setColour (colour);
+            out.drawImageTransformed (mask.image, juce::AffineTransform::scale (1.0f / s).translated (r.getPosition()), true);
+        };
+
+        // 5. Inner shading: pressed in (inset), or a hard two-sided bevel.
+        if (m.inner.has_value() && m.inner->strength > 0.0f)
+        {
+            const auto& d = *m.inner;
+            const auto k = d.strength;
+            if (d.kind == Material::Depth::Kind::inset)
+            {
+                juce::Graphics::ScopedSaveState state (out);
+                out.reduceClipRegion (shape);
+                const auto blur = d.size * std::min (1.6f, 0.4f + 0.6f * k);
+                const auto off = d.offset * k;
+                paintMask (out, grid, r, radius, blur, true, -u * off, d.dark.at (backdrop).withMultipliedAlpha (std::min (1.5f, k) * m.opacity));
+                paintMask (out, grid, r, radius, blur, true, u * off, d.light.at (backdrop).withMultipliedAlpha (std::min (1.3f, k) * m.opacity));
+            }
+            else if (d.kind == Material::Depth::Kind::bevel || d.kind == Material::Depth::Kind::bevelIn)
+            {
+                const auto w = grid.line (std::max (1.0f, std::round (d.size)));
+                const auto sign = [] (float v) { return std::abs (v) < 0.01f ? 0.0f : v > 0 ? 1.0f : -1.0f; };
+                const juce::Point<float> side (sign (u.x), sign (u.y) != 0.0f ? sign (u.y) : -1.0f);
+                const auto sg = d.kind == Material::Depth::Kind::bevel ? 1.0f : -1.0f;
+                band (-side * (sg * w), d.light.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity));
+                band (side * (sg * w), d.dark.at (backdrop).withMultipliedAlpha (std::min (1.0f, k) * m.opacity));
+            }
+        }
+
+        // 6. Edge light: a band on the side facing the light, shade on the far side, just inside the outline.
+        if (m.edge.has_value())
+        {
+            const auto shift = u * grid.line (m.edge->width);
+            const auto edgeColour = [&] (const ThemeColour& c)
+            {
+                const auto colour = c.at (backdrop);
+                return colour.withAlpha (juce::jlimit (0.0f, 1.0f, colour.getFloatAlpha() * m.edge->strength));
+            };
+            if (m.edge->top)
+                band (-shift, edgeColour (*m.edge->top));
+            if (m.edge->bottom)
+                band (shift, edgeColour (*m.edge->bottom));
+        }
+
+        // 7. Stroke: a full outline, or brackets at the corners.
+        if (stroked)
+        {
+            out.setColour (ctx.outline.has_value() ? *ctx.outline : m.stroke->colour.at (backdrop));
+            const auto s = r.reduced (sw / 2);
+            if (! m.stroke.has_value() || ! m.stroke->corners)
+            {
+                out.drawRoundedRectangle (s, radius, sw);
+            }
+            else
+            {
+                const auto L = std::min ({ m.stroke->length, s.getWidth() / 2, s.getHeight() / 2 });
+                juce::Path p;
+                for (auto [corner, dx, dy] : { std::tuple { s.getTopLeft(), 1.0f, 1.0f }, { s.getTopRight(), -1.0f, 1.0f },
+                                               { s.getBottomLeft(), 1.0f, -1.0f }, { s.getBottomRight(), -1.0f, -1.0f } })
+                {
+                    p.startNewSubPath (corner.translated (0, dy * L));
+                    p.lineTo (corner);
+                    p.lineTo (corner.translated (dx * L, 0));
+                }
+                out.strokePath (p, juce::PathStrokeType (sw, juce::PathStrokeType::mitered, juce::PathStrokeType::square));
+            }
+        }
+
+        // 8. Decals, over a corner-bracket stroke.
+        if (m.decals.has_value())
+            paintDecals (out, r, *m.decals, m.decals->colour.at (backdrop));
+    };
+    if (f.kind == Fill::Kind::glass || m.grain > 0.0f)
+        surface (g);
+    else
+        RenderCaches::paintSurface (g, r, grid.scale, surface);
 
     // A surface is a host: its children's shadows and glows go over it, under them.
     if (wholeComponent)

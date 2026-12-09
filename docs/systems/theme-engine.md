@@ -314,6 +314,7 @@ One function, `paintMaterial (Graphics&, Rectangle<float> area, const Material&,
 | **Glass levels** | backdrop × blur radius × saturate | the field drawn again at about 3 px per blur sigma (never finer than the backdrop's image; a blur has no finer detail), saturated in the same pass and blurred (three box passes on the CPU); the background's pixels and dither are left out, since a blur erases them (11.17) | with the backdrop |
 | **Shadow / glow masks** | physical size × radius × blur (× offset, inner) | single-channel image, blurred once (three box passes ≈ a Gaussian of sigma blur / 2), tinted at draw time | theme change; all let go past 64 MB |
 | **Edge and bevel bands** | physical size × radius × stroke inset × shift (quarter px) | single-channel image of the band the edge light or bevel uncovers, anti-aliased once and drawn 1:1, tinted at draw time; replaces a path clip per paint, the biggest cost of every surface (11.17) | with the masks |
+| **Finished surfaces** | a hash of every draw command the surface makes (shapes, colours, gradients, masks used, in physical pixels from its top-left) × physical size | the surface's fill, reflection, inner shading, edge bands, stroke and decals drawn once into one image and drawn 1:1, so a surface is one draw. Kept from its second use, so sizes seen once (a resize) don't fill it. Glass and grain surfaces are drawn live: they depend on where they sit. Shadows and glows stay their own masks. Images are keyed by address, so a surface may only draw cached masks, which never change once made (11.17) | theme change; surfaces alone let go past their own 64 MB |
 | **Grain tile** | none | 128 × 128 noise, tiled through a 1 / scale transform so one noise pixel is one physical pixel | never |
 
 A glass panel draws its window-aligned rectangle of the right glass level, then tints it, drawn up smoothly from the level's lower resolution (it has no edges).
@@ -321,7 +322,7 @@ A glass panel draws its window-aligned rectangle of the right glass level, then 
 ### Crispness (CLAUDE.md UI rules)
 This replaces theme.md's "no cached images" line with a sharper rule:
 - **Windows are opaque.** The window's native background is the backdrop's base colour at full opacity; a see-through one makes JUCE rebuild the window as a layered one (slow, and it can drop behind the main window).
-- **Anything with an edge is vector, every frame:** shapes, strokes, text, decals, icons, waveforms. 1 px lines stay snapped to physical pixels as in v1. One exception: edge-light and bevel bands are cached masks rendered at physical resolution and drawn 1:1 on whole physical pixels, so they're as crisp as the vector they replace.
+- **Anything with an edge is vector, every frame:** shapes, strokes, text, decals, icons, waveforms. 1 px lines stay snapped to physical pixels as in v1. One exception: edge-light and bevel bands, and finished surfaces, are cached images rendered at physical resolution and drawn 1:1 on whole physical pixels, so they're the same pixels as the vector they replace.
 - **Only edgeless content may be raster:** blur, shadow, glow, the background's light field, grain. It's cached at physical resolution and never scaled.
 - One exception: a **moving** background renders at quarter resolution and is drawn up with high-quality resampling. Its lights have no edges, so it looks identical, and it's 16× cheaper per frame. (The prototype does exactly this.)
 - Pixel effects average **whole** blocks of physical pixels in place. That's the intended look and it stays sharp. A moving background with pixels or dither on it renders at full resolution.
@@ -575,7 +576,7 @@ resources/themes/looks/boosts.json         the Boosts adjust: per-role extra glo
 src/ui/theme/Theme.{h,cpp}                 + Material, Background, PostSpec, Zone themes; resolver pipeline; colour expressions; v1 migration
 src/ui/theme/Material.{h,cpp}              paintMaterial, PaintContext, paintOutsideLayers, paintPanel, paintDivider, corner helpers
 src/ui/theme/Elements.{h,cpp}              element registry and zone marks: tagElement, elementOf, zoneOf
-src/ui/theme/RenderCaches.{h,cpp}          backdrop, glass levels, shadow/glow masks, grain tile
+src/ui/theme/RenderCaches.{h,cpp}          backdrop, glass levels, shadow/glow masks, finished surfaces, grain tile
 src/ui/theme/PostEffect.{h,cpp}            pixel, dither, tint, bloom, scanlines; PanelPostEffect and PanelScanlines (whole panels), paintArt (artwork)
 src/ui/theme/ThemeManager.{h,cpp}          + zone themes, drafts and saving, ColourLibrary (recent, saved, groups in colours.json)
 src/ui/theme/ThemeLookAndFeel.{h,cpp}      draws every widget through paintMaterial

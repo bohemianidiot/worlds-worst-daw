@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Theme.h"
+#include <functional>
 
 namespace wwd
 {
@@ -88,11 +89,18 @@ namespace RenderCaches
         along the side facing away from `shift`, corners included (edge light and bevels). Physical pixels, no pad; the
         shift keeps a quarter-pixel fraction, so a light at an angle still gets its anti-aliased sliver. */
     const Mask& band (int w, int h, float radius, float inset, juce::Point<float> shift);
+    /** Paints a finished surface (`paint` draws it into `area`, whose edges lie on physical pixels at `scale`) from a
+        cached image drawn 1:1. The key is what `paint` draws, every shape, colour and image of it, relative to the
+        area, so the image is right by construction. A surface is cached on its second use, so sizes seen once
+        (a resize) never fill the cache; until then it's drawn directly. */
+    void paintSurface (juce::Graphics&, juce::Rectangle<float> area, float scale, const std::function<void (juce::Graphics&)>& paint);
+    /** What `paint` draws into an area at `toArea` (to physical pixels from the area's top-left), as a 64-bit key. */
+    juce::uint64 drawingKey (const juce::AffineTransform& toArea, const std::function<void (juce::Graphics&)>& paint);
     /** A blur of an image's premultiplied pixels (three box passes, close to a Gaussian of `sigma` pixels). */
     void blur (juce::Image&, float sigma);
     const juce::Image& grain();
 
-    size_t size();   // masks held; past 64 MB of them, they're all let go
+    size_t size();   // masks and surfaces held; past 64 MB of them, they're all let go
     void clear();    // on every theme change
 }
 } // namespace wwd

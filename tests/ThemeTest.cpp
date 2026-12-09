@@ -707,19 +707,72 @@ public:
             wwd::RenderCaches::clear();
             const auto first = paint (r.theme, card, nullptr);
             paint (r.theme, card, nullptr);
-            expectEquals ((int) wwd::RenderCaches::size(), 1);
+            expectEquals ((int) wwd::RenderCaches::size(), 2);   // the mask, and the finished surface on its second use
             expect (first.getPixelAt (40, 47).getAlpha() > 0);   // the shadow, below the shape (light from above)
 
             // Edge and bevel bands share the cache, never a shadow mask's entry, and one shape makes one band.
             const auto& band = wwd::RenderCaches::band (40, 20, 4.0f, 1.0f, { 0.0f, 1.5f });
             expect (&band == &wwd::RenderCaches::band (40, 20, 4.0f, 1.0f, { 0.0f, 1.5f }));
-            expectEquals ((int) wwd::RenderCaches::size(), 2);
+            expectEquals ((int) wwd::RenderCaches::size(), 3);
             expect (&band.image != &wwd::RenderCaches::mask (40, 20, 4.0f, 1.0f, false).image);
 
             TempSettings s;
             wwd::ThemeManager manager (s.storage);
             manager.reload();
             expectEquals ((int) wwd::RenderCaches::size(), 0);
+        }
+
+        beginTest ("Surface cache: the key is what's drawn, relative to the surface, not where it sits");
+        {
+            const auto key = [] (juce::Point<float> at, juce::Colour colour)
+            {
+                return wwd::RenderCaches::drawingKey (juce::AffineTransform::translation (-at).scaled (1.5f), [=] (juce::Graphics& g)
+                {
+                    g.setColour (colour);
+                    g.fillRoundedRectangle (juce::Rectangle<float> (40.0f, 20.0f).withPosition (at), 4.0f);
+                });
+            };
+            expect (key ({ 10, 10 }, juce::Colours::red) == key ({ 210, 90 }, juce::Colours::red));
+            expect (key ({ 10, 10 }, juce::Colours::red) != key ({ 10, 10 }, juce::Colours::blue));
+
+            // A band drawn through its mask (a clip, then a fill of it) keys alike wherever it sits too.
+            const auto& band = wwd::RenderCaches::band (60, 30, 4.0f, 1.0f, { 0.0f, 1.5f });
+            const auto banded = [&] (juce::Point<float> at)
+            {
+                return wwd::RenderCaches::drawingKey (juce::AffineTransform::translation (-at).scaled (1.5f), [&] (juce::Graphics& g)
+                {
+                    g.setColour (juce::Colours::white);
+                    g.drawImageTransformed (band.image, juce::AffineTransform::scale (1.0f / 1.5f).translated (at), true);
+                });
+            };
+            expect (banded ({ 10, 10 }) == banded ({ 210, 90 }));
+
+            // Drawn from the cache, a surface is the same pixels as drawn directly, edges included, at 150% in a
+            // component at an odd logical position (its area then starts a third of a logical pixel off).
+            const auto area = juce::Rectangle<float> (-1.0f / 3.0f, -1.0f / 3.0f, 80.0f, 40.0f);
+            const auto shot = [&]
+            {
+                juce::Image out (juce::Image::ARGB, 300, 300, true, juce::NativeImageType());
+                juce::Graphics g (out);
+                g.addTransform (juce::AffineTransform::scale (1.5f));
+                g.setOrigin ({ 61, 61 });
+                wwd::RenderCaches::paintSurface (g, area, 1.5f, [&] (juce::Graphics& s)
+                {
+                    s.setColour (juce::Colours::white);
+                    s.drawRect (area, 4.0f / 3.0f);   // two physical pixels wide
+                });
+                return out;
+            };
+            wwd::RenderCaches::clear();
+            const auto direct = shot();
+            shot();   // second use: now cached
+            const auto cached = shot();
+            int worst = 0;
+            for (int y = 0; y < 300; ++y)
+                for (int x = 0; x < 300; ++x)
+                    worst = std::max (worst, std::abs ((int) direct.getPixelAt (x, y).getAlpha() - (int) cached.getPixelAt (x, y).getAlpha()));
+            expectEquals (worst, 0);
+            expectEquals ((int) cached.getPixelAt (95, 91).getAlpha(), 255);   // the top edge's first row
         }
 
         beginTest ("Light point: a freeform point at the top-left gives the same paint as light.angle pointing there");
