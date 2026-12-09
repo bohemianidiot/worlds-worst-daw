@@ -64,10 +64,10 @@ public:
                                 .withCentre ({ centreX, travel.getCentreY() });
         PaintContext grooveCtx { t, this };
         grooveCtx.outline = juce::Colours::transparentBlack;
+        paintArt (g, *this, Post::Kind::controls, groove, [&] (juce::Graphics& art)
         {
-            PostLayer layer (g, *this, Post::Kind::controls, groove);
-            paintMaterial (layer.graphics(), groove, t.material (fader.track), grooveCtx);
-        }
+            paintMaterial (art, groove, t.material (fader.track), grooveCtx);
+        });
         g.setColour (t.roles.textFaint);
         g.fillRect (juce::Rectangle<float> ((float) getWidth(), lw).withCentre ({ centreX, yFor (unity()) }));
 
@@ -200,12 +200,15 @@ public:
             repaint();
     }
 
-    void paint (juce::Graphics& out) override
+    void paint (juce::Graphics& g) override
+    {
+        paintArt (g, *this, Post::Kind::meters, getLocalBounds().toFloat(), [this] (juce::Graphics& art) { paintMeter (art); });
+    }
+
+    void paintMeter (juce::Graphics& g) const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds().toFloat();
-        PostLayer layer (out, *this, Post::Kind::meters, area);
-        auto& g = layer.graphics();
         // The wells are inset surfaces in the meter's shape; the clip light fills its well red.
         const auto& part = t.partsOf ("mixer/strip/meter").meter;
         PaintContext well { t, this };

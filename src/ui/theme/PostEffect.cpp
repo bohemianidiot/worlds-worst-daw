@@ -87,23 +87,37 @@ void tint (juce::Image& image, juce::Colour colour)
         }
 }
 
-void paintBloom (juce::Graphics& g, const juce::Image& source, juce::Rectangle<float> area, float amount, float threshold,
+juce::Image quarterOf (const juce::Image& source)
+{
+    return juce::SoftwareImageType().convert (source.convertedToFormat (juce::Image::ARGB)
+                                                    .rescaled (std::max (1, source.getWidth() / 4), std::max (1, source.getHeight() / 4),
+                                                               juce::Graphics::mediumResamplingQuality));
+}
+
+void paintBloom (juce::Graphics& g, juce::Image& bright, juce::Rectangle<float> area, float amount, float threshold,
                  std::optional<juce::Colour> colour, float scale)
 {
-    // A quarter-size copy: a glow has no edges, so drawing it back up looks the same, and it's 16 times cheaper.
-    const auto w = std::max (1, source.getWidth() / 4), h = std::max (1, source.getHeight() / 4);
-    auto bright = source.convertedToFormat (juce::Image::ARGB).rescaled (w, h, juce::Graphics::mediumResamplingQuality);
+    const auto w = bright.getWidth(), h = bright.getHeight();
     {
         juce::Image::BitmapData d (bright, juce::Image::BitmapData::readWrite);
+        const auto flood = colour.has_value() ? juce::PixelARGB (255, colour->getRed(), colour->getGreen(), colour->getBlue()) : juce::PixelARGB();
         for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x)
+        {
+            auto* p = reinterpret_cast<juce::PixelARGB*> (d.getLinePointer (y));
+            for (int x = 0; x < w; ++x, ++p)
             {
-                const auto p = d.getPixelColour (x, y);
-                const auto l = luma (p.getFloatRed(), p.getFloatGreen(), p.getFloatBlue());
+                if (p->getAlpha() == 0)
+                    continue;
+                auto c = p->getUnpremultiplied();
+                const auto l = luma (c.getRed() / 255.0f, c.getGreen() / 255.0f, c.getBlue() / 255.0f);
                 const auto mask = threshold <= 0.0f ? 1.0f : juce::jlimit (0.0f, 1.0f, (l - threshold) * 1.4f / (1 - threshold));
-                const auto c = colour.value_or (p);
-                d.setPixelColour (x, y, c.withAlpha (p.getFloatAlpha() * mask));
+                if (colour.has_value())
+                    c = flood;
+                c.setAlpha ((juce::uint8) juce::roundToInt ((float) p->getAlpha() * mask));
+                c.premultiply();
+                *p = c;
             }
+        }
     }
     RenderCaches::blur (bright, bloomSize (amount) * scale / 4);
     bright.multiplyAllAlphas (bloomStrength (amount));
@@ -158,8 +172,8 @@ std::vector<Effect> effectsOn (const PostSpec& post, Kind kind)
 void PanelPostEffect::setTheme (const Theme& t)
 {
     post = t.post;
-    effects.clear();
     effects = Post::effectsOn (post, Post::Kind::panels);   // never pixels or dither: they don't take panels
+    std::erase (effects, Post::Effect::scanlines);           // PanelScanlines draws those
     threshold = Post::bloomThreshold (t, Post::Kind::panels);
 }
 
@@ -173,60 +187,114 @@ void PanelPostEffect::applyEffect (juce::Image& image, juce::Graphics& g, float 
     juce::Graphics::ScopedSaveState state (g);
     g.setOpacity (alpha);
     if (has (Post::Effect::bloom))
-        Post::paintBloom (g, image, image.getBounds().toFloat(), post.bloom, threshold, post.bloomColour, scale);
+    {
+        auto quarter = Post::quarterOf (image);
+        Post::paintBloom (g, quarter, image.getBounds().toFloat(), post.bloom, threshold, post.bloomColour, scale);
+    }
     g.drawImageAt (image, 0, 0);
-    g.addTransform (juce::AffineTransform::scale (scale));
-    if (has (Post::Effect::scanlines))
-        Post::paintScanlines (g, image.getBounds().toFloat() / scale, post.scanlines, post.pixel);
 }
 
 //==============================================================================
-PostLayer::PostLayer (juce::Graphics& graphics, const juce::Component& c, Post::Kind k, juce::Rectangle<float> a)
-    : g (graphics), theme (ThemeLookAndFeel::theme (c)), kind (k), effects (Post::effectsOn (theme.post, k)), area (a)
+void PanelScanlines::update (juce::Component& root, const PostSpec& post)
 {
-    // Scanlines are vector lines over the result; the rest work on an image.
-    if (std::none_of (effects.begin(), effects.end(), [] (auto e) { return e != Post::Effect::scanlines; }))
-        return;
+    PanelScanlines* lines = nullptr;
+    for (auto* child : root.getChildren())
+        if (auto* found = dynamic_cast<PanelScanlines*> (child))
+            lines = found;
+    if (! post.aimsAt (Post::Effect::scanlines, Post::Kind::panels))
+        delete lines;
+    else if (lines == nullptr)
+        new PanelScanlines (root, post);   // owned by `root`: deleted with it
+    else
+    {
+        lines->post = post;
+        lines->repaint();
+    }
+}
+
+PanelScanlines::PanelScanlines (juce::Component& r, const PostSpec& p) : root (r), post (p)
+{
+    setInterceptsMouseClicks (false, false);
+    setAccessible (false);
+    setAlwaysOnTop (true);
+    root.addAndMakeVisible (this);
+    root.addComponentListener (this);
+    setBounds (root.getLocalBounds());
+}
+
+PanelScanlines::~PanelScanlines()
+{
+    root.removeComponentListener (this);
+    root.removeChildComponent (this);
+}
+
+void PanelScanlines::paint (juce::Graphics& g)
+{
+    Post::paintScanlines (g, getLocalBounds().toFloat(), post.scanlines, post.pixel);
+}
+
+void PanelScanlines::componentMovedOrResized (juce::Component&, bool, bool) { setBounds (root.getLocalBounds()); }
+void PanelScanlines::componentBeingDeleted (juce::Component&) { delete this; }
+
+//==============================================================================
+void paintArt (juce::Graphics& g, const juce::Component& c, Post::Kind kind, juce::Rectangle<float> area,
+               const std::function<void (juce::Graphics&)>& art)
+{
+    const auto& theme = ThemeLookAndFeel::theme (c);
+    const auto& post = theme.post;
+    const auto effects = Post::effectsOn (post, kind);
+    const auto has = [&] (Post::Effect e) { return std::find (effects.begin(), effects.end(), e) != effects.end(); };
+    const auto onCpu = has (Post::Effect::pixel) || has (Post::Effect::dither) || has (Post::Effect::tint);
 
     // Physical pixels counted from the component's top-left, rounded to the window's pixel grid, so the image goes
     // back 1:1 at any scaling. Blocks start there, and the area is rounded out to whole blocks: a partial repaint
     // computes the same blocks as a full one, so nothing shimmers.
-    scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
     const auto origin = c.getTopLevelComponent()->getLocalPoint (&c, juce::Point<float>()) * scale;
-    shift = origin.roundToInt().toFloat() - origin;
-    const auto block = std::find (effects.begin(), effects.end(), Post::Effect::pixel) != effects.end() ? theme.post.pixel : 1;
+    const auto shift = origin.roundToInt().toFloat() - origin;
+    const auto block = has (Post::Effect::pixel) ? post.pixel : 1;
     const auto wanted = (area.getIntersection (g.getClipBounds().toFloat()) * scale + shift).getSmallestIntegerContainer();
-    if (wanted.isEmpty())
-        return;
     const auto down = [block] (int v) { return (int) std::floor ((float) v / (float) block) * block; };
     const auto up = [block] (int v) { return (int) std::ceil ((float) v / (float) block) * block; };
-    box = juce::Rectangle<int>::leftTopRightBottom (down (wanted.getX()), down (wanted.getY()), up (wanted.getRight()), up (wanted.getBottom()));
-    canvas = juce::Image (juce::Image::ARGB, box.getWidth(), box.getHeight(), true, juce::SoftwareImageType());   // the effects run on the CPU
-    image = std::make_unique<juce::Graphics> (canvas);
-    image->addTransform (juce::AffineTransform::scale (scale).translated (shift - box.getPosition().toFloat()));
-}
+    const auto box = juce::Rectangle<int>::leftTopRightBottom (down (wanted.getX()), down (wanted.getY()), up (wanted.getRight()), up (wanted.getBottom()));
 
-PostLayer::~PostLayer()
-{
-    const auto has = [&] (Post::Effect e) { return std::find (effects.begin(), effects.end(), e) != effects.end(); };
-    const auto& post = theme.post;
-    if (image != nullptr)
+    const auto bloom = has (Post::Effect::bloom);
+    if (wanted.isEmpty() || (! onCpu && ! bloom))
     {
-        image.reset();
+        art (g);
+    }
+    else
+    {
+        juce::Image canvas (juce::Image::ARGB, box.getWidth(), box.getHeight(), true, juce::SoftwareImageType());
+        {
+            juce::Graphics image (canvas);
+            image.addTransform (juce::AffineTransform::scale (scale).translated (shift - box.getPosition().toFloat()));
+            art (image);
+        }
         if (has (Post::Effect::pixel))
             Post::pixelate (canvas, post.pixel);
         if (has (Post::Effect::dither))
-            Post::dither (canvas, post.dither, post.ditherMono, has (Post::Effect::pixel) ? post.pixel : 1);
+            Post::dither (canvas, post.dither, post.ditherMono, block);
         if (has (Post::Effect::tint))
             Post::tint (canvas, *post.tint);
-
-        juce::Graphics::ScopedSaveState state (g);
-        g.setOpacity (1.0f);   // images draw at the current colour's opacity, whatever painted last
-        g.addTransform (juce::AffineTransform::translation (box.getPosition().toFloat() - shift).scaled (1.0f / scale));
-        if (has (Post::Effect::bloom))
-            Post::paintBloom (g, canvas, canvas.getBounds().toFloat(), post.bloom, Post::bloomThreshold (theme, kind), post.bloomColour, scale);
-        g.drawImageAt (canvas, 0, 0);
+        {
+            juce::Graphics::ScopedSaveState state (g);
+            g.setOpacity (1.0f);   // images draw at the current colour's opacity, whatever painted last
+            g.addTransform (juce::AffineTransform::translation (box.getPosition().toFloat() - shift).scaled (1.0f / scale));
+            if (bloom)
+            {
+                auto quarter = Post::quarterOf (canvas);
+                Post::paintBloom (g, quarter, canvas.getBounds().toFloat(), post.bloom, Post::bloomThreshold (theme, kind), post.bloomColour, scale);
+            }
+            if (onCpu)
+                g.drawImageAt (canvas, 0, 0);
+        }
+        // Bloom alone changes no pixel of the artwork, so it's drawn again straight onto the screen rather than
+        // uploading the canvas: the canvas only feeds the glow.
+        if (! onCpu)
+            art (g);
     }
+
     if (has (Post::Effect::scanlines))
         Post::paintScanlines (g, area, post.scanlines, post.pixel);
 }

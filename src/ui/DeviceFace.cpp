@@ -315,21 +315,22 @@ void DeviceFace::paint (juce::Graphics& g)
 
     const auto ink = textColour (screen, t.roles.accent);
     const auto faint = ink.withMultipliedAlpha (0.22f);
-    PostLayer layer (g, *this, Post::Kind::screens, bounds);
-    auto& art = layer.graphics();
-    const auto area = screenArea();
-    if (const auto n = t.parts.screenGrid; n > 0)   // the theme's grid over every screen
+    paintArt (g, *this, Post::Kind::screens, bounds, [&] (juce::Graphics& art)
     {
-        art.setColour (faint);
-        for (int i = 1; i < n; ++i)
+        const auto area = screenArea();
+        if (const auto n = t.parts.screenGrid; n > 0)   // the theme's grid over every screen
         {
-            art.fillRect (area.getX() + area.getWidth() * (float) i / (float) n, area.getY(), (float) t.line, area.getHeight());
-            art.fillRect (area.getX(), area.getY() + area.getHeight() * (float) i / (float) n, area.getWidth(), (float) t.line);
+            art.setColour (faint);
+            for (int i = 1; i < n; ++i)
+            {
+                art.fillRect (area.getX() + area.getWidth() * (float) i / (float) n, area.getY(), (float) t.line, area.getHeight());
+                art.fillRect (area.getX(), area.getY() + area.getHeight() * (float) i / (float) n, area.getWidth(), (float) t.line);
+            }
         }
-    }
-    juce::Graphics::ScopedSaveState state (art);
-    art.reduceClipRegion (area.toNearestInt());
-    paintScreen (art, area, ink, faint);
+        juce::Graphics::ScopedSaveState state (art);
+        art.reduceClipRegion (area.toNearestInt());
+        paintScreen (art, area, ink, faint);
+    });
 }
 
 void DeviceFace::timerCallback()

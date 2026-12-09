@@ -122,10 +122,18 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 
   Measured before the device faces (10.2) landed.
 - **After the first fixes (2026-12-08, same method, device faces included):** edge-light and bevel bands became cached masks, and glass levels are drawn straight from the field at blur resolution (theme-engine.md "Render caches"). Arrangement / Mixer / Beat, mean ms: Graphite 5.0 / 7.4 / 3.7, Graphite light 5.0 / 7.4 / 3.7, Console 70 7.6 / 12.0 / 7.1, Lava 20.4 / 23.4 / 18.8, Orbit 15.9 / 10.8 / 7.8, Porcelain 9.2 / 11.6 / 6.8, Porcelain dark 10.0 / 11.0 / 7.2, Signal 8.8 / 9.1 / 3.1, Terminal 22.1 / 7.2 / 4.2.
-- **What's left, by measured cost (per whole-window frame, 150%):**
-  - Bloom (Terminal's arrangement, Orbit): the zone paints into a CPU image so it can glow, about 7 ms, plus the glow itself, about 6 ms. Next: paint into a GPU image and read back only the quarter-size copy the glow needs.
-  - Lava's moving background: the field is recomputed per pixel each animation frame, about 6 ms, and its glass level, about 4 ms. Next: precompute each light's falloff, or render the moving field smaller.
-  - Every preset: about 10–35 µs per surface paint even after the bands (fills through `fillPath`, gradients), knobs 0.6–3 ms, button text up to 1 ms on the mixer, shadow hand-off (`outsideLayers`) about 2 ms on Porcelain.
+- **Part 2 (2026-12-08, same method):** three look-neutral fixes, checked by pixel-diffing every screen before and after.
+  - Terminal's track area rendered through an offscreen image only for its scanlines (about 10 ms); they're now a `PanelScanlines` overlay.
+  - Bloom alone no longer uploads its artwork as an image: the CPU copy only feeds the glow, and the artwork draws again straight onto the screen. The threshold and blur loops work on raw pixel rows.
+  - Lava's field works out each light once per image instead of per pixel, the glass level saturates in the same pass, and the colour behind each surface comes from colours worked out once per frame.
+
+  The only pixels that changed are waveform edges in Terminal and Orbit: they're now drawn by the GPU, as in every other preset. Painting the glow's copy straight at quarter size was faster still, but it dims a thin line's glow (Orbit's playhead) to about a quarter, so it stays full size. Moving bloom artwork into a GPU image made Orbit slower (16 → 19 ms): each of about 15 glowing items per frame waited for its own readback.
+
+  Arrangement / Mixer / Beat, mean ms: Graphite 4.9 / 8.4 / 3.6, Graphite light 4.8 / 7.2 / 3.6, Console 70 7.2 / 12.1 / 7.3, Lava 10.8 / 15.5 / 9.7, Orbit 13.0 / 10.1 / 7.2, Porcelain 8.6 / 12.6 / 7.9, Porcelain dark 9.7 / 11.3 / 7.2, Signal 9.0 / 8.8 / 3.1, Terminal 10.6 / 7.2 / 4.0. Runs vary by about ±1 ms.
+- **What's left (per whole-window frame, 150%):** no single cost dominates any more. A frame is 60–170 surfaces, 50–130 labels, 15–25 knobs and 15–45 buttons, each a few draw calls, about 10–30 µs apiece. Timers can't split it finer, because the GPU's waits land on whichever call comes next. The budget needs fewer draw calls per frame, not faster ones. Candidates, for Stephen's call:
+  - Cache each finished surface (fill, sheen, bands, stroke, decals) as one image keyed like the band masks, so a surface is one draw. Look-neutral at 1:1, but a moving background changes every surface's colours each frame, so it does nothing for Lava.
+  - Buffer static panels (`setBufferedToImage`), so a window repaint redraws only what changed. Also look-neutral; whatever reads the background under it must invalidate when the background moves.
+  - Lava's remaining moving-background cost (field about 2.5 ms, glass level about 1.5 ms) drops further only by rendering the field smaller, a look change.
   - Watch: band masks are keyed by exact size, so a zoom or resize misses the cache for every clip until it settles. Profile a zoom drag before relying on them for clips.
 
 ## Tests

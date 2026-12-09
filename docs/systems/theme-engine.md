@@ -310,8 +310,8 @@ One function, `paintMaterial (Graphics&, Rectangle<float> area, const Material&,
 ### Caches: blurs are drawn once
 | Cache | Key | Made by | Invalidated |
 | --- | --- | --- | --- |
-| **Backdrop** (per window) | window size × physical scale × background tokens | gradient and lights computed per pixel on the CPU (JUCE has no screen or multiply blending) into an `Image` | resize, scale change, theme change, each animation frame |
-| **Glass levels** | backdrop × blur radius × saturate | the field drawn again at about 3 px per blur sigma (never finer than the backdrop's image; a blur has no finer detail), saturated and blurred (three box passes on the CPU); the background's pixels and dither are left out, since a blur erases them (11.17) | with the backdrop |
+| **Backdrop** (per window) | window size × physical scale × background tokens | gradient and lights computed per pixel on the CPU (JUCE has no screen or multiply blending) into an `Image`, with each light's position and reach worked out once per image, not per pixel (11.17) | resize, scale change, theme change, each animation frame |
+| **Glass levels** | backdrop × blur radius × saturate | the field drawn again at about 3 px per blur sigma (never finer than the backdrop's image; a blur has no finer detail), saturated in the same pass and blurred (three box passes on the CPU); the background's pixels and dither are left out, since a blur erases them (11.17) | with the backdrop |
 | **Shadow / glow masks** | physical size × radius × blur (× offset, inner) | single-channel image, blurred once (three box passes ≈ a Gaussian of sigma blur / 2), tinted at draw time | theme change; all let go past 64 MB |
 | **Edge and bevel bands** | physical size × radius × stroke inset × shift (quarter px) | single-channel image of the band the edge light or bevel uncovers, anti-aliased once and drawn 1:1, tinted at draw time; replaces a path clip per paint, the biggest cost of every surface (11.17) | with the masks |
 | **Grain tile** | none | 128 × 128 noise, tiled through a 1 / scale transform so one noise pixel is one physical pixel | never |
@@ -333,9 +333,9 @@ This replaces theme.md's "no cached images" line with a sharper rule:
 - Each frame repaints the whole window: the background is under everything, and JUCE has no layers to repaint it alone. This is the moving background's cost on the Appearance page.
 
 ### Post effects
-Each zone whose resolved `post` aims tint, bloom or scanlines at whole panels (`post.on`) gets a `PanelPostEffect` (`ImageEffectFilter`) via `setComponentEffect` on its root. Window `post` reaches every zone through resolution, so there is no separate window pass and an effect never applies twice.
-- **Kind targets:** artwork of an aimed kind (screens, clip artwork, meters, knob and fader tracks, the playhead and track marks) is painted through a `PostLayer`: drawn into an offscreen image of just its area, run through the effects `post.on` aims at its kind and not already at its panel, then drawn back 1:1. Text is drawn after the layer, so it's never touched.
-- **lit:** a button or tab that's on blooms (unless its material has a glow of its own, which wins) as a glow of its own material colour (size `(1.5 + 5 × bloom) × 2`, strength `0.4 + 1.1 × bloom`), drawn with the other outside layers; the playhead and track marks use a `PostLayer`.
+Each zone whose resolved `post` aims tint or bloom at whole panels (`post.on`) gets a `PanelPostEffect` (`ImageEffectFilter`) via `setComponentEffect` on its root. Scanlines aimed at whole panels don't need the panel as an image: a `PanelScanlines` child on top of the zone's root, which takes no clicks, draws them over everything in it, so under a whole-panel tint or bloom they're tinted and dim what glows, like any other content of the panel (11.17; a panel through an offscreen image cost Terminal's track area about 10 ms a frame). Window `post` reaches every zone through resolution, so there is no separate window pass and an effect never applies twice.
+- **Kind targets:** artwork of an aimed kind (screens, clip artwork, meters, knob and fader tracks, the playhead and track marks) is painted through `paintArt`: drawn into an offscreen image of just its area, run through the effects `post.on` aims at its kind and not already at its panel, then drawn back 1:1. With bloom alone, the image only feeds the glow and the artwork is drawn again straight onto the screen, so the image is never uploaded (11.17). Text is drawn after the layer, so it's never touched.
+- **lit:** a button or tab that's on blooms (unless its material has a glow of its own, which wins) as a glow of its own material colour (size `(1.5 + 5 × bloom) × 2`, strength `0.4 + 1.1 × bloom`), drawn with the other outside layers; the playhead and track marks use `paintArt`.
 - **background:** pixels and dither aimed at `background` (window `post` only) run once on the backdrop image when it's rendered.
 - **pixel and dither** run on artwork only:
   1. each `pixel` × `pixel` block becomes the average of what's in it (coverage ≥ 25% drawn opaque, less cleared), with blocks counted from the component's top-left snapped to the window's pixel grid, so partial repaints never shimmer;
@@ -350,7 +350,7 @@ Each zone whose resolved `post` aims tint, bloom or scanlines at whole panels (`
   3. draw it under the image.
 - **scanlines:** vector lines drawn over the result, not baked in.
 
-A zone with whole-panel effects repaints through an offscreen image; artwork layers cover only their own area. These are the costs the Appearance page shows.
+A zone with whole-panel tint or bloom repaints through an offscreen image; artwork layers cover only their own area. These are the costs the Appearance page shows.
 
 ### Performance budget and the cost line
 - **Budget:** on Stephen's PC (Ryzen 9 5950X, RTX 2060 Super) at 2560 × 1440 and 150% scaling, with playback running:
@@ -576,7 +576,7 @@ src/ui/theme/Theme.{h,cpp}                 + Material, Background, PostSpec, Zon
 src/ui/theme/Material.{h,cpp}              paintMaterial, PaintContext, paintOutsideLayers, paintPanel, paintDivider, corner helpers
 src/ui/theme/Elements.{h,cpp}              element registry and zone marks: tagElement, elementOf, zoneOf
 src/ui/theme/RenderCaches.{h,cpp}          backdrop, glass levels, shadow/glow masks, grain tile
-src/ui/theme/PostEffect.{h,cpp}            pixel, dither, tint, bloom, scanlines; PanelPostEffect (whole panels), PostLayer (artwork)
+src/ui/theme/PostEffect.{h,cpp}            pixel, dither, tint, bloom, scanlines; PanelPostEffect and PanelScanlines (whole panels), paintArt (artwork)
 src/ui/theme/ThemeManager.{h,cpp}          + zone themes, drafts and saving, ColourLibrary (recent, saved, groups in colours.json)
 src/ui/theme/ThemeLookAndFeel.{h,cpp}      draws every widget through paintMaterial
 src/ui/AppearancePage.{h,cpp}              replaces AppearanceSection: Settings, Style (tiers, outlines, material and part controls) and Code tabs

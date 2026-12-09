@@ -50,43 +50,74 @@ juce::Colour gradientAt (const std::vector<Background::Stop>& stops, float t)
     return stops.back().colour;
 }
 
-/** The background at (x, y) in a w × h window: base or gradient, then each light blended by screen on a dark base
-    and multiply on a light one. Falloff: `a` at the centre, 60% of it at `spread`, nothing at the radius. */
-juce::Colour backgroundAt (const Background& b, const std::vector<Background::Light>& lights, float x, float y, float w, float h)
-{
-    auto c = b.base.withAlpha (1.0f);
-    if (b.kind == Background::Kind::gradient)
-    {
-        const auto a = juce::degreesToRadians (b.gradientAngle);
-        const auto dx = std::sin (a), dy = -std::cos (a);
-        const auto half = (std::abs (w * dx) + std::abs (h * dy)) / 2;
-        c = gradientAt (b.stops, ((x - w / 2) * dx + (y - h / 2) * dy) / std::max (1e-6f, 2 * half) + 0.5f).withAlpha (1.0f);
-    }
-    if (b.kind != Background::Kind::freeform)
-        return c;
+} // namespace
 
-    const bool screen = luminance (b.base) < 0.5f;
-    float r = c.getFloatRed(), g = c.getFloatGreen(), bl = c.getFloatBlue();
-    const auto big = std::max (w, h);
-    const auto spread = juce::jlimit (0.05f, 0.9f, b.spread);
-    for (const auto& L : lights)
+/** The background, ready to evaluate at many points of a w × h field: base or gradient, then each light blended by
+    screen on a dark base and multiply on a light one. Falloff: `a` at the centre, 60% of it at `spread`, nothing at
+    the radius. The per-light constants are worked out once, so a whole image costs a few multiplies per light. */
+class FieldColours
+{
+public:
+    FieldColours (const Background& b, const std::vector<Background::Light>& lights, float w, float h)
+        : bg (b), width (w), height (h), screen (luminance (b.base) < 0.5f), spread (juce::jlimit (0.05f, 0.9f, b.spread))
     {
-        const auto d = std::hypot (x - L.x * w, y - L.y * h) / std::max (1e-6f, L.r * big);
-        if (d >= 1.0f)
-            continue;
-        const auto a = L.a * (d < spread ? 1.0f - 0.4f * d / spread : 0.6f * (1.0f - d) / (1.0f - spread));
-        const auto lr = L.colour.getFloatRed() * a, lg = L.colour.getFloatGreen() * a, lb = L.colour.getFloatBlue() * a;
-        if (screen)
+        const auto big = std::max (w, h);
+        if (b.kind == Background::Kind::freeform)
+            for (const auto& L : lights)
+            {
+                const auto reach = std::max (1e-6f, L.r * big);
+                spots.push_back ({ L.x * w, L.y * h, 1.0f / (reach * reach), L.a,
+                                   L.colour.getFloatRed(), L.colour.getFloatGreen(), L.colour.getFloatBlue() });
+            }
+        if (b.kind == Background::Kind::gradient)
         {
-            r = 1 - (1 - r) * (1 - lr); g = 1 - (1 - g) * (1 - lg); bl = 1 - (1 - bl) * (1 - lb);
-        }
-        else
-        {
-            r *= 1 - a + lr; g *= 1 - a + lg; bl *= 1 - a + lb;
+            const auto a = juce::degreesToRadians (b.gradientAngle);
+            dx = std::sin (a);
+            dy = -std::cos (a);
+            const auto half = (std::abs (w * dx) + std::abs (h * dy)) / 2;
+            along = 1.0f / std::max (1e-6f, 2 * half);
         }
     }
-    return juce::Colour::fromFloatRGBA (r, g, bl, 1.0f);
-}
+
+    /** Red, green and blue (0–1) at (x, y). */
+    std::array<float, 3> at (float x, float y) const
+    {
+        auto c = bg.base;
+        if (bg.kind == Background::Kind::gradient)
+            c = gradientAt (bg.stops, ((x - width / 2) * dx + (y - height / 2) * dy) * along + 0.5f);
+        float r = c.getFloatRed(), g = c.getFloatGreen(), b = c.getFloatBlue();
+        for (const auto& s : spots)
+        {
+            const auto d2 = ((x - s.x) * (x - s.x) + (y - s.y) * (y - s.y)) * s.inv2;
+            if (d2 >= 1.0f)
+                continue;
+            const auto d = std::sqrt (d2);
+            const auto a = s.a * (d < spread ? 1.0f - 0.4f * d / spread : 0.6f * (1.0f - d) / (1.0f - spread));
+            const auto lr = s.r * a, lg = s.g * a, lb = s.b * a;
+            if (screen)
+            {
+                r = 1 - (1 - r) * (1 - lr); g = 1 - (1 - g) * (1 - lg); b = 1 - (1 - b) * (1 - lb);
+            }
+            else
+            {
+                r *= 1 - a + lr; g *= 1 - a + lg; b *= 1 - a + lb;
+            }
+        }
+        return { r, g, b };
+    }
+
+private:
+    struct Spot { float x, y, inv2, a, r, g, b; };
+    const Background& bg;
+    float width, height;
+    bool screen;
+    float spread;
+    float dx = 0, dy = 0, along = 0;
+    std::vector<Spot> spots;
+};
+
+namespace
+{
 } // namespace
 
 //==============================================================================
@@ -226,6 +257,7 @@ void Backdrop::timerCallback()
 
 void Backdrop::moveLights()
 {
+    colours.reset();
     lights = background.lights;
     if (! moving())
         return;
@@ -244,7 +276,14 @@ juce::Colour Backdrop::colourAt (juce::Point<float> p) const
     const auto& h = host();
     const auto f = field();
     const auto at = origin() + p;
-    return backgroundAt (h.background, h.lights, at.x, at.y, f.getWidth(), f.getHeight());
+    // Worked out once per position of the lights, not per call: every surface asks for the colour behind it.
+    if (h.colours == nullptr || h.coloursField != juce::Point<float> (f.getWidth(), f.getHeight()))
+    {
+        h.colours = std::make_unique<FieldColours> (h.background, h.lights, f.getWidth(), f.getHeight());
+        h.coloursField = { f.getWidth(), f.getHeight() };
+    }
+    const auto [r, g, b] = h.colours->at (at.x, at.y);
+    return juce::Colour::fromFloatRGBA (r, g, b, 1.0f);
 }
 
 std::optional<float> Backdrop::lightAngle() const
@@ -266,16 +305,31 @@ std::optional<float> Backdrop::lightAngle() const
     return {};
 }
 
-juce::Image Backdrop::fieldImage (juce::Rectangle<float> region, float scale) const
+juce::Image Backdrop::fieldImage (juce::Rectangle<float> region, float scale, float saturate) const
 {
     const auto f = field();
+    const FieldColours colours (background, lights, f.getWidth(), f.getHeight());
     juce::Image out (juce::Image::ARGB, std::max (1, juce::roundToInt (region.getWidth() * scale)),
                      std::max (1, juce::roundToInt (region.getHeight() * scale)), false, juce::SoftwareImageType());
     juce::Image::BitmapData data (out, juce::Image::BitmapData::writeOnly);
+    const auto byte = [] (float v) { return (juce::uint8) juce::jlimit (0, 255, juce::roundToInt (v * 255.0f)); };
+    const auto saturated = std::abs (saturate - 1.0f) > 0.01f;
     for (int y = 0; y < data.height; ++y)
-        for (int x = 0; x < data.width; ++x)
-            data.setPixelColour (x, y, backgroundAt (background, lights, region.getX() + ((float) x + 0.5f) / scale,
-                                                     region.getY() + ((float) y + 0.5f) / scale, f.getWidth(), f.getHeight()));
+    {
+        const auto fy = region.getY() + ((float) y + 0.5f) / scale;
+        auto* pixel = reinterpret_cast<juce::PixelARGB*> (data.getLinePointer (y));
+        for (int x = 0; x < data.width; ++x, ++pixel)
+        {
+            auto [r, g, b] = colours.at (region.getX() + ((float) x + 0.5f) / scale, fy);
+            if (saturated)
+            {
+                const auto l = Post::luma (r, g, b);
+                const auto sat = [&] (float c) { return juce::jlimit (0.0f, 1.0f, l + (c - l) * saturate); };
+                r = sat (r); g = sat (g); b = sat (b);
+            }
+            pixel->setARGB (255, byte (r), byte (g), byte (b));
+        }
+    }
     return out;
 }
 
@@ -320,19 +374,7 @@ const juce::Image* Backdrop::glass (float blur, float saturate, float& pixelsPer
     if (const auto found = h.glassLevels.find (key); found != h.glassLevels.end())
         return &found->second;
 
-    auto level = h.fieldImage (h.imageRegion, levelScale);
-    if (std::abs (saturate - 1.0f) > 0.01f)
-    {
-        juce::Image::BitmapData d (level, juce::Image::BitmapData::readWrite);
-        for (int y = 0; y < d.height; ++y)
-            for (int x = 0; x < d.width; ++x)
-            {
-                const auto p = d.getPixelColour (x, y);
-                const auto l = Post::luma (p.getFloatRed(), p.getFloatGreen(), p.getFloatBlue());
-                const auto sat = [&] (float c) { return juce::jlimit (0.0f, 1.0f, l + (c - l) * saturate); };
-                d.setPixelColour (x, y, juce::Colour::fromFloatRGBA (sat (p.getFloatRed()), sat (p.getFloatGreen()), sat (p.getFloatBlue()), 1.0f));
-            }
-    }
+    auto level = h.fieldImage (h.imageRegion, levelScale, saturate);
     RenderCaches::blur (level, sigma * levelScale);
     return &h.glassLevels.emplace (key, juce::NativeImageType().convert (level)).first->second;
 }
@@ -397,31 +439,34 @@ void blur (juce::Image& image, float sigma)
         return;
     juce::Image::BitmapData d (image, juce::Image::BitmapData::readWrite);
     const auto channels = d.pixelStride;   // premultiplied: blurring the bytes keeps colour and alpha together
+    const auto window = 2 * r + 1;
     std::vector<int> line ((size_t) std::max (d.width, d.height) * (size_t) channels);
-    const auto pass = [&] (int count, int length, auto&& at)
+    // One row or column: `length` pixels from `first`, `step` bytes apart, blurred in place.
+    const auto pass = [&] (juce::uint8* first, int length, int step)
     {
-        for (int i = 0; i < count; ++i)
-            for (int repeat = 0; repeat < 3; ++repeat)
-            {
-                for (int j = 0; j < length; ++j)
-                    for (int c = 0; c < channels; ++c)
-                        line[(size_t) (j * channels + c)] = at (i, j)[c];
+        for (int repeat = 0; repeat < 3; ++repeat)
+        {
+            for (int j = 0; j < length; ++j)
                 for (int c = 0; c < channels; ++c)
+                    line[(size_t) (j * channels + c)] = first[j * step + c];
+            for (int c = 0; c < channels; ++c)
+            {
+                int sum = 0;
+                for (int j = -r; j <= r; ++j)
+                    sum += line[(size_t) (juce::jlimit (0, length - 1, j) * channels + c)];
+                for (int j = 0; j < length; ++j)
                 {
-                    int sum = 0;
-                    for (int j = -r; j <= r; ++j)
-                        sum += line[(size_t) (juce::jlimit (0, length - 1, j) * channels + c)];
-                    for (int j = 0; j < length; ++j)
-                    {
-                        at (i, j)[c] = (juce::uint8) (sum / (2 * r + 1));
-                        sum += line[(size_t) (std::min (length - 1, j + r + 1) * channels + c)]
-                             - line[(size_t) (std::max (0, j - r) * channels + c)];
-                    }
+                    first[j * step + c] = (juce::uint8) (sum / window);
+                    sum += line[(size_t) (std::min (length - 1, j + r + 1) * channels + c)]
+                         - line[(size_t) (std::max (0, j - r) * channels + c)];
                 }
             }
+        }
     };
-    pass (d.height, d.width, [&] (int y, int x) { return d.getPixelPointer (x, y); });
-    pass (d.width, d.height, [&] (int x, int y) { return d.getPixelPointer (x, y); });
+    for (int y = 0; y < d.height; ++y)
+        pass (d.getLinePointer (y), d.width, d.pixelStride);
+    for (int x = 0; x < d.width; ++x)
+        pass (d.getPixelPointer (x, 0), d.height, d.lineStride);
 }
 
 const Mask& mask (int w, int h, float radius, float blur, bool inner, int offset)

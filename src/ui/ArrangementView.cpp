@@ -94,9 +94,11 @@ public:
             const auto colour = ! mark.trackColour ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
                                                    : t.trackColour (colourIndex (*track));
             paintGlow (g, bar, mark.radius, colour, mark.glow);
-            PostLayer layer (g, *this, Post::Kind::lit, bar.withWidth (mark.width + Post::bloomReach (t.post, Post::Kind::lit)));
-            layer.graphics().setColour (colour);
-            layer.graphics().fillRoundedRectangle (bar, mark.radius);
+            paintArt (g, *this, Post::Kind::lit, bar.withWidth (mark.width + Post::bloomReach (t.post, Post::Kind::lit)), [&] (juce::Graphics& art)
+            {
+                art.setColour (colour);
+                art.fillRoundedRectangle (bar, mark.radius);
+            });
         }
 
         if (view.selection.getTrack() == track.get())
@@ -488,9 +490,8 @@ void ArrangementView::paint (juce::Graphics& g)
 
             paintGlow (g, r.toFloat(), part.radius, trackColour, part.glow);
             // The clip's artwork goes through the post effects aimed at clips; its name and handles never do.
+            paintArt (g, *this, Post::Kind::clips, r.toFloat().getIntersection (lanes.toFloat()), [&] (juce::Graphics& art)
             {
-                PostLayer layer (g, *this, Post::Kind::clips, r.toFloat().getIntersection (lanes.toFloat()));
-                auto& art = layer.graphics();
                 art.setColour (fill);
                 art.fillRoundedRectangle (r.toFloat(), part.radius);
                 if (part.outline > 0.0f)
@@ -532,7 +533,7 @@ void ArrangementView::paint (juce::Graphics& g)
                                           .getIntersection (inner.toFloat()));
                     }
                 }
-            }
+            });
 
             g.setColour (textOn (t.roles.clipName, drawn));
             ThemeText::draw (g, t, TextStyle::small, pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip)))
@@ -594,9 +595,11 @@ void ArrangementView::paint (juce::Graphics& g)
     if (playheadX >= (float) lanes.getX())
     {
         const auto line = juce::Rectangle<float> (playheadX, (float) ruler.getY(), lw * t.partsOf ("arrangement/playhead").playhead.width, (float) getHeight());
-        PostLayer layer (g, *this, Post::Kind::lit, line.expanded (Post::bloomReach (t.post, Post::Kind::lit), 0));
-        layer.graphics().setColour (t.roles.playhead);
-        layer.graphics().fillRect (line);
+        paintArt (g, *this, Post::Kind::lit, line.expanded (Post::bloomReach (t.post, Post::Kind::lit), 0), [&] (juce::Graphics& art)
+        {
+            art.setColour (t.roles.playhead);
+            art.fillRect (line);
+        });
     }
 }
 

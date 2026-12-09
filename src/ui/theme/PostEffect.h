@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Theme.h"
+#include <functional>
 
 namespace wwd
 {
@@ -19,10 +20,13 @@ namespace Post
     void dither (juce::Image&, float amount, bool mono, int block);
     /** Monochrome phosphor: luminance mapped onto `colour`. */
     void tint (juce::Image&, juce::Colour colour);
-    /** What glows: the bright parts (over `threshold` perceived lightness; 0 = everything), blurred, in their own
-        colour or `colour`, drawn under the image into `g` at `area`. */
-    void paintBloom (juce::Graphics&, const juce::Image&, juce::Rectangle<float> area, float amount, float threshold,
+    /** What glows, from a quarter-size copy of the artwork (`quarter`, ARGB, software; changed): the bright parts (over
+        `threshold` perceived lightness; 0 = everything), blurred, in their own colour or `colour`, drawn into `g` at
+        `area` (the artwork's full size), to go under it. */
+    void paintBloom (juce::Graphics&, juce::Image& quarter, juce::Rectangle<float> area, float amount, float threshold,
                      std::optional<juce::Colour> colour, float scale);
+    /** A quarter-size ARGB copy of an image, on the CPU (a glow has no edges, so it looks the same and costs 16 times less). */
+    juce::Image quarterOf (const juce::Image&);
     /** Dark lines every max(2, pixel) + 1 px and a slight vignette, over `area`. */
     void paintScanlines (juce::Graphics&, juce::Rectangle<float> area, float amount, int pixel);
 
@@ -42,7 +46,8 @@ namespace Post
     std::vector<Effect> effectsOn (const PostSpec&, Kind);
 }
 
-/** A zone's whole-panel effects (what `post.on` aims at `panels`), set on the zone's root with setComponentEffect. */
+/** A zone's whole-panel tint and bloom (what `post.on` aims at `panels`), set on the zone's root with
+    setComponentEffect: they need the panel as an image. Scanlines don't (`PanelScanlines`). */
 class PanelPostEffect final : public juce::ImageEffectFilter
 {
 public:
@@ -56,27 +61,29 @@ private:
     float threshold;
 };
 
-/** Paints one kind of artwork through the zone's effects for that kind (`post.on`): while it exists, draw the artwork
-    into graphics(); it's pixelated, dithered, tinted and bloomed when it goes. Text drawn after it is never touched.
-    Without effects it draws straight through, at no cost. */
-class PostLayer
+/** Scanlines aimed at whole panels: vector lines over a zone's root and everything in it, drawn by a child on top
+    that takes no clicks, so the panel never renders through an offscreen image for them. */
+class PanelScanlines final : public juce::Component, private juce::ComponentListener
 {
 public:
-    PostLayer (juce::Graphics&, const juce::Component&, Post::Kind, juce::Rectangle<float> area);
-    ~PostLayer();
-
-    juce::Graphics& graphics() { return image != nullptr ? *image : g; }
+    /** Puts the lines on `root` when `post` aims scanlines at panels, else takes them away. */
+    static void update (juce::Component& root, const PostSpec& post);
+    ~PanelScanlines() override;
+    void paint (juce::Graphics&) override;
 
 private:
-    juce::Graphics& g;
-    const Theme& theme;
-    Post::Kind kind;
-    std::vector<Post::Effect> effects;
-    juce::Rectangle<float> area;
-    juce::Rectangle<int> box;       // physical px from the component's top-left, rounded out to whole blocks
-    juce::Point<float> shift;       // from the component's top-left to the window's pixel grid, physical px
-    float scale = 1.0f;
-    juce::Image canvas;
-    std::unique_ptr<juce::Graphics> image;
+    PanelScanlines (juce::Component& root, const PostSpec&);
+    void componentMovedOrResized (juce::Component&, bool, bool) override;
+    void componentBeingDeleted (juce::Component&) override;
+
+    juce::Component& root;
+    PostSpec post;
 };
+
+/** Paints one kind of artwork (`art` draws it) through the zone's effects for that kind (`post.on`): it's drawn
+    into an image of its area that pixels, dither and tint change and bloom glows from, then the image goes back 1:1
+    over the glow. With bloom alone the image only feeds the glow, and `art` draws again straight onto `g`. Text drawn
+    after it is never touched. Without effects it draws straight through, at no cost. */
+void paintArt (juce::Graphics& g, const juce::Component&, Post::Kind, juce::Rectangle<float> area,
+               const std::function<void (juce::Graphics&)>& art);
 } // namespace wwd

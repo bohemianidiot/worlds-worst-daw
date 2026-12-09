@@ -4,6 +4,8 @@
 
 namespace wwd
 {
+class FieldColours;
+
 /** A window's background (theme-engine.md "Background", "Light", "Moving backgrounds"). Every window shows its slice
     of one field, the main window's screen area (theme-adoption.md "One background in screen space"): the field's host
     paints it into one image at physical resolution, grown to take in windows off its edge, and redraws it only when
@@ -46,7 +48,7 @@ private:
     void timerCallback() override;
     void moveLights();   // where the lights are now, kept in `lights`
     void render (float scale, float physical);   // the host's image of the field
-    juce::Image fieldImage (juce::Rectangle<float> region, float scale) const;   // the field's colours, software
+    juce::Image fieldImage (juce::Rectangle<float> region, float scale, float saturate = 1.0f) const;   // the field's colours, software
     Backdrop& host();                            // the field's backdrop, or this one without a field
     const Backdrop& host() const;
     bool moving() const;
@@ -57,6 +59,8 @@ private:
     Background background;
     PostSpec post;
     std::vector<Background::Light> lights;
+    mutable std::unique_ptr<FieldColours> colours;   // the field's colours as the lights stand, for colourAt
+    mutable juce::Point<float> coloursField;         // the field's size they were worked out for
     juce::Image image;
     std::map<std::pair<int, int>, juce::Image> glassLevels;   // (blur, saturate) × 100
     float imageScale = 0.0f;

@@ -67,6 +67,7 @@ void ThemeLookAndFeel::setZone (juce::Component& c, Zone z)
     auto& lf = window->forZone (z);
     c.setLookAndFeel (&lf);
     c.setComponentEffect (lf.panelEffect.any() ? &lf.panelEffect : nullptr);
+    PanelScanlines::update (c, lf.current.post);
 }
 
 void ThemeLookAndFeel::updatePostEffects (juce::Component& c)
@@ -401,15 +402,14 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
     const auto& fader = t.parts.fader;
     const auto trackHeight = fader.width > 0.0f ? fader.width : (float) t.size.sliderTrack;
     const juce::Rectangle<float> track ((float) x, (float) y + ((float) height - trackHeight) / 2, (float) width, trackHeight);
+    paintArt (g, slider, Post::Kind::controls, track, [&] (juce::Graphics& art)
     {
-        PostLayer layer (g, slider, Post::Kind::controls, track);
-        auto& art = layer.graphics();
         const auto& m = materialOf (slider, fader.track);
         paintMaterial (art, track, m, ctx);
         const auto fill = track.withRight (sliderPos);
         art.setGradientFill (juce::ColourGradient::horizontal (t.roles.accentDeep, fill.getX(), t.roles.accent, fill.getRight()));
         art.fillRoundedRectangle (fill, materialRadius (m, track));
-    }
+    });
 
     if (slider.isEnabled() && slider.isMouseOverOrDragging())
     {
@@ -438,61 +438,62 @@ void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
 
     const auto cap = ring.reduced (arcWidth + (float) t.space.xxs);
     const auto& m = materialOf (slider, slider.isMouseButtonDown() ? MaterialRole::active : MaterialRole::knob);
-    PostLayer layer (g, slider, Post::Kind::controls, bounds);
-    auto& art = layer.graphics();
-    if (arcPart.show)
+    paintArt (g, slider, Post::Kind::controls, bounds, [&] (juce::Graphics& art)
     {
-        const auto lit = slider.isEnabled() ? t.roles.accent : t.roles.textDisabled;
-        const auto lo = std::min (fromAngle, valueAngle), hi = std::max (fromAngle, valueAngle);
-        if (m.pixel)
+        if (arcPart.show)
         {
-            // Stepped cells on the cap's 8 x 8 grid (snapped as paintMaterial snaps the cap): those whose centre lies
-            // on the ring, within its sweep.
-            const PixelGrid grid (art, &slider);
-            const auto snapped = grid.snap (cap);
-            const auto cell = snapped.getWidth() / 8.0f;
-            const auto centre = snapped.getCentre();
-            const auto outer = ring.getWidth() / 2 + arcWidth / 2;
-            const auto inner = std::min (outer - cell, ring.getWidth() / 2 - arcWidth / 2);
-            const auto n = (int) std::ceil (outer / cell);
-            for (int cy = -n; cy < n; ++cy)
-                for (int cx = -n; cx < n; ++cx)
-                {
-                    const juce::Point<float> at ((float) cx + 0.5f, (float) cy + 0.5f);
-                    const auto distance = at.getDistanceFromOrigin() * cell;
-                    auto angle = std::atan2 (at.x, -at.y);
-                    while (angle < startAngle)
-                        angle += juce::MathConstants<float>::twoPi;
-                    if (distance < inner || distance > outer || angle > endAngle)
-                        continue;
-                    art.setColour (angle >= lo && angle <= hi ? lit : t.roles.knobTrack);
-                    art.fillRect (grid.snap (juce::Rectangle<float> (cell, cell).withPosition (centre + at * cell - juce::Point<float> (cell, cell) / 2)));
-                }
-        }
-        else
-        {
-            const auto arc = [&] (float from, float to)
+            const auto lit = slider.isEnabled() ? t.roles.accent : t.roles.textDisabled;
+            const auto lo = std::min (fromAngle, valueAngle), hi = std::max (fromAngle, valueAngle);
+            if (m.pixel)
             {
-                juce::Path p;
-                p.addCentredArc (ring.getCentreX(), ring.getCentreY(), ring.getWidth() / 2, ring.getHeight() / 2, 0, from, to, true);
-                return p;
-            };
-            const juce::PathStrokeType stroke (arcWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
-            art.setColour (t.roles.knobTrack);
-            art.strokePath (arc (startAngle, endAngle), stroke);
-            art.setColour (lit);
-            art.strokePath (arc (lo, hi), stroke);
+                // Stepped cells on the cap's 8 x 8 grid (snapped as paintMaterial snaps the cap): those whose centre lies
+                // on the ring, within its sweep.
+                const PixelGrid grid (art, &slider);
+                const auto snapped = grid.snap (cap);
+                const auto cell = snapped.getWidth() / 8.0f;
+                const auto centre = snapped.getCentre();
+                const auto outer = ring.getWidth() / 2 + arcWidth / 2;
+                const auto inner = std::min (outer - cell, ring.getWidth() / 2 - arcWidth / 2);
+                const auto n = (int) std::ceil (outer / cell);
+                for (int cy = -n; cy < n; ++cy)
+                    for (int cx = -n; cx < n; ++cx)
+                    {
+                        const juce::Point<float> at ((float) cx + 0.5f, (float) cy + 0.5f);
+                        const auto distance = at.getDistanceFromOrigin() * cell;
+                        auto angle = std::atan2 (at.x, -at.y);
+                        while (angle < startAngle)
+                            angle += juce::MathConstants<float>::twoPi;
+                        if (distance < inner || distance > outer || angle > endAngle)
+                            continue;
+                        art.setColour (angle >= lo && angle <= hi ? lit : t.roles.knobTrack);
+                        art.fillRect (grid.snap (juce::Rectangle<float> (cell, cell).withPosition (centre + at * cell - juce::Point<float> (cell, cell) / 2)));
+                    }
+            }
+            else
+            {
+                const auto arc = [&] (float from, float to)
+                {
+                    juce::Path p;
+                    p.addCentredArc (ring.getCentreX(), ring.getCentreY(), ring.getWidth() / 2, ring.getHeight() / 2, 0, from, to, true);
+                    return p;
+                };
+                const juce::PathStrokeType stroke (arcWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+                art.setColour (t.roles.knobTrack);
+                art.strokePath (arc (startAngle, endAngle), stroke);
+                art.setColour (lit);
+                art.strokePath (arc (lo, hi), stroke);
+            }
         }
-    }
 
-    PaintContext ctx { t, &slider };
-    ctx.outline = slider.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
-    paintMaterial (art, cap, m, ctx, cap.getWidth() / 2);
+        PaintContext ctx { t, &slider };
+        ctx.outline = slider.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
+        paintMaterial (art, cap, m, ctx, cap.getWidth() / 2);
 
-    const auto tip = cap.getCentre().getPointOnCircumference (cap.getWidth() / 2 - (float) t.space.xxs, valueAngle);
-    const auto base = cap.getCentre().getPointOnCircumference (cap.getWidth() / 4, valueAngle);
-    art.setColour (textColour (m, t.roles.textPrimary));
-    art.drawLine ({ base, tip }, (float) t.line * 2);
+        const auto tip = cap.getCentre().getPointOnCircumference (cap.getWidth() / 2 - (float) t.space.xxs, valueAngle);
+        const auto base = cap.getCentre().getPointOnCircumference (cap.getWidth() / 4, valueAngle);
+        art.setColour (textColour (m, t.roles.textPrimary));
+        art.drawLine ({ base, tip }, (float) t.line * 2);
+    });
 }
 
 int ThemeLookAndFeel::getSliderThumbRadius (juce::Slider&)

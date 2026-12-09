@@ -797,6 +797,41 @@ public:
             expect (dot.getPixelAt (4, 4) == juce::Colours::white && dot.getPixelAt (5, 5) == juce::Colours::white);
         }
 
+        beginTest ("Blur: a hard edge becomes an even ramp, the same on every row");
+        {
+            juce::Image edge (juce::Image::SingleChannel, 40, 6, true, juce::SoftwareImageType());
+            edge.clear ({ 20, 6 }, juce::Colours::white);
+            wwd::RenderCaches::blur (edge, 3.0f);
+            const auto at = [&] (int x, int y) { return (int) edge.getPixelAt (x, y).getAlpha(); };
+            bool ramp = at (0, 0) == 255 && at (39, 0) == 0, rowsSame = true;
+            for (int x = 1; x < 40; ++x)
+                ramp = ramp && at (x, 0) <= at (x - 1, 0);
+            for (int y = 1; y < 6; ++y)
+                for (int x = 0; x < 40; ++x)
+                    rowsSame = rowsSame && at (x, y) == at (x, 0);
+            expect (ramp && rowsSame);
+            expect (at (15, 0) > 200 && at (24, 0) < 55 && std::abs (at (19, 0) + at (20, 0) - 255) <= 6);   // mirrored about the edge
+        }
+
+        beginTest ("Whole-panel scanlines: one overlay that follows its panel, gone when they're off");
+        {
+            juce::Component panel;
+            panel.setBounds (0, 0, 50, 40);
+            wwd::PostSpec post;
+            post.scanlines = 0.5f;
+            wwd::PanelScanlines::update (panel, post);
+            wwd::PanelScanlines::update (panel, post);
+            expectEquals (panel.getNumChildComponents(), 1);
+            panel.setSize (80, 60);
+            expect (panel.getChildComponent (0)->getBounds() == panel.getLocalBounds());
+            bool clicks = true, childClicks = true;
+            panel.getChildComponent (0)->getInterceptsMouseClicks (clicks, childClicks);
+            expect (! clicks && ! childClicks);
+            post.scanlines = 0.0f;
+            wwd::PanelScanlines::update (panel, post);
+            expectEquals (panel.getNumChildComponents(), 0);
+        }
+
         beginTest ("Pixel layer: a partial repaint gives the same blocks as a full one");
         {
             // A knob track (controls) at an odd place in its window, painted whole, then with a clip one pixel in.
@@ -813,13 +848,15 @@ public:
                 auto out = image (30, 30);
                 juce::Graphics g (out);
                 g.reduceClipRegion (clip);
-                wwd::PostLayer layer (g, control, wwd::Post::Kind::controls, control.getLocalBounds().toFloat());
-                for (int y = 0; y < 30; ++y)
-                    for (int x = 0; x < 30; ++x)
-                    {
-                        layer.graphics().setColour (juce::Colour ((juce::uint8) (x * 8), (juce::uint8) (y * 8), 128));
-                        layer.graphics().fillRect (x, y, 1, 1);
-                    }
+                wwd::paintArt (g, control, wwd::Post::Kind::controls, control.getLocalBounds().toFloat(), [] (juce::Graphics& art)
+                {
+                    for (int y = 0; y < 30; ++y)
+                        for (int x = 0; x < 30; ++x)
+                        {
+                            art.setColour (juce::Colour ((juce::uint8) (x * 8), (juce::uint8) (y * 8), 128));
+                            art.fillRect (x, y, 1, 1);
+                        }
+                });
                 return out;
             };
             const auto whole = paint ({ 30, 30 }), part = paint ({ 4, 5, 20, 20 });

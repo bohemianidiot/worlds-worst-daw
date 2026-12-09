@@ -113,11 +113,11 @@ void TransportBar::setView (View view)
 void TransportBar::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
+    // The screen goes through the effects aimed at screens; its digits are a label over it, never touched.
+    paintArt (g, *this, Post::Kind::screens, position.getBounds().toFloat(), [&] (juce::Graphics& art)
     {
-        // The screen goes through the effects aimed at screens; its digits are a label over it, never touched.
-        PostLayer layer (g, *this, Post::Kind::screens, position.getBounds().toFloat());
-        paintMaterial (layer.graphics(), position.getBounds().toFloat(), t.material (MaterialRole::screen, "transport/position"), { t, this });
-    }
+        paintMaterial (art, position.getBounds().toFloat(), t.material (MaterialRole::screen, "transport/position"), { t, this });
+    });
 }
 
 void TransportBar::resized()
