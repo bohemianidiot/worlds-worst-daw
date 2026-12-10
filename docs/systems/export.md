@@ -19,7 +19,7 @@ A finished song has to leave the app, and an unfinished one must never be lost. 
 - *Set a loop first* in the status strip if *Loop* is chosen with no loop.
 
 ### Autosave and crash recovery
-- While a song has unsaved changes, it's written to `<Song>.wwdsong.autosave` beside the song file every minute (DRAFT), never while recording or exporting, and not again until something changes. It's written quietly: no wait cursor, nothing heard. The song file itself is only written by Save.
+- While a song has unsaved changes, it's written to `<Song>.wwdsong.autosave` beside the song file every minute (DRAFT), not while exporting (while recording it keeps running; a cut-off take comes back from its journal, see [recovery.md](recovery.md)), and not again until something changes. It's written quietly: no wait cursor, nothing heard. The song file itself is only written by Save.
 - Saving, or closing the song (after the unsaved-changes prompt, whatever you answered), deletes the autosave. So an autosave that's still there means the app didn't close properly.
 - **Opening a song with an autosave left behind opens the autosave's content**, marked unsaved, with a notice: *Recovered unsaved changes from <time> (the app didn't close properly). Save to keep them.* Saving keeps them; closing without saving throws them away and leaves the song file as it was.
 - **At launch**, if any song in Documents\WorldsWorstDAW has an autosave left behind, the newest of them opens (recovered) instead of a new Untitled song. No dialog: the work is back, and nothing is written until you save. A recovered Untitled that was never saved is still tidied away if you close it without saving.

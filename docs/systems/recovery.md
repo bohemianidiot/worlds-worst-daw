@@ -1,0 +1,33 @@
+# Crash-safe recording (roadmap 11.19)
+
+**Status: approved by Stephen's brief ("The floor before docking", decisions.md 2026-12-08); drafted from the roadmap line, no interview.**
+
+A crash, a power cut or a killed process in the middle of a take must not lose the take. Stephen records on a Scarlett 2i2 on Windows and on a MacBook on the go.
+
+## What happens today, and why it's enough to build on
+- Tracktion writes each armed track's audio straight into a WAV in `assets/` while recording (a writer thread, nothing of ours on the audio thread). It rewrites the WAV header every 288,000 samples (6 s at 48 kHz) and stamps the take's start position in the file (a BWAV time reference). So a killed take is on disk, but its header still describes the last flush, or 0 samples if the first flush never came.
+- The clip only exists when recording stops, and autosave used to skip while recording, so nothing in the song file or its autosave pointed at the take.
+
+## Behaviour
+- **Takes are durable while recording.** Nothing to do for the audio: it's on disk as it arrives. At most the last ~0.1 s (the writer's 8 KB buffer) can be lost.
+- **A take journal** `<Name>.wwdsong.takes` beside the song lists each take now recording: its WAV (relative to the song) and its track. It's written the moment a take starts and an entry is removed only after the clip is in an autosave on disk (or the take turns out empty), so there's no gap after Stop; recovery likewise autosaves the recovered clips before it deletes the journal; the file goes with the last entry. One left behind means a take was cut off. Closing the song deletes it.
+- **Autosave keeps running while recording** (the one-minute timer, and once right when a take starts, so tracks and changes made since the last save are on disk before audio is). It still waits while an export renders.
+- **At launch, takes no clip refers to come back.** `Song::findUnfinished` treats a journal like an autosave, so the song opens at launch. Opening a song with a journal: each take's WAV header is repaired to cover everything on disk, and a clip is put on its track at the stamped start, overwriting what's under it like a fresh recording. If the track is gone (it was added after the last save and no autosave caught it) the take goes on a new track named *Recovered*. A take a clip already uses is skipped. The song opens unsaved with the notice *Recovered N takes from a recording that was cut off. Save to keep them.* No dialog: the clips are simply back, and deleting one you don't want is ordinary editing. A never-saved Untitled with recovered takes keeps its folder if closed without saving (it holds audio now).
+- A song open in another copy of the app is left alone (its journal is live).
+
+## Not covered (known gaps)
+- **MIDI takes** are notes in memory until Stop, so a crash loses them. They're small; journalling them is a later step.
+- **Loop and punch recording** aren't designed yet (arrangement.md); the journal has nothing to say about them.
+- The recovered clip has the engine's input-latency compensation already applied (the engine trims it from the file), so it sits where the take would have.
+
+## Implementation
+- `src/engine/TakeJournal.{h,cpp}`: `TakeJournal` (add / remove / read / clear), `repairTake (wav)` (walks the RIFF chunks, sets the data and RIFF sizes from the file size, cuts a part-written frame, reads the BWAV start), `recoverTakes (edit, journal)`.
+- `Song` listens for `recordingAboutToStart` (journal entry + autosave) and `recordingFinished` (entry removed); the constructor calls `recoverTakes`; `~Song` clears the journal.
+- No audio-thread code changed. All of it runs on the message thread.
+
+## Tests (`tests/RecoveryTest.cpp`)
+- A WAV whose header is stale (flushed at 1 s of 5, and never flushed) is repaired to its full length with its start read back; a non-audio file is refused.
+- Three tracks cut off mid-take, with starts 0, 0.5 and 1 s: `findUnfinished` finds the song from the journal alone; opening gives one clip per track at its start and length; the song renders sound; saving and reopening shows no recovery again.
+- A take a clip already uses isn't added twice; a take whose track is gone goes on *Recovered*.
+- A never-saved song with recovered takes isn't tidied away.
+- The "kill" is simulated on disk (the file as a killed writer leaves it), since tests open no audio device. The real thing is Stephen's playtest: record on the Scarlett, end the app from Task Manager mid-take, relaunch.

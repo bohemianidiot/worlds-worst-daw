@@ -78,7 +78,7 @@ bool isOpenElsewhere (const juce::File& file)
 Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 {
     openLock = lockFor (file);
-    const auto openElsewhere = ! openLock->enter (0);
+    openElsewhere = ! openLock->enter (0);
     const auto recovery = autosaveFile();
     const auto recovering = file.existsAsFile() && recovery.existsAsFile() && ! openElsewhere;
     if (recovering)
@@ -107,6 +107,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         }
     }
 
+    journal = TakeJournal (file);   // the file may have changed above
     const bool isNew = edit == nullptr;
     const bool ownsFolder = ! file.getParentDirectory().exists();   // only a folder made here may be tidied away
     if (isNew)
@@ -132,6 +133,22 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 
     ensureTrackKinds (*edit);     // songs made before 7.1, and a new song's first tracks
     ensureTrackColours (*edit);   // songs made before 4.4, and a new song's first tracks
+
+    if (! isNew && ! openElsewhere && journal.exists())   // a recording was cut off: its takes come back as clips
+    {
+        const auto takes = recoverTakes (*edit, journal);
+        if (takes > 0)
+        {
+            edit->markAsChanged();
+            autosave();   // the clips are on disk before the journal that found them goes
+            recovered = true;
+            neverSaved = false;   // the folder holds audio now: closing without saving must not delete it
+            loadError = (loadError.isEmpty() ? juce::String() : loadError + " ")
+                        + "Recovered " + juce::String (takes) + (takes == 1 ? " take" : " takes")
+                        + " from a recording that was cut off. Save to keep " + (takes == 1 ? "it." : "them.");
+        }
+        journal.clear();
+    }
     edit->getTransport().addListener (this);
 
     // Opening isn't a change (a recovery is: it's unsaved). The undo manager reports setup edits asynchronously, so
@@ -155,7 +172,11 @@ Song::~Song()
     edit->getTransport().removeListener (this);
     edit->getTransport().stop (false, true);
     edit.reset();   // release the files before deleting them
-    autosaveFile().deleteFile();   // a clean close: the unsaved-changes prompt has already run
+    if (! openElsewhere)
+    {
+        journal.clear();
+        autosaveFile().deleteFile();   // a clean close: the unsaved-changes prompt has already run
+    }
 
     // Belt and braces: delete only if the folder still holds nothing but this song and its assets/.
     const auto folder = file.getParentDirectory();
@@ -193,10 +214,25 @@ void redo (te::Edit& edit)
     resyncParameters (edit);
 }
 
-void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>& clips)
+void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID target)
+{
+    const auto wav = input.getRecordingFile (target);
+    if (wav == juce::File())   // MIDI takes aren't files yet
+        return;
+    journal.add (wav, target);
+    autosave();   // so the tracks the take belongs to are on disk too
+}
+
+void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, const juce::ReferenceCountedArray<te::Clip>& clips)
 {
     for (auto* clip : clips)
         overwriteUnder (*clip);
+    if (! clips.isEmpty())
+    {
+        edit->markAsChanged();   // Tracktion flags it later; the autosave below must see the clip now
+        autosave();              // the take is a clip on disk before its journal entry goes
+    }
+    journal.remove (target);
 }
 
 bool Song::hasUnsavedChanges() const
@@ -255,8 +291,8 @@ bool Song::save()
 
 void Song::autosave()
 {
-    // Not while a take is recording (it lands in the song when it stops) or an export renders the song's devices.
-    if (! hasUnsavedChanges() || edit->getTransport().isRecording() || edit->isRendering())
+    // Recording doesn't stop it (the take is journalled and comes back as a clip); an export rendering the song's devices does.
+    if (! hasUnsavedChanges() || edit->isRendering())
         return;
 
     // Written straight from the state (not EditFileOperations: no wait cursor, no lowered audio priority), with the
@@ -283,13 +319,24 @@ void Song::autosave()
 juce::File Song::findUnfinished (const juce::File& folder)
 {
     juce::File newest;
+    juce::Time newestTime;
     for (const auto& dir : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findDirectories))
     {
         const auto song = dir.getFile().getChildFile (dir.getFile().getFileName() + extension);
-        const auto autosave = song.getSiblingFile (song.getFileName() + ".autosave");
-        if (song.existsAsFile() && autosave.existsAsFile() && ! isOpenElsewhere (song)
-            && (newest == juce::File() || autosave.getLastModificationTime() > newest.getSiblingFile (newest.getFileName() + ".autosave").getLastModificationTime()))
+        const auto leftBehind = [] (const juce::File& s)   // when the newest thing the crash left was written
+        {
+            juce::Time latest;
+            for (const auto& f : { s.getSiblingFile (s.getFileName() + ".autosave"), TakeJournal::fileFor (s) })
+                if (f.existsAsFile() && f.getLastModificationTime() > latest)
+                    latest = f.getLastModificationTime();
+            return latest;
+        };
+        const auto when = leftBehind (song);
+        if (song.existsAsFile() && when != juce::Time() && ! isOpenElsewhere (song) && when > newestTime)
+        {
             newest = song;
+            newestTime = when;
+        }
     }
     return newest;
 }

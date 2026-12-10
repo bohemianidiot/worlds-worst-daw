@@ -1,13 +1,15 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "TakeJournal.h"
 
 namespace wwd
 {
 /** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
     Owns the Edit for that file. The file always exists on disk, so clip paths are stored relative to it.
     Autosave (docs/systems/export.md, 7.7): while there are unsaved changes, <Name>.wwdsong.autosave beside it is
-    rewritten every minute (DRAFT); saving or closing deletes it, so one left behind means the app didn't close. */
+    rewritten every minute (DRAFT), recording included; saving or closing deletes it, so one left behind means the
+    app didn't close. Takes being recorded are journalled (docs/systems/recovery.md, 11.19) and come back as clips. */
 class Song final : private te::TransportControl::Listener,
                    private juce::Timer
 {
@@ -17,7 +19,7 @@ public:
     /** Opens `file`, or creates a new song there if it doesn't exist. A file that exists but can't be read is left
         untouched: a new Untitled song opens instead, and getLoadError() says why. A song with an autosave left behind
         opens from the autosave, with unsaved changes (the file itself is untouched until you save), and
-        getLoadError() says so. */
+        getLoadError() says so. A song with a take journal left behind gets those takes back as clips, unsaved. */
     Song (te::Engine&, const juce::File& file);
 
     /** A song created here and never saved is deleted with its folder (the unsaved-changes prompt has already run). */
@@ -35,8 +37,8 @@ public:
     /** Writes the autosave now if there are unsaved changes (the timer does this every minute). */
     void autosave();
 
-    /** A song in `folder` (one level of song folders down) with an autosave left behind, the newest; {} if none. A
-        song open in another copy of the app isn't one. */
+    /** A song in `folder` (one level of song folders down) with an autosave or take journal left behind, the newest;
+        {} if none. A song open in another copy of the app isn't one. */
     static juce::File findUnfinished (const juce::File& folder);
 
     /** The song file inside a new folder `<parent>/<name>/`, copying assets/ there. Returns the new file, or {} on failure. */
@@ -57,6 +59,8 @@ public:
 private:
     te::Engine& engine;
     juce::File file;
+    TakeJournal journal;
+    bool openElsewhere = false; // another copy of the app has this song open: its autosave and journal are not ours
     std::unique_ptr<te::Edit> edit;
     juce::String loadError;
     bool neverSaved = false;   // created by this Song and not saved by the user yet
@@ -73,6 +77,7 @@ private:
     /** Runs `write` with the song's own loop in the transport, then puts the borrowed one back. */
     bool withOwnLoop (const std::function<bool()>& write);
 
+    void recordingAboutToStart (te::InputDeviceInstance&, te::EditItemID) override;
     void recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>&) override;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Song)

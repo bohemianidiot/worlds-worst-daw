@@ -1,0 +1,161 @@
+#include "TakeJournal.h"
+#include "Song.h"
+
+namespace wwd
+{
+namespace
+{
+const juce::Identifier takeTag ("take"), fileAttr ("file"), trackAttr ("track");
+}
+
+TakeJournal::TakeJournal (const juce::File& songFile) : journalFile (fileFor (songFile)), folder (songFile.getParentDirectory()) {}
+
+juce::File TakeJournal::fileFor (const juce::File& songFile)
+{
+    return songFile.getSiblingFile (songFile.getFileName() + ".takes");
+}
+
+std::vector<TakeJournal::Take> TakeJournal::read() const
+{
+    std::vector<Take> takes;
+    if (const auto xml = juce::XmlDocument::parse (journalFile))
+        for (auto* e : xml->getChildWithTagNameIterator (takeTag.toString()))
+            if (const auto file = folder.getChildFile (e->getStringAttribute (fileAttr.toString())); file.existsAsFile())
+                takes.push_back ({ file, te::EditItemID::fromString (e->getStringAttribute (trackAttr.toString())) });
+    return takes;
+}
+
+void TakeJournal::write (const std::vector<Take>& takes) const
+{
+    juce::XmlElement xml ("takes");   // paths relative to the song, so a copied song folder still recovers
+    for (const auto& take : takes)
+    {
+        auto* e = xml.createNewChildElement (takeTag.toString());
+        e->setAttribute (fileAttr.toString(), take.file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'));
+        e->setAttribute (trackAttr.toString(), take.track.toString());
+    }
+    journalFile.replaceWithText (xml.toString());
+}
+
+void TakeJournal::add (const juce::File& wav, te::EditItemID track)
+{
+    auto takes = read();
+    takes.push_back ({ wav, track });
+    write (takes);
+}
+
+void TakeJournal::remove (te::EditItemID track)
+{
+    if (! exists())
+        return;
+    auto takes = read();
+    std::erase_if (takes, [track] (const Take& t) { return t.track == track; });
+    if (takes.empty())
+        clear();
+    else
+        write (takes);
+}
+
+void TakeJournal::clear()
+{
+    journalFile.deleteFile();
+}
+
+//==============================================================================
+std::optional<RepairedTake> repairTake (const juce::File& wav)
+{
+    // Walk the chunks to find "fmt " (frame size, rate) and "data" (the engine writes it last).
+    juce::FileInputStream in (wav);
+    if (! in.openedOk() || in.readInt() != (int) juce::ByteOrder::littleEndianInt ("RIFF"))
+        return {};
+    in.skipNextBytes (4);
+    if (in.readInt() != (int) juce::ByteOrder::littleEndianInt ("WAVE"))
+        return {};
+
+    int blockAlign = 0;
+    double sampleRate = 0;
+    juce::int64 dataSizeAt = -1, dataStart = 0;
+    while (! in.isExhausted())
+    {
+        const auto id = in.readInt();
+        const auto sizePos = in.getPosition();
+        const auto size = (juce::uint32) in.readInt();
+        if (id == (int) juce::ByteOrder::littleEndianInt ("fmt "))
+        {
+            in.skipNextBytes (2);
+            in.skipNextBytes (2);
+            sampleRate = (juce::uint32) in.readInt();
+            in.skipNextBytes (4);
+            blockAlign = in.readShort();
+        }
+        else if (id == (int) juce::ByteOrder::littleEndianInt ("data"))
+        {
+            dataSizeAt = sizePos;
+            dataStart = sizePos + 4;
+            break;
+        }
+        in.setPosition (sizePos + 4 + (juce::int64) size + (size & 1));
+    }
+
+    if (blockAlign <= 0 || sampleRate <= 0 || dataSizeAt < 0)
+        return {};
+
+    const auto frames = (wav.getSize() - dataStart) / blockAlign;
+    if (frames <= 0)
+        return {};
+    const auto dataBytes = frames * blockAlign;
+
+    {
+        juce::FileOutputStream out (wav);   // opens at the end
+        if (! out.openedOk() || ! out.setPosition (dataStart + dataBytes) || ! out.truncate().wasOk())
+            return {};
+        out.setPosition (dataSizeAt);
+        out.writeInt ((int) dataBytes);
+        out.setPosition (4);
+        out.writeInt ((int) (dataStart + dataBytes - 8));
+    }
+
+    juce::WavAudioFormat format;
+    std::unique_ptr<juce::AudioFormatReader> reader (format.createReaderFor (new juce::FileInputStream (wav), true));
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return {};
+
+    const auto reference = reader->metadataValues.getValue (juce::WavAudioFormat::bwavTimeReference, "0").getLargeIntValue();
+    return RepairedTake { te::TimePosition::fromSeconds ((double) reference / sampleRate),
+                          te::TimeDuration::fromSeconds ((double) reader->lengthInSamples / sampleRate) };
+}
+
+int recoverTakes (te::Edit& edit, TakeJournal& journal)
+{
+    int recovered = 0;
+    for (const auto& take : journal.read())
+    {
+        bool used = false;
+        for (auto* track : te::getAudioTracks (edit))
+            for (auto* clip : track->getClips())
+                if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
+                    used = used || wave->getOriginalFile().getFileName() == take.file.getFileName();
+        if (used)
+            continue;
+
+        const auto repaired = repairTake (take.file);
+        if (! repaired)
+            continue;
+
+        auto* track = dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, take.track));
+        if (track == nullptr)
+        {
+            track = addAudioTrack (edit);
+            track->setName ("Recovered");
+        }
+        const te::ClipPosition position { { repaired->start, repaired->length } };
+        if (auto clip = te::insertWaveClip (*track, "Recovered " + take.file.getFileNameWithoutExtension(), take.file,
+                                            position, te::DeleteExistingClips::no))
+        {
+            overwriteUnder (*clip);
+            ++recovered;
+        }
+    }
+    return recovered;
+}
+} // namespace wwd

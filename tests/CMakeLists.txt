@@ -8,6 +8,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     TransportTest.cpp
     ThemeTest.cpp
     SongTest.cpp
+    RecoveryTest.cpp
     EditingTest.cpp
     GridTest.cpp
     ExportTest.cpp
@@ -37,6 +38,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Mixer.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Sampler.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/TakeJournal.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/StockDsp.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp

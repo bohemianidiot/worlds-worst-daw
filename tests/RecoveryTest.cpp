@@ -1,0 +1,169 @@
+#include "engine/Song.h"
+#include "TestEngine.h"
+
+namespace
+{
+namespace te = tracktion;
+
+constexpr double rate = 48000.0;
+
+/** A take as a killed recording leaves it: the engine's writer (BWAV start stamp, header rewritten at its last
+    flush) has appended more audio since, and the process died before it closed the file. The copy is the file as
+    the disk holds it at that moment (the last ~0.06 s sat in the writer's 8 KB buffer, as it does in a real kill). */
+juce::File writeKilledTake (const juce::File& wav, double startSeconds, double flushedSeconds, double totalSeconds)
+{
+    wav.getParentDirectory().createDirectory();
+    juce::StringPairArray metadata;
+    metadata.addArray (juce::WavAudioFormat::createBWAVMetadata ({}, "test", {}, juce::Time::getCurrentTime(),
+                                                                 (juce::int64) (startSeconds * rate), {}));
+    const auto live = wav.getSiblingFile ("live-" + wav.getFileName());
+    juce::WavAudioFormat format;
+    std::unique_ptr<juce::AudioFormatWriter> writer (format.createWriterFor (new juce::FileOutputStream (live), rate, 1, 24, metadata, 0));
+
+    juce::AudioBuffer<float> block (1, (int) rate);   // one second of tone per write
+    for (int i = 0; i < block.getNumSamples(); ++i)
+        block.setSample (0, i, 0.5f * std::sin ((float) i * 0.05f));
+
+    for (double s = 0; s < totalSeconds; s += 1.0)
+    {
+        writer->writeFromAudioSampleBuffer (block, 0, block.getNumSamples());
+        if (s + 1.0 == flushedSeconds)
+            writer->flush();   // the engine's periodic header rewrite
+    }
+    live.copyFileTo (wav);   // killed here: the header is as of the flush, the audio is all there
+    writer.reset();
+    live.deleteFile();
+    return wav;
+}
+
+double lengthOf (const juce::File& wav)
+{
+    juce::WavAudioFormat format;
+    std::unique_ptr<juce::AudioFormatReader> reader (format.createReaderFor (new juce::FileInputStream (wav), true));
+    return reader == nullptr ? 0.0 : (double) reader->lengthInSamples / reader->sampleRate;
+}
+
+class RecoveryTest final : public juce::UnitTest
+{
+public:
+    RecoveryTest() : UnitTest ("Recovery: takes cut off mid-recording", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        wwd::test::TestEngine t;
+
+        beginTest ("A take's header is repaired to cover the audio written after its last flush");
+        {
+            const auto wav = writeKilledTake (t.folder.getChildFile ("a.wav"), 2.0, 1.0, 5.0);
+            expect (lengthOf (wav) < 1.5, "the header only knows the flushed second");
+            const auto repaired = wwd::repairTake (wav);
+            expect (repaired.has_value());
+            expectWithinAbsoluteError (repaired->start.inSeconds(), 2.0, 1e-6);
+            expectWithinAbsoluteError (repaired->length.inSeconds(), 5.0, 0.1);
+            expectWithinAbsoluteError (lengthOf (wav), repaired->length.inSeconds(), 1e-9);
+
+            const auto early = writeKilledTake (t.folder.getChildFile ("early.wav"), 0.0, 0.0, 3.0);   // killed before any flush
+            expect (lengthOf (early) == 0.0);
+            expectWithinAbsoluteError (wwd::repairTake (early)->length.inSeconds(), 3.0, 0.1);
+
+            const auto empty = t.folder.getChildFile ("empty.wav");
+            expect (empty.replaceWithText ("not audio"));
+            expect (! wwd::repairTake (empty).has_value());
+        }
+
+        beginTest ("Killed mid-take on several tracks, every take comes back as a clip that plays");
+        {
+            const auto folder = t.folder.getChildFile ("Session");
+            const auto file = folder.getChildFile ("Session.wwdsong");
+            std::vector<te::EditItemID> ids;
+            {
+                wwd::Song song (t.engine, file);
+                song.getEdit().ensureNumberOfAudioTracks (3);
+                for (auto* track : te::getAudioTracks (song.getEdit()))
+                    ids.push_back (track->itemID);
+                expect (song.save());
+            }
+
+            wwd::TakeJournal journal (file);
+            for (size_t i = 0; i < ids.size(); ++i)
+            {
+                journal.add (writeKilledTake (folder.getChildFile ("assets").getChildFile ("Audio " + juce::String (i + 1) + "_1.wav"),
+                                              0.5 * (double) i, 1.0, 3.0), ids[i]);
+            }
+            expect (wwd::Song::findUnfinished (t.folder) == file, "a journal alone marks the song unfinished");
+
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.getLoadError().startsWith ("Recovered 3 takes"), song.getLoadError());
+                expect (! journal.exists());
+                const auto tracks = te::getAudioTracks (song.getEdit());
+                expectEquals (tracks.size(), 3);
+                for (int i = 0; i < 3; ++i)
+                {
+                    expectEquals (tracks[i]->getClips().size(), 1);
+                    const auto position = tracks[i]->getClips()[0]->getPosition();
+                    expectWithinAbsoluteError (position.getStart().inSeconds(), 0.5 * i, 1e-6);
+                    expectWithinAbsoluteError (position.getLength().inSeconds(), 3.0, 0.1);
+                }
+                const auto heard = wwd::test::renderSecond (song.getEdit());
+                expect (heard.getMagnitude (0, 0, heard.getNumSamples()) > 0.1f, "the first take plays");
+                expect (song.save());
+            }
+
+            wwd::Song again (t.engine, file);
+            expect (again.getLoadError().isEmpty());
+            expectEquals (te::getAudioTracks (again.getEdit())[0]->getClips().size(), 1);
+        }
+
+        beginTest ("A take a clip already uses isn't added twice; a take whose track is gone goes on a new one");
+        {
+            const auto folder = t.folder.getChildFile ("Twice");
+            const auto file = folder.getChildFile ("Twice.wwdsong");
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.save());
+            }
+            const auto wav = writeKilledTake (folder.getChildFile ("assets").getChildFile ("Lost_1.wav"), 1.0, 1.0, 2.0);
+            wwd::TakeJournal journal (file);
+            journal.add (wav, te::EditItemID::fromRawID (987654));
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.getLoadError().startsWith ("Recovered 1 take"), song.getLoadError());
+                const auto tracks = te::getAudioTracks (song.getEdit());
+                expectEquals (tracks.getLast()->getName(), juce::String ("Recovered"));
+                expectEquals (tracks.getLast()->getClips().size(), 1);
+                expect (song.save());
+            }
+            journal.add (wav, te::EditItemID::fromRawID (987654));   // a journal that outlived its clip
+            wwd::Song song (t.engine, file);
+            int clips = 0;
+            for (auto* track : te::getAudioTracks (song.getEdit()))
+                clips += track->getClips().size();
+            expectEquals (clips, 1);
+            expect (! journal.exists());
+        }
+
+        beginTest ("A never-saved song with recovered takes keeps its folder when closed without saving");
+        {
+            const auto folder = t.folder.getChildFile ("Fresh");
+            const auto file = folder.getChildFile ("Fresh.wwdsong");
+            {
+                wwd::Song song (t.engine, file);   // created here, never saved
+                expect (song.getFile().existsAsFile());
+                song.getEdit().ensureNumberOfAudioTracks (1);
+            }
+            expect (! folder.exists());
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.save());
+            }
+            const auto wav = writeKilledTake (folder.getChildFile ("assets").getChildFile ("Audio 1_1.wav"), 0.0, 1.0, 2.0);
+            wwd::TakeJournal (file).add (wav, te::EditItemID::fromRawID (1));
+            { wwd::Song song (t.engine, file); }
+            expect (wav.existsAsFile());
+        }
+    }
+};
+
+const RecoveryTest recoveryTest;
+} // namespace
