@@ -41,18 +41,23 @@ inline void writeTone (const juce::File& file)
     writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
 }
 
-/** One second of the song's output (left channel) at 48 kHz, from the start. */
+/** One second of the song's output (left channel) at 48 kHz, from the start. Tracktion reads clip files on a
+    background thread, so the first pass over a file can come back partly silent on a slow machine (the macOS CI
+    runners); the first pass is thrown away to load them, and the second is the one returned. */
 inline juce::AudioBuffer<float> renderSecond (te::Edit& edit)
 {
-    te::HostedAudioDeviceInterface::Parameters params;
-    params.sampleRate = 48000.0;
-    params.blockSize = 256;
-    auto player = te::test_utilities::createEnginePlayer (edit, params);
-    player->process (48000);
-    auto out = player->getOutput();
     juce::AudioBuffer<float> copy (1, 48000);
-    copy.copyFrom (0, 0, out.getChannel (0).data.data, 48000);
-    edit.getTransport().stop (false, false);
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        te::HostedAudioDeviceInterface::Parameters params;
+        params.sampleRate = 48000.0;
+        params.blockSize = 256;
+        auto player = te::test_utilities::createEnginePlayer (edit, params);
+        player->process (48000);
+        auto out = player->getOutput();
+        copy.copyFrom (0, 0, out.getChannel (0).data.data, 48000);
+        edit.getTransport().stop (false, false);
+    }
     return copy;
 }
 
