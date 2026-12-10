@@ -1,6 +1,8 @@
 # The app icon (Stephen's design). JUCE draws every size, 16 to 256 px, from this one SVG.
 juce_add_gui_app(WorldsWorstDAW
     PRODUCT_NAME "WorldsWorstDAW"
+    MICROPHONE_PERMISSION_ENABLED TRUE   # macOS asks before an app may record, and sends silence if the app never asks
+    MICROPHONE_PERMISSION_TEXT "The World's Worst DAW records the audio inputs you arm."
     ICON_BIG "${PROJECT_SOURCE_DIR}/resources/icon/icon.svg")
 
 # Editing the SVG reconfigures, so the icon is redrawn.
