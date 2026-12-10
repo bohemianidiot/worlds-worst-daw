@@ -386,11 +386,19 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         }
         else if (f.kind == Fill::Kind::glass)
         {
-            // Frosted glass: the window's background under the shape, blurred and saturated (a cached glass level),
-            // then the tint. It sees the background only, never other components (theme-engine.md "What we have").
+            // Frosted glass: what's under the shape, blurred and saturated (a cached glass level), then the tint. A
+            // floating panel sees the docked panels under it (its GlassUnder); anything else the window's background.
             float pixelsPerPx = 1.0f;
             juce::Point<float> topLeft;
-            if (const auto* level = scene != nullptr ? scene->glass (m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft) : nullptr)
+            const auto* level = [&]() -> const juce::Image*
+            {
+                for (auto* p = ctx.component != nullptr ? ctx.component->getParentComponent() : nullptr; p != nullptr; p = p->getParentComponent())
+                    if (auto* under = dynamic_cast<GlassUnder*> (const_cast<juce::Component*> (p)))
+                        if (const auto* image = under->glassUnder (*ctx.component, m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft))
+                            return image;
+                return scene != nullptr ? scene->glass (m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft) : nullptr;
+            }();
+            if (level != nullptr)
             {
                 juce::Graphics::ScopedSaveState state (out);
                 out.reduceClipRegion (shape);

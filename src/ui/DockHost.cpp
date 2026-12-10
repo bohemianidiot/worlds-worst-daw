@@ -226,9 +226,13 @@ bool DockHost::isShowing (const juce::String& id) const
 
 juce::Rectangle<int> DockHost::centredFloat (const juce::String& id) const
 {
-    // DRAFT: half the docking area, at least the panel's minimum.
+    // Its own size if it has one (Settings, Routing), else half the docking area (DRAFT); at least its minimum, at
+    // most the area.
     const auto minimum = panelFor (id) != nullptr ? panelFor (id)->minimumSize() : juce::Point<int>();
-    return getLocalBounds().withSizeKeepingCentre (std::max (minimum.x, getWidth() / 2), std::max (minimum.y, getHeight() / 2));
+    auto size = floatSize != nullptr ? floatSize (id) : juce::Point<int>();
+    if (size.x <= 0 || size.y <= 0)
+        size = { getWidth() / 2, getHeight() / 2 };
+    return getLocalBounds().withSizeKeepingCentre (std::min (getWidth(), std::max (minimum.x, size.x)), std::min (getHeight(), std::max (minimum.y, size.y)));
 }
 
 void DockHost::showPanel (const juce::String& id, std::optional<DockSide> edge)
@@ -239,6 +243,8 @@ void DockHost::showPanel (const juce::String& id, std::optional<DockSide> edge)
         change (*layout.dock ({ id }, {}, *edge));
     else
         change (layout.reopen (id, centredFloat (id)));
+    if (layout.where (id) == Layout::Where::floating)
+        change (layout.raise (id));   // above the other floats
     if (auto* window = windowOf (id))
         window->toFront (true);
 }
@@ -332,6 +338,95 @@ int DockHost::compassTile() const
 void DockHost::paint (juce::Graphics& g)
 {
     paintOutsideLayers (g, *this);   // floating panels' shadows and glows
+}
+
+const juce::Image* DockHost::glassUnder (const juce::Component& c, float blur, float saturate, float& pixelsPerPx, juce::Point<float>& topLeft)
+{
+    // Only a float sees the docked panels: find the panel `c` is in, a child of this.
+    const auto* panel = &c;
+    while (panel != nullptr && panel->getParentComponent() != this)
+        panel = panel->getParentComponent();
+    const auto* p = dynamic_cast<const Panel*> (panel);
+    if (glassFallback || p == nullptr || layout.where (idOf (*p)) != Layout::Where::floating || maximised.isNotEmpty())
+        return nullptr;
+    glassShown = true;
+    if (! isTimerRunning())
+        startTimerHz (30);   // DRAFT: refresh rate of what the glass sees
+
+    auto& under = unders[{ juce::roundToInt (blur * 100), juce::roundToInt (saturate * 100) }];
+    if (! under.image.isValid() || ! under.area.contains (panel->getBounds().getIntersection (getLocalBounds())))   // or the float moved off it
+    {
+        // Under every float, the docked panels on their slice of the background, at the blur's resolution (no detail
+        // finer than its sigma survives: about three pixels per sigma, as the background's glass levels).
+        const auto started = juce::Time::getMillisecondCounterHiRes();
+        juce::Rectangle<int> area;
+        for (const auto& f : layout.floats)
+            for (const auto& id : f.node.panels)
+                if (auto* fp = panelFor (id); fp != nullptr && fp->isVisible() && fp->getParentComponent() == this)
+                    area = area.getUnion (fp->getBounds());
+        area = area.getIntersection (getLocalBounds());
+        const auto* peer = getPeer();
+        const auto physical = (peer != nullptr ? (float) peer->getPlatformScaleFactor() : 1.0f) * juce::Desktop::getInstance().getGlobalScaleFactor();
+        const auto sigma = blur / 2;
+        under.pixelsPerPx = std::min (physical, 3.0f / std::max (1.0f, sigma));
+        under.area = area;
+        juce::Image image (juce::Image::ARGB, std::max (1, juce::roundToInt ((float) area.getWidth() * under.pixelsPerPx)),
+                           std::max (1, juce::roundToInt ((float) area.getHeight() * under.pixelsPerPx)), true, juce::SoftwareImageType());
+        {
+            juce::Graphics g (image);
+            g.addTransform (juce::AffineTransform::translation ((float) -area.getX(), (float) -area.getY()).scaled (under.pixelsPerPx));
+            // The background as the window's glass already sees it (its blurred level: painting the background
+            // itself here would make it render the whole field again at this scale), else its colour.
+            const auto at = getTopLevelComponent()->getLocalPoint (this, juce::Point<int>()).toFloat();
+            float levelPx = 1.0f;
+            juce::Point<float> levelAt;
+            if (auto* backdrop = Backdrop::of (this); backdrop != nullptr && backdrop->glass (blur, saturate, levelPx, levelAt) != nullptr)
+            {
+                juce::Graphics::ScopedSaveState state (g);
+                g.setOpacity (1.0f);
+                g.drawImageTransformed (*backdrop->glass (blur, saturate, levelPx, levelAt),
+                                        juce::AffineTransform::scale (1.0f / levelPx).translated (levelAt - at));
+            }
+            else
+                g.fillAll (Backdrop::behind (*this, area.getCentre().toFloat(), ThemeLookAndFeel::theme (*this)));
+            for (const auto& group : arrangement.groups)
+                if (auto* dp = panelFor (group.shown); dp != nullptr && dp->isVisible() && dp->getBounds().intersects (area))
+                {
+                    juce::Graphics::ScopedSaveState state (g);
+                    g.addTransform (juce::AffineTransform::translation (dp->getPosition().toFloat()));
+                    dp->paintEntireComponent (g, false);
+                }
+        }
+        RenderCaches::saturate (image, saturate);
+        RenderCaches::blur (image, sigma * under.pixelsPerPx);
+        under.image = juce::NativeImageType().convert (image);
+        // DRAFT budget: half of the 4 ms a playing frame may take (theme-engine.md); past it, judged over a few views
+        // (the first is cold: empty caches), the glass falls back.
+        renderMs = 0.8 * renderMs + 0.2 * (juce::Time::getMillisecondCounterHiRes() - started);
+        if (++renders >= 10 && renderMs > 2.0)
+        {
+            glassFallback = true;
+            unders.clear();
+            stopTimer();
+            return nullptr;
+        }
+    }
+    pixelsPerPx = under.pixelsPerPx;
+    topLeft = getTopLevelComponent()->getLocalPoint (this, under.area.getPosition()).toFloat();
+    return &under.image;
+}
+
+void DockHost::timerCallback()
+{
+    // The glass asked for a view since the last tick: make it afresh (what's under may have moved), and let the
+    // floats paint again with it.
+    if (! std::exchange (glassShown, false))
+        return stopTimer();
+    unders.clear();
+    for (const auto& f : layout.floats)
+        for (const auto& id : f.node.panels)
+            if (auto* p = panelFor (id); p != nullptr && p->isVisible())
+                p->repaint();
 }
 
 void DockHost::relayout()
@@ -715,7 +810,7 @@ std::optional<DockHost::Drag::Drop> DockHost::dropAt (juce::Point<int> p, const 
     return elsewhere (std::nullopt, false);
 }
 
-bool DockHost::Escape::keyPressed (const juce::KeyPress& key, juce::Component*)
+bool DockHost::Escape::keyPressed (const juce::KeyPress& key, juce::Component* from)
 {
     if (key != juce::KeyPress::escapeKey)
         return false;
@@ -729,6 +824,24 @@ bool DockHost::Escape::keyPressed (const juce::KeyPress& key, juce::Component*)
         host.toggleMaximised (host.maximised);
         return true;
     }
+    // `from` is the window that heard Esc: a pop-out holding Settings or Routing closes it; the main window closes
+    // its front float when that's one of them.
+    if (auto* window = dynamic_cast<juce::ResizableWindow*> (from); window != nullptr && window != host.getTopLevelComponent())
+    {
+        if (auto* panel = dynamic_cast<Panel*> (window->getContentComponent()))
+            if (const auto id = host.idOf (*panel); host.closeOnEscape.count (id) > 0)
+            {
+                host.closePanel (id);
+                return true;
+            }
+        return false;
+    }
+    if (const auto& floats = host.layout.floats; ! floats.empty())
+        if (const auto id = floats.back().node.panels[floats.back().node.selected]; host.closeOnEscape.count (id) > 0)
+        {
+            host.closePanel (id);
+            return true;
+        }
     return false;
 }
 

@@ -1,4 +1,4 @@
-#include "RoutingWindow.h"
+#include "RoutingMatrix.h"
 #include "theme/ThemeText.h"
 #include "engine/Devices.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -6,11 +6,11 @@
 namespace wwd
 {
 /** The grid itself. It polls the song at 10 Hz, so it follows changes made in the strips. */
-class RoutingWindow::Matrix final : public juce::Component,
+class RoutingMatrix::Grid final : public juce::Component,
                                     private juce::Timer
 {
 public:
-    explicit Matrix (te::Edit& e) : edit (e) { startTimerHz (10); }
+    explicit Grid (te::Edit& e) : edit (e) { startTimerHz (10); }
 
     /** The size that shows every row and column. */
     juce::Point<int> sizeNeeded() const
@@ -27,7 +27,6 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        paintPanel (g, *this, t, getLocalBounds().toFloat());
         const auto rows = te::getAudioTracks (edit);
         const auto columns = destinations();
 
@@ -98,7 +97,7 @@ public:
 private:
     te::Edit& edit;
 
-    void timerCallback() override { repaint(); }
+    void timerCallback() override { if (isShowing()) repaint(); }   // closed, it costs nothing
 
     /** Main (nullptr), then every bus. */
     juce::Array<te::AudioTrack*> destinations() const
@@ -157,24 +156,20 @@ private:
 };
 
 //==============================================================================
-RoutingWindow::RoutingWindow (te::Edit& edit) : ThemedWindow ("Routing", closeButton)
+RoutingMatrix::RoutingMatrix (te::Edit& edit) : grid (std::make_unique<Grid> (edit))
 {
-    matrix = std::make_unique<Matrix> (edit);
-    setContentNonOwned (matrix.get(), false);
-    setResizable (true, false);
-    const auto size = matrix->sizeNeeded();
-    centreWithSize (size.x, size.y);
-    fitToScreen();
+    addAndMakeVisible (*grid);
 }
 
-RoutingWindow::~RoutingWindow()
+RoutingMatrix::~RoutingMatrix() = default;
+
+juce::Point<int> RoutingMatrix::sizeNeeded() const
 {
-    clearContentComponent();
+    return grid->sizeNeeded();
 }
 
-juce::Point<int> RoutingWindow::minimumContentSize() const
+void RoutingMatrix::resized()
 {
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    return { t.size.caption + 2 * t.size.button, 4 * t.size.row };
+    grid->setBounds (getLocalBounds());
 }
 } // namespace wwd

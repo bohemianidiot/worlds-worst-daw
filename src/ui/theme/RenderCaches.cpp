@@ -414,6 +414,22 @@ std::map<Key, Mask>& masks()
 size_t bytes = 0;
 } // namespace
 
+void saturate (juce::Image& image, float amount)
+{
+    if (std::abs (amount - 1.0f) <= 0.01f)
+        return;
+    const juce::Image::BitmapData data (image, juce::Image::BitmapData::readWrite);
+    for (int y = 0; y < data.height; ++y)
+        for (int x = 0; x < data.width; ++x)
+        {
+            const auto c = data.getPixelColour (x, y);
+            const auto r = c.getFloatRed(), g = c.getFloatGreen(), b = c.getFloatBlue();
+            const auto l = Post::luma (r, g, b);
+            const auto sat = [&] (float v) { return juce::jlimit (0.0f, 1.0f, l + (v - l) * amount); };
+            data.setPixelColour (x, y, juce::Colour::fromFloatRGBA (sat (r), sat (g), sat (b), c.getFloatAlpha()));
+        }
+}
+
 void blur (juce::Image& image, float sigma)
 {
     // Three box passes of radius r give a variance of ((2r + 1)² − 1) / 4.

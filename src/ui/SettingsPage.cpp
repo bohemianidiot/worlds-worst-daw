@@ -1,4 +1,4 @@
-#include "SettingsWindow.h"
+#include "SettingsPage.h"
 #include "theme/ThemeText.h"
 #include "AppearancePage.h"
 #include "BrowserPanel.h"
@@ -208,8 +208,10 @@ private:
     }
 };
 
+} // namespace
+
 /** The sections, each a heading and its rows on a panel, laid out for the view's width. */
-class Content final : public juce::Component,
+class SettingsPage::Content final : public juce::Component,
                       private juce::ComponentListener,
                       private juce::AsyncUpdater
 {
@@ -302,90 +304,55 @@ private:
 
     void handleAsyncUpdate() override { layout (getWidth()); }
 };
-} // namespace
 
-/** Two pages: General (the sections, scrolling, always filling the width) and Appearance. */
-class SettingsWindow::View final : public juce::Component
+SettingsPage::SettingsPage (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager,
+                            PluginScanner& scanner, Places& places)
+    : content (std::make_unique<Content> (dm, storage, scanner, places)), appearance (themeManager)
 {
-public:
-    View (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager, PluginScanner& scanner,
-          Places& places)
-        : content (dm, storage, scanner, places), appearance (themeManager)
+    general.setViewedComponent (content.get(), false);
+    general.setScrollBarsShown (true, false);
+    for (auto* b : { &generalTab, &appearanceTab })
     {
-        general.setViewedComponent (&content, false);
-        general.setScrollBarsShown (true, false);
-        for (auto* b : { &generalTab, &appearanceTab })
-        {
-            b->setClickingTogglesState (false);
-            addAndMakeVisible (b);
-        }
-        generalTab.onClick = [this] { showPage (0); };
-        appearanceTab.onClick = [this] { showPage (1); };
-        addAndMakeVisible (general);
-        addChildComponent (appearance);
-        showPage (0);
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        setSize (t.size.settingsWidth, t.size.settingsHeight);
+        b->setClickingTogglesState (false);
+        addAndMakeVisible (b);
     }
-
-    void showPage (int page)
-    {
-        generalTab.setToggleState (page == 0, juce::dontSendNotification);
-        appearanceTab.setToggleState (page == 1, juce::dontSendNotification);
-        general.setVisible (page == 0);
-        appearance.setVisible (page == 1);
-    }
-
-    /** The window is one panel, as each of the main window's is: no text sits on the bare background. */
-    void paint (juce::Graphics& g) override
-    {
-        paintPanel (g, *this, ThemeLookAndFeel::theme (*this), getLocalBounds().toFloat());
-    }
-
-    void resized() override
-    {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds();
-        auto tabs = area.removeFromTop (t.size.row + t.space.m).reduced (t.space.xl, 0).withTrimmedTop (t.space.m);
-        for (auto* b : { &generalTab, &appearanceTab })
-            b->setBounds (tabs.removeFromLeft (t.size.button * 4));
-        general.setBounds (area);
-        appearance.setBounds (area);
-        content.layout (general.getWidth() - general.getScrollBarThickness());
-    }
-
-    juce::TextButton generalTab { "General" }, appearanceTab { "Appearance" };
-    juce::Viewport general;
-    Content content;
-    AppearancePage appearance;
-};
-
-SettingsWindow::SettingsWindow (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager,
-                                PluginScanner& scanner, Places& places)
-    : ThemedWindow ("Settings", closeButton), themes (themeManager), view (new View (dm, storage, themeManager, scanner, places))
-{
-    ThemeLookAndFeel::setZone (*view, Zone::settings);
-    setContentOwned (view, true);
-    setResizable (true, false);
-    centreWithSize (getWidth(), getHeight());
-    fitToScreen();
+    generalTab.onClick = [this] { showPage (0); };
+    appearanceTab.onClick = [this] { showPage (1); };
+    addAndMakeVisible (general);
+    addChildComponent (appearance);
+    showPage (0);
 }
 
-void SettingsWindow::visibilityChanged()
+SettingsPage::~SettingsPage() = default;
+
+void SettingsPage::showPage (int page)
 {
-    ThemedWindow::visibilityChanged();
-    if (isVisible())
-        themes.rescan();
+    generalTab.setToggleState (page == 0, juce::dontSendNotification);
+    appearanceTab.setToggleState (page == 1, juce::dontSendNotification);
+    general.setVisible (page == 0);
+    appearance.setVisible (page == 1);
 }
 
-void SettingsWindow::showAppearance()
+void SettingsPage::resized()
 {
-    view->showPage (1);
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto area = getLocalBounds();
+    auto tabs = area.removeFromTop (t.size.row + t.space.m).reduced (t.space.xl, 0).withTrimmedTop (t.space.m);
+    for (auto* b : { &generalTab, &appearanceTab })
+        b->setBounds (tabs.removeFromLeft (t.size.button * 4));
+    general.setBounds (area);
+    appearance.setBounds (area);
+    content->layout (general.getWidth() - general.getScrollBarThickness());
 }
 
-void SettingsWindow::showStyle (const StyleTarget& target)
+void SettingsPage::showAppearance()
 {
-    view->appearance.showStyle (target);
-    view->showPage (1);
+    showPage (1);
+}
+
+void SettingsPage::showStyle (const StyleTarget& target)
+{
+    appearance.showStyle (target);
+    showPage (1);
 }
 } // namespace wwd

@@ -2,6 +2,7 @@
 
 #include "Panel.h"
 #include "Workspace.h"
+#include "theme/RenderCaches.h"
 
 namespace wwd
 {
@@ -13,7 +14,9 @@ class PopOutWindow;
     panel (a song's, between songs; one from another version) leaves it out. Every change the user makes goes through
     one Layout operation and is reported through onLayoutChanged. */
 class DockHost final : public juce::Component,
-                       private Panel::Listener
+                       public GlassUnder,
+                       private Panel::Listener,
+                       private juce::Timer
 {
 public:
     DockHost();
@@ -30,6 +33,10 @@ public:
     std::function<void()> onLayoutChanged;
     /** The user closed a panel (its ✕ or the panel menu). */
     std::function<void (const juce::String&)> onClosedByUser;
+    /** A panel's size when it opens floating with no place to go back to (0: half the area). */
+    std::function<juce::Point<int> (const juce::String&)> floatSize;
+    /** Panels Esc closes when they're the front float (docking.md: Settings, Routing). */
+    std::set<juce::String> closeOnEscape;
     /** The keys pop-out windows pass on to the app's commands. */
     juce::KeyListener* shortcuts = nullptr;
     /** Esc: cancels a drag, else puts a maximised panel back. The main window and pop-outs listen through it. */
@@ -61,6 +68,14 @@ public:
     /** Lays everything out again (a measured size changed). */
     void relayout();
 
+    /** Glass on a float shows the docked panels under it, blurred (docking.md "Glass over the docked panels"),
+        refreshed up to 30 times a second (DRAFT) while one shows. If making that view costs more than its share of
+        the frame budget it stops, and glass shows the background as elsewhere: this says whether it has. */
+    bool glassFellBack() const { return glassFallback; }
+    double glassCostMs() const { return renderMs; }   // what one view of the docked panels costs, on average
+    const juce::Image* glassUnder (const juce::Component&, float blur, float saturate, float& pixelsPerPx,
+                                   juce::Point<float>& topLeft) override;
+
     void resized() override { relayout(); }
     void paint (juce::Graphics&) override;
     void lookAndFeelChanged() override { relayout(); }
@@ -74,6 +89,18 @@ private:
     };
     std::vector<Entry> entries;
     Layout layout;
+    /** The docked layer under the glass floats, blurred, per blur level (× 100): see glassUnder. */
+    struct Under
+    {
+        juce::Image image;
+        float pixelsPerPx = 1.0f;
+        juce::Rectangle<int> area;   // what it covers, in this component
+    };
+    std::map<std::pair<int, int>, Under> unders;   // by (blur, saturate) × 100
+    bool glassShown = false, glassFallback = false;
+    double renderMs = 0.0;   // a running average of what one view costs
+    int renders = 0;
+    void timerCallback() override;   // a fresh view for the glass, while it shows
     juce::String focused, maximised;
     Arrangement arrangement;   // the docked tree's, as last laid out
 

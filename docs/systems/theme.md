@@ -267,7 +267,7 @@ src/ui/theme/ThemeManager.{h,cpp}          current theme, prefs, user files, wat
 src/ui/theme/ThemeLookAndFeel.{h,cpp}      colour IDs, draw overrides, fonts, theme() accessor
 src/ui/theme/Fonts.{h,cpp}                 registers bundled typefaces, resolves names
 src/ui/theme/ThemedWindow.{h,cpp}          top-level window base: background and dark title bar
-src/ui/SettingsWindow.{h,cpp}              1.4: renamed from AudioSettingsWindow; Audio, Preferences, Appearance
+src/ui/SettingsPage.{h,cpp}                1.4: renamed from AudioSettingsWindow (SettingsPage, a panel, since 11.3e); Audio, Preferences, Appearance
 src/ui/AppearanceSection.{h,cpp}           1.4: theme picker, UI scale, font, duplicate, open folder
 src/ui/Layout.h                            deleted in 1.3
 ```

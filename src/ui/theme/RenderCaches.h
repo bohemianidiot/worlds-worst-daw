@@ -70,6 +70,17 @@ private:
     mutable juce::Rectangle<float> lastField;   // the field's place while its window isn't minimised
 };
 
+/** A component that shows its floating children's glass what lies under them (the docking host, docking.md "Glass
+    over the docked panels"), rather than the window's background alone. Found by glass through its parents. */
+struct GlassUnder
+{
+    virtual ~GlassUnder() = default;
+    /** The blurred scene under `c` for a glass level, as Backdrop::glass gives it (top-left in the window's
+        coordinates); nullptr when `c` floats over nothing of its own (it sees the background). */
+    virtual const juce::Image* glassUnder (const juce::Component& c, float blur, float saturate, float& pixelsPerPx,
+                                           juce::Point<float>& topLeft) = 0;
+};
+
 /** Blurred alpha masks for outer shadows, glows and inner shading, keyed by shape, blur and physical scale (the
     "Shadow / glow masks" cache), and a 128 × 128 noise tile drawn at one noise pixel per physical pixel ("Grain tile").
     Drawn once, tinted at paint time. Message thread only. */
@@ -98,6 +109,8 @@ namespace RenderCaches
     juce::uint64 drawingKey (const juce::AffineTransform& toArea, const std::function<void (juce::Graphics&)>& paint);
     /** A blur of an image's premultiplied pixels (three box passes, close to a Gaussian of `sigma` pixels). */
     void blur (juce::Image&, float sigma);
+    /** Scales an opaque image's saturation around each pixel's luma (a glass level's `saturate`). */
+    void saturate (juce::Image&, float amount);
     const juce::Image& grain();
 
     size_t size();   // masks and surfaces held; past 64 MB of them, they're all let go

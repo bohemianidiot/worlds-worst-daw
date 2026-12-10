@@ -135,7 +135,7 @@ Two systems, two build sessions: the theme engine (11.4–11.8; prototype in `pr
   - [x] 11.3b Drag and dock: drop zones, tab groups, refused drops, maximise.
   - [x] 11.3c Floating panels with snapping, and frameless pop-out windows (replaces windows.md's *Open in window*); off-screen recovery.
   - [x] 11.3d Workspace tabs and layout presets: the bar, Ctrl+1–9, changes kept automatically, presets opened as new tabs, the six shipped presets (DRAFT).
-  - [ ] 11.3e Settings and Routing as floating panels; glass on floats blurs the panels behind, within the frame budget.
+  - [x] 11.3e Settings and Routing as floating panels; glass on floats blurs the panels behind, within the frame budget.
 - [x] 11.4 Theme engine core ([spec](systems/theme-engine.md)): theme format 2 (materials, zones, adjust, stock looks as data), one material painter, a theme per zone; Graphite unchanged. `[F]`
 - [x] 11.5 Backgrounds, depth and light ([spec](systems/theme-engine.md)): gradient, light-field and moving backgrounds; drop, soft and bevel depth, glow, reflection, grain; render caches; frame-time readout.
 - [x] 11.6 Glass and post effects ([spec](systems/theme-engine.md)): frosted glass over the background; pixels, dither, scanlines, bloom and tint per zone.

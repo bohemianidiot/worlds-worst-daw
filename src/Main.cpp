@@ -15,8 +15,8 @@
 #include "ui/DevicePanel.h"
 #include "ui/MixerView.h"
 #include "ui/PluginWindow.h"
-#include "ui/RoutingWindow.h"
-#include "ui/SettingsWindow.h"
+#include "ui/RoutingMatrix.h"
+#include "ui/SettingsPage.h"
 #include "ui/StatusBar.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/RenderCaches.h"
@@ -72,7 +72,7 @@ enum CommandIDs
 struct PanelName { const char* id; const char* title; };
 constexpr PanelName panels[] { { "arrangement", "Arrangement" }, { "mixer", "Mixer" }, { "beat", "Beat" }, { "devices", "Devices" },
                                { "transport", "Transport" }, { "sounds", "Sounds" }, { "workspaces", "Workspaces" } };
-constexpr const char* songPanels[] { "transport", "arrangement", "mixer", "beat", "devices" };
+constexpr const char* songPanels[] { "transport", "arrangement", "mixer", "beat", "devices", "routing" };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
 struct Session
@@ -102,7 +102,8 @@ struct Session
     wwd::Panel mixerPanel { wwd::Zone::mixer, "Mixer", mixer };
     wwd::Panel beatPanel { wwd::Zone::beat, "Beat", beat };
     wwd::Panel devicesPanel { wwd::Zone::devices, "Devices", devicePanel };
-    std::unique_ptr<wwd::RoutingWindow> routing;   // made when first shown; goes with the song
+    wwd::RoutingMatrix routing { song.getEdit() };
+    wwd::Panel routingPanel { wwd::Zone::mixer, "Routing", routing };   // opens floating (View > Routing)
 };
 
 // The menu bar on top, the status strip at the bottom, and the docking area between them, which lays out the panels
@@ -125,6 +126,21 @@ public:
         audioEngine.getDeviceManager().addAudioCallback (&preview);
         addAndMakeVisible (dockHost);
         dockHost.setPanel ("sounds", &browserPanel);
+        dockHost.setPanel ("settings", &settingsPanel);
+        // Settings and Routing open floating, centred, at their own size, and Esc closes them (docking.md).
+        dockHost.floatSize = [this] (const juce::String& id)
+        {
+            const auto& t = wwd::ThemeLookAndFeel::theme (settings);
+            if (id == "settings")
+                return juce::Point<int> (settingsPanel.widthFor (t.size.settingsWidth), settingsPanel.heightFor (t.size.settingsHeight));
+            if (id == "routing" && session != nullptr)
+            {
+                const auto size = session->routing.sizeNeeded();
+                return juce::Point<int> (session->routingPanel.widthFor (size.x), session->routingPanel.heightFor (size.y));
+            }
+            return juce::Point<int>();
+        };
+        dockHost.closeOnEscape = { "settings", "routing" };
         dockHost.setPanel ("workspaces", &workspacePanel, [this]
         {
             const auto& t = wwd::ThemeLookAndFeel::theme (workspacePanel);
@@ -167,7 +183,7 @@ public:
         wwd::styleMenu::open = [this] (const wwd::StyleTarget& target)
         {
             openSettings();
-            settingsWindow->showStyle (target);
+            settings.showStyle (target);
         };
         wwd::styleMenu::installFallback();
         audioEngine.onNotice = themeManager.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
@@ -200,14 +216,13 @@ public:
     juce::KeyListener& getEscapeKey() { return dockHost.escapeKey(); }
 
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, builds the demo song, writes
-        each view (and its frame times, frames.txt), then the Settings window (General, Appearance, the Appearance sheet
-        at full length, the Style tab for a mixer strip, and Settings over the main window as they sit on screen), as
-        PNGs into the folder, then quits. tools/audit.ps1 runs it for every preset. */
+        every workspace, each view (and its frame times, frames.txt), then Settings floating over Arrange (General,
+        Appearance, the Appearance sheet at full length, the Style tab for a mixer strip), Routing, the docking drags
+        and a float over the arrangement while playing (frames.txt), as PNGs into the folder, then quits. tools/audit.ps1 runs it for every preset. */
     void snapshot (const juce::File& folder)
     {
         wwd::buildDemoSong (session->song.getEdit(), folder.getChildFile ("sounds"));
         session->selection.selectTrack (wwd::te::getAudioTracks (session->song.getEdit()).getFirst());
-        openSettings();
 
         // At the display's own scaling, so a shot shows what the screen shows (effects included).
         const auto imageOf = [] (juce::Component& c)
@@ -276,9 +291,10 @@ public:
                 frameTime.setShown (false);
             });
         }
-        steps->push_back ([this, shoot] { shoot ("settings", *settingsWindow); });
-        steps->push_back ([this] { settingsWindow->showAppearance(); });
-        steps->push_back ([this, shoot] { shoot ("appearance", *settingsWindow); });
+        steps->push_back ([this] { dockHost.showPanel ("arrangement"); openSettings(); });
+        steps->push_back ([this, shoot] { shoot ("settings", *getTopLevelComponent()); });   // floating over Arrange
+        steps->push_back ([this] { settings.showAppearance(); });
+        steps->push_back ([this, shoot] { shoot ("appearance", *getTopLevelComponent()); });
         steps->push_back ([this, shoot]
         {
             // The page's whole sheet, past what the window shows.
@@ -291,7 +307,7 @@ public:
                         return found;
                 return nullptr;
             };
-            if (auto* sheet = scrolled (*settingsWindow))
+            if (auto* sheet = scrolled (settings))
                 shoot ("appearance-full", *sheet);
         });
         steps->push_back ([this]
@@ -302,15 +318,16 @@ public:
             if (auto* c = top->getComponentAt (top->getWidth() / 12, top->getHeight() / 2))
                 wwd::styleMenu::open (wwd::styleMenu::tiersAt (*c, c->getLocalPoint (top, juce::Point<int> (top->getWidth() / 12, top->getHeight() / 2))));
         });
-        steps->push_back ([this, shoot] { shoot ("style", *settingsWindow); });
-        steps->push_back ([this, imageOf, write]
+        steps->push_back ([this, shoot]
         {
-            // Settings over the main window, each where it sits on screen.
-            auto& main = *getTopLevelComponent();
-            auto [image, scale] = imageOf (main);
-            const auto offset = (settingsWindow->getScreenPosition() - main.getScreenPosition()).toFloat() * scale;
-            juce::Graphics (image).drawImageAt (imageOf (*settingsWindow).first, juce::roundToInt (offset.x), juce::roundToInt (offset.y));
-            write ("settings-over-main", image);
+            shoot ("style", *getTopLevelComponent());
+            dockHost.closePanel ("settings");
+            dockHost.showPanel ("routing");
+        });
+        steps->push_back ([this, shoot]
+        {
+            shoot ("routing", *getTopLevelComponent());
+            dockHost.closePanel ("routing");
         });
         // Docking by a scripted drag, as a hand would: the Mixer tab onto the bottom tile of the Arrangement's compass
         // (the overlay mid-drag, then the result), then the Arrangement maximised and back.
@@ -357,9 +374,31 @@ public:
             mouse (target, 1);
             mouse (target, 2);
         });
-        steps->push_back ([this, shoot]
+        steps->push_back ([this, shoot, restorePlayback]
         {
             shoot ("floating", *getTopLevelComponent());
+            // A second of playback with the Beat floating over the arrangement: what its glass costs (docking.md).
+            frameTime.setShown (true);
+            auto& edit = session->song.getEdit();
+            const auto master = edit.getMasterVolumePlugin()->getVolumeDb();
+            const bool click = edit.clickTrackEnabled;
+            edit.getMasterVolumePlugin()->setVolumeDb (-100.0f);
+            edit.clickTrackEnabled = false;
+            session->transport.play();
+            *restorePlayback = [&edit, master, click]
+            {
+                edit.getMasterVolumePlugin()->setVolumeDb (master);
+                edit.clickTrackEnabled = click;
+            };
+        });
+        steps->push_back ([this, folder, restorePlayback]
+        {
+            session->transport.stop();
+            (*restorePlayback)();
+            folder.getChildFile ("frames.txt").appendText ("Float over the arrangement playing: " + frameTime.report()
+                                                           + (dockHost.glassFellBack() ? " (its glass fell back to the background: a view of the panels under it costs "
+                                                                                                + juce::String (dockHost.glassCostMs(), 1) + " ms, over its 2 ms)" : "") + "\n");
+            frameTime.setShown (false);
             dockHost.toggleMaximised ("arrangement");
         });
         steps->push_back ([this, shoot]
@@ -508,7 +547,7 @@ public:
 
         switch (id)
         {
-            case showSettings:    set ("Settings...", "Opens the Settings window", "Options", ',', ctrl); break;
+            case showSettings:    set ("Settings...", "Opens Settings, floating over the app", "Options", ',', ctrl); break;
             case togglePlay:      set ("Play / Stop", "Starts or stops the transport", "Transport", juce::KeyPress::spaceKey, 0); break;
             case toggleRecord:    set ("Record", "Records onto armed tracks", "Transport", 'r', 0); break;
             case toggleLoop:      set ("Loop", "Turns the loop on or off", "Transport", 'l', 0); break;
@@ -561,6 +600,7 @@ public:
                 break;
             case showRouting:
                 info.setInfo ("Routing...", "Opens the routing matrix", "View", 0);
+                info.setTicked (dockHost.isOpen ("routing"));
                 break;
             case toggleBrowser:
                 set ("Sounds", "Shows or hides the sample browser", "View", 'b', ctrl);
@@ -682,10 +722,7 @@ public:
                 return true;
             }
             case showRouting:
-                if (session->routing == nullptr)
-                    session->routing = std::make_unique<wwd::RoutingWindow> (edit);
-                session->routing->setVisible (true);
-                session->routing->toFront (true);
+                dockHost.showPanel ("routing");
                 return true;
             case toggleBrowser:
                 audioEngine.getStorage().setBrowserShown (isSampleWork(), ! dockHost.isOpen ("sounds"));
@@ -721,6 +758,8 @@ private:
     wwd::Panel menuPanel { wwd::Zone::window, {}, menuBar };
     wwd::Panel statusPanel { wwd::Zone::window, {}, statusBar };
     wwd::Panel browserPanel { wwd::Zone::browser, "Sounds", browser };   // DRAFT title
+    wwd::SettingsPage settings { audioEngine.getDeviceManager(), audioEngine.getStorage(), themeManager, pluginScanner, places };
+    wwd::Panel settingsPanel { wwd::Zone::settings, "Settings", settings };   // opens floating (Options > Settings)
     wwd::Workspaces workspaces;
     wwd::WorkspaceBar workspaceBar { workspaces };
     wwd::Panel workspacePanel { wwd::Zone::transport, {}, workspaceBar };
@@ -731,7 +770,6 @@ private:
     wwd::Exporter exporter;   // after the session, so it stops before the song it renders goes
     std::unique_ptr<juce::AlertWindow> exportWindow;   // modal while the exporter runs
     double exportProgress = 0.0;                       // its bar
-    std::unique_ptr<wwd::SettingsWindow> settingsWindow;
     std::unique_ptr<juce::FileChooser> chooser;
 
     wwd::AppUIBehaviour& uiBehaviour() { return static_cast<wwd::AppUIBehaviour&> (audioEngine.getEngine().getUIBehaviour()); }
@@ -780,6 +818,7 @@ private:
         dockHost.setPanel ("arrangement", &session->arrangementPanel);
         dockHost.setPanel ("mixer", &session->mixerPanel);
         dockHost.setPanel ("beat", &session->beatPanel);
+        dockHost.setPanel ("routing", &session->routingPanel);
         dockHost.setPanel ("devices", &session->devicesPanel, [this]
         {
             // Empty, it's one row high; with a track's devices its height is the layout's.
@@ -948,12 +987,8 @@ private:
 
     void openSettings()
     {
-        if (settingsWindow == nullptr)
-            settingsWindow = std::make_unique<wwd::SettingsWindow> (audioEngine.getDeviceManager(), audioEngine.getStorage(),
-                                                                    themeManager, pluginScanner, places);
-
-        settingsWindow->setVisible (true);
-        settingsWindow->toFront (true);
+        themeManager.rescan();   // themes added to the folder since
+        dockHost.showPanel ("settings");
     }
 
     // Scan progress in the status strip, then a summary when it ends.
