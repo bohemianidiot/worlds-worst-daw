@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<EDIT appVersion="0.1.0" projectID="0/24f7f35" creationTime="1796889097509"
+      modifiedBy="WinUser">
+  <TRANSPORT endToEnd="1" start="0.0" loopPoint1="0.0" loopPoint2="0.0"/>
+  <PITCHSEQUENCE>
+    <PITCH startBeat="0.0" pitch="60"/>
+  </PITCHSEQUENCE>
+  <TEMPOSEQUENCE>
+    <TEMPO startBeat="0.0" bpm="97.0" curve="1.0"/>
+    <TIMESIG numerator="4" denominator="4" startBeat="0.0"/>
+  </TEMPOSEQUENCE>
+  <VIDEO/>
+  <CLICKTRACK level="0.699999988079071" active="1" emphasiseBars="1"/>
+  <MASTERVOLUME>
+    <PLUGIN type="volume" volume="0.6376281380653381" id="1001" enabled="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+  </MASTERVOLUME>
+  <RACKS/>
+  <MASTERPLUGINS>
+    <PLUGIN type="volume" id="1010" enabled="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1011" enabled="1"/>
+    <PLUGIN type="wwdLoudness" windowLocked="1" id="1012" enabled="1"/>
+  </MASTERPLUGINS>
+  <INPUTDEVICES/>
+  <TRACKCOMPS/>
+  <ARRANGERTRACK name="Arranger" id="1006"/>
+  <CHORDTRACK name="Chord" id="1008"/>
+  <MARKERTRACK id="1002" name="Marker"/>
+  <TEMPOTRACK name="Global" id="1007">
+    <MODIFIERS/>
+  </TEMPOTRACK>
+  <MASTERTRACK name="Master" id="1009">
+    <MODIFIERS/>
+  </MASTERTRACK>
+  <TRACK id="1003" kind="audio" paletteColour="0">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="volume" id="1004" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+      <AUTOMATIONCURVE paramID="volume">
+        <POINT t="0.0" v="0.5" c="0.0"/>
+        <POINT t="3.0" v="0.8999999761581421" c="0.0"/>
+      </AUTOMATIONCURVE>
+    </PLUGIN>
+    <PLUGIN type="level" id="1005" enabled="1"/>
+    <AUDIOCLIP name="tone" start="2.0" length="0.75" offset="0.0" id="1017"
+               source="assets\tone.wav" sync="0" elastiqueMode="0" pan="0.0"
+               colour="ff55ff00" proxyAllowed="1" resamplingQuality="lagrange">
+      <LOOPINFO rootNote="-1" numBeats="1.616666666666667" oneShot="0" denominator="4"
+                numerator="4" bpm="0.0" inMarker="0" outMarker="-1"/>
+    </AUDIOCLIP>
+  </TRACK>
+  <TRACK id="1013" kind="audio" paletteColour="1">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="wwdSampler" windowLocked="1" id="1018" enabled="1" sampleName="tone"
+            sample="assets/samples/tone.wav">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="volume" id="1014" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1015" enabled="1"/>
+  </TRACK>
+  <TRACK id="1020" name="MIDI 3" kind="midi" paletteColour="2">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="vst" uniqueId="600d" uid="0" filename="C:\Program Files\Common Files\VST3\Gone Synth.vst3"
+            name="Gone Synth" state="AAECAwQFBgc=" manufacturer="Nobody" windowLocked="1" id="1019"
+            enabled="1" instrument="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="volume" id="1021" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1022" enabled="1"/>
+  </TRACK>
+  <SCENES/>
+</EDIT>

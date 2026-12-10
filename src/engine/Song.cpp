@@ -60,6 +60,59 @@ void assignFreeInput (te::AudioTrack& track)
 }
 const juce::Identifier neverSavedID ("wwdNeverSaved");   // in an autosave only
 
+/** What a song file holds that is specific to one machine (11.20), removed or made portable. A hosted plugin is saved by its bundle's file name ("Vital.vst3"), not the folder this machine keeps it in (11.20,
+    docs/systems/portability.md): the folder is machine-specific, and the other OS finds the plugin by name and format.
+    An AU's identifier ("AudioUnit:...") holds no folder and stays. Tracktion rewrites the machine-specific forms on
+    every save, so this runs on every write and on every read (a song written before 11.20 has them). */
+void makeStatePortable (juce::ValueTree state)
+{
+    // Clip and sample paths are relative to the song and use "/": Windows writes "\\", which the Mac can't resolve.
+    // The login name of whoever saved it is machine-specific too (and noise in a diff).
+    if (state.hasProperty (te::IDs::source))
+        state.setProperty (te::IDs::source, state[te::IDs::source].toString().replaceCharacter ('\\', '/'), nullptr);
+    state.removeProperty (te::IDs::modifiedBy, nullptr);
+
+    if (state.hasType (te::IDs::PLUGIN) && state[te::IDs::type] == te::ExternalPlugin::xmlTypeName)
+    {
+        const auto path = state[te::IDs::filename].toString();
+        state.setProperty (te::IDs::filename, path.replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false), nullptr);
+    }
+
+    for (auto child : state)
+        makeStatePortable (child);
+}
+
+/** Rewrites a song file Tracktion just wrote so it holds nothing machine-specific. */
+bool makeFilePortable (const juce::File& written)
+{
+    const auto xml = juce::parseXML (written);
+    if (xml == nullptr)
+        return false;
+
+    auto state = juce::ValueTree::fromXml (*xml);
+    makeStatePortable (state);
+    const auto out = state.createXml();
+    return out != nullptr && out->writeTo (written);
+}
+
+/** The song in `source` (its own file, or its autosave) as an Edit bound to `editFile`; null if it can't be read. */
+std::unique_ptr<te::Edit> openEdit (te::Engine& engine, const juce::File& source, const juce::File& editFile, bool* neverSavedFlag)
+{
+    auto state = te::loadEditFromFile (engine, source, te::ProjectItemID());
+    if (! state.isValid())
+        return nullptr;
+
+    if (neverSavedFlag != nullptr)
+    {
+        *neverSavedFlag = state[neverSavedID];
+        state.removeProperty (neverSavedID, nullptr);
+    }
+    makeStatePortable (state);
+    return te::Edit::createEdit ({ engine, state, te::ProjectItemID::fromProperty (state, te::IDs::projectID),
+                                   te::Edit::forEditing, nullptr, te::Edit::getDefaultNumUndoLevels(),
+                                   [editFile] { return editFile; }, {} });
+}
+
 /** A lock held while a song is open, so another copy of the app (a second launch, a check with a temporary settings
     folder) knows the song's autosave belongs to a live song, not a crash. */
 std::unique_ptr<juce::InterProcessLock> lockFor (const juce::File& file)
@@ -87,14 +140,10 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     if (recovering)
     {
         // Load the autosave's content but keep the song's own file: saving writes there.
-        if (auto state = te::loadEditFromFile (engine, recovery, te::ProjectItemID()); state.isValid())
+        edit = openEdit (engine, recovery, file, &neverSaved);
+        if (edit != nullptr)
         {
-            neverSaved = state[neverSavedID];
-            state.removeProperty (neverSavedID, nullptr);
-            edit = te::Edit::createEdit ({ engine, state, te::ProjectItemID::fromProperty (state, te::IDs::projectID),
-                                           te::Edit::forEditing, nullptr, te::Edit::getDefaultNumUndoLevels(),
-                                           [f = file] { return f; }, {} });
-            recovered = edit != nullptr;
+            recovered = true;
             loadError = "Recovered unsaved changes from " + recovery.getLastModificationTime().toString (true, true, false)
                         + " (the app didn't close properly). Save to keep them.";
         }
@@ -102,7 +151,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 
     if (edit == nullptr && file.existsAsFile())
     {
-        edit = te::loadEditFromFile (engine, file);
+        edit = openEdit (engine, file, file, nullptr);
         if (edit == nullptr)   // never bind an empty song to this path: saving would overwrite a recoverable file
         {
             loadError = "Couldn't read " + file.getFullPathName() + ". It's untouched; opened a new song instead.";
@@ -282,7 +331,8 @@ bool Song::withOwnLoop (const std::function<bool()>& write)
 
 bool Song::save()
 {
-    const bool saved = withOwnLoop ([this] { return te::EditFileOperations (*edit).save (false, true, false); });
+    const bool saved = withOwnLoop ([this] { return te::EditFileOperations (*edit).save (false, true, false); })
+                       && makeFilePortable (file);
     if (saved)
     {
         neverSaved = false;
@@ -309,6 +359,7 @@ void Song::autosave()
         transport.setProperty (te::IDs::loopPoint2, ownLoop->range.getEnd().inSeconds(), nullptr);
         transport.setProperty (te::IDs::looping, ownLoop->on, nullptr);
     }
+    makeStatePortable (state);
     if (neverSaved)
         state.setProperty (neverSavedID, true, nullptr);   // so a recovered Untitled is still tidied away if not saved
 
@@ -353,7 +404,8 @@ juce::File Song::saveCopyAs (const juce::File& newFile)
         return {};
 
     // Clip paths are relative to the song file, and the folder layout is the same, so they stay valid.
-    return withOwnLoop ([&] { return te::EditFileOperations (*edit).writeToFile (newFile, false); }) ? newFile : juce::File();
+    return withOwnLoop ([&] { return te::EditFileOperations (*edit).writeToFile (newFile, false); }) && makeFilePortable (newFile)
+               ? newFile : juce::File();
 }
 
 juce::File Song::nextUntitled (const juce::File& folder)
