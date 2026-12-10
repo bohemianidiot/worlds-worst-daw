@@ -1,5 +1,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <iostream>
+#include "ui/theme/Fonts.h"
+#include "ui/theme/RenderCaches.h"
 
 namespace
 {
@@ -17,6 +19,9 @@ int main()
     ConsoleRunner runner;
     runner.setAssertOnFailure (false);
     runner.runTestsInCategory ("WorldsWorstDAW");   // linking Tracktion also registers its own tests; skip those
+
+    wwd::RenderCaches::clear();   // cached images and fonts are statics, which JUCE's leak check sees first
+    wwd::fonts::clear();
 
     int passes = 0, failures = 0;
     for (int i = 0; i < runner.getNumResults(); ++i)

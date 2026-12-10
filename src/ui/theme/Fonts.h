@@ -28,5 +28,8 @@ juce::String registerFile (const juce::File&);
 
 /** The stock font list (resources/themes/fonts.json, DRAFT) that's usable here, then the font files you loaded. */
 juce::StringArray stockNames();
+/** Lets go of every registered font. Called at shutdown, so JUCE's leak check (which runs before statics are destroyed
+    on macOS) finds none held. */
+void clear();
 } // namespace fonts
 } // namespace wwd

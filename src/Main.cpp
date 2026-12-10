@@ -18,6 +18,8 @@
 #include "ui/RoutingWindow.h"
 #include "ui/SettingsWindow.h"
 #include "ui/StatusBar.h"
+#include "ui/theme/Fonts.h"
+#include "ui/theme/RenderCaches.h"
 #include "ui/FrameTimeOverlay.h"
 #include "ui/theme/Material.h"
 #include "ui/TransportBar.h"
@@ -983,6 +985,8 @@ public:
         pluginScanner.reset();
         themeManager.reset();
         audioEngine.reset();
+        wwd::RenderCaches::clear();   // cached images and fonts are statics, which JUCE's leak check sees first
+        wwd::fonts::clear();
     }
 
 private:

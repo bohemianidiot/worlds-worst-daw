@@ -69,6 +69,12 @@ std::optional<FontFamily> find (const juce::String& name)
     const auto typeface = [&] (int style) { return juce::Font (juce::FontOptions (name, 12.0f, style)).getTypefacePtr(); };
     return FontFamily { name, typeface (juce::Font::plain), typeface (juce::Font::bold) };
 }
+void clear()
+{
+    registered().clear();
+    loadedFiles().clear();
+}
+
 juce::String registerFile (const juce::File& file)
 {
     juce::MemoryBlock data;
