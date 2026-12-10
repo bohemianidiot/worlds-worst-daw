@@ -19,21 +19,49 @@ Desktop DAW for Windows and macOS, GPLv3. Vision: `docs/pitch.md`. Build order: 
 "Playtest" = build, open the app, and check the step's spec by ear and eye on a real interface (Scarlett 2i2).
 
 ## Workflow
-1. **New system:** start in plan mode. Read the pitch, then interview the user with questions instead of guessing. Write `docs/systems/<name>.md`. The user marks it up until a stranger could build from it.
+1. **New system:** start in plan mode. Read the pitch, then draft the spec yourself (with its Prior art section) and ask Stephen only about taste calls and things he will see, hear or wait for; don't guess at those. Write `docs/systems/<name>.md`. The user marks it up until a stranger could build from it.
 2. **One session per system:** plan in one session, build in a fresh one. The build session implements all of that system's roadmap steps from the spec alone (not the planning chat) and handles their playtest feedback and fixes. Start another fresh session for the next system, or when a chat gets long enough to be summarized.
-3. **Handoff prompt:** when a session ends with work for a new session (a spec is approved, or a system is finished), Claude gives the user a ready-to-paste prompt in a code block. Use this template, filled in:
+3. **Handoff (strict).** A fresh session knows only what is written down, so the handoff is a committed file, not a chat message. When a session ends with work for a new one (a spec is approved, or a system is finished), Claude, in order:
+   - **Chat to repo.** Everything decided or learned in the chat that a stranger would need goes into `decisions.md`, the spec, or `ux-backlog.md`. Chat is not a store.
+   - **Writes the brief** `docs/handoffs/<name>.md` from the template below and commits it. It is deleted when that system is done (git keeps it).
+   - **Audits it** in the session's last message: could a stranger build this from the brief and the repo alone? Fix any "no" first. Stephen reads and corrects the brief before starting the new session.
+   - **Gives a one-line prompt** in a code block: `Start from docs/handoffs/<name>.md. Follow CLAUDE.md "Session start".`
+
+   Brief template (every field filled in):
    ```
-   Build <system> from docs/systems/<name>.md, roadmap steps <x.y–x.z>.
-   Read CLAUDE.md, docs/pitch.md and the spec first. Spec status: <approved / notes>.
-   Work through the steps without stopping: for each, build, verify everything you can yourself, run the reviewer, commit and push. Give me one short playtest at the end covering only what needs my eyes and ears; stop earlier only if something fails or needs my call.
-   Context the spec doesn't hold: <anything from the planning chat that matters, or "none">.
+   # Handoff: <system>, roadmap steps <x.y–x.z>
+   Purpose, in plain words: what this is for, who needs it, what goes wrong for Stephen without it.
+   Pillars served (pitch.md): <n, n>.
+   Read first, in order: CLAUDE.md, docs/pitch.md, decisions.md entries <...>, the spec <path or "none yet: write it first">, other files.
+   Prior art to study: <DAWs, formats or standards>, or "in the spec's Prior art section".
+   Spec status: <approved / DRAFT with taste items listed / none>.
+   Done means: tests that must pass, behaviours to check, CI green on both OSes, the one playtest.
+   Out of scope: <...>
+   From the chat that no other file holds: <...> or "checked: nothing missing from the repo".
    ```
+   - **When to start fresh:** at a system boundary, when the chat has been summarised, or when early decisions are fuzzy. Playtest fixes for a system stay in that system's build session, because it holds the context.
 4. **One roadmap step per commit.** Build, self-verify, review, commit after each step that works. The user playtests batches of steps (usually a whole system), not each one.
 5. **Review:** run the `reviewer` subagent on the diff + spec before the user accepts a step.
 6. **Every few steps:** a simplify-only session (deletions, merges and clarifications only, checked against specs). Log total line count in `docs/line-count.md`.
 7. **Design checkpoint, every second milestone** (marked in `roadmap.md`, or when the user asks): its own fresh session, no code. Start by running the `director` subagent in the background (advisory; it never blocks). Decide and draft rather than quiz the user: show unclear ideas as a prototype to playtest. Inputs: the director's report, the specs built since the last checkpoint, `docs/ux-backlog.md`, the user's playtest notes. For each feature, ask: what settings it needs; how it could be more intuitive; how it plays with existing features; what other DAWs do best (a handful of web searches at most) and what should be customisable; how it could look better; whether it fits the flow of the whole program; what we'd lay out or organise differently if starting from scratch. Outputs, in one commit: backlog entries (tagged as in Feedback handling, with size), DRAFT spec edits for what the user accepts, roadmap edits (small fixes become a polish step at the start of the next milestone, big ones become steps), `decisions.md` entries for direction changes, and the handoff prompt for the next build session.
 8. **Prototypes** live in `prototypes/` and never get imported by `src/`. A proven prototype updates its spec, then gets rebuilt cleanly in `src/`.
 9. **Specs that drift:** if the code is right and the doc is stale, fix the doc in the same commit.
+
+## Session start
+Every session that builds or specs a system, whatever its prompt says, begins with this before any code:
+1. Read, in order: this file, `docs/pitch.md`, the brief in `docs/handoffs/` (if there is one), the cited `decisions.md` entries, and the spec.
+2. Say in about five lines: what you are building and why, which pillars it serves, the prior art you will check, what done means, and anything in the brief that conflicts with the pitch or `decisions.md`. Stephen can catch drift here in ten seconds.
+3. If there is no spec, or it has no Prior art section, write or complete it first (see "Staying on vision"). Then build.
+Work through the steps without stopping: build, verify everything you can, run the reviewer, commit and push. One short playtest at the end covering only what needs Stephen's eyes and ears; stop earlier only if something fails, needs his call, or contradicts the pitch or decisions.
+
+## Staying on vision
+The mantra: **study the best DAWs, borrow behaviour never code, and build the best version for our two users.** Every new session must be able to apply this without having been in the chat that set it.
+- **Pitch rules.** `pitch.md` (pillars and who it's for) beats a spec, and a spec beats a session's habit. If a plan contradicts a pillar or a `decisions.md` entry, stop and say so; don't quietly pick one.
+- **Every spec has these sections:** *Purpose* (plain words: who needs it and what goes wrong without it), *Pillars served*, *Prior art* (what Ableton, FL Studio, Pro Tools, Reaper, Bitwig and relevant standards do, a handful of web searches, noting what we borrow, what we don't and why; behaviour only, per Legal), *Behaviour*, *Not covered*, *Tests*. A spec without Prior art isn't ready to build from: the build session does the research first and adds it.
+- **Research is bounded:** a handful of searches per system, written into the spec so the next session doesn't redo it. Customisation hooks (pillar 9) are part of the question: what should the user be able to change?
+- **Claude drafts specs itself** (no interview) with DRAFT defaults, and surfaces only taste calls and things Stephen will see, hear or wait for. A DRAFT spec is buildable except for its listed taste items.
+- **Vision check per step:** the reviewer also checks the diff against the pillars and `decisions.md`, and the commit message names the pillar served.
+- **Drift triggers a stop:** if a step needs a design the pitch doesn't cover, or an earlier decision looks wrong, log it in `decisions.md` as a proposal and ask. The design checkpoints (workflow 7) are where direction changes.
 
 ## Feedback handling
 The user describes the experience ("the click feels late"). Before coding, categorize it and say which category:
