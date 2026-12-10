@@ -77,8 +77,8 @@
   },
   "type": {
     "fonts": {
-      "ui": "Consolas",
-      "readout": "Consolas"
+      "ui": "Consolas, JetBrains Mono",
+      "readout": "Consolas, JetBrains Mono"
     },
     "case": "uppercase",
     "tracking": 0.04

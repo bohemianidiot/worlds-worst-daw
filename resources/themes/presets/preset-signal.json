@@ -81,7 +81,7 @@
   },
   "type": {
     "fonts": {
-      "readout": "Bahnschrift"
+      "readout": "Bahnschrift, Inter"
     }
   },
   "background": {

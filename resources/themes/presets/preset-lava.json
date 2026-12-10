@@ -78,7 +78,7 @@
   },
   "type": {
     "fonts": {
-      "ui": "Segoe UI"
+      "ui": "Segoe UI, Inter"
     }
   },
   "background": {
