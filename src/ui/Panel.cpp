@@ -105,6 +105,12 @@ std::vector<juce::Rectangle<int>> Panel::tabAreas() const
     return out;
 }
 
+juce::Rectangle<int> Panel::tabArea (int index) const
+{
+    const auto tabs = tabAreas();
+    return index >= 0 && index < (int) tabs.size() ? tabs[(size_t) index] : juce::Rectangle<int>();
+}
+
 int Panel::tabAt (juce::Point<int> p) const
 {
     const auto tabs = tabAreas();

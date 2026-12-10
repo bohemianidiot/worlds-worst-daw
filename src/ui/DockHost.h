@@ -32,6 +32,8 @@ public:
     std::function<void (const juce::String&)> onClosedByUser;
     /** The keys pop-out windows pass on to the app's commands. */
     juce::KeyListener* shortcuts = nullptr;
+    /** Esc: cancels a drag, else puts a maximised panel back. The main window and pop-outs listen through it. */
+    juce::KeyListener& escapeKey() { return escape; }
 
     /** Opens `id`, or brings it forward: selects its tab, expands it, raises its float or window. With no place to
         go back to it floats centred, or docks along `edge` when one is given. */
@@ -39,6 +41,12 @@ public:
     void closePanel (const juce::String& id);
     void popOut (const juce::String& id);
     void toggleCollapsed (const juce::String& id);
+    /** The panel fills the whole docking area, or goes back (docking.md "Collapse and maximise"). The layout
+        doesn't change. */
+    void toggleMaximised (const juce::String& id);
+    juce::String getMaximised() const { return maximised; }
+    /** The side of one drop-zone tile (DRAFT: two rows). */
+    int compassTile() const;
 
     bool isOpen (const juce::String& id) const { return layout.contains (id); }
     /** Open, the shown tab of its group, and not collapsed. */
@@ -63,8 +71,37 @@ private:
     };
     std::vector<Entry> entries;
     Layout layout;
-    juce::String focused;
+    juce::String focused, maximised;
     Arrangement arrangement;   // the docked tree's, as last laid out
+
+    /** A header drag (docking.md "Dragging and docking"): what moves, and where it would land. */
+    struct Drag
+    {
+        juce::StringArray ids;
+        bool cancelled = false;
+        struct Drop
+        {
+            juce::String target;            // empty: an outer edge of the area
+            DockSide side = DockSide::centre;
+            std::optional<juce::Rectangle<int>> over;   // the panel whose compass shows (none at an outer edge)
+            juce::Rectangle<int> zone;                  // where it would land (empty: between tiles, no zone)
+            std::optional<Layout> result;               // nothing: refused
+            bool centreOnly = false;                    // a float's compass offers only its centre
+        };
+        std::optional<Drop> drop;
+    };
+    std::optional<Drag> drag;
+    std::optional<Drag::Drop> dropAt (juce::Point<int>, const juce::StringArray& ids) const;
+    bool fits (const Layout&) const;   // no panel below its minimum, nothing squeezed that wasn't
+    class Overlay;
+    std::unique_ptr<Overlay> overlay;
+
+    struct Escape final : juce::KeyListener
+    {
+        explicit Escape (DockHost& h) : host (h) {}
+        bool keyPressed (const juce::KeyPress&, juce::Component*) override;
+        DockHost& host;
+    } escape { *this };
 
     class DividerHandle;
     std::vector<std::unique_ptr<DividerHandle>> handles;
@@ -84,8 +121,8 @@ private:
     void headerControl (Panel&, Control) override;
     void tabClicked (Panel&, int tab) override;
     void headerDoubleClicked (Panel&) override;
-    void headerDragged (Panel&, int, const juce::MouseEvent&) override {}
-    void headerReleased (Panel&, const juce::MouseEvent&) override {}
+    void headerDragged (Panel&, int, const juce::MouseEvent&) override;
+    void headerReleased (Panel&, const juce::MouseEvent&) override;
     void showMenu (const juce::String& id);
 
     /** The panel last clicked anywhere in the app is the focused one. */

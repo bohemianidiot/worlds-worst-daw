@@ -132,7 +132,7 @@ Two systems, two build sessions: the theme engine (11.4–11.8; prototype in `pr
 - [ ] 11.2 Shortcut editor (shortcuts as user data); map any action to a MIDI button.
 - [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering). `[F]` Pulled forward: built right after 11.17 and the floor (11.18–11.20). Direction (Stephen, 2026-12-04): Adobe-level (After Effects, Illustrator): every panel collapsible, draggable, snappable, groupable as tabs or floating; Mixer and Beat become panels, not only tabs. Builds on 11.13's `Panel` and `Workspace` tree ([theme-adoption.md](systems/theme-adoption.md)). The spec also covers (ux-backlog.md, 2026-12-09): view tabs as saved layouts switched with Ctrl+1–9 (DRAFT), and pop-ups (Settings first) as floating panels inside the app that pop out to an OS window only when asked. Spec: [docking.md](systems/docking.md) (approved 2026-12-10), built as five commits on Opus (Stephen 2026-12-10), not Fable:
   - [x] 11.3a The editable layout tree and workspace files; dividers, collapse, Show / Close panel; Arrangement, Mixer and Beat as one tab group.
-  - [ ] 11.3b Drag and dock: drop zones, tab groups, refused drops, maximise.
+  - [x] 11.3b Drag and dock: drop zones, tab groups, refused drops, maximise.
   - [ ] 11.3c Floating panels with snapping, and frameless pop-out windows (replaces windows.md's *Open in window*); off-screen recovery.
   - [ ] 11.3d Workspace tabs and layout presets: the bar, Ctrl+1–9, changes kept automatically, presets opened as new tabs, the six shipped presets (DRAFT).
   - [ ] 11.3e Settings and Routing as floating panels; glass on floats blurs the panels behind, within the frame budget.

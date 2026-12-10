@@ -150,8 +150,6 @@ juce::String lastId (const LayoutNode& n) { return n.isSplit() ? lastId (n.child
 bool isRowSide (DockSide s) { return s == DockSide::left || s == DockSide::right; }
 bool isBefore (DockSide s) { return s == DockSide::left || s == DockSide::top; }
 
-// DRAFT: how deep a panel docked along a whole edge of the window starts.
-constexpr int edgeWidth = 280, edgeHeight = 220;
 // Two halves of a new split, as weights.
 constexpr int halfWeight = 100;
 } // namespace
@@ -329,7 +327,7 @@ void insertAtEdge (std::optional<LayoutNode>& root, LayoutNode moving, DockSide 
         return;
     }
     const auto kind = isRowSide (side) ? LayoutNode::Kind::row : LayoutNode::Kind::column;
-    moving.size = moving.base = isRowSide (side) ? edgeWidth : edgeHeight;
+    moving.size = moving.base = isRowSide (side) ? edgeDockWidth : edgeDockHeight;
     moving.grow = false;
     if (root->kind != kind)
     {
@@ -813,6 +811,22 @@ Arrangement arrange (const LayoutNode& tree, juce::Rectangle<int> area, int gap,
             return a.out;   // never the only one left: it gets what there is
         squeezed.insert (last->shown);
     }
+}
+
+std::array<std::pair<DockSide, juce::Rectangle<int>>, 5> compassOf (juce::Rectangle<int> panel, int tile)
+{
+    const auto centre = panel.withSizeKeepingCentre (tile, tile);
+    return { std::pair { DockSide::centre, centre }, std::pair { DockSide::left, centre.translated (-tile, 0) },
+             std::pair { DockSide::right, centre.translated (tile, 0) }, std::pair { DockSide::top, centre.translated (0, -tile) },
+             std::pair { DockSide::bottom, centre.translated (0, tile) } };
+}
+
+std::optional<DockSide> compassAt (juce::Rectangle<int> panel, int tile, juce::Point<int> p)
+{
+    for (const auto& [side, r] : compassOf (panel, tile))
+        if (r.contains (p))
+            return side;
+    return std::nullopt;
 }
 
 juce::Rectangle<int> placeOnDisplays (juce::Rectangle<int> bounds, const juce::Array<juce::Rectangle<int>>& displays, juce::Rectangle<int> fallback)

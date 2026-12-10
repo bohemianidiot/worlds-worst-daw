@@ -32,6 +32,8 @@ public:
         }
     };
     void setHeader (Header);
+    /** Where tab `index` sits in the header (empty with fewer than two tabs): for the audit's scripted drags. */
+    juce::Rectangle<int> tabArea (int index) const;
 
     /** Hears the header. A drag starts past a few px, so a click never moves anything. */
     struct Listener

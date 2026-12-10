@@ -41,7 +41,7 @@ Sources: [Premiere Pro workspaces](https://learn.adobe.com/premiere-pro/using/wo
 
 ### Dragging and docking
 - **Drag a panel by its header (or a tab by its tab).** A drag starts only after the pointer moves 6 px (DRAFT), so a click on a header never moves anything.
-- While dragging, the panel under the pointer shows **five drop zones**: its centre (join as a tab) and its four edges (dock beside, taking half its room, DRAFT). The main window's four outer edges show long zones too (dock full-length along that edge). The zone under the pointer fills with a translucent `accent` preview of where the panel will land (DRAFT look).
+- While dragging, the panel under the pointer shows **five drop zones** as a compass of small square tiles (two rows wide, DRAFT) in its middle: the centre tile joins as a tab, the four around it dock beside, taking half its room (DRAFT). The rest of the panel is "anywhere else", so a drop there floats (Visual Studio's guide diamond; full-panel zones would leave nowhere to float). The main window's four outer edges, a row deep, are long zones too (dock full-length along that edge). The tile under the pointer lights up and the place the panel would land fills with a translucent `accent` preview (DRAFT look). Over the dragged panel's own tab group, its sibling tabs stand in as the target, so a tab can split off beside them.
 - **Drop on a zone:** the panel docks there. **Drop anywhere else inside the main window:** it floats there. **Drop with the pointer outside the main window:** it pops out to its own window there (Stephen 2026-12-10: the drag counts as asking). **Esc** while dragging cancels.
 - A drop that would squeeze any panel under its minimum size is refused: that zone shows greyed out and dropping there does nothing.
 - **Dividers** between docked panels are draggable to resize; the pointer shows a resize cursor. Double-click a divider to give the two panels their default sizes back. This replaces the browser's own drag edge (browser.md): Sounds is sized like any panel.
@@ -53,7 +53,7 @@ Sources: [Premiere Pro workspaces](https://learn.adobe.com/premiere-pro/using/wo
 
 ### Collapse and maximise
 - **Collapse** (chevron, or double-click the header): a panel in a column shrinks to its header; one in a row shrinks to a narrow vertical strip with its name turned sideways (Illustrator's icon strip, DRAFT). Click it again to expand. A collapsed panel keeps its place and remembers its size.
-- **Maximise** (panel menu, or **Tab**, a toggle, on the focused panel; Stephen 2026-12-10): the panel fills the whole area between menu bar and status strip; Tab again or Esc puts everything back. Nothing in the layout changes. While a text field has keyboard focus, Tab stays the text field's (it moves focus as usual).
+- **Maximise** (panel menu, or **Tab**, a toggle, on the focused panel; Stephen 2026-12-10): the panel fills the whole area between menu bar and status strip; Tab again or Esc puts everything back. Nothing in the layout changes. Starting a drag, picking another tab of its group, popping it out, switching workspace or closing the song puts it back first. While a text field has keyboard focus, Tab stays the text field's (it moves focus as usual).
 
 ### Floating
 - **A floating panel** sits inside the main window, above the docked panels, with the theme's float shadow. It's dragged by its header, resized from its edges and corners, and **snaps** to the window's edges and other panels' edges within 8 px (DRAFT); hold **Alt** while dragging to stop snapping. Clicking a float brings it to the front. Floats stay inside the main window: resizing the window pulls them back inside.
@@ -167,7 +167,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
 - Pop the Mixer out to the second monitor, record a take with its meters there, close it: it docks back.
 - Open Settings: it floats over the app and doesn't fall behind when you click the arrangement. Esc closes it.
 - *Reset* the workspace to its preset: everything, floats and pop-outs included, goes back. Save one as a preset, open it in a new tab with +.
-- Press Tab over the arrangement: it fills the window; Tab again: back.
+- Click the arrangement, press Tab: it fills the window; Tab again: back.
 - Judge where the workspace bar sits; move it if it's wrong.
 
 ## Taste items: Stephen's answers (2026-12-10)

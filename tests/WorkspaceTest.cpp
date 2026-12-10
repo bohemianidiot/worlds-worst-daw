@@ -240,6 +240,18 @@ public:
             expectEquals (restored.docked->children[0].size, 300);
         }
 
+        beginTest ("drop zones: a compass of five tiles in the middle of the panel; elsewhere is no zone");
+        {
+            const juce::Rectangle<int> panel (100, 100, 600, 400);   // centre (400, 300)
+            expect (wwd::compassAt (panel, 48, { 400, 300 }) == DockSide::centre);
+            expect (wwd::compassAt (panel, 48, { 400 - 48, 300 }) == DockSide::left);
+            expect (wwd::compassAt (panel, 48, { 400 + 48, 300 }) == DockSide::right);
+            expect (wwd::compassAt (panel, 48, { 400, 300 - 48 }) == DockSide::top);
+            expect (wwd::compassAt (panel, 48, { 400, 300 + 48 }) == DockSide::bottom);
+            expect (! wwd::compassAt (panel, 48, { 400 + 48, 300 + 48 }).has_value(), "a corner between tiles");
+            expect (! wwd::compassAt (panel, 48, { 120, 120 }).has_value(), "the rest of the panel: it floats there (11.3c)");
+        }
+
         beginTest ("files: every shipped preset round-trips through JSON unchanged");
         for (const auto& preset : wwd::shippedPresets())
         {

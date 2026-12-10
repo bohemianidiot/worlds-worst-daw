@@ -54,6 +54,7 @@ enum CommandIDs
     pasteClips,
     popOutPanel,
     closePanel,
+    maximisePanel,
     exportAudio,
     showFrameTime,
     showPanelFirst = 1000   // + the panel's index in `panels`
@@ -183,6 +184,7 @@ public:
     }
 
     juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
+    juce::KeyListener& getEscapeKey() { return dockHost.escapeKey(); }
 
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, builds the demo song, writes
         each view (and its frame times, frames.txt), then the Settings window (General, Appearance, the Appearance sheet
@@ -290,6 +292,50 @@ public:
             juce::Graphics (image).drawImageAt (imageOf (*settingsWindow).first, juce::roundToInt (offset.x), juce::roundToInt (offset.y));
             write ("settings-over-main", image);
         });
+        // Docking by a scripted drag, as a hand would: the Mixer tab onto the bottom tile of the Arrangement's compass
+        // (the overlay mid-drag, then the result), then the Arrangement maximised and back.
+        auto mixerTab = std::make_shared<juce::Point<int>>();
+        const auto mouse = [this, mixerTab] (juce::Point<int> to, int phase)   // 0 down, 1 drag, 2 up
+        {
+            auto& panel = session->arrangementPanel;
+            const auto at = panel.getLocalPoint (nullptr, to).toFloat();
+            const auto down = panel.getLocalPoint (nullptr, *mixerTab).toFloat();
+            const auto now = juce::Time::getCurrentTime();
+            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), at, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                      &panel, &panel, now, down, now, 1, phase != 0);
+            if (phase == 0)
+                panel.mouseDown (e);
+            else if (phase == 1)
+                panel.mouseDrag (e);
+            else
+                panel.mouseUp (e);
+        };
+        steps->push_back ([this, mixerTab, mouse]
+        {
+            dockHost.showPanel ("arrangement");
+            auto& panel = session->arrangementPanel;
+            *mixerTab = panel.localPointToGlobal (panel.tabArea (1).getCentre());
+            const auto target = panel.getScreenBounds().getCentre().translated (0, dockHost.compassTile());
+            mouse (*mixerTab, 0);
+            mouse ((*mixerTab + target) / 2, 1);
+            mouse (target, 1);
+        });
+        steps->push_back ([this, shoot, mouse]
+        {
+            shoot ("dock-dragging", *getTopLevelComponent());
+            auto& panel = session->arrangementPanel;
+            mouse (panel.getScreenBounds().getCentre().translated (0, dockHost.compassTile()), 2);
+        });
+        steps->push_back ([this, shoot]
+        {
+            shoot ("dock-dropped", *getTopLevelComponent());
+            dockHost.toggleMaximised ("arrangement");
+        });
+        steps->push_back ([this, shoot]
+        {
+            shoot ("maximised", *getTopLevelComponent());
+            dockHost.toggleMaximised ("arrangement");
+        });
         steps->push_back ([] { juce::JUCEApplication::getInstance()->quit(); });
         runSteps (steps, 0, 1500);
     }
@@ -370,7 +416,7 @@ public:
             for (int i = 0; i < (int) std::size (panels); ++i)
                 menu.addCommandItem (&commandManager, juce::String (panels[i].id) == "sounds" ? (int) toggleBrowser : showPanelFirst + i);
             menu.addSeparator();
-            add ({ popOutPanel, closePanel, showRouting, findSound, showFrameTime });
+            add ({ maximisePanel, popOutPanel, closePanel, showRouting, findSound, showFrameTime });
         }
         else
             add ({ showSettings });
@@ -387,7 +433,7 @@ public:
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
                              undo, redo, deleteSelection, showRouting, toggleBrowser, findSound,
-                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, popOutPanel, closePanel, showFrameTime });
+                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, showFrameTime });
         for (int i = 0; i < (int) std::size (panels); ++i)
             if (juce::String (panels[i].id) != "sounds")
                 commands.add (showPanelFirst + i);
@@ -437,6 +483,11 @@ public:
             case popOutPanel:
                 set ("Pop out to window", "Moves the focused panel into a window of its own", "View", 'w', ctrl | juce::ModifierKeys::shiftModifier);   // DRAFT
                 info.setActive (dockHost.getFocused().isNotEmpty());
+                break;
+            case maximisePanel:
+                set ("Maximise panel", "The panel under the mouse (or the focused one) fills the window; again to put it back", "View",
+                     juce::KeyPress::tabKey, 0);
+                info.setTicked (dockHost.getMaximised().isNotEmpty());
                 break;
             case closePanel:
                 info.setInfo ("Close panel", "Closes the focused panel (the View menu opens it again)", "View", 0);
@@ -538,6 +589,14 @@ public:
                 return true;
             }
             case popOutPanel:     dockHost.popOut (dockHost.getFocused()); return true;
+            case maximisePanel:
+                // While a text field has the keyboard, Tab moves focus as usual.
+                if (auto* focus = juce::Component::getCurrentlyFocusedComponent(); dynamic_cast<juce::TextEditor*> (focus) != nullptr)
+                    focus->moveKeyboardFocusToSibling (true);
+                else
+                    dockHost.toggleMaximised (dockHost.getMaximised().isNotEmpty() ? dockHost.getMaximised() : dockHost.getFocused());
+                commandManager.commandStatusChanged();
+                return true;
             case closePanel:
             {
                 const auto id = dockHost.getFocused();
@@ -858,6 +917,7 @@ public:
         // On the window, not the content: keys travel up from whatever has focus, and land on the
         // window itself when nothing does, so shortcuts work either way.
         addKeyListener (content->getKeyMappings());
+        addKeyListener (&content->getEscapeKey());   // cancels a panel drag, puts a maximised panel back
         setResizable (true, false);
         const auto& t = wwd::ThemeLookAndFeel::theme (*this);
         centreWithSize (t.size.windowWidth, t.size.windowHeight);

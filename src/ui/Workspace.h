@@ -7,6 +7,9 @@
 
 namespace wwd
 {
+/** DRAFT: how deep a panel docked along a whole edge of the window starts, in logical px. */
+constexpr int edgeDockWidth = 280, edgeDockHeight = 220;
+
 /** Where a panel lands beside another (docs/systems/docking.md): one of its edges, or its centre (as a tab). */
 enum class DockSide { left, right, top, bottom, centre };
 
@@ -149,6 +152,12 @@ struct Arrangement
     from the last in tree order. */
 Arrangement arrange (const LayoutNode& tree, juce::Rectangle<int> area, int gap, const std::set<juce::String>& collapsed,
                      const std::function<PanelInfo (const juce::String&)>& info);
+
+/** A panel's five drop zones while a header is dragged (docking.md "Dragging and docking"): a compass of tiles
+    `tile` px square centred on it, the centre one joining as a tab and each edge one docking beside it. */
+std::array<std::pair<DockSide, juce::Rectangle<int>>, 5> compassOf (juce::Rectangle<int> panel, int tile);
+/** The compass tile under `p`, if any. */
+std::optional<DockSide> compassAt (juce::Rectangle<int> panel, int tile, juce::Point<int> p);
 
 /** A pop-out's saved screen bounds on the displays there are now: as saved while a display holds its top-left and
     centre (the header, its handle, is reachable), else centred in `fallback` (the main window's display), at most as
