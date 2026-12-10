@@ -80,6 +80,9 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     openLock = lockFor (file);
     openElsewhere = ! openLock->enter (0);
     const auto recovery = autosaveFile();
+    if (! openElsewhere)   // a kill in the middle of an autosave write leaves its temporary file behind
+        for (const auto& stray : file.getParentDirectory().findChildFiles (juce::File::findFiles, false, "." + file.getFileName() + "_temp*"))
+            stray.deleteFile();
     const auto recovering = file.existsAsFile() && recovery.existsAsFile() && ! openElsewhere;
     if (recovering)
     {

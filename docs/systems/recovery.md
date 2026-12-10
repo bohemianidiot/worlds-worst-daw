@@ -15,7 +15,10 @@ A crash, a power cut or a killed process in the middle of a take must not lose t
 - **At launch, takes no clip refers to come back.** `Song::findUnfinished` treats a journal like an autosave, so the song opens at launch. Opening a song with a journal: each take's WAV header is repaired to cover everything on disk, and a clip is put on its track at the stamped start, overwriting what's under it like a fresh recording. If the track is gone (it was added after the last save and no autosave caught it) the take goes on a new track named *Recovered*. A take a clip already uses is skipped. The song opens unsaved with the notice *Recovered N takes from a recording that was cut off. Save to keep them.* No dialog: the clips are simply back, and deleting one you don't want is ordinary editing. A never-saved Untitled with recovered takes keeps its folder if closed without saving (it holds audio now).
 - A song open in another copy of the app is left alone (its journal is live).
 
+- Opening a song also deletes the temporary file an autosave write leaves behind if the app is killed mid-write (`.<Name>.wwdsong_temp<hex>.autosave`).
+
 ## Not covered (known gaps)
+- **Unused WAVs in `assets/` aren't offered back.** Takes you recorded over or deleted on purpose are also unused, so scanning for them would resurrect them on every open; only journalled takes come back.
 - **MIDI takes** are notes in memory until Stop, so a crash loses them. They're small; journalling them is a later step.
 - **Loop and punch recording** aren't designed yet (arrangement.md); the journal has nothing to say about them.
 - The recovered clip has the engine's input-latency compensation already applied (the engine trims it from the file), so it sits where the take would have.

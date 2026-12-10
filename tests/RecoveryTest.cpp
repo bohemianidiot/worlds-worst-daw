@@ -143,6 +143,16 @@ public:
             expect (! journal.exists());
         }
 
+        beginTest ("A temporary file left by a kill mid-autosave is deleted when the song opens");
+        {
+            const auto file = t.folder.getChildFile ("Temp").getChildFile ("Temp.wwdsong");
+            { wwd::Song song (t.engine, file); expect (song.save()); }
+            const auto stray = file.getSiblingFile (".Temp.wwdsong_temp5d966a70.autosave");
+            expect (stray.replaceWithText ("x"));
+            wwd::Song song (t.engine, file);
+            expect (! stray.existsAsFile());
+        }
+
         beginTest ("A never-saved song with recovered takes keeps its folder when closed without saving");
         {
             const auto folder = t.folder.getChildFile ("Fresh");
