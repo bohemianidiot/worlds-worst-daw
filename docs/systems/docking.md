@@ -1,0 +1,170 @@
+# Docking panels and workspaces (roadmap 11.3a–11.3e)
+
+Status: **DRAFT by Claude**, 2026-12-09, not yet approved. Taste items are listed at the end and marked DRAFT where they appear. Builds on [theme-adoption.md](theme-adoption.md) section 3 (`Panel`, `Workspace` tree), and replaces the window half of [windows.md](windows.md): *Open in window* becomes one case of floating (below). windows.md's refresh model (`SongWatcher`) stays as written.
+
+## Purpose
+Today the main window is one fixed arrangement: transport on top, the browser beside one view, the devices below, and the Arrangement, Mixer and Beat views take turns in the middle. Stephen can't see the mixer and the arrangement together without a second OS window, can't give the Beat view the big area while he programs drums, and every pop-up (Settings, Routing) is an OS window that falls behind the DAW when he clicks it. His friend, coming from Ableton and FL, expects to shape the screen to the job.
+
+This system lets either of them put any panel anywhere (beside, above, as a tab of another, floating inside the app, or out on a second monitor), collapse what they don't need, and save the result as a named workspace they switch to with one key. Without it, every panel built after this (the notes editor in M8, automation lanes in M9, device panels in M10) would be placed by hand-written layout code and retrofitted later.
+
+## Pillars served
+- **1 (Sleek, modern UI):** "Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering)" is named in the pillar.
+- **9 (User-customizable over hard-coded):** layouts and workspaces are user data files; shipped workspaces are a starting preset (decisions.md 2026-11-21 "Customization is data, not code").
+- **5 and 6** indirectly: Arrangement, Mixer and Beat side by side instead of one at a time.
+
+## Prior art
+Behaviour only (CLAUDE.md "Legal"). Searches run 2026-12-09; sources at the end of this section.
+
+| Product | What it does | Borrow? |
+| --- | --- | --- |
+| **After Effects / Premiere / Illustrator** (Stephen's named model) | Every tool is a panel. Drag a panel by its tab; while dragging, **drop zones** highlight: the centre of a panel groups it as a tab, its edges dock it beside, the window's outer edges dock full-length. Undock to a floating window from the panel menu. A **workspace** is a named layout; changes to it persist automatically, *Reset to Saved Layout* goes back, *Save Changes to this Workspace* and *Save as New Workspace* commit. A workspace bar lists them. Illustrator collapses panel stacks to icons. Maximise a panel with the backtick key. | **Yes**, as the core model: drop zones, tab groups, auto-kept changes with Reset and Save, a workspace bar, collapse, maximise. Adobe users report *Reset* not restoring floating panels reliably: our reset replaces the whole tree from the file, floats included, and a test covers it. |
+| **Pro Tools** (Stephen's training) | Fixed Edit and Mix windows plus floating ones. **Window Configurations**, numbered 1–99, store which windows are open and where; recalled from the numeric keypad (`.` number `*`), with undo of the last recall. | **Yes**: numbered layouts recalled by one key, which is what the backlog's "Ctrl+1–9 like RPG hotbars" asks for. Not the 99 slots or keypad syntax: nine is enough for a home studio. |
+| **Reaper** | A **docker** holds windows as tabs at the window's edges; **Screensets** save which windows are open, their place and size, and arrange-view zoom; load and save each by an assignable key. | **Yes**: a workspace saves panel placement only, not zoom or scroll (those belong to the view). Reaper's docker-only-at-edges is less flexible than Adobe's tree; not borrowed. |
+| **Bitwig Studio** | Views (Arrange, Mix, Edit) plus side panels (browser, inspector, devices) toggled in or out at fixed places; **display profiles** spread the views across one, two or three monitors. | **Partly**: one-click "put this view on the second monitor" is our *Pop out*. Its fixed panel slots are less than Stephen asked for. |
+| **Ableton Live** (the friend's reference) | No docking: a fixed main window with toggleable browser, detail and info areas, and a second window for Arrangement or Session. | **Its restraint**: the default workspace must look as calm as Live's single window, with docking available, never required. |
+| **FL Studio** (the friend's other reference) | Playlist, Channel Rack, Piano Roll and Mixer are floating windows inside the main window that **snap** to each other and to edges (Alt to stop snapping); some detach to OS windows; *View ▸ Into workspace* pulls lost windows back on screen. | **Yes**: snapping for floats, Alt to stop it; floats and pop-outs that end up off every screen come back onto the main one. |
+| **Logic Pro** | Screensets recalled with the number keys, lockable. | Confirms number-key recall; locking is *Not covered* for now. |
+
+Not borrowed anywhere: per-song layouts (Pro Tools stores window configurations in the session). Our layouts are the user's, the same in every song, because the two users swap songs and shouldn't swap screens.
+
+What the user can change (pillar 9): every panel's place, size, tab group and collapsed state; which panels are open; the workspaces, their names and order (and so which one Ctrl+N recalls); snapping on or off. Workspace files are plain JSON in the user's settings folder.
+
+Sources: [Premiere Pro workspaces](https://learn.adobe.com/premiere-pro/using/workspaces.html), [After Effects workspaces, panels and viewers](https://helpx.adobe.com/ca/after-effects/desktop/get-started/get-familiar-with-the-interface/workspaces-panels-viewers.html), [Adobe community: Reset to Saved Layout and floating panels](https://community.adobe.com/t5/premiere-pro-discussions/faq-how-to-solve-issues-related-to-undocked-panels-in-premiere-pro-v14-5/td-p/11529321?page=1), [Sound On Sound: Using Window Configurations](https://www.soundonsound.com/techniques/using-window-configurations), [Avid Pro Tools Shortcuts 2025.10](https://resources.avid.com/SupportFiles/PT/Pro_Tools_Shortcuts_2025.10.pdf), [Cockos wiki: Screensets/Layouts](https://www.cockos.com/wiki/index.php/Screensets_Layouts), [Cockos wiki: Docker](https://www.cockos.com/wiki/index.php/Docker), [Bitwig user guide](https://bitwig.com/userguide/latest/a_musical_swiss_army_knife), [FL Studio manual: interface basics](https://www.image-line.com/support/flstudio_online_manual/html/basics_interface.htm), [FL Studio View menu](https://www.image-line.com/support/FLHelp/html/menu_view.htm), [Logic Pro screensets](https://help.apple.com/logicpro/mac/10.4.5/en.lproj/lgcp9bbbcb23.html).
+
+## What Stephen will notice
+
+### Panels
+- **The panels:** Transport, Arrangement, Mixer, Beat, Devices, Sounds (the browser), Routing and Settings. Later systems add theirs (notes editor, automation) by registering a panel id; nothing else changes. The menu bar and status strip are the window's own edges, not panels: they never move.
+- **Each panel has one instance.** Opening the Mixer while it's already open brings it forward (selects its tab, expands it, raises its float or window); it never makes a second mixer.
+- **Header:** the panel's name, a collapse chevron, a panel menu (⋯) and a close ✕ (DRAFT icons, from the icon system when it exists). Transport has no visible header; a thin grip on its left edge does the same job (DRAFT). The panel menu holds: *Float*, *Pop out to window*, *Dock back* (when floating), *Collapse*, *Maximise*, *Close*.
+- **Focus:** the panel last clicked is the focused one; its header shows it with the theme's `accent` as a thin line (DRAFT). 11.1's commands act on the focused panel where it matters (Delete in the Beat view deletes steps, not clips).
+
+### Dragging and docking
+- **Drag a panel by its header (or a tab by its tab).** A drag starts only after the pointer moves 6 px (DRAFT), so a click on a header never moves anything.
+- While dragging, the panel under the pointer shows **five drop zones**: its centre (join as a tab) and its four edges (dock beside, taking half its room, DRAFT). The main window's four outer edges show long zones too (dock full-length along that edge). The zone under the pointer fills with a translucent `accent` preview of where the panel will land (DRAFT look).
+- **Drop on a zone:** the panel docks there. **Drop anywhere else inside the main window:** it floats there. **Drop with the pointer outside the main window:** it pops out to an OS window there (DRAFT; see taste items). **Esc** while dragging cancels.
+- A drop that would squeeze any panel under its minimum size is refused: that zone shows greyed out and dropping there does nothing.
+- **Dividers** between docked panels are draggable to resize; the pointer shows a resize cursor. Double-click a divider to give the two panels their default sizes back.
+- When a panel leaves a split, its neighbours take its room; a split left with one child disappears; a tab group left with one panel becomes that panel.
+
+### Tab groups
+- A tab group shows its panels' names as tabs along its header; the selected one is shown. Click a tab to switch, drag a tab to move just that panel, drag the group's empty header space to move the whole group.
+- The default workspace puts Arrangement, Mixer and Beat in one tab group, so out of the box the app looks and works as today; the view buttons in the transport go, because the tabs replace them.
+
+### Collapse and maximise
+- **Collapse** (chevron, or double-click the header): a panel in a column shrinks to its header; one in a row shrinks to a narrow vertical strip with its name turned sideways (Illustrator's icon strip, DRAFT). Click it again to expand. A collapsed panel keeps its place and remembers its size.
+- **Maximise** (panel menu, or **`** backtick over a panel, DRAFT): the panel fills the whole area between menu bar and status strip; the same key or Esc puts everything back. Nothing in the layout changes.
+
+### Floating
+- **A floating panel** sits inside the main window, above the docked panels, with the theme's float shadow. It's dragged by its header, resized from its edges and corners, and **snaps** to the window's edges and other panels' edges within 8 px (DRAFT); hold **Alt** while dragging to stop snapping. Clicking a float brings it to the front. Floats stay inside the main window: resizing the window pulls them back inside.
+- **Glass on a float blurs the real panels behind it**, not an imitation of the background (backlog, 2026-12-09). (Step 11.3e.)
+- **Dock back:** drag a float onto a drop zone, or *Dock back* in its panel menu returns it to where it was docked last.
+
+### Popping out (second monitor)
+- **Pop out to window** (panel menu, **Ctrl+Shift+W** on the focused panel, as *Open in window* is today) moves a panel into an OS window of its own; drag it to the second monitor. Closing that window docks the panel back where it was. Dragging a popped-out window's header (inside its client area, not the OS title bar) over the main window shows the drop zones again, so it can dock directly (DRAFT: the OS title bar is kept for moving it between monitors without accidental docking).
+- A popped-out window shows its slice of the one screen-space background, as all windows do now (theme-adoption.md 11.15). Its glass imitates the background, since it can't see the app behind it.
+- **Lost windows come back:** a float or pop-out whose saved place isn't on any connected display (the laptop without the second monitor) opens centred on the main window's display instead. *View ▸ Bring all panels on screen* does the same on demand (FL's *Into workspace*).
+
+### Closing and reopening
+- **Close ✕** removes a panel from the layout. It's reopened from the **View** menu, which lists every panel (ticked when open); reopening puts it back where it was last docked if that place still exists, else floats it centred.
+- **Shortcuts to panels** (DRAFT): Ctrl+B stays the browser (Sounds). The others have no default keys (Ctrl+1–9 move to workspaces, below); they're assignable in 11.2.
+- **Settings** opens as a floating panel centred over the main window (Ctrl+,), wider than other floats by default and above them (DRAFT). Esc or ✕ closes it. It can be docked or popped out like any panel; it just starts as a float. **Routing** does the same. **Plugin editors stay OS windows** (see *Not covered*).
+- The **browser's automatic show/hide for sample work** (browser.md, decisions.md 2026-12-02) keeps working: "shown" now means "open in the layout"; when it auto-shows and has no place in the current workspace, it docks at the left (DRAFT).
+
+### Workspaces
+- A **workspace** is a named layout: the tree of docked panels, the floats with their places, popped-out windows with their screen places, which panels are collapsed, and which tab is selected in each group. It doesn't hold song state (selection, zoom, scroll, which track's devices show): those belong to the views and stay as they are when you switch.
+- **The workspace bar** sits at the right end of the menu bar row (DRAFT place): one tab per workspace, in order, the current one highlighted, a ▾ menu at the end. **Ctrl+1 … Ctrl+9** switch to the first nine (DRAFT keys), like a hotbar; Ctrl+1–3 keep roughly today's meaning, since the first three shipped workspaces focus the Arrangement, Mixer and Beat. Switching is instant: no animation (DRAFT).
+- **Changes stick:** dragging, resizing or collapsing changes the current workspace, and the change survives switching away and restarting the app (Adobe's model). The ▾ menu holds:
+  - **Reset "Mixing"**: back to its saved layout.
+  - **Save changes to "Mixing"**: the current layout becomes its saved one.
+  - **Save as new workspace…**: asks a name, adds it at the end of the bar.
+  - **Rename…, Delete, Move left / Move right** (order sets the Ctrl+N slot; dragging tabs on the bar does the same).
+  - **Restore shipped workspaces**: brings back any deleted or changed shipped workspace (each one only if asked, listed with ticks).
+- **Shipped workspaces are never overwritten** (as with theme presets, decisions.md 2026-12-03): *Save changes* on a shipped one writes the user's own copy under the same name, which wins; *Restore shipped* removes that copy.
+- **The app opens in the workspace it closed in**, with its kept changes.
+- **Shipped workspaces (DRAFT taste)**, in order:
+  1. **Arrange**: today's layout. Transport on top; Sounds at the left; a tab group of Arrangement (selected), Mixer and Beat; Devices below.
+  2. **Mixing**: Transport; Arrangement across the top third; Mixer below it taking the rest; Devices at the bottom, collapsed; Sounds closed.
+  3. **Beatmaking**: Transport; Sounds at the left; Beat on top (half the height), Arrangement below it; Devices at the bottom; Mixer a tab beside Arrangement.
+  4. **Tracking**: Transport; Arrangement taking most of the height; Mixer below it at a third of the height (meters visible while recording); Devices a tab beside Mixer; Sounds closed.
+  5. **Mastering**: Transport; Arrangement across the top half; Devices below at full height (the chain shows whichever track is selected; select Main to see the mastering chain); Mixer a tab beside Devices; Sounds closed.
+
+### What doesn't change
+- Every view draws, scrolls and edits as before; only who places it changes.
+- The song file holds no layout (pillar 8: two users, one song, their own screens).
+
+## Technical design
+
+### The layout tree (`Workspace`, data)
+`src/ui/Workspace.{h,cpp}` grows from 11.13's read-only tree into the editable model. It knows no components, only panel ids, so it's tested without a window.
+- **Nodes:** `split` (direction row or column, children), `tabs` (panel ids, selected index), `panel` (one id). A docked panel always sits in a `tabs` node of one or more; a one-panel `tabs` node draws as a plain panel header.
+- **Sizes:** each child of a split has a `size` in logical px (at 100% UI scale) and a `grow` flag. `grow` children share what fixed ones leave, in proportion to their `size`. Dragging a divider between two `grow` children moves size between them; between a fixed and a `grow` child it changes the fixed one. Panels whose size comes from their content (Transport's height, Devices when empty: theme-adoption.md 11.13) report a measured size that overrides `size` along that axis and have no divider there.
+- **Per panel:** `collapsed`, and its **last docked place** (a path in the tree plus the side it was on) for *Dock back* and reopening.
+- **Floats:** a list, front to back, of `{ node, bounds relative to the main window's content area, in logical px }`. A float's node may be a tab group.
+- **Pop-outs:** a list of `{ node, screen bounds, display id }`. Display ids are JUCE's display bounds at save time (no machine names, no paths).
+- **Operations** (pure functions on the tree, each returning the new tree or refusing): `dock (panel, target, side)`, `addTab (panel, target)`, `float (panel, bounds)`, `popOut (panel, bounds)`, `close (panel)`, `reopen (panel)`, `resize (divider, delta)`, `collapse (panel, bool)`, `select (tabs, index)`. Each normalises: empty splits and groups vanish, a one-child split collapses into its child, a panel id appears exactly once across docked, floating and popped-out parts.
+- **Minimum sizes** come from each panel (`Panel::minimumSize()`: its content's minimum plus insets and header). A drop or a divider drag that would break one is refused; on a window resize, `grow` children shrink first, then fixed ones proportionally, then panels collapse from the last in tree order (DRAFT rule) so nothing draws below its minimum.
+
+### Panels and the host
+- **`Panel`** (existing) gains the header controls (chevron, ⋯, ✕, tabs when it heads a group), header drag, and `minimumSize()`. A **`PanelRegistry`** maps ids to the `Panel` objects: the session's (Arrangement, Mixer, Beat, Devices, Transport, Routing) and the app's (Sounds, Settings). Panels for song views are recreated with each song, as now; the registry rebinds ids, so the layout survives opening another song.
+- **`DockHost`** (`src/ui/DockHost.{h,cpp}`), the main window's content between menu bar and status strip, replaces `MainComponent::resized`'s layout and the `shownView` / `windowed` bookkeeping. It lays out the docked tree (11.13's `layOut`, extended to tab groups, collapse and dividers), places floats above it in order, owns the drag (drop-zone overlay, preview, the commit as one tree operation) and the divider drags.
+- **`PopOutWindow`** replaces `ViewWindow`: a `ThemedWindow` holding a docked tree of its own (usually one panel or one tab group). Its close button docks its panels back. Keyboard shortcuts reach the command manager from it, as `ViewWindow`'s do now.
+- **Moving a panel** between host, float and window reparents its existing `Panel` component; nothing is recreated, so a view keeps its scroll, zoom and any drag-free state.
+- **Glass over the docked panels** (11.3e): a float with a glass material samples a snapshot of what's under it (the `DockHost`'s docked layer, rendered without floats), at the theme engine's blur resolution. The snapshot is refreshed when anything under the float repaints, at most 30 times a second (DRAFT), and only the part under the float. It must keep the frame budgets in theme-engine.md (decisions.md 2026-12-09: while playing ≤ 4 ms, a whole-window repaint ≤ 16.7 ms); if it can't, the float's glass falls back to the background imitation it uses today and the audit's `frames.txt` says so for that preset.
+
+### Files
+- **Workspaces** are JSON files in the app's settings folder: `workspaces/<name>.json`, one per workspace, plus `workspaces/order.json` (names in bar order, the current one, and each workspace's kept unsaved layout). Shipped workspaces are built in (in code as data, like stock themes) and only written when the user saves a copy.
+- A file names panels by id; an id the app doesn't know (a panel from a later version, or one removed) is skipped and kept in the file untouched, so opening an older or newer layout never loses it (as missing plugins keep their settings, pillar 8). A panel the file doesn't mention stays closed, except that a workspace with no docked panels at all opens Arrange's.
+- Files hold no machine paths. Pop-out places are screen coordinates plus the display's bounds, clamped on load as described above.
+- `--settings <folder>` (the isolated folder used by the audit and by GUI checks) keeps workspaces too, so tests and audits never touch Stephen's layouts.
+
+### Commands
+- Removed: *Arrangement / Mixer / Beat* as view switches on Ctrl+1–3 (they become *Show panel* commands without default keys), *Open in window* (becomes *Pop out to window*, same key).
+- Added: *Workspace 1…9* (Ctrl+1…9), *Reset workspace*, *Save workspace*, *Save workspace as…*, *Bring all panels on screen*, *Maximise panel* (`), *Pop out panel* (Ctrl+Shift+W), *Show panel: <name>* for each panel, *Close panel*. All are named actions, so 11.1's palette and 11.2's editor pick them up.
+
+## Not covered
+- **Plugin editors as panels.** Third-party plugin editors are native OS views; inside the main window they draw over every JUCE float and can't be blurred or clipped. They stay OS windows (PluginWindow). Revisit only if a plugin host technique for embedding them cleanly turns up.
+- **Two of the same panel** (two arrangements at different zooms, two mixers). One instance each.
+- **Per-song layouts.** Layouts are the user's, never the song's.
+- **Locking the layout** against accidental drags (Logic's locked screensets). The 6 px drag threshold should be enough; add a lock if playtests say otherwise.
+- **Undo of layout changes.** Song undo (Ctrl+Z) never touches the layout; *Reset workspace* is the way back.
+- **Animated transitions** between workspaces.
+- **Panels inside the arrangement** (an inspector strip on the left of the tracks, Bitwig-style) and placeable visualizers: panels register through the same registry later (ux-backlog "Everything on screen is open").
+- **Touch and pen.**
+
+## Tests
+- **Tree operations** (`tests/WorkspaceTest.cpp`, no window): dock left/right/top/bottom of a panel and of the root; add as tab; move the last panel out of a group and out of a split (both normalise away); float and dock back to the last place; close and reopen to the last place, and to a float when that place is gone; each panel id appears exactly once after any sequence of 1,000 random operations.
+- **Sizes:** a window resize keeps fixed sizes and shares the rest by `grow` proportion; shrinking below the sum of minimums collapses panels in the stated order; a refused drop leaves the tree unchanged.
+- **Divider drag:** moving the divider between a fixed and a `grow` panel changes only the fixed size; double-click restores defaults.
+- **Files:** every shipped workspace round-trips through JSON unchanged; an unknown panel id survives load and save; a file with no docked panels opens Arrange's tree; a pop-out saved on a display that no longer exists loads centred on the main display; no file contains a backslash, drive letter or the user's login name (as portability.md's checks).
+- **Workspaces:** *Save changes* on a shipped workspace writes a user copy and leaves the shipped one intact; *Restore shipped* removes it; *Reset* after floating and popping out panels restores the saved tree exactly, floats and pop-outs included (Adobe's known reset bug); Ctrl+N maps to the Nth in bar order after a reorder.
+- **Song change:** opening another song keeps the layout; the Arrangement panel in a pop-out is the new song's.
+- **Source rule:** `Main.cpp` no longer lays out panels by hand (no `setBounds` on a `Panel` outside `DockHost` and `PopOutWindow`).
+- **Audit:** `tools/audit.ps1` shoots every shipped workspace in Graphite and two other presets at 150% (plus Settings floating over the Arrange workspace), and `frames.txt` includes a float with glass over the arrangement while playing.
+
+## Steps
+- **11.3a** The editable layout tree and files: node kinds, sizes, collapse, normalisation, JSON, the registry, `DockHost` laying out today's default as the Arrange workspace with Arrangement / Mixer / Beat as one tab group; dividers drag; collapse; Show panel / Close panel from the View menu. Tests above for operations, sizes and files.
+- **11.3b** Drag and dock: header and tab dragging, drop zones and preview, refused drops, maximise.
+- **11.3c** Floating and popping out: in-app floats with snapping and z-order, `PopOutWindow` replacing `ViewWindow` (windows.md's window half deleted), off-screen recovery.
+- **11.3d** Workspaces: the bar, Ctrl+1–9, kept changes, Reset / Save / Save as / Rename / Delete / reorder / Restore shipped, the five shipped workspaces.
+- **11.3e** Pop-ups as panels: Settings and Routing become panels that open floating; glass on floats blurs the docked panels behind, within the frame budget.
+
+**Done when:** all tests pass and CI is green on Windows and macOS; the audit shows every shipped workspace whole on every preset at 150%; Stephen's playtest (below) finds nothing that feels stuck or lost.
+
+## Playtest (Stephen)
+- Switch through the five workspaces with Ctrl+1–5. Each appears at once; the song plays on without a glitch.
+- In Arrange, drag the Mixer tab to the bottom edge of the Arrangement: both visible. Resize the divider. Collapse the Devices. Restart the app: the same layout.
+- Float the Beat panel over the arrangement; drag it near an edge (it snaps), hold Alt (it doesn't). On a glass theme, the arrangement shows blurred through it.
+- Pop the Mixer out to the second monitor, record a take with its meters there, close it: it docks back.
+- Open Settings: it floats over the app and doesn't fall behind when you click the arrangement. Esc closes it.
+- *Reset* the workspace: everything, floats and pop-outs included, goes back.
+
+## Taste items for Stephen (DRAFT until he says)
+1. **The five shipped workspaces**: names, order (which is Ctrl+1–5) and contents above. Is "Arrange" right as the first, beside the pitch's four?
+2. **Ctrl+1–9 for workspaces**, taking those keys from the three view switches.
+3. **Where the workspace bar sits**: right end of the menu bar row (Premiere-like), or in the transport.
+4. **Dragging a panel out of the main window pops it out to an OS window.** The backlog said "pop out only when asked"; this treats the drag as asking. Alternative: drag-out floats at the edge, and only the panel menu or Ctrl+Shift+W pops out.
+5. **Changes stick to the workspace** (Adobe), versus every change being a draft until Save (as with themes).
+6. **Header look**: chevron, ⋯ and ✕ icons; the focused panel's accent line; the collapsed sideways strip; the drop-zone preview colour.
+7. **Settings opens as a float**, not docked, and stays above other floats.
+8. **Maximise on the backtick key.**

@@ -2,6 +2,8 @@
 
 Status: **Draft by Claude**, 2026-12-03, per decisions.md "Pace". Shortcuts and window defaults are DRAFT.
 
+**Being replaced in part (2026-12-09):** the *Windows* half (*Open in window*, `ViewWindow`, the `windowed` set) is superseded by [docking.md](docking.md), where a view in its own window is one case of popping a panel out. It stays true until 11.3c deletes it. The *One refresh model* half stays as written.
+
 Two foundations the director asked for (decisions.md, "M7 starts with foundations"): any view can live in its own window, by one mechanism, so a second monitor holds the Beat view or the mixer while the arrangement stays in the main window; and every view learns about song changes the same way, instead of each one polling or listening in its own style.
 
 ## What Stephen will notice
