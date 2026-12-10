@@ -1,27 +1,205 @@
 #pragma once
 
-#include "Panel.h"
+#include <juce_gui_basics/juce_gui_basics.h>
+#include "theme/Material.h"
+#include <optional>
+#include <set>
 
 namespace wwd
 {
-/** The main window's arrangement of panels (theme-adoption.md "The main window is a small layout tree"): splits, as
-    rows or columns, of panels named by id. 11.3 makes it editable and saves it; here it's data that's laid out. */
-struct Workspace
-{
-    enum class Kind { row, column, panel };
-    Kind kind = Kind::panel;
-    juce::String panel;                // a panel's id ("browser"), for Kind::panel
-    std::vector<Workspace> children;   // a split's, in order
+/** Where a panel lands beside another (docs/systems/docking.md): one of its edges, or its centre (as a tab). */
+enum class DockSide { left, right, top, bottom, centre };
 
-    /** Today's arrangement: the menu bar and transport across the top, the browser beside the view, the device panel
-        below them and the status strip at the bottom. */
-    static Workspace standard();
+/** One node of a layout tree (docking.md "The layout tree"): a split, as a row or a column of children, or a tab
+    group of panels named by id. A docked panel always sits in a tab group of one or more. Knows no components. */
+struct LayoutNode
+{
+    enum class Kind { row, column, tabs };
+    Kind kind = Kind::tabs;
+    juce::StringArray panels;          // tabs: panel ids in tab order
+    int selected = 0;                  // tabs: the shown one
+    std::vector<LayoutNode> children;  // row or column, in order
+
+    // As a child of a split: its extent along the split in logical px. `grow` children share what fixed ones leave,
+    // in proportion to their size. `base` is the size it was given (a divider's double-click goes back to it).
+    int size = 0, base = 0;
+    bool grow = true;
+
+    static LayoutNode tabs (juce::StringArray ids, int size = 0, bool grow = true);
+    static LayoutNode split (Kind, std::vector<LayoutNode>, int size = 0, bool grow = true);
+
+    bool isSplit() const { return kind != Kind::tabs; }
+    bool operator== (const LayoutNode&) const;
 };
 
-/** Lays `tree` out in `area` with `gap` between panels. `find` gives a panel by id, or nullptr for one that takes no
-    room (hidden, or in a window of its own); `sizeOf` gives a panel's size along its split, or 0 to share what's left.
-    Each panel learns which of its sides border another panel, for dividers while docked. */
-void layOut (const Workspace& tree, juce::Rectangle<int> area, int gap,
-             const std::function<Panel* (const juce::String&)>& find,
-             const std::function<int (const juce::String&)>& sizeOf);
+/** A panel's or tab group's place outside the docked tree. */
+struct FloatingNode
+{
+    LayoutNode node;                 // a tab group
+    juce::Rectangle<int> bounds;     // in the main window's docking area, logical px
+    bool operator== (const FloatingNode& o) const { return node == o.node && bounds == o.bounds; }
+};
+
+struct PopOutNode
+{
+    LayoutNode node;                 // a tab group
+    juce::Rectangle<int> bounds;     // on screen, logical px: no machine names, no paths
+    bool operator== (const PopOutNode& o) const { return node == o.node && bounds == o.bounds; }
+};
+
+/** Where a docked panel was last (docking.md "Per panel"): beside the node `up` levels above `beside`'s group, on
+    `side`, at its size then. Dock back and reopening go there. */
+struct LastPlace
+{
+    juce::String beside;
+    DockSide side = DockSide::centre;
+    int up = 0, size = 0;
+    bool grow = true;
+    bool operator== (const LastPlace& o) const
+    {
+        return beside == o.beside && side == o.side && up == o.up && size == o.size && grow == o.grow;
+    }
+};
+
+/** A whole screen's layout: the docked tree, the floats (back to front), the pop-outs, which panels are collapsed
+    and where each closed or moved panel was last docked. Each panel id appears at most once across the three parts.
+    Every operation returns the new layout, normalised (no empty splits or groups, no one-child splits); the ones that
+    can be refused return nothing. */
+struct Layout
+{
+    std::optional<LayoutNode> docked;
+    std::vector<FloatingNode> floats;
+    std::vector<PopOutNode> popOuts;
+    std::set<juce::String> collapsed;
+    std::map<juce::String, LastPlace> lastPlace;
+
+    bool operator== (const Layout&) const;
+
+    enum class Where { closed, docked, floating, poppedOut };
+    Where where (const juce::String& id) const;
+    bool contains (const juce::String& id) const { return where (id) != Where::closed; }
+    /** Every panel id in the layout: docked in tree order, then floats, then pop-outs. */
+    juce::StringArray panelIds() const;
+    /** The tab group holding `id`, wherever it is. */
+    const LayoutNode* groupOf (const juce::String& id) const;
+
+    // Operations. `ids` are moved together as one tab group (a whole group, or one tab of one).
+    /** Beside `target`'s group (centre: as a tab of it), or along an outer edge of the window when `target` is empty.
+        Refused for an unknown target, centre with no target, or a target among `ids`. */
+    std::optional<Layout> dock (const juce::StringArray& ids, const juce::String& target, DockSide) const;
+    Layout floatAt (const juce::StringArray& ids, juce::Rectangle<int> bounds) const;
+    Layout popOut (const juce::StringArray& ids, juce::Rectangle<int> bounds) const;
+    Layout close (const juce::String& id) const;
+    /** Back where it was last docked if that place still exists, else floating at `fallback`. Also Dock back. */
+    Layout reopen (const juce::String& id, juce::Rectangle<int> fallback) const;
+    /** A float's or pop-out's group back where `id` was last docked; along the bottom when that place is gone. */
+    Layout dockBack (const juce::String& id) const;
+    Layout collapse (const juce::String& id, bool) const;
+    Layout select (const juce::String& id) const;   // makes it the shown tab of its group
+    Layout raise (const juce::String& id) const;    // a float to the front
+    Layout moveFloat (const juce::String& id, juce::Rectangle<int> bounds) const;
+    Layout movePopOut (const juce::String& id, juce::Rectangle<int> bounds) const;
+
+    /** Moves the divider after child `divider` of the split at `path` by `delta` px. `extents` are the split's
+        children's current extents (grow children are re-based on them, so their proportions stay in px). Between a
+        fixed and a grow child only the fixed one changes. */
+    Layout resize (const std::vector<int>& path, int divider, int delta, const std::vector<int>& extents) const;
+    /** A divider's double-click: the two children beside it go back to their base sizes. */
+    Layout restoreSizes (const std::vector<int>& path, int divider, const std::vector<int>& extents) const;
+
+    /** Drops repeated ids (the first stays), empty groups and splits, one-child splits, and fixes selections. */
+    Layout normalised() const;
+};
+
+/** What the arrangement needs to know about a panel. Unknown ids (a panel from another version) take no room. */
+struct PanelInfo
+{
+    bool known = false;
+    juce::Point<int> minimum;     // the whole panel's smallest size, header and insets included
+    int measuredWidth = 0, measuredHeight = 0;   // a size its content sets along that axis; 0: none
+    int collapsedDepth = 0;       // its extent when collapsed: its header
+};
+
+/** Where a docked tree's tab groups and dividers go in an area (docking.md "Sizes"). */
+struct Arrangement
+{
+    struct Group
+    {
+        juce::String shown;              // the group's shown panel
+        juce::Rectangle<int> bounds;
+        bool collapsed = false, sideways = false;   // sideways: collapsed in a row, a narrow strip
+        std::vector<Side> dividers;      // sides it borders a later panel on (each shared edge once)
+    };
+    struct Divider
+    {
+        std::vector<int> path;           // the split's path from the root (child indices)
+        int index = 0;                   // between child `index` and the next one shown
+        bool row = true;                 // the split is a row: the divider is vertical
+        juce::Rectangle<int> gap;        // the space between the two children (empty when docked flush)
+        std::vector<int> extents;        // every child's extent along the split, 0 for those not shown
+    };
+    std::vector<Group> groups;
+    std::vector<Divider> dividers;
+    bool fits = true;                    // every group at least its minimum
+    std::set<juce::String> squeezed;     // groups collapsed only because the area is too small
+};
+
+/** Lays `tree` out in `area` with `gap` between panels. A collapsed group (in `collapsed`) is its header deep. When the
+    area is smaller than the minimums, grow children shrink first, then fixed ones in proportion, then groups collapse
+    from the last in tree order. */
+Arrangement arrange (const LayoutNode& tree, juce::Rectangle<int> area, int gap, const std::set<juce::String>& collapsed,
+                     const std::function<PanelInfo (const juce::String&)>& info);
+
+/** A pop-out's saved screen bounds on the displays there are now: as saved while a display holds its top-left and
+    centre (the header, its handle, is reachable), else centred in `fallback` (the main window's display), at most as
+    large. */
+juce::Rectangle<int> placeOnDisplays (juce::Rectangle<int> bounds, const juce::Array<juce::Rectangle<int>>& displays, juce::Rectangle<int> fallback);
+
+namespace layoutFile
+{
+juce::var toVar (const Layout&);
+/** Unknown panel ids stay where they are; a layout with nothing docked comes back empty (the caller opens Arrange's). */
+Layout fromVar (const juce::var&);
+} // namespace layoutFile
+
+/** A layout preset: the shipped ones are in code, the user's are files (docking.md "Workspaces and presets"). */
+struct LayoutPreset
+{
+    juce::String name;
+    Layout layout;
+};
+
+/** The shipped presets, in order (DRAFT contents): Arrange, Essentials, Mixing, Beatmaking, Tracking, Mastering. */
+const std::vector<LayoutPreset>& shippedPresets();
+
+/** The workspace tabs (docking.md "Workspaces and presets"): each a live layout whose changes stick, kept in
+    `<folder>/workspaces.json`. A missing or unreadable file opens one tab per shipped preset. */
+class Workspaces
+{
+public:
+    struct Tab
+    {
+        juce::String name, preset;   // preset: the one it was made from
+        Layout layout;
+    };
+
+    /** `folder`: the settings folder's layouts/ folder. */
+    explicit Workspaces (juce::File folder);
+
+    const std::vector<Tab>& getTabs() const { return tabs; }
+    int getCurrent() const { return current; }
+    const Layout& layout() const { return tabs[(size_t) current].layout; }
+    /** The current tab's layout changed: it sticks. */
+    void setLayout (Layout);
+
+    /** Writes workspaces.json now (temp file and rename); false if it couldn't. */
+    bool save() const;
+
+private:
+    juce::File folder;
+    std::vector<Tab> tabs;
+    int current = 0;
+
+    static Layout orArrange (Layout);   // a layout with nothing docked opens Arrange's
+};
 } // namespace wwd

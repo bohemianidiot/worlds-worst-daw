@@ -3,9 +3,8 @@
 
 namespace wwd
 {
-ViewWindow::ViewWindow (const juce::String& title, const juce::String& k, Panel& panel, AppPropertyStorage& s,
-                        juce::KeyListener* shortcuts)
-    : ThemedWindow (title, closeButton), key (k), storage (s)
+ViewWindow::ViewWindow (Panel& panel, juce::Rectangle<int> screenBounds, juce::KeyListener* shortcuts)
+    : ThemedWindow (panel.getTitle(), closeButton)
 {
     panel.setDividers ({});   // alone in its window
     setContentNonOwned (&panel, false);
@@ -13,17 +12,14 @@ ViewWindow::ViewWindow (const juce::String& title, const juce::String& k, Panel&
     if (shortcuts != nullptr)
         addKeyListener (shortcuts);   // the menu bar's commands answer from here too
     setResizable (true, false);
-
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    if (const auto state = storage.getWindowState (key); state.isEmpty() || ! restoreWindowStateFromString (state))
-        centreWithSize (t.size.windowMinWidth, t.size.windowMinHeight);   // DRAFT default size
+    setBounds (screenBounds);
     setVisible (true);
     fitToScreen();
+    placing = false;
 }
 
 ViewWindow::~ViewWindow()
 {
-    storage.setWindowState (key, getWindowStateAsString());
     clearContentComponent();
 }
 
@@ -31,5 +27,19 @@ void ViewWindow::closeButtonPressed()
 {
     if (onClose != nullptr)
         onClose();
+}
+
+void ViewWindow::moved()
+{
+    ThemedWindow::moved();
+    if (! placing && onMoved != nullptr)
+        onMoved (getBounds());
+}
+
+void ViewWindow::resized()
+{
+    ThemedWindow::resized();
+    if (! placing && onMoved != nullptr)
+        onMoved (getBounds());
 }
 } // namespace wwd

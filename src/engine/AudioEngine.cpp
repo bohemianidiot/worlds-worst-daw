@@ -43,8 +43,6 @@ static float clampUiScale (double s) { return (float) juce::jlimit (0.75, 2.0, s
 float AppPropertyStorage::getUiScale()                    { return clampUiScale (getPropertiesFile().getDoubleValue ("uiScale", 1.0)); }
 void AppPropertyStorage::setUiScale (float s)             { getPropertiesFile().setValue ("uiScale", clampUiScale (s)); }
 
-juce::String AppPropertyStorage::getWindowState (const juce::String& key)          { return getPropertiesFile().getValue ("window." + key); }
-void AppPropertyStorage::setWindowState (const juce::String& key, const juce::String& s) { getPropertiesFile().setValue ("window." + key, s); }
 
 int AppPropertyStorage::getStripWidth (int fallback)     { return getPropertiesFile().getIntValue ("stripWidth", fallback); }
 void AppPropertyStorage::setStripWidth (int w)            { getPropertiesFile().setValue ("stripWidth", w); }
@@ -55,8 +53,6 @@ void AppPropertyStorage::setFontChoice (const juce::String& f) { getPropertiesFi
 static const char* browserShownKey (bool forSamples)   { return forSamples ? "browserShownSamples" : "browserShownOther"; }
 bool AppPropertyStorage::getBrowserShown (bool forSamples) { return getPropertiesFile().getBoolValue (browserShownKey (forSamples), forSamples); }
 void AppPropertyStorage::setBrowserShown (bool forSamples, bool shown) { getPropertiesFile().setValue (browserShownKey (forSamples), shown); }
-int AppPropertyStorage::getBrowserWidth (int fallback)    { return getPropertiesFile().getIntValue ("browserWidth", fallback); }
-void AppPropertyStorage::setBrowserWidth (int w)          { getPropertiesFile().setValue ("browserWidth", w); }
 bool AppPropertyStorage::getPreviewOn()                   { return getPropertiesFile().getBoolValue ("previewOn", true); }
 void AppPropertyStorage::setPreviewOn (bool on)           { getPropertiesFile().setValue ("previewOn", on); }
 static float clampPreviewGain (double db) { return juce::jlimit (Preview::minGainDb, Preview::maxGainDb, (float) db); }

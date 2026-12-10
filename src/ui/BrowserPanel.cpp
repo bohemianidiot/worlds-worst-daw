@@ -616,7 +616,6 @@ BrowserPanel::BrowserPanel (Places& p, Preview& pr, AppPropertyStorage& s)
     places.addChangeListener (this);
     soundIndex.addChangeListener (this);
     soundIndex.update (places);
-    width = storage.getBrowserWidth (ThemeLookAndFeel::theme (*this).size.browserWidth);
     showPlace (places.getFolders()[0]);
     timerCallback();
     startTimer (500);
@@ -629,16 +628,10 @@ BrowserPanel::~BrowserPanel()
     tree->setRootItem (nullptr);
 }
 
-int BrowserPanel::getWantedWidth() const
-{
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    return juce::jlimit (t.size.browserWidthMin, t.size.browserWidthMax, width);
-}
-
 void BrowserPanel::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    auto area = getLocalBounds().withTrimmedRight (t.size.edgeGrab);
+    auto area = getLocalBounds();
     strip->setBounds (area.removeFromBottom (t.size.browserPreview));
     auto top = area.removeFromTop (t.size.row + 2 * t.space.s).reduced (t.space.s);
     if (clearSearch.isVisible())
@@ -654,32 +647,6 @@ void BrowserPanel::lookAndFeelChanged()
 {
     resized();
     repaint();
-}
-
-bool BrowserPanel::overEdge (int x) const
-{
-    return x >= getWidth() - ThemeLookAndFeel::theme (*this).size.edgeGrab;
-}
-
-void BrowserPanel::mouseMove (const juce::MouseEvent& e)
-{
-    setMouseCursor (overEdge (e.x) ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
-}
-
-void BrowserPanel::mouseDown (const juce::MouseEvent&)
-{
-    widthAtDragStart = getWantedWidth();
-}
-
-void BrowserPanel::mouseDrag (const juce::MouseEvent& e)
-{
-    if (! overEdge (e.getMouseDownX()))
-        return;
-    width = widthAtDragStart + e.getDistanceFromDragStartX();
-    width = getWantedWidth();
-    storage.setBrowserWidth (width);
-    if (onWidthChanged != nullptr)
-        onWidthChanged();
 }
 
 bool BrowserPanel::keyPressed (const juce::KeyPress& key)

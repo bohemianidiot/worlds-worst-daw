@@ -46,6 +46,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/FrameTimeOverlay.cpp
     ui/SoundDrop.cpp
     ui/SongWatcher.cpp
+    ui/DockHost.cpp
     ui/ViewWindow.cpp
     ui/Workspace.cpp
     ui/DeviceFace.cpp

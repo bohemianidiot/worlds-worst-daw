@@ -10,7 +10,7 @@ A panel inside the app for finding sounds without leaving it, behaving like Able
 - **A side panel on the left** of the window, beside the view, between the transport strip and the device panel (DRAFT side). Not a view tab of its own.
 - **It shows itself when you're working with samples** (Stephen, 2026-12-02): in the Beat view, and whenever the selected track has a Sampler on it (a MIDI track playing a Sampler; later a drum instrument). Elsewhere it stays out of the way.
 - *View ▸ Browser* and **Ctrl+B** (DRAFT) show or hide it by hand. The app remembers two choices: one for sample work (starts shown) and one for everything else (starts hidden), and Ctrl+B changes the one you're in. So hiding it in the Beat view keeps it hidden there, and showing it in the Arrangement (to drag a sound onto an audio track) keeps it showing there.
-- Drag its right edge to resize it. Both choices and the width are remembered between launches.
+- It is sized like any docked panel, by the divider beside it (docking.md); the width is the workspace's. Both choices are remembered between launches.
 - **Top to bottom:**
   1. a **search box** (6.2);
   2. **Places**: your folders in the order you added them, then **+ Add folder…**. With none yet, the panel reads `Add a folder of samples to browse it here` (DRAFT) above the button;
@@ -53,9 +53,9 @@ Drag a sound (or several, Ctrl/Shift-click to select more) out of the browser, o
 - **Enter / double-click** on a sound loads it where you're working (DRAFT): in the Beat view, onto the selected row; in the Arrangement, as a clip at the playhead on the selected audio track; otherwise nothing.
 
 ## Technical design
-- **UI:** `BrowserPanel` (`src/ui/BrowserPanel.{h,cpp}`), owned by `MainComponent` beside the views (not per song, so it survives song changes; it reads the current song only for Enter). `MainComponent` decides visibility from one question, "is this sample work?" (Beat view showing, or the selected track has a `SamplerPlugin`), and the matching preference (`browserShownSamples`, `browserShownOther`). `BrowserSection` in the Settings window edits the same `Places`. `resized()` takes its width from the left of the middle area when it's shown; a drag edge `size.edgeGrab` wide resizes it within `size.browser.widthMin`…`widthMax`. The tree is a JUCE `TreeView` with our own items, drawn from theme tokens; the result list a `ListBox`.
+- **UI:** `BrowserPanel` (`src/ui/BrowserPanel.{h,cpp}`), owned by `MainComponent` beside the views (not per song, so it survives song changes; it reads the current song only for Enter). `MainComponent` decides visibility from one question, "is this sample work?" (Beat view showing, or the selected track has a `SamplerPlugin`), and the matching preference (`browserShownSamples`, `browserShownOther`). `BrowserSection` in the Settings window edits the same `Places`. Since docking (11.3a) it is the Sounds panel: "shown" means open in the current workspace, and its width is the layout's (docking.md). The tree is a JUCE `TreeView` with our own items, drawn from theme tokens; the result list a `ListBox`.
 - **File model** (`src/engine/Browser.{h,cpp}`, UI-free so it's testable):
-  - `Places`: the list of folder paths, stored in the app preferences as `browserPlaces` (one path per line), plus `browserShownSamples`, `browserShownOther`, `browserWidth`, `previewOn`, `previewGain`. Both the panel and Settings listen to `Places` for changes.
+  - `Places`: the list of folder paths, stored in the app preferences as `browserPlaces` (one path per line), plus `browserShownSamples`, `browserShownOther`, `previewOn`, `previewGain`. Both the panel and Settings listen to `Places` for changes.
   - `listFolder (dir)`: folders and supported sounds, sorted, hidden/system attributes skipped. Run on a shared background thread (`juce::ThreadPool` with one thread, also used for place checks and preview decoding; the index walks on a thread of its own so a big walk never holds up opening a folder); results come back to the message thread with `MessageManager::callAsync` guarded by a `SafePointer`/alive flag.
   - `SoundIndex`: per place, a flat array of `{relative path, lower-cased search text}` built by a background walk (cap 200,000 sounds per place, DRAFT, with a notice past it). Rebuilt whole per place on refresh; swapped in on the message thread, so search reads it with no locking. `search (index, query) → ranked results`, pure function.
   - The supported extensions come from the Sampler's own list (`Sampler.h`), so the two never disagree.
@@ -70,8 +70,8 @@ Drag a sound (or several, Ctrl/Shift-click to select more) out of the browser, o
 ## Theme tokens added (DRAFT values)
 | Token | Graphite | Use |
 | --- | --- | --- |
-| `size.browser.width` | 260 | starting panel width |
-| `size.browser.widthMin` / `widthMax` | 180 / 600 | resize limits |
+| `size.browser.width` | 260 | unused since docking (the preset's width); kept so saved themes load without notices, a simplify-session question |
+| `size.browser.widthMin` / `widthMax` | 180 / 600 | unused since docking |
 | `size.browser.row` | 22 | tree, place and result row height |
 | `size.browser.result` | 40 | search result row height (name and place · folder) |
 | `size.browser.indent` | 14 | indent per folder level |

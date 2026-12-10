@@ -23,6 +23,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     BrowserTest.cpp
     SourceRulesTest.cpp
     PanelTest.cpp
+    WorkspaceTest.cpp
     PortabilityTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp

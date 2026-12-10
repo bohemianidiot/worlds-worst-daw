@@ -28,18 +28,8 @@ juce::String formatPosition (te::Edit& edit, te::TimePosition time)
 TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
 {
     // Buttons don't take keyboard focus, so Space always reaches the Play/Stop shortcut.
-    for (auto* button : std::initializer_list<juce::Button*> { &arrangementTab, &mixerTab, &beatTab, &playButton, &recordButton, &loopButton, &metronome })
+    for (auto* button : std::initializer_list<juce::Button*> { &playButton, &recordButton, &loopButton, &metronome })
         button->setWantsKeyboardFocus (false);
-
-    arrangementTab.setConnectedEdges (juce::Button::ConnectedOnRight);
-    mixerTab.setConnectedEdges (juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
-    beatTab.setConnectedEdges (juce::Button::ConnectedOnLeft);
-    arrangementTab.setTooltip ("Arrangement (Ctrl+1)");
-    mixerTab.setTooltip ("Mixer (Ctrl+2)");
-    beatTab.setTooltip ("Beat: the selected beat track's steps (Ctrl+3)");
-    arrangementTab.onClick = [this] { if (onShowView != nullptr) onShowView (View::arrangement); };
-    mixerTab.onClick = [this] { if (onShowView != nullptr) onShowView (View::mixer); };
-    beatTab.onClick = [this] { if (onShowView != nullptr) onShowView (View::beat); };
 
     playButton.onClick = [this] { transport.togglePlay(); };
     playButton.setTooltip ("Play / Stop (Space)");
@@ -95,19 +85,12 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
     clickVolume.setValue (edit.getClickTrackVolume() * 100.0, juce::dontSendNotification);
     clickVolume.onValueChange = [this] { edit.clickTrackGain = (float) clickVolume.getValue() / 100.0f; };
 
-    for (auto* c : std::initializer_list<juce::Component*> { &arrangementTab, &mixerTab, &beatTab, &playButton, &recordButton, &loopButton, &position, &bpm, &numerator,
+    for (auto* c : std::initializer_list<juce::Component*> { &playButton, &recordButton, &loopButton, &position, &bpm, &numerator,
                                                              &denominator, &countIn, &metronome, &clickVolume })
         addAndMakeVisible (c);
 
     lookAndFeelChanged();
     refresh();
-}
-
-void TransportBar::setView (View view)
-{
-    arrangementTab.setToggleState (view == View::arrangement, juce::dontSendNotification);
-    mixerTab.setToggleState (view == View::mixer, juce::dontSendNotification);
-    beatTab.setToggleState (view == View::beat, juce::dontSendNotification);
 }
 
 void TransportBar::paint (juce::Graphics& g)
@@ -145,11 +128,7 @@ void TransportBar::resized()
     {
         row.items.add (juce::FlexItem (c).withWidth (width).withHeight ((float) t.size.row).withMargin ({ 0, 0, 0, (float) gapBefore }));
     };
-    // The tabs sit together, with a gap before the transport.
-    add (arrangementTab, fit (TextStyle::body, { arrangementTab.getButtonText() }, 0), 0);
-    add (mixerTab, fit (TextStyle::body, { mixerTab.getButtonText() }, 0), 0);
-    add (beatTab, fit (TextStyle::body, { beatTab.getButtonText() }, 0), 0);
-    add (playButton, fit (TextStyle::strong, { "Play", "Stop" }, t.size.button), t.space.m + t.space.l);
+    add (playButton, fit (TextStyle::strong, { "Play", "Stop" }, t.size.button), 0);
     add (recordButton, fit (TextStyle::body, { recordButton.getButtonText() }, t.size.button), t.space.m);
     add (loopButton, fit (TextStyle::body, { loopButton.getButtonText() }, t.size.button), t.space.m);
     add (position, fit (TextStyle::readout, { "999.9.999   99:99.999" }, t.size.fieldWide), t.space.m);
@@ -169,8 +148,6 @@ void TransportBar::lookAndFeelChanged()
     recordButton.setColour (juce::TextButton::textColourOffId, t.roles.stateRecord);
     recordButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     loopButton.setColour (juce::TextButton::textColourOnId, t.roles.accent);
-    for (auto* tab : { &arrangementTab, &mixerTab, &beatTab })
-        tab->setColour (juce::TextButton::textColourOnId, t.roles.accent);
     // The clock's digits in its screen's own text colour, where the screen has one.
     position.setColour (juce::Label::textColourId, textColour (t.material (MaterialRole::screen, "transport/position"), t.roles.textPrimary));
     clickVolume.setTextBoxStyle (juce::Slider::TextBoxRight, false, ThemeText::fitWidth (t, TextStyle::readout, "100%"), t.size.row);

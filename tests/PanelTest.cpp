@@ -1,4 +1,4 @@
-#include "ui/Workspace.h"
+#include "ui/Panel.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/theme/RenderCaches.h"
 
@@ -7,7 +7,7 @@ namespace
 class PanelTest final : public juce::UnitTest
 {
 public:
-    PanelTest() : UnitTest ("Panels: insets, balanced rows, the workspace tree", "WorldsWorstDAW") {}
+    PanelTest() : UnitTest ("Panels: insets, balanced rows", "WorldsWorstDAW") {}
 
     void runTest() override
     {
@@ -32,35 +32,6 @@ public:
         expect (wwd::balancedRows ({ 300, 300 }, 100, 4) == std::vector<int> { 1, 1 });   // too wide alone still gets a row
         expect (wwd::balancedRows ({}, 100, 4).empty());
 
-        beginTest ("the standard workspace tiles the window, the view taking what's left");
-        wwd::ThemeLookAndFeel lookAndFeel;
-        lookAndFeel.apply (wwd::ThemeManager::graphite());
-        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-        {
-            std::map<juce::String, std::unique_ptr<juce::Component>> contents;
-            std::map<juce::String, std::unique_ptr<wwd::Panel>> panels;
-            for (const auto* id : { "menu", "transport", "browser", "view", "devices", "status" })
-            {
-                contents[id] = std::make_unique<juce::Component>();
-                panels[id] = std::make_unique<wwd::Panel> (wwd::Zone::window, juce::String(), *contents[id]);
-            }
-            const juce::Rectangle<int> area (0, 0, 1000, 700);
-            const std::map<juce::String, int> sizes { { "menu", 30 }, { "transport", 40 }, { "browser", 200 }, { "devices", 150 }, { "status", 30 } };
-            wwd::layOut (wwd::Workspace::standard(), area, 4, [&] (const juce::String& id) { return panels[id].get(); },
-                         [&] (const juce::String& id) { return sizes.count (id) > 0 ? sizes.at (id) : 0; });
-            expectEquals (panels["menu"]->getBounds().toString(), juce::Rectangle<int> (0, 0, 1000, 30).toString());
-            expectEquals (panels["transport"]->getY(), 34);
-            expectEquals (panels["browser"]->getBounds().toString(), juce::Rectangle<int> (0, 78, 200, 700 - 78 - 4 - 150 - 4 - 30).toString());
-            expectEquals (panels["view"]->getX(), 204);
-            expectEquals (panels["view"]->getRight(), 1000);
-            expectEquals (panels["status"]->getBottom(), 700);
-
-            // A panel that takes no room gives its space to the others.
-            wwd::layOut (wwd::Workspace::standard(), area, 4, [&] (const juce::String& id) { return id == "browser" ? nullptr : panels[id].get(); },
-                         [&] (const juce::String& id) { return sizes.count (id) > 0 ? sizes.at (id) : 0; });
-            expectEquals (panels["view"]->getX(), 0);
-        }
-        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
 };
 

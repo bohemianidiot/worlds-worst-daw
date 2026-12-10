@@ -59,19 +59,13 @@ public:
     void setFontChoice (const juce::String&);
 
     /** The sample browser (see docs/systems/browser.md): shown or hidden for sample work (default shown) and for
-        everything else (default hidden), its width (`fallback` until resized), and the preview switch and level. */
+        everything else (default hidden), and the preview switch and level. */
     bool getBrowserShown (bool forSamples);
     void setBrowserShown (bool forSamples, bool);
-    int getBrowserWidth (int fallback);
-    void setBrowserWidth (int);
     bool getPreviewOn();
     void setPreviewOn (bool);
     float getPreviewGainDb();   // within Preview's range, Preview::defaultGainDb until set
     void setPreviewGainDb (float);
-
-    /** A view window's place and size (docs/systems/windows.md), as juce::ResizableWindow writes it; empty until set. */
-    juce::String getWindowState (const juce::String& key);
-    void setWindowState (const juce::String& key, const juce::String&);
 
 private:
     juce::File folder;

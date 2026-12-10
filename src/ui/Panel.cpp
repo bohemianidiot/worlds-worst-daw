@@ -35,11 +35,83 @@ int Panel::insets() const
     return insetsFor (t, panelMaterial (t));
 }
 
+void Panel::setHeader (Header h)
+{
+    if (std::exchange (header, std::move (h)) == header)
+        return;
+    resized();
+    repaint();
+}
+
+void Panel::setListener (Listener* l)
+{
+    listener = l;
+    resized();
+    repaint();
+}
+
+juce::Rectangle<int> Panel::gripArea() const
+{
+    if (! hasGrip())
+        return {};
+    auto inner = getLocalBounds().reduced (insets());
+    return header.collapsed ? inner : inner.removeFromLeft (ThemeLookAndFeel::theme (*this).space.m);   // DRAFT width
+}
+
 juce::Rectangle<int> Panel::headerArea() const
 {
     if (title.isEmpty())
         return {};
-    return getLocalBounds().reduced (insets()).removeFromTop (ThemeLookAndFeel::theme (*this).size.row);
+    const auto inner = getLocalBounds().reduced (insets());
+    if (header.sideways)
+        return inner;
+    return inner.withHeight (ThemeLookAndFeel::theme (*this).size.row);
+}
+
+juce::Rectangle<int> Panel::controlArea (Listener::Control c) const
+{
+    if (listener == nullptr || title.isEmpty())
+        return {};
+    auto area = headerArea();
+    const auto box = ThemeLookAndFeel::theme (*this).size.row;
+    if (header.sideways)
+        return c == Listener::Control::collapse ? area.removeFromTop (box) : juce::Rectangle<int>();
+    for (auto each : { Listener::Control::close, Listener::Control::menu, Listener::Control::collapse })
+    {
+        const auto r = area.removeFromRight (box);
+        if (each == c)
+            return r;
+    }
+    return {};
+}
+
+std::optional<Panel::Listener::Control> Panel::controlAt (juce::Point<int> p) const
+{
+    for (auto c : { Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
+        if (controlArea (c).contains (p))
+            return c;
+    return std::nullopt;
+}
+
+std::vector<juce::Rectangle<int>> Panel::tabAreas() const
+{
+    std::vector<juce::Rectangle<int>> out;
+    if (header.tabs.size() < 2 || header.sideways)
+        return out;
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto area = headerArea();
+    for (const auto& tab : header.tabs)
+        out.push_back (area.removeFromLeft (ThemeText::fitWidth (t, TextStyle::title, tab) + 2 * t.space.m));
+    return out;
+}
+
+int Panel::tabAt (juce::Point<int> p) const
+{
+    const auto tabs = tabAreas();
+    for (size_t i = 0; i < tabs.size(); ++i)
+        if (tabs[i].contains (p))
+            return (int) i;
+    return -1;
 }
 
 int Panel::heightFor (int contentHeight) const
@@ -50,7 +122,19 @@ int Panel::heightFor (int contentHeight) const
 
 int Panel::widthFor (int contentWidth) const
 {
-    return contentWidth + 2 * insets();
+    return contentWidth + 2 * insets() + (hasGrip() ? ThemeLookAndFeel::theme (*this).space.m : 0);
+}
+
+juce::Point<int> Panel::minimumSize() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    return { widthFor (t.size.field), heightFor (2 * t.size.row) };   // DRAFT content minimum
+}
+
+int Panel::collapsedDepth() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    return 2 * insets() + (title.isEmpty() ? t.space.m : t.size.row);
 }
 
 void Panel::paint (juce::Graphics& g)
@@ -61,20 +145,149 @@ void Panel::paint (juce::Graphics& g)
     for (auto side : dividers)
         paintDivider (g, *this, t, bounds, side);
 
-    if (const auto header = headerArea(); ! header.isEmpty())
+    if (const auto grip = gripArea(); ! grip.isEmpty())
+    {
+        // A column of dots, accent while focused (DRAFT look).
+        g.setColour (header.focused ? t.roles.accent : t.roles.textFaint);
+        const auto dot = (float) std::max (2, t.space.xxs * 2);
+        for (auto y = (float) grip.getCentreY() - 2.5f * dot * 2; y <= (float) grip.getCentreY() + 2.5f * dot * 2; y += dot * 2)
+            g.fillEllipse ((float) grip.getCentreX() - dot / 2, y - dot / 2, dot, dot);
+    }
+
+    const auto area = headerArea();
+    if (area.isEmpty())
+        return;
+
+    // Title, or the group's tabs; sideways when collapsed in a row.
+    if (header.sideways)
     {
         g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::title, title, header.toFloat(), juce::Justification::centredLeft);
+        auto text = area.withTrimmedTop (t.size.row + t.space.xs);
+        juce::Graphics::ScopedSaveState state (g);
+        g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) text.getCentreX(), (float) text.getCentreY()));
+        const auto turned = text.toFloat().withSizeKeepingCentre ((float) text.getHeight(), (float) text.getWidth());
+        ThemeText::draw (g, t, TextStyle::title, header.tabs.isEmpty() ? title : header.tabs[header.selected], turned, juce::Justification::centredRight);
+    }
+    else if (const auto tabs = tabAreas(); ! tabs.empty())
+    {
+        for (size_t i = 0; i < tabs.size(); ++i)
+        {
+            if ((int) i == header.selected)
+                paintRowHighlight (g, t, tabs[i].toFloat());
+            g.setColour ((int) i == header.selected ? t.roles.textPrimary : t.roles.textMuted);
+            ThemeText::draw (g, t, TextStyle::title, header.tabs[(int) i], tabs[i].toFloat(), juce::Justification::centred);
+        }
+    }
+    else
+    {
+        g.setColour (t.roles.textPrimary);
+        ThemeText::draw (g, t, TextStyle::title, title, area.toFloat(), juce::Justification::centredLeft);
+    }
+
+    if (header.focused && ! header.sideways)   // DRAFT: a thin accent line under the header
+    {
+        g.setColour (t.roles.accent);
+        g.fillRect (area.withTop (area.getBottom() - t.line).withY (area.getBottom()));
+    }
+
+    // The controls, as lines (DRAFT icons until the icon system exists).
+    for (auto c : { Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
+    {
+        const auto box = controlArea (c).toFloat();
+        if (box.isEmpty())
+            continue;
+        g.setColour (hovered == c ? t.roles.textPrimary : t.roles.textMuted);
+        const auto r = box.withSizeKeepingCentre (box.getHeight() * 0.36f, box.getHeight() * 0.36f);
+        juce::Path p;
+        if (c == Listener::Control::collapse)
+        {
+            if (header.collapsed)   // points the way it opens
+                p.addTriangle (r.getX() + r.getWidth() * 0.25f, r.getY(), r.getRight() - r.getWidth() * 0.15f, r.getCentreY(), r.getX() + r.getWidth() * 0.25f, r.getBottom());
+            else
+                p.addTriangle (r.getX(), r.getY() + r.getHeight() * 0.25f, r.getRight(), r.getY() + r.getHeight() * 0.25f, r.getCentreX(), r.getBottom() - r.getHeight() * 0.15f);
+            g.fillPath (p);
+        }
+        else if (c == Listener::Control::menu)
+        {
+            const auto d = r.getWidth() / 4.0f;
+            for (int i = 0; i < 3; ++i)
+                g.fillEllipse (r.getX() + (float) i * (r.getWidth() - d) / 2.0f, r.getCentreY() - d / 2, d, d);
+        }
+        else
+        {
+            p.startNewSubPath (r.getTopLeft());
+            p.lineTo (r.getBottomRight());
+            p.startNewSubPath (r.getTopRight());
+            p.lineTo (r.getBottomLeft());
+            g.strokePath (p, juce::PathStrokeType ((float) std::max (1, t.line) * 1.5f));
+        }
     }
 }
 
 void Panel::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
+    content.setVisible (! header.collapsed);
     auto area = getLocalBounds().reduced (insets());
     if (title.isNotEmpty())
         area.removeFromTop (t.size.row + t.space.xs);
+    if (hasGrip())
+        area.removeFromLeft (t.space.m);
     content.setBounds (area);
+}
+
+void Panel::mouseDown (const juce::MouseEvent& e)
+{
+    pressedTab = tabAt (e.getPosition());
+    dragging = false;
+}
+
+void Panel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (listener == nullptr || controlAt (e.getMouseDownPosition()))
+        return;
+    // DRAFT: a drag starts past space.s (6 px in Graphite), so a click never moves anything.
+    if (! dragging && e.getDistanceFromDragStart() < ThemeLookAndFeel::theme (*this).space.s)
+        return;
+    dragging = true;
+    listener->headerDragged (*this, header.tabs.size() > 1 ? pressedTab : -1, e);
+}
+
+void Panel::mouseUp (const juce::MouseEvent& e)
+{
+    if (listener == nullptr)
+        return;
+    if (std::exchange (dragging, false))
+        return listener->headerReleased (*this, e);
+    if (e.mouseWasDraggedSinceMouseDown() || e.getNumberOfClicks() > 1)
+        return;
+    if (const auto c = controlAt (e.getPosition()))
+        return listener->headerControl (*this, *c);
+    if (const auto tab = tabAt (e.getPosition()); tab >= 0)
+        return listener->tabClicked (*this, tab);
+    if (header.collapsed)   // a click anywhere on a collapsed panel opens it
+        listener->headerControl (*this, Listener::Control::collapse);
+}
+
+void Panel::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (listener != nullptr && ! controlAt (e.getPosition()) && (headerArea().contains (e.getPosition()) || gripArea().contains (e.getPosition())))
+        listener->headerDoubleClicked (*this);
+}
+
+void Panel::mouseMove (const juce::MouseEvent& e)
+{
+    if (const auto c = controlAt (e.getPosition()); c != hovered)
+    {
+        hovered = c;
+        repaint();
+    }
+}
+
+void Panel::mouseExit (const juce::MouseEvent&)
+{
+    if (std::exchange (hovered, std::nullopt).has_value())
+        repaint();
 }
 
 std::vector<int> balancedRows (const std::vector<int>& widths, int available, int gap)

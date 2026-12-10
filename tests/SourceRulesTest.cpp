@@ -40,6 +40,16 @@ public:
         beginTest ("views paint no surface colour by hand: surfaces are materials and parts");
         const std::regex surface (R"((setColour|fillAll)\s*\([^;]*roles\.surface)");
         expectEquals (matchingLines (surface, { "theme" }).joinIntoString (", "), juce::String());
+
+        beginTest ("Main.cpp lays out no docking panel by hand: the docking host places them (docking.md)");
+        juce::StringArray lines;
+        juce::File (juce::String (WWD_SOURCE_DIR) + "/Main.cpp").readLines (lines);
+        const std::regex byHand (R"(\b(transport|arrangement|mixer|beat|devices|browser)Panel\b[^;]*\bsetBounds\b)");
+        juce::StringArray found;
+        for (int i = 0; i < lines.size(); ++i)
+            if (std::regex_search (lines[i].toStdString(), byHand))
+                found.add ("Main.cpp:" + juce::String (i + 1));
+        expectEquals (found.joinIntoString (", "), juce::String());
     }
 };
 

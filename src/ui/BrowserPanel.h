@@ -8,7 +8,8 @@
 namespace wwd
 {
 /** The sample browser (see docs/systems/browser.md): the search box, the places, the selected place's folder tree (or
-    the search results), and the preview strip. It belongs to the window, not the song, so it survives song changes. Its right edge drags to resize it. */
+    the search results), and the preview strip. It belongs to the window, not the song, so it survives song changes. Its width is the
+    docking layout's (docking.md), like any panel's. */
 class BrowserPanel final : public juce::Component,
                            private juce::ChangeListener,
                            private juce::Timer
@@ -17,15 +18,8 @@ public:
     BrowserPanel (Places&, Preview&, AppPropertyStorage&);
     ~BrowserPanel() override;
 
-    /** The width it wants, within the theme's limits. */
-    int getWantedWidth() const;
-    std::function<void()> onWidthChanged;
-
     void resized() override;
     void lookAndFeelChanged() override;
-    void mouseMove (const juce::MouseEvent&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;   // F5: Refresh; Esc: stop the preview
 
     /** Ctrl+F: puts the cursor in the search box. */
@@ -78,13 +72,11 @@ private:
     bool shownPlaceWasMissing = false;
     std::set<juce::File> openFolders;   // in every place, while the app runs
     std::unique_ptr<juce::FileChooser> chooser;
-    int width = 0, widthAtDragStart = 0;
 
     void showPlace (const juce::File&);
     void runSearch();
     void refresh();
     void showInFolder (const juce::File& sound, const juce::File& place);
-    bool overEdge (int x) const;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;   // the places or the index changed
     void timerCallback() override;                                     // indexing progress; missing places
 

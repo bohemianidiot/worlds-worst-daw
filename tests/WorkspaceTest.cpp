@@ -1,0 +1,298 @@
+#include "ui/Workspace.h"
+
+namespace
+{
+using wwd::DockSide;
+using wwd::Layout;
+using wwd::LayoutNode;
+using K = LayoutNode::Kind;
+
+/** Arrange's tree without the workspace bar: Sounds | (Arrangement, Mixer, Beat), Devices below. */
+Layout arrange()
+{
+    for (const auto& p : wwd::shippedPresets())
+        if (p.name == "Arrange")
+            return p.layout;
+    return {};
+}
+
+const juce::StringArray allPanels { "transport", "workspaces", "sounds", "arrangement", "mixer", "beat", "devices" };
+
+wwd::PanelInfo infoOf (const juce::String& id)
+{
+    wwd::PanelInfo i;
+    i.known = allPanels.contains (id);
+    i.minimum = { 100, 60 };
+    i.collapsedDepth = 30;
+    if (id == "transport" || id == "workspaces")
+        i.measuredHeight = 40;
+    return i;
+}
+
+/** Every panel id exactly once, and no empty groups or one-child splits. */
+bool wellFormed (const Layout& l)
+{
+    const auto ids = l.panelIds();
+    juce::StringArray unique (ids);
+    unique.removeDuplicates (false);
+    if (unique.size() != ids.size())
+        return false;
+    std::function<bool (const LayoutNode&)> ok = [&] (const LayoutNode& n)
+    {
+        if (! n.isSplit())
+            return ! n.panels.isEmpty() && n.selected >= 0 && n.selected < n.panels.size();
+        return n.children.size() >= 2 && std::all_of (n.children.begin(), n.children.end(), ok);
+    };
+    if (l.docked.has_value() && ! ok (*l.docked))
+        return false;
+    for (const auto& f : l.floats)
+        if (f.node.isSplit() || f.node.panels.isEmpty())
+            return false;
+    return true;
+}
+
+class WorkspaceTest final : public juce::UnitTest
+{
+public:
+    WorkspaceTest() : UnitTest ("Docking: the layout tree, sizes and files", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        const auto start = arrange();
+
+        beginTest ("dock beside a panel on each side, and along the window's edges");
+        {
+            auto l = *start.dock ({ "mixer" }, "arrangement", DockSide::bottom);
+            expect (l.where ("mixer") == Layout::Where::docked);
+            expect (l.groupOf ("arrangement")->panels == juce::StringArray { "arrangement", "beat" });
+            expect (wellFormed (l));
+            // The arrangement's group and the mixer now share a column, mixer below.
+            const auto* mixer = l.groupOf ("mixer");
+            expect (mixer->panels == juce::StringArray { "mixer" });
+
+            for (auto side : { DockSide::left, DockSide::right, DockSide::top, DockSide::bottom })
+            {
+                auto edge = *start.dock ({ "beat" }, {}, side);
+                expect (wellFormed (edge));
+                const auto& root = *edge.docked;
+                const auto rowSide = side == DockSide::left || side == DockSide::right;
+                expect (root.kind == (rowSide ? K::row : K::column));
+                const auto& outer = side == DockSide::left || side == DockSide::top ? root.children.front() : root.children.back();
+                expect (outer.panels == juce::StringArray { "beat" });
+                expect (! outer.grow);
+            }
+            expect (! start.dock ({ "mixer" }, "mixer", DockSide::left).has_value(), "onto itself is refused");
+            expect (! start.dock ({ "mixer" }, "nowhere", DockSide::left).has_value(), "onto a closed panel is refused");
+            expect (! start.dock ({ "mixer" }, {}, DockSide::centre).has_value(), "the window has no centre zone");
+        }
+
+        beginTest ("add as a tab; the last panel out of a group or split normalises away");
+        {
+            auto l = *start.dock ({ "devices" }, "sounds", DockSide::centre);
+            expect (l.groupOf ("sounds")->panels == juce::StringArray { "sounds", "devices" });
+            expect (l.groupOf ("devices")->selected == 1, "the panel added shows");
+            expect (wellFormed (l));
+
+            // Beat beside Devices makes a row; moving Beat back out leaves Devices alone (the row goes).
+            auto split = *start.dock ({ "beat" }, "devices", DockSide::right);
+            expect (wellFormed (split));
+            auto back = *split.dock ({ "beat" }, "arrangement", DockSide::centre);
+            expect (wellFormed (back));
+            expect (back.docked->children.back().panels == juce::StringArray { "devices" }, "the one-child split became its child");
+            expect (! back.docked->children.back().grow, "in the split's place, at its size");
+        }
+
+        beginTest ("float, and dock back to the last place");
+        {
+            auto floated = start.floatAt ({ "devices" }, { 100, 100, 300, 200 });
+            expect (floated.where ("devices") == Layout::Where::floating);
+            expect (floated.lastPlace.at ("devices").beside.isNotEmpty());
+            auto back = floated.dockBack ("devices");
+            expect (back.where ("devices") == Layout::Where::docked);
+            expect (wellFormed (back));
+            // Devices was below the middle row: it comes back below it.
+            expect (back.docked->children.back().panels.contains ("devices"));
+
+            auto tab = start.floatAt ({ "mixer" }, { 0, 0, 200, 200 });
+            expect (tab.lastPlace.at ("mixer").side == DockSide::centre);
+            expect (tab.dockBack ("mixer").groupOf ("mixer")->panels.contains ("arrangement"), "a tab goes back to its group");
+        }
+
+        beginTest ("close and reopen to the last place, or a float when that place is gone");
+        {
+            auto closed = start.close ("devices");
+            expect (! closed.contains ("devices"));
+            auto reopened = closed.reopen ("devices", { 10, 10, 300, 200 });
+            expect (reopened.where ("devices") == Layout::Where::docked);
+
+            auto gone = closed.close ("sounds").close ("arrangement").close ("mixer").close ("beat");
+            gone = gone.reopen ("transport", {});   // already open: nothing moves
+            auto lost = gone.dock ({ "transport" }, {}, DockSide::top);
+            auto floated = gone.reopen ("devices", { 10, 10, 300, 200 });
+            juce::ignoreUnused (lost);
+            expect (wellFormed (floated));
+            expect (floated.where ("devices") != Layout::Where::closed);
+        }
+
+        beginTest ("each panel id appears exactly once after 1,000 random operations");
+        {
+            juce::Random random (20261210);
+            auto l = start;
+            for (int i = 0; i < 1000; ++i)
+            {
+                const auto id = allPanels[random.nextInt (allPanels.size())];
+                const auto other = allPanels[random.nextInt (allPanels.size())];
+                const auto side = (DockSide) random.nextInt (5);
+                switch (random.nextInt (9))
+                {
+                    case 0: if (auto d = l.dock ({ id }, other, side)) l = *d; break;
+                    case 1: if (auto d = l.dock ({ id }, {}, side)) l = *d; break;
+                    case 2: l = l.floatAt ({ id }, { 0, 0, 200, 100 }); break;
+                    case 3: l = l.popOut ({ id }, { 0, 0, 200, 100 }); break;
+                    case 4: l = l.close (id); break;
+                    case 5: l = l.reopen (id, { 0, 0, 200, 100 }); break;
+                    case 6: l = l.dockBack (id); break;
+                    case 7: l = l.collapse (id, random.nextBool()); break;
+                    default:
+                        if (const auto* g = l.groupOf (id))
+                            if (auto d = l.dock (g->panels, other, side)) l = *d;
+                        break;
+                }
+                if (! wellFormed (l))
+                {
+                    expect (false, "malformed after operation " + juce::String (i));
+                    break;
+                }
+            }
+        }
+
+        beginTest ("sizes: a window resize keeps fixed sizes and shares the rest by grow proportion");
+        {
+            Layout l;
+            l.docked = LayoutNode::split (K::column, { LayoutNode::tabs ({ "transport" }), LayoutNode::tabs ({ "arrangement" }, 200),
+                                                       LayoutNode::tabs ({ "mixer" }, 100), LayoutNode::tabs ({ "devices" }, 150, false) });
+            for (auto height : { 600, 900 })
+            {
+                const auto a = wwd::arrange (*l.docked, { 0, 0, 800, height }, 0, {}, infoOf);
+                expect (a.fits);
+                expectEquals ((int) a.groups.size(), 4);
+                expectEquals (a.groups[0].bounds.getHeight(), 40);   // measured
+                expectEquals (a.groups[3].bounds.getHeight(), 150);  // fixed
+                const auto rest = height - 40 - 150;
+                expectWithinAbsoluteError (a.groups[1].bounds.getHeight(), rest * 2 / 3, 1);
+                expectEquals (a.groups[3].bounds.getBottom(), height);
+            }
+            // A collapsed panel is its header deep and keeps its size for later.
+            const auto c = wwd::arrange (*l.docked, { 0, 0, 800, 600 }, 0, { "devices" }, infoOf);
+            expectEquals (c.groups[3].bounds.getHeight(), 30);
+            expect (c.groups[3].collapsed);
+            // Collapsed in a row it is a sideways strip.
+            Layout row;
+            row.docked = LayoutNode::split (K::row, { LayoutNode::tabs ({ "sounds" }, 200, false), LayoutNode::tabs ({ "arrangement" }) });
+            const auto r = wwd::arrange (*row.docked, { 0, 0, 800, 600 }, 0, { "sounds" }, infoOf);
+            expect (r.groups[0].sideways);
+            expectEquals (r.groups[0].bounds.getWidth(), 30);
+        }
+
+        beginTest ("sizes: below the sum of minimums, panels collapse from the last in tree order");
+        {
+            Layout l;
+            l.docked = LayoutNode::split (K::column, { LayoutNode::tabs ({ "arrangement" }), LayoutNode::tabs ({ "mixer" }, 100, false),
+                                                       LayoutNode::tabs ({ "devices" }, 100, false) });
+            const auto roomy = wwd::arrange (*l.docked, { 0, 0, 800, 400 }, 0, {}, infoOf);
+            expect (roomy.fits && roomy.squeezed.empty());
+            // 160: the grow one at its minimum (60), the fixed ones shrink to 50 each... below 60, so Devices collapses.
+            const auto tight = wwd::arrange (*l.docked, { 0, 0, 800, 160 }, 0, {}, infoOf);
+            expect (tight.fits);
+            expect (tight.squeezed == std::set<juce::String> { "devices" });
+            const auto tighter = wwd::arrange (*l.docked, { 0, 0, 800, 100 }, 0, {}, infoOf);
+            expect (tighter.squeezed == std::set<juce::String> { "devices", "mixer" });
+        }
+
+        beginTest ("a refused drop leaves the tree unchanged");
+        {
+            const auto before = start;
+            expect (! start.dock ({ "mixer" }, "mixer", DockSide::centre).has_value());
+            expect (start == before);
+        }
+
+        beginTest ("divider drag: fixed beside grow changes only the fixed size; double-click restores");
+        {
+            Layout l;
+            l.docked = LayoutNode::split (K::row, { LayoutNode::tabs ({ "sounds" }, 260, false), LayoutNode::tabs ({ "arrangement" }) });
+            const auto a = wwd::arrange (*l.docked, { 0, 0, 1000, 600 }, 0, {}, infoOf);
+            expectEquals ((int) a.dividers.size(), 1);
+            const auto& d = a.dividers.front();
+            auto wider = l.resize (d.path, d.index, 40, d.extents);
+            expectEquals (wider.docked->children[0].size, 300);
+            expect (wider.docked->children[1].size == a.groups[1].bounds.getWidth(), "the grow one only re-based to its px");
+            auto back = wider.restoreSizes (d.path, d.index, d.extents);
+            expectEquals (back.docked->children[0].size, 260);
+
+            // Two grow children: the divider moves room between them; double-click gives back their base proportion.
+            Layout two;
+            two.docked = LayoutNode::split (K::column, { LayoutNode::tabs ({ "arrangement" }, 100), LayoutNode::tabs ({ "mixer" }, 100) });
+            const auto b = wwd::arrange (*two.docked, { 0, 0, 800, 600 }, 0, {}, infoOf);
+            auto moved = two.resize (b.dividers[0].path, b.dividers[0].index, 100, b.dividers[0].extents);
+            expectEquals (moved.docked->children[0].size, 400);
+            expectEquals (moved.docked->children[1].size, 200);
+            auto restored = moved.restoreSizes (b.dividers[0].path, b.dividers[0].index, b.dividers[0].extents);
+            expectEquals (restored.docked->children[0].size, 300);
+        }
+
+        beginTest ("files: every shipped preset round-trips through JSON unchanged");
+        for (const auto& preset : wwd::shippedPresets())
+        {
+            const auto text = juce::JSON::toString (wwd::layoutFile::toVar (preset.layout));
+            const auto back = wwd::layoutFile::fromVar (juce::JSON::parse (text));
+            expect (back == preset.layout, preset.name);
+            expect (wellFormed (preset.layout), preset.name);
+        }
+        expectEquals ((int) wwd::shippedPresets().size(), 6);
+
+        beginTest ("files: an unknown panel id survives load and save, and takes no room");
+        {
+            auto l = *start.dock ({ "mixer" }, "arrangement", DockSide::right);
+            auto v = wwd::layoutFile::toVar (l);
+            auto text = juce::JSON::toString (v).replace ("\"mixer\"", "\"notes-from-the-future\"");
+            const auto loaded = wwd::layoutFile::fromVar (juce::JSON::parse (text));
+            expect (loaded.contains ("notes-from-the-future"));
+            const auto again = wwd::layoutFile::fromVar (juce::JSON::parse (juce::JSON::toString (wwd::layoutFile::toVar (loaded))));
+            expect (again == loaded);
+            const auto a = wwd::arrange (*loaded.docked, { 0, 0, 1000, 700 }, 0, {}, infoOf);
+            for (const auto& g : a.groups)
+                expect (g.shown != "notes-from-the-future");
+        }
+
+        beginTest ("files: no docked panels loads empty (the caller opens Arrange's), repeats are dropped");
+        {
+            expect (! wwd::layoutFile::fromVar (juce::JSON::parse ("{ \"floats\": [] }")).docked.has_value());
+            const auto twice = wwd::layoutFile::fromVar (juce::JSON::parse (
+                "{ \"docked\": { \"row\": [ { \"tabs\": [\"mixer\", \"mixer\"] }, { \"tabs\": [\"mixer\", \"beat\"] } ] } }"));
+            expect (twice.panelIds() == juce::StringArray { "mixer", "beat" });
+        }
+
+        beginTest ("files: a pop-out saved on a display that no longer exists opens centred on the main display");
+        {
+            const juce::Rectangle<int> main (0, 0, 1920, 1080), gone (1920, 0, 1920, 1080);
+            const juce::Rectangle<int> onGone (2200, 100, 800, 600);
+            expect (wwd::placeOnDisplays (onGone, { main, gone }, main) == onGone);
+            const auto moved = wwd::placeOnDisplays (onGone, { main }, main);
+            expect (moved.getCentre() == main.getCentre());
+            expectEquals (moved.getWidth(), 800);
+        }
+
+        beginTest ("files: no backslash, drive letter or login name");
+        for (const auto& preset : wwd::shippedPresets())
+        {
+            const auto text = juce::JSON::toString (wwd::layoutFile::toVar (preset.layout.popOut ({ "mixer" }, { 2000, 50, 600, 400 })));
+            expect (! text.containsChar ('\\'));
+            expect (! text.matchesWildcard ("*?:/*", true));
+            const auto login = juce::SystemStats::getLogonName();
+            expect (login.isEmpty() || ! text.containsIgnoreCase (login));
+        }
+    }
+};
+
+static WorkspaceTest workspaceTest;
+} // namespace
