@@ -96,6 +96,7 @@ After M7: a simplify session (CLAUDE.md workflow 6) and the first `docs/line-cou
 
 ## Milestone 8 — Write notes
 
+- [ ] 8.0 Playtest polish (Stephen, 2026-12-09, [ux-backlog.md](ux-backlog.md)): **one armed track at a time**: clicking a track arms it and disarms the others, and a modifier-click (Ctrl, DRAFT) or right-click ▸ Arm adds to the set, so multitrack recording still works; **Home goes to 0** (a named action with a default shortcut, MIDI-mappable once 11.2 lands). Spec edits first: arrangement.md (arming), audio-engine.md (transport).
 - [ ] 8.1 Piano roll: draw, move, resize and delete notes; velocity lane.
 - [ ] 8.2 Quantize (notes and input), scale highlighting, ghost notes from other clips.
 - [ ] 8.3 Open beat rows and Samplers in the piano roll; MIDI file import and export.
@@ -127,7 +128,7 @@ Extra agenda before add-ons and customisation are specced: brainstorm tools and 
 
 Two systems, two build sessions: the theme engine (11.4–11.8; prototype in `prototypes/theme-engine/`) is **built now, right after Milestone 7** (Stephen's call, 2026-12-03), ahead of Milestones 8–10; actions, shortcuts and workspaces (11.1–11.3) stay here. 10.1 then builds its device panels on theme materials directly.
 
-- [ ] 11.1 Every command is a named action; command palette to search and run any of them. `[F]`
+- [ ] 11.1 Every command is a named action; command palette to search and run any of them. `[F]` Includes Go to start (Home, added in 8.0) and a right-click on the Stop button to choose where Stop leaves the playhead without opening Settings (Stephen, 2026-12-09).
 - [ ] 11.2 Shortcut editor (shortcuts as user data); map any action to a MIDI button.
 - [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering). `[F]` Pulled forward: built right after 11.17 and the floor (11.18–11.20). Direction (Stephen, 2026-12-04): Adobe-level (After Effects, Illustrator): every panel collapsible, draggable, snappable, groupable as tabs or floating; Mixer and Beat become panels, not only tabs. Builds on 11.13's `Panel` and `Workspace` tree ([theme-adoption.md](systems/theme-adoption.md)). The spec also covers (ux-backlog.md, 2026-12-09): view tabs as saved layouts switched with Ctrl+1–9 (DRAFT), and pop-ups (Settings first) as floating panels inside the app that pop out to an OS window only when asked.
 - [x] 11.4 Theme engine core ([spec](systems/theme-engine.md)): theme format 2 (materials, zones, adjust, stock looks as data), one material painter, a theme per zone; Graphite unchanged. `[F]`

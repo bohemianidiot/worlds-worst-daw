@@ -20,6 +20,12 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Stems with sends** (export.md, 7.7): what a send feeds a bus (a reverb return) isn't in any stem, because Tracktion renders a send only with its source track's own output. Needs the source's direct output silenced for that one render (a render-only route). *Spec gap, M.*
 - **MIDI mappings are per song.** A global controller map (KeyLab knobs mean the same thing in every song) fits pillar 9 better. *Spec gap, M.* Decide with 11.2.
 
+## Stephen's notes after the 11.19 playtest (2026-12-09)
+
+- **One armed track at a time.** Clicking another track should arm it and disarm the old one (Ableton); arming several is a deliberate act (modifier-click, right-click menu, maybe a customisable binding). Check how other DAWs manage active arming. *Spec gap, S.* Roadmap 8.0, arrangement.md.
+- **Back to 0.** A Go to start action (Home), MIDI-mappable. *Spec gap, S.* Roadmap 8.0, then 11.1/11.2.
+- **Change where Stop leaves the playhead without going to Settings** (right-click the Stop button, or similar). *Spec gap, S.* Roadmap 11.1.
+
 ## Stephen's notes after 11.17 (2026-12-09)
 
 Not priorities; filed so they aren't lost. Graphics items wait for the Graphics revisit (roadmap, after Checkpoint 4) unless noted. The two bugs below (see-through menus, selection contrast) wait too, at Stephen's request (2026-12-09), though each is a small patch whenever wanted.

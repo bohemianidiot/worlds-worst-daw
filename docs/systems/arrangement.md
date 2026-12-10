@@ -50,6 +50,7 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 
 ### Fixes from the first playtest (2026-11-22)
 - **Several tracks can share an input** (to layer takes). Arming several tracks records them all at once.
+- **DRAFT, roadmap 8.0 (not built):** clicking a track's arm button arms it and disarms the others (as Ableton does), so you needn't switch tracks off one by one; Ctrl-click or right-click ▸ Arm adds a track to the armed set for multitrack takes. Worth checking how other DAWs handle active arming first.
 - **A new take overwrites what it covers** on its track, like Pro Tools and Ableton. The clips underneath are cut, split or removed (`overwriteUnder`). Dropping a moved or trimmed clip onto others does the same, in the same undo step.
 - **Count-in** dropdown in the transport: *No count-in* (default, DRAFT), *1 bar*, *2 bars*. It's saved with the song.
 - **Later:** customizable grid (snap value, triplets, off).
