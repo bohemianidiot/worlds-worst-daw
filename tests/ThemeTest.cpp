@@ -377,6 +377,36 @@ public:
         const wwd::LineColour same { wwd::LineColour::Kind::fixed, juce::Colour (0xff5f8fb0) };
         expect (wwd::lineColour (same, juce::Colour (0xff5f8fb0)) != juce::Colour (0xff5f8fb0));
 
+        beginTest ("Floats: outlined in edge with a shadow, both parts.float; the Shadows setting reaches it; a material's padding");
+        {
+            const auto plain = overGraphite ("{}");
+            const auto outline = wwd::panelMaterial (plain.theme, true).stroke;
+            expect (outline.has_value() && outline->colour.approx() == plain.theme.roles.edge);
+            expect (plain.theme.parts.floating.darkness > 0.0f);
+
+            const auto r = overGraphite (R"({ "parts": { "float": { "outline": "#FF0000", "shadow": 4, "darkness": 0.5 } },
+                                             "materials": { "panel": { "padding": 14 } } })");
+            expect (r.problems.isEmpty());
+            expect (wwd::panelMaterial (r.theme, true).stroke->colour.approx() == juce::Colour (0xffff0000));
+            expectEquals (r.theme.parts.floating.shadow, 4.0f);
+            expectEquals (r.theme.parts.floating.darkness, 0.5f);
+            expectEquals (r.theme.material (MaterialRole::panel).padding, 14.0f);
+            expectEquals (overGraphite (R"({ "adjust": { "shadow": 0 } })").theme.parts.floating.darkness, 0.0f);
+        }
+
+        beginTest ("Pixels: snapInside never reaches past a mid-pixel edge, where snap may");
+        {
+            juce::Image image (juce::Image::ARGB, 30, 30, true, juce::SoftwareImageType());
+            juce::Graphics g (image);
+            g.addTransform (juce::AffineTransform::scale (1.5f));
+            const wwd::PixelGrid grid (g, nullptr);
+            const juce::Rectangle<float> box (0.0f, 0.0f, 10.0f, 9.0f);   // its bottom at 13.5 physical pixels
+            expect (grid.snap (box).getBottom() > box.getBottom());
+            expectWithinAbsoluteError (grid.snapInside (box).getBottom(), 13.0f / 1.5f, 1e-4f);
+            expectWithinAbsoluteError (grid.snapInside (box).getRight(), 10.0f, 1e-4f);
+            expectWithinAbsoluteError (grid.snapInside (box.translated (0.5f, 0.5f)).getX(), 1.0f / 1.5f, 1e-4f);
+        }
+
         beginTest ("Corners: fully round, concentric, padding");
         wwd::Material round;
         round.fullyRound = true;

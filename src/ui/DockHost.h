@@ -125,11 +125,13 @@ private:
             DockSide side = DockSide::centre;           // the box zone (or edge band) it's in
             bool edge = false;                          // an edge band of the window
             bool centreOnly = false;                    // a float's box offers only its centre
+            juce::String label;                         // where it lands, in words, by the pointer
         };
         std::optional<Drop> drop;
     };
     std::optional<Drag> drag;
     std::optional<Drag::Drop> dropAt (juce::Point<int>, const Drag&) const;
+    juce::String nameOf (const juce::String& id) const;   // a panel's title, or its component name (Transport has no header)
     void moveWithPointer (const juce::String& id, juce::Point<int> screen, bool snap);
     void endDrag (bool cancelled);
     bool fits (const Layout&) const;   // no panel below its minimum, nothing squeezed that wasn't
@@ -147,6 +149,8 @@ private:
     std::vector<std::unique_ptr<DividerHandle>> handles;
     class FloatBorder;
     std::vector<std::unique_ptr<FloatBorder>> borders;               // resize edges, one per float
+    class FloatShadow;
+    std::vector<std::unique_ptr<FloatShadow>> shadows;               // just under each float, over what's under it
     std::map<juce::String, std::unique_ptr<PopOutWindow>> windows;   // pop-outs, by their group's first id
     PopOutWindow* windowOf (const juce::String& id) const;
     /** Where a pop-out saved at `bounds` goes on today's displays (docking.md "Lost windows come back"). */

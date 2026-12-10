@@ -31,6 +31,14 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Should layout changes save themselves?** Rearranging a workspace changes it at once (Stephen's own choice, decisions.md 2026-12-10). He wondered whether it should; leave it for now.
 - **The pop-out's 4 px border and the glass fallback** are still to be judged.
 
+Second playtest, same day:
+- **Tabs don't read as tabs.** Arrangement / Beat / Mixer look like buttons or toggles. Make them read as tabs, perhaps differently per theme. *Spec gap, S.* Design checkpoint, with the tab look above.
+- **The focus line under a group's tabs.** Clicking a tab lights a full-width accent line between the tabs and the panel, which goes when another panel is clicked. Stephen likes that it shows which panel has focus; how it works and looks is to be discussed. *Spec gap, S.* Design checkpoint.
+- **An empty Devices panel at the bottom can't be made taller** (it sizes to its content), and maximising it is odd. Maybe it should stay a normal resizable panel when empty. Thinking out loud, not a request yet. *Spec gap, S.*
+- **Teaching Ctrl-to-dock.** A pill by the pointer now says "Hold Ctrl to dock". He'd like a better answer later, maybe a *Dock back* icon in a float's header next to ⋯. Ctrl (not Shift) is fine. *Spec gap, S.*
+- **The float shadow as a setting.** It's a theme token (`parts.float`) and follows the Shadows slider; a slider of its own on the Appearance page may follow. *Spec gap, S.*
+- **Shipped presets are a first draft.** Revisit which workspaces ship before they're final (some removed, some added). *Change of mind, S.* Design checkpoint.
+
 ## Stephen's notes after the 11.19 playtest (2026-12-09)
 
 - **One armed track at a time.** Clicking another track should arm it and disarm the old one (Ableton); arming several is a deliberate act (modifier-click, right-click menu, maybe a customisable binding). Check how other DAWs manage active arming. *Spec gap, S.* Roadmap 8.0, arrangement.md.

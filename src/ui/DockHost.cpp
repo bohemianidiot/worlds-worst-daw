@@ -1,4 +1,5 @@
 #include "DockHost.h"
+#include "theme/ThemeText.h"
 #include "PopOutWindow.h"
 
 namespace wwd
@@ -69,8 +70,32 @@ private:
     }
 };
 
+/** A float's drop shadow, over the docked panels and the floats behind it (the host's own paint is under them). */
+class DockHost::FloatShadow final : public juce::Component
+{
+public:
+    FloatShadow() { setInterceptsMouseClicks (false, false); }
+
+    void set (Panel& p)
+    {
+        panel = &p;
+        setBounds (p.getBounds().expanded (floatShadowReach (ThemeLookAndFeel::theme (p))));
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        if (panel != nullptr)   // in the panel's zone theme, the corners its own
+            paintFloatShadow (g, *this, ThemeLookAndFeel::theme (*panel), (panel->getBounds() - getPosition()).toFloat());
+    }
+
+private:
+    juce::Component::SafePointer<Panel> panel;
+};
+
 /** Over everything while a header is dragged: the window's edge bands, the box of the panel under the pointer split
-    into its five zones and, filled, where the panel would land; grey where it can't (DRAFT look). */
+    into its five zones and, filled, where the panel would land; grey where it can't; and by the pointer, where it
+    lands in words, or how to dock a moving float (DRAFT look). */
 class DockHost::Overlay final : public juce::Component
 {
 public:
@@ -78,10 +103,31 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        if (! host.drag.has_value() || host.drag->cancelled || ! host.drag->docking)
+        if (! host.drag.has_value() || host.drag->cancelled)
             return;
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto line = (float) std::max (1, t.line);
+        const auto area = getLocalBounds().toFloat();
+        // Words by the pointer: where it lands, or how to dock a float (DRAFT look: a card-coloured pill).
+        const auto say = [&] (const juce::String& text, juce::Colour edge)
+        {
+            const auto pill = juce::Rectangle<float> ((float) ThemeText::fitWidth (t, TextStyle::small, text), (float) t.size.row)
+                                  .withPosition (getMouseXYRelative().toFloat() + juce::Point<float> (0.0f, (float) t.size.row))
+                                  .constrainedWithin (area);
+            g.setColour (t.roles.surfaceCard);
+            g.fillRoundedRectangle (pill, pill.getHeight() / 2);
+            g.setColour (edge);
+            g.drawRoundedRectangle (pill.reduced (line / 2), pill.getHeight() / 2, line);
+            g.setColour (t.roles.textPrimary);
+            ThemeText::draw (g, t, TextStyle::small, text, pill, juce::Justification::centred);
+        };
+        if (! host.drag->docking)
+        {
+            const auto& ids = host.drag->ids;
+            if (host.drag->moving && host.layout.where (host.drag->ids[0]) == Layout::Where::floating && std::none_of (ids.begin(), ids.end(), [this] (const juce::String& i) { return host.floatOnly.count (i) > 0; }))
+                say ("Hold " + commandKey() + " to dock", t.roles.edge);
+            return;
+        }
         // DRAFT look: zones outlined in accent, faint; the one under the pointer filled; the landing place washed in
         // accent (grey where refused), outlined twice the line.
         constexpr float wash = 0.25f, faint = 0.35f, lit = 0.5f, outline = 2.0f;
@@ -91,7 +137,6 @@ public:
 
         // The edge bands, faint along the window's edges.
         const auto band = (float) host.dropMargin() / 2.0f;
-        const auto area = getLocalBounds().toFloat();
         g.setColour (t.roles.accent.withAlpha (faint));
         for (auto r : { area.withWidth (band), area.withLeft (area.getRight() - band), area.withHeight (band), area.withTop (area.getBottom() - band) })
             g.drawRect (r.reduced (line), line);
@@ -134,15 +179,22 @@ public:
             g.drawRect (c, line);
         }
 
-        if (d.zone.isEmpty())
-            return;
-        g.setColour (colour.withAlpha (wash));
-        g.fillRect (d.zone);
-        g.setColour (colour);
-        g.drawRect (d.zone.toFloat(), outline * line);
+        if (! d.zone.isEmpty())
+        {
+            g.setColour (colour.withAlpha (wash));
+            g.fillRect (d.zone);
+            g.setColour (colour);
+            g.drawRect (d.zone.toFloat(), outline * line);
+        }
+
+        if (d.label.isNotEmpty())
+            say (d.label + (d.result.has_value() ? juce::String() : juce::String (" (can't go here)")), colour);
     }
 
 private:
+    /** The docking modifier's name: Ctrl, or Cmd on macOS. */
+    static juce::String commandKey() { return juce::ModifierKeys::commandModifier == juce::ModifierKeys::ctrlModifier ? "Ctrl" : "Cmd"; }
+
     DockHost& host;
 };
 
@@ -520,8 +572,8 @@ void DockHost::relayout()
         handles[i]->toFront (false);
     }
 
-    // Floats, back to front, kept inside the area, each with its resize edges just above it.
-    size_t border = 0;
+    // Floats, back to front, kept inside the area, each with its shadow just under it and its resize edges just above.
+    size_t border = 0, shadow = 0;
     for (const auto& f : layout.floats)
     {
         const auto shown = [&]
@@ -542,6 +594,11 @@ void DockHost::relayout()
             bounds.setHeight (panelFor (shown)->collapsedDepth());
         auto* panel = panelFor (shown);
         place (f.node, shown, bounds.constrainedWithin (area), collapsed, false, {}, true);
+        if (shadow == shadows.size())
+            addChildComponent (*shadows.emplace_back (std::make_unique<FloatShadow>()));
+        shadows[shadow]->set (*panel);
+        shadows[shadow]->setVisible (true);
+        shadows[shadow++]->toFront (false);
         panel->toFront (false);
         if (collapsed)
             continue;
@@ -553,6 +610,8 @@ void DockHost::relayout()
     }
     for (; border < borders.size(); ++border)
         borders[border]->setVisible (false);   // spare ones only hide: one may be in the middle of its own drag
+    for (; shadow < shadows.size(); ++shadow)
+        shadows[shadow]->setVisible (false);
 
     // Pop-outs: their windows hold them.
     for (const auto& p : layout.popOuts)
@@ -708,9 +767,9 @@ void DockHost::headerDragged (Panel& panel, int tab, const juce::MouseEvent& e)
     if (drag->moving)
         moveWithPointer (id, screen, ! e.mods.isAltDown());
     drag->drop = dropAt (getLocalPoint (nullptr, screen), *drag);
-    // A moving pop-out goes see-through over the main window, so the zones under it show (DRAFT).
+    // A pop-out being docked goes see-through over the main window, so the zones under it show (DRAFT).
     if (auto* window = windowOf (id); window != nullptr && drag->moving)
-        window->setAlpha (getScreenBounds().contains (screen) ? 0.5f : 1.0f);
+        window->setAlpha (drag->docking && getScreenBounds().contains (screen) ? 0.5f : 1.0f);
     overlay->repaint();
 }
 
@@ -791,14 +850,14 @@ std::optional<DockHost::Drag::Drop> DockHost::dropAt (juce::Point<int> p, const 
     const auto elsewhere = [&] (std::optional<juce::Rectangle<int>> over, bool centreOnly = false) -> std::optional<Drag::Drop>
     {
         if (dragged.moving && area.contains (p))
-            return Drag::Drop { {}, over, std::nullopt, DockSide::centre, false, centreOnly };
+            return Drag::Drop { {}, over, std::nullopt, DockSide::centre, false, centreOnly, {} };
         if (dragged.moving && layout.where (ids[0]) == Layout::Where::poppedOut)
             return std::nullopt;
         const juce::Rectangle<int> bounds (p - dragged.grab, p - dragged.grab + dragged.size);
         if (! area.contains (p))
             return Drag::Drop { {}, std::nullopt, layout.popOut (ids, localAreaToGlobal (bounds)) };
         const auto floating = bounds.constrainedWithin (area);
-        return Drag::Drop { floating, over, fitting (layout.floatAt (ids, floating)), DockSide::centre, false, centreOnly };
+        return Drag::Drop { floating, over, fitting (layout.floatAt (ids, floating)), DockSide::centre, false, centreOnly, "Float" };
     };
     if (! area.contains (p) || ! dragged.docking)
         return elsewhere (std::nullopt);
@@ -810,7 +869,8 @@ std::optional<DockHost::Drag::Drop> DockHost::dropAt (juce::Point<int> p, const 
         const auto wide = std::min (area.getWidth() / 2, edgeDockWidth), deep = std::min (area.getHeight() / 2, edgeDockHeight);
         return Drag::Drop { *edge == DockSide::left ? area.withWidth (wide) : *edge == DockSide::right ? area.withLeft (area.getRight() - wide)
                             : *edge == DockSide::top ? area.withHeight (deep) : area.withTop (area.getBottom() - deep),
-                            std::nullopt, fitting (layout.dock (ids, {}, *edge)), *edge, true };
+                            std::nullopt, fitting (layout.dock (ids, {}, *edge)), *edge, true, false,
+                            "Along the window's " + juce::String (*edge == DockSide::left ? "left" : *edge == DockSide::right ? "right" : *edge == DockSide::top ? "top" : "bottom") + " edge" };
     }
 
     // Whether what's dragged can be a tab: a panel with no header (Transport) would hide its group's tab strip.
@@ -845,7 +905,8 @@ std::optional<DockHost::Drag::Drop> DockHost::dropAt (juce::Point<int> p, const 
         const auto r = panelFor (*shown)->getBounds();
         if (other.isEmpty() || dropZoneAt (r, p) != DockSide::centre)
             return elsewhere (other.isEmpty() ? std::nullopt : std::make_optional (r), true);
-        return Drag::Drop { r, r, takesTabs() ? fitting (layout.dock (ids, other, DockSide::centre)) : std::nullopt, DockSide::centre, false, true };
+        return Drag::Drop { r, r, takesTabs() ? fitting (layout.dock (ids, other, DockSide::centre)) : std::nullopt, DockSide::centre, false, true,
+                            "Tab with " + nameOf (other) };
     }
 
     // The gap between two docked panels (beside the transport too): the dragged one goes between them.
@@ -860,7 +921,8 @@ std::optional<DockHost::Drag::Drop> DockHost::dropAt (juce::Point<int> p, const 
         const auto [before, after] = gapNeighbours (*layout.docked, gap, ids);
         if (before.isEmpty() || after.isEmpty())
             return Drag::Drop { line };   // beside where it already is: refused
-        return Drag::Drop { line, std::nullopt, fitting (layout.dockBetween (ids, before, after)) };
+        return Drag::Drop { line, std::nullopt, fitting (layout.dockBetween (ids, before, after)), DockSide::centre, false, false,
+                            "Between " + nameOf (before) + " and " + nameOf (after) };
     }
 
     // A docked panel's box: its centre adds a tab, its sides dock beside it, its margin floats.
@@ -876,9 +938,17 @@ std::optional<DockHost::Drag::Drop> DockHost::dropAt (juce::Point<int> p, const 
         const auto landing = *side == DockSide::left ? r.withWidth (r.getWidth() / 2) : *side == DockSide::right ? r.withLeft (r.getCentreX())
                            : *side == DockSide::top ? r.withHeight (r.getHeight() / 2) : *side == DockSide::bottom ? r.withTop (r.getCentreY()) : r;
         const auto refused = *side == DockSide::centre && ! takesTabs();
-        return Drag::Drop { landing, r, refused ? std::nullopt : fitting (layout.dock (ids, other, *side)), *side };
+        const juce::String where = *side == DockSide::centre ? "Tab with " : *side == DockSide::left ? "Left of " : *side == DockSide::right ? "Right of "
+                                 : *side == DockSide::top ? "Above " : "Below ";
+        return Drag::Drop { landing, r, refused ? std::nullopt : fitting (layout.dock (ids, other, *side)), *side, false, false, where + nameOf (other) };
     }
     return elsewhere (std::nullopt);
+}
+
+juce::String DockHost::nameOf (const juce::String& id) const
+{
+    const auto* panel = panelFor (id);
+    return panel == nullptr ? id : panel->getTitle().isNotEmpty() ? panel->getTitle() : panel->getName();
 }
 
 bool DockHost::Escape::keyPressed (const juce::KeyPress& key, juce::Component* from)

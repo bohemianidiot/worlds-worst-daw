@@ -22,7 +22,7 @@ Windows and macOS are equal targets: every milestone must build and work correct
 
 Each pillar names a reference DAW. The reference describes the behavior and quality bar only. Never copy proprietary code, art, presets, names or trademarks.
 
-1. **Sleek, modern UI (Ableton).** Flat, vector, resizable and crisp at any scale. Themeable through design tokens (colors, type, spacing, radii). Dockable panels and saved workspaces ("Beatmaking", "Tracking", "Mixing", "Mastering"). One dark theme and one light theme.
+1. **Sleek, modern UI (Ableton).** Flat, vector, resizable and crisp at any scale. Themeable through design tokens (colors, type, spacing, radii). Dockable panels and saved workspaces (such as "Beatmaking", "Mixing", "Mastering"). One dark theme and one light theme.
 2. **One device ecosystem (Ableton Racks, Vital, Bitwig).** Every device shares one parameter and modulation system. Any LFO, envelope, macro or MIDI controller can be dragged onto any parameter, with a per-target amount and polarity, and a modulation ring shows on the knob. Chains can be saved and nested.
 3. **A few excellent stock devices.** One deep synth, a piano, a strings instrument, a drum sampler, and an EQ, compressor, reverb, delay, saturator, limiter and vocoder. Each ships with 3–6 neutral starting presets and well-named macros. Third-party plugins (Vital first) load like stock ones.
 4. **FL-style beat making (FL Channel Rack).** A step sequencer with one row per sound showing the sample's name and waveform. Drag-and-drop samples, per-step velocity, pitch and probability, and swing. Patterns get placed on the timeline.

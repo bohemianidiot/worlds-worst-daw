@@ -127,6 +127,7 @@ Every key is optional. A missing material falls back to `panel`.
 | `glow` | `{ size, color, strength 0–1 }` | soft outer glow / bloom around the shape |
 | `decals` | `{ kind: brackets \| dots \| crosses \| screws \| squares \| diamonds \| ticks \| notches \| path, path: "<SVG path>", size, width, color, inset }` | a mark at each corner, mirrored per corner, drawn **over** a corner-bracket stroke (the two never replace each other). `inset` < 0 places it outside the shape. `path` is SVG path data in a 16-unit box, or `"file:corner.svg"` beside the theme: the way to add decals without code. |
 | `grain` | 0–1 | noise over the fill |
+| `padding` | 0–48 | inner padding at least this wide, beyond what corners, stroke and decals need: a panel without decals that sits beside decalled ones keeps its content in line with theirs (Console 70's arrangement screen) |
 | `text` | colour | text colour inside this material (a saturated screen with dark text). It beats the colours a button sets for its state (record red, solo accent): a theme that fills lit buttons with the accent sets it so their labels stay readable |
 | `radius` | 0–64, or 999 for fully round | corner radius. Fully round is half the short side on controls (short side ≤ 48 px) and 16 px on anything bigger, so a large box never becomes an oval. |
 | `shape` | `"round"` (default) or `"pixel"` | `pixel` draws a round control (a knob) as a stepped circle on an 8 × 8 grid of vector cells: round, but pixel art. Edge cells facing the light take the `inner` (else `shadow`) light colour, those facing away its dark one. |
@@ -192,6 +193,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
   | `selection` | `width` (0 hides it), `color` (default `accent`), `glow` | the outline on the selected track, strip or row, on its own shape |
   | `scrollbar` | `width`, the whole bar as `size.scrollbar` is (0: `size.scrollbar`), `radius` (−1: fully round), `color` (default `edge`) | scrollbar thumbs |
   | `fader` | `track` (a role, default `inset`), `width` (0: `size.sliderTrack`) | fader and slider grooves; their ends follow the material's radius |
+  | `float` | `outline` (a colour, default `edge`), `shadow` 0–48, `offset` 0–24, `darkness` 0–1 (0: none; DRAFT 8, 2, 0.3, times the Shadows setting) | a panel floating over the others (docking.md) |
 
   A `grid`, `ticks`, `screen` or `dividers` key left unset **follows `adjust.detail`** (see Adjust).
 

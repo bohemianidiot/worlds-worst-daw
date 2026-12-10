@@ -83,6 +83,7 @@ struct Session
           beat (song, selection, watcher)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
+        transportPanel.setName ("Transport");   // no header, but drops name it (DRAFT title)
         beat.onRowSelected = [this] (wwd::te::Plugin* sampler) { devicePanel.highlight (sampler); };
     }
 
@@ -502,9 +503,13 @@ public:
             menu.addSeparator();
             add ({ maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showRouting, findSound, showFrameTime });
             menu.addSeparator();
+            juce::PopupMenu tabs;
             for (int i = 0; i < std::min (9, (int) workspaces.getTabs().size()); ++i)
-                menu.addCommandItem (&commandManager, workspaceFirst + i);
-            add ({ newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace });
+                tabs.addCommandItem (&commandManager, workspaceFirst + i);
+            tabs.addSeparator();
+            for (auto id : { newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace })
+                tabs.addCommandItem (&commandManager, id);
+            menu.addSubMenu ("Workspaces", tabs);
         }
         else
             add ({ showSettings });
@@ -554,7 +559,7 @@ public:
         if (id >= showPanelFirst && id < showPanelFirst + (int) std::size (panels))
         {
             const auto& p = panels[id - showPanelFirst];
-            info.setInfo (p.title, juce::String ("Show panel: ") + p.title, "View", 0);
+            info.setInfo (p.title, juce::String ("Shows or hides panel: ") + p.title, "View", 0);
             info.setTicked (dockHost.isOpen (p.id));
             return;
         }
@@ -643,7 +648,11 @@ public:
         auto& edit = session->song.getEdit();
         if (info.commandID >= showPanelFirst && info.commandID < showPanelFirst + (int) std::size (panels))
         {
-            dockHost.showPanel (panels[info.commandID - showPanelFirst].id);
+            // Ticked and showing: closes it. Ticked but a hidden tab: brings it forward.
+            if (const auto* id = panels[info.commandID - showPanelFirst].id; dockHost.isShowing (id))
+                dockHost.closePanel (id);
+            else
+                dockHost.showPanel (id);
             return true;
         }
         if (info.commandID >= workspaceFirst && info.commandID < workspaceFirst + 9)
@@ -1125,6 +1134,7 @@ public:
         window = std::make_unique<MainWindow> (*audioEngine, *themeManager, *pluginScanner, snapshotSong);
         if (snapshot.isNotEmpty())
             return static_cast<MainComponent*> (window->getContentComponent())->snapshot (juce::File (snapshot));
+        window->setFullScreen (true);   // opens maximised (the theme's window size is where it restores to)
 
         pluginScanner->scan();   // new or changed plugins only
     }

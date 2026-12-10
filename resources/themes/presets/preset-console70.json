@@ -301,6 +301,7 @@
             "bottom": "#FFFFFF@0.25"
           },
           "decals": null,
+          "padding": 12,
           "radius": 8
         },
         "raised": {

@@ -273,6 +273,13 @@ juce::Rectangle<float> PixelGrid::snap (juce::Rectangle<float> r) const
     return juce::Rectangle<float>::leftTopRightBottom (x (r.getX()), y (r.getY()), x (r.getRight()), y (r.getBottom()));
 }
 
+juce::Rectangle<float> PixelGrid::snapInside (juce::Rectangle<float> r) const
+{
+    const auto in = [this] (float v, float o, bool up) { return (up ? std::ceil ((v + o) * scale - 0.01f) : std::floor ((v + o) * scale + 0.01f)) / scale - o; };
+    return juce::Rectangle<float>::leftTopRightBottom (in (r.getX(), origin.x, true), in (r.getY(), origin.y, true),
+                                                      in (r.getRight(), origin.x, false), in (r.getBottom(), origin.y, false));
+}
+
 float materialRadius (const Material& m, juce::Rectangle<float> box, std::optional<float> radius)
 {
     const auto shortSide = std::min (box.getWidth(), box.getHeight());
@@ -530,7 +537,10 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         if (stroked)
         {
             out.setColour (ctx.outline.has_value() ? *ctx.outline : m.stroke->colour.at (backdrop));
-            const auto s = r.reduced (sw / 2);
+            // Inside the component's own pixels: at 125 or 150 % its edge can fall mid-pixel, and an outline snapped
+            // past it loses a pixel to the clip there (thinner on two sides).
+            const auto kept = ctx.component != nullptr ? r.getIntersection (grid.snapInside (ctx.component->getLocalBounds().toFloat())) : r;
+            const auto s = kept.reduced (sw / 2);
             if (! m.stroke.has_value() || ! m.stroke->corners)
             {
                 out.drawRoundedRectangle (s, radius, sw);
@@ -601,8 +611,8 @@ juce::Colour shownOver (const Material& m, juce::Colour under)
 Material panelMaterial (const Theme& t, bool floating)
 {
     auto m = t.material (MaterialRole::panel);
-    if (floating)   // outlined in faint text colour, which reads on every theme: its own stroke is often its divider, dark on dark
-        m.stroke = Material::Stroke { std::max ((float) std::max (1, t.line), m.stroke.has_value() ? m.stroke->width : 0.0f), t.roles.textFaint };
+    if (floating)   // parts.float's outline (edge by default): its own stroke is often its divider, dark on dark
+        m.stroke = Material::Stroke { std::max (1.0f, m.stroke.has_value() ? m.stroke->width : 0.0f), t.parts.floating.outline.value_or (t.roles.edge) };
     else if (t.gap == 0)
     {
         m.stroke.reset();   // docked panels are divided by paintDivider, and have no corners
@@ -615,6 +625,32 @@ Material panelMaterial (const Theme& t, bool floating)
 void paintPanel (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area, bool floating)
 {
     paintMaterial (g, area, panelMaterial (t, floating), { t, &c });
+}
+
+namespace
+{
+std::optional<Material::Depth> floatShadow (const Theme& t)
+{
+    const auto& f = t.parts.floating;
+    if (f.darkness <= 0.0f)
+        return {};
+    return Material::Depth { Material::Depth::Kind::drop, f.shadow, f.offset, 1.0f, juce::Colours::black.withAlpha (f.darkness), {}, {} };
+}
+}
+
+int floatShadowReach (const Theme& t)
+{
+    return (int) std::ceil (Outside { nullptr, floatShadow (t) }.reach());
+}
+
+void paintFloatShadow (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> shape)
+{
+    if (const auto shadow = floatShadow (t))
+    {
+        const PixelGrid grid (g, &c);
+        const auto r = grid.snap (shape);
+        paintOutside (g, grid, r, { nullptr, shadow, {}, materialRadius (panelMaterial (t, true), r, {}), t.lightAngle, 1.0f, {} });
+    }
 }
 
 void paintHeader (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area,

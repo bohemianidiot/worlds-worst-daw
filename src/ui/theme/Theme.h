@@ -111,6 +111,7 @@ struct Material
     std::optional<Decals> decals;
 
     float grain = 0.0f;
+    float padding = 0.0f;             // space kept inside before content, at least (a screen panel matching decalled ones)
     std::optional<LineColour> text;   // text and drawings inside it (a screen's, a lit button's)
     float radius = 0.0f;
     bool fullyRound = false;          // radius 999
@@ -146,6 +147,8 @@ struct Parts
     struct Scrollbar { float width = 0.0f, radius = -1.0f; std::optional<juce::Colour> colour; } scrollbar;
     /** Fader and slider grooves: their material, and a width (0: size.sliderTrack). Caps follow the material's radius. */
     struct Fader { MaterialRole track = MaterialRole::inset; float width = 0.0f; } fader;
+    /** A floating panel: its outline (unset colour: edge) and a drop shadow, `darkness` 0 for none (DRAFT defaults). */
+    struct Float { std::optional<juce::Colour> outline; float shadow = 8.0f, offset = 2.0f, darkness = 0.3f; } floating;
     int gridLines = 2;       // 0 none, 1 bars, 2 the editing grid, 3 at least eighths, 4 at least sixteenths
     int screenGrid = 0;      // divisions over device screens
     bool screenGuides = true;

@@ -853,7 +853,7 @@ const Key materialKeys[] = {
     { "glow/size", Kind::number, 0, 64 }, { "glow/color", Kind::colour }, { "glow/strength", Kind::number, 0, 1 },
     { "decals/kind", Kind::choice, 0, 0, decalKinds }, { "decals/path", Kind::text }, { "decals/size", Kind::number, 2, 48 },
     { "decals/width", Kind::number, 0, 8 }, { "decals/color", Kind::colour }, { "decals/inset", Kind::number, -24, 24 },
-    { "grain", Kind::number, 0, 1 }, { "text", Kind::line }, { "radius", Kind::radius, 0, 64 }, { "shape", Kind::choice, 0, 0, "round|pixel" },
+    { "grain", Kind::number, 0, 1 }, { "padding", Kind::number, 0, 48 }, { "text", Kind::line }, { "radius", Kind::radius, 0, 64 }, { "shape", Kind::choice, 0, 0, "round|pixel" },
 };
 
 const Key partKeys[] = {
@@ -873,6 +873,8 @@ const Key partKeys[] = {
     { "selection/width", Kind::number, 0, 6 }, { "selection/color", Kind::colour }, { "selection/glow", Kind::number, 0, 24 },
     { "scrollbar/width", Kind::number, 0, 24 }, { "scrollbar/radius", Kind::number, -1, 12 }, { "scrollbar/color", Kind::colour },
     { "fader/track", Kind::choice, 0, 0, materialChoices }, { "fader/width", Kind::number, 0, 24 },
+    { "float/outline", Kind::colour }, { "float/shadow", Kind::number, 0, 48 }, { "float/offset", Kind::number, 0, 24 },
+    { "float/darkness", Kind::number, 0, 1 },
 };
 
 const char* fontSlots[] { "ui", "head", "list", "num", "button" };
@@ -1925,6 +1927,7 @@ private:
         }
 
         out.grain = number (m["grain"], 0.0f);
+        out.padding = number (m["padding"], 0.0f);
         if (! m["text"].isVoid())
         {
             juce::String p;
@@ -1998,6 +2001,10 @@ private:
         out.selection = { number (get (P, "selection/width"), 1.0f), number (get (P, "selection/glow"), 0.0f), colour ("selection/color") };
         out.scrollbar = { number (get (P, "scrollbar/width"), 0.0f), number (get (P, "scrollbar/radius"), -1.0f), colour ("scrollbar/color") };
         out.fader = { role (get (P, "fader/track"), out.fader.track), number (get (P, "fader/width"), 0.0f) };
+        // The float's shadow follows the Shadows setting, as every other shadow does.
+        out.floating = { colour ("float/outline"), number (get (P, "float/shadow"), out.floating.shadow),
+                         number (get (P, "float/offset"), out.floating.offset),
+                         juce::jlimit (0.0f, 1.0f, number (get (P, "float/darkness"), out.floating.darkness) * A.num ("shadow", 1.0f)) };
 
         // Detail: Bare, Clean, Normal, Detailed, Cockpit. A part's own key wins.
         struct Level { int grid, ticks, screen; bool dividers; };

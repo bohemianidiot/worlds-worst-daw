@@ -13,6 +13,8 @@ struct PixelGrid
     float x (float v) const { return std::round ((v + origin.x) * scale) / scale - origin.x; }
     float y (float v) const { return std::round ((v + origin.y) * scale) / scale - origin.y; }
     juce::Rectangle<float> snap (juce::Rectangle<float>) const;
+    /** Snapped onto whole physical pixels inside it: what of `r` is never clipped away. */
+    juce::Rectangle<float> snapInside (juce::Rectangle<float>) const;
     /** A line `logical` px wide, at least one physical pixel. */
     float line (float logical) const { return std::max (1.0f, std::round (logical * scale)) / scale; }
 
@@ -45,10 +47,16 @@ void paintOutsideLayers (juce::Graphics&, const juce::Component& host);
 /** The opaque colour a material shows over `under`: its fill (a glass's tint, a gradient's first colour) at its opacity. */
 juce::Colour shownOver (const Material&, juce::Colour under);
 /** The zone's panel material as panels paint it: without corners or outline while docked (gap 0); a float always has
-    an outline in the faint text colour (`textFaint`), so it stands out from the panels under it. */
+    an outline (`parts.float`'s, else `edge`), so it stands out from the panels under it. */
 Material panelMaterial (const Theme&, bool floating = false);
 /** A zone's container: panelMaterial, painted (docked panels are divided by paintDivider). */
 void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, bool floating = false);
+
+/** A floating panel's drop shadow (`parts.float`) around `shape`, a float of `c`'s parent painted from `c`: what
+    paints over the docked panels under the float. Nothing where its darkness is 0. */
+void paintFloatShadow (juce::Graphics&, const juce::Component& c, const Theme&, juce::Rectangle<float> shape);
+/** How far it reaches outside the shape. */
+int floatShadowReach (const Theme&);
 
 /** A `line`-thick divider (none when panels float, `gap` > 0) along the top or bottom of `area` (or its left or right side), snapped to physical pixels. */
 enum class Side { top, bottom, left, right };

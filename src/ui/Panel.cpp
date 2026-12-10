@@ -39,6 +39,7 @@ int Panel::insetsFor (const Theme& t, const Material& m)
         inset = std::max (inset, m.inner->size);
     if (m.decals.has_value())
         inset = std::max (inset, m.decals->size + m.decals->inset);
+    inset = std::max (inset, m.padding);
     return (int) std::ceil (inset);
 }
 
