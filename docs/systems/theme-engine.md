@@ -197,6 +197,8 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 
   A `grid`, `ticks`, `screen` or `dividers` key left unset **follows `adjust.detail`** (see Adjust).
 
+  **The Notes panel (piano roll, notes.md, 8.1)** draws in the arrangement's zone through three elements of its own: `arrangement/notes/note` (the `clip` part: notes, their velocity strength, the selected outline from `selection`), `arrangement/notes/keys` (the `header` part behind the keyboard) and `arrangement/notes/velocity` (the `ruler` part: the velocity lane's well). Its grid lines, ruler and playhead are the arrangement's elements. Colours: roles `notes.rowBlack`, `notes.rowScale`, `notes.rowRoot`, `notes.outside`, `notes.key`, `notes.keyBlack`, `notes.root`; sizes `notes.row`, `notes.keys`, `notes.velocity`.
+
 - **`cables`:**
   - `style`: `none` / `curve` / `straight` (straight is orthogonal runs);
   - `width`;

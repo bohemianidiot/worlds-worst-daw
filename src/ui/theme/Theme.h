@@ -227,6 +227,7 @@ struct Theme
             statePlay, stateRecord, stateWarning, meterOk, meterHot, meterClip, meterPeakHold, switchKnob, knobTrack,
             playhead, clipFill, clipMidiFill, clipWave, clipName, clipFade, clipGain, trackLane, trackAudio, trackMidi, grid, gridBar, selectionBox, rulerLoop, rulerLoopOff,
             beatStepOff, beatStepOn, beatStepShade, beatStepPlaying, beatValue, beatWave, beatClipDot,
+            notesRowBlack, notesRowScale, notesRowRoot, notesOutside, notesKey, notesKeyBlack, notesRoot,
             browserFolder, browserSound, browserPath, browserWave, browserPosition;
     } roles;
 
@@ -272,7 +273,7 @@ struct Theme
             settingsWidth = 0, settingsHeight = 0, windowWidth = 0, windowHeight = 0, windowMinWidth = 0, windowMinHeight = 0,
             track = 0, trackHeader = 0, typeStripe = 0, ruler = 0, rulerStep = 0, toggle = 0, edgeGrab = 0, fadeHandle = 0, gridStep = 0, pixelsPerSecond = 0,
             devicePanel = 0, knob = 0, knobCell = 0, knobArc = 0, stripWidth = 0, stripWidthMin = 0, stripWidthMax = 0, fader = 0, meter = 0,
-            beatStep = 0, beatStepGap = 0, beatRowName = 0, beatRow = 0,
+            beatStep = 0, beatStepGap = 0, beatRowName = 0, beatRow = 0, notesRow = 0, notesKeys = 0, notesVelocity = 0,
             browserWidth = 0, browserWidthMin = 0, browserWidthMax = 0, browserRow = 0, browserResult = 0, browserIndent = 0, browserPreview = 0;
     } size;
 

@@ -1,0 +1,119 @@
+#pragma once
+
+#include "engine/Notes.h"
+#include "GridMenu.h"
+#include "Selection.h"
+#include "StyleMenu.h"
+#include "theme/ThemeLookAndFeel.h"
+
+namespace wwd
+{
+/** The Notes panel, the piano roll (docs/systems/notes.md): the grid button over the keys, the ruler (named), the keyboard strip, the
+    note grid and the velocity lane, on whatever NoteSource the selection shows. One smart tool: click draws, drag
+    moves or resizes, right-click deletes, Ctrl-drag boxes. Every gesture draws a preview and commits once, as one undo
+    step. */
+class NotesView final : public juce::Component,
+                        public juce::SettableTooltipClient,
+                        public DrawsElements,
+                        private SongWatcher::Listener,
+                        private juce::ChangeListener
+{
+public:
+    NotesView (te::Edit&, Selection&, SongWatcher&);
+    ~NotesView() override;
+
+    /** The commands the Edit menu sends here while this panel has focus. */
+    void deleteSelection();
+    void selectAll();
+    void copy();
+    void cut() { copy(); deleteSelection(); }
+    void paste();
+    void duplicate();
+
+    const char* elementAt (juce::Point<int>) const override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+
+private:
+    enum class Drag { none, draw, move, resizeEnd, resizeStart, box, erase, velocity, velocityLine, keys, ruler };
+
+    te::Edit& edit;
+    Selection& selection;
+    SongWatcher& watcher;
+    std::unique_ptr<NoteSource> source;
+    te::EditItemID shownClip;           // what `source` shows, to keep the view when the selection doesn't change it
+    std::vector<Note> notes;            // the source's notes, as of the last song change
+    std::set<NoteId> selected;
+
+    juce::Label hint;
+    juce::TextButton gridButton;
+
+    double viewStart = 0.0;             // beats at the left edge of the grid, in the source's beats
+    double pixelsPerBeat = 0.0;
+    double rowZoom = 1.0;               // row height = size.notes.row x this
+    int scrollY = 0;                    // pixels from the top of pitch 127
+    float playheadX = -1.0f;
+    double lastLength = 0.0;            // what a new note's length is: the last drawn or resized (0: a grid step)
+
+    Drag drag = Drag::none;
+    juce::Point<int> dragFrom;
+    std::vector<Note> dragNotes;        // the notes a drag changes, as they were when it began
+    Note anchor;                        // the note under the mouse when it began
+    std::vector<Note> preview;          // those notes as they'd be if the drag ended now
+    std::set<NoteId> erasing;           // notes a right-drag has crossed
+    std::set<NoteId> boxKeeps;          // selected before a Ctrl box began
+    juce::Rectangle<int> box;
+    int lastAuditioned = -1;
+
+    static inline std::vector<Note> clipboard;   // copied notes, start from the first one; app-wide
+
+    // Areas.
+    juce::Rectangle<int> cornerArea() const;   // above the keys: the grid button
+    juce::Rectangle<int> rulerArea() const;
+    juce::Rectangle<int> keysArea() const;
+    juce::Rectangle<int> gridArea() const;
+    juce::Rectangle<int> velocityArea() const;
+
+    int rowHeight() const;
+    float beatToX (double beat) const;
+    double xToBeat (float x) const;
+    float pitchToY (int pitch) const;
+    int yToPitch (int y) const;
+    juce::Rectangle<float> noteBounds (const Note&) const;
+    void clampScroll();
+
+    /** The grid step in beats at the current zoom (0: off), and a beat snapped to the nearest or the earlier line. Alt: off. */
+    double gridStep() const;
+    double snap (double beat, bool floor = false) const;
+    double minLength() const;
+
+    /** The notes as drawn now: the source's, with a drag's preview over them. */
+    std::vector<Note> shownNotes() const;
+    const Note* noteAt (juce::Point<int>, Drag& mode) const;
+    std::vector<Note> selectedNotes() const;
+    void commit (const std::vector<Note>& changed);
+    void begin() { edit.getUndoManager().beginNewTransaction(); }
+    void audition (int pitch, int velocity = 100);
+    void moveSelection (double beats, int semitones);
+
+    void showSource();
+    void zoomToFit();
+    void refresh();
+    void showMenu();
+    void updatePlayhead();
+
+    void songChanged() override { showSource(); refresh(); }
+    void frame() override { if (isShowing()) updatePlayhead(); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { showSource(); }
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NotesView)
+};
+} // namespace wwd

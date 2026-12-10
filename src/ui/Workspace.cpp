@@ -1095,6 +1095,8 @@ const std::vector<LayoutPreset>& shippedPresets()
         const auto top = [&] { return tabs ({ "transport" }, 0, false); };
         const auto sounds = [&] { return tabs ({ "sounds" }, 260, false); };
         const auto devices = [&] { return tabs ({ "devices" }, 200, false); };
+        // The piano roll is a tab beside Devices, where Live's clip view sits (DRAFT, notes.md).
+        const auto devicesAndNotes = [&] { return tabs ({ "devices", "notes" }, 240, false); };
         const auto layout = [] (LayoutNode docked, std::set<juce::String> collapsed = {}, std::map<juce::String, LastPlace> places = {})
         {
             Layout l;
@@ -1108,17 +1110,17 @@ const std::vector<LayoutPreset>& shippedPresets()
 
         return std::vector<LayoutPreset> {
             // Beat isn't open in Arrange (Stephen, playtest 2026-12-10); opening a pattern docks it right of the arrangement.
-            { "Arrange", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "arrangement", "mixer" }) }), devices() }), {},
+            { "Arrange", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "arrangement", "mixer" }) }), devicesAndNotes() }), {},
                                  { { "beat", { "arrangement", DockSide::right, 0, 420, false } } }) },
             { "Essentials", layout (split (K::column, { top(),
                                                          split (K::row, { sounds(),
                                                                           split (K::column, { split (K::row, { tabs ({ "arrangement" }, 300), tabs ({ "beat" }, 200) }),
                                                                                               tabs ({ "mixer" }, 260, false) }) }),
-                                                         devices() })) },
+                                                         devicesAndNotes() })) },
             { "Mixing", layout (split (K::column, { top(), tabs ({ "arrangement" }, 100), tabs ({ "mixer" }, 200), devices() }), { "devices" }, soundsLeft) },
             { "Beatmaking", layout (split (K::column, { top(),
                                                          split (K::row, { sounds(), split (K::column, { tabs ({ "beat" }), tabs ({ "arrangement", "mixer" }) }) }),
-                                                         devices() })) },
+                                                         devicesAndNotes() })) },
             { "Mastering", layout (split (K::column, { top(), tabs ({ "arrangement" }), tabs ({ "devices", "mixer" }) }), {}, soundsLeft) },
         };
     }();

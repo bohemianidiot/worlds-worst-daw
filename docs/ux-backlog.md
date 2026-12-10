@@ -36,6 +36,7 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Docking overlay:** drop zones, landing preview and the label pill use the accent, card and edge roles, but their opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
 - **Workspace tabs and panel tabs:** drawn from roles, not a Style element of their own (and they don't read as tabs, above).
 - **Pop-out window border** (4 px): not a style.
+- **Notes panel (8.1):** the black key's width (60% of the strip), when C labels show (rows of 8 px and up), the smallest row (4 px) and note (2 px), and the velocity stalk's width (two lines) are constants in NotesView.cpp; the stalk's dot is `space.xs` plus a line.
 
 ## Stephen's notes after the docking playtest (2026-12-10)
 

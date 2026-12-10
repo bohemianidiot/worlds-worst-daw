@@ -5,7 +5,7 @@
 #include "SoundDrop.h"
 #include "Selection.h"
 #include "engine/Editing.h"
-#include "engine/Grid.h"
+#include "GridMenu.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -37,8 +37,8 @@ public:
     /** Asks for the Beat view (a beat track was just added). */
     std::function<void()> onShowBeat;
 
-    /** A pattern clip was double-clicked: open the Beat view on it. */
-    std::function<void (te::Clip&)> onOpenPattern;
+    /** A MIDI clip was double-clicked: a pattern clip opens the Beat view on it, any other the Notes panel. */
+    std::function<void (te::Clip&)> onOpenClip;
 
     /** Enter or double-click in the browser: the sound as a clip at the playhead on the selected track, if that takes
         sounds. */

@@ -20,6 +20,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     LoudnessTest.cpp
     SamplerTest.cpp
     BeatTest.cpp
+    NotesTest.cpp
     BrowserTest.cpp
     SourceRulesTest.cpp
     PanelTest.cpp
@@ -36,6 +37,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/LoudnessMeter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MixDevices.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Notes.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Preview.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Mixer.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Sampler.cpp
@@ -76,3 +78,9 @@ target_link_libraries(WorldsWorstDAWTests
         juce::juce_recommended_warning_flags)
 
 add_test(NAME WorldsWorstDAWTests COMMAND WorldsWorstDAWTests)
+
+# Theme tests hold a dozen whole resolved themes in one test function; in Debug, MSVC gives each its own stack slot,
+# which outgrew Windows' default 1 MB stack. 8 MB, as macOS gives the main thread anyway.
+if(MSVC)
+    target_link_options(WorldsWorstDAWTests PRIVATE /STACK:8388608)
+endif()

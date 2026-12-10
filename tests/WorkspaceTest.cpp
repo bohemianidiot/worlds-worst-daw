@@ -98,7 +98,7 @@ public:
             expect (wellFormed (split));
             auto back = *split.dock ({ "beat" }, "arrangement", DockSide::centre);
             expect (wellFormed (back));
-            expect (back.docked->children.back().panels == juce::StringArray { "devices" }, "the one-child split became its child");
+            expect (back.docked->children.back().panels == juce::StringArray { "devices", "notes" }, "the one-child split became its child");
             expect (! back.docked->children.back().grow, "in the split's place, at its size");
         }
 

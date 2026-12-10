@@ -13,6 +13,7 @@
 #include "ui/BeatView.h"
 #include "ui/BrowserPanel.h"
 #include "ui/DevicePanel.h"
+#include "ui/NotesView.h"
 #include "ui/MixerView.h"
 #include "ui/PluginWindow.h"
 #include "ui/RoutingMatrix.h"
@@ -71,9 +72,9 @@ enum CommandIDs
 /** The docking panels (docs/systems/docking.md), in the View menu's order: id and title (DRAFT titles). Sounds is the
     browser, shown and hidden by its own command (Ctrl+B). */
 struct PanelName { const char* id; const char* title; };
-constexpr PanelName panels[] { { "arrangement", "Arrangement" }, { "mixer", "Mixer" }, { "beat", "Beat" }, { "devices", "Devices" },
+constexpr PanelName panels[] { { "arrangement", "Arrangement" }, { "mixer", "Mixer" }, { "beat", "Beat" }, { "notes", "Notes" }, { "devices", "Devices" },
                                { "transport", "Transport" }, { "sounds", "Sounds" } };
-constexpr const char* songPanels[] { "transport", "arrangement", "mixer", "beat", "devices", "routing" };
+constexpr const char* songPanels[] { "transport", "arrangement", "mixer", "beat", "notes", "devices", "routing" };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
 struct Session
@@ -97,12 +98,14 @@ struct Session
     wwd::ArrangementView arrangement;
     wwd::MixerView mixer;
     wwd::BeatView beat;
+    wwd::NotesView notes { song.getEdit(), selection, watcher };
     wwd::DevicePanel devicePanel { selection, watcher };
     // Each in its zone's panel (DRAFT titles; the transport has none).
     wwd::Panel transportPanel { wwd::Zone::transport, {}, transportBar };
     wwd::Panel arrangementPanel { wwd::Zone::arrangement, "Arrangement", arrangement };
     wwd::Panel mixerPanel { wwd::Zone::mixer, "Mixer", mixer };
     wwd::Panel beatPanel { wwd::Zone::beat, "Beat", beat };
+    wwd::Panel notesPanel { wwd::Zone::arrangement, "Notes", notes };   // the piano roll draws in the arrangement's zone
     wwd::Panel devicesPanel { wwd::Zone::devices, "Devices", devicePanel };
     wwd::RoutingMatrix routing { song.getEdit() };
     wwd::Panel routingPanel { wwd::Zone::mixer, "Routing", routing };   // opens floating (View > Routing)
@@ -214,7 +217,7 @@ public:
     juce::KeyListener& getEscapeKey() { return dockHost.escapeKey(); }
 
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, builds the demo song, writes
-        every workspace, each view (and its frame times, frames.txt), then Settings floating over Arrange (General,
+        every workspace, each view (Notes on the demo's chords; and its frame times, frames.txt), then Settings floating over Arrange (General,
         Appearance, the Appearance sheet at full length, the Style tab for a mixer strip), Routing, the docking drags
         and a float over the arrangement while playing (frames.txt), as PNGs into the folder, then quits. tools/audit.ps1 runs it for every preset. */
     void snapshot (const juce::File& folder)
@@ -252,7 +255,14 @@ public:
             steps->push_back ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase(), *getTopLevelComponent()); });
         }
         steps->push_back ([this, was = workspaces.getCurrent()] { workspaces.switchTo (was); showWorkspace(); });
-        for (const auto* view : { "Arrangement", "Mixer", "Beat" })
+        steps->push_back ([this]   // the Notes panel shows the demo song's chords
+        {
+            for (auto* track : wwd::te::getAudioTracks (session->song.getEdit()))
+                for (auto* clip : track->getClips())
+                    if (dynamic_cast<wwd::te::MidiClip*> (clip) != nullptr && ! wwd::isPatternClip (*clip) && session->selection.getClips().isEmpty())
+                        session->selection.selectClips ({ clip });
+        });
+        for (const auto* view : { "Arrangement", "Mixer", "Beat", "Notes" })
         {
             steps->push_back ([this, view] { dockHost.showPanel (juce::String (view).toLowerCase()); });
             steps->push_back ([this, view, shoot]
@@ -638,8 +648,8 @@ public:
             case copyClips:       set ("Copy", "Copies the selected clips", "Edit", 'c', ctrl); break;
             case cutClips:        set ("Cut", "Copies the selected clips and removes them", "Edit", 'x', ctrl); break;
             case pasteClips:
-                set ("Paste", "Pastes copied clips at the playhead, from the selected track down", "Edit", 'v', ctrl);
-                info.setActive (! clipboard.isEmpty());
+                set ("Paste", "Pastes copied clips (or notes, in the Notes panel) at the playhead", "Edit", 'v', ctrl);
+                info.setActive (! clipboard.isEmpty() || notesFocused());
                 break;
             default: break;
         }
@@ -662,6 +672,21 @@ public:
             workspaces.switchTo (info.commandID - workspaceFirst);
             showWorkspace();
             return true;
+        }
+
+        // The Edit commands act on notes while the Notes panel has focus (docking.md "Focus").
+        if (notesFocused())
+        {
+            switch (info.commandID)
+            {
+                case deleteSelection: session->notes.deleteSelection(); return true;
+                case selectAll:       session->notes.selectAll(); return true;
+                case duplicateClips:  session->notes.duplicate(); return true;
+                case copyClips:       session->notes.copy(); return true;
+                case cutClips:        session->notes.cut(); return true;
+                case pasteClips:      session->notes.paste(); return true;
+                default:              break;
+            }
         }
 
         switch (info.commandID)
@@ -767,6 +792,8 @@ public:
     }
 
 private:
+    bool notesFocused() const { return session != nullptr && dockHost.getFocused() == "notes"; }
+
     wwd::AudioEngine& audioEngine;
     wwd::ThemeManager& themeManager;
     wwd::PluginScanner& pluginScanner;
@@ -841,9 +868,15 @@ private:
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
         session->arrangement.onShowBeat = [this] { dockHost.showPanel ("beat"); };
-        session->arrangement.onOpenPattern = [this] (wwd::te::Clip& clip)
+        session->arrangement.onOpenClip = [this] (wwd::te::Clip& clip)
         {
             session->selection.selectTrack (clip.getTrack());
+            if (! wwd::isPatternClip (clip))
+            {
+                session->selection.selectClips ({ &clip });
+                dockHost.showPanel ("notes");
+                return;
+            }
             session->beat.showClip (clip);
             dockHost.showPanel ("beat");
         };
@@ -857,6 +890,7 @@ private:
         dockHost.setPanel ("arrangement", &session->arrangementPanel);
         dockHost.setPanel ("mixer", &session->mixerPanel);
         dockHost.setPanel ("beat", &session->beatPanel);
+        dockHost.setPanel ("notes", &session->notesPanel);
         dockHost.setPanel ("routing", &session->routingPanel);
         dockHost.setPanel ("devices", &session->devicesPanel, [this]
         {

@@ -28,6 +28,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/LoudnessMeter.cpp
     engine/MidiLearn.cpp
     engine/MixDevices.cpp
+    engine/Notes.cpp
     engine/Mixer.cpp
     engine/PluginScanner.cpp
     engine/Preview.cpp
@@ -54,6 +55,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/DevicePanel.cpp
     ui/Knob.cpp
     ui/MixerView.cpp
+    ui/NotesView.cpp
     ui/Panel.cpp
     ui/PluginWindow.cpp
     ui/PluginsSection.cpp

@@ -224,25 +224,7 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w) : e
 
 void ArrangementView::showGridMenu()
 {
-    const auto grid = gridOf (edit);
-    juce::PopupMenu menu;
-    const auto item = [&] (const juce::String& name, Grid::Value value)
-    {
-        menu.addItem (name, true, grid.value == value, [this, value, grid] { setGrid (edit, { value, grid.triplets }); });
-    };
-    item ("Auto (follows zoom)", Grid::Value::autoZoom);
-    item ("Bar", Grid::Value::bar);
-    item ("1/2", Grid::Value::half);
-    item ("1/4", Grid::Value::quarter);
-    item ("1/8", Grid::Value::eighth);
-    item ("1/16", Grid::Value::sixteenth);
-    item ("1/32", Grid::Value::thirtySecond);
-    menu.addSeparator();
-    menu.addItem ("Triplets", grid.value != Grid::Value::off, grid.triplets,
-                  [this, grid] { setGrid (edit, { grid.value, ! grid.triplets }); });
-    menu.addSeparator();
-    item ("Off", Grid::Value::off);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (gridButton));
+    gridMenu (edit).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (gridButton));
 }
 
 te::TimePosition ArrangementView::snapped (te::TimePosition time) const
@@ -962,9 +944,9 @@ void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
             else if (auto* left = clipBefore (*audio))
                 crossfade (*left, *audio, joinOf (*left, *audio), {});
         }
-        else if (isPatternClip (*clip) && onOpenPattern != nullptr)
+        else if (dynamic_cast<te::MidiClip*> (clip) != nullptr && onOpenClip != nullptr)
         {
-            onOpenPattern (*clip);
+            onOpenClip (*clip);
         }
         return;
     }

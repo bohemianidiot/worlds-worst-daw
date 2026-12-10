@@ -14,6 +14,7 @@
   },
   "roles": {
     "beat.clipDot": "text.muted",
+    "notes.rowBlack": "#00000010",
     "beat.stepOff": "surface.control",
     "beat.stepOn": "accent",
     "beat.stepPlaying": "text.primary",
@@ -241,6 +242,7 @@
         "accent.on": "#1A1B1E",
         "surface.highlight": "#FFFFFF1A",
         "track.lane": "#FFFFFF05",
+        "notes.rowBlack": "#00000030",
         "grid": "#FFFFFF0A",
         "grid.bar": "#FFFFFF14",
         "playhead": "#ECEDF0",
