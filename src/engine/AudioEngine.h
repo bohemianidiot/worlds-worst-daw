@@ -78,7 +78,7 @@ private:
 };
 
 /** The first-launch preference order: a Focusrite or Steinberg ASIO driver, then any ASIO driver,
-    then the Windows Audio default output. `available` lists each type's default device first.
+    then the system's default output (Windows Audio, or CoreAudio on macOS). `available` lists each type's default device first.
     Returns an empty DeviceId if nothing fits. */
 DeviceId pickDevice (const std::vector<DeviceId>& available);
 

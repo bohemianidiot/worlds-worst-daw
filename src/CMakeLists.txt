@@ -3,16 +3,19 @@ juce_add_gui_app(WorldsWorstDAW
     PRODUCT_NAME "WorldsWorstDAW"
     ICON_BIG "${PROJECT_SOURCE_DIR}/resources/icon/icon.svg")
 
-# JUCE makes icon.ico from the SVG when CMake configures, and compiles it into the exe through a resource file. Neither
-# step notices a new icon by itself (the exe kept the old one), so: editing the SVG reconfigures, and a new icon.ico
-# recompiles the resources.
+# Editing the SVG reconfigures, so the icon is redrawn.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/resources/icon/icon.svg")
-get_target_property(juce_generated WorldsWorstDAW JUCE_GENERATED_SOURCES_DIRECTORY)
-set_source_files_properties("${juce_generated}/WorldsWorstDAW_resources.rc" PROPERTIES OBJECT_DEPENDS "${juce_generated}/icon.ico")
+if(WIN32)
+    # JUCE makes icon.ico from the SVG when CMake configures, and compiles it into the exe through a resource file.
+    # Neither step notices a new icon by itself (the exe kept the old one), so a new icon.ico recompiles the resources.
+    get_target_property(juce_generated WorldsWorstDAW JUCE_GENERATED_SOURCES_DIRECTORY)
+    set_source_files_properties("${juce_generated}/WorldsWorstDAW_resources.rc" PROPERTIES OBJECT_DEPENDS "${juce_generated}/icon.ico")
+endif()
 
 target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
     DemoSong.cpp
+    ${WWD_PLATFORM_SOURCES}
     engine/AudioEngine.cpp
     engine/Beat.cpp
     engine/Browser.cpp
@@ -66,13 +69,16 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/theme/ThemeLookAndFeel.cpp
     ui/theme/ThemeManager.cpp)
 
-# ASIO: Steinberg's SDK headers, used under their GPLv3 option (see docs/decisions.md).
-target_include_directories(WorldsWorstDAW PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${PROJECT_SOURCE_DIR}/external/asiosdk/common)
+target_include_directories(WorldsWorstDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+# ASIO (Windows only): Steinberg's SDK headers, used under their GPLv3 option (see docs/decisions.md).
+if(WIN32)
+    target_include_directories(WorldsWorstDAW PRIVATE ${PROJECT_SOURCE_DIR}/external/asiosdk/common)
+    target_compile_definitions(WorldsWorstDAW PRIVATE JUCE_ASIO=1)
+endif()
 
 target_compile_definitions(WorldsWorstDAW PRIVATE
-    JUCE_ASIO=1
+    JUCE_PLUGINHOST_AU=$<BOOL:${APPLE}>   # host Audio Units on macOS (decisions.md 2026-12-09)
     JUCE_PLUGINHOST_VST3=1   # host VST3 plugins (the SDK ships inside JUCE)
     JUCE_WEB_BROWSER=0   # don't build JUCE's embedded web browser; nothing uses it
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:WorldsWorstDAW,JUCE_VERSION>")
@@ -81,7 +87,6 @@ target_link_libraries(WorldsWorstDAW
     PRIVATE
         tracktion::tracktion_engine
         WorldsWorstDAWResources
-        dwmapi   # dark title bar
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags

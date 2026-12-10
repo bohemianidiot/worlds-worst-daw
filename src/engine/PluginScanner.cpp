@@ -4,13 +4,15 @@ namespace wwd
 {
 namespace
 {
-juce::AudioPluginFormat* vst3Format (te::Engine& engine)
+/** The formats the app hosts and can scan for: VST3 everywhere, plus Audio Units on macOS (decisions.md 2026-12-09). */
+std::vector<juce::AudioPluginFormat*> scannableFormats (te::Engine& engine)
 {
+    std::vector<juce::AudioPluginFormat*> found;
     auto& formats = engine.getPluginManager().pluginFormatManager;
     for (int i = 0; i < formats.getNumFormats(); ++i)
-        if (formats.getFormat (i)->getName() == "VST3")
-            return formats.getFormat (i);
-    return nullptr;
+        if (const auto name = formats.getFormat (i)->getName(); name == "VST3" || name == "AudioUnit")
+            found.push_back (formats.getFormat (i));
+    return found;
 }
 } // namespace
 
@@ -27,7 +29,7 @@ PluginScanner::~PluginScanner()
 
 void PluginScanner::scan (bool everything)
 {
-    if (busy || vst3Format (engine) == nullptr)
+    if (busy || scannableFormats (engine).empty())
         return;
 
     waitForThreadToExit (1000);   // the last scan may still be returning after its final broadcast
@@ -74,8 +76,18 @@ juce::KnownPluginList& PluginScanner::getList()
 
 void PluginScanner::run()
 {
-    auto& format = *vst3Format (engine);
-    const auto folders = format.getDefaultLocationsToSearch();   // C:\Program Files\Common Files\VST3
+    for (auto* format : scannableFormats (engine))
+        if (! threadShouldExit())
+            scanFormat (*format);
+
+    busy = false;
+    setStatus ({});
+}
+
+void PluginScanner::scanFormat (juce::AudioPluginFormat& format)
+{
+    // The folders are the format's standard ones (C:\Program Files\Common Files\VST3); Audio Units are found by the system.
+    const auto folders = format.getDefaultLocationsToSearch();
     const auto total = format.searchPathsForPlugins (folders, true, false).size();
 
     {
@@ -102,8 +114,5 @@ void PluginScanner::run()
         const juce::ScopedLock lock (statusLock);
         scanning = false;   // before the scanner ends the scan
     }
-
-    busy = false;
-    setStatus ({});
 }
 } // namespace wwd

@@ -77,4 +77,26 @@ Signalsmith Stretch and the CLAP SDK aren't added yet. Each one arrives with the
 
 ## Out of scope
 
-Audio device and sound (1.1), theme tokens (1.3), Signalsmith and CLAP, installer and packaging, CI on GitHub.
+Audio device and sound (1.1), theme tokens (1.3), Signalsmith and CLAP, installer and packaging. (CI on GitHub and macOS came with 11.18, below.)
+
+## Two operating systems (roadmap 11.18)
+
+Status: **DRAFT**, written from the roadmap line and decisions.md 2026-12-08 ("macOS is an equal target"). Stephen marks it up.
+
+macOS is an equal target: every step builds and passes tests on both OSes; only polish may lag on the Mac.
+
+**What Stephen will notice on the Mac**
+- `./build.sh` is `build.ps1` for macOS: `--release`, `--clean`, `--run`, `--test`, same meanings. It checks for Xcode's command line tools, CMake, Ninja, Git LFS and the submodules, and says how to fix whatever is missing.
+- `Launch.command` is `Launch.cmd` for macOS: double-click, it builds Release, opens the app and closes. (First time: `chmod +x Launch.command`, then right-click → Open.)
+- Shortcuts use ⌘ where Windows uses Ctrl (JUCE's `commandModifier`); the fine-drag and zoom modifiers in the views too, since Ctrl-click is right-click on a Mac.
+- The window uses the native macOS title bar, dark or light with the theme. Reduce Motion in System Settings freezes moving backgrounds, as "Animation effects" does on Windows.
+- Audio: CoreAudio replaces ASIO and Windows Audio; first launch picks its default output. Plugins: VST3 and Audio Units (decisions.md 2026-12-09).
+- The sample browser skips hidden files (the OS's hidden flag; on Windows the old extra skip of system-flagged files is gone).
+- `./build.sh --run` can't report a crash as `build.ps1 -Run` does: macOS gives no exit code for an app.
+- The menu bar stays inside the window for now (the macOS system menu bar is polish).
+
+**Layout.** CMake presets `debug`/`release` are Windows (MSVC); `mac-debug`/`mac-release` are macOS (Clang, deployment target 11.0, native architecture). Each is usable only on its own OS. OS-specific code lives in `src/platform/`: `Platform.h` declares `animationsOn()`, `otherAppFullscreen()` and `setDarkTitleBar()`, implemented in `Platform_win.cpp` and `Platform_mac.mm`. No other file includes an OS header. ASIO, the `dwmapi` link and the Windows icon-resource workaround are Windows-only in CMake.
+
+**CI** (`.github/workflows/ci.yml`): on every push and pull request, a Windows job (MSVC, preset `debug`) and a macOS job (Apple Silicon runner, preset `mac-debug`) configure, build and run the tests. Both must pass. Debug is used so JUCE's assertions run. The checkout takes submodules (not recursive) and LFS (the fonts).
+
+**Done when:** CI is green on both OSes for a push, `build.ps1 -Test` still passes on Windows, and on the Mac `./build.sh --run` opens the window and `./build.sh --test` passes. The Mac half is Stephen's playtest: the app opens, audio plays through the Mac's output, themes and title bar look right.

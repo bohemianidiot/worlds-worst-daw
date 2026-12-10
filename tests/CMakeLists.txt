@@ -22,6 +22,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     BrowserTest.cpp
     SourceRulesTest.cpp
     PanelTest.cpp
+    ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp
@@ -57,6 +58,7 @@ target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src
 target_compile_definitions(WorldsWorstDAWTests PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_AU=$<BOOL:${APPLE}>
     WWD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data"
     WWD_SOURCE_DIR="${PROJECT_SOURCE_DIR}/src"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:WorldsWorstDAW,JUCE_VERSION>")

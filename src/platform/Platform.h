@@ -1,0 +1,19 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace wwd::platform
+{
+/** The few things the OS answers that JUCE doesn't. Each has one implementation per OS (Platform_win.cpp,
+    Platform_mac.mm), so nothing else in the app includes an OS header (docs/systems/build.md "Two operating systems"). */
+
+/** The OS's "animation effects" setting: false when the user asked for reduced motion. */
+bool animationsOn();
+
+/** Another app is fullscreen (a game, a presentation), so moving backgrounds needn't run. Always false on macOS,
+    which has no such query. */
+bool otherAppFullscreen();
+
+/** Makes the window's native title bar dark or light, whatever the OS theme is. */
+void setDarkTitleBar (juce::ComponentPeer& peer, bool dark);
+} // namespace wwd::platform

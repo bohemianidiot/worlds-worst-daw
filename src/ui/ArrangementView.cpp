@@ -723,7 +723,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     Drag mode = Drag::none;
     if (auto* clip = clipAt (e.getPosition(), mode))
     {
-        if (e.mods.isCtrlDown() && ! e.mods.isPopupMenu() && mode != Drag::gain)   // Ctrl on the gain line: a fine drag
+        if (e.mods.isCommandDown() && ! e.mods.isPopupMenu() && mode != Drag::gain)   // Ctrl on the gain line: a fine drag
         {
             selection.toggleClip (*clip);   // Ctrl-click adds or removes; no drag
             return;
@@ -755,7 +755,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     else
     {
         // Empty lane space: a press moves the playhead; a drag draws a selection box (Ctrl keeps what's selected).
-        boxKeeps = e.mods.isCtrlDown() ? selection.getClips() : juce::Array<te::Clip*>();
+        boxKeeps = e.mods.isCommandDown() ? selection.getClips() : juce::Array<te::Clip*>();
         selection.selectClips (boxKeeps);
         dragClip = {};
         drag = Drag::box;
@@ -1031,7 +1031,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
             if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
             {
                 const auto r = clipBounds (*clip, te::getAudioTracks (edit).indexOf (dynamic_cast<te::AudioTrack*> (clip->getTrack())));
-                const auto fine = e.mods.isCtrlDown() ? 0.1f : 1.0f;
+                const auto fine = e.mods.isCommandDown() ? 0.1f : 1.0f;
                 audio->setGainDB (gainAt (r, gainY (r, gainFrom) + fine * (float) (e.y - e.getMouseDownY())));
             }
             break;
@@ -1133,7 +1133,7 @@ void ArrangementView::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto delta = wheel.deltaY != 0.0f ? wheel.deltaY : wheel.deltaX;
 
-    if (e.mods.isCtrlDown())   // zoom time around the mouse
+    if (e.mods.isCommandDown())   // zoom time around the mouse
     {
         const auto anchor = xToTime ((float) e.x);
         pixelsPerSecond = juce::jlimit (1.0, 4000.0, pixelsPerSecond * std::pow (2.0, delta * 2.0));

@@ -1,0 +1,32 @@
+#define NOMINMAX
+#include <windows.h>
+#include <dwmapi.h>
+#include <shellapi.h>
+
+#include "Platform.h"
+
+#pragma comment (lib, "dwmapi.lib")
+
+namespace wwd::platform
+{
+bool animationsOn()
+{
+    BOOL on = TRUE;
+    SystemParametersInfoW (SPI_GETCLIENTAREAANIMATION, 0, &on, 0);
+    return on != FALSE;
+}
+
+bool otherAppFullscreen()
+{
+    QUERY_USER_NOTIFICATION_STATE state {};
+    return SUCCEEDED (SHQueryUserNotificationState (&state))
+        && (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE || state == QUNS_BUSY);
+}
+
+void setDarkTitleBar (juce::ComponentPeer& peer, bool dark)
+{
+    // Windows 10 20H1+ and 11. Older builds reject the attribute and keep the light title bar.
+    const BOOL value = dark;
+    DwmSetWindowAttribute ((HWND) peer.getNativeHandle(), DWMWA_USE_IMMERSIVE_DARK_MODE, &value, sizeof (value));
+}
+} // namespace wwd::platform

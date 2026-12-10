@@ -5,7 +5,13 @@
       "name": "base",
       "hidden": true,
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/${presetName}",
+      "binaryDir": "${sourceDir}/build/${presetName}"
+    },
+    {
+      "name": "windows-base",
+      "hidden": true,
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
       "architecture": { "value": "x64", "strategy": "external" },
       "cacheVariables": {
         "CMAKE_C_COMPILER": "cl",
@@ -13,24 +19,47 @@
       }
     },
     {
-      "name": "debug",
-      "displayName": "Debug",
+      "name": "mac-base",
+      "hidden": true,
       "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
+      "cacheVariables": { "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0" }
+    },
+    {
+      "name": "debug",
+      "displayName": "Debug (Windows)",
+      "inherits": "windows-base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
       "name": "release",
-      "displayName": "Release",
-      "inherits": "base",
+      "displayName": "Release (Windows)",
+      "inherits": "windows-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "mac-debug",
+      "displayName": "Debug (macOS)",
+      "inherits": "mac-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "mac-release",
+      "displayName": "Release (macOS)",
+      "inherits": "mac-base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     }
   ],
   "buildPresets": [
     { "name": "debug", "configurePreset": "debug" },
-    { "name": "release", "configurePreset": "release" }
+    { "name": "release", "configurePreset": "release" },
+    { "name": "mac-debug", "configurePreset": "mac-debug" },
+    { "name": "mac-release", "configurePreset": "mac-release" }
   ],
   "testPresets": [
     { "name": "debug", "configurePreset": "debug", "output": { "verbosity": "verbose" } },
-    { "name": "release", "configurePreset": "release", "output": { "verbosity": "verbose" } }
+    { "name": "release", "configurePreset": "release", "output": { "verbosity": "verbose" } },
+    { "name": "mac-debug", "configurePreset": "mac-debug", "output": { "verbosity": "verbose" } },
+    { "name": "mac-release", "configurePreset": "mac-release", "output": { "verbosity": "verbose" } }
   ]
 }

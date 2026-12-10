@@ -1,10 +1,8 @@
-#define NOMINMAX
-#include <windows.h>
-#include <shellapi.h>
 #include <set>
 
 #include "RenderCaches.h"
 #include "PostEffect.h"
+#include "platform/Platform.h"
 
 namespace wwd
 {
@@ -14,22 +12,6 @@ std::map<const juce::Component*, Backdrop*>& backdrops()
 {
     static std::map<const juce::Component*, Backdrop*> map;
     return map;
-}
-
-/** Windows' "Animation effects" setting (reduce motion when off). */
-bool animationsOn()
-{
-    BOOL on = TRUE;
-    SystemParametersInfoW (SPI_GETCLIENTAREAANIMATION, 0, &on, 0);
-    return on != FALSE;
-}
-
-/** Another app is fullscreen (a game, a presentation). */
-bool otherAppFullscreen()
-{
-    QUERY_USER_NOTIFICATION_STATE state {};
-    return SUCCEEDED (SHQueryUserNotificationState (&state))
-        && (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE || state == QUNS_BUSY);
 }
 
 float luminance (juce::Colour c)
@@ -242,13 +224,13 @@ void Backdrop::timerCallback()
     // Frozen where they are while reduce motion is on; not repainted while nobody can see them.
     const auto* peer = window.getPeer();
     const auto now = juce::Time::getMillisecondCounterHiRes();
-    if (! animationsOn())
+    if (! platform::animationsOn())
     {
         clockStart() = now - clockFrozen;
         return;
     }
     clockFrozen = now - clockStart();
-    if (peer == nullptr || peer->isMinimised() || otherAppFullscreen())
+    if (peer == nullptr || peer->isMinimised() || platform::otherAppFullscreen())
         return;
     moveLights();
     image = {};

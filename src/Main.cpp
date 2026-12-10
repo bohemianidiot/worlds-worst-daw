@@ -396,7 +396,7 @@ public:
     void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
     {
         // All shortcuts are DRAFT.
-        const auto ctrl = juce::ModifierKeys::ctrlModifier;
+        const auto ctrl = juce::ModifierKeys::commandModifier;   // Ctrl on Windows, Cmd on macOS
         const auto set = [&] (const char* name, const char* description, const char* category, int key, int mods)
         {
             info.setInfo (name, description, category, 0);

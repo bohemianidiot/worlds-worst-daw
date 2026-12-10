@@ -44,6 +44,7 @@ private:
     bool scanning = false;
 
     void run() override;
+    void scanFormat (juce::AudioPluginFormat&);
     void setStatus (const juce::String&);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginScanner)

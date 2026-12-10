@@ -1,12 +1,26 @@
 #include "engine/Browser.h"
 #include "engine/Preview.h"
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
+#if JUCE_WINDOWS
+ #define NOMINMAX
+ #include <windows.h>
+#else
+ #include <sys/stat.h>
+ #include <unistd.h>
+#endif
 
 namespace
 {
+/** Sets or clears the OS's hidden flag, which is what the browser skips. */
+void setHidden (const juce::File& file, bool hidden)
+{
+   #if JUCE_WINDOWS
+    SetFileAttributesW (file.getFullPathName().toWideCharPointer(), hidden ? FILE_ATTRIBUTE_HIDDEN : FILE_ATTRIBUTE_NORMAL);
+   #else
+    chflags (file.getFullPathName().toRawUTF8(), hidden ? UF_HIDDEN : 0);
+   #endif
+}
+
 juce::File tempFolder()
 {
     auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("WorldsWorstDAW-browser", {});
@@ -70,15 +84,15 @@ public:
             folder.getChildFile ("Kits").createDirectory();
             folder.getChildFile ("808 Kit").createDirectory();
             folder.getChildFile ("Secret").createDirectory();
-            SetFileAttributesW (folder.getChildFile ("hidden.wav").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_HIDDEN);
-            SetFileAttributesW (folder.getChildFile ("Secret").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_HIDDEN);
+            setHidden (folder.getChildFile ("hidden.wav"), true);
+            setHidden (folder.getChildFile ("Secret"), true);
 
             expectEquals (names (wwd::listFolder (folder)).joinIntoString ("|"),
                           juce::String ("808 Kit/|Kits/|A snare.WAV|b kick.wav|loop.ogg|pad.flac|tone.aiff"));
             expect (wwd::listFolder (folder.getChildFile ("Gone")).empty());
 
-            SetFileAttributesW (folder.getChildFile ("hidden.wav").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_NORMAL);
-            SetFileAttributesW (folder.getChildFile ("Secret").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_NORMAL);
+            setHidden (folder.getChildFile ("hidden.wav"), false);
+            setHidden (folder.getChildFile ("Secret"), false);
             folder.deleteRecursively();
         }
 
@@ -91,7 +105,7 @@ public:
                 place.getChildFile (path).getParentDirectory().createDirectory();
                 place.getChildFile (path).replaceWithText ("x");
             }
-            SetFileAttributesW (place.getChildFile ("Secret").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_HIDDEN);
+            setHidden (place.getChildFile ("Secret"), true);
 
             std::atomic<int> counted { 0 };
             const auto index = std::make_shared<const wwd::PlaceIndex> (wwd::indexPlace (place, &counted));
@@ -121,7 +135,7 @@ public:
             expectEquals (wwd::search (all, "deep pad").shown[0].folder, juce::String ("Deep/Er"));
             expectEquals (wwd::search (all, "big").shown[0].folder, juce::String());   // at the top of the place
 
-            SetFileAttributesW (place.getChildFile ("Secret").getFullPathName().toWideCharPointer(), FILE_ATTRIBUTE_NORMAL);
+            setHidden (place.getChildFile ("Secret"), false);
             place.deleteRecursively();
         }
 

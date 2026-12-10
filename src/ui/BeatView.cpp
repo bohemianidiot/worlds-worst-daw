@@ -180,7 +180,7 @@ public:
             auto& d = *valueDrag;
             const auto lastValue = juce::roundToInt (d.value);
             d.value = juce::jlimit ((double) range.min, (double) range.max,
-                                    d.value + (d.y - e.y) * (range.max - range.min) / dragPixels (e.mods.isCtrlDown()));
+                                    d.value + (d.y - e.y) * (range.max - range.min) / dragPixels (e.mods.isCommandDown()));
             d.y = e.y;
             const auto step = nearestStep (e.x);
             setValues (d.step, lastValue, step, juce::roundToInt (d.value));

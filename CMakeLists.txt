@@ -5,6 +5,14 @@ project(WorldsWorstDAW VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# The OS-specific code: one file per OS behind src/platform/Platform.h. The app and the tests both compile it.
+if(APPLE)
+    enable_language(OBJCXX)
+    set(WWD_PLATFORM_SOURCES ${PROJECT_SOURCE_DIR}/src/platform/Platform_mac.mm)
+else()
+    set(WWD_PLATFORM_SOURCES ${PROJECT_SOURCE_DIR}/src/platform/Platform_win.cpp)
+endif()
+
 # One JUCE copy, pinned to Tracktion's own reference (see docs/systems/build.md).
 # Only Tracktion's modules folder is added: its root would pull in its nested JUCE and examples.
 add_subdirectory(external/JUCE)

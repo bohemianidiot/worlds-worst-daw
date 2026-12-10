@@ -5,7 +5,7 @@
 namespace wwd
 {
 /** A top-level window with a native title bar that follows the theme: its background (painted from the window's
-    Backdrop), and a dark or light Windows title bar (`window.titleBar`), reapplied whenever Windows recreates the
+    Backdrop), and a dark or light title bar (`window.titleBar`), reapplied whenever the OS recreates the
     native window. */
 class ThemedWindow : public juce::DocumentWindow
 {

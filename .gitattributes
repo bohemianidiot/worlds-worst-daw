@@ -3,3 +3,6 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.ttf filter=lfs diff=lfs merge=lfs -text
+
+# macOS launcher: always LF, even in a Windows checkout.
+*.command text eol=lf

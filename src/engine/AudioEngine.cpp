@@ -75,7 +75,7 @@ DeviceId pickDevice (const std::vector<DeviceId>& available)
     for (auto d : { first ([] (const DeviceId& d) { return d.type == "ASIO" && (d.name.containsIgnoreCase ("Focusrite")
                                                                                 || d.name.containsIgnoreCase ("Steinberg")); }),
                     first ([] (const DeviceId& d) { return d.type == "ASIO"; }),
-                    first ([] (const DeviceId& d) { return d.type == "Windows Audio"; }) })
+                    first ([] (const DeviceId& d) { return d.type == "Windows Audio" || d.type == "CoreAudio"; }) })
         if (d.name.isNotEmpty())
             return d;
 

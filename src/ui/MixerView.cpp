@@ -97,7 +97,7 @@ public:
     {
         if (e.mods.isPopupMenu())
             return;
-        const auto scale = e.mods.isCtrlDown() ? 0.1f : 1.0f;   // DRAFT fine-move ratio
+        const auto scale = e.mods.isCommandDown() ? 0.1f : 1.0f;   // DRAFT fine-move ratio
         const auto y = (float) e.position.y;
         position = juce::jlimit (0.0f, 1.0f, position + (lastY - y) / travelArea().getHeight() * scale);
         lastY = y;
@@ -121,7 +121,7 @@ public:
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
-        moveTo (juce::jlimit (0.0f, 1.0f, position + wheel.deltaY * (e.mods.isCtrlDown() ? 0.01f : 0.1f)));
+        moveTo (juce::jlimit (0.0f, 1.0f, position + wheel.deltaY * (e.mods.isCommandDown() ? 0.01f : 0.1f)));
     }
 
 private:

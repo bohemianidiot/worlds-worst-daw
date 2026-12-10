@@ -1,21 +1,11 @@
 #include "Browser.h"
 #include "Sampler.h"
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-
 namespace wwd
 {
 namespace
 {
 const char* placesKey = "browserPlaces";
-
-bool isHiddenOrSystem (const juce::File& file)
-{
-    const auto attributes = GetFileAttributesW (file.getFullPathName().toWideCharPointer());
-    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) != 0;
-}
 } // namespace
 
 Places::Places (AppPropertyStorage& s) : storage (s)
@@ -86,7 +76,7 @@ std::vector<BrowserEntry> listFolder (const juce::File& folder)
     for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFilesAndDirectories))
     {
         const auto& file = entry.getFile();
-        if (isHiddenOrSystem (file))
+        if (entry.isHidden())
             continue;
         if (entry.isDirectory())
             folders.push_back ({ file, true });
@@ -122,7 +112,7 @@ PlaceIndex indexPlace (const juce::File& place, std::atomic<int>* counted, int c
         for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFilesAndDirectories))
         {
             const auto& file = entry.getFile();
-            if (isHiddenOrSystem (file))
+            if (entry.isHidden())
                 continue;
             if (entry.isDirectory())
                 folders.push_back (file);

@@ -14,6 +14,7 @@ Desktop DAW for Windows and macOS, GPLv3. Vision: `docs/pitch.md`. Build order: 
 - Build: `.\build.ps1` (`-Config Release`, `-Clean` to wipe `build\<preset>\` first)
 - Open the app: double-click `Launch.cmd` (builds Release, opens the app and returns; arguments go to the app). `.\build.ps1 -Run` builds Debug and waits for the app to close, failing if it exits non-zero. Debugger: open the folder in VS Community, pick `WorldsWorstDAW`, F5.
 - Tests: `.\build.ps1 -Test` (JUCE `UnitTest`s in `tests/`, run through CTest; ends with a PASS/FAIL line)
+- macOS: `./build.sh` takes `--release`, `--clean`, `--run`, `--test` (presets `mac-debug`, `mac-release`); double-click `Launch.command` to open the app. OS-specific code goes in `src/platform/`, never in other files.
 
 "Playtest" = build, open the app, and check the step's spec by ear and eye on a real interface (Scarlett 2i2).
 
