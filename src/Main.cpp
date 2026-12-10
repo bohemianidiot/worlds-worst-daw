@@ -65,6 +65,7 @@ enum CommandIDs
     resetWorkspace,
     saveWorkspacePreset,
     closeWorkspace,
+    quantizeNotes,
     showPanelFirst = 1000,   // + the panel's index in `panels`
     workspaceFirst = 2000    // + the tab's index, 0-8 (Ctrl+1-9)
 };
@@ -506,7 +507,7 @@ public:
         if (index == 0)
             add ({ newSong, openSong, saveSong, saveSongAs, exportAudio });
         else if (index == 1)
-            add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips });
+            add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips, quantizeNotes });
         else if (index == 2)
         {
             for (int i = 0; i < (int) std::size (panels); ++i)
@@ -538,7 +539,7 @@ public:
         commands.addArray ({ showSettings, togglePlay, goToStart, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
                              undo, redo, deleteSelection, showRouting, toggleBrowser, findSound,
                              selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showFrameTime,
-                             newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace });
+                             newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace, quantizeNotes });
         for (int i = 0; i < 9; ++i)
             commands.add (workspaceFirst + i);
         for (int i = 0; i < (int) std::size (panels); ++i)
@@ -645,6 +646,7 @@ public:
             case selectAll:       set ("Select all clips", "Selects every clip in the song", "Edit", 'a', ctrl); break;
             case splitClips:      set ("Split", "Splits the selected clips (or the selected track's) at the playhead", "Edit", 'e', ctrl); break;
             case duplicateClips:  set ("Duplicate", "Copies the selected clips to right after them", "Edit", 'd', ctrl); break;
+            case quantizeNotes:   set ("Quantize", "Moves note starts to the grid: the selected notes, or the selected MIDI clips' notes", "Edit", 'q', 0); break;
             case copyClips:       set ("Copy", "Copies the selected clips", "Edit", 'c', ctrl); break;
             case cutClips:        set ("Cut", "Copies the selected clips and removes them", "Edit", 'x', ctrl); break;
             case pasteClips:
@@ -685,6 +687,7 @@ public:
                 case copyClips:       session->notes.copy(); return true;
                 case cutClips:        session->notes.cut(); return true;
                 case pasteClips:      session->notes.paste(); return true;
+                case quantizeNotes:   session->notes.quantize(); return true;
                 default:              break;
             }
         }
@@ -726,6 +729,7 @@ public:
                 session->selection.selectClips (clips);
                 return true;
             }
+            case quantizeNotes:   wwd::quantizeClips (edit, session->selection.getClips()); return true;
             case duplicateClips:
                 edit.getUndoManager().beginNewTransaction();
                 session->selection.selectClips (wwd::duplicateClips (session->selection.getClips()));

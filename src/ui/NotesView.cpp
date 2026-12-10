@@ -68,10 +68,35 @@ void NotesView::refresh()
     {
         return std::none_of (notes.begin(), notes.end(), [id] (const Note& n) { return n.id == id; });
     });
+    findGhosts();
     gridButton.setButtonText (gridName (gridOf (edit)));
     hint.setVisible (source == nullptr);
     gridButton.setVisible (source != nullptr);
     repaint();
+}
+
+void NotesView::findGhosts()
+{
+    ghosts.clear();
+    auto* own = source != nullptr ? dynamic_cast<ClipNotes*> (source.get()) : nullptr;
+    if (own == nullptr || ! notesSettingsOf (edit).ghosts)
+        return;
+    for (auto* track : te::getAudioTracks (edit))
+        for (auto* c : track->getClips())
+        {
+            auto* midi = dynamic_cast<te::MidiClip*> (c);
+            if (midi == nullptr || midi == &own->getClip() || isPatternClip (*midi))
+                continue;
+            ClipNotes other (*midi);
+            const auto shift = other.songOffset() - own->songOffset();   // their beats to ours
+            const auto plays = other.range();
+            for (auto n : other.notes())
+                if (plays.intersects ({ n.start, n.start + n.length }))   // only what plays
+                {
+                    n.start += shift;
+                    ghosts.push_back ({ n, midi, colourIndex (*track) });
+                }
+        }
 }
 
 void NotesView::zoomToFit()
@@ -159,10 +184,14 @@ void NotesView::clampScroll()
 
 double NotesView::gridStep() const
 {
+    const auto free = source != nullptr && source->fixedLength() <= 0.0 && juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown();
+    return free ? 0.0 : zoomStep();
+}
+
+double NotesView::zoomStep() const
+{
     if (source != nullptr && source->fixedLength() > 0.0)
         return source->fixedLength();
-    if (juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown())
-        return 0.0;
     auto& tempo = edit.tempoSequence;
     const auto at = tempo.toTime (te::BeatPosition::fromBeats (viewStart + (source != nullptr ? source->songOffset() : 0.0)));
     const auto pixelsPerSecond = pixelsPerBeat * tempo.getBeatsPerSecondAt (at);
@@ -379,16 +408,23 @@ void NotesView::paint (juce::Graphics& g)
     g.setColour (t.roles.trackLane);
     g.fillRect (grid);
     const auto rowH = rowHeight();
+    const auto settings = notesSettingsOf (edit);
     {
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (grid);
         for (int pitch = yToPitch (grid.getBottom()); pitch <= yToPitch (grid.getY()); ++pitch)
         {
             const auto y = pitchToY (pitch);
+            const auto row = juce::Rectangle<float> ((float) grid.getX(), y, (float) grid.getWidth(), (float) rowH);
             if (isBlackKey (pitch))
             {
                 g.setColour (t.roles.notesRowBlack);
-                g.fillRect ((float) grid.getX(), y, (float) grid.getWidth(), (float) rowH);
+                g.fillRect (row);
+            }
+            if (inScale (pitch, settings.scaleRoot, settings.scale))   // the song's scale, its root stronger (8.2)
+            {
+                g.setColour ((pitch - settings.scaleRoot) % 12 == 0 ? t.roles.notesRowRoot : t.roles.notesRowScale);
+                g.fillRect (row);
             }
             g.setColour (pitch % 12 == 0 ? t.roles.gridBar : t.roles.grid);
             g.fillRect ((float) grid.getX(), y + (float) rowH - lw, (float) grid.getWidth(), lw);
@@ -449,6 +485,23 @@ void NotesView::paint (juce::Graphics& g)
     {
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (grid);
+        // Other clips' notes first, faint (the ghost element's fill), behind these.
+        const auto& ghostPart = t.partsOf ("arrangement/notes/ghost").clip;
+        for (const auto& ghost : ghosts)
+        {
+            const auto r = noteBounds (ghost.note).reduced (0.0f, lw);
+            if (! r.intersects (grid.toFloat()))
+                continue;
+            const auto colour = ghostPart.trackColour ? t.trackColour (ghost.colourIndex) : t.roles.clipMidiFill;
+            paintGlow (g, r, ghostPart.radius, colour, ghostPart.glow);
+            g.setColour (colour.withMultipliedAlpha (ghostPart.fill));
+            g.fillRoundedRectangle (r, ghostPart.radius);
+            if (ghostPart.outline > 0.0f)
+            {
+                g.setColour (colour);
+                g.drawRoundedRectangle (r.reduced (ghostPart.outline / 2), ghostPart.radius, ghostPart.outline);
+            }
+        }
         for (const auto& n : shown)
         {
             const auto r = noteBounds (n).reduced (0.0f, lw);
@@ -601,6 +654,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
 void NotesView::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
+    const auto drewBefore = std::exchange (lastDrawn, NoteId (0));   // only the click just before this one counts
     drag = Drag::none;
     preview.clear();
     erasing.clear();
@@ -679,6 +733,15 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    if (e.getNumberOfClicks() == 2 && hit != nullptr && hit->id == drewBefore)
+        if (const auto* ghost = ghostAt (e.position))
+        {
+            // A double-click on a ghost: its first click drew a note there, so take that back, then open the ghost's clip.
+            edit.getUndoManager().undo();
+            selection.selectClips ({ ghost->clip.get() });
+            return;
+        }
+
     if (hit != nullptr)
     {
         anchor = *hit;
@@ -699,7 +762,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     if (! source->pitches().contains (n.pitch))
         return;
     begin();
-    n.id = source->add (n);
+    n.id = lastDrawn = source->add (n);
     refresh();   // the new note is in `notes` before the drag stretches it
     selected = { n.id };
     anchor = n;
@@ -901,8 +964,53 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
 
 void NotesView::showMenu()
 {
+    // Everything here is the song's (saved with it, not undoable), so the menu closes before the song can: `e`.
+    auto* e = &edit;
+    const auto now = notesSettingsOf (edit);
+    const auto keyName = [] (int key) { return juce::MidiMessage::getMidiNoteName (key, true, false, 4); };
+    const auto set = [e] (auto change) { return [e, change] { auto s = notesSettingsOf (*e); change (s); setNotesSettings (*e, s); }; };
+
     juce::PopupMenu menu;
     menu.addSubMenu ("Grid", gridMenu (edit));
+    menu.addSeparator();
+    menu.addItem ("Quantize", source != nullptr && source->fixedLength() <= 0.0, false, [this] { quantize(); });
+    juce::PopupMenu amount;
+    for (auto percent : { 100, 75, 50, 25 })
+        amount.addItem (juce::String (percent) + "%", true, juce::roundToInt (now.quantizeAmount * 100) == percent,
+                        set ([percent] (NotesSettings& s) { s.quantizeAmount = percent / 100.0; }));
+    menu.addSubMenu ("Quantize amount", amount);
+    menu.addItem ("Quantize recorded notes", true, now.quantizeInput, set ([] (NotesSettings& s) { s.quantizeInput = ! s.quantizeInput; }));
+    menu.addSeparator();
+    juce::PopupMenu scale;
+    scale.addItem ("No scale", true, now.scale < 0, set ([] (NotesSettings& s) { s.scale = -1; }));
+    juce::PopupMenu root;
+    for (int k = 0; k < 12; ++k)
+        root.addItem (keyName (k), true, now.scaleRoot == k, set ([k] (NotesSettings& s) { s.scaleRoot = k; }));
+    scale.addSubMenu ("Root: " + keyName (now.scaleRoot), root);
+    scale.addSeparator();
+    for (int i = 0; i < (int) scales().size(); ++i)
+        scale.addItem (scales()[(size_t) i].name, true, now.scale == i, set ([i] (NotesSettings& s) { s.scale = i; }));
+    menu.addSubMenu (now.scale < 0 ? juce::String ("Scale") : "Scale: " + keyName (now.scaleRoot) + " " + scales()[(size_t) now.scale].name, scale);
+    menu.addItem ("Show other clips' notes", true, now.ghosts, set ([] (NotesSettings& s) { s.ghosts = ! s.ghosts; }));
     styleMenu::show (std::move (menu));
+}
+
+void NotesView::quantize()
+{
+    if (source == nullptr || source->fixedLength() > 0.0)
+        return;
+    const auto step = zoomStep() > 0.0 ? zoomStep() : 0.25;   // Off: 1/16
+    const auto some = selected.empty() ? notes : selectedNotes();
+    begin();
+    commit (quantized (some, step, source->songOffset(), notesSettingsOf (edit).quantizeAmount));
+    refresh();
+}
+
+const NotesView::Ghost* NotesView::ghostAt (juce::Point<float> p) const
+{
+    for (auto it = ghosts.rbegin(); it != ghosts.rend(); ++it)
+        if (noteBounds (it->note).contains (p))
+            return &*it;
+    return nullptr;
 }
 } // namespace wwd

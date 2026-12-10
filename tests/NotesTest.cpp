@@ -1,4 +1,5 @@
 #include "engine/Notes.h"
+#include "engine/Grid.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
 
@@ -119,6 +120,73 @@ public:
         beginTest ("Pitch names: Middle C is C4");
         expectEquals (wwd::pitchName (60), juce::String ("C4"));
         expect (wwd::isBlackKey (61) && ! wwd::isBlackKey (64));
+
+        beginTest ("Quantize: starts to the nearest line by the amount, lengths kept, lines counted from the song's beat 0");
+        {
+            const std::vector<wwd::Note> played { { 1, 0.1, 0.3, 60, 100 }, { 2, 0.9, 0.7, 62, 100 } };
+            const auto full = wwd::quantized (played, 1.0, 0.0, 1.0);
+            expectWithinAbsoluteError (full[0].start, 0.0, 1e-9);
+            expectWithinAbsoluteError (full[1].start, 1.0, 1e-9);
+            const auto half = wwd::quantized (played, 1.0, 0.0, 0.5);
+            expectWithinAbsoluteError (half[0].start, 0.05, 1e-9);
+            expectWithinAbsoluteError (half[1].start, 0.95, 1e-9);
+            expectEquals (full[0].length, 0.3);
+            expectEquals (full[1].length, 0.7);
+            // A clip whose beat 0 is at song beat 0.5: its note at 0.1 (song 0.6) goes to song 1.0, its own 0.5.
+            expectWithinAbsoluteError (wwd::quantized (played, 1.0, 0.5, 1.0)[0].start, 0.5, 1e-9);
+        }
+
+        beginTest ("Quantize from the arrangement: every note of the selected MIDI clips, one undo step");
+        {
+            NotesSong s (t.engine);
+            wwd::ClipNotes source (*s.clip);
+            source.add ({ 0, 0.1, 0.5, 60, 100 });
+            source.add ({ 0, 2.2, 0.5, 64, 100 });
+            wwd::setGrid (*s.edit, { wwd::Grid::Value::quarter, false });
+            wwd::quantizeClips (*s.edit, juce::Array<te::Clip*> { s.clip.get() });
+            auto starts = std::vector<double>();
+            for (const auto& n : source.notes())
+                starts.push_back (n.start);
+            std::sort (starts.begin(), starts.end());
+            expectWithinAbsoluteError (starts[0], 0.0, 1e-9);
+            expectWithinAbsoluteError (starts[1], 2.0, 1e-9);
+            s.edit->getUndoManager().undo();
+            auto restored = source.notes();
+            expect (std::any_of (restored.begin(), restored.end(), [] (const wwd::Note& n) { return std::abs (n.start - 0.1) < 1e-9; }));
+        }
+
+        beginTest ("Input quantize: a 1/16 grid is Tracktion's \"1/4 beat\", at the song's amount");
+        {
+            expectEquals (wwd::recordQuantisationType (0.25), juce::String ("1/4 beat"));
+            expectEquals (wwd::recordQuantisationType (0.5), juce::String ("1/2 beat"));
+            expectEquals (wwd::recordQuantisationType (1.0 / 6.0), juce::String ("1/6 beat"));   // 1/16 triplets
+            expectEquals (wwd::recordQuantisationType (4.0), juce::String ("1 beat"));           // a bar: as coarse as it goes
+            NotesSong s (t.engine);
+            expectWithinAbsoluteError (wwd::quantizeBeats (*s.edit, {}), 0.25, 1e-9);   // Auto: 1/16
+            wwd::setGrid (*s.edit, { wwd::Grid::Value::eighth, false });
+            expectWithinAbsoluteError (wwd::quantizeBeats (*s.edit, {}), 0.5, 1e-9);
+        }
+
+        beginTest ("Scales: C major holds C, D, E and not C#; A minor's root is A; no scale holds nothing");
+        {
+            const auto major = 0, minor = 1;
+            expectEquals (juce::String (wwd::scales()[major].name), juce::String ("Major"));
+            expect (wwd::inScale (60, 0, major) && wwd::inScale (62, 0, major) && wwd::inScale (64, 0, major));
+            expect (! wwd::inScale (61, 0, major));
+            expect (wwd::inScale (57, 9, minor) && wwd::inScale (60, 9, minor) && ! wwd::inScale (61, 9, minor));
+            expect (! wwd::inScale (60, 0, -1));
+        }
+
+        beginTest ("The song's piano-roll settings: defaults, saved on the song, not undoable");
+        {
+            NotesSong s (t.engine);
+            expect (wwd::notesSettingsOf (*s.edit) == wwd::NotesSettings {});
+            s.edit->getUndoManager().clearUndoHistory();
+            wwd::NotesSettings changed { 0.5, true, 9, 1, false };
+            wwd::setNotesSettings (*s.edit, changed);
+            expect (wwd::notesSettingsOf (*s.edit) == changed);
+            expect (! s.edit->getUndoManager().canUndo());
+        }
     }
 };
 

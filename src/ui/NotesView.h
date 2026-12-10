@@ -29,6 +29,8 @@ public:
     void cut() { copy(); deleteSelection(); }
     void paste();
     void duplicate();
+    /** Quantize (Q): the selected notes' starts, or all of them, by the song's amount (8.2). */
+    void quantize();
 
     const char* elementAt (juce::Point<int>) const override;
 
@@ -52,6 +54,12 @@ private:
     te::EditItemID shownClip;           // what `source` shows, to keep the view when the selection doesn't change it
     std::vector<Note> notes;            // the source's notes, as of the last song change
     std::set<NoteId> selected;
+
+    /** Another clip's note, drawn faintly behind these (8.2), in this source's beats. */
+    struct Ghost { Note note; te::Clip::Ptr clip; int colourIndex; };   // the colour is found when painting, so a theme change reaches it
+    std::vector<Ghost> ghosts;
+    const Ghost* ghostAt (juce::Point<float>) const;
+    NoteId lastDrawn = 0;               // the note the last click drew (0: it drew none), so a double-click on a ghost can take it back
 
     juce::Label hint;
     juce::TextButton gridButton;
@@ -90,8 +98,11 @@ private:
     juce::Rectangle<float> noteBounds (const Note&) const;
     void clampScroll();
 
-    /** The grid step in beats at the current zoom (0: off), and a beat snapped to the nearest or the earlier line. Alt: off. */
+    /** The grid step in beats at the current zoom (0: off), whatever the modifier keys (Quantize uses it). */
+    double zoomStep() const;
+    /** The step a gesture snaps to: zoomStep, or 0 while Alt is held (beat rows always keep theirs). */
     double gridStep() const;
+    /** A beat snapped to the nearest grid line, or the earlier one. */
     double snap (double beat, bool floor = false) const;
     double minLength() const;
 
@@ -107,6 +118,7 @@ private:
     void showSource();
     void zoomToFit();
     void refresh();
+    void findGhosts();
     void showMenu();
     void updatePlayhead();
 

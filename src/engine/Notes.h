@@ -82,4 +82,42 @@ std::vector<Note> withVelocityDelta (const std::vector<Note>&, int delta);
 /** Pitch name, Middle C (MIDI 60) = C4, as the Sampler's Root key names it. */
 juce::String pitchName (int pitch);
 bool isBlackKey (int pitch);
+
+//==============================================================================
+// Quantize, scales and the song's piano-roll settings (8.2)
+
+/** Starts moved toward the nearest grid line by `amount` (0-1), lines counted from the song's beat 0 (`songOffset` is
+    where the notes' beat 0 is); lengths kept, never before beat 0. */
+std::vector<Note> quantized (const std::vector<Note>&, double gridBeats, double songOffset, double amount);
+
+/** The scales the panel highlights (DRAFT list): names, and which of the 12 notes from the root are in each. */
+struct Scale { const char* name; std::array<bool, 12> in; };
+const std::vector<Scale>& scales();
+/** `scale` indexes scales(); -1: no scale (nothing is in it). */
+bool inScale (int pitch, int root, int scale);
+
+/** The song's piano-roll settings, our properties on the Edit: not undoable, like the grid (they're how you work). */
+struct NotesSettings
+{
+    double quantizeAmount = 1.0;   // DRAFT
+    bool quantizeInput = false;    // DRAFT
+    int scaleRoot = 0;             // C
+    int scale = -1;                // none
+    bool ghosts = true;            // DRAFT
+
+    bool operator== (const NotesSettings&) const = default;
+};
+NotesSettings notesSettingsOf (const te::Edit&);
+void setNotesSettings (te::Edit&, const NotesSettings&);
+
+/** Tracktion's record quantisation type for a grid step: 0.25 beats (a 1/16) is "1/4 beat"; the finest type no longer
+    than the step, at most "1 beat". */
+juce::String recordQuantisationType (double gridBeats);
+/** The step Quantize uses outside the Notes panel (the arrangement's Q, recording): the song's grid at `time`, 1/16 when
+    it's Auto or Off (the panel judges Auto at its own zoom). */
+double quantizeBeats (const te::Edit&, te::TimePosition time);
+/** Quantizes every note of the MIDI clips (pattern clips skipped) by the song's amount, at quantizeBeats. One undo step. */
+void quantizeClips (te::Edit&, const juce::Array<te::Clip*>&);
+/** Sets every MIDI input's record quantisation from the song's settings, before Record. */
+void applyInputQuantize (te::Edit&, double gridBeats);
 } // namespace wwd

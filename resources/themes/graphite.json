@@ -220,6 +220,11 @@
       "width": 1
     }
   },
+  "elements": {
+    "arrangement/notes/ghost": {
+      "fill": 0.18
+    }
+  },
   "type": {
     "fonts": {
       "ui": "Inter",

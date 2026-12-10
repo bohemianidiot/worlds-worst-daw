@@ -1,5 +1,6 @@
 #include "Transport.h"
 #include "Beat.h"
+#include "Notes.h"
 
 namespace wwd
 {
@@ -37,6 +38,7 @@ void Transport::toggleRecord()
     playStart = transport.getPosition();
     setBeatTracksArmed (edit, false);   // beat tracks don't record (yet); Stop arms them again for the keys
     transport.looping = false;          // nor does recording into a loop (Loop turns off)
+    applyInputQuantize (edit, quantizeBeats (edit, playStart));
     transport.record (false);
 }
 

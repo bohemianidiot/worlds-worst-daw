@@ -1,4 +1,6 @@
 #include "Notes.h"
+#include "Beat.h"
+#include "Grid.h"
 
 namespace wwd
 {
@@ -119,5 +121,125 @@ bool isBlackKey (int pitch)
 {
     const auto k = ((pitch % 12) + 12) % 12;
     return k == 1 || k == 3 || k == 6 || k == 8 || k == 10;
+}
+
+//==============================================================================
+std::vector<Note> quantized (const std::vector<Note>& notes, double gridBeats, double songOffset, double amount)
+{
+    if (gridBeats <= 0.0)
+        return notes;
+    auto out = notes;
+    for (auto& n : out)
+    {
+        auto line = std::round ((n.start + songOffset) / gridBeats) * gridBeats - songOffset;
+        if (line < 0.0)   // the clip starts off the grid: the first line inside it
+            line += gridBeats;
+        n.start = std::max (0.0, n.start + (line - n.start) * amount);
+    }
+    return out;
+}
+
+const std::vector<Scale>& scales()
+{
+    const auto of = [] (std::initializer_list<int> steps)
+    {
+        std::array<bool, 12> in {};
+        for (auto s : steps)
+            in[(size_t) s] = true;
+        return in;
+    };
+    static const std::vector<Scale> list {
+        { "Major", of ({ 0, 2, 4, 5, 7, 9, 11 }) },          { "Minor", of ({ 0, 2, 3, 5, 7, 8, 10 }) },
+        { "Harmonic minor", of ({ 0, 2, 3, 5, 7, 8, 11 }) }, { "Dorian", of ({ 0, 2, 3, 5, 7, 9, 10 }) },
+        { "Mixolydian", of ({ 0, 2, 4, 5, 7, 9, 10 }) },     { "Major pentatonic", of ({ 0, 2, 4, 7, 9 }) },
+        { "Minor pentatonic", of ({ 0, 3, 5, 7, 10 }) },     { "Blues", of ({ 0, 3, 5, 6, 7, 10 }) },
+    };
+    return list;
+}
+
+bool inScale (int pitch, int root, int scale)
+{
+    if (! juce::isPositiveAndBelow (scale, (int) scales().size()))
+        return false;
+    return scales()[(size_t) scale].in[(size_t) (((pitch - root) % 12 + 12) % 12)];
+}
+
+namespace
+{
+const juce::Identifier quantizeAmountID ("quantizeAmount"), quantizeInputID ("quantizeInput"), scaleRootID ("scaleRoot"),
+                       scaleID ("scale"), ghostsID ("ghosts");
+} // namespace
+
+NotesSettings notesSettingsOf (const te::Edit& edit)
+{
+    const auto& state = edit.state;
+    NotesSettings s;
+    s.quantizeAmount = juce::jlimit (0.0, 1.0, (double) state.getProperty (quantizeAmountID, s.quantizeAmount));
+    s.quantizeInput = state.getProperty (quantizeInputID, s.quantizeInput);
+    s.scaleRoot = juce::jlimit (0, 11, (int) state.getProperty (scaleRootID, s.scaleRoot));
+    const auto name = state[scaleID].toString();   // saved by name, so the list can grow
+    for (size_t i = 0; i < scales().size(); ++i)
+        if (name == scales()[i].name)
+            s.scale = (int) i;
+    s.ghosts = state.getProperty (ghostsID, s.ghosts);
+    return s;
+}
+
+void setNotesSettings (te::Edit& edit, const NotesSettings& s)
+{
+    auto& state = edit.state;
+    state.setProperty (quantizeAmountID, s.quantizeAmount, nullptr);
+    state.setProperty (quantizeInputID, s.quantizeInput, nullptr);
+    state.setProperty (scaleRootID, s.scaleRoot, nullptr);
+    state.setProperty (scaleID, juce::isPositiveAndBelow (s.scale, (int) scales().size()) ? scales()[(size_t) s.scale].name : "", nullptr);
+    state.setProperty (ghostsID, s.ghosts, nullptr);
+}
+
+juce::String recordQuantisationType (double gridBeats)
+{
+    // Tracktion's types are fractions of a beat, finest first after "(none)".
+    const auto types = te::QuantisationType::getAvailableQuantiseTypes (false);
+    juce::String best = types[1];
+    for (int i = 1; i < types.size(); ++i)
+    {
+        const auto fraction = types[i].upToFirstOccurrenceOf (" ", false, false);
+        const auto beats = fraction.containsChar ('/')
+            ? fraction.upToFirstOccurrenceOf ("/", false, false).getDoubleValue() / fraction.fromFirstOccurrenceOf ("/", false, false).getDoubleValue()
+            : fraction.getDoubleValue();
+        if (beats <= gridBeats + 1e-9)
+            best = types[i];
+    }
+    return best;
+}
+
+double quantizeBeats (const te::Edit& edit, te::TimePosition time)
+{
+    const auto grid = gridOf (edit);
+    if (grid.value == Grid::Value::autoZoom || grid.value == Grid::Value::off)
+        return 0.25;
+    return gridBeats (grid, edit.tempoSequence, time, 0.0, 0);
+}
+
+void quantizeClips (te::Edit& edit, const juce::Array<te::Clip*>& clips)
+{
+    const auto amount = notesSettingsOf (edit).quantizeAmount;
+    edit.getUndoManager().beginNewTransaction();
+    for (auto* c : clips)
+        if (auto* midi = dynamic_cast<te::MidiClip*> (c); midi != nullptr && ! isPatternClip (*midi))
+        {
+            ClipNotes source (*midi);
+            source.change (quantized (source.notes(), quantizeBeats (edit, midi->getPosition().getStart()), source.songOffset(), amount));
+        }
+}
+
+void applyInputQuantize (te::Edit& edit, double gridBeats)
+{
+    const auto settings = notesSettingsOf (edit);
+    for (auto& device : edit.engine.getDeviceManager().getMidiInDevices())
+    {
+        device->quantisation.setType (settings.quantizeInput ? recordQuantisationType (gridBeats) : "(none)");
+        device->quantisation.setProportion ((float) settings.quantizeAmount);
+        device->quantisation.setIsQuantisingNoteOffs (false);   // lengths kept, as the panel's Quantize
+    }
 }
 } // namespace wwd

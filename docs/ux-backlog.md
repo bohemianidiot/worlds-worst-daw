@@ -4,6 +4,7 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 
 ## Waiting
 
+- **The app opens in a small window** (Stephen, 2026-12-10, during Milestone 8): it opens at the theme's `size.window` 1280×800, about a quarter of his screen, which isn't how most people will use it, and the `--snapshot` audit shoots at that size too, so screenshots don't show the real layout. Proposed: the first launch opens maximised (or filling the work area), later launches reopen at the last size, position and maximised state (per OS, `src/platform/` if needed), and the audit shoots at a representative full-screen size (1920×1080 at 150%, and 2560×1440). *Spec gap, S.* Next cycle: roadmap 9.0.
 - **Sample browser playtest (6.1–6.3)** still pending. Its notes go here first.
 - **Stock devices feel bare** (mixer.md, 2026-12-02): EQ curve with draggable bands and analyser, compressor GR meter and transfer curve, limiter meters, plain names, compressor defaults that don't pump, named presets. *Spec gap, L.* Roadmap 10.1–10.3, shaped by the device-panel prototype.
 - **Device panel redesign.** Direction in decisions.md (faces, tiles, signal flow); try `prototypes/device-panel/index.html` and react. *Change of mind, L.* Roadmap 10.1.

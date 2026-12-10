@@ -48,6 +48,7 @@ std::vector<ElementInfo> build()
         { "arrangement/grid", "Grid", Zone::arrangement, std::nullopt, "grid", "lines" },
         { "arrangement/playhead", "Playhead", Zone::arrangement, std::nullopt, "playhead", "line" },
         { "arrangement/notes/note", "Note", Zone::arrangement, std::nullopt, "clip", "fill, outline" },
+        { "arrangement/notes/ghost", "Ghost note", Zone::arrangement, std::nullopt, "clip", "fill, outline" },
         { "arrangement/notes/keys", "Keyboard", Zone::arrangement, std::nullopt, "header", "fill, divider" },
         { "arrangement/notes/velocity", "Velocity lane", Zone::arrangement, std::nullopt, "ruler", "fill" },
         { "mixer/strip", "Strip", Zone::mixer, MaterialRole::card, nullptr, "fill, outline" },
