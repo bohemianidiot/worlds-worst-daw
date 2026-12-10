@@ -33,7 +33,7 @@ Desktop DAW for Windows and macOS, GPLv3. Vision: `docs/pitch.md`. Build order: 
    Purpose, in plain words: what this is for, who needs it, what goes wrong for Stephen without it.
    Pillars served (pitch.md): <n, n>.
    Read first, in order: CLAUDE.md, docs/pitch.md, decisions.md entries <...>, the spec <path or "none yet: write it first">, other files.
-   Prior art to study: <DAWs, formats or standards>, or "in the spec's Prior art section".
+   Prior art to study: the questions to research for this subject (what's rated best, what makes it work, our users' DAWs, standards), or "in the spec's Prior art section".
    Spec status: <approved / DRAFT with taste items listed / none>.
    Done means: tests that must pass, behaviours to check, CI green on both OSes, the one playtest.
    Out of scope: <...>
@@ -57,8 +57,8 @@ Work through the steps without stopping: build, verify everything you can, run t
 ## Staying on vision
 The mantra: **study the best DAWs, borrow behaviour never code, and build the best version for our two users.** Every new session must be able to apply this without having been in the chat that set it.
 - **Pitch rules.** `pitch.md` (pillars and who it's for) beats a spec, and a spec beats a session's habit. If a plan contradicts a pillar or a `decisions.md` entry, stop and say so; don't quietly pick one.
-- **Every spec has these sections:** *Purpose* (plain words: who needs it and what goes wrong without it), *Pillars served*, *Prior art* (what Ableton, FL Studio, Pro Tools, Reaper, Bitwig and relevant standards do, a handful of web searches, noting what we borrow, what we don't and why; behaviour only, per Legal), *Behaviour*, *Not covered*, *Tests*. A spec without Prior art isn't ready to build from: the build session does the research first and adds it.
-- **Research is bounded:** a handful of searches per system, written into the spec so the next session doesn't redo it. Customisation hooks (pillar 9) are part of the question: what should the user be able to change?
+- **Every spec has these sections:** *Purpose* (plain words: who needs it and what goes wrong without it), *Pillars served*, *Prior art* (research shaped by the subject, not a fixed list of programs: which products are rated best and used most for this feature, DAWs or not; what users praise and complain about in the leaders; what makes the feature work at its most basic, so nothing core is missed for flashy extras; a proper write-up of each leader; then what our two users' own DAWs do (Pro Tools; Ableton and FL Studio) and any relevant standards. Note what we borrow, what we don't and why; behaviour only, per Legal), *Behaviour*, *Not covered*, *Tests*. A spec without Prior art isn't ready to build from: the build session does the research first and adds it.
+- **Research fits the subject:** as many searches as the subject needs, written into the spec so the next session doesn't redo them. Customisation hooks (pillar 9) are part of the question: what should the user be able to change?
 - **Claude drafts specs itself** (no interview) with DRAFT defaults, and surfaces only taste calls and things Stephen will see, hear or wait for. A DRAFT spec is buildable except for its listed taste items.
 - **Vision check per step:** the reviewer also checks the diff against the pillars and `decisions.md`, and the commit message names the pillar served.
 - **Drift triggers a stop:** if a step needs a design the pitch doesn't cover, or an earlier decision looks wrong, log it in `decisions.md` as a proposal and ask. The design checkpoints (workflow 7) are where direction changes.
