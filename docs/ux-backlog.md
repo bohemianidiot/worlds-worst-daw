@@ -20,6 +20,24 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Stems with sends** (export.md, 7.7): what a send feeds a bus (a reverb return) isn't in any stem, because Tracktion renders a send only with its source track's own output. Needs the source's direct output silenced for that one render (a render-only route). *Spec gap, M.*
 - **MIDI mappings are per song.** A global controller map (KeyLab knobs mean the same thing in every song) fits pillar 9 better. *Spec gap, M.* Decide with 11.2.
 
+## Stephen's notes after 11.17 (2026-12-09)
+
+Not priorities; filed so they aren't lost. Graphics items wait for the Graphics revisit (roadmap, after Checkpoint 4) unless noted. The two bugs below (see-through menus, selection contrast) wait too, at Stephen's request (2026-12-09), though each is a small patch whenever wanted.
+- **View tabs become saved layouts.** Arrangement / Mixer / Beat tabs are a leftover of one-view-at-a-time. With docking (11.3), a tab is a saved workspace layout (the mixer as the focus with the arrangement or devices beside it, and so on), and Ctrl+1–9 (DRAFT) switch between up to nine of them, like RPG hotbars. *Spec gap, M.* Goes into 11.3's spec.
+- **Menus are see-through on glass themes** (File / Edit / View / Options and right-click menus, on Lava at least): white text over almost-transparent fill. theme-engine.md says menus are opaque, in the window theme's card colour, so this is a *bug, S*. When menus are revisited, they keep a guaranteed readable fill, optionally styled to fit the theme (merges with "Theme the menus later?" above).
+- **Settings and pop-ups as panels inside the app, not OS windows.** Today Settings is an OS window: it has the OS title bar and frame, falls behind the main window when you click the DAW, and its glass can only imitate the background, because it can't see the app behind it. (The prototype's glass blurred the real tracks and clips behind it.) Wanted: pop-ups float inside the main window like docked panels, can be dragged, and pop out to an OS window only when asked (to another monitor, as in Premiere); glass then blurs the real content behind it. Settings stays a stronger, standalone pop-up than e.g. the browser panel. Research how other apps do floating and pop-out panels when 11.3 is specced. *Spec gap, L.* With 11.3 and windows.md.
+- **Device visualizers and stock devices get their own design session** before 10.1–10.3: how each looks, which parameters it shows, how stock devices work and connect through macros, clean visuals without a flood of dials and labels. *Spec gap, L.* Roadmap Milestone 10 discussion point.
+- **An icon system**, so not everything is spelled out in words. 10.1's device UI kit already lists icons; this widens it to the whole app. *Spec gap, M.*
+- **From a friend's look:**
+  - Clip gain: built (7.3).
+  - Dropping audio files from outside the app: built (`SoundDrop`).
+  - On drop or import, read the file's sample rate and offer to switch the song to it, with "Don't ask again". BPM and key detection maybe later (unreliable; goes with Milestone 18). *Spec gap, M.*
+  - Fade slope: fades have handles (7.4) but a fixed equal-power curve; let a drag set the curve's shape. *Spec gap, S.* editing.md.
+  - Track meters in the arrangement's track headers. *Spec gap, M.* arrangement.md.
+- **Grid settings where the grid is.** The grid button (7.5) sits at the arrangement's top-left. Also offer the grid menu on right-click in the ruler and lanes, and the same in the piano roll (8.1). Clicking to set the playhead snaps to the grid; Alt still goes off-grid. *Spec gap, S.* editing.md.
+- **Lava's frame cost** is over its 8 ms budget while playing (9–10.6 ms; theme-adoption.md section 7). A smaller background field fixes it but changes the look: *Stephen's call, S*, at the Graphics revisit.
+- **Selection must stand out from the background.** Lava's medium purple selection can't be seen on its medium background. The selection colour needs strong contrast (often white or neutral) and the readability guard should check it. *Bug, S* (readability guard).
+
 ## From Checkpoint 1's director pass (2026-12-03)
 
 Scheduled: track kinds (7.1), session state and the Beat loop (7.2), one refresh model (7.6), solo / plugin roles / undo (9.0), CLAP (14.5). Smaller ones for the next simplify session:

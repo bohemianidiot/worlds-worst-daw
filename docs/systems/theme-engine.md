@@ -355,8 +355,9 @@ A zone with whole-panel tint or bloom repaints through an offscreen image; artwo
 
 ### Performance budget and the cost line
 - **Budget:** on Stephen's PC (Ryzen 9 5950X, RTX 2060 Super) at 2560 × 1440 and 150% scaling, with playback running:
-  - every preset paints a frame in ≤ 4 ms, measured by **View → Show frame time** (a small overlay: last and worst paint time over 2 s);
+  - every preset paints a frame in ≤ 4 ms (mean), measured by **View → Show frame time** (a small overlay: last and worst paint time over 2 s), or by the audit's `<View> playing` line in `frames.txt` (a second of playback per view, with the master and click turned off for it);
   - Lava with motion ≤ 8 ms;
+  - a whole-window repaint (resize, theme switch, a moving background) fits one frame at 60 Hz: mean ≤ 16.7 ms (the audit's `<View>` line: the window repainted whole 60 times a second);
   - Graphite is unchanged from today, within noise.
 - **Rendering cost** on the Appearance page is a word plus what drives it, for example "Medium: glass on 6 surfaces · moving background". It's computed from the resolved theme:
   - glass surfaces: 1 + 0.4 each;

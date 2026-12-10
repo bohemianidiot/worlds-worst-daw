@@ -190,9 +190,10 @@ public:
         // One step after another, each shown for a second before its shot (shadows and glows reach their host a frame
         // after a control changes), so a slow frame can't swap a view under a shot.
         auto steps = std::make_shared<std::vector<std::function<void()>>>();
-        // Each view is also repainted whole for a second, its paint times written to frames.txt (the budget in
-        // theme-engine.md, measured as View > Show frame time does).
+        // Each view is also repainted whole for a second, then played for a second, its paint times written to
+        // frames.txt (the budgets in theme-engine.md, measured as View > Show frame time does).
         folder.getChildFile ("frames.txt").replaceWithText ({});
+        auto restorePlayback = std::make_shared<std::function<void()>>();
         for (auto view : allViews)
         {
             steps->push_back ([this, view] { showView (view); });
@@ -202,10 +203,31 @@ public:
                 frameTime.setShown (true);
                 repaintEveryFrame.startTimerHz (60);
             });
-            steps->push_back ([this, view, folder]
+            steps->push_back ([this, view, folder, restorePlayback]
             {
                 repaintEveryFrame.stopTimer();
                 folder.getChildFile ("frames.txt").appendText (nameOf (view) + ": " + frameTime.report() + "\n");
+                // Then a second of playback as it repaints itself (playhead, meters, clock): what a frame costs in use.
+                // Silent: the master and the click (summed after the master) are off for that second, then put back;
+                // track meters read before the master.
+                frameTime.setShown (true);   // starts a new count
+                auto& edit = session->song.getEdit();
+                const auto master = edit.getMasterVolumePlugin()->getVolumeDb();
+                const bool click = edit.clickTrackEnabled;
+                edit.getMasterVolumePlugin()->setVolumeDb (-100.0f);
+                edit.clickTrackEnabled = false;
+                session->transport.play();
+                *restorePlayback = [&edit, master, click]
+                {
+                    edit.getMasterVolumePlugin()->setVolumeDb (master);
+                    edit.clickTrackEnabled = click;
+                };
+            });
+            steps->push_back ([this, view, folder, restorePlayback]
+            {
+                session->transport.stop();
+                (*restorePlayback)();
+                folder.getChildFile ("frames.txt").appendText (nameOf (view) + " playing: " + frameTime.report() + "\n");
                 frameTime.setShown (false);
             });
         }

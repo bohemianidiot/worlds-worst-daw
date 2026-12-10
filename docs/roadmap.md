@@ -111,6 +111,8 @@ After M7: a simplify session (CLAUDE.md workflow 6) and the first `docs/line-cou
 
 ## Milestone 10 — Devices you can see
 
+★ **Discuss before speccing** (Stephen, 2026-12-09): a design session on how each device's visualizer looks, which parameters it shows, how stock devices work and connect through macros, and an icon system, so panels aren't a flood of dials and labels.
+
 - [ ] 10.1 Device panel redesign and a device UI kit (curves, meters, waveforms, plain names, icons). Cards and panels paint through one surface-painting call by role (card, raised, inset, knob, screen), so 11.4 moves them onto theme materials without a rewrite.
 - [ ] 10.2 EQ with response curve, draggable bands and analyser; compressor gain-reduction meter, transfer curve and better defaults; limiter meters. Built early (devices.md "Faces"): the EQ curve with draggable bands, the compressor's transfer curve and GR bar, the limiter's GR history. Left: the analyser, compressor defaults.
 - [ ] 10.3 Presets for every device and plugin: save, browse in the browser panel, DRAFT starting presets.
@@ -127,7 +129,7 @@ Two systems, two build sessions: the theme engine (11.4–11.8; prototype in `pr
 
 - [ ] 11.1 Every command is a named action; command palette to search and run any of them. `[F]`
 - [ ] 11.2 Shortcut editor (shortcuts as user data); map any action to a MIDI button.
-- [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering). `[F]` Pulled forward: built right after 11.17 and the floor (11.18–11.20). Direction (Stephen, 2026-12-04): Adobe-level (After Effects, Illustrator): every panel collapsible, draggable, snappable, groupable as tabs or floating; Mixer and Beat become panels, not only tabs. Builds on 11.13's `Panel` and `Workspace` tree ([theme-adoption.md](systems/theme-adoption.md)).
+- [ ] 11.3 Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering). `[F]` Pulled forward: built right after 11.17 and the floor (11.18–11.20). Direction (Stephen, 2026-12-04): Adobe-level (After Effects, Illustrator): every panel collapsible, draggable, snappable, groupable as tabs or floating; Mixer and Beat become panels, not only tabs. Builds on 11.13's `Panel` and `Workspace` tree ([theme-adoption.md](systems/theme-adoption.md)). The spec also covers (ux-backlog.md, 2026-12-09): view tabs as saved layouts switched with Ctrl+1–9 (DRAFT), and pop-ups (Settings first) as floating panels inside the app that pop out to an OS window only when asked.
 - [x] 11.4 Theme engine core ([spec](systems/theme-engine.md)): theme format 2 (materials, zones, adjust, stock looks as data), one material painter, a theme per zone; Graphite unchanged. `[F]`
 - [x] 11.5 Backgrounds, depth and light ([spec](systems/theme-engine.md)): gradient, light-field and moving backgrounds; drop, soft and bevel depth, glow, reflection, grain; render caches; frame-time readout.
 - [x] 11.6 Glass and post effects ([spec](systems/theme-engine.md)): frosted glass over the background; pixels, dither, scanlines, bloom and tint per zone.
@@ -144,7 +146,7 @@ Theme adoption ([spec](systems/theme-adoption.md)), built now, before Milestone 
 - [x] 11.14 Painter parity with the prototype (edge light, pixel ring, thumbs, concentric content).
 - [x] 11.15 Data and words: plain colour names, zone track colours on marks, one screen-space background, empty states.
 - [x] 11.16 Presets retuned on the demo song at 150%. Every preset's track marks follow track colour (Graphite keeps its audio/MIDI colours); track-coloured clips are translucent over the lane (Orbit's were flattened onto white); Porcelain's selection is soft; mixer strips line up whatever their sends; Settings rows share one label column and one gap.
-- [ ] 11.17 Frame cost measured and fixed where over budget.
+- [x] 11.17 Frame cost measured and fixed where over budget. Closed on the budget as the spec wrote it, a frame during playback (every preset but Lava meets it; Lava is 9–10.6 ms against 8, left for the Graphics revisit); a whole-window repaint only has to fit one frame at 60 Hz (decisions.md 2026-12-09). Deeper graphics work waits for the Graphics revisit.
 
 The floor, before 11.3 (Stephen's audit decisions, 2026-12-08, decisions.md "The floor before docking"): the things that lose work come before any more structure. Numbered here so links hold; they aren't customisation.
 
@@ -163,6 +165,10 @@ Blender-style: the app can be extended and changed with code.
 - [ ] 12.3 Add-ons can add their own panels, drawn with theme tokens; 2–3 example add-ons.
 
 ## Checkpoint 4 — Design review of Milestones 11–12
+
+## Graphics revisit ★ (after Checkpoint 4)
+
+★ **Important marker** (Stephen, 2026-12-09): the theme engine was built fast, ahead of most of the app. Once docking, device panels and add-on panels exist, come back to it as a deep dive: audit how it works, rethink the options and how they behave, and go through each preset's details. Inputs: ux-backlog.md's 2026-12-09 notes (see-through menus, selection contrast, real glass behind floating panels), theme-adoption.md section 7's "What's left", and anything that feels slow in real use (profile that case, not a benchmark). Steps are written when it's planned.
 
 ## Milestone 13 — Track like Pro Tools
 

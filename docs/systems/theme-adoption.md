@@ -104,7 +104,7 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 - The Settings window is one panel, like each of the main window's, so no text sits on the bare background (its title row did, unreadable on Graphite light, whose background was missing).
 
 ### 7. Frame cost (11.17)
-- `frames.txt` for every preset on the demo song: each must meet theme-engine.md's budget (≤ 4 ms a frame, Lava with motion ≤ 8 ms) on Stephen's PC. Run with Release and the app closed, since a running Release copy locks the exe.
+- `frames.txt` for every preset on the demo song: each must meet theme-engine.md's budgets on Stephen's PC (while playing ≤ 4 ms a frame, Lava with motion ≤ 8 ms; a whole-window repaint ≤ 16.7 ms), all means. Run with Release and the app closed, since a running Release copy locks the exe.
 - If whole-panel effects miss the budget, they stop re-rendering the whole panel per repaint (e.g. scanlines become a vector overlay drawn in the panel's `paintOverChildren`; tint and bloom render only the repainted area). Show Stephen the numbers first if the fix changes how an effect looks.
 - **Baseline (2026-12-04, Release, whole-window repaint at 150%, demo song, mean/worst ms):** every preset misses the budget, so the cost isn't only the effects. Profile before fixing.
 
@@ -137,6 +137,7 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
   - Buffer static panels (`setBufferedToImage`), so a window repaint redraws only what changed. Look-neutral; whatever reads the background under it must invalidate when the background moves.
   - Signal's and Terminal's arrangements (about 9 ms) and Orbit's are dominated by their post effects; profile those next.
   - Find why some panels' edges sit on half physical pixels (the Orbit corner above): the snap should put every surface on whole ones. Until then, the cache draws such a surface slightly differently from its first, direct frame.
+- **Closed (2026-12-09, decisions.md):** measured as the budget says, during playback. The audit now also plays each view for a second (master and click off for it, then put back). Mean ms while playing, Arrangement / Mixer / Beat: Graphite 0.7 / 0.7 / 0.3, Graphite light 0.6 / 0.7 / 0.3, Console 70 0.9 / 1.1 / 0.4, Orbit 1.4 / 1.5 / 0.7, Porcelain 1.1 / 2.6 / 0.4, Porcelain dark 2.0 / 3.6 / 0.3, Signal 2.3 / 0.7 / 0.3, Terminal 1.5 / 0.8 / 0.3: all within 4 ms. Whole-window means are 2–10 ms, within one 60 Hz frame. **Lava misses:** 9.2 / 10.6 / 9.0 while playing, against its 8 ms, since its motion repaints the whole window every frame (worst frames up to 19 ms). Stephen accepted that for now: the remaining fix is a smaller field (a look change), left for the Graphics revisit.
 - **Before part 3 (per whole-window frame, 150%):** no single cost dominates any more. A frame is 60–170 surfaces, 50–130 labels, 15–25 knobs and 15–45 buttons, each a few draw calls, about 10–30 µs apiece. Timers can't split it finer, because the GPU's waits land on whichever call comes next. The budget needs fewer draw calls per frame, not faster ones. Candidates, for Stephen's call:
   - (Done in part 3) cache each finished surface as one image.
   - Lava's remaining moving-background cost (field about 2.5 ms, glass level about 1.5 ms) drops further only by rendering the field smaller, a look change.
