@@ -23,6 +23,20 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Stems with sends** (export.md, 7.7): what a send feeds a bus (a reverb return) isn't in any stem, because Tracktion renders a send only with its source track's own output. Needs the source's direct output silenced for that one render (a render-only route). *Spec gap, M.*
 - **MIDI mappings are per song.** A global controller map (KeyLab knobs mean the same thing in every song) fits pillar 9 better. *Spec gap, M.* Decide with 11.2.
 
+## Stephen's notes browsing the themes (2026-12-10)
+
+- **Rounded corners still clash with content** on Lava, Signal and Porcelain. Track colour bars sit on the container's edge while its corners round off, and panel headers and tab strips don't move in for the corners (that was in once; it no longer applies). Content should be clipped to the shape or inset by its corner padding (CLAUDE.md UI rules). *Bug, M.*
+- **Lava's arrangement gradient is too wild.** Keep gradient fills, but ship subtler ones in nearby hues (pink to orange, pink to deeper pink). *Change of mind, S.* Visual revisit.
+- **Menus are still see-through on Orbit and Lava** (File, Edit, View and right-click), which hurts legibility. theme-engine.md says menus are opaque. *Bug, S.*
+- **Graphite: a white glow on mixer strip controls.** Ctrl+3 to Mixing showed several strip controls with a strong white glow until he clicked elsewhere. *Bug, S.* Investigate.
+- **Better fonts**, both the defaults and the custom choices. *Spec gap, M.* Visual revisit.
+
+### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style")
+- **Floating panel:** outline colour, shadow size, offset and darkness are theme tokens (`parts.float`), but only in the Code tab, not the Style tab.
+- **Docking overlay:** drop zones, landing preview and the label pill use the accent, card and edge roles, but their opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
+- **Workspace tabs and panel tabs:** drawn from roles, not a Style element of their own (and they don't read as tabs, above).
+- **Pop-out window border** (4 px): not a style.
+
 ## Stephen's notes after the docking playtest (2026-12-10)
 
 - **How tabs look** in a panel's header: they work, but want a design pass (shape, weight, the selected one). *Spec gap, S.* Next design checkpoint.

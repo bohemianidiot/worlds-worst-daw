@@ -84,6 +84,8 @@ The user describes the experience ("the click feels late"). Before coding, categ
 ## UI rules
 - Everything draws from theme tokens (colors, type, spacing, radii). No hard-coded colors or sizes in components.
 - Vector only. Never stretch bitmaps. Must look crisp at 100–200% Windows scaling.
+- **Every new visual is a style, not a one-off.** Anything drawn (fill, stroke, outline, line, shadow, glow, highlight, label, button, overlay) gets its look from the theme's style groups, not from constants in the component. Use the closest existing group (a material role, a part, an element in `Elements.cpp`); make a new part or element when none fits. It must show in Settings ▸ Appearance ▸ Style, and follow the wide controls (Shadows, Glow, corners, Accent), so a theme-wide edit reaches it. Name each new style in the commit message and in theme-engine.md. Until the visual revisit, list anything that can't meet this yet in `ux-backlog.md` under "Style drift".
+- **Content respects its container's corners.** Anything drawn edge to edge inside a rounded shape (track colour bars, tab strips, headers) is clipped to that shape or inset by its corner padding.
 
 ## Taste sections: Claude drafts, the user decides
 Claude may draft these, but must present each draft explicitly ("here's a draft palette, react to it") and never treat it as final until the user says so. Mark drafts with `DRAFT` in specs and code comments:
