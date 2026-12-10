@@ -1044,7 +1044,8 @@ const std::vector<LayoutPreset>& shippedPresets()
         {
             return LayoutNode::split (kind, std::move (children), size, grow);
         };
-        const auto top = [&] { return split (K::row, { tabs ({ "transport" }), tabs ({ "workspaces" }, 0, false) }, 0, false); };
+        // The workspace bar in a row of its own under the transport (DRAFT place): both fit at any width.
+        const auto top = [&] { return split (K::column, { tabs ({ "transport" }, 0, false), tabs ({ "workspaces" }, 0, false) }, 0, false); };
         const auto sounds = [&] { return tabs ({ "sounds" }, 260, false); };
         const auto devices = [&] { return tabs ({ "devices" }, 200, false); };
         const auto layout = [] (LayoutNode docked, std::set<juce::String> collapsed = {}, std::map<juce::String, LastPlace> places = {})
@@ -1082,6 +1083,12 @@ Workspaces::Workspaces (juce::File f) : folder (std::move (f))
     if (const auto* list = v["tabs"].getArray())
         for (const auto& t : *list)
             tabs.push_back ({ t["name"].toString(), t["preset"].toString(), orArrange (layoutFile::fromVar (t["layout"])) });
+    for (const auto& file : folder.getChildFile ("presets").findChildFiles (juce::File::findFiles, false, "*.json"))
+    {
+        const auto p = juce::JSON::parse (file);
+        if (const auto name = p["name"].toString().trim(); name.isNotEmpty() && ! hasUserPreset (name))
+            addUser ({ name, orArrange (layoutFile::fromVar (p["layout"])) });
+    }
     if (tabs.empty())
     {
         for (const auto& p : shippedPresets())
@@ -1089,6 +1096,194 @@ Workspaces::Workspaces (juce::File f) : folder (std::move (f))
         return;
     }
     current = juce::jlimit (0, (int) tabs.size() - 1, (int) v.getProperty ("current", 0));
+}
+
+void Workspaces::switchTo (int index)
+{
+    if (index >= 0 && index < (int) tabs.size())
+        current = index;
+}
+
+juce::String Workspaces::uniqueName (const juce::String& base) const
+{
+    const auto taken = [this] (const juce::String& n) { return std::any_of (tabs.begin(), tabs.end(), [&] (const Tab& t) { return t.name == n; }); };
+    auto name = base;
+    for (int i = 2; taken (name); ++i)
+        name = base + " " + juce::String (i);
+    return name;
+}
+
+void Workspaces::openPreset (const juce::String& name)
+{
+    if (const auto l = preset (name))
+    {
+        tabs.push_back ({ uniqueName (name), name, *l });
+        current = (int) tabs.size() - 1;
+    }
+}
+
+void Workspaces::duplicate (int index)
+{
+    if (index < 0 || index >= (int) tabs.size())
+        return;
+    auto copy = tabs[(size_t) index];
+    copy.name = uniqueName (copy.name);
+    tabs.push_back (std::move (copy));
+    current = (int) tabs.size() - 1;
+}
+
+void Workspaces::rename (int index, const juce::String& name)
+{
+    if (index >= 0 && index < (int) tabs.size() && name.trim().isNotEmpty())
+        tabs[(size_t) index].name = name.trim();
+}
+
+bool Workspaces::close (int index)
+{
+    if (tabs.size() < 2 || index < 0 || index >= (int) tabs.size())
+        return false;
+    tabs.erase (tabs.begin() + index);
+    if (current > index || current == (int) tabs.size())
+        --current;
+    return true;
+}
+
+void Workspaces::move (int from, int to)
+{
+    const auto n = (int) tabs.size();
+    if (from < 0 || from >= n || to < 0 || to >= n || from == to)
+        return;
+    auto tab = std::move (tabs[(size_t) from]);
+    tabs.erase (tabs.begin() + from);
+    tabs.insert (tabs.begin() + to, std::move (tab));
+    if (current == from)
+        current = to;
+    else if (from < current && current <= to)
+        --current;
+    else if (to <= current && current < from)
+        ++current;
+}
+
+bool Workspaces::reset (int index)
+{
+    if (index < 0 || index >= (int) tabs.size())
+        return false;
+    const auto l = preset (tabs[(size_t) index].preset);
+    if (! l.has_value())
+        return false;
+    tabs[(size_t) index].layout = *l;
+    return true;
+}
+
+std::vector<LayoutPreset> Workspaces::presets() const
+{
+    std::vector<LayoutPreset> out;
+    for (const auto& p : shippedPresets())
+    {
+        const auto mine = std::find_if (user.begin(), user.end(), [&] (const auto& u) { return keyOf (u.name) == keyOf (p.name); });
+        out.push_back (mine != user.end() ? *mine : p);
+    }
+    for (const auto& u : user)
+        if (! isShipped (u.name))
+            out.push_back (u);
+    return out;
+}
+
+std::optional<Layout> Workspaces::preset (const juce::String& name) const
+{
+    for (const auto& p : presets())
+        if (keyOf (p.name) == keyOf (name))
+            return p.layout;
+    return std::nullopt;
+}
+
+bool Workspaces::isShipped (const juce::String& name)
+{
+    const auto& s = shippedPresets();
+    return std::any_of (s.begin(), s.end(), [&] (const auto& p) { return keyOf (p.name) == keyOf (name); });
+}
+
+bool Workspaces::hasUserPreset (const juce::String& name) const
+{
+    return std::any_of (user.begin(), user.end(), [&] (const auto& p) { return keyOf (p.name) == keyOf (name); });
+}
+
+juce::String Workspaces::keyOf (const juce::String& name)
+{
+    return juce::File::createLegalFileName (name.trim()).toLowerCase();
+}
+
+juce::File Workspaces::presetFile (const juce::String& name) const
+{
+    return folder.getChildFile ("presets").getChildFile (juce::File::createLegalFileName (name.trim()) + ".json");
+}
+
+bool Workspaces::writePreset (const juce::String& name, const Layout& l) const
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("name", name);
+    o->setProperty ("layout", layoutFile::toVar (l));
+    const auto file = presetFile (name);
+    return file.getParentDirectory().createDirectory() && file.replaceWithText (juce::JSON::toString (juce::var (o)));
+}
+
+void Workspaces::addUser (LayoutPreset p)
+{
+    const auto at = std::find_if (user.begin(), user.end(), [&] (const auto& u) { return u.name.compareNatural (p.name) > 0; });
+    user.insert (at, std::move (p));
+}
+
+bool Workspaces::saveAsPreset (const juce::String& name, int index)
+{
+    const auto n = name.trim();
+    if (n.isEmpty() || index < 0 || index >= (int) tabs.size())
+        return false;
+    // The one it replaces (same file) goes first, so the file isn't deleted after it's written.
+    const auto old = std::find_if (user.begin(), user.end(), [&] (const auto& p) { return keyOf (p.name) == keyOf (n); });
+    if (old != user.end())
+    {
+        presetFile (old->name).deleteFile();
+        user.erase (old);
+    }
+    if (! writePreset (n, tabs[(size_t) index].layout))
+        return false;
+    addUser ({ n, tabs[(size_t) index].layout });
+    return true;
+}
+
+bool Workspaces::renamePreset (const juce::String& from, const juce::String& to)
+{
+    const auto it = std::find_if (user.begin(), user.end(), [&] (const auto& p) { return p.name == from; });
+    const auto n = to.trim();
+    if (it == user.end() || n.isEmpty() || (hasUserPreset (n) && keyOf (n) != keyOf (from)))
+        return false;
+    auto preset = *it;
+    presetFile (from).deleteFile();   // first: a new name differing only in case is the same file
+    user.erase (it);
+    preset.name = n;
+    if (! writePreset (n, preset.layout))
+        return false;
+    for (auto& t : tabs)   // tabs made from it reset to it under its new name
+        if (t.preset == from)
+            t.preset = n;
+    addUser (std::move (preset));
+    return true;
+}
+
+bool Workspaces::deletePreset (const juce::String& name)
+{
+    const auto it = std::find_if (user.begin(), user.end(), [&] (const auto& p) { return p.name == name; });
+    if (it == user.end())
+        return false;
+    presetFile (name).deleteFile();
+    user.erase (it);
+    return true;
+}
+
+void Workspaces::restoreShipped()
+{
+    for (const auto& p : shippedPresets())
+        deletePreset (p.name);
 }
 
 Layout Workspaces::orArrange (Layout l)

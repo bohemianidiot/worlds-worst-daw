@@ -1,0 +1,46 @@
+#pragma once
+
+#include "Workspace.h"
+#include "theme/ThemeLookAndFeel.h"
+
+namespace wwd
+{
+/** The workspace bar (docs/systems/docking.md "Workspaces and presets"): a tab per workspace, the current one
+    highlighted, and + for the preset list. It sits in a headerless panel, so it docks, floats or closes like any.
+    Click a tab to switch, drag it to reorder, right-click it for Reset, Save as preset, Rename, Duplicate and Close. */
+class WorkspaceBar final : public juce::Component
+{
+public:
+    explicit WorkspaceBar (Workspaces&);
+
+    /** After the bar changed the tabs: the current tab may be another, or its layout new. Called after the mouse
+        event that caused it has returned (the bar's window may go). */
+    std::function<void()> onChanged;
+
+    /** Its width for its tabs and + (logical px). */
+    int wantedWidth() const;
+
+    /** The + list: the presets, a copy of this workspace, and the user's presets' management. */
+    void showPresetMenu();
+    /** Tab `index`'s menu. */
+    void showTabMenu (int index);
+    /** Asks a name and saves tab `index` as a preset (asking before replacing one of the user's). */
+    void saveAsPreset (int index);
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+
+private:
+    Workspaces& workspaces;
+    int pressed = -1, dropAt = -1;   // the tab under the press, and where a drag would put it
+
+    std::vector<juce::Rectangle<int>> tabAreas() const;
+    juce::Rectangle<int> plusArea() const;
+    int tabAt (juce::Point<int>) const;
+    void changed();
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WorkspaceBar)
+};
+} // namespace wwd

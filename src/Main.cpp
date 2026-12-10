@@ -24,6 +24,7 @@
 #include "ui/theme/Material.h"
 #include "ui/TransportBar.h"
 #include "ui/DockHost.h"
+#include "ui/WorkspaceBar.h"
 #include "ui/theme/ThemeManager.h"
 
 namespace
@@ -58,14 +59,19 @@ enum CommandIDs
     bringPanelsOnScreen,
     exportAudio,
     showFrameTime,
-    showPanelFirst = 1000   // + the panel's index in `panels`
+    newWorkspace,
+    resetWorkspace,
+    saveWorkspacePreset,
+    closeWorkspace,
+    showPanelFirst = 1000,   // + the panel's index in `panels`
+    workspaceFirst = 2000    // + the tab's index, 0-8 (Ctrl+1-9)
 };
 
 /** The docking panels (docs/systems/docking.md), in the View menu's order: id and title (DRAFT titles). Sounds is the
     browser, shown and hidden by its own command (Ctrl+B). */
 struct PanelName { const char* id; const char* title; };
 constexpr PanelName panels[] { { "arrangement", "Arrangement" }, { "mixer", "Mixer" }, { "beat", "Beat" }, { "devices", "Devices" },
-                               { "transport", "Transport" }, { "sounds", "Sounds" } };
+                               { "transport", "Transport" }, { "sounds", "Sounds" }, { "workspaces", "Workspaces" } };
 constexpr const char* songPanels[] { "transport", "arrangement", "mixer", "beat", "devices" };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -119,6 +125,12 @@ public:
         audioEngine.getDeviceManager().addAudioCallback (&preview);
         addAndMakeVisible (dockHost);
         dockHost.setPanel ("sounds", &browserPanel);
+        dockHost.setPanel ("workspaces", &workspacePanel, [this]
+        {
+            const auto& t = wwd::ThemeLookAndFeel::theme (workspacePanel);
+            return juce::Point<int> (workspacePanel.widthFor (workspaceBar.wantedWidth()), workspacePanel.heightFor (t.size.row));
+        });
+        workspaceBar.onChanged = [this] { showWorkspace(); };
         dockHost.setLayout (workspaces.layout());
         dockHost.onLayoutChanged = [this]
         {
@@ -220,6 +232,13 @@ public:
         // frames.txt (the budgets in theme-engine.md, measured as View > Show frame time does).
         folder.getChildFile ("frames.txt").replaceWithText ({});
         auto restorePlayback = std::make_shared<std::function<void()>>();
+        // Every workspace tab (the shipped presets, in a fresh settings folder), then back to the one that was current.
+        for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
+        {
+            steps->push_back ([this, i] { workspaces.switchTo (i); showWorkspace(); });
+            steps->push_back ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase(), *getTopLevelComponent()); });
+        }
+        steps->push_back ([this, was = workspaces.getCurrent()] { workspaces.switchTo (was); showWorkspace(); });
         for (const auto* view : { "Arrangement", "Mixer", "Beat" })
         {
             steps->push_back ([this, view] { dockHost.showPanel (juce::String (view).toLowerCase()); });
@@ -429,6 +448,10 @@ public:
                 menu.addCommandItem (&commandManager, juce::String (panels[i].id) == "sounds" ? (int) toggleBrowser : showPanelFirst + i);
             menu.addSeparator();
             add ({ maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showRouting, findSound, showFrameTime });
+            menu.addSeparator();
+            for (int i = 0; i < std::min (9, (int) workspaces.getTabs().size()); ++i)
+                menu.addCommandItem (&commandManager, workspaceFirst + i);
+            add ({ newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace });
         }
         else
             add ({ showSettings });
@@ -445,7 +468,10 @@ public:
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
                              undo, redo, deleteSelection, showRouting, toggleBrowser, findSound,
-                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showFrameTime });
+                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showFrameTime,
+                             newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace });
+        for (int i = 0; i < 9; ++i)
+            commands.add (workspaceFirst + i);
         for (int i = 0; i < (int) std::size (panels); ++i)
             if (juce::String (panels[i].id) != "sounds")
                 commands.add (showPanelFirst + i);
@@ -461,6 +487,17 @@ public:
             info.addDefaultKeypress (key, mods);
         };
 
+        if (id >= workspaceFirst && id < workspaceFirst + 9)
+        {
+            const auto i = id - workspaceFirst;
+            const auto& tabs = workspaces.getTabs();
+            info.setInfo (i < (int) tabs.size() ? tabs[(size_t) i].name : "Workspace " + juce::String (i + 1),
+                          "Switches to workspace tab " + juce::String (i + 1), "Workspaces", 0);
+            info.addDefaultKeypress ('1' + i, ctrl);
+            info.setActive (i < (int) tabs.size());
+            info.setTicked (i == workspaces.getCurrent());
+            return;
+        }
         if (id >= showPanelFirst && id < showPanelFirst + (int) std::size (panels))
         {
             const auto& p = panels[id - showPanelFirst];
@@ -501,6 +538,20 @@ public:
                      juce::KeyPress::tabKey, 0);
                 info.setTicked (dockHost.getMaximised().isNotEmpty());
                 break;
+            case newWorkspace:
+                info.setInfo ("New workspace from preset...", "Opens a preset as a new workspace tab", "Workspaces", 0);
+                break;
+            case resetWorkspace:
+                info.setInfo ("Reset workspace to its preset", "Puts the current workspace back as its preset has it", "Workspaces", 0);
+                info.setActive (workspaces.preset (workspaces.getTabs()[(size_t) workspaces.getCurrent()].preset).has_value());
+                break;
+            case saveWorkspacePreset:
+                info.setInfo ("Save workspace as preset...", "Saves the current workspace's layout as a preset", "Workspaces", 0);
+                break;
+            case closeWorkspace:
+                info.setInfo ("Close workspace", "Closes the current workspace tab", "Workspaces", 0);
+                info.setActive (workspaces.getTabs().size() > 1);
+                break;
             case bringPanelsOnScreen:
                 info.setInfo ("Bring all panels on screen", "Moves every floating panel and panel window back where it can be seen", "View", 0);
                 break;
@@ -539,6 +590,12 @@ public:
         if (info.commandID >= showPanelFirst && info.commandID < showPanelFirst + (int) std::size (panels))
         {
             dockHost.showPanel (panels[info.commandID - showPanelFirst].id);
+            return true;
+        }
+        if (info.commandID >= workspaceFirst && info.commandID < workspaceFirst + 9)
+        {
+            workspaces.switchTo (info.commandID - workspaceFirst);
+            showWorkspace();
             return true;
         }
 
@@ -613,6 +670,10 @@ public:
                 commandManager.commandStatusChanged();
                 return true;
             case bringPanelsOnScreen: dockHost.bringAllOnScreen(); return true;
+            case newWorkspace:        workspaceBar.showPresetMenu(); return true;
+            case resetWorkspace:      workspaces.reset (workspaces.getCurrent()); showWorkspace(); return true;
+            case saveWorkspacePreset: workspaceBar.saveAsPreset (workspaces.getCurrent()); return true;
+            case closeWorkspace:      workspaces.close (workspaces.getCurrent()); showWorkspace(); return true;
             case closePanel:
             {
                 const auto id = dockHost.getFocused();
@@ -661,6 +722,8 @@ private:
     wwd::Panel statusPanel { wwd::Zone::window, {}, statusBar };
     wwd::Panel browserPanel { wwd::Zone::browser, "Sounds", browser };   // DRAFT title
     wwd::Workspaces workspaces;
+    wwd::WorkspaceBar workspaceBar { workspaces };
+    wwd::Panel workspacePanel { wwd::Zone::transport, {}, workspaceBar };
     bool updatingBrowser = false;
     juce::TimedCallback saveWorkspaces { [this] { saveWorkspaces.stopTimer(); workspaces.save(); } };
     wwd::DockHost dockHost;   // after the panels it shows, so it goes first
@@ -672,6 +735,16 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 
     wwd::AppUIBehaviour& uiBehaviour() { return static_cast<wwd::AppUIBehaviour&> (audioEngine.getEngine().getUIBehaviour()); }
+
+    /** The current workspace tab, after it changed or another became current (docking.md "Workspaces and presets"). */
+    void showWorkspace()
+    {
+        dockHost.setLayout (workspaces.layout());
+        workspacePanel.repaint();
+        saveWorkspaces.startTimer (1000);
+        commandManager.commandStatusChanged();
+        updateBrowser();
+    }
 
     /** Tracktion stops reaching the song (MIDI controllers, learn) before it goes. */
     void closeSession()

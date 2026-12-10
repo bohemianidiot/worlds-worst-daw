@@ -78,7 +78,7 @@ Two things, kept apart (Stephen 2026-12-10):
 
 A workspace never holds song state (selection, zoom, scroll, which track's devices show): those belong to the views and stay as they are when you switch.
 
-- **The workspace bar** is a panel like any other (so it can be moved, docked anywhere, floated or closed), with no visible header. By default it sits at the right end of the transport row (DRAFT place; Stephen judges it when he sees it). One tab per workspace, the current one highlighted, a **+** at the end. **Ctrl+1 … Ctrl+9** switch to the first nine tabs, like a hotbar. Switching is instant: no animation (DRAFT).
+- **The workspace bar** is a panel like any other (so it can be moved, docked anywhere, floated or closed), with no visible header. By default it sits in a thin row of its own under the transport (DRAFT place; Stephen judges it when he sees it). The right end of the transport row was tried first: at 150% on a 1920 px screen the transport and six tabs don't both fit, and the transport's buttons were squeezed to "...". One tab per workspace, the current one highlighted, a **+** at the end. **Ctrl+1 … Ctrl+9** switch to the first nine tabs, like a hotbar. Switching is instant: no animation (DRAFT).
 - **+** opens the preset list: pick one to open it as a new tab (named after the preset), or *Copy of this workspace*.
 - **A tab's right-click menu:**
   - **Reset to "Mixing"**: back to the preset the tab was made from (greyed out for a copy whose preset was deleted).
@@ -121,7 +121,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
 - **Glass over the docked panels** (11.3e): a float with a glass material samples a snapshot of what's under it (the `DockHost`'s docked layer, rendered without floats), at the theme engine's blur resolution. The snapshot is refreshed when anything under the float repaints, at most 30 times a second (DRAFT), and only the part under the float. It must keep the frame budgets in theme-engine.md (decisions.md 2026-12-09: while playing ≤ 4 ms, a whole-window repaint ≤ 16.7 ms); if it can't, the float's glass falls back to the background imitation it uses today and the audit's `frames.txt` says so for that preset.
 
 ### Files
-- **Presets** are JSON files in the app's settings folder, `layouts/<name>.json`, one per user preset. Shipped presets are built in (in code as data, like stock themes) and never written.
+- **Presets** are JSON files in the app's settings folder, `layouts/presets/<name>.json` (their own folder, so no name can clash with `workspaces.json`), one per user preset, holding its name and layout. Shipped presets are built in (in code as data, like stock themes) and never written.
 - **Workspaces** (the open tabs) are one file, `layouts/workspaces.json`: the tabs in bar order, each with its name, the preset it came from and its live layout, and which tab is current. Written on every layout change, debounced (DRAFT: 1 s after the last change) and on quit, with the same temp-file-and-rename write the song uses.
 - A file names panels by id; an id the app doesn't know (a panel from a later version, or one removed) is skipped and kept in the file untouched, so opening an older or newer layout never loses it (as missing plugins keep their settings, pillar 8). A panel the file doesn't mention stays closed, except that a workspace with no docked panels at all opens Arrange's. A missing or unreadable `workspaces.json` opens the first-launch tabs.
 - Files hold no machine paths. Pop-out places are screen coordinates, kept as saved while a display holds their top-left and centre (the header, the handle to move them, is reachable), else centred on the main window's display.
@@ -129,7 +129,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
 
 ### Commands
 - Removed: *Arrangement / Mixer / Beat* as view switches on Ctrl+1–3 (they become *Show panel* commands without default keys), *Open in window* (becomes *Pop out to window*, same key).
-- Added: *Workspace 1…9* (Ctrl+1…9), *New workspace from preset…*, *Reset workspace to its preset*, *Save workspace as preset…*, *Close workspace*, *Bring all panels on screen*, *Maximise panel* (Tab, a toggle), *Pop out panel* (Ctrl+Shift+W), *Show panel: <name>* for each panel, *Close panel*. All are named actions, so 11.1's palette and 11.2's editor pick them up.
+- Added (the workspace ones at the bottom of the View menu, the tabs listed by name): *Workspace 1…9* (Ctrl+1…9), *New workspace from preset…*, *Reset workspace to its preset*, *Save workspace as preset…*, *Close workspace*, *Bring all panels on screen*, *Maximise panel* (Tab, a toggle), *Pop out panel* (Ctrl+Shift+W), *Show panel: <name>* for each panel, *Close panel*. All are named actions, so 11.1's palette and 11.2's editor pick them up.
 
 ## Not covered
 - **Plugin editors as panels.** Third-party plugin editors are native OS views; inside the main window they draw over every JUCE float and can't be blurred or clipped. They stay OS windows (PluginWindow). Revisit only if a plugin host technique for embedding them cleanly turns up.

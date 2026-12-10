@@ -190,8 +190,10 @@ struct LayoutPreset
 /** The shipped presets, in order (DRAFT contents): Arrange, Essentials, Mixing, Beatmaking, Tracking, Mastering. */
 const std::vector<LayoutPreset>& shippedPresets();
 
-/** The workspace tabs (docking.md "Workspaces and presets"): each a live layout whose changes stick, kept in
-    `<folder>/workspaces.json`. A missing or unreadable file opens one tab per shipped preset. */
+/** The workspace tabs and the preset library (docking.md "Workspaces and presets"). Each tab is a live layout whose
+    changes stick, kept in `<folder>/workspaces.json`; a missing or unreadable file opens one tab per shipped preset.
+    The user's presets are `<folder>/presets/<name>.json`; one named as a shipped preset stands in for it, and shipped
+    presets are never written. */
 class Workspaces
 {
 public:
@@ -210,6 +212,32 @@ public:
     /** The current tab's layout changed: it sticks. */
     void setLayout (Layout);
 
+    void switchTo (int index);
+    /** A new tab after the others, made from preset `name` and named after it; it becomes current. */
+    void openPreset (const juce::String& name);
+    /** A copy of tab `index` after the others, current. */
+    void duplicate (int index);
+    void rename (int index, const juce::String& name);
+    /** False for the last tab: there's always one. */
+    bool close (int index);
+    /** Moves tab `from` to `to` (which sets its Ctrl+N slot); the current tab stays current. */
+    void move (int from, int to);
+    /** Back to the preset it was made from, floats and pop-outs included; false if that preset is gone. */
+    bool reset (int index);
+
+    /** The presets in list order: the shipped ones (a user preset of the same name standing in), then the user's own
+        A to Z. */
+    std::vector<LayoutPreset> presets() const;
+    std::optional<Layout> preset (const juce::String& name) const;
+    static bool isShipped (const juce::String& name);
+    bool hasUserPreset (const juce::String& name) const;
+    /** Tab `index`'s layout as the user's preset `name`, replacing one of that name; false if it couldn't be written. */
+    bool saveAsPreset (const juce::String& name, int index);
+    bool renamePreset (const juce::String& from, const juce::String& to);   // the user's only
+    bool deletePreset (const juce::String& name);                           // the user's only
+    /** Removes the user's presets named as shipped ones. */
+    void restoreShipped();
+
     /** Writes workspaces.json now (temp file and rename); false if it couldn't. */
     bool save() const;
 
@@ -217,6 +245,14 @@ private:
     juce::File folder;
     std::vector<Tab> tabs;
     int current = 0;
+    std::vector<LayoutPreset> user;   // the user's presets, A to Z
+
+    juce::String uniqueName (const juce::String& base) const;   // "Mixing", else "Mixing 2", ...
+    /** A preset's identity: its file name, as the OS compares it (case aside, characters a file can't hold aside). */
+    static juce::String keyOf (const juce::String& name);
+    juce::File presetFile (const juce::String& name) const;
+    bool writePreset (const juce::String& name, const Layout&) const;
+    void addUser (LayoutPreset);   // in A to Z order
 
     static Layout orArrange (Layout);   // a layout with nothing docked opens Arrange's
 };

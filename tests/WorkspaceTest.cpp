@@ -324,6 +324,133 @@ public:
             const auto login = juce::SystemStats::getLogonName();
             expect (login.isEmpty() || ! text.containsIgnoreCase (login));
         }
+
+        workspacesAndPresets();
+    }
+
+    void workspacesAndPresets()
+    {
+        const juce::TemporaryFile temp;
+        const auto folder = temp.getFile();
+        const auto names = [] (const wwd::Workspaces& w)
+        {
+            juce::StringArray out;
+            for (const auto& t : w.getTabs())
+                out.add (t.name);
+            return out;
+        };
+
+        beginTest ("workspaces: first launch opens the six shipped presets as tabs");
+        {
+            const wwd::Workspaces w (folder);
+            expectEquals (names (w).joinIntoString (","), juce::String ("Arrange,Essentials,Mixing,Beatmaking,Tracking,Mastering"));
+            expectEquals (w.getCurrent(), 0);
+        }
+
+        beginTest ("workspaces: a layout change survives writing and reading workspaces.json");
+        {
+            wwd::Workspaces w (folder);
+            w.switchTo (2);
+            w.setLayout (w.layout().floatAt ({ "mixer" }, { 10, 20, 300, 200 }));
+            expect (w.save());
+            const wwd::Workspaces again (folder);
+            expectEquals (again.getCurrent(), 2);
+            expect (again.layout() == w.layout());
+            expect (again.layout().where ("mixer") == wwd::Layout::Where::floating);
+        }
+
+        beginTest ("workspaces: opening a preset adds a tab and leaves the current one untouched");
+        {
+            wwd::Workspaces w (folder);
+            const auto before = w.getTabs();
+            w.openPreset ("Mixing");
+            expectEquals ((int) w.getTabs().size(), (int) before.size() + 1);
+            expectEquals (w.getTabs().back().name, juce::String ("Mixing 2"));
+            expectEquals (w.getCurrent(), (int) before.size());
+            expect (w.getTabs()[2].layout == before[2].layout);
+        }
+
+        beginTest ("workspaces: Reset after floating and popping out restores the preset exactly, floats and pop-outs included");
+        {
+            wwd::Workspaces w (folder);
+            w.switchTo (0);
+            w.setLayout (w.layout().floatAt ({ "beat" }, { 0, 0, 300, 200 }).popOut ({ "mixer" }, { 2000, 0, 500, 400 }));
+            expect (w.reset (0));
+            expect (w.layout() == *w.preset ("Arrange"));
+            expect (w.layout().floats.empty() && w.layout().popOuts.empty());
+        }
+
+        beginTest ("workspaces: Ctrl+N maps to the Nth tab after a reorder; the current tab stays current");
+        {
+            wwd::Workspaces w (folder);
+            w.switchTo (1);
+            w.move (0, 3);
+            expectEquals (names (w)[3], juce::String ("Arrange"));
+            expectEquals (names (w)[0], juce::String ("Essentials"));
+            expectEquals (names (w)[w.getCurrent()], juce::String ("Essentials"));
+            w.rename (2, "Same");
+            w.rename (4, "Same");
+            w.switchTo (4);
+            w.move (0, 2);
+            expectEquals (w.getCurrent(), 4, "the current tab, not the first of its name");
+        }
+
+        beginTest ("workspaces: the last tab can't be closed; duplicate and rename");
+        {
+            wwd::Workspaces w (folder);
+            w.duplicate (0);
+            expectEquals (w.getTabs().back().name, juce::String ("Arrange 2"));
+            w.rename ((int) w.getTabs().size() - 1, "  Mine ");
+            expectEquals (w.getTabs().back().name, juce::String ("Mine"));
+            while (w.getTabs().size() > 1)
+                expect (w.close (0));
+            expect (! w.close (0));
+            expectEquals (w.getCurrent(), 0);
+        }
+
+        beginTest ("presets: saving under a shipped name makes a user preset that wins; Restore shipped removes it");
+        {
+            wwd::Workspaces w (folder);
+            w.switchTo (0);
+            const auto shipped = *w.preset ("Mixing");
+            w.setLayout (w.layout().close ("devices"));
+            expect (w.saveAsPreset ("Mixing", 0));
+            expect (w.hasUserPreset ("Mixing"));
+            expect (*w.preset ("Mixing") == w.layout());
+            expect (*wwd::Workspaces (folder).preset ("Mixing") == w.layout(), "read back from its file");
+            w.restoreShipped();
+            expect (*w.preset ("Mixing") == shipped);
+            expect (! wwd::Workspaces (folder).hasUserPreset ("Mixing"));
+        }
+
+        beginTest ("presets: the user's own come after the shipped ones; rename and delete them; a tab whose preset is gone can't reset");
+        {
+            wwd::Workspaces w (folder);
+            expect (w.saveAsPreset ("Zed", 0));
+            expect (w.saveAsPreset ("Alpha", 0));
+            const auto list = w.presets();
+            expectEquals (list[6].name, juce::String ("Alpha"));
+            expectEquals (list[7].name, juce::String ("Zed"));
+            w.openPreset ("Zed");
+            expect (w.renamePreset ("Zed", "Zulu"));
+            expectEquals (w.getTabs().back().preset, juce::String ("Zulu"));
+            expect (! w.deletePreset ("Arrange"), "shipped presets can't be deleted");
+            expect (w.deletePreset ("Zulu"));
+            expect (! w.reset ((int) w.getTabs().size() - 1));
+            expect (! wwd::Workspaces (folder).preset ("Zulu").has_value());
+
+            // Names are files: one differing only in case is the same preset, and renaming to it keeps it.
+            expect (w.saveAsPreset ("Keep", 0));
+            expect (w.hasUserPreset ("KEEP"));
+            expect (w.renamePreset ("Keep", "keep"));
+            expect (wwd::Workspaces (folder).preset ("keep").has_value(), "still on disk");
+            expect (w.saveAsPreset ("KEEP", 0));
+            int keeps = 0;
+            for (const auto& p : w.presets())
+                keeps += p.name.equalsIgnoreCase ("keep") ? 1 : 0;
+            expectEquals (keeps, 1);
+        }
+        folder.deleteRecursively();
     }
 };
 
