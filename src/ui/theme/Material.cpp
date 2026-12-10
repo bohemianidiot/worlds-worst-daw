@@ -598,10 +598,12 @@ juce::Colour shownOver (const Material& m, juce::Colour under)
     return over (fill.withMultipliedAlpha (m.opacity), under);
 }
 
-Material panelMaterial (const Theme& t)
+Material panelMaterial (const Theme& t, bool floating)
 {
     auto m = t.material (MaterialRole::panel);
-    if (t.gap == 0)
+    if (floating)   // outlined in faint text colour, which reads on every theme: its own stroke is often its divider, dark on dark
+        m.stroke = Material::Stroke { std::max ((float) std::max (1, t.line), m.stroke.has_value() ? m.stroke->width : 0.0f), t.roles.textFaint };
+    else if (t.gap == 0)
     {
         m.stroke.reset();   // docked panels are divided by paintDivider, and have no corners
         m.radius = 0.0f;
@@ -610,9 +612,9 @@ Material panelMaterial (const Theme& t)
     return m;
 }
 
-void paintPanel (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area)
+void paintPanel (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area, bool floating)
 {
-    paintMaterial (g, area, panelMaterial (t), { t, &c });
+    paintMaterial (g, area, panelMaterial (t, floating), { t, &c });
 }
 
 void paintHeader (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area,

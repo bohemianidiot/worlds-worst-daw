@@ -90,6 +90,9 @@ struct Layout
     /** Beside `target`'s group (centre: as a tab of it), or along an outer edge of the window when `target` is empty.
         Refused for an unknown target, centre with no target, or a target among `ids`. */
     std::optional<Layout> dock (const juce::StringArray& ids, const juce::String& target, DockSide) const;
+    /** Into the gap between two docked panels: between the two children of their nearest common split that hold
+        them (`before` is in the earlier one). Refused when either moves with `ids`, or they aren't both docked. */
+    std::optional<Layout> dockBetween (const juce::StringArray& ids, const juce::String& before, const juce::String& after) const;
     Layout floatAt (const juce::StringArray& ids, juce::Rectangle<int> bounds) const;
     Layout popOut (const juce::StringArray& ids, juce::Rectangle<int> bounds) const;
     Layout close (const juce::String& id) const;
@@ -141,8 +144,17 @@ struct Arrangement
         juce::Rectangle<int> gap;        // the space between the two children (empty when docked flush)
         std::vector<int> extents;        // every child's extent along the split, 0 for those not shown
     };
+    /** Every meeting of two shown children, resizable or not (beside Transport, say): a place to drop a panel. */
+    struct Gap
+    {
+        std::vector<int> path;           // the split's path from the root
+        int before = 0, after = 0;       // the two children's indices
+        bool row = true;
+        juce::Rectangle<int> rect;       // the space between them (empty when docked flush)
+    };
     std::vector<Group> groups;
     std::vector<Divider> dividers;
+    std::vector<Gap> gaps;
     bool fits = true;                    // every group at least its minimum
     std::set<juce::String> squeezed;     // groups collapsed only because the area is too small
 };
@@ -153,15 +165,21 @@ struct Arrangement
 Arrangement arrange (const LayoutNode& tree, juce::Rectangle<int> area, int gap, const std::set<juce::String>& collapsed,
                      const std::function<PanelInfo (const juce::String&)>& info);
 
-/** A panel's five drop zones while a header is dragged (docking.md "Dragging and docking"): a compass of tiles
-    `tile` px square centred on it, the centre one joining as a tab and each edge one docking beside it. */
-std::array<std::pair<DockSide, juce::Rectangle<int>>, 5> compassOf (juce::Rectangle<int> panel, int tile);
-/** The compass tile under `p`, if any. */
-std::optional<DockSide> compassAt (juce::Rectangle<int> panel, int tile, juce::Point<int> p);
-/** The window's four edge tiles while a header is dragged: one in the middle of each edge of the docking `area`, half
-    a tile in, docking full-length along that edge. Tiles, not bands, so a float moved near an edge isn't docked. */
-std::array<std::pair<DockSide, juce::Rectangle<int>>, 4> edgeTilesOf (juce::Rectangle<int> area, int tile);
-std::optional<DockSide> edgeTileAt (juce::Rectangle<int> area, int tile, juce::Point<int> p);
+/** A panel on each side of `gap` in `tree`, neither of them in `except` (the first such of each child); empty
+    strings where a side has none. */
+std::pair<juce::String, juce::String> gapNeighbours (const LayoutNode& tree, const Arrangement::Gap& gap, const juce::StringArray& except);
+
+/** A panel's drop box while a header is dragged (docking.md "Dragging and docking"): its middle two-thirds each way;
+    dropping on the ring around it floats. */
+juce::Rectangle<int> dropBoxOf (juce::Rectangle<int> panel);
+/** The box's centre: its middle half each way (join as a tab). The rest is split by the box's diagonals into four
+    sides (dock beside). */
+juce::Rectangle<int> dropCentreOf (juce::Rectangle<int> box);
+/** The zone of a panel's box under `p`, if any. */
+std::optional<DockSide> dropZoneAt (juce::Rectangle<int> panel, juce::Point<int> p);
+/** The docking `area`'s edge bands: `depth` px along each edge, docking full-length there (the nearer edge in a
+    corner). */
+std::optional<DockSide> edgeBandAt (juce::Rectangle<int> area, int depth, juce::Point<int> p);
 
 /** A float being moved: each of its edges within `distance` of an edge of `area` or of an `others` rectangle lines
     up with it, the nearest along each axis (docking.md "Floating"). */
@@ -187,7 +205,7 @@ struct LayoutPreset
     Layout layout;
 };
 
-/** The shipped presets, in order (DRAFT contents): Arrange, Essentials, Mixing, Beatmaking, Tracking, Mastering. */
+/** The shipped presets, in order (DRAFT contents): Arrange, Essentials, Mixing, Beatmaking, Mastering. */
 const std::vector<LayoutPreset>& shippedPresets();
 
 /** The workspace tabs and the preset library (docking.md "Workspaces and presets"). Each tab is a live layout whose

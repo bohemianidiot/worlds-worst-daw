@@ -363,6 +363,37 @@ std::optional<Layout> Layout::dock (const juce::StringArray& ids, const juce::St
     return out.normalised();
 }
 
+std::optional<Layout> Layout::dockBetween (const juce::StringArray& ids, const juce::String& before, const juce::String& after) const
+{
+    if (ids.contains (before) || ids.contains (after) || where (before) != Where::docked || where (after) != Where::docked)
+        return std::nullopt;
+    auto out = *this;
+    auto moving = take (out, ids);
+    // Their nearest common split, and the child of it that holds `before`: the new group goes right after that child.
+    const auto a = *pathTo (*out.docked, before), b = *pathTo (*out.docked, after);
+    size_t common = 0;
+    while (common < a.size() && common < b.size() && a[common] == b[common])
+        ++common;
+    if (common == a.size() || common == b.size())
+        return std::nullopt;   // the same group
+    const std::vector<int> child (a.begin(), a.begin() + (long) common + 1);
+    std::vector<int> split (a.begin(), a.begin() + (long) common);
+    // A share of the room of its own, as a grow child the size of the others' average (or half a weight when none
+    // grows): the neighbours keep theirs.
+    auto& parent = at (*out.docked, split);
+    int total = 0, growing = 0;
+    for (const auto& c : parent.children)
+        if (c.grow)
+        {
+            total += c.size;
+            ++growing;
+        }
+    moving.size = moving.base = growing > 0 ? total / growing : halfWeight;
+    moving.grow = true;
+    parent.children.insert (parent.children.begin() + child.back() + 1, std::move (moving));
+    return out.normalised();
+}
+
 namespace
 {
 /** `ids` back at `place`, or nothing when its panel isn't docked any more (or moves with them). */
@@ -774,14 +805,13 @@ struct Arranger
             if (k + 1 < items.size())
             {
                 childSides.push_back (row ? Side::right : Side::bottom);
+                const auto& a = boxes[k];
+                const auto& b = boxes[k + 1];
+                const auto between = row ? juce::Rectangle<int> (a.getRight(), area.getY(), b.getX() - a.getRight(), area.getHeight())
+                                         : juce::Rectangle<int> (area.getX(), a.getBottom(), area.getWidth(), b.getY() - a.getBottom());
+                out.gaps.push_back ({ path, shownChildren[k], shownChildren[k + 1], row, between });
                 if (! items[k].fixedByContent && ! items[k + 1].fixedByContent)
-                {
-                    const auto& a = boxes[k];
-                    const auto& b = boxes[k + 1];
-                    const auto between = row ? juce::Rectangle<int> (a.getRight(), area.getY(), b.getX() - a.getRight(), area.getHeight())
-                                             : juce::Rectangle<int> (area.getX(), a.getBottom(), area.getWidth(), b.getY() - a.getBottom());
                     out.dividers.push_back ({ path, shownChildren[k], row, between, extents });
-                }
             }
             auto childPath = path;
             childPath.push_back (shownChildren[k]);
@@ -813,36 +843,54 @@ Arrangement arrange (const LayoutNode& tree, juce::Rectangle<int> area, int gap,
     }
 }
 
-std::array<std::pair<DockSide, juce::Rectangle<int>>, 5> compassOf (juce::Rectangle<int> panel, int tile)
+std::pair<juce::String, juce::String> gapNeighbours (const LayoutNode& tree, const Arrangement::Gap& gap, const juce::StringArray& except)
 {
-    const auto centre = panel.withSizeKeepingCentre (tile, tile);
-    return { std::pair { DockSide::centre, centre }, std::pair { DockSide::left, centre.translated (-tile, 0) },
-             std::pair { DockSide::right, centre.translated (tile, 0) }, std::pair { DockSide::top, centre.translated (0, -tile) },
-             std::pair { DockSide::bottom, centre.translated (0, tile) } };
+    const auto& split = at (tree, gap.path);
+    const auto first = [&] (const LayoutNode& child)
+    {
+        for (const auto& id : idsOf (child))
+            if (! except.contains (id))
+                return id;
+        return juce::String();
+    };
+    return { first (split.children[(size_t) gap.before]), first (split.children[(size_t) gap.after]) };
 }
 
-std::optional<DockSide> compassAt (juce::Rectangle<int> panel, int tile, juce::Point<int> p)
+juce::Rectangle<int> dropBoxOf (juce::Rectangle<int> panel)
 {
-    for (const auto& [side, r] : compassOf (panel, tile))
-        if (r.contains (p))
-            return side;
-    return std::nullopt;
+    return panel.reduced (panel.getWidth() / 6, panel.getHeight() / 6);
 }
 
-std::array<std::pair<DockSide, juce::Rectangle<int>>, 4> edgeTilesOf (juce::Rectangle<int> area, int tile)
+juce::Rectangle<int> dropCentreOf (juce::Rectangle<int> box)
 {
-    const auto c = area.getCentre();
-    const juce::Rectangle<int> t (tile, tile);
-    return { std::pair { DockSide::left, t.withCentre ({ area.getX() + tile, c.y }) }, std::pair { DockSide::right, t.withCentre ({ area.getRight() - tile, c.y }) },
-             std::pair { DockSide::top, t.withCentre ({ c.x, area.getY() + tile }) }, std::pair { DockSide::bottom, t.withCentre ({ c.x, area.getBottom() - tile }) } };
+    return box.reduced (box.getWidth() / 4, box.getHeight() / 4);
 }
 
-std::optional<DockSide> edgeTileAt (juce::Rectangle<int> area, int tile, juce::Point<int> p)
+std::optional<DockSide> dropZoneAt (juce::Rectangle<int> panel, juce::Point<int> p)
 {
-    for (const auto& [side, r] : edgeTilesOf (area, tile))
-        if (r.contains (p))
-            return side;
-    return std::nullopt;
+    const auto box = dropBoxOf (panel);
+    if (! box.contains (p))
+        return std::nullopt;
+    if (dropCentreOf (box).contains (p))
+        return DockSide::centre;
+    // Which side of the diagonals: the pointer's offset from the centre, in halves of the box.
+    const auto u = (float) (p.x - box.getCentreX()) / (float) std::max (1, box.getWidth() / 2);
+    const auto v = (float) (p.y - box.getCentreY()) / (float) std::max (1, box.getHeight() / 2);
+    if (std::abs (u) > std::abs (v))
+        return u < 0 ? DockSide::left : DockSide::right;
+    return v < 0 ? DockSide::top : DockSide::bottom;
+}
+
+std::optional<DockSide> edgeBandAt (juce::Rectangle<int> area, int depth, juce::Point<int> p)
+{
+    if (! area.contains (p))
+        return std::nullopt;
+    const std::pair<int, DockSide> edges[] { { p.x - area.getX(), DockSide::left }, { area.getRight() - 1 - p.x, DockSide::right },
+                                             { p.y - area.getY(), DockSide::top }, { area.getBottom() - 1 - p.y, DockSide::bottom } };
+    const auto nearest = *std::min_element (std::begin (edges), std::end (edges), [] (auto& a, auto& b) { return a.first < b.first; });
+    if (nearest.first >= depth)
+        return std::nullopt;
+    return nearest.second;
 }
 
 juce::Rectangle<int> snapped (juce::Rectangle<int> moving, juce::Rectangle<int> area, const std::vector<juce::Rectangle<int>>& others,
@@ -1044,8 +1092,7 @@ const std::vector<LayoutPreset>& shippedPresets()
         {
             return LayoutNode::split (kind, std::move (children), size, grow);
         };
-        // The workspace bar in a row of its own under the transport (DRAFT place): both fit at any width.
-        const auto top = [&] { return split (K::column, { tabs ({ "transport" }, 0, false), tabs ({ "workspaces" }, 0, false) }, 0, false); };
+        const auto top = [&] { return tabs ({ "transport" }, 0, false); };
         const auto sounds = [&] { return tabs ({ "sounds" }, 260, false); };
         const auto devices = [&] { return tabs ({ "devices" }, 200, false); };
         const auto layout = [] (LayoutNode docked, std::set<juce::String> collapsed = {}, std::map<juce::String, LastPlace> places = {})
@@ -1060,7 +1107,9 @@ const std::vector<LayoutPreset>& shippedPresets()
         const std::map<juce::String, LastPlace> soundsLeft { { "sounds", { "arrangement", DockSide::left, 0, 260, false } } };
 
         return std::vector<LayoutPreset> {
-            { "Arrange", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "arrangement", "mixer", "beat" }) }), devices() })) },
+            // Beat isn't open in Arrange (Stephen, playtest 2026-12-10); opening a pattern docks it right of the arrangement.
+            { "Arrange", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "arrangement", "mixer" }) }), devices() }), {},
+                                 { { "beat", { "arrangement", DockSide::right, 0, 420, false } } }) },
             { "Essentials", layout (split (K::column, { top(),
                                                          split (K::row, { sounds(),
                                                                           split (K::column, { split (K::row, { tabs ({ "arrangement" }, 300), tabs ({ "beat" }, 200) }),
@@ -1070,7 +1119,6 @@ const std::vector<LayoutPreset>& shippedPresets()
             { "Beatmaking", layout (split (K::column, { top(),
                                                          split (K::row, { sounds(), split (K::column, { tabs ({ "beat" }), tabs ({ "arrangement", "mixer" }) }) }),
                                                          devices() })) },
-            { "Tracking", layout (split (K::column, { top(), tabs ({ "arrangement" }, 200), tabs ({ "mixer", "devices" }, 100) }), {}, soundsLeft) },
             { "Mastering", layout (split (K::column, { top(), tabs ({ "arrangement" }), tabs ({ "devices", "mixer" }) }), {}, soundsLeft) },
         };
     }();

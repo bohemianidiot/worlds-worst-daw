@@ -71,7 +71,7 @@ enum CommandIDs
     browser, shown and hidden by its own command (Ctrl+B). */
 struct PanelName { const char* id; const char* title; };
 constexpr PanelName panels[] { { "arrangement", "Arrangement" }, { "mixer", "Mixer" }, { "beat", "Beat" }, { "devices", "Devices" },
-                               { "transport", "Transport" }, { "sounds", "Sounds" }, { "workspaces", "Workspaces" } };
+                               { "transport", "Transport" }, { "sounds", "Sounds" } };
 constexpr const char* songPanels[] { "transport", "arrangement", "mixer", "beat", "devices", "routing" };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
@@ -141,11 +141,7 @@ public:
             return juce::Point<int>();
         };
         dockHost.closeOnEscape = { "settings", "routing" };
-        dockHost.setPanel ("workspaces", &workspacePanel, [this]
-        {
-            const auto& t = wwd::ThemeLookAndFeel::theme (workspacePanel);
-            return juce::Point<int> (workspacePanel.widthFor (workspaceBar.wantedWidth()), workspacePanel.heightFor (t.size.row));
-        });
+        dockHost.floatOnly = { "settings" };
         workspaceBar.onChanged = [this] { showWorkspace(); };
         dockHost.setLayout (workspaces.layout());
         dockHost.onLayoutChanged = [this]
@@ -329,14 +325,15 @@ public:
             shoot ("routing", *getTopLevelComponent());
             dockHost.closePanel ("routing");
         });
-        // Docking by a scripted drag, as a hand would: the Mixer tab onto the bottom tile of the Arrangement's compass
-        // (the overlay mid-drag, then the result), then the Arrangement maximised and back.
-        auto mixerTab = std::make_shared<juce::Point<int>>();
-        const auto mouse = [this, mixerTab] (juce::Point<int> to, int phase)   // 0 down, 1 drag, 2 up
+        // Docking by a scripted drag, as a hand would: the Mixer tab onto the bottom of the Arrangement's drop box
+        // (the overlay mid-drag, then the result); then the Mixer's header onto the ring around the Arrangement's box,
+        // where it floats.
+        auto grab = std::make_shared<std::pair<wwd::Panel*, juce::Point<int>>>();   // the panel dragged, and where
+        const auto mouse = [grab] (juce::Point<int> to, int phase)   // 0 down, 1 drag, 2 up
         {
-            auto& panel = session->arrangementPanel;
+            auto& panel = *grab->first;
             const auto at = panel.getLocalPoint (nullptr, to).toFloat();
-            const auto down = panel.getLocalPoint (nullptr, *mixerTab).toFloat();
+            const auto down = panel.getLocalPoint (nullptr, grab->second).toFloat();
             const auto now = juce::Time::getCurrentTime();
             const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), at, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                                       &panel, &panel, now, down, now, 1, phase != 0);
@@ -347,37 +344,54 @@ public:
             else
                 panel.mouseUp (e);
         };
-        steps->push_back ([this, mixerTab, mouse]
+        const auto bottomOfBox = [this] { return session->arrangementPanel.getScreenBounds().getRelativePoint (0.5f, 0.75f); };
+        steps->push_back ([this, grab, mouse, bottomOfBox]
         {
             dockHost.showPanel ("arrangement");
             auto& panel = session->arrangementPanel;
-            *mixerTab = panel.localPointToGlobal (panel.tabArea (1).getCentre());
-            const auto target = panel.getScreenBounds().getCentre().translated (0, dockHost.compassTile());
-            mouse (*mixerTab, 0);
-            mouse ((*mixerTab + target) / 2, 1);
-            mouse (target, 1);
+            *grab = { &panel, panel.localPointToGlobal (panel.tabArea (1).getCentre()) };   // the Mixer's tab
+            mouse (grab->second, 0);
+            mouse ((grab->second + bottomOfBox()) / 2, 1);
+            mouse (bottomOfBox(), 1);
         });
-        steps->push_back ([this, shoot, mouse]
+        steps->push_back ([this, shoot, mouse, bottomOfBox]
         {
             shoot ("dock-dragging", *getTopLevelComponent());
-            auto& panel = session->arrangementPanel;
-            mouse (panel.getScreenBounds().getCentre().translated (0, dockHost.compassTile()), 2);
+            mouse (bottomOfBox(), 2);
         });
-        steps->push_back ([this, shoot, mixerTab, mouse]
+        // Devices dragged into the gap under the transport (shot mid-drag), and let go there: it docks full width.
+        const auto underTransport = [this]
+        {
+            const auto t = session->transportPanel.getScreenBounds();
+            return juce::Point<int> (t.getCentreX(), t.getBottom() + 1);
+        };
+        steps->push_back ([this, shoot, grab, mouse, underTransport]
         {
             shoot ("dock-dropped", *getTopLevelComponent());
-            // The Beat tab (second now) dragged off the compass, onto the arrangement's left: it floats there.
-            auto& panel = session->arrangementPanel;
-            *mixerTab = panel.localPointToGlobal (panel.tabArea (1).getCentre());
-            const auto target = panel.getScreenBounds().getRelativePoint (0.3f, 0.5f);
-            mouse (*mixerTab, 0);
+            auto& panel = session->devicesPanel;
+            *grab = { &panel, panel.localPointToGlobal (juce::Point<int> (panel.getWidth() / 3, dockHost.dropMargin() * 3 / 4)) };   // its header
+            mouse (grab->second, 0);
+            mouse ((grab->second + underTransport()) / 2, 1);
+            mouse (underTransport(), 1);
+        });
+        steps->push_back ([this, shoot, mouse, underTransport]
+        {
+            shoot ("dock-gap", *getTopLevelComponent());
+            mouse (underTransport(), 2);
+        });
+        steps->push_back ([this, grab, mouse]
+        {
+            auto& panel = session->mixerPanel;
+            *grab = { &panel, panel.localPointToGlobal (juce::Point<int> (panel.getWidth() / 3, dockHost.dropMargin() * 3 / 4)) };   // its header
+            const auto target = session->arrangementPanel.getScreenBounds().getRelativePoint (0.08f, 0.5f);
+            mouse (grab->second, 0);
             mouse (target, 1);
             mouse (target, 2);
         });
         steps->push_back ([this, shoot, restorePlayback]
         {
             shoot ("floating", *getTopLevelComponent());
-            // A second of playback with the Beat floating over the arrangement: what its glass costs (docking.md).
+            // A second of playback with the Mixer floating over the arrangement: what its glass costs (docking.md).
             frameTime.setShown (true);
             auto& edit = session->song.getEdit();
             const auto master = edit.getMasterVolumePlugin()->getVolumeDb();
@@ -755,14 +769,26 @@ private:
     wwd::Preview preview;     // survives song changes
     wwd::ClipClipboard clipboard;   // app-wide, so clips paste into another song
     wwd::BrowserPanel browser;
-    wwd::Panel menuPanel { wwd::Zone::window, {}, menuBar };
+    wwd::Workspaces workspaces;
+    wwd::WorkspaceBar workspaceBar { workspaces };
+    /** The menus, and the workspace tabs right-aligned beside them (docking.md "Workspaces and presets"). */
+    struct MenuRow final : juce::Component
+    {
+        MenuRow (juce::Component& m, wwd::WorkspaceBar& b) : menus (m), bar (b) { addAndMakeVisible (menus); addAndMakeVisible (bar); }
+        void resized() override
+        {
+            auto area = getLocalBounds();
+            bar.setBounds (area.removeFromRight (std::min (bar.wantedWidth(), area.getWidth() * 2 / 3)));
+            menus.setBounds (area);
+        }
+        juce::Component& menus;
+        wwd::WorkspaceBar& bar;
+    } menuRow { menuBar, workspaceBar };
+    wwd::Panel menuPanel { wwd::Zone::window, {}, menuRow };
     wwd::Panel statusPanel { wwd::Zone::window, {}, statusBar };
     wwd::Panel browserPanel { wwd::Zone::browser, "Sounds", browser };   // DRAFT title
     wwd::SettingsPage settings { audioEngine.getDeviceManager(), audioEngine.getStorage(), themeManager, pluginScanner, places };
     wwd::Panel settingsPanel { wwd::Zone::settings, "Settings", settings };   // opens floating (Options > Settings)
-    wwd::Workspaces workspaces;
-    wwd::WorkspaceBar workspaceBar { workspaces };
-    wwd::Panel workspacePanel { wwd::Zone::transport, {}, workspaceBar };
     bool updatingBrowser = false;
     juce::TimedCallback saveWorkspaces { [this] { saveWorkspaces.stopTimer(); workspaces.save(); } };
     wwd::DockHost dockHost;   // after the panels it shows, so it goes first
@@ -778,7 +804,8 @@ private:
     void showWorkspace()
     {
         dockHost.setLayout (workspaces.layout());
-        workspacePanel.repaint();
+        menuRow.resized();   // the tabs' names may have changed
+        workspaceBar.repaint();
         saveWorkspaces.startTimer (1000);
         commandManager.commandStatusChanged();
         updateBrowser();

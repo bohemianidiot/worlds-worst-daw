@@ -37,6 +37,8 @@ public:
     std::function<juce::Point<int> (const juce::String&)> floatSize;
     /** Panels Esc closes when they're the front float (docking.md: Settings, Routing). */
     std::set<juce::String> closeOnEscape;
+    /** Panels that only float or pop out (docking.md: Settings): dragging them shows no zones, and nothing joins them. */
+    std::set<juce::String> floatOnly;
     /** The keys pop-out windows pass on to the app's commands. */
     juce::KeyListener* shortcuts = nullptr;
     /** Esc: cancels a drag, else puts a maximised panel back. The main window and pop-outs listen through it. */
@@ -55,8 +57,9 @@ public:
         doesn't change. */
     void toggleMaximised (const juce::String& id);
     juce::String getMaximised() const { return maximised; }
-    /** The side of one drop-zone tile (DRAFT: two rows). */
-    int compassTile() const;
+    /** How wide a gap between panels catches the pointer while a header is dragged (DRAFT: a row); the window's edge
+        bands are half as deep. */
+    int dropMargin() const;
 
     bool isOpen (const juce::String& id) const { return layout.contains (id); }
     /** Open, the shown tab of its group, and not collapsed. */
@@ -113,14 +116,15 @@ private:
         bool moving = false;
         juce::Point<int> grab, size; // the pointer within the panel; the panel's size where it lands floating
         bool cancelled = false;
+        bool docking = true;         // zones show; a moving float or pop-out shows them only while Ctrl is held
         struct Drop
         {
-            juce::String target;            // empty: an outer edge of the area
-            DockSide side = DockSide::centre;
-            std::optional<juce::Rectangle<int>> over;   // the panel whose compass shows (none at an outer edge)
-            juce::Rectangle<int> zone;                  // where it would land (empty: between tiles, no zone)
+            juce::Rectangle<int> zone;                  // where it would land (empty: it stays where it was moved)
+            std::optional<juce::Rectangle<int>> over;   // the panel whose box shows
             std::optional<Layout> result;               // nothing: refused
-            bool centreOnly = false;                    // a float's compass offers only its centre
+            DockSide side = DockSide::centre;           // the box zone (or edge band) it's in
+            bool edge = false;                          // an edge band of the window
+            bool centreOnly = false;                    // a float's box offers only its centre
         };
         std::optional<Drop> drop;
     };
@@ -157,7 +161,8 @@ private:
     const Entry* entryFor (const juce::String& id) const;
     juce::String idOf (const Panel&) const;
     PanelInfo infoFor (const juce::String& id) const;
-    void change (Layout);   // the user's (or the app's) change: lay out, report
+    void change (Layout);
+    Layout floatingOnly (Layout) const;   // any float-only panel that would be docked, floated centred instead   // the user's (or the app's) change: lay out, report
     juce::Rectangle<int> centredFloat (const juce::String& id) const;
     void syncWindows();
     /** `shown`'s header in `group`: its tabs (the group's panels that exist), and focus. */

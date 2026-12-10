@@ -223,8 +223,6 @@ void WorkspaceBar::showPresetMenu()
     const auto& shipped = shippedPresets();
     const auto anyShadowed = std::any_of (shipped.begin(), shipped.end(), [this] (const auto& p) { return workspaces.hasUserPreset (p.name); });
     menu.addItem ("Restore shipped presets", anyShadowed, false, [this] { workspaces.restoreShipped(); changed(); });
-    // From the View menu with the bar closed or elsewhere: at the mouse.
-    const auto options = juce::PopupMenu::Options();
-    menu.showMenuAsync (isShowing() ? options.withTargetScreenArea (localAreaToGlobal (plusArea())) : options.withMousePosition());
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (plusArea())));
 }
 } // namespace wwd

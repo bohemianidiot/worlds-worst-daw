@@ -6,7 +6,7 @@
 namespace wwd
 {
 /** The workspace bar (docs/systems/docking.md "Workspaces and presets"): a tab per workspace, the current one
-    highlighted, and + for the preset list. It sits in a headerless panel, so it docks, floats or closes like any.
+    highlighted, and + for the preset list. It sits at the right of the menu row, always there.
     Click a tab to switch, drag it to reorder, right-click it for Reset, Save as preset, Rename, Duplicate and Close. */
 class WorkspaceBar final : public juce::Component
 {

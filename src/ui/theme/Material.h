@@ -44,10 +44,11 @@ void paintOutsideLayers (juce::Graphics&, const juce::Component& host);
 
 /** The opaque colour a material shows over `under`: its fill (a glass's tint, a gradient's first colour) at its opacity. */
 juce::Colour shownOver (const Material&, juce::Colour under);
-/** The zone's panel material as panels paint it: without corners or outline while docked (gap 0). */
-Material panelMaterial (const Theme&);
+/** The zone's panel material as panels paint it: without corners or outline while docked (gap 0); a float always has
+    an outline in the faint text colour (`textFaint`), so it stands out from the panels under it. */
+Material panelMaterial (const Theme&, bool floating = false);
 /** A zone's container: panelMaterial, painted (docked panels are divided by paintDivider). */
-void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area);
+void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, bool floating = false);
 
 /** A `line`-thick divider (none when panels float, `gap` > 0) along the top or bottom of `area` (or its left or right side), snapped to physical pixels. */
 enum class Side { top, bottom, left, right };

@@ -69,8 +69,8 @@ private:
     }
 };
 
-/** Over everything while a header is dragged: the window's four edge tiles, the compass of the panel under the
-    pointer and, filled, where the panel would land; grey where it can't (DRAFT look). */
+/** Over everything while a header is dragged: the window's edge bands, the box of the panel under the pointer split
+    into its five zones and, filled, where the panel would land; grey where it can't (DRAFT look). */
 class DockHost::Overlay final : public juce::Component
 {
 public:
@@ -78,28 +78,62 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        if (! host.drag.has_value() || host.drag->cancelled)
+        if (! host.drag.has_value() || host.drag->cancelled || ! host.drag->docking)
             return;
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto line = (float) std::max (1, t.line);
-        // DRAFT look: tiles outlined in accent, the one under the pointer full strength; the landing place washed in
-        // accent (grey where refused), its outline twice the line.
-        constexpr float wash = 0.25f, tiles = 0.6f, outline = 2.0f;
+        // DRAFT look: zones outlined in accent, faint; the one under the pointer filled; the landing place washed in
+        // accent (grey where refused), outlined twice the line.
+        constexpr float wash = 0.25f, faint = 0.35f, lit = 0.5f, outline = 2.0f;
         const auto none = Drag::Drop {};
         const auto& d = host.drag->drop.has_value() ? *host.drag->drop : none;
-        const auto tile = [&] (DockSide side, juce::Rectangle<int> r, bool edge)
-        {
-            const auto lit = ! d.zone.isEmpty() && side == d.side && edge == d.target.isEmpty();
-            g.setColour (t.roles.accent.withAlpha (lit ? 1.0f : tiles));
-            g.drawRect (r.toFloat().reduced (2.0f * line), outline * line);
-        };
-        for (const auto& [side, r] : edgeTilesOf (getLocalBounds(), host.compassTile()))
-            tile (side, r, true);
-        if (d.over.has_value())
-            for (const auto& [side, r] : compassOf (*d.over, host.compassTile()))
-                if (side == DockSide::centre || ! d.centreOnly)
-                    tile (side, r, false);
         const auto colour = d.result.has_value() ? t.roles.accent : t.roles.textDisabled;
+
+        // The edge bands, faint along the window's edges.
+        const auto band = (float) host.dropMargin() / 2.0f;
+        const auto area = getLocalBounds().toFloat();
+        g.setColour (t.roles.accent.withAlpha (faint));
+        for (auto r : { area.withWidth (band), area.withLeft (area.getRight() - band), area.withHeight (band), area.withTop (area.getBottom() - band) })
+            g.drawRect (r.reduced (line), line);
+
+        // The box: a centre and four sides cut by its diagonals.
+        if (d.over.has_value())
+        {
+            const auto box = dropBoxOf (*d.over).toFloat();
+            const auto c = dropCentreOf (dropBoxOf (*d.over)).toFloat();
+            const auto quad = [] (juce::Point<float> a, juce::Point<float> b, juce::Point<float> e, juce::Point<float> f)
+            {
+                juce::Path p;
+                p.startNewSubPath (a); p.lineTo (b); p.lineTo (e); p.lineTo (f); p.closeSubPath();
+                return p;
+            };
+            const std::pair<DockSide, juce::Path> zones[] {
+                { DockSide::left, quad (box.getTopLeft(), c.getTopLeft(), c.getBottomLeft(), box.getBottomLeft()) },
+                { DockSide::right, quad (box.getTopRight(), c.getTopRight(), c.getBottomRight(), box.getBottomRight()) },
+                { DockSide::top, quad (box.getTopLeft(), box.getTopRight(), c.getTopRight(), c.getTopLeft()) },
+                { DockSide::bottom, quad (box.getBottomLeft(), box.getBottomRight(), c.getBottomRight(), c.getBottomLeft()) },
+            };
+            const auto under = ! d.zone.isEmpty() && ! d.edge;
+            for (const auto& [side, shape] : zones)
+                if (! d.centreOnly)
+                {
+                    if (under && side == d.side)
+                    {
+                        g.setColour (colour.withAlpha (lit));
+                        g.fillPath (shape);
+                    }
+                    g.setColour (t.roles.accent.withAlpha (faint));
+                    g.strokePath (shape, juce::PathStrokeType (line));
+                }
+            if (under && d.side == DockSide::centre)
+            {
+                g.setColour (colour.withAlpha (lit));
+                g.fillRect (c);
+            }
+            g.setColour (t.roles.accent.withAlpha (faint));
+            g.drawRect (c, line);
+        }
+
         if (d.zone.isEmpty())
             return;
         g.setColour (colour.withAlpha (wash));
@@ -193,15 +227,24 @@ PanelInfo DockHost::infoFor (const juce::String& id) const
     return info;
 }
 
+Layout DockHost::floatingOnly (Layout l) const
+{
+    for (const auto& id : floatOnly)
+        if (l.where (id) == Layout::Where::docked)   // reopened at a place it once had, or an older layout
+            l = l.floatAt ({ id }, centredFloat (id));
+    return l;
+}
+
 void DockHost::setLayout (Layout l)
 {
     maximised.clear();
-    layout = std::move (l);
+    layout = floatingOnly (std::move (l));
     relayout();
 }
 
 void DockHost::change (Layout l)
 {
+    l = floatingOnly (std::move (l));
     if (l == layout)
         return;
     layout = std::move (l);
@@ -330,9 +373,9 @@ void DockHost::toggleMaximised (const juce::String& id)
     relayout();
 }
 
-int DockHost::compassTile() const
+int DockHost::dropMargin() const
 {
-    return ThemeLookAndFeel::theme (*this).size.row * 2;
+    return ThemeLookAndFeel::theme (*this).size.row;
 }
 
 void DockHost::paint (juce::Graphics& g)
@@ -439,7 +482,7 @@ void DockHost::relayout()
     std::set<Panel*> placed;
     // One panel per group shows, with the group's tabs in its header.
     const auto place = [&] (const LayoutNode& group, const juce::String& shown, juce::Rectangle<int> bounds, bool collapsed, bool sideways,
-                            std::vector<Side> dividers)
+                            std::vector<Side> dividers, bool floating = false)
     {
         auto* panel = panelFor (shown);
         const auto header = headerFor (group, shown, collapsed, sideways);
@@ -447,6 +490,7 @@ void DockHost::relayout()
             addChildComponent (panel);
         panel->setHeader (header);
         panel->setDividers (std::move (dividers));
+        panel->setFloating (floating);
         panel->setBounds (bounds);
         panel->setVisible (true);
         placed.insert (panel);
@@ -497,7 +541,7 @@ void DockHost::relayout()
         if (collapsed)
             bounds.setHeight (panelFor (shown)->collapsedDepth());
         auto* panel = panelFor (shown);
-        place (f.node, shown, bounds.constrainedWithin (area), collapsed, false, {});
+        place (f.node, shown, bounds.constrainedWithin (area), collapsed, false, {}, true);
         panel->toFront (false);
         if (collapsed)
             continue;
@@ -532,6 +576,7 @@ void DockHost::relayout()
             if (child != big && child != overlay.get())
                 child->setVisible (false);
         big->setDividers ({});
+        big->setFloating (false);
         big->setBounds (area);
         big->setVisible (true);
         big->toFront (false);
@@ -575,7 +620,7 @@ void DockHost::syncWindows()
         if (window == nullptr)
         {
             window = std::make_unique<PopOutWindow> (*panel, onDisplays (p.bounds), std::initializer_list<juce::KeyListener*> { shortcuts, &escape });
-            window->onClose = [this, key] { changeSoon (layout.dockBack (key)); };
+            window->onClose = [this, key] { changeSoon (floatOnly.count (key) > 0 ? layout.close (key) : layout.dockBack (key)); };
             window->onMoved = [this, key] (juce::Rectangle<int> bounds)
             {
                 layout = layout.movePopOut (key, bounds);
@@ -602,8 +647,10 @@ void DockHost::headerControl (Panel& panel, Control control)
         toggleCollapsed (id);
     else if (control == Control::menu)
         showMenu (id);
-    else if (layout.where (id) == Layout::Where::poppedOut)
+    else if (layout.where (id) == Layout::Where::poppedOut && floatOnly.count (id) == 0)
         changeSoon (layout.dockBack (id));   // a pop-out's ✕ docks it back
+    else if (layout.where (id) == Layout::Where::poppedOut)
+        changeSoon (layout.close (id));      // Settings has nowhere to dock
     else
     {
         closePanel (id);
@@ -617,6 +664,7 @@ void DockHost::tabClicked (Panel& panel, int tab)
     if (const auto it = tabIds.find (&panel); it != tabIds.end() && tab < it->second.size())
     {
         maximised.clear();   // a maximised panel puts its group back when another tab is picked
+        focused = it->second[tab];   // the picked tab is what Tab maximises (the click itself landed on the old one)
         if (windowOf (it->second[tab]) != nullptr)
             changeSoon (layout.select (it->second[tab]));   // the window shows another panel: it's made anew
         else
@@ -654,6 +702,9 @@ void DockHost::headerDragged (Panel& panel, int tab, const juce::MouseEvent& e)
     if (drag->cancelled)
         return;
     const auto screen = e.getScreenPosition();
+    // A float or pop-out moves freely; Ctrl shows the zones to dock it (DRAFT). Settings never docks.
+    drag->docking = (! drag->moving || e.mods.isCommandDown())   // Ctrl, Cmd on macOS
+                    && std::none_of (drag->ids.begin(), drag->ids.end(), [this] (const juce::String& i) { return floatOnly.count (i) > 0; });
     if (drag->moving)
         moveWithPointer (id, screen, ! e.mods.isAltDown());
     drag->drop = dropAt (getLocalPoint (nullptr, screen), *drag);
@@ -730,84 +781,104 @@ bool DockHost::fits (const Layout& l) const
     return a.fits && a.squeezed.size() <= arrangement.squeezed.size();
 }
 
-std::optional<DockHost::Drag::Drop> DockHost::dropAt (juce::Point<int> p, const Drag& drag) const
+std::optional<DockHost::Drag::Drop> DockHost::dropAt (juce::Point<int> p, const Drag& dragged) const
 {
     const auto area = getLocalBounds();
-    const auto& ids = drag.ids;
-    const auto finish = [&] (Drag::Drop d)
-    {
-        d.result = layout.dock (ids, d.target, d.side);
-        if (d.result.has_value() && ! fits (*d.result))
-            d.result.reset();
-        return d;
-    };
+    const auto& ids = dragged.ids;
+    const auto fitting = [&] (std::optional<Layout> l) { return l.has_value() && fits (*l) ? l : std::nullopt; };
     // Anywhere else: what isn't moving floats there (or pops out, outside the window); what is moving stays where
     // it was moved to.
-    const auto elsewhere = [&] (std::optional<juce::Rectangle<int>> over, bool centreOnly) -> std::optional<Drag::Drop>
+    const auto elsewhere = [&] (std::optional<juce::Rectangle<int>> over, bool centreOnly = false) -> std::optional<Drag::Drop>
     {
-        if (drag.moving && area.contains (p))
-            return Drag::Drop { {}, DockSide::centre, over, {}, std::nullopt, centreOnly };
-        if (drag.moving && layout.where (ids[0]) == Layout::Where::poppedOut)
+        if (dragged.moving && area.contains (p))
+            return Drag::Drop { {}, over, std::nullopt, DockSide::centre, false, centreOnly };
+        if (dragged.moving && layout.where (ids[0]) == Layout::Where::poppedOut)
             return std::nullopt;
-        const juce::Rectangle<int> bounds (p - drag.grab, p - drag.grab + drag.size);
+        const juce::Rectangle<int> bounds (p - dragged.grab, p - dragged.grab + dragged.size);
         if (! area.contains (p))
-            return Drag::Drop { {}, DockSide::centre, std::nullopt, {}, layout.popOut (ids, localAreaToGlobal (bounds)) };
+            return Drag::Drop { {}, std::nullopt, layout.popOut (ids, localAreaToGlobal (bounds)) };
         const auto floating = bounds.constrainedWithin (area);
-        auto result = std::make_optional (layout.floatAt (ids, floating));
-        if (! fits (*result))
-            result.reset();
-        return Drag::Drop { {}, DockSide::centre, over, floating, std::move (result), centreOnly };
+        return Drag::Drop { floating, over, fitting (layout.floatAt (ids, floating)), DockSide::centre, false, centreOnly };
     };
-    if (! area.contains (p))
-        return elsewhere (std::nullopt, false);
+    if (! area.contains (p) || ! dragged.docking)
+        return elsewhere (std::nullopt);
 
-    // The window's edge tiles dock full-length along that edge.
-    const auto tile = compassTile();
-    const auto wide = std::min (area.getWidth() / 2, edgeDockWidth), deep = std::min (area.getHeight() / 2, edgeDockHeight);
-    if (const auto edge = edgeTileAt (area, tile, p))
-        return finish ({ {}, *edge, std::nullopt,
-                         *edge == DockSide::left ? area.withWidth (wide) : *edge == DockSide::right ? area.withLeft (area.getRight() - wide)
-                         : *edge == DockSide::top ? area.withHeight (deep) : area.withTop (area.getBottom() - deep) });
+    // The window's edge bands dock full-length along that edge.
+    const auto margin = dropMargin();
+    if (const auto edge = edgeBandAt (area, margin / 2, p))
+    {
+        const auto wide = std::min (area.getWidth() / 2, edgeDockWidth), deep = std::min (area.getHeight() / 2, edgeDockHeight);
+        return Drag::Drop { *edge == DockSide::left ? area.withWidth (wide) : *edge == DockSide::right ? area.withLeft (area.getRight() - wide)
+                            : *edge == DockSide::top ? area.withHeight (deep) : area.withTop (area.getBottom() - deep),
+                            std::nullopt, fitting (layout.dock (ids, {}, *edge)), *edge, true };
+    }
 
-    // A panel's compass, under the pointer: a float's offers only its centre (join as a tab). Over the dragged
-    // panel's own group, the other tabs stand in for it (a tab splits off beside its siblings); a group being
-    // dragged whole is passed over.
+    // Whether what's dragged can be a tab: a panel with no header (Transport) would hide its group's tab strip.
+    const auto takesTabs = [&]
+    {
+        return std::all_of (ids.begin(), ids.end(), [this] (const juce::String& id) { return panelFor (id) == nullptr || panelFor (id)->getTitle().isNotEmpty(); });
+    };
+    // What a group offers as a target: a panel in it that isn't moving and takes tabs (a bar has no header to show
+    // them; Settings stands alone).
     const auto target = [&] (const LayoutNode& group) -> juce::String
     {
         for (const auto& id : group.panels)
-            if (! ids.contains (id) && panelFor (id) != nullptr)
+            if (auto* panel = panelFor (id); panel != nullptr && ! ids.contains (id) && panel->getTitle().isNotEmpty() && floatOnly.count (id) == 0)
                 return id;
         return {};
     };
-    for (auto it = layout.floats.rbegin(); it != layout.floats.rend(); ++it)
-        for (const auto& id : it->node.panels)
-            if (auto* panel = panelFor (id); panel != nullptr && panel->isVisible() && panel->getBounds().contains (p))
-            {
-                const auto other = target (it->node);
-                if (other.isEmpty())
-                    break;
-                const auto r = panel->getBounds();
-                if (compassAt (r, tile, p) != DockSide::centre)
-                    return elsewhere (r, true);
-                auto d = finish ({ other, DockSide::centre, r, r });
-                d.centreOnly = true;
-                return d;
-            }
 
+    // A float under the pointer (not the one being dragged): its box's centre adds a tab; the rest of it is just
+    // where the dragged panel floats.
+    for (auto it = layout.floats.rbegin(); it != layout.floats.rend(); ++it)
+    {
+        if (std::all_of (it->node.panels.begin(), it->node.panels.end(), [&] (const juce::String& id) { return ids.contains (id); }))
+            continue;
+        const auto shown = std::find_if (it->node.panels.begin(), it->node.panels.end(), [this] (const juce::String& id)
+        {
+            auto* panel = panelFor (id);
+            return panel != nullptr && panel->isVisible() && panel->getParentComponent() == this;
+        });
+        if (shown == it->node.panels.end() || ! panelFor (*shown)->getBounds().contains (p))
+            continue;
+        const auto other = target (it->node);
+        const auto r = panelFor (*shown)->getBounds();
+        if (other.isEmpty() || dropZoneAt (r, p) != DockSide::centre)
+            return elsewhere (other.isEmpty() ? std::nullopt : std::make_optional (r), true);
+        return Drag::Drop { r, r, takesTabs() ? fitting (layout.dock (ids, other, DockSide::centre)) : std::nullopt, DockSide::centre, false, true };
+    }
+
+    // The gap between two docked panels (beside the transport too): the dragged one goes between them.
+    for (const auto& gap : arrangement.gaps)
+    {
+        const auto band = gap.row ? gap.rect.withSizeKeepingCentre (std::max (margin, gap.rect.getWidth()), gap.rect.getHeight())
+                                  : gap.rect.withSizeKeepingCentre (gap.rect.getWidth(), std::max (margin, gap.rect.getHeight()));
+        if (! band.contains (p))
+            continue;
+        const auto line = gap.row ? gap.rect.withSizeKeepingCentre (std::max (margin / 4, gap.rect.getWidth()), gap.rect.getHeight())
+                                  : gap.rect.withSizeKeepingCentre (gap.rect.getWidth(), std::max (margin / 4, gap.rect.getHeight()));
+        const auto [before, after] = gapNeighbours (*layout.docked, gap, ids);
+        if (before.isEmpty() || after.isEmpty())
+            return Drag::Drop { line };   // beside where it already is: refused
+        return Drag::Drop { line, std::nullopt, fitting (layout.dockBetween (ids, before, after)) };
+    }
+
+    // A docked panel's box: its centre adds a tab, its sides dock beside it, its margin floats.
     for (const auto& g : arrangement.groups)
     {
         const auto r = g.bounds;
         if (! r.contains (p))
             continue;
-        const auto side = compassAt (r, tile, p);
         const auto other = target (*layout.groupOf (g.shown));
-        if (! side.has_value() || other.isEmpty())
-            return elsewhere (r, false);
+        const auto side = other.isEmpty() ? std::nullopt : dropZoneAt (r, p);
+        if (! side.has_value())
+            return elsewhere (other.isEmpty() ? std::nullopt : std::make_optional (r));
         const auto landing = *side == DockSide::left ? r.withWidth (r.getWidth() / 2) : *side == DockSide::right ? r.withLeft (r.getCentreX())
                            : *side == DockSide::top ? r.withHeight (r.getHeight() / 2) : *side == DockSide::bottom ? r.withTop (r.getCentreY()) : r;
-        return finish ({ other, *side, r, landing });
+        const auto refused = *side == DockSide::centre && ! takesTabs();
+        return Drag::Drop { landing, r, refused ? std::nullopt : fitting (layout.dock (ids, other, *side)), *side };
     }
-    return elsewhere (std::nullopt, false);
+    return elsewhere (std::nullopt);
 }
 
 bool DockHost::Escape::keyPressed (const juce::KeyPress& key, juce::Component* from)
@@ -851,7 +922,7 @@ void DockHost::showMenu (const juce::String& id)
     const auto where = layout.where (id);
     const auto collapsed = layout.collapsed.count (id) > 0;
     menu.addItem ("Pop out to window", where != Layout::Where::poppedOut, false, [this, id] { popOut (id); });
-    if (where == Layout::Where::floating || where == Layout::Where::poppedOut)
+    if ((where == Layout::Where::floating || where == Layout::Where::poppedOut) && floatOnly.count (id) == 0)
         menu.addItem ("Dock back", [this, id] { change (layout.dockBack (id)); });
     menu.addItem (collapsed ? "Expand" : "Collapse", [this, id] { toggleCollapsed (id); });
     menu.addItem (maximised == id ? "Restore" : "Maximise", where != Layout::Where::poppedOut, false, [this, id] { toggleMaximised (id); });

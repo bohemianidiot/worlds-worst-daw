@@ -7,16 +7,16 @@ using wwd::Layout;
 using wwd::LayoutNode;
 using K = LayoutNode::Kind;
 
-/** Arrange's tree without the workspace bar: Sounds | (Arrangement, Mixer, Beat), Devices below. */
+/** Arrange's tree with Beat as a third tab: Transport above, Sounds | (Arrangement, Mixer, Beat), Devices below. */
 Layout arrange()
 {
     for (const auto& p : wwd::shippedPresets())
         if (p.name == "Arrange")
-            return p.layout;
+            return *p.layout.dock ({ "beat" }, "arrangement", DockSide::centre);
     return {};
 }
 
-const juce::StringArray allPanels { "transport", "workspaces", "sounds", "arrangement", "mixer", "beat", "devices" };
+const juce::StringArray allPanels { "transport", "sounds", "arrangement", "mixer", "beat", "devices" };
 
 wwd::PanelInfo infoOf (const juce::String& id)
 {
@@ -24,7 +24,7 @@ wwd::PanelInfo infoOf (const juce::String& id)
     i.known = allPanels.contains (id);
     i.minimum = { 100, 60 };
     i.collapsedDepth = 30;
-    if (id == "transport" || id == "workspaces")
+    if (id == "transport")
         i.measuredHeight = 40;
     return i;
 }
@@ -240,26 +240,46 @@ public:
             expectEquals (restored.docked->children[0].size, 300);
         }
 
-        beginTest ("drop zones: a compass of five tiles in the middle of the panel; elsewhere is no zone");
+        beginTest ("drop zones: a box over the panel's middle two-thirds, a centre and four sides cut by its diagonals");
         {
-            const juce::Rectangle<int> panel (100, 100, 600, 400);   // centre (400, 300)
-            expect (wwd::compassAt (panel, 48, { 400, 300 }) == DockSide::centre);
-            expect (wwd::compassAt (panel, 48, { 400 - 48, 300 }) == DockSide::left);
-            expect (wwd::compassAt (panel, 48, { 400 + 48, 300 }) == DockSide::right);
-            expect (wwd::compassAt (panel, 48, { 400, 300 - 48 }) == DockSide::top);
-            expect (wwd::compassAt (panel, 48, { 400, 300 + 48 }) == DockSide::bottom);
-            expect (! wwd::compassAt (panel, 48, { 400 + 48, 300 + 48 }).has_value(), "a corner between tiles");
-            expect (! wwd::compassAt (panel, 48, { 120, 120 }).has_value(), "the rest of the panel: it floats there (11.3c)");
+            const juce::Rectangle<int> panel (0, 0, 600, 300);   // box (100, 50)-(500, 250), centre (200, 100)-(400, 200)
+            expect (wwd::dropBoxOf (panel) == juce::Rectangle<int> (100, 50, 400, 200));
+            expect (wwd::dropZoneAt (panel, { 300, 150 }) == DockSide::centre);
+            expect (wwd::dropZoneAt (panel, { 120, 150 }) == DockSide::left);
+            expect (wwd::dropZoneAt (panel, { 480, 150 }) == DockSide::right);
+            expect (wwd::dropZoneAt (panel, { 300, 60 }) == DockSide::top);
+            expect (wwd::dropZoneAt (panel, { 300, 240 }) == DockSide::bottom);
+            expect (wwd::dropZoneAt (panel, { 110, 240 }) == DockSide::left, "a corner of the box: the nearer side");
+            expect (! wwd::dropZoneAt (panel, { 50, 150 }).has_value(), "the ring around the box: it floats there");
         }
 
-        beginTest ("drop zones: the window's edge tiles sit in the middle of each edge; near an edge elsewhere is no zone");
+        beginTest ("drop zones: the window's edge bands run the whole edge; just inside them is no zone");
         {
             const juce::Rectangle<int> area (0, 0, 1000, 600);
-            expect (wwd::edgeTileAt (area, 48, { 48, 300 }) == DockSide::left);
-            expect (wwd::edgeTileAt (area, 48, { 952, 300 }) == DockSide::right);
-            expect (wwd::edgeTileAt (area, 48, { 500, 48 }) == DockSide::top);
-            expect (wwd::edgeTileAt (area, 48, { 500, 552 }) == DockSide::bottom);
-            expect (! wwd::edgeTileAt (area, 48, { 200, 5 }).has_value(), "a float's header near the top edge");
+            expect (wwd::edgeBandAt (area, 14, { 5, 300 }) == DockSide::left);
+            expect (wwd::edgeBandAt (area, 14, { 995, 40 }) == DockSide::right);
+            expect (wwd::edgeBandAt (area, 14, { 200, 5 }) == DockSide::top);
+            expect (wwd::edgeBandAt (area, 14, { 900, 595 }) == DockSide::bottom);
+            expect (wwd::edgeBandAt (area, 14, { 3, 8 }) == DockSide::left, "a corner: the nearer edge");
+            expect (! wwd::edgeBandAt (area, 14, { 20, 300 }).has_value());
+        }
+
+        beginTest ("dock between two panels: into their common split, between the children that hold them");
+        {
+            // Between Sounds and the Arrangement's group: a new child of that row, not a split of either.
+            auto l = *start.dockBetween ({ "devices" }, "sounds", "arrangement");
+            expect (wellFormed (l));
+            const auto* row = &l.docked->children[1];
+            expect (row->kind == K::row && row->children.size() == 3);
+            expect (row->children[1].panels == juce::StringArray { "devices" });
+            expect (row->children[1].grow && row->children[1].size == row->children[2].size, "a grow share like the Arrangement's");
+            expectEquals (row->children[0].size, start.docked->children[1].children[0].size, "Sounds keeps its width");
+            // Between the Transport and the row below it: a new row of the top column.
+            auto top = *start.dockBetween ({ "mixer" }, "transport", "sounds");
+            expect (top.docked->children[1].panels == juce::StringArray { "mixer" });
+            expect (top.docked->children[1].grow, "not the transport's size 0");
+            expect (! start.dockBetween ({ "sounds" }, "sounds", "arrangement").has_value(), "one of them moves");
+            expect (! start.dockBetween ({ "devices" }, "arrangement", "beat").has_value(), "the same group");
         }
 
         beginTest ("floats: snapping lines an edge up with the window or another panel within reach, nearest first");
@@ -281,7 +301,7 @@ public:
             expect (back == preset.layout, preset.name);
             expect (wellFormed (preset.layout), preset.name);
         }
-        expectEquals ((int) wwd::shippedPresets().size(), 6);
+        expectEquals ((int) wwd::shippedPresets().size(), 5);
 
         beginTest ("files: an unknown panel id survives load and save, and takes no room");
         {
@@ -340,10 +360,10 @@ public:
             return out;
         };
 
-        beginTest ("workspaces: first launch opens the six shipped presets as tabs");
+        beginTest ("workspaces: first launch opens the five shipped presets as tabs");
         {
             const wwd::Workspaces w (folder);
-            expectEquals (names (w).joinIntoString (","), juce::String ("Arrange,Essentials,Mixing,Beatmaking,Tracking,Mastering"));
+            expectEquals (names (w).joinIntoString (","), juce::String ("Arrange,Essentials,Mixing,Beatmaking,Mastering"));
             expectEquals (w.getCurrent(), 0);
         }
 
@@ -429,8 +449,8 @@ public:
             expect (w.saveAsPreset ("Zed", 0));
             expect (w.saveAsPreset ("Alpha", 0));
             const auto list = w.presets();
-            expectEquals (list[6].name, juce::String ("Alpha"));
-            expectEquals (list[7].name, juce::String ("Zed"));
+            expectEquals (list[5].name, juce::String ("Alpha"));
+            expectEquals (list[6].name, juce::String ("Zed"));
             w.openPreset ("Zed");
             expect (w.renamePreset ("Zed", "Zulu"));
             expectEquals (w.getTabs().back().preset, juce::String ("Zulu"));

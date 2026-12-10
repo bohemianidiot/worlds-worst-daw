@@ -7,7 +7,7 @@ namespace wwd
 /** The container for a zone (theme-adoption.md "Panels and layout"): it is the zone's root, paints the zone's panel
     material, keeps its content clear of corners, outlines, bevels and decals, and has a slim header with its name.
     Docked (docking.md "Panels"), the header holds the group's tabs, a collapse chevron, a panel menu and a close
-    button, and dragging it moves the panel. A panel without a title (the transport, the workspace bar) shows a thin
+    button, and dragging it moves the panel. A panel without a title (the transport) shows a thin
     grip on its left edge instead. The content never paints the panel. */
 class Panel final : public juce::Component
 {
@@ -19,6 +19,8 @@ public:
 
     /** The panel borders another panel on these sides (set by the layout): a divider shows there while docked. */
     void setDividers (std::vector<Side>);
+    /** Floating over the docked panels: it gets an outline (panelMaterial). */
+    void setFloating (bool);
 
     /** What the docking host tells the panel about its place. */
     struct Header
@@ -78,6 +80,7 @@ private:
     juce::String title;
     juce::Component& content;
     std::vector<Side> dividers;
+    bool floating = false;
     Header header;
     Listener* listener = nullptr;
     int pressedTab = -1;

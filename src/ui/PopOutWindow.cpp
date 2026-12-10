@@ -9,6 +9,7 @@ PopOutWindow::PopOutWindow (Panel& p, juce::Rectangle<int> screenBounds, std::in
     setTitleBarHeight (0);
     setResizable (true, false);   // a border for the edges and corners, no corner grip
     panel.setDividers ({});       // alone in its window
+    panel.setFloating (false);
     setContentNonOwned (&panel, false);
     panel.setVisible (true);
     for (auto* key : keys)

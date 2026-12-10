@@ -3,10 +3,23 @@
 
 namespace wwd
 {
+namespace
+{
+/** A header's type and row height come from the window's theme, not the panel's zone: a group's tabs are one strip,
+    whichever panel shows (zones may set their own type). Its spacing and insets stay the zone's, as the panel's own. */
+const Theme& headerTheme() { return ThemeLookAndFeel::window().getTheme(); }
+} // namespace
+
 Panel::Panel (Zone z, const juce::String& t, juce::Component& c) : zone (z), title (t), content (c)
 {
     addAndMakeVisible (content);
     ThemeLookAndFeel::setZone (*this, zone);
+}
+
+void Panel::setFloating (bool f)
+{
+    if (std::exchange (floating, f) != f)
+        repaint();
 }
 
 void Panel::setDividers (std::vector<Side> sides)
@@ -32,7 +45,7 @@ int Panel::insetsFor (const Theme& t, const Material& m)
 int Panel::insets() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return insetsFor (t, panelMaterial (t));
+    return insetsFor (t, panelMaterial (t, floating));
 }
 
 void Panel::setHeader (Header h)
@@ -65,7 +78,7 @@ juce::Rectangle<int> Panel::headerArea() const
     const auto inner = getLocalBounds().reduced (insets());
     if (header.sideways)
         return inner;
-    return inner.withHeight (ThemeLookAndFeel::theme (*this).size.row);
+    return inner.withHeight (headerTheme().size.row);
 }
 
 juce::Rectangle<int> Panel::controlArea (Listener::Control c) const
@@ -73,7 +86,7 @@ juce::Rectangle<int> Panel::controlArea (Listener::Control c) const
     if (listener == nullptr || title.isEmpty())
         return {};
     auto area = headerArea();
-    const auto box = ThemeLookAndFeel::theme (*this).size.row;
+    const auto box = headerTheme().size.row;
     if (header.sideways)
         return c == Listener::Control::collapse ? area.removeFromTop (box) : juce::Rectangle<int>();
     for (auto each : { Listener::Control::close, Listener::Control::menu, Listener::Control::collapse })
@@ -98,10 +111,10 @@ std::vector<juce::Rectangle<int>> Panel::tabAreas() const
     std::vector<juce::Rectangle<int>> out;
     if (header.tabs.size() < 2 || header.sideways)
         return out;
-    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto& h = headerTheme();
     auto area = headerArea();
     for (const auto& tab : header.tabs)
-        out.push_back (area.removeFromLeft (ThemeText::fitWidth (t, TextStyle::title, tab) + 2 * t.space.m));
+        out.push_back (area.removeFromLeft (ThemeText::fitWidth (h, TextStyle::button, tab) + 2 * h.space.m));
     return out;
 }
 
@@ -123,7 +136,7 @@ int Panel::tabAt (juce::Point<int> p) const
 int Panel::heightFor (int contentHeight) const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return contentHeight + 2 * insets() + (title.isEmpty() ? 0 : t.size.row + t.space.xs);
+    return contentHeight + 2 * insets() + (title.isEmpty() ? 0 : headerTheme().size.row + t.space.xs);
 }
 
 int Panel::widthFor (int contentWidth) const
@@ -140,14 +153,14 @@ juce::Point<int> Panel::minimumSize() const
 int Panel::collapsedDepth() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return 2 * insets() + (title.isEmpty() ? t.space.m : t.size.row);
+    return 2 * insets() + (title.isEmpty() ? t.space.m : headerTheme().size.row);
 }
 
 void Panel::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto bounds = getLocalBounds().toFloat();
-    paintPanel (g, *this, t, bounds);
+    paintPanel (g, *this, t, bounds, floating);
     for (auto side : dividers)
         paintDivider (g, *this, t, bounds, side);
 
@@ -165,14 +178,15 @@ void Panel::paint (juce::Graphics& g)
         return;
 
     // Title, or the group's tabs; sideways when collapsed in a row.
+    const auto& h = headerTheme();
     if (header.sideways)
     {
         g.setColour (t.roles.textPrimary);
-        auto text = area.withTrimmedTop (t.size.row + t.space.xs);
+        auto text = area.withTrimmedTop (h.size.row + t.space.xs);
         juce::Graphics::ScopedSaveState state (g);
         g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) text.getCentreX(), (float) text.getCentreY()));
         const auto turned = text.toFloat().withSizeKeepingCentre ((float) text.getHeight(), (float) text.getWidth());
-        ThemeText::draw (g, t, TextStyle::title, header.tabs.isEmpty() ? title : header.tabs[header.selected], turned, juce::Justification::centredRight);
+        ThemeText::draw (g, h, TextStyle::title, header.tabs.isEmpty() ? title : header.tabs[header.selected], turned, juce::Justification::centredRight);
     }
     else if (const auto tabs = tabAreas(); ! tabs.empty())
     {
@@ -181,13 +195,13 @@ void Panel::paint (juce::Graphics& g)
             if ((int) i == header.selected)
                 paintRowHighlight (g, t, tabs[i].toFloat());
             g.setColour ((int) i == header.selected ? t.roles.textPrimary : t.roles.textMuted);
-            ThemeText::draw (g, t, TextStyle::title, header.tabs[(int) i], tabs[i].toFloat(), juce::Justification::centred);
+            ThemeText::draw (g, h, TextStyle::button, header.tabs[(int) i], tabs[i].toFloat(), juce::Justification::centred);
         }
     }
     else
     {
         g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::title, title, area.toFloat(), juce::Justification::centredLeft);
+        ThemeText::draw (g, h, TextStyle::title, title, area.toFloat(), juce::Justification::centredLeft);
     }
 
     if (header.focused && ! header.sideways)   // DRAFT: a thin accent line under the header

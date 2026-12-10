@@ -20,6 +20,9 @@ public:
     /** The LookAndFeel for a zone (this one for Zone::window). */
     ThemeLookAndFeel& forZone (Zone);
 
+    /** The window's LookAndFeel, the app's default (zones' are reached through it). */
+    static ThemeLookAndFeel& window();
+
     /** The theme of a component's LookAndFeel. Layout code reads sizes and fonts from it. */
     static const Theme& theme (const juce::Component&);
 

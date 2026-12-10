@@ -59,12 +59,17 @@ ThemeLookAndFeel& ThemeLookAndFeel::forZone (Zone z)
     return *this;
 }
 
-void ThemeLookAndFeel::setZone (juce::Component& c, Zone z)
+ThemeLookAndFeel& ThemeLookAndFeel::window()
 {
     auto* window = dynamic_cast<ThemeLookAndFeel*> (&juce::LookAndFeel::getDefaultLookAndFeel());
     jassert (window != nullptr);   // ThemeManager sets ThemeLookAndFeel as the default before any window exists
+    return *window;
+}
+
+void ThemeLookAndFeel::setZone (juce::Component& c, Zone z)
+{
     markZone (c, z);
-    auto& lf = window->forZone (z);
+    auto& lf = window().forZone (z);
     c.setLookAndFeel (&lf);
     c.setComponentEffect (lf.panelEffect.any() ? &lf.panelEffect : nullptr);
     PanelScanlines::update (c, lf.current.post);

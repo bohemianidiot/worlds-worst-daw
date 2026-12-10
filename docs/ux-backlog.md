@@ -23,6 +23,14 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Stems with sends** (export.md, 7.7): what a send feeds a bus (a reverb return) isn't in any stem, because Tracktion renders a send only with its source track's own output. Needs the source's direct output silenced for that one render (a render-only route). *Spec gap, M.*
 - **MIDI mappings are per song.** A global controller map (KeyLab knobs mean the same thing in every song) fits pillar 9 better. *Spec gap, M.* Decide with 11.2.
 
+## Stephen's notes after the docking playtest (2026-12-10)
+
+- **How tabs look** in a panel's header: they work, but want a design pass (shape, weight, the selected one). *Spec gap, S.* Next design checkpoint.
+- **Devices and Mixer turned on their side** when their panel is tall and thin (a quarter of the screen): devices stacked top to bottom, mixer strips as rows. Devices first. Not the Arrangement or Beat. *Spec gap, M.*
+- **A collapsed Devices panel as a strip of icons** for its chain (EQ, compressor, reverb, a plugin): a nice-to-have, not needed. *Spec gap, S.*
+- **Should layout changes save themselves?** Rearranging a workspace changes it at once (Stephen's own choice, decisions.md 2026-12-10). He wondered whether it should; leave it for now.
+- **The pop-out's 4 px border and the glass fallback** are still to be judged.
+
 ## Stephen's notes after the 11.19 playtest (2026-12-09)
 
 - **One armed track at a time.** Clicking another track should arm it and disarm the old one (Ableton); arming several is a deliberate act (modifier-click, right-click menu, maybe a customisable binding). Check how other DAWs manage active arming. *Spec gap, S.* Roadmap 8.0, arrangement.md.
