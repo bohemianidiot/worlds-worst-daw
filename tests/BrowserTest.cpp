@@ -142,7 +142,7 @@ public:
         beginTest ("Places round-trip through the preferences");
         {
             const auto prefs = tempFolder();
-            const juce::File a ("C:/Samples/Drums"), b ("D:/Splice"), c ("E:/Gone");
+            const auto a = prefs.getChildFile ("Samples/Drums"), b = prefs.getChildFile ("Splice"), c = prefs.getChildFile ("Gone");
             {
                 wwd::AppPropertyStorage storage (prefs);
                 wwd::Places places (storage);
