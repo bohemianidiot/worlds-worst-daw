@@ -35,6 +35,7 @@ enum CommandIDs
 {
     showSettings = 1,
     togglePlay,
+    goToStart,
     toggleRecord,
     toggleLoop,
     newSong,
@@ -524,7 +525,7 @@ public:
 
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
-        commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
+        commands.addArray ({ showSettings, togglePlay, goToStart, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
                              undo, redo, deleteSelection, showRouting, toggleBrowser, findSound,
                              selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showFrameTime,
                              newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace });
@@ -568,6 +569,7 @@ public:
         {
             case showSettings:    set ("Settings...", "Opens Settings, floating over the app", "Options", ',', ctrl); break;
             case togglePlay:      set ("Play / Stop", "Starts or stops the transport", "Transport", juce::KeyPress::spaceKey, 0); break;
+            case goToStart:       set ("Go to start", "Moves the playhead to the start of the song", "Transport", juce::KeyPress::homeKey, 0); break;
             case toggleRecord:    set ("Record", "Records onto armed tracks", "Transport", 'r', 0); break;
             case toggleLoop:      set ("Loop", "Turns the loop on or off", "Transport", 'l', 0); break;
             case newSong:         set ("New", "Starts a new song", "File", 'n', ctrl); break;
@@ -667,6 +669,7 @@ public:
             case showSettings:    openSettings(); return true;
             case togglePlay:      session->transport.togglePlay(); return true;
             case toggleRecord:    session->transport.toggleRecord(); return true;
+            case goToStart:       session->transport.toStart(); return true;
             case toggleLoop:      wwd::toggleLoop (edit); return true;
             case newSong:         confirmDiscard ([this] { openNew(); }); return true;
             case openSong:        confirmDiscard ([this] { chooseSongToOpen(); }); return true;

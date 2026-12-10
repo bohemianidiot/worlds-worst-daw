@@ -55,8 +55,8 @@ Second playtest, same day:
 
 ## Stephen's notes after the 11.19 playtest (2026-12-09)
 
-- **One armed track at a time.** Clicking another track should arm it and disarm the old one (Ableton); arming several is a deliberate act (modifier-click, right-click menu, maybe a customisable binding). Check how other DAWs manage active arming. *Spec gap, S.* Roadmap 8.0, arrangement.md.
-- **Back to 0.** A Go to start action (Home), MIDI-mappable. *Spec gap, S.* Roadmap 8.0, then 11.1/11.2.
+- **One armed track at a time.** Clicking another track should arm it and disarm the old one (Ableton); arming several is a deliberate act (modifier-click, right-click menu, maybe a customisable binding). Check how other DAWs manage active arming. *Spec gap, S.* **Built in 8.0** (arrangement.md).
+- **Back to 0.** A Go to start action (Home), MIDI-mappable. *Spec gap, S.* **Built in 8.0** (audio-engine.md); MIDI mapping comes with 11.1/11.2.
 - **Change where Stop leaves the playhead without going to Settings** (right-click the Stop button, or similar). *Spec gap, S.* Roadmap 11.1.
 
 ## Stephen's notes after 11.17 (2026-12-09)

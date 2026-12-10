@@ -24,8 +24,12 @@ public:
         name.onTextChange = [this] { rename (*track, name.getText()); };
         name.setInterceptsMouseClicks (false, true);
 
-        arm.onClick     = [this] { setArmed (*track, ! isArmed (*track)); refresh(); };
-        arm.setTooltip ("Record-arm: Rec records onto this track.");
+        arm.onClick     = [this]
+        {
+            clickArm (*track, juce::ModifierKeys::currentModifiers.isCommandDown());
+            refreshAll();
+        };
+        arm.setTooltip ("Record-arm: Rec records onto this track. Click arms only this track; Ctrl-click (Cmd on a Mac) adds it to the armed ones.");
         mute.setTooltip ("Mute");
         solo.setTooltip ("Solo: hear only soloed tracks.");
         monitor.setTooltip ("Input monitoring: hear the input through the track.");
@@ -149,6 +153,8 @@ public:
             return;
 
         juce::PopupMenu menu;
+        if (arm.isVisible())
+            menu.addItem ("Arm", arm.isEnabled(), isArmed (*track), [this] { clickArm (*track, true); refreshAll(); });
         menu.addItem ("Rename", [this] { name.showEditor(); });
         menu.addItem ("Delete track", [this]
         {
@@ -160,6 +166,9 @@ public:
 private:
     ArrangementView& view;
     te::AudioTrack::Ptr track;
+
+    /** Arming one track can disarm the others. */
+    void refreshAll() { for (auto& header : view.headers) header->refresh(); }
     juce::Label name;
     juce::TextButton arm { "R" }, mute { "M" }, solo { "S" }, monitor { "I" };
     juce::Label badge { {}, "B" };

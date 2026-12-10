@@ -18,6 +18,10 @@ public:
     void togglePlay()               { isPlaying() ? stop() : play(); }
     bool isPlaying() const          { return edit.getTransport().isPlaying(); }
 
+    /** Home: the playhead to the start of the song; playing carries on from there (and Stop returns there). Does
+        nothing while recording. */
+    void toStart();
+
     /** Records onto armed tracks from the playhead (not beat tracks); while recording, stops (keeping the takes). */
     void toggleRecord();
     bool isRecording() const        { return edit.getTransport().isRecording(); }

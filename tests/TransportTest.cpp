@@ -196,6 +196,51 @@ public:
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 5.0, 0.001);
         transport.stop();
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
+
+        beginTest ("Home goes to the start, stopped or playing; Stop then returns there");
+        t.storage->setStopBehaviour (wwd::StopBehaviour::returnToPlayStart);
+        tc.setPosition (3s);
+        transport.toStart();
+        expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
+        tc.setPosition (2s);
+        transport.play();
+        player->process (4096);
+        transport.toStart();
+        expect (transport.isPlaying());
+        expect (tc.getPosition().inSeconds() < 0.2);
+        player->process (4096);
+        transport.stop();
+        expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
+    }
+};
+
+class ArmTest final : public juce::UnitTest
+{
+public:
+    ArmTest() : UnitTest ("Song: arming one track or several", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        // Each step clicks track `clicked` of three (a, b, c) and shows what's armed after.
+        auto armed = std::vector<bool> (3, false);
+        const auto click = [&] (size_t clicked, bool adding)
+        {
+            armed = wwd::armedAfterClick (armed, clicked, adding);
+            return juce::String (armed[0] ? "a" : "") + (armed[1] ? "b" : "") + (armed[2] ? "c" : "");
+        };
+
+        beginTest ("A click arms only that track");
+        expectEquals (click (0, false), juce::String ("a"));
+        expectEquals (click (1, false), juce::String ("b"));
+
+        beginTest ("Ctrl-click adds and removes, leaving the rest");
+        expectEquals (click (2, true), juce::String ("bc"));
+        expectEquals (click (0, true), juce::String ("abc"));
+        expectEquals (click (0, true), juce::String ("bc"));
+
+        beginTest ("A click on one of several armed arms it alone; on the only one, disarms it");
+        expectEquals (click (1, false), juce::String ("b"));
+        expectEquals (click (1, false), juce::String());
     }
 };
 
@@ -242,4 +287,5 @@ const ClickTimingTest clickTimingTest;
 const MidiSynthTest midiSynthTest;
 const StopBehaviourTest stopBehaviourTest;
 const LoopTest loopTest;
+const ArmTest armTest;
 } // namespace

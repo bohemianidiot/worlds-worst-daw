@@ -14,6 +14,15 @@ void Transport::play()
     transport.play (false);
 }
 
+void Transport::toStart()
+{
+    auto& transport = edit.getTransport();
+    if (transport.isRecording())
+        return;
+    playStart = te::TimePosition();
+    transport.setPosition (playStart);
+}
+
 void Transport::toggleRecord()
 {
     if (isRecording())

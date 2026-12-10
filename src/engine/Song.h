@@ -146,6 +146,15 @@ void setTrackInput (te::AudioTrack&, int index);
 
 bool isArmed (te::AudioTrack&);
 void setArmed (te::AudioTrack&, bool);
+
+/** A click on a track's arm button (docs/systems/arrangement.md, 8.0): arms this track alone, disarming the others,
+    or disarms it if it was the only one armed; `adding` (Ctrl-click, right-click > Arm) toggles it and leaves the rest
+    alone. Beat tracks aren't touched: they stay armed so the keys play them. Ignored while recording. */
+void clickArm (te::AudioTrack&, bool adding);
+
+/** The rule behind clickArm, on each track's armed flag (beat tracks left out): what's armed after `clicked` is. */
+std::vector<bool> armedAfterClick (std::vector<bool> armed, size_t clicked, bool adding);
+
 bool isMonitoring (te::AudioTrack&);
 void setMonitoring (te::AudioTrack&, bool);
 

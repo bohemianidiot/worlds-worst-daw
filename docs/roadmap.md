@@ -96,7 +96,7 @@ After M7: a simplify session (CLAUDE.md workflow 6) and the first `docs/line-cou
 
 ## Milestone 8 — Write notes
 
-- [ ] 8.0 Playtest polish (Stephen, 2026-12-09, [ux-backlog.md](ux-backlog.md)): **one armed track at a time**: clicking a track arms it and disarms the others, and a modifier-click (Ctrl, DRAFT) or right-click ▸ Arm adds to the set, so multitrack recording still works; **Home goes to 0** (a named action with a default shortcut, MIDI-mappable once 11.2 lands). Spec edits first: arrangement.md (arming), audio-engine.md (transport).
+- [x] 8.0 Playtest polish (Stephen, 2026-12-09, [ux-backlog.md](ux-backlog.md)): **one armed track at a time**: clicking a track arms it and disarms the others, and a modifier-click (Ctrl, DRAFT) or right-click ▸ Arm adds to the set, so multitrack recording still works; **Home goes to 0** (a named action with a default shortcut, MIDI-mappable once 11.2 lands). Spec edits first: arrangement.md (arming), audio-engine.md (transport).
 - [ ] 8.1 Piano roll: draw, move, resize and delete notes; velocity lane.
 - [ ] 8.2 Quantize (notes and input), scale highlighting, ghost notes from other clips.
 - [ ] 8.3 Open beat rows and Samplers in the piano roll; MIDI file import and export.

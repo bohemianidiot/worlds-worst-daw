@@ -636,6 +636,38 @@ void setArmed (te::AudioTrack& track, bool armed)
         input->setRecordingEnabled (track.itemID, armed);
 }
 
+std::vector<bool> armedAfterClick (std::vector<bool> armed, size_t clicked, bool adding)
+{
+    const bool wasArmed = armed[clicked];
+    if (adding)
+    {
+        armed[clicked] = ! wasArmed;
+        return armed;
+    }
+    const bool othersArmed = std::count (armed.begin(), armed.end(), true) > (wasArmed ? 1 : 0);
+    std::fill (armed.begin(), armed.end(), false);
+    armed[clicked] = othersArmed || ! wasArmed;
+    return armed;
+}
+
+void clickArm (te::AudioTrack& track, bool adding)
+{
+    if (track.edit.getTransport().isRecording())   // a click mid-take mustn't stop other tracks recording
+        return;
+    juce::Array<te::AudioTrack*> tracks;
+    std::vector<bool> armed;
+    for (auto* t : te::getAudioTracks (track.edit))
+        if (! isBeatTrack (*t))
+        {
+            tracks.add (t);
+            armed.push_back (isArmed (*t));
+        }
+    const auto after = armedAfterClick (armed, (size_t) tracks.indexOf (&track), adding);
+    for (int i = 0; i < tracks.size(); ++i)
+        if (after[(size_t) i] != armed[(size_t) i])
+            setArmed (*tracks[i], after[(size_t) i]);
+}
+
 bool isMonitoring (te::AudioTrack& track)
 {
     auto* input = inputOf (track);
