@@ -5,7 +5,7 @@
 
 namespace wwd
 {
-class ViewWindow;
+class PopOutWindow;
 
 /** The main window's docking area, between the menu bar and the status strip (docs/systems/docking.md "Panels and
     the host"). It lays out a Layout: the docked tree with its dividers, the floats above it and the pop-out windows.
@@ -40,6 +40,9 @@ public:
     void showPanel (const juce::String& id, std::optional<DockSide> edge = std::nullopt);
     void closePanel (const juce::String& id);
     void popOut (const juce::String& id);
+    /** Every float back inside the docking area and every pop-out wholly on a display, those on none centred on the
+        main window's (View ▸ Bring all panels on screen). */
+    void bringAllOnScreen();
     void toggleCollapsed (const juce::String& id);
     /** The panel fills the whole docking area, or goes back (docking.md "Collapse and maximise"). The layout
         doesn't change. */
@@ -74,10 +77,14 @@ private:
     juce::String focused, maximised;
     Arrangement arrangement;   // the docked tree's, as last laid out
 
-    /** A header drag (docking.md "Dragging and docking"): what moves, and where it would land. */
+    /** A header drag (docking.md "Dragging and docking"): what moves, and where it would land. A whole float or
+        pop-out moves with the pointer (`moving`); anything else lands on release. */
     struct Drag
     {
         juce::StringArray ids;
+        Layout start;                // to put back on Esc
+        bool moving = false;
+        juce::Point<int> grab, size; // the pointer within the panel; the panel's size where it lands floating
         bool cancelled = false;
         struct Drop
         {
@@ -91,7 +98,9 @@ private:
         std::optional<Drop> drop;
     };
     std::optional<Drag> drag;
-    std::optional<Drag::Drop> dropAt (juce::Point<int>, const juce::StringArray& ids) const;
+    std::optional<Drag::Drop> dropAt (juce::Point<int>, const Drag&) const;
+    void moveWithPointer (const juce::String& id, juce::Point<int> screen, bool snap);
+    void endDrag (bool cancelled);
     bool fits (const Layout&) const;   // no panel below its minimum, nothing squeezed that wasn't
     class Overlay;
     std::unique_ptr<Overlay> overlay;
@@ -105,7 +114,17 @@ private:
 
     class DividerHandle;
     std::vector<std::unique_ptr<DividerHandle>> handles;
-    std::map<juce::String, std::unique_ptr<ViewWindow>> windows;   // pop-outs, by their group's first id
+    class FloatBorder;
+    std::vector<std::unique_ptr<FloatBorder>> borders;               // resize edges, one per float
+    std::map<juce::String, std::unique_ptr<PopOutWindow>> windows;   // pop-outs, by their group's first id
+    PopOutWindow* windowOf (const juce::String& id) const;
+    /** Where a pop-out saved at `bounds` goes on today's displays (docking.md "Lost windows come back"). */
+    juce::Rectangle<int> onDisplays (juce::Rectangle<int> bounds) const;
+    /** A change from inside a pop-out window's own mouse handler: made once that has returned, as it may close the
+        window. */
+    void changeSoon (Layout);
+    /** A float's own bounds (not its collapsed ones). */
+    juce::Rectangle<int> floatBounds (const juce::String& id) const;
     std::map<Panel*, juce::StringArray> tabIds;                      // the ids behind each shown panel's tabs
 
     const Entry* entryFor (const juce::String& id) const;

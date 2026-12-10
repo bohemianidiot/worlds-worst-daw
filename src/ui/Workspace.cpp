@@ -829,6 +829,44 @@ std::optional<DockSide> compassAt (juce::Rectangle<int> panel, int tile, juce::P
     return std::nullopt;
 }
 
+std::array<std::pair<DockSide, juce::Rectangle<int>>, 4> edgeTilesOf (juce::Rectangle<int> area, int tile)
+{
+    const auto c = area.getCentre();
+    const juce::Rectangle<int> t (tile, tile);
+    return { std::pair { DockSide::left, t.withCentre ({ area.getX() + tile, c.y }) }, std::pair { DockSide::right, t.withCentre ({ area.getRight() - tile, c.y }) },
+             std::pair { DockSide::top, t.withCentre ({ c.x, area.getY() + tile }) }, std::pair { DockSide::bottom, t.withCentre ({ c.x, area.getBottom() - tile }) } };
+}
+
+std::optional<DockSide> edgeTileAt (juce::Rectangle<int> area, int tile, juce::Point<int> p)
+{
+    for (const auto& [side, r] : edgeTilesOf (area, tile))
+        if (r.contains (p))
+            return side;
+    return std::nullopt;
+}
+
+juce::Rectangle<int> snapped (juce::Rectangle<int> moving, juce::Rectangle<int> area, const std::vector<juce::Rectangle<int>>& others,
+                              int distance)
+{
+    std::vector<int> xs { area.getX(), area.getRight() }, ys { area.getY(), area.getBottom() };
+    for (const auto& o : others)
+    {
+        xs.insert (xs.end(), { o.getX(), o.getRight() });
+        ys.insert (ys.end(), { o.getY(), o.getBottom() });
+    }
+    // The smallest move that puts either edge on a line, if any is within reach.
+    const auto nudge = [distance] (const std::vector<int>& lines, int low, int high)
+    {
+        auto best = distance + 1;
+        for (auto line : lines)
+            for (auto edge : { low, high })
+                if (std::abs (line - edge) < std::abs (best))
+                    best = line - edge;
+        return std::abs (best) <= distance ? best : 0;
+    };
+    return moving.translated (nudge (xs, moving.getX(), moving.getRight()), nudge (ys, moving.getY(), moving.getBottom()));
+}
+
 juce::Rectangle<int> placeOnDisplays (juce::Rectangle<int> bounds, const juce::Array<juce::Rectangle<int>>& displays, juce::Rectangle<int> fallback)
 {
     for (const auto& d : displays)

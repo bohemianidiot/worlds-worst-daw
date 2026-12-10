@@ -252,6 +252,27 @@ public:
             expect (! wwd::compassAt (panel, 48, { 120, 120 }).has_value(), "the rest of the panel: it floats there (11.3c)");
         }
 
+        beginTest ("drop zones: the window's edge tiles sit in the middle of each edge; near an edge elsewhere is no zone");
+        {
+            const juce::Rectangle<int> area (0, 0, 1000, 600);
+            expect (wwd::edgeTileAt (area, 48, { 48, 300 }) == DockSide::left);
+            expect (wwd::edgeTileAt (area, 48, { 952, 300 }) == DockSide::right);
+            expect (wwd::edgeTileAt (area, 48, { 500, 48 }) == DockSide::top);
+            expect (wwd::edgeTileAt (area, 48, { 500, 552 }) == DockSide::bottom);
+            expect (! wwd::edgeTileAt (area, 48, { 200, 5 }).has_value(), "a float's header near the top edge");
+        }
+
+        beginTest ("floats: snapping lines an edge up with the window or another panel within reach, nearest first");
+        {
+            const juce::Rectangle<int> area (0, 0, 1000, 600);
+            const std::vector<juce::Rectangle<int>> others { { 600, 100, 200, 200 } };
+            expect (wwd::snapped ({ 5, 50, 100, 100 }, area, others, 8).getPosition() == juce::Point<int> (0, 50), "left edge to the window");
+            expect (wwd::snapped ({ 494, 103, 100, 100 }, area, others, 8).getPosition() == juce::Point<int> (500, 100),
+                          "right edge to the panel's left, top to its top");
+            expect (wwd::snapped ({ 300, 300, 100, 100 }, area, others, 8).getPosition() == juce::Point<int> (300, 300), "nothing near");
+            expect (wwd::snapped ({ 10, 50, 100, 100 }, area, others, 8).getPosition() == juce::Point<int> (10, 50), "just out of reach");
+        }
+
         beginTest ("files: every shipped preset round-trips through JSON unchanged");
         for (const auto& preset : wwd::shippedPresets())
         {

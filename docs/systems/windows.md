@@ -2,27 +2,14 @@
 
 Status: **Draft by Claude**, 2026-12-03, per decisions.md "Pace". Shortcuts and window defaults are DRAFT.
 
-**Being replaced in part (2026-12-09):** the *Windows* half (*Open in window*, `ViewWindow`, the `windowed` set) is superseded by [docking.md](docking.md), where a view in its own window is one case of popping a panel out. It stays true until 11.3c deletes it. The *One refresh model* half stays as written.
+**Replaced in part (11.3c, 2026-12-10):** the *Windows* half (*Open in window*, `ViewWindow`, the `windowed` set) is gone and deleted from this file: [docking.md](docking.md) replaced it, where a view in its own window is one case of popping a panel out (`PopOutWindow`). The *One refresh model* half stays as written.
 
 Two foundations the director asked for (decisions.md, "M7 starts with foundations"): any view can live in its own window, by one mechanism, so a second monitor holds the Beat view or the mixer while the arrangement stays in the main window; and every view learns about song changes the same way, instead of each one polling or listening in its own style.
 
 ## What Stephen will notice
-- **View ▸ Open in window** (**Ctrl+Shift+W**, DRAFT) moves the shown view into a window of its own. The main window shows the first view still docked (arrangement, mixer, Beat, in that order). One view always stays in the main window, so the command is off when only one is left. The Beat view is the case this is for: Beat in a window beside the arrangement, both playing the same song.
-- **Close the window** (its close button) and the view returns to the main window and shows there.
-- **Picking a windowed view** (View menu, its shortcut, or the transport bar's view buttons) brings its window to the front instead of docking it.
-- A view's window keeps its place and size: reopening it, opening another song, or restarting the app puts it back where it was (per view, in the app's settings; DRAFT default: the main window's minimum size, centred).
-- Which views are windowed carries across songs, like the shown view does: open another song and its Beat view opens in the window the last one had.
-- Shortcuts work in every window: the menu bar's commands answer from a view's window too.
-- A sound loaded from the browser (Enter or double-click) goes to the Beat view when it is shown or has a window, else to the arrangement when that's shown, as before. A Beat window also counts as sample work, so the browser shows itself for it.
-- **Nothing else looks different.** The refresh model is plumbing: what Stephen notices is that every view updates the moment anything changes, wherever the change came from (another view, another window, undo), and that views out of sight cost nothing.
+- **Nothing looks different.** The refresh model is plumbing: what Stephen notices is that every view updates the moment anything changes, wherever the change came from (another view, another window, undo), and that views out of sight cost nothing.
 
 ## Technical design
-
-### Windows
-- **`ViewWindow`** (`src/ui/ViewWindow.{h,cpp}`, a `ThemedWindow`): holds one view component it doesn't own (the `Session` owns every view, as now). Closing it hands the view back through `onClose`. Its bounds save to the app's settings as `window.<view>` (`getWindowStateAsString`), restored when it opens.
-- **`MainComponent`** keeps `std::set<View> windowed` beside `shownView`, both across songs, and the open `ViewWindow`s (closed with the song, reopened for the next one's views). The *Open in window* command and `dock (view)` (the window's close button, run after the button handler returns) are the only two ways a view moves; `showView` brings a windowed view's window to front instead. `resized` lays out only docked views.
-- Each window adds the command manager's key listener (`getKeyMappings`), so shortcuts reach the main window's command target from any window.
-- No view knows whether it's windowed: each is a plain component sized by whoever holds it.
 
 ### One refresh model
 - **`SongWatcher`** (`src/ui/SongWatcher.{h,cpp}`), one per `Session`, owned beside `Selection`:

@@ -158,6 +158,15 @@ Arrangement arrange (const LayoutNode& tree, juce::Rectangle<int> area, int gap,
 std::array<std::pair<DockSide, juce::Rectangle<int>>, 5> compassOf (juce::Rectangle<int> panel, int tile);
 /** The compass tile under `p`, if any. */
 std::optional<DockSide> compassAt (juce::Rectangle<int> panel, int tile, juce::Point<int> p);
+/** The window's four edge tiles while a header is dragged: one in the middle of each edge of the docking `area`, half
+    a tile in, docking full-length along that edge. Tiles, not bands, so a float moved near an edge isn't docked. */
+std::array<std::pair<DockSide, juce::Rectangle<int>>, 4> edgeTilesOf (juce::Rectangle<int> area, int tile);
+std::optional<DockSide> edgeTileAt (juce::Rectangle<int> area, int tile, juce::Point<int> p);
+
+/** A float being moved: each of its edges within `distance` of an edge of `area` or of an `others` rectangle lines
+    up with it, the nearest along each axis (docking.md "Floating"). */
+juce::Rectangle<int> snapped (juce::Rectangle<int> moving, juce::Rectangle<int> area, const std::vector<juce::Rectangle<int>>& others,
+                              int distance);
 
 /** A pop-out's saved screen bounds on the displays there are now: as saved while a display holds its top-left and
     centre (the header, its handle, is reachable), else centred in `fallback` (the main window's display), at most as

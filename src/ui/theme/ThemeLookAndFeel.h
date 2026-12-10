@@ -38,6 +38,8 @@ public:
 
     // Buttons
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
+    /** Resize edges (floats, pop-out windows) are invisible: the panel's own edge shows where they are. */
+    void drawResizableFrame (juce::Graphics&, int, int, const juce::BorderSize<int>&) override {}
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool highlighted, bool down) override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool highlighted, bool down) override;

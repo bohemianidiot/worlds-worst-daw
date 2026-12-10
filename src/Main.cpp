@@ -55,6 +55,7 @@ enum CommandIDs
     popOutPanel,
     closePanel,
     maximisePanel,
+    bringPanelsOnScreen,
     exportAudio,
     showFrameTime,
     showPanelFirst = 1000   // + the panel's index in `panels`
@@ -326,9 +327,20 @@ public:
             auto& panel = session->arrangementPanel;
             mouse (panel.getScreenBounds().getCentre().translated (0, dockHost.compassTile()), 2);
         });
-        steps->push_back ([this, shoot]
+        steps->push_back ([this, shoot, mixerTab, mouse]
         {
             shoot ("dock-dropped", *getTopLevelComponent());
+            // The Beat tab (second now) dragged off the compass, onto the arrangement's left: it floats there.
+            auto& panel = session->arrangementPanel;
+            *mixerTab = panel.localPointToGlobal (panel.tabArea (1).getCentre());
+            const auto target = panel.getScreenBounds().getRelativePoint (0.3f, 0.5f);
+            mouse (*mixerTab, 0);
+            mouse (target, 1);
+            mouse (target, 2);
+        });
+        steps->push_back ([this, shoot]
+        {
+            shoot ("floating", *getTopLevelComponent());
             dockHost.toggleMaximised ("arrangement");
         });
         steps->push_back ([this, shoot]
@@ -416,7 +428,7 @@ public:
             for (int i = 0; i < (int) std::size (panels); ++i)
                 menu.addCommandItem (&commandManager, juce::String (panels[i].id) == "sounds" ? (int) toggleBrowser : showPanelFirst + i);
             menu.addSeparator();
-            add ({ maximisePanel, popOutPanel, closePanel, showRouting, findSound, showFrameTime });
+            add ({ maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showRouting, findSound, showFrameTime });
         }
         else
             add ({ showSettings });
@@ -433,7 +445,7 @@ public:
     {
         commands.addArray ({ showSettings, togglePlay, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
                              undo, redo, deleteSelection, showRouting, toggleBrowser, findSound,
-                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, showFrameTime });
+                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showFrameTime });
         for (int i = 0; i < (int) std::size (panels); ++i)
             if (juce::String (panels[i].id) != "sounds")
                 commands.add (showPanelFirst + i);
@@ -485,9 +497,12 @@ public:
                 info.setActive (dockHost.getFocused().isNotEmpty());
                 break;
             case maximisePanel:
-                set ("Maximise panel", "The panel under the mouse (or the focused one) fills the window; again to put it back", "View",
+                set ("Maximise panel", "The focused panel fills the window; again to put it back", "View",
                      juce::KeyPress::tabKey, 0);
                 info.setTicked (dockHost.getMaximised().isNotEmpty());
+                break;
+            case bringPanelsOnScreen:
+                info.setInfo ("Bring all panels on screen", "Moves every floating panel and panel window back where it can be seen", "View", 0);
                 break;
             case closePanel:
                 info.setInfo ("Close panel", "Closes the focused panel (the View menu opens it again)", "View", 0);
@@ -597,6 +612,7 @@ public:
                     dockHost.toggleMaximised (dockHost.getMaximised().isNotEmpty() ? dockHost.getMaximised() : dockHost.getFocused());
                 commandManager.commandStatusChanged();
                 return true;
+            case bringPanelsOnScreen: dockHost.bringAllOnScreen(); return true;
             case closePanel:
             {
                 const auto id = dockHost.getFocused();
