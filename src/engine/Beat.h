@@ -99,9 +99,13 @@ PatternPlayerPlugin* playerOf (te::Track&);
 
 /** The rows: the track's Samplers, in chain order. */
 juce::Array<SamplerPlugin*> rowsOf (te::Track&);
-/** A row's name wherever it's shown (the Beat view, the Notes panel, a MIDI file's track): its sample's name, "Empty",
+/** A row's name wherever it's shown (the Beat view, the Notes panel): its sample's name, "Empty",
     or what's wrong with a missing sample. */
 juce::String rowName (SamplerPlugin&);
+/** A row's note outside the Beat view (a MIDI file, and later pads): the first row is 36 (C2), then one semitone a row,
+    the note most drum pads and drum racks start from. */
+constexpr int firstRowNote = 36;
+constexpr int rowNote (int row) { return firstRowNote + row; }
 constexpr int maxRows = 16;
 
 /** Adds an empty row after the last one (nullptr at 16 rows). Each edit below joins the caller's undo step. */

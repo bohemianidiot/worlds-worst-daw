@@ -9,6 +9,7 @@ namespace
 {
 /** A note as a file track holds it: start and end in beats from the clip's start, channel, pitch, velocity. */
 struct FileNote { double from, to; int channel, pitch, velocity; };
+constexpr int drumChannel = 10;   // General MIDI's drum channel
 } // namespace
 
 juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
@@ -45,32 +46,29 @@ juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
 
     if (isPatternClip (clip))
     {
-        // A pattern clip: what it plays (swing and this clip's chance roll included), one track per row, on the row's channel.
+        // A pattern clip: what it plays (swing and this clip's chance roll included) as one drum track: each row on its
+        // own note (rowNote), on the drum channel. A step's Pitch can't travel: the row's note is what says which row it is.
         auto* track = clip.getTrack();
-        const auto rows = rowsOf (*track);
+        const auto rows = rowsOf (*track).size();
         const auto range = clip.getEditTimeRange();
-        const auto schedule = buildSchedule (*track);
-        for (int r = 0; r < rows.size(); ++r)
+        std::vector<FileNote> notes;
+        std::map<int, std::pair<double, int>> held;   // row: start, velocity
+        for (const auto& n : buildSchedule (*track))
         {
-            std::vector<FileNote> notes;
-            std::map<int, std::pair<double, int>> held;   // pitch: start, velocity
-            for (const auto& n : schedule)
+            // Note-ons inside the clip; a note-off after its end is cut at the end (swing can push one past it).
+            const auto row = n.channel - 1;
+            if (row < 0 || row >= rows || n.time < range.getStart().inSeconds() || (n.on && n.time >= range.getEnd().inSeconds()))
+                continue;
+            const auto beat = std::min (length, tempo.toBeats (te::TimePosition::fromSeconds (n.time)).inBeats() - startBeat);
+            if (n.on)
+                held[row] = { beat, n.velocity };
+            else if (held.contains (row))
             {
-                // Note-ons inside the clip; a note-off after its end is cut at the end (swing can push one past it).
-                if (n.channel != r + 1 || n.time < range.getStart().inSeconds() || (n.on && n.time >= range.getEnd().inSeconds()))
-                    continue;
-                const auto beat = std::min (length, tempo.toBeats (te::TimePosition::fromSeconds (n.time)).inBeats() - startBeat);
-                if (n.on)
-                    held[n.note] = { beat, n.velocity };
-                else if (held.contains (n.note))
-                {
-                    notes.push_back ({ held[n.note].first, beat, r + 1, n.note, held[n.note].second });
-                    held.erase (n.note);
-                }
+                notes.push_back ({ held[row].first, beat, drumChannel, rowNote (row), held[row].second });
+                held.erase (row);
             }
-            if (! notes.empty())
-                addTrack (rowName (*rows[r]), notes);
         }
+        addTrack (clip.getName(), notes);
     }
     else
     {

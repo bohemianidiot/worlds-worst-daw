@@ -282,7 +282,7 @@ public:
                 expectWithinAbsoluteError (result.clips[0]->getPosition().getLength().inSeconds(), 7.0, 1e-6);
             }
 
-            // A pattern clip exports what it plays, one track per row, named after the row.
+            // A pattern clip exports what it plays as one drum track, a note per row (row 1 on 36, row 3 on 38).
             auto* beat = wwd::addBeatTrack (*other.edit);
             auto pattern = wwd::currentPattern (*beat);
             const auto rows = wwd::rowsOf (*beat);
@@ -295,13 +295,26 @@ public:
                 juce::FileInputStream in (beatFile);
                 juce::MidiFile read;
                 expect (read.readFrom (in));
-                expectEquals (read.getNumTracks(), 3);   // tempo, row 1, row 3
-                auto rowOne = *read.getTrack (1);
-                rowOne.updateMatchedPairs();
-                int ons = 0;
-                for (auto* e : rowOne)
-                    ons += e->message.isNoteOn() ? 1 : 0;
-                expectEquals (ons, 4);   // the 4-bar clip plays the 1-bar pattern 4 times
+                expectEquals (read.getNumTracks(), 2);   // tempo, the drums
+                std::map<int, int> ons;   // note: count
+                for (auto* e : *read.getTrack (1))
+                    if (e->message.isNoteOn())
+                    {
+                        expectEquals (e->message.getChannel(), 10);
+                        ++ons[e->message.getNoteNumber()];
+                    }
+                expect (ons == std::map<int, int> { { 36, 4 }, { 38, 4 } });   // the 4-bar clip plays the 1-bar pattern 4 times
+
+                // It imports as one MIDI clip, the rows on their notes.
+                auto back = wwd::importMidiFile (*other.edit, nullptr, beatFile, te::TimePosition());
+                expectEquals (back.clips.size(), 1);
+                if (! back.clips.isEmpty())
+                {
+                    std::set<int> pitches;
+                    for (const auto& n : wwd::ClipNotes (*back.clips[0]).notes())
+                        pitches.insert (n.pitch);
+                    expect (pitches == std::set<int> { 36, 38 });
+                }
             }
 
             // A type 0 file (one track, tempo and notes together) imports too.
