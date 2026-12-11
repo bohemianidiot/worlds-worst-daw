@@ -700,6 +700,11 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     drag = Drag::none;
     auto& transport = edit.getTransport();
 
+    // Right-click on the ruler or empty lane space: the grid menu, where the grid is (editing.md, 9.0).
+    const auto showGridHere = [this] { styleMenu::show (gridMenu (edit)); };
+    if (e.mods.isPopupMenu() && rulerArea().contains (e.getPosition()))
+        return showGridHere();
+
     if (rulerArea().contains (e.getPosition()) && ! transport.isRecording())
     {
         drag = e.mods.isShiftDown() ? Drag::loopNew : rulerDragAt (e.x);
@@ -743,6 +748,10 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
             }
         }
         dragMouseFrom = xToTime ((float) e.x);
+    }
+    else if (e.mods.isPopupMenu())
+    {
+        showGridHere();
     }
     else
     {

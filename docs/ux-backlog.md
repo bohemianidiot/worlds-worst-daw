@@ -86,7 +86,7 @@ Not priorities; filed so they aren't lost. Graphics items wait for the Graphics 
   - On drop or import, read the file's sample rate and offer to switch the song to it, with "Don't ask again". BPM and key detection maybe later (unreliable; goes with Milestone 18). *Spec gap, M.*
   - Fade slope: fades have handles (7.4) but a fixed equal-power curve; let a drag set the curve's shape. *Spec gap, S.* editing.md.
   - Track meters in the arrangement's track headers. *Spec gap, M.* arrangement.md.
-- **Grid settings where the grid is.** The grid button (7.5) sits at the arrangement's top-left. Also offer the grid menu on right-click in the ruler and lanes, and the same in the piano roll (8.1). Clicking to set the playhead snaps to the grid; Alt still goes off-grid. *Spec gap, S.* editing.md. Roadmap 9.0 (the menu on right-click).
+- **Grid settings where the grid is.** The grid menu on right-click in the ruler, lanes and Notes panel is built (9.0). Still open: clicking to set the playhead snaps to the grid; Alt still goes off-grid. *Spec gap, S.* editing.md.
 - **Lava's frame cost** is over its 8 ms budget while playing (9–10.6 ms; theme-adoption.md section 7). A smaller background field fixes it but changes the look: *Stephen's call, S*, at the Graphics revisit.
 - **Selection must stand out from the background.** Lava's medium purple selection can't be seen on its medium background. The selection colour needs strong contrast (often white or neutral) and the readability guard should check it. *Bug, S* (readability guard).
 

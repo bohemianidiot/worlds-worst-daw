@@ -21,6 +21,7 @@ The arrangement's clip editing grows to what finishing a song needs: selecting s
 
 ### Grid and snap (7.5)
 - **Grid button** at the arrangement's top-left, over the track headers (DRAFT place): it reads the grid (`1/16`, `1/8T`, `Bar`, `Auto`, `Auto T`, `Off`) and opens a menu: *Auto (follows zoom)*, *Bar*, *1/2*, *1/4*, *1/8*, *1/16*, *1/32*, *Triplets* (a tick that turns any value into its triplet), *Off*. Default **Auto** (DRAFT).
+- **Right-click** in the arrangement's ruler or empty lane space, or in the Notes panel's ruler, opens the same grid menu where the mouse is (with the Style items every right-click menu has); right-clicking the Notes panel's grid already has it as its *Grid* submenu (9.0, ux-backlog "Grid settings where the grid is"; Live and Bitwig offer grid settings on a right-click in the editor). A right-click on a clip keeps the clip's menu.
 - **Auto** picks the finest grid whose lines are at least `size.gridStep` apart (DRAFT 12 px) at the current zoom, so zooming in snaps finer.
 - Moving, trimming, the loop band, pasting (at the playhead, snapped) and dropped sounds snap to the grid; **Alt** turns snapping off for one drag, as before. Lanes draw a line per grid step (bars stronger, `roles.grid` / `roles.gridBar`).
 - The grid setting saves with the song (DRAFT), since a song in triplets wants to stay in triplets.
