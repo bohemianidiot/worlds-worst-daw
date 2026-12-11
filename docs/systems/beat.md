@@ -1,11 +1,42 @@
-# Beat making (roadmap 5.1–5.4)
+# Beat making (roadmap 5.1–5.4; storage rebuilt in 9.0b)
 
-Status: **Draft by Claude**, 2026-12-02, per decisions.md "Pace". Taste choices still open are marked DRAFT. Stephen approved (2026-12-02) the name Chance, chance rolling the same each play with New chance roll, a new beat track's 4 rows and 4-bar clip, the keys playing the selected row, Ctrl+3, and the default values.
+Status: **Draft by Claude**, 2026-12-02, per decisions.md "Pace". Stephen approved (2026-12-02) the name Chance, chance rolling the same each play with New chance roll, a new beat track's 4 rows, Ctrl+3, and the default values. **9.0b (2026-12-11, DRAFT, built overnight):** beats are MIDI (decisions.md 2026-12-10 "Beats are MIDI", "Beat rows run like the piano roll"); the sections on the beat track, patterns and playback below are rewritten for it, the Sampler's are unchanged. Taste items for 9.0b are at the end.
 
 FL-style beat making (pitch pillar 4): a stock **Sampler** device, a **beat track** whose rows are Samplers, a 16-step sequencer with per-step velocity, pitch and chance plus swing, and **patterns** placed as clips on the arrangement. Samples are copied into the song folder, so a song stays self-contained, and a missing sample never crashes or loses settings.
 
 
-> **Checkpoint 2 (2026-12-10):** this storage is replaced in roadmap 9.0b (decisions.md "Beats are MIDI"): a pattern becomes a MIDI clip whose notes are its rows, rows go by note from 36 up, rows run like the piano roll, a row's place is its note. Until 9.0b is specced and built, this spec describes the app as it is.
+## Purpose
+FL-style beat making for his friend (pillar 4) and quick drums for Stephen: rows of samples, steps you click, clips of them on the timeline. Before 9.0b a beat was a second note model beside MIDI (a row was a note three different ways), so the piano roll, MIDI files, pads and playback each needed special cases, pads couldn't play rows and a drum MIDI file couldn't fill a beat. Since 9.0b **a beat is a MIDI clip whose notes are its rows**: one note model everywhere.
+
+## Pillars served
+4 (FL-style beats: rows, steps, patterns on the timeline), 5 (beat clips are ordinary clips, clips.md), 9 (a row's note and the pad mapping are data you can change), 3 (the Sampler).
+
+## Prior art (9.0b: beats as MIDI)
+Behaviour only. Searches 2026-12-11 (sources in clips.md, plus the ones below).
+- **Ableton's Drum Rack** (friend): a MIDI track holds a rack of 128 pads, each answering one note; the bottom-left pad is 36 (C1 in Live's naming, C2 in ours: Middle C = C4); dragging a pad onto another swaps their notes; the MIDI clip's piano roll folds to named rows, one per pad. Praised: drums are just MIDI, so any controller, file or clip plays them. Complaint: no step-sequencer view of its own (Live's piano roll is the sequencer).
+- **FL's Channel Rack** (friend): one row per channel with 16 steps; steps *are* notes (the channel's piano roll shows them), but each channel is its own instrument, so a whole drum part isn't one MIDI stream (a forum request for "split by note" of a drum pattern, Image-Line forum). Praised: the speed of clicking steps, swing, per-step graph values.
+- **Cubase's drum maps** (Stephen rates Cubase highly): a map names each note (the "drum sound"), orders the rows and can remap input note to output note; the Drum Editor draws hits as diamonds without lengths. Praised as one of the best drum editors (Sound On Sound).
+- **Logic's Step Sequencer**: rows are notes or kit pieces; per-step velocity, gate, chance and more as edit modes; chance rolls again on each repeat (Apple's guide); rows can have their own lengths.
+- **Bitwig**: Drum Machine pads by note, the same as Live's; the clip editor folds to used notes.
+- **Pro Tools** (Stephen): no step sequencer in the main window; drums are MIDI regions on an instrument track, the MIDI Editor's drum view names notes.
+- **Standard: General MIDI drums** start at 35/36 (kick) on channel 10; pad controllers (the KeyLab's pads, MPCs, Push) send from 36 upward, one semitone a pad. Rows go from 36 upward (decisions.md 2026-12-10), not GM's kit map, because rows are any samples in any order.
+- **Borrowed:** Live's drum rack (a row is a note, pads play rows by note, a row moved takes its note's place), Cubase's named rows, Logic's chance rolled per repeat, FL's step clicking and swing. **Not borrowed:** FL's channel-per-row (it's what split the note models), Cubase's input/output note remapping (later, with MIDI mappings), Live's 128 pads (16 rows here).
+
+## Beats as MIDI (9.0b)
+- **A beat track is a MIDI track whose instruments are its rows.** It keeps its own kind (a `Beat` badge, + Track ▸ Beat track, the Beat view) as a marked MIDI track (`beat="1"`), but nothing in it is special for playback: its clips are ordinary MIDI clips (clips.md), it records from the keys like any MIDI track (arm it), and its rows are Samplers that each answer one note. Taste item 1 (a kind of its own, or a MIDI track with a sequencer device).
+- **A row is its note.** Rows run as the piano roll: the lowest note (36, C2) at the bottom, each row above one semitone higher. **+ Row** (at the top) adds an empty row with the next note above the highest. **Drag a row's name** up or down to a new place: the rows' notes are renumbered so the list stays in order, and the moved row's sample, settings and steps go with it (every clip on the track is rewritten in the same undo step), so the row answers the pad of its new place. Move up / Move down in its menu do the same one place at a time.
+- **A row's note** isn't shown unless asked: right-click a row ▸ **Show notes** (a tick, per view, not saved; DRAFT) shows each row's note name (`C2`) beside its name. Right-click a row ▸ **Note…** sets it by hand: the row moves to that note's place; if another row has that note, the two swap (samples and steps go with them).
+- **Steps are notes.** Step k of a row is on when the clip has a note of the row's note starting inside that 16th (from k × ¼ beat). Clicking a step on adds a note there, one 16th long, velocity 100; clicking it off removes every note of the row starting in it. A clip recorded from pads or drawn in the Notes panel shows in the steps the same way (an off-grid hit lights its 16th).
+- **Per-note values** (on every MIDI note, stored on the note): **Pitch** (−24…+24 semitones, 0) and **Chance** (0…100%, 100). The Beat view's Velocity, Pitch and Chance modes edit them as before. Chance works on any MIDI clip's notes (the first of 9.4's per-note settings); Pitch only means something to a beat row (it shifts the row's sample), so only the Beat view shows it.
+- **Chance** rolls once per note per repeat of a looped clip, from the clip's seed: the same every play; right-click a clip ▸ **New chance roll** (any MIDI clip with a note under 100%).
+- **Swing** is the clip's (0…100%, the Beat view header): notes starting on an off 16th are delayed, 100% = on the triplet. Any MIDI clip can carry it; only the Beat view shows it (DRAFT).
+- **Beat clips** follow clips.md: Loop on with a one-bar loop when made; double-click empty beat-lane space for one, or Ctrl+drag. The Beat view shows the loop range's steps (or the whole clip with Loop off), any number of 16ths: steps shrink to fit the view's width (down to `size.beat.step` / 2), then it scrolls sideways. **Length** in the header (1, 2, 4 bars; DRAFT) sets the loop's length (or the clip's, with Loop off). This is most of 19.1's "longer patterns"; what's left there is steps finer than a 16th.
+- **Patterns as things of their own are gone** (FL's model): each beat clip owns its notes, as every MIDI clip does (clips.md taste item 4). The pattern picker, *Pattern ▸*, *Make unique* and the delete rules go. Copy a clip to reuse it.
+- **The Beat view and Notes panel edit the session's edit target** (clips.md): double-click a beat clip ▸ Beat view; row menu ▸ *Edit in piano roll* ▸ the Notes panel on the same clip, as named lanes (row name, lowest at the bottom; notes with no row show as lanes named by their note). Lengths are free in the Notes panel (a beat clip is MIDI); the Sampler's Note length (Whole sample) decides whether the length matters. With no beat clip being edited, the Beat view shows the selected beat track's rows (so samples can be loaded) with its steps greyed and the hint `Double-click the lane to make a clip` (DRAFT).
+- **Keys and pads play rows by note** (36 = the bottom row): the "selected row plays from the keys" rule (2026-12-03) and the arming exception are gone; the selected row is just the one the device panel shows.
+- **MIDI files:** a beat clip exports as an ordinary MIDI clip (its notes are the rows' notes), on channel 10 (DRAFT, General MIDI's drums) with swing and chance as played. A MIDI file **dropped on a beat track** (or imported with one selected) goes onto it as clips; any note with no row gets a new empty row of that note (up to 16 rows), so nothing is silent by surprise.
+- **Old songs migrate on open:** each pattern clip becomes a MIDI clip with its pattern's on-steps as notes (one 16th long, the step's velocity, Pitch and Chance on the note), Loop on over the 16 steps with the clip's offset kept, its swing and chance seed, named after the pattern; row k (chain order) gets note 36 + k, so the old top row is now the bottom one; the pattern player goes. Nothing else changes; the next save writes the new form.
+
 ## Build on Tracktion, or write our own?
 We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We write our own of both, and reuse Tracktion's plugin chain, MIDI-in-chain, clips, undo and song file around them.
 
@@ -46,66 +77,30 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 - **Pitch** follows the note in both modes: a note 12 above the Root key plays an octave up (twice as fast, half as long), like a tape.
 - **Voices:** up to 16 notes at once per Sampler (DRAFT). A 17th steals the oldest, with a 5 ms fade so it doesn't click.
 
-### The beat track and step sequencer (5.2)
-- **+ Track ▸ Beat track** adds a track named `Beat N` with **4 empty rows**, Pattern 1, and one pattern clip at bar 1, 4 bars long, and switches to the Beat view on it. Its header shows a `Beat` badge where an audio track has R / I / input (DRAFT: beat tracks don't record in this milestone; they stay armed so the keys play them, and Rec leaves them out).
-- **Beat view:** a third view tab, *Beat* (Ctrl+3), beside Arrangement and Mixer. It shows the selected beat track's current pattern. With no beat track selected it reads `Select a beat track, or add one with + Track ▸ Beat track` (DRAFT).
-- **Header row** (left to right): the track name, the pattern picker (5.4), **Swing** (5.3) and the edit-mode buttons (5.3).
-  - **Loop** is the transport's Loop button (arrangement.md, "Loop"). While the Beat view shows, the loop covers the pattern clip being edited and is turned on when the view opens, so pressing Play repeats the beat. Leaving the Beat view puts the song's loop range and on/off back as they were, and a save always writes the song's own loop (`Song::borrowLoop`, arrangement.md 7.2). *(Changed 2026-12-02: the Beat view had its own Loop button, which turned looping off on leaving and so wiped the arrangement's loop.)*
-- **Rows, one per Sampler** on the track, top to bottom in chain order:
-  - a **mute** button (M, lit = muted; it bypasses that row's Sampler);
-  - the **row name** (the sample's name, or `Empty`, or `Missing: …`). Click it to hear the sound and select the row (outlined in the accent colour); the device panel then scrolls to that Sampler's card and outlines it;
-  - **16 step buttons**, in groups of 4 (every other group shaded), each one 16th note. Click toggles a step. Drag across steps to paint them all on (or off, if the first was on).
-  - **Right-click the name:** *Rename*, *Replace sample…*, *Move up*, *Move down*, *Remove row* (all undoable).
-  - **+ Row** under the rows adds an empty Sampler. Up to 16 rows (one MIDI channel each).
-- **Playing:** steps play in time with the song (same sample as the click), while the transport is inside a pattern clip of this track. The step under the playhead lights (`beat.stepPlaying`).
-- **Hearing a step while stopped:** clicking a step on plays that row once (DRAFT).
-- **Keys:** the KeyLab plays the **selected row**, pitched by the keys (Root key = the sample's own pitch), like FL.
-- **The device panel** shows the beat track's chain as usual: its Samplers, then any effects added after them, which affect all rows together. Per-row effects come later.
-
-### Samples, waveforms, per-step values and swing (5.3)
-- **Drag-and-drop:** drop one or more audio files from Explorer onto a row to replace its sample (several files: the first replaces it, the rest become new rows below it), or onto the empty space under the rows to add a row per file. While dragging, the row a drop would replace is outlined, or a line shows under the rows where new ones would go. Files are copied into `assets/samples/` as in 5.1.
-- **Row name + waveform:** each row shows the sample's name over a small waveform of the whole sample (`beat.wave`), drawn from a min/max summary (256 slices) made when the sample loads. Missing samples show no waveform and the warning colour.
-- **Edit modes** (header buttons, one lit at a time): **Steps** (default: click toggles), **Velocity**, **Pitch**, **Chance**. In a value mode, each on-step shows its value as a fill from the bottom of the step and its number on hover (tooltip + info line); drag up/down on a step to set it (Ctrl for fine moves), drag across steps to draw a line of values, double-click to reset. Off steps can't be edited in value modes.
-
-  | Value | Range | Default | Tooltip (DRAFT) |
-  | --- | --- | --- | --- |
-  | Velocity | 1…127 | 100 | How hard this step hits. Softer is quieter (set by the Sampler's Velocity). |
-  | Pitch | −24…+24 semitones | 0 | Raises or lowers this step's pitch. |
-  | Chance | 0…100% | 100% | How likely this step is to play each time round. 100%: always. |
-
-  "Chance" is the plain name for probability.
-- **Chance is the same every time you play the song**: each repeat of the pattern rolls once, from a seed stored on the clip, so a bounce sounds like the playback you liked. Right-click a pattern clip → **New chance roll** picks a new seed (undoable).
-- **Swing** (per pattern, 0…100%, default 0%): delays every second 16th. 100% moves it two-thirds of the way to the next 8th (a triplet feel); 50% is halfway there (DRAFT range, like FL's). Tooltip: `Delays every second step for a shuffled feel. 0%: straight.`
-
-### Patterns as clips (5.4)
-- **A pattern belongs to its beat track** and holds every row's steps. **Pattern clips** on that track point at a pattern: editing a pattern changes every clip that uses it.
-- **Pattern picker** in the Beat view header: the current pattern's name, with *New pattern* (empty, next `Pattern N`), *Duplicate pattern*, *Rename…* and *Delete pattern* (only when no clip uses it, and never the last one; otherwise greyed, reading `Delete pattern (used by N clips)`, since menu items have no tooltips). Picking a pattern isn't an undo step (it's a view setting); New, Duplicate, Rename and Delete are.
-- **Placing:** double-click an empty spot in a beat track's lane to add a clip of the Beat view's current pattern there (snapped to the bar, one pattern long). Clips move, trim, delete, undo and overwrite like other clips. Dragging the right edge past the pattern's length repeats it; trimming the start starts mid-pattern.
-- **Drawing:** a pattern clip shows its pattern's name (read from the pattern, so renaming it renames every clip) and a tiny dot grid of its steps (one dot row per sound row), repeated, with a thin line where each repeat starts (DRAFT look, `beat.clip.*` tokens).
-- **Right-click a pattern clip:** *Pattern ▸* (pick another), *Make unique* (copies the pattern to a new one used only by this clip), *New chance roll*.
-- **Double-click a pattern clip:** opens the Beat view on its pattern, with Loop on that clip.
+### The beat track and the Beat view (5.2–5.4, as changed by 9.0b)
+- **+ Track ▸ Beat track** adds `Beat N` (a MIDI track marked beat, armed on the first MIDI input like a new MIDI track) with **4 empty rows** (notes 36–39) and one beat clip at bar 1, 4 bars long with a one-bar loop, makes it the edit target and shows the Beat view.
+- **Beat view** (a panel, Ctrl+3): the edit target's beat clip. **Header** (left to right): the track and clip name, **Length** (1 / 2 / 4 bars), **Swing**, the edit modes **Steps / Velocity / Pitch / Chance**.
+  - **Loop:** while the Beat view shows, the transport's loop covers the clip being edited and is on, so Play repeats it; leaving gives the song's loop back (`Song::borrowLoop`, unchanged).
+- **Rows** top to bottom from the highest note: a **mute** button (bypasses the row's Sampler), the **row name** over its waveform (click: hear it and select it, the device panel shows its Sampler; drag up or down: move it, renumbering notes), then the **steps**, in groups of 4, every other group shaded. **Right-click the name:** *Edit in piano roll*, *Rename*, *Replace sample…*, *Note…*, *Show notes*, *Move up*, *Move down*, *Remove row* (removing a row deletes its notes from the track's clips). **+ Row** sits above the rows.
+- **Steps:** click toggles, drag paints (all on, or all off if the first was on); the step under the playhead lights. Clicking a step on while stopped plays it once.
+- **Value modes** (Velocity, Pitch, Chance) as 5.3: an on step's value is a fill from its bottom; drag up or down (Ctrl: finer), across to draw a line, double-click to reset. They edit the step's first note.
+- **Drag-and-drop** of audio files as 5.3: onto a row replaces its sample (the rest of the files become new rows above it), onto the space above the rows adds a row per file.
+- **Arrangement:** a beat clip draws a dot per note of each row (one dot row per sound row, the lowest at the bottom), repeated with the loop (clips.md); double-click opens the Beat view; right-click has *Loop*, *New chance roll*, *Export MIDI file…*.
 
 ## Technical design
 - **Sampler** (`SamplerDevice`, `wwdSampler`, a `StockPlugin` like the EQ, so its parameters are ordinary `AutomatableParameter`s: MIDI learn and later modulation work for free; *Note length* has two states, so the card shows it as a button).
-  - **State:** our properties on its `PLUGIN`: `sample` (path relative to the song folder, `assets/samples/kick.wav`), `sampleName`, and `channel` (0 = every MIDI channel; 1–16 when it's a beat-track row). The same rule as missing plugins: we never rewrite `sample` when the file can't be found.
+  - **State:** our properties on its `PLUGIN`: `sample` (path relative to the song folder, `assets/samples/kick.wav`), `sampleName`, and `rowNote` (absent: an instrument; 0–127: a beat row, 9.0b). The same rule as missing plugins: we never rewrite `sample` when the file can't be found.
   - **Loading** happens off the audio thread (on a shared loader thread, so neither the audio nor the UI stalls). It decodes with JUCE's `AudioFormatManager` into a `SampleData` (a stereo `AudioBuffer<float>` at the file's rate) and makes the min/max waveform summary, which the UI reads through a small lock shared only with the loader (never the audio thread), up to 10 minutes (DRAFT; longer files are refused with a notice). The audio thread picks up a new `SampleData` through a lock-free pointer swap (`RealtimeSwap`); the old one is freed by a later swap on the loader or message thread, once the audio thread has finished two blocks since, never on the audio thread.
   - **Voices:** a fixed pool of 16, allocated in `initialise`. Each voice reads the buffer with 4-point (cubic) interpolation at `2^(semitones/12) × fileRate / deviceRate`, where semitones = note − Root key + Tune + Fine/100. A linear-segment ADSR per voice; Whole sample ignores note-off. Velocity gain = `(1 − v) + v × (vel/127)²` with v = the Velocity amount (DRAFT curve: velocity 64 at 100% is about −12 dB). Volume and Pan are smoothed (20 ms, like Utility); Pan is the same constant-power law as Utility. Output = input audio + the voices, so Samplers in series sum (that's how a beat track's rows mix).
   - **Assets:** `SampleAssets::import (song, file)` copies into `assets/samples/`, reuses an existing file with identical bytes (compared by size, then content), and otherwise picks the next free `name N.ext`. The plugin is pointed at the copy, one undo step. Save As already copies `assets/`.
   - **Missing:** `Missing: <name>` is the card's header readout (`StockPlugin::getReadout`), in the warning colour. The card shows the readout in the warning colour when `getReadout` marks it a warning. Silence, settings untouched.
-- **Beat track:** a MIDI-type track (our `beat="1"` property, like `bus`) whose chain is: a hidden `PatternPlayer` (built-in type `wwdPatternPlayer`, hidden from the device chain like the Level Meter), then one Sampler per row (row k listens on MIDI channel k+1), then any effects. Row order = the Samplers' order in the chain. Tracktion allows 16 devices per track by default; our engine raises that to 64 (`editLimits()`), so 16 rows fit with the player, the mixer's own devices and effects.
-- **Patterns live in the `PatternPlayer`'s state**, so Tracktion saves them with no extra file and undo covers every edit:
-  ```xml
-  <PLUGIN type="wwdPatternPlayer" selectedRow="0">
-    <PATTERN id="1" name="Pattern 1" steps="16" swing="0">
-      <ROW sampler="1029" on="1000100010001000" velocity="100,100,…" pitch="0,0,…" chance="100,100,…"/>
-    </PATTERN>
-  </PLUGIN>
-  ```
-  A `ROW` is keyed by its Sampler's item ID, so reordering or removing rows can't shift steps onto the wrong sound. Value lists are one line per row, so a song diff shows which row changed. `steps` is 16 in this milestone; the data allows more later.
-- **Pattern clips** are Tracktion `MidiClip`s with no notes and our properties `pattern="1"` and `chanceSeed="…"`. Move, trim, delete, overwrite, undo and save already work for MIDI clips; only the drawing and menus are new. The arrangement recognises them by the `pattern` property.
-- **Playback (the audio-thread part, call it out in the commit):** whenever a pattern, a pattern clip, the tempo or the time signature changes, the message thread builds a **schedule** for that track: a sorted array of note events in edit seconds (start, row channel, note = 60 + step pitch, velocity, and note-off when the next step starts, swing included), with swing applied and chance already rolled from `hash (chanceSeed, repeat index, row, step)`. It's handed to the `PatternPlayer` by the same lock-free pointer swap as the Sampler's sample data. `applyToBuffer` binary-searches the block's edit-time range and writes the events into the block's MIDI buffer at their sample offsets, and it sends all-notes-off when playback stops or jumps (a seek, or the loop wrapping). No allocation, locks or logging. Because events come from the edit timeline, loop, seek and export are exact.
-  - The player also: rewrites live MIDI input to the selected row's channel; plays audition notes the UI posts through a small lock-free FIFO (clicking a row name or a step). The Beat view works out the step under the playhead itself, from the transport position and the clip (`stepAt`), so the audio thread does nothing extra for it.
-- **Beat view** (`BeatView`, beside `ArrangementView` and `MixerView`): polls the song at 30 Hz like the others, reads and writes the `PatternPlayer` state through small `Pattern` helpers in `src/engine/Beat.{h,cpp}` (which also builds the schedule, so it's testable without UI). Every edit is one undo step; a drag is one undo step.
+- **Beat track:** an `AudioTrack` with our `beat="1"` (`TrackKind::beat`). Chain: the row Samplers (any order; a row is found by its note), then any effects. No hidden device. Tracktion's 16-device default is raised to 64 (`editLimits()`), so 16 rows fit with the mixer's devices and effects.
+- **Rows:** a Sampler with our `rowNote` property (0–127) is a row: it answers only that note (on any channel) and plays its sample at the pitch a C4 would (so its Root key and Tune still set the row's pitch), shifted by the note's Pitch. A Sampler without `rowNote` is an instrument, pitched by the key, as before. Moving and renumbering rows rewrites `rowNote` on the Samplers and the note numbers in every MIDI clip on the track, as one undo step.
+- **Notes carry their values** as our properties on Tracktion's `NOTE` (`pitch`, `chance`; absent = 0 and 100), which Tracktion keeps through copies, splits, loops and saves. Clips carry `swing` and `chanceSeed`.
+- **Playback** (the audio-thread part: the Sampler's row filter and per-note pitch): our `EngineBehaviour::createPlaybackMidiSequence` (`playbackSequence` in `Clips.cpp`, also used by the tests' engine) wraps Tracktion's default for every MIDI clip, on the message thread when the playback graph is built: it delays off-16th notes by the clip's swing, drops notes whose chance roll fails (`hash (seed, note's beat in the looped clip, note number)`, so each repeat rolls once), and on a beat track sends a pitch-bend before each note-on carrying its Pitch (±48 semitones over the bend's range). A row Sampler takes the bend as the next note-on's pitch on that channel, then forgets it, so the keys and pads always play at Pitch 0. Nothing new runs on the audio thread beyond the Sampler reading the bend.
+- **Auditions** (clicking a row or a step) are Tracktion's guide notes on the track, as the Notes panel's, by the row's note.
+- **Migration** (`migrateBeats (edit)`, from `Song`'s open): for each beat track with a `wwdPatternPlayer`, sets each row's `rowNote` (36 + chain index), turns each pattern clip into notes as described above, then deletes the player and the clips' `pattern` property. Tested by a round trip on an old song file in `tests/data`.
+- **`src/engine/Beat.{h,cpp}`** keeps rows (add, remove, move, set note, drop samples, names), steps (on/off and values over a clip's notes) and the new-track template; the schedule, the pattern player and patterns are deleted.
 - **Not reused from Tracktion:** `StepClip` and `SamplerPlugin`, for the reasons above.
 
 ## Theme tokens added (DRAFT values)
@@ -121,21 +116,33 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 | `roles.beat.stepPlaying` | `text.primary` | outline of the step under the playhead |
 | `roles.beat.value` | accent, lighter | value fill in Velocity/Pitch/Chance modes |
 | `roles.beat.wave` | #35585B | row waveform (dim, so the name reads over it) |
-| `roles.beat.clipDot` | `text.secondary` | dots in a pattern clip |
+| `roles.beat.clipDot` | `text.secondary` | dots in a beat clip |
 
 ## Tests
 - **Sampler:** a note at the Root key reproduces the sample sample-for-sample (Volume 0 dB, Velocity 0%, Attack 0); +12 semitones lasts half as long (±2 samples); velocity 64 at Velocity 100% is −12 dB (±0.5); Attack 10 ms reaches full level after 480 samples at 48 kHz; As played starts its release at note-off; Whole sample ignores note-off.
 - **Assets:** importing copies into `assets/samples/`; the same file twice keeps one copy; a different file with the same name becomes `name 2.ext`.
 - **Missing sample:** a song whose sample file was deleted opens without error, its Sampler is silent and reads `Missing: …`, and a save and reopen keeps every setting and the `sample` path.
-- **Schedule:** at 120 BPM, a step on every beat lands at 0, 0.5, 1.0, 1.5 s exactly; swing 100% moves the second 16th from 0.125 to 0.1667 s; chance 0% never plays and 100% always does; 50% gives the same result for the same seed and about half over 64 repeats; a clip trimmed to start at step 5 starts there; a clip twice a pattern long plays it twice; two clips sharing a pattern both change when it's edited.
+- **Playback (9.0b):** at 120 BPM, a step on every beat lands at 0, 0.5, 1.0, 1.5 s exactly (the playback sequence); swing 100% moves the second 16th from 0.125 to 0.1667 s; chance 0% never plays and 100% always does; 50% gives the same result for the same seed and about half over 64 repeats of a looped clip; a note's Pitch arrives as a bend right before its note-on, on beat tracks only; a row Sampler answers only its note and plays a Pitch +12 note an octave up.
+- **Rows (9.0b):** + Row takes the next note above the highest; moving a row renumbers the notes and its steps follow it in every clip; setting a row's note to another row's swaps them; removing a row deletes its notes.
+- **Migration (9.0b):** an old song (tests/data) with two pattern clips sharing a pattern, swing, Pitch and Chance on steps, and a clip trimmed to start at step 5, opens with each clip's notes at the same times, velocities, Pitch and Chance, Loop on over 16 steps, the same swing and seed, rows on 36 upward in chain order, and no pattern player; its playback sequence matches the old schedule's note-on times.
+- **MIDI file on a beat track (9.0b):** a file with notes 36, 38 and 50 dropped on a beat track with rows 36–39 lands as one clip and adds one row (50).
 - **Render:** a beat track with a click sample on beats 1–4 renders onsets on the right samples (the PDC test's offline render).
-- **Round trip:** patterns (steps, velocity, pitch, chance, swing), rows tied to their Samplers, pattern clips' `pattern` and `chanceSeed`, and Sampler settings and sample paths survive save and open. Save As then deleting the original source file still plays.
+- **Round trip:** beat clips (notes with Pitch and Chance, swing, seed, loop), rows' notes, and Sampler settings and sample paths survive save and open. Save As then deleting the original source file still plays.
 
 ## Steps
 - **5.1** Sampler: voices, ADSR, velocity, Note length, card with Sample… and drop, assets copy, missing state, tests.
 - **5.2** Beat track, `PatternPlayer` and schedule, Beat view with rows, 16 on/off steps, playhead, Loop, audition, keys play the selected row; one pattern and its first clip.
 - **5.3** Drag-and-drop onto rows, row waveforms, Velocity / Pitch / Chance modes, swing, New chance roll.
 - **5.4** Multiple patterns and the picker, placing clips by double-click, clip drawing and menus, Make unique, double-click to open.
+- **9.0b** Beats are MIDI: row notes, steps over clip notes, per-note Pitch and Chance, clip swing, the playback hook, the Beat view and Notes panel on the edit target, row drag and Note…, MIDI files onto beat tracks, migration, the pattern player deleted. (Builds on 9.0a's clip model.)
 
 ## Out of scope (later)
-Recording on beat tracks, per-row effects and mixer channels, choke groups (closed hat stops open hat), pattern lengths other than 16 steps, a sample browser, slicing, stock drum samples (a licensing and taste decision), a piano-roll for samplers, and the Sampler's waveform editor (it goes with the stock-device UI spec).
+Per-row effects and mixer channels, choke groups (closed hat stops open hat), steps finer than a 16th (19.1), linked clips (clips.md), a sample browser, slicing, stock drum samples (a licensing and taste decision), a piano-roll for samplers, and the Sampler's waveform editor (it goes with the stock-device UI spec).
+
+## Taste items for the playtest (9.0b, DRAFT)
+1. **A beat track stays a kind of its own** (a marked MIDI track with its Beat badge and view) rather than becoming any MIDI track with a "beat rack" device on it. Underneath it already is a MIDI track whose rows are Samplers answering one note each, so making it a device later is a small step.
+2. **Rows from 36 (C2) upward**, + Row at the top, a row's note hidden unless *Show notes* is ticked; *Note…* swaps with a row already on that note.
+3. **No shared patterns:** each beat clip owns its notes (copy a clip to reuse it). FL users expect editing one pattern to change every clip of it.
+4. **Length** in the Beat view header (1, 2 or 4 bars) and steps that shrink to fit before scrolling.
+5. **Swing is the clip's**, as it was the pattern's; Chance and swing work on any MIDI clip but only the Beat view edits them for now.
+6. **Old songs** flip their rows: the old top row becomes the bottom (note 36), as the piano-roll order decided.
