@@ -45,7 +45,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, keys, ruler };
+    enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, keys, ruler, loopMove, loopStart, loopEnd };
 
     te::Edit& edit;
     Selection& selection;
@@ -86,6 +86,10 @@ private:
     // Areas.
     juce::Rectangle<int> cornerArea() const;   // above the keys: the grid button
     juce::Rectangle<int> rulerArea() const;
+    /** The loop brace: the lower half of the ruler over the loop (clips.md); empty when the clip doesn't loop. */
+    juce::Rectangle<float> braceArea() const;
+    Drag braceDragAt (juce::Point<int>) const;
+    juce::Range<double> loopFrom;   // the loop when a brace drag began
     juce::Rectangle<int> keysArea() const;
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> velocityArea() const;

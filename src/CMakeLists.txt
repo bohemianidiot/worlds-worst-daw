@@ -20,6 +20,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ${WWD_PLATFORM_SOURCES}
     engine/AudioEngine.cpp
     engine/Beat.cpp
+    engine/Clips.cpp
     engine/Browser.cpp
     engine/Devices.cpp
     engine/Editing.cpp

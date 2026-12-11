@@ -60,6 +60,20 @@ void Selection::toggleClip (te::Clip& clip)
     changed();
 }
 
+te::Clip* Selection::getEditedClip() const
+{
+    return te::findClipForID (edit, edited);
+}
+
+void Selection::editClip (te::Clip* clip)
+{
+    const auto id = clip != nullptr ? clip->itemID : te::EditItemID();
+    if (id == edited)
+        return;
+    edited = id;
+    changed();
+}
+
 void Selection::songChanged()
 {
     const auto before = clips.size();
@@ -67,7 +81,10 @@ void Selection::songChanged()
     const auto trackGone = track.isValid() && getTrack() == nullptr;
     if (trackGone)
         track = {};
-    if (trackGone || clips.size() != before)
+    const auto editedGone = edited.isValid() && getEditedClip() == nullptr;
+    if (editedGone)
+        edited = {};
+    if (trackGone || editedGone || clips.size() != before)
         changed();
 }
 } // namespace wwd

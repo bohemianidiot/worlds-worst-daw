@@ -20,6 +20,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     LoudnessTest.cpp
     SamplerTest.cpp
     BeatTest.cpp
+    ClipsTest.cpp
     NotesTest.cpp
     BrowserTest.cpp
     SourceRulesTest.cpp
@@ -29,6 +30,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Clips.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Editing.cpp
@@ -48,6 +50,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/SongWatcher.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/Selection.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Elements.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Material.cpp

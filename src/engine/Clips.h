@@ -1,0 +1,55 @@
+#pragma once
+
+#include "AudioEngine.h"
+
+namespace wwd
+{
+/** The clip model (docs/systems/clips.md): every clip, audio, MIDI or beat, is an extent on the timeline showing its
+    content from an offset, with a loop on or off. No UI here, so it's tested without a window. Edits join the
+    caller's undo step. */
+
+bool loops (const te::Clip&);
+
+/** On: the loop becomes what the clip shows now (nothing moves or changes sound). Off: the extent stays and the clip
+    shows its content unrepeated from where the loop started. (Tracktion's own disableLooping shortens the clip to one
+    loop, so it isn't used.) Only clips that can loop (MIDI, and audio files Tracktion can loop). */
+void setLooping (te::Clip&, bool);
+
+/** A MIDI clip's loop in content beats (empty when it doesn't loop). */
+juce::Range<double> loopBeats (const te::MidiClip&);
+/** Moves or resizes a looping MIDI clip's loop (at least a 64th long, never before beat 0). */
+void setLoopBeats (te::MidiClip&, juce::Range<double>);
+
+/** Where a MIDI clip's content beat 0 sits on the song's timeline, in beats: notes in the loop (or, unlooped, all of
+    them) play at this + their beat, in the first repeat. */
+double contentOffsetBeats (const te::MidiClip&);
+/** The content beats the clip's extent covers, unrepeated: from where it starts playing, as long as the clip. */
+juce::Range<double> extentBeats (const te::MidiClip&);
+
+/** A note as it plays: its song beats (repeats of a loop included, cut at the clip's ends), and which repeat. */
+struct PlayedNote
+{
+    double start, end;   // song beats
+    int pitch, velocity, repeat;
+    const te::MidiNote* note;   // in the clip's own sequence
+};
+std::vector<PlayedNote> playedNotes (te::MidiClip&);
+
+/** Song beats where a looped clip's repeats start (after its first), inside the clip; empty unlooped. For audio clips
+    too (looping audio). */
+std::vector<double> repeatStarts (te::Clip&);
+
+/** A new clip at `time`: the bar it falls in, one bar long (DRAFT). */
+te::TimeRange newClipRange (te::Edit&, te::TimePosition);
+
+/** Whether new empty clips can be made on a track: MIDI and beat tracks (audio lanes take recordings and sounds). */
+bool takesNewClips (te::Track&);
+
+/** An empty MIDI clip over `range`, named after the track ("Bass 1", the lowest free number), replacing what it covers.
+    MIDI tracks' clips start with Loop off, beat tracks' with Loop on over one bar (DRAFT, clips.md). */
+te::MidiClip* addClip (te::AudioTrack&, te::TimeRange);
+
+/** Every MIDI clip's playback, through our EngineBehaviour (Tracktion's default, plus what clips.md and beat.md add on
+    top). Message thread, when the playback graph is built. */
+juce::MidiMessageSequence playbackSequence (const te::MidiList&, te::MidiClip&, te::MidiList::TimeBase, bool generateMPE);
+} // namespace wwd

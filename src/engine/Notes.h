@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "Clips.h"
 #include "Sampler.h"
 
 namespace wwd
@@ -32,8 +33,11 @@ public:
     virtual std::vector<NoteId> change (const std::vector<Note>&) = 0;
     virtual void remove (const std::vector<NoteId>&) = 0;
 
-    /** The beats that play: outside them the roll is dimmed. */
+    /** The beats the clip shows, unrepeated: outside them (or outside the loop, when it loops) the roll is dimmed. */
     virtual juce::Range<double> range() const = 0;
+    /** The loop, in the same beats, when the clip loops (clips.md); empty otherwise. */
+    virtual juce::Range<double> loop() const { return {}; }
+    virtual void setLoop (juce::Range<double>) {}
     /** Where beat 0 is on the song's timeline, in beats (for the ruler and the grid). */
     virtual double songOffset() const = 0;
     /** Every note is this long and starts on a multiple of it (beat rows); 0: free. */
@@ -65,6 +69,8 @@ public:
     std::vector<NoteId> change (const std::vector<Note>&) override;
     void remove (const std::vector<NoteId>&) override;
     juce::Range<double> range() const override;
+    juce::Range<double> loop() const override;
+    void setLoop (juce::Range<double>) override;
     double songOffset() const override;
     void audition (int pitch, int velocity) override;
     juce::String name() const override { return clip->getName(); }

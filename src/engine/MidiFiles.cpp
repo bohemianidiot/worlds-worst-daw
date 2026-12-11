@@ -1,4 +1,5 @@
 #include "MidiFiles.h"
+#include "Clips.h"
 #include "Beat.h"
 #include "Notes.h"
 #include "Song.h"
@@ -72,13 +73,12 @@ juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
     }
     else
     {
-        // The notes that start inside the clip, from where it starts playing.
-        ClipNotes source (clip);
-        const auto range = source.range();
+        // What the clip plays (a loop's repeats included), from where it starts, cut at its end.
+        const auto clipStart = clip.getStartBeat().inBeats();
         std::vector<FileNote> notes;
-        for (const auto& n : source.notes())
-            if (n.start >= range.getStart() && n.start < range.getEnd())
-                notes.push_back ({ n.start - range.getStart(), n.start + n.length - range.getStart(), 1, n.pitch, n.velocity });
+        for (const auto& n : playedNotes (clip))
+            if (n.start >= clipStart)
+                notes.push_back ({ n.start - clipStart, n.end - clipStart, 1, n.pitch, n.velocity });
         addTrack (clip.getName(), notes);
     }
 

@@ -63,16 +63,10 @@ void ClipNotes::remove (const std::vector<NoteId>& ids)
             clip->getSequence().removeNote (*n, &clip->edit.getUndoManager());
 }
 
-juce::Range<double> ClipNotes::range() const
-{
-    const auto position = clip->getPosition();
-    return { clip->getContentBeatAtTime (position.getStart()).inBeats(), clip->getContentBeatAtTime (position.getEnd()).inBeats() };
-}
-
-double ClipNotes::songOffset() const
-{
-    return clip->getContentStartBeat().inBeats();
-}
+juce::Range<double> ClipNotes::range() const             { return extentBeats (*clip); }
+juce::Range<double> ClipNotes::loop() const              { return loopBeats (*clip); }
+void ClipNotes::setLoop (juce::Range<double> beats)      { setLoopBeats (*clip, beats); }
+double ClipNotes::songOffset() const                     { return contentOffsetBeats (*clip); }
 
 te::AudioTrack* ClipNotes::track() const
 {

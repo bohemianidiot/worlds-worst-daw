@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "Clips.h"
 #include "Devices.h"
 #include "Preview.h"
 
@@ -112,6 +113,10 @@ struct AppBehaviour final : te::EngineBehaviour
 {
     bool canScanPluginsOutOfProcess() override { return true; }
     te::EditLimits getEditLimits() override    { return editLimits(); }
+    juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase tb, bool mpe) override
+    {
+        return playbackSequence (list, clip, tb, mpe);   // docs/systems/clips.md, beat.md
+    }
 };
 } // namespace
 

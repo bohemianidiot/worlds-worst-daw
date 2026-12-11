@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/Clips.h"
 #include "engine/Devices.h"
 #include "engine/Sampler.h"
 #include <tracktion_engine/testing/tracktion_EnginePlayer.h>
@@ -14,6 +15,10 @@ struct NoDevices final : te::EngineBehaviour
     bool autoInitialiseDeviceManager() override { return false; }
     bool addSystemAudioIODeviceTypes() override { return false; }
     te::EditLimits getEditLimits() override     { return editLimits(); }
+    juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase tb, bool mpe) override
+    {
+        return playbackSequence (list, clip, tb, mpe);
+    }
 };
 
 /** An Engine whose settings live in a temporary folder, deleted afterwards. */

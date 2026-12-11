@@ -33,7 +33,7 @@ public:
     std::function<void (te::Plugin*)> onRowSelected;
 
     /** A row's "Edit in piano roll" (8.3): the row is selected here; show its pattern in the Notes panel. */
-    std::function<void (te::Track&)> onEditRow;
+    std::function<void (te::Clip&)> onEditRow;
 
     /** Something went wrong (a file that isn't audio), in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;

@@ -12,7 +12,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w) : edit (e), sel
     setWantsKeyboardFocus (true);
     hint.setInterceptsMouseClicks (false, false);
     hint.setJustificationType (juce::Justification::centred);
-    hint.setText ("Select a MIDI clip, or double-click one", juce::dontSendNotification);   // DRAFT
+    hint.setText ("Double-click a MIDI clip to edit it here", juce::dontSendNotification);   // DRAFT
     addAndMakeVisible (hint);
     addAndMakeVisible (gridButton);
     gridButton.setWantsKeyboardFocus (false);
@@ -36,35 +36,26 @@ NotesView::~NotesView()
 
 void NotesView::showSource()
 {
-    // What the selection shows (notes.md): the first selected MIDI clip; else the first selected pattern clip's pattern;
-    // else a selected beat track's current pattern. A pattern shows every row, one lane each.
+    // The clip being edited (clips.md): set by double-click or Edit, never by selecting. A pattern shows every row.
     std::unique_ptr<NoteSource> next;
     juce::String key;
-    const auto clips = selection.getClips();
-    for (auto* c : clips)
-        if (auto* midi = dynamic_cast<te::MidiClip*> (c); midi != nullptr && ! isPatternClip (*midi))
+    if (auto* c = selection.getEditedClip())
+    {
+        if (isPatternClip (*c))
+        {
+            auto* audio = dynamic_cast<te::AudioTrack*> (c->getTrack());
+            if (audio != nullptr && ! rowsOf (*audio).isEmpty() && findPattern (*audio, patternIdOf (*c)).isValid())
+            {
+                next = std::make_unique<PatternNotes> (*audio, patternIdOf (*c), c);
+                key = "pattern " + c->itemID.toString() + " " + juce::String (patternIdOf (*c));
+            }
+        }
+        else if (auto* midi = dynamic_cast<te::MidiClip*> (c))
         {
             next = std::make_unique<ClipNotes> (*midi);
             key = "clip " + midi->itemID.toString();
-            break;
         }
-    const auto showPattern = [&] (te::Track& t, int patternId, te::Clip* clip)
-    {
-        auto* audio = dynamic_cast<te::AudioTrack*> (&t);
-        if (audio == nullptr || rowsOf (t).isEmpty() || ! findPattern (t, patternId).isValid())
-            return;
-        next = std::make_unique<PatternNotes> (*audio, patternId, clip);
-        key = "pattern " + t.itemID.toString() + " " + juce::String (patternId) + " " + (clip != nullptr ? clip->itemID.toString() : juce::String());
-    };
-    if (next == nullptr)
-        for (auto* c : clips)
-            if (isPatternClip (*c))
-            {
-                showPattern (*c->getTrack(), patternIdOf (*c), c);
-                break;
-            }
-    if (auto* t = selection.getTrack(); next == nullptr && clips.isEmpty() && t != nullptr && isBeatTrack (*t))
-        showPattern (*t, patternId (currentPattern (*t)), nullptr);
+    }
 
     if (key == shownKey)
         return;
@@ -105,15 +96,9 @@ void NotesView::findGhosts()
             auto* midi = dynamic_cast<te::MidiClip*> (c);
             if (midi == nullptr || midi == &own->getClip() || isPatternClip (*midi))
                 continue;
-            ClipNotes other (*midi);
-            const auto shift = other.songOffset() - own->songOffset();   // their beats to ours
-            const auto plays = other.range();
-            for (auto n : other.notes())
-                if (plays.intersects ({ n.start, n.start + n.length }))   // only what plays
-                {
-                    n.start += shift;
-                    ghosts.push_back ({ n, midi, colourIndex (*track) });
-                }
+            for (const auto& played : playedNotes (*midi))   // what plays, a loop's repeats included
+                ghosts.push_back ({ { 0, played.start - own->songOffset(), played.end - played.start, played.pitch, played.velocity },
+                                    midi, colourIndex (*track) });
         }
 }
 
@@ -164,6 +149,31 @@ juce::Rectangle<int> NotesView::cornerArea() const
 juce::Rectangle<int> NotesView::rulerArea() const
 {
     return getLocalBounds().withHeight (cornerArea().getHeight()).withTrimmedLeft (cornerArea().getWidth());
+}
+
+juce::Rectangle<float> NotesView::braceArea() const
+{
+    const auto loop = source != nullptr ? source->loop() : juce::Range<double>();
+    if (loop.isEmpty())
+        return {};
+    const auto ruler = rulerArea().toFloat();
+    return juce::Rectangle<float>::leftTopRightBottom (beatToX (loop.getStart()), ruler.getCentreY(), beatToX (loop.getEnd()), ruler.getBottom())
+               .getIntersection (ruler);
+}
+
+NotesView::Drag NotesView::braceDragAt (juce::Point<int> p) const
+{
+    const auto brace = braceArea();
+    const auto ruler = rulerArea().toFloat();
+    if (brace.isEmpty() || (float) p.y < brace.getY() || ! ruler.contains (p.toFloat()))
+        return Drag::none;
+    const auto grab = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
+    const auto loop = source->loop();
+    if (std::abs ((float) p.x - beatToX (loop.getEnd())) <= grab)
+        return Drag::loopEnd;
+    if (std::abs ((float) p.x - beatToX (loop.getStart())) <= grab)
+        return Drag::loopStart;
+    return brace.contains (p.toFloat()) ? Drag::loopMove : Drag::none;
 }
 
 juce::Rectangle<int> NotesView::velocityArea() const
@@ -501,6 +511,13 @@ void NotesView::paint (juce::Graphics& g)
         }
     }
 
+    // The clip's loop brace: the ruler's loop band, in its lower half (the upper half moves the playhead).
+    if (const auto brace = braceArea(); ! brace.isEmpty())
+    {
+        g.setColour (t.roles.rulerLoop);
+        g.fillRect (brace);
+    }
+
     // What's shown, named at the ruler's right end.
     g.setColour (t.roles.textMuted);
     ThemeText::draw (g, t, TextStyle::small, source->name(), ruler.toFloat().reduced ((float) t.space.s, 0.0f), juce::Justification::centredRight);
@@ -533,6 +550,24 @@ void NotesView::paint (juce::Graphics& g)
                 g.drawRoundedRectangle (r.reduced (ghostPart.outline / 2), ghostPart.radius, ghostPart.outline);
             }
         }
+        // A loop's repeats after it, out to the clip's end, as faint as ghosts (clips.md): what plays, not editable.
+        if (const auto loop = source->loop(); ! loop.isEmpty())
+        {
+            const auto end = source->range().getEnd();
+            g.setColour (noteColour.withMultipliedAlpha (ghostPart.fill));
+            for (const auto& n : shown)
+                if (loop.contains (n.start))
+                    for (auto k = 1; n.start + k * loop.getLength() < end; ++k)
+                    {
+                        auto copy = n;
+                        copy.start += k * loop.getLength();
+                        copy.length = std::min (copy.length, end - copy.start);
+                        const auto r = noteBounds (copy).reduced (0.0f, lw);
+                        if (r.getX() > (float) grid.getRight())
+                            break;
+                        g.fillRoundedRectangle (r, ghostPart.radius);
+                    }
+        }
         for (const auto& n : shown)
         {
             const auto r = noteBounds (n).reduced (0.0f, lw);
@@ -551,8 +586,8 @@ void NotesView::paint (juce::Graphics& g)
         }
     }
 
-    // Outside the clip: dimmed, notes there included.
-    const auto range = source->range();
+    // Outside the clip (or, when it loops, outside the loop: the repeats are drawn faint): dimmed, notes there included.
+    const auto range = source->loop().isEmpty() ? source->range() : source->loop();
     g.setColour (t.roles.notesOutside);
     g.fillRect (juce::Rectangle<float>::leftTopRightBottom ((float) grid.getX(), (float) grid.getY(),
                                                             juce::jlimit ((float) grid.getX(), (float) grid.getRight(), beatToX (range.getStart())), (float) lane.getBottom()));
@@ -691,6 +726,12 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
                     + ". Drag to move, drag an end to resize; Delete removes the selected.");
         return;
     }
+    if (const auto brace = braceDragAt (e.getPosition()); brace != Drag::none)
+    {
+        setMouseCursor (brace == Drag::loopMove ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
+        setTooltip ("The clip's loop: it repeats to the clip's end. Drag it to move it, drag an end to change it.");
+        return;
+    }
     setMouseCursor (juce::MouseCursor::NormalCursor);
     if (gridArea().contains (e.getPosition()))
         setTooltip (rowName (yToPitch (e.y)) + ". Double-click to draw a note; drag to select (Ctrl adds); right-click for quantize, scale and the grid.");
@@ -721,6 +762,13 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     {
         drag = Drag::keys;
         audition (yToPitch (e.y));
+        return;
+    }
+    if (const auto brace = braceDragAt (e.getPosition()); brace != Drag::none)
+    {
+        begin();   // the whole drag is one undo step
+        drag = brace;
+        loopFrom = source->loop();
         return;
     }
     if (rulerArea().contains (e.getPosition()))
@@ -774,7 +822,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
             if (ghost->row >= 0)
                 setSelectedRow (*source->track(), ghost->row);
             else
-                selection.selectClips ({ ghost->clip.get() });
+                selection.editClip (ghost->clip.get());
             return;
         }
         drawNote (e);
@@ -852,6 +900,24 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
                 return;
             const auto beat = std::max (0.0, xToBeat ((float) e.x) + source->songOffset());
             edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)));
+            return;
+        }
+
+        case Drag::loopMove:
+        case Drag::loopStart:
+        case Drag::loopEnd:
+        {
+            // Snapped, at least a grid step (or a 64th) long.
+            const auto shortest = minLength();
+            auto loop = loopFrom;
+            if (drag == Drag::loopMove)
+                loop = loop.movedToStartAt (std::max (0.0, snap (loopFrom.getStart() + dx)));
+            else if (drag == Drag::loopStart)
+                loop = loop.withStart (juce::jlimit (0.0, loopFrom.getEnd() - shortest, snap (loopFrom.getStart() + dx)));
+            else
+                loop = loop.withEnd (std::max (loopFrom.getStart() + shortest, snap (loopFrom.getEnd() + dx)));
+            if (loop != source->loop())
+                source->setLoop (loop);
             return;
         }
 
@@ -1020,6 +1086,15 @@ void NotesView::showMenu()
 
     juce::PopupMenu menu;
     menu.addItem ("Delete", ! selected.empty(), false, [this] { deleteSelection(); });
+    if (auto* clip = selection.getEditedClip(); clip != nullptr && clip->canLoop())
+        menu.addItem ("Loop", true, loops (*clip), [e, id = clip->itemID]
+        {
+            if (auto* c = te::findClipForID (*e, id))
+            {
+                e->getUndoManager().beginNewTransaction();
+                setLooping (*c, ! loops (*c));
+            }
+        });
     menu.addSeparator();
     menu.addSubMenu ("Grid", gridMenu (edit));
     menu.addSeparator();

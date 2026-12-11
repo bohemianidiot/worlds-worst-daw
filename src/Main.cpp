@@ -10,6 +10,7 @@
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "ui/ArrangementView.h"
+#include "engine/Clips.h"
 #include "ui/BeatView.h"
 #include "ui/BrowserPanel.h"
 #include "ui/DevicePanel.h"
@@ -67,6 +68,8 @@ enum CommandIDs
     saveWorkspacePreset,
     closeWorkspace,
     quantizeNotes,
+    loopClips,
+    editClip,
     importMidi,
     exportMidi,
     showPanelFirst = 1000,   // + the panel's index in `panels`
@@ -296,8 +299,8 @@ public:
         {
             for (auto* track : wwd::te::getAudioTracks (session->song.getEdit()))
                 for (auto* clip : track->getClips())
-                    if (dynamic_cast<wwd::te::MidiClip*> (clip) != nullptr && ! wwd::isPatternClip (*clip) && session->selection.getClips().isEmpty())
-                        session->selection.selectClips ({ clip });
+                    if (dynamic_cast<wwd::te::MidiClip*> (clip) != nullptr && ! wwd::isPatternClip (*clip) && session->selection.getEditedClip() == nullptr)
+                        session->selection.editClip (clip);
         });
         for (const auto* view : { "Arrangement", "Mixer", "Beat", "Notes" })
         {
@@ -331,7 +334,7 @@ public:
                     if (wwd::isPatternClip (*clip))
                     {
                         session->selection.selectTrack (track);
-                        session->selection.selectClips ({ clip });
+                        session->selection.editClip (clip);
                         dockHost.showPanel ("notes");
                         return;
                     }
@@ -540,7 +543,7 @@ public:
         if (index == 0)
             add ({ newSong, openSong, saveSong, saveSongAs, exportAudio, importMidi, exportMidi });
         else if (index == 1)
-            add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips, quantizeNotes });
+            add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips, quantizeNotes, loopClips, editClip });
         else if (index == 2)
         {
             for (int i = 0; i < (int) std::size (panels); ++i)
@@ -572,7 +575,7 @@ public:
         commands.addArray ({ showSettings, togglePlay, goToStart, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
                              undo, redo, deleteSelection, showRouting, toggleBrowser, findSound,
                              selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showFrameTime,
-                             newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace, quantizeNotes, importMidi, exportMidi });
+                             newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace, quantizeNotes, loopClips, editClip, importMidi, exportMidi });
         for (int i = 0; i < 9; ++i)
             commands.add (workspaceFirst + i);
         for (int i = 0; i < (int) std::size (panels); ++i)
@@ -684,6 +687,11 @@ public:
             case selectAll:       set ("Select all clips", "Selects every clip in the song", "Edit", 'a', ctrl); break;
             case splitClips:      set ("Split", "Splits the selected clips (or the selected track's) at the playhead", "Edit", 'e', ctrl); break;
             case duplicateClips:  set ("Duplicate", "Copies the selected clips to right after them", "Edit", 'd', ctrl); break;
+            case loopClips:       set ("Loop clips", "Turns Loop on or off for the selected clips: on, a clip repeats to its end", "Edit", 'l', ctrl); break;   // DRAFT
+            case editClip:
+                set ("Edit clip", "Opens the selected clip in the Notes panel (a beat clip in the Beat view)", "Edit", juce::KeyPress::returnKey, 0);   // DRAFT
+                info.setActive (session != nullptr && ! session->selection.getClips().isEmpty());
+                break;
             case quantizeNotes:   set ("Quantize", "Moves note starts to the grid: the selected notes, or the selected MIDI clips' notes", "Edit", 'q', 0); break;
             case copyClips:       set ("Copy", "Copies the selected clips", "Edit", 'c', ctrl); break;
             case cutClips:        set ("Cut", "Copies the selected clips and removes them", "Edit", 'x', ctrl); break;
@@ -773,6 +781,20 @@ public:
                 return true;
             }
             case quantizeNotes:   wwd::quantizeClips (edit, session->selection.getClips()); return true;
+            case loopClips:
+            {
+                // All on, unless every one already loops (Live's Ctrl+L on several clips).
+                const auto clips = session->selection.getClips();
+                const auto on = ! std::all_of (clips.begin(), clips.end(), [] (auto* c) { return ! c->canLoop() || wwd::loops (*c); });
+                edit.getUndoManager().beginNewTransaction();
+                for (auto* clip : clips)
+                    wwd::setLooping (*clip, on);
+                return true;
+            }
+            case editClip:
+                if (auto* clip = session->selection.getClips().getFirst(); clip != nullptr && dynamic_cast<wwd::te::MidiClip*> (clip) != nullptr)
+                    session->arrangement.onOpenClip (*clip);
+                return true;
             case duplicateClips:
                 edit.getUndoManager().beginNewTransaction();
                 session->selection.selectClips (wwd::duplicateClips (session->selection.getClips()));
@@ -917,10 +939,11 @@ private:
         session->arrangement.onShowBeat = [this] { dockHost.showPanel ("beat"); };
         session->arrangement.onOpenClip = [this] (wwd::te::Clip& clip)
         {
+            // The clip becomes the one being edited (clips.md): the Notes panel, or for a pattern the Beat view.
             session->selection.selectTrack (clip.getTrack());
+            session->selection.editClip (&clip);
             if (! wwd::isPatternClip (clip))
             {
-                session->selection.selectClips ({ &clip });
                 dockHost.showPanel ("notes");
                 return;
             }
@@ -928,14 +951,9 @@ private:
             dockHost.showPanel ("beat");
         };
         session->arrangement.onExportMidi = [this] (wwd::te::MidiClip& clip) { chooseMidiExport (clip); };
-        session->beat.onEditRow = [this] (wwd::te::Track& track)
+        session->beat.onEditRow = [this] (wwd::te::Clip& clip)
         {
-            // The Notes panel shows the first selected MIDI clip, else a pattern clip's row, else the selected beat track's:
-            // so the track, and only its own pattern clips, stay selected.
-            auto clips = session->selection.getClips();
-            clips.removeIf ([&track] (wwd::te::Clip* c) { return c->getTrack() != &track || ! wwd::isPatternClip (*c); });
-            session->selection.selectTrack (&track);
-            session->selection.selectClips (clips);
+            session->selection.editClip (&clip);   // the Notes panel shows the clip the Beat view edits
             dockHost.showPanel ("notes");
         };
         session->devicePanel.onEmptyChanged = [this] { dockHost.relayout(); };

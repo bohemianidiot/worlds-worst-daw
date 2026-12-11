@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "engine/Clips.h"
 #include "engine/MidiFiles.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
@@ -500,33 +501,53 @@ void ArrangementView::paint (juce::Graphics& g)
                 }
                 else if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
                 {
+                    // Unlooped: the file from the offset. Looped: the loop's part of the file, once per repeat.
                     const auto pos = clip->getPosition();
-                    const auto from = te::TimePosition() + pos.getOffset();
                     art.setColour (lines);
-                    thumbnailFor (*wave)->drawChannels (art, inner, { from, from + pos.getLength() }, juce::Decibels::decibelsToGain (gain));
+                    auto from = te::TimePosition() + pos.getOffset() + (loops (*clip) ? toDuration (clip->getLoopStart()) : te::TimeDuration());
+                    auto segmentStart = pos.getStart();
+                    std::vector<te::TimePosition> ends;
+                    for (auto beat : repeatStarts (*clip))
+                        ends.push_back (tempo.toTime (te::BeatPosition::fromBeats (beat)));
+                    ends.push_back (pos.getEnd());
+                    for (auto end : ends)
+                    {
+                        const auto x1 = timeToX (segmentStart.inSeconds()), x2 = timeToX (end.inSeconds());
+                        const auto area = inner.withLeft (std::max (inner.getX(), juce::roundToInt (x1))).withRight (std::min (inner.getRight(), juce::roundToInt (x2)));
+                        if (! area.isEmpty())
+                            thumbnailFor (*wave)->drawChannels (art, area, { from, from + (end - segmentStart) }, juce::Decibels::decibelsToGain (gain));
+                        segmentStart = end;
+                        from = te::TimePosition() + toDuration (clip->getLoopStart());
+                    }
                 }
                 else if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
                 {
-                    // Notes as bars, the lowest to highest note spread over the clip's height.
-                    const auto& notes = midi->getSequence().getNotes();
+                    // Notes as they play (a loop's repeats included), the lowest to highest note spread over the clip's height.
+                    const auto played = playedNotes (*midi);
                     int low = 127, high = 0;
-                    for (auto* note : notes)
+                    for (const auto& note : played)
                     {
-                        low = std::min (low, note->getNoteNumber());
-                        high = std::max (high, note->getNoteNumber());
+                        low = std::min (low, note.pitch);
+                        high = std::max (high, note.pitch);
                     }
 
                     const auto rowHeight = (float) inner.getHeight() / (float) std::max (1, high - low + 1);
-                    art.setColour (lines);
-                    for (auto* note : notes)
+                    const auto xOf = [&] (double beat) { return timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds()); };
+                    for (const auto& note : played)
                     {
-                        const auto x1 = timeToX (note->getEditStartTime (*midi).inSeconds());
-                        const auto x2 = timeToX (note->getEditEndTime (*midi).inSeconds());
-                        const auto y = (float) inner.getBottom() - (float) (note->getNoteNumber() - low + 1) * rowHeight;
+                        const auto x1 = xOf (note.start), x2 = xOf (note.end);
+                        const auto y = (float) inner.getBottom() - (float) (note.pitch - low + 1) * rowHeight;
+                        art.setColour (note.repeat > 0 ? lines.withMultipliedAlpha (0.6f) : lines);   // repeats a little fainter (DRAFT)
                         art.fillRect (juce::Rectangle<float> (x1, y, std::max (lw, x2 - x1), std::max (lw, rowHeight - lw))
                                           .getIntersection (inner.toFloat()));
                     }
                 }
+
+                // Where a looped clip's repeats start: a line in the clip's line colour (clips.md).
+                art.setColour (lines);
+                for (auto beat : repeatStarts (*clip))
+                    art.fillRect (juce::Rectangle<float> (timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds()), (float) inner.getY(),
+                                                          lw, (float) inner.getHeight()));
             });
 
             g.setColour (textOn (t.roles.clipName, drawn));
@@ -753,7 +774,31 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     }
     else if (e.mods.isPopupMenu())
     {
-        showGridHere();
+        // Empty lane space: New clip (MIDI and beat lanes) above the grid menu.
+        auto* track = trackAt (e.y);
+        if (track == nullptr || ! takesNewClips (*track))
+            return showGridHere();
+        juce::PopupMenu menu;
+        menu.addItem ("New clip", [this, id = track->itemID, x = e.x]
+        {
+            if (auto* t = dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, id)))
+                makeClip (*t, x);
+        });
+        menu.addSeparator();
+        for (juce::PopupMenu::MenuItemIterator it (gridMenu (edit)); it.next();)
+            menu.addItem (it.getItem());
+        styleMenu::show (std::move (menu));
+    }
+    else if (auto* track = e.getNumberOfClicks() == 2 ? trackAt (e.y) : nullptr; track != nullptr && takesNewClips (*track)
+             && ! isBeatTrack (*track))
+    {
+        // A double-click on empty MIDI lane space: a new clip; keep dragging to stretch it.
+        if (auto* made = makeClip (*track, e.x))
+        {
+            drag = Drag::newClip;
+            dragClip = made->itemID;
+            dragFrom = made->getPosition();
+        }
     }
     else
     {
@@ -873,7 +918,14 @@ void ArrangementView::showClipMenu (te::Clip& clip)
     };
 
     juce::PopupMenu menu;
-    menu.addItem ("Loop this clip", [this, id = clip.itemID]
+    if (clip.canLoop())   // the clip repeats (clips.md); every selected clip follows this one
+        menu.addItem ("Loop", true, loops (clip), [this, on = ! loops (clip)]
+        {
+            edit.getUndoManager().beginNewTransaction();
+            for (auto* c : selection.getClips())
+                setLooping (*c, on);
+        });
+    menu.addItem ("Loop playback over this clip", [this, id = clip.itemID]
     {
         if (auto* c = te::findClipForID (edit, id))
             setLoop (edit, c->getEditTimeRange());
@@ -940,6 +992,21 @@ void ArrangementView::drawPattern (juce::Graphics& g, te::Clip& clip, juce::Rect
             if (on[r][(size_t) step])
                 g.fillEllipse (x + (stepWidth - dot) / 2.0f, (float) area.getY() + ((float) r + 0.5f) * rowHeight - dot / 2.0f, dot, dot);
     }
+}
+
+te::Clip* ArrangementView::makeClip (te::AudioTrack& track, int x)
+{
+    edit.getUndoManager().beginNewTransaction();
+    auto* clip = addClip (track, newClipRange (edit, te::TimePosition::fromSeconds (xToTime ((float) x))));
+    if (clip != nullptr)
+    {
+        selection.selectTrack (&track);
+        selection.selectClips ({ clip });
+        if (onOpenClip != nullptr)
+            onOpenClip (*clip);
+    }
+    repaint();
+    return clip;
 }
 
 void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
@@ -1045,6 +1112,11 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
                 audio->setGainDB (gainAt (r, gainY (r, gainFrom) + fine * (float) (e.y - e.getMouseDownY())));
             }
             break;
+        case Drag::newClip:   // stretched from its bar to the grid line nearest the mouse, at least one grid step
+        {
+            clip->setEnd (at (std::max (snap (at (xToTime ((float) e.x))).inSeconds(), start + minLength)), true);
+            break;
+        }
         case Drag::trimStart:
             clip->setStart (at (trimmedStart (snap (at (start + delta)).inSeconds(), dragFrom, minLength)),
                             true, false);   // keeps the audio where it was
@@ -1052,7 +1124,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         case Drag::trimEnd:
         {
             auto sourceLength = std::numeric_limits<double>::max() / 2;
-            if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip); wave != nullptr && ! loops (*clip))   // a loop repeats
                 sourceLength = wave->getSourceLength().inSeconds();
             clip->setEnd (at (trimmedEnd (snap (at (end + delta)).inSeconds(), dragFrom, sourceLength, minLength)), true);
             break;
@@ -1090,7 +1162,7 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
     if (e.mouseWasDraggedSinceMouseDown() && drag == Drag::move)
         for (const auto& moved : movedFrom)
             overwriteUnder (*moved.clip);
-    if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::trimStart || drag == Drag::trimEnd))
+    if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::trimStart || drag == Drag::trimEnd || drag == Drag::newClip))
         if (auto* clip = te::findClipForID (edit, dragClip))
             overwriteUnder (*clip);
 

@@ -294,8 +294,8 @@ private:
         menu.addItem ("Edit in piano roll", [this]
         {
             view.selectRow (index());
-            if (view.onEditRow != nullptr)
-                view.onEditRow (*view.track);
+            if (auto* clip = view.editedClip(); clip != nullptr && view.onEditRow != nullptr)
+                view.onEditRow (*clip);
         });
         menu.addItem ("Rename", [this] { rename(); });
         menu.addItem (juce::String (juce::CharPointer_UTF8 ("Replace sample\xe2\x80\xa6")), [this] { chooseSample(); });

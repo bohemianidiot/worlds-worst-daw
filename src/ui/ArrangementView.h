@@ -69,7 +69,10 @@ private:
 
     /** A pattern clip's steps as a dot per on step and row, with a line where each repeat starts. */
     void drawPattern (juce::Graphics&, te::Clip&, juce::Rectangle<int> area);
-    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade, newClip };
+    /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
+        double-click stretches it (Drag::newClip). */
+    te::Clip* makeClip (te::AudioTrack&, int x);
 
     /** What a press in the ruler at x does: an end of the loop band moves that end, anything else the playhead. */
     Drag rulerDragAt (int x) const;
