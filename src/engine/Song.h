@@ -6,6 +6,7 @@
 namespace wwd
 {
 class AudibilityWatcher;
+class BeatPropertyWatcher;
 
 /** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
     Owns the Edit for that file. The file always exists on disk, so clip paths are stored relative to it.
@@ -65,6 +66,7 @@ private:
     bool openElsewhere = false; // another copy of the app has this song open: its autosave and journal are not ours
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<AudibilityWatcher> audibility;   // after the edit: it listens to it
+    std::unique_ptr<BeatPropertyWatcher> beatProperties;   // so does this
     juce::String loadError;
     bool neverSaved = false;   // created by this Song and not saved by the user yet
     bool recovered = false;    // opened from an autosave left behind
@@ -153,10 +155,10 @@ void setArmed (te::AudioTrack&, bool);
 
 /** A click on a track's arm button (docs/systems/arrangement.md, 8.0): arms this track alone, disarming the others,
     or disarms it if it was the only one armed; `adding` (Ctrl-click, right-click > Arm) toggles it and leaves the rest
-    alone. Beat tracks aren't touched: they stay armed so the keys play them. Ignored while recording. */
+    alone. Beat tracks too (9.0b: they're MIDI tracks). Ignored while recording. */
 void clickArm (te::AudioTrack&, bool adding);
 
-/** The rule behind clickArm, on each track's armed flag (beat tracks left out): what's armed after `clicked` is. */
+/** The rule behind clickArm, on each track's armed flag: what's armed after `clicked` is. */
 std::vector<bool> armedAfterClick (std::vector<bool> armed, size_t clicked, bool adding);
 
 bool isMonitoring (te::AudioTrack&);

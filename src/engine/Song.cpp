@@ -190,6 +190,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     ensurePluginRoles (*edit);    // songs made before 9.0, and the fader and meter Tracktion gives new tracks
     migrateBeats (*edit);         // songs made before 9.0b
     audibility = std::make_unique<AudibilityWatcher> (*edit);
+    beatProperties = std::make_unique<BeatPropertyWatcher> (*edit);
 
     if (! isNew && ! openElsewhere && journal.exists())   // a recording was cut off: its takes come back as clips
     {
@@ -229,6 +230,7 @@ Song::~Song()
     edit->getTransport().removeListener (this);
     edit->getTransport().stop (false, true);
     audibility.reset();
+    beatProperties.reset();
     edit.reset();   // release the files before deleting them
     if (! openElsewhere)
     {
@@ -688,11 +690,10 @@ void clickArm (te::AudioTrack& track, bool adding)
     juce::Array<te::AudioTrack*> tracks;
     std::vector<bool> armed;
     for (auto* t : te::getAudioTracks (track.edit))
-        if (! isBeatTrack (*t))
-        {
-            tracks.add (t);
-            armed.push_back (isArmed (*t));
-        }
+    {
+        tracks.add (t);
+        armed.push_back (isArmed (*t));
+    }
     const auto after = armedAfterClick (armed, (size_t) tracks.indexOf (&track), adding);
     for (int i = 0; i < tracks.size(); ++i)
         if (after[(size_t) i] != armed[(size_t) i])

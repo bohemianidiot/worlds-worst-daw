@@ -22,7 +22,7 @@ public:
         nothing while recording. */
     void toStart();
 
-    /** Records onto armed tracks from the playhead (not beat tracks); while recording, stops (keeping the takes). */
+    /** Records onto armed tracks from the playhead (beat tracks too); while recording, stops (keeping the takes). */
     void toggleRecord();
     bool isRecording() const        { return edit.getTransport().isRecording(); }
 

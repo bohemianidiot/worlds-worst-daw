@@ -94,9 +94,6 @@ te::AudioTrack* addBeatTrack (te::Edit& edit)
     for (int i = 0; i < 4; ++i)
         addRow (*track);
 
-    te::tempo::BarsAndBeats fourBars;
-    fourBars.bars = 4;
-    addClip (*track, { te::TimePosition(), edit.tempoSequence.toTime (fourBars) });
     connectKeys (*track);
     ensureTrackColours (edit);
     return track;
@@ -389,7 +386,7 @@ float getSwing (const te::Clip& clip)
 void setSwing (te::Clip& clip, float percent)
 {
     clip.state.setProperty (swingID, juce::jlimit (0.0f, 100.0f, percent), &undoOf (clip.edit));
-    clip.changed();   // Tracktion rebuilds a clip's playback on its own properties, not ours
+    clip.changed();   // the arrangement redraws; BeatPropertyWatcher restarts playback
 }
 
 double swung (double beat, float swingPercent)
@@ -406,7 +403,23 @@ juce::int64 chanceSeed (const te::Clip& clip)
 void newChanceRoll (te::Clip& clip)
 {
     clip.state.setProperty (chanceSeedID, juce::String (juce::Random::getSystemRandom().nextInt64()), &undoOf (clip.edit));
-    clip.changed();
+    clip.changed();   // the arrangement redraws; BeatPropertyWatcher restarts playback
+}
+
+BeatPropertyWatcher::BeatPropertyWatcher (te::Edit& e) : edit (e), state (e.state)
+{
+    state.addListener (this);
+}
+
+BeatPropertyWatcher::~BeatPropertyWatcher()
+{
+    state.removeListener (this);
+}
+
+void BeatPropertyWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
+{
+    if ((id == swingID || id == chanceSeedID) && te::Clip::isClipState (tree))
+        edit.restartPlayback();
 }
 
 bool usesChance (te::MidiClip& clip)

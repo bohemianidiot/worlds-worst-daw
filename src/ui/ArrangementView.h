@@ -35,8 +35,8 @@ public:
     te::TimePosition snapped (te::TimePosition time) const;
 
     /** A MIDI clip is to be edited (a double-click, a new clip, Enter): a beat clip in the Beat view, any other in the
-        Notes panel. */
-    std::function<void (te::Clip&)> onOpenClip;
+        Notes panel. A new beat track comes with no clip: then it's the track, and the clip is null. */
+    std::function<void (te::Track&, te::Clip*)> onOpenClip;
     /** A MIDI clip's "Export MIDI file…": ask where, then write it (8.3). */
     std::function<void (te::MidiClip&)> onExportMidi;
 

@@ -795,7 +795,7 @@ public:
             }
             case editClip:
                 if (auto* clip = session->selection.getClips().getFirst(); clip != nullptr && dynamic_cast<wwd::te::MidiClip*> (clip) != nullptr)
-                    session->arrangement.onOpenClip (*clip);
+                    session->arrangement.onOpenClip (*clip->getTrack(), clip);
                 return true;
             case duplicateClips:
                 edit.getUndoManager().beginNewTransaction();
@@ -938,12 +938,12 @@ private:
         audioEngine.configureInputs();
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
-        session->arrangement.onOpenClip = [this] (wwd::te::Clip& clip)
+        session->arrangement.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip)
         {
             // The clip becomes the one being edited (clips.md): the Notes panel, or for a beat clip the Beat view.
-            session->selection.selectTrack (clip.getTrack());
-            session->selection.editClip (&clip);
-            dockHost.showPanel (wwd::isBeatTrack (*clip.getTrack()) ? "beat" : "notes");
+            session->selection.selectTrack (&track);
+            session->selection.editClip (clip);
+            dockHost.showPanel (wwd::isBeatTrack (track) ? "beat" : "notes");
         };
         session->arrangement.onExportMidi = [this] (wwd::te::MidiClip& clip) { chooseMidiExport (clip); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)

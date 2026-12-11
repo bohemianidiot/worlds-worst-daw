@@ -55,12 +55,10 @@ private:
     std::vector<Note> notes;            // the source's notes, as of the last song change
     std::set<NoteId> selected;
 
-    /** Another clip's note, drawn faintly behind these (8.2), in this source's beats. */
-    /** The colour is found when painting, so a theme change reaches it. A ghost is another clip's note, or (for a beat
-        row) another row's step: `row` is that row's index, -1 for a clip's. */
-    struct Ghost { Note note; te::Clip::Ptr clip; int colourIndex; int row = -1; };
+    /** Another clip's note, drawn faintly behind these (8.2), in this source's beats. The colour is found when
+        painting, so a theme change reaches it. */
+    struct Ghost { Note note; int colourIndex; };
     std::vector<Ghost> ghosts;
-    const Ghost* ghostAt (juce::Point<float>) const;
 
     juce::Label hint;
     juce::TextButton gridButton;

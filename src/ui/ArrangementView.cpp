@@ -206,9 +206,9 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w) : e
         menu.addSubMenu ("MIDI track", instruments);
         menu.addItem ("Beat track", [this, add]
         {
-            add (addBeatTrack);   // its first clip becomes the one being edited, in the Beat view
-            if (auto* clip = te::getAudioTracks (edit).getLast()->getClips().getFirst(); clip != nullptr && onOpenClip != nullptr)
-                onOpenClip (*clip);
+            add (addBeatTrack);   // shown in the Beat view, where the first step clicked makes its first clip
+            if (auto* track = selection.getTrack(); track != nullptr && onOpenClip != nullptr)
+                onOpenClip (*track, nullptr);
         });
         menu.addItem ("Bus", [add] { add (addBus); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addTrack));
@@ -980,7 +980,7 @@ te::Clip* ArrangementView::makeClip (te::AudioTrack& track, int x)
         selection.selectTrack (&track);
         selection.selectClips ({ clip });
         if (onOpenClip != nullptr)
-            onOpenClip (*clip);
+            onOpenClip (track, clip);
     }
     repaint();
     return clip;
@@ -1009,7 +1009,7 @@ void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
         }
         else if (dynamic_cast<te::MidiClip*> (clip) != nullptr && onOpenClip != nullptr)
         {
-            onOpenClip (*clip);
+            onOpenClip (*clip->getTrack(), clip);
         }
         return;
     }

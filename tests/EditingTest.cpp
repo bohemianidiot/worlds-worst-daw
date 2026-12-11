@@ -1,4 +1,5 @@
 #include "engine/Beat.h"
+#include "engine/Clips.h"
 #include "engine/Editing.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
@@ -74,7 +75,7 @@ public:
             auto edit = te::createEmptyEdit (t.engine, {});
             auto* first = wwd::addBeatTrack (*edit);
             auto* second = wwd::addBeatTrack (*edit);
-            auto* clip = first->getClips()[0];
+            auto* clip = wwd::addClip (*first, { te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
             wwd::ClipClipboard clipboard;
             clipboard.copy ({ clip });
             const auto pasted = clipboard.paste (*edit, *second, te::TimePosition::fromSeconds (8.0));

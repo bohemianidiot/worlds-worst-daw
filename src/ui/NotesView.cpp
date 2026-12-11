@@ -90,7 +90,7 @@ void NotesView::findGhosts()
                 continue;
             for (const auto& played : playedNotes (*midi))   // what plays, a loop's repeats included
                 ghosts.push_back ({ { 0, played.start - own->songOffset(), played.end - played.start, played.pitch, played.velocity },
-                                    midi, colourIndex (*track) });
+                                    colourIndex (*track) });
         }
 }
 
@@ -804,16 +804,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
 
     if (e.getNumberOfClicks() == 2 && hit == nullptr)
     {
-        // A double-click on a ghost opens its clip (or row); elsewhere on empty grid it draws a note.
-        if (const auto* ghost = ghostAt (e.position))
-        {
-            if (ghost->row >= 0)
-                setSelectedRow (*source->track(), ghost->row);
-            else
-                selection.editClip (ghost->clip.get());
-            return;
-        }
-        drawNote (e);
+        drawNote (e);   // ghosts included: they're behind the grid, not in its way (playtest 2026-12-11)
         return;
     }
 
@@ -1116,13 +1107,5 @@ void NotesView::quantize()
     begin();
     commit (quantized (some, step, source->songOffset(), notesSettingsOf (edit).quantizeAmount));
     refresh();
-}
-
-const NotesView::Ghost* NotesView::ghostAt (juce::Point<float> p) const
-{
-    for (auto it = ghosts.rbegin(); it != ghosts.rend(); ++it)
-        if (noteBounds (it->note).contains (p))
-            return &*it;
-    return nullptr;
 }
 } // namespace wwd

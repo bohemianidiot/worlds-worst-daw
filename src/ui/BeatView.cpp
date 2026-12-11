@@ -2,6 +2,7 @@
 #include "Panel.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
+#include "engine/Clips.h"
 #include "engine/Devices.h"
 #include "engine/Notes.h"
 
@@ -146,7 +147,7 @@ public:
         if (nameArea().contains (e.getPosition()))
             tip = "Click to hear this row. Drag up or down to move it. Drop audio files here to replace its sound. Right-click for more.";
         else if (step >= 0 && clip == nullptr)
-            tip = "Double-click the beat track's lane to make a clip, then set its steps here.";
+            tip = "Click a step to start a clip here (one bar, at the playhead's bar) with that step on.";
         else if (step >= 0 && ! view.mode.has_value())
             tip = "A 16th-note step: click to turn it on or off, drag to paint several.";
         else if (n != nullptr)
@@ -171,10 +172,25 @@ public:
 
         auto* clip = view.clip();
         const auto step = stepAt (e.x);
-        if (clip == nullptr || step < 0 || ! e.mods.isLeftButtonDown())
+        if (step < 0 || ! e.mods.isLeftButtonDown())
             return;
 
         sampler->edit.getUndoManager().beginNewTransaction();   // a drag is one undo step
+        if (clip == nullptr)   // a beat track with no clip yet: the step clicked makes one at the playhead's bar
+        {
+            auto* track = dynamic_cast<te::AudioTrack*> (view.track.get());
+            auto& edit = sampler->edit;
+            auto* made = track != nullptr ? addClip (*track, newClipRange (edit, edit.getTransport().getPosition())) : nullptr;
+            if (made == nullptr)
+                return;
+            setStepOn (*made, note(), std::min (step, stepsOf (*made) - 1), true);
+            if (! edit.getTransport().isPlaying())
+                audition();
+            view.mode.reset();   // its buttons were hidden with no clip: back to Steps
+            view.modeButtons.front().setToggleState (true, juce::dontSendNotification);
+            view.selection.editClip (made);   // last: the view refreshes and may rebuild this row (a bar of 3/4 has 12 steps)
+            return;
+        }
         if (view.mode.has_value())
         {
             if (auto* n = stepNote (*clip, note(), step))
@@ -577,7 +593,7 @@ void BeatView::refresh()
 
     const auto beat = showsBeatTrack();
     const juce::String hintText = ! beat ? "Select a beat track, or add one with + Track > Beat track"   // DRAFT wording
-                                : c == nullptr ? "Double-click the lane to make a clip" : "";
+                                : c == nullptr ? "Click a step to start a clip" : "";
     const auto layoutChanged = hint.getText() != hintText || lengthButton.isVisible() != (c != nullptr) || title.isVisible() != beat;
     hint.setText (hintText, juce::dontSendNotification);
     hint.setVisible (hintText.isNotEmpty());

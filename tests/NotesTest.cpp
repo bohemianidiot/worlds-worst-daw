@@ -1,6 +1,7 @@
 #include "engine/Notes.h"
 #include "engine/Grid.h"
 #include "engine/Beat.h"
+#include "engine/Clips.h"
 #include "engine/MidiFiles.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
@@ -194,7 +195,7 @@ public:
         {
             NotesSong s (t.engine);
             auto* track = wwd::addBeatTrack (*s.edit);
-            auto* clip = dynamic_cast<te::MidiClip*> (track->getClips()[0]);
+            auto* clip = wwd::addClip (*track, { te::TimePosition(), te::TimePosition::fromSeconds (8.0) });
             wwd::setStepOn (*clip, 36, 0, true);
             wwd::setStepOn (*clip, 37, 4, true);
             wwd::setValue (*wwd::stepNote (*clip, 37, 4), wwd::StepValue::pitch, 2, nullptr);
@@ -258,7 +259,7 @@ public:
 
             // A beat clip exports what it plays (its loop's repeats) on the drum channel, rows on their notes.
             auto* beat = wwd::addBeatTrack (*other.edit);
-            auto* beatClip = dynamic_cast<te::MidiClip*> (beat->getClips()[0]);
+            auto* beatClip = wwd::addClip (*beat, { te::TimePosition(), te::TimePosition::fromSeconds (8.0) });
             wwd::setStepOn (*beatClip, 36, 0, true);
             wwd::setStepOn (*beatClip, 38, 4, true);
             const auto beatFile = folder.getChildFile ("beat.mid");

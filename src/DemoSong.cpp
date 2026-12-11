@@ -1,5 +1,6 @@
 #include "DemoSong.h"
 #include "engine/Beat.h"
+#include "engine/Clips.h"
 #include "engine/Devices.h"
 #include "engine/MixDevices.h"
 #include "engine/Mixer.h"
@@ -101,6 +102,7 @@ void buildDemoSong (te::Edit& edit, const juce::File& folder)
     if (auto* drums = addBeatTrack (edit))
     {
         drums->setName ("Drums");
+        addClip (*drums, { te::TimePosition(), edit.tempoSequence.toTime (te::tempo::BarsAndBeats { 4 }) });
         const std::pair<const char*, std::function<float (double)>> hits[] {
             { "kick", [] (double t) { return 0.9f * decay (t, 0.12) * sine (50.0 + 120.0 * decay (t, 0.03), t); } },
             { "snare", [] (double t) { return 0.7f * decay (t, 0.08) * (0.6f * noise() + 0.4f * sine (180.0, t)); } },

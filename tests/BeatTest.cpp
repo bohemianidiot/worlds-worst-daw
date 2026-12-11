@@ -75,7 +75,7 @@ public:
             auto& edit = song.getEdit();
             auto* um = &edit.getUndoManager();
 
-            beginTest ("A new beat track: 4 rows on notes 36-39, one 4-bar MIDI clip looping its first bar, nothing hidden");
+            beginTest ("A new beat track: 4 rows on notes 36-39 and no clip; a 4-bar clip made on it loops its first bar");
             auto* track = wwd::addBeatTrack (edit);
             expect (wwd::isBeatTrack (*track));
             expectEquals (track->getName(), juce::String ("Beat 1"));
@@ -83,7 +83,8 @@ public:
             expectEquals (rows.size(), 4);
             for (int i = 0; i < rows.size(); ++i)
                 expectEquals (rows[i]->getRowNote(), 36 + i);
-            expectEquals (track->getClips().size(), 1);
+            expectEquals (track->getClips().size(), 0);
+            wwd::addClip (*track, { te::TimePosition(), te::TimePosition::fromSeconds (8.0) });   // 4 bars at 120 BPM
             auto& clip = firstClip (*track);
             expect (wwd::loops (clip));
             expect (wwd::loopBeats (clip) == juce::Range<double> (0.0, 4.0));
@@ -98,6 +99,16 @@ public:
                 wwd::setStepOn (clip, 36, step, true);
             expectEquals (clip.getSequence().getNumNotes(), 4);
             expectEquals (clip.getSequence().getNotes()[0]->getLengthBeats().inBeats(), wwd::stepBeats);
+
+            beginTest ("A beat track's arm button is a MIDI track's: clicking it arms or disarms it (it crashed in 9.0b)");
+            {
+                wwd::clickArm (*track, false);   // read past the end of the tracks list when beat tracks were left out
+                wwd::clickArm (*track, false);
+                const auto armed = wwd::isArmed (*track);
+                wwd::clickArm (*track, true);
+                wwd::clickArm (*track, true);    // a Ctrl-click twice toggles it back
+                expect (wwd::isArmed (*track) == armed);
+            }
 
             beginTest ("At 120 BPM, a step on every beat lands at 0, 0.5, 1.0, 1.5 s, and the 4-bar clip plays its loop 4 times");
             {

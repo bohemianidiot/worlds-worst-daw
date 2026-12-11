@@ -253,3 +253,10 @@ Built overnight from clips.md and beat.md (DRAFT), for Stephen's playtest with 9
 - **The `hidden` plugin role is deleted** with the pattern player, its only user (devices.md).
 - **Old songs**: the pattern player's state is set aside before Tracktion loads the song (its device type no longer exists), then `migrateBeats` turns it into notes. The test song in `tests/data/old-beats/` was written by the last build with patterns; its old schedule's note times are checked against the new playback.
 - **Quantize and ghost notes**: beat clips are quantized like any MIDI clip; ghost notes skip beat tracks (drum notes aren't pitches) and show none while a beat clip is edited.
+
+## 2026-12-11 — After the 9.0b playtest: a new beat track starts empty; ghosts don't open clips
+Stephen's playtest of 9.0/9.0a/9.0b (notes in ux-backlog.md, "Stephen's playtest of 9.0, 9.0a and 9.0b"). Changes of mind, built in the same session:
+- **A new beat track has no clip.** It came with a 4-bar clip; he expected an empty track. Clicking a step in the Beat view with no clip makes a one-bar clip at the playhead's bar (beat.md), so a new beat track still plays at the first click.
+- **A double-click on a ghost note draws a note** instead of opening the ghost's clip: the same gesture drew notes, and ghosts sit everywhere (notes.md).
+Bugs fixed: a beat track's arm button crashed the app (the arm rule still left beat tracks out, from before 9.0b gave them record controls); swing and New chance roll reached playback only after a note changed (`BeatPropertyWatcher` restarts playback on those clip properties, undo included).
+Open taste item: soloing a bus fed only by sends is silent (mixer.md, Pro Tools' rule); he expected to hear it.

@@ -10,8 +10,8 @@ namespace wwd
 
 bool isBeatTrack (te::Track&);
 
-/** Appends "Beat N" (lowest unused N), armed on the first MIDI input, with 4 empty rows (36-39) and one 4-bar clip at
-    bar 1 looping its first bar. */
+/** Appends "Beat N" (lowest unused N), armed on the first MIDI input, with 4 empty rows (36-39) and no clip (the
+    first step clicked in the Beat view makes one). */
 te::AudioTrack* addBeatTrack (te::Edit&);
 
 //==============================================================================
@@ -97,8 +97,23 @@ juce::int64 chanceSeed (const te::Clip&);
 void newChanceRoll (te::Clip&);
 /** Whether any note in the clip has a chance under 100%. */
 bool usesChance (te::MidiClip&);
+
 /** 0-99, the same for the same seed, note and beat (a loop's repeats have their own beats, so each rolls once). */
 int chanceRoll (juce::int64 seed, double beat, int note);
+
+/** Restarts playback when a clip's swing or chance seed changes, undo and redo included: Tracktion rebuilds a clip's
+    playback only for its own properties. Lives as long as the Edit's state. */
+class BeatPropertyWatcher final : private juce::ValueTree::Listener
+{
+public:
+    explicit BeatPropertyWatcher (te::Edit&);
+    ~BeatPropertyWatcher() override;
+
+private:
+    te::Edit& edit;
+    juce::ValueTree state;
+    void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+};
 
 //==============================================================================
 /** Songs from before 9.0b, on open: each pattern clip becomes a MIDI clip of its pattern's notes, looping its 16 steps,
