@@ -84,7 +84,7 @@ constexpr const char* songPanels[] { "transport", "arrangement", "mixer", "beat"
 struct Session
 {
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file)
-        : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport),
+        : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport, watcher),
           arrangement (song.getEdit(), selection, watcher), mixer (song.getEdit(), storage, selection, watcher),
           beat (song, selection, watcher)
     {
@@ -94,10 +94,10 @@ struct Session
     }
 
     wwd::Song song;
+    wwd::SongWatcher watcher { song.getEdit() };   // how every view hears about the song
     wwd::MidiLearn midiLearn { song.getEdit() };
     wwd::Transport transport;
     wwd::TransportBar transportBar;
-    wwd::SongWatcher watcher { song.getEdit() };   // how every view hears about the song
     wwd::Selection selection { song.getEdit(), watcher };   // one for every view, owned by none of them
     wwd::ArrangementView arrangement;
     wwd::MixerView mixer;
@@ -111,7 +111,7 @@ struct Session
     wwd::Panel beatPanel { wwd::Zone::beat, "Beat", beat };
     wwd::Panel notesPanel { wwd::Zone::arrangement, "Notes", notes };   // the piano roll draws in the arrangement's zone
     wwd::Panel devicesPanel { wwd::Zone::devices, "Devices", devicePanel };
-    wwd::RoutingMatrix routing { song.getEdit() };
+    wwd::RoutingMatrix routing { song.getEdit(), watcher };
     wwd::Panel routingPanel { wwd::Zone::mixer, "Routing", routing };   // opens floating (View > Routing)
 };
 
@@ -252,6 +252,22 @@ public:
         // frames.txt (the budgets in theme-engine.md, measured as View > Show frame time does).
         folder.getChildFile ("frames.txt").replaceWithText ({});
         auto restorePlayback = std::make_shared<std::function<void()>>();
+        // Silent: the master and the click (summed after the master) are off while it plays, then put back by
+        // `restorePlayback`; track meters read before the master.
+        const auto playSilently = [this, restorePlayback]
+        {
+            auto& edit = session->song.getEdit();
+            const auto master = edit.getMasterVolumePlugin()->getVolumeDb();
+            const bool click = edit.clickTrackEnabled;
+            edit.getMasterVolumePlugin()->setVolumeDb (-100.0f);
+            edit.clickTrackEnabled = false;
+            session->transport.play();
+            *restorePlayback = [&edit, master, click]
+            {
+                edit.getMasterVolumePlugin()->setVolumeDb (master);
+                edit.clickTrackEnabled = click;
+            };
+        };
         // Every workspace tab (the shipped presets, in a fresh settings folder), then back to the one that was current.
         for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
         {
@@ -275,25 +291,13 @@ public:
                 frameTime.setShown (true);
                 repaintEveryFrame.startTimerHz (60);
             });
-            steps->push_back ([this, view, folder, restorePlayback]
+            steps->push_back ([this, view, folder, playSilently]
             {
                 repaintEveryFrame.stopTimer();
                 folder.getChildFile ("frames.txt").appendText (juce::String (view) + ": " + frameTime.report() + "\n");
                 // Then a second of playback as it repaints itself (playhead, meters, clock): what a frame costs in use.
-                // Silent: the master and the click (summed after the master) are off for that second, then put back;
-                // track meters read before the master.
                 frameTime.setShown (true);   // starts a new count
-                auto& edit = session->song.getEdit();
-                const auto master = edit.getMasterVolumePlugin()->getVolumeDb();
-                const bool click = edit.clickTrackEnabled;
-                edit.getMasterVolumePlugin()->setVolumeDb (-100.0f);
-                edit.clickTrackEnabled = false;
-                session->transport.play();
-                *restorePlayback = [&edit, master, click]
-                {
-                    edit.getMasterVolumePlugin()->setVolumeDb (master);
-                    edit.clickTrackEnabled = click;
-                };
+                playSilently();
             });
             steps->push_back ([this, view, folder, restorePlayback]
             {
@@ -417,22 +421,12 @@ public:
             mouse (target, 1);
             mouse (target, 2);
         });
-        steps->push_back ([this, shoot, restorePlayback]
+        steps->push_back ([this, shoot, playSilently]
         {
             shoot ("floating", *getTopLevelComponent());
             // A second of playback with the Mixer floating over the arrangement: what its glass costs (docking.md).
             frameTime.setShown (true);
-            auto& edit = session->song.getEdit();
-            const auto master = edit.getMasterVolumePlugin()->getVolumeDb();
-            const bool click = edit.clickTrackEnabled;
-            edit.getMasterVolumePlugin()->setVolumeDb (-100.0f);
-            edit.clickTrackEnabled = false;
-            session->transport.play();
-            *restorePlayback = [&edit, master, click]
-            {
-                edit.getMasterVolumePlugin()->setVolumeDb (master);
-                edit.clickTrackEnabled = click;
-            };
+            playSilently();
         });
         steps->push_back ([this, folder, restorePlayback]
         {

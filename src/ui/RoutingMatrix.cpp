@@ -5,12 +5,13 @@
 
 namespace wwd
 {
-/** The grid itself. It polls the song at 10 Hz, so it follows changes made in the strips. */
+/** The grid itself. It repaints on every song change, so it follows changes made in the strips. */
 class RoutingMatrix::Grid final : public juce::Component,
-                                    private juce::Timer
+                                    private SongWatcher::Listener
 {
 public:
-    explicit Grid (te::Edit& e) : edit (e) { startTimerHz (10); }
+    Grid (te::Edit& e, SongWatcher& w) : edit (e), watcher (w) { watcher.add (*this); }
+    ~Grid() override { watcher.remove (*this); }
 
     /** The size that shows every row and column. */
     juce::Point<int> sizeNeeded() const
@@ -96,8 +97,9 @@ public:
 
 private:
     te::Edit& edit;
+    SongWatcher& watcher;
 
-    void timerCallback() override { if (isShowing()) repaint(); }   // closed, it costs nothing
+    void songChanged() override { if (isShowing()) repaint(); }   // closed, it costs nothing
 
     /** Main (nullptr), then every bus. */
     juce::Array<te::AudioTrack*> destinations() const
@@ -156,7 +158,7 @@ private:
 };
 
 //==============================================================================
-RoutingMatrix::RoutingMatrix (te::Edit& edit) : grid (std::make_unique<Grid> (edit))
+RoutingMatrix::RoutingMatrix (te::Edit& edit, SongWatcher& watcher) : grid (std::make_unique<Grid> (edit, watcher))
 {
     addAndMakeVisible (*grid);
 }

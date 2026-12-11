@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Mixer.h"
+#include "SongWatcher.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -12,7 +13,7 @@ namespace wwd
 class RoutingMatrix final : public juce::Component
 {
 public:
-    explicit RoutingMatrix (te::Edit&);
+    RoutingMatrix (te::Edit&, SongWatcher&);
     ~RoutingMatrix() override;
 
     /** The size that shows every row and column. */

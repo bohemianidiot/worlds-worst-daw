@@ -96,10 +96,7 @@ Not priorities; filed so they aren't lost. Graphics items wait for the Graphics 
 ## From Checkpoint 1's director pass (2026-12-03)
 
 Scheduled: track kinds (7.1), session state and the Beat loop (7.2), one refresh model (7.6), solo / plugin roles / undo (9.0), CLAP (14.5). Smaller ones for the next simplify session:
-- Mixer strips and sidechain cards walk the routing graph 30 times a second each (`busesFor`, `sidechainSources`); cache them per song change. *Bug-ish, S.*
 - Integrated loudness is advanced by the Mixer view's timer, so engine state depends on a view. *Spec gap, S.*
-- The Sampler card's file filter is a hand-written list instead of the Sampler's own (`DevicePanel.cpp`). *Bug, S.*
 - App preferences are 20 getters on `AppPropertyStorage` in `AudioEngine.h`, UI ones mixed in. *Clean-up, S.*
 - Drops only know sounds; presets (10.3), MIDI files (8.3) and devices will need typed payloads. *Design note for those steps.*
-- From 7.6: the transport bar's VBlank readout and the routing window's 10 Hz poll aren't on SongWatcher yet. *Clean-up, S.*
 - Racks (10.5) should be designed to hold beat rows, so per-row effects (19.2) don't need a second design.

@@ -129,10 +129,18 @@ public:
         if ((face = DeviceFace::forPlugin (*plugin)) != nullptr)
             addAndMakeVisible (*face);
         rebuildKnobs();
+        songChanged();
         lookAndFeelChanged();
     }
 
     te::Plugin& getPlugin() { return *plugin; }
+
+    /** The sidechain picker: it walks the routing graph, so only when the song changes. */
+    void songChanged()
+    {
+        if (takesSidechain())
+            refreshSidechain();
+    }
 
     /** Polled: follows the parameter list, the values and the on state. True if the knobs changed (so the width may). */
     bool refresh()
@@ -149,8 +157,6 @@ public:
 
         name.setText (displayName(), juce::dontSendNotification);
         on.setToggleState (plugin->isEnabled(), juce::dontSendNotification);
-        if (takesSidechain())
-            refreshSidechain();
         edit.setEnabled (! plugin->isMissing());
         pin.setEnabled (! plugin->isMissing());
         // A stock device's live readout (the compressor's gain reduction), then any latency the device adds.
@@ -299,7 +305,7 @@ private:
 
     void chooseSample()
     {
-        chooser = std::make_unique<juce::FileChooser> ("Load a sample", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+        chooser = std::make_unique<juce::FileChooser> ("Load a sample", juce::File(), sampleFilePattern);
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [this] (const juce::FileChooser& fc)
                               {
@@ -438,6 +444,13 @@ void DevicePanel::highlight (te::Plugin* plugin)
         if (&card->getPlugin() == plugin)
             viewport.setViewPosition (std::max (0, card->getX() - ThemeLookAndFeel::theme (*this).space.m), 0);
     }
+}
+
+void DevicePanel::songChanged()
+{
+    refresh();
+    for (auto& card : cards)
+        card->songChanged();
 }
 
 void DevicePanel::refresh()

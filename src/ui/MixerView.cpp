@@ -444,6 +444,7 @@ public:
         }
         addMouseListener (this, true);   // a click anywhere on the strip, controls included, selects its track
         lookAndFeelChanged();
+        songChanged();
         refresh();
     }
 
@@ -459,6 +460,14 @@ public:
             resized();
     }
 
+    /** The output and the sends: they walk the routing graph, so only when the song changes. */
+    void songChanged()
+    {
+        if (! isMain)
+            refreshRouting();
+    }
+
+    /** Every frame: the values. */
     void refresh()
     {
         if (! name.isBeingEdited())
@@ -468,10 +477,10 @@ public:
         level.setText (formatDb (faderOf (*track)->getVolumeDb()), juce::dontSendNotification);
         const auto seconds = trackLatency (*track);   // what this track's devices add; delay compensation evens it out
         latency.setText (seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(), juce::dontSendNotification);
-        if (! isMain)
-            refreshRouting();
-        else
+        if (isMain)
             refreshLoudness();
+        for (auto& row : sendRows)
+            row->refresh();
         if (pan != nullptr)
             pan->refresh();
         fader.refresh();
@@ -651,8 +660,6 @@ private:
             resized();
             view.resized();   // every strip makes room for the most sends
         }
-        for (auto& row : sendRows)
-            row->refresh();
     }
 
     /** Main's loudness box. The mixer's timer has just updated the meter. */
@@ -748,6 +755,8 @@ void MixerView::songChanged()
             content.addAndMakeVisible (*strips.emplace_back (std::make_unique<Strip> (*this, *track)));
         resized();
     }
+    for (auto& strip : strips)
+        strip->songChanged();
     frame();
 }
 

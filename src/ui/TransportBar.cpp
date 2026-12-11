@@ -25,8 +25,9 @@ juce::String formatPosition (te::Edit& edit, te::TimePosition time)
 }
 } // namespace
 
-TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
+TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w) : edit (e), transport (t), watcher (w)
 {
+    watcher.add (*this);
     // Buttons don't take keyboard focus, so Space always reaches the Play/Stop shortcut.
     for (auto* button : std::initializer_list<juce::Button*> { &playButton, &recordButton, &loopButton, &metronome })
         button->setWantsKeyboardFocus (false);
@@ -91,6 +92,11 @@ TransportBar::TransportBar (te::Edit& e, Transport& t) : edit (e), transport (t)
 
     lookAndFeelChanged();
     refresh();
+}
+
+TransportBar::~TransportBar()
+{
+    watcher.remove (*this);
 }
 
 void TransportBar::paint (juce::Graphics& g)

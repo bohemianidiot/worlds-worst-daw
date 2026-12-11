@@ -58,7 +58,7 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override { setTrack (selection.getTrack()); }
     /** Reads the song: rows or cards for what's there, and their values. */
     void refresh();
-    void songChanged() override { refresh(); }
+    void songChanged() override;
     void frame() override { if (isShowing()) refresh(); }
     void layoutCards();
 
