@@ -68,6 +68,8 @@ te::MidiNote* stepNote (te::MidiClip&, int note, int step);
 bool isStepOn (te::MidiClip&, int note, int step);
 /** On: a note one 16th long, velocity 100. Off: every note of `note` starting in the step goes. */
 void setStepOn (te::MidiClip&, int note, int step, bool on);
+/** Every note of `note` in the clip goes (Delete in the Beat view: the selected row's steps, actions.md). */
+void clearRow (te::MidiClip&, int note);
 
 /** The step under `time` while a clip plays (repeats of a loop count from its start), or -1 outside it. */
 int stepAt (te::MidiClip&, te::TimePosition);

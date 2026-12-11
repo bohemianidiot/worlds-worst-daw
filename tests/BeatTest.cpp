@@ -188,6 +188,24 @@ public:
             expectEquals (wwd::stepAt (clip, te::TimePosition::fromSeconds (2.3)), 2);
             expectEquals (wwd::stepAt (clip, te::TimePosition::fromSeconds (9.0)), -1);
 
+            beginTest ("Clearing a row removes its notes, every step and any length, and no other row's");
+            {
+                wwd::setStepOn (clip, 38, 1, true);
+                wwd::setStepOn (clip, 38, 5, true);
+                const auto count = [&clip] (int note)
+                {
+                    int n = 0;
+                    for (auto* m : clip.getSequence().getNotes())
+                        n += m->getNoteNumber() == note ? 1 : 0;
+                    return n;
+                };
+                const auto others = clip.getSequence().getNumNotes() - count (38);
+                expect (count (38) >= 2);
+                wwd::clearRow (clip, 38);
+                expectEquals (count (38), 0);
+                expectEquals (clip.getSequence().getNumNotes(), others);
+            }
+
             beginTest ("Length: 2 bars makes the loop 32 steps");
             wwd::setLengthInBars (clip, 2);
             expectEquals (wwd::stepsOf (clip), 32);

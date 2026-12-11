@@ -50,6 +50,14 @@ public:
             if (std::regex_search (lines[i].toStdString(), byHand))
                 found.add ("Main.cpp:" + juce::String (i + 1));
         expectEquals (found.joinIntoString (", "), juce::String());
+
+        beginTest ("no command picks its panel by name: the focused panel's handler decides (actions.md)");
+        const std::regex byName (R"(getFocused\s*\(\s*\)\s*[!=]=)");
+        found = matchingLines (byName, {});
+        for (int i = 0; i < lines.size(); ++i)
+            if (std::regex_search (lines[i].toStdString(), byName))
+                found.add ("Main.cpp:" + juce::String (i + 1));
+        expectEquals (found.joinIntoString (", "), juce::String());
     }
 };
 

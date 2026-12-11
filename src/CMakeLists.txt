@@ -40,9 +40,11 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/StockDsp.cpp
     engine/Transport.cpp
     engine/UtilityPlugin.cpp
+    ui/Actions.cpp
     ui/AppearanceControls.cpp
     ui/AppearancePage.cpp
     ui/ColourPicker.cpp
+    ui/CommandPalette.cpp
     ui/ArrangementView.cpp
     ui/BeatView.cpp
     ui/BrowserPanel.cpp

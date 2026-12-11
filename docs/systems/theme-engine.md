@@ -541,7 +541,7 @@ JUCE `UnitTest`s, no windows, as in v1.
   Tests: pixel effect.
 - **11.7 Appearance page and style editor:**
   - the Settings tab as tabled, track colours with ranges and groups, panel colours from tracks, the gradient builder and the freeform points editor;
-  - plain menus and popovers (window theme, opaque) for the context menu and the picker;
+  - plain menus and popovers (window theme, opaque) for the context menu and the picker; the command palette (actions.md, 9.0c) is drawn with the same menu calls, so it has no style of its own;
   - the Style items in the window's context menu; the Style tab: tiers with outlines, Where, material and part controls;
   - the colour picker and the colour library;
   - drafts, Save / Save as / Revert / Delete, with pruning and baking;

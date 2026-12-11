@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Song.h"
+#include "Actions.h"
 #include "StyleMenu.h"
 #include "SoundDrop.h"
 #include "Selection.h"
@@ -12,8 +13,11 @@ namespace wwd
 {
 /** The main canvas: track headers on the left, the ruler and track lanes with their clips on the right, and the
     playhead. Clips are selected, moved, trimmed and deleted here (see docs/systems/arrangement.md). Sounds dropped on an
-    audio lane (from the browser or Explorer) become clips there; under the last track, a new track (browser.md). */
+    audio lane (from the browser or Explorer) become clips there; under the last track, a new track (browser.md).
+    With focus, the Edit actions (Delete, Select all, Cut, Copy, Paste, Duplicate) act on clips, and Rename track on
+    the selected track's header (actions.md). */
 class ArrangementView final : public juce::Component,
+                              public ActionScope,
                               public juce::SettableTooltipClient,
                               public SoundDropTarget,
                               public DrawsElements,
@@ -25,8 +29,11 @@ public:
     const char* elementAt (juce::Point<int>) const override;
 
     /** Clicking a header selects its track, adding a track selects it, clicking a clip selects it (all in `selection`). */
-    ArrangementView (te::Edit&, Selection&, SongWatcher&);
+    ArrangementView (te::Edit&, Selection&, SongWatcher&, Actions&, ClipClipboard&);
     ~ArrangementView() override;
+
+    /** The headers read their tracks again (arming one can disarm the others: Arm track). */
+    void refreshHeaders();
 
     /** Removes the selected clips, if any, as one undo step. */
     void deleteSelection();
@@ -37,8 +44,6 @@ public:
     /** A MIDI clip is to be edited (a double-click, a new clip, Enter): a beat clip in the Beat view, any other in the
         Notes panel. A new beat track comes with no clip: then it's the track, and the clip is null. */
     std::function<void (te::Track&, te::Clip*)> onOpenClip;
-    /** A MIDI clip's "Export MIDI file…": ask where, then write it (8.3). */
-    std::function<void (te::MidiClip&)> onExportMidi;
 
     /** Enter or double-click in the browser: the sound as a clip at the playhead on the selected track, if that takes
         sounds. */
@@ -61,8 +66,8 @@ public:
 private:
     class TrackHeader;
 
-    /** Right-click on a clip: Loop, Loop playback over this clip, Export MIDI file (MIDI clips), New chance roll (a MIDI
-        clip with a note under 100%). */
+    /** Right-click on a clip (selected first): Loop clips, Loop playback over the selection, Export MIDI file (MIDI
+        clips), New chance roll (a MIDI clip with a note under 100%), all actions. */
     void showClipMenu (te::Clip&);
 
     /** A beat clip's notes as a dot per note, one dot row per sound row (repeats included). */
@@ -78,6 +83,9 @@ private:
     te::Edit& edit;
     Selection& selection;
     SongWatcher& watcher;
+    Actions& actions;
+    ClipClipboard& clipboard;
+    void addActions();
     juce::Component headerColumn;   // clips the headers below the ruler
     std::vector<std::unique_ptr<TrackHeader>> headers;
     juce::TextButton addTrack { "+ Track" };

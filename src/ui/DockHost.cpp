@@ -1005,6 +1005,14 @@ void DockHost::showMenu (const juce::String& id)
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (panelFor (id)).withMousePosition());
 }
 
+void DockHost::focus (const juce::String& id)
+{
+    if (! isOpen (id) || id == focused)
+        return;
+    focused = id;
+    relayout();
+}
+
 void DockHost::FocusWatcher::mouseDown (const juce::MouseEvent& e)
 {
     for (auto* c = e.eventComponent; c != nullptr; c = c->getParentComponent())

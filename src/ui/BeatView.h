@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Beat.h"
+#include "Actions.h"
 #include "SoundDrop.h"
 #include "Selection.h"
 #include "engine/Song.h"
@@ -14,15 +15,17 @@ namespace wwd
     modes: Steps, or a per-note Velocity, Pitch or Chance. While it shows, the song's loop repeats the clip.
     With no beat clip being edited it shows the selected beat track's rows, so sounds can be loaded, and a hint.
     Sounds dropped on a row (from the browser or Explorer) replace its sound; above the rows they add rows. It reads the
-    song on every change and every frame (SongWatcher), like the other views, so it follows every change, undo included. */
+    song on every change and every frame (SongWatcher), like the other views, so it follows every change, undo included.
+    It handles the Beat actions on the selected row, and with focus Delete clears that row's steps (actions.md). */
 class BeatView final : public juce::Component,
+                       public ActionScope,
                        public SoundDropTarget,
                        private SongWatcher::Listener,
                        private juce::ChangeListener
 {
 public:
     /** While the view shows it borrows the song's loop for the edited clip (Song::borrowLoop), so saving never writes it. */
-    BeatView (Song&, Selection&, SongWatcher&);
+    BeatView (Song&, Selection&, SongWatcher&, Actions&);
     ~BeatView() override;
 
     /** A row was picked: the device panel shows its Sampler. */
@@ -50,6 +53,7 @@ private:
     te::Edit& edit;
     Selection& selection;
     SongWatcher& watcher;
+    Actions& actions;
     te::Track::Ptr track;
     juce::Label title, hint, swingLabel;
     juce::Slider swing;
@@ -75,6 +79,9 @@ private:
     void updateLoop();
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
     void selectRow (int index);
+    /** The selected row's place in `rows` (-1: none shows). */
+    int selectedIndex() const;
+    void addActions();
     void showLengthMenu();
     void layoutRows();
     int rowAt (int y);

@@ -1,4 +1,5 @@
 #include "TransportBar.h"
+#include "StyleMenu.h"
 #include "theme/ThemeText.h"
 #include "ui/theme/Elements.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -25,23 +26,32 @@ juce::String formatPosition (te::Edit& edit, te::TimePosition time)
 }
 } // namespace
 
-TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w) : edit (e), transport (t), watcher (w)
+TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& a) : edit (e), transport (t), watcher (w), actions (a)
 {
     watcher.add (*this);
     // Buttons don't take keyboard focus, so Space always reaches the Play/Stop shortcut.
     for (auto* button : std::initializer_list<juce::Button*> { &playButton, &recordButton, &loopButton, &metronome })
         button->setWantsKeyboardFocus (false);
 
-    playButton.onClick = [this] { transport.togglePlay(); };
-    playButton.setTooltip ("Play / Stop (Space)");
+    playButton.onClick = [this] { actions.run ("transport.play"); };
+    playButton.onMenu = [this]
+    {
+        juce::PopupMenu menu;
+        for (const auto* id : { "transport.stopReturns", "transport.stopStays" })
+            actions.addTo (menu, id, nullptr);
+        menu.addSeparator();
+        actions.addTo (menu, "transport.goToStart", nullptr);
+        styleMenu::show (std::move (menu));
+    };
+    playButton.setTooltip ("Play / Stop (Space). Right-click: where Stop leaves the playhead.");
     recordButton.setTooltip ("Record onto armed tracks (R)");
     bpm.setTooltip ("Tempo. Drag up and down, or type a value.");
     countIn.setTooltip ("Count-in before recording");
     metronome.setTooltip ("Metronome on or off");
     clickVolume.setTooltip ("Metronome volume");
-    recordButton.onClick = [this] { transport.toggleRecord(); };
+    recordButton.onClick = [this] { actions.run ("transport.record"); };
     loopButton.setTooltip ("Loop: Play repeats the loop range (L). Shift-drag in the ruler to set it.");
-    loopButton.onClick = [this] { toggleLoop (edit); };
+    loopButton.onClick = [this] { actions.run ("transport.loop"); };
     ThemeLookAndFeel::setTextStyle (playButton, TextStyle::strong);
 
     tagElement (position, "transport/position");
@@ -77,7 +87,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w) : edit (e
     countIn.onChange = [this] { edit.setCountInMode ((te::Edit::CountIn) (countIn.getSelectedId() - 1)); };
 
     metronome.setToggleState (edit.clickTrackEnabled, juce::dontSendNotification);
-    metronome.onClick = [this] { edit.clickTrackEnabled = metronome.getToggleState(); };
+    metronome.onClick = [this] { actions.run ("transport.metronome"); };
 
     // The engine allows 20-100%; the toggle is what silences the click.
     clickVolume.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -168,6 +178,7 @@ void TransportBar::refresh()
     playButton.setToggleState (playing, juce::dontSendNotification);
     recordButton.setToggleState (transport.isRecording(), juce::dontSendNotification);
     loopButton.setToggleState (edit.getTransport().looping.get(), juce::dontSendNotification);
+    metronome.setToggleState (edit.clickTrackEnabled.get(), juce::dontSendNotification);   // the palette may change it
     position.setText (formatPosition (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
 }
 

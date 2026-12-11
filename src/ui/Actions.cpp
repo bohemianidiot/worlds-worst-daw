@@ -1,0 +1,223 @@
+#include "Actions.h"
+
+namespace wwd
+{
+namespace
+{
+juce::KeyPress key (int code, int mods = 0) { return juce::KeyPress (code, juce::ModifierKeys (mods), 0); }
+constexpr int ctrl = juce::ModifierKeys::commandModifier;   // Ctrl on Windows, Cmd on macOS
+constexpr int shift = juce::ModifierKeys::shiftModifier;
+
+std::vector<ActionInfo> makeList()
+{
+    // Every shortcut is DRAFT (actions.md). Ids are stable: never rename one.
+    std::vector<ActionInfo> list {
+        { "file.new", "New", "File", "Starts a new song", { key ('n', ctrl) } },
+        { "file.open", "Open...", "File", "Opens a song", { key ('o', ctrl) } },
+        { "file.save", "Save", "File", "Saves the song", { key ('s', ctrl) } },
+        { "file.saveAs", "Save As...", "File", "Saves a copy in a new song folder", { key ('s', ctrl | shift) } },
+        { "file.export", "Export...", "File", "Writes the song or the loop to WAV: a mix or stems", { key ('e', ctrl | shift) } },
+        { "file.importMidi", "Import MIDI file...", "File", "Adds a MIDI file's parts as clips at the playhead", {} },
+        { "file.exportMidi", "Export MIDI file...", "File", "Writes the selected MIDI clip to a MIDI file", {} },
+
+        { "edit.undo", "Undo", "Edit", "Undoes the last edit", { key ('z', ctrl) } },
+        { "edit.redo", "Redo", "Edit", "Redoes the last undone edit", { key ('z', ctrl | shift), key ('y', ctrl) } },
+        { "edit.delete", "Delete", "Edit", "Deletes what's selected in the focused panel",
+          { key (juce::KeyPress::deleteKey), key (juce::KeyPress::backspaceKey) } },
+        { "edit.selectAll", "Select all", "Edit", "Selects everything in the focused panel", { key ('a', ctrl) } },
+        { "edit.cut", "Cut", "Edit", "Copies what's selected and removes it", { key ('x', ctrl) } },
+        { "edit.copy", "Copy", "Edit", "Copies what's selected", { key ('c', ctrl) } },
+        { "edit.paste", "Paste", "Edit", "Pastes at the playhead", { key ('v', ctrl) } },
+        { "edit.duplicate", "Duplicate", "Edit", "Copies what's selected to right after it", { key ('d', ctrl) } },
+        { "edit.split", "Split", "Edit", "Splits the selected clips (or the selected track's) at the playhead", { key ('e', ctrl) } },
+        { "edit.quantize", "Quantize", "Edit", "Moves note starts to the grid: the selected notes, or the selected MIDI clips' notes", { key ('q') } },
+
+        { "clip.edit", "Edit clip", "Clip", "Opens the selected clip in the Notes panel (a beat clip in the Beat view)",
+          { key (juce::KeyPress::returnKey) } },
+        { "clip.loop", "Loop clips", "Clip", "Turns Loop on or off for the selected clips: on, a clip repeats to its end", { key ('l', ctrl) } },
+        { "clip.loopPlayback", "Loop playback over the selection", "Clip", "Sets the song's loop to the selected clips and turns it on", {} },
+        { "clip.newChanceRoll", "New chance roll", "Clip", "Rolls the dice again for the selected clips' notes under 100% chance", {} },
+
+        { "track.newAudio", "New audio track", "Track", "Adds an audio track", {} },
+        { "track.newMidi", "New MIDI track", "Track", "Adds a MIDI track with no instrument", {} },
+        { "track.newBeat", "New beat track", "Track", "Adds a beat track and shows it in the Beat view", {} },
+        { "track.newBus", "New bus", "Track", "Adds a bus", {} },
+        { "track.arm", "Arm track", "Track", "Arms the selected track for recording, keeping the others armed", {} },
+        { "track.rename", "Rename track", "Track", "Edits the selected track's name", {} },
+        { "track.delete", "Delete track", "Track", "Deletes the selected track", {} },
+
+        { "notes.quantizeInput", "Quantize recorded notes", "Notes", "Recorded notes land on the grid", {} },
+        { "notes.ghosts", "Show other clips' notes", "Notes", "Shows other clips' notes faintly in the Notes panel", {} },
+
+        { "beat.editInPianoRoll", "Edit in piano roll", "Beat", "Shows the beat clip in the Notes panel", {} },
+        { "beat.renameRow", "Rename row", "Beat", "Edits the selected row's name", {} },
+        { "beat.replaceSample", "Replace sample...", "Beat", "Picks a new sample for the selected row", {} },
+        { "beat.rowNote", "Row note...", "Beat", "Sets the note the selected row answers", {} },
+        { "beat.showNotes", "Show notes", "Beat", "Shows each row's note beside its name", {} },
+        { "beat.moveRowUp", "Move row up", "Beat", "Moves the selected row up one place", {} },
+        { "beat.moveRowDown", "Move row down", "Beat", "Moves the selected row down one place", {} },
+        { "beat.removeRow", "Remove row", "Beat", "Removes the selected row and its notes", {} },
+
+        { "transport.play", "Play / Stop", "Transport", "Starts or stops the transport", { key (juce::KeyPress::spaceKey) } },
+        { "transport.goToStart", "Go to start", "Transport", "Moves the playhead to the start of the song", { key (juce::KeyPress::homeKey) } },
+        { "transport.record", "Record", "Transport", "Records onto armed tracks", { key ('r') } },
+        { "transport.loop", "Loop", "Transport", "Turns the loop on or off", { key ('l') } },
+        { "transport.metronome", "Metronome", "Transport", "Turns the click on or off", {} },
+        { "transport.stopReturns", "Stop returns to where Play began", "Transport", "Stop puts the playhead back where playback started", {} },
+        { "transport.stopStays", "Stop stays where stopped", "Transport", "Stop leaves the playhead where it is; Stop again goes to the start", {} },
+
+        { "view.arrangement", "Arrangement", "View", "Shows or hides the Arrangement panel", {} },
+        { "view.mixer", "Mixer", "View", "Shows or hides the Mixer panel", {} },
+        { "view.beat", "Beat", "View", "Shows or hides the Beat panel", {} },
+        { "view.notes", "Notes", "View", "Shows or hides the Notes panel", {} },
+        { "view.devices", "Devices", "View", "Shows or hides the Devices panel", {} },
+        { "view.transport", "Transport", "View", "Shows or hides the Transport panel", {} },
+        { "view.sounds", "Sounds", "View", "Shows or hides the sample browser", { key ('b', ctrl) } },
+        { "view.findSound", "Find a sound", "View", "Searches your sample folders", { key ('f', ctrl) } },
+        { "view.routing", "Routing...", "View", "Opens the routing matrix", {} },
+        { "view.maximise", "Maximise panel", "View", "The focused panel fills the window; again to put it back", { key (juce::KeyPress::tabKey) } },
+        { "view.popOut", "Pop out to window", "View", "Moves the focused panel into a window of its own", { key ('w', ctrl | shift) } },
+        { "view.closePanel", "Close panel", "View", "Closes the focused panel (the View menu opens it again)", {} },
+        { "view.bringOnScreen", "Bring all panels on screen", "View", "Moves every floating panel and panel window back where it can be seen", {} },
+        { "view.frameTime", "Show frame time", "View", "Shows how long the window takes to paint", {} },
+        { "view.palette", "Command palette", "View", "Finds and runs any action by name", { key ('p', ctrl | shift) } },
+    };
+    for (int i = 1; i <= 9; ++i)
+        list.push_back ({ "workspace." + juce::String (i), "Workspace " + juce::String (i), "Workspaces",
+                          "Switches to workspace tab " + juce::String (i), { key ('0' + i, ctrl) } });
+    list.insert (list.end(), {
+        { "workspace.new", "New workspace from preset...", "Workspaces", "Opens a preset as a new workspace tab", {} },
+        { "workspace.reset", "Reset workspace to its preset", "Workspaces", "Puts the current workspace back as its preset has it", {} },
+        { "workspace.savePreset", "Save workspace as preset...", "Workspaces", "Saves the current workspace's layout as a preset", {} },
+        { "workspace.close", "Close workspace", "Workspaces", "Closes the current workspace tab", {} },
+        { "options.settings", "Settings...", "Options", "Opens Settings, floating over the app", { key (',', ctrl) } },
+    });
+    return list;
+}
+} // namespace
+
+const std::vector<ActionInfo>& allActions()
+{
+    static const auto list = makeList();
+    return list;
+}
+
+const ActionInfo* findAction (const juce::String& id)
+{
+    for (const auto& a : allActions())
+        if (a.id == id)
+            return &a;
+    return nullptr;
+}
+
+ActionHandler& ActionScope::handle (const juce::String& id, std::function<void()> run, std::function<bool()> enabled,
+                                    std::function<bool()> ticked)
+{
+    jassert (findAction (id) != nullptr);   // every handled action is in the list
+    return handlers[id] = { std::move (run), std::move (enabled), std::move (ticked), nullptr };
+}
+
+const ActionHandler* ActionScope::handlerFor (const juce::String& id) const
+{
+    const auto it = handlers.find (id);
+    return it != handlers.end() ? &it->second : nullptr;
+}
+
+const ActionHandler* Actions::handlerFor (const juce::String& id, ActionScope* in) const
+{
+    if (in != nullptr)
+        if (const auto* h = in->handlerFor (id))
+            return h;
+    return app.handlerFor (id);
+}
+
+bool Actions::isEnabled (const juce::String& id, ActionScope* in) const
+{
+    const auto* h = handlerFor (id, in);
+    return h != nullptr && (h->enabled == nullptr || h->enabled());
+}
+
+bool Actions::isTicked (const juce::String& id, ActionScope* in) const
+{
+    const auto* h = handlerFor (id, in);
+    return h != nullptr && h->ticked != nullptr && h->ticked();
+}
+
+juce::String Actions::nameOf (const juce::String& id, ActionScope* in) const
+{
+    if (const auto* h = handlerFor (id, in); h != nullptr && h->name != nullptr)
+        return h->name();
+    const auto* info = findAction (id);
+    return info != nullptr ? info->name : id;
+}
+
+bool Actions::run (const juce::String& id, ActionScope* in)
+{
+    if (! isEnabled (id, in))
+        return false;
+    const auto run = handlerFor (id, in)->run;   // a copy: running may replace the scope (File > Open)
+    recent.removeString (id);
+    recent.insert (0, id);
+    recent.removeRange (recentCount, recent.size());
+    run();
+    if (onRun != nullptr)
+        onRun();
+    return true;
+}
+
+void Actions::addTo (juce::PopupMenu& menu, const juce::String& id, ActionScope* in, const juce::String& label)
+{
+    juce::PopupMenu::Item item (label.isNotEmpty() ? label : nameOf (id, in));
+    item.setEnabled (isEnabled (id, in)).setTicked (isTicked (id, in));
+    if (shortcutOf != nullptr)
+        item.shortcutKeyDescription = shortcutOf (id);
+    item.setAction ([this, id, in] { run (id, in); });
+    menu.addItem (std::move (item));
+}
+
+std::vector<const ActionInfo*> searchActions (const juce::String& text, const juce::StringArray& recent)
+{
+    const auto query = text.trim().toLowerCase();
+    // 0: the name starts with it; 1: a word of the name does; 2: "category name" holds it; 3: holds its letters in order.
+    const auto tierOf = [&query] (const ActionInfo& a) -> int
+    {
+        if (query.isEmpty())
+            return 0;
+        const auto name = a.name.toLowerCase();
+        if (name.startsWith (query))
+            return 0;
+        for (const auto& word : juce::StringArray::fromTokens (name, " /()", ""))
+            if (word.startsWith (query))
+                return 1;
+        const auto full = a.category.toLowerCase() + " " + name;
+        if (full.contains (query))
+            return 2;
+        int at = 0;
+        for (auto c : query)
+            if (c != ' ' && (at = full.indexOfChar (at, c) + 1) == 0)
+                return -1;
+        return 3;
+    };
+    struct Hit { const ActionInfo* action; int tier, recency; };
+    std::vector<Hit> hits;
+    for (const auto& a : allActions())
+        if (const auto tier = tierOf (a); tier >= 0)
+        {
+            const auto r = recent.indexOf (a.id);
+            hits.push_back ({ &a, tier, r < 0 ? recent.size() : r });
+        }
+    // Empty text keeps the list's own order after the recently used (by category, as the menus have them).
+    std::stable_sort (hits.begin(), hits.end(), [&query] (const Hit& x, const Hit& y)
+    {
+        if (x.tier != y.tier)
+            return x.tier < y.tier;
+        if (x.recency != y.recency)
+            return x.recency < y.recency;
+        return query.isNotEmpty() && x.action->name.compareIgnoreCase (y.action->name) < 0;
+    });
+    std::vector<const ActionInfo*> found;
+    for (const auto& h : hits)
+        found.push_back (h.action);
+    return found;
+}
+} // namespace wwd

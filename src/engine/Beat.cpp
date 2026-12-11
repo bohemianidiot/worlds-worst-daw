@@ -303,6 +303,14 @@ void setStepOn (te::MidiClip& clip, int note, int step, bool on)
         clip.getSequence().removeNote (*n, um);
 }
 
+void clearRow (te::MidiClip& clip, int note)
+{
+    auto& sequence = clip.getSequence();
+    for (auto* n : juce::Array<te::MidiNote*> (sequence.getNotes()))
+        if (n->getNoteNumber() == note)
+            sequence.removeNote (*n, &undoOf (clip.edit));
+}
+
 int stepAt (te::MidiClip& clip, te::TimePosition time)
 {
     if (! clip.getEditTimeRange().contains (time))

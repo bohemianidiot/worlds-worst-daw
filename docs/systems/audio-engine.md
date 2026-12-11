@@ -33,7 +33,8 @@ This step gets sound out of the audio interface: picking the device (1.1), then 
 - **What Stop does** is a setting in *Audio Settings → Preferences*:
   - **Return to where Play began** (DRAFT default, Pro Tools style). Pressing Play again replays the same passage.
   - **Stay where stopped.** Pressing Stop a second time while stopped jumps to bar 1 (Ableton style).
-- **Go to start** (**Home**, DRAFT; roadmap 8.0, Stephen's playtest 2026-12-09): the playhead goes to the start of the song. While playing, playback carries on from the start, and in *Return to where Play began* mode Stop then returns to the start (the start is now where this playback began). Ignored while recording. A named action (`goToStart`), so the shortcut editor and MIDI mapping (11.1–11.2) reach it. `Transport::toStart`; tested beside the Stop behaviours.
+- **Right-click Play/Stop** (9.0c): *Stop returns to where Play began*, *Stop stays where stopped* (the same setting as Preferences, ticked as it is) and *Go to start*, all actions (actions.md).
+- **Go to start** (**Home**, DRAFT; roadmap 8.0, Stephen's playtest 2026-12-09): the playhead goes to the start of the song. While playing, playback carries on from the start, and in *Return to where Play began* mode Stop then returns to the start (the start is now where this playback began). Ignored while recording. A named action (`transport.goToStart`, actions.md), so the shortcut editor and MIDI mapping (11.2) reach it. `Transport::toStart`; tested beside the Stop behaviours.
 - **What persists:**
   - App-wide and kept across restarts: device settings and the Stop behaviour.
   - Song settings, which reset on restart until project save/load arrives (2.2): BPM, time signature, metronome on/off and click volume. Defaults are 120 BPM, 4/4, metronome on, volume 70%.

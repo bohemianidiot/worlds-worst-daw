@@ -27,6 +27,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     PanelTest.cpp
     WorkspaceTest.cpp
     PortabilityTest.cpp
+    ActionsTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
@@ -50,6 +51,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/SongWatcher.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/Actions.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Selection.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Elements.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp

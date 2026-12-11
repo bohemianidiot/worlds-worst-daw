@@ -98,6 +98,8 @@ public:
         // Item index = StopBehaviour value.
         stopBehaviour.addItemList ({ "Return to where Play began", "Stay where stopped (Stop again: go to start)" }, 1);
         stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification);
+        // The Play button's right-click sets it too (actions.md): read again whenever Settings shows.
+        reread = [this, &storage] { stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification); };
         stopBehaviour.onChange = [this, &storage]
         {
             storage.setStopBehaviour ((StopBehaviour) stopBehaviour.getSelectedItemIndex());
@@ -121,9 +123,13 @@ public:
         resized();
     }
 
+    void visibilityChanged() override { if (reread != nullptr) reread(); }
+    void parentHierarchyChanged() override { if (reread != nullptr) reread(); }
+
 private:
     juce::Label stopCaption;
     juce::ComboBox stopBehaviour;
+    std::function<void()> reread;
 };
 
 /** Settings -> Browser: the browser's places, managed in one spot (see docs/systems/browser.md). */

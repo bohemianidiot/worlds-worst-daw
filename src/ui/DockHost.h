@@ -65,8 +65,10 @@ public:
     /** Open, the shown tab of its group, and not collapsed. */
     bool isShowing (const juce::String& id) const;
 
-    /** The panel last clicked. */
+    /** The panel last clicked: the keys and the Edit actions go to it (actions.md). */
     juce::String getFocused() const { return focused; }
+    /** Gives an open panel focus, as a click on it would. */
+    void focus (const juce::String& id);
 
     /** Lays everything out again (a measured size changed). */
     void relayout();

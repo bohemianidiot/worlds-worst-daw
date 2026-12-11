@@ -274,6 +274,57 @@ public:
         repaint();
     }
 
+    /** The row's own dialogs (the Beat actions run them on the selected row). */
+    void askNote()
+    {
+        juce::StringArray names;
+        for (int n = 0; n < 128; ++n)
+            names.add (pitchName (n) + "  (" + juce::String (n) + ")");
+        auto* window = new juce::AlertWindow ("Row note", "The note this row answers. A row already on it swaps places with this one.",
+                                              juce::MessageBoxIconType::NoIcon, this);
+        window->addComboBox ("note", names);
+        window->getComboBoxComponent ("note")->setSelectedItemIndex (note(), juce::dontSendNotification);
+        window->addButton ("Set", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([window, s = sampler] (int result)
+        {
+            if (const auto n = window->getComboBoxComponent ("note")->getSelectedItemIndex(); result == 1 && n >= 0)
+            {
+                s->edit.getUndoManager().beginNewTransaction();
+                setRowNote (*s, n);
+            }
+        }), true);
+    }
+
+    void rename()
+    {
+        auto* window = new juce::AlertWindow ("Rename row", {}, juce::MessageBoxIconType::NoIcon, this);
+        window->addTextEditor ("name", sampler->getSampleName());
+        window->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([window, s = sampler] (int result)
+        {
+            if (const auto name = window->getTextEditorContents ("name").trim(); result == 1 && name.isNotEmpty())
+            {
+                s->edit.getUndoManager().beginNewTransaction();
+                s->setSampleName (name);
+            }
+        }), true);
+    }
+
+    void chooseSample()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Replace sample", juce::File(), sampleFilePattern);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [s = sampler] (const juce::FileChooser& fc)
+                              {
+                                  if (! fc.getResult().existsAsFile())
+                                      return;
+                                  s->edit.getUndoManager().beginNewTransaction();
+                                  loadSample (*s, fc.getResult());
+                              });
+    }
+
 private:
     struct ValueDrag
     {
@@ -359,95 +410,25 @@ private:
         repaint();
     }
 
+    /** Right-click on the name (the row is selected first): the Beat actions, on the selected row. */
     void showMenu()
     {
-        const auto rowCount = (int) view.rows.size();
-        const auto undoable = [s = sampler] (std::function<void()> f)
-        {
-            return [s, f]
-            {
-                s->edit.getUndoManager().beginNewTransaction();
-                f();
-            };
-        };
-        const auto place = rowCount - 1 - index();   // in rowsOf's order, lowest first
-
         juce::PopupMenu menu;
-        menu.addItem ("Edit in piano roll", view.clip() != nullptr, false, [v = &view]
-        {
-            if (auto* clip = v->clip(); clip != nullptr && v->onEditRow != nullptr)
-                v->onEditRow (*clip);
-        });
-        menu.addItem ("Rename", [this] { rename(); });
-        menu.addItem (juce::String (juce::CharPointer_UTF8 ("Replace sample\xe2\x80\xa6")), [this] { chooseSample(); });
-        menu.addItem (juce::String (juce::CharPointer_UTF8 ("Note\xe2\x80\xa6")), [this] { askNote(); });
-        menu.addItem ("Show notes", true, view.showNotes, [v = &view]
-        {
-            v->showNotes = ! v->showNotes;
-            for (auto& row : v->rows)
-                row->repaint();
-        });
+        for (const auto* id : { "beat.editInPianoRoll", "beat.renameRow", "beat.replaceSample", "beat.rowNote", "beat.showNotes" })
+            view.actions.addTo (menu, id, &view);
         menu.addSeparator();
-        menu.addItem ("Move up", index() > 0, false, undoable ([s = sampler, place] { moveRow (*s, place + 1); }));
-        menu.addItem ("Move down", index() < rowCount - 1, false, undoable ([s = sampler, place] { moveRow (*s, place - 1); }));
-        menu.addItem ("Remove row", undoable ([s = sampler] { removeRow (*s); }));   // the view drops this row on its next poll
+        for (const auto* id : { "beat.moveRowUp", "beat.moveRowDown", "beat.removeRow" })
+            view.actions.addTo (menu, id, &view);
         styleMenu::show (std::move (menu));
     }
 
-    void askNote()
-    {
-        juce::StringArray names;
-        for (int n = 0; n < 128; ++n)
-            names.add (pitchName (n) + "  (" + juce::String (n) + ")");
-        auto* window = new juce::AlertWindow ("Row note", "The note this row answers. A row already on it swaps places with this one.",
-                                              juce::MessageBoxIconType::NoIcon, this);
-        window->addComboBox ("note", names);
-        window->getComboBoxComponent ("note")->setSelectedItemIndex (note(), juce::dontSendNotification);
-        window->addButton ("Set", 1, juce::KeyPress (juce::KeyPress::returnKey));
-        window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        window->enterModalState (true, juce::ModalCallbackFunction::create ([window, s = sampler] (int result)
-        {
-            if (const auto n = window->getComboBoxComponent ("note")->getSelectedItemIndex(); result == 1 && n >= 0)
-            {
-                s->edit.getUndoManager().beginNewTransaction();
-                setRowNote (*s, n);
-            }
-        }), true);
-    }
-
-    void rename()
-    {
-        auto* window = new juce::AlertWindow ("Rename row", {}, juce::MessageBoxIconType::NoIcon, this);
-        window->addTextEditor ("name", sampler->getSampleName());
-        window->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
-        window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        window->enterModalState (true, juce::ModalCallbackFunction::create ([window, s = sampler] (int result)
-        {
-            if (const auto name = window->getTextEditorContents ("name").trim(); result == 1 && name.isNotEmpty())
-            {
-                s->edit.getUndoManager().beginNewTransaction();
-                s->setSampleName (name);
-            }
-        }), true);
-    }
-
-    void chooseSample()
-    {
-        chooser = std::make_unique<juce::FileChooser> ("Replace sample", juce::File(), sampleFilePattern);
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                              [s = sampler] (const juce::FileChooser& fc)
-                              {
-                                  if (! fc.getResult().existsAsFile())
-                                      return;
-                                  s->edit.getUndoManager().beginNewTransaction();
-                                  loadSample (*s, fc.getResult());
-                              });
-    }
 };
 
 //==============================================================================
-BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w) : song (s), edit (s.getEdit()), selection (sel), watcher (w)
+BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w, Actions& a)
+    : song (s), edit (s.getEdit()), selection (sel), watcher (w), actions (a)
 {
+    addActions();
     ThemeLookAndFeel::setTextStyle (title, TextStyle::title);
     hint.setJustificationType (juce::Justification::centredLeft);
 
@@ -568,6 +549,44 @@ void BeatView::selectRow (int index)
         onRowSelected (&sampler);
     for (auto& row : rows)
         row->repaint();
+}
+
+int BeatView::selectedIndex() const
+{
+    if (! showsBeatTrack())
+        return -1;
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (rows[i]->getSampler().getRowNote() == selectedRow (*track))
+            return (int) i;
+    return -1;
+}
+
+void BeatView::addActions()
+{
+    const auto row = [this]() -> Row* { const auto i = selectedIndex(); return i >= 0 ? rows[(size_t) i].get() : nullptr; };
+    const auto hasRow = [row] { return row() != nullptr; };
+    // Each change to the song is its own undo step.
+    const auto undoable = [this] (std::function<void()> f) { return [this, f] { edit.getUndoManager().beginNewTransaction(); f(); }; };
+
+    handle ("edit.delete", undoable ([this, row] { clearRow (*clip(), row()->getSampler().getRowNote()); }),
+            [this, row] { return clip() != nullptr && row() != nullptr; });
+    handle ("beat.editInPianoRoll", [this] { if (onEditRow != nullptr) onEditRow (*clip()); }, [this] { return clip() != nullptr; });
+    handle ("beat.renameRow", [row] { row()->rename(); }, hasRow);
+    handle ("beat.replaceSample", [row] { row()->chooseSample(); }, hasRow);
+    handle ("beat.rowNote", [row] { row()->askNote(); }, hasRow);
+    handle ("beat.showNotes", [this]
+    {
+        showNotes = ! showNotes;
+        for (auto& r : rows)
+            r->repaint();
+    }, [this] { return showsBeatTrack(); }, [this] { return showNotes; });
+    // Places in rowsOf's order count from the lowest row; the view lists the highest first.
+    const auto place = [this] { return (int) rows.size() - 1 - selectedIndex(); };
+    handle ("beat.moveRowUp", undoable ([row, place] { moveRow (row()->getSampler(), place() + 1); }),
+            [this] { return selectedIndex() > 0; });
+    handle ("beat.moveRowDown", undoable ([row, place] { moveRow (row()->getSampler(), place() - 1); }),
+            [this] { return selectedIndex() >= 0 && selectedIndex() < (int) rows.size() - 1; });
+    handle ("beat.removeRow", undoable ([row] { removeRow (row()->getSampler()); }), hasRow);   // the view drops the row on its next poll
 }
 
 void BeatView::visibilityChanged()

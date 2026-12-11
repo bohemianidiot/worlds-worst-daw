@@ -77,6 +77,9 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
 
+    /** What it holds (a view, which may handle actions: actions.md). */
+    juce::Component& getContent() const { return content; }
+
 private:
     Zone zone;
     juce::String title;

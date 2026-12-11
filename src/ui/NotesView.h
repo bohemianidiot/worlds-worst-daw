@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Notes.h"
+#include "Actions.h"
 #include "GridMenu.h"
 #include "Selection.h"
 #include "StyleMenu.h"
@@ -11,18 +12,19 @@ namespace wwd
 /** The Notes panel, the piano roll (docs/systems/notes.md): the grid button over the keys, the ruler (named), the keyboard strip, the
     note grid and the velocity lane, on whatever NoteSource the selection shows. One smart tool: click draws, drag
     moves or resizes, right-click deletes, Ctrl-drag boxes. Every gesture draws a preview and commits once, as one undo
-    step. */
+    step. With focus, the Edit actions act on notes (actions.md). */
 class NotesView final : public juce::Component,
+                        public ActionScope,
                         public juce::SettableTooltipClient,
                         public DrawsElements,
                         private SongWatcher::Listener,
                         private juce::ChangeListener
 {
 public:
-    NotesView (te::Edit&, Selection&, SongWatcher&);
+    NotesView (te::Edit&, Selection&, SongWatcher&, Actions&);
     ~NotesView() override;
 
-    /** The commands the Edit menu sends here while this panel has focus. */
+    /** What the Edit actions do here while this panel has focus. */
     void deleteSelection();
     void selectAll();
     void copy();
@@ -50,6 +52,7 @@ private:
     te::Edit& edit;
     Selection& selection;
     SongWatcher& watcher;
+    Actions& actions;
     std::unique_ptr<NoteSource> source;
     juce::String shownKey;              // what `source` shows, to keep the view when the selection doesn't change it
     std::vector<Note> notes;            // the source's notes, as of the last song change

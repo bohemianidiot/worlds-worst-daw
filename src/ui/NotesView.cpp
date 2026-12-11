@@ -7,8 +7,25 @@
 namespace wwd
 {
 
-NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w) : edit (e), selection (s), watcher (w)
+NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : edit (e), selection (s), watcher (w), actions (a)
 {
+    const auto hasNotes = [this] { return ! selected.empty(); };
+    handle ("edit.delete", [this] { deleteSelection(); }, hasNotes);
+    handle ("edit.selectAll", [this] { selectAll(); }, [this] { return source != nullptr; });
+    handle ("edit.copy", [this] { copy(); }, hasNotes);
+    handle ("edit.cut", [this] { cut(); }, hasNotes);
+    handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && ! clipboard.empty(); });
+    handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
+    handle ("edit.quantize", [this] { quantize(); }, [this] { return source != nullptr; });
+    // Loop clips here is the clip being edited's (clips.md).
+    const auto looping = [this] { auto* clip = selection.getEditedClip(); return clip != nullptr && clip->canLoop() ? clip : nullptr; };
+    handle ("clip.loop", [this, looping]
+    {
+        auto* clip = looping();
+        edit.getUndoManager().beginNewTransaction();
+        setLooping (*clip, ! loops (*clip));
+    }, [looping] { return looping() != nullptr; }, [looping] { return looping() != nullptr && loops (*looping()); });
+
     setWantsKeyboardFocus (true);
     hint.setInterceptsMouseClicks (false, false);
     hint.setJustificationType (juce::Justification::centred);
@@ -1056,33 +1073,27 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
 
 void NotesView::showMenu()
 {
-    // Everything here is the song's (saved with it, not undoable), so the menu closes before the song can: `e`.
+    // The settings here are the song's (saved with it, not undoable), so the menu closes before the song can: `e`.
     auto* e = &edit;
     const auto now = notesSettingsOf (edit);
     const auto keyName = [] (int key) { return juce::MidiMessage::getMidiNoteName (key, true, false, 4); };
     const auto set = [e] (auto change) { return [e, change] { auto s = notesSettingsOf (*e); change (s); setNotesSettings (*e, s); }; };
 
+    // Actions first; the grid, the amount and the scale are values (actions.md).
     juce::PopupMenu menu;
-    menu.addItem ("Delete", ! selected.empty(), false, [this] { deleteSelection(); });
+    actions.addTo (menu, "edit.delete", this);
     if (auto* clip = selection.getEditedClip(); clip != nullptr && clip->canLoop())
-        menu.addItem ("Loop", true, loops (*clip), [e, id = clip->itemID]
-        {
-            if (auto* c = te::findClipForID (*e, id))
-            {
-                e->getUndoManager().beginNewTransaction();
-                setLooping (*c, ! loops (*c));
-            }
-        });
+        actions.addTo (menu, "clip.loop", this);
     menu.addSeparator();
     menu.addSubMenu ("Grid", gridMenu (edit));
     menu.addSeparator();
-    menu.addItem ("Quantize", source != nullptr, false, [this] { quantize(); });
+    actions.addTo (menu, "edit.quantize", this);
     juce::PopupMenu amount;
     for (auto percent : { 100, 75, 50, 25 })
         amount.addItem (juce::String (percent) + "%", true, juce::roundToInt (now.quantizeAmount * 100) == percent,
                         set ([percent] (NotesSettings& s) { s.quantizeAmount = percent / 100.0; }));
     menu.addSubMenu ("Quantize amount", amount);
-    menu.addItem ("Quantize recorded notes", true, now.quantizeInput, set ([] (NotesSettings& s) { s.quantizeInput = ! s.quantizeInput; }));
+    actions.addTo (menu, "notes.quantizeInput", this);
     menu.addSeparator();
     juce::PopupMenu scale;
     scale.addItem ("No scale", true, now.scale < 0, set ([] (NotesSettings& s) { s.scale = -1; }));
@@ -1094,7 +1105,7 @@ void NotesView::showMenu()
     for (int i = 0; i < (int) scales().size(); ++i)
         scale.addItem (scales()[(size_t) i].name, true, now.scale == i, set ([i] (NotesSettings& s) { s.scale = i; }));
     menu.addSubMenu (now.scale < 0 ? juce::String ("Scale") : "Scale: " + keyName (now.scaleRoot) + " " + scales()[(size_t) now.scale].name, scale);
-    menu.addItem ("Show other clips' notes", true, now.ghosts, set ([] (NotesSettings& s) { s.ghosts = ! s.ghosts; }));
+    actions.addTo (menu, "notes.ghosts", this);
     styleMenu::show (std::move (menu));
 }
 

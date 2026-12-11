@@ -72,6 +72,10 @@ public:
     juce::String getWindowState();
     void setWindowState (const juce::String&);
 
+    /** The command palette's recently run actions, by id, most recent first (actions.md). */
+    juce::StringArray getRecentActions();
+    void setRecentActions (const juce::StringArray&);
+
 private:
     juce::File folder;
 };

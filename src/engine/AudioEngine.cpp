@@ -48,6 +48,11 @@ void AppPropertyStorage::setUiScale (float s)             { getPropertiesFile().
 int AppPropertyStorage::getStripWidth (int fallback)     { return getPropertiesFile().getIntValue ("stripWidth", fallback); }
 void AppPropertyStorage::setStripWidth (int w)            { getPropertiesFile().setValue ("stripWidth", w); }
 
+juce::StringArray AppPropertyStorage::getRecentActions()
+{
+    return juce::StringArray::fromTokens (getPropertiesFile().getValue ("recentActions"), " ", "");
+}
+void AppPropertyStorage::setRecentActions (const juce::StringArray& ids) { getPropertiesFile().setValue ("recentActions", ids.joinIntoString (" ")); }
 juce::String AppPropertyStorage::getWindowState()          { return getPropertiesFile().getValue ("windowState"); }
 void AppPropertyStorage::setWindowState (const juce::String& s) { getPropertiesFile().setValue ("windowState", s); }
 

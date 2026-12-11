@@ -10,6 +10,7 @@
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "ui/ArrangementView.h"
+#include "ui/CommandPalette.h"
 #include "engine/Clips.h"
 #include "ui/BeatView.h"
 #include "ui/BrowserPanel.h"
@@ -34,62 +35,19 @@ namespace
 {
 const juce::String appName { "The World's Worst DAW" };
 
-enum CommandIDs
-{
-    showSettings = 1,
-    togglePlay,
-    goToStart,
-    toggleRecord,
-    toggleLoop,
-    newSong,
-    openSong,
-    saveSong,
-    saveSongAs,
-    undo,
-    redo,
-    deleteSelection,
-    showRouting,
-    toggleBrowser,
-    findSound,
-    selectAll,
-    splitClips,
-    duplicateClips,
-    copyClips,
-    cutClips,
-    pasteClips,
-    popOutPanel,
-    closePanel,
-    maximisePanel,
-    bringPanelsOnScreen,
-    exportAudio,
-    showFrameTime,
-    newWorkspace,
-    resetWorkspace,
-    saveWorkspacePreset,
-    closeWorkspace,
-    quantizeNotes,
-    loopClips,
-    editClip,
-    importMidi,
-    exportMidi,
-    showPanelFirst = 1000,   // + the panel's index in `panels`
-    workspaceFirst = 2000    // + the tab's index, 0-8 (Ctrl+1-9)
-};
-
-/** The docking panels (docs/systems/docking.md), in the View menu's order: id and title (DRAFT titles). Sounds is the
-    browser, shown and hidden by its own command (Ctrl+B). */
-struct PanelName { const char* id; const char* title; };
-constexpr PanelName panels[] { { "arrangement", "Arrangement" }, { "mixer", "Mixer" }, { "beat", "Beat" }, { "notes", "Notes" }, { "devices", "Devices" },
-                               { "transport", "Transport" }, { "sounds", "Sounds" } };
+/** The docking panels (docs/systems/docking.md) that View shows or hides, in the menu's order; each has the action
+    `view.<id>`. Sounds is the browser, shown and hidden by its own action (Ctrl+B). */
+constexpr const char* viewPanels[] { "arrangement", "mixer", "beat", "notes", "devices", "transport" };
 constexpr const char* songPanels[] { "transport", "arrangement", "mixer", "beat", "notes", "devices", "routing" };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
 struct Session
 {
-    Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file)
-        : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport, watcher),
-          arrangement (song.getEdit(), selection, watcher), mixer (song.getEdit(), storage, selection, watcher),
-          beat (song, selection, watcher)
+    Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file, wwd::Actions& actions,
+             wwd::ClipClipboard& clipboard)
+        : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport, watcher, actions),
+          arrangement (song.getEdit(), selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher),
+          beat (song, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
         transportPanel.setName ("Transport");   // no header, but drops name it (DRAFT title)
@@ -105,7 +63,7 @@ struct Session
     wwd::ArrangementView arrangement;
     wwd::MixerView mixer;
     wwd::BeatView beat;
-    wwd::NotesView notes { song.getEdit(), selection, watcher };
+    wwd::NotesView notes;
     wwd::DevicePanel devicePanel { selection, watcher };
     // Each in its zone's panel (DRAFT titles; the transport has none).
     wwd::Panel transportPanel { wwd::Zone::transport, {}, transportBar };
@@ -119,8 +77,9 @@ struct Session
 };
 
 // The menu bar on top, the status strip at the bottom, and the docking area between them, which lays out the panels
-// as the current workspace says (docs/systems/docking.md). Shortcuts go through JUCE's command manager, so menus show
-// them and a later shortcut editor can remap them.
+// as the current workspace says (docs/systems/docking.md). Every command is a named action (docs/systems/actions.md):
+// JUCE's command manager holds one command per action, so menus show shortcuts and a later editor can remap them, and
+// every command runs through `actions`, the focused panel's handler first, else the app's (`appActions`).
 class MainComponent final : public juce::Component,
                             public juce::MenuBarModel,
                             public juce::ApplicationCommandTarget,
@@ -180,10 +139,29 @@ public:
         };
 
         pluginScanner.addChangeListener (this);
+        addAppActions();
+        actions.focused = [this]() -> wwd::ActionScope*
+        {
+            auto* panel = dockHost.panelFor (dockHost.getFocused());
+            return panel != nullptr ? dynamic_cast<wwd::ActionScope*> (&panel->getContent()) : nullptr;
+        };
+        actions.shortcutOf = [this] (const juce::String& id)
+        {
+            const auto keys = commandManager.getKeyMappings()->getKeyPressesAssignedToCommand (commandOf (id));
+            return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
+        };
+        actions.onRun = [this]
+        {
+            commandManager.commandStatusChanged();
+            if (palette.isVisible())
+                palette.refresh();
+        };
+        actions.recent = audioEngine.getStorage().getRecentActions();
         commandManager.registerAllCommandsForTarget (this);
         commandManager.setFirstCommandTarget (this);
         setApplicationCommandManagerToWatch (&commandManager);
         dockHost.shortcuts = getKeyMappings();
+        addChildComponent (palette);
 
         addAndMakeVisible (menuPanel);
         addAndMakeVisible (statusPanel);
@@ -212,6 +190,7 @@ public:
     ~MainComponent() override
     {
         workspaces.save();
+        audioEngine.getStorage().setRecentActions (actions.recent);
         closeSession();
         audioEngine.getDeviceManager().removeAudioCallback (&preview);
         pluginScanner.removeChangeListener (this);
@@ -225,8 +204,9 @@ public:
 
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, builds the demo song, writes
         every workspace, each view (Notes on the demo's chords; and its frame times, frames.txt), then Settings floating over Arrange (General,
-        Appearance, the Appearance sheet at full length, the Style tab for a mixer strip), Routing, the docking drags
-        and a float over the arrangement while playing (frames.txt), as PNGs into the folder, then quits. The window fills
+        Appearance, the Appearance sheet at full length, the Style tab for a mixer strip), Routing, the docking drags,
+        a float over the arrangement while playing (frames.txt), a maximised panel and the command palette, as PNGs into
+        the folder, then quits. The window fills
         a 1920x1080 screen at the display's scaling for all of these, then every workspace is shot again filling a
         2560x1440 one (`workspace-<name>-2560x1440`), so the shots show the layout people see full screen.
         tools/audit.ps1 runs it for every preset. */
@@ -465,6 +445,12 @@ public:
             shoot ("maximised", *getTopLevelComponent());
             dockHost.toggleMaximised ("arrangement");
         });
+        steps->push_back ([this] { actions.run ("view.palette"); });   // the command palette, open (actions.md)
+        steps->push_back ([this, shoot]
+        {
+            shoot ("palette", *getTopLevelComponent());
+            palette.close();
+        });
         steps->push_back ([fillScreen] { fillScreen (2560, 1440); });
         for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
         {
@@ -540,336 +526,302 @@ public:
     juce::PopupMenu getMenuForIndex (int index, const juce::String&) override
     {
         juce::PopupMenu menu;
-        const auto add = [&] (std::initializer_list<int> ids) { for (auto id : ids) menu.addCommandItem (&commandManager, id); };
+        const auto add = [&] (std::initializer_list<const char*> ids) { for (auto* id : ids) menu.addCommandItem (&commandManager, commandOf (id)); };
 
         if (index == 0)
-            add ({ newSong, openSong, saveSong, saveSongAs, exportAudio, importMidi, exportMidi });
+            add ({ "file.new", "file.open", "file.save", "file.saveAs", "file.export", "file.importMidi", "file.exportMidi" });
         else if (index == 1)
-            add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips, quantizeNotes, loopClips, editClip });
+            add ({ "edit.undo", "edit.redo", "edit.delete", "edit.selectAll", "edit.split", "edit.duplicate", "edit.cut", "edit.copy",
+                   "edit.paste", "edit.quantize", "clip.loop", "clip.edit" });
         else if (index == 2)
         {
-            for (int i = 0; i < (int) std::size (panels); ++i)
-                menu.addCommandItem (&commandManager, juce::String (panels[i].id) == "sounds" ? (int) toggleBrowser : showPanelFirst + i);
+            for (const auto* id : viewPanels)
+                menu.addCommandItem (&commandManager, commandOf (juce::String ("view.") + id));
+            add ({ "view.sounds" });
             menu.addSeparator();
-            add ({ maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showRouting, findSound, showFrameTime });
+            add ({ "view.palette", "view.maximise", "view.popOut", "view.closePanel", "view.bringOnScreen", "view.routing", "view.findSound", "view.frameTime" });
             menu.addSeparator();
             juce::PopupMenu tabs;
-            for (int i = 0; i < std::min (9, (int) workspaces.getTabs().size()); ++i)
-                tabs.addCommandItem (&commandManager, workspaceFirst + i);
+            for (int i = 1; i <= std::min (9, (int) workspaces.getTabs().size()); ++i)
+                tabs.addCommandItem (&commandManager, commandOf ("workspace." + juce::String (i)));
             tabs.addSeparator();
-            for (auto id : { newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace })
-                tabs.addCommandItem (&commandManager, id);
+            for (const auto* id : { "workspace.new", "workspace.reset", "workspace.savePreset", "workspace.close" })
+                tabs.addCommandItem (&commandManager, commandOf (id));
             menu.addSubMenu ("Workspaces", tabs);
         }
         else
-            add ({ showSettings });
+            add ({ "options.settings" });
 
         return menu;
     }
 
     void menuItemSelected (int, int) override {}
 
-    // ApplicationCommandTarget
+    // ApplicationCommandTarget: one command per action, in the list's order.
     juce::ApplicationCommandTarget* getNextCommandTarget() override { return nullptr; }
+
+    static juce::CommandID commandOf (const juce::String& id)
+    {
+        const auto& list = wwd::allActions();
+        for (size_t i = 0; i < list.size(); ++i)
+            if (list[i].id == id)
+                return (juce::CommandID) i + 1;
+        jassertfalse;   // not in the list
+        return 0;
+    }
 
     void getAllCommands (juce::Array<juce::CommandID>& commands) override
     {
-        commands.addArray ({ showSettings, togglePlay, goToStart, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
-                             undo, redo, deleteSelection, showRouting, toggleBrowser, findSound,
-                             selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showFrameTime,
-                             newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace, quantizeNotes, loopClips, editClip, importMidi, exportMidi });
-        for (int i = 0; i < 9; ++i)
-            commands.add (workspaceFirst + i);
-        for (int i = 0; i < (int) std::size (panels); ++i)
-            if (juce::String (panels[i].id) != "sounds")
-                commands.add (showPanelFirst + i);
+        for (size_t i = 0; i < wwd::allActions().size(); ++i)
+            commands.add ((juce::CommandID) i + 1);
     }
 
-    void getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info) override
+    void getCommandInfo (juce::CommandID command, juce::ApplicationCommandInfo& info) override
     {
-        // All shortcuts are DRAFT.
-        const auto ctrl = juce::ModifierKeys::commandModifier;   // Ctrl on Windows, Cmd on macOS
-        const auto set = [&] (const char* name, const char* description, const char* category, int key, int mods)
-        {
-            info.setInfo (name, description, category, 0);
-            info.addDefaultKeypress (key, mods);
-        };
-
-        if (id >= workspaceFirst && id < workspaceFirst + 9)
-        {
-            const auto i = id - workspaceFirst;
-            const auto& tabs = workspaces.getTabs();
-            info.setInfo (i < (int) tabs.size() ? tabs[(size_t) i].name : "Workspace " + juce::String (i + 1),
-                          "Switches to workspace tab " + juce::String (i + 1), "Workspaces", 0);
-            info.addDefaultKeypress ('1' + i, ctrl);
-            info.setActive (i < (int) tabs.size());
-            info.setTicked (i == workspaces.getCurrent());
-            return;
-        }
-        if (id >= showPanelFirst && id < showPanelFirst + (int) std::size (panels))
-        {
-            const auto& p = panels[id - showPanelFirst];
-            info.setInfo (p.title, juce::String ("Shows or hides panel: ") + p.title, "View", 0);
-            info.setTicked (dockHost.isOpen (p.id));
-            return;
-        }
-
-        switch (id)
-        {
-            case showSettings:    set ("Settings...", "Opens Settings, floating over the app", "Options", ',', ctrl); break;
-            case togglePlay:      set ("Play / Stop", "Starts or stops the transport", "Transport", juce::KeyPress::spaceKey, 0); break;
-            case goToStart:       set ("Go to start", "Moves the playhead to the start of the song", "Transport", juce::KeyPress::homeKey, 0); break;
-            case toggleRecord:    set ("Record", "Records onto armed tracks", "Transport", 'r', 0); break;
-            case toggleLoop:      set ("Loop", "Turns the loop on or off", "Transport", 'l', 0); break;
-            case newSong:         set ("New", "Starts a new song", "File", 'n', ctrl); break;
-            case openSong:        set ("Open...", "Opens a song", "File", 'o', ctrl); break;
-            case saveSong:        set ("Save", "Saves the song", "File", 's', ctrl); break;
-            case saveSongAs:      set ("Save As...", "Saves a copy in a new song folder", "File", 's', ctrl | juce::ModifierKeys::shiftModifier); break;
-            case exportAudio:
-                set ("Export...", "Writes the song or the loop to WAV: a mix or stems", "File", 'e', ctrl | juce::ModifierKeys::shiftModifier);   // DRAFT
-                info.setActive (session != nullptr);
-                break;
-            case importMidi:      set ("Import MIDI file...", "Adds a MIDI file's parts as clips at the playhead", "File", 0, 0); break;
-            case exportMidi:
-                set ("Export MIDI file...", "Writes the selected MIDI clip to a MIDI file", "File", 0, 0);
-                info.setActive (selectedMidiClip() != nullptr);
-                break;
-            case undo:            set ("Undo", "Undoes the last edit", "Edit", 'z', ctrl); break;
-            case redo:
-                set ("Redo", "Redoes the last undone edit", "Edit", 'z', ctrl | juce::ModifierKeys::shiftModifier);
-                info.addDefaultKeypress ('y', ctrl);
-                break;
-            case deleteSelection:
-                set ("Delete", "Deletes the selected clip", "Edit", juce::KeyPress::deleteKey, 0);
-                info.addDefaultKeypress (juce::KeyPress::backspaceKey, 0);
-                break;
-            case popOutPanel:
-                set ("Pop out to window", "Moves the focused panel into a window of its own", "View", 'w', ctrl | juce::ModifierKeys::shiftModifier);   // DRAFT
-                info.setActive (dockHost.getFocused().isNotEmpty());
-                break;
-            case maximisePanel:
-                set ("Maximise panel", "The focused panel fills the window; again to put it back", "View",
-                     juce::KeyPress::tabKey, 0);
-                info.setTicked (dockHost.getMaximised().isNotEmpty());
-                break;
-            case newWorkspace:
-                info.setInfo ("New workspace from preset...", "Opens a preset as a new workspace tab", "Workspaces", 0);
-                break;
-            case resetWorkspace:
-                info.setInfo ("Reset workspace to its preset", "Puts the current workspace back as its preset has it", "Workspaces", 0);
-                info.setActive (workspaces.preset (workspaces.getTabs()[(size_t) workspaces.getCurrent()].preset).has_value());
-                break;
-            case saveWorkspacePreset:
-                info.setInfo ("Save workspace as preset...", "Saves the current workspace's layout as a preset", "Workspaces", 0);
-                break;
-            case closeWorkspace:
-                info.setInfo ("Close workspace", "Closes the current workspace tab", "Workspaces", 0);
-                info.setActive (workspaces.getTabs().size() > 1);
-                break;
-            case bringPanelsOnScreen:
-                info.setInfo ("Bring all panels on screen", "Moves every floating panel and panel window back where it can be seen", "View", 0);
-                break;
-            case closePanel:
-                info.setInfo ("Close panel", "Closes the focused panel (the View menu opens it again)", "View", 0);
-                info.setActive (dockHost.getFocused().isNotEmpty());
-                break;
-            case showRouting:
-                info.setInfo ("Routing...", "Opens the routing matrix", "View", 0);
-                info.setTicked (dockHost.isOpen ("routing"));
-                break;
-            case toggleBrowser:
-                set ("Sounds", "Shows or hides the sample browser", "View", 'b', ctrl);
-                info.setTicked (dockHost.isOpen ("sounds"));
-                break;
-            case findSound:       set ("Find a sound", "Searches your sample folders", "View", 'f', ctrl); break;
-            case showFrameTime:
-                info.setInfo ("Show frame time", "Shows how long the window takes to paint", "View", 0);
-                info.setTicked (frameTime.isShown());
-                break;
-            case selectAll:       set ("Select all clips", "Selects every clip in the song", "Edit", 'a', ctrl); break;
-            case splitClips:      set ("Split", "Splits the selected clips (or the selected track's) at the playhead", "Edit", 'e', ctrl); break;
-            case duplicateClips:  set ("Duplicate", "Copies the selected clips to right after them", "Edit", 'd', ctrl); break;
-            case loopClips:       set ("Loop clips", "Turns Loop on or off for the selected clips: on, a clip repeats to its end", "Edit", 'l', ctrl); break;   // DRAFT
-            case editClip:
-                set ("Edit clip", "Opens the selected clip in the Notes panel (a beat clip in the Beat view)", "Edit", juce::KeyPress::returnKey, 0);   // DRAFT
-                info.setActive (session != nullptr && ! session->selection.getClips().isEmpty());
-                break;
-            case quantizeNotes:   set ("Quantize", "Moves note starts to the grid: the selected notes, or the selected MIDI clips' notes", "Edit", 'q', 0); break;
-            case copyClips:       set ("Copy", "Copies the selected clips", "Edit", 'c', ctrl); break;
-            case cutClips:        set ("Cut", "Copies the selected clips and removes them", "Edit", 'x', ctrl); break;
-            case pasteClips:
-                set ("Paste", "Pastes copied clips (or notes, in the Notes panel) at the playhead", "Edit", 'v', ctrl);
-                info.setActive (! clipboard.isEmpty() || notesFocused());
-                break;
-            default: break;
-        }
+        const auto& a = wwd::allActions()[(size_t) command - 1];
+        info.setInfo (actions.nameOf (a.id), a.description, a.category, 0);
+        for (const auto& key : a.keys)
+            info.addDefaultKeypress (key.getKeyCode(), key.getModifiers());
+        info.setActive (actions.isEnabled (a.id));
+        info.setTicked (actions.isTicked (a.id));
     }
 
     bool perform (const InvocationInfo& info) override
     {
-        auto& edit = session->song.getEdit();
-        if (info.commandID >= showPanelFirst && info.commandID < showPanelFirst + (int) std::size (panels))
-        {
-            // Ticked and showing: closes it. Ticked but a hidden tab: brings it forward.
-            if (const auto* id = panels[info.commandID - showPanelFirst].id; dockHost.isShowing (id))
-                dockHost.closePanel (id);
-            else
-                dockHost.showPanel (id);
-            return true;
-        }
-        if (info.commandID >= workspaceFirst && info.commandID < workspaceFirst + 9)
-        {
-            workspaces.switchTo (info.commandID - workspaceFirst);
-            showWorkspace();
-            return true;
-        }
-
-        // The Edit commands act on notes while the Notes panel has focus (docking.md "Focus").
-        if (notesFocused())
-        {
-            switch (info.commandID)
-            {
-                case deleteSelection: session->notes.deleteSelection(); return true;
-                case selectAll:       session->notes.selectAll(); return true;
-                case duplicateClips:  session->notes.duplicate(); return true;
-                case copyClips:       session->notes.copy(); return true;
-                case cutClips:        session->notes.cut(); return true;
-                case pasteClips:      session->notes.paste(); return true;
-                case quantizeNotes:   session->notes.quantize(); return true;
-                default:              break;
-            }
-        }
-
-        switch (info.commandID)
-        {
-            case showSettings:    openSettings(); return true;
-            case togglePlay:      session->transport.togglePlay(); return true;
-            case toggleRecord:    session->transport.toggleRecord(); return true;
-            case goToStart:       session->transport.toStart(); return true;
-            case toggleLoop:      wwd::toggleLoop (edit); return true;
-            case newSong:         confirmDiscard ([this] { openNew(); }); return true;
-            case openSong:        confirmDiscard ([this] { chooseSongToOpen(); }); return true;
-            case saveSong:        save(); return true;
-            case exportAudio:     showExport(); return true;
-            case importMidi:      chooseMidiToImport(); return true;
-            case exportMidi:
-                if (auto* clip = selectedMidiClip())
-                    chooseMidiExport (*clip);
-                return true;
-            case saveSongAs:
-                if (session->transport.isRecording())
-                    session->transport.stop();
-                chooseSaveAs();
-                return true;
-            case undo:            wwd::undo (edit); return true;
-            case redo:            wwd::redo (edit); return true;
-            case deleteSelection: session->arrangement.deleteSelection(); return true;
-            case selectAll:
-            {
-                juce::Array<wwd::te::Clip*> clips;
-                for (auto* track : wwd::te::getAudioTracks (edit))
-                    clips.addArray (track->getClips());
-                session->selection.selectClips (clips);
-                return true;
-            }
-            case splitClips:
-            {
-                auto clips = session->selection.getClips();
-                if (auto* track = dynamic_cast<wwd::te::ClipTrack*> (session->selection.getTrack()); clips.isEmpty() && track != nullptr)
-                    clips.addArray (track->getClips());
-                edit.getUndoManager().beginNewTransaction();
-                clips.addArray (wwd::splitClips (clips, edit.getTransport().getPosition()));
-                session->selection.selectClips (clips);
-                return true;
-            }
-            case quantizeNotes:   wwd::quantizeClips (edit, session->selection.getClips()); return true;
-            case loopClips:
-            {
-                // All on, unless every one already loops (Live's Ctrl+L on several clips).
-                const auto clips = session->selection.getClips();
-                const auto on = ! std::all_of (clips.begin(), clips.end(), [] (auto* c) { return ! c->canLoop() || wwd::loops (*c); });
-                edit.getUndoManager().beginNewTransaction();
-                for (auto* clip : clips)
-                    wwd::setLooping (*clip, on);
-                return true;
-            }
-            case editClip:
-                if (auto* clip = session->selection.getClips().getFirst(); clip != nullptr && dynamic_cast<wwd::te::MidiClip*> (clip) != nullptr)
-                    session->arrangement.onOpenClip (*clip->getTrack(), clip);
-                return true;
-            case duplicateClips:
-                edit.getUndoManager().beginNewTransaction();
-                session->selection.selectClips (wwd::duplicateClips (session->selection.getClips()));
-                return true;
-            case copyClips:
-                clipboard.copy (session->selection.getClips());
-                commandManager.commandStatusChanged();
-                return true;
-            case cutClips:
-                clipboard.copy (session->selection.getClips());
-                commandManager.commandStatusChanged();
-                session->arrangement.deleteSelection();
-                return true;
-            case pasteClips:
-            {
-                auto* track = session->selection.getTrack();
-                if (track == nullptr)
-                    track = wwd::te::getAudioTracks (edit).getFirst();
-                if (track != nullptr)
-                {
-                    edit.getUndoManager().beginNewTransaction();
-                    session->selection.selectClips (clipboard.paste (edit, *track, session->arrangement.snapped (edit.getTransport().getPosition())));
-                }
-                return true;
-            }
-            case popOutPanel:     dockHost.popOut (dockHost.getFocused()); return true;
-            case maximisePanel:
-                // While a text field has the keyboard, Tab moves focus as usual.
-                if (auto* focus = juce::Component::getCurrentlyFocusedComponent(); dynamic_cast<juce::TextEditor*> (focus) != nullptr)
-                    focus->moveKeyboardFocusToSibling (true);
-                else
-                    dockHost.toggleMaximised (dockHost.getMaximised().isNotEmpty() ? dockHost.getMaximised() : dockHost.getFocused());
-                commandManager.commandStatusChanged();
-                return true;
-            case bringPanelsOnScreen: dockHost.bringAllOnScreen(); return true;
-            case newWorkspace:        workspaceBar.showPresetMenu(); return true;
-            case resetWorkspace:      workspaces.reset (workspaces.getCurrent()); showWorkspace(); return true;
-            case saveWorkspacePreset: workspaceBar.saveAsPreset (workspaces.getCurrent()); return true;
-            case closeWorkspace:      workspaces.close (workspaces.getCurrent()); showWorkspace(); return true;
-            case closePanel:
-            {
-                const auto id = dockHost.getFocused();
-                dockHost.closePanel (id);
-                dockHost.onClosedByUser (id);
-                return true;
-            }
-            case showRouting:
-                dockHost.showPanel ("routing");
-                return true;
-            case toggleBrowser:
-                audioEngine.getStorage().setBrowserShown (isSampleWork(), ! dockHost.isOpen ("sounds"));
-                updateBrowser();
-                return true;
-            case showFrameTime:
-                frameTime.setShown (! frameTime.isShown());
-                return true;
-            case findSound:
-                if (! dockHost.isOpen ("sounds"))
-                    perform ({ toggleBrowser });
-                browser.focusSearch();
-                return true;
-            default:              return false;
-        }
+        return actions.run (wwd::allActions()[(size_t) info.commandID - 1].id);
     }
 
 private:
-    bool notesFocused() const { return session != nullptr && dockHost.getFocused() == "notes"; }
+    /** What the app itself does for each action, whichever panel has focus; a focused panel's handler for the same
+        action comes first (actions.md). Every handler that reads the song runs only while one is open. */
+    void addAppActions()
+    {
+        auto& a = appActions;
+        const auto clips = [this] { return session->selection.getClips(); };
+        const auto hasClips = [this] { return session != nullptr && ! session->selection.getClips().isEmpty(); };
+        const auto edit = [this]() -> wwd::te::Edit& { return session->song.getEdit(); };
+
+        a.handle ("file.new", [this] { confirmDiscard ([this] { openNew(); }); });
+        a.handle ("file.open", [this] { confirmDiscard ([this] { chooseSongToOpen(); }); });
+        a.handle ("file.save", [this] { save(); });
+        a.handle ("file.saveAs", [this]
+        {
+            if (session->transport.isRecording())
+                session->transport.stop();
+            chooseSaveAs();
+        });
+        a.handle ("file.export", [this] { showExport(); });
+        a.handle ("file.importMidi", [this] { chooseMidiToImport(); });
+        a.handle ("file.exportMidi", [this] { chooseMidiExport (*selectedMidiClip()); }, [this] { return selectedMidiClip() != nullptr; });
+
+        a.handle ("edit.undo", [edit] { wwd::undo (edit()); });
+        a.handle ("edit.redo", [edit] { wwd::redo (edit()); });
+        a.handle ("edit.split", [this, edit]
+        {
+            auto split = session->selection.getClips();
+            if (auto* track = dynamic_cast<wwd::te::ClipTrack*> (session->selection.getTrack()); split.isEmpty() && track != nullptr)
+                split.addArray (track->getClips());
+            edit().getUndoManager().beginNewTransaction();
+            split.addArray (wwd::splitClips (split, edit().getTransport().getPosition()));
+            session->selection.selectClips (split);
+        });
+        a.handle ("edit.quantize", [edit, clips] { wwd::quantizeClips (edit(), clips()); }, hasClips);
+
+        a.handle ("clip.edit", [this, clips] { openClip (*clips().getFirst()->getTrack(), clips().getFirst()); },
+                  [this, hasClips] { return hasClips() && dynamic_cast<wwd::te::MidiClip*> (session->selection.getClips().getFirst()) != nullptr; });
+        // All on, unless every one already loops (Live's Ctrl+L on several clips).
+        const auto allLoop = [clips, hasClips]
+        {
+            if (! hasClips())
+                return false;
+            const auto c = clips();
+            return std::all_of (c.begin(), c.end(), [] (auto* clip) { return ! clip->canLoop() || wwd::loops (*clip); });
+        };
+        a.handle ("clip.loop", [edit, clips, allLoop]
+        {
+            const auto on = ! allLoop();
+            edit().getUndoManager().beginNewTransaction();
+            for (auto* clip : clips())
+                wwd::setLooping (*clip, on);
+        }, hasClips, allLoop);
+        a.handle ("clip.loopPlayback", [edit, clips]
+        {
+            auto range = clips().getFirst()->getEditTimeRange();
+            for (auto* clip : clips())
+                range = range.getUnionWith (clip->getEditTimeRange());
+            wwd::setLoop (edit(), range);
+        }, hasClips);
+        const auto chanceClips = [this, clips]
+        {
+            juce::Array<wwd::te::Clip*> found;
+            if (session != nullptr)
+                for (auto* clip : clips())
+                    if (auto* midi = dynamic_cast<wwd::te::MidiClip*> (clip); midi != nullptr && wwd::usesChance (*midi))
+                        found.add (clip);
+            return found;
+        };
+        a.handle ("clip.newChanceRoll", [edit, chanceClips]
+        {
+            edit().getUndoManager().beginNewTransaction();
+            for (auto* clip : chanceClips())
+                wwd::newChanceRoll (*clip);
+        }, [chanceClips] { return ! chanceClips().isEmpty(); });
+
+        const auto addTrack = [this, edit] (auto make)
+        {
+            edit().getUndoManager().beginNewTransaction();
+            auto* track = make (edit());
+            session->selection.selectTrack (track);
+            return track;
+        };
+        a.handle ("track.newAudio", [addTrack] { addTrack (wwd::addAudioTrack); });
+        a.handle ("track.newMidi", [addTrack] { addTrack ([] (wwd::te::Edit& e) { return wwd::addMidiTrack (e, nullptr); }); });
+        a.handle ("track.newBeat", [this, addTrack]
+        {
+            if (auto* track = addTrack (wwd::addBeatTrack))
+                openClip (*track, nullptr);   // shown in the Beat view, where the first step clicked makes its first clip
+        });
+        a.handle ("track.newBus", [addTrack] { addTrack (wwd::addBus); });
+        const auto deletable = [this, edit]
+        {
+            auto* track = session != nullptr ? session->selection.getTrack() : nullptr;
+            return track != nullptr && track != &wwd::mainTrack (edit());
+        };
+        // As the arm button's Ctrl-click: added to the armed ones.
+        const auto armable = [this]() -> wwd::te::AudioTrack*
+        {
+            auto* track = session != nullptr ? dynamic_cast<wwd::te::AudioTrack*> (session->selection.getTrack()) : nullptr;
+            return track != nullptr && ! wwd::isBus (*track) && wwd::getTrackInput (*track) > 0 ? track : nullptr;
+        };
+        a.handle ("track.arm", [this, armable]
+        {
+            wwd::clickArm (*armable(), true);
+            session->arrangement.refreshHeaders();
+        }, [armable] { return armable() != nullptr; }, [armable] { return armable() != nullptr && wwd::isArmed (*armable()); });
+        a.handle ("track.delete", [this] { wwd::deleteTrack (*session->selection.getTrack()); }, deletable);
+
+        const auto notesSetting = [this, edit] (const char* id, bool wwd::NotesSettings::* setting)
+        {
+            appActions.handle (id, [edit, setting]
+            {
+                auto s = wwd::notesSettingsOf (edit());
+                s.*setting = ! (s.*setting);
+                wwd::setNotesSettings (edit(), s);
+            }, nullptr, [this, edit, setting] { return session != nullptr && wwd::notesSettingsOf (edit()).*setting; });
+        };
+        notesSetting ("notes.quantizeInput", &wwd::NotesSettings::quantizeInput);
+        notesSetting ("notes.ghosts", &wwd::NotesSettings::ghosts);
+
+        a.handle ("transport.play", [this] { session->transport.togglePlay(); });
+        a.handle ("transport.goToStart", [this] { session->transport.toStart(); });
+        a.handle ("transport.record", [this] { session->transport.toggleRecord(); });
+        a.handle ("transport.loop", [edit] { wwd::toggleLoop (edit()); }, nullptr,
+                  [this, edit] { return session != nullptr && edit().getTransport().looping.get(); });
+        a.handle ("transport.metronome", [edit] { edit().clickTrackEnabled = ! edit().clickTrackEnabled.get(); }, nullptr,
+                  [this, edit] { return session != nullptr && edit().clickTrackEnabled.get(); });
+        auto& storage = audioEngine.getStorage();
+        const auto stop = [&a, &storage] (const char* id, wwd::StopBehaviour behaviour)
+        {
+            a.handle (id, [&storage, behaviour] { storage.setStopBehaviour (behaviour); }, nullptr,
+                      [&storage, behaviour] { return storage.getStopBehaviour() == behaviour; });
+        };
+        stop ("transport.stopReturns", wwd::StopBehaviour::returnToPlayStart);
+        stop ("transport.stopStays", wwd::StopBehaviour::stayWhereStopped);
+
+        for (const auto* id : viewPanels)
+            a.handle (juce::String ("view.") + id, [this, id]
+            {
+                // Ticked and showing: closes it. Ticked but a hidden tab: brings it forward.
+                if (dockHost.isShowing (id))
+                    dockHost.closePanel (id);
+                else
+                    dockHost.showPanel (id);
+            }, nullptr, [this, id] { return dockHost.isOpen (id); });
+        a.handle ("view.sounds", [this]
+        {
+            audioEngine.getStorage().setBrowserShown (isSampleWork(), ! dockHost.isOpen ("sounds"));
+            updateBrowser();
+        }, nullptr, [this] { return dockHost.isOpen ("sounds"); });
+        a.handle ("view.findSound", [this]
+        {
+            if (! dockHost.isOpen ("sounds"))
+                actions.run ("view.sounds");
+            browser.focusSearch();
+        });
+        a.handle ("view.routing", [this] { dockHost.showPanel ("routing"); }, nullptr, [this] { return dockHost.isOpen ("routing"); });
+        a.handle ("view.maximise", [this]
+        {
+            // While a text field has the keyboard, Tab moves focus as usual.
+            if (auto* focus = juce::Component::getCurrentlyFocusedComponent(); dynamic_cast<juce::TextEditor*> (focus) != nullptr)
+                focus->moveKeyboardFocusToSibling (true);
+            else
+                dockHost.toggleMaximised (dockHost.getMaximised().isNotEmpty() ? dockHost.getMaximised() : dockHost.getFocused());
+        }, nullptr, [this] { return dockHost.getMaximised().isNotEmpty(); });
+        const auto hasFocus = [this] { return dockHost.getFocused().isNotEmpty(); };
+        a.handle ("view.popOut", [this] { dockHost.popOut (dockHost.getFocused()); }, hasFocus);
+        a.handle ("view.closePanel", [this]
+        {
+            const auto id = dockHost.getFocused();
+            dockHost.closePanel (id);
+            dockHost.onClosedByUser (id);
+        }, hasFocus);
+        a.handle ("view.bringOnScreen", [this] { dockHost.bringAllOnScreen(); });
+        a.handle ("view.frameTime", [this] { frameTime.setShown (! frameTime.isShown()); }, nullptr, [this] { return frameTime.isShown(); });
+        a.handle ("view.palette", [this]
+        {
+            if (palette.isVisible())
+                return palette.close();
+            palette.open (dockHost.getBounds(), actions.focused());
+        });
+
+        for (int i = 0; i < 9; ++i)
+            a.handle ("workspace." + juce::String (i + 1), [this, i] { workspaces.switchTo (i); showWorkspace(); },
+                      [this, i] { return i < (int) workspaces.getTabs().size(); }, [this, i] { return i == workspaces.getCurrent(); })
+                .name = [this, i]
+                {
+                    const auto& tabs = workspaces.getTabs();
+                    return i < (int) tabs.size() ? tabs[(size_t) i].name : "Workspace " + juce::String (i + 1);
+                };
+        a.handle ("workspace.new", [this] { workspaceBar.showPresetMenu(); });
+        a.handle ("workspace.reset", [this] { workspaces.reset (workspaces.getCurrent()); showWorkspace(); },
+                  [this] { return workspaces.preset (workspaces.getTabs()[(size_t) workspaces.getCurrent()].preset).has_value(); });
+        a.handle ("workspace.savePreset", [this] { workspaceBar.saveAsPreset (workspaces.getCurrent()); });
+        a.handle ("workspace.close", [this] { workspaces.close (workspaces.getCurrent()); showWorkspace(); },
+                  [this] { return workspaces.getTabs().size() > 1; });
+        a.handle ("options.settings", [this] { openSettings(); });
+    }
+
+    /** A clip is to be edited (clips.md): the Notes panel, or for a beat clip (or a beat track with none yet) the Beat
+        view, which takes focus so the keys go to it. */
+    void openClip (wwd::te::Track& track, wwd::te::Clip* clip)
+    {
+        session->selection.selectTrack (&track);
+        session->selection.editClip (clip);
+        const auto id = wwd::isBeatTrack (track) ? "beat" : "notes";
+        dockHost.showPanel (id);
+        focusLater (id);
+    }
+
+    /** Focus after the click being handled: the click-to-focus watcher hears a press after the view does, and would
+        give focus back to the panel clicked. */
+    void focusLater (const juce::String& id)
+    {
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), id]
+        {
+            if (safe != nullptr)
+                safe->dockHost.focus (id);
+        });
+    }
+
 
     wwd::AudioEngine& audioEngine;
     wwd::ThemeManager& themeManager;
     wwd::PluginScanner& pluginScanner;
     bool wasScanning = false;
     juce::ApplicationCommandManager commandManager;
+    wwd::ActionScope appActions;
+    wwd::Actions actions { appActions };
+    wwd::CommandPalette palette { actions };
     juce::MenuBarComponent menuBar { this };
     wwd::StatusBar statusBar;
     wwd::FrameTimeOverlay frameTime { *this };
@@ -926,6 +878,8 @@ private:
     {
         exporter.cancel();   // it renders the song
         exportWindow = nullptr;
+        palette.close();   // its actions would run on the views that go
+        juce::PopupMenu::dismissAllActiveMenus();   // so would a right-click menu's
         for (const auto* id : songPanels)   // the session's panels go with it
             dockHost.setPanel (id, nullptr);
         uiBehaviour().setOpenEdit (nullptr);
@@ -936,20 +890,14 @@ private:
     {
         closeSession();   // the old song's views and Edit go first
         audioEngine.configureInputs();
-        session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
+        session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file, actions, clipboard);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
-        session->arrangement.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip)
-        {
-            // The clip becomes the one being edited (clips.md): the Notes panel, or for a beat clip the Beat view.
-            session->selection.selectTrack (&track);
-            session->selection.editClip (clip);
-            dockHost.showPanel (wwd::isBeatTrack (track) ? "beat" : "notes");
-        };
-        session->arrangement.onExportMidi = [this] (wwd::te::MidiClip& clip) { chooseMidiExport (clip); };
+        session->arrangement.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)
         {
             session->selection.editClip (&clip);   // the Notes panel shows the clip the Beat view edits
             dockHost.showPanel ("notes");
+            focusLater ("notes");
         };
         session->devicePanel.onEmptyChanged = [this] { dockHost.relayout(); };
         session->devicePanel.onNotice = session->beat.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
@@ -969,6 +917,8 @@ private:
             const auto& theme = wwd::ThemeLookAndFeel::theme (session->devicesPanel);
             return juce::Point<int> (0, session->devicePanel.isEmpty() ? session->devicesPanel.heightFor (theme.size.row) : 0);
         });
+        if (dockHost.getFocused().isEmpty())
+            dockHost.focus ("arrangement");   // the keys go to the arrangement until another panel is clicked (actions.md)
         updateBrowser();
         if (const auto error = session->song.getLoadError(); error.isNotEmpty())
             statusBar.showNotice (error);

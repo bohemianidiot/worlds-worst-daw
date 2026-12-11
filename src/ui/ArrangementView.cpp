@@ -154,23 +154,23 @@ public:
         if (! e.mods.isPopupMenu())
             return;
 
+        // Actions on the selected track, which this click just made this one.
         juce::PopupMenu menu;
         if (arm.isVisible())
-            menu.addItem ("Arm", arm.isEnabled(), isArmed (*track), [this] { clickArm (*track, true); refreshAll(); });
-        menu.addItem ("Rename", [this] { name.showEditor(); });
-        menu.addItem ("Delete track", [this]
-        {
-            deleteTrack (*track);   // destroys this header via the edit change
-        });
+            view.actions.addTo (menu, "track.arm", &view);
+        view.actions.addTo (menu, "track.rename", &view);
+        view.actions.addTo (menu, "track.delete", &view);   // destroys this header via the edit change
         styleMenu::show (std::move (menu));
     }
+
+    void editName() { name.showEditor(); }
 
 private:
     ArrangementView& view;
     te::AudioTrack::Ptr track;
 
     /** Arming one track can disarm the others. */
-    void refreshAll() { for (auto& header : view.headers) header->refresh(); }
+    void refreshAll() { view.refreshHeaders(); }
     juce::Label name;
     juce::TextButton arm { "R" }, mute { "M" }, solo { "S" }, monitor { "I" };
     juce::Label badge { {}, "B" };
@@ -179,22 +179,25 @@ private:
 };
 
 //==============================================================================
-ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w) : edit (e), selection (s), watcher (w)
+ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a, ClipClipboard& c)
+    : edit (e), selection (s), watcher (w), actions (a), clipboard (c)
 {
+    addActions();
     addAndMakeVisible (headerColumn);
     headerColumn.addAndMakeVisible (addTrack);
     addTrack.setWantsKeyboardFocus (false);
     addTrack.onClick = [this]
     {
         juce::PopupMenu menu;
+        // Which instrument a MIDI track gets is a value, not an action (actions.md).
         const auto add = [this] (auto addFn)
         {
             edit.getUndoManager().beginNewTransaction();
             selection.selectTrack (addFn (edit));
         };
-        menu.addItem ("Audio track", [add] { add (addAudioTrack); });
+        actions.addTo (menu, "track.newAudio", this, "Audio track");
         juce::PopupMenu instruments;
-        instruments.addItem ("Empty", [add] { add ([] (te::Edit& e) { return addMidiTrack (e, nullptr); }); });
+        actions.addTo (instruments, "track.newMidi", this, "Empty");
         instruments.addSeparator();
         instruments.addItem (SamplerPlugin::getPluginName(), [add]
         {
@@ -204,13 +207,8 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w) : e
         for (const auto& d : availableInstruments (edit.engine))
             instruments.addItem (d.name, [add, d] { add ([d] (te::Edit& e) { return addMidiTrack (e, createHosted (e, d)); }); });
         menu.addSubMenu ("MIDI track", instruments);
-        menu.addItem ("Beat track", [this, add]
-        {
-            add (addBeatTrack);   // shown in the Beat view, where the first step clicked makes its first clip
-            if (auto* track = selection.getTrack(); track != nullptr && onOpenClip != nullptr)
-                onOpenClip (*track, nullptr);
-        });
-        menu.addItem ("Bus", [add] { add (addBus); });
+        actions.addTo (menu, "track.newBeat", this, "Beat track");
+        actions.addTo (menu, "track.newBus", this, "Bus");
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addTrack));
     };
 
@@ -896,47 +894,61 @@ ArrangementView::Drag ArrangementView::rulerDragAt (int x) const
 
 void ArrangementView::showClipMenu (te::Clip& clip)
 {
-    auto* track = clip.getTrack();
-    if (track == nullptr)
-        return;
-
-    // Each item finds the clip again by ID (it may be gone when the menu closes) and is its own undo step.
-    const auto onClip = [this, id = clip.itemID] (std::function<void (te::Clip&)> f)
-    {
-        return [this, id, f]
-        {
-            if (auto* c = te::findClipForID (edit, id))
-            {
-                edit.getUndoManager().beginNewTransaction();
-                f (*c);
-            }
-        };
-    };
-
+    // Actions on the selection, which the right-click put this clip in.
     juce::PopupMenu menu;
-    if (clip.canLoop())   // the clip repeats (clips.md); every selected clip follows this one
-        menu.addItem ("Loop", true, loops (clip), [this, on = ! loops (clip)]
-        {
-            edit.getUndoManager().beginNewTransaction();
-            for (auto* c : selection.getClips())
-                setLooping (*c, on);
-        });
-    menu.addItem ("Loop playback over this clip", [this, id = clip.itemID]
+    if (clip.canLoop())   // the clip repeats (clips.md)
+        actions.addTo (menu, "clip.loop", this);
+    actions.addTo (menu, "clip.loopPlayback", this);
+    if (auto* midi = dynamic_cast<te::MidiClip*> (&clip))
     {
-        if (auto* c = te::findClipForID (edit, id))
-            setLoop (edit, c->getEditTimeRange());
-    });
-
-    if (dynamic_cast<te::MidiClip*> (&clip) != nullptr)
-        menu.addItem (juce::String (juce::CharPointer_UTF8 ("Export MIDI file\xe2\x80\xa6")), [this, id = clip.itemID]
-        {
-            if (auto* c = dynamic_cast<te::MidiClip*> (te::findClipForID (edit, id)); c != nullptr && onExportMidi != nullptr)
-                onExportMidi (*c);
-        });
-
-    if (auto* midi = dynamic_cast<te::MidiClip*> (&clip); midi != nullptr && usesChance (*midi))
-        menu.addItem ("New chance roll", onClip ([] (te::Clip& c) { newChanceRoll (c); }));
+        actions.addTo (menu, "file.exportMidi", this);
+        if (usesChance (*midi))
+            actions.addTo (menu, "clip.newChanceRoll", this);
+    }
     styleMenu::show (std::move (menu));
+}
+
+void ArrangementView::addActions()
+{
+    const auto hasClips = [this] { return ! selection.getClips().isEmpty(); };
+    handle ("edit.delete", [this] { deleteSelection(); }, hasClips);
+    handle ("edit.selectAll", [this]
+    {
+        juce::Array<te::Clip*> clips;
+        for (auto* track : te::getAudioTracks (edit))
+            clips.addArray (track->getClips());
+        selection.selectClips (clips);
+    });
+    handle ("edit.copy", [this] { clipboard.copy (selection.getClips()); }, hasClips);
+    handle ("edit.cut", [this]
+    {
+        clipboard.copy (selection.getClips());
+        deleteSelection();
+    }, hasClips);
+    handle ("edit.paste", [this]
+    {
+        auto* track = selection.getTrack();
+        if (track == nullptr)
+            track = te::getAudioTracks (edit).getFirst();
+        if (track == nullptr)
+            return;
+        edit.getUndoManager().beginNewTransaction();
+        selection.selectClips (clipboard.paste (edit, *track, snapped (edit.getTransport().getPosition())));
+    }, [this] { return ! clipboard.isEmpty(); });
+    handle ("edit.duplicate", [this]
+    {
+        edit.getUndoManager().beginNewTransaction();
+        selection.selectClips (duplicateClips (selection.getClips()));
+    }, hasClips);
+
+    const auto headerOf = [this]() -> TrackHeader*
+    {
+        for (auto& header : headers)
+            if (&header->getTrack() == selection.getTrack())
+                return header.get();
+        return nullptr;
+    };
+    handle ("track.rename", [headerOf] { headerOf()->editName(); }, [headerOf] { return headerOf() != nullptr; });
 }
 
 void ArrangementView::drawBeats (juce::Graphics& g, te::MidiClip& clip, juce::Rectangle<int> area)
@@ -1200,6 +1212,12 @@ void ArrangementView::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
 
     clampScroll();
     resized();
+}
+
+void ArrangementView::refreshHeaders()
+{
+    for (auto& header : headers)
+        header->refresh();
 }
 
 void ArrangementView::deleteSelection()
