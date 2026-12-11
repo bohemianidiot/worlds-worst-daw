@@ -90,7 +90,4 @@ int cornerPadding (float radius);
 
 /** The colour of text and lines inside a material: its `text`, else `fallback`. */
 juce::Colour textColour (const Material&, juce::Colour fallback);
-
-/** Tells concentric corners what a container's corner radius is. Zone roots and cards set it. */
-void setContainerRadius (juce::Component&, float radius);
 } // namespace wwd

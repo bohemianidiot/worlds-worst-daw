@@ -38,7 +38,7 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 
 ## Stephen's notes browsing the themes (2026-12-10)
 
-- **Rounded corners still clash with content** on Lava, Signal and Porcelain. Track colour bars sit on the container's edge while its corners round off, and panel headers and tab strips don't move in for the corners (that was in once; it no longer applies). Content should be clipped to the shape or inset by its corner padding (CLAUDE.md UI rules). *Bug, M.* Roadmap 9.0.
+- **Rounded corners still clash with content** on Lava, Signal and Porcelain. Track colour bars sit on the container's edge while its corners round off, and panel headers and tab strips don't move in for the corners (that was in once; it no longer applies). Content should be clipped to the shape or inset by its corner padding (CLAUDE.md UI rules). *Bug, M.* Roadmap 9.0. Note from 9.S: `paintMaterial` used to look up its parents for a container radius to round concentrically, but nothing ever set one (`setContainerRadius` had no callers), so both went; `concentricRadius` and `cornerPadding` are still there for this fix.
 - **Lava's arrangement gradient is too wild.** Keep gradient fills, but ship subtler ones in nearby hues (pink to orange, pink to deeper pink). *Change of mind, S.* Visual revisit.
 - **Menus are still see-through on Orbit and Lava** (File, Edit, View and right-click), which hurts legibility. theme-engine.md says menus are opaque. *Bug, S.* Roadmap 9.0 (Stephen raised it again, so it no longer waits for the Graphics revisit).
 - **Graphite: a white glow on mixer strip controls.** Ctrl+3 to Mixing showed several strip controls with a strong white glow until he clicked elsewhere. *Bug, S.* Roadmap 9.0: investigate.

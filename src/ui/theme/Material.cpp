@@ -5,7 +5,6 @@ namespace wwd
 {
 namespace
 {
-const juce::Identifier radiusProperty { "wwdRadius" };
 const juce::Identifier surfaceProperty { "wwdSurface" };   // paints a material across its bounds: a host
 
 juce::Colour lift (juce::Colour c, juce::Colour towards, float t)
@@ -302,11 +301,6 @@ juce::Colour textColour (const Material& m, juce::Colour fallback)
     return m.text.has_value() ? lineColour (*m.text, m.fill.main()) : fallback;
 }
 
-void setContainerRadius (juce::Component& c, float radius)
-{
-    c.getProperties().set (radiusProperty, radius);
-}
-
 void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Material& m, const PaintContext& ctx,
                     std::optional<float> radiusIn)
 {
@@ -319,20 +313,6 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     auto radius = materialRadius (m, r, radiusIn);
     // A pixel material draws anything round (a knob cap) as a stepped circle, whatever its own corner radius.
     const bool pixelCircle = m.pixel && std::abs (r.getWidth() - r.getHeight()) < 1.0f && radius >= r.getWidth() / 2 - 0.5f;
-
-    // Concentric corners: a box in its container's corner follows the container's curve.
-    if (ctx.component != nullptr && radius > 0.0f)
-        for (auto* p = ctx.component; p != nullptr; p = p->getParentComponent())
-            if (const auto* cr = p->getProperties().getVarPointer (radiusProperty))
-            {
-                const auto box = p->getLocalArea (ctx.component, r);
-                const auto R = (float) (double) *cr;
-                const auto dx = std::min (box.getX(), (float) p->getWidth() - box.getRight());
-                const auto dy = std::min (box.getY(), (float) p->getHeight() - box.getBottom());
-                if (p != ctx.component && dx >= 0 && dy >= 0 && dx < R && dy < R)
-                    radius = concentricRadius (radius, R, std::max (dx, dy));
-                break;
-            }
 
     // The scene: the background under the shape, and where the light comes from (a light point wins).
     auto* scene = Backdrop::of (ctx.component);
