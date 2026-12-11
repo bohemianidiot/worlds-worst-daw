@@ -187,8 +187,8 @@ juce::Range<int> PatternNotes::pitches() const  { return { 0, rowsOf (*beatTrack
 
 juce::String PatternNotes::laneName (int lane) const
 {
-    auto* row = rowAt (lane);   // named as the Beat view names it, with the note it is in a MIDI file
-    return row != nullptr ? rowName (*row) + "  " + pitchName (rowNote (laneOf (lane))) : juce::String();   // laneOf is its own inverse
+    auto* row = rowAt (lane);
+    return row != nullptr ? rowName (*row) : juce::String();
 }
 
 void PatternNotes::audition (int lane, int velocity)
