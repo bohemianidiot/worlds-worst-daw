@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beats are MIDI prototype (DRAFT)</title>
+<!-- Throwaway prototype for roadmap 9.0b (Checkpoint 2, decisions.md 2026-12-10 "Beats are MIDI").
+     Not used by src/. Colours and sizes are Graphite's tokens. Open this file in any browser. -->
+<style>
+  :root {
+    --n0:#0D0E10; --n1:#121315; --n2:#17181B; --n4:#1D1E22; --n9:#2C2E33; --field:#141518;
+    --teal:#3FC1C9; --tealDim:#1E5F63; --text:#E4E6EA; --muted:#A3A7AF; --faint:#71757D;
+    --track:#C09A5B; --trackDim:#5E4C2E;
+    --xs:4px; --s:6px; --m:8px; --l:12px; --rs:3px; --rm:5px;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--n1); color:var(--text);
+               font:12px/1.35 Inter, "Segoe UI", system-ui, sans-serif; user-select:none; }
+  .top { padding:var(--l); display:flex; gap:var(--l); align-items:center; flex-wrap:wrap; color:var(--muted);
+         border-bottom:1px solid var(--n0); background:var(--n2); }
+  .top b { color:var(--text); font-weight:600; }
+  label { display:flex; gap:var(--xs); align-items:center; cursor:pointer; }
+  .wrap { display:grid; grid-template-columns: repeat(auto-fit, minmax(500px, 1fr)); gap:var(--l); padding:var(--l); }
+  .panel { background:var(--n2); border:1px solid var(--n0); border-radius:var(--rm); overflow:hidden; }
+  .phead { height:28px; white-space:nowrap; overflow:hidden; display:flex; align-items:center; padding:0 var(--l); gap:var(--m); color:var(--muted);
+           border-bottom:1px solid var(--n0); }
+  .phead .name { color:var(--text); font-weight:500; }
+  .rows { padding:var(--s) 0; }
+  .row { display:flex; align-items:center; height:30px; gap:var(--s); padding:0 var(--m); }
+  .row.dragging { opacity:.4; }
+  .row.over { box-shadow: inset 0 2px 0 var(--teal); }
+  .grip { width:10px; color:var(--faint); cursor:grab; text-align:center; }
+  .rname { width:96px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:context-menu; }
+  .note { width:34px; color:var(--teal); font-variant-numeric:tabular-nums; }
+  .steps { display:flex; gap:3px; }
+  .step { width:20px; height:22px; border-radius:var(--rs); background:var(--n4); border:1px solid var(--n9); cursor:pointer; }
+  .step:nth-child(4n+1) { background:#23252A; }
+  .step.on { background:var(--track); border-color:var(--track); }
+  .lane { display:flex; align-items:center; height:22px; border-bottom:1px solid var(--n4); }
+  .lane .rname { width:104px; padding-left:var(--m); color:var(--muted); }
+  .lane .grid { position:relative; flex:1; height:100%; background:
+        repeating-linear-gradient(90deg, transparent 0 calc(100%/16 - 1px), var(--n9) calc(100%/16 - 1px) calc(100%/16)); }
+  .hit { position:absolute; top:3px; bottom:3px; width:calc(100%/16 - 3px); border-radius:2px; background:var(--track); }
+  .add { margin:var(--s) var(--m); padding:3px 10px; border:1px solid var(--n9); border-radius:var(--rm); background:var(--n4);
+         color:var(--text); cursor:pointer; display:inline-block; }
+  .pads { display:grid; grid-template-columns:repeat(4, 64px); gap:6px; padding:var(--l); }
+  .pad { height:52px; border-radius:var(--rm); background:var(--n4); border:1px solid var(--n9); padding:4px;
+         font-size:10px; color:var(--faint); display:flex; flex-direction:column; justify-content:space-between; cursor:pointer; }
+  .pad.has { color:var(--text); border-color:var(--trackDim); }
+  .pad.hit-now { background:var(--track); color:var(--n0); }
+  .menu { position:fixed; background:var(--n2); border:1px solid var(--n9); border-radius:var(--rm); padding:4px 0;
+          box-shadow:0 6px 18px #0008; display:none; z-index:9; min-width:170px; }
+  .menu div { padding:5px 12px; cursor:pointer; }
+  .menu div:hover { background:var(--tealDim); }
+  .notes { padding:var(--l); color:var(--muted); line-height:1.6; max-width:1100px; }
+  .notes li { margin-bottom:4px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <b>One beat clip, two views.</b>
+  <label><input type="checkbox" id="showNotes"> Show every row's note</label>
+  <label><input type="checkbox" id="addTop"> "+ Row" adds at the top</label>
+  <label><input type="checkbox" id="lowBottom"> Notes panel: lowest note at the bottom (piano style)</label>
+</div>
+<div class="wrap">
+  <div class="panel">
+    <div class="phead"><span class="name">Beat</span> · steps view of the clip</div>
+    <div class="rows" id="beat"></div>
+    <span class="add" id="addRow">+ Row</span>
+  </div>
+  <div class="panel">
+    <div class="phead"><span class="name">Notes</span> · the same clip as lanes</div>
+    <div class="rows" id="lanes"></div>
+  </div>
+  <div class="panel">
+    <div class="phead"><span class="name">Pads</span> · a pad controller (or MIDI file) plays rows by note, 36 = C2 upward</div>
+    <div class="pads" id="pads"></div>
+  </div>
+  <div class="panel notes">
+    <ul>
+      <li><b>Try:</b> drag a row by its ⋮⋮ grip in the Beat view. Its steps go with it and both views reorder; the pads don't change, because a row keeps its note.</li>
+      <li><b>Try:</b> right-click a row name: show its note, or change it (the row then answers a different pad).</li>
+      <li><b>Try:</b> click a pad: the row with that note flashes in both views.</li>
+      <li><b>Compare:</b> tick "lowest note at the bottom" to see the piano-style order instead of one shared order.</li>
+    </ul>
+  </div>
+</div>
+<div class="menu" id="menu"><div data-a="show">Show note</div><div data-a="change">Change note…</div></div>
+<script>
+const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
+const pat = s => s.split('').map(c => c === 'x');
+let rows = [
+  { name:'Kick',        note:36, steps:pat('x...x...x...x...'), show:false },
+  { name:'Snare',       note:37, steps:pat('....x.......x...'), show:false },
+  { name:'Closed hat',  note:38, steps:pat('x.x.x.x.x.x.x.x.'), show:false },
+  { name:'Open hat',    note:39, steps:pat('.......x.......x'), show:false },
+];
+const $ = id => document.getElementById(id);
+let dragFrom = -1, menuRow = -1, flash = -1;
+
+function laneOrder() {
+  return $('lowBottom').checked ? [...rows].sort((a, b) => b.note - a.note) : rows;
+}
+function render() {
+  const all = $('showNotes').checked;
+  $('beat').innerHTML = rows.map((r, i) => `
+    <div class="row" draggable="true" data-i="${i}">
+      <span class="grip">⋮⋮</span>
+      <span class="rname" data-i="${i}" style="${flash === r.note ? 'color:var(--teal)' : ''}">${r.name}</span>
+      <span class="note">${all || r.show ? noteName(r.note) : ''}</span>
+      <span class="steps">${r.steps.map((on, s) => `<span class="step ${on ? 'on' : ''}" data-i="${i}" data-s="${s}"></span>`).join('')}</span>
+    </div>`).join('');
+  $('lanes').innerHTML = laneOrder().map(r => `
+    <div class="lane">
+      <span class="rname" style="${flash === r.note ? 'color:var(--teal)' : ''}">${r.name}${all || r.show ? ' · ' + noteName(r.note) : ''}</span>
+      <span class="grid">${r.steps.map((on, s) => on ? `<span class="hit" style="left:calc(${s} * 100% / 16 + 1px)"></span>` : '').join('')}</span>
+    </div>`).join('');
+  let pads = '';
+  for (let p = 12; p >= 0; p -= 4)          // bottom-left pad is the lowest note, as on pad controllers
+    for (let c = 0; c < 4; c++) {
+      const n = 36 + p + c, r = rows.find(r => r.note === n);
+      pads += `<div class="pad ${r ? 'has' : ''} ${flash === n ? 'hit-now' : ''}" data-n="${n}"><span>${noteName(n)}</span><span>${r ? r.name : ''}</span></div>`;
+    }
+  $('pads').innerHTML = pads;
+}
+document.addEventListener('click', e => {
+  $('menu').style.display = 'none';
+  const t = e.target;
+  if (t.classList.contains('step')) { const r = rows[+t.dataset.i]; r.steps[+t.dataset.s] = !r.steps[+t.dataset.s]; render(); }
+  const pad = t.closest('.pad');
+  if (pad) { flash = +pad.dataset.n; render(); setTimeout(() => { flash = -1; render(); }, 400); }
+});
+$('beat').addEventListener('dragstart', e => { dragFrom = +e.target.dataset.i; e.target.classList.add('dragging'); });
+$('beat').addEventListener('dragover', e => { e.preventDefault(); document.querySelectorAll('.row').forEach(r => r.classList.remove('over')); e.target.closest('.row')?.classList.add('over'); });
+$('beat').addEventListener('drop', e => {
+  e.preventDefault(); const to = e.target.closest('.row'); if (!to || dragFrom < 0) return;
+  const [r] = rows.splice(dragFrom, 1); rows.splice(+to.dataset.i, 0, r); dragFrom = -1; render();
+});
+$('beat').addEventListener('dragend', () => { dragFrom = -1; render(); });
+$('beat').addEventListener('contextmenu', e => {
+  const n = e.target.closest('.rname'); if (!n) return; e.preventDefault(); menuRow = +n.dataset.i;
+  $('menu').firstElementChild.textContent = rows[menuRow].show ? 'Hide note' : 'Show note';
+  Object.assign($('menu').style, { display:'block', left:e.clientX + 'px', top:e.clientY + 'px' });
+});
+$('menu').addEventListener('click', e => {
+  const r = rows[menuRow], a = e.target.dataset.a;
+  if (a === 'show') r.show = !r.show;
+  if (a === 'change') {
+    const v = prompt(`Note for ${r.name} (number, 36 = C2):`, r.note); const n = parseInt(v);
+    if (n >= 0 && n < 128 && !rows.some(o => o !== r && o.note === n)) r.note = n;
+    else if (v !== null) alert('That note is taken by another row (or not 0–127).');
+  }
+  $('menu').style.display = 'none'; render();
+});
+$('addRow').addEventListener('click', () => {
+  const note = Math.max(...rows.map(r => r.note)) + 1;  // a new row takes the next free note above the others
+  const r = { name:`Sound ${rows.length + 1}`, note, steps:Array(16).fill(false), show:false };
+  $('addTop').checked ? rows.unshift(r) : rows.push(r); render();
+});
+['showNotes', 'addTop', 'lowBottom'].forEach(id => $(id).addEventListener('change', render));
+render();
+</script>
+</body>
+</html>

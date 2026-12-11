@@ -88,6 +88,7 @@ Sources: [KVR: Which DAW has the most advanced piano roll editor?](https://www.k
 - **Theme (every visual a style, CLAUDE.md):** the panel draws in the arrangement's zone, so it looks like the lanes. Roles (DRAFT Graphite values, inherited by every preset) `notes.rowBlack` (#00000038), `notes.rowScale` (accent@0.07), `notes.rowRoot` (accent@0.16), `notes.outside` (#00000059), `notes.key` (#D9DBDF), `notes.keyBlack` (#1A1B1E), `notes.root` (accent); sizes `size.notes.row` (12), `size.notes.keys` (56), `size.notes.velocity` (64). Style elements: `arrangement/notes/note` (the `clip` part: fill strength, radius, outline, glow, track colour or not), `arrangement/notes/keys` (the `header` part behind the keys), `arrangement/notes/velocity` (the `ruler` part: the lane's well); the grid lines, ruler and playhead are the arrangement's own (`arrangement/grid`, `arrangement/ruler`, `arrangement/playhead`), so one edit reaches both. Notes use the track colour when the theme's clips do, else `clip.midiFill`, at 35–100% strength by velocity; the selected are outlined by the `selection` part. Ghost notes (8.2) are their own element, `arrangement/notes/ghost` (the `clip` part; its `fill` is the ghosts' strength, Graphite 0.18 DRAFT, and its radius and outline apply), in the other clip's track colour when the part says so, else `clip.midiFill`.
 
 ## Not covered
+Checkpoint 2 (decisions.md 2026-12-10): beat patterns become MIDI clips whose notes are rows (9.0b), so `PatternNotes`, `fixedLength` and `laneName` are replaced there; clip length and loops are 9.0a's `clips.md`; the tool set below is 9.4.
 - Controller lanes (pitch bend, mod wheel, CC) and note expressions / MPE.
 - Chord and arpeggiator tools, strum, scale-locked drawing (only highlighting), note slides and portamento.
 - Folding to used rows, a split-note tool, editing several clips at once (ghosts are read-only), looped MIDI clips' repeats (a loop shows its source only).
@@ -109,7 +110,7 @@ Sources: [KVR: Which DAW has the most advanced piano roll editor?](https://www.k
 - **8.3** `PatternNotes` and Edit in piano roll, Sampler root key, MIDI file export and import (menu and drop).
 
 ## Taste items for the playtest (DRAFT)
-1. **The tool:** decided at the playtest: click and drag select, double-click draws, Delete deletes, right-click is the menu. Next (9.0a): a small tool bar in the panel (select, draw, trim, split, and more), as Premiere's timeline has.
+1. **The tool:** decided at the playtest: click and drag select, double-click draws, Delete deletes, right-click is the menu. Next (9.4, Checkpoint 2): a small tool bar in the panel (select, draw, trim, split, and more), as Premiere's timeline has.
 2. **Shortcuts:** Q quantize, arrows nudge/transpose, Ctrl+Shift+wheel zooms pitch.
 3. **Keyboard strip's look:** flat keys from `notes.key` / `notes.keyBlack`, C labels.
 4. **Where the panel sits:** a tab beside Devices in Arrange, Essentials and Beatmaking.

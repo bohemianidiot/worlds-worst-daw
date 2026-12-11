@@ -4,6 +4,8 @@ Status: **Draft by Claude**, 2026-12-02, per decisions.md "Pace". Taste choices 
 
 FL-style beat making (pitch pillar 4): a stock **Sampler** device, a **beat track** whose rows are Samplers, a 16-step sequencer with per-step velocity, pitch and chance plus swing, and **patterns** placed as clips on the arrangement. Samples are copied into the song folder, so a song stays self-contained, and a missing sample never crashes or loses settings.
 
+
+> **Checkpoint 2 (2026-12-10):** this storage is replaced in roadmap 9.0b (decisions.md "Beats are MIDI"): a pattern becomes a MIDI clip whose notes are its rows, rows go by note from 36 up, row order is the track's. Until 9.0b is specced and built, this spec describes the app as it is.
 ## Build on Tracktion, or write our own?
 We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We write our own of both, and reuse Tracktion's plugin chain, MIDI-in-chain, clips, undo and song file around them.
 
