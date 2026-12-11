@@ -101,6 +101,11 @@ private:
     const char* elementAt (juce::Point<int>) const override;   // a tab: the `tab` style
 };
 
+/** A row of tabs in the `tab` style (docking.md "Panel tabs"; the workspace tabs too): the others sit back in a strip,
+    the selected one opens into what's below it, topped by the focus line when `focused`. */
+void paintTabStrip (juce::Graphics&, const Theme&, const juce::Component& on, const std::vector<juce::Rectangle<int>>& tabs,
+                    const juce::StringArray& labels, int selected, bool focused, TextStyle);
+
 /** Rows of items `widths` wide (with `gap` between them) wrapped into `available`: as few rows as fit, balanced so no
     row is left with one orphan (7 that fit 6 a row make 4 + 3). Returns how many items each row takes. */
 std::vector<int> balancedRows (const std::vector<int>& widths, int available, int gap);

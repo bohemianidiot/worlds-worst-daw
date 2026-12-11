@@ -193,7 +193,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
   | `selection` | `width` (0 hides it), `color` (default `accent`), `glow` | the outline on the selected track, strip or row, on its own shape |
   | `scrollbar` | `width`, the whole bar as `size.scrollbar` is (0: `size.scrollbar`), `radius` (−1: fully round), `color` (default `edge`) | scrollbar thumbs |
   | `fader` | `track` (a role, default `inset`), `width` (0: `size.sliderTrack`) | fader and slider grooves; their ends follow the material's radius |
-  | `tab` | `back` (a role, default `inset`: the strip the other tabs sit in), `outline` true / false (the selected tab's top and sides, in `edge`), `focus` 0–6 px (the accent line on the selected tab while its group has focus, and under a lone panel's title; 0 hides it) | panel tabs (docking.md; element `window/tab`, 9.0, DRAFT look) |
+  | `tab` | `back` (a role, default `inset`: the strip the other tabs sit in), `outline` true / false (the selected tab's top and sides, in `edge`), `focus` 0–6 px (the accent line on the selected tab while its group has focus, and under a lone panel's title; 0 hides it) | panel tabs and workspace tabs (docking.md; element `window/tab`, 9.0 and 9.0d, DRAFT look) |
   | `float` | `outline` (a colour, default `edge`), `shadow` 0–48, `offset` 0–24, `darkness` 0–1 (0: none; DRAFT 8, 2, 0.3, times the Shadows setting) | a panel floating over the others (docking.md) |
 
   A `grid`, `ticks`, `screen` or `dividers` key left unset **follows `adjust.detail`** (see Adjust).

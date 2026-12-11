@@ -1,14 +1,16 @@
 #pragma once
 
 #include "Workspace.h"
+#include "StyleMenu.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
 {
-/** The workspace bar (docs/systems/docking.md "Workspaces and presets"): a tab per workspace, the current one
-    highlighted, and + for the preset list. It sits at the right of the menu row, always there.
+/** The workspace bar (docs/systems/docking.md "Workspaces and presets"): a tab per workspace in the `tab` style (as panel
+    tabs: the current one opens into the window below, the others sit back), and + for the preset list. It sits at the right of the menu row, always there.
     Click a tab to switch, drag it to reorder, right-click it for Reset, Save as preset, Rename, Duplicate and Close. */
-class WorkspaceBar final : public juce::Component
+class WorkspaceBar final : public juce::Component,
+                           public DrawsElements
 {
 public:
     explicit WorkspaceBar (Workspaces&);
@@ -31,6 +33,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    const char* elementAt (juce::Point<int>) const override;   // a tab: the `tab` style
 
 private:
     Workspaces& workspaces;

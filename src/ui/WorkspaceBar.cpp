@@ -1,5 +1,6 @@
 #include "WorkspaceBar.h"
 #include "AppearanceControls.h"
+#include "Panel.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
 
@@ -55,14 +56,10 @@ void WorkspaceBar::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto tabs = tabAreas();
-    for (size_t i = 0; i < tabs.size(); ++i)
-    {
-        const auto current = (int) i == workspaces.getCurrent();
-        if (current)
-            paintRowHighlight (g, t, tabs[i].toFloat());
-        g.setColour (current ? t.roles.textPrimary : t.roles.textMuted);
-        ThemeText::draw (g, t, tabText, workspaces.getTabs()[i].name, tabs[i].toFloat(), juce::Justification::centred);
-    }
+    juce::StringArray names;
+    for (const auto& tab : workspaces.getTabs())
+        names.add (tab.name);
+    paintTabStrip (g, t, *this, tabs, names, workspaces.getCurrent(), false, tabText);
     // + as two strokes, a line wide (DRAFT icon).
     const auto plus = plusArea().toFloat().withSizeKeepingCentre ((float) t.space.m, (float) t.space.m);
     const auto line = (float) std::max (1, t.line);
@@ -123,6 +120,11 @@ void WorkspaceBar::mouseUp (const juce::MouseEvent& e)
     changed();
 }
 
+const char* WorkspaceBar::elementAt (juce::Point<int> p) const
+{
+    return tabAt (p) >= 0 ? "window/tab" : nullptr;
+}
+
 void WorkspaceBar::changed()
 {
     repaint();
@@ -157,7 +159,7 @@ void WorkspaceBar::showTabMenu (int index)
     });
     menu.addItem ("Duplicate", [this, index] { workspaces.duplicate (index); changed(); });
     menu.addItem ("Close tab", workspaces.getTabs().size() > 1, false, [this, index] { workspaces.close (index); changed(); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    styleMenu::show (std::move (menu));   // with Style panel tabs…, as a panel tab's menu
 }
 
 void WorkspaceBar::saveAsPreset (int index)
