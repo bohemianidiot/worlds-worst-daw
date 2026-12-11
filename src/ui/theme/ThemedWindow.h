@@ -13,7 +13,7 @@ public:
     ThemedWindow (const juce::String& title, int requiredButtons);
 
     /** Sets the resize limits from minimumContentSize() and moves and shrinks the window to fit its display's
-        work area. Called after a theme or UI-scale change, when sizes in logical px change. A display too small
+        work area (unless it's maximised or minimised). Called after a theme or UI-scale change, when sizes in logical px change. A display too small
         for the minimum wins over the minimum. */
     void fitToScreen();
 

@@ -223,9 +223,26 @@ public:
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, builds the demo song, writes
         every workspace, each view (Notes on the demo's chords; and its frame times, frames.txt), then Settings floating over Arrange (General,
         Appearance, the Appearance sheet at full length, the Style tab for a mixer strip), Routing, the docking drags
-        and a float over the arrangement while playing (frames.txt), as PNGs into the folder, then quits. tools/audit.ps1 runs it for every preset. */
+        and a float over the arrangement while playing (frames.txt), as PNGs into the folder, then quits. The window fills
+        a 1920x1080 screen at the display's scaling for all of these, then every workspace is shot again filling a
+        2560x1440 one (`workspace-<name>-2560x1440`), so the shots show the layout people see full screen.
+        tools/audit.ps1 runs it for every preset. */
     void snapshot (const juce::File& folder)
     {
+        // A screen's pixels, in the window's logical px at the display's scaling (150 % makes 1920x1080 1280x720).
+        const auto fillScreen = [this] (int width, int height)
+        {
+            auto* top = getTopLevelComponent();
+            const auto* peer = top->getPeer();
+            const auto scale = (peer != nullptr ? peer->getPlatformScaleFactor() : 1.0) * juce::Desktop::getInstance().getGlobalScaleFactor();
+            if (auto* window = dynamic_cast<juce::ResizableWindow*> (top))
+            {
+                window->setResizeLimits (1, 1, 1 << 15, 1 << 15);   // a screen bigger than this one is still a size to shoot
+                window->setSize (juce::roundToInt (width / scale), juce::roundToInt (height / scale));
+            }
+        };
+        fillScreen (1920, 1080);
+
         wwd::buildDemoSong (session->song.getEdit(), folder.getChildFile ("sounds"));
         session->selection.selectTrack (wwd::te::getAudioTracks (session->song.getEdit()).getFirst());
 
@@ -443,6 +460,12 @@ public:
             shoot ("maximised", *getTopLevelComponent());
             dockHost.toggleMaximised ("arrangement");
         });
+        steps->push_back ([fillScreen] { fillScreen (2560, 1440); });
+        for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
+        {
+            steps->push_back ([this, i] { workspaces.switchTo (i); showWorkspace(); });
+            steps->push_back ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase() + "-2560x1440", *getTopLevelComponent()); });
+        }
         steps->push_back ([] { juce::JUCEApplication::getInstance()->quit(); });
         runSteps (steps, 0, 1500);
     }
@@ -1250,7 +1273,10 @@ public:
         window = std::make_unique<MainWindow> (*audioEngine, *themeManager, *pluginScanner, snapshotSong);
         if (snapshot.isNotEmpty())
             return static_cast<MainComponent*> (window->getContentComponent())->snapshot (juce::File (snapshot));
-        window->setFullScreen (true);   // opens maximised (the theme's window size is where it restores to)
+        // Where it was left, else maximised (the theme's window size is where un-maximising goes).
+        if (! window->restoreWindowStateFromString (audioEngine->getStorage().getWindowState()))
+            window->setFullScreen (true);
+        keepsWindowState = true;
 
         pluginScanner->scan();   // new or changed plugins only
     }
@@ -1265,6 +1291,8 @@ public:
 
     void shutdown() override
     {
+        if (window != nullptr && keepsWindowState)
+            audioEngine->getStorage().setWindowState (window->getWindowStateAsString());
         window.reset();
         pluginScanner.reset();
         themeManager.reset();
@@ -1278,6 +1306,7 @@ private:
     std::unique_ptr<wwd::ThemeManager> themeManager;
     std::unique_ptr<wwd::PluginScanner> pluginScanner;
     std::unique_ptr<MainWindow> window;
+    bool keepsWindowState = false;   // not for a --snapshot run, which sizes the window itself
 };
 } // namespace
 

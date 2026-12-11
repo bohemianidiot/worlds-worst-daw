@@ -67,6 +67,11 @@ public:
     float getPreviewGainDb();   // within Preview's range, Preview::defaultGainDb until set
     void setPreviewGainDb (float);
 
+    /** The main window's size, place and maximised state when the app last closed, as JUCE's window-state string;
+        empty until the app has closed once (it then opens maximised). */
+    juce::String getWindowState();
+    void setWindowState (const juce::String&);
+
 private:
     juce::File folder;
 };

@@ -257,13 +257,13 @@ public:
         beginTest ("Solo: who is heard with solo, mute and buses in play");
         {
             // A and B go to Drums, Drums goes to Group; A sends to Verb; C goes to Main; D sends to Verb.
-            auto edit = te::createEmptyEdit (t.engine, {});
-            edit->ensureNumberOfAudioTracks (4);
-            auto tracks = te::getAudioTracks (*edit);
+            auto mix = te::createEmptyEdit (t.engine, {});
+            mix->ensureNumberOfAudioTracks (4);
+            auto tracks = te::getAudioTracks (*mix);
             auto &a = *tracks[0], &b = *tracks[1], &c = *tracks[2], &d = *tracks[3];
-            auto& drums = *wwd::addBus (*edit);
-            auto& group = *wwd::addBus (*edit);
-            auto& verb = *wwd::addBus (*edit);
+            auto& drums = *wwd::addBus (*mix);
+            auto& group = *wwd::addBus (*mix);
+            auto& verb = *wwd::addBus (*mix);
             wwd::setOutput (a, &drums);
             wwd::setOutput (b, &drums);
             wwd::setOutput (drums, &group);
@@ -274,7 +274,7 @@ public:
             {
                 juce::Array<te::Track*> want (expected);
                 juce::StringArray got;
-                for (auto* track : te::getAudioTracks (*edit))
+                for (auto* track : te::getAudioTracks (*mix))
                 {
                     const bool isHeard = track->shouldBePlayed();   // Tracktion's own verdict, which the graph plays
                     if (isHeard)
@@ -317,17 +317,17 @@ public:
 
         beginTest ("Solo: songs from before 9.0 keep their mute and solo");
         {
-            auto edit = te::createEmptyEdit (t.engine, {});
-            edit->ensureNumberOfAudioTracks (3);
-            auto tracks = te::getAudioTracks (*edit);
+            auto mix = te::createEmptyEdit (t.engine, {});
+            mix->ensureNumberOfAudioTracks (3);
+            auto tracks = te::getAudioTracks (*mix);
             tracks[0]->setSolo (true);   // how they were stored
             tracks[1]->setMute (true);
-            wwd::adoptMuteAndSolo (*edit);
+            wwd::adoptMuteAndSolo (*mix);
             expect (wwd::isSoloed (*tracks[0]) && ! wwd::isSoloed (*tracks[1]) && wwd::isMuted (*tracks[1]));
             expect (tracks[0]->shouldBePlayed() && ! tracks[1]->shouldBePlayed() && ! tracks[2]->shouldBePlayed());
 
             wwd::toggleSolo (*tracks[0]);
-            wwd::adoptMuteAndSolo (*edit);   // a second open doesn't read Tracktion's flags (they're ours now)
+            wwd::adoptMuteAndSolo (*mix);   // a second open doesn't read Tracktion's flags (they're ours now)
             expect (! wwd::isSoloed (*tracks[0]) && ! wwd::isMuted (*tracks[2]), "adopted once");
             expect (tracks[2]->shouldBePlayed() && ! tracks[1]->shouldBePlayed());
         }

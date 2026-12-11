@@ -47,6 +47,9 @@ void AppPropertyStorage::setUiScale (float s)             { getPropertiesFile().
 int AppPropertyStorage::getStripWidth (int fallback)     { return getPropertiesFile().getIntValue ("stripWidth", fallback); }
 void AppPropertyStorage::setStripWidth (int w)            { getPropertiesFile().setValue ("stripWidth", w); }
 
+juce::String AppPropertyStorage::getWindowState()          { return getPropertiesFile().getValue ("windowState"); }
+void AppPropertyStorage::setWindowState (const juce::String& s) { getPropertiesFile().setValue ("windowState", s); }
+
 juce::String AppPropertyStorage::getFontChoice()          { return getPropertiesFile().getValue ("font", "theme"); }
 void AppPropertyStorage::setFontChoice (const juce::String& f) { getPropertiesFile().setValue ("font", f); }
 

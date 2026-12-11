@@ -26,8 +26,9 @@ void ThemedWindow::fitToScreen()
                      std::min (minimum.y + frame.getTopAndBottom(), area.getHeight()),
                      std::numeric_limits<int>::max(), std::numeric_limits<int>::max());
 
+    // A maximised window's frame hangs past the work area by design: moving it would un-maximise it.
     const auto outer = frame.addedTo (getBounds());
-    if (! area.contains (outer))
+    if (! isFullScreen() && ! isMinimised() && ! area.contains (outer))
         setBounds (frame.subtractedFrom (outer.constrainedWithin (area)));
 }
 
