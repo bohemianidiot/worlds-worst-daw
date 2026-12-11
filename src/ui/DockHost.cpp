@@ -66,7 +66,7 @@ private:
         const auto area = host.getLocalBounds();
         bounds = bounds.getIntersection (area);
         bounds.setSize (std::max (bounds.getWidth(), getMinimumWidth()), std::max (bounds.getHeight(), getMinimumHeight()));
-        host.change (host.layout.moveFloat (id, bounds.constrainedWithin (area)));
+        host.change (host.layout.move (id, bounds.constrainedWithin (area)));
     }
 };
 
@@ -368,12 +368,12 @@ void DockHost::bringAllOnScreen()
 {
     auto l = layout;
     for (const auto& f : layout.floats)
-        l = l.moveFloat (f.node.panels[0], f.bounds.constrainedWithin (getLocalBounds()));
+        l = l.move (f.node.panels[0], f.bounds.constrainedWithin (getLocalBounds()));
     for (const auto& p : layout.popOuts)
     {
         const auto placed = onDisplays (p.bounds);
         const auto* on = juce::Desktop::getInstance().getDisplays().getDisplayForRect (placed);
-        l = l.movePopOut (p.node.panels[0], on != nullptr ? placed.constrainedWithin (on->userArea) : placed);
+        l = l.move (p.node.panels[0], on != nullptr ? placed.constrainedWithin (on->userArea) : placed);
     }
     change (std::move (l));
 }
@@ -682,7 +682,7 @@ void DockHost::syncWindows()
             window->onClose = [this, key] { changeSoon (floatOnly.count (key) > 0 ? layout.close (key) : layout.dockBack (key)); };
             window->onMoved = [this, key] (juce::Rectangle<int> bounds)
             {
-                layout = layout.movePopOut (key, bounds);
+                layout = layout.move (key, bounds);
                 if (onLayoutChanged != nullptr)
                     onLayoutChanged();
             };
@@ -696,7 +696,7 @@ void DockHost::syncWindows()
     for (auto it = windows.begin(); it != windows.end();)
         it = wanted.count (it->first) > 0 && it->second != nullptr ? std::next (it) : windows.erase (it);
     for (const auto& [key, bounds] : actual)   // so the next layout pass leaves them there
-        layout = layout.movePopOut (key, bounds);
+        layout = layout.move (key, bounds);
 }
 
 void DockHost::headerControl (Panel& panel, Control control)
@@ -796,7 +796,7 @@ void DockHost::moveWithPointer (const juce::String& id, juce::Point<int> screen,
                     others.push_back (p->getBounds());
         bounds = snapped (bounds, getLocalBounds(), others, snapDistance);
     }
-    change (layout.moveFloat (id, bounds.constrainedWithin (getLocalBounds())));
+    change (layout.move (id, bounds.constrainedWithin (getLocalBounds())));
 }
 
 void DockHost::headerReleased (Panel& panel, const juce::MouseEvent&)

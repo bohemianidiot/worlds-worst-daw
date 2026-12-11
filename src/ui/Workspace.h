@@ -35,19 +35,13 @@ struct LayoutNode
     bool operator== (const LayoutNode&) const;
 };
 
-/** A panel's or tab group's place outside the docked tree. */
-struct FloatingNode
+/** A panel's or tab group's place outside the docked tree: a float's bounds are in the main window's docking area,
+    a pop-out's on screen (logical px either way: no machine names, no paths). */
+struct PlacedNode
 {
     LayoutNode node;                 // a tab group
-    juce::Rectangle<int> bounds;     // in the main window's docking area, logical px
-    bool operator== (const FloatingNode& o) const { return node == o.node && bounds == o.bounds; }
-};
-
-struct PopOutNode
-{
-    LayoutNode node;                 // a tab group
-    juce::Rectangle<int> bounds;     // on screen, logical px: no machine names, no paths
-    bool operator== (const PopOutNode& o) const { return node == o.node && bounds == o.bounds; }
+    juce::Rectangle<int> bounds;
+    bool operator== (const PlacedNode& o) const { return node == o.node && bounds == o.bounds; }
 };
 
 /** Where a docked panel was last (docking.md "Per panel"): beside the node `up` levels above `beside`'s group, on
@@ -71,8 +65,8 @@ struct LastPlace
 struct Layout
 {
     std::optional<LayoutNode> docked;
-    std::vector<FloatingNode> floats;
-    std::vector<PopOutNode> popOuts;
+    std::vector<PlacedNode> floats;
+    std::vector<PlacedNode> popOuts;
     std::set<juce::String> collapsed;
     std::map<juce::String, LastPlace> lastPlace;
 
@@ -103,8 +97,7 @@ struct Layout
     Layout collapse (const juce::String& id, bool) const;
     Layout select (const juce::String& id) const;   // makes it the shown tab of its group
     Layout raise (const juce::String& id) const;    // a float to the front
-    Layout moveFloat (const juce::String& id, juce::Rectangle<int> bounds) const;
-    Layout movePopOut (const juce::String& id, juce::Rectangle<int> bounds) const;
+    Layout move (const juce::String& id, juce::Rectangle<int> bounds) const;   // the float or pop-out holding `id`
 
     /** Moves the divider after child `divider` of the split at `path` by `delta` px. `extents` are the split's
         children's current extents (grow children are re-based on them, so their proportions stay in px). Between a

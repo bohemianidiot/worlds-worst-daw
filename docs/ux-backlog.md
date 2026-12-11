@@ -97,6 +97,6 @@ Not priorities; filed so they aren't lost. Graphics items wait for the Graphics 
 
 Scheduled: track kinds (7.1), session state and the Beat loop (7.2), one refresh model (7.6), solo / plugin roles / undo (9.0), CLAP (14.5). Smaller ones for the next simplify session:
 - Integrated loudness is advanced by the Mixer view's timer, so engine state depends on a view. *Spec gap, S.*
-- App preferences are 20 getters on `AppPropertyStorage` in `AudioEngine.h`, UI ones mixed in. *Clean-up, S.*
+- App preferences are typed getters on `AppPropertyStorage` in `AudioEngine.h`, UI ones mixed in. *Clean-up, S.* Checked in 9.S: kept as they are. All 16 are used, each is typed and documented, and moving the UI ones to their own class would move lines, not remove them; revisit when the shortcut editor (pillar 9) adds many more preferences.
 - Drops only know sounds; presets (10.3), MIDI files (8.3) and devices will need typed payloads. *Design note for those steps.*
 - Racks (10.5) should be designed to hold beat rows, so per-row effects (19.2) don't need a second design.

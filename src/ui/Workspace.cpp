@@ -172,10 +172,9 @@ juce::StringArray Layout::panelIds() const
     juce::StringArray out;
     if (docked.has_value())
         collectIds (*docked, out);
-    for (const auto& f : floats)
-        out.addArray (f.node.panels);
-    for (const auto& p : popOuts)
-        out.addArray (p.node.panels);
+    for (const auto* placed : { &floats, &popOuts })
+        for (const auto& p : *placed)
+            out.addArray (p.node.panels);
     return out;
 }
 
@@ -184,17 +183,26 @@ const LayoutNode* Layout::groupOf (const juce::String& id) const
     if (docked.has_value())
         if (const auto path = pathTo (*docked, id))
             return &at (*docked, *path);
-    for (const auto& f : floats)
-        if (f.node.panels.contains (id))
-            return &f.node;
-    for (const auto& p : popOuts)
-        if (p.node.panels.contains (id))
-            return &p.node;
+    for (const auto* placed : { &floats, &popOuts })
+        for (const auto& p : *placed)
+            if (p.node.panels.contains (id))
+                return &p.node;
     return nullptr;
 }
 
 namespace
 {
+/** Each float and pop-out as `clean` leaves it; those it leaves empty go. */
+void prunePlaced (Layout& layout, const std::function<std::optional<LayoutNode> (const LayoutNode&)>& clean)
+{
+    for (auto* placed : { &layout.floats, &layout.popOuts })
+        for (auto it = placed->begin(); it != placed->end();)
+            if (auto kept = clean (it->node))
+                (it++)->node = *kept;
+            else
+                it = placed->erase (it);
+}
+
 /** `ids` taken out of `layout` as one tab group (keeping which of them was shown), and where each docked one was. */
 LayoutNode take (Layout& layout, const juce::StringArray& ids)
 {
@@ -258,20 +266,7 @@ LayoutNode take (Layout& layout, const juce::StringArray& ids)
         layout.docked = kept;
     }
 
-    for (auto it = layout.floats.begin(); it != layout.floats.end();)
-    {
-        if (auto kept = without (it->node, ids))
-            (it++)->node = *kept;
-        else
-            it = layout.floats.erase (it);
-    }
-    for (auto it = layout.popOuts.begin(); it != layout.popOuts.end();)
-    {
-        if (auto kept = without (it->node, ids))
-            (it++)->node = *kept;
-        else
-            it = layout.popOuts.erase (it);
-    }
+    prunePlaced (layout, [&ids] (const LayoutNode& n) { return without (n, ids); });
     return moving;
 }
 
@@ -492,21 +487,13 @@ Layout Layout::raise (const juce::String& id) const
     return out;
 }
 
-Layout Layout::moveFloat (const juce::String& id, juce::Rectangle<int> bounds) const
+Layout Layout::move (const juce::String& id, juce::Rectangle<int> bounds) const
 {
     auto out = *this;
-    for (auto& f : out.floats)
-        if (f.node.panels.contains (id))
-            f.bounds = bounds;
-    return out;
-}
-
-Layout Layout::movePopOut (const juce::String& id, juce::Rectangle<int> bounds) const
-{
-    auto out = *this;
-    for (auto& p : out.popOuts)
-        if (p.node.panels.contains (id))
-            p.bounds = bounds;
+    for (auto* placed : { &out.floats, &out.popOuts })
+        for (auto& p : *placed)
+            if (p.node.panels.contains (id))
+                p.bounds = bounds;
     return out;
 }
 
@@ -579,16 +566,7 @@ Layout Layout::normalised() const
     const auto clean = [&seen] (LayoutNode n) { keepFirst (n, seen); return without (n, {}); };
     if (out.docked.has_value())
         out.docked = clean (*out.docked);
-    for (auto it = out.floats.begin(); it != out.floats.end();)
-        if (auto kept = clean (asTabs (it->node)))
-            (it++)->node = *kept;
-        else
-            it = out.floats.erase (it);
-    for (auto it = out.popOuts.begin(); it != out.popOuts.end();)
-        if (auto kept = clean (asTabs (it->node)))
-            (it++)->node = *kept;
-        else
-            it = out.popOuts.erase (it);
+    prunePlaced (out, [&clean] (const LayoutNode& n) { return clean (asTabs (n)); });
     for (auto it = out.collapsed.begin(); it != out.collapsed.end();)
         it = out.contains (*it) ? std::next (it) : out.collapsed.erase (it);
     return out;
@@ -1018,25 +996,23 @@ juce::var toVar (const Layout& layout)
     auto* o = new juce::DynamicObject();
     if (layout.docked.has_value())
         o->setProperty ("docked", nodeVar (*layout.docked));
-    juce::Array<juce::var> floats, popOuts, collapsed;
-    for (const auto& f : layout.floats)
+    const auto placedVar = [] (const std::vector<PlacedNode>& placed)
     {
-        auto* e = new juce::DynamicObject();
-        e->setProperty ("node", nodeVar (f.node));
-        e->setProperty ("bounds", rect (f.bounds));
-        floats.add (e);
-    }
-    for (const auto& p : layout.popOuts)
-    {
-        auto* e = new juce::DynamicObject();
-        e->setProperty ("node", nodeVar (p.node));
-        e->setProperty ("bounds", rect (p.bounds));
-        popOuts.add (e);
-    }
+        juce::Array<juce::var> out;
+        for (const auto& p : placed)
+        {
+            auto* e = new juce::DynamicObject();
+            e->setProperty ("node", nodeVar (p.node));
+            e->setProperty ("bounds", rect (p.bounds));
+            out.add (e);
+        }
+        return out;
+    };
+    juce::Array<juce::var> collapsed;
     for (const auto& id : layout.collapsed)
         collapsed.add (id);
-    o->setProperty ("floats", floats);
-    o->setProperty ("popOuts", popOuts);
+    o->setProperty ("floats", placedVar (layout.floats));
+    o->setProperty ("popOuts", placedVar (layout.popOuts));
     o->setProperty ("collapsed", collapsed);
     auto* places = new juce::DynamicObject();
     for (const auto& [id, place] : layout.lastPlace)
@@ -1060,14 +1036,11 @@ Layout fromVar (const juce::var& v)
 {
     Layout layout;
     layout.docked = nodeFrom (v["docked"]);
-    if (const auto* floats = v["floats"].getArray())
-        for (const auto& f : *floats)
-            if (auto node = nodeFrom (f["node"]))
-                layout.floats.push_back ({ *node, rectFrom (f["bounds"]) });
-    if (const auto* popOuts = v["popOuts"].getArray())
-        for (const auto& p : *popOuts)
-            if (auto node = nodeFrom (p["node"]))
-                layout.popOuts.push_back ({ *node, rectFrom (p["bounds"]) });
+    for (auto [key, placed] : { std::pair { "floats", &layout.floats }, std::pair { "popOuts", &layout.popOuts } })
+        if (const auto* list = v[key].getArray())
+            for (const auto& p : *list)
+                if (auto node = nodeFrom (p["node"]))
+                    placed->push_back ({ *node, rectFrom (p["bounds"]) });
     if (const auto* collapsed = v["collapsed"].getArray())
         for (const auto& id : *collapsed)
             layout.collapsed.insert (id.toString());
