@@ -225,17 +225,7 @@ private:
 
     int index() { return rowsOf (*view.track).indexOf (sampler.get()); }
 
-    juce::String rowName() const
-    {
-        switch (sampler->getStatus())
-        {
-            case SamplerPlugin::Status::empty:   return "Empty";
-            case SamplerPlugin::Status::missing: return sampler->getReadout().text;
-            case SamplerPlugin::Status::loading:
-            case SamplerPlugin::Status::ready:   break;
-        }
-        return sampler->getSampleName();
-    }
+    juce::String rowName() const { return wwd::rowName (*sampler); }
 
     juce::Rectangle<int> nameArea() const
     {

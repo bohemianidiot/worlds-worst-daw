@@ -348,6 +348,18 @@ void moveRow (SamplerPlugin& sampler, int delta)
     renumberRows (*track);
 }
 
+juce::String rowName (SamplerPlugin& sampler)
+{
+    switch (sampler.getStatus())
+    {
+        case SamplerPlugin::Status::empty:   return "Empty";
+        case SamplerPlugin::Status::missing: return sampler.getReadout().text;
+        case SamplerPlugin::Status::loading:
+        case SamplerPlugin::Status::ready:   break;
+    }
+    return sampler.getSampleName();
+}
+
 int selectedRow (te::Track& track)
 {
     auto* player = playerOf (track);

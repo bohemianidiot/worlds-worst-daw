@@ -40,6 +40,8 @@ public:
     virtual double fixedLength() const { return 0.0; }
     /** The lowest and highest pitch a note can have. */
     virtual juce::Range<int> pitches() const { return { 0, 128 }; }
+    /** A name for each row instead of a pitch (a beat pattern's rows); empty: rows are pitches, drawn as a keyboard. */
+    virtual juce::String laneName (int) const { return {}; }
 
     /** Plays a note now on what this source plays through (the keyboard strip, a placed note). Message thread. */
     virtual void audition (int pitch, int velocity) = 0;
@@ -74,17 +76,20 @@ private:
     te::MidiNote* find (NoteId) const;
 };
 
-/** A beat row's steps as notes (8.3): one 16th long, at pitch 60 + the step's Pitch, with its velocity. Ids are step
-    indexes. Edits write back into the pattern, so the Beat view and every clip of that pattern follow. */
-class RowNotes final : public NoteSource
+/** A beat pattern as notes (8.3, after the playtest): one lane per row, named after it, the first row on top, each on-step
+    a note one 16th long with its velocity. Ids are row x 16 + step. Edits write back into the pattern, so the Beat view
+    and every clip of that pattern follow; a step's Pitch and chance travel with it (Pitch is edited in the Beat view). */
+class PatternNotes final : public NoteSource
 {
 public:
     /** `clip`: the pattern clip it's seen through (its start is where the pattern's beat 0 sits, for the ruler), or none:
         bar 1. */
-    RowNotes (te::AudioTrack&, int patternId, SamplerPlugin& row, te::Clip* clip = nullptr);
+    PatternNotes (te::AudioTrack&, int patternId, te::Clip* clip = nullptr);
 
-    SamplerPlugin& getRow() const { return *row; }
     int getPatternId() const { return pattern; }
+    /** The lane a row is drawn on, and back (-1 / nullptr outside). */
+    int laneOf (int row) const;
+    SamplerPlugin* rowAt (int lane) const;
 
     std::vector<Note> notes() const override;
     NoteId add (Note) override;
@@ -94,7 +99,8 @@ public:
     double songOffset() const override;
     double fixedLength() const override;
     juce::Range<int> pitches() const override;
-    void audition (int pitch, int velocity) override;
+    juce::String laneName (int lane) const override;
+    void audition (int lane, int velocity) override;
     juce::String name() const override;
     te::Edit& edit() const override { return beatTrack->edit; }
     te::AudioTrack* track() const override { return beatTrack.get(); }
@@ -102,15 +108,12 @@ public:
 private:
     te::AudioTrack::Ptr beatTrack;
     int pattern;
-    juce::ReferenceCountedObjectPtr<SamplerPlugin> row;
     te::Clip::Ptr clip;
 
     juce::ValueTree patternTree() const;
-    void set (const Note&, int chance);
+    struct Carried { int pitch, chance; };
+    void set (const Note&, Carried);
 };
-
-/** The pitch a beat step plays as a note: Middle C (the Sampler's Root key default) + the step's Pitch. */
-constexpr int rowBasePitch = 60;
 
 /** Notes moved by `beats` and `semitones`, kept inside the source's pitches and never before beat 0. */
 std::vector<Note> moved (const std::vector<Note>&, double beats, int semitones, juce::Range<int> pitches);

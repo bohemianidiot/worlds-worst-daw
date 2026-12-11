@@ -868,7 +868,7 @@ void ArrangementView::showClipMenu (te::Clip& clip)
             setLoop (edit, c->getEditTimeRange());
     });
 
-    if (auto* midi = dynamic_cast<te::MidiClip*> (&clip); midi != nullptr && ! isPatternClip (clip))
+    if (dynamic_cast<te::MidiClip*> (&clip) != nullptr)   // pattern clips too: a track per row
         menu.addItem (juce::String (juce::CharPointer_UTF8 ("Export MIDI file\xe2\x80\xa6")), [this, id = clip.itemID]
         {
             if (auto* c = dynamic_cast<te::MidiClip*> (te::findClipForID (edit, id)); c != nullptr && onExportMidi != nullptr)

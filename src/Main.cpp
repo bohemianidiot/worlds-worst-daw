@@ -303,6 +303,19 @@ public:
                 frameTime.setShown (false);
             });
         }
+        steps->push_back ([this]   // the Notes panel on a beat pattern: one lane per row
+        {
+            for (auto* track : wwd::te::getAudioTracks (session->song.getEdit()))
+                for (auto* clip : track->getClips())
+                    if (wwd::isPatternClip (*clip))
+                    {
+                        session->selection.selectTrack (track);
+                        session->selection.selectClips ({ clip });
+                        dockHost.showPanel ("notes");
+                        return;
+                    }
+        });
+        steps->push_back ([this, shoot] { shoot ("notes-beat", *getTopLevelComponent()); });
         steps->push_back ([this] { dockHost.showPanel ("arrangement"); openSettings(); });
         steps->push_back ([this, shoot] { shoot ("settings", *getTopLevelComponent()); });   // floating over Arrange
         steps->push_back ([this] { settings.showAppearance(); });
@@ -1017,12 +1030,12 @@ private:
         return saved;
     }
 
-    /** The first selected MIDI clip that isn't a pattern clip (what Export MIDI file writes). */
+    /** The first selected MIDI or pattern clip (what Export MIDI file writes). */
     wwd::te::MidiClip* selectedMidiClip() const
     {
         if (session != nullptr)
             for (auto* c : session->selection.getClips())
-                if (auto* midi = dynamic_cast<wwd::te::MidiClip*> (c); midi != nullptr && ! wwd::isPatternClip (*midi))
+                if (auto* midi = dynamic_cast<wwd::te::MidiClip*> (c))
                     return midi;
         return nullptr;
     }

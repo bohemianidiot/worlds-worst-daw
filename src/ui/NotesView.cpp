@@ -6,10 +6,6 @@
 
 namespace wwd
 {
-namespace
-{
-constexpr int lowestPitch = 0, highestPitch = 127;
-} // namespace
 
 NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w) : edit (e), selection (s), watcher (w)
 {
@@ -40,8 +36,8 @@ NotesView::~NotesView()
 
 void NotesView::showSource()
 {
-    // What the selection shows (notes.md): the first selected MIDI clip; else the first selected pattern clip's pattern,
-    // at its selected row; else a selected beat track's current pattern and selected row.
+    // What the selection shows (notes.md): the first selected MIDI clip; else the first selected pattern clip's pattern;
+    // else a selected beat track's current pattern. A pattern shows every row, one lane each.
     std::unique_ptr<NoteSource> next;
     juce::String key;
     const auto clips = selection.getClips();
@@ -52,26 +48,23 @@ void NotesView::showSource()
             key = "clip " + midi->itemID.toString();
             break;
         }
-    const auto showRow = [&] (te::Track& t, int patternId, te::Clip* clip)
+    const auto showPattern = [&] (te::Track& t, int patternId, te::Clip* clip)
     {
         auto* audio = dynamic_cast<te::AudioTrack*> (&t);
-        const auto rows = rowsOf (t);
-        auto* row = rows[selectedRow (t)];
-        if (audio == nullptr || row == nullptr || ! findPattern (t, patternId).isValid())
+        if (audio == nullptr || rowsOf (t).isEmpty() || ! findPattern (t, patternId).isValid())
             return;
-        next = std::make_unique<RowNotes> (*audio, patternId, *row, clip);
-        key = "row " + t.itemID.toString() + " " + juce::String (patternId) + " " + row->itemID.toString()
-            + " " + (clip != nullptr ? clip->itemID.toString() : juce::String());
+        next = std::make_unique<PatternNotes> (*audio, patternId, clip);
+        key = "pattern " + t.itemID.toString() + " " + juce::String (patternId) + " " + (clip != nullptr ? clip->itemID.toString() : juce::String());
     };
     if (next == nullptr)
         for (auto* c : clips)
             if (isPatternClip (*c))
             {
-                showRow (*c->getTrack(), patternIdOf (*c), c);
+                showPattern (*c->getTrack(), patternIdOf (*c), c);
                 break;
             }
     if (auto* t = selection.getTrack(); next == nullptr && clips.isEmpty() && t != nullptr && isBeatTrack (*t))
-        showRow (*t, patternId (currentPattern (*t)), nullptr);
+        showPattern (*t, patternId (currentPattern (*t)), nullptr);
 
     if (key == shownKey)
         return;
@@ -103,17 +96,6 @@ void NotesView::findGhosts()
     ghosts.clear();
     if (source == nullptr || ! notesSettingsOf (edit).ghosts)
         return;
-    if (auto* own = dynamic_cast<RowNotes*> (source.get()))
-    {
-        // A beat row's ghosts are the pattern's other rows.
-        auto& track = *own->track();
-        const auto rows = rowsOf (track);
-        for (int r = 0; r < rows.size(); ++r)
-            if (rows[r] != &own->getRow())
-                for (const auto& n : RowNotes (track, own->getPatternId(), *rows[r]).notes())
-                    ghosts.push_back ({ n, nullptr, colourIndex (track), r });
-        return;
-    }
     auto* own = dynamic_cast<ClipNotes*> (source.get());
     if (own == nullptr)
         return;
@@ -138,9 +120,7 @@ void NotesView::findGhosts()
 int NotesView::rootKey() const
 {
     SamplerPlugin* sampler = nullptr;
-    if (auto* row = dynamic_cast<RowNotes*> (source.get()))
-        sampler = &row->getRow();
-    else if (auto* track = source != nullptr ? source->track() : nullptr)
+    if (auto* track = source != nullptr && source->laneName (0).isEmpty() ? source->track() : nullptr)
         sampler = track->pluginList.findFirstPluginOfType<SamplerPlugin>();
     return sampler != nullptr ? juce::roundToInt (sampler->rootKey->getCurrentValue()) : -1;
 }
@@ -166,7 +146,8 @@ void NotesView::zoomToFit()
             high = std::max (high, n.pitch);
         }
     }
-    scrollY = (int) pitchToY ((low + high + 1) / 2) + scrollY - gridArea().getCentreY();
+    scrollY = namedLanes() ? 0   // a pattern: from its first row, as the Beat view lists them
+                           : (int) pitchToY ((low + high + 1) / 2) + scrollY - gridArea().getCentreY();
     clampScroll();
     repaint();
 }
@@ -177,7 +158,7 @@ void NotesView::zoomToFit()
 juce::Rectangle<int> NotesView::cornerArea() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return { 0, 0, t.size.notesKeys, t.size.ruler };
+    return { 0, 0, namedLanes() ? t.size.beatRowName : t.size.notesKeys, t.size.ruler };   // a pattern's row names: the Beat view's width
 }
 
 juce::Rectangle<int> NotesView::rulerArea() const
@@ -189,13 +170,12 @@ juce::Rectangle<int> NotesView::velocityArea() const
 {
     // Never more than a quarter of the panel, so a short panel still shows notes.
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return getLocalBounds().removeFromBottom (std::min (t.size.notesVelocity, getHeight() / 4)).withTrimmedLeft (t.size.notesKeys);
+    return getLocalBounds().removeFromBottom (std::min (t.size.notesVelocity, getHeight() / 4)).withTrimmedLeft (cornerArea().getWidth());
 }
 
 juce::Rectangle<int> NotesView::keysArea() const
 {
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    return juce::Rectangle<int>::leftTopRightBottom (0, rulerArea().getBottom(), t.size.notesKeys, velocityArea().getY());
+    return juce::Rectangle<int>::leftTopRightBottom (0, rulerArea().getBottom(), cornerArea().getRight(), velocityArea().getY());
 }
 
 juce::Rectangle<int> NotesView::gridArea() const
@@ -205,15 +185,20 @@ juce::Rectangle<int> NotesView::gridArea() const
 
 int NotesView::rowHeight() const
 {
-    return std::max (4, juce::roundToInt (ThemeLookAndFeel::theme (*this).size.notesRow * rowZoom));
+    const auto& size = ThemeLookAndFeel::theme (*this).size;
+    return std::max (4, juce::roundToInt ((namedLanes() ? size.beatRow : size.notesRow) * rowZoom));   // a pattern's lanes: the Beat view's rows
 }
 
 float NotesView::beatToX (double beat) const { return (float) (gridArea().getX() + (beat - viewStart) * pixelsPerBeat); }
 double NotesView::xToBeat (float x) const    { return viewStart + (x - (float) gridArea().getX()) / pixelsPerBeat; }
-float NotesView::pitchToY (int pitch) const  { return (float) (gridArea().getY() + (highestPitch - pitch) * rowHeight() - scrollY); }
+int NotesView::lowestPitch() const  { return source != nullptr ? source->pitches().getStart() : 0; }
+int NotesView::highestPitch() const { return source != nullptr ? source->pitches().getEnd() - 1 : 127; }
+bool NotesView::namedLanes() const  { return source != nullptr && source->laneName (lowestPitch()).isNotEmpty(); }
+juce::String NotesView::rowName (int pitch) const { return namedLanes() ? source->laneName (pitch) : pitchName (pitch); }
+float NotesView::pitchToY (int pitch) const  { return (float) (gridArea().getY() + (highestPitch() - pitch) * rowHeight() - scrollY); }
 int NotesView::yToPitch (int y) const
 {
-    return juce::jlimit (lowestPitch, highestPitch, highestPitch - (int) std::floor ((double) (y - gridArea().getY() + scrollY) / rowHeight()));
+    return juce::jlimit (lowestPitch(), highestPitch(), highestPitch() - (int) std::floor ((double) (y - gridArea().getY() + scrollY) / rowHeight()));
 }
 
 juce::Rectangle<float> NotesView::noteBounds (const Note& n) const
@@ -224,7 +209,7 @@ juce::Rectangle<float> NotesView::noteBounds (const Note& n) const
 
 void NotesView::clampScroll()
 {
-    const auto total = (highestPitch - lowestPitch + 1) * rowHeight();
+    const auto total = (highestPitch() - lowestPitch() + 1) * rowHeight();
     scrollY = juce::jlimit (0, std::max (0, total - gridArea().getHeight()), scrollY);
 }
 
@@ -328,7 +313,7 @@ void NotesView::moveSelection (double beats, int semitones)
     commit (wwd::moved (now, beats, semitones, source->pitches()));
     refresh();   // a second arrow before the song's next change must read these
     if (semitones != 0 && now.size() == 1)
-        audition (juce::jlimit (lowestPitch, highestPitch, now.front().pitch + semitones), now.front().velocity);
+        audition (juce::jlimit (lowestPitch(), highestPitch(), now.front().pitch + semitones), now.front().velocity);
 }
 
 void NotesView::deleteSelection()
@@ -454,6 +439,7 @@ void NotesView::paint (juce::Graphics& g)
     g.fillRect (grid);
     const auto rowH = rowHeight();
     const auto settings = notesSettingsOf (edit);
+    const auto lanes = namedLanes();
     {
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (grid);
@@ -461,17 +447,17 @@ void NotesView::paint (juce::Graphics& g)
         {
             const auto y = pitchToY (pitch);
             const auto row = juce::Rectangle<float> ((float) grid.getX(), y, (float) grid.getWidth(), (float) rowH);
-            if (isBlackKey (pitch))
+            if (lanes ? (highestPitch() - pitch) % 2 == 1 : isBlackKey (pitch))   // a pattern's lanes: every other one shaded
             {
                 g.setColour (t.roles.notesRowBlack);
                 g.fillRect (row);
             }
-            if (inScale (pitch, settings.scaleRoot, settings.scale))   // the song's scale, its root stronger (8.2)
+            if (! lanes && inScale (pitch, settings.scaleRoot, settings.scale))   // the song's scale, its root stronger (8.2)
             {
                 g.setColour ((pitch - settings.scaleRoot) % 12 == 0 ? t.roles.notesRowRoot : t.roles.notesRowScale);
                 g.fillRect (row);
             }
-            g.setColour (pitch % 12 == 0 ? t.roles.gridBar : t.roles.grid);
+            g.setColour (! lanes && pitch % 12 == 0 ? t.roles.gridBar : t.roles.grid);
             g.fillRect ((float) grid.getX(), y + (float) rowH - lw, (float) grid.getWidth(), lw);
         }
     }
@@ -582,8 +568,22 @@ void NotesView::paint (juce::Graphics& g)
         g.drawRect (box.toFloat(), lw);
     }
 
-    // The keyboard strip: white and black keys, each C named.
+    // The keyboard strip: white and black keys, each C named; or, for a pattern, its rows' names.
     paintHeader (g, *this, t, keys.toFloat(), "arrangement/notes/keys", Side::right);
+    if (lanes)
+    {
+        juce::Graphics::ScopedSaveState clip (g);
+        g.reduceClipRegion (keys);
+        for (int pitch = yToPitch (keys.getBottom()); pitch <= yToPitch (keys.getY()); ++pitch)
+        {
+            const auto row = juce::Rectangle<float> ((float) keys.getX(), pitchToY (pitch), (float) keys.getWidth() - lw, (float) rowH);
+            g.setColour (t.roles.divider);
+            g.fillRect (row.getX(), row.getBottom() - lw, row.getWidth(), lw);
+            g.setColour (t.roles.textMuted);
+            ThemeText::draw (g, t, TextStyle::small, source->laneName (pitch), row.reduced ((float) t.space.s, 0.0f), juce::Justification::centredLeft);
+        }
+    }
+    else
     {
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (keys);
@@ -687,15 +687,15 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     if (const auto* n = gridArea().contains (e.getPosition()) ? noteAt (e.getPosition(), mode) : nullptr)
     {
         setMouseCursor (mode == Drag::move ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
-        setTooltip (pitchName (n->pitch) + "  velocity " + juce::String (n->velocity)
+        setTooltip (rowName (n->pitch) + "  velocity " + juce::String (n->velocity)
                     + ". Drag to move, drag an end to resize; Delete removes the selected.");
         return;
     }
     setMouseCursor (juce::MouseCursor::NormalCursor);
     if (gridArea().contains (e.getPosition()))
-        setTooltip (pitchName (yToPitch (e.y)) + ". Double-click to draw a note; drag to select (Ctrl adds); right-click for quantize, scale and the grid.");
+        setTooltip (rowName (yToPitch (e.y)) + ". Double-click to draw a note; drag to select (Ctrl adds); right-click for quantize, scale and the grid.");
     else if (keysArea().contains (e.getPosition()))
-        setTooltip (pitchName (yToPitch (e.y)) + ". Click to hear it.");
+        setTooltip (rowName (yToPitch (e.y)) + ". Click to hear it.");
     else if (velocityArea().contains (e.getPosition()))
         setTooltip ("Velocity: drag a note's stalk up or down, or drag across to draw a line.");
     else

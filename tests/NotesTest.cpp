@@ -190,39 +190,49 @@ public:
             expect (! s.edit->getUndoManager().canUndo());
         }
 
-        beginTest ("A beat row as notes: steps at their beats and pitches; edits write the steps back");
+        beginTest ("A beat pattern as notes: a named lane per row, first row on top; edits write the steps back");
         {
             NotesSong s (t.engine);
             auto* track = wwd::addBeatTrack (*s.edit);
             auto pattern = wwd::currentPattern (*track);
-            auto* row = wwd::rowsOf (*track)[0];
+            const auto rows = wwd::rowsOf (*track);
             auto* um = &s.edit->getUndoManager();
-            wwd::setStepOn (pattern, *row, 0, true, um);
-            wwd::setStepOn (pattern, *row, 4, true, um);
-            wwd::setStepValue (pattern, *row, wwd::StepValue::pitch, 4, 2, um);
-            wwd::RowNotes source (*track, wwd::patternId (pattern), *row);
+            wwd::setStepOn (pattern, *rows[0], 0, true, um);
+            wwd::setStepOn (pattern, *rows[0], 4, true, um);
+            wwd::setStepValue (pattern, *rows[0], wwd::StepValue::pitch, 4, 2, um);
+            wwd::setStepOn (pattern, *rows[1], 4, true, um);
+            wwd::PatternNotes source (*track, wwd::patternId (pattern));
+            expect (source.pitches() == juce::Range<int> (0, 4));
+            const auto top = rows.size() - 1;   // row 0's lane
+            expect (source.laneName (top).isNotEmpty());
             auto notes = source.notes();
-            expectEquals ((int) notes.size(), 2);
+            expectEquals ((int) notes.size(), 3);
             expectEquals (notes[0].start, 0.0);
             expectEquals (notes[1].start, 1.0);
-            expectEquals (notes[0].pitch, 60);
-            expectEquals (notes[1].pitch, 62);
+            expectEquals (notes[0].pitch, top);
+            expectEquals (notes[2].pitch, top - 1);   // row 1, a lane lower
             expectEquals (notes[0].length, wwd::stepBeats);
 
-            expectEquals ((int) source.add ({ 0, 2.0, 0.25, 60, 100 }), 8);
-            expect (wwd::isStepOn (pattern, *row, 8));
+            // A note drawn at beat 2 on row 1's lane turns that row's step 8 on.
+            expectEquals ((int) source.add ({ 0, 2.0, 0.25, top - 1, 100 }), 1 * wwd::patternSteps + 8);
+            expect (wwd::isStepOn (pattern, *rows[1], 8));
 
-            // Steps 0 and 4 one step later: both kept (none overwritten halfway).
-            const auto ids = source.change (wwd::moved (notes, wwd::stepBeats, 0, source.pitches()));
+            // Row 0's steps 0 and 4 one step later: both kept (none overwritten halfway); the step's Pitch travels.
+            const std::vector<wwd::Note> rowZero { notes[0], notes[1] };
+            const auto ids = source.change (wwd::moved (rowZero, wwd::stepBeats, 0, source.pitches()));
             expect (ids == std::vector<wwd::NoteId> { 1, 5 });
-            expect (wwd::isStepOn (pattern, *row, 1) && wwd::isStepOn (pattern, *row, 5));
-            expect (! wwd::isStepOn (pattern, *row, 0) && ! wwd::isStepOn (pattern, *row, 4));
-            expectEquals (wwd::getStepValue (pattern, *row, wwd::StepValue::pitch, 5), 2);
+            expect (wwd::isStepOn (pattern, *rows[0], 1) && wwd::isStepOn (pattern, *rows[0], 5));
+            expect (! wwd::isStepOn (pattern, *rows[0], 0) && ! wwd::isStepOn (pattern, *rows[0], 4));
+            expectEquals (wwd::getStepValue (pattern, *rows[0], wwd::StepValue::pitch, 5), 2);
 
-            source.change ({ { 1, 0.25, 0.25, 60, 77 } });
-            expectEquals (wwd::getStepValue (pattern, *row, wwd::StepValue::velocity, 1), 77);
-            source.remove ({ 8 });
-            expect (! wwd::isStepOn (pattern, *row, 8));
+            // Down a lane: the step moves to row 1.
+            source.change ({ { 5, 1.25, 0.25, top - 1, 100 } });
+            expect (! wwd::isStepOn (pattern, *rows[0], 5) && wwd::isStepOn (pattern, *rows[1], 5));
+
+            source.change ({ { 1, 0.25, 0.25, top, 77 } });
+            expectEquals (wwd::getStepValue (pattern, *rows[0], wwd::StepValue::velocity, 1), 77);
+            source.remove ({ 1 * wwd::patternSteps + 8 });
+            expect (! wwd::isStepOn (pattern, *rows[1], 8));
 
             // The player's schedule plays the edits.
             const auto schedule = wwd::buildSchedule (*track);
@@ -239,6 +249,7 @@ public:
             source.add ({ 0, 7 * tick, 333 * tick, 61, 17 });
             source.add ({ 0, 1.0 + 481 * tick, 5 * tick, 72, 127 });
             source.add ({ 0, 3.0, 2.0, 48, 64 });
+            s.clip->setEnd (te::TimePosition::fromSeconds (7.0), true);   // 14 beats: not whole bars
             const auto file = folder.getChildFile ("part.mid");
             expect (wwd::exportMidiFile (*s.clip, file).isEmpty());
 
@@ -267,6 +278,30 @@ public:
             {
                 expect (result.clips[0]->getTrack() == other.track);
                 expect (ticks (wwd::ClipNotes (*result.clips[0]).notes()) == ticks (source.notes()));
+                // Its own length comes back, not rounded to whole bars.
+                expectWithinAbsoluteError (result.clips[0]->getPosition().getLength().inSeconds(), 7.0, 1e-6);
+            }
+
+            // A pattern clip exports what it plays, one track per row, named after the row.
+            auto* beat = wwd::addBeatTrack (*other.edit);
+            auto pattern = wwd::currentPattern (*beat);
+            const auto rows = wwd::rowsOf (*beat);
+            wwd::setStepOn (pattern, *rows[0], 0, true, nullptr);
+            wwd::setStepOn (pattern, *rows[2], 4, true, nullptr);
+            auto* patternClip = dynamic_cast<te::MidiClip*> (beat->getClips()[0]);
+            const auto beatFile = folder.getChildFile ("beat.mid");
+            expect (patternClip != nullptr && wwd::exportMidiFile (*patternClip, beatFile).isEmpty());
+            {
+                juce::FileInputStream in (beatFile);
+                juce::MidiFile read;
+                expect (read.readFrom (in));
+                expectEquals (read.getNumTracks(), 3);   // tempo, row 1, row 3
+                auto rowOne = *read.getTrack (1);
+                rowOne.updateMatchedPairs();
+                int ons = 0;
+                for (auto* e : rowOne)
+                    ons += e->message.isNoteOn() ? 1 : 0;
+                expectEquals (ons, 4);   // the 4-bar clip plays the 1-bar pattern 4 times
             }
 
             // A type 0 file (one track, tempo and notes together) imports too.

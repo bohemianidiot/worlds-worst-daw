@@ -42,6 +42,7 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style")
 - **Floating panel:** outline colour, shadow size, offset and darkness are theme tokens (`parts.float`), but only in the Code tab, not the Style tab.
 - **Docking overlay:** drop zones, landing preview and the label pill use the accent, card and edge roles, but their opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
+- **Notes panel lanes (8.3):** a beat pattern's lane names and dividers use the `text.muted` and `divider` roles directly, not a Style element of their own.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip is the `notes.root` colour, `space.xs` wide, at the key's end: tokens, but not a Style element of its own (nor part of `arrangement/notes/keys`'s outputs).
 - **Workspace tabs and panel tabs:** drawn from roles, not a Style element of their own (and they don't read as tabs, above).
 - **Pop-out window border** (4 px): not a style.

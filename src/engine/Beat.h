@@ -44,7 +44,8 @@ public:
     void rebuildSchedule();
 
     /** Plays a note on a row now (a click on a row name or step). Message thread. */
-    void audition (int channel, int note = 60, int velocity = 100);
+    static constexpr int auditionNote = 60;   // the Sampler's Root key default: the sample as recorded
+    void audition (int channel, int note = auditionNote, int velocity = 100);
 
 private:
     struct Audition { int channel, note, velocity; };
@@ -98,6 +99,9 @@ PatternPlayerPlugin* playerOf (te::Track&);
 
 /** The rows: the track's Samplers, in chain order. */
 juce::Array<SamplerPlugin*> rowsOf (te::Track&);
+/** A row's name wherever it's shown (the Beat view, the Notes panel, a MIDI file's track): its sample's name, "Empty",
+    or what's wrong with a missing sample. */
+juce::String rowName (SamplerPlugin&);
 constexpr int maxRows = 16;
 
 /** Adds an empty row after the last one (nullptr at 16 rows). Each edit below joins the caller's undo step. */

@@ -87,36 +87,25 @@ void ClipNotes::audition (int pitch, int velocity)
 }
 
 //==============================================================================
-RowNotes::RowNotes (te::AudioTrack& t, int patternId, SamplerPlugin& r, te::Clip* c)
-    : beatTrack (&t), pattern (patternId), row (&r), clip (c) {}
+PatternNotes::PatternNotes (te::AudioTrack& t, int patternId, te::Clip* c) : beatTrack (&t), pattern (patternId), clip (c) {}
 
-double RowNotes::songOffset() const
+juce::ValueTree PatternNotes::patternTree() const { return findPattern (*beatTrack, pattern); }
+
+double PatternNotes::songOffset() const
 {
     return clip != nullptr ? beatTrack->edit.tempoSequence.toBeats (clip->getPosition().getStart()).inBeats() : 0.0;
 }
 
-juce::ValueTree RowNotes::patternTree() const { return findPattern (*beatTrack, pattern); }
-
-std::vector<Note> RowNotes::notes() const
+int PatternNotes::laneOf (int row) const
 {
-    const auto p = patternTree();
-    std::vector<Note> list;
-    for (int step = 0; step < patternSteps; ++step)
-        if (isStepOn (p, *row, step))
-            list.push_back ({ step, step * stepBeats, stepBeats, rowBasePitch + getStepValue (p, *row, StepValue::pitch, step),
-                              getStepValue (p, *row, StepValue::velocity, step) });
-    return list;
+    const auto rows = rowsOf (*beatTrack).size();
+    return juce::isPositiveAndBelow (row, rows) ? rows - 1 - row : -1;   // the first row on top
 }
 
-void RowNotes::set (const Note& n, int chance)
+SamplerPlugin* PatternNotes::rowAt (int lane) const
 {
-    auto p = patternTree();
-    auto* undo = &beatTrack->edit.getUndoManager();
-    const auto step = (int) n.id;
-    setStepOn (p, *row, step, true, undo);
-    setStepValue (p, *row, StepValue::velocity, step, n.velocity, undo);
-    setStepValue (p, *row, StepValue::pitch, step, n.pitch - rowBasePitch, undo);
-    setStepValue (p, *row, StepValue::chance, step, chance, undo);
+    const auto rows = rowsOf (*beatTrack);
+    return rows[rows.size() - 1 - lane];
 }
 
 namespace
@@ -124,64 +113,94 @@ namespace
 int stepOf (double beats) { return juce::jlimit (0, patternSteps - 1, juce::roundToInt (beats / stepBeats)); }
 } // namespace
 
-NoteId RowNotes::add (Note n)
+std::vector<Note> PatternNotes::notes() const
 {
-    n.id = stepOf (n.start);
-    set (n, rangeOf (StepValue::chance).defaultValue);
-    return n.id;
+    const auto p = patternTree();
+    const auto rows = rowsOf (*beatTrack);
+    std::vector<Note> list;
+    for (int r = 0; r < rows.size(); ++r)
+        for (int step = 0; step < patternSteps; ++step)
+            if (isStepOn (p, *rows[r], step))
+                list.push_back ({ r * patternSteps + step, step * stepBeats, stepBeats, laneOf (r),
+                                  getStepValue (p, *rows[r], StepValue::velocity, step) });
+    return list;
 }
 
-std::vector<NoteId> RowNotes::change (const std::vector<Note>& changes)
+void PatternNotes::set (const Note& n, Carried carried)
+{
+    auto* row = rowAt (n.pitch);
+    if (row == nullptr)
+        return;
+    auto p = patternTree();
+    auto* undo = &beatTrack->edit.getUndoManager();
+    const auto step = stepOf (n.start);
+    setStepOn (p, *row, step, true, undo);
+    setStepValue (p, *row, StepValue::velocity, step, n.velocity, undo);
+    setStepValue (p, *row, StepValue::pitch, step, carried.pitch, undo);
+    setStepValue (p, *row, StepValue::chance, step, carried.chance, undo);
+}
+
+NoteId PatternNotes::add (Note n)
+{
+    set (n, { rangeOf (StepValue::pitch).defaultValue, rangeOf (StepValue::chance).defaultValue });
+    const auto row = rowsOf (*beatTrack).size() - 1 - n.pitch;
+    return row * patternSteps + stepOf (n.start);
+}
+
+std::vector<NoteId> PatternNotes::change (const std::vector<Note>& changes)
 {
     // All the old steps off first, then the new ones on, so notes moved onto each other's steps don't clash halfway.
-    // A moved step keeps its chance.
+    // A moved step keeps its Pitch and chance.
     const auto p = patternTree();
-    std::vector<int> chances;
+    const auto rows = rowsOf (*beatTrack);
+    std::vector<Carried> carried;
+    std::vector<NoteId> old;
     for (const auto& c : changes)
-        chances.push_back (getStepValue (p, *row, StepValue::chance, (int) c.id));
-    remove ([&]
     {
-        std::vector<NoteId> ids;
-        for (const auto& c : changes)
-            ids.push_back (c.id);
-        return ids;
-    }());
+        auto& row = *rows[(int) (c.id / patternSteps)];   // ids come from this pattern's notes
+        const auto step = (int) (c.id % patternSteps);
+        carried.push_back ({ getStepValue (p, row, StepValue::pitch, step), getStepValue (p, row, StepValue::chance, step) });
+        old.push_back (c.id);
+    }
+    remove (old);
     std::vector<NoteId> ids;
     for (size_t i = 0; i < changes.size(); ++i)
     {
-        auto n = changes[i];
-        n.id = stepOf (n.start);
-        set (n, chances[i]);
-        ids.push_back (n.id);
+        set (changes[i], carried[i]);
+        ids.push_back ((rows.size() - 1 - changes[i].pitch) * patternSteps + stepOf (changes[i].start));
     }
     return ids;
 }
 
-void RowNotes::remove (const std::vector<NoteId>& ids)
+void PatternNotes::remove (const std::vector<NoteId>& ids)
 {
     auto p = patternTree();
+    const auto rows = rowsOf (*beatTrack);
     for (auto id : ids)
-        setStepOn (p, *row, (int) id, false, &beatTrack->edit.getUndoManager());
+        if (auto* row = rows[(int) (id / patternSteps)])
+            setStepOn (p, *row, (int) (id % patternSteps), false, &beatTrack->edit.getUndoManager());
 }
 
-juce::Range<double> RowNotes::range() const   { return { 0.0, patternSteps * stepBeats }; }
-double RowNotes::fixedLength() const          { return stepBeats; }
+juce::Range<double> PatternNotes::range() const { return { 0.0, patternSteps * stepBeats }; }
+double PatternNotes::fixedLength() const        { return stepBeats; }
+juce::Range<int> PatternNotes::pitches() const  { return { 0, rowsOf (*beatTrack).size() }; }
 
-juce::Range<int> RowNotes::pitches() const
+juce::String PatternNotes::laneName (int lane) const
 {
-    const auto r = rangeOf (StepValue::pitch);
-    return { rowBasePitch + r.min, rowBasePitch + r.max + 1 };
+    auto* row = rowAt (lane);
+    return row != nullptr ? rowName (*row) : juce::String();
 }
 
-void RowNotes::audition (int pitch, int velocity)
+void PatternNotes::audition (int lane, int velocity)
 {
-    if (auto* player = playerOf (*beatTrack))
-        player->audition (rowsOf (*beatTrack).indexOf (row.get()) + 1, pitch, juce::jlimit (1, 127, velocity));
+    const auto row = rowsOf (*beatTrack).size() - 1 - lane;
+    if (auto* player = playerOf (*beatTrack); player != nullptr && rowAt (lane) != nullptr)
+        player->audition (row + 1, PatternPlayerPlugin::auditionNote, juce::jlimit (1, 127, velocity));
 }
 
-juce::String RowNotes::name() const
+juce::String PatternNotes::name() const
 {
-    return patternName (patternTree()) + "  " + row->getSampleName();
+    return patternName (patternTree());
 }
 
 //==============================================================================
