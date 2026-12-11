@@ -45,7 +45,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    enum class Drag { none, draw, move, resizeEnd, resizeStart, box, erase, velocity, velocityLine, keys, ruler };
+    enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, keys, ruler };
 
     te::Edit& edit;
     Selection& selection;
@@ -61,7 +61,6 @@ private:
     struct Ghost { Note note; te::Clip::Ptr clip; int colourIndex; int row = -1; };
     std::vector<Ghost> ghosts;
     const Ghost* ghostAt (juce::Point<float>) const;
-    NoteId lastDrawn = 0;               // the note the last click drew (0: it drew none), so a double-click on a ghost can take it back
 
     juce::Label hint;
     juce::TextButton gridButton;
@@ -78,7 +77,6 @@ private:
     std::vector<Note> dragNotes;        // the notes a drag changes, as they were when it began
     Note anchor;                        // the note under the mouse when it began
     std::vector<Note> preview;          // those notes as they'd be if the drag ended now
-    std::set<NoteId> erasing;           // notes a right-drag has crossed
     std::set<NoteId> boxKeeps;          // selected before a Ctrl box began
     juce::Rectangle<int> box;
     int lastAuditioned = -1;
@@ -116,6 +114,7 @@ private:
     void begin() { edit.getUndoManager().beginNewTransaction(); }
     void audition (int pitch, int velocity = 100);
     void moveSelection (double beats, int semitones);
+    void drawNote (const juce::MouseEvent&);   // a double-click on empty grid
 
     void showSource();
     void zoomToFit();

@@ -47,12 +47,12 @@ Sources: [KVR: Which DAW has the most advanced piano roll editor?](https://www.k
 - **Keyboard strip:** click a key to hear it on the track's instrument; drag down the keys to hear each.
 - **Ruler:** click or drag to move the playhead, as in the arrangement.
 
-### Editing notes (8.1, one smart tool, DRAFT)
-- **Click empty grid** adds a note at that pitch, snapped to the grid, as long as the **last note you drew or resized** (one grid step to start), velocity 100 (DRAFT); keep dragging right to make it longer. The note plays as it's placed.
-- **Click a note** selects it alone (outlined; one of several selected stays all selected while you drag them); **Ctrl-click** adds or removes it; **Ctrl-drag on empty grid** draws a selection box (DRAFT: Ctrl, as FL, because a plain drag draws a note). **Ctrl+A** with the panel focused selects every note. Click empty grid without dragging deselects (and adds a note: the click is a draw).
+### Editing notes (8.1; changed after the playtest, decisions.md 2026-12-10)
+- **Double-click empty grid** adds a note at that pitch, snapped to the grid, as long as the **last note you drew or resized** (one grid step to start), velocity 100 (DRAFT); keep dragging right after the second click to make it longer. The note plays as it's placed. (8.1 drew on a single click, FL's way; Stephen found that too easy to do by accident.)
+- **Click a note** selects it alone (outlined; one of several selected stays all selected while you drag them); **Ctrl-click** adds or removes it. **Drag on empty grid** draws a selection box (Ctrl-drag adds to the selection); a click on empty grid without a drag selects none. **Ctrl+A** with the panel focused selects every note.
 - **Drag a note's body** moves every selected note (the clicked one joins the selection) in time and pitch, snapped (Alt: free). The moved notes play their new pitch when it changes.
 - **Drag a note's right edge** (within `size.edgeGrab`) changes the length of every selected note by the same amount, snapped; the **left edge** moves the start, keeping the end. Never shorter than one grid step (1/64 note with the grid off).
-- **Right-click a note** deletes it; **right-drag** deletes every note it crosses (FL). **Delete** deletes the selected notes. Right-click on empty grid opens the panel menu (grid, quantize, scale, ghost notes; ux-backlog "Grid settings where the grid is").
+- **Delete** deletes the selected notes. **Right-click** anywhere in the grid opens the panel menu (Delete, grid, quantize, scale, ghost notes; ux-backlog "Grid settings where the grid is"); a right-clicked note that isn't selected becomes the selection first. (8.1's right-click-deletes, FL's way, is gone: with no menu of its own it also opened the app's fallback Style menu, and Stephen prefers select, then Delete.)
 - **Arrow keys** (panel focused, DRAFT): Up/Down transpose the selection a semitone, Shift+Up/Down an octave; Left/Right move it one grid step.
 - **Copy, Cut, Paste, Duplicate** (Ctrl+C/X/V/D) act on notes while the Notes panel is focused: Paste puts the notes at the playhead (snapped), Duplicate right after the last selected note ends, rounded up to the grid so a bar's notes repeat on the next bar. They act on clips everywhere else, as before.
 - **Undo:** every gesture is one undo step, in the song's undo.
@@ -109,7 +109,7 @@ Sources: [KVR: Which DAW has the most advanced piano roll editor?](https://www.k
 - **8.3** `RowNotes` and Edit in piano roll, Sampler root key, MIDI file export and import (menu and drop).
 
 ## Taste items for the playtest (DRAFT)
-1. **The tool:** one smart tool; click draws, right-click deletes (FL), Ctrl-drag boxes. Alternative: Live's select-by-default with a Draw mode on B.
+1. **The tool:** decided at the playtest: click and drag select, double-click draws, Delete deletes, right-click is the menu. Next (9.0a): a small tool bar in the panel (select, draw, trim, split, and more), as Premiere's timeline has.
 2. **Shortcuts:** Q quantize, arrows nudge/transpose, Ctrl+Shift+wheel zooms pitch.
 3. **Keyboard strip's look:** flat keys from `notes.key` / `notes.keyBlack`, C labels.
 4. **Where the panel sits:** a tab beside Devices in Arrange, Essentials and Beatmaking.

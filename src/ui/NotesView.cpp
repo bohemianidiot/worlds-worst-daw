@@ -267,7 +267,6 @@ double NotesView::minLength() const
 std::vector<Note> NotesView::shownNotes() const
 {
     auto list = notes;
-    std::erase_if (list, [this] (const Note& n) { return erasing.contains (n.id); });
     for (const auto& p : preview)
         for (auto& n : list)
             if (n.id == p.id)
@@ -689,12 +688,12 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     {
         setMouseCursor (mode == Drag::move ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
         setTooltip (pitchName (n->pitch) + "  velocity " + juce::String (n->velocity)
-                    + ". Drag to move, drag an end to resize, right-click to delete.");
+                    + ". Drag to move, drag an end to resize; Delete removes the selected.");
         return;
     }
     setMouseCursor (juce::MouseCursor::NormalCursor);
     if (gridArea().contains (e.getPosition()))
-        setTooltip (pitchName (yToPitch (e.y)) + ". Click to draw a note; Ctrl-drag to select; right-click for the grid.");
+        setTooltip (pitchName (yToPitch (e.y)) + ". Double-click to draw a note; drag to select (Ctrl adds); right-click for quantize, scale and the grid.");
     else if (keysArea().contains (e.getPosition()))
         setTooltip (pitchName (yToPitch (e.y)) + ". Click to hear it.");
     else if (velocityArea().contains (e.getPosition()))
@@ -706,10 +705,8 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
 void NotesView::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
-    const auto drewBefore = std::exchange (lastDrawn, NoteId (0));   // only the click just before this one counts
     drag = Drag::none;
     preview.clear();
-    erasing.clear();
     dragFrom = e.getPosition();
     if (source == nullptr)
         return;
@@ -757,45 +754,47 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
-        if (hit == nullptr)
-        {
-            showMenu();
-            return;
-        }
-        drag = Drag::erase;
-        erasing.insert (hit->id);
+        // Right-click: the panel menu, about the note under the mouse (it joins nothing: it becomes the selection).
+        if (hit != nullptr && ! selected.contains (hit->id))
+            selected = { hit->id };
         repaint();
+        showMenu();
         return;
     }
 
-    if (e.mods.isCommandDown())
+    if (e.getNumberOfClicks() == 2 && hit == nullptr)
     {
-        if (hit != nullptr)
-        {
-            if (! selected.erase (hit->id))
-                selected.insert (hit->id);
-        }
-        else
-        {
-            drag = Drag::box;
-            boxKeeps = selected;
-            box = {};
-        }
-        repaint();
-        return;
-    }
-
-    if (e.getNumberOfClicks() == 2 && hit != nullptr && hit->id == drewBefore)
+        // A double-click on a ghost opens its clip (or row); elsewhere on empty grid it draws a note.
         if (const auto* ghost = ghostAt (e.position))
         {
-            // A double-click on a ghost: its first click drew a note there, so take that back, then open the ghost's clip.
-            edit.getUndoManager().undo();
             if (ghost->row >= 0)
                 setSelectedRow (*source->track(), ghost->row);
             else
                 selection.selectClips ({ ghost->clip.get() });
             return;
         }
+        drawNote (e);
+        return;
+    }
+
+    if (e.mods.isCommandDown() && hit != nullptr)
+    {
+        if (! selected.erase (hit->id))
+            selected.insert (hit->id);
+        repaint();
+        return;
+    }
+
+    if (hit == nullptr)
+    {
+        // Empty grid: a drag boxes notes (Ctrl adds to the selection); a click without a drag selects none.
+        drag = Drag::box;
+        boxKeeps = e.mods.isCommandDown() ? selected : std::set<NoteId>();
+        selected = boxKeeps;
+        box = {};
+        repaint();
+        return;
+    }
 
     if (hit != nullptr)
     {
@@ -810,14 +809,18 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    // Empty grid: draw a note there, as long as the last one, and keep dragging to stretch it.
+}
+
+void NotesView::drawNote (const juce::MouseEvent& e)
+{
+    // Draw a note there, as long as the last one; keep dragging to stretch it.
     const auto fixed = source->fixedLength();
     const auto length = fixed > 0.0 ? fixed : lastLength > 0.0 ? lastLength : minLength();
     Note n { 0, std::max (0.0, snap (xToBeat ((float) e.x), true)), length, yToPitch (e.y), 100 };   // DRAFT velocity
     if (! source->pitches().contains (n.pitch))
         return;
     begin();
-    n.id = lastDrawn = source->add (n);
+    n.id = source->add (n);
     refresh();   // the new note is in `notes` before the drag stretches it
     selected = { n.id };
     anchor = n;
@@ -895,14 +898,6 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             break;
         }
 
-        case Drag::erase:
-        {
-            Drag mode = Drag::none;
-            if (const auto* hit = noteAt (e.getPosition(), mode))
-                erasing.insert (hit->id);
-            break;
-        }
-
         case Drag::velocity:
         {
             const auto inner = velocityArea().toFloat();
@@ -941,12 +936,7 @@ void NotesView::mouseUp (const juce::MouseEvent&)
 {
     if (source != nullptr)
     {
-        if (drag == Drag::erase && ! erasing.empty())
-        {
-            begin();
-            source->remove ({ erasing.begin(), erasing.end() });
-        }
-        else if (! preview.empty() && preview != dragNotes)
+        if (! preview.empty() && preview != dragNotes)
         {
             if (drag != Drag::draw)   // a drawn note's stretch joins the step that drew it
                 begin();
@@ -967,7 +957,6 @@ void NotesView::mouseUp (const juce::MouseEvent&)
     }
     drag = Drag::none;
     preview.clear();
-    erasing.clear();
     box = {};
     refresh();
 }
@@ -1026,6 +1015,8 @@ void NotesView::showMenu()
     const auto set = [e] (auto change) { return [e, change] { auto s = notesSettingsOf (*e); change (s); setNotesSettings (*e, s); }; };
 
     juce::PopupMenu menu;
+    menu.addItem ("Delete", ! selected.empty(), false, [this] { deleteSelection(); });
+    menu.addSeparator();
     menu.addSubMenu ("Grid", gridMenu (edit));
     menu.addSeparator();
     menu.addItem ("Quantize", source != nullptr && source->fixedLength() <= 0.0, false, [this] { quantize(); });
