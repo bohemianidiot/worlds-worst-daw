@@ -1,4 +1,5 @@
 #include "engine/Devices.h"
+#include "engine/Mixer.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
 
@@ -63,6 +64,42 @@ public:
             expectEquals (chain[0]->state["state"].toString(), juce::String ("opaque plugin chunk"));
             expect (wwd::isPinned (*chain[1]->getAutomatableParameter (2)));
             expect (! wwd::isPinned (*chain[1]->getAutomatableParameter (1)));
+        }
+
+        beginTest ("Plugin roles: stored on each plugin, kept through save and open; songs from before 9.0 get theirs");
+        {
+            const auto file = t.folder.getChildFile ("Roles").getChildFile ("Roles.wwdsong");
+            {
+                wwd::Song saved (t.engine, file);
+                auto& e = saved.getEdit();
+                auto* track = te::getAudioTracks (e)[0];
+                auto* bus = wwd::addBus (e);
+                wwd::addSend (*track, *bus);
+                // A Volume & Pan the user adds is theirs, though the strip's fader is the same type.
+                wwd::insertDevice (*track, e.getPluginCache().createNewPlugin (te::VolumeAndPanPlugin::xmlTypeName, {}));
+                expectEquals (wwd::deviceChain (*track).size(), 1);
+                expect (saved.save());
+            }
+            wwd::Song reopened (t.engine, file);
+            auto& e = reopened.getEdit();
+            auto* track = te::getAudioTracks (e)[0];
+            for (auto* any : te::getAllTracks (e))
+                for (auto* plugin : any->pluginList)
+                    expect (plugin->state.hasProperty ("role"), plugin->getName() + " has its role written down");
+            const auto chain = wwd::deviceChain (*track);
+            expect (chain.size() == 1 && wwd::roleOf (*chain[0]) == wwd::PluginRole::device, "the user's Volume & Pan stays theirs");
+            expect (wwd::roleOf (*wwd::faderOf (*track)) == wwd::PluginRole::mixer);
+            expect (wwd::roleOf (*wwd::sendsOf (*track)[0]) == wwd::PluginRole::mixer);
+            expect (wwd::deviceChain (*te::getAudioTracks (e)[1]).isEmpty(), "a bus's return is the mixer's");
+            expect (wwd::deviceChain (wwd::mainTrack (e)).isEmpty(), "Main's fader, meter and loudness meter are the mixer's");
+
+            // A song from before 9.0: no roles anywhere.
+            for (auto* any : te::getAllTracks (e))
+                for (auto* plugin : any->pluginList)
+                    plugin->state.removeProperty ("role", nullptr);
+            wwd::ensurePluginRoles (e);
+            expect (wwd::roleOf (*wwd::faderOf (*track)) == wwd::PluginRole::mixer && wwd::deviceChain (*track).isEmpty(),
+                    "old songs: a role from each plugin's type (a Volume & Pan then reads as the mixer's, as it did)");
         }
 
         beginTest ("A hosted plugin's card shows its pinned parameters only, in pinning order");

@@ -9,7 +9,20 @@ namespace wwd
 {
 namespace
 {
-const juce::Identifier instrumentID ("instrument"), pinnedID ("pinned");   // our properties on a PLUGIN
+const juce::Identifier instrumentID ("instrument"), pinnedID ("pinned"), roleID ("role");   // our properties on a PLUGIN
+const char* const roleNames[] { "device", "mixer", "hidden" };
+
+/** The role of a plugin nobody gave one: Tracktion's own new-track fader and meter, or a song from before 9.0. */
+PluginRole roleByType (te::Plugin& plugin)
+{
+    if (dynamic_cast<PatternPlayerPlugin*> (&plugin) != nullptr)
+        return PluginRole::hidden;
+    if (dynamic_cast<te::VolumeAndPanPlugin*> (&plugin) != nullptr || dynamic_cast<te::LevelMeterPlugin*> (&plugin) != nullptr
+        || dynamic_cast<te::AuxSendPlugin*> (&plugin) != nullptr || dynamic_cast<te::AuxReturnPlugin*> (&plugin) != nullptr
+        || dynamic_cast<LoudnessMeterPlugin*> (&plugin) != nullptr)
+        return PluginRole::mixer;
+    return PluginRole::device;
+}
 
 /** Pinned parameter IDs, saved as pinned="12|47|103". */
 juce::StringArray pinnedIDs (te::Plugin& plugin)
@@ -18,13 +31,30 @@ juce::StringArray pinnedIDs (te::Plugin& plugin)
 }
 } // namespace
 
+PluginRole roleOf (te::Plugin& plugin)
+{
+    const auto stored = juce::StringArray (roleNames, (int) std::size (roleNames)).indexOf (plugin.state[roleID].toString());
+    return stored >= 0 ? (PluginRole) stored : roleByType (plugin);
+}
+
+void setRole (te::Plugin& plugin, PluginRole role)
+{
+    plugin.state.setProperty (roleID, roleNames[(int) role], nullptr);
+}
+
+void ensurePluginRoles (te::Edit& edit)
+{
+    for (auto* track : te::getAllTracks (edit))
+        for (auto* plugin : track->pluginList)
+            if (! plugin->state.hasProperty (roleID))
+                setRole (*plugin, roleByType (*plugin));
+}
+
 juce::Array<te::Plugin*> deviceChain (te::Track& track)
 {
     juce::Array<te::Plugin*> chain;
     for (auto* plugin : track.pluginList)
-        if (dynamic_cast<te::VolumeAndPanPlugin*> (plugin) == nullptr && dynamic_cast<te::LevelMeterPlugin*> (plugin) == nullptr
-            && dynamic_cast<te::AuxSendPlugin*> (plugin) == nullptr && dynamic_cast<te::AuxReturnPlugin*> (plugin) == nullptr
-            && dynamic_cast<LoudnessMeterPlugin*> (plugin) == nullptr && dynamic_cast<PatternPlayerPlugin*> (plugin) == nullptr)
+        if (roleOf (*plugin) == PluginRole::device)
             chain.add (plugin);
     return chain;
 }
@@ -58,6 +88,7 @@ te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
                      : chain.isEmpty()        ? afterReturns
                                               : track.pluginList.indexOf (chain.getLast()) + 1;
     track.pluginList.insertPlugin (plugin, index, nullptr);
+    setRole (*plugin, PluginRole::device);
     return plugin.get();
 }
 

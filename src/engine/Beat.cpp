@@ -1,4 +1,5 @@
 #include "Beat.h"
+#include "Devices.h"
 #include "Mixer.h"
 #include "Song.h"
 
@@ -257,6 +258,7 @@ te::AudioTrack* addBeatTrack (te::Edit& edit)
     setKind (*track, TrackKind::beat);
 
     auto player = edit.getPluginCache().createNewPlugin (PatternPlayerPlugin::xmlTypeName, {});
+    setRole (*player, PluginRole::hidden);
     track->pluginList.insertPlugin (player, 0, nullptr);
 
     addPattern (*track);
@@ -279,6 +281,7 @@ SamplerPlugin* addRow (te::Track& track)
         return nullptr;
 
     auto plugin = track.edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {});
+    setRole (*plugin, PluginRole::device);
     const auto after = rows.isEmpty() ? static_cast<te::Plugin*> (player) : rows.getLast();
     track.pluginList.insertPlugin (plugin, track.pluginList.indexOf (after) + 1, nullptr);
     renumberRows (track);

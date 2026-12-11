@@ -28,7 +28,7 @@ A track holds a chain of devices: hosted plugins (Vital first) and stock devices
 Knobs draw an inset `surface.field` arc, an `accent` value arc (from zero for ranges that span it, like Pan and Gain), and a raised cap with a `text.primary` pointer. Cards are `surface.panel` panels; knobs fill top to bottom, then left to right.
 
 ## Technical design
-- **Parameter API = Tracktion's `AutomatableParameter`.** It already carries modulation (modifiers, macros) and MIDI mappings, so stock devices and plugins share it with no wrapper of ours. A device = a `te::Plugin` in `track.pluginList`. The chain UI hides Tracktion's Volume & Pan and Level Meter (they're the mixer's, from 4.1).
+- **Parameter API = Tracktion's `AutomatableParameter`.** It already carries modulation (modifiers, macros) and MIDI mappings, so stock devices and plugins share it with no wrapper of ours. A device = a `te::Plugin` in `track.pluginList` whose role is *device* ("Plugin roles" below).
 - **Our properties on a `PLUGIN`:** `pinned="12|47|103"` (pinned parameter IDs, in pinning order) and `instrument="1"` (set when an instrument is inserted: Tracktion doesn't save whether a plugin is an instrument, and a missing one can't say). Pinning and unpinning are undo steps.
 - **Knobs** poll their parameter at 30 Hz. They will show modulated values later for free. `ThemeLookAndFeel::drawRotarySlider` is new, and draws from tokens only.
 - **Hosting:** add `JUCE_PLUGINHOST_VST3=1` to the app and the tests (the VST3 SDK is inside JUCE, so it's no new dependency). Insert with `getPluginCache().createNewPlugin (te::ExternalPlugin::xmlTypeName, description)`. The plugin window is a `ThemedWindow` holding the plugin's editor, made by `AppUIBehaviour::createPluginWindow`, so Tracktion's `PluginWindowState` keeps one per plugin and closes it when the device or song goes. It listens for `parameterChangeGestureBegin` on the plugin's parameters to pin what you touch. Tracktion loads only plugins in its known-plugin list, which the scanner fills.
@@ -40,7 +40,17 @@ Knobs draw an inset `surface.field` arc, an `accent` value arc (from zero for ra
 ## Tests
 - Utility DSP: +6.02 dB doubles the amplitude, Pan hard left silences R, Width 0 makes L = R, Invert flips the sign.
 - A song with Utility (non-default values), a pinned plugin parameter and a MIDI mapping round-trips through save and open.
-- The chain filter hides Volume & Pan and Level Meter. Remove and bypass are undoable.
+- The chain shows only plugins whose role is device. Remove and bypass are undoable.
+- Plugin roles are stored on each plugin and kept through save and open; a Volume & Pan the user adds stays theirs (and isn't taken for the fader); songs from before 9.0 get roles from each plugin's type.
+
+## Plugin roles (9.0)
+**Purpose.** In Tracktion a track's fader, meter, sends and a bus's return are plugins in the same list as your devices, so until 9.0 the device panel guessed which were yours by their type, and the strip found its fader as "the first Volume & Pan". Automation (9.1) lists what can be automated per device and per strip, so it needs to know whose each plugin is, not guess. Pillars: 6, 2.
+
+**Prior art.** Every leading DAW keeps the mixer's own controls out of the device chain by construction, not by type: Pro Tools' fader, pan and sends are part of the track, and inserts A–J are slots; Logic's channel strip has fixed parts (gain, EQ thumbnail, sends, I/O, pan, fader) apart from its Audio FX slots; Ableton's mixer section (volume, pan, sends) is built into each track, with the device chain apart; Bitwig's track has its own volume and pan in the mixer, and devices live in the chain. All of them can host a user's own gain or utility device in the chain without it becoming the fader. Borrowed: whose a plugin is belongs to it, set when it's made. We keep Tracktion's plugins for the mixer (no reason to replace a working graph), so the role is a stored property rather than a separate structure.
+
+**Behaviour.** Each plugin carries a role: **device** (yours: shown in the device panel and its cards), **mixer** (the strip's: fader, meter, sends, a bus's return, Main's loudness meter; shown on the strip) or **hidden** (a track's machinery: a beat track's pattern player; shown nowhere). Our code sets the role wherever it adds a plugin. A plugin without one, which is the fader and meter Tracktion gives every new track, or any plugin in a song from before 9.0, takes it from its type; opening a song writes those down, so a saved song names every plugin's role. `faderOf` and `meterOf` look for the mixer's own, so a Volume & Pan device you add is never taken for the fader.
+
+**Not covered.** Moving a plugin between roles (a mixer plugin can't become a device); the strip showing anything but its fixed parts.
 
 ## Known bug carried over (arrangement.md)
 The 4OSC was silent in the app. On 2026-11-22 every engine path was checked and makes sound at the Scarlett's output: ASIO, the real KeyLab input, a copy of Stephen's Settings.xml, live keys, record, playback of the take, track added mid-playback, and save/reopen. So the cause is above the engine (UI/app flow) or in the environment. The 4OSC goes away in 3.3. If Vital is also silent, check whether audio takes and the click are audible, and compare with the engine paths above.

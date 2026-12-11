@@ -4,9 +4,20 @@
 
 namespace wwd
 {
-/** A track's devices, in chain order: its plugins, without the mixer's own (Volume & Pan, Level Meter, the Aux Send
-    and Aux Return that make sends and buses, and Main's loudness meter: the strips show those) and a beat track's
-    hidden pattern player. The master track's devices are the Main strip's mastering chain. */
+/** Whose a plugin is (docs/systems/devices.md, "Plugin roles"), stored on it as our property `role`:
+    - device: yours, shown in the device panel (stock devices, instruments, hosted plugins);
+    - mixer: the strip's own, shown on the strip (Volume & Pan, Level Meter, the Aux Send and Aux Return that make
+      sends and buses, Main's loudness meter);
+    - hidden: a track's machinery, shown nowhere (a beat track's pattern player).
+    Our code sets it when it adds a plugin. One without it (the fader and meter Tracktion gives a new track, or any
+    plugin in a song from before 9.0) takes it from its type; opening a song writes those down. */
+enum class PluginRole { device, mixer, hidden };
+PluginRole roleOf (te::Plugin&);
+void setRole (te::Plugin&, PluginRole);
+void ensurePluginRoles (te::Edit&);
+
+/** A track's devices, in chain order: its plugins whose role is device. The master track's are the Main strip's
+    mastering chain. */
 juce::Array<te::Plugin*> deviceChain (te::Track&);
 
 /** The hosted plugins found by the scanner (VST3), by name. Instruments put Vital first (DRAFT). */

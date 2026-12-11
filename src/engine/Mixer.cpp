@@ -1,5 +1,6 @@
 #include "Mixer.h"
 #include "LoudnessMeter.h"
+#include "Devices.h"
 #include "Song.h"
 
 namespace wwd
@@ -7,12 +8,16 @@ namespace wwd
 void ensureMainChain (te::Edit& edit)
 {
     auto& list = edit.getMasterPluginList();
-    if (list.findFirstPluginOfType<te::VolumeAndPanPlugin>() == nullptr)
-        list.insertPlugin (te::VolumeAndPanPlugin::create(), -1);
-    if (list.findFirstPluginOfType<te::LevelMeterPlugin>() == nullptr)
-        list.insertPlugin (te::LevelMeterPlugin::create(), -1);
+    if (faderOf (mainTrack (edit)) == nullptr)
+        setRole (*list.insertPlugin (te::VolumeAndPanPlugin::create(), -1), PluginRole::mixer);
+    if (meterOf (mainTrack (edit)) == nullptr)
+        setRole (*list.insertPlugin (te::LevelMeterPlugin::create(), -1), PluginRole::mixer);
     if (loudnessOf (edit) == nullptr)
-        list.insertPlugin (edit.getPluginCache().createNewPlugin (LoudnessMeterPlugin::xmlTypeName, {}), -1, nullptr);
+    {
+        auto loudness = edit.getPluginCache().createNewPlugin (LoudnessMeterPlugin::xmlTypeName, {});
+        setRole (*loudness, PluginRole::mixer);
+        list.insertPlugin (loudness, -1, nullptr);
+    }
 }
 
 LoudnessMeterPlugin* loudnessOf (te::Edit& edit)
@@ -25,14 +30,28 @@ te::Track& mainTrack (te::Edit& edit)
     return *edit.getMasterTrack();   // every Edit makes one when it loads
 }
 
+namespace
+{
+/** The strip's own plugins of a type (role mixer), in chain order: a device of the same type is the user's. */
+template <typename PluginType>
+juce::Array<PluginType*> mixerPlugins (te::Track& track)
+{
+    juce::Array<PluginType*> found;
+    for (auto* plugin : track.pluginList.getPluginsOfType<PluginType>())
+        if (roleOf (*plugin) == PluginRole::mixer)
+            found.add (plugin);
+    return found;
+}
+} // namespace
+
 te::VolumeAndPanPlugin* faderOf (te::Track& track)
 {
-    return track.pluginList.findFirstPluginOfType<te::VolumeAndPanPlugin>();
+    return mixerPlugins<te::VolumeAndPanPlugin> (track).getFirst();
 }
 
 te::LevelMeterPlugin* meterOf (te::Track& track)
 {
-    return track.pluginList.getPluginsOfType<te::LevelMeterPlugin>().getLast();
+    return mixerPlugins<te::LevelMeterPlugin> (track).getLast();
 }
 
 double trackLatency (te::Track& track)
@@ -244,6 +263,7 @@ te::AudioTrack* addBus (te::Edit& edit)
 
     auto ret = edit.getPluginCache().createNewPlugin (te::AuxReturnPlugin::xmlTypeName, {});
     dynamic_cast<te::AuxReturnPlugin&> (*ret).busNumber = number;
+    setRole (*ret, PluginRole::mixer);
     bus->pluginList.insertPlugin (ret, 0, nullptr);
     ensureTrackColours (edit);
     return bus;
@@ -319,6 +339,7 @@ te::AuxSendPlugin* addSend (te::Track& source, te::AudioTrack& bus)
     auto& send = dynamic_cast<te::AuxSendPlugin&> (*plugin);
     send.busNumber = returnOf (bus)->busNumber.get();
     send.setGainDb (0.0f);
+    setRole (send, PluginRole::mixer);
     placeAroundFader (source, plugin, false);
     return &send;
 }
