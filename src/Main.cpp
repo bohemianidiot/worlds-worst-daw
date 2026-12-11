@@ -14,6 +14,7 @@
 #include "ui/BrowserPanel.h"
 #include "ui/DevicePanel.h"
 #include "ui/NotesView.h"
+#include "engine/MidiFiles.h"
 #include "ui/MixerView.h"
 #include "ui/PluginWindow.h"
 #include "ui/RoutingMatrix.h"
@@ -66,6 +67,8 @@ enum CommandIDs
     saveWorkspacePreset,
     closeWorkspace,
     quantizeNotes,
+    importMidi,
+    exportMidi,
     showPanelFirst = 1000,   // + the panel's index in `panels`
     workspaceFirst = 2000    // + the tab's index, 0-8 (Ctrl+1-9)
 };
@@ -505,7 +508,7 @@ public:
         const auto add = [&] (std::initializer_list<int> ids) { for (auto id : ids) menu.addCommandItem (&commandManager, id); };
 
         if (index == 0)
-            add ({ newSong, openSong, saveSong, saveSongAs, exportAudio });
+            add ({ newSong, openSong, saveSong, saveSongAs, exportAudio, importMidi, exportMidi });
         else if (index == 1)
             add ({ undo, redo, deleteSelection, selectAll, splitClips, duplicateClips, cutClips, copyClips, pasteClips, quantizeNotes });
         else if (index == 2)
@@ -539,7 +542,7 @@ public:
         commands.addArray ({ showSettings, togglePlay, goToStart, toggleRecord, toggleLoop, newSong, openSong, saveSong, saveSongAs, exportAudio,
                              undo, redo, deleteSelection, showRouting, toggleBrowser, findSound,
                              selectAll, splitClips, duplicateClips, copyClips, cutClips, pasteClips, maximisePanel, popOutPanel, closePanel, bringPanelsOnScreen, showFrameTime,
-                             newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace, quantizeNotes });
+                             newWorkspace, resetWorkspace, saveWorkspacePreset, closeWorkspace, quantizeNotes, importMidi, exportMidi });
         for (int i = 0; i < 9; ++i)
             commands.add (workspaceFirst + i);
         for (int i = 0; i < (int) std::size (panels); ++i)
@@ -590,6 +593,11 @@ public:
             case exportAudio:
                 set ("Export...", "Writes the song or the loop to WAV: a mix or stems", "File", 'e', ctrl | juce::ModifierKeys::shiftModifier);   // DRAFT
                 info.setActive (session != nullptr);
+                break;
+            case importMidi:      set ("Import MIDI file...", "Adds a MIDI file's parts as clips at the playhead", "File", 0, 0); break;
+            case exportMidi:
+                set ("Export MIDI file...", "Writes the selected MIDI clip to a MIDI file", "File", 0, 0);
+                info.setActive (selectedMidiClip() != nullptr);
                 break;
             case undo:            set ("Undo", "Undoes the last edit", "Edit", 'z', ctrl); break;
             case redo:
@@ -703,6 +711,11 @@ public:
             case openSong:        confirmDiscard ([this] { chooseSongToOpen(); }); return true;
             case saveSong:        save(); return true;
             case exportAudio:     showExport(); return true;
+            case importMidi:      chooseMidiToImport(); return true;
+            case exportMidi:
+                if (auto* clip = selectedMidiClip())
+                    chooseMidiExport (*clip);
+                return true;
             case saveSongAs:
                 if (session->transport.isRecording())
                     session->transport.stop();
@@ -884,6 +897,17 @@ private:
             session->beat.showClip (clip);
             dockHost.showPanel ("beat");
         };
+        session->arrangement.onExportMidi = [this] (wwd::te::MidiClip& clip) { chooseMidiExport (clip); };
+        session->beat.onEditRow = [this] (wwd::te::Track& track)
+        {
+            // The Notes panel shows the first selected MIDI clip, else a pattern clip's row, else the selected beat track's:
+            // so the track, and only its own pattern clips, stay selected.
+            auto clips = session->selection.getClips();
+            clips.removeIf ([&track] (wwd::te::Clip* c) { return c->getTrack() != &track || ! wwd::isPatternClip (*c); });
+            session->selection.selectTrack (&track);
+            session->selection.selectClips (clips);
+            dockHost.showPanel ("notes");
+        };
         session->devicePanel.onEmptyChanged = [this] { dockHost.relayout(); };
         session->devicePanel.onNotice = session->beat.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         session->selection.addChangeListener (this);   // the browser shows itself for a track with a Sampler
@@ -991,6 +1015,51 @@ private:
             statusBar.showNotice ("Couldn't save " + session->song.getFile().getFullPathName());
         timerCallback();
         return saved;
+    }
+
+    /** The first selected MIDI clip that isn't a pattern clip (what Export MIDI file writes). */
+    wwd::te::MidiClip* selectedMidiClip() const
+    {
+        if (session != nullptr)
+            for (auto* c : session->selection.getClips())
+                if (auto* midi = dynamic_cast<wwd::te::MidiClip*> (c); midi != nullptr && ! wwd::isPatternClip (*midi))
+                    return midi;
+        return nullptr;
+    }
+
+    void chooseMidiExport (wwd::te::MidiClip& clip)
+    {
+        const auto start = wwd::Song::defaultFolder().getChildFile (juce::File::createLegalFileName (clip.getName()) + ".mid");
+        chooser = std::make_unique<juce::FileChooser> ("Export MIDI file", start, "*.mid");
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                                  | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [this, id = clip.itemID] (const juce::FileChooser& fc)
+                              {
+                                  auto* c = dynamic_cast<wwd::te::MidiClip*> (wwd::te::findClipForID (session->song.getEdit(), id));
+                                  if (fc.getResult() == juce::File() || c == nullptr)
+                                      return;
+                                  const auto problem = wwd::exportMidiFile (*c, fc.getResult().withFileExtension ("mid"));
+                                  statusBar.showNotice (problem.isNotEmpty() ? problem : "Exported " + fc.getResult().withFileExtension ("mid").getFileName());
+                              });
+    }
+
+    void chooseMidiToImport()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Import MIDI file", wwd::Song::defaultFolder(), "*.mid;*.midi");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  if (! fc.getResult().existsAsFile())
+                                      return;
+                                  auto& edit = session->song.getEdit();
+                                  edit.getUndoManager().beginNewTransaction();
+                                  const auto result = wwd::importMidiFile (edit, dynamic_cast<wwd::te::AudioTrack*> (session->selection.getTrack()),
+                                                                           fc.getResult(), edit.getTransport().getPosition());
+                                  if (! result.clips.isEmpty())
+                                      session->selection.selectClips (juce::Array<wwd::te::Clip*> (result.clips.begin(), result.clips.size()));
+                                  if (result.problem.isNotEmpty())
+                                      statusBar.showNotice (result.problem);
+                              });
     }
 
     void chooseSongToOpen()

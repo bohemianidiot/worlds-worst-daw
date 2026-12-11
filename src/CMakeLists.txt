@@ -29,6 +29,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/MidiLearn.cpp
     engine/MixDevices.cpp
     engine/Notes.cpp
+    engine/MidiFiles.cpp
     engine/Mixer.cpp
     engine/PluginScanner.cpp
     engine/Preview.cpp

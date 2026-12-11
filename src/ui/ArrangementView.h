@@ -39,6 +39,8 @@ public:
 
     /** A MIDI clip was double-clicked: a pattern clip opens the Beat view on it, any other the Notes panel. */
     std::function<void (te::Clip&)> onOpenClip;
+    /** A MIDI clip's "Export MIDI file…": ask where, then write it (8.3). */
+    std::function<void (te::MidiClip&)> onExportMidi;
 
     /** Enter or double-click in the browser: the sound as a clip at the playhead on the selected track, if that takes
         sounds. */
@@ -98,6 +100,7 @@ private:
     };
     SoundsOver soundsHover;
 
+    bool takesFile (const juce::File&) const override;   // sounds, and MIDI files for MIDI lanes (8.3)
     bool wantsSounds (const juce::Array<juce::File>&) override { return true; }
     bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override;
     void soundsGone() override;

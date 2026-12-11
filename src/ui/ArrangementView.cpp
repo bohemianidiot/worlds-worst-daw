@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "engine/MidiFiles.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "StatusBar.h"
@@ -867,6 +868,13 @@ void ArrangementView::showClipMenu (te::Clip& clip)
             setLoop (edit, c->getEditTimeRange());
     });
 
+    if (auto* midi = dynamic_cast<te::MidiClip*> (&clip); midi != nullptr && ! isPatternClip (clip))
+        menu.addItem (juce::String (juce::CharPointer_UTF8 ("Export MIDI file\xe2\x80\xa6")), [this, id = clip.itemID]
+        {
+            if (auto* c = dynamic_cast<te::MidiClip*> (te::findClipForID (edit, id)); c != nullptr && onExportMidi != nullptr)
+                onExportMidi (*c);
+        });
+
     if (isPatternClip (clip))
     {
         juce::PopupMenu patterns;
@@ -1162,14 +1170,19 @@ bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Po
         soundsHover.files = files;
         soundsHover.length = 0.0;
         for (const auto& file : files)
-            soundsHover.length += te::AudioFile (edit.engine, file).getLength();
+            if (! isMidiFile (file))
+                soundsHover.length += te::AudioFile (edit.engine, file).getLength();
     }
 
+    // Sounds go on audio lanes and MIDI files on MIDI lanes (not beat tracks'); either can start a new track.
+    const auto anyMidi = std::any_of (files.begin(), files.end(), isMidiFile);
+    const auto anySound = ! std::all_of (files.begin(), files.end(), isMidiFile);
+    const auto fits = [&] (te::AudioTrack& t) { return (! anySound || takesSounds (t)) && (! anyMidi || (playsMidi (t) && ! isBeatTrack (t))); };
     const auto tracks = te::getAudioTracks (edit);
     const auto row = position.y >= trackTop (0) ? (position.y - trackTop (0)) / ThemeLookAndFeel::theme (*this).size.track : -1;
     auto track = -1;
     if (lanesArea().contains (position) && row >= 0)
-        track = row >= tracks.size() || takesSounds (*tracks[row]) ? std::min (row, tracks.size()) : -1;
+        track = row >= tracks.size() || fits (*tracks[row]) ? std::min (row, tracks.size()) : -1;
 
     const auto at = te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) position.x)));
     const auto start = snapped (at);
@@ -1194,6 +1207,11 @@ void ArrangementView::dropSounds (const juce::Array<juce::File>& files, juce::Po
     drop (soundsHover.track < tracks.size() ? tracks[soundsHover.track] : nullptr, soundsHover.start, files);
 }
 
+bool ArrangementView::takesFile (const juce::File& file) const
+{
+    return isSampleFile (file) || isMidiFile (file);
+}
+
 void ArrangementView::loadSound (const juce::File& file)
 {
     if (auto* track = dynamic_cast<te::AudioTrack*> (selection.getTrack()); track != nullptr && takesSounds (*track))
@@ -1204,7 +1222,22 @@ void ArrangementView::drop (te::AudioTrack* track, te::TimePosition start, const
 {
     const auto count = te::getAudioTracks (edit).size();
     edit.getUndoManager().beginNewTransaction();
-    const auto problem = dropAudioClips (edit, track, start, files);
+    auto sounds = files;
+    sounds.removeIf (isMidiFile);
+    auto problem = sounds.isEmpty() ? juce::String() : dropAudioClips (edit, track, start, sounds);
+    juce::Array<te::Clip*> imported;
+    for (const auto& file : files)
+        if (isMidiFile (file))
+        {
+            // The first file's first part goes on the lane it was dropped on; everything else on new tracks.
+            const auto result = importMidiFile (edit, imported.isEmpty() ? track : nullptr, file, start);
+            for (auto* clip : result.clips)
+                imported.add (clip);
+            if (problem.isEmpty())
+                problem = result.problem;
+        }
+    if (! imported.isEmpty())
+        selection.selectClips (imported);
     if (problem.isNotEmpty() && onNotice != nullptr)
         onNotice (problem);
     if (te::getAudioTracks (edit).size() > count)   // the new track

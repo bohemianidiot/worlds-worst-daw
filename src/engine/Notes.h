@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "Sampler.h"
 
 namespace wwd
 {
@@ -72,6 +73,44 @@ private:
     te::MidiClip::Ptr clip;
     te::MidiNote* find (NoteId) const;
 };
+
+/** A beat row's steps as notes (8.3): one 16th long, at pitch 60 + the step's Pitch, with its velocity. Ids are step
+    indexes. Edits write back into the pattern, so the Beat view and every clip of that pattern follow. */
+class RowNotes final : public NoteSource
+{
+public:
+    /** `clip`: the pattern clip it's seen through (its start is where the pattern's beat 0 sits, for the ruler), or none:
+        bar 1. */
+    RowNotes (te::AudioTrack&, int patternId, SamplerPlugin& row, te::Clip* clip = nullptr);
+
+    SamplerPlugin& getRow() const { return *row; }
+    int getPatternId() const { return pattern; }
+
+    std::vector<Note> notes() const override;
+    NoteId add (Note) override;
+    std::vector<NoteId> change (const std::vector<Note>&) override;
+    void remove (const std::vector<NoteId>&) override;
+    juce::Range<double> range() const override;
+    double songOffset() const override;
+    double fixedLength() const override;
+    juce::Range<int> pitches() const override;
+    void audition (int pitch, int velocity) override;
+    juce::String name() const override;
+    te::Edit& edit() const override { return beatTrack->edit; }
+    te::AudioTrack* track() const override { return beatTrack.get(); }
+
+private:
+    te::AudioTrack::Ptr beatTrack;
+    int pattern;
+    juce::ReferenceCountedObjectPtr<SamplerPlugin> row;
+    te::Clip::Ptr clip;
+
+    juce::ValueTree patternTree() const;
+    void set (const Note&, int chance);
+};
+
+/** The pitch a beat step plays as a note: Middle C (the Sampler's Root key default) + the step's Pitch. */
+constexpr int rowBasePitch = 60;
 
 /** Notes moved by `beats` and `semitones`, kept inside the source's pitches and never before beat 0. */
 std::vector<Note> moved (const std::vector<Note>&, double beats, int semitones, juce::Range<int> pitches);

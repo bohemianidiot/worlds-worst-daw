@@ -51,12 +51,14 @@ private:
     Selection& selection;
     SongWatcher& watcher;
     std::unique_ptr<NoteSource> source;
-    te::EditItemID shownClip;           // what `source` shows, to keep the view when the selection doesn't change it
+    juce::String shownKey;              // what `source` shows, to keep the view when the selection doesn't change it
     std::vector<Note> notes;            // the source's notes, as of the last song change
     std::set<NoteId> selected;
 
     /** Another clip's note, drawn faintly behind these (8.2), in this source's beats. */
-    struct Ghost { Note note; te::Clip::Ptr clip; int colourIndex; };   // the colour is found when painting, so a theme change reaches it
+    /** The colour is found when painting, so a theme change reaches it. A ghost is another clip's note, or (for a beat
+        row) another row's step: `row` is that row's index, -1 for a clip's. */
+    struct Ghost { Note note; te::Clip::Ptr clip; int colourIndex; int row = -1; };
     std::vector<Ghost> ghosts;
     const Ghost* ghostAt (juce::Point<float>) const;
     NoteId lastDrawn = 0;               // the note the last click drew (0: it drew none), so a double-click on a ghost can take it back
@@ -119,6 +121,8 @@ private:
     void zoomToFit();
     void refresh();
     void findGhosts();
+    /** The key that plays a Sampler's sample as recorded (its Root key), on a track or row with one; -1: none. */
+    int rootKey() const;
     void showMenu();
     void updatePlayhead();
 

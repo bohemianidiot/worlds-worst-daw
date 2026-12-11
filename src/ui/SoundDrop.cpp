@@ -2,18 +2,16 @@
 
 namespace wwd
 {
-namespace
-{
-juce::Array<juce::File> soundsIn (const juce::StringArray& paths)
+juce::Array<juce::File> SoundDropTarget::soundsIn (const juce::StringArray& paths) const
 {
     juce::Array<juce::File> files;
     for (const auto& path : paths)
-        if (juce::File::isAbsolutePath (path) && isSampleFile (juce::File (path)))
+        if (juce::File::isAbsolutePath (path) && takesFile (juce::File (path)))
             files.add (juce::File (path));
     return files;
 }
 
-juce::Array<juce::File> soundsIn (const juce::var& drag)
+juce::Array<juce::File> SoundDropTarget::soundsIn (const juce::var& drag) const
 {
     juce::StringArray paths;
     if (const auto* list = drag.getArray())
@@ -21,7 +19,6 @@ juce::Array<juce::File> soundsIn (const juce::var& drag)
             paths.add (path.toString());
     return soundsIn (paths);
 }
-} // namespace
 
 juce::var SoundDropTarget::soundsDrag (const juce::Array<juce::File>& files)
 {

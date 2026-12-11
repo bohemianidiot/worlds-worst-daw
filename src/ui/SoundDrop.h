@@ -15,6 +15,8 @@ public:
     static juce::var soundsDrag (const juce::Array<juce::File>&);
 
 protected:
+    /** Which dragged files get through: by default the ones a Sampler can load. */
+    virtual bool takesFile (const juce::File& file) const { return isSampleFile (file); }
     virtual bool wantsSounds (const juce::Array<juce::File>&) = 0;
     /** The sounds are over `position` (in the target's own coordinates): show where they'd go. Returns whether they'd
         drop there. */
@@ -25,6 +27,8 @@ protected:
     virtual void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) = 0;
 
 private:
+    juce::Array<juce::File> soundsIn (const juce::StringArray& paths) const;
+    juce::Array<juce::File> soundsIn (const juce::var& drag) const;
     bool take (const juce::Array<juce::File>&);
     void drop (const juce::Array<juce::File>&, juce::Point<int>);
 

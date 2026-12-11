@@ -99,13 +99,14 @@ After M7: a simplify session (CLAUDE.md workflow 6) and the first `docs/line-cou
 - [x] 8.0 Playtest polish (Stephen, 2026-12-09, [ux-backlog.md](ux-backlog.md)): **one armed track at a time**: clicking a track arms it and disarms the others, and a modifier-click (Ctrl, DRAFT) or right-click ▸ Arm adds to the set, so multitrack recording still works; **Home goes to 0** (a named action with a default shortcut, MIDI-mappable once 11.2 lands). Spec edits first: arrangement.md (arming), audio-engine.md (transport).
 - [x] 8.1 Piano roll: draw, move, resize and delete notes; velocity lane.
 - [x] 8.2 Quantize (notes and input), scale highlighting, ghost notes from other clips.
-- [ ] 8.3 Open beat rows and Samplers in the piano roll; MIDI file import and export.
+- [x] 8.3 Open beat rows and Samplers in the piano roll; MIDI file import and export.
 
 ## Checkpoint 2 — Design review of Milestones 7–8
 
 ## Milestone 9 — Automate
 
-- [ ] 9.0 Polish before automation (Checkpoint 1): solo works out who's audible itself (so solo-safe can use isolate later); each plugin stores its role (your device / mixer / hidden) instead of the device list guessing; undo restores what a parameter plays at the parameter layer, not by re-reading afterwards; the window opens maximised the first time and reopens at its last size and place, and the audit shoots at full-screen sizes (ux-backlog "The app opens in a small window"). `[F]`
+- [ ] 9.0 Polish before automation (Checkpoint 1): solo works out who's audible itself (so solo-safe can use isolate later); each plugin stores its role (your device / mixer / hidden) instead of the device list guessing; undo restores what a parameter plays at the parameter layer, not by re-reading afterwards; the window opens maximised as decided (it doesn't: a bug), then reopens at its last size and place, and the audit shoots at full-screen sizes (ux-backlog "The app opens in a small window"). `[F]`
+- [ ] 9.0a Clips, researched and specced before building (Stephen, 2026-12-10; ux-backlog "Making and shaping clips"): make an empty MIDI or pattern clip on any MIDI or beat lane (double-click, right-click, draw), a clip's own length vs what plays (extend for a longer phrase vs extend to loop), and how the Notes panel shows both. Its own planning session; `docs/systems/clips.md`.
 - [ ] 9.1 Automation lanes: volume, pan and any device or plugin parameter; draw and edit points. `[F]`
 - [ ] 9.2 Record automation from knobs and the MIDI controller (write, touch, latch).
 - [ ] 9.3 Markers and song sections; tempo and time-signature changes.

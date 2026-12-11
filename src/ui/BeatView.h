@@ -32,6 +32,9 @@ public:
     /** A row was picked: the device panel shows its Sampler. */
     std::function<void (te::Plugin*)> onRowSelected;
 
+    /** A row's "Edit in piano roll": it's selected on this beat track; show it in the Notes panel (8.3). */
+    std::function<void (te::Track&)> onEditRow;
+
     /** Something went wrong (a file that isn't audio), in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
 

@@ -1,5 +1,7 @@
 #include "engine/Notes.h"
 #include "engine/Grid.h"
+#include "engine/Beat.h"
+#include "engine/MidiFiles.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
 
@@ -186,6 +188,116 @@ public:
             wwd::setNotesSettings (*s.edit, changed);
             expect (wwd::notesSettingsOf (*s.edit) == changed);
             expect (! s.edit->getUndoManager().canUndo());
+        }
+
+        beginTest ("A beat row as notes: steps at their beats and pitches; edits write the steps back");
+        {
+            NotesSong s (t.engine);
+            auto* track = wwd::addBeatTrack (*s.edit);
+            auto pattern = wwd::currentPattern (*track);
+            auto* row = wwd::rowsOf (*track)[0];
+            auto* um = &s.edit->getUndoManager();
+            wwd::setStepOn (pattern, *row, 0, true, um);
+            wwd::setStepOn (pattern, *row, 4, true, um);
+            wwd::setStepValue (pattern, *row, wwd::StepValue::pitch, 4, 2, um);
+            wwd::RowNotes source (*track, wwd::patternId (pattern), *row);
+            auto notes = source.notes();
+            expectEquals ((int) notes.size(), 2);
+            expectEquals (notes[0].start, 0.0);
+            expectEquals (notes[1].start, 1.0);
+            expectEquals (notes[0].pitch, 60);
+            expectEquals (notes[1].pitch, 62);
+            expectEquals (notes[0].length, wwd::stepBeats);
+
+            expectEquals ((int) source.add ({ 0, 2.0, 0.25, 60, 100 }), 8);
+            expect (wwd::isStepOn (pattern, *row, 8));
+
+            // Steps 0 and 4 one step later: both kept (none overwritten halfway).
+            const auto ids = source.change (wwd::moved (notes, wwd::stepBeats, 0, source.pitches()));
+            expect (ids == std::vector<wwd::NoteId> { 1, 5 });
+            expect (wwd::isStepOn (pattern, *row, 1) && wwd::isStepOn (pattern, *row, 5));
+            expect (! wwd::isStepOn (pattern, *row, 0) && ! wwd::isStepOn (pattern, *row, 4));
+            expectEquals (wwd::getStepValue (pattern, *row, wwd::StepValue::pitch, 5), 2);
+
+            source.change ({ { 1, 0.25, 0.25, 60, 77 } });
+            expectEquals (wwd::getStepValue (pattern, *row, wwd::StepValue::velocity, 1), 77);
+            source.remove ({ 8 });
+            expect (! wwd::isStepOn (pattern, *row, 8));
+
+            // The player's schedule plays the edits.
+            const auto schedule = wwd::buildSchedule (*track);
+            expect (std::any_of (schedule.begin(), schedule.end(), [] (const wwd::ScheduledNote& n) { return n.on && n.velocity == 77; }));
+        }
+
+        beginTest ("MIDI file round trip: format 1, 2 tracks, 960 PPQ; notes, velocities and lengths to the tick");
+        {
+            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("WorldsWorstDAW-midi", {});
+            folder.createDirectory();
+            NotesSong s (t.engine);
+            wwd::ClipNotes source (*s.clip);
+            const auto tick = 1.0 / wwd::midiFileTicks;
+            source.add ({ 0, 7 * tick, 333 * tick, 61, 17 });
+            source.add ({ 0, 1.0 + 481 * tick, 5 * tick, 72, 127 });
+            source.add ({ 0, 3.0, 2.0, 48, 64 });
+            const auto file = folder.getChildFile ("part.mid");
+            expect (wwd::exportMidiFile (*s.clip, file).isEmpty());
+
+            juce::MemoryBlock bytes;
+            file.loadFileAsData (bytes);
+            const auto* b = static_cast<const juce::uint8*> (bytes.getData());
+            expect (bytes.getSize() > 14 && juce::String::fromUTF8 ((const char*) b, 4) == "MThd");
+            expectEquals ((b[8] << 8) | b[9], 1);      // format
+            expectEquals ((b[10] << 8) | b[11], 2);    // tracks
+            expectEquals ((b[12] << 8) | b[13], 960);  // ticks per quarter note
+
+            NotesSong other (t.engine);
+            other.edit->getUndoManager().beginNewTransaction();
+            const auto result = wwd::importMidiFile (*other.edit, other.track, file, {});
+            expect (result.problem.isEmpty());
+            expectEquals (result.clips.size(), 1);
+            const auto ticks = [] (const std::vector<wwd::Note>& list)
+            {
+                std::vector<std::array<int, 4>> out;
+                for (const auto& n : list)
+                    out.push_back ({ juce::roundToInt (n.start * 960), juce::roundToInt (n.length * 960), n.pitch, n.velocity });
+                std::sort (out.begin(), out.end());
+                return out;
+            };
+            if (! result.clips.isEmpty())
+            {
+                expect (result.clips[0]->getTrack() == other.track);
+                expect (ticks (wwd::ClipNotes (*result.clips[0]).notes()) == ticks (source.notes()));
+            }
+
+            // A type 0 file (one track, tempo and notes together) imports too.
+            juce::MidiMessageSequence one;
+            one.addEvent (juce::MidiMessage::tempoMetaEvent (500000));
+            one.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 90), 480);
+            one.addEvent (juce::MidiMessage::noteOff (1, 60), 960);
+            juce::MidiFile type0;
+            type0.setTicksPerQuarterNote (480);
+            type0.addTrack (one);
+            const auto zero = folder.getChildFile ("zero.mid");
+            {
+                juce::FileOutputStream out (zero);
+                type0.writeTo (out, 0);
+            }
+            const auto imported = wwd::importMidiFile (*other.edit, nullptr, zero, {});
+            expectEquals (imported.clips.size(), 1);
+            if (! imported.clips.isEmpty())
+            {
+                const auto notes = wwd::ClipNotes (*imported.clips[0]).notes();
+                expect (notes.size() == 1 && notes[0].start == 1.0 && notes[0].length == 1.0 && notes[0].velocity == 90);
+            }
+
+            // Not a MIDI file: refused, nothing added.
+            const auto text = folder.getChildFile ("not.mid");
+            text.replaceWithText ("hello");
+            const auto clipsBefore = other.track->getClips().size();
+            const auto refused = wwd::importMidiFile (*other.edit, other.track, text, {});
+            expect (refused.problem.isNotEmpty() && refused.clips.isEmpty());
+            expectEquals (other.track->getClips().size(), clipsBefore);
+            folder.deleteRecursively();
         }
     }
 };

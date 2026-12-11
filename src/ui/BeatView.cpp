@@ -301,6 +301,12 @@ private:
         };
 
         juce::PopupMenu menu;
+        menu.addItem ("Edit in piano roll", [this]
+        {
+            view.selectRow (index());
+            if (view.onEditRow != nullptr)
+                view.onEditRow (*view.track);
+        });
         menu.addItem ("Rename", [this] { rename(); });
         menu.addItem (juce::String (juce::CharPointer_UTF8 ("Replace sample\xe2\x80\xa6")), [this] { chooseSample(); });
         menu.addItem ("Move up", index() > 0, false, undoable ([s = sampler] { moveRow (*s, -1); }));

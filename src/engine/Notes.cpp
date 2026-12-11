@@ -87,6 +87,104 @@ void ClipNotes::audition (int pitch, int velocity)
 }
 
 //==============================================================================
+RowNotes::RowNotes (te::AudioTrack& t, int patternId, SamplerPlugin& r, te::Clip* c)
+    : beatTrack (&t), pattern (patternId), row (&r), clip (c) {}
+
+double RowNotes::songOffset() const
+{
+    return clip != nullptr ? beatTrack->edit.tempoSequence.toBeats (clip->getPosition().getStart()).inBeats() : 0.0;
+}
+
+juce::ValueTree RowNotes::patternTree() const { return findPattern (*beatTrack, pattern); }
+
+std::vector<Note> RowNotes::notes() const
+{
+    const auto p = patternTree();
+    std::vector<Note> list;
+    for (int step = 0; step < patternSteps; ++step)
+        if (isStepOn (p, *row, step))
+            list.push_back ({ step, step * stepBeats, stepBeats, rowBasePitch + getStepValue (p, *row, StepValue::pitch, step),
+                              getStepValue (p, *row, StepValue::velocity, step) });
+    return list;
+}
+
+void RowNotes::set (const Note& n, int chance)
+{
+    auto p = patternTree();
+    auto* undo = &beatTrack->edit.getUndoManager();
+    const auto step = (int) n.id;
+    setStepOn (p, *row, step, true, undo);
+    setStepValue (p, *row, StepValue::velocity, step, n.velocity, undo);
+    setStepValue (p, *row, StepValue::pitch, step, n.pitch - rowBasePitch, undo);
+    setStepValue (p, *row, StepValue::chance, step, chance, undo);
+}
+
+namespace
+{
+int stepOf (double beats) { return juce::jlimit (0, patternSteps - 1, juce::roundToInt (beats / stepBeats)); }
+} // namespace
+
+NoteId RowNotes::add (Note n)
+{
+    n.id = stepOf (n.start);
+    set (n, rangeOf (StepValue::chance).defaultValue);
+    return n.id;
+}
+
+std::vector<NoteId> RowNotes::change (const std::vector<Note>& changes)
+{
+    // All the old steps off first, then the new ones on, so notes moved onto each other's steps don't clash halfway.
+    // A moved step keeps its chance.
+    const auto p = patternTree();
+    std::vector<int> chances;
+    for (const auto& c : changes)
+        chances.push_back (getStepValue (p, *row, StepValue::chance, (int) c.id));
+    remove ([&]
+    {
+        std::vector<NoteId> ids;
+        for (const auto& c : changes)
+            ids.push_back (c.id);
+        return ids;
+    }());
+    std::vector<NoteId> ids;
+    for (size_t i = 0; i < changes.size(); ++i)
+    {
+        auto n = changes[i];
+        n.id = stepOf (n.start);
+        set (n, chances[i]);
+        ids.push_back (n.id);
+    }
+    return ids;
+}
+
+void RowNotes::remove (const std::vector<NoteId>& ids)
+{
+    auto p = patternTree();
+    for (auto id : ids)
+        setStepOn (p, *row, (int) id, false, &beatTrack->edit.getUndoManager());
+}
+
+juce::Range<double> RowNotes::range() const   { return { 0.0, patternSteps * stepBeats }; }
+double RowNotes::fixedLength() const          { return stepBeats; }
+
+juce::Range<int> RowNotes::pitches() const
+{
+    const auto r = rangeOf (StepValue::pitch);
+    return { rowBasePitch + r.min, rowBasePitch + r.max + 1 };
+}
+
+void RowNotes::audition (int pitch, int velocity)
+{
+    if (auto* player = playerOf (*beatTrack))
+        player->audition (rowsOf (*beatTrack).indexOf (row.get()) + 1, pitch, juce::jlimit (1, 127, velocity));
+}
+
+juce::String RowNotes::name() const
+{
+    return patternName (patternTree()) + "  " + row->getSampleName();
+}
+
+//==============================================================================
 std::vector<Note> moved (const std::vector<Note>& notes, double beats, int semitones, juce::Range<int> pitches)
 {
     // The group moves as one: never so far that one of them would leave the pitches or start before 0.

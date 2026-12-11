@@ -40,20 +40,43 @@ NotesView::~NotesView()
 
 void NotesView::showSource()
 {
-    te::MidiClip* clip = nullptr;
-    for (auto* c : selection.getClips())
+    // What the selection shows (notes.md): the first selected MIDI clip; else the first selected pattern clip's pattern,
+    // at its selected row; else a selected beat track's current pattern and selected row.
+    std::unique_ptr<NoteSource> next;
+    juce::String key;
+    const auto clips = selection.getClips();
+    for (auto* c : clips)
         if (auto* midi = dynamic_cast<te::MidiClip*> (c); midi != nullptr && ! isPatternClip (*midi))
         {
-            clip = midi;
+            next = std::make_unique<ClipNotes> (*midi);
+            key = "clip " + midi->itemID.toString();
             break;
         }
+    const auto showRow = [&] (te::Track& t, int patternId, te::Clip* clip)
+    {
+        auto* audio = dynamic_cast<te::AudioTrack*> (&t);
+        const auto rows = rowsOf (t);
+        auto* row = rows[selectedRow (t)];
+        if (audio == nullptr || row == nullptr || ! findPattern (t, patternId).isValid())
+            return;
+        next = std::make_unique<RowNotes> (*audio, patternId, *row, clip);
+        key = "row " + t.itemID.toString() + " " + juce::String (patternId) + " " + row->itemID.toString()
+            + " " + (clip != nullptr ? clip->itemID.toString() : juce::String());
+    };
+    if (next == nullptr)
+        for (auto* c : clips)
+            if (isPatternClip (*c))
+            {
+                showRow (*c->getTrack(), patternIdOf (*c), c);
+                break;
+            }
+    if (auto* t = selection.getTrack(); next == nullptr && clips.isEmpty() && t != nullptr && isBeatTrack (*t))
+        showRow (*t, patternId (currentPattern (*t)), nullptr);
 
-    const auto id = clip != nullptr ? clip->itemID : te::EditItemID();
-    if (id == shownClip)
+    if (key == shownKey)
         return;
-
-    shownClip = id;
-    source = clip != nullptr ? std::make_unique<ClipNotes> (*clip) : nullptr;
+    shownKey = key;
+    source = std::move (next);
     selected.clear();
     drag = Drag::none;
     lastLength = 0.0;
@@ -78,8 +101,21 @@ void NotesView::refresh()
 void NotesView::findGhosts()
 {
     ghosts.clear();
-    auto* own = source != nullptr ? dynamic_cast<ClipNotes*> (source.get()) : nullptr;
-    if (own == nullptr || ! notesSettingsOf (edit).ghosts)
+    if (source == nullptr || ! notesSettingsOf (edit).ghosts)
+        return;
+    if (auto* own = dynamic_cast<RowNotes*> (source.get()))
+    {
+        // A beat row's ghosts are the pattern's other rows.
+        auto& track = *own->track();
+        const auto rows = rowsOf (track);
+        for (int r = 0; r < rows.size(); ++r)
+            if (rows[r] != &own->getRow())
+                for (const auto& n : RowNotes (track, own->getPatternId(), *rows[r]).notes())
+                    ghosts.push_back ({ n, nullptr, colourIndex (track), r });
+        return;
+    }
+    auto* own = dynamic_cast<ClipNotes*> (source.get());
+    if (own == nullptr)
         return;
     for (auto* track : te::getAudioTracks (edit))
         for (auto* c : track->getClips())
@@ -97,6 +133,16 @@ void NotesView::findGhosts()
                     ghosts.push_back ({ n, midi, colourIndex (*track) });
                 }
         }
+}
+
+int NotesView::rootKey() const
+{
+    SamplerPlugin* sampler = nullptr;
+    if (auto* row = dynamic_cast<RowNotes*> (source.get()))
+        sampler = &row->getRow();
+    else if (auto* track = source != nullptr ? source->track() : nullptr)
+        sampler = track->pluginList.findFirstPluginOfType<SamplerPlugin>();
+    return sampler != nullptr ? juce::roundToInt (sampler->rootKey->getCurrentValue()) : -1;
 }
 
 void NotesView::zoomToFit()
@@ -543,6 +589,7 @@ void NotesView::paint (juce::Graphics& g)
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (keys);
         const auto inner = keys.toFloat().withTrimmedRight (lw);
+        const auto root = rootKey();
         for (int pitch = yToPitch (keys.getBottom()); pitch <= yToPitch (keys.getY()); ++pitch)
         {
             const auto y = pitchToY (pitch);
@@ -559,6 +606,11 @@ void NotesView::paint (juce::Graphics& g)
             {
                 g.setColour (t.roles.divider);
                 g.fillRect (row.getX(), row.getY(), row.getWidth(), lw);
+            }
+            if (pitch == root)   // the Sampler's Root key: a strip of `notes.root` at the key's end
+            {
+                g.setColour (t.roles.notesRoot);
+                g.fillRect (row.withLeft (row.getRight() - (float) t.space.xs));
             }
             if (pitch % 12 == 0 && rowH >= 8)
             {
@@ -738,7 +790,10 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         {
             // A double-click on a ghost: its first click drew a note there, so take that back, then open the ghost's clip.
             edit.getUndoManager().undo();
-            selection.selectClips ({ ghost->clip.get() });
+            if (ghost->row >= 0)
+                setSelectedRow (*source->track(), ghost->row);
+            else
+                selection.selectClips ({ ghost->clip.get() });
             return;
         }
 

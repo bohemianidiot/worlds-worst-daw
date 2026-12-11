@@ -38,6 +38,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MixDevices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Notes.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/MidiFiles.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Preview.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Mixer.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Sampler.cpp
