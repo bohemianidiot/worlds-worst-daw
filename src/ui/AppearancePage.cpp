@@ -942,28 +942,6 @@ private:
     juce::String problem;
     Press fix { "Fix" };
 };
-
-/** Gets for the post block of the window ("post") or a zone ("zones/mixer/post"), with the zone's resolved effects. */
-struct PostPaths
-{
-    juce::String base;
-    Zone zone;
-};
-
-const char* kindKeyOf (PostSpec::Kind k)
-{
-    switch (k)
-    {
-        case PostSpec::Kind::lit:        return "lit";
-        case PostSpec::Kind::screens:    return "screens";
-        case PostSpec::Kind::clips:      return "clips";
-        case PostSpec::Kind::meters:     return "meters";
-        case PostSpec::Kind::controls:   return "controls";
-        case PostSpec::Kind::panels:     return "panels";
-        case PostSpec::Kind::background: return "background";
-    }
-    return "";
-}
 } // namespace
 
 //==============================================================================
@@ -1106,13 +1084,13 @@ void effectsBlock (Sheet& s, ThemeManager& tm, const juce::String& base, std::op
                                                 { K::controls, "Knobs and faders" }, { K::panels, "Whole panels" }, { K::background, "Background" } };
         for (auto k : kinds)
             if (k != K::background || ! zone.has_value())
-                options.push_back ({ kindKeyOf (k), labels.at (k) });
+                options.push_back ({ kindKey (k), labels.at (k) });
         when ([post, effect] { return post().active (effect); });
         s.row ("On", std::make_unique<Chips> (tm, options, [post, effect]
         {
             juce::Array<juce::var> list;
             for (auto k : post().aims (effect))
-                list.add (kindKeyOf (k));
+                list.add (kindKey (k));
             return juce::var (list);
         }, to (tm, base + "/on/" + key)));
         when (nullptr);

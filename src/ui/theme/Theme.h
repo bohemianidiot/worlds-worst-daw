@@ -185,6 +185,8 @@ struct PostSpec
     bool any() const;
 };
 
+const char* kindKey (PostSpec::Kind);   // "lit", "screens", ... as theme files spell them
+
 struct Cables
 {
     enum class Style { none, curve, straight } style = Style::none;

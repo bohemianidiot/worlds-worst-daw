@@ -427,18 +427,18 @@ juce::Colour Fill::main() const
 //==============================================================================
 // Post effects
 
+const char* kindKey (PostSpec::Kind k)
+{
+    constexpr const char* keys[] { "lit", "screens", "clips", "meters", "controls", "panels", "background" };
+    return keys[(size_t) k];
+}
+
 namespace
 {
 const char* effectKey (PostSpec::Effect e)
 {
     constexpr const char* keys[] { "pixel", "dither", "tint", "bloom", "scanlines" };
     return keys[(size_t) e];
-}
-
-const char* kindKey (PostSpec::Kind k)
-{
-    constexpr const char* keys[] { "lit", "screens", "clips", "meters", "controls", "panels", "background" };
-    return keys[(size_t) k];
 }
 
 using PK = PostSpec::Kind;
@@ -724,17 +724,9 @@ void setPath (juce::var& root, const juce::String& path, const juce::var& value)
 
 void removePath (juce::var& root, const juce::String& path)
 {
-    const auto keys = juce::StringArray::fromTokens (path, "/", {});
-    auto* value = &root;
-    for (int i = 0; i < keys.size() - 1; ++i)
-    {
-        auto* object = value->getDynamicObject();
-        value = object != nullptr ? object->getProperties().getVarPointer (keys[i]) : nullptr;
-        if (value == nullptr)
-            return;
-    }
-    if (auto* object = value->getDynamicObject())
-        object->removeProperty (keys[keys.size() - 1]);
+    const auto* parent = path.containsChar ('/') ? findPath (root, path.upToLastOccurrenceOf ("/", false, false)) : &root;
+    if (auto* object = parent != nullptr ? parent->getDynamicObject() : nullptr)
+        object->removeProperty (path.fromLastOccurrenceOf ("/", false, false));
 }
 
 juce::var clone (const juce::var& v)
@@ -1476,6 +1468,8 @@ float number (const juce::var& v, float fallback)
     return v.isDouble() || v.isInt() || v.isInt64() ? (float) (double) v : fallback;
 }
 
+bool flag (const juce::var& v, bool fallback) { return v.isBool() ? (bool) v : fallback; }
+
 class Finalizer
 {
 public:
@@ -1548,6 +1542,12 @@ private:
             return c->approx();
         problem (path, value, p);
         return fallback;
+    }
+
+    /** `owner[key]`, or `fallback` when the key isn't there; a bad colour is a problem and reads as nothing. */
+    ThemeColour materialColour (const juce::var& owner, const char* key, const char* fallback, const juce::String& path)
+    {
+        return materialColour (owner.hasProperty (key) ? owner[key] : juce::var (fallback), path).value_or (ThemeColour());
     }
 
     std::optional<ThemeColour> materialColour (const juce::var& value, const juce::String& path)
@@ -1636,19 +1636,12 @@ private:
     void readType (Theme& t)
     {
         auto& type = t.type;
+        // A theme's body size scales the other sizes with it; then the Text setting scales them all.
+        auto k = A.num ("text", 1.0f);
         if (const auto size = get (T, "type/size"); ! size.isVoid() && type.sizes.body > 0)
-        {
-            const auto k = number (size, type.sizes.body) / type.sizes.body;
-            type.sizes.small *= k;
-            type.sizes.body *= k;
-            type.sizes.label *= k;
-            type.sizes.title *= k;
-        }
-        const auto text = A.num ("text", 1.0f);
-        type.sizes.small *= text;
-        type.sizes.body *= text;
-        type.sizes.label *= text;
-        type.sizes.title *= text;
+            k *= number (size, type.sizes.body) / type.sizes.body;
+        for (auto* size : { &type.sizes.small, &type.sizes.body, &type.sizes.label, &type.sizes.title })
+            *size *= k;
 
         const auto theCase = get (T, "type/case").toString();
         type.uppercase = theCase == "uppercase";
@@ -1844,7 +1837,7 @@ private:
         else if (f.hasProperty ("mesh"))
         {
             out.kind = Fill::Kind::mesh;
-            out.base = materialColour (f.hasProperty ("base") ? f["base"] : juce::var ("surface"), path).value_or (ThemeColour());
+            out.base = materialColour (f, "base", "surface", path);
             if (auto* blobs = f["mesh"].getArray())
                 for (const auto& b : *blobs)
                     out.mesh.push_back ({ number (b["x"], 0.5f), number (b["y"], 0.5f), number (b["r"], 0.5f), number (b["a"], 1.0f),
@@ -1865,7 +1858,7 @@ private:
             out.glass.blur = number (g["blur"], 20.0f) * A.num ("blur", 1.0f);
             out.glass.reflection = number (g["reflection"], 0.0f);
             out.glass.saturate = number (g["saturate"], 1.0f);
-            out.glass.tint = materialColour (g.hasProperty ("tint") ? g["tint"] : juce::var ("surface@0.5"), path + "/glass/tint").value_or (ThemeColour());
+            out.glass.tint = materialColour (g, "tint", "surface@0.5", path + "/glass/tint");
         }
         else
         {
@@ -1874,7 +1867,7 @@ private:
         out.reflection = number (m["reflection"], 0.0f);
 
         if (const auto s = m["stroke"]; isObj (s) && number (s["width"], 1.0f) > 0.0f)
-            out.stroke = Material::Stroke { number (s["width"], 1.0f), materialColour (s.hasProperty ("color") ? s["color"] : juce::var ("edge"), path).value_or (ThemeColour()),
+            out.stroke = Material::Stroke { number (s["width"], 1.0f), materialColour (s, "color", "edge", path),
                                             s["style"] == "corners", number (s["length"], 8.0f) };
 
         if (const auto e = m["edge"]; isObj (e))
@@ -1900,9 +1893,9 @@ private:
             out.size = number (d["size"], kind.startsWith ("bevel") ? 2.0f : 8.0f);
             out.offset = number (d["offset"], 3.0f);
             out.strength = d.hasProperty ("boost") ? number (d["boost"], 0.0f) : k * number (d["strength"], 1.0f);
-            out.colour = materialColour (d.hasProperty ("color") ? d["color"] : juce::var ("#000000@0.4"), where).value_or (ThemeColour());
-            out.light = materialColour (d.hasProperty ("light") ? d["light"] : juce::var ("#FFFFFF@0.5"), where).value_or (ThemeColour());
-            out.dark = materialColour (d.hasProperty ("dark") ? d["dark"] : juce::var ("#000000@0.45"), where).value_or (ThemeColour());
+            out.colour = materialColour (d, "color", "#000000@0.4", where);
+            out.light = materialColour (d, "light", "#FFFFFF@0.5", where);
+            out.dark = materialColour (d, "dark", "#000000@0.45", where);
             if (out.strength <= 0.0f)
                 return std::nullopt;
             return out;
@@ -1916,7 +1909,7 @@ private:
             glow.size = number (g["size"], 12.0f);
             glow.strength = number (g["strength"], 0.0f);
             glow.k = g.hasProperty ("boost") ? number (g["boost"], 0.0f) : A.num ("glow", 1.0f);
-            glow.colour = materialColour (g.hasProperty ("color") ? g["color"] : juce::var ("accent"), path + "/glow/color").value_or (ThemeColour());
+            glow.colour = materialColour (g, "color", "accent", path + "/glow/color");
             if (glow.k > 0.0f)
                 out.glow = glow;
         }
@@ -1928,7 +1921,7 @@ private:
             decals.size = number (d["size"], 8.0f);
             decals.width = number (d["width"], 1.0f);
             decals.inset = number (d["inset"], 0.0f);
-            decals.colour = materialColour (d.hasProperty ("color") ? d["color"] : juce::var ("text.faint"), path + "/decals/color").value_or (ThemeColour());
+            decals.colour = materialColour (d, "color", "text.faint", path + "/decals/color");
             if (decals.kind == "path")
             {
                 const auto data = d["path"].toString();
@@ -1974,7 +1967,7 @@ private:
         out.clip.glow = number (clip["glow"], 0.0f);
 
         const auto mark = get (P, "track/mark");
-        out.track.mark.show = mark["show"].isBool() ? (bool) mark["show"] : true;
+        out.track.mark.show = flag (mark["show"], true);
         out.track.mark.trackColour = mark["colour"] != "type";
         out.track.mark.width = number (mark["width"], out.track.mark.width);
         out.track.mark.radius = number (mark["radius"], 0.0f);
@@ -1987,7 +1980,7 @@ private:
         out.meter.glow = number (get (P, "meter/glow"), 0.0f);
         out.playhead.width = number (get (P, "playhead/width"), 1.0f);
         out.playhead.glow = number (get (P, "playhead/glow"), 0.0f);
-        out.knobArc.show = get (P, "knobArc/show").isBool() ? (bool) get (P, "knobArc/show") : true;
+        out.knobArc.show = flag (get (P, "knobArc/show"), true);
         out.knobArc.width = number (get (P, "knobArc/width"), out.knobArc.width);
 
         const auto role = [&] (const juce::var& v, MaterialRole fallback)
@@ -1997,7 +1990,6 @@ private:
                     return r;
             return fallback;
         };
-        const auto flag = [&] (const char* path, bool fallback) { return get (P, path).isBool() ? (bool) get (P, path) : fallback; };
         const auto colour = [&] (const char* path) -> std::optional<juce::Colour>
         {
             juce::String p;
@@ -2008,8 +2000,8 @@ private:
             problem (juce::String ("parts/") + path, get (P, path), p);   // and it stays unset
             return {};
         };
-        out.header = { role (get (P, "header/material"), out.header.material), flag ("header/divider", true) };
-        out.ruler = { role (get (P, "ruler/material"), out.ruler.material), flag ("ruler/ticks", true) };
+        out.header = { role (get (P, "header/material"), out.header.material), flag (get (P, "header/divider"), true) };
+        out.ruler = { role (get (P, "ruler/material"), out.ruler.material), flag (get (P, "ruler/ticks"), true) };
         out.selection = { number (get (P, "selection/width"), 1.0f), number (get (P, "selection/glow"), 0.0f), colour ("selection/color") };
         out.scrollbar = { number (get (P, "scrollbar/width"), 0.0f), number (get (P, "scrollbar/radius"), -1.0f), colour ("scrollbar/color") };
         out.fader = { role (get (P, "fader/track"), out.fader.track), number (get (P, "fader/width"), 0.0f) };
@@ -2026,8 +2018,8 @@ private:
         out.gridLines = juce::roundToInt (number (get (P, "grid/lines"), (float) level.grid));
         out.meter.ticks = juce::roundToInt (number (get (P, "meter/ticks"), (float) level.ticks));
         out.screenGrid = juce::roundToInt (number (get (P, "screen/grid"), (float) level.screen));
-        out.screenGuides = get (P, "screen/guides").isBool() ? (bool) get (P, "screen/guides") : detail >= 2;
-        out.listDividers = get (P, "list/dividers").isBool() ? (bool) get (P, "list/dividers") : level.dividers;
+        out.screenGuides = flag (get (P, "screen/guides"), detail >= 2);
+        out.listDividers = flag (get (P, "list/dividers"), level.dividers);
         return out;
     }
 
