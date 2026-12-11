@@ -39,15 +39,21 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 
 - ~~Rounded corners still clash with content~~ Fixed in 9.0: a track's colour mark is clipped to its rounded header and mixer strip (`clipToShape`); panel headers and tab strips were already inset by `cornerPadding` (`Panel::insetsFor`). Anything else drawn edge to edge in a rounded shape uses `clipToShape` or `cornerPadding` the same way.
 - **Lava's arrangement gradient is too wild.** Keep gradient fills, but ship subtler ones in nearby hues (pink to orange, pink to deeper pink). *Change of mind, S.* Visual revisit.
-- **Graphite: a white glow on mixer strip controls.** Ctrl+3 to Mixing showed several strip controls with a strong white glow until he clicked elsewhere. *Bug, S.* 9.0: not reproduced. Graphite's file sets no glow anywhere, the audit's Mixing shots are clean, and Ctrl+3 on a fresh Graphite showed none. Guess (unverified): glow or bloom left over from a look browsed just before switching back to Graphite. Needs Stephen's exact steps (which looks were tried first, Settings open or not).
+- ~~Graphite: a white glow on mixer strip controls~~ Not reproduced in 9.0 (Graphite sets no glow; the Mixing shots and a fresh Ctrl+3 were clean). Dropped until Stephen sees it again and notes what he did just before (2026-12-11).
 - **Better fonts**, both the defaults and the custom choices. *Spec gap, M.* Visual revisit.
+
+## Stephen's notes on the 9.0 build (2026-12-11, from the screenshots; playtest still to come)
+- **Panel tabs: he likes the direction** (the selected tab opens into its panel, the others sit back). On Lava's big corners the tab strip should start where the panel's top-left curve ends, so the first tab lines up with the straight part of the top edge. *Spec gap, S.* Visual revisit (or the corners rethink below).
+- **Workspace tabs in the same style:** the Arrange / Essentials / Mixing tabs at the top right should use the `tab` style too, so both kinds of tab read alike. *Spec gap, S.* Roadmap 9.0d.
+- **Rethink rounded corners, not patch them** (visual revisit): today each thing is clipped or inset on its own (`clipToShape`, `cornerPadding`). Instead a rounded container should lay its content out inside the area its corner radius leaves free, so a bigger radius means more padding, and nothing can poke out: in the 9.0 shots clips still run past a panel's edge near its corners, and where the track list is cut off at the bottom the cut doesn't follow the container's edge. *Change of mind, M.* Graphics revisit.
+- **Menus solid all the time isn't the goal:** 9.0 made menus opaque on every look because they were unreadable on Orbit and Lava. A look should still be able to have see-through menus where they stay readable (a Style setting for the menu's opacity, defaulting to solid). Not tested yet. *Spec gap, S.* Visual revisit.
 
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style")
 - **Floating panel:** outline colour, shadow size, offset and darkness are theme tokens (`parts.float`), but only in the Code tab, not the Style tab.
 - **Docking overlay:** drop zones, landing preview and the label pill use the accent, card and edge roles, but their opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
 - **Notes panel lanes (8.3):** a beat pattern's lane names and dividers use the `text.muted` and `divider` roles directly, not a Style element of their own.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip is the `notes.root` colour, `space.xs` wide, at the key's end: tokens, but not a Style element of its own (nor part of `arrangement/notes/keys`'s outputs).
-- **Workspace tabs:** drawn from roles, not a Style element of their own. (Panel tabs became the `tab` style in 9.0.)
+- **Workspace tabs:** drawn from roles, not a Style element of their own (roadmap 9.0d gives them the `tab` style). Panel tabs became the `tab` style in 9.0.
 - **Pop-out window border** (4 px): not a style.
 - **Notes panel (8.1):** the black key's width (60% of the strip), when C labels show (rows of 8 px and up), the smallest row (4 px) and note (2 px), and the velocity stalk's width (two lines) are constants in NotesView.cpp; the stalk's dot is `space.xs` plus a line.
 
