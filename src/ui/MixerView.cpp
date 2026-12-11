@@ -444,8 +444,7 @@ public:
         }
         addMouseListener (this, true);   // a click anywhere on the strip, controls included, selects its track
         lookAndFeelChanged();
-        songChanged();
-        refresh();
+        refresh();   // MixerView::songChanged, which builds strips, reads their routing next
     }
 
     ~Strip() override { removeMouseListener (this); }

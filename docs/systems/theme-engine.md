@@ -134,7 +134,7 @@ Every key is optional. A missing material falls back to `panel`.
 
 **Corners move content.** A material with corners keeps what's inside clear of them:
 - `panel`, `card` and `screen` get inner padding of `round(min(radius, 40) × 0.29)` px (the inset at which a corner's curve clears a square box), or their own padding if that's larger;
-- a box sitting in its container's corner follows the container's curve: its radius is at most the container's radius minus its distance from the edge (concentric corners), never less than 1 px.
+- a box sitting in its container's corner follows the container's curve: its radius is at most the container's radius minus its distance from the edge (concentric corners), never less than 1 px. *Not built yet:* only content that asks for it (the Appearance gallery's thumbnails) takes `concentricRadius`; doing it everywhere is roadmap 9.0's corners fix.
 
 **Light belongs to the scene, not the control.** Shading, edge light, reflection and shadows come from `light.angle` and never turn with a control. A knob's body stays still and only its pointer and ring rotate, so the lit side of a knob stays lit at any value.
 
