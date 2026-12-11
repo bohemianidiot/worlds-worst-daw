@@ -250,24 +250,49 @@ Song::~Song()
 
 namespace
 {
-void resyncParameters (te::Edit& edit)
+/** While an undo or redo runs, each parameter whose saved value it changes plays that value at once. Tracktion tells
+    a parameter's listeners when its saved value changes (currentValueChanged, from the parameter's own tree listener,
+    with the value already read); it doesn't move what the parameter plays, because outside undo that change comes
+    from the parameter itself (automation, modulation) and following it would feed back. So the listener exists only
+    for the length of an undo or redo. Setting the parameter writes the same saved value back, which changes nothing
+    and records nothing. */
+class ParametersFollowUndo final : private te::AutomatableParameter::Listener
 {
-    for (auto* plugin : te::getAllPlugins (edit, false))
-        for (auto* param : plugin->getAutomatableParameters())
-            param->updateFromAttachedValue();
-}
+public:
+    explicit ParametersFollowUndo (te::Edit& edit)
+    {
+        for (auto* plugin : te::getAllPlugins (edit, false))
+            for (auto* param : plugin->getAutomatableParameters())
+            {
+                param->addListener (this);
+                params.add (param);
+            }
+    }
+
+    ~ParametersFollowUndo() override
+    {
+        for (auto& param : params)
+            if (param != nullptr)
+                param->removeListener (this);
+    }
+
+private:
+    juce::Array<te::AutomatableParameter::Ptr> params;
+    void currentValueChanged (te::AutomatableParameter& param) override  { param.updateFromAttachedValue(); }
+    void curveHasChanged (te::AutomatableParameter&) override            {}
+};
 } // namespace
 
 void undo (te::Edit& edit)
 {
+    ParametersFollowUndo follow (edit);
     edit.getUndoManager().undo();
-    resyncParameters (edit);
 }
 
 void redo (te::Edit& edit)
 {
+    ParametersFollowUndo follow (edit);
     edit.getUndoManager().redo();
-    resyncParameters (edit);
 }
 
 void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID target)

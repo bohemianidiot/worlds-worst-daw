@@ -87,9 +87,10 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Song)
 };
 
-/** Undo and redo for the whole song. Tracktion restores a parameter's saved value on undo but not the value it plays,
-    so these re-read every attached parameter afterwards. Known gap: a parameter whose first-ever move didn't come
-    through a ParameterGesture (a MIDI-mapped controller) loses redo when that move is undone. */
+/** Undo and redo for the whole song. Tracktion restores a parameter's saved value on undo but not the value it plays;
+    during these, each parameter whose saved value changes plays it at once (docs/systems/devices.md, "Undo restores
+    what a parameter plays"). Known gap: a parameter whose first-ever move didn't come through a ParameterGesture (a
+    MIDI-mapped controller) has no saved value to go back to, so undoing that move leaves it where it is. */
 void undo (te::Edit&);
 void redo (te::Edit&);
 

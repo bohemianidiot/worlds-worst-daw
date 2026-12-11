@@ -184,7 +184,8 @@ void setPinned (te::AutomatableParameter& param, bool pinned)
 namespace
 {
 /** A value never moved isn't in the song yet (its CachedValue uses the default). Undoing its first move would then
-    remove it, and re-reading a removed value after undo (see wwd::undo) is a new edit that loses redo. So write it
+    remove it, and the parameter following its removed value during undo (see wwd::undo) would write the default back
+    while the undo runs, which the undo manager refuses. So write it
     first, outside undo: setParameter with the value it already has skips Tracktion's undoable write
     (setParameterValue returns early) and, with sendNotification, runs AttachedValue::handleAsyncUpdate, which writes
     the CachedValue with no undo manager. Relies on tracktion_AutomatableParameter.cpp at the pinned commit. */

@@ -52,6 +52,17 @@ Knobs draw an inset `surface.field` arc, an `accent` value arc (from zero for ra
 
 **Not covered.** Moving a plugin between roles (a mixer plugin can't become a device); the strip showing anything but its fixed parts.
 
+## Undo restores what a parameter plays (9.0)
+**Purpose.** Undoing a knob or fader move must change the sound back, exactly, every time; automation (9.1) adds many more parameter moves for undo to take back. Tracktion's undo restores a parameter's saved value but not the value it plays, so since 2026-11-23 our undo re-read every parameter of every plugin afterwards (decisions.md "Undo re-reads parameters"): a sweep over hundreds of values for any undo, rename included, which also re-set parameters the undo never touched. Pillars: 6, 2.
+
+**Prior art.** In Pro Tools a plugin or fader move is undoable only while automation is off for it, and undo puts the control and the sound back together; with automation on, moves are automation writes, undone as such. Ableton Live records each parameter change as one undo step (a drag is one step) and the control and sound always agree after undo; Bitwig and Logic behave the same. The shared rule: the value saved, the value shown and the value heard are one value, and undo restores it as one. Borrowed: one step per drag (already built: `ParameterGesture`), and undo moves the sound with the saved value.
+
+**Behaviour.** Undo and redo restore, bit for bit, the value each affected parameter plays, at the moment the undo changes its saved value. Parameters the undo didn't change aren't touched. A drag is one step; a wheel move or a double-click reset is one step.
+
+**Technical design.** `wwd::undo` and `redo` listen to every parameter for the length of the undo or redo only (`ParametersFollowUndo` in Song.cpp). Tracktion calls a parameter's `currentValueChanged` when its saved value changes, with the value already read; the listener then sets the parameter to it (`updateFromAttachedValue`), which writes the same saved value back, a no-op that records nothing. Tracktion itself doesn't follow saved values, because outside undo they change because of the parameter (automation, modulation), and following them would feed back; listening only during undo keeps that loop closed. `ParameterGesture` still writes a never-moved value outside undo first, so undoing a first move restores a value rather than removing it. Known gap, unchanged: a parameter whose first-ever move came from a MIDI-mapped controller has no saved value before it, so undoing that move leaves it.
+
+**Tests.** `MixerTest` "Undo restores exactly what a parameter plays" (bit for bit, through undo and redo; fails with the follower removed), and "Fader and pan move the track's Volume & Pan; undo restores them".
+
 ## Known bug carried over (arrangement.md)
 The 4OSC was silent in the app. On 2026-11-22 every engine path was checked and makes sound at the Scarlett's output: ASIO, the real KeyLab input, a copy of Stephen's Settings.xml, live keys, record, playback of the take, track added mid-playback, and save/reopen. So the cause is above the engine (UI/app flow) or in the environment. The 4OSC goes away in 3.3. If Vital is also silent, check whether audio takes and the click are audible, and compare with the engine paths above.
 

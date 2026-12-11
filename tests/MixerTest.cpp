@@ -117,6 +117,23 @@ public:
             expectWithinAbsoluteError (fader.getPan(), -0.5f, 0.001f);
         }
 
+        beginTest ("Undo restores exactly what a parameter plays");
+        {
+            auto& fader = *wwd::faderOf (track);
+            auto& volume = *fader.volParam;
+            const auto before = volume.getCurrentValue();
+            wwd::ParameterGesture (volume).set (0.3141f);
+            const auto moved = volume.getCurrentValue();
+            expect (moved != before);
+
+            wwd::undo (edit);
+            expect (volume.getCurrentValue() == before, "bit for bit: " + juce::String (volume.getCurrentValue()));
+            expect (volume.getCurrentBaseValue() == before);
+            wwd::redo (edit);
+            expect (volume.getCurrentValue() == moved);
+            wwd::undo (edit);
+        }
+
         beginTest ("Rename is one undo step");
         {
             const auto before = track.getName();
