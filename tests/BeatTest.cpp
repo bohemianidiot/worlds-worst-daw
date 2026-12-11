@@ -1,4 +1,6 @@
 #include "engine/Beat.h"
+#include "engine/Clips.h"
+#include "engine/Devices.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
 #include <tracktion_engine/testing/tracktion_EnginePlayer.h>
@@ -8,13 +10,21 @@ namespace
 namespace te = tracktion;
 constexpr double rate = 48000.0;
 
-/** Note-on times (seconds) of one row (MIDI channel) in a schedule. */
-std::vector<double> onsets (const wwd::Schedule& notes, int channel)
+/** What a clip plays (our playback sequence: swing, chance and Pitch applied), in song seconds. */
+juce::MidiMessageSequence played (te::MidiClip& clip)
+{
+    auto sequence = wwd::playbackSequence (clip.getSequenceLooped(), clip, te::MidiList::TimeBase::seconds, false);
+    sequence.addTimeToMessages (clip.getPosition().getStart().inSeconds());
+    return sequence;
+}
+
+/** Note-on times (song seconds) of one note in what a clip plays. */
+std::vector<double> onsets (te::MidiClip& clip, int note)
 {
     std::vector<double> times;
-    for (const auto& n : notes)
-        if (n.on && n.channel == channel)
-            times.push_back (n.time);
+    for (auto* e : played (clip))
+        if (e->message.isNoteOn() && e->message.getNoteNumber() == note)
+            times.push_back (e->message.getTimeStamp());
     return times;
 }
 
@@ -45,10 +55,15 @@ juce::AudioBuffer<float> renderTwoSeconds (te::Edit& edit)
     return copy;
 }
 
+te::MidiClip& firstClip (te::Track& track)
+{
+    return *dynamic_cast<te::MidiClip*> (dynamic_cast<te::ClipTrack&> (track).getClips()[0]);
+}
+
 class BeatTest final : public juce::UnitTest
 {
 public:
-    BeatTest() : UnitTest ("Beat track: patterns, schedule, playback", "WorldsWorstDAW") {}
+    BeatTest() : UnitTest ("Beat track: beats as MIDI", "WorldsWorstDAW") {}
 
     void runTest() override
     {
@@ -60,32 +75,33 @@ public:
             auto& edit = song.getEdit();
             auto* um = &edit.getUndoManager();
 
-            beginTest ("A new beat track: 4 rows on channels 1-4, Pattern 1, one 4-bar clip, the player hidden");
+            beginTest ("A new beat track: 4 rows on notes 36-39, one 4-bar MIDI clip looping its first bar, nothing hidden");
             auto* track = wwd::addBeatTrack (edit);
             expect (wwd::isBeatTrack (*track));
             expectEquals (track->getName(), juce::String ("Beat 1"));
             const auto rows = wwd::rowsOf (*track);
             expectEquals (rows.size(), 4);
             for (int i = 0; i < rows.size(); ++i)
-                expectEquals (rows[i]->getChannel(), i + 1);
-            expectEquals (wwd::patternsOf (*track).size(), 1);
+                expectEquals (rows[i]->getRowNote(), 36 + i);
             expectEquals (track->getClips().size(), 1);
-            auto* clip = track->getClips()[0];
-            expect (wwd::isPatternClip (*clip));
-            expectWithinAbsoluteError (clip->getPosition().getLength().inSeconds(), 8.0, 1e-6);
-            expect (! wwd::deviceChain (*track).contains (wwd::playerOf (*track)));
+            auto& clip = firstClip (*track);
+            expect (wwd::loops (clip));
+            expect (wwd::loopBeats (clip) == juce::Range<double> (0.0, 4.0));
+            expectWithinAbsoluteError (clip.getPosition().getLength().inSeconds(), 8.0, 1e-6);
             expectEquals (wwd::deviceChain (*track).size(), 4);
+            expectEquals (wwd::stepsOf (clip), 16);
 
-            auto pattern = wwd::currentPattern (*track);
             auto& kick = *rows[0];
             for (int step = 0; step < 16; ++step)
-                expect (! wwd::isStepOn (pattern, kick, step), "a new row's steps are all off");
+                expect (! wwd::isStepOn (clip, 36, step), "a new clip's steps are all off");
             for (int step : { 0, 4, 8, 12 })
-                wwd::setStepOn (pattern, kick, step, true, um);
+                wwd::setStepOn (clip, 36, step, true);
+            expectEquals (clip.getSequence().getNumNotes(), 4);
+            expectEquals (clip.getSequence().getNotes()[0]->getLengthBeats().inBeats(), wwd::stepBeats);
 
-            beginTest ("At 120 BPM, a step on every beat lands at 0, 0.5, 1.0, 1.5 s, and the 4-bar clip plays it 4 times");
+            beginTest ("At 120 BPM, a step on every beat lands at 0, 0.5, 1.0, 1.5 s, and the 4-bar clip plays its loop 4 times");
             {
-                const auto times = onsets (wwd::buildSchedule (*track), 1);
+                const auto times = onsets (clip, 36);
                 expectEquals ((int) times.size(), 16);
                 for (int i = 0; i < 4; ++i)
                     expectWithinAbsoluteError (times[(size_t) i], 0.5 * i, 1e-9);
@@ -94,94 +110,111 @@ public:
 
             beginTest ("Swing 100% moves the second 16th from 0.125 to 0.1667 s");
             {
-                auto& hat = *rows[1];
-                wwd::setStepOn (pattern, hat, 1, true, um);
-                expectWithinAbsoluteError (onsets (wwd::buildSchedule (*track), 2)[0], 0.125, 1e-9);
-                wwd::setSwing (pattern, 100.0f, um);
-                expectWithinAbsoluteError (onsets (wwd::buildSchedule (*track), 2)[0], 1.0 / 6.0, 1e-9);
-                const auto notes = wwd::buildSchedule (*track);
-                const auto off = std::find_if (notes.begin(), notes.end(), [] (auto& n) { return ! n.on && n.channel == 2; });
-                expectWithinAbsoluteError (off->time, 0.25, 1e-9, "a swung step ends when the next step starts");
-                wwd::setSwing (pattern, 50.0f, um);
-                expectWithinAbsoluteError (onsets (wwd::buildSchedule (*track), 2)[0], 0.125 + 1.0 / 48.0, 1e-9);
-                wwd::setSwing (pattern, 0.0f, um);
-                wwd::setStepOn (pattern, hat, 1, false, um);
+                wwd::setStepOn (clip, 37, 1, true);
+                expectWithinAbsoluteError (onsets (clip, 37)[0], 0.125, 1e-9);
+                wwd::setSwing (clip, 100.0f);
+                expectWithinAbsoluteError (onsets (clip, 37)[0], 1.0 / 6.0, 1e-9);
+                expectWithinAbsoluteError (onsets (clip, 36)[1], 0.5, 1e-9, "on-beat steps don't move");
+                wwd::setSwing (clip, 0.0f);
+                wwd::setStepOn (clip, 37, 1, false);
             }
 
-            beginTest ("Chance: 0% never plays, 100% always; 50% is the same every time and about half");
+            beginTest ("Chance: 0% never plays, 100% always; 50% is the same every time, about half over 64 repeats, and per repeat");
             {
-                auto& snare = *rows[2];
                 for (int step = 0; step < 16; ++step)
-                    wwd::setStepOn (pattern, snare, step, true, um);
-                clip->setEnd (clip->getPosition().getStart() + te::TimeDuration::fromSeconds (128.0), true);   // 64 repeats
-                expectEquals ((int) onsets (wwd::buildSchedule (*track), 3).size(), 64 * 16);
+                    wwd::setStepOn (clip, 38, step, true);
+                expectEquals ((int) onsets (clip, 38).size(), 64);
+                for (auto* n : clip.getSequence().getNotes())
+                    if (n->getNoteNumber() == 38)
+                        wwd::setValue (*n, wwd::StepValue::chance, 0, um);
+                expectEquals ((int) onsets (clip, 38).size(), 0);
+                expect (wwd::usesChance (clip));
 
-                for (int step = 0; step < 16; ++step)
-                    wwd::setStepValue (pattern, snare, wwd::StepValue::chance, step, 0, um);
-                expectEquals ((int) onsets (wwd::buildSchedule (*track), 3).size(), 0);
-
-                for (int step = 0; step < 16; ++step)
-                    wwd::setStepValue (pattern, snare, wwd::StepValue::chance, step, 50, um);
-                const auto first = onsets (wwd::buildSchedule (*track), 3);
-                expect (first == onsets (wwd::buildSchedule (*track), 3), "the same seed rolls the same");
-                expectWithinAbsoluteError ((double) first.size() / (64 * 16), 0.5, 0.06);
-
-                wwd::newChanceRoll (*clip);
-                expect (first != onsets (wwd::buildSchedule (*track), 3), "a new roll differs");
-
-                for (int step = 0; step < 16; ++step)
-                    wwd::setStepOn (pattern, snare, step, false, um);
-                clip->setEnd (clip->getPosition().getStart() + te::TimeDuration::fromSeconds (8.0), true);
+                // One step at 50% over 64 repeats of the loop.
+                for (int step = 1; step < 16; ++step)
+                    wwd::setStepOn (clip, 38, step, false);
+                wwd::setValue (*wwd::stepNote (clip, 38, 0), wwd::StepValue::chance, 50, um);
+                clip.setEnd (te::TimePosition::fromSeconds (128.0), true);
+                const auto first = onsets (clip, 38);
+                expect (first == onsets (clip, 38), "the same seed rolls the same");
+                expect (first.size() > 20 && first.size() < 44, juce::String ((int) first.size()) + " of 64");
+                wwd::newChanceRoll (clip);
+                expect (first != onsets (clip, 38), "a new roll differs");
+                clip.setEnd (te::TimePosition::fromSeconds (8.0), true);
+                wwd::setStepOn (clip, 38, 0, false);
             }
 
-            beginTest ("Velocity and pitch per step reach the notes");
+            beginTest ("A note's Pitch arrives as aftertouch for its note right before the note-on, on beat tracks only");
             {
-                wwd::setStepValue (pattern, kick, wwd::StepValue::velocity, 4, 40, um);
-                wwd::setStepValue (pattern, kick, wwd::StepValue::pitch, 4, -12, um);
-                const auto notes = wwd::buildSchedule (*track);
-                const auto second = std::find_if (notes.begin(), notes.end(), [] (auto& n) { return n.on && n.time > 0.4; });
-                expectEquals (second->velocity, 40);
-                expectEquals (second->note, 48);
-                wwd::setStepValue (pattern, kick, wwd::StepValue::velocity, 4, 100, um);
-                wwd::setStepValue (pattern, kick, wwd::StepValue::pitch, 4, 0, um);
+                wwd::setValue (*wwd::stepNote (clip, 36, 4), wwd::StepValue::pitch, -12, um);
+                wwd::setValue (*wwd::stepNote (clip, 36, 4), wwd::StepValue::velocity, 40, um);
+                const auto sequence = played (clip);
+                int aftertouch = -1, noteOn = -1;
+                for (int i = 0; i < sequence.getNumEvents(); ++i)
+                {
+                    const auto& m = sequence.getEventPointer (i)->message;
+                    if (std::abs (m.getTimeStamp() - 0.5) > 1e-9 || m.getNoteNumber() != 36)
+                        continue;
+                    if (m.isAftertouch() && aftertouch < 0)
+                        aftertouch = i, expectEquals (m.getAfterTouchValue(), wwd::SamplerPlugin::pitchCentre - 12);
+                    if (m.isNoteOn() && noteOn < 0)
+                        noteOn = i, expectEquals ((int) m.getVelocity(), 40);
+                }
+                expect (aftertouch >= 0 && aftertouch < noteOn);
+
+                auto* midi = wwd::addMidiTrack (edit, nullptr);
+                auto* melody = wwd::addClip (*midi, { te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
+                auto* n = melody->getSequence().addNote (60, {}, te::BeatDuration::fromBeats (1.0), 100, 0, um);
+                wwd::setValue (*n, wwd::StepValue::pitch, 5, um);
+                for (auto* e : played (*melody))
+                    expect (! e->message.isAftertouch(), "a MIDI track's notes carry no Pitch");
+                wwd::setValue (*wwd::stepNote (clip, 36, 4), wwd::StepValue::pitch, 0, um);
+                wwd::setValue (*wwd::stepNote (clip, 36, 4), wwd::StepValue::velocity, 100, um);
             }
 
-            beginTest ("A clip trimmed to start at step 5 starts there");
-            {
-                wwd::setStepOn (pattern, kick, 5, true, um);
-                clip->setStart (te::TimePosition::fromSeconds (5 * 0.125), true, false);   // trim: content stays put
-                const auto times = onsets (wwd::buildSchedule (*track), 1);
-                expectWithinAbsoluteError (times[0], 0.625, 1e-9);
-                expectEquals (wwd::stepAt (*clip, te::TimePosition::fromSeconds (0.7)), 5);
-                clip->setStart (te::TimePosition(), true, false);
-                wwd::setStepOn (pattern, kick, 5, false, um);
-            }
+            beginTest ("The step under the playhead counts from the loop's start in every repeat");
+            expectEquals (wwd::stepAt (clip, te::TimePosition::fromSeconds (0.3)), 2);
+            expectEquals (wwd::stepAt (clip, te::TimePosition::fromSeconds (2.3)), 2);
+            expectEquals (wwd::stepAt (clip, te::TimePosition::fromSeconds (9.0)), -1);
 
-            beginTest ("Two clips sharing a pattern both change when it's edited");
-            {
-                auto* second = wwd::addPatternClip (*track, 1, { te::TimePosition::fromSeconds (16.0), te::TimePosition::fromSeconds (18.0) });
-                expectEquals ((int) onsets (wwd::buildSchedule (*track), 1).size(), 16 + 4);
-                wwd::setStepOn (pattern, kick, 2, true, um);
-                const auto times = onsets (wwd::buildSchedule (*track), 1);
-                expectEquals ((int) times.size(), 20 + 5);
-                expect (std::find_if (times.begin(), times.end(), [] (double s) { return std::abs (s - 16.25) < 1e-9; }) != times.end());
-                wwd::setStepOn (pattern, kick, 2, false, um);
-                second->removeFromParent();
-            }
+            beginTest ("Length: 2 bars makes the loop 32 steps");
+            wwd::setLengthInBars (clip, 2);
+            expectEquals (wwd::stepsOf (clip), 32);
+            expectWithinAbsoluteError (wwd::lengthInBars (clip), 2.0, 1e-9);
+            wwd::setLengthInBars (clip, 1);
 
-            beginTest ("Rows: move keeps the steps with their sound; remove takes its steps away");
+            beginTest ("Rows: + Row takes the next note up; moving renumbers notes and steps follow; Note... swaps; removing deletes notes");
             {
-                auto& snare = *rows[2];
-                wwd::setStepOn (pattern, snare, 3, true, um);
-                wwd::moveRow (snare, -2);
-                const auto moved = wwd::rowsOf (*track);
-                expect (moved[0] == &snare);
-                expectEquals (snare.getChannel(), 1);
-                expectEquals (kick.getChannel(), 2);
-                expect (wwd::isStepOn (pattern, snare, 3) && wwd::isStepOn (pattern, kick, 0));
-                wwd::moveRow (snare, 2);
-                expect (wwd::rowsOf (*track)[2] == &snare);
-                wwd::setStepOn (pattern, snare, 3, false, um);
+                wwd::setStepOn (clip, 37, 2, true);
+                auto* fifth = wwd::addRow (*track);
+                expectEquals (fifth->getRowNote(), 40);
+
+                um->beginNewTransaction();
+                wwd::moveRow (kick, 2);   // the kick (36) to the third place: 37 -> 36, 38 -> 37, kick -> 38
+                expectEquals (kick.getRowNote(), 38);
+                expect (wwd::isStepOn (clip, 38, 0) && wwd::isStepOn (clip, 38, 4), "the kick's steps went with it");
+                expect (wwd::isStepOn (clip, 36, 2) && ! wwd::isStepOn (clip, 36, 0), "the row that was on 37 is on 36");
+                expect (wwd::rowsOf (*track)[2] == &kick);
+                um->undo();
+                expectEquals (kick.getRowNote(), 36);
+                expect (wwd::isStepOn (clip, 36, 0) && wwd::isStepOn (clip, 37, 2), "one undo step puts it back");
+
+                um->beginNewTransaction();
+                wwd::setRowNote (kick, 37);
+                expectEquals (kick.getRowNote(), 37);
+                expectEquals (rows[1]->getRowNote(), 36);
+                expect (wwd::isStepOn (clip, 37, 0) && wwd::isStepOn (clip, 36, 2), "the two rows swap, steps and all");
+                um->undo();
+
+                um->beginNewTransaction();
+                wwd::removeRow (*fifth);
+                wwd::removeRow (*rows[1]);
+                expect (! wwd::isStepOn (clip, 37, 2), "removing a row deletes its notes");
+                expectEquals (wwd::rowsOf (*track).size(), 3);
+                um->undo();
+                expectEquals (wwd::rowsOf (*track).size(), 5);
+                expect (wwd::isStepOn (clip, 37, 2));
+                wwd::removeRow (*wwd::rowFor (*track, 40));
             }
 
             beginTest ("Rendering: a click on beats 1-4 sounds on the right samples");
@@ -190,8 +223,10 @@ public:
                 expectEquals (wwd::loadSample (kick, t.folder.getChildFile ("click.wav")), juce::String());
                 wwd::test::waitForLoad (kick);
                 kick.velocity->setParameter (0.0f, juce::dontSendNotification);
-                wwd::playerOf (*track)->rebuildSchedule();
                 edit.clickTrackEnabled = false;   // a new song has the metronome on
+                for (auto* other : te::getAudioTracks (edit))
+                    if (other != track)
+                        other->setMute (true);
 
                 const auto out = renderTwoSeconds (edit);
                 std::vector<int> hits;
@@ -201,37 +236,71 @@ public:
                 expect (hits == std::vector<int> { 0, 24000, 48000, 72000 }, "onsets at " + juce::String (hits.size()) + " places");
             }
 
+            beginTest ("Rendering: a step with Pitch +12 plays its row's sample an octave up, through the engine");
+            {
+                const auto file = t.folder.getChildFile ("long.wav");
+                {
+                    juce::AudioBuffer<float> buffer (1, 4800);
+                    for (int i = 0; i < 4800; ++i)
+                        buffer.setSample (0, i, 0.5f);
+                    juce::WavAudioFormat wav;
+                    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (new juce::FileOutputStream (file), rate, 1, 32, {}, 0));
+                    writer->writeFromAudioSampleBuffer (buffer, 0, 4800);
+                }
+                auto& tone = *rows[1];
+                expectEquals (wwd::loadSample (tone, file), juce::String());
+                wwd::test::waitForLoad (tone);
+                tone.velocity->setParameter (0.0f, juce::dontSendNotification);
+                wwd::setStepOn (clip, 37, 2, false);
+                wwd::setStepOn (clip, 37, 9, true);   // at 1.125 s, sample 54000
+                wwd::setValue (*wwd::stepNote (clip, 37, 9), wwd::StepValue::pitch, 12, um);
+                const auto out = renderTwoSeconds (edit);
+                int loud = 0;
+                for (int i = 54001; i < 70000; ++i)
+                    loud += std::abs (out.getSample (0, i)) > 0.25f ? 1 : 0;
+                expectWithinAbsoluteError (loud, 2399, 4, "an octave up lasts half as long");
+                wwd::setStepOn (clip, 37, 9, false);
+            }
+
+            wwd::setValue (*wwd::stepNote (clip, 36, 0), wwd::StepValue::chance, 50, um);
+            wwd::setValue (*wwd::stepNote (clip, 36, 4), wwd::StepValue::pitch, 7, um);
+            wwd::setSwing (clip, 30.0f);
             expect (song.save());
         }
 
-        beginTest ("Round trip: patterns, rows tied to their Samplers, clips and samples survive save and open");
+        beginTest ("Round trip: rows' notes, clip notes with Pitch and Chance, swing, seed and loop survive save and open");
         {
             wwd::Song song (t.engine, songFile);
-            auto* track = te::getAudioTracks (song.getEdit()).getLast();
-            expect (wwd::isBeatTrack (*track));
+            te::AudioTrack* track = nullptr;
+            for (auto* candidate : te::getAudioTracks (song.getEdit()))
+                if (wwd::isBeatTrack (*candidate))
+                    track = candidate;
+            expect (track != nullptr);
             const auto rows = wwd::rowsOf (*track);
             expectEquals (rows.size(), 4);
-            const auto pattern = wwd::currentPattern (*track);
+            for (int i = 0; i < rows.size(); ++i)
+                expectEquals (rows[i]->getRowNote(), 36 + i);
+            auto& clip = firstClip (*track);
             for (int step = 0; step < 16; ++step)
-                expect (wwd::isStepOn (pattern, *rows[0], step) == (step % 4 == 0));
-            expectEquals (wwd::getStepValue (pattern, *rows[2], wwd::StepValue::chance, 0), 50);
+                expect (wwd::isStepOn (clip, 36, step) == (step % 4 == 0));
+            expectEquals (wwd::getValue (*wwd::stepNote (clip, 36, 0), wwd::StepValue::chance), 50);
+            expectEquals (wwd::getValue (*wwd::stepNote (clip, 36, 4), wwd::StepValue::pitch), 7);
+            expectWithinAbsoluteError (wwd::getSwing (clip), 30.0f, 1e-6f);
+            expect (wwd::chanceSeed (clip) != 0);
+            expect (wwd::loopBeats (clip) == juce::Range<double> (0.0, 4.0));
             expectEquals (rows[0]->getSamplePath(), juce::String ("assets/samples/click.wav"));
-            auto* clip = track->getClips()[0];
-            expectEquals (wwd::patternIdOf (*clip), 1);
-            expect (clip->state["chanceSeed"].toString().isNotEmpty());
-            expectEquals ((int) onsets (wwd::buildSchedule (*track), 1).size(), 16);
 
             beginTest ("A loaded sample has a waveform summary");
             wwd::test::waitForLoad (*rows[0]);
             const auto wave = rows[0]->getWaveform();
             expect (wave != nullptr && (int) wave->size() == wwd::waveformBins);
             expectWithinAbsoluteError ((*wave)[0].getEnd(), 1.0f, 1e-6f);
-            expect (rows[1]->getWaveform() == nullptr, "an empty row has none");
+            expect (rows[2]->getWaveform() == nullptr, "an empty row has none");
 
-            beginTest ("Dropping files: onto a row replaces it and adds the rest below; below the rows adds rows; 16 at most");
+            beginTest ("Dropping files: onto a row replaces it and adds the rest above it; with no row adds rows at the top; 16 at most");
             {
                 auto& snare = *rows[2];
-                const auto snareSteps = wwd::isStepOn (pattern, snare, 0);
+                wwd::setStepOn (clip, 38, 3, true);
                 writeClick (t.folder.getChildFile ("hat.wav"));
                 writeClick (t.folder.getChildFile ("ride.wav"));
                 t.folder.getChildFile ("notes.txt").replaceWithText ("not audio");
@@ -243,9 +312,8 @@ public:
                 expectEquals (now.size(), 5);
                 expect (now[1] == rows[1] && now[1]->getSampleName() == "hat");
                 expectEquals (now[2]->getSampleName(), juce::String ("ride"));
-                expect (now[3] == &snare && wwd::isStepOn (pattern, snare, 0) == snareSteps, "the rows below move down with their steps");
-                for (int i = 0; i < now.size(); ++i)
-                    expectEquals (now[i]->getChannel(), i + 1);
+                expectEquals (now[2]->getRowNote(), 38);
+                expect (now[3] == &snare && snare.getRowNote() == 39 && wwd::isStepOn (clip, 39, 3), "the rows above move up with their steps");
 
                 expectEquals (wwd::dropSamples (*track, { t.folder.getChildFile ("ride.wav") }, nullptr), juce::String());
                 expectEquals (wwd::rowsOf (*track).getLast()->getSampleName(), juce::String ("ride"));
@@ -258,56 +326,67 @@ public:
             }
         }
 
-        beginTest ("Patterns: new, duplicate, delete only when unused, Make unique, switch a clip's pattern");
+        beginTest ("A song from before 9.0b opens with its patterns as clips' notes, rows on 36 up, and no pattern player");
         {
-            wwd::Song song (t.engine, t.folder.getChildFile ("Songs/Patterns/Patterns.wwdsong"));
+            const auto source = juce::File (WWD_TEST_DATA).getChildFile ("old-beats");
+            const auto folder = t.folder.getChildFile ("Songs/Old beats");
+            source.copyDirectoryTo (folder);
+            wwd::Song song (t.engine, folder.getChildFile ("Old beats.wwdsong"));
             auto& edit = song.getEdit();
-            auto* um = &edit.getUndoManager();
-            auto* track = wwd::addBeatTrack (edit);
-            auto& kick = *wwd::rowsOf (*track)[0];
-            auto first = wwd::findPattern (*track, 1);
-            wwd::setStepOn (first, kick, 0, true, um);
-            auto* clip = track->getClips()[0];
+            te::AudioTrack* track = nullptr;
+            for (auto* candidate : te::getAudioTracks (edit))
+                if (wwd::isBeatTrack (*candidate))
+                    track = candidate;
+            expect (track != nullptr);
+            if (track == nullptr)
+                return;
+            for (auto* plugin : track->pluginList)
+                expect (plugin->getPluginType() != "wwdPatternPlayer");
+            expect (! track->state.getChildWithName ("WWD_OLD_PATTERNS").isValid());
+            const auto rows = wwd::rowsOf (*track);
+            expectEquals (rows.size(), 4);
+            for (int i = 0; i < rows.size(); ++i)
+                expectEquals (rows[i]->getRowNote(), 36 + i);
 
-            expect (! wwd::deletePattern (*track, 1), "the last pattern stays");
-            const auto empty = wwd::addPattern (*track);
-            expectEquals (wwd::patternName (wwd::findPattern (*track, empty)), juce::String ("Pattern 2"));
-            expect (! wwd::isStepOn (wwd::findPattern (*track, empty), kick, 0));
-            const auto copy = wwd::addPattern (*track, first);
-            expectEquals (wwd::patternName (wwd::findPattern (*track, copy)), juce::String ("Pattern 3"));
-            expect (wwd::isStepOn (wwd::findPattern (*track, copy), kick, 0), "a duplicate has the same steps");
+            const auto clips = track->getClips();
+            expectEquals (clips.size(), 3);
+            juce::StringArray names;
+            for (auto* c : clips)
+            {
+                auto& midi = dynamic_cast<te::MidiClip&> (*c);
+                names.add (c->getName());
+                expect (! c->state.hasProperty ("pattern"));
+                expect (wwd::loopBeats (midi) == juce::Range<double> (0.0, 4.0), "Loop on over 16 steps");
+            }
+            expect (names == juce::StringArray { "Groove", "Groove", "Pattern 1" }, names.joinIntoString (", "));
+            auto& groove = dynamic_cast<te::MidiClip&> (*clips[0]);
+            expectWithinAbsoluteError (wwd::getSwing (groove), 50.0f, 1e-6f);
+            expectEquals (wwd::getValue (*wwd::stepNote (groove, 37, 6), wwd::StepValue::velocity), 70);
+            expectEquals (wwd::getValue (*wwd::stepNote (groove, 37, 10), wwd::StepValue::pitch), 5);
+            expectEquals (wwd::getValue (*wwd::stepNote (groove, 38, 0), wwd::StepValue::chance), 50);
+            expectEquals (wwd::getValue (*wwd::stepNote (groove, 38, 1), wwd::StepValue::chance), 100);
+            expectEquals (wwd::getValue (*wwd::stepNote (groove, 36, 0), wwd::StepValue::velocity), 100);
 
-            expectEquals (wwd::clipsUsing (*track, 1), 1);
-            expect (! wwd::deletePattern (*track, 1), "a pattern a clip plays stays");
-            expect (wwd::deletePattern (*track, empty));
-            expectEquals (wwd::patternsOf (*track).size(), 2);
-
-            wwd::setClipPattern (*clip, copy);
-            expectEquals (wwd::patternIdOf (*clip), copy);
-            expectEquals (wwd::clipsUsing (*track, 1), 0);
-
-            auto* other = wwd::addPatternClip (*track, copy, wwd::patternClipRangeAt (edit, te::TimePosition::fromSeconds (9.3)));
-            wwd::makeUnique (*other);
-            expect (wwd::patternIdOf (*other) != copy);
-            expect (wwd::isStepOn (wwd::findPattern (*track, wwd::patternIdOf (*other)), kick, 0), "a unique copy keeps the steps");
-            wwd::setStepOn (wwd::findPattern (*track, wwd::patternIdOf (*other)), kick, 1, true, um);
-            expect (! wwd::isStepOn (wwd::findPattern (*track, copy), kick, 1), "editing the copy leaves the original alone");
-
-            um->beginNewTransaction();
-            const auto before = wwd::patternsOf (*track).size();
-            wwd::makeUnique (*other);
-            um->beginNewTransaction();
-            um->undo();
-            expectEquals (wwd::patternsOf (*track).size(), before, "undoing Make unique removes the copy");
-            expect (wwd::isStepOn (wwd::findPattern (*track, wwd::patternIdOf (*other)), kick, 1), "and puts the clip back on its pattern");
-
-            wwd::renamePattern (*track, copy, "Verse");
-            expectEquals (wwd::patternName (wwd::findPattern (*track, copy)), juce::String ("Verse"));
-
-            beginTest ("A double-clicked clip starts at its bar and lasts one pattern (a bar of 4/4)");
-            const auto range = wwd::patternClipRangeAt (edit, te::TimePosition::fromSeconds (9.3));   // 120 BPM: bar 5 is 8-10 s
-            expectWithinAbsoluteError (range.getStart().inSeconds(), 8.0, 1e-9);
-            expectWithinAbsoluteError (range.getEnd().inSeconds(), 10.0, 1e-9);
+            // Every note-on the old player scheduled (rows without chance), at the same time, from the new clips.
+            std::map<int, std::vector<double>> before, after;   // note: times
+            for (const auto& line : juce::StringArray::fromLines (source.getChildFile ("schedule.txt").loadFileAsString()))
+            {
+                const auto parts = juce::StringArray::fromTokens (line, " ", {});
+                if (parts.size() == 4 && parts[1].getIntValue() != 3)
+                    before[35 + parts[1].getIntValue()].push_back (parts[0].getDoubleValue());
+            }
+            for (auto* c : clips)
+                for (int note : { 36, 37, 39 })
+                    for (auto time : onsets (dynamic_cast<te::MidiClip&> (*c), note))
+                        after[note].push_back (time);
+            for (auto& [note, times] : after)
+                std::sort (times.begin(), times.end());
+            for (auto& [note, times] : before)
+            {
+                expectEquals ((int) after[note].size(), (int) times.size(), "note " + juce::String (note));
+                for (size_t i = 0; i < std::min (times.size(), after[note].size()); ++i)
+                    expectWithinAbsoluteError (after[note][i], times[i], 1e-4);
+            }
         }
     }
 };

@@ -6,8 +6,8 @@
 
 namespace wwd
 {
-/** The piano roll's model (docs/systems/notes.md): notes in beats from the start of what's edited, whatever holds
-    them (a MIDI clip, or a beat row's steps in 8.3). No UI here, so every edit is tested without a window. */
+/** The piano roll's model (docs/systems/notes.md): notes in beats from the start of what's edited (a MIDI clip; a beat
+    clip is one too, beat.md 9.0b). No UI here, so every edit is tested without a window. */
 
 using NoteId = std::int64_t;
 
@@ -40,11 +40,9 @@ public:
     virtual void setLoop (juce::Range<double>) {}
     /** Where beat 0 is on the song's timeline, in beats (for the ruler and the grid). */
     virtual double songOffset() const = 0;
-    /** Every note is this long and starts on a multiple of it (beat rows); 0: free. */
-    virtual double fixedLength() const { return 0.0; }
     /** The lowest and highest pitch a note can have. */
     virtual juce::Range<int> pitches() const { return { 0, 128 }; }
-    /** A name for each row instead of a pitch (a beat pattern's rows); empty: rows are pitches, drawn as a keyboard. */
+    /** A name for each row instead of a pitch (a beat clip's rows); empty: rows are pitches, drawn as a keyboard. */
     virtual juce::String laneName (int) const { return {}; }
 
     /** Plays a note now on what this source plays through (the keyboard strip, a placed note). Message thread. */
@@ -56,7 +54,9 @@ public:
     virtual te::AudioTrack* track() const = 0;
 };
 
-/** A MIDI clip's notes, in content beats, so a trimmed clip's notes stay where they are. */
+/** A MIDI clip's notes, in content beats, so a trimmed clip's notes stay where they are. On a beat track its rows are
+    named lanes (lowest at the bottom), from the lowest to the highest of the rows and the clip's notes; a note with no
+    row is a lane named by its note. */
 class ClipNotes final : public NoteSource
 {
 public:
@@ -72,6 +72,8 @@ public:
     juce::Range<double> loop() const override;
     void setLoop (juce::Range<double>) override;
     double songOffset() const override;
+    juce::Range<int> pitches() const override;
+    juce::String laneName (int) const override;
     void audition (int pitch, int velocity) override;
     juce::String name() const override { return clip->getName(); }
     te::Edit& edit() const override { return clip->edit; }
@@ -80,45 +82,6 @@ public:
 private:
     te::MidiClip::Ptr clip;
     te::MidiNote* find (NoteId) const;
-};
-
-/** A beat pattern as notes (8.3, after the playtest): one lane per row, named after it, the first row on top, each on-step
-    a note one 16th long with its velocity. Ids are row x 16 + step. Edits write back into the pattern, so the Beat view
-    and every clip of that pattern follow; a step's Pitch and chance travel with it (Pitch is edited in the Beat view). */
-class PatternNotes final : public NoteSource
-{
-public:
-    /** `clip`: the pattern clip it's seen through (its start is where the pattern's beat 0 sits, for the ruler), or none:
-        bar 1. */
-    PatternNotes (te::AudioTrack&, int patternId, te::Clip* clip = nullptr);
-
-    int getPatternId() const { return pattern; }
-    /** The lane a row is drawn on, and back (-1 / nullptr outside). */
-    int laneOf (int row) const;
-    SamplerPlugin* rowAt (int lane) const;
-
-    std::vector<Note> notes() const override;
-    NoteId add (Note) override;
-    std::vector<NoteId> change (const std::vector<Note>&) override;
-    void remove (const std::vector<NoteId>&) override;
-    juce::Range<double> range() const override;
-    double songOffset() const override;
-    double fixedLength() const override;
-    juce::Range<int> pitches() const override;
-    juce::String laneName (int lane) const override;
-    void audition (int lane, int velocity) override;
-    juce::String name() const override;
-    te::Edit& edit() const override { return beatTrack->edit; }
-    te::AudioTrack* track() const override { return beatTrack.get(); }
-
-private:
-    te::AudioTrack::Ptr beatTrack;
-    int pattern;
-    te::Clip::Ptr clip;
-
-    juce::ValueTree patternTree() const;
-    struct Carried { int pitch, chance; };
-    void set (const Note&, Carried);
 };
 
 /** Notes moved by `beats` and `semitones`, kept inside the source's pitches and never before beat 0. */
@@ -164,7 +127,7 @@ juce::String recordQuantisationType (double gridBeats);
 /** The step Quantize uses outside the Notes panel (the arrangement's Q, recording): the song's grid at `time`, 1/16 when
     it's Auto or Off (the panel judges Auto at its own zoom). */
 double quantizeBeats (const te::Edit&, te::TimePosition time);
-/** Quantizes every note of the MIDI clips (pattern clips skipped) by the song's amount, at quantizeBeats. One undo step. */
+/** Quantizes every note of the MIDI clips (beat clips too) by the song's amount, at quantizeBeats. One undo step. */
 void quantizeClips (te::Edit&, const juce::Array<te::Clip*>&);
 /** Sets every MIDI input's record quantisation from the song's settings, before Record. */
 void applyInputQuantize (te::Edit&, double gridBeats);

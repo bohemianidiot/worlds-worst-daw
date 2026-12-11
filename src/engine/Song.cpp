@@ -108,6 +108,7 @@ std::unique_ptr<te::Edit> openEdit (te::Engine& engine, const juce::File& source
         state.removeProperty (neverSavedID, nullptr);
     }
     makeStatePortable (state);
+    setAsideOldPatterns (state);   // songs made before 9.0b: their beats migrate once the song is open
     return te::Edit::createEdit ({ engine, state, te::ProjectItemID::fromProperty (state, te::IDs::projectID),
                                    te::Edit::forEditing, nullptr, te::Edit::getDefaultNumUndoLevels(),
                                    [editFile] { return editFile; }, {} });
@@ -187,6 +188,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     ensureTrackColours (*edit);   // songs made before 4.4, and a new song's first tracks
     adoptMuteAndSolo (*edit);     // songs made before 9.0
     ensurePluginRoles (*edit);    // songs made before 9.0, and the fader and meter Tracktion gives new tracks
+    migrateBeats (*edit);         // songs made before 9.0b
     audibility = std::make_unique<AudibilityWatcher> (*edit);
 
     if (! isNew && ! openElsewhere && journal.exists())   // a recording was cut off: its takes come back as clips

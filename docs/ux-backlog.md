@@ -51,10 +51,11 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style")
 - **Floating panel:** outline colour, shadow size, offset and darkness are theme tokens (`parts.float`), but only in the Code tab, not the Style tab.
 - **Docking overlay:** drop zones, landing preview and the label pill use the accent, card and edge roles, but their opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
-- **Notes panel lanes (8.3):** a beat pattern's lane names and dividers use the `text.muted` and `divider` roles directly, not a Style element of their own.
+- **Notes panel lanes (8.3):** a beat clip's lane names and dividers use the `text.muted` and `divider` roles directly, not a Style element of their own.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip is the `notes.root` colour, `space.xs` wide, at the key's end: tokens, but not a Style element of its own (nor part of `arrangement/notes/keys`'s outputs).
 - **Pop-out window border** (4 px): not a style.
 - **Looped MIDI clips in the arrangement (9.0a):** notes after a clip's first repeat are drawn at 60% of the line colour, a constant in ArrangementView.cpp.
+- **Beat view (9.0b):** a row's note name (*Show notes*) is drawn in `text.muted`, and the line showing where a dragged row will go in `accent`: roles, not Style elements of their own.
 - **Notes panel (8.1):** the black key's width (60% of the strip), when C labels show (rows of 8 px and up), the smallest row (4 px) and note (2 px), and the velocity stalk's width (two lines) are constants in NotesView.cpp; the stalk's dot is `space.xs` plus a line.
 
 ## Stephen's notes after the docking playtest (2026-12-10)

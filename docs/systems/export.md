@@ -9,7 +9,7 @@ A finished song has to leave the app, and an unfinished one must never be lost. 
 ### Export
 - **File ▸ Export…** (**Ctrl+Shift+E**, DRAFT) asks three things and goes:
   - **What:** *Mix* (everything through Main, Main's devices included) or *Stems*.
-  - **Range:** *Whole song* (from the start to where the last clip ends, plus up to 4 s for reverbs and delays to ring out, cut at silence) or *Loop* (exactly what's looping now, no tail, so it loops cleanly; with the Beat view showing, that's the pattern clip it loops).
+  - **Range:** *Whole song* (from the start to where the last clip ends, plus up to 4 s for reverbs and delays to ring out, cut at silence) or *Loop* (exactly what's looping now, no tail, so it loops cleanly; with the Beat view showing, that's the beat clip it loops).
   - **Format:** 24-bit (default), 16-bit or 32-bit float WAV, at the interface's sample rate.
 - **Stems** are one file per thing Main hears: each track that outputs to Main, and each bus with everything routed into it (a vocal routed to a vocal bus is in that bus's stem, not in one of its own). Each stem has its track's devices and fader; Main's devices are left out. A track with nothing on it still gets its stem, silent, so stems line up when imported elsewhere.
 - **Known limit:** what reaches a bus through a **send** (a reverb return) isn't in any stem yet: Tracktion renders a send only together with its source track's own output. Without sends, the stems played together are the mix before Main's devices. (ux-backlog: "Stems with sends".)

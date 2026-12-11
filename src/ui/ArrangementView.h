@@ -34,10 +34,8 @@ public:
     /** `time` on the song's grid at the current zoom (docs/systems/editing.md, 7.5); unchanged while Alt is held. */
     te::TimePosition snapped (te::TimePosition time) const;
 
-    /** Asks for the Beat view (a beat track was just added). */
-    std::function<void()> onShowBeat;
-
-    /** A MIDI clip was double-clicked: a pattern clip opens the Beat view on it, any other the Notes panel. */
+    /** A MIDI clip is to be edited (a double-click, a new clip, Enter): a beat clip in the Beat view, any other in the
+        Notes panel. */
     std::function<void (te::Clip&)> onOpenClip;
     /** A MIDI clip's "Export MIDI file…": ask where, then write it (8.3). */
     std::function<void (te::MidiClip&)> onExportMidi;
@@ -63,12 +61,12 @@ public:
 private:
     class TrackHeader;
 
-    /** Right-click on a clip: Loop this clip; a pattern clip also offers another pattern, Make unique and New chance
-        roll. */
+    /** Right-click on a clip: Loop, Loop playback over this clip, Export MIDI file (MIDI clips), New chance roll (a MIDI
+        clip with a note under 100%). */
     void showClipMenu (te::Clip&);
 
-    /** A pattern clip's steps as a dot per on step and row, with a line where each repeat starts. */
-    void drawPattern (juce::Graphics&, te::Clip&, juce::Rectangle<int> area);
+    /** A beat clip's notes as a dot per note, one dot row per sound row (repeats included). */
+    void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area);
     enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade, newClip };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */

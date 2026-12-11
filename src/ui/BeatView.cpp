@@ -3,6 +3,7 @@
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "engine/Devices.h"
+#include "engine/Notes.h"
 
 namespace wwd
 {
@@ -31,9 +32,10 @@ juce::String valueTooltip (StepValue value)   // DRAFT wording
 }
 } // namespace
 
-/** One row: M (mute), the row name over its waveform, then 16 steps in groups of 4. Click a name to hear and select
-    it, right-click it for more. In Steps mode, click a step to turn it on or off, drag to paint; in a value mode, drag
-    an on step up or down to set its value, across steps to draw a line, double-click to reset it. */
+/** One row: M (mute), the row name over its waveform, then the clip's steps in groups of 4. Click a name to hear and
+    select it, drag it up or down to move the row, right-click it for more. In Steps mode, click a step to turn it on or
+    off, drag to paint; in a value mode, drag an on step up or down to set its value, across steps to draw a line,
+    double-click to reset it. With no clip being edited the steps are shown off and do nothing. */
 class BeatView::Row final : public juce::Component,
                             public juce::SettableTooltipClient
 {
@@ -86,26 +88,43 @@ public:
         }
 
         const auto status = sampler->getStatus();
+        const auto text = name.reduced ((float) t.space.s, 0.0f);
+        if (view.showNotes)
+        {
+            g.setColour (t.roles.textMuted);
+            ThemeText::draw (g, t, TextStyle::small, pitchName (note()), text, juce::Justification::centredRight);
+        }
         g.setColour (status == SamplerPlugin::Status::missing ? t.roles.stateWarning
                      : status == SamplerPlugin::Status::empty ? t.roles.textMuted : t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::body, rowName(), name.reduced ((float) t.space.s, 0.0f), juce::Justification::centredLeft);
+        ThemeText::draw (g, t, TextStyle::body, rowName (*sampler), text, juce::Justification::centredLeft);
 
-        if (index() == selectedRow (*view.track))
+        if (note() == selectedRow (*view.track))
             paintSelection (g, t, name, (float) t.radius.s);
 
-        const auto pattern = currentPattern (*view.track);
-        for (int step = 0; step < patternSteps; ++step)
+        // Each step's first note, from one pass over the clip's notes.
+        std::vector<te::MidiNote*> onSteps ((size_t) view.stepCount, nullptr);
+        if (auto* clip = view.clip())
+        {
+            const auto first = firstStepBeat (*clip);
+            for (auto* n : clip->getSequence().getNotes())
+            {
+                const auto step = (int) std::floor ((n->getStartBeat().inBeats() - first) / stepBeats + 1.0e-6);
+                if (n->getNoteNumber() == note() && juce::isPositiveAndBelow (step, view.stepCount) && onSteps[(size_t) step] == nullptr)
+                    onSteps[(size_t) step] = n;
+            }
+        }
+        for (int step = 0; step < view.stepCount; ++step)
         {
             const auto r = stepArea (step).toFloat();
-            const auto on = isStepOn (pattern, *sampler, step);
+            auto* n = onSteps[(size_t) step];
             const auto offColour = (step / 4) % 2 == 1 ? t.roles.beatStepShade : t.roles.beatStepOff;
-            g.setColour (on && ! view.mode.has_value() ? t.roles.beatStepOn : offColour);
+            g.setColour (n != nullptr && ! view.mode.has_value() ? t.roles.beatStepOn : offColour);
             g.fillRoundedRectangle (r, (float) t.radius.s);
 
-            if (on && view.mode.has_value())   // the value as a fill from the bottom
+            if (n != nullptr && view.mode.has_value())   // the value as a fill from the bottom
             {
                 const auto range = rangeOf (*view.mode);
-                const auto amount = (float) (getStepValue (pattern, *sampler, *view.mode, step) - range.min) / (float) (range.max - range.min);
+                const auto amount = (float) (getValue (*n, *view.mode) - range.min) / (float) (range.max - range.min);
                 g.setColour (t.roles.beatValue);
                 g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max ((float) t.line * 2.0f, amount * r.getHeight())), (float) t.radius.s);
             }
@@ -121,13 +140,17 @@ public:
     void mouseMove (const juce::MouseEvent& e) override
     {
         const auto step = stepAt (e.x);
+        auto* clip = view.clip();
+        auto* n = clip != nullptr && step >= 0 ? stepNote (*clip, note(), step) : nullptr;
         juce::String tip;
         if (nameArea().contains (e.getPosition()))
-            tip = "Click to hear this row and play it from the keys. Drop audio files here to replace its sound. Right-click for more.";
+            tip = "Click to hear this row. Drag up or down to move it. Drop audio files here to replace its sound. Right-click for more.";
+        else if (step >= 0 && clip == nullptr)
+            tip = "Double-click the beat track's lane to make a clip, then set its steps here.";
         else if (step >= 0 && ! view.mode.has_value())
             tip = "A 16th-note step: click to turn it on or off, drag to paint several.";
-        else if (step >= 0 && isStepOn (currentPattern (*view.track), *sampler, step))
-            tip = valueText (*view.mode, getStepValue (currentPattern (*view.track), *sampler, *view.mode, step)) + ". "
+        else if (n != nullptr)
+            tip = valueText (*view.mode, getValue (*n, *view.mode)) + ". "
                   + valueTooltip (*view.mode) + " Drag up or down (Ctrl: finer), across to draw; double-click to reset.";
         else if (step >= 0)
             tip = "An off step: turn it on in Steps mode to set its value.";
@@ -141,33 +164,49 @@ public:
             view.selectRow (index());
             if (e.mods.isPopupMenu())
                 showMenu();
-            else if (auto* player = playerOf (*view.track))
-                player->audition (sampler->getChannel());
+            else
+                audition();
             return;
         }
 
+        auto* clip = view.clip();
         const auto step = stepAt (e.x);
-        if (step < 0 || ! e.mods.isLeftButtonDown())
+        if (clip == nullptr || step < 0 || ! e.mods.isLeftButtonDown())
             return;
 
-        auto pattern = currentPattern (*view.track);
         sampler->edit.getUndoManager().beginNewTransaction();   // a drag is one undo step
         if (view.mode.has_value())
         {
-            if (isStepOn (pattern, *sampler, step))
-                valueDrag = ValueDrag { (double) getStepValue (pattern, *sampler, *view.mode, step), e.y, step };
+            if (auto* n = stepNote (*clip, note(), step))
+                valueDrag = ValueDrag { (double) getValue (*n, *view.mode), e.y, step };
             return;
         }
 
-        painting = ! isStepOn (pattern, *sampler, step);
+        painting = ! isStepOn (*clip, note(), step);
         paintStep (step);
         if (*painting && ! sampler->edit.getTransport().isPlaying())
-            if (auto* player = playerOf (*view.track))
-                player->audition (sampler->getChannel());
+            audition();
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (nameArea().contains (e.getMouseDownPosition()))
+        {
+            // Dragging a name: where the row would go shows as a line in the view; it moves on release.
+            if (! e.mods.isLeftButtonDown() || std::abs (e.getDistanceFromDragStartY()) < ThemeLookAndFeel::theme (*this).space.s)
+                return;
+            const auto at = view.rowAt (view.getLocalPoint (this, e.getPosition()).y);
+            const auto to = at < 0 ? index() : at >= (int) view.rows.size() ? 0 : at;   // above the rows: the top
+            setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+            if (to != view.moveTo)
+            {
+                view.moveFrom = index();
+                view.moveTo = to;
+                view.repaint();
+            }
+            return;
+        }
+
         if (painting.has_value())
         {
             if (const auto step = stepAt (e.x); step >= 0)
@@ -193,16 +232,29 @@ public:
     {
         painting.reset();
         valueDrag.reset();
+        if (view.moveTo < 0)
+            return;
+
+        const auto to = view.moveTo;
+        view.moveTo = -1;
+        setMouseCursor (juce::MouseCursor::NormalCursor);
+        view.repaint();
+        if (to != index())
+        {
+            sampler->edit.getUndoManager().beginNewTransaction();
+            moveRow (*sampler, (int) view.rows.size() - 1 - to);   // the view lists rows top first; rowsOf, lowest first
+        }
     }
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
+        auto* clip = view.clip();
         const auto step = stepAt (e.x);
-        auto pattern = currentPattern (*view.track);
-        if (! view.mode.has_value() || step < 0 || ! isStepOn (pattern, *sampler, step))
+        auto* n = clip != nullptr && step >= 0 ? stepNote (*clip, note(), step) : nullptr;
+        if (! view.mode.has_value() || n == nullptr)
             return;
         sampler->edit.getUndoManager().beginNewTransaction();
-        setStepValue (pattern, *sampler, *view.mode, step, rangeOf (*view.mode).defaultValue, &sampler->edit.getUndoManager());
+        setValue (*n, *view.mode, rangeOf (*view.mode).defaultValue, &sampler->edit.getUndoManager());
         repaint();
     }
 
@@ -223,9 +275,23 @@ private:
     /** How far to drag for a value's whole range: 4 rows' height, or 16 with Ctrl for fine moves (DRAFT feel). */
     double dragPixels (bool fine) const { return (fine ? 16.0 : 4.0) * getHeight(); }
 
-    int index() { return rowsOf (*view.track).indexOf (sampler.get()); }
+    int note() const { return sampler->getRowNote(); }
 
-    juce::String rowName() const { return wwd::rowName (*sampler); }
+    /** Where the view lists it: 0 at the top. */
+    int index() const
+    {
+        for (size_t i = 0; i < view.rows.size(); ++i)
+            if (view.rows[i].get() == this)
+                return (int) i;
+        return -1;
+    }
+
+    /** Plays the row now, by its note (Tracktion's guide note, as the Notes panel's keyboard). */
+    void audition()
+    {
+        if (auto* t = dynamic_cast<te::AudioTrack*> (view.track.get()))
+            t->playGuideNote (note(), te::MidiChannel (1), 100, true, true, true);
+    }
 
     juce::Rectangle<int> nameArea() const
     {
@@ -244,13 +310,13 @@ private:
     /** The step under x, counting the gaps as the step to their left; -1 outside the steps. */
     int stepAt (int x) const
     {
-        return x < stepArea (0).getX() || x >= stepArea (patternSteps - 1).getRight() ? -1 : nearestStep (x);
+        return x < stepArea (0).getX() || x >= stepArea (view.stepCount - 1).getRight() ? -1 : nearestStep (x);
     }
 
     /** The step under x, or the first or last step when x is beyond them. */
     int nearestStep (int x) const
     {
-        for (int step = patternSteps; --step > 0;)
+        for (int step = view.stepCount; --step > 0;)
             if (x >= stepArea (step).getX())
                 return step;
         return 0;
@@ -258,29 +324,28 @@ private:
 
     void paintStep (int step)
     {
-        auto pattern = currentPattern (*view.track);
-        if (isStepOn (pattern, *sampler, step) != *painting)
-            setStepOn (pattern, *sampler, step, *painting, &sampler->edit.getUndoManager());
+        if (auto* clip = view.clip(); clip != nullptr && isStepOn (*clip, note(), step) != *painting)
+            setStepOn (*clip, note(), step, *painting);
         repaint();
     }
 
     /** Sets the on steps from `from` to `to` along a straight line between the two values. */
     void setValues (int from, int fromValue, int to, int toValue)
     {
-        auto pattern = currentPattern (*view.track);
-        for (int step = std::min (from, to); step <= std::max (from, to); ++step)
+        auto* clip = view.clip();
+        for (int step = std::min (from, to); clip != nullptr && step <= std::max (from, to); ++step)
         {
             const auto value = from == to ? toValue
                                           : juce::roundToInt (fromValue + (toValue - fromValue) * (double) (step - from) / (to - from));
-            if (isStepOn (pattern, *sampler, step) && getStepValue (pattern, *sampler, *view.mode, step) != value)
-                setStepValue (pattern, *sampler, *view.mode, step, value, &sampler->edit.getUndoManager());
+            if (auto* n = stepNote (*clip, note(), step); n != nullptr && getValue (*n, *view.mode) != value)
+                setValue (*n, *view.mode, value, &sampler->edit.getUndoManager());
         }
         repaint();
     }
 
     void showMenu()
     {
-        const auto rowCount = rowsOf (*view.track).size();
+        const auto rowCount = (int) view.rows.size();
         const auto undoable = [s = sampler] (std::function<void()> f)
         {
             return [s, f]
@@ -289,20 +354,49 @@ private:
                 f();
             };
         };
+        const auto place = rowCount - 1 - index();   // in rowsOf's order, lowest first
 
         juce::PopupMenu menu;
-        menu.addItem ("Edit in piano roll", [this]
+        menu.addItem ("Edit in piano roll", view.clip() != nullptr, false, [v = &view]
         {
-            view.selectRow (index());
-            if (auto* clip = view.editedClip(); clip != nullptr && view.onEditRow != nullptr)
-                view.onEditRow (*clip);
+            if (auto* clip = v->clip(); clip != nullptr && v->onEditRow != nullptr)
+                v->onEditRow (*clip);
         });
         menu.addItem ("Rename", [this] { rename(); });
         menu.addItem (juce::String (juce::CharPointer_UTF8 ("Replace sample\xe2\x80\xa6")), [this] { chooseSample(); });
-        menu.addItem ("Move up", index() > 0, false, undoable ([s = sampler] { moveRow (*s, -1); }));
-        menu.addItem ("Move down", index() < rowCount - 1, false, undoable ([s = sampler] { moveRow (*s, 1); }));
+        menu.addItem (juce::String (juce::CharPointer_UTF8 ("Note\xe2\x80\xa6")), [this] { askNote(); });
+        menu.addItem ("Show notes", true, view.showNotes, [v = &view]
+        {
+            v->showNotes = ! v->showNotes;
+            for (auto& row : v->rows)
+                row->repaint();
+        });
+        menu.addSeparator();
+        menu.addItem ("Move up", index() > 0, false, undoable ([s = sampler, place] { moveRow (*s, place + 1); }));
+        menu.addItem ("Move down", index() < rowCount - 1, false, undoable ([s = sampler, place] { moveRow (*s, place - 1); }));
         menu.addItem ("Remove row", undoable ([s = sampler] { removeRow (*s); }));   // the view drops this row on its next poll
         styleMenu::show (std::move (menu));
+    }
+
+    void askNote()
+    {
+        juce::StringArray names;
+        for (int n = 0; n < 128; ++n)
+            names.add (pitchName (n) + "  (" + juce::String (n) + ")");
+        auto* window = new juce::AlertWindow ("Row note", "The note this row answers. A row already on it swaps places with this one.",
+                                              juce::MessageBoxIconType::NoIcon, this);
+        window->addComboBox ("note", names);
+        window->getComboBoxComponent ("note")->setSelectedItemIndex (note(), juce::dontSendNotification);
+        window->addButton ("Set", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([window, s = sampler] (int result)
+        {
+            if (const auto n = window->getComboBoxComponent ("note")->getSelectedItemIndex(); result == 1 && n >= 0)
+            {
+                s->edit.getUndoManager().beginNewTransaction();
+                setRowNote (*s, n);
+            }
+        }), true);
     }
 
     void rename()
@@ -340,13 +434,12 @@ BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w) : song (s), edit (s
 {
     ThemeLookAndFeel::setTextStyle (title, TextStyle::title);
     hint.setJustificationType (juce::Justification::centredLeft);
-    hint.setText ("Select a beat track, or add one with + Track > Beat track", juce::dontSendNotification);   // DRAFT wording
 
-    patternButton.setWantsKeyboardFocus (false);
-    patternButton.setTooltip ("The pattern you're editing. Click to pick another, or to make, copy, rename or delete one.");
-    patternButton.onClick = [this] { showPatternMenu(); };
+    lengthButton.setWantsKeyboardFocus (false);
+    lengthButton.setTooltip ("How long the clip's loop is, so how many steps it has.");   // DRAFT wording
+    lengthButton.onClick = [this] { showLengthMenu(); };
 
-    const juce::String swingTip = "Delays every second step for a shuffled feel. 0%: straight.";   // DRAFT wording
+    const juce::String swingTip = "Delays every second 16th for a shuffled feel. 0%: straight.";   // DRAFT wording
     swingLabel.setTooltip (swingTip);
     swing.setTooltip (swingTip);
     swing.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -360,7 +453,8 @@ BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w) : song (s), edit (s
     {
         if (! swing.isMouseButtonDown())
             edit.getUndoManager().beginNewTransaction();   // a double-click reset
-        setSwing (currentPattern (*track), (float) swing.getValue(), &edit.getUndoManager());
+        if (auto* c = clip())
+            setSwing (*c, (float) swing.getValue());
         swingLabel.setText ("Swing " + juce::String (juce::roundToInt (swing.getValue())) + "%", juce::dontSendNotification);
     };
 
@@ -386,25 +480,27 @@ BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w) : song (s), edit (s
     modeButtons[0].setToggleState (true, juce::dontSendNotification);
 
     addRowButton.setWantsKeyboardFocus (false);
-    addRowButton.setTooltip ("Add an empty row (up to 16).");
+    addRowButton.setTooltip ("Add an empty row on the next note up (up to 16 rows).");
     addRowButton.onClick = [this]
     {
         edit.getUndoManager().beginNewTransaction();
         if (auto* sampler = addRow (*track))
         {
+            setSelectedRow (*track, sampler->getRowNote());
+            if (onRowSelected != nullptr)
+                onRowSelected (sampler);
             refresh();
-            selectRow (rowsOf (*track).indexOf (sampler));
         }
     };
 
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (true, true);
     content.addAndMakeVisible (addRowButton);
-    for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &viewport, &hint })
+    for (auto* c : std::initializer_list<juce::Component*> { &title, &lengthButton, &swingLabel, &swing, &viewport, &hint })
         addAndMakeVisible (c);
     lookAndFeelChanged();
     selection.addChangeListener (this);
-    setTrack (selection.getTrack());
+    refresh();
     watcher.add (*this);
 }
 
@@ -414,111 +510,46 @@ BeatView::~BeatView()
     selection.removeChangeListener (this);
 }
 
-void BeatView::setTrack (te::Track* newTrack)
+te::MidiClip* BeatView::clip() const
 {
-    if (newTrack == track.get())
-        return;
-    track = newTrack;
-    loopClip = {};
-    rows.clear();
-    refresh();
+    auto* c = dynamic_cast<te::MidiClip*> (selection.getEditedClip());
+    return c != nullptr && c->getTrack() != nullptr && isBeatTrack (*c->getTrack()) ? c : nullptr;
 }
 
-void BeatView::showClip (te::Clip& clip)
+void BeatView::showLengthMenu()
 {
-    if (! showsBeatTrack() || clip.getTrack() != track.get())
+    auto* c = clip();
+    if (c == nullptr)
         return;
-    setCurrentPattern (*track, patternIdOf (clip));
-    loopClip = clip.itemID;
-    refresh();
-}
-
-void BeatView::showPatternMenu()
-{
-    if (! showsBeatTrack())
-        return;
-
-    const auto current = currentPattern (*track);
-    const auto undoable = [this] (std::function<void()> f)
-    {
-        return [this, f]
-        {
-            edit.getUndoManager().beginNewTransaction();
-            f();
-            refresh();
-        };
-    };
-    const auto pick = [this] (int id)
-    {
-        setCurrentPattern (*track, id);
-        refresh();
-    };
-
     juce::PopupMenu menu;
-    for (const auto& pattern : patternsOf (*track))
-        menu.addItem (patternName (pattern), true, pattern == current, [pick, id = patternId (pattern)] { pick (id); });
-    menu.addSeparator();
-    menu.addItem ("New pattern", undoable ([this, pick] { pick (addPattern (*track)); }));
-    menu.addItem ("Duplicate pattern", undoable ([this, pick] { pick (addPattern (*track, currentPattern (*track))); }));
-    menu.addItem (juce::String (juce::CharPointer_UTF8 ("Rename\xe2\x80\xa6")), [this] { askPatternName(); });
-
-    // Only a pattern no clip plays can go (and never the last one).
-    const auto used = clipsUsing (*track, patternId (current));
-    menu.addItem (used > 0 ? "Delete pattern (used by " + juce::String (used) + (used == 1 ? " clip)" : " clips)") : "Delete pattern",
-                  used == 0 && patternsOf (*track).size() > 1, false,
-                  undoable ([this, id = patternId (current)] { deletePattern (*track, id); }));
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (patternButton));
-}
-
-void BeatView::askPatternName()
-{
-    auto* window = new juce::AlertWindow ("Rename pattern", {}, juce::MessageBoxIconType::NoIcon, this);
-    window->addTextEditor ("name", patternName (currentPattern (*track)));
-    window->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    window->enterModalState (true, juce::ModalCallbackFunction::create (
-        [safe = juce::Component::SafePointer<BeatView> (this), window, t = track, id = patternId (currentPattern (*track))] (int result)
-    {
-        if (const auto name = window->getTextEditorContents ("name").trim(); safe != nullptr && result == 1 && name.isNotEmpty())
-        {
-            t->edit.getUndoManager().beginNewTransaction();
-            renamePattern (*t, id, name);
-        }
-    }), true);
-}
-
-te::Clip* BeatView::editedClip()
-{
-    if (! showsBeatTrack())
-        return nullptr;
-
-    const auto pattern = currentPattern (*track);
-    auto* clip = te::findClipForID (edit, loopClip);
-    if (clip != nullptr && clip->getTrack() == track.get() && isPatternClip (*clip) && patternIdOf (*clip) == patternId (pattern))
-        return clip;
-
-    for (auto* candidate : dynamic_cast<te::ClipTrack&> (*track).getClips())
-    {
-        if (isPatternClip (*candidate) && patternIdOf (*candidate) == patternId (pattern))
-        {
-            loopClip = candidate->itemID;
-            return candidate;
-        }
-    }
-    return nullptr;
+    for (int bars : { 1, 2, 4 })   // DRAFT choices
+        menu.addItem (juce::String (bars) + (bars == 1 ? " bar" : " bars"), true, std::abs (lengthInBars (*c) - bars) < 1.0e-6,
+                      [this, id = c->itemID, bars]
+                      {
+                          if (auto* m = dynamic_cast<te::MidiClip*> (te::findClipForID (edit, id)))
+                          {
+                              edit.getUndoManager().beginNewTransaction();
+                              setLengthInBars (*m, bars);
+                              refresh();
+                          }
+                      });
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (lengthButton));
 }
 
 void BeatView::updateLoop()
 {
-    if (auto* clip = editedClip())
-        song.borrowLoop (clip->getEditTimeRange());   // the view may show before there's a clip to loop
+    if (auto* c = clip())
+        song.borrowLoop (c->getEditTimeRange());   // the view may show before there's a clip to loop
 }
 
 void BeatView::selectRow (int index)
 {
-    setSelectedRow (*track, index);
+    if (! juce::isPositiveAndBelow (index, (int) rows.size()))
+        return;
+    auto& sampler = rows[(size_t) index]->getSampler();
+    setSelectedRow (*track, sampler.getRowNote());
     if (onRowSelected != nullptr)
-        onRowSelected (rowsOf (*track)[index]);
+        onRowSelected (&sampler);
     for (auto& row : rows)
         row->repaint();
 }
@@ -534,20 +565,43 @@ void BeatView::visibilityChanged()
 
 void BeatView::refresh()
 {
+    // The edited beat clip's track; with none, the selected track (rows show only if it's a beat track).
+    auto* c = clip();
+    te::Track* shown = c != nullptr ? c->getTrack() : selection.getTrack();
+    if (shown != track.get())
+    {
+        track = shown;
+        rows.clear();
+        moveTo = dropRow = -1;
+    }
+
     const auto beat = showsBeatTrack();
-    for (auto* c : std::initializer_list<juce::Component*> { &title, &patternButton, &swingLabel, &swing, &viewport })
-        c->setVisible (beat);
+    const juce::String hintText = ! beat ? "Select a beat track, or add one with + Track > Beat track"   // DRAFT wording
+                                : c == nullptr ? "Double-click the lane to make a clip" : "";
+    const auto layoutChanged = hint.getText() != hintText || lengthButton.isVisible() != (c != nullptr) || title.isVisible() != beat;
+    hint.setText (hintText, juce::dontSendNotification);
+    hint.setVisible (hintText.isNotEmpty());
+    title.setVisible (beat);
+    viewport.setVisible (beat);
+    for (auto* comp : std::initializer_list<juce::Component*> { &lengthButton, &swingLabel, &swing })
+        comp->setVisible (c != nullptr);
     for (auto& button : modeButtons)
-        button.setVisible (beat);
-    hint.setVisible (! beat);
+        button.setVisible (c != nullptr);
+    if (layoutChanged)
+        resized();
     if (isVisible())
         updateLoop();   // follows the edited clip as it moves or changes length
 
-    const auto samplers = beat ? rowsOf (*track) : juce::Array<SamplerPlugin*>();
-    if (samplers.size() != (int) rows.size()
+    // Rows top first (the highest note), as the piano roll lists them.
+    auto samplers = beat ? rowsOf (*track) : juce::Array<SamplerPlugin*>();
+    std::reverse (samplers.begin(), samplers.end());
+    const auto steps = c != nullptr ? stepsOf (*c) : 16;
+    if (samplers.size() != (int) rows.size() || steps != stepCount
         || ! std::equal (rows.begin(), rows.end(), samplers.begin(), [] (auto& r, auto* s) { return &r->getSampler() == s; }))
     {
-        rows.clear();
+        rows.clear();   // a drag over the old rows ends with them
+        moveTo = dropRow = -1;
+        stepCount = steps;
         for (auto* sampler : samplers)
             content.addAndMakeVisible (*rows.emplace_back (std::make_unique<Row> (*this, *sampler)));
         layoutRows();
@@ -555,23 +609,25 @@ void BeatView::refresh()
     if (! beat)
         return;
 
-    title.setText (track->getName(), juce::dontSendNotification);
-    patternButton.setButtonText (patternName (currentPattern (*track)) + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
+    title.setText (track->getName() + (c != nullptr ? juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 ")) + c->getName() : juce::String()),
+                   juce::dontSendNotification);
     addRowButton.setEnabled (samplers.size() < maxRows);
-    if (! swing.isMouseButtonDown())
+    if (c != nullptr)
     {
-        swing.setValue (getSwing (currentPattern (*track)), juce::dontSendNotification);
-        swingLabel.setText ("Swing " + juce::String (juce::roundToInt (swing.getValue())) + "%", juce::dontSendNotification);
+        const auto bars = lengthInBars (*c);
+        const auto whole = std::abs (bars - std::round (bars)) < 1.0e-6;
+        lengthButton.setButtonText (juce::String (bars, whole ? 0 : 2) + (whole && std::round (bars) == 1.0 ? " bar" : " bars")
+                                    + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
+        if (! swing.isMouseButtonDown())
+        {
+            swing.setValue (getSwing (*c), juce::dontSendNotification);
+            swingLabel.setText ("Swing " + juce::String (juce::roundToInt (swing.getValue())) + "%", juce::dontSendNotification);
+        }
     }
 
-    // The step under the playhead, while a clip of this pattern plays.
+    // The step under the playhead, while the clip plays.
     auto& transport = edit.getTransport();
-    playingStep = -1;
-    if (transport.isPlaying())
-        for (auto* clip : dynamic_cast<te::ClipTrack&> (*track).getClips())
-            if (isPatternClip (*clip) && patternIdOf (*clip) == patternId (currentPattern (*track)))
-                if (const auto step = wwd::stepAt (*clip, transport.getPosition()); step >= 0)
-                    playingStep = step;
+    playingStep = c != nullptr && transport.isPlaying() ? wwd::stepAt (*c, transport.getPosition()) : -1;
 
     for (auto& row : rows)
         row->refresh();
@@ -579,34 +635,37 @@ void BeatView::refresh()
 
 void BeatView::layoutRows()
 {
-    // Steps (and their gaps, and the rows around them) grow with the view's width, from the theme's sizes up to 3x,
-    // so a big window gets big pads (DRAFT cap). Narrower than the theme's sizes, the view scrolls sideways.
+    // Steps (and their gaps, and the rows around them) fit the view's width, from half the theme's size up to 3x (DRAFT
+    // cap): a big window gets big pads, a long loop smaller ones. Past half size the view scrolls sideways.
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto left = t.size.toggle + t.space.s + t.size.beatRowName + t.space.m;
-    const auto gapsPerStep = (double) (patternSteps + patternSteps / 4) / patternSteps * t.size.beatStepGap / t.size.beatStep;
+    const auto gapsPerStep = (double) (stepCount + stepCount / 4) / stepCount * t.size.beatStepGap / t.size.beatStep;
     const auto room = viewport.getWidth() - viewport.getScrollBarThickness() - left;
-    stepSize = juce::jlimit (t.size.beatStep, 3 * t.size.beatStep, (int) (room / (patternSteps * (1.0 + gapsPerStep))));
+    stepSize = juce::jlimit (std::max (1, t.size.beatStep / 2), 3 * t.size.beatStep, (int) (room / (stepCount * (1.0 + gapsPerStep))));
     stepGap = t.size.beatStepGap * stepSize / t.size.beatStep;   // rounded down, so the steps never overshoot the room
-    const auto rowHeight = stepSize + t.size.beatRow - t.size.beatStep;
-    const auto width = left + patternSteps * (stepSize + stepGap) + (patternSteps / 4) * stepGap;
-    int y = 0;
+    const auto rowHeight = std::max (stepSize, t.size.beatStep) + t.size.beatRow - t.size.beatStep;
+    const auto width = left + stepCount * (stepSize + stepGap) + (stepCount / 4) * stepGap;
+    addRowButton.setBounds (0, 0, t.size.button, t.size.row);   // + Row at the top: it adds the next note up
+    int y = addRowButton.getBottom() + t.space.s;
     for (auto& row : rows)
     {
         row->setBounds (0, y, width, rowHeight);
         y += rowHeight;
     }
-    addRowButton.setBounds (0, y + t.space.s, t.size.button, t.size.row);
-    content.setSize (width, addRowButton.getBottom() + t.space.m);
+    content.setSize (std::max (width, addRowButton.getRight()), y + t.space.m);
 }
 
 int BeatView::rowAt (int y)
 {
+    // The row under y (in the view); above the rows (the + Row strip), rows.size(): "new rows"; below them, the last.
     if (! viewport.getBounds().contains (viewport.getX(), y))
         return -1;
     const auto contentY = content.getLocalPoint (this, juce::Point<int> (0, y)).y;
     for (int i = 0; i < (int) rows.size(); ++i)
-        if (contentY < rows[(size_t) i]->getBottom())
+        if (contentY >= rows[(size_t) i]->getY() && contentY < rows[(size_t) i]->getBottom())
             return i;
+    if (! rows.empty() && contentY >= rows.back()->getBottom())
+        return (int) rows.size() - 1;
     return (int) rows.size();
 }
 
@@ -633,11 +692,13 @@ void BeatView::dropSounds (const juce::Array<juce::File>& files, juce::Point<int
 
 void BeatView::loadSound (const juce::File& file)
 {
-    if (showsBeatTrack())
-    {
-        const auto row = selectedRow (*track);
-        dropOnRow ({ file }, juce::isPositiveAndBelow (row, (int) rows.size()) ? row : (int) rows.size());
-    }
+    if (! showsBeatTrack())
+        return;
+    auto row = (int) rows.size();
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (rows[i]->getSampler().getRowNote() == selectedRow (*track))
+            row = (int) i;
+    dropOnRow ({ file }, row);
 }
 
 void BeatView::dropOnRow (const juce::Array<juce::File>& files, int row)
@@ -651,7 +712,7 @@ void BeatView::dropOnRow (const juce::Array<juce::File>& files, int row)
 
 void BeatView::paint (juce::Graphics& g)
 {
-    // No beat track: the hint sits in a card at the top, where the pattern would start (DRAFT).
+    // No beat track: the hint sits in a card at the top, where the rows would start (DRAFT).
     if (hint.isVisible())
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
@@ -661,23 +722,24 @@ void BeatView::paint (juce::Graphics& g)
 
 void BeatView::paintOverChildren (juce::Graphics& g)
 {
-    if (dropRow < 0)
+    if (dropRow < 0 && moveTo < 0)
         return;
 
-    // Where dropped files would go: the row they'd replace, or a line under the rows for new ones.
+    // Where dropped files would go: the row they'd replace, or a line above the rows for new ones. Where a dragged row
+    // would go: a line above that row.
     const auto& t = ThemeLookAndFeel::theme (*this);
     g.reduceClipRegion (viewport.getBounds());
     g.setColour (t.roles.accent);
-    if (dropRow < (int) rows.size())
+    if (moveTo < 0 && juce::isPositiveAndBelow (dropRow, (int) rows.size()))
     {
         auto& row = *rows[(size_t) dropRow];
         g.drawRoundedRectangle (getLocalArea (&row, row.getLocalBounds()).toFloat().reduced ((float) t.line), (float) t.radius.s, (float) t.line * 2.0f);
+        return;
     }
-    else
-    {
-        const auto line = getLocalArea (&content, juce::Rectangle<int> (0, rows.empty() ? 0 : rows.back()->getBottom(), content.getWidth(), 0));
-        g.fillRect (line.withHeight (t.line * 2));
-    }
+    const auto lineY = moveTo >= 0 ? (moveTo > moveFrom ? rows[(size_t) moveTo]->getBottom() : rows[(size_t) moveTo]->getY())   // moving down: under it
+                     : rows.empty() ? addRowButton.getBottom() : rows.front()->getY();
+    const auto line = getLocalArea (&content, juce::Rectangle<int> (0, lineY, content.getWidth(), 0));
+    g.fillRect (line.withHeight (t.line * 2));
 }
 
 void BeatView::resized()
@@ -685,22 +747,39 @@ void BeatView::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds().reduced (t.space.l);
     const auto cardInset = Panel::insetsFor (t, t.material (MaterialRole::card));
-    hint.setBounds (area.withSize (juce::roundToInt (ThemeText::width (t, TextStyle::body, hint.getText())) + 2 * (cardInset + t.space.m),
-                                   t.size.row + 2 * cardInset).getIntersection (area));
-    hint.setBorderSize ({ 0, cardInset + t.space.m, 0, cardInset + t.space.m });
+    // The header: the name, then Length, Swing and the modes at the right. Too narrow for one line (a panel at the
+    // side), the modes get a line of their own below.
+    const auto modesWidth = (int) modeButtons.size() * t.size.button + 3 * t.space.xs;
+    const auto restWidth = t.size.field + 2 * t.size.button + 4 * t.space.l;
     auto header = area.removeFromTop (t.size.row);
+    const auto twoLines = lengthButton.isVisible() && header.getWidth() < modesWidth + restWidth + t.size.field;
+    auto modesLine = header;
+    if (twoLines)
+    {
+        area.removeFromTop (t.space.s);
+        modesLine = area.removeFromTop (t.size.row);
+    }
+    area.removeFromTop (t.space.m);
+    viewport.setBounds (area);
+
+    // The hint sits in a card: at the top with no beat track, or at the header's right with no clip (DRAFT).
+    const auto hintWidth = juce::roundToInt (ThemeText::width (t, TextStyle::body, hint.getText())) + 2 * (cardInset + t.space.m);
+    hint.setBounds ((title.isVisible() ? header.withLeft (header.getRight() - hintWidth) : header.withWidth (hintWidth))
+                        .withSizeKeepingCentre (hintWidth, t.size.row + 2 * cardInset).getIntersection (getLocalBounds()));
+    hint.setBorderSize ({ 0, cardInset + t.space.m, 0, cardInset + t.space.m });
     for (int i = (int) modeButtons.size(); --i >= 0;)
     {
-        modeButtons[(size_t) i].setBounds (header.removeFromRight (t.size.button));
-        header.removeFromRight (i == 0 ? t.space.l : t.space.xs);
+        modeButtons[(size_t) i].setBounds (modesLine.removeFromRight (t.size.button));
+        modesLine.removeFromRight (i == 0 ? t.space.l : t.space.xs);
     }
+    if (! twoLines)
+        header = modesLine;
     swing.setBounds (header.removeFromRight (t.size.field));
     swingLabel.setBounds (header.removeFromRight (t.size.button + t.space.l));
     header.removeFromRight (t.space.l);
-    patternButton.setBounds (header.removeFromRight (t.size.field));
+    lengthButton.setBounds (header.removeFromRight (t.size.button));
+    header.removeFromRight (t.space.l);
     title.setBounds (header);
-    area.removeFromTop (t.space.m);
-    viewport.setBounds (area);
     layoutRows();
 }
 

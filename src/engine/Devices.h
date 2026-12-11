@@ -7,11 +7,10 @@ namespace wwd
 /** Whose a plugin is (docs/systems/devices.md, "Plugin roles"), stored on it as our property `role`:
     - device: yours, shown in the device panel (stock devices, instruments, hosted plugins);
     - mixer: the strip's own, shown on the strip (Volume & Pan, Level Meter, the Aux Send and Aux Return that make
-      sends and buses, Main's loudness meter);
-    - hidden: a track's machinery, shown nowhere (a beat track's pattern player).
+      sends and buses, Main's loudness meter).
     Our code sets it when it adds a plugin. One without it (the fader and meter Tracktion gives a new track, or any
     plugin in a song from before 9.0) takes it from its type; opening a song writes those down. */
-enum class PluginRole { device, mixer, hidden };
+enum class PluginRole { device, mixer };
 PluginRole roleOf (te::Plugin&);
 void setRole (te::Plugin&, PluginRole);
 void ensurePluginRoles (te::Edit&);
@@ -39,7 +38,7 @@ struct StockDevice { const char* type; const char* name; };
 std::vector<StockDevice> stockDevices();
 void registerStockDevices (te::Engine&);
 
-/** Room for a beat track's 16 rows plus its hidden player, the mixer's own devices and effects (Tracktion's default
+/** Room for a beat track's 16 rows, the mixer's own devices and effects (Tracktion's default
     is 16 devices per track). Every EngineBehaviour returns these. */
 te::EditLimits editLimits();
 

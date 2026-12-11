@@ -95,11 +95,11 @@ private:
     juce::Rectangle<int> velocityArea() const;
 
     int rowHeight() const;
-    /** The rows shown: the source's pitches (a pattern's lanes, or MIDI 0-127). */
+    /** The rows shown: the source's pitches (a beat clip's rows, or MIDI 0-127). */
     int lowestPitch() const;
     int highestPitch() const;
-    bool namedLanes() const;                 // a pattern: rows are named lanes, not keys
-    juce::String rowName (int pitch) const;  // "C4", or a pattern row's name
+    bool namedLanes() const;                 // a beat clip: rows are named lanes, not keys
+    juce::String rowName (int pitch) const;  // "C4", or a beat row's name
     float beatToX (double beat) const;
     double xToBeat (float x) const;
     float pitchToY (int pitch) const;

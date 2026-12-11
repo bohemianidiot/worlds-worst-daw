@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<EDIT appVersion="0.1.0" projectID="0/172977b" creationTime="1797009274863"
+      ownMuteSolo="1">
+  <TRANSPORT endToEnd="1"/>
+  <PITCHSEQUENCE>
+    <PITCH startBeat="0.0" pitch="60"/>
+  </PITCHSEQUENCE>
+  <TEMPOSEQUENCE>
+    <TEMPO startBeat="0.0" bpm="120.0" curve="1.0"/>
+    <TIMESIG numerator="4" denominator="4" startBeat="0.0"/>
+  </TEMPOSEQUENCE>
+  <VIDEO/>
+  <CLICKTRACK level="0.699999988079071" active="1" emphasiseBars="1"/>
+  <MASTERVOLUME>
+    <PLUGIN type="volume" volume="0.6376281380653381" id="1001" enabled="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+  </MASTERVOLUME>
+  <RACKS/>
+  <MASTERPLUGINS>
+    <PLUGIN type="volume" id="1010" enabled="1" role="mixer">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1011" enabled="1" role="mixer"/>
+    <PLUGIN type="wwdLoudness" windowLocked="1" id="1012" enabled="1" role="mixer"/>
+  </MASTERPLUGINS>
+  <INPUTDEVICES/>
+  <TRACKCOMPS/>
+  <ARRANGERTRACK name="Arranger" id="1006"/>
+  <CHORDTRACK name="Chord" id="1008"/>
+  <MARKERTRACK id="1002" name="Marker"/>
+  <TEMPOTRACK name="Global" id="1007">
+    <MODIFIERS/>
+  </TEMPOTRACK>
+  <MASTERTRACK name="Master" id="1009">
+    <MODIFIERS/>
+  </MASTERTRACK>
+  <TRACK id="1003" kind="audio" paletteColour="0" muted="0" soloed="0">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="volume" id="1004" enabled="1" remapOnTempoChange="1" role="mixer">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1005" enabled="1" role="mixer"/>
+  </TRACK>
+  <TRACK id="1013" kind="audio" paletteColour="1" muted="0" soloed="0">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="volume" id="1014" enabled="1" remapOnTempoChange="1" role="mixer">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1015" enabled="1" role="mixer"/>
+  </TRACK>
+  <TRACK id="1016" name="Beat 1" kind="beat" paletteColour="2">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="wwdPatternPlayer" windowLocked="1" id="1019" enabled="1"
+            role="hidden">
+      <PATTERN steps="16" swing="50.0" id="1" name="Groove">
+        <ROW sampler="1020" on="1000100010001000"/>
+        <ROW sampler="1021" on="0010001000100010" velocity="100,100,100,100,100,100,70,100,100,100,100,100,100,100,100,100"
+             pitch="0,0,0,0,0,0,0,0,0,0,5,0,0,0,0,0"/>
+        <ROW sampler="1022" on="1111111111111111" chance="50,100,50,100,50,100,50,100,50,100,50,100,50,100,50,100"/>
+        <ROW sampler="1023" on="0000010000000000"/>
+      </PATTERN>
+      <PATTERN steps="16" swing="0" id="2" name="Pattern 1">
+        <ROW sampler="1023" on="1000000000000000"/>
+      </PATTERN>
+    </PLUGIN>
+    <PLUGIN type="wwdSampler" windowLocked="1" id="1020" enabled="1" role="device"
+            channel="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="wwdSampler" windowLocked="1" id="1021" enabled="1" role="device"
+            channel="2">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="wwdSampler" windowLocked="1" id="1022" enabled="1" role="device"
+            channel="3">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="wwdSampler" windowLocked="1" id="1023" enabled="1" role="device"
+            channel="4">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="volume" id="1017" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1018" enabled="1"/>
+    <MIDICLIP name="Pattern 1" start="0.0" length="8.0" offset="0.0" id="1024"
+              sync="0" colour="ff00ff55" currentTake="0" speed="1.0" pattern="1"
+              chanceSeed="3799023872330400152">
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+    <MIDICLIP name="Groove" start="10.625" length="5.375" offset="0.625" id="1025"
+              sync="0" colour="ff00ff55" currentTake="0" speed="1.0" pattern="1"
+              chanceSeed="-7128130570836143936">
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+    <MIDICLIP name="Pattern 1" start="20.0" length="2.0" offset="0.0" id="1026"
+              sync="0" colour="ff00ff55" currentTake="0" speed="1.0" pattern="2"
+              chanceSeed="-485426470714580271">
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+  </TRACK>
+  <SCENES/>
+</EDIT>

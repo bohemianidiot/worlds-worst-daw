@@ -13,15 +13,12 @@ int trackIndex (te::Clip& clip)
 }
 } // namespace
 
-bool takesClip (te::Track& track, const juce::ValueTree& clipState, te::EditItemID fromTrack)
+bool takesClip (te::Track& track, const juce::ValueTree& clipState)
 {
     if (clipState.hasType (te::IDs::AUDIOCLIP))
         return kindOf (track) == TrackKind::audio;
-    if (! clipState.hasType (te::IDs::MIDICLIP))
-        return false;
-    if (clipState.hasProperty ("pattern"))   // a pattern clip (beat.md)
-        return track.itemID == fromTrack;
-    return kindOf (track) == TrackKind::midi;
+    auto* audioTrack = dynamic_cast<te::AudioTrack*> (&track);
+    return clipState.hasType (te::IDs::MIDICLIP) && audioTrack != nullptr && playsMidi (*audioTrack);
 }
 
 std::vector<ClipFrom> clipsFrom (const juce::Array<te::Clip*>& clips)
@@ -47,7 +44,7 @@ void moveClips (const std::vector<ClipFrom>& clips, te::TimeDuration delta, int 
 
         auto* own = tracks[c.track];
         auto* target = tracks[c.track + trackOffset];
-        if (target == nullptr || ! takesClip (*target, c.clip->state, own != nullptr ? own->itemID : te::EditItemID()))
+        if (target == nullptr || ! takesClip (*target, c.clip->state))
             target = own;
         if (target != nullptr && target != c.clip->getTrack())
             c.clip->moveTo (*target);
@@ -167,7 +164,6 @@ void ClipClipboard::copy (const juce::Array<te::Clip*>& clips)
         entry.state = clip->state.createCopy();
         entry.trackOffset = trackIndex (*clip) - topTrack;
         entry.startOffset = clip->getPosition().getStart() - start;
-        entry.fromTrack = clip->getTrack()->itemID;
         if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
             entry.audio = audio->getSourceFileReference().getFile();
         entries.push_back (entry);
@@ -185,7 +181,7 @@ juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTra
     for (const auto& entry : entries)
     {
         auto* track = tracks[top + entry.trackOffset];
-        if (track == nullptr || ! takesClip (*track, entry.state, entry.fromTrack))
+        if (track == nullptr || ! takesClip (*track, entry.state))
             continue;
 
         juce::String assetPath;

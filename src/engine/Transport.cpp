@@ -36,8 +36,7 @@ void Transport::toggleRecord()
 
     auto& transport = edit.getTransport();
     playStart = transport.getPosition();
-    setBeatTracksArmed (edit, false);   // beat tracks don't record (yet); Stop arms them again for the keys
-    transport.looping = false;          // nor does recording into a loop (Loop turns off)
+    transport.looping = false;   // recording doesn't go into a loop (Loop turns off)
     applyInputQuantize (edit, quantizeBeats (edit, playStart));
     transport.record (false);
 }
@@ -47,7 +46,6 @@ void Transport::stop()
     auto& transport = edit.getTransport();
     const bool wasPlaying = transport.isPlaying();
     transport.stop (false, false);
-    setBeatTracksArmed (edit, true);
 
     if (storage.getStopBehaviour() == StopBehaviour::returnToPlayStart)
     {

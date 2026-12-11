@@ -46,7 +46,7 @@ public:
     /** The song file inside a new folder `<parent>/<name>/`, copying assets/ there. Returns the new file, or {} on failure. */
     juce::File saveCopyAs (const juce::File& newFile);
 
-    /** A view borrows the transport's loop (the Beat view loops the pattern clip it edits): the song's own loop is put
+    /** A view borrows the transport's loop (the Beat view loops the beat clip it edits): the song's own loop is put
         aside (and the loop turned on) the first time, and the loop is set to `range`. Every save writes the song's own
         loop, so a borrowed one never reaches the file. returnLoop() puts the song's own back. */
     void borrowLoop (te::TimeRange range);

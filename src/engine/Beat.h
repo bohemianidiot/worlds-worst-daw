@@ -1,187 +1,109 @@
 #pragma once
 
-#include "RealtimeSwap.h"
 #include "Sampler.h"
 
 namespace wwd
 {
-/** A note the pattern player sends, at a time on the song's timeline. */
-struct ScheduledNote
-{
-    double time;   // edit seconds
-    int channel, note, velocity;
-    bool on;
-};
-using Schedule = std::vector<ScheduledNote>;
+/** Beats are MIDI (docs/systems/beat.md "Beats as MIDI (9.0b)"): a beat track is a MIDI track marked beat="1" whose
+    instruments are its rows, Samplers that each answer one note; its clips are ordinary MIDI clips whose notes are
+    the rows' steps. No UI here, so every edit is tested without a window. Each edit joins the caller's undo step. */
 
-/** The hidden first device on a beat track (see docs/systems/beat.md). Its state holds the track's patterns. It plays
-    them from a schedule the message thread builds (handed over lock-free), routes the keys to the selected row, and
-    plays audition notes the UI posts. */
-class PatternPlayerPlugin final : public te::Plugin
-{
-public:
-    explicit PatternPlayerPlugin (te::PluginCreationInfo);
-    ~PatternPlayerPlugin() override;
-
-    static const char* xmlTypeName;
-    static const char* getPluginName() { return "Pattern player"; }
-
-    juce::String getName() const override              { return getPluginName(); }
-    juce::String getPluginType() override              { return xmlTypeName; }
-    juce::String getSelectableDescription() override   { return getPluginName(); }
-    bool takesMidiInput() override                     { return true; }
-    bool takesAudioInput() override                    { return true; }
-    bool producesAudioWhenNoAudioInput() override      { return true; }
-    bool canBeDisabled() override                      { return false; }
-
-    void initialise (const te::PluginInitialisationInfo&) override;
-    void deinitialise() override {}
-    void reset() override;
-    void applyToBuffer (const te::PluginRenderContext&) override;
-
-    /** Rebuilds the schedule from the patterns, clips and tempo. Runs by itself after any change to the song; tests
-        call it directly. */
-    void rebuildSchedule();
-
-    /** Plays a note on a row now (a click on a row name or step). Message thread. */
-    static constexpr int auditionNote = 60;   // the Sampler's Root key default: the sample as recorded
-    void audition (int channel, int note = auditionNote, int velocity = 100);
-
-private:
-    struct Audition { int channel, note, velocity; };
-    struct PendingOff { int channel = 0, note = 0; double secondsLeft = -1.0; };
-
-    RealtimeSwap<Schedule> schedule;
-    std::atomic<int> keysChannel { 1 };
-    juce::AbstractFifo auditionFifo { 32 };
-    std::array<Audition, 32> auditions {};
-    std::array<PendingOff, 32> pendingOffs {};   // one per audition the FIFO can hold
-    std::array<int, 128> keyChannels {};          // per key: the row channel its note-on went to
-    bool wasPlaying = false;
-    double lastEnd = 0.0;                          // where the last block ended, to notice jumps
-
-    /** Rebuilds the schedule after any change to the song (but not the transport's position updates). */
-    struct SongWatcher final : juce::ValueTree::Listener, juce::AsyncUpdater
-    {
-        explicit SongWatcher (PatternPlayerPlugin& p) : player (p) { player.edit.state.addListener (this); triggerAsyncUpdate(); }
-        ~SongWatcher() override { player.edit.state.removeListener (this); cancelPendingUpdate(); }
-
-        void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier&) override
-        {
-            if (! tree.hasType (te::IDs::TRANSPORT))
-                triggerAsyncUpdate();
-        }
-        void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override        { triggerAsyncUpdate(); }
-        void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override { triggerAsyncUpdate(); }
-        void valueTreeChildOrderChanged (juce::ValueTree&, int, int) override         { triggerAsyncUpdate(); }
-        void handleAsyncUpdate() override                                             { player.rebuildSchedule(); }
-
-        PatternPlayerPlugin& player;
-    };
-    SongWatcher watcher { *this };
-
-    void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
-};
-
-//==============================================================================
-/** A beat track is a MIDI-type track marked beat="1": a hidden pattern player, then one Sampler per row (row k on MIDI
-    channel k + 1), then any effects. */
 bool isBeatTrack (te::Track&);
 
-/** Appends "Beat N" (lowest unused N) with 4 empty rows, Pattern 1 and one 4-bar pattern clip at bar 1, on the first
-    MIDI input, armed. Joins the caller's undo step. */
+/** Appends "Beat N" (lowest unused N), armed on the first MIDI input, with 4 empty rows (36-39) and one 4-bar clip at
+    bar 1 looping its first bar. */
 te::AudioTrack* addBeatTrack (te::Edit&);
 
-/** Beat tracks stay armed so the keys play them, except while recording: they don't record in this milestone. */
-void setBeatTracksArmed (te::Edit&, bool armed);
+//==============================================================================
+// Rows
 
-PatternPlayerPlugin* playerOf (te::Track&);
-
-/** The rows: the track's Samplers, in chain order. */
-juce::Array<SamplerPlugin*> rowsOf (te::Track&);
-/** A row's name wherever it's shown (the Beat view, the Notes panel): its sample's name, "Empty",
-    or what's wrong with a missing sample. */
-juce::String rowName (SamplerPlugin&);
-/** A row's note outside the Beat view (a MIDI file, and later pads): the first row is 36 (C2), then one semitone a row,
-    the note most drum pads and drum racks start from. */
+/** The first row's note: 36 (C2), where drum pads and drum racks start; each row above is one semitone higher. */
 constexpr int firstRowNote = 36;
-constexpr int rowNote (int row) { return firstRowNote + row; }
 constexpr int maxRows = 16;
 
-/** Adds an empty row after the last one (nullptr at 16 rows). Each edit below joins the caller's undo step. */
-SamplerPlugin* addRow (te::Track&);
-void removeRow (SamplerPlugin&);
+/** The rows, lowest note first (the Beat view draws them the other way up, as the piano roll does). */
+juce::Array<SamplerPlugin*> rowsOf (te::Track&);
+/** The row answering `note` (nullptr: none). */
+SamplerPlugin* rowFor (te::Track&, int note);
 
-/** Audio files dropped on a beat track: onto a row, the first replaces its sample and the rest become new rows below
-    it; with no row, one new row per file at the end. Stops at 16 rows. Returns the first problem in plain words, or
+/** A row's name wherever it's shown: its sample's name, "Empty", or what's wrong with a missing sample. */
+juce::String rowName (SamplerPlugin&);
+
+/** Adds an empty row on `note`, or with none the next note above the highest row (nullptr at 16 rows, past 127, or
+    when the note is taken). */
+SamplerPlugin* addRow (te::Track&, int note = -1);
+/** Removes the row and every note it plays from the track's clips. */
+void removeRow (SamplerPlugin&);
+/** Moves a row to place `index` (lowest first). The rows keep the notes they had between them, renumbered in their
+    new order; each row's steps go with it in every clip on the track. */
+void moveRow (SamplerPlugin&, int index);
+/** Gives a row another note; a row already on it swaps with this one. Steps go with their rows. */
+void setRowNote (SamplerPlugin&, int note);
+
+/** Audio files dropped on a beat track: onto a row, the first replaces its sample and the rest become new rows above
+    it; with no row, one new row per file at the top. Stops at 16 rows. Returns the first problem in plain words, or
     empty. */
 juce::String dropSamples (te::Track&, const juce::Array<juce::File>&, SamplerPlugin* onto);
-void moveRow (SamplerPlugin&, int delta);
 
-/** The row the keys play and the Beat view highlights (not undoable: it's a view setting). */
+/** Rows for notes the track's clips play that have none (a MIDI file dropped on the track), up to 16 rows. */
+void addRowsForNotes (te::Track&);
+
+/** The row the device panel shows (its note; not undoable, a view setting). */
 int selectedRow (te::Track&);
-void setSelectedRow (te::Track&, int);
+void setSelectedRow (te::Track&, int note);
 
 //==============================================================================
-/** Patterns live in the player's state as PATTERN children, each with a ROW per row that has steps, keyed by the
-    Sampler's item ID. A missing ROW means all steps off. */
-constexpr int patternSteps = 16;
-constexpr double stepBeats = 0.25;   // a 16th note
+// Steps: a beat clip's notes seen as 16th-note steps
 
-juce::ValueTree findPattern (te::Track&, int id);
-juce::Array<juce::ValueTree> patternsOf (te::Track&);
+constexpr double stepBeats = 0.25;
 
-/** The pattern the Beat view shows (the first one unless another was picked; not undoable, it's a view setting). */
-juce::ValueTree currentPattern (te::Track&);
-void setCurrentPattern (te::Track&, int id);
+/** How many steps the Beat view shows: the loop's 16ths, or the clip's with Loop off. */
+int stepsOf (const te::MidiClip&);
+/** The content beat of step 0: the loop's start, or where the clip starts showing its content. */
+double firstStepBeat (const te::MidiClip&);
 
-/** Adds the next "Pattern N", empty or a copy of `copyOf`'s steps and swing, and returns its id. Each edit below joins
-    the caller's undo step. */
-int addPattern (te::Track&, const juce::ValueTree& copyOf = {});
-juce::String patternName (const juce::ValueTree& pattern);
-int patternId (const juce::ValueTree& pattern);
-void renamePattern (te::Track&, int id, const juce::String&);
+/** The first note of `note` starting inside step `step` (nullptr: the step is off). */
+te::MidiNote* stepNote (te::MidiClip&, int note, int step);
+bool isStepOn (te::MidiClip&, int note, int step);
+/** On: a note one 16th long, velocity 100. Off: every note of `note` starting in the step goes. */
+void setStepOn (te::MidiClip&, int note, int step, bool on);
 
-/** How many pattern clips on the track play pattern `id`. */
-int clipsUsing (te::Track&, int id);
+/** The step under `time` while a clip plays (repeats of a loop count from its start), or -1 outside it. */
+int stepAt (te::MidiClip&, te::TimePosition);
 
-/** Deletes a pattern no clip uses (never the last one). False if it can't. */
-bool deletePattern (te::Track&, int id);
+/** The Beat view's Length: the loop's length (or the clip's, with Loop off), in bars. */
+double lengthInBars (te::MidiClip&);
+void setLengthInBars (te::MidiClip&, int bars);
+
+//==============================================================================
+// Per-note values (any MIDI note carries them; the Beat view edits them), clip swing and chance
 
 enum class StepValue { velocity, pitch, chance };
 struct StepValueRange { int min, max, defaultValue; };
 StepValueRange rangeOf (StepValue);
 
-bool isStepOn (const juce::ValueTree& pattern, SamplerPlugin&, int step);
-void setStepOn (juce::ValueTree pattern, SamplerPlugin&, int step, bool on, juce::UndoManager*);
-int getStepValue (const juce::ValueTree& pattern, SamplerPlugin&, StepValue, int step);
-void setStepValue (juce::ValueTree pattern, SamplerPlugin&, StepValue, int step, int value, juce::UndoManager*);
+int getValue (const te::MidiNote&, StepValue);
+void setValue (te::MidiNote&, StepValue, int, juce::UndoManager*);
 
-/** Swing, 0-100%: delays every second step, up to a triplet feel at 100%. */
-float getSwing (const juce::ValueTree& pattern);
-void setSwing (juce::ValueTree pattern, float percent, juce::UndoManager*);
+/** Swing, 0-100%: notes starting on an off 16th are late, up to a triplet feel at 100%. */
+float getSwing (const te::Clip&);
+void setSwing (te::Clip&, float percent);
+/** Where a note starting at `beat` (a clip's content beats) plays with the clip's swing. */
+double swung (double beat, float swingPercent);
+
+/** The seed chance rolls from (the same every play). */
+juce::int64 chanceSeed (const te::Clip&);
+/** Picks a new seed: the clip's chance notes roll differently. */
+void newChanceRoll (te::Clip&);
+/** Whether any note in the clip has a chance under 100%. */
+bool usesChance (te::MidiClip&);
+/** 0-99, the same for the same seed, note and beat (a loop's repeats have their own beats, so each rolls once). */
+int chanceRoll (juce::int64 seed, double beat, int note);
 
 //==============================================================================
-/** Pattern clips are MidiClips with no notes and pattern="<id>" and chanceSeed properties. */
-bool isPatternClip (te::Clip&);
-int patternIdOf (te::Clip&);
-te::MidiClip* addPatternClip (te::AudioTrack&, int patternId, te::TimeRange);
-
-/** Where a new pattern clip placed at `time` goes: from the start of that bar, one pattern long. */
-te::TimeRange patternClipRangeAt (te::Edit&, te::TimePosition time);
-
-/** Points a pattern clip at another pattern. (The arrangement shows a pattern clip's pattern name, not its own.) */
-void setClipPattern (te::Clip&, int patternId);
-
-/** Gives a pattern clip its own copy of its pattern, so editing one doesn't change the others. */
-void makeUnique (te::Clip&);
-
-/** Picks a new seed: the clip's chance steps roll differently (one undo step joins the caller's). */
-void newChanceRoll (te::Clip&);
-
-/** The step under `time` in a pattern clip, or -1 if `time` is outside it. */
-int stepAt (te::Clip&, te::TimePosition time);
-
-/** Every note the track's pattern clips play, sorted by time (the player's schedule). */
-Schedule buildSchedule (te::Track&);
+/** Songs from before 9.0b, on open: each pattern clip becomes a MIDI clip of its pattern's notes, looping its 16 steps,
+    rows on 36 upward in chain order, and the pattern player goes. The player's state was set aside before the song
+    loaded (setAsideOldPatterns), since its device no longer exists. */
+void setAsideOldPatterns (juce::ValueTree& songState);
+void migrateBeats (te::Edit&);
 } // namespace wwd

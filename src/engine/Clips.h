@@ -31,7 +31,7 @@ struct PlayedNote
 {
     double start, end;   // song beats
     int pitch, velocity, repeat;
-    const te::MidiNote* note;   // in the clip's own sequence
+    const te::MidiNote* note;   // in the looped sequence (Tracktion's getSequenceLooped), as playback rolls chance
 };
 std::vector<PlayedNote> playedNotes (te::MidiClip&);
 

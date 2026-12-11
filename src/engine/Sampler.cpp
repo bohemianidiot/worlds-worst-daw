@@ -6,7 +6,7 @@ using namespace stock;
 
 namespace
 {
-const juce::Identifier sampleID ("sample"), sampleNameID ("sampleName"), channelID ("channel");   // our PLUGIN properties
+const juce::Identifier sampleID ("sample"), sampleNameID ("sampleName"), rowNoteID ("rowNote");   // our PLUGIN properties
 
 constexpr double fadeSeconds = 0.005;       // a stolen or stopped voice fades this fast, so it doesn't click
 constexpr double longestSample = 600.0;     // DRAFT: 10 minutes
@@ -168,7 +168,7 @@ SamplerPlugin::SamplerPlugin (te::PluginCreationInfo info) : StockPlugin (info),
     velocity = addFloat ("velocity", "Velocity", { 0.0f, 100.0f }, 70.0f, percent,
                          "How much quieter softer notes are. 0%: every note is full volume.");
 
-    channel = (int) state[channelID];
+    rowNote = (int) state.getProperty (rowNoteID, -1);
     startLoad();
 }
 
@@ -187,8 +187,8 @@ juce::String SamplerPlugin::getSamplePath() const   { return state[sampleID].toS
 juce::String SamplerPlugin::getSampleName() const   { return state[sampleNameID].toString(); }
 void SamplerPlugin::setSampleName (const juce::String& name) { state.setProperty (sampleNameID, name, getUndoManager()); }
 SamplerPlugin::Status SamplerPlugin::getStatus() const { return shared->status.load(); }
-void SamplerPlugin::setChannel (int c)              { state.setProperty (channelID, c, getUndoManager()); }
-int SamplerPlugin::getChannel() const               { return channel.load(); }
+void SamplerPlugin::setRowNote (int n)              { state.setProperty (rowNoteID, n, getUndoManager()); }
+int SamplerPlugin::getRowNote() const               { return rowNote.load(); }
 
 std::shared_ptr<const Waveform> SamplerPlugin::getWaveform() const
 {
@@ -212,8 +212,8 @@ void SamplerPlugin::valueTreePropertyChanged (juce::ValueTree& tree, const juce:
 {
     if (tree == state && id == sampleID)
         startLoad();
-    else if (tree == state && id == channelID)
-        channel = (int) state[channelID];
+    else if (tree == state && id == rowNoteID)
+        rowNote = (int) state.getProperty (rowNoteID, -1);
     StockPlugin::valueTreePropertyChanged (tree, id);
 }
 
@@ -273,7 +273,7 @@ void SamplerPlugin::fadeOut (Voice& voice)
         voice.fade = 1.0f - fadeStep;
 }
 
-void SamplerPlugin::noteOn (const SampleData& sample, int midiChannel, int note, int velocityValue)
+void SamplerPlugin::noteOn (const SampleData& sample, int midiChannel, int note, int velocityValue, float pitchedAs)
 {
     // A 17th note steals the oldest, which fades out in a spare slot.
     int playing = 0;
@@ -304,7 +304,7 @@ void SamplerPlugin::noteOn (const SampleData& sample, int midiChannel, int note,
         return;
 
     auto& v = *slot;
-    const auto semitones = note - rootKey->getCurrentValue() + tune->getCurrentValue() + fineTune->getCurrentValue() / 100.0f;
+    const auto semitones = pitchedAs - rootKey->getCurrentValue() + tune->getCurrentValue() + fineTune->getCurrentValue() / 100.0f;
     const auto amount = velocity->getCurrentValue() / 100.0f;
     const auto hit = (float) velocityValue / 127.0f;
 
@@ -424,7 +424,7 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
     auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
     auto* midi = fc.bufferForMidiMessages;
-    const auto listening = channel.load();
+    const auto row = rowNote.load();
     setGainTargets();
 
     if (midi != nullptr && midi->isAllNotesOff)
@@ -437,18 +437,34 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     for (int i = 0; i < fc.bufferNumSamples; ++i)
     {
         // Events at or past the block's end (live keys while stopped) play on its last sample, so none are lost.
+        auto pendingPitch = 0;   // a row's Pitch reaches only a note-on on the same sample: never a later hit
         for (; event != end && juce::jlimit (0, fc.bufferNumSamples - 1, juce::roundToInt (event->getTimeStamp() * rate)) <= i; ++event)
         {
             const auto& m = *event;
-            if (listening != 0 && m.getChannel() != listening)
-                continue;
-            if (m.isNoteOn() && sample != nullptr)
-                noteOn (*sample, m.getChannel(), m.getNoteNumber(), m.getVelocity());
-            else if (m.isNoteOff())
-                noteOff (m.getChannel(), m.getNoteNumber());
-            else if (m.isAllNotesOff() || m.isAllSoundOff())
+            const auto mine = row < 0 || ((m.isNoteOnOrOff() || m.isAftertouch()) && m.getNoteNumber() == row);
+            if (m.isAllNotesOff() || m.isAllSoundOff())
+            {
                 for (auto& voice : voices)
                     fadeOut (voice);
+            }
+            else if (! mine)
+            {
+                continue;
+            }
+            else if (m.isAftertouch() && row >= 0)   // a row's Pitch, for its note-on next on this sample
+            {
+                pendingPitch = m.getAfterTouchValue() - pitchCentre;
+            }
+            else if (m.isNoteOn() && sample != nullptr)
+            {
+                const auto pitchedAs = row < 0 ? (float) m.getNoteNumber() : (float) (60 + pendingPitch);
+                noteOn (*sample, m.getChannel(), m.getNoteNumber(), m.getVelocity(), pitchedAs);
+                pendingPitch = 0;
+            }
+            else if (m.isNoteOff())
+            {
+                noteOff (m.getChannel(), m.getNoteNumber());
+            }
         }
 
         float l = 0.0f, r = 0.0f;

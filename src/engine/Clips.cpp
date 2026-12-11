@@ -1,4 +1,5 @@
 #include "Clips.h"
+#include "Beat.h"
 #include "Song.h"
 
 namespace wwd
@@ -164,7 +165,7 @@ te::MidiClip* addClip (te::AudioTrack& track, te::TimeRange range)
     auto clip = track.insertMIDIClip (track.getName() + " " + juce::String (n), range, nullptr);
     if (clip == nullptr)
         return nullptr;
-    if (kindOf (track) == TrackKind::beat)   // a pattern that repeats (FL); MIDI clips are phrases you extend (DRAFT)
+    if (kindOf (track) == TrackKind::beat)   // a beat that repeats (FL); MIDI clips are phrases you extend (DRAFT)
         clip->setLoopRangeBeats ({ te::BeatPosition(), te::BeatDuration::fromBeats (barBeatsAt (track.edit, range.getStart())) });
     overwriteUnder (*clip);
     return clip.get();
@@ -172,6 +173,46 @@ te::MidiClip* addClip (te::AudioTrack& track, te::TimeRange range)
 
 juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase timeBase, bool generateMPE)
 {
-    return te::MidiList::createDefaultPlaybackMidiSequence (list, clip, timeBase, generateMPE);
+    // Swing, chance and (on a beat track) each note's Pitch, applied to a copy of what plays (beat.md "Playback").
+    auto* track = clip.getTrack();
+    const auto beatTrack = track != nullptr && isBeatTrack (*track);
+    const auto swing = getSwing (clip);
+    const auto changes = [&]
+    {
+        for (auto* note : list.getNotes())
+            if (getValue (*note, StepValue::chance) < 100 || (beatTrack && getValue (*note, StepValue::pitch) != 0))
+                return true;
+        return swing > 0.0f;
+    }();
+    if (! changes || clip.getSelectedEvents() != nullptr)   // playing selected notes only: Tracktion's own, unchanged
+        return te::MidiList::createDefaultPlaybackMidiSequence (list, clip, timeBase, generateMPE);
+
+    te::MidiList played (list.state.createCopy(), nullptr);
+    const auto seed = chanceSeed (clip);
+    const auto shownFrom = (clip.edit.tempoSequence.toBeats (clip.getPosition().getStart()) - clip.getContentStartBeat()).inBeats();
+
+    std::vector<te::MidiNote*> dropped, kept;
+    for (auto* note : played.getNotes())
+    {
+        const auto chance = getValue (*note, StepValue::chance);
+        const auto fails = chance < 100 && chanceRoll (seed, note->getStartBeat().inBeats(), note->getNoteNumber()) >= chance;
+        (fails ? dropped : kept).push_back (note);
+    }
+    for (auto* note : dropped)
+        played.removeNote (*note, nullptr);
+
+    for (auto* note : kept)
+    {
+        const auto start = swung (note->getStartBeat().inBeats(), swing);
+        if (start != note->getStartBeat().inBeats())
+            note->setStartAndLength (te::BeatPosition::fromBeats (start), note->getLengthBeats(), nullptr);
+
+        // A row's Pitch travels as polyphonic aftertouch for its note, just before the note-on (Tracktion sends a
+        // clip's controllers before its notes at the same time).
+        if (const auto pitch = getValue (*note, StepValue::pitch); beatTrack && pitch != 0 && start >= shownFrom - 1.0e-6)
+            played.addControllerEvent (te::BeatPosition::fromBeats (start), te::MidiControllerEvent::aftertouchType,
+                                       (SamplerPlugin::pitchCentre + pitch) << 7, note->getNoteNumber(), nullptr);
+    }
+    return te::MidiList::createDefaultPlaybackMidiSequence (played, clip, timeBase, generateMPE);
 }
 } // namespace wwd

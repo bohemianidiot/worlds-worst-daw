@@ -100,6 +100,21 @@ public:
             expectWithinAbsoluteError (lastSound (out), 2399, 2);
         }
 
+        beginTest ("A beat row answers only its note, plays it at a C4's pitch, and takes a Pitch sent just before it");
+        {
+            auto plugin = sampler ("noise.wav");
+            auto& s = dynamic_cast<wwd::SamplerPlugin&> (*plugin);
+            s.setRowNote (36);
+            expectEquals (lastSound (render (s, 6000, { { 0, on (37) } })), -1);
+            expectEquals (lastSound (render (s, 6000, { { 0, on (36) } })), 4799);
+            const auto up = juce::MidiMessage::aftertouchChange (1, 36, wwd::SamplerPlugin::pitchCentre + 12);
+            expectWithinAbsoluteError (lastSound (render (s, 6000, { { 0, up }, { 0, on (36) } })), 2399, 2);
+            expectEquals (lastSound (render (s, 6000, { { 0, on (36) }, { 0, up } })), 4799, "a pad's pressure after its hit doesn't retune it");
+            expectEquals (lastSound (render (s, 6000, { { 0, up }, { 100, on (36) } })), 4899, "a Pitch on another sample is ignored");
+            s.setRowNote (-1);
+            expectWithinAbsoluteError (lastSound (render (s, 6000, { { 0, on (72) } })), 2399, 2);
+        }
+
         beginTest ("Velocity 64 at Velocity 100% is -12 dB");
         {
             auto plugin = sampler ("dc.wav");

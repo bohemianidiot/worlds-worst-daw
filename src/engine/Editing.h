@@ -6,9 +6,9 @@ namespace wwd
 {
 /** Clip edits on several clips at once (see docs/systems/editing.md, 7.3). Each joins the caller's undo step. */
 
-/** Whether a clip with this state can live on `track`: audio clips on audio tracks, MIDI clips on MIDI tracks, and a
-    pattern clip only on the beat track it came from (its pattern lives there). */
-bool takesClip (te::Track& track, const juce::ValueTree& clipState, te::EditItemID fromTrack);
+/** Whether a clip with this state can live on `track`: audio clips on audio tracks, MIDI clips (beat clips too) on MIDI
+    and beat tracks. */
+bool takesClip (te::Track& track, const juce::ValueTree& clipState);
 
 /** A clip as it was when a drag began. */
 struct ClipFrom
@@ -63,7 +63,6 @@ private:
         juce::ValueTree state;
         int trackOffset = 0;
         te::TimeDuration startOffset;
-        te::EditItemID fromTrack;
         juce::File audio;   // an audio clip's source file
     };
     std::vector<Entry> entries;

@@ -94,9 +94,14 @@ public:
     /** The loaded sample's shape (nullptr with no sample). Any thread but the audio thread. */
     std::shared_ptr<const Waveform> getWaveform() const;
 
-    /** The MIDI channel it listens on: 0 for all, 1-16 for a beat-track row. */
-    void setChannel (int);
-    int getChannel() const;
+    /** A beat row's note (docs/systems/beat.md): 0-127, it answers only that note (any channel) and plays it at the
+        pitch a C4 would, shifted by the note's Pitch; -1 (the default), an instrument pitched by the key. */
+    void setRowNote (int);
+    int getRowNote() const;
+
+    /** How a note's Pitch reaches a row: a polyphonic aftertouch for the row's note, value 64 + Pitch, just before its
+        note-on on the same sample. A controller's pressure comes after its note-on, so keys and pads play at Pitch 0. */
+    static constexpr int pitchCentre = 64;
 
     te::AutomatableParameter::Ptr noteLength, volume, pan, tune, fineTune, rootKey, start, attack, decay, sustain, release, velocity;
 
@@ -118,7 +123,7 @@ private:
 
     std::array<Voice, 2 * maxVoices> voices;   // room for 16 playing while stolen ones fade out
     juce::uint64 notesStarted = 0;
-    std::atomic<int> channel { 0 };
+    std::atomic<int> rowNote { -1 };
     double rate = 48000.0;
     float fadeStep = 1.0f;
     const SampleData* lastSample = nullptr;
@@ -126,7 +131,7 @@ private:
 
     void startLoad();
     void setGainTargets();
-    void noteOn (const SampleData&, int midiChannel, int note, int velocityValue);
+    void noteOn (const SampleData&, int midiChannel, int note, int velocityValue, float pitchedAs);
     void noteOff (int midiChannel, int note);
     void fadeOut (Voice&);
     void renderVoice (Voice&, const SampleData&, float& left, float& right);

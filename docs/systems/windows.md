@@ -32,5 +32,5 @@ Two foundations the director asked for (decisions.md, "M7 starts with foundation
 
 ## Playtest (Stephen)
 - Open the Beat view in its own window, drag it to the second screen, play: steps light in time while the arrangement's playhead moves.
-- Edit a pattern in the Beat window: the arrangement's pattern clips redraw at once. Undo from the main window: the Beat window follows.
+- Edit a beat clip in the Beat window: the arrangement's clip redraws at once. Undo from the main window: the Beat window follows.
 - Close the Beat window: it docks. Reopen it: same place. Restart the app: same place again.

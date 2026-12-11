@@ -1,3 +1,4 @@
+#include "engine/Beat.h"
 #include "engine/Editing.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
@@ -66,6 +67,21 @@ public:
             auto a = te::insertWaveClip (*audio, "a", tone, at (0.0, 0.5), te::DeleteExistingClips::no);
             wwd::moveClips (wwd::clipsFrom ({ a.get() }), {}, 1);
             expect (a->getTrack() == audio);
+        }
+
+        beginTest ("A beat clip pastes and moves onto another beat track");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            auto* first = wwd::addBeatTrack (*edit);
+            auto* second = wwd::addBeatTrack (*edit);
+            auto* clip = first->getClips()[0];
+            wwd::ClipClipboard clipboard;
+            clipboard.copy ({ clip });
+            const auto pasted = clipboard.paste (*edit, *second, te::TimePosition::fromSeconds (8.0));
+            expectEquals (pasted.size(), 1);
+            expect (pasted.size() == 1 && pasted[0]->getTrack() == second);
+            wwd::moveClips (wwd::clipsFrom ({ clip }), {}, 1);
+            expect (clip->getTrack() == second);
         }
 
         beginTest ("Split two clips at 1.5 s: the right halves start there and continue the audio");

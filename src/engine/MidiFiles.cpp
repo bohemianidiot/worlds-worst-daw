@@ -45,42 +45,24 @@ juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
         midi.addTrack (sequence);
     };
 
-    if (isPatternClip (clip))
+    // What the clip plays (a loop's repeats, swing and this clip's chance roll included), from where it starts, cut at
+    // its end. A beat clip's notes go on the drum channel; a row's Pitch can't travel (the note says which row it is).
+    auto* track = clip.getTrack();
+    const auto channel = track != nullptr && isBeatTrack (*track) ? drumChannel : 1;
+    const auto clipStart = clip.getStartBeat().inBeats();
+    const auto swing = getSwing (clip);
+    const auto seed = chanceSeed (clip);
+    std::vector<FileNote> notes;
+    for (const auto& n : playedNotes (clip))
     {
-        // A pattern clip: what it plays (swing and this clip's chance roll included) as one drum track: each row on its
-        // own note (rowNote), on the drum channel. A step's Pitch can't travel: the row's note is what says which row it is.
-        auto* track = clip.getTrack();
-        const auto rows = rowsOf (*track).size();
-        const auto range = clip.getEditTimeRange();
-        std::vector<FileNote> notes;
-        std::map<int, std::pair<double, int>> held;   // row: start, velocity
-        for (const auto& n : buildSchedule (*track))
-        {
-            // Note-ons inside the clip; a note-off after its end is cut at the end (swing can push one past it).
-            const auto row = n.channel - 1;
-            if (row < 0 || row >= rows || n.time < range.getStart().inSeconds() || (n.on && n.time >= range.getEnd().inSeconds()))
-                continue;
-            const auto beat = std::min (length, tempo.toBeats (te::TimePosition::fromSeconds (n.time)).inBeats() - startBeat);
-            if (n.on)
-                held[row] = { beat, n.velocity };
-            else if (held.contains (row))
-            {
-                notes.push_back ({ held[row].first, beat, drumChannel, rowNote (row), held[row].second });
-                held.erase (row);
-            }
-        }
-        addTrack (clip.getName(), notes);
+        const auto beat = n.note->getStartBeat().inBeats();   // in the looped sequence, as playback rolls it
+        const auto chance = getValue (*n.note, StepValue::chance);
+        if (n.start < clipStart || (chance < 100 && chanceRoll (seed, beat, n.pitch) >= chance))
+            continue;
+        const auto late = swung (beat, swing) - beat;
+        notes.push_back ({ std::min (length, n.start + late - clipStart), std::min (length, n.end + late - clipStart), channel, n.pitch, n.velocity });
     }
-    else
-    {
-        // What the clip plays (a loop's repeats included), from where it starts, cut at its end.
-        const auto clipStart = clip.getStartBeat().inBeats();
-        std::vector<FileNote> notes;
-        for (const auto& n : playedNotes (clip))
-            if (n.start >= clipStart)
-                notes.push_back ({ n.start - clipStart, n.end - clipStart, 1, n.pitch, n.velocity });
-        addTrack (clip.getName(), notes);
-    }
+    addTrack (clip.getName(), notes);
 
     // Through a temporary file, so a failed write leaves an old file of that name as it was.
     juce::TemporaryFile temp (file);
@@ -116,27 +98,41 @@ MidiImport importMidiFile (te::Edit& edit, te::AudioTrack* first, const juce::Fi
     const auto& sig = tempo.getTimeSigAt (at);
     const auto barBeats = sig.numerator.get() * 4.0 / sig.denominator.get();
 
+    // Each file track with notes is a part; onto a beat track, the whole file is one part (one drum clip).
+    struct Part { std::vector<Note> notes; juce::String name; double end = 0.0; };
+    std::vector<Part> parts;
+    const auto ontoBeats = first != nullptr && isBeatTrack (*first);
     const auto tracks = format == 2 ? std::min (1, midi.getNumTracks()) : midi.getNumTracks();
     for (int i = 0; i < tracks; ++i)
     {
         auto sequence = *midi.getTrack (i);
         sequence.updateMatchedPairs();
-        std::vector<Note> notes;
-        juce::String trackName;
+        Part part;
         for (auto* e : sequence)
         {
             const auto& m = e->message;
-            if (m.isTrackNameEvent() && trackName.isEmpty())
-                trackName = m.getTextFromTextMetaEvent();
+            if (m.isTrackNameEvent() && part.name.isEmpty())
+                part.name = m.getTextFromTextMetaEvent();
             if (m.isNoteOn() && e->noteOffObject != nullptr)
-                notes.push_back ({ 0, m.getTimeStamp() / ppq, (e->noteOffObject->message.getTimeStamp() - m.getTimeStamp()) / ppq,
-                                   m.getNoteNumber(), juce::jlimit (1, 127, (int) m.getVelocity()) });
+                part.notes.push_back ({ 0, m.getTimeStamp() / ppq, (e->noteOffObject->message.getTimeStamp() - m.getTimeStamp()) / ppq,
+                                        m.getNoteNumber(), juce::jlimit (1, 127, (int) m.getVelocity()) });
         }
-        if (notes.empty())
+        part.end = sequence.getEndTime() / ppq;
+        if (part.notes.empty())
             continue;
+        if (ontoBeats && ! parts.empty())
+        {
+            parts.front().notes.insert (parts.front().notes.end(), part.notes.begin(), part.notes.end());
+            parts.front().end = std::max (parts.front().end, part.end);
+            continue;
+        }
+        parts.push_back (ontoBeats ? Part { part.notes, {}, part.end } : part);
+    }
 
+    for (const auto& [notes, trackName, trackEnd] : parts)
+    {
         // The first part on `first`, the rest on new tracks right below the last one used.
-        auto* track = result.clips.isEmpty() && first != nullptr && playsMidi (*first) && ! isBeatTrack (*first) ? first : nullptr;
+        auto* track = result.clips.isEmpty() && first != nullptr && playsMidi (*first) ? first : nullptr;
         if (track == nullptr)
         {
             track = addMidiTrack (edit, nullptr);
@@ -148,7 +144,6 @@ MidiImport importMidiFile (te::Edit& edit, te::AudioTrack* first, const juce::Fi
         auto end = 0.0;
         for (const auto& n : notes)
             end = std::max (end, n.start + n.length);
-        const auto trackEnd = sequence.getEndTime() / ppq;
         const auto length = trackEnd > end + 1e-9 ? trackEnd : std::max (1.0, std::ceil (end / barBeats)) * barBeats;
         const auto range = te::TimeRange (at, tempo.toTime (te::BeatPosition::fromBeats (startBeat + length)));
         const auto name = file.getFileNameWithoutExtension() + (trackName.isNotEmpty() ? " - " + trackName : juce::String());
@@ -160,6 +155,8 @@ MidiImport importMidiFile (te::Edit& edit, te::AudioTrack* first, const juce::Fi
             source.add (n);
         result.clips.add (clip.get());
     }
+    if (ontoBeats && ! result.clips.isEmpty())
+        addRowsForNotes (*first);   // nothing dropped is silent by surprise
     if (result.clips.isEmpty())
         result.problem = file.getFileName() + " has no notes";
     return result;

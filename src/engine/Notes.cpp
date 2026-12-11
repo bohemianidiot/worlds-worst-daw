@@ -68,6 +68,28 @@ juce::Range<double> ClipNotes::loop() const              { return loopBeats (*cl
 void ClipNotes::setLoop (juce::Range<double> beats)      { setLoopBeats (*clip, beats); }
 double ClipNotes::songOffset() const                     { return contentOffsetBeats (*clip); }
 
+juce::Range<int> ClipNotes::pitches() const
+{
+    auto* t = track();
+    if (t == nullptr || ! isBeatTrack (*t))
+        return NoteSource::pitches();
+    auto low = 128, high = -1;
+    for (auto* row : rowsOf (*t))
+        low = std::min (low, row->getRowNote()), high = std::max (high, row->getRowNote());
+    for (auto* n : clip->getSequence().getNotes())
+        low = std::min (low, n->getNoteNumber()), high = std::max (high, n->getNoteNumber());
+    return high < 0 ? juce::Range<int> (firstRowNote, firstRowNote + 1) : juce::Range<int> (low, high + 1);
+}
+
+juce::String ClipNotes::laneName (int pitch) const
+{
+    auto* t = track();
+    if (t == nullptr || ! isBeatTrack (*t))
+        return {};
+    auto* row = rowFor (*t, pitch);
+    return row != nullptr ? rowName (*row) : pitchName (pitch);
+}
+
 te::AudioTrack* ClipNotes::track() const
 {
     return dynamic_cast<te::AudioTrack*> (clip->getTrack());
@@ -81,122 +103,6 @@ void ClipNotes::audition (int pitch, int velocity)
 }
 
 //==============================================================================
-PatternNotes::PatternNotes (te::AudioTrack& t, int patternId, te::Clip* c) : beatTrack (&t), pattern (patternId), clip (c) {}
-
-juce::ValueTree PatternNotes::patternTree() const { return findPattern (*beatTrack, pattern); }
-
-double PatternNotes::songOffset() const
-{
-    return clip != nullptr ? beatTrack->edit.tempoSequence.toBeats (clip->getPosition().getStart()).inBeats() : 0.0;
-}
-
-int PatternNotes::laneOf (int row) const
-{
-    const auto rows = rowsOf (*beatTrack).size();
-    return juce::isPositiveAndBelow (row, rows) ? rows - 1 - row : -1;   // the first row on top
-}
-
-SamplerPlugin* PatternNotes::rowAt (int lane) const
-{
-    const auto rows = rowsOf (*beatTrack);
-    return rows[rows.size() - 1 - lane];
-}
-
-namespace
-{
-int stepOf (double beats) { return juce::jlimit (0, patternSteps - 1, juce::roundToInt (beats / stepBeats)); }
-} // namespace
-
-std::vector<Note> PatternNotes::notes() const
-{
-    const auto p = patternTree();
-    const auto rows = rowsOf (*beatTrack);
-    std::vector<Note> list;
-    for (int r = 0; r < rows.size(); ++r)
-        for (int step = 0; step < patternSteps; ++step)
-            if (isStepOn (p, *rows[r], step))
-                list.push_back ({ r * patternSteps + step, step * stepBeats, stepBeats, laneOf (r),
-                                  getStepValue (p, *rows[r], StepValue::velocity, step) });
-    return list;
-}
-
-void PatternNotes::set (const Note& n, Carried carried)
-{
-    auto* row = rowAt (n.pitch);
-    if (row == nullptr)
-        return;
-    auto p = patternTree();
-    auto* undo = &beatTrack->edit.getUndoManager();
-    const auto step = stepOf (n.start);
-    setStepOn (p, *row, step, true, undo);
-    setStepValue (p, *row, StepValue::velocity, step, n.velocity, undo);
-    setStepValue (p, *row, StepValue::pitch, step, carried.pitch, undo);
-    setStepValue (p, *row, StepValue::chance, step, carried.chance, undo);
-}
-
-NoteId PatternNotes::add (Note n)
-{
-    set (n, { rangeOf (StepValue::pitch).defaultValue, rangeOf (StepValue::chance).defaultValue });
-    const auto row = rowsOf (*beatTrack).size() - 1 - n.pitch;
-    return row * patternSteps + stepOf (n.start);
-}
-
-std::vector<NoteId> PatternNotes::change (const std::vector<Note>& changes)
-{
-    // All the old steps off first, then the new ones on, so notes moved onto each other's steps don't clash halfway.
-    // A moved step keeps its Pitch and chance.
-    const auto p = patternTree();
-    const auto rows = rowsOf (*beatTrack);
-    std::vector<Carried> carried;
-    std::vector<NoteId> old;
-    for (const auto& c : changes)
-    {
-        auto& row = *rows[(int) (c.id / patternSteps)];   // ids come from this pattern's notes
-        const auto step = (int) (c.id % patternSteps);
-        carried.push_back ({ getStepValue (p, row, StepValue::pitch, step), getStepValue (p, row, StepValue::chance, step) });
-        old.push_back (c.id);
-    }
-    remove (old);
-    std::vector<NoteId> ids;
-    for (size_t i = 0; i < changes.size(); ++i)
-    {
-        set (changes[i], carried[i]);
-        ids.push_back ((rows.size() - 1 - changes[i].pitch) * patternSteps + stepOf (changes[i].start));
-    }
-    return ids;
-}
-
-void PatternNotes::remove (const std::vector<NoteId>& ids)
-{
-    auto p = patternTree();
-    const auto rows = rowsOf (*beatTrack);
-    for (auto id : ids)
-        if (auto* row = rows[(int) (id / patternSteps)])
-            setStepOn (p, *row, (int) (id % patternSteps), false, &beatTrack->edit.getUndoManager());
-}
-
-juce::Range<double> PatternNotes::range() const { return { 0.0, patternSteps * stepBeats }; }
-double PatternNotes::fixedLength() const        { return stepBeats; }
-juce::Range<int> PatternNotes::pitches() const  { return { 0, rowsOf (*beatTrack).size() }; }
-
-juce::String PatternNotes::laneName (int lane) const
-{
-    auto* row = rowAt (lane);
-    return row != nullptr ? rowName (*row) : juce::String();
-}
-
-void PatternNotes::audition (int lane, int velocity)
-{
-    const auto row = rowsOf (*beatTrack).size() - 1 - lane;
-    if (auto* player = playerOf (*beatTrack); player != nullptr && rowAt (lane) != nullptr)
-        player->audition (row + 1, PatternPlayerPlugin::auditionNote, juce::jlimit (1, 127, velocity));
-}
-
-juce::String PatternNotes::name() const
-{
-    return patternName (patternTree());
-}
-
 //==============================================================================
 std::vector<Note> moved (const std::vector<Note>& notes, double beats, int semitones, juce::Range<int> pitches)
 {
@@ -336,7 +242,7 @@ void quantizeClips (te::Edit& edit, const juce::Array<te::Clip*>& clips)
     const auto amount = notesSettingsOf (edit).quantizeAmount;
     edit.getUndoManager().beginNewTransaction();
     for (auto* c : clips)
-        if (auto* midi = dynamic_cast<te::MidiClip*> (c); midi != nullptr && ! isPatternClip (*midi))
+        if (auto* midi = dynamic_cast<te::MidiClip*> (c))
         {
             ClipNotes source (*midi);
             source.change (quantized (source.notes(), quantizeBeats (edit, midi->getPosition().getStart()), source.songOffset(), amount));

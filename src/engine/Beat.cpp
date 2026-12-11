@@ -1,62 +1,64 @@
 #include "Beat.h"
+#include "Clips.h"
 #include "Devices.h"
 #include "Mixer.h"
 #include "Song.h"
+#include <functional>
+#include <map>
+#include <set>
 
 namespace wwd
 {
 namespace
 {
-// Our properties and children (docs/systems/beat.md).
-const juce::Identifier patternTreeID ("PATTERN"), rowTreeID ("ROW"), idID ("id"), nameID ("name"),
-    stepsID ("steps"), swingID ("swing"), samplerID ("sampler"), onID ("on"), selectedRowID ("selectedRow"),
-    currentPatternID ("currentPattern"), patternID ("pattern"), chanceSeedID ("chanceSeed");
+// Our properties (docs/systems/beat.md): on a NOTE, on a MIDICLIP, on a beat TRACK.
+const juce::Identifier pitchID ("pitch"), chanceID ("chance"), swingID ("swing"), chanceSeedID ("chanceSeed"),
+    selectedRowID ("selectedRow");
 
-constexpr double auditionSeconds = 0.25;   // an audition note's length (As played rows)
+// Songs from before 9.0b (setAsideOldPatterns, migrateBeats).
+const juce::Identifier oldPatternsID ("WWD_OLD_PATTERNS"), patternTreeID ("PATTERN"), rowTreeID ("ROW"), idID ("id"),
+    nameID ("name"), samplerID ("sampler"), onID ("on"), patternID ("pattern"), velocityID ("velocity");
+constexpr int oldPatternSteps = 16;
 
-juce::Identifier valueID (StepValue value)
+constexpr double tolerance = 1.0e-6;   // beats
+
+juce::UndoManager& undoOf (te::Edit& edit) { return edit.getUndoManager(); }
+
+/** Every MIDI clip on a track. */
+juce::Array<te::MidiClip*> midiClipsOf (te::Track& track)
 {
-    switch (value)
-    {
-        case StepValue::velocity: return "velocity";
-        case StepValue::pitch:    return "pitch";
-        case StepValue::chance:   return "chance";
-    }
-    return {};
+    juce::Array<te::MidiClip*> clips;
+    if (auto* clipTrack = dynamic_cast<te::ClipTrack*> (&track))
+        for (auto* clip : clipTrack->getClips())
+            if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
+                clips.add (midi);
+    return clips;
 }
 
-juce::String samplerKey (SamplerPlugin& sampler) { return sampler.itemID.toString(); }
-
-juce::ValueTree rowFor (const juce::ValueTree& pattern, SamplerPlugin& sampler)
+/** Gives rows new notes and rewrites every MIDI clip on the track to match (`moves`: old note -> new note, all at
+    once, so rows may swap). The selected row follows its row. */
+void renumber (te::Track& track, const std::map<int, int>& moves)
 {
-    return pattern.getChildWithProperty (samplerID, samplerKey (sampler));
+    auto* um = &undoOf (track.edit);
+    for (auto* clip : midiClipsOf (track))
+        for (auto* note : clip->getSequence().getNotes())
+            if (const auto to = moves.find (note->getNoteNumber()); to != moves.end())
+                note->setNoteNumber (to->second, um);
+
+    const auto rows = rowsOf (track);   // read before any row changes note
+    for (auto* row : rows)
+        if (const auto to = moves.find (row->getRowNote()); to != moves.end())
+            row->setRowNote (to->second);
+
+    if (const auto to = moves.find ((int) track.state.getProperty (selectedRowID, -1)); to != moves.end())
+        track.state.setProperty (selectedRowID, to->second, nullptr);
 }
 
-juce::ValueTree rowForEditing (juce::ValueTree pattern, SamplerPlugin& sampler, juce::UndoManager* um)
+/** The beats one bar lasts where a clip starts (4 in 4/4). */
+double barBeatsOf (te::Clip& clip)
 {
-    auto row = rowFor (pattern, sampler);
-    if (! row.isValid())
-    {
-        row = juce::ValueTree (rowTreeID);
-        row.setProperty (samplerID, samplerKey (sampler), nullptr);
-        pattern.appendChild (row, um);
-    }
-    return row;
-}
-
-/** The row's 16 on/off flags as "0"/"1" characters (a missing or short "on" pads with off). */
-juce::String stepsOf (const juce::ValueTree& row)
-{
-    return row[onID].toString().paddedRight ('0', patternSteps).substring (0, patternSteps);
-}
-
-std::vector<int> valuesOf (const juce::ValueTree& row, StepValue value)
-{
-    std::vector<int> values ((size_t) patternSteps, rangeOf (value).defaultValue);
-    const auto tokens = juce::StringArray::fromTokens (row[valueID (value)].toString(), ",", {});
-    for (int i = 0; i < std::min (patternSteps, tokens.size()); ++i)
-        values[(size_t) i] = juce::jlimit (rangeOf (value).min, rangeOf (value).max, tokens[i].getIntValue());
-    return values;
+    const auto& sig = clip.edit.tempoSequence.getTimeSigAt (clip.getPosition().getStart());
+    return sig.numerator * 4.0 / sig.denominator;
 }
 
 /** A well-mixed 64-bit hash (splitmix64), for chance rolls that are the same every play. */
@@ -67,180 +69,12 @@ juce::uint64 mix (juce::uint64 x)
     x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
     return x ^ (x >> 31);
 }
-
-int chanceRoll (juce::int64 seed, juce::int64 repeat, juce::uint64 row, int step)   // 0-99
-{
-    return (int) (mix (mix (mix ((juce::uint64) seed) ^ (juce::uint64) repeat) ^ row ^ ((juce::uint64) step << 48)) % 100);
-}
-
-/** Row channels follow chain order: row k listens on channel k + 1. */
-void renumberRows (te::Track& track)
-{
-    const auto rows = rowsOf (track);
-    for (int i = 0; i < rows.size(); ++i)
-        if (rows[i]->getChannel() != i + 1)
-            rows[i]->setChannel (i + 1);
-}
-
-/** The lowest "Pattern N" name no pattern on the track has. */
-juce::String nextPatternName (te::Track& track)
-{
-    juce::StringArray names;
-    for (const auto& pattern : patternsOf (track))
-        names.add (pattern[nameID].toString());
-    int n = 1;
-    while (names.contains ("Pattern " + juce::String (n)))
-        ++n;
-    return "Pattern " + juce::String (n);
-}
 } // namespace
-
-//==============================================================================
-const char* PatternPlayerPlugin::xmlTypeName = "wwdPatternPlayer";
-
-PatternPlayerPlugin::PatternPlayerPlugin (te::PluginCreationInfo info) : te::Plugin (info)
-{
-    keysChannel = (int) state[selectedRowID] + 1;
-}
-
-PatternPlayerPlugin::~PatternPlayerPlugin()
-{
-    notifyListenersOfDeletion();
-}
-
-void PatternPlayerPlugin::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
-{
-    if (tree == state && id == selectedRowID)
-        keysChannel = (int) state[selectedRowID] + 1;
-    te::Plugin::valueTreePropertyChanged (tree, id);
-}
-
-void PatternPlayerPlugin::rebuildSchedule()
-{
-    watcher.cancelPendingUpdate();
-    if (getOwnerTrack() != nullptr)
-        schedule.set (std::make_unique<Schedule> (buildSchedule (*getOwnerTrack())));
-}
-
-void PatternPlayerPlugin::audition (int channel, int note, int velocity)
-{
-    const auto scope = auditionFifo.write (1);
-    if (scope.blockSize1 > 0)
-        auditions[(size_t) scope.startIndex1] = { channel, note, velocity };
-}
-
-void PatternPlayerPlugin::initialise (const te::PluginInitialisationInfo&)
-{
-    reset();
-}
-
-void PatternPlayerPlugin::reset()
-{
-    wasPlaying = false;
-    keyChannels.fill (0);
-}
-
-void PatternPlayerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
-{
-    auto* midi = fc.bufferForMidiMessages;
-    if (midi == nullptr)
-        return;
-
-    SCOPED_REALTIME_CHECK
-    const auto blockSeconds = fc.bufferNumSamples / sampleRate;
-    const auto sizeBefore = midi->size();   // adding may grow the engine's MIDI buffer, as its own merges do; it keeps that size
-
-    // The keys play the selected row; a key's note-off goes to the row its note-on went to. (A beat track's clips
-    // hold no notes and it doesn't record, so all incoming MIDI is the keys.)
-    for (auto& m : *midi)
-    {
-        if (m.getChannel() <= 0)
-            continue;
-        auto& keyChannel = keyChannels[(size_t) (m.isNoteOnOrOff() ? m.getNoteNumber() : 0)];
-        if (m.isNoteOn())
-            keyChannel = keysChannel.load();
-        m.setChannel (m.isNoteOff() && keyChannel > 0 ? keyChannel : keysChannel.load());
-    }
-
-    // Audition notes start now; their note-offs follow a moment later.
-    for (auto& pending : pendingOffs)
-    {
-        if (pending.secondsLeft < 0.0)
-            continue;
-        if (pending.secondsLeft < blockSeconds)
-        {
-            midi->addMidiMessage (juce::MidiMessage::noteOff (pending.channel, pending.note), pending.secondsLeft, {});
-            pending.secondsLeft = -1.0;
-        }
-        else
-        {
-            pending.secondsLeft -= blockSeconds;
-        }
-    }
-
-    auditionFifo.read (auditionFifo.getNumReady()).forEach ([&] (int index)
-    {
-        const auto& a = auditions[(size_t) index];
-        midi->addMidiMessage (juce::MidiMessage::noteOn (a.channel, a.note, (juce::uint8) a.velocity), 0.0, {});
-        for (auto& pending : pendingOffs)
-        {
-            if (pending.secondsLeft < 0.0)
-            {
-                pending = { a.channel, a.note, auditionSeconds };
-                break;
-            }
-        }
-    });
-
-    // Stopping or jumping (a seek, or the loop wrapping) silences the rows; playing sends the steps in this block.
-    const auto start = fc.editTime.getStart().inSeconds(), end = fc.editTime.getEnd().inSeconds();
-    if (wasPlaying && (! fc.isPlaying || std::abs (start - lastEnd) > 1.0e-6))
-        midi->isAllNotesOff = true;
-    wasPlaying = fc.isPlaying;
-    lastEnd = end;
-
-    if (const auto* notes = schedule.acquire(); notes != nullptr && fc.isPlaying)
-    {
-        auto it = std::lower_bound (notes->begin(), notes->end(), start, [] (const ScheduledNote& n, double t) { return n.time < t; });
-        for (; it != notes->end() && it->time < end; ++it)
-        {
-            const auto m = it->on ? juce::MidiMessage::noteOn (it->channel, it->note, (juce::uint8) it->velocity)
-                                  : juce::MidiMessage::noteOff (it->channel, it->note);
-            midi->addMidiMessage (m, it->time - start, {});
-        }
-    }
-    schedule.release();
-
-    if (midi->size() != sizeBefore)
-        midi->sortByTimestamp();
-}
 
 //==============================================================================
 bool isBeatTrack (te::Track& track)
 {
     return kindOf (track) == TrackKind::beat;
-}
-
-PatternPlayerPlugin* playerOf (te::Track& track)
-{
-    return track.pluginList.getPluginsOfType<PatternPlayerPlugin>().getFirst();
-}
-
-juce::Array<SamplerPlugin*> rowsOf (te::Track& track)
-{
-    juce::Array<SamplerPlugin*> rows;
-    if (isBeatTrack (track))
-        for (auto* plugin : track.pluginList)
-            if (auto* sampler = dynamic_cast<SamplerPlugin*> (plugin))
-                rows.add (sampler);
-    return rows;
-}
-
-void setBeatTracksArmed (te::Edit& edit, bool armed)
-{
-    for (auto* track : te::getAudioTracks (edit))
-        if (isBeatTrack (*track) && isArmed (*track) != armed)
-            setArmed (*track, armed);
 }
 
 te::AudioTrack* addBeatTrack (te::Edit& edit)
@@ -257,98 +91,35 @@ te::AudioTrack* addBeatTrack (te::Edit& edit)
     track->setName ("Beat " + juce::String (n));
     setKind (*track, TrackKind::beat);
 
-    auto player = edit.getPluginCache().createNewPlugin (PatternPlayerPlugin::xmlTypeName, {});
-    setRole (*player, PluginRole::hidden);
-    track->pluginList.insertPlugin (player, 0, nullptr);
-
-    addPattern (*track);
     for (int i = 0; i < 4; ++i)
         addRow (*track);
 
     te::tempo::BarsAndBeats fourBars;
     fourBars.bars = 4;
-    addPatternClip (*track, 1, { te::TimePosition(), edit.tempoSequence.toTime (fourBars) });
+    addClip (*track, { te::TimePosition(), edit.tempoSequence.toTime (fourBars) });
     connectKeys (*track);
     ensureTrackColours (edit);
     return track;
 }
 
-SamplerPlugin* addRow (te::Track& track)
+//==============================================================================
+juce::Array<SamplerPlugin*> rowsOf (te::Track& track)
 {
-    const auto rows = rowsOf (track);
-    auto* player = playerOf (track);
-    if (rows.size() >= maxRows || player == nullptr)
-        return nullptr;
-
-    auto plugin = track.edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {});
-    setRole (*plugin, PluginRole::device);
-    const auto after = rows.isEmpty() ? static_cast<te::Plugin*> (player) : rows.getLast();
-    track.pluginList.insertPlugin (plugin, track.pluginList.indexOf (after) + 1, nullptr);
-    renumberRows (track);
-    return dynamic_cast<SamplerPlugin*> (plugin.get());
+    juce::Array<SamplerPlugin*> rows;
+    if (isBeatTrack (track))
+        for (auto* plugin : track.pluginList)
+            if (auto* sampler = dynamic_cast<SamplerPlugin*> (plugin); sampler != nullptr && sampler->getRowNote() >= 0)
+                rows.add (sampler);
+    std::stable_sort (rows.begin(), rows.end(), [] (auto* a, auto* b) { return a->getRowNote() < b->getRowNote(); });
+    return rows;
 }
 
-juce::String dropSamples (te::Track& track, const juce::Array<juce::File>& files, SamplerPlugin* onto)
+SamplerPlugin* rowFor (te::Track& track, int note)
 {
-    juce::String problem;
-    SamplerPlugin* previous = nullptr;   // the row the last file went to: the next one goes below it
-    for (const auto& file : files)
-    {
-        const auto replacing = previous == nullptr && onto != nullptr;
-        if (! replacing && rowsOf (track).size() >= maxRows)   // before copying the file, so none is left unused
-            return problem.isEmpty() ? "A beat track holds up to " + juce::String (maxRows) + " rows." : problem;
-
-        const auto imported = importSample (track.edit, file);
-        if (imported.error.isNotEmpty())
-        {
-            problem = problem.isEmpty() ? imported.error : problem;
-            continue;
-        }
-
-        auto* row = replacing ? onto : addRow (track);
-        if (! replacing && onto != nullptr)   // the rest go below the row dropped on
-        {
-            const auto rows = rowsOf (track);
-            moveRow (*row, rows.indexOf (previous) + 1 - rows.indexOf (row));
-        }
-        row->setSample (imported.path, file.getFileNameWithoutExtension());
-        previous = row;
-    }
-    return problem;
-}
-
-void removeRow (SamplerPlugin& sampler)
-{
-    auto* track = sampler.getOwnerTrack();
-    if (track == nullptr)
-        return;
-
-    auto* um = &sampler.edit.getUndoManager();
-    for (auto pattern : patternsOf (*track))
-        if (auto row = rowFor (pattern, sampler); row.isValid())
-            pattern.removeChild (row, um);
-
-    const te::Track::Ptr keep (track);
-    sampler.deleteFromParent();
-    renumberRows (*track);
-    setSelectedRow (*track, std::min (selectedRow (*track), std::max (0, rowsOf (*track).size() - 1)));
-}
-
-void moveRow (SamplerPlugin& sampler, int delta)
-{
-    auto* track = sampler.getOwnerTrack();
-    if (track == nullptr)
-        return;
-
-    const auto rows = rowsOf (*track);
-    const auto from = rows.indexOf (&sampler);
-    const auto to = from + delta;
-    if (from < 0 || to < 0 || to >= rows.size())
-        return;
-
-    auto parent = sampler.state.getParent();
-    parent.moveChild (parent.indexOf (sampler.state), parent.indexOf (rows[to]->state), &sampler.edit.getUndoManager());
-    renumberRows (*track);
+    for (auto* row : rowsOf (track))
+        if (row->getRowNote() == note)
+            return row;
+    return nullptr;
 }
 
 juce::String rowName (SamplerPlugin& sampler)
@@ -363,104 +134,213 @@ juce::String rowName (SamplerPlugin& sampler)
     return sampler.getSampleName();
 }
 
-int selectedRow (te::Track& track)
+SamplerPlugin* addRow (te::Track& track, int note)
 {
-    auto* player = playerOf (track);
-    return player != nullptr ? (int) player->state[selectedRowID] : 0;
+    const auto rows = rowsOf (track);
+    if (note < 0)
+        note = rows.isEmpty() ? firstRowNote : rows.getLast()->getRowNote() + 1;
+    if (! isBeatTrack (track) || rows.size() >= maxRows || note > 127 || rowFor (track, note) != nullptr)
+        return nullptr;
+
+    auto plugin = track.edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {});
+    setRole (*plugin, PluginRole::device);
+    auto* sampler = dynamic_cast<SamplerPlugin*> (plugin.get());
+    sampler->setRowNote (note);
+
+    // In the chain after the other rows, before any effects (the order doesn't change what plays).
+    int at = 0;
+    for (auto* row : rows)
+        at = std::max (at, track.pluginList.indexOf (row) + 1);
+    track.pluginList.insertPlugin (plugin, at, nullptr);
+    return sampler;
 }
 
-void setSelectedRow (te::Track& track, int row)
+void removeRow (SamplerPlugin& sampler)
 {
-    if (auto* player = playerOf (track))
-        player->state.setProperty (selectedRowID, row, nullptr);
+    auto* track = sampler.getOwnerTrack();
+    if (track == nullptr)
+        return;
+
+    const auto note = sampler.getRowNote();
+    for (auto* clip : midiClipsOf (*track))
+    {
+        auto& sequence = clip->getSequence();
+        for (int i = sequence.getNotes().size(); --i >= 0;)
+            if (auto* n = sequence.getNotes()[i]; n->getNoteNumber() == note)
+                sequence.removeNote (*n, &undoOf (track->edit));
+    }
+
+    sampler.deleteFromParent();   // the selected row falls back to the lowest by itself (selectedRow)
+}
+
+void moveRow (SamplerPlugin& sampler, int index)
+{
+    auto* track = sampler.getOwnerTrack();
+    if (track == nullptr)
+        return;
+
+    auto rows = rowsOf (*track);
+    const auto from = rows.indexOf (&sampler);
+    index = juce::jlimit (0, rows.size() - 1, index);
+    if (from < 0 || from == index)
+        return;
+
+    std::vector<int> notes;
+    for (auto* row : rows)
+        notes.push_back (row->getRowNote());
+    rows.move (from, index);
+
+    std::map<int, int> moves;
+    for (int i = 0; i < rows.size(); ++i)
+        if (rows[i]->getRowNote() != notes[(size_t) i])
+            moves[rows[i]->getRowNote()] = notes[(size_t) i];
+    renumber (*track, moves);
+}
+
+void setRowNote (SamplerPlugin& sampler, int note)
+{
+    auto* track = sampler.getOwnerTrack();
+    const auto old = sampler.getRowNote();
+    if (track == nullptr || note == old || ! juce::isPositiveAndBelow (note, 128))
+        return;
+
+    std::map<int, int> moves { { old, note } };
+    if (rowFor (*track, note) != nullptr)
+        moves[note] = old;   // the row already there swaps places
+    renumber (*track, moves);
+}
+
+juce::String dropSamples (te::Track& track, const juce::Array<juce::File>& files, SamplerPlugin* onto)
+{
+    juce::String problem;
+    SamplerPlugin* previous = nullptr;   // the row the last file went to: the next one goes above it
+    for (const auto& file : files)
+    {
+        const auto replacing = previous == nullptr && onto != nullptr;
+        if (! replacing && rowsOf (track).size() >= maxRows)   // before copying the file, so none is left unused
+            return problem.isEmpty() ? "A beat track holds up to " + juce::String (maxRows) + " rows." : problem;
+
+        const auto imported = importSample (track.edit, file);
+        if (imported.error.isNotEmpty())
+        {
+            problem = problem.isEmpty() ? imported.error : problem;
+            continue;
+        }
+
+        auto* row = replacing ? onto : addRow (track);
+        if (row == nullptr)
+            return "There's no free note above the top row.";
+        if (! replacing && onto != nullptr)   // the rest go just above the row dropped on, in order
+            moveRow (*row, rowsOf (track).indexOf (previous) + 1);
+        row->setSample (imported.path, file.getFileNameWithoutExtension());
+        previous = row;
+    }
+    return problem;
+}
+
+void addRowsForNotes (te::Track& track)
+{
+    std::set<int> missing;
+    for (auto* clip : midiClipsOf (track))
+        for (auto* note : clip->getSequence().getNotes())
+            if (rowFor (track, note->getNoteNumber()) == nullptr)
+                missing.insert (note->getNoteNumber());
+    for (auto note : missing)
+        addRow (track, note);
+}
+
+int selectedRow (te::Track& track)
+{
+    const int note = track.state.getProperty (selectedRowID, -1);
+    if (rowFor (track, note) != nullptr)
+        return note;
+    const auto rows = rowsOf (track);
+    return rows.isEmpty() ? -1 : rows.getFirst()->getRowNote();
+}
+
+void setSelectedRow (te::Track& track, int note)
+{
+    track.state.setProperty (selectedRowID, note, nullptr);
 }
 
 //==============================================================================
-juce::Array<juce::ValueTree> patternsOf (te::Track& track)
+int stepsOf (const te::MidiClip& clip)
 {
-    juce::Array<juce::ValueTree> patterns;
-    if (auto* player = playerOf (track))
-        for (const auto& child : player->state)
-            if (child.hasType (patternTreeID))
-                patterns.add (child);
-    return patterns;
+    const auto beats = loops (clip) ? loopBeats (clip).getLength() : extentBeats (const_cast<te::MidiClip&> (clip)).getLength();
+    return std::max (1, (int) std::ceil (beats / stepBeats - tolerance));
 }
 
-juce::ValueTree findPattern (te::Track& track, int id)
+double firstStepBeat (const te::MidiClip& clip)
 {
-    for (const auto& pattern : patternsOf (track))
-        if ((int) pattern[idID] == id)
-            return pattern;
-    return {};
+    return loops (clip) ? loopBeats (clip).getStart() : extentBeats (const_cast<te::MidiClip&> (clip)).getStart();
 }
 
-juce::ValueTree currentPattern (te::Track& track)
+te::MidiNote* stepNote (te::MidiClip& clip, int note, int step)
 {
-    auto* player = playerOf (track);
-    if (player == nullptr)
-        return {};
-    if (auto pattern = findPattern (track, (int) player->state[currentPatternID]); pattern.isValid())
-        return pattern;
-    return patternsOf (track).getFirst();
+    const auto from = firstStepBeat (clip) + step * stepBeats;
+    for (auto* n : clip.getSequence().getNotes())
+    {
+        const auto start = n->getStartBeat().inBeats();
+        if (n->getNoteNumber() == note && start >= from - tolerance && start < from + stepBeats - tolerance)
+            return n;
+    }
+    return nullptr;
 }
 
-void setCurrentPattern (te::Track& track, int id)
+bool isStepOn (te::MidiClip& clip, int note, int step)
 {
-    if (auto* player = playerOf (track))
-        player->state.setProperty (currentPatternID, id, nullptr);
+    return stepNote (clip, note, step) != nullptr;
 }
 
-int addPattern (te::Track& track, const juce::ValueTree& copyOf)
+void setStepOn (te::MidiClip& clip, int note, int step, bool on)
 {
-    auto* player = playerOf (track);
-    if (player == nullptr)
-        return 0;
-
-    int id = 1;
-    for (const auto& pattern : patternsOf (track))
-        id = std::max (id, (int) pattern[idID] + 1);
-
-    auto pattern = copyOf.isValid() ? copyOf.createCopy()
-                                    : juce::ValueTree (patternTreeID).setProperty (stepsID, patternSteps, nullptr).setProperty (swingID, 0, nullptr);
-    pattern.setProperty (idID, id, nullptr).setProperty (nameID, nextPatternName (track), nullptr);
-    player->state.appendChild (pattern, &track.edit.getUndoManager());
-    return id;
+    auto* um = &undoOf (clip.edit);
+    if (on)
+    {
+        if (! isStepOn (clip, note, step))
+            clip.getSequence().addNote (note, te::BeatPosition::fromBeats (firstStepBeat (clip) + step * stepBeats),
+                                        te::BeatDuration::fromBeats (stepBeats), 100, 0, um);
+        return;
+    }
+    while (auto* n = stepNote (clip, note, step))
+        clip.getSequence().removeNote (*n, um);
 }
 
-void renamePattern (te::Track& track, int id, const juce::String& name)
+int stepAt (te::MidiClip& clip, te::TimePosition time)
 {
-    if (auto pattern = findPattern (track, id); pattern.isValid())
-        pattern.setProperty (nameID, name, &track.edit.getUndoManager());
+    if (! clip.getEditTimeRange().contains (time))
+        return -1;
+
+    auto beat = clip.edit.tempoSequence.toBeats (time).inBeats() - contentOffsetBeats (clip);
+    if (loops (clip))
+    {
+        const auto loop = loopBeats (clip);
+        beat = loop.getStart() + std::fmod (std::fmod (beat - loop.getStart(), loop.getLength()) + loop.getLength(), loop.getLength());
+    }
+    const auto step = (int) std::floor ((beat - firstStepBeat (clip)) / stepBeats + tolerance);
+    return juce::isPositiveAndBelow (step, stepsOf (clip)) ? step : -1;
 }
 
-juce::String patternName (const juce::ValueTree& pattern)
+double lengthInBars (te::MidiClip& clip)
 {
-    return pattern[nameID].toString();
+    return stepsOf (clip) * stepBeats / barBeatsOf (clip);
 }
 
-int patternId (const juce::ValueTree& pattern)
+void setLengthInBars (te::MidiClip& clip, int bars)
 {
-    return (int) pattern[idID];
+    const auto beats = bars * barBeatsOf (clip);
+    if (loops (clip))
+    {
+        const auto loop = loopBeats (clip);
+        setLoopBeats (clip, { loop.getStart(), loop.getStart() + beats });
+        return;
+    }
+    auto& tempo = clip.edit.tempoSequence;
+    const auto start = clip.getPosition().getStart();
+    clip.setEnd (tempo.toTime (tempo.toBeats (start) + te::BeatDuration::fromBeats (beats)), true);
 }
 
-int clipsUsing (te::Track& track, int id)
-{
-    int count = 0;
-    if (auto* clipTrack = dynamic_cast<te::ClipTrack*> (&track))
-        for (auto* clip : clipTrack->getClips())
-            count += isPatternClip (*clip) && patternIdOf (*clip) == id ? 1 : 0;
-    return count;
-}
-
-bool deletePattern (te::Track& track, int id)
-{
-    auto pattern = findPattern (track, id);
-    if (! pattern.isValid() || clipsUsing (track, id) > 0 || patternsOf (track).size() < 2)
-        return false;
-    pattern.getParent().removeChild (pattern, &track.edit.getUndoManager());
-    return true;
-}
-
+//==============================================================================
 StepValueRange rangeOf (StepValue value)
 {
     switch (value)
@@ -472,146 +352,167 @@ StepValueRange rangeOf (StepValue value)
     return {};
 }
 
-bool isStepOn (const juce::ValueTree& pattern, SamplerPlugin& sampler, int step)
+int getValue (const te::MidiNote& note, StepValue value)
 {
-    return stepsOf (rowFor (pattern, sampler))[step] == '1';
-}
-
-void setStepOn (juce::ValueTree pattern, SamplerPlugin& sampler, int step, bool on, juce::UndoManager* um)
-{
-    auto row = rowForEditing (pattern, sampler, um);
-    const auto steps = stepsOf (row).replaceSection (step, 1, on ? "1" : "0");
-    row.setProperty (onID, steps, um);
-}
-
-int getStepValue (const juce::ValueTree& pattern, SamplerPlugin& sampler, StepValue value, int step)
-{
-    return valuesOf (rowFor (pattern, sampler), value)[(size_t) step];
-}
-
-void setStepValue (juce::ValueTree pattern, SamplerPlugin& sampler, StepValue value, int step, int newValue, juce::UndoManager* um)
-{
-    auto row = rowForEditing (pattern, sampler, um);
-    auto values = valuesOf (row, value);
-    values[(size_t) step] = juce::jlimit (rangeOf (value).min, rangeOf (value).max, newValue);
-    juce::StringArray text;
-    for (auto v : values)
-        text.add (juce::String (v));
-    row.setProperty (valueID (value), text.joinIntoString (","), um);
-}
-
-float getSwing (const juce::ValueTree& pattern)                                 { return (float) pattern[swingID]; }
-void setSwing (juce::ValueTree pattern, float percent, juce::UndoManager* um)   { pattern.setProperty (swingID, juce::jlimit (0.0f, 100.0f, percent), um); }
-
-//==============================================================================
-bool isPatternClip (te::Clip& clip)
-{
-    return dynamic_cast<te::MidiClip*> (&clip) != nullptr && clip.state.hasProperty (patternID);
-}
-
-int patternIdOf (te::Clip& clip)
-{
-    return (int) clip.state[patternID];
-}
-
-te::MidiClip* addPatternClip (te::AudioTrack& track, int id, te::TimeRange range)
-{
-    auto clip = track.insertMIDIClip (patternName (findPattern (track, id)), range, nullptr);
-    if (clip != nullptr)
+    const auto range = rangeOf (value);
+    switch (value)
     {
-        setClipPattern (*clip, id);
-        newChanceRoll (*clip);
+        case StepValue::velocity: return note.getVelocity();
+        case StepValue::pitch:    return juce::jlimit (range.min, range.max, (int) note.state.getProperty (pitchID, range.defaultValue));
+        case StepValue::chance:   return juce::jlimit (range.min, range.max, (int) note.state.getProperty (chanceID, range.defaultValue));
     }
-    return clip.get();
+    return 0;
 }
 
-te::TimeRange patternClipRangeAt (te::Edit& edit, te::TimePosition time)
+void setValue (te::MidiNote& note, StepValue value, int newValue, juce::UndoManager* um)
 {
-    auto& tempo = edit.tempoSequence;
-    auto bar = tempo.toBarsAndBeats (te::TimePosition::fromSeconds (std::max (0.0, time.inSeconds())));
-    bar.beats = {};
-    const auto barStart = tempo.toTime (bar);
-    return { barStart, tempo.toTime (tempo.toBeats (barStart) + te::BeatDuration::fromBeats (patternSteps * stepBeats)) };
+    const auto range = rangeOf (value);
+    newValue = juce::jlimit (range.min, range.max, newValue);
+    switch (value)
+    {
+        case StepValue::velocity: note.setVelocity (newValue, um); return;
+        case StepValue::pitch:    break;
+        case StepValue::chance:   break;
+    }
+    const auto& id = value == StepValue::pitch ? pitchID : chanceID;
+    if (newValue == range.defaultValue)
+        note.state.removeProperty (id, um);
+    else
+        note.state.setProperty (id, newValue, um);
 }
 
-void setClipPattern (te::Clip& clip, int id)
+float getSwing (const te::Clip& clip)
 {
-    clip.state.setProperty (patternID, id, &clip.edit.getUndoManager());
+    return juce::jlimit (0.0f, 100.0f, (float) clip.state[swingID]);
 }
 
-void makeUnique (te::Clip& clip)
+void setSwing (te::Clip& clip, float percent)
 {
-    if (auto* track = clip.getTrack(); track != nullptr && isPatternClip (clip))
-        setClipPattern (clip, addPattern (*track, findPattern (*track, patternIdOf (clip))));
+    clip.state.setProperty (swingID, juce::jlimit (0.0f, 100.0f, percent), &undoOf (clip.edit));
+    clip.changed();   // Tracktion rebuilds a clip's playback on its own properties, not ours
+}
+
+double swung (double beat, float swingPercent)
+{
+    const auto sixteenth = (juce::int64) std::floor (beat / stepBeats + tolerance);
+    return sixteenth % 2 != 0 ? beat + swingPercent / 100.0 * stepBeats / 3.0 : beat;   // 100%: on the triplet
+}
+
+juce::int64 chanceSeed (const te::Clip& clip)
+{
+    return clip.state[chanceSeedID].toString().getLargeIntValue();
 }
 
 void newChanceRoll (te::Clip& clip)
 {
-    clip.state.setProperty (chanceSeedID, juce::String (juce::Random::getSystemRandom().nextInt64()), &clip.edit.getUndoManager());
+    clip.state.setProperty (chanceSeedID, juce::String (juce::Random::getSystemRandom().nextInt64()), &undoOf (clip.edit));
+    clip.changed();
 }
 
-int stepAt (te::Clip& clip, te::TimePosition time)
+bool usesChance (te::MidiClip& clip)
 {
-    if (! clip.getEditTimeRange().contains (time))
-        return -1;
-    const auto beat = clip.getContentBeatAtTime (time).inBeats();
-    const auto k = (juce::int64) std::floor (beat / stepBeats + 1.0e-9);
-    return (int) (((k % patternSteps) + patternSteps) % patternSteps);
+    for (auto* note : clip.getSequence().getNotes())
+        if (getValue (*note, StepValue::chance) < 100)
+            return true;
+    return false;
 }
 
-Schedule buildSchedule (te::Track& track)
+int chanceRoll (juce::int64 seed, double beat, int note)
 {
-    Schedule notes;
-    auto* clipTrack = dynamic_cast<te::ClipTrack*> (&track);
-    if (clipTrack == nullptr)
-        return notes;
+    const auto at = (juce::uint64) juce::roundToInt (beat * 960.0);   // ticks, so the float beat rolls the same every time
+    return (int) (mix (mix (mix ((juce::uint64) seed) ^ at) ^ (juce::uint64) note) % 100);
+}
 
-    const auto rows = rowsOf (track);
-    for (auto* clip : clipTrack->getClips())
+//==============================================================================
+void setAsideOldPatterns (juce::ValueTree& songState)
+{
+    std::function<void (juce::ValueTree)> visit = [&] (juce::ValueTree tree)
     {
-        const auto pattern = isPatternClip (*clip) ? findPattern (track, patternIdOf (*clip)) : juce::ValueTree();
-        if (! pattern.isValid())
-            continue;
+        for (auto child : tree)
+            visit (child);
 
-        const auto seed = clip->state[chanceSeedID].toString().getLargeIntValue();
-        const auto swingBeats = getSwing (pattern) / 100.0 * stepBeats / 3.0;   // 100%: the second 16th on the triplet
-        const auto range = clip->getEditTimeRange();
-        const auto firstBeat = clip->getContentBeatAtTime (range.getStart()).inBeats();
-        const auto endBeat = clip->getContentBeatAtTime (range.getEnd()).inBeats();
-        const auto timeOf = [&] (double beat) { return clip->getTimeOfContentBeat (te::BeatPosition::fromBeats (beat)).inSeconds(); };
+        auto player = tree.getChildWithProperty (te::IDs::type, "wwdPatternPlayer");
+        if (! tree.hasType (te::IDs::TRACK) || ! player.isValid())
+            return;
 
-        for (int r = 0; r < rows.size(); ++r)
+        // Rows: the Samplers after the player, in chain order, on notes 36 upward.
+        int k = 0;
+        for (auto child : tree)
         {
-            auto& sampler = *rows[r];
-            const auto row = rowFor (pattern, sampler);
-            const auto on = stepsOf (row);
-            if (! on.containsChar ('1'))
-                continue;
-
-            const auto velocity = valuesOf (row, StepValue::velocity), pitch = valuesOf (row, StepValue::pitch),
-                       chance = valuesOf (row, StepValue::chance);
-
-            for (auto k = (juce::int64) std::ceil (firstBeat / stepBeats - 1.0e-9); (double) k * stepBeats < endBeat - 1.0e-9; ++k)
+            if (child.hasType (te::IDs::PLUGIN) && child[te::IDs::type].toString() == SamplerPlugin::xmlTypeName)
             {
-                const auto repeat = (k >= 0 ? k : k - patternSteps + 1) / patternSteps;
-                const auto step = (int) (k - repeat * patternSteps);
-                if (on[step] != '1')
-                    continue;
-                if (chance[(size_t) step] < 100
-                    && chanceRoll (seed, repeat, (juce::uint64) sampler.itemID.getRawID(), step) >= chance[(size_t) step])
-                    continue;
-
-                // Odd steps are late by the swing; a note lasts until the next step starts.
-                const auto startOf = [&] (juce::int64 i) { return (double) i * stepBeats + (i % 2 != 0 ? swingBeats : 0.0); };
-                const auto note = juce::jlimit (0, 127, 60 + pitch[(size_t) step]);
-                notes.push_back ({ timeOf (startOf (k)), r + 1, note, velocity[(size_t) step], true });
-                notes.push_back ({ timeOf (startOf (k + 1)), r + 1, note, 0, false });
+                child.removeProperty ("channel", nullptr);
+                child.setProperty ("rowNote", firstRowNote + k++, nullptr);
             }
         }
-    }
+        tree.removeChild (player, nullptr);
+        juce::ValueTree old (oldPatternsID);
+        old.appendChild (player, nullptr);
+        tree.appendChild (old, nullptr);
+    };
+    visit (songState);
+}
 
-    // By time; at the same time a note-off goes first, so a step right after the same note retriggers it.
-    std::sort (notes.begin(), notes.end(), [] (auto& a, auto& b) { return a.time != b.time ? a.time < b.time : ! a.on && b.on; });
-    return notes;
+void migrateBeats (te::Edit& edit)
+{
+    for (auto* track : te::getAudioTracks (edit))
+    {
+        const auto old = track->state.getChildWithName (oldPatternsID);
+        if (! old.isValid())
+            continue;
+
+        const auto player = old.getChild (0);
+        std::map<juce::String, int> rowNotes;   // by the old row Sampler's item ID
+        for (auto* row : rowsOf (*track))
+            rowNotes[row->itemID.toString()] = row->getRowNote();
+
+        auto& tempo = edit.tempoSequence;
+        for (auto* clip : midiClipsOf (*track))
+        {
+            const auto pattern = player.getChildWithProperty (idID, clip->state[patternID]);
+            if (! clip->state.hasProperty (patternID))
+                continue;
+
+            for (const auto& row : pattern)
+            {
+                const auto note = rowNotes.find (row[samplerID].toString());
+                if (! row.hasType (rowTreeID) || note == rowNotes.end())
+                    continue;
+
+                const auto on = row[onID].toString();
+                const auto valuesOf = [&] (const juce::Identifier& id, StepValue value)
+                {
+                    std::vector<int> values ((size_t) oldPatternSteps, rangeOf (value).defaultValue);
+                    const auto tokens = juce::StringArray::fromTokens (row[id].toString(), ",", {});
+                    for (int i = 0; i < std::min (oldPatternSteps, tokens.size()); ++i)
+                        values[(size_t) i] = tokens[i].getIntValue();
+                    return values;
+                };
+                const auto velocity = valuesOf (velocityID, StepValue::velocity), pitch = valuesOf (pitchID, StepValue::pitch),
+                           chance = valuesOf (chanceID, StepValue::chance);
+
+                for (int step = 0; step < std::min (oldPatternSteps, on.length()); ++step)
+                {
+                    if (on[step] != '1')
+                        continue;
+                    auto* n = clip->getSequence().addNote (note->second, te::BeatPosition::fromBeats (step * stepBeats),
+                                                           te::BeatDuration::fromBeats (stepBeats), velocity[(size_t) step], 0, nullptr);
+                    setValue (*n, StepValue::pitch, pitch[(size_t) step], nullptr);
+                    setValue (*n, StepValue::chance, chance[(size_t) step], nullptr);
+                }
+            }
+
+            // Loop on over the 16 steps, the clip's offset kept (inside one loop: the old steps repeated the same way).
+            const auto start = clip->getPosition().getStart();
+            const auto loopLength = oldPatternSteps * stepBeats;
+            const auto offsetBeats = std::fmod ((tempo.toBeats (start) - tempo.toBeats (start - clip->getPosition().getOffset())).inBeats(), loopLength);
+            clip->setLoopRangeBeats ({ te::BeatPosition(), te::BeatPosition::fromBeats (loopLength) });
+            clip->setOffset (start - tempo.toTime (tempo.toBeats (start) - te::BeatDuration::fromBeats (offsetBeats)));
+            clip->state.setProperty (swingID, pattern[swingID], nullptr);
+            clip->setName (pattern[nameID].toString());
+            clip->state.removeProperty (patternID, nullptr);
+        }
+        track->state.removeChild (old, nullptr);
+    }
 }
 } // namespace wwd

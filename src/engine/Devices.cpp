@@ -10,13 +10,11 @@ namespace wwd
 namespace
 {
 const juce::Identifier instrumentID ("instrument"), pinnedID ("pinned"), roleID ("role");   // our properties on a PLUGIN
-const char* const roleNames[] { "device", "mixer", "hidden" };
+const char* const roleNames[] { "device", "mixer" };
 
 /** The role of a plugin nobody gave one: Tracktion's own new-track fader and meter, or a song from before 9.0. */
 PluginRole roleByType (te::Plugin& plugin)
 {
-    if (dynamic_cast<PatternPlayerPlugin*> (&plugin) != nullptr)
-        return PluginRole::hidden;
     if (dynamic_cast<te::VolumeAndPanPlugin*> (&plugin) != nullptr || dynamic_cast<te::LevelMeterPlugin*> (&plugin) != nullptr
         || dynamic_cast<te::AuxSendPlugin*> (&plugin) != nullptr || dynamic_cast<te::AuxReturnPlugin*> (&plugin) != nullptr
         || dynamic_cast<LoudnessMeterPlugin*> (&plugin) != nullptr)
@@ -131,7 +129,6 @@ void registerStockDevices (te::Engine& engine)
     plugins.createBuiltInType<CompressorPlugin>();
     plugins.createBuiltInType<LimiterPlugin>();
     plugins.createBuiltInType<SamplerPlugin>();         // in + Device > Instruments, not Stock
-    plugins.createBuiltInType<PatternPlayerPlugin>();   // a beat track's own, hidden
     plugins.createBuiltInType<LoudnessMeterPlugin>();   // the Main strip's own, not in + Device
 }
 

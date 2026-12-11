@@ -97,7 +97,7 @@ void buildDemoSong (te::Edit& edit, const juce::File& folder)
         }
     }
 
-    // A beat track of eight rows, each a short drum sound, with a pattern.
+    // A beat track of eight rows, each a short drum sound, and a one-bar beat in its first clip.
     if (auto* drums = addBeatTrack (edit))
     {
         drums->setName ("Drums");
@@ -125,13 +125,13 @@ void buildDemoSong (te::Edit& edit, const juce::File& folder)
         dropSamples (*drums, rest, nullptr);
 
         rows = rowsOf (*drums);
-        auto pattern = currentPattern (*drums);
+        auto* clip = dynamic_cast<te::MidiClip*> (drums->getClips().getFirst());
         const char* steps[] { "x...x...x...x...", "....x.......x...", "x.x.x.x.x.x.x.x.", "..x...x...x...x.",
                               "............x...", "..............xx", "...x.....x......", "x.xxx.xxx.xxx.xx" };
-        for (int row = 0; row < rows.size() && row < 8; ++row)
-            for (int step = 0; step < patternSteps; ++step)
+        for (int row = 0; clip != nullptr && row < rows.size() && row < 8; ++row)
+            for (int step = 0; step < 16; ++step)
                 if (steps[row][step] == 'x')
-                    setStepOn (pattern, *rows[row], step, true, nullptr);
+                    setStepOn (*clip, rows[row]->getRowNote(), step, true);
     }
 
     // A bus fed by a send from the vocal.

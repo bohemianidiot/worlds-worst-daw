@@ -1082,7 +1082,7 @@ const std::vector<LayoutPreset>& shippedPresets()
         const std::map<juce::String, LastPlace> soundsLeft { { "sounds", { "arrangement", DockSide::left, 0, 260, false } } };
 
         return std::vector<LayoutPreset> {
-            // Beat isn't open in Arrange (Stephen, playtest 2026-12-10); opening a pattern docks it right of the arrangement.
+            // Beat isn't open in Arrange (Stephen, playtest 2026-12-10); opening a beat clip docks it right of the arrangement.
             { "Arrange", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "arrangement", "mixer" }) }), devicesAndNotes() }), {},
                                  { { "beat", { "arrangement", DockSide::right, 0, 420, false } } }) },
             { "Essentials", layout (split (K::column, { top(),

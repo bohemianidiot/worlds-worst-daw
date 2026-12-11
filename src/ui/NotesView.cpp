@@ -36,21 +36,12 @@ NotesView::~NotesView()
 
 void NotesView::showSource()
 {
-    // The clip being edited (clips.md): set by double-click or Edit, never by selecting. A pattern shows every row.
+    // The clip being edited (clips.md): set by double-click or Edit, never by selecting. A beat clip shows its rows.
     std::unique_ptr<NoteSource> next;
     juce::String key;
     if (auto* c = selection.getEditedClip())
     {
-        if (isPatternClip (*c))
-        {
-            auto* audio = dynamic_cast<te::AudioTrack*> (c->getTrack());
-            if (audio != nullptr && ! rowsOf (*audio).isEmpty() && findPattern (*audio, patternIdOf (*c)).isValid())
-            {
-                next = std::make_unique<PatternNotes> (*audio, patternIdOf (*c), c);
-                key = "pattern " + c->itemID.toString() + " " + juce::String (patternIdOf (*c));
-            }
-        }
-        else if (auto* midi = dynamic_cast<te::MidiClip*> (c))
+        if (auto* midi = dynamic_cast<te::MidiClip*> (c))
         {
             next = std::make_unique<ClipNotes> (*midi);
             key = "clip " + midi->itemID.toString();
@@ -88,13 +79,14 @@ void NotesView::findGhosts()
     if (source == nullptr || ! notesSettingsOf (edit).ghosts)
         return;
     auto* own = dynamic_cast<ClipNotes*> (source.get());
-    if (own == nullptr)
+    const auto onBeatTrack = [] (te::Track* t) { return t != nullptr && isBeatTrack (*t); };   // drum notes aren't pitches
+    if (own == nullptr || onBeatTrack (own->track()))
         return;
     for (auto* track : te::getAudioTracks (edit))
         for (auto* c : track->getClips())
         {
             auto* midi = dynamic_cast<te::MidiClip*> (c);
-            if (midi == nullptr || midi == &own->getClip() || isPatternClip (*midi))
+            if (midi == nullptr || midi == &own->getClip() || onBeatTrack (track))
                 continue;
             for (const auto& played : playedNotes (*midi))   // what plays, a loop's repeats included
                 ghosts.push_back ({ { 0, played.start - own->songOffset(), played.end - played.start, played.pitch, played.velocity },
@@ -105,7 +97,7 @@ void NotesView::findGhosts()
 int NotesView::rootKey() const
 {
     SamplerPlugin* sampler = nullptr;
-    if (auto* track = source != nullptr && source->laneName (0).isEmpty() ? source->track() : nullptr)
+    if (auto* track = source != nullptr && ! namedLanes() ? source->track() : nullptr)
         sampler = track->pluginList.findFirstPluginOfType<SamplerPlugin>();
     return sampler != nullptr ? juce::roundToInt (sampler->rootKey->getCurrentValue()) : -1;
 }
@@ -131,7 +123,7 @@ void NotesView::zoomToFit()
             high = std::max (high, n.pitch);
         }
     }
-    scrollY = namedLanes() ? 0   // a pattern: from its first row, as the Beat view lists them
+    scrollY = namedLanes() ? 0   // a beat clip: from its top row, as the Beat view lists them
                            : (int) pitchToY ((low + high + 1) / 2) + scrollY - gridArea().getCentreY();
     clampScroll();
     repaint();
@@ -143,7 +135,7 @@ void NotesView::zoomToFit()
 juce::Rectangle<int> NotesView::cornerArea() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return { 0, 0, namedLanes() ? t.size.beatRowName : t.size.notesKeys, t.size.ruler };   // a pattern's row names: the Beat view's width
+    return { 0, 0, namedLanes() ? t.size.beatRowName : t.size.notesKeys, t.size.ruler };   // a beat clip's row names: the Beat view's width
 }
 
 juce::Rectangle<int> NotesView::rulerArea() const
@@ -196,7 +188,7 @@ juce::Rectangle<int> NotesView::gridArea() const
 int NotesView::rowHeight() const
 {
     const auto& size = ThemeLookAndFeel::theme (*this).size;
-    return std::max (4, juce::roundToInt ((namedLanes() ? size.beatRow : size.notesRow) * rowZoom));   // a pattern's lanes: the Beat view's rows
+    return std::max (4, juce::roundToInt ((namedLanes() ? size.beatRow : size.notesRow) * rowZoom));   // a beat clip's lanes: the Beat view's rows
 }
 
 float NotesView::beatToX (double beat) const { return (float) (gridArea().getX() + (beat - viewStart) * pixelsPerBeat); }
@@ -225,14 +217,12 @@ void NotesView::clampScroll()
 
 double NotesView::gridStep() const
 {
-    const auto free = source != nullptr && source->fixedLength() <= 0.0 && juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown();
+    const auto free = source != nullptr && juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown();
     return free ? 0.0 : zoomStep();
 }
 
 double NotesView::zoomStep() const
 {
-    if (source != nullptr && source->fixedLength() > 0.0)
-        return source->fixedLength();
     auto& tempo = edit.tempoSequence;
     const auto at = tempo.toTime (te::BeatPosition::fromBeats (viewStart + (source != nullptr ? source->songOffset() : 0.0)));
     const auto pixelsPerSecond = pixelsPerBeat * tempo.getBeatsPerSecondAt (at);
@@ -272,7 +262,6 @@ std::vector<Note> NotesView::shownNotes() const
 const Note* NotesView::noteAt (juce::Point<int> p, Drag& mode) const
 {
     const auto edge = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
-    const auto resizable = source != nullptr && source->fixedLength() <= 0.0;
     // The top-most (last drawn) first.
     for (auto it = notes.rbegin(); it != notes.rend(); ++it)
     {
@@ -280,8 +269,7 @@ const Note* NotesView::noteAt (juce::Point<int> p, Drag& mode) const
         if (! r.contains (p.toFloat()))
             continue;
         const auto grab = std::min (edge, r.getWidth() / 3);
-        mode = ! resizable ? Drag::move
-             : (float) p.x >= r.getRight() - grab ? Drag::resizeEnd
+        mode = (float) p.x >= r.getRight() - grab ? Drag::resizeEnd
              : (float) p.x <= r.getX() + grab ? Drag::resizeStart : Drag::move;
         return &*it;
     }
@@ -457,7 +445,7 @@ void NotesView::paint (juce::Graphics& g)
         {
             const auto y = pitchToY (pitch);
             const auto row = juce::Rectangle<float> ((float) grid.getX(), y, (float) grid.getWidth(), (float) rowH);
-            if (lanes ? (highestPitch() - pitch) % 2 == 1 : isBlackKey (pitch))   // a pattern's lanes: every other one shaded
+            if (lanes ? (highestPitch() - pitch) % 2 == 1 : isBlackKey (pitch))   // a beat clip's lanes: every other one shaded
             {
                 g.setColour (t.roles.notesRowBlack);
                 g.fillRect (row);
@@ -603,7 +591,7 @@ void NotesView::paint (juce::Graphics& g)
         g.drawRect (box.toFloat(), lw);
     }
 
-    // The keyboard strip: white and black keys, each C named; or, for a pattern, its rows' names.
+    // The keyboard strip: white and black keys, each C named; or, for a beat clip, its rows' names.
     paintHeader (g, *this, t, keys.toFloat(), "arrangement/notes/keys", Side::right);
     if (lanes)
     {
@@ -866,8 +854,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
 void NotesView::drawNote (const juce::MouseEvent& e)
 {
     // Draw a note there, as long as the last one; keep dragging to stretch it.
-    const auto fixed = source->fixedLength();
-    const auto length = fixed > 0.0 ? fixed : lastLength > 0.0 ? lastLength : minLength();
+    const auto length = lastLength > 0.0 ? lastLength : minLength();
     Note n { 0, std::max (0.0, snap (xToBeat ((float) e.x), true)), length, yToPitch (e.y), 100 };   // DRAFT velocity
     if (! source->pitches().contains (n.pitch))
         return;
@@ -877,7 +864,7 @@ void NotesView::drawNote (const juce::MouseEvent& e)
     selected = { n.id };
     anchor = n;
     dragNotes = { n };
-    drag = fixed > 0.0 ? Drag::none : Drag::draw;
+    drag = Drag::draw;
     audition (n.pitch, n.velocity);
 }
 
@@ -1098,7 +1085,7 @@ void NotesView::showMenu()
     menu.addSeparator();
     menu.addSubMenu ("Grid", gridMenu (edit));
     menu.addSeparator();
-    menu.addItem ("Quantize", source != nullptr && source->fixedLength() <= 0.0, false, [this] { quantize(); });
+    menu.addItem ("Quantize", source != nullptr, false, [this] { quantize(); });
     juce::PopupMenu amount;
     for (auto percent : { 100, 75, 50, 25 })
         amount.addItem (juce::String (percent) + "%", true, juce::roundToInt (now.quantizeAmount * 100) == percent,
@@ -1122,7 +1109,7 @@ void NotesView::showMenu()
 
 void NotesView::quantize()
 {
-    if (source == nullptr || source->fixedLength() > 0.0)
+    if (source == nullptr)
         return;
     const auto step = zoomStep() > 0.0 ? zoomStep() : 0.25;   // Off: 1/16
     const auto some = selected.empty() ? notes : selectedNotes();

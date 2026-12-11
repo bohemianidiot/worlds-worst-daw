@@ -295,16 +295,25 @@ public:
             steps->push_back ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase(), *getTopLevelComponent()); });
         }
         steps->push_back ([this, was = workspaces.getCurrent()] { workspaces.switchTo (was); showWorkspace(); });
-        steps->push_back ([this]   // the Notes panel shows the demo song's chords
+        // The Beat view edits the demo's drum clip, the Notes panel its chords.
+        const auto editFirst = [this] (bool beat)
         {
             for (auto* track : wwd::te::getAudioTracks (session->song.getEdit()))
                 for (auto* clip : track->getClips())
-                    if (dynamic_cast<wwd::te::MidiClip*> (clip) != nullptr && ! wwd::isPatternClip (*clip) && session->selection.getEditedClip() == nullptr)
+                    if (dynamic_cast<wwd::te::MidiClip*> (clip) != nullptr && wwd::isBeatTrack (*track) == beat)
+                    {
+                        session->selection.selectTrack (track);
                         session->selection.editClip (clip);
-        });
+                        return;
+                    }
+        };
         for (const auto* view : { "Arrangement", "Mixer", "Beat", "Notes" })
         {
-            steps->push_back ([this, view] { dockHost.showPanel (juce::String (view).toLowerCase()); });
+            steps->push_back ([this, view, editFirst]
+            {
+                editFirst (juce::String (view) == "Beat");
+                dockHost.showPanel (juce::String (view).toLowerCase());
+            });
             steps->push_back ([this, view, shoot]
             {
                 shoot (juce::String (view).toLowerCase(), *getTopLevelComponent());
@@ -327,17 +336,10 @@ public:
                 frameTime.setShown (false);
             });
         }
-        steps->push_back ([this]   // the Notes panel on a beat pattern: one lane per row
+        steps->push_back ([this, editFirst]   // the Notes panel on a beat clip: one lane per row
         {
-            for (auto* track : wwd::te::getAudioTracks (session->song.getEdit()))
-                for (auto* clip : track->getClips())
-                    if (wwd::isPatternClip (*clip))
-                    {
-                        session->selection.selectTrack (track);
-                        session->selection.editClip (clip);
-                        dockHost.showPanel ("notes");
-                        return;
-                    }
+            editFirst (true);
+            dockHost.showPanel ("notes");
         });
         steps->push_back ([this, shoot] { shoot ("notes-beat", *getTopLevelComponent()); });
         steps->push_back ([this] { dockHost.showPanel ("arrangement"); openSettings(); });
@@ -936,19 +938,12 @@ private:
         audioEngine.configureInputs();
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
-        session->arrangement.onShowBeat = [this] { dockHost.showPanel ("beat"); };
         session->arrangement.onOpenClip = [this] (wwd::te::Clip& clip)
         {
-            // The clip becomes the one being edited (clips.md): the Notes panel, or for a pattern the Beat view.
+            // The clip becomes the one being edited (clips.md): the Notes panel, or for a beat clip the Beat view.
             session->selection.selectTrack (clip.getTrack());
             session->selection.editClip (&clip);
-            if (! wwd::isPatternClip (clip))
-            {
-                dockHost.showPanel ("notes");
-                return;
-            }
-            session->beat.showClip (clip);
-            dockHost.showPanel ("beat");
+            dockHost.showPanel (wwd::isBeatTrack (*clip.getTrack()) ? "beat" : "notes");
         };
         session->arrangement.onExportMidi = [this] (wwd::te::MidiClip& clip) { chooseMidiExport (clip); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)
@@ -1065,7 +1060,7 @@ private:
         return saved;
     }
 
-    /** The first selected MIDI or pattern clip (what Export MIDI file writes). */
+    /** The first selected MIDI or beat clip (what Export MIDI file writes). */
     wwd::te::MidiClip* selectedMidiClip() const
     {
         if (session != nullptr)

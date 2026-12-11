@@ -8,31 +8,27 @@
 
 namespace wwd
 {
-/** The Beat view (see docs/systems/beat.md): the selected beat track's current pattern, one row per Sampler with
-    a mute button, its name over its waveform and 16 steps, the step under the playhead lit. The header holds the
-    pattern picker, Swing and the edit modes: Steps, or a per-step Velocity, Pitch or Chance. While it shows, the song's
-    loop repeats the pattern clip being edited.
-    Sounds dropped on a row (from the browser or Explorer) replace its sound; below the rows they add rows. It reads the song on every
-    change and every frame (SongWatcher), like the other views, so it follows every change, undo included. */
+/** The Beat view (see docs/systems/beat.md): the beat clip being edited (clips.md's edit target), one row per Sampler
+    from the highest note down, each with a mute button, its name over its waveform and the clip's steps (the loop's
+    16ths), the step under the playhead lit. The header holds the track and clip name, Length, Swing and the edit
+    modes: Steps, or a per-note Velocity, Pitch or Chance. While it shows, the song's loop repeats the clip.
+    With no beat clip being edited it shows the selected beat track's rows, so sounds can be loaded, and a hint.
+    Sounds dropped on a row (from the browser or Explorer) replace its sound; above the rows they add rows. It reads the
+    song on every change and every frame (SongWatcher), like the other views, so it follows every change, undo included. */
 class BeatView final : public juce::Component,
                        public SoundDropTarget,
                        private SongWatcher::Listener,
                        private juce::ChangeListener
 {
 public:
-    /** Shows the selected track: a beat track's rows, anything else the hint. While the view shows it borrows the
-        song's loop for the edited clip (Song::borrowLoop), so saving never writes it. */
+    /** While the view shows it borrows the song's loop for the edited clip (Song::borrowLoop), so saving never writes it. */
     BeatView (Song&, Selection&, SongWatcher&);
     ~BeatView() override;
-
-    /** Shows a pattern clip's pattern, with Loop on that clip (a double-click on the clip). Select the clip's track
-        first. */
-    void showClip (te::Clip&);
 
     /** A row was picked: the device panel shows its Sampler. */
     std::function<void (te::Plugin*)> onRowSelected;
 
-    /** A row's "Edit in piano roll" (8.3): the row is selected here; show its pattern in the Notes panel. */
+    /** A row's "Edit in piano roll": show the clip in the Notes panel. */
     std::function<void (te::Clip&)> onEditRow;
 
     /** Something went wrong (a file that isn't audio), in plain words for the status strip. */
@@ -57,31 +53,32 @@ private:
     te::Track::Ptr track;
     juce::Label title, hint, swingLabel;
     juce::Slider swing;
-    juce::TextButton patternButton, addRowButton { "+ Row" };
+    juce::TextButton lengthButton, addRowButton { "+ Row" };
     std::array<juce::TextButton, 4> modeButtons { juce::TextButton ("Steps"), juce::TextButton ("Velocity"),
                                                   juce::TextButton ("Pitch"), juce::TextButton ("Chance") };
     juce::Viewport viewport;
     juce::Component content;
-    std::vector<std::unique_ptr<Row>> rows;
-    te::EditItemID loopClip;              // the pattern clip being edited
+    std::vector<std::unique_ptr<Row>> rows;   // top first: the highest note
 
     int playingStep = -1;
-    int stepSize = 0, stepGap = 0;        // grown from the theme's sizes to fill the view's width (layoutRows)
+    int stepCount = 16;                   // the clip's steps (16 with no clip)
+    int stepSize = 0, stepGap = 0;        // fitted to the view's width (layoutRows)
     std::optional<StepValue> mode;        // what a step edits: nothing (Steps: on/off) or one of its values
+    bool showNotes = false;               // each row's note beside its name (a view setting, not saved)
     int dropRow = -1;                     // while sounds are dragged over: the row they'd replace, rows.size() for
-                                          // "below the rows", -1 for nowhere
+                                          // "new rows above", -1 for nowhere
+    int moveTo = -1, moveFrom = -1;       // while a row's name is dragged: the place it would go (else -1), and its own
 
+    /** The beat clip being edited, or none. */
+    te::MidiClip* clip() const;
     bool showsBeatTrack() const { return track != nullptr && isBeatTrack (*track); }
-    te::Clip* editedClip();
-    void setTrack (te::Track*);
     void updateLoop();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { setTrack (selection.getTrack()); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
     void selectRow (int index);
-    void showPatternMenu();
-    void askPatternName();
+    void showLengthMenu();
     void layoutRows();
     int rowAt (int y);
-    /** Reads the song: rows or cards for what's there, and their values. */
+    /** Reads the song: rows for what's there, and their values. */
     void refresh();
     void songChanged() override { refresh(); }
     void frame() override { if (isShowing()) refresh(); }

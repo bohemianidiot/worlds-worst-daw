@@ -79,13 +79,13 @@ public:
         arm.setEnabled (getTrackInput (*track) > 0);
         monitor.setEnabled (getTrackInput (*track) > 0);
 
-        // A bus has no input: a B badge stands where its record controls would be. A beat track's keys are always
-        // connected and it doesn't record yet: a Beat badge stands there instead.
-        const auto bus = isBus (*track), beat = isBeatTrack (*track);
+        // A bus has no input: a B badge stands where its record controls would be. (A beat track records from the keys
+        // like any MIDI track, beat.md 9.0b.)
+        const auto bus = isBus (*track);
         for (auto* c : std::initializer_list<juce::Component*> { &arm, &monitor, &input })
-            c->setVisible (! bus && ! beat);
-        badge.setVisible (bus || beat);
-        badge.setText (beat ? "Beat" : "B", juce::dontSendNotification);
+            c->setVisible (! bus);
+        badge.setVisible (bus);
+        badge.setText ("B", juce::dontSendNotification);
     }
 
     void paint (juce::Graphics& g) override
@@ -132,9 +132,7 @@ public:
 
         area.removeFromLeft (t.space.xs);
         input.setBounds (area);
-        badge.setBounds (isBeatTrack (*track) ? arm.getBounds().getUnion (input.getBounds()).withX (monitor.getRight() + t.space.xs)
-                                                                                 .withRight (input.getRight())
-                                              : arm.getBounds());
+        badge.setBounds (arm.getBounds());
     }
 
     void lookAndFeelChanged() override
@@ -208,9 +206,9 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w) : e
         menu.addSubMenu ("MIDI track", instruments);
         menu.addItem ("Beat track", [this, add]
         {
-            add (addBeatTrack);
-            if (onShowBeat != nullptr)
-                onShowBeat();
+            add (addBeatTrack);   // its first clip becomes the one being edited, in the Beat view
+            if (auto* clip = te::getAudioTracks (edit).getLast()->getClips().getFirst(); clip != nullptr && onOpenClip != nullptr)
+                onOpenClip (*clip);
         });
         menu.addItem ("Bus", [add] { add (addBus); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addTrack));
@@ -479,7 +477,7 @@ void ArrangementView::paint (juce::Graphics& g)
             const auto lines = lineColour (part.wave, drawn);
             auto inner = r.reduced (t.space.xs, t.space.xxs);
             const auto title = inner.removeFromTop (t.size.row - t.space.s);
-            const auto pattern = isPatternClip (*clip);
+            auto* beats = isBeatTrack (*tracks[i]) ? dynamic_cast<te::MidiClip*> (clip) : nullptr;
             const auto* audio = dynamic_cast<te::AudioClipBase*> (clip);
             const auto gain = audio != nullptr ? audio->getGainDB() : 0.0f;
 
@@ -495,9 +493,9 @@ void ArrangementView::paint (juce::Graphics& g)
                     art.drawRoundedRectangle (r.toFloat().reduced (part.outline / 2), part.radius, part.outline);
                 }
 
-                if (pattern)
+                if (beats != nullptr)
                 {
-                    drawPattern (art, *clip, inner);
+                    drawBeats (art, *beats, inner);
                 }
                 else if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
                 {
@@ -551,8 +549,7 @@ void ArrangementView::paint (juce::Graphics& g)
             });
 
             g.setColour (textOn (t.roles.clipName, drawn));
-            ThemeText::draw (g, t, TextStyle::small, pattern ? patternName (findPattern (*tracks[i], patternIdOf (*clip)))
-                                                             : clip->getName() + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
+            ThemeText::draw (g, t, TextStyle::small, clip->getName() + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
                              title.toFloat(), juce::Justification::centredLeft);
             if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
             {
@@ -789,10 +786,9 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
             menu.addItem (it.getItem());
         styleMenu::show (std::move (menu));
     }
-    else if (auto* track = e.getNumberOfClicks() == 2 ? trackAt (e.y) : nullptr; track != nullptr && takesNewClips (*track)
-             && ! isBeatTrack (*track))
+    else if (auto* track = e.getNumberOfClicks() == 2 ? trackAt (e.y) : nullptr; track != nullptr && takesNewClips (*track))
     {
-        // A double-click on empty MIDI lane space: a new clip; keep dragging to stretch it.
+        // A double-click on empty MIDI or beat lane space: a new clip; keep dragging to stretch it.
         if (auto* made = makeClip (*track, e.x))
         {
             drag = Drag::newClip;
@@ -931,66 +927,47 @@ void ArrangementView::showClipMenu (te::Clip& clip)
             setLoop (edit, c->getEditTimeRange());
     });
 
-    if (dynamic_cast<te::MidiClip*> (&clip) != nullptr)   // pattern clips too: a track per row
+    if (dynamic_cast<te::MidiClip*> (&clip) != nullptr)
         menu.addItem (juce::String (juce::CharPointer_UTF8 ("Export MIDI file\xe2\x80\xa6")), [this, id = clip.itemID]
         {
             if (auto* c = dynamic_cast<te::MidiClip*> (te::findClipForID (edit, id)); c != nullptr && onExportMidi != nullptr)
                 onExportMidi (*c);
         });
 
-    if (isPatternClip (clip))
-    {
-        juce::PopupMenu patterns;
-        for (const auto& pattern : patternsOf (*track))
-            patterns.addItem (patternName (pattern), true, patternId (pattern) == patternIdOf (clip),
-                              onClip ([id = patternId (pattern)] (te::Clip& c) { setClipPattern (c, id); }));
-        menu.addSeparator();
-        menu.addSubMenu ("Pattern", patterns);
-        menu.addItem ("Make unique", onClip ([] (te::Clip& c) { makeUnique (c); }));
+    if (auto* midi = dynamic_cast<te::MidiClip*> (&clip); midi != nullptr && usesChance (*midi))
         menu.addItem ("New chance roll", onClip ([] (te::Clip& c) { newChanceRoll (c); }));
-    }
     styleMenu::show (std::move (menu));
 }
 
-void ArrangementView::drawPattern (juce::Graphics& g, te::Clip& clip, juce::Rectangle<int> area)
+void ArrangementView::drawBeats (juce::Graphics& g, te::MidiClip& clip, juce::Rectangle<int> area)
 {
+    // A dot per note, one dot row per sound row (the lowest at the bottom, as the Beat view's are), repeats included.
     const auto& t = ThemeLookAndFeel::theme (*this);
-    auto* track = clip.getTrack();
-    const auto pattern = findPattern (*track, patternIdOf (clip));
-    const auto rows = rowsOf (*track);
+    const auto rows = rowsOf (*clip.getTrack());
     if (rows.isEmpty() || area.isEmpty())
         return;
 
-    std::vector<std::array<bool, patternSteps>> on ((size_t) rows.size());
-    for (int r = 0; r < rows.size(); ++r)
-        for (int step = 0; step < patternSteps; ++step)
-            on[(size_t) r][(size_t) step] = isStepOn (pattern, *rows[r], step);
-
-    const auto range = clip.getEditTimeRange();
-    const auto xOfStep = [&] (juce::int64 k) { return timeToX (clip.getTimeOfContentBeat (te::BeatPosition::fromBeats ((double) k * stepBeats)).inSeconds()); };
-    const auto first = (juce::int64) std::floor (clip.getContentBeatAtTime (range.getStart()).inBeats() / stepBeats);
-    const auto end = (juce::int64) std::ceil (clip.getContentBeatAtTime (range.getEnd()).inBeats() / stepBeats);
+    auto& tempo = edit.tempoSequence;
+    const auto xOf = [&] (double beat) { return timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds()); };
     const auto rowHeight = (float) area.getHeight() / (float) rows.size();
-    const auto stepWidth = xOfStep (first + 1) - xOfStep (first);
+    const auto stepWidth = xOf (clip.getStartBeat().inBeats() + stepBeats) - xOf (clip.getStartBeat().inBeats());
     const auto dot = std::min (stepWidth, rowHeight) * 0.6f;   // DRAFT look
+    if (dot < (float) t.line)
+        return;
     const juce::Graphics::ScopedSaveState keep (g);
-    g.reduceClipRegion (area);   // a step cut by a trim draws only its part inside the clip
-    const auto visible = g.getClipBounds().toFloat();
-
+    g.reduceClipRegion (area);
     g.setColour (t.roles.beatClipDot);
-    for (auto k = first; k < end; ++k)
+    std::array<int, 128> rowOfNote;
+    rowOfNote.fill (-1);
+    for (int r = 0; r < rows.size(); ++r)
+        rowOfNote[(size_t) rows[r]->getRowNote()] = r;
+    for (const auto& n : playedNotes (clip))
     {
-        const auto x = xOfStep (k);
-        if (x + stepWidth < visible.getX() || x > visible.getRight())
+        const auto r = rowOfNote[(size_t) juce::jlimit (0, 127, n.pitch)];
+        if (r < 0)
             continue;
-        const auto step = (int) (((k % patternSteps) + patternSteps) % patternSteps);
-        if (step == 0 && k != first)   // where a repeat starts
-            g.fillRect (x, (float) area.getY(), (float) t.line, (float) area.getHeight());
-        if (dot < (float) t.line)
-            continue;
-        for (size_t r = 0; r < on.size(); ++r)
-            if (on[r][(size_t) step])
-                g.fillEllipse (x + (stepWidth - dot) / 2.0f, (float) area.getY() + ((float) r + 0.5f) * rowHeight - dot / 2.0f, dot, dot);
+        const auto y = (float) area.getBottom() - ((float) r + 0.5f) * rowHeight;
+        g.fillEllipse (xOf (n.start) + (stepWidth - dot) / 2.0f, y - dot / 2.0f, dot, dot);
     }
 }
 
@@ -1036,19 +1013,6 @@ void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
         }
         return;
     }
-
-    // An empty spot in a beat track's lane: a clip of the Beat view's current pattern, from that bar, one pattern long.
-    auto* track = trackAt (e.y);
-    if (track == nullptr || ! isBeatTrack (*track))
-        return;
-    edit.getUndoManager().beginNewTransaction();
-    const auto range = patternClipRangeAt (edit, te::TimePosition::fromSeconds (xToTime ((float) e.x)));
-    if (auto* clip = addPatternClip (*track, patternId (currentPattern (*track)), range))
-    {
-        overwriteUnder (*clip);
-        selection.selectClips ({ clip });
-    }
-    repaint();
 }
 
 void ArrangementView::mouseDrag (const juce::MouseEvent& e)
@@ -1257,10 +1221,10 @@ bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Po
                 soundsHover.length += te::AudioFile (edit.engine, file).getLength();
     }
 
-    // Sounds go on audio lanes and MIDI files on MIDI lanes (not beat tracks'); either can start a new track.
+    // Sounds go on audio lanes and MIDI files on MIDI and beat lanes; either can start a new track.
     const auto anyMidi = std::any_of (files.begin(), files.end(), isMidiFile);
     const auto anySound = ! std::all_of (files.begin(), files.end(), isMidiFile);
-    const auto fits = [&] (te::AudioTrack& t) { return (! anySound || takesSounds (t)) && (! anyMidi || (playsMidi (t) && ! isBeatTrack (t))); };
+    const auto fits = [&] (te::AudioTrack& t) { return (! anySound || takesSounds (t)) && (! anyMidi || playsMidi (t)); };
     const auto tracks = te::getAudioTracks (edit);
     const auto row = position.y >= trackTop (0) ? (position.y - trackTop (0)) / ThemeLookAndFeel::theme (*this).size.track : -1;
     auto track = -1;

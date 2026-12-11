@@ -46,7 +46,7 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **Right-click any clip → Loop this clip**: the range becomes the clip's, and Loop turns on.
 - **Not undoable** (DRAFT): the loop is a playback setting, like the playhead. Changing only the loop doesn't mark the song unsaved either, but it's saved whenever the song is.
 - **Recording** turns Loop off, and Loop can't be turned on while recording (DRAFT; loop recording comes later).
-- **The Beat view borrows it**: while the Beat view shows, the loop covers the pattern clip being edited and starts on; leaving the Beat view puts the song's range and on/off back as they were (see beat.md). Saving while the Beat view shows saves the song's own loop.
+- **The Beat view borrows it**: while the Beat view shows, the loop covers the beat clip being edited and starts on; leaving the Beat view puts the song's range and on/off back as they were (see beat.md). Saving while the Beat view shows saves the song's own loop.
 
 ### Fixes from the first playtest (2026-11-22)
 - **Several tracks can share an input** (to layer takes). Arming several tracks records them all at once.
@@ -79,7 +79,7 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **Swap an instrument at any time:** on a MIDI track, *+ Device ▸ Instruments ▸* replaces the instrument (the menu says `Replace <name>`). Clips, effects after it, the fader and sends stay. MIDI-learn mappings on the old instrument go with it. Removing the instrument (✕) leaves an empty MIDI track; it no longer turns into an audio track.
 - Instruments can't go on audio tracks or buses any more (the submenu is greyed there); audio tracks stay audio.
 - **Selection is one thing for the whole window:** the selected track and clips are the same in the arrangement, mixer, Beat view and device panel, and will be in pop-out windows (7.6).
-- **The Beat view's loop never reaches the song file:** while it shows, playback loops the pattern clip being edited; the song's own loop range and on/off are what get saved, whatever view is showing and however the song is saved.
+- **The Beat view's loop never reaches the song file:** while it shows, playback loops the beat clip being edited; the song's own loop range and on/off are what get saved, whatever view is showing and however the song is saved.
 
 ### Technical design
 - **Track kind** (`src/engine/Song.{h,cpp}`): `enum class TrackKind { audio, midi, beat, bus }`, stored on the track as our property `kind` (`"audio"`, `"midi"`, `"beat"`, `"bus"`). `kindOf (track)` reads it; every `add…Track` sets it. `isBus` and `isBeatTrack` read the kind (`isMidiTrack` is gone); `playsMidi` (MIDI or beat) picks the inputs and the header stripe. Songs from before 7.1 are given kinds on open (`ensureTrackKinds`): `bus="1"` → bus, `beat="1"` → beat, an instrument on it → MIDI, otherwise audio; the old `bus` / `beat` properties are removed then.
