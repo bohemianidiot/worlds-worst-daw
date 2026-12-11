@@ -28,7 +28,8 @@ struct SampleImport
 };
 SampleImport importSample (te::Edit&, const juce::File&);
 
-/** The audio files a Sampler takes, by extension. */
+/** The audio files a Sampler takes, by extension, as a file chooser's pattern. */
+constexpr const char* sampleFilePattern = "*.wav;*.aif;*.aiff;*.flac;*.ogg";
 bool isSampleFile (const juce::File&);
 
 /** A reader for an audio file the Sampler can play; nullptr if it's missing, unreadable or empty. */

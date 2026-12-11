@@ -2,16 +2,15 @@
 
 namespace wwd
 {
+using namespace stock;
+
 namespace
 {
 const juce::Identifier sampleID ("sample"), sampleNameID ("sampleName"), channelID ("channel");   // our PLUGIN properties
 
-constexpr double smoothingSeconds = 0.02;   // Volume and Pan, as the Utility
 constexpr double fadeSeconds = 0.005;       // a stolen or stopped voice fades this fast, so it doesn't click
 constexpr double longestSample = 600.0;     // DRAFT: 10 minutes
 
-juce::String db (float v)      { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; }
-juce::String percent (float v) { return juce::String (juce::roundToInt (v)) + "%"; }
 juce::String signedInt (float v, const char* unit)
 {
     const auto n = juce::roundToInt (v);
@@ -22,13 +21,6 @@ juce::String pan (float v)
 {
     const auto amount = juce::roundToInt (std::abs (v));
     return amount == 0 ? juce::String ("C") : juce::String (amount) + (v < 0.0f ? "L" : "R");
-}
-
-juce::NormalisableRange<float> skewed (float low, float high, float centre)
-{
-    juce::NormalisableRange<float> range (low, high);
-    range.setSkewForCentre (centre);
-    return range;
 }
 
 juce::AudioFormatManager& formats()
@@ -73,7 +65,7 @@ juce::File songFolder (te::Edit& edit)
 
 bool isSampleFile (const juce::File& file)
 {
-    return file.hasFileExtension ("wav;aif;aiff;flac;ogg");
+    return file.hasFileExtension (juce::String (sampleFilePattern).removeCharacters ("*"));   // ".wav;.aif;..."
 }
 
 std::unique_ptr<juce::AudioFormatReader> openSample (const juce::File& file)

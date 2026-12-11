@@ -1,12 +1,12 @@
 #include "UtilityPlugin.h"
+#include "MixDevices.h"
 
 namespace wwd
 {
+using namespace stock;
+
 namespace
 {
-constexpr double smoothingSeconds = 0.02;   // DRAFT: long enough not to click, short enough to feel immediate
-
-juce::String onOff (float v) { return v >= 0.5f ? "On" : "Off"; }
 float fromOnOff (const juce::String& s) { return s.equalsIgnoreCase ("on") ? 1.0f : 0.0f; }
 } // namespace
 

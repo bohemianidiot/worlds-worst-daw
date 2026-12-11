@@ -3,24 +3,14 @@
 
 namespace wwd
 {
+using namespace stock;
+
 namespace
 {
-constexpr double smoothingSeconds = 0.02;   // DRAFT, as the Utility
 constexpr int chunk = 32;                   // the EQ recomputes its smoothed filters every 32 samples
 
-juce::String onOff (float v)   { return v >= 0.5f ? "On" : "Off"; }
-juce::String db (float v)      { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; }
 juce::String ms (float v)      { return juce::String (v, v < 10.0f ? 1 : 0) + " ms"; }
 juce::String hz (float v)      { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; }
-juce::String percent (float v) { return juce::String (juce::roundToInt (v)) + "%"; }
-
-juce::NormalisableRange<float> skewed (float low, float high, float centre)
-{
-    juce::NormalisableRange<float> range (low, high);
-    range.setSkewForCentre (centre);
-    return range;
-}
-
 const juce::NormalisableRange<float> toggle { 0.0f, 1.0f, 1.0f };
 
 /** Output and input in one place: Tracktion always hands a plugin at least two channels. */

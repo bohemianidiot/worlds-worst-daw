@@ -323,7 +323,7 @@ private:
 
     void chooseSample()
     {
-        chooser = std::make_unique<juce::FileChooser> ("Replace sample", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+        chooser = std::make_unique<juce::FileChooser> ("Replace sample", juce::File(), sampleFilePattern);
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [s = sampler] (const juce::FileChooser& fc)
                               {

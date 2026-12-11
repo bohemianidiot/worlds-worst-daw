@@ -5,6 +5,23 @@
 
 namespace wwd
 {
+/** How the stock devices smooth, spell and shape their parameters. */
+namespace stock
+{
+constexpr double smoothingSeconds = 0.02;   // DRAFT: long enough not to click, short enough to feel immediate
+
+inline juce::String onOff (float v)   { return v >= 0.5f ? "On" : "Off"; }
+inline juce::String db (float v)      { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; }
+inline juce::String percent (float v) { return juce::String (juce::roundToInt (v)) + "%"; }
+
+inline juce::NormalisableRange<float> skewed (float low, float high, float centre)
+{
+    juce::NormalisableRange<float> range (low, high);
+    range.setSkewForCentre (centre);
+    return range;
+}
+} // namespace stock
+
 /** What a stock device shares: float parameters saved in its state (undoable, smoothed by the device), each with a
     tooltip, stereo in and out, and an optional live readout for its card's header. */
 class StockPlugin : public te::Plugin
