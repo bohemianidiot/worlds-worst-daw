@@ -141,7 +141,7 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 Per-row effects and mixer channels, choke groups (closed hat stops open hat), steps finer than a 16th (19.1), linked clips (clips.md), a sample browser, slicing, stock drum samples (a licensing and taste decision), a piano-roll for samplers, and the Sampler's waveform editor (it goes with the stock-device UI spec).
 
 ## Taste items for the playtest (9.0b, DRAFT)
-1. **A beat track stays a kind of its own** (a marked MIDI track with its Beat badge and view) rather than becoming any MIDI track with a "beat rack" device on it. Underneath it already is a MIDI track whose rows are Samplers answering one note each, so making it a device later is a small step.
+1. **A beat track stays a kind of its own** (a marked MIDI track with its own view; its header now shows record controls where the Beat badge was) rather than becoming any MIDI track with a "beat rack" device on it. Underneath it already is a MIDI track whose rows are Samplers answering one note each, so making it a device later is a small step.
 2. **Rows from 36 (C2) upward**, + Row at the top, a row's note hidden unless *Show notes* is ticked; *Note…* swaps with a row already on that note.
 3. **No shared patterns:** each beat clip owns its notes (copy a clip to reuse it). FL users expect editing one pattern to change every clip of it.
 4. **Length** in the Beat view header (1, 2 or 4 bars) and steps that shrink to fit before scrolling.
