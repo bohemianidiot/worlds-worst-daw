@@ -70,17 +70,21 @@ public:
             expect (a->getTrack() == audio);
         }
 
-        beginTest ("A beat clip pastes and moves onto another beat track");
+        beginTest ("A beat clip pastes and moves onto another beat track, adding a row for a note it has none for");
         {
             auto edit = te::createEmptyEdit (t.engine, {});
             auto* first = wwd::addBeatTrack (*edit);
             auto* second = wwd::addBeatTrack (*edit);
             auto* clip = wwd::addClip (*first, { te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
+            wwd::addRow (*first);   // a fifth row, on 40: the second track has rows 36-39 only
+            wwd::setStepOn (*clip, 40, 0, true);
             wwd::ClipClipboard clipboard;
             clipboard.copy ({ clip });
             const auto pasted = clipboard.paste (*edit, *second, te::TimePosition::fromSeconds (8.0));
             expectEquals (pasted.size(), 1);
             expect (pasted.size() == 1 && pasted[0]->getTrack() == second);
+            expect (wwd::rowFor (*second, 40) != nullptr, "the pasted clip's fifth row comes too, empty");
+            expectEquals (wwd::rowsOf (*second).size(), 5);
             wwd::moveClips (wwd::clipsFrom ({ clip }), {}, 1);
             expect (clip->getTrack() == second);
         }

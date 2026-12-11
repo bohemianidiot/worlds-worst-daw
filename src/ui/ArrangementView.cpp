@@ -1125,7 +1125,11 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
     // A clip dropped onto others replaces what it covers, as a new take does (same undo step as the drag).
     if (e.mouseWasDraggedSinceMouseDown() && drag == Drag::move)
         for (const auto& moved : movedFrom)
+        {
             overwriteUnder (*moved.clip);
+            if (isBeatTrack (*moved.clip->getTrack()))
+                addRowsForNotes (*moved.clip->getTrack());   // as a paste does (Editing.cpp)
+        }
     if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::trimStart || drag == Drag::trimEnd || drag == Drag::newClip))
         if (auto* clip = te::findClipForID (edit, dragClip))
             overwriteUnder (*clip);

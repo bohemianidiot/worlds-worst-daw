@@ -45,7 +45,8 @@ void setRowNote (SamplerPlugin&, int note);
     empty. */
 juce::String dropSamples (te::Track&, const juce::Array<juce::File>&, SamplerPlugin* onto);
 
-/** Rows for notes the track's clips play that have none (a MIDI file dropped on the track), up to 16 rows. */
+/** Rows for notes the track's clips play that have none (a MIDI file dropped, a clip pasted or moved onto the track),
+    empty, up to 16 rows. */
 void addRowsForNotes (te::Track&);
 
 /** The row the device panel shows (its note; not undoable, a view setting). */

@@ -206,7 +206,11 @@ juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTra
     }
 
     for (auto* clip : pasted)
+    {
         overwriteUnder (*clip);
+        if (isBeatTrack (*clip->getTrack()))
+            addRowsForNotes (*clip->getTrack());   // a row for each note it plays: none is silent and hidden
+    }
     return pasted;
 }
 } // namespace wwd
