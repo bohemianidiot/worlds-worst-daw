@@ -39,6 +39,7 @@ std::vector<ElementInfo> build()
 
     // Things with names of their own (DRAFT list; each system adds its own).
     const ElementInfo named[] = {
+        { "window/tab", "Panel tab", Zone::window, std::nullopt, "tab", "strip, outline, focus line" },
         { "transport/position", "Position display", Zone::transport, MaterialRole::screen, nullptr, "fill, outline, text" },
         { "browser/list", "Sound list", Zone::browser, std::nullopt, "list", "rows, dividers" },
         { "arrangement/track", "Track", Zone::arrangement, std::nullopt, "track", "mark, lane" },

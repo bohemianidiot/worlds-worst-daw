@@ -125,6 +125,56 @@ juce::Rectangle<int> Panel::tabArea (int index) const
     return index >= 0 && index < (int) tabs.size() ? tabs[(size_t) index] : juce::Rectangle<int>();
 }
 
+void Panel::paintTabs (juce::Graphics& g, const std::vector<juce::Rectangle<int>>& tabs) const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto& h = headerTheme();
+    const auto& part = h.partsOf ("window/tab").tab;
+    const auto selected = tabs[(size_t) juce::jlimit (0, (int) tabs.size() - 1, header.selected)].toFloat();
+    const auto& back = h.material (part.back, "window/tab");
+    const auto corner = std::min (back.radius, selected.getHeight() / 2);
+
+    // The strip the others sit back in, with a gap where the selected tab opens into the panel.
+    {
+        const auto strip = tabs.front().getUnion (tabs.back()).toFloat();
+        juce::Graphics::ScopedSaveState state (g);
+        g.excludeClipRegion (selected.getSmallestIntegerContainer());
+        paintMaterial (g, strip, back, { h, this });
+    }
+
+    // The selected tab's top and sides, open at the bottom; topped by the focus line while the panel has focus.
+    if (part.outline)
+    {
+        const auto line = (float) t.line;
+        const auto r = selected.reduced (line / 2, 0).withTrimmedTop (line / 2);
+        juce::Path outline;
+        outline.startNewSubPath (r.getBottomLeft());
+        outline.lineTo (r.getX(), r.getY() + corner);
+        outline.quadraticTo (r.getTopLeft(), { r.getX() + corner, r.getY() });
+        outline.lineTo (r.getRight() - corner, r.getY());
+        outline.quadraticTo (r.getTopRight(), { r.getRight(), r.getY() + corner });
+        outline.lineTo (r.getBottomRight());
+        g.setColour (h.roles.edge);
+        g.strokePath (outline, juce::PathStrokeType (line));
+    }
+    if (header.focused && part.focus > 0.0f)
+    {
+        g.setColour (h.roles.accent);
+        g.fillRoundedRectangle (selected.withHeight (part.focus).reduced (corner / 2, 0), part.focus / 2);
+    }
+
+    for (size_t i = 0; i < tabs.size(); ++i)
+    {
+        g.setColour ((int) i == header.selected ? h.roles.textPrimary : h.roles.textMuted);
+        ThemeText::draw (g, h, TextStyle::button, header.tabs[(int) i], tabs[i].toFloat(), juce::Justification::centred);
+    }
+}
+
+const char* Panel::elementAt (juce::Point<int> p) const
+{
+    return tabAt (p) >= 0 ? "window/tab" : nullptr;
+}
+
 int Panel::tabAt (juce::Point<int> p) const
 {
     const auto tabs = tabAreas();
@@ -191,24 +241,19 @@ void Panel::paint (juce::Graphics& g)
     }
     else if (const auto tabs = tabAreas(); ! tabs.empty())
     {
-        for (size_t i = 0; i < tabs.size(); ++i)
-        {
-            if ((int) i == header.selected)
-                paintRowHighlight (g, t, tabs[i].toFloat());
-            g.setColour ((int) i == header.selected ? t.roles.textPrimary : t.roles.textMuted);
-            ThemeText::draw (g, h, TextStyle::button, header.tabs[(int) i], tabs[i].toFloat(), juce::Justification::centred);
-        }
+        paintTabs (g, tabs);
     }
     else
     {
         g.setColour (t.roles.textPrimary);
         ThemeText::draw (g, h, TextStyle::title, title, area.toFloat(), juce::Justification::centredLeft);
-    }
-
-    if (header.focused && ! header.sideways)   // DRAFT: a thin accent line under the header
-    {
-        g.setColour (t.roles.accent);
-        g.fillRect (area.withTop (area.getBottom() - t.line).withY (area.getBottom()));
+        if (header.focused)   // the focus line, under the title only
+        {
+            const auto width = (float) ThemeText::fitWidth (h, TextStyle::title, title);
+            g.setColour (t.roles.accent);
+            g.fillRect (juce::Rectangle<float> ((float) area.getX(), (float) area.getBottom() - h.partsOf ("window/tab").tab.focus,
+                                                width, h.partsOf ("window/tab").tab.focus));
+        }
     }
 
     // The controls, as lines (DRAFT icons until the icon system exists).

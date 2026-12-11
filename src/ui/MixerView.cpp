@@ -491,11 +491,15 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto bounds = getLocalBounds().toFloat();
-        paintMaterial (g, bounds, t.material (MaterialRole::card, "mixer/strip"), { t, this });
+        const auto& card = t.material (MaterialRole::card, "mixer/strip");
+        paintMaterial (g, bounds, card, { t, this });
         paintDivider (g, *this, t, bounds, Side::right);
 
+        // The track's mark across the top, inside the strip's corners.
         if (const auto& mark = t.parts.track.mark; mark.show)
         {
+            const juce::Graphics::ScopedSaveState clip (g);
+            clipToShape (g, bounds, materialRadius (card, bounds));
             const auto colour = isMain ? t.roles.accent : t.trackColour (colourIndex (*track));
             const auto bar = getLocalBounds().withHeight (t.space.xs).withTrimmedRight (t.line).toFloat();
             paintGlow (g, bar, 0.0f, colour, mark.glow);

@@ -1053,6 +1053,18 @@ Setting::Get at (ThemeManager& tm, const juce::String& path, juce::var fallback 
     return [&tm, path, fallback] { const auto v = tm.valueAt (path); return v.isVoid() ? fallback : v; };
 }
 
+/** Every material role as a choice, by its key ("Inset"). */
+Choice::Options roleOptions()
+{
+    Choice::Options roles;
+    for (auto r : materialRoles)
+    {
+        const juce::String key (roleKey (r));
+        roles.push_back ({ key, key.substring (0, 1).toUpperCase() + key.substring (1) });
+    }
+    return roles;
+}
+
 /** Writes the value; "theme" or nothing clears the line instead. */
 Setting::Set to (ThemeManager& tm, const juce::String& path)
 {
@@ -1429,12 +1441,17 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
         s.row ("Lines", std::make_unique<Choice> (tm, Choice::Options { { {}, "Follow" }, { 0, "None" }, { 1, "Bars" }, { 2, "Beats" }, { 3, "1/8" }, { 4, "1/16" } },
                                                  at (tm, path + "/lines"), to (tm, path + "/lines")));
     }
+    else if (key == "tab")
+    {
+        s.row ("Strip", std::make_unique<Choice> (tm, roleOptions(), at (tm, path + "/back", "inset"), to (tm, path + "/back")));
+        flag ("Outline", "outline");
+        num ("Focus line", "focus", 2, 0, 6, 0.5, offOr (pixels));
+        s.hint ("The tabs you're not on sit back in the strip; the one you're on opens into its panel. The focus line shows "
+                "which panel the keys go to.");
+    }
     else if (key == "header" || key == "ruler")
     {
-        Choice::Options roles;
-        for (auto r : materialRoles)
-            roles.push_back ({ juce::String (roleKey (r)), juce::String (roleKey (r)).substring (0, 1).toUpperCase() + juce::String (roleKey (r)).substring (1) });
-        s.row ("Surface", std::make_unique<Choice> (tm, roles, at (tm, path + "/material"), to (tm, path + "/material")));
+        s.row ("Surface", std::make_unique<Choice> (tm, roleOptions(), at (tm, path + "/material"), to (tm, path + "/material")));
         flag (key == "header" ? "Divider" : "Ticks", key == "header" ? "divider" : "ticks");
     }
     else if (key == "list")

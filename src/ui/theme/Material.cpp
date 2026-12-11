@@ -291,6 +291,13 @@ float concentricRadius (float radius, float containerRadius, float inset)
     return std::min (radius, std::max (1.0f, containerRadius - inset));
 }
 
+void clipToShape (juce::Graphics& g, juce::Rectangle<float> shape, float radius)
+{
+    juce::Path p;
+    p.addRoundedRectangle (shape, radius);
+    g.reduceClipRegion (p);
+}
+
 int cornerPadding (float radius)
 {
     return juce::roundToInt (std::min (radius, 40.0f) * 0.29f);

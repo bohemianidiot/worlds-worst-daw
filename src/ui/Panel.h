@@ -1,5 +1,6 @@
 #pragma once
 
+#include "StyleMenu.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -9,7 +10,8 @@ namespace wwd
     Docked (docking.md "Panels"), the header holds the group's tabs, a collapse chevron, a panel menu and a close
     button, and dragging it moves the panel. A panel without a title (the transport) shows a thin
     grip on its left edge instead. The content never paints the panel. */
-class Panel final : public juce::Component
+class Panel final : public juce::Component,
+                    public DrawsElements
 {
 public:
     /** `title` empty: no header (the menu bar, the transport and the status strip). */
@@ -95,6 +97,8 @@ private:
     std::optional<Listener::Control> controlAt (juce::Point<int>) const;
     std::vector<juce::Rectangle<int>> tabAreas() const;
     int tabAt (juce::Point<int>) const;
+    void paintTabs (juce::Graphics&, const std::vector<juce::Rectangle<int>>&) const;
+    const char* elementAt (juce::Point<int>) const override;   // a tab: the `tab` style
 };
 
 /** Rows of items `widths` wide (with `gap` between them) wrapped into `available`: as few rows as fit, balanced so no

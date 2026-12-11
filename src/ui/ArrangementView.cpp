@@ -90,11 +90,17 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        paintHeader (g, *this, t, getLocalBounds().toFloat(), "arrangement/header");
+        const auto bounds = getLocalBounds().toFloat();
+        paintHeader (g, *this, t, bounds, "arrangement/header");
+        const auto& header = t.material (t.partsOf ("arrangement/header").header.material, "arrangement/header");
+        const auto radius = materialRadius (header, bounds);
 
-        // The track's mark down the left edge: its type or its colour. A hidden mark keeps its space.
+        // The track's mark down the left edge: its type or its colour, inside the header's corners. A hidden mark
+        // keeps its space.
         if (const auto& mark = t.partsOf ("arrangement/track").track.mark; mark.show)
         {
+            const juce::Graphics::ScopedSaveState clip (g);
+            clipToShape (g, bounds, radius);
             const auto bar = getLocalBounds().withTrimmedBottom (t.line).toFloat().reduced (0, mark.inset).withWidth (mark.width);
             const auto colour = ! mark.trackColour ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
                                                    : t.trackColour (colourIndex (*track));
@@ -107,11 +113,7 @@ public:
         }
 
         if (view.selection.getTrack() == track.get())
-        {
-            const auto bounds = getLocalBounds().toFloat();
-            const auto& header = t.material (t.partsOf ("arrangement/header").header.material, "arrangement/header");
-            paintSelection (g, t, bounds, materialRadius (header, bounds), "arrangement/header");
-        }
+            paintSelection (g, t, bounds, radius, "arrangement/header");
     }
 
     void resized() override

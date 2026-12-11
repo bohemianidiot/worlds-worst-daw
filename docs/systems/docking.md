@@ -52,6 +52,7 @@ Sources: [Premiere Pro workspaces](https://learn.adobe.com/premiere-pro/using/wo
 - When a panel leaves a split, its neighbours take its room; a split left with one child disappears; a tab group left with one panel becomes that panel.
 
 ### Tab groups
+- **Panel tabs** (9.0, the `tab` style, DRAFT look; second playtest: "Arrangement / Beat / Mixer look like buttons or toggles"): the tabs not selected sit back in a recessed strip (the `inset` material by default); the selected one is a gap in that strip, outlined on its top and sides, so it reads as the front of the panel below, as a browser's or Ableton's and Bitwig's selected tab joins its pane. The **focus line** (an accent line showing which panel the keys go to) tops the selected tab while its group has focus, and underlines a lone panel's title; it's no longer a line the width of the header. Right-click a tab ▸ Style panel tabs to change the strip's surface, the outline and the line's width (0 hides it).
 - A tab group shows its panels' names as tabs along its header; the selected one is shown. Click a tab to switch, drag a tab to move just that panel, drag the group's empty header space to move the whole group.
 - The default workspace puts Arrangement, Mixer and Beat in one tab group, so out of the box the app looks and works as today; the view buttons in the transport go, because the tabs replace them.
 

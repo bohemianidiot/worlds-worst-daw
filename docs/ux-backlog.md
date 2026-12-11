@@ -23,7 +23,7 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Adobe-level workspaces** (Stephen, 2026-12-04): panels that collapse, drag, snap, group as tabs and float, saved as workspaces (After Effects, Illustrator); Mixer and Beat as panels, not only tabs. Roadmap 11.3, on 11.13's `Panel` and `Workspace` tree. *Spec gap, L.* Specced in [docking.md](systems/docking.md), approved 2026-12-10; leaves this list when 11.3 is built.
 - **Glass on floats falls back on both glass looks** (11.3e Release audit, 2026-12-10): a view of the docked panels under a float costs 2.7 ms (Lava) and 3.2 ms (Porcelain dark), over the DRAFT 2 ms share of the 4 ms playing budget, so the float's glass shows the background, as before 11.3e. Options: allow 4 ms for it, refresh it only when the layout changes or the song stops, or cache panels' surfaces. *Stephen's call, M.*
 - **More workspace tabs than fit the bar** (11.3d review): the bar just grows; tabs past its width are reachable only by Ctrl+N or the View menu. Overflow menu or scrolling, as browsers do. *Spec gap, S.*
-- **A docked Mixer below the Arrangement starts short** (11.3b audit): dropped on the bottom half, the mixer's strips are cut off until the divider is dragged; its minimum is the DRAFT generic one (a field wide, two rows high). Each view should report a real minimum. *Spec gap, S.*
+- **A docked Mixer below the Arrangement starts short** (11.3b audit): dropped on the bottom half, the mixer's strips are cut off until the divider is dragged; its minimum is the DRAFT generic one (a field wide, two rows high). Each view should report a real minimum. Also seen in the 9.0 audit: Essentials at 1920×1080 on Porcelain squeezes the mixer until + Send overlaps M and S. *Spec gap, S.*
 - **A clip's or a track's own colour** (theme-engine playtest 2026-12-03): right-click a clip → Colour…, using the theme engine's colour picker. It's song data (stored on the clip / track), so it belongs with clip editing, not the theme. *Spec gap, M.*
 - **A pixel font for pixel looks** (same playtest): pixel effects no longer touch text, so a pixel look's type should be a pixel font. Press Start 2P is now one of the Google font chips (third playtest); whether the Pixel look picks it for headings is *Stephen's call, S.*
 - **More decals, and decals beyond corners** (third playtest): eight corner kinds plus any SVG path in a theme file. Edge marks (ticks along a side), labels and a shipped decal library are later. *Spec gap, M.*
@@ -37,9 +37,9 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 
 ## Stephen's notes browsing the themes (2026-12-10)
 
-- **Rounded corners still clash with content** on Lava, Signal and Porcelain. Track colour bars sit on the container's edge while its corners round off, and panel headers and tab strips don't move in for the corners (that was in once; it no longer applies). Content should be clipped to the shape or inset by its corner padding (CLAUDE.md UI rules). *Bug, M.* Roadmap 9.0. Note from 9.S: `paintMaterial` used to look up its parents for a container radius to round concentrically, but nothing ever set one (`setContainerRadius` had no callers), so both went; `concentricRadius` and `cornerPadding` are still there for this fix.
+- ~~Rounded corners still clash with content~~ Fixed in 9.0: a track's colour mark is clipped to its rounded header and mixer strip (`clipToShape`); panel headers and tab strips were already inset by `cornerPadding` (`Panel::insetsFor`). Anything else drawn edge to edge in a rounded shape uses `clipToShape` or `cornerPadding` the same way.
 - **Lava's arrangement gradient is too wild.** Keep gradient fills, but ship subtler ones in nearby hues (pink to orange, pink to deeper pink). *Change of mind, S.* Visual revisit.
-- **Graphite: a white glow on mixer strip controls.** Ctrl+3 to Mixing showed several strip controls with a strong white glow until he clicked elsewhere. *Bug, S.* Roadmap 9.0: investigate.
+- **Graphite: a white glow on mixer strip controls.** Ctrl+3 to Mixing showed several strip controls with a strong white glow until he clicked elsewhere. *Bug, S.* 9.0: not reproduced. Graphite's file sets no glow anywhere, the audit's Mixing shots are clean, and Ctrl+3 on a fresh Graphite showed none. Guess (unverified): glow or bloom left over from a look browsed just before switching back to Graphite. Needs Stephen's exact steps (which looks were tried first, Settings open or not).
 - **Better fonts**, both the defaults and the custom choices. *Spec gap, M.* Visual revisit.
 
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style")
@@ -47,7 +47,7 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Docking overlay:** drop zones, landing preview and the label pill use the accent, card and edge roles, but their opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
 - **Notes panel lanes (8.3):** a beat pattern's lane names and dividers use the `text.muted` and `divider` roles directly, not a Style element of their own.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip is the `notes.root` colour, `space.xs` wide, at the key's end: tokens, but not a Style element of its own (nor part of `arrangement/notes/keys`'s outputs).
-- **Workspace tabs and panel tabs:** drawn from roles, not a Style element of their own (and they don't read as tabs, above).
+- **Workspace tabs:** drawn from roles, not a Style element of their own. (Panel tabs became the `tab` style in 9.0.)
 - **Pop-out window border** (4 px): not a style.
 - **Notes panel (8.1):** the black key's width (60% of the strip), when C labels show (rows of 8 px and up), the smallest row (4 px) and note (2 px), and the velocity stalk's width (two lines) are constants in NotesView.cpp; the stalk's dot is `space.xs` plus a line.
 

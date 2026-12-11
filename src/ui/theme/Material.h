@@ -82,6 +82,9 @@ void paintRowHighlight (juce::Graphics&, const Theme&, juce::Rectangle<float> ar
     never more than half the short side. */
 float materialRadius (const Material&, juce::Rectangle<float> box, std::optional<float> radius = {});
 
+/** Clips `g` to a rounded rectangle: content drawn edge to edge inside a rounded shape (a track's mark) keeps to its corners. */
+void clipToShape (juce::Graphics&, juce::Rectangle<float> shape, float radius);
+
 /** A box `inset` px into a container corner of `containerRadius` follows its curve (concentric corners). */
 float concentricRadius (float radius, float containerRadius, float inset);
 

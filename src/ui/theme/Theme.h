@@ -149,6 +149,10 @@ struct Parts
     struct Fader { MaterialRole track = MaterialRole::inset; float width = 0.0f; } fader;
     /** A floating panel: its outline (unset colour: edge) and a drop shadow, `darkness` 0 for none (DRAFT defaults). */
     struct Float { std::optional<juce::Colour> outline; float shadow = 8.0f, offset = 2.0f, darkness = 0.3f; } floating;
+    /** A panel's header tabs (docking.md "Panel tabs", DRAFT look): the tabs not selected sit back in a strip of the
+        `back` material; the selected one is a gap in it, outlined on its top and sides in edge (`outline`), so it
+        opens into the panel; while the panel has focus, an accent line `focus` px tall tops it (0: none). */
+    struct Tab { MaterialRole back = MaterialRole::inset; bool outline = true; float focus = 2.0f; } tab;
     int gridLines = 2;       // 0 none, 1 bars, 2 the editing grid, 3 at least eighths, 4 at least sixteenths
     int screenGrid = 0;      // divisions over device screens
     bool screenGuides = true;

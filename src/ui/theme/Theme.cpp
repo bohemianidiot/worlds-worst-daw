@@ -879,6 +879,7 @@ const Key partKeys[] = {
     { "fader/track", Kind::choice, 0, 0, materialChoices }, { "fader/width", Kind::number, 0, 24 },
     { "float/outline", Kind::colour }, { "float/shadow", Kind::number, 0, 48 }, { "float/offset", Kind::number, 0, 24 },
     { "float/darkness", Kind::number, 0, 1 },
+    { "tab/back", Kind::choice, 0, 0, materialChoices }, { "tab/outline", Kind::boolean }, { "tab/focus", Kind::number, 0, 6 },
 };
 
 const char* fontSlots[] { "ui", "head", "list", "num", "button" };
@@ -2005,6 +2006,7 @@ private:
         out.selection = { number (get (P, "selection/width"), 1.0f), number (get (P, "selection/glow"), 0.0f), colour ("selection/color") };
         out.scrollbar = { number (get (P, "scrollbar/width"), 0.0f), number (get (P, "scrollbar/radius"), -1.0f), colour ("scrollbar/color") };
         out.fader = { role (get (P, "fader/track"), out.fader.track), number (get (P, "fader/width"), 0.0f) };
+        out.tab = { role (get (P, "tab/back"), out.tab.back), flag (get (P, "tab/outline"), true), number (get (P, "tab/focus"), out.tab.focus) };
         // The float's shadow follows the Shadows setting, as every other shadow does.
         out.floating = { colour ("float/outline"), number (get (P, "float/shadow"), out.floating.shadow),
                          number (get (P, "float/offset"), out.floating.offset),
