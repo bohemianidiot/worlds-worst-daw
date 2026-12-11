@@ -5,6 +5,8 @@
 
 namespace wwd
 {
+class AudibilityWatcher;
+
 /** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
     Owns the Edit for that file. The file always exists on disk, so clip paths are stored relative to it.
     Autosave (docs/systems/export.md, 7.7): while there are unsaved changes, <Name>.wwdsong.autosave beside it is
@@ -62,6 +64,7 @@ private:
     TakeJournal journal;
     bool openElsewhere = false; // another copy of the app has this song open: its autosave and journal are not ours
     std::unique_ptr<te::Edit> edit;
+    std::unique_ptr<AudibilityWatcher> audibility;   // after the edit: it listens to it
     juce::String loadError;
     bool neverSaved = false;   // created by this Song and not saved by the user yet
     bool recovered = false;    // opened from an autosave left behind

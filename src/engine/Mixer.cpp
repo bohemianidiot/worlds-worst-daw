@@ -51,53 +51,107 @@ double compensatedLatency (te::Edit& edit)
     return largest + trackLatency (*edit.getMasterTrack());   // Main's own devices delay everything on top
 }
 
-void updateSoloedBuses (te::Edit& edit)
+namespace
 {
-    const auto tracks = te::getAudioTracks (edit);
-    juce::Array<te::AudioTrack*> heard, kept;   // heard: audible because of solo; kept: buses only a send makes audible
+const juce::Identifier mutedID ("muted"), soloedID ("soloed");   // the user's, on a TRACK
+const juce::Identifier ownMuteSoloID ("ownMuteSolo");            // on the EDIT: mute and solo are ours (9.0)
 
-    if (edit.areAnyTracksSolo())
-    {
-        for (auto* track : tracks)
-            if (track->isSolo (true))
-                heard.add (track);
+juce::Array<te::Track*> mixTracks (te::Edit& edit)
+{
+    juce::Array<te::Track*> tracks;
+    for (auto* track : te::getAudioTracks (edit))
+        tracks.add (track);
+    return tracks;
+}
+} // namespace
 
-        const auto hasSoloedInput = [] (te::AudioTrack& bus)
-        {
-            for (auto* input : bus.getInputTracks())
-                if (input->isSolo (true))
-                    return true;
-            return false;
-        };
-        const auto keep = [&] (te::AudioTrack* bus)
-        {
-            if (bus != nullptr && ! bus->isSolo (true) && ! hasSoloedInput (*bus))
-                kept.addIfNotAlreadyThere (bus);
-            if (bus != nullptr)
-                heard.addIfNotAlreadyThere (bus);
-        };
+bool isMuted (te::Track& track)   { return track.state[mutedID]; }
+bool isSoloed (te::Track& track)  { return track.state[soloedID]; }
 
-        for (int i = 0; i < heard.size(); ++i)   // grows as buses are reached
-        {
-            auto* track = heard[i];
-            for (auto* send : sendsOf (*track))
-                keep (busOf (*send));
-            if (kept.contains (track))
-                keep (outputOf (*track));   // a kept bus's own output path isn't covered by Tracktion's solo
-            else if (auto* out = outputOf (*track))
-                heard.addIfNotAlreadyThere (out);
-        }
-    }
-
-    for (auto* track : tracks)
-        if (track->isSoloIsolate (false) != kept.contains (track))
-            track->setSoloIsolate (kept.contains (track));
+void toggleMute (te::Track& track)
+{
+    track.state.setProperty (mutedID, ! isMuted (track), nullptr);
+    updateAudibility (track.edit);
 }
 
 void toggleSolo (te::Track& track)
 {
-    track.setSolo (! track.isSolo (false));
-    updateSoloedBuses (track.edit);
+    track.state.setProperty (soloedID, ! isSoloed (track), nullptr);
+    updateAudibility (track.edit);
+}
+
+juce::Array<te::Track*> heardBySolo (te::Edit& edit)
+{
+    const auto tracks = mixTracks (edit);
+    juce::Array<te::Track*> heard;
+    for (auto* track : tracks)
+        if (isSoloed (*track))
+            heard.add (track);
+    if (heard.isEmpty())
+        return tracks;
+
+    // Upstream: whatever outputs into a heard bus that was soloed, or into one of its own tracks' buses.
+    for (int i = 0; i < heard.size(); ++i)
+        for (auto* track : te::getAudioTracks (edit))
+            if (outputOf (*track) == heard[i])
+                heard.addIfNotAlreadyThere (track);
+
+    // Downstream: outputs and sends, through any number of buses.
+    for (int i = 0; i < heard.size(); ++i)
+        if (auto* audio = dynamic_cast<te::AudioTrack*> (heard[i]))
+        {
+            if (auto* out = outputOf (*audio))
+                heard.addIfNotAlreadyThere (out);
+            for (auto* send : sendsOf (*audio))
+                if (auto* bus = busOf (*send))
+                    heard.addIfNotAlreadyThere (bus);
+        }
+    return heard;
+}
+
+void updateAudibility (te::Edit& edit)
+{
+    const auto heard = heardBySolo (edit);
+    for (auto* track : mixTracks (edit))
+    {
+        const bool silent = isMuted (*track) || ! heard.contains (track);
+        if (track->isMuted (false) != silent)
+            track->setMute (silent);
+        if (track->isSolo (false))
+            track->setSolo (false);            // never Tracktion's: it would re-derive who's heard its own way
+        if (track->isSoloIsolate (false))
+            track->setSoloIsolate (false);     // what 4.4's send-bus solo used
+    }
+}
+
+void adoptMuteAndSolo (te::Edit& edit)
+{
+    if (edit.state[ownMuteSoloID])
+        return;
+    for (auto* track : mixTracks (edit))
+    {
+        track->state.setProperty (mutedID, track->isMuted (false), nullptr);
+        track->state.setProperty (soloedID, track->isSolo (false), nullptr);
+    }
+    edit.state.setProperty (ownMuteSoloID, true, nullptr);
+    updateAudibility (edit);
+}
+
+AudibilityWatcher::AudibilityWatcher (te::Edit& e) : edit (e)
+{
+    edit.state.addListener (this);
+}
+
+AudibilityWatcher::~AudibilityWatcher()
+{
+    edit.state.removeListener (this);
+}
+
+void AudibilityWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
+{
+    // Its own writes, and the transport's position (written continuously while playing), change nothing here.
+    if (id != te::IDs::mute && id != te::IDs::solo && id != te::IDs::soloIsolate && ! tree.hasType (te::IDs::TRANSPORT))
+        triggerAsyncUpdate();
 }
 
 juce::String displayName (te::Track& track)

@@ -35,7 +35,7 @@ public:
         solo.setTooltip ("Solo: hear only soloed tracks.");
         monitor.setTooltip ("Input monitoring: hear the input through the track.");
         input.setTooltip ("Input: what this track records from.");
-        mute.onClick    = [this] { track->setMute (! track->isMuted (false)); };
+        mute.onClick    = [this] { toggleMute (*track); };
         solo.onClick    = [this] { toggleSolo (*track); };
         monitor.onClick = [this] { setMonitoring (*track, ! isMonitoring (*track)); refresh(); };
         input.onChange  = [this] { setTrackInput (*track, input.getSelectedItemIndex()); refresh(); };
@@ -64,8 +64,8 @@ public:
             name.setText (track->getName(), juce::dontSendNotification);
 
         arm.setToggleState (isArmed (*track), juce::dontSendNotification);
-        mute.setToggleState (track->isMuted (false), juce::dontSendNotification);
-        solo.setToggleState (track->isSolo (false), juce::dontSendNotification);
+        mute.setToggleState (isMuted (*track), juce::dontSendNotification);
+        solo.setToggleState (isSoloed (*track), juce::dontSendNotification);
         monitor.setToggleState (isMonitoring (*track), juce::dontSendNotification);
 
         if (const auto names = inputNames (*track); names != inputList)   // don't disturb an open picker

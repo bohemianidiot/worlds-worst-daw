@@ -9,7 +9,7 @@ A Pro Tools-grade mixer (pitch pillar 6), cut down to milestone 4: faders, pan, 
 - **Channel strip**, one per track, left to right in track order, `size.strip.width` wide (DRAFT 84):
   - top to bottom: a colour bar with the track name (double-click renames); the output picker (4.4: *Main*, or a bus); sends (4.4); a pan knob; M and S; the fader beside a stereo meter; the fader's dB readout; and the track's added latency (4.2, `+1.5 ms`, shown only when non-zero).
   - **Fader**: −∞ … +6 dB (DRAFT), unity marked, double-click returns to 0 dB, Ctrl-drag for fine moves (1/10, DRAFT), wheel to nudge, right-click for MIDI learn. It's the track's Tracktion Volume & Pan, so it's undoable, automatable later and saved with the song. Its travel is the height left over in the strip, up to `size.fader`, so short windows squeeze the fader instead of cutting off the strip.
-  - Rename is one undo step, from the strip or the track header. Mute and solo aren't undoable (Tracktion keeps them out of the song's undo, as Pro Tools does).
+  - Rename is one undo step, from the strip or the track header. Mute and solo aren't undoable (as in Pro Tools); who solo lets through is in "Solo" below.
   - **Meters**: peak, post-fader, green / amber above −12 dBFS / red at 0 dBFS (`meter.ok/hot/clip`), with a 1.5 s peak-hold line and a clip light that stays on until clicked (DRAFT times).
 - **Main strip** at the right edge: fader and meters for the master output, plus (4.6) a loudness box under its name: `Now` (momentary, 0.4 s), `3 s` (short-term), `Song` (integrated, since Reset) in LUFS and `Avg` (RMS) in dBFS (DRAFT labels; each line's tooltip explains it in plain words), `—` until there's enough signal, and **Reset**. Integrated loudness keeps counting while the arrangement is showing. The master's devices (the mastering chain) show in the device panel when the Main strip is selected.
 - **Track colours** (4.4): each track gets the next colour from the theme's `track.palette` (DRAFT 8 colours, by position in the track list; songs from before 4.4 get theirs when opened); right-click the strip name → *Colour ▸*. Buses get colours too, and a strip's output picker is underlined in the destination bus's colour. The arrangement's header stripe still shows the track type.
@@ -33,6 +33,25 @@ A Pro Tools-grade mixer (pitch pillar 6), cut down to milestone 4: faders, pan, 
 - **Track colours**: our track property `paletteColour` holds an index into the theme's `roles.track.palette` (a new token type: a JSON list of hex colours; unlike single colour roles it can't name palette entries, which keeps the parser simple), so colours follow the theme (Tracktion's own `colour` property would pin one RGB value). `ensureTrackColours` gives every track without one its list position, on song open and when a track is added.
 - **Mixer view** components: `MixerView` (horizontal `Viewport` of strips + the Main strip, one `Strip` class for both), `RoutingMatrix` (a panel since docking 11.3e). Like the device panel, it follows the song through `SongWatcher`: on a song change it rebuilds the strips if the track list changed and re-reads each strip's output and sends (they walk the routing graph); every frame it refreshes the controls and meters. The routing matrix repaints on song changes.
 
+## Solo (9.0)
+**Purpose.** Solo is how Stephen checks one part of a mix. Until 9.0 it was Tracktion's flag plus a patch that kept a soloed track's send buses on (solo-isolate), and that patch let through every other track feeding the same bus chain: solo a vocal that sends to a reverb which outputs to a group, and the group's drums came too. Solo-safe (pitch pillar 6) and automation both need one place that knows who is heard. Pillars: 6.
+
+**Prior art.** *Pro Tools* (solo in place): soloing implies a mute on everything else; soloing an aux input fed by a bus goes silent, because its source tracks are implied-muted, so engineers solo-safe their returns and submix auxes (Ctrl-click the S; Avid recommends it for effect returns, and warns against solo-safing everything). Its AFL/PFL modes listen on a separate bus instead of muting. *Ableton Live*: soloing a group solos its tracks; returns stay audible while soloing when Solo In Place is on (otherwise solo cuts what goes through the sends); Exclusive Solo (the default) solos one track at a time unless Ctrl/Cmd is held; there is no solo-safe, a common complaint. *FL Studio*: plain solo hears only that mixer insert (soloing a bus leaves it silent, a common complaint); Alt-solo solos the insert and everything routed to and from it; an option restores the previous mute pattern after a solo. *Tracktion*: a soloed bus solos its direct inputs only, one level. What makes solo work at its most basic: what you solo is what you hear, including the effects and buses it needs to sound right, and nothing else. Borrowed: solo in place; downstream buses and send returns stay audible (Live's Solo In Place, Pro Tools' solo-safed returns, without needing the click); soloing a bus brings its own tracks (Live's groups, FL's Alt-solo). Not borrowed yet: exclusive solo, AFL/PFL (no cue output), restore-after-solo. Sources: Avid's solo-safe page and Pro Tools help "Soloing tracks in a submix"; Sound on Sound "Pro Tools solo modes"; Ableton manual ch. 18 "Mixing"; FL Studio manual "Mixer menu".
+
+**Behaviour.**
+- With nothing soloed, every track is heard except muted ones.
+- With anything soloed, a track is heard if it is soloed; or it is downstream of a soloed track (its output, its sends' buses, and on through buses to Main); or it outputs into a soloed bus, directly or through other buses (a bus's own tracks), and then their sends' buses too.
+- A track that only *sends* to a soloed bus isn't heard: its dry signal would come with it (Pro Tools' rule). To hear just a reverb's return, solo the track feeding it. DRAFT; solo-safe (later) is the answer for returns.
+- Mute wins over solo. A muted bus silences itself and everything whose output goes into it, sends included (Tracktion's mute).
+- Solo follows routing: changing an output, a send or the track list re-works who is heard within one message-loop pass.
+- Solo-safe (later) is one more input to the same rule: a safe track is always heard.
+
+**Technical design.** The user's mute and solo are our track properties `muted` and `soloed`. `heardBySolo` works out the heard set; `updateAudibility` writes Tracktion's own `mute` as the result (user mute, or not heard while something is soloed) and never sets Tracktion's `solo` or `soloIsolate`, so Tracktion's audibility is exactly ours. The graph reads that flag every block, so a solo click needs no graph rebuild. Tracktion's mute inheritance (an input of a muted bus is muted) agrees with the rule, because a heard track's output bus is always heard. The song's `AudibilityWatcher` reruns it once per message-loop pass on any song change except its own writes and the transport's position; clicks run it at once. Songs from before 9.0 stored mute and solo in Tracktion's flags: `adoptMuteAndSolo` copies them on open, once, and marks the song `ownMuteSolo`.
+
+**Not covered.** Solo-safe, exclusive solo, AFL/PFL cue, solo on Main, undoable mute.
+
+**Tests.** `MixerTest` "Solo: who is heard with solo, mute and buses in play": two tracks into Drums into Group, a send to Verb, a fourth track sending to Verb; checks solo of a track, two tracks, a bus, a send-only return, mute on a bus and on a soloed track, and a routing change, against Tracktion's own `shouldBePlayed`. "Songs from before 9.0 keep their mute and solo".
+
 ## Theme tokens added (DRAFT values)
 | Token | Graphite | Use |
 | --- | --- | --- |
@@ -49,7 +68,7 @@ A Pro Tools-grade mixer (pitch pillar 6), cut down to milestone 4: faders, pan, 
 - EQ: a bell at +6 dB, 1 kHz raises a 1 kHz sine by 6 dB (±0.2) and leaves 100 Hz within 0.2 dB. Low cut at 100 Hz: −3 dB at 100 Hz (±0.5).
 - Compressor: 4:1 at −20 dB threshold, hard knee, a steady −8 dBFS sine settles at −17 dBFS (±0.5); GR reads 9 dB.
 - Limiter: a +6 dBFS burst never exceeds the −1 dBFS ceiling; reports 1.5 ms latency. Boost +12 dB raises a −20 dBFS tone to −8 dBFS.
-- Solo: soloing a track keeps its send bus audible.
+- Solo: soloing a track keeps its send bus audible; who is heard with solo, mute and buses in play ("Solo" below); songs from before 9.0 keep their mute and solo.
 - Sends: a post send at 0 dB delivers the source to the bus; muting the fader silences a post send and not a pre send.
 - Routing round-trip: outputs, sends (pre/post, level), bus flags and colours survive save and open.
 - Loudness: EBU Tech 3341 case 1 (stereo 1 kHz sine at −23 dBFS) reads −23.0 ±0.1 LUFS momentary/short-term/integrated; gating ignores −80 dBFS silence.
@@ -87,11 +106,6 @@ Built (Stephen approved):
   notice is up. Mixer, header, transport, device-card and knob controls carry tooltips for it. (Like Ableton's info view.)
 
 Built later (2026-12-02, after the beat milestone):
-- **Solo keeps the buses a track sends to:** `updateSoloedBuses` solo-isolates every bus a soloed track sends to (and
-  where those buses output), and clears it from the rest; it runs on each solo click and on the main window's timer
-  (sends and outputs changing). Known limit: Tracktion's isolate also lets through every track whose output reaches
-  an isolated bus, directly or through other buses. So if a reverb return outputs into a group bus, soloing a track that
-  sends to the reverb also lets that group's other tracks through. Fixing it means computing audibility ourselves
-  instead of using Tracktion's solo (later, with solo-safe and groups).
+- **Solo keeps the buses a track sends to** (replaced in 9.0 by our own audibility, "Solo" below).
 - **Limiter Boost** (0…+24 dB): pushes the sound into the ceiling to make it louder.
 - **PDC readout counts Main's devices**, and **plain loudness labels** `Now` / `3 s` / `Song` / `Avg` (DRAFT).

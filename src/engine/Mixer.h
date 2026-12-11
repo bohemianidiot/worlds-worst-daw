@@ -29,15 +29,47 @@ double trackLatency (te::Track&);
 /** What delay compensation adds to playback: the largest track latency, plus Main's own devices. */
 double compensatedLatency (te::Edit&);
 
-/** Keeps the buses a soloed track sends to audible (and where those buses lead), by solo-isolating them; every other
-    bus loses its isolate. Tracktion's solo already keeps a soloed track's output path audible, but not its sends.
-    Called on solo clicks and the main window's timer (sends and outputs change too); writes only what changed.
-    Known limit: Tracktion's isolate also makes audible every track whose output reaches an isolated bus, directly or
-    through other buses (e.g. a reverb return that outputs into a group bus lets that group's other tracks through). */
-void updateSoloedBuses (te::Edit&);
+//==============================================================================
+// Mute and solo (docs/systems/mixer.md, "Solo"). The user's mute and solo are our track properties `muted` and
+// `soloed`; who is heard is worked out here, not by Tracktion's solo (which never sets a flag of its own). Tracktion's
+// mute is written as the result: a track is silenced when the user muted it, or when something is soloed and it isn't
+// heard. Mute and solo aren't undoable, as in every DAW.
 
-/** Flips a track's solo and updates the buses kept audible by it. */
+bool isMuted (te::Track&);
+bool isSoloed (te::Track&);
+void toggleMute (te::Track&);
 void toggleSolo (te::Track&);
+
+/** The tracks solo lets through, or every track when nothing is soloed: each soloed track; everything downstream of
+    one (its output, its sends, and on through buses); and everything that outputs into a soloed bus, directly or
+    through other buses (a bus's own tracks). A track that only sends to a soloed bus isn't heard: its dry signal would
+    come too (as in Pro Tools). Mute isn't counted here. */
+juce::Array<te::Track*> heardBySolo (te::Edit&);
+
+/** Writes Tracktion's mute from the user's mute and heardBySolo(); writes only what changed. The Song runs it on every
+    change to the song (AudibilityWatcher); mute and solo clicks run it at once. */
+void updateAudibility (te::Edit&);
+
+/** Songs from before 9.0 kept the user's mute and solo in Tracktion's own flags: they move to ours, once (the song is
+    marked). */
+void adoptMuteAndSolo (te::Edit&);
+
+/** Keeps a song's audibility current: on any change to the song (routing, tracks, mute, solo), once per message loop
+    pass. */
+class AudibilityWatcher final : private juce::ValueTree::Listener,
+                                private juce::AsyncUpdater
+{
+public:
+    explicit AudibilityWatcher (te::Edit&);
+    ~AudibilityWatcher() override;
+
+private:
+    te::Edit& edit;
+    void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+    void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override          { triggerAsyncUpdate(); }
+    void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override   { triggerAsyncUpdate(); }
+    void handleAsyncUpdate() override                                               { updateAudibility (edit); }
+};
 
 /** "Main" for the master track, else the track's name. */
 juce::String displayName (te::Track&);

@@ -185,6 +185,8 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 
     ensureTrackKinds (*edit);     // songs made before 7.1, and a new song's first tracks
     ensureTrackColours (*edit);   // songs made before 4.4, and a new song's first tracks
+    adoptMuteAndSolo (*edit);     // songs made before 9.0
+    audibility = std::make_unique<AudibilityWatcher> (*edit);
 
     if (! isNew && ! openElsewhere && journal.exists())   // a recording was cut off: its takes come back as clips
     {
@@ -223,6 +225,7 @@ Song::~Song()
     stopTimer();
     edit->getTransport().removeListener (this);
     edit->getTransport().stop (false, true);
+    audibility.reset();
     edit.reset();   // release the files before deleting them
     if (! openElsewhere)
     {

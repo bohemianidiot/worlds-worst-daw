@@ -409,7 +409,7 @@ public:
             addAndMakeVisible (addSend);
             pan = std::make_unique<Knob> (*faderOf (t)->panParam);
             addAndMakeVisible (*pan);
-            mute.onClick = [this] { track->setMute (! track->isMuted (false)); };
+            mute.onClick = [this] { toggleMute (*track); };
             solo.onClick = [this] { toggleSolo (*track); };
             for (auto* b : { &mute, &solo })
             {
@@ -471,8 +471,8 @@ public:
     {
         if (! name.isBeingEdited())
             name.setText (displayName (*track), juce::dontSendNotification);
-        mute.setToggleState (track->isMuted (false), juce::dontSendNotification);
-        solo.setToggleState (track->isSolo (false), juce::dontSendNotification);
+        mute.setToggleState (isMuted (*track), juce::dontSendNotification);
+        solo.setToggleState (isSoloed (*track), juce::dontSendNotification);
         level.setText (formatDb (faderOf (*track)->getVolumeDb()), juce::dontSendNotification);
         const auto seconds = trackLatency (*track);   // what this track's devices add; delay compensation evens it out
         latency.setText (seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(), juce::dontSendNotification);

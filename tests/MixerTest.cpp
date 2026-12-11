@@ -183,10 +183,10 @@ public:
             expect (elsewhere < 1.0e-4f, "the two impulses arrive on the same sample");
 
             // Each alone lands on that same sample.
-            tracks[1]->setMute (true);
+            wwd::toggleMute (*tracks[1]);
             expectEquals (firstNonSilent (render()), at);
-            tracks[1]->setMute (false);
-            tracks[0]->setMute (true);
+            wwd::toggleMute (*tracks[1]);
+            wwd::toggleMute (*tracks[0]);
             expectEquals (firstNonSilent (render()), at);
         }
         beginTest ("Sends: a post send at 0 dB delivers the source to the bus; the fader silences a post send, not a pre send");
@@ -230,15 +230,89 @@ public:
             auto& main = wwd::mainTrack (*routed);
             const auto play = [&] { wwd::test::renderSecond (*routed); };
 
-            source.setSolo (true);
-            expect (meteredPeak (main, play) < -90.0f, "Tracktion's solo alone mutes the bus");
-            wwd::updateSoloedBuses (*routed);
-            expect (bus.isSoloIsolate (false) && ! source.isSoloIsolate (false));
+            wwd::toggleSolo (source);
+            expect (wwd::isSoloed (source) && ! source.isSolo (false), "the solo is ours, not Tracktion's");
             expect (meteredPeak (main, play) > -1.0f, "the bus a soloed track sends to is heard");
+            wwd::toggleSolo (source);
+            expect (meteredPeak (main, play) > -1.0f);
+        }
 
-            source.setSolo (false);
-            wwd::updateSoloedBuses (*routed);
-            expect (! bus.isSoloIsolate (false), "no solo, no isolate");
+        beginTest ("Solo: who is heard with solo, mute and buses in play");
+        {
+            // A and B go to Drums, Drums goes to Group; A sends to Verb; C goes to Main; D sends to Verb.
+            auto edit = te::createEmptyEdit (t.engine, {});
+            edit->ensureNumberOfAudioTracks (4);
+            auto tracks = te::getAudioTracks (*edit);
+            auto &a = *tracks[0], &b = *tracks[1], &c = *tracks[2], &d = *tracks[3];
+            auto& drums = *wwd::addBus (*edit);
+            auto& group = *wwd::addBus (*edit);
+            auto& verb = *wwd::addBus (*edit);
+            wwd::setOutput (a, &drums);
+            wwd::setOutput (b, &drums);
+            wwd::setOutput (drums, &group);
+            wwd::addSend (a, verb);
+            wwd::addSend (d, verb);
+
+            const auto heard = [&] (std::initializer_list<te::Track*> expected, const juce::String& why)
+            {
+                juce::Array<te::Track*> want (expected);
+                juce::StringArray got;
+                for (auto* track : te::getAudioTracks (*edit))
+                {
+                    const bool isHeard = track->shouldBePlayed();   // Tracktion's own verdict, which the graph plays
+                    if (isHeard)
+                        got.add (track->getName());
+                    expect (isHeard == want.contains (track), why + ": " + got.joinIntoString (", "));
+                }
+            };
+
+            heard ({ &a, &b, &c, &d, &drums, &group, &verb }, "no solo: everyone");
+
+            wwd::toggleSolo (a);
+            heard ({ &a, &drums, &group, &verb }, "a soloed track: it, its buses down to Main, and its send's bus");
+
+            wwd::toggleSolo (c);
+            heard ({ &a, &c, &drums, &group, &verb }, "two soloed tracks add up");
+            wwd::toggleSolo (c);
+            wwd::toggleSolo (a);
+
+            wwd::toggleSolo (group);
+            heard ({ &a, &b, &drums, &group, &verb }, "a soloed bus brings its own tracks, through other buses, and their sends");
+            wwd::toggleSolo (group);
+
+            wwd::toggleSolo (verb);
+            heard ({ &verb }, "a track that only sends to a soloed bus isn't heard (its dry signal would be)");
+            wwd::toggleSolo (verb);
+
+            wwd::toggleSolo (a);
+            wwd::toggleMute (drums);
+            heard ({ &group, &verb }, "a muted bus silences itself and what goes into it, solo or not");
+            wwd::toggleMute (drums);
+            wwd::toggleMute (a);
+            heard ({ &drums, &group, &verb }, "mute beats solo on the track itself");
+            wwd::toggleMute (a);
+            wwd::toggleSolo (a);
+
+            wwd::setOutput (c, &drums);   // a routing change: the song's watcher would run this
+            wwd::toggleSolo (drums);
+            heard ({ &a, &b, &c, &drums, &group, &verb }, "solo follows routing changes");
+        }
+
+        beginTest ("Solo: songs from before 9.0 keep their mute and solo");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            edit->ensureNumberOfAudioTracks (3);
+            auto tracks = te::getAudioTracks (*edit);
+            tracks[0]->setSolo (true);   // how they were stored
+            tracks[1]->setMute (true);
+            wwd::adoptMuteAndSolo (*edit);
+            expect (wwd::isSoloed (*tracks[0]) && ! wwd::isSoloed (*tracks[1]) && wwd::isMuted (*tracks[1]));
+            expect (tracks[0]->shouldBePlayed() && ! tracks[1]->shouldBePlayed() && ! tracks[2]->shouldBePlayed());
+
+            wwd::toggleSolo (*tracks[0]);
+            wwd::adoptMuteAndSolo (*edit);   // a second open doesn't read Tracktion's flags (they're ours now)
+            expect (! wwd::isSoloed (*tracks[0]) && ! wwd::isMuted (*tracks[2]), "adopted once");
+            expect (tracks[2]->shouldBePlayed() && ! tracks[1]->shouldBePlayed());
         }
 
         beginTest ("Outputs: a track can go to a bus, never into a loop; a bus device goes after the return");
