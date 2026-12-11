@@ -14,11 +14,18 @@ TextStyle styleOf (const juce::Component& c)
 }
 
 /** Menus and tooltips are plain: opaque and outlined, whatever the zone's look. */
+/** The card colour menus and popovers are filled with: the window theme's card over its background's solid base, so
+    it's opaque even where the card is glass (Lava's is white at 5 %), and reads the same over anything. */
+juce::Colour menuFill (const Theme& t)
+{
+    return t.background.base.withAlpha (1.0f).overlaidWith (t.roles.surfacePanel);
+}
+
 void plainBox (juce::Graphics& g, const Theme& t, int width, int height)
 {
     Material plain;
     plain.fill.kind = Fill::Kind::solid;
-    plain.fill.colours = { t.roles.surfacePanel };
+    plain.fill.colours = { menuFill (t) };
     plain.stroke = Material::Stroke { 1.0f, t.roles.edge };
     paintMaterial (g, { (float) width, (float) height }, plain, { t });
 }
@@ -112,7 +119,7 @@ void ThemeLookAndFeel::applyTheme (const Theme& t)
         { juce::ComboBox::buttonColourId,                    raised },
         { juce::ComboBox::arrowColourId,                     r.textFaint },
         { juce::ComboBox::focusedOutlineColourId,            r.focus },
-        { juce::PopupMenu::backgroundColourId,               r.surfacePanel },
+        { juce::PopupMenu::backgroundColourId,               menuFill (t) },   // opaque, so its window is too
         { juce::PopupMenu::textColourId,                     r.textPrimary },
         { juce::PopupMenu::headerTextColourId,               r.textMuted },
         { juce::PopupMenu::highlightedBackgroundColourId,    r.surfaceHighlight },
@@ -146,10 +153,10 @@ void ThemeLookAndFeel::applyTheme (const Theme& t)
         { juce::Slider::textBoxBackgroundColourId,           none },
         { juce::Slider::textBoxHighlightColourId,            r.surfaceHighlight },
         { juce::Slider::textBoxOutlineColourId,              none },
-        { juce::TooltipWindow::backgroundColourId,           r.surfacePanel },
+        { juce::TooltipWindow::backgroundColourId,           menuFill (t) },
         { juce::TooltipWindow::textColourId,                 r.textPrimary },
         { juce::TooltipWindow::outlineColourId,              r.edge },
-        { juce::AlertWindow::backgroundColourId,             r.surfacePanel },
+        { juce::AlertWindow::backgroundColourId,             menuFill (t) },
         { juce::AlertWindow::textColourId,                   r.textPrimary },
         { juce::AlertWindow::outlineColourId,                r.edge },
     };
@@ -530,6 +537,16 @@ void ThemeLookAndFeel::drawLevelMeter (juce::Graphics& g, int width, int height,
 void ThemeLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
 {
     plainBox (g, current, width, height);
+}
+
+void ThemeLookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box, juce::Graphics& g, const juce::Path& path, juce::Image& shadow)
+{
+    // A popover (the colour picker): plain like a menu, with JUCE's soft shadow under it.
+    LookAndFeel_V4::drawCallOutBoxBackground (box, g, path, shadow);
+    g.setColour (menuFill (current));
+    g.fillPath (path);
+    g.setColour (current.roles.edge);
+    g.strokePath (path, juce::PathStrokeType (1.0f));
 }
 
 void ThemeLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator,

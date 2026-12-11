@@ -2,6 +2,7 @@
 #include "ui/theme/Material.h"
 #include "ui/theme/RenderCaches.h"
 #include "ui/theme/PostEffect.h"
+#include "ui/theme/ThemeLookAndFeel.h"
 #include "BinaryData.h"
 #include <set>
 
@@ -654,6 +655,13 @@ private:
                     expect (r.problems.isEmpty(), name + " " + mode + ": " + r.problems.joinIntoString ("; "));
                     const auto read = wwd::readability (r);
                     expect (read.passes(), name + " " + mode + ": text " + juce::String (read.ratio, 2) + ":1 on " + wwd::zoneLabel (read.zone));
+
+                    // Menus, tooltips and alerts are opaque on every look (theme-engine.md "Menus are plain").
+                    wwd::ThemeLookAndFeel lookAndFeel;
+                    lookAndFeel.apply (r);
+                    for (const int id : { (int) juce::PopupMenu::backgroundColourId, (int) juce::TooltipWindow::backgroundColourId,
+                                           (int) juce::AlertWindow::backgroundColourId })
+                        expect (lookAndFeel.findColour (id).isOpaque(), name + " " + mode + ": a menu colour is see-through");
                 }
             const auto& presets = wwd::ThemeManager::presets();
             const auto orbitFile = std::find_if (presets.begin(), presets.end(), [] (const auto& p) { return p.name == "Orbit"; });
