@@ -13,7 +13,6 @@ TextStyle styleOf (const juce::Component& c)
     return (TextStyle) (int) c.getProperties().getWithDefault (textStyleProperty, (int) TextStyle::body);
 }
 
-/** Menus and tooltips are plain: opaque and outlined, whatever the zone's look. */
 /** The card colour menus and popovers are filled with: the window theme's card over its background's solid base, so
     it's opaque even where the card is glass (Lava's is white at 5 %), and reads the same over anything. */
 juce::Colour menuFill (const Theme& t)

@@ -33,8 +33,11 @@ juce::StringArray pinnedIDs (te::Plugin& plugin)
 
 PluginRole roleOf (te::Plugin& plugin)
 {
-    const auto stored = juce::StringArray (roleNames, (int) std::size (roleNames)).indexOf (plugin.state[roleID].toString());
-    return stored >= 0 ? (PluginRole) stored : roleByType (plugin);
+    const auto stored = plugin.state[roleID].toString();
+    for (size_t i = 0; i < std::size (roleNames); ++i)
+        if (stored == roleNames[i])
+            return (PluginRole) i;
+    return roleByType (plugin);
 }
 
 void setRole (te::Plugin& plugin, PluginRole role)
@@ -87,8 +90,8 @@ te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
     const auto index = isInstrument (*plugin) ? 0
                      : chain.isEmpty()        ? afterReturns
                                               : track.pluginList.indexOf (chain.getLast()) + 1;
-    track.pluginList.insertPlugin (plugin, index, nullptr);
     setRole (*plugin, PluginRole::device);
+    track.pluginList.insertPlugin (plugin, index, nullptr);
     return plugin.get();
 }
 

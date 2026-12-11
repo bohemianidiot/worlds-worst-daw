@@ -708,14 +708,13 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     drag = Drag::none;
     preview.clear();
     dragFrom = e.getPosition();
-    if (source == nullptr)
-        return;
-
     if (e.mods.isPopupMenu() && rulerArea().contains (e.getPosition()))
     {
         styleMenu::show (gridMenu (edit));
         return;
     }
+    if (source == nullptr)
+        return;
     if (e.mods.isPopupMenu() && ! gridArea().contains (e.getPosition()))
         return;
     if (keysArea().contains (e.getPosition()))
