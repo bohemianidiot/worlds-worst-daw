@@ -79,7 +79,7 @@ public:
         beginTest ("Listing: folders then sounds, A-Z, skipping other files and hidden ones");
         {
             const auto folder = tempFolder();
-            for (auto* file : { "b kick.wav", "A snare.WAV", "pad.flac", "notes.txt", "hidden.wav", "loop.ogg", "tone.aiff" })
+            for (auto* file : { "b kick.wav", "A snare.WAV", "pad.flac", "notes.txt", "hidden.wav", "loop.ogg", "tone.aiff", "song.mp3" })
                 folder.getChildFile (file).replaceWithText ("x");
             folder.getChildFile ("Kits").createDirectory();
             folder.getChildFile ("808 Kit").createDirectory();
@@ -88,8 +88,13 @@ public:
             setHidden (folder.getChildFile ("Secret"), true);
 
             expectEquals (names (wwd::listFolder (folder)).joinIntoString ("|"),
-                          juce::String ("808 Kit/|Kits/|A snare.WAV|b kick.wav|loop.ogg|pad.flac|tone.aiff"));
+                          juce::String ("808 Kit/|Kits/|A snare.WAV|b kick.wav|loop.ogg|pad.flac|song.mp3|tone.aiff"));
             expect (wwd::listFolder (folder.getChildFile ("Gone")).empty());
+
+            juce::AudioFormatManager formats;   // every listed kind can be read (MP3 needs JUCE_USE_MP3AUDIOFORMAT)
+            formats.registerBasicFormats();
+            for (auto* extension : { ".wav", ".aiff", ".flac", ".ogg", ".mp3" })
+                expect (formats.findFormatForFileExtension (extension) != nullptr, extension);
 
             setHidden (folder.getChildFile ("hidden.wav"), false);
             setHidden (folder.getChildFile ("Secret"), false);

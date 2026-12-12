@@ -23,7 +23,7 @@ A panel inside the app for finding sounds without leaving it, behaving like Able
   - **Settings → Browser** lists the same places, with **Add folder…**, **Remove** and **Move up / down**, for managing them all in one spot. Changes show in the panel at once.
   - Places are **yours, not the song's**: they live in the app's preferences (on each PC separately), so opening a song never changes them.
   - A place whose folder is gone (unplugged drive, renamed) stays in the list, reads `Missing` in the warning colour, and comes back when the folder does.
-- **What it lists:** folders, and sounds the Sampler can load (WAV, AIFF, FLAC, OGG). Hidden and system files are skipped. Big folders and slow drives list in the background, showing `Loading…` under the folder until they're done; the app never freezes on them.
+- **What it lists:** folders, and sounds the Sampler can load (WAV, AIFF, FLAC, OGG, MP3). Hidden and system files are skipped. Big folders and slow drives list in the background, showing `Loading…` under the folder until they're done; the app never freezes on them.
 - **Keys** (when the panel has focus; DRAFT): Up/Down move the selection (and preview, see below), Right opens a folder, Left closes it or jumps to its parent, Enter loads the sound (see 6.3), Esc stops the preview. Space still plays and stops the song.
 
 ### Preview (6.1)
@@ -51,6 +51,7 @@ Drag a sound (or several, Ctrl/Shift-click to select more) out of the browser, o
 - **Every drop copies the sound into the song** (`assets/samples/`, reusing an identical copy, as the Sampler does), so the song folder stays self-contained. One undo step per drop.
 - Clips play at the sound's own speed; matching them to the song's tempo comes with warping (later).
 - **Enter / double-click** on a sound loads it where you're working (DRAFT): in the Beat view, onto the selected row; in the Arrangement, as a clip at the playhead on the selected audio track; otherwise nothing.
+- **File ▸ Import audio file…** (Ctrl+I, DRAFT): a file dialog (several files allowed) for people who don't drag. The sounds go at the playhead, end to end, on the selected audio track if it takes sounds, otherwise on a new audio track named after the first. Same copy-into-the-song and one undo step as a drop.
 
 ## Technical design
 - **UI:** `BrowserPanel` (`src/ui/BrowserPanel.{h,cpp}`), owned by `MainComponent` beside the views (not per song, so it survives song changes; it reads the current song only for Enter). `MainComponent` decides visibility from one question, "is this sample work?" (Beat view showing, or the selected track has a `SamplerPlugin`), and the matching preference (`browserShownSamples`, `browserShownOther`). `BrowserSection` in the Settings window edits the same `Places`. Since docking (11.3a) it is the Sounds panel: "shown" means open in the current workspace, and its width is the layout's (docking.md). The tree is a JUCE `TreeView` with our own items, drawn from theme tokens; the result list a `ListBox`.
@@ -98,4 +99,4 @@ Selection and focus use the existing accent rules; *Missing* uses the warning co
 - **6.3** Drag from the browser onto beat rows and Sampler cards; drop sounds (browser or Explorer) onto the arrangement as audio clips or a new track; Enter/double-click to load.
 
 ## Out of scope (later)
-A *This song* place (the song's own `assets/`), tempo-synced preview and warped clips (with Signalsmith Stretch), favourite stars, colour tags and collections, browsing plugins, presets and devices in the same panel, previewing through a separate headphone output (the 2i2 has only one pair), dropping onto MIDI or beat lanes, MP3, and a waveform/sample editor.
+A *This song* place (the song's own `assets/`), tempo-synced preview and warped clips (with Signalsmith Stretch), favourite stars, colour tags and collections, browsing plugins, presets and devices in the same panel, previewing through a separate headphone output (the 2i2 has only one pair), dropping onto MIDI or beat lanes, and a waveform/sample editor.

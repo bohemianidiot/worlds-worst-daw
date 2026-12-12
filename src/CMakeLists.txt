@@ -92,6 +92,7 @@ target_compile_definitions(WorldsWorstDAW PRIVATE
     JUCE_PLUGINHOST_AU=$<BOOL:${APPLE}>   # host Audio Units on macOS (decisions.md 2026-12-09)
     JUCE_PLUGINHOST_VST3=1   # host VST3 plugins (the SDK ships inside JUCE)
     JUCE_WEB_BROWSER=0   # don't build JUCE's embedded web browser; nothing uses it
+    JUCE_USE_MP3AUDIOFORMAT=1   # read MP3s (JUCE's own decoder; decisions.md 2026-12-11)
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:WorldsWorstDAW,JUCE_VERSION>")
 
 target_link_libraries(WorldsWorstDAW

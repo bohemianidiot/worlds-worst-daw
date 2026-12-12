@@ -25,7 +25,7 @@ juce::String pan (float v)
 
 juce::AudioFormatManager& formats()
 {
-    struct Formats : juce::AudioFormatManager { Formats() { registerBasicFormats(); } };   // WAV, AIFF, FLAC, OGG (and more)
+    struct Formats : juce::AudioFormatManager { Formats() { registerBasicFormats(); } };   // WAV, AIFF, FLAC, OGG, MP3
     static Formats manager;
     return manager;
 }

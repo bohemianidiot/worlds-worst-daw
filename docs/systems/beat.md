@@ -55,7 +55,7 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 
 ### The Sampler (5.1)
 - **+ Device ▸ Instruments ▸ Sampler**, and **+ Track ▸ MIDI track ▸ Sampler**. On a MIDI track it's a normal instrument: play it from the KeyLab, and the pitch follows the keys.
-- **Loading a sample:** drag an audio file (WAV, AIFF, FLAC, OGG) from Explorer onto the Sampler's card, or press **Sample…** in its header. The header shows the sample's name; an empty Sampler reads `Drop a sample here` (DRAFT wording).
+- **Loading a sample:** drag an audio file (WAV, AIFF, FLAC, OGG, MP3) from Explorer onto the Sampler's card, or press **Sample…** in its header. The header shows the sample's name; an empty Sampler reads `Drop a sample here` (DRAFT wording).
 - **The sample is copied into the song**, to `<Song>/assets/samples/<file name>`. Copy the song folder and the samples go with it. Loading the same file twice reuses the copy. A different file with the same name becomes `kick 2.wav`. The original file is never moved or changed.
 - **A missing sample** (deleted or renamed in `assets/samples/`, or a file that won't decode) shows `Missing: kick.wav` in the warning colour, plays silence, and keeps every setting. **Sample…** can relink it (the new file is copied in). Saving keeps the old path, so putting the file back fixes it.
 - **Controls** (all with tooltips for the info line; DRAFT ranges, approved defaults):

@@ -1287,6 +1287,12 @@ void ArrangementView::loadSound (const juce::File& file)
         drop (track, edit.getTransport().getPosition(), { file });
 }
 
+void ArrangementView::importSounds (const juce::Array<juce::File>& files)
+{
+    auto* track = dynamic_cast<te::AudioTrack*> (selection.getTrack());
+    drop (track != nullptr && takesSounds (*track) ? track : nullptr, edit.getTransport().getPosition(), files);
+}
+
 void ArrangementView::drop (te::AudioTrack* track, te::TimePosition start, const juce::Array<juce::File>& files)
 {
     const auto count = te::getAudioTracks (edit).size();

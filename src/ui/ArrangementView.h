@@ -49,6 +49,10 @@ public:
         sounds. */
     void loadSound (const juce::File&);
 
+    /** File ▸ Import audio file: the sounds as clips at the playhead, end to end, on the selected track if it takes
+        sounds, otherwise on a new audio track. */
+    void importSounds (const juce::Array<juce::File>&);
+
     /** A dropped sound that couldn't be used, in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
 

@@ -46,7 +46,7 @@ Research 2026-12-11 (a handful of searches; behaviour only).
 Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the selection, Arm track and Delete track act on the selection (`Selection`), whichever panel has focus. Rename track belongs to the Arrangement (it opens the header's name field).
 
 ### The list (ids; names as the menus show them)
-- **File:** `file.new` New, `file.open` Open…, `file.save` Save, `file.saveAs` Save As…, `file.export` Export…, `file.importMidi` Import MIDI file…, `file.exportMidi` Export MIDI file…
+- **File:** `file.new` New, `file.open` Open…, `file.save` Save, `file.saveAs` Save As…, `file.export` Export…, `file.importAudio` Import audio file… (Ctrl+I, DRAFT), `file.importMidi` Import MIDI file…, `file.exportMidi` Export MIDI file…
 - **Edit:** `edit.undo`, `edit.redo`, `edit.delete`, `edit.selectAll`, `edit.cut`, `edit.copy`, `edit.paste`, `edit.duplicate`, `edit.split`, `edit.quantize`
 - **Clip:** `clip.edit` Edit clip (Enter), `clip.loop` Loop clips, `clip.loopPlayback` Loop playback over the selection (was *Loop playback over this clip*), `clip.newChanceRoll` New chance roll
 - **Track:** `track.newAudio` New audio track, `track.newMidi` New MIDI track (empty), `track.newBeat` New beat track, `track.newBus` New bus, `track.arm` Arm track (adds to the armed set, as right-click ▸ Arm did), `track.rename` Rename track, `track.delete` Delete track

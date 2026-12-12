@@ -529,7 +529,7 @@ public:
         const auto add = [&] (std::initializer_list<const char*> ids) { for (auto* id : ids) menu.addCommandItem (&commandManager, commandOf (id)); };
 
         if (index == 0)
-            add ({ "file.new", "file.open", "file.save", "file.saveAs", "file.export", "file.importMidi", "file.exportMidi" });
+            add ({ "file.new", "file.open", "file.save", "file.saveAs", "file.export", "file.importAudio", "file.importMidi", "file.exportMidi" });
         else if (index == 1)
             add ({ "edit.undo", "edit.redo", "edit.delete", "edit.selectAll", "edit.split", "edit.duplicate", "edit.cut", "edit.copy",
                    "edit.paste", "edit.quantize", "clip.loop", "clip.edit" });
@@ -611,6 +611,7 @@ private:
             chooseSaveAs();
         });
         a.handle ("file.export", [this] { showExport(); });
+        a.handle ("file.importAudio", [this] { chooseAudioToImport(); });
         a.handle ("file.importMidi", [this] { chooseMidiToImport(); });
         a.handle ("file.exportMidi", [this] { chooseMidiExport (*selectedMidiClip()); }, [this] { return selectedMidiClip() != nullptr; });
 
@@ -1033,6 +1034,18 @@ private:
                                       return;
                                   const auto problem = wwd::exportMidiFile (*c, fc.getResult().withFileExtension ("mid"));
                                   statusBar.showNotice (problem.isNotEmpty() ? problem : "Exported " + fc.getResult().withFileExtension ("mid").getFileName());
+                              });
+    }
+
+    void chooseAudioToImport()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Import audio file", juce::File(), wwd::sampleFilePattern);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                                  | juce::FileBrowserComponent::canSelectMultipleItems,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  if (! fc.getResults().isEmpty())
+                                      session->arrangement.importSounds (fc.getResults());
                               });
     }
 

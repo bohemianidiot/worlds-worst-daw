@@ -17,6 +17,7 @@ std::vector<ActionInfo> makeList()
         { "file.save", "Save", "File", "Saves the song", { key ('s', ctrl) } },
         { "file.saveAs", "Save As...", "File", "Saves a copy in a new song folder", { key ('s', ctrl | shift) } },
         { "file.export", "Export...", "File", "Writes the song or the loop to WAV: a mix or stems", { key ('e', ctrl | shift) } },
+        { "file.importAudio", "Import audio file...", "File", "Adds sounds as clips at the playhead: on the selected audio track, or a new one", { key ('i', ctrl) } },
         { "file.importMidi", "Import MIDI file...", "File", "Adds a MIDI file's parts as clips at the playhead", {} },
         { "file.exportMidi", "Export MIDI file...", "File", "Writes the selected MIDI clip to a MIDI file", {} },
 

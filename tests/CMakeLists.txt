@@ -69,6 +69,7 @@ target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src
 
 target_compile_definitions(WorldsWorstDAWTests PRIVATE
     JUCE_WEB_BROWSER=0
+    JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_PLUGINHOST_VST3=1
     JUCE_PLUGINHOST_AU=$<BOOL:${APPLE}>
     WWD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data"
