@@ -266,3 +266,11 @@ Built from actions.md (DRAFT). Every command is an action with a stable id (`cat
 
 ## 2026-12-11 — Mid-build user test: MP3 and Import audio file
 A tester couldn't get sounds in: MP3s didn't show in the Sounds browser and couldn't be dropped (the drop onto a lane, or under the last track for a new track, already worked for WAV/AIFF/FLAC/OGG), and there was no menu command to import audio. Root cause for both MP3 problems: JUCE's MP3 reader is off by default and the Sampler's extension list left `.mp3` out. **Change of mind on browser.md's "MP3: later":** MP3 is now read everywhere sounds are (browser, preview, drops, Sampler, beat rows) by turning on `JUCE_USE_MP3AUDIOFORMAT` (JUCE's own decoder, inside the existing JUCE dependency, GPL-compatible; the patents expired in 2017). Reading only; MP3 export stays later. Added **File ▸ Import audio file…** (`file.importAudio`, Ctrl+I DRAFT): the same placement as Enter in the browser, except that with no audio track selected it makes a new track instead of doing nothing.
+
+## 2026-12-12 — After the 9.0c playtest: pop-ups leave workspaces, a blank bar again, Stop to the start
+Stephen's playtest of named actions (notes in ux-backlog.md, "Stephen's playtest of 9.0c"). Built in the same session:
+- **Settings and floating Routing are pop-ups of the app, never part of a workspace** (spec gap, docking.md): switching workspaces kept bringing back one he'd left open there, so Ctrl+1 and Ctrl+2 seemed to open Settings and Routing.
+- **A new beat track comes with one blank bar** at the playhead's bar again (change of mind, reverses part of "After the 9.0b playtest": he missed it). The rest of that entry stands.
+- **A third Stop behaviour, Return to the start** (spec gap, audio-engine.md), in Settings and the Play button's right-click.
+Logged for later, not built: a shortcut list in Settings to rebind keys (11.2, which he wants soon), the palette grouping by category, Save asking for a name the first time with untitled songs cleaned up, an update check at launch, keyboard access to the menu bar, and a set of per-addition review scans (vault note).
+

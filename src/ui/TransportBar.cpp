@@ -37,7 +37,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     playButton.onMenu = [this]
     {
         juce::PopupMenu menu;
-        for (const auto* id : { "transport.stopReturns", "transport.stopStays" })
+        for (const auto* id : { "transport.stopReturns", "transport.stopStays", "transport.stopToStart" })
             actions.addTo (menu, id, nullptr);
         menu.addSeparator();
         actions.addTo (menu, "transport.goToStart", nullptr);

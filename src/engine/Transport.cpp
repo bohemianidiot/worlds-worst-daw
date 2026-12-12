@@ -47,14 +47,19 @@ void Transport::stop()
     const bool wasPlaying = transport.isPlaying();
     transport.stop (false, false);
 
-    if (storage.getStopBehaviour() == StopBehaviour::returnToPlayStart)
+    switch (storage.getStopBehaviour())
     {
-        if (wasPlaying)
-            transport.setPosition (playStart);
-    }
-    else if (! wasPlaying)
-    {
-        transport.setPosition (te::TimePosition());
+        case StopBehaviour::returnToPlayStart:
+            if (wasPlaying)
+                transport.setPosition (playStart);
+            break;
+        case StopBehaviour::stayWhereStopped:
+            if (! wasPlaying)
+                transport.setPosition (te::TimePosition());
+            break;
+        case StopBehaviour::returnToStart:
+            transport.setPosition (te::TimePosition());
+            break;
     }
 }
 //==============================================================================

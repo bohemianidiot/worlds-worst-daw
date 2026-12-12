@@ -12,16 +12,23 @@ AppPropertyStorage::AppPropertyStorage (juce::File f)
     folder.createDirectory();
 }
 
+namespace
+{
+constexpr const char* stopNames[] { "returnToPlayStart", "stayWhereStopped", "returnToStart" };   // by StopBehaviour
+}
+
 StopBehaviour AppPropertyStorage::getStopBehaviour()
 {
-    return getPropertiesFile().getValue ("stopBehaviour") == "stayWhereStopped" ? StopBehaviour::stayWhereStopped
-                                                                                : StopBehaviour::returnToPlayStart;
+    const auto value = getPropertiesFile().getValue ("stopBehaviour");
+    for (int i = 0; i < (int) std::size (stopNames); ++i)
+        if (value == stopNames[i])
+            return (StopBehaviour) i;
+    return StopBehaviour::returnToPlayStart;
 }
 
 void AppPropertyStorage::setStopBehaviour (StopBehaviour b)
 {
-    getPropertiesFile().setValue ("stopBehaviour", b == StopBehaviour::stayWhereStopped ? "stayWhereStopped"
-                                                                                        : "returnToPlayStart");
+    getPropertiesFile().setValue ("stopBehaviour", stopNames[(int) b]);
 }
 
 DeviceId AppPropertyStorage::getWantedDevice()

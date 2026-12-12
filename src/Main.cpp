@@ -114,10 +114,10 @@ public:
         dockHost.closeOnEscape = { "settings", "routing" };
         dockHost.floatOnly = { "settings" };
         workspaceBar.onChanged = [this] { showWorkspace(); };
-        dockHost.setLayout (workspaces.layout());
+        dockHost.setLayout (withoutPopUps (workspaces.layout()));
         dockHost.onLayoutChanged = [this]
         {
-            workspaces.setLayout (dockHost.getLayout());
+            workspaces.setLayout (withoutPopUps (dockHost.getLayout()));
             saveWorkspaces.startTimer (1000);   // DRAFT: a second after the last change
             commandManager.commandStatusChanged();   // the View menu's ticks
             updateBrowser();   // the Beat tab chosen, say: sample work
@@ -677,10 +677,14 @@ private:
         };
         a.handle ("track.newAudio", [addTrack] { addTrack (wwd::addAudioTrack); });
         a.handle ("track.newMidi", [addTrack] { addTrack ([] (wwd::te::Edit& e) { return wwd::addMidiTrack (e, nullptr); }); });
-        a.handle ("track.newBeat", [this, addTrack]
+        a.handle ("track.newBeat", [this, addTrack, edit]
         {
-            if (auto* track = addTrack (wwd::addBeatTrack))
-                openClip (*track, nullptr);   // shown in the Beat view, where the first step clicked makes its first clip
+            // With one blank bar at the playhead's bar, shown in the Beat view (beat.md; Stephen's 9.0c playtest).
+            auto* track = addTrack (wwd::addBeatTrack);
+            if (track == nullptr)
+                return;
+            auto* clip = wwd::addClip (*track, wwd::newClipRange (edit(), edit().getTransport().getPosition()));
+            openClip (*track, clip);
         });
         a.handle ("track.newBus", [addTrack] { addTrack (wwd::addBus); });
         const auto deletable = [this, edit]
@@ -728,6 +732,7 @@ private:
         };
         stop ("transport.stopReturns", wwd::StopBehaviour::returnToPlayStart);
         stop ("transport.stopStays", wwd::StopBehaviour::stayWhereStopped);
+        stop ("transport.stopToStart", wwd::StopBehaviour::returnToStart);
 
         for (const auto* id : viewPanels)
             a.handle (juce::String ("view.") + id, [this, id]
@@ -863,10 +868,28 @@ private:
 
     wwd::AppUIBehaviour& uiBehaviour() { return static_cast<wwd::AppUIBehaviour&> (audioEngine.getEngine().getUIBehaviour()); }
 
+    /** Settings and Routing floating or in a window of their own are pop-ups (docking.md "Pop-ups"): never kept in a
+        workspace, so switching workspace doesn't bring back one closed elsewhere. Routing docked is part of the layout. */
+    static constexpr const char* popUps[] { "settings", "routing" };
+    static wwd::Layout withoutPopUps (wwd::Layout layout)
+    {
+        for (const auto* id : popUps)
+            if (const auto where = layout.where (id); where == wwd::Layout::Where::floating || where == wwd::Layout::Where::poppedOut)
+                layout = layout.close (id);
+        return layout;
+    }
+
     /** The current workspace tab, after it changed or another became current (docking.md "Workspaces and presets"). */
     void showWorkspace()
     {
-        dockHost.setLayout (workspaces.layout());
+        // The pop-ups belong to the app, not a workspace: one that's open stays open over the next.
+        juce::StringArray open;
+        for (const auto* id : popUps)
+            if (const auto where = dockHost.getLayout().where (id); where == wwd::Layout::Where::floating || where == wwd::Layout::Where::poppedOut)
+                open.add (id);
+        dockHost.setLayout (withoutPopUps (workspaces.layout()));
+        for (const auto& id : open)
+            dockHost.showPanel (id);
         menuRow.resized();   // the tabs' names may have changed
         workspaceBar.repaint();
         saveWorkspaces.startTimer (1000);

@@ -7,6 +7,7 @@ namespace wwd
 /** Play/stop for one Edit, with the Stop-behaviour preference:
     - returnToPlayStart: Stop goes back to where Play began.
     - stayWhereStopped:  Stop stays put; Stop again while stopped goes to the start.
+    - returnToStart:     Stop goes to the song's start.
     Message thread only. */
 class Transport
 {

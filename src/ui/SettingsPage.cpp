@@ -96,7 +96,7 @@ public:
         stopCaption.setJustificationType (juce::Justification::centredRight);   // placeRow's column
 
         // Item index = StopBehaviour value.
-        stopBehaviour.addItemList ({ "Return to where Play began", "Stay where stopped (Stop again: go to start)" }, 1);
+        stopBehaviour.addItemList ({ "Return to where Play began", "Stay where stopped (Stop again: go to start)", "Return to the start" }, 1);
         stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification);
         // The Play button's right-click sets it too (actions.md): read again whenever Settings shows.
         reread = [this, &storage] { stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification); };

@@ -66,6 +66,7 @@ std::vector<ActionInfo> makeList()
         { "transport.metronome", "Metronome", "Transport", "Turns the click on or off", {} },
         { "transport.stopReturns", "Stop returns to where Play began", "Transport", "Stop puts the playhead back where playback started", {} },
         { "transport.stopStays", "Stop stays where stopped", "Transport", "Stop leaves the playhead where it is; Stop again goes to the start", {} },
+        { "transport.stopToStart", "Stop returns to the start", "Transport", "Stop puts the playhead at the start of the song", {} },
 
         { "view.arrangement", "Arrangement", "View", "Shows or hides the Arrangement panel", {} },
         { "view.mixer", "Mixer", "View", "Shows or hides the Mixer panel", {} },

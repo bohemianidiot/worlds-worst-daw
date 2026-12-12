@@ -9,7 +9,8 @@ namespace te = tracktion;
 enum class StopBehaviour
 {
     returnToPlayStart,   // DRAFT default
-    stayWhereStopped
+    stayWhereStopped,
+    returnToStart        // Stop always goes to the song's start (Stephen's playtest of 9.0c)
 };
 
 /** An output device as JUCE names it: driver type ("ASIO", "Windows Audio", ...) and device name. */

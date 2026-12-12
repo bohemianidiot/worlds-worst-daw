@@ -197,6 +197,12 @@ public:
         transport.stop();
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
 
+        beginTest ("Return to the start");
+        t.storage->setStopBehaviour (wwd::StopBehaviour::returnToStart);
+        playFrom2sAndMoveTo5s();
+        expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
+        expect (t.storage->getStopBehaviour() == wwd::StopBehaviour::returnToStart, "kept in the settings file");
+
         beginTest ("Home goes to the start, stopped or playing; Stop then returns there");
         t.storage->setStopBehaviour (wwd::StopBehaviour::returnToPlayStart);
         tc.setPosition (3s);

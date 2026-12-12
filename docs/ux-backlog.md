@@ -35,6 +35,16 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Stems with sends** (export.md, 7.7): what a send feeds a bus (a reverb return) isn't in any stem, because Tracktion renders a send only with its source track's own output. Needs the source's direct output silenced for that one render (a render-only route). *Spec gap, M.*
 - **MIDI mappings are per song.** A global controller map (KeyLab knobs mean the same thing in every song) fits pillar 9 better. *Spec gap, M.* Decide with 11.2.
 
+## Stephen's playtest of 9.0c (2026-12-12)
+Built in the same session (decisions.md 2026-12-12): pop-ups no longer saved in workspaces (it looked like Ctrl+1/Ctrl+2 opened Settings and Routing), a blank bar on a new beat track, *Stop returns to the start*. Waiting:
+- **Shortcut list in Settings** (M, roadmap 11.2): every action with its keys, searchable, rebindable, saved as user data. He reached for it straight away; consider pulling 11.2 forward after automation.
+- **Palette grouped by category** (S, taste): results under collapsible category headers (File ▸, Edit ▸) once the list grows, instead of `Category: Name` on every row.
+- **Save asks for a name the first time** (M, export.md/recovery.md): a new song lives in a temporary place until its first Save, which works as Save As (name and folder); untitled songs never saved are cleaned up rather than piling up empty. Recovery of an unsaved song must still work (crash-safe recording).
+- **Update check at launch** (S–M): Launch.cmd / Launch.command pull the latest from GitHub before building, so the Mac and testers stay current; later a real in-app update check for builds without the repo. No local changes may be lost (fast-forward only, say why when it can't).
+- **Keyboard access to the menu bar** (S): Alt+F / Alt+E / Alt+V style keys, or actions that open each menu, as the action list grows.
+- **Delete with nothing selected does nothing** (as designed): a hint in the status strip ("Nothing selected") might stop it feeling broken. Taste.
+- **Per-addition review scans** (process, L): after each feature, scans that list everything it added and sort it by kind, one skill per kind: graphics and style (lines, outlines, pop-ups, headers, tabs, icons, type: what inherits a style, what needs a new one), navigation and UX (window hierarchy, shortcuts, actions, accessibility), code, bugs, integration (routing, automation, parameters working with every other feature), and fit with the plan. Plan in the vault: 30-Projects/worlds-worst-daw/addition-scans.md.
+
 ## Stephen's notes browsing the themes (2026-12-10)
 
 - ~~Rounded corners still clash with content~~ Fixed in 9.0: a track's colour mark is clipped to its rounded header and mixer strip (`clipToShape`); panel headers and tab strips were already inset by `cornerPadding` (`Panel::insetsFor`). Anything else drawn edge to edge in a rounded shape uses `clipToShape` or `cornerPadding` the same way.
