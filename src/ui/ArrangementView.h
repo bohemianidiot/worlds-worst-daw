@@ -88,7 +88,7 @@ private:
         int y = 0, height = 0;
     };
     std::vector<Row> rows;
-    juce::Array<te::EditItemID> openLanes;     // tracks whose lanes were open at the last change: a newly opened one is scrolled to
+    juce::StringArray laneRows;                // the lanes shown at the last change: a new one is scrolled to
     juce::Array<te::EditItemID> knownTracks;   // tracks with a row at the last change (new ones don't scroll)
     std::vector<int> trackTops;   // each audio track's row (unscrolled y), by its index in te::getAudioTracks
     int tracksBottom = 0;         // under the last track and its lanes: where a new track goes

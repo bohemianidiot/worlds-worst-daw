@@ -47,6 +47,7 @@ std::vector<ActionInfo> makeList()
         { "track.rename", "Rename track", "Track", "Edits the selected track's name", {} },
         { "track.delete", "Delete track", "Track", "Deletes the selected track", {} },
         { "track.showAutomation", "Show automation", "Track", "Shows or hides the selected track's automation lanes", {} },
+        { "automation.learn", "Automate a control", "Automation", "Switch on, then move any control (a knob, a fader, or one in a plugin's own window): its automation lane opens", {} },
 
         { "notes.quantizeInput", "Quantize recorded notes", "Notes", "Recorded notes land on the grid", {} },
         { "notes.ghosts", "Show other clips' notes", "Notes", "Shows other clips' notes faintly in the Notes panel", {} },

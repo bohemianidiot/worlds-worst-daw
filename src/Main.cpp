@@ -710,6 +710,11 @@ private:
         a.handle ("track.showAutomation", [selectedTrack] { wwd::setLanesOpen (*selectedTrack(), ! wwd::lanesOpen (*selectedTrack())); },
                   [selectedTrack] { return selectedTrack() != nullptr; },
                   [selectedTrack] { return selectedTrack() != nullptr && wwd::lanesOpen (*selectedTrack()); });
+        a.handle ("automation.learn", [this]
+        {
+            auto& learn = session->song.getLaneLearn();
+            learn.setActive (! learn.isActive());
+        }, [this] { return session != nullptr; }, [this] { return session != nullptr && session->song.getLaneLearn().isActive(); });
 
         const auto notesSetting = [this, edit] (const char* id, bool wwd::NotesSettings::* setting)
         {
@@ -932,6 +937,7 @@ private:
         session->devicePanel.onEmptyChanged = [this] { dockHost.relayout(); };
         session->devicePanel.onNotice = session->beat.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         session->selection.addChangeListener (this);   // the browser shows itself for a track with a Sampler
+        session->song.getLaneLearn().addChangeListener (this);   // Automate a control: say what's happening
         dockHost.setPanel ("transport", &session->transportPanel, [this]
         {
             return juce::Point<int> (0, session->transportPanel.heightFor (wwd::ThemeLookAndFeel::theme (session->transportPanel).size.row));
@@ -1178,6 +1184,22 @@ private:
         if (session != nullptr && source == &session->selection)
         {
             updateBrowser();
+            return;
+        }
+        if (session != nullptr && source == &session->song.getLaneLearn())
+        {
+            auto& learn = session->song.getLaneLearn();
+            if (learn.isActive())
+                statusBar.showNotice ("Automate a control: move a knob, a fader or a control in a plugin's window");
+            else if (auto* param = learn.getLearnt(); param != nullptr && param->getTrack() != nullptr)
+            {
+                statusBar.showNotice ("Automating " + wwd::laneName (*param) + " on " + param->getTrack()->getName());
+                dockHost.showPanel ("arrangement");   // which scrolls to the new lane itself
+            }
+            else
+            {
+                statusBar.showNotice ("Stopped: no control automated");
+            }
             return;
         }
 

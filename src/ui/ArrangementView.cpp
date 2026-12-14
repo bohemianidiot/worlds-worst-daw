@@ -220,6 +220,7 @@ public:
         if (arm.isVisible())
             view.actions.addTo (menu, "track.arm", &view);
         view.actions.addTo (menu, "track.showAutomation", &view);
+        view.actions.addTo (menu, "automation.learn", &view);
         menu.addSubMenu ("Automation mode", modeMenu (*track));
         view.actions.addTo (menu, "track.rename", &view);
         view.actions.addTo (menu, "track.delete", &view);   // destroys this header via the edit change
@@ -243,11 +244,21 @@ private:
 };
 
 //==============================================================================
+/** A lane or Main header's right-click: the track's mode, then Automate a control. */
+static juce::PopupMenu automationMenu (Actions& actions, ArrangementView& view, te::Track& track)
+{
+    auto menu = modeMenu (track);
+    menu.addSeparator();
+    actions.addTo (menu, "automation.learn", &view);
+    return menu;
+}
+
+//==============================================================================
 /** Main's header, at the bottom of the arrangement: its name and the A toggle for its lanes (automation.md). */
 class ArrangementView::MainHeader final : public juce::Component
 {
 public:
-    explicit MainHeader (te::Track& t) : track (&t)
+    MainHeader (ArrangementView& v, te::Track& t) : view (v), track (&t)
     {
         tagElement (*this, "arrangement/track");
         name.setInterceptsMouseClicks (false, false);
@@ -263,7 +274,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         if (e.mods.isPopupMenu())
-            styleMenu::show (modeMenu (*track));
+            styleMenu::show (automationMenu (view.actions, view, *track));
     }
 
     void paint (juce::Graphics& g) override
@@ -287,6 +298,7 @@ public:
     }
 
 private:
+    ArrangementView& view;
     te::Track::Ptr track;
     juce::Label name { {}, "Main" };
     AutomationToggle automation { *track };
@@ -298,7 +310,7 @@ private:
 class ArrangementView::LaneHeader final : public juce::Component
 {
 public:
-    LaneHeader (te::Track& t, te::AutomatableParameter& p) : track (&t), param (&p)
+    LaneHeader (ArrangementView& v, te::Track& t, te::AutomatableParameter& p) : view (v), track (&t), param (&p)
     {
         tagElement (*this, "arrangement/header");
         name.setTooltip ("The parameter this lane shows: click to choose another.");
@@ -370,7 +382,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         if (e.mods.isPopupMenu())
-            styleMenu::show (modeMenu (*track));   // the mode is the track's, so every lane offers it
+            styleMenu::show (automationMenu (view.actions, view, *track));   // the mode is the track's, so every lane offers it
     }
 
     /** Buttons ignore right-clicks here: the header's mouseDown (listening to them) shows the mode menu instead. */
@@ -382,6 +394,7 @@ public:
     };
 
 private:
+    ArrangementView& view;
     te::Track::Ptr track;
     te::AutomatableParameter::Ptr param;
     LeftClickButton name, on { "On" }, add { "+" }, hide { "x" };
@@ -390,6 +403,8 @@ private:
     juce::PopupMenu chooser (std::function<void (te::AutomatableParameter&)> picked)
     {
         juce::PopupMenu menu;
+        view.actions.addTo (menu, "automation.learn", &view);   // or move the control itself
+        menu.addSeparator();
         std::map<te::Plugin*, juce::PopupMenu> devices;
         std::vector<te::Plugin*> order;
         for (auto* p : automatableParameters (*track))
@@ -1086,7 +1101,7 @@ void ArrangementView::rebuildHeaders()
 
     // Main's header, and a header per open lane (rebuilt only when the lanes change, so an open menu survives).
     if (auto* main = edit.getMasterTrack(); main != nullptr && (mainHeader == nullptr || &mainHeader->getTrack() != main))
-        headerColumn.addAndMakeVisible (*(mainHeader = std::make_unique<MainHeader> (*main)));
+        headerColumn.addAndMakeVisible (*(mainHeader = std::make_unique<MainHeader> (*this, *main)));
     if (mainHeader != nullptr)
         mainHeader->refresh();
 
@@ -1102,7 +1117,7 @@ void ArrangementView::rebuildHeaders()
     {
         laneHeaders.clear();
         for (auto& [track, lane] : lanes)
-            headerColumn.addAndMakeVisible (*laneHeaders.emplace_back (std::make_unique<LaneHeader> (*track, *lane)));
+            headerColumn.addAndMakeVisible (*laneHeaders.emplace_back (std::make_unique<LaneHeader> (*this, *track, *lane)));
     }
     for (auto& header : laneHeaders)
         header->refresh();
@@ -1117,20 +1132,23 @@ void ArrangementView::songChanged()
     gridButton.setButtonText (gridName (gridOf (edit)));
     rebuildHeaders();
 
-    // A track that was already here and has just opened its lanes scrolls into view; a song or track arriving doesn't.
-    juce::Array<te::EditItemID> open, known;
+    // A lane that has just appeared (lanes opened, Show automation, Automate a control, +) on a track that was already
+    // here scrolls into view; a song or track arriving doesn't.
+    juce::Array<te::EditItemID> known;
+    juce::StringArray lanes;
     te::Track* opened = nullptr;
     for (const auto& r : rows)
+    {
         if (r.lane == nullptr)
         {
             known.add (r.track->itemID);
-            if (! lanesOpen (*r.track))
-                continue;
-            open.add (r.track->itemID);
-            if (knownTracks.contains (r.track->itemID) && ! openLanes.contains (r.track->itemID))
-                opened = r.track.get();
+            continue;
         }
-    openLanes = open;
+        lanes.add (laneIdOf (*r.lane));
+        if (knownTracks.contains (r.track->itemID) && ! laneRows.contains (lanes[lanes.size() - 1]))
+            opened = r.track.get();
+    }
+    laneRows = lanes;
     knownTracks = known;
     if (opened != nullptr)
         scrollToShow (*opened);

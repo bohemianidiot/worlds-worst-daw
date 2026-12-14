@@ -360,6 +360,40 @@ public:
             expect (gain.getCurve().getNumPoints() == 2, "undo brings the points back");
         }
 
+        beginTest ("Automate a control: the next control moved opens its lane, then learning ends");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            edit->ensureNumberOfAudioTracks (1);
+            auto& track = *te::getAudioTracks (*edit)[0];
+            auto utility = edit->getPluginCache().createNewPlugin (wwd::UtilityPlugin::xmlTypeName, {});
+            wwd::insertDevice (track, utility);
+            auto& gain = *utility->getAutomatableParameterByID ("gain");
+            auto& pan = *wwd::faderOf (track)->panParam;
+            wwd::LaneLearn learn (*edit);
+
+            learn.setActive (true);   // automation playing isn't a move
+            wwd::addPoint (gain, te::TimePosition(), -20.0f);
+            wwd::addPoint (gain, te::TimePosition::fromSeconds (2.0), 0.0f);
+            gain.updateStream();
+            gain.updateToFollowCurve (te::TimePosition::fromSeconds (1.0));
+            expect (learn.isActive(), "playback learns nothing");
+            learn.setActive (false);
+            expect (learn.getLearnt() == nullptr, "cancelled: nothing learnt");
+
+            learn.setActive (true);   // a grab counts
+            pan.parameterChangeGestureBegin();
+            pan.parameterChangeGestureEnd();
+            expect (! learn.isActive() && learn.getLearnt() == &pan, "grabbing a control learns it");
+            expect (wwd::shownLanes (track).contains (&pan));
+
+            learn.setActive (true);   // and so does a value set on one of ours
+            expect (learn.isActive());
+            gain.setParameter (-6.0f, juce::sendNotificationSync);
+            expect (! learn.isActive(), "one control, then it stops");
+            expect (learn.getLearnt() == &gain);
+            expect (wwd::lanesOpen (track) && wwd::shownLanes (track).contains (&gain), "its lane is open");
+        }
+
         beginTest ("In Read, a lane with one point is a static value the control edits");
         {
             Pass pass (t.engine, te::AutomationMode::read, true);

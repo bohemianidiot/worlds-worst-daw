@@ -247,6 +247,49 @@ float AutomationPasses::valueBefore (te::AutomatableParameter& param, const Pass
     return param.getCurve().getNumPoints() > 0 ? param.getCurve().getPointValue (0) : param.getCurrentValue();
 }
 
+LaneLearn::LaneLearn (te::Edit& e) : edit (e) {}
+LaneLearn::~LaneLearn() { setActive (false); }
+
+void LaneLearn::setActive (bool on)
+{
+    if (on == isActive())
+        return;
+    for (auto* param : watched)
+        param->removeListener (this);
+    watched.clear();
+    if (on)
+    {
+        learnt = nullptr;
+        for (auto* param : edit.getAllAutomatableParams (true))
+        {
+            // A lane lives on a track, for a control in its own device chain (not a clip's plugins or a macro).
+            auto* plugin = param->getPlugin();
+            auto* track = param->getTrack();
+            if (plugin != nullptr && track != nullptr && track->pluginList.indexOf (plugin) >= 0)
+            {
+                param->addListener (this);
+                watched.add (param);
+            }
+        }
+    }
+    sendChangeMessage();
+}
+
+void LaneLearn::parameterChanged (te::AutomatableParameter& param, float)
+{
+    if (! isHosted (*param.getPlugin()))   // a hosted plugin's values arrive unasked; its grab counts instead
+        learn (param);
+}
+
+void LaneLearn::learn (te::AutomatableParameter& param)
+{
+    if (! isActive())
+        return;
+    learnt = &param;
+    showLane (param);    // before the change message, so its listeners see the lane
+    setActive (false);   // removing ourselves mid-callback is safe: JUCE's listener lists allow it
+}
+
 float toLane (te::AutomatableParameter& p, float value)   { return p.valueRange.convertTo0to1 (p.valueRange.getRange().clipValue (value)); }
 float fromLane (te::AutomatableParameter& p, float lane)  { return p.valueRange.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, lane)); }
 
