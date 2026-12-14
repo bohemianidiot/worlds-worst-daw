@@ -118,6 +118,7 @@ te::EditLimits editLimits()
 {
     te::EditLimits limits;
     limits.maxPluginsOnTrack = 64;
+    limits.maxNumMasterPlugins = 64;   // Tracktion's default of 4 left Main room for one device after its own three
     return limits;
 }
 

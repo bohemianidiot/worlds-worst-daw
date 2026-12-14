@@ -162,6 +162,10 @@ public:
             auto& reopenedMain = wwd::mainTrack (reopened.getEdit());
             expectEquals (reopenedMain.pluginList.size(), 4);
             expectEquals (wwd::deviceChain (reopenedMain).size(), 1);
+
+            for (int i = 0; i < 4; ++i)
+                wwd::insertDevice (reopenedMain, reopened.getEdit().getPluginCache().createNewPlugin (te::ReverbPlugin::xmlTypeName, {}));
+            expectEquals (wwd::deviceChain (reopenedMain).size(), 5, "Main takes as many devices as a track");
         }
 
         beginTest ("Delay compensation: an impulse through a dry track and a limiter track lands on the same master sample");
