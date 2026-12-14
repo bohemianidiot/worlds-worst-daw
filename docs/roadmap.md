@@ -115,7 +115,7 @@ The director found beats kept as a second note model and clips with two length m
 - [x] 9.0c Named actions (moved from 11.1, decisions.md 2026-12-10 "Named actions before automation"): every command is a named action with a command palette to search and run it; commands go to the focused panel by focus-scoped handlers, not checks of its name. Includes Go to start (Home) and a right-click on Stop to choose where it leaves the playhead. `[F]` Spec: [actions.md](systems/actions.md) (DRAFT, 4 taste items).
 - [x] 9.1 Automation lanes ([spec](systems/automation.md), DRAFT 2026-12-13, 6 taste items): volume, pan and any device or plugin parameter; draw and edit points. One lane design that MIDI controller lanes (pitch bend, mod wheel, CC) and note expressions also use, specced with it. `[F]`
 - [x] 9.2 Record automation from knobs and the MIDI controller (write, touch, latch). Spec: [automation.md](systems/automation.md).
-- [ ] 9.3 Markers and song sections; tempo and time-signature changes.
+- [ ] 9.3 Markers and song sections; tempo and time-signature changes. Also the loop (ux-backlog "Stephen's playtest of automation 9.1–9.2" item 16): loop on/off remembered when a song reopens, and the arrangement loop checked against the leading DAWs. Brief: `docs/handoffs/timeline.md`.
 - [ ] 9.4 The MIDI editor's tool set, researched in depth and specced first (ux-backlog "The MIDI editor's tools", "Per-note settings", "A tool bar in the Notes panel"): a tool bar of edit modes (select, draw, trim, split and more, as Premiere's timeline tools); quantize with swing, groove and humanize; length and legato tools; per-note settings (release velocity, envelope-like expressions); transforms saved as rules you can reapply (Cubase's Logical Editor). Range selection beside note selection (drag a range's edge to scale the phrase in proportion; duplicate repeats the range), Alt + wheel for row height, Shift-drag locks timing; controller lanes and pitch automation on 9.1's lane design, kept open to Milestone 15's sources (ux-backlog "Stephen's notes during the automation build"). Every tool and rule is a named action (9.0c). Its own planning session.
 
 - [ ] 9.R Simplify and rebuild review (CLAUDE.md workflow 6, decisions.md 2026-12-11 "Rebuild reviews"): before Checkpoint 3, for each system built or patched in M9 and the theme engine's corners, ask whether its fixes have piled up enough that rebuilding it cleanly from its spec beats another patch; propose rebuilds as roadmap steps rather than doing them in this session. Then the usual deletions and merges, and the line count.
@@ -123,6 +123,8 @@ The director found beats kept as a second note model and clips with two length m
 End of M9: the Mac playtest (decisions.md 2026-12-10).
 
 ## Milestone 10 — Devices you can see
+
+- [ ] 10.0 Polish (ux-backlog "Stephen's playtest of automation 9.1–9.2" items 7, 13, 15, 17): plugin and device windows stay above the main window; floating panels aren't remembered across restarts (and whether workspace tabs reset at launch, a setting); a new song writes nothing until its first Save, which asks for a name; a MIDI input indicator.
 
 ★ **Discuss before speccing** (Stephen, 2026-12-09): a design session on how each device's visualizer looks, which parameters it shows, how stock devices work and connect through macros, and an icon system, so panels aren't a flood of dials and labels.
 

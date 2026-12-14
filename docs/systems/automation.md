@@ -1,6 +1,6 @@
 # Automation (roadmap 9.1–9.2)
 
-Status: **Draft by Claude**, 2026-12-13, written and built in one session (CLAUDE.md "Session start"). Taste items are marked DRAFT and listed at the end.
+Status: **Draft by Claude**, 2026-12-13, written and built in one session (CLAUDE.md "Session start"). Taste items are marked DRAFT and listed at the end. Played and accepted by Stephen 2026-12-14; the DRAFT taste items stand as built.
 
 ## Purpose
 A song needs things to change over time: Main fading out, a filter opening into the chorus, a vocal riding up in the bridge, a pan moving across. Until now every parameter held one value for the whole song, so Stephen couldn't finish a mix without bouncing and editing audio by hand. Automation lanes let him **draw** those changes under a track for volume, pan and any device or plugin parameter (9.1), and **record** them by moving a knob, a fader or a KeyLab control while the song plays (9.2). His partner, from Ableton and FL, expects both. The lane is also the shape that MIDI controller lanes and note expressions (9.4) and modulation (15.x) reuse, so it's designed once here.
