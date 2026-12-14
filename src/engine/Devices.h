@@ -53,6 +53,36 @@ bool isHosted (te::Plugin&);
 juce::Array<te::AutomatableParameter*> shownParameters (te::Plugin&);
 bool isPinned (te::AutomatableParameter&);
 
+/** Learn a control by touching it, as MIDI learn does: while on, the next of `controls` moved (a knob or fader of
+    ours, a control in a plugin's own window) goes to `learnt`, and learning ends. A hosted plugin's control counts
+    when it's grabbed, since a hosted plugin also reports values on its own (presets, its window opening); ours also
+    when set (a wheel, a typed value). Automation playing never counts. Used by Automate a control (automation.md)
+    and a card's + (devices.md). One per song, so starting one ends the last; `purpose` says which is waiting (""
+    when off). Listeners hear each start and stop. Nothing is saved. */
+class ControlLearn final : public juce::ChangeBroadcaster,
+                           private te::AutomatableParameter::Listener
+{
+public:
+    using Learnt = std::function<void (te::AutomatableParameter&)>;
+    static constexpr const char* automate = "automate";   // Automate a control's purpose; a card's + uses "pin <itemID>" 
+    ~ControlLearn() override { stop(); }
+
+    void start (const juce::String& purpose, const juce::Array<te::AutomatableParameter*>& controls, Learnt learnt);
+    void stop();
+    juce::String getPurpose() const { return purpose; }
+
+private:
+    juce::String purpose;
+    juce::ReferenceCountedArray<te::AutomatableParameter> watched;
+    Learnt learnt;
+    void heard (te::AutomatableParameter&);   // from any thread: learns on the message thread
+    void learn (te::AutomatableParameter&);
+    void curveHasChanged (te::AutomatableParameter&) override {}
+    void parameterChangeGestureBegin (te::AutomatableParameter&) override;
+    void parameterChanged (te::AutomatableParameter&, float) override;
+    JUCE_DECLARE_WEAK_REFERENCEABLE (ControlLearn)
+};
+
 /** What a parameter does, as its control's tooltip: a stock device's plain-words description, else "<name>." */
 juce::String parameterTooltip (te::AutomatableParameter&);
 void setPinned (te::AutomatableParameter&, bool pinned);

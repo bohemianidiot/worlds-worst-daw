@@ -369,29 +369,52 @@ public:
             wwd::insertDevice (track, utility);
             auto& gain = *utility->getAutomatableParameterByID ("gain");
             auto& pan = *wwd::faderOf (track)->panParam;
-            wwd::LaneLearn learn (*edit);
+            wwd::ControlLearn learn;
+            te::AutomatableParameter* learnt = nullptr;
+            const auto automate = [&]
+            {
+                learn.start ("automate", wwd::laneControls (*edit), [&] (te::AutomatableParameter& p) { learnt = &p; wwd::showLane (p); });
+            };
+            expect (wwd::laneControls (*edit).contains (&gain) && wwd::laneControls (*edit).contains (&pan));
 
-            learn.setActive (true);   // automation playing isn't a move
+            automate();   // automation playing isn't a move
             wwd::addPoint (gain, te::TimePosition(), -20.0f);
             wwd::addPoint (gain, te::TimePosition::fromSeconds (2.0), 0.0f);
             gain.updateStream();
             gain.updateToFollowCurve (te::TimePosition::fromSeconds (1.0));
-            expect (learn.isActive(), "playback learns nothing");
-            learn.setActive (false);
-            expect (learn.getLearnt() == nullptr, "cancelled: nothing learnt");
+            expect (learn.getPurpose() == "automate", "playback learns nothing");
+            learn.stop();
+            expect (learn.getPurpose().isEmpty() && learnt == nullptr, "cancelled: nothing learnt");
 
-            learn.setActive (true);   // a grab counts
+            automate();   // a grab counts
             pan.parameterChangeGestureBegin();
             pan.parameterChangeGestureEnd();
-            expect (! learn.isActive() && learn.getLearnt() == &pan, "grabbing a control learns it");
+            expect (learn.getPurpose().isEmpty() && learnt == &pan, "grabbing a control learns it");
             expect (wwd::shownLanes (track).contains (&pan));
 
-            learn.setActive (true);   // and so does a value set on one of ours
-            expect (learn.isActive());
+            automate();   // and so does a value set on one of ours
             gain.setParameter (-6.0f, juce::sendNotificationSync);
-            expect (! learn.isActive(), "one control, then it stops");
-            expect (learn.getLearnt() == &gain);
+            expect (learn.getPurpose().isEmpty() && learnt == &gain, "one control, then it stops");
             expect (wwd::lanesOpen (track) && wwd::shownLanes (track).contains (&gain), "its lane is open");
+
+            automate();   // a control outside the list (another device: the card's + learns only its own) isn't heard
+            learn.start ("pin", { &gain }, [&] (te::AutomatableParameter& p) { learnt = &p; });
+            learnt = nullptr;
+            pan.parameterChangeGestureBegin();
+            pan.parameterChangeGestureEnd();
+            expect (learn.getPurpose() == "pin" && learnt == nullptr, "starting one ends the last; pan isn't on the list");
+            learn.stop();
+
+            learn.start ("pin", { &gain }, [&] (te::AutomatableParameter& p)   // as a card's + does
+            {
+                p.getEdit().getUndoManager().beginNewTransaction();
+                wwd::setPinned (p, true);
+            });
+            gain.parameterChangeGestureBegin();
+            gain.parameterChangeGestureEnd();
+            expect (wwd::isPinned (gain) && learn.getPurpose().isEmpty(), "+ pins the control grabbed, then stops");
+            edit->getUndoManager().undo();
+            expect (! wwd::isPinned (gain), "one undo unpins it");
         }
 
         beginTest ("In Read, a lane with one point is a static value the control edits");

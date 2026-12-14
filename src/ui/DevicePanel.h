@@ -14,8 +14,8 @@ class DevicePanel final : public juce::Component,
                           private juce::ChangeListener
 {
 public:
-    /** Shows the selected track's chain. */
-    DevicePanel (Selection&, SongWatcher&);
+    /** Shows the selected track's chain; a card's + pins by touch through the song's `learn`. */
+    DevicePanel (Selection&, SongWatcher&, ControlLearn& learn);
     ~DevicePanel() override;
 
     /** Called with a short message for the status strip (a sample that couldn't load). */
@@ -36,6 +36,9 @@ public:
 private:
     class Card;
     class InstrumentSlot;
+
+    ControlLearn& learn;
+    void notice (const juce::String& message) { if (onNotice != nullptr) onNotice (message); }
 
     Selection& selection;
     SongWatcher& watcher;

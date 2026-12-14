@@ -220,7 +220,6 @@ public:
         if (arm.isVisible())
             view.actions.addTo (menu, "track.arm", &view);
         view.actions.addTo (menu, "track.showAutomation", &view);
-        view.actions.addTo (menu, "automation.learn", &view);
         menu.addSubMenu ("Automation mode", modeMenu (*track));
         view.actions.addTo (menu, "track.rename", &view);
         view.actions.addTo (menu, "track.delete", &view);   // destroys this header via the edit change
@@ -244,21 +243,11 @@ private:
 };
 
 //==============================================================================
-/** A lane or Main header's right-click: the track's mode, then Automate a control. */
-static juce::PopupMenu automationMenu (Actions& actions, ArrangementView& view, te::Track& track)
-{
-    auto menu = modeMenu (track);
-    menu.addSeparator();
-    actions.addTo (menu, "automation.learn", &view);
-    return menu;
-}
-
-//==============================================================================
 /** Main's header, at the bottom of the arrangement: its name and the A toggle for its lanes (automation.md). */
 class ArrangementView::MainHeader final : public juce::Component
 {
 public:
-    MainHeader (ArrangementView& v, te::Track& t) : view (v), track (&t)
+    explicit MainHeader (te::Track& t) : track (&t)
     {
         tagElement (*this, "arrangement/track");
         name.setInterceptsMouseClicks (false, false);
@@ -274,7 +263,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         if (e.mods.isPopupMenu())
-            styleMenu::show (automationMenu (view.actions, view, *track));
+            styleMenu::show (modeMenu (*track));
     }
 
     void paint (juce::Graphics& g) override
@@ -298,7 +287,6 @@ public:
     }
 
 private:
-    ArrangementView& view;
     te::Track::Ptr track;
     juce::Label name { {}, "Main" };
     AutomationToggle automation { *track };
@@ -382,7 +370,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         if (e.mods.isPopupMenu())
-            styleMenu::show (automationMenu (view.actions, view, *track));   // the mode is the track's, so every lane offers it
+            styleMenu::show (modeMenu (*track));   // the mode is the track's, so every lane offers it
     }
 
     /** Buttons ignore right-clicks here: the header's mouseDown (listening to them) shows the mode menu instead. */
@@ -1101,7 +1089,7 @@ void ArrangementView::rebuildHeaders()
 
     // Main's header, and a header per open lane (rebuilt only when the lanes change, so an open menu survives).
     if (auto* main = edit.getMasterTrack(); main != nullptr && (mainHeader == nullptr || &mainHeader->getTrack() != main))
-        headerColumn.addAndMakeVisible (*(mainHeader = std::make_unique<MainHeader> (*this, *main)));
+        headerColumn.addAndMakeVisible (*(mainHeader = std::make_unique<MainHeader> (*main)));
     if (mainHeader != nullptr)
         mainHeader->refresh();
 

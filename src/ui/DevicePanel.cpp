@@ -14,74 +14,6 @@
 
 namespace wwd
 {
-namespace
-{
-/** A searchable list of a plugin's unpinned parameters; clicking one pins it (the list stays open for more). */
-class PinPicker final : public juce::Component,
-                        private juce::ListBoxModel
-{
-public:
-    explicit PinPicker (te::Plugin& p) : plugin (&p)
-    {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        search.setTextToShowWhenEmpty (ThemeText::spelled (t, TextStyle::body, "Search parameters"), t.roles.textFaint);
-        search.onTextChange = [this] { filter(); };
-        addAndMakeVisible (search);
-        addAndMakeVisible (list);
-        list.setRowHeight (t.size.row);
-        filter();
-        setSize (t.size.fieldWide, t.size.row * (1 + listRows) + t.space.s);
-    }
-
-    void resized() override
-    {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds();
-        search.setBounds (area.removeFromTop (t.size.row));
-        area.removeFromTop (t.space.s);
-        list.setBounds (area);
-    }
-
-private:
-    static constexpr int listRows = 12;
-
-    te::Plugin::Ptr plugin;
-    juce::TextEditor search;
-    juce::ListBox list { {}, this };
-    juce::Array<te::AutomatableParameter*> matches;
-
-    void filter()
-    {
-        matches.clear();
-        for (auto* param : plugin->getAutomatableParameters())
-            if (! isPinned (*param) && param->getParameterName().containsIgnoreCase (search.getText()))
-                matches.add (param);
-        list.updateContent();
-        list.repaint();
-    }
-
-    int getNumRows() override { return matches.size(); }
-
-    void paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool) override
-    {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::list, matches[row]->getParameterName(), juce::Rectangle<float> ((float) width, (float) height).reduced ((float) t.space.s, 0),
-                         juce::Justification::centredLeft);
-    }
-
-    void listBoxItemClicked (int row, const juce::MouseEvent&) override
-    {
-        if (auto* param = matches[row])
-        {
-            plugin->edit.getUndoManager().beginNewTransaction();
-            setPinned (*param, true);
-            filter();
-        }
-    }
-};
-} // namespace
-
 //==============================================================================
 /** A device: a header (on/off, name, its readout and added latency, the sidechain picker for devices that take one,
     Edit and + for plugins, Sample... for a Sampler, remove) over a grid of knobs. A Sampler's card also takes a sound
@@ -101,11 +33,8 @@ public:
         remove.onClick = [this] { removeDevice (*plugin); };   // the panel drops this card on its next poll
         edit.setTooltip ("Open the plugin's window");
         edit.onClick = [this] { plugin->showWindowExplicitly(); };
-        pin.setTooltip ("Pin parameters to this card");
-        pin.onClick = [this]
-        {
-            juce::CallOutBox::launchAsynchronously (std::make_unique<PinPicker> (*plugin), pin.getScreenBounds(), nullptr);
-        };
+        pin.setTooltip ("Pin a control to this card: click, then move it in the plugin's window (right-click a knob to unpin)");
+        pin.onClick = [this] { pinByTouch(); };
         readout.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (readout, TextStyle::readout);   // fixed-width: a changing value keeps its width
         sample.setTooltip ("Load a sample (or drop an audio file on this card). It's copied into the song folder.");
@@ -159,6 +88,7 @@ public:
         on.setToggleState (plugin->isEnabled(), juce::dontSendNotification);
         edit.setEnabled (! plugin->isMissing());
         pin.setEnabled (! plugin->isMissing());
+        pin.setToggleState (devicePanel.learn.getPurpose() == pinPurpose(), juce::dontSendNotification);
         // A stock device's live readout (the compressor's gain reduction), then any latency the device adds.
         StockPlugin::Readout stockReadout;
         if (auto* stock = dynamic_cast<StockPlugin*> (plugin.get()))
@@ -303,6 +233,43 @@ private:
         return face != nullptr ? 3 * t.size.knobCell + t.space.m : 0;
     }
 
+    juce::String pinPurpose() const { return "pin " + plugin->itemID.toString(); }
+
+public:
+    /** A waiting + ends with its card: the device removed, or another track's chain shown. */
+    ~Card() override
+    {
+        if (devicePanel.learn.getPurpose() == pinPurpose())
+            devicePanel.learn.stop();
+    }
+
+private:
+
+    /** + (devices.md): the next control moved in the plugin's window is pinned to this card; + again cancels. */
+    void pinByTouch()
+    {
+        auto& learn = devicePanel.learn;
+        if (learn.getPurpose() == pinPurpose())
+        {
+            learn.stop();
+            devicePanel.notice ("Stopped: nothing pinned");
+            return;
+        }
+        juce::Array<te::AutomatableParameter*> unpinned;
+        for (auto* param : plugin->getAutomatableParameters())
+            if (! isPinned (*param))
+                unpinned.add (param);
+        learn.start (pinPurpose(), unpinned, [panel = juce::Component::SafePointer<DevicePanel> (&devicePanel)] (te::AutomatableParameter& param)
+        {
+            param.getEdit().getUndoManager().beginNewTransaction();
+            setPinned (param, true);
+            if (panel != nullptr)
+                panel->notice ("Pinned " + param.getParameterName());
+        });
+        plugin->showWindowExplicitly();
+        devicePanel.notice ("Pin a control: move one in " + plugin->getName() + "'s window");
+    }
+
     void chooseSample()
     {
         chooser = std::make_unique<juce::FileChooser> ("Load a sample", juce::File(), sampleFilePattern);
@@ -402,7 +369,7 @@ private:
 };
 
 //==============================================================================
-DevicePanel::DevicePanel (Selection& s, SongWatcher& w) : selection (s), watcher (w)
+DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l) : learn (l), selection (s), watcher (w)
 {
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (false, true);

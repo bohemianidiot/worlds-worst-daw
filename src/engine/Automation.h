@@ -84,34 +84,9 @@ private:
     void recordingStatusChanged (te::AutomatableParameter&) override;
 };
 
-/** "Automate a control" (automation.md, Stephen's playtest 2026-12-14): while on, the next control moved (a knob, a
-    fader, a control in a plugin's own window) opens its lane, and learning ends. Like MIDI learn, it doesn't care which
-    plugin or UI the control lives in. A plugin's control counts when it's grabbed (a hosted plugin also reports
-    values on its own: presets, its window opening); ours also when set (a wheel, a typed value). Automation playing
-    never counts. Covers the controls on the song's tracks when it starts. One per song; on/off isn't saved.
-    Listeners hear on, off and each control learnt. */
-class LaneLearn final : public juce::ChangeBroadcaster,
-                        private te::AutomatableParameter::Listener
-{
-public:
-    explicit LaneLearn (te::Edit&);
-    ~LaneLearn() override;
-
-    void setActive (bool);
-    bool isActive() const { return ! watched.isEmpty(); }
-
-    /** The control learnt last, if it's still there (for the UI's notice). */
-    te::AutomatableParameter* getLearnt() const { return learnt.get(); }
-
-private:
-    te::Edit& edit;
-    juce::ReferenceCountedArray<te::AutomatableParameter> watched;
-    te::AutomatableParameter::Ptr learnt;
-    void learn (te::AutomatableParameter&);
-    void curveHasChanged (te::AutomatableParameter&) override {}
-    void parameterChangeGestureBegin (te::AutomatableParameter& p) override { learn (p); }
-    void parameterChanged (te::AutomatableParameter&, float) override;
-};
+/** The controls a lane can automate: every parameter of a device in a track's own chain (not a clip's plugins or
+    a macro), for "Automate a control" (automation.md). */
+juce::Array<te::AutomatableParameter*> laneControls (te::Edit&);
 
 /** Values as the lane draws them (0..1 over the parameter's range) and back. */
 float toLane (te::AutomatableParameter&, float value);

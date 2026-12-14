@@ -163,6 +163,62 @@ juce::String parameterTooltip (te::AutomatableParameter& param)
     return param.getParameterName() + ".";
 }
 
+void ControlLearn::start (const juce::String& newPurpose, const juce::Array<te::AutomatableParameter*>& controls, Learnt onLearnt)
+{
+    stop();
+    purpose = newPurpose;
+    learnt = std::move (onLearnt);
+    for (auto* param : controls)
+    {
+        param->addListener (this);
+        watched.add (param);
+    }
+    sendChangeMessage();
+}
+
+void ControlLearn::stop()
+{
+    if (purpose.isEmpty())
+        return;
+    for (auto* param : watched)
+        param->removeListener (this);   // safe mid-callback: JUCE's listener lists allow it
+    watched.clear();
+    purpose = {};
+    sendChangeMessage();
+}
+
+void ControlLearn::parameterChangeGestureBegin (te::AutomatableParameter& param)
+{
+    heard (param);
+}
+
+void ControlLearn::parameterChanged (te::AutomatableParameter& param, float)
+{
+    if (! isHosted (*param.getPlugin()))   // a hosted plugin's values arrive unasked; its grab counts instead
+        heard (param);
+}
+
+void ControlLearn::heard (te::AutomatableParameter& param)
+{
+    // Plugins usually report on the message thread, but not all do: learn there.
+    if (juce::MessageManager::getInstance()->isThisTheMessageThread())
+        return learn (param);
+    juce::MessageManager::callAsync ([self = juce::WeakReference<ControlLearn> (this), p = te::AutomatableParameter::Ptr (&param)]
+    {
+        if (self != nullptr)
+            self->learn (*p);
+    });
+}
+
+void ControlLearn::learn (te::AutomatableParameter& param)
+{
+    if (purpose.isEmpty() || ! watched.contains (&param) || param.getTrack() == nullptr)
+        return;   // off, not on the list, or its device has left the song since
+    auto onLearnt = std::move (learnt);
+    stop();
+    onLearnt (param);
+}
+
 bool isPinned (te::AutomatableParameter& param)
 {
     return param.getPlugin() != nullptr && pinnedIDs (*param.getPlugin()).contains (param.paramID);

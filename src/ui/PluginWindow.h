@@ -20,9 +20,8 @@ private:
     te::Edit* openEdit = nullptr;
 };
 
-/** A hosted plugin's own editor in a window. Touching a control in it pins that parameter to the device card. */
-class PluginWindow final : public ThemedWindow,
-                           private te::AutomatableParameter::Listener
+/** A hosted plugin's own editor in a window. */
+class PluginWindow final : public ThemedWindow
 {
 public:
     explicit PluginWindow (te::ExternalPlugin&);
@@ -35,10 +34,6 @@ public:
 private:
     te::ExternalPlugin& plugin;
     std::unique_ptr<juce::AudioProcessorEditor> editor;
-    juce::ReferenceCountedArray<te::AutomatableParameter> watched;
-
-    void parameterChangeGestureBegin (te::AutomatableParameter&) override;
-    void curveHasChanged (te::AutomatableParameter&) override {}
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginWindow)
 };

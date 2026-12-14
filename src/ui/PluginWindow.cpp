@@ -25,19 +25,10 @@ PluginWindow::PluginWindow (te::ExternalPlugin& p) : ThemedWindow (p.getName(), 
     setContentNonOwned (editor.get(), true);   // the window follows the editor's size
     setResizable (editor->isResizable(), false);
     setTopLeftPosition (plugin.windowState->choosePositionForPluginWindow());
-
-    for (auto* param : plugin.getAutomatableParameters())
-    {
-        param->addListener (this);
-        watched.add (param);
-    }
 }
 
 PluginWindow::~PluginWindow()
 {
-    for (auto* param : watched)
-        param->removeListener (this);
-
     plugin.edit.flushPluginStateIfNeeded (plugin);
     clearContentComponent();
     editor.reset();
@@ -51,18 +42,5 @@ void PluginWindow::closeButtonPressed()
 void PluginWindow::moved()
 {
     plugin.windowState->lastWindowBounds = getBounds();
-}
-
-void PluginWindow::parameterChangeGestureBegin (te::AutomatableParameter& param)
-{
-    // Plugins usually report gestures on the message thread, but not all do: change the song there.
-    juce::MessageManager::callAsync ([window = SafePointer<PluginWindow> (this), p = te::AutomatableParameter::Ptr (&param)]
-    {
-        if (window == nullptr || isPinned (*p))
-            return;
-
-        p->getEdit().getUndoManager().beginNewTransaction();
-        setPinned (*p, true);
-    });
 }
 } // namespace wwd
