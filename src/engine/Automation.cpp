@@ -273,6 +273,15 @@ void removePoints (te::AutomatableParameter& param, juce::Array<int> indices)
             param.getCurve().removePoint (indices[i]);
 }
 
+void resetPoints (te::AutomatableParameter& param, const juce::Array<int>& indices)
+{
+    const auto value = param.getDefaultValue();
+    if (! value.has_value())
+        return;
+    for (auto i : indices)
+        param.getCurve().setPointValue (i, *value);
+}
+
 void movePoints (te::AutomatableParameter& param, const AutomationPoints& from, const juce::Array<int>& indices, double seconds, float laneDelta)
 {
     auto& curve = param.getCurve();

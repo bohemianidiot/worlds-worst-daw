@@ -623,7 +623,7 @@ void connectKeys (te::AudioTrack& track)
         if (isMidi (*input))
         {
             [[maybe_unused]] auto result = input->setTarget (track.itemID, false, &track.edit.getUndoManager(), 0);
-            input->setRecordingEnabled (track.itemID, true);
+            armAlone (track);
             return;
         }
     }
@@ -656,7 +656,7 @@ void setTrackInput (te::AudioTrack& track, int index)
         auto* input = inputs[(size_t) index - 1];
         [[maybe_unused]] auto result = input->setTarget (track.itemID, false, undo, 0);   // several tracks may share an input
         if (isMidi (*input))
-            input->setRecordingEnabled (track.itemID, true);   // an armed MIDI track plays from the keys
+            armAlone (track);   // an armed MIDI track plays from the keys
     }
 }
 
@@ -684,6 +684,16 @@ std::vector<bool> armedAfterClick (std::vector<bool> armed, size_t clicked, bool
     std::fill (armed.begin(), armed.end(), false);
     armed[clicked] = othersArmed || ! wasArmed;
     return armed;
+}
+
+void armAlone (te::AudioTrack& track)
+{
+    // One armed track (8.0); mid-take the others keep recording, so this one joins them.
+    if (! track.edit.getTransport().isRecording())
+        for (auto* other : te::getAudioTracks (track.edit))
+            if (other != &track && isArmed (*other))
+                setArmed (*other, false);
+    setArmed (track, true);
 }
 
 void clickArm (te::AudioTrack& track, bool adding)

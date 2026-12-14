@@ -337,6 +337,29 @@ public:
             expectWithinAbsoluteError (pass.valueAt (2.0), 0.0f, 0.01f, "Latch: back after Stop, not held to the song's end");
         }
 
+        beginTest ("Reset to default and Clear lane: one undo step each, undo restores the curve");
+        {
+            Pass pass (t.engine, te::AutomationMode::read, true);
+            pass.stop();
+            auto& gain = *pass.gain;
+            wwd::addPoint (gain, te::TimePosition::fromSeconds (1.0), -12.0f);
+            wwd::addPoint (gain, te::TimePosition::fromSeconds (2.0), -6.0f);
+            auto& undo = pass.edit->getUndoManager();
+            undo.beginNewTransaction();
+            wwd::resetPoints (gain, { 0, 1 });
+            const auto byDefault = gain.getDefaultValue().value_or (-99.0f);
+            expectWithinAbsoluteError (gain.getCurve().getPointValue (0), byDefault, 0.01f, "reset: the parameter's default");
+            expectWithinAbsoluteError (gain.getCurve().getPointValue (1), byDefault, 0.01f);
+            undo.undo();
+            expectWithinAbsoluteError (gain.getCurve().getPointValue (0), -12.0f, 0.01f, "undo restores both");
+            expectWithinAbsoluteError (gain.getCurve().getPointValue (1), -6.0f, 0.01f);
+            undo.beginNewTransaction();
+            gain.getCurve().clear();
+            expect (gain.getCurve().getNumPoints() == 0, "clear");
+            undo.undo();
+            expect (gain.getCurve().getNumPoints() == 2, "undo brings the points back");
+        }
+
         beginTest ("In Read, a lane with one point is a static value the control edits");
         {
             Pass pass (t.engine, te::AutomationMode::read, true);

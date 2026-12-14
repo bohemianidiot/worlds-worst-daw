@@ -128,7 +128,7 @@ const std::pair<const char*, const char*> rolePlainNames[] = {
     { "ruler.loop", "Loop" }, { "ruler.loopOff", "Loop (off)" }, { "beat.stepOff", "Step off" }, { "beat.stepOn", "Step on" },
     { "beat.stepShade", "Step shade" }, { "beat.stepPlaying", "Playing step" }, { "beat.value", "Step value" },
     { "beat.wave", "Beat waveform" }, { "beat.clipDot", "Beat dot" },
-    { "automation.line", "Automation line" }, { "automation.point", "Automation point" }, { "automation.off", "Automation off" }, { "notes.rowBlack", "Black-key row" },
+    { "automation.line", "Automation line" }, { "automation.point", "Selected automation point" }, { "automation.off", "Automation off" }, { "notes.rowBlack", "Black-key row" },
     { "notes.rowScale", "Scale row" }, { "notes.rowRoot", "Root row" }, { "notes.outside", "Outside the clip" },
     { "notes.key", "White key" }, { "notes.keyBlack", "Black key" }, { "notes.root", "Root key mark" }, { "browser.folder", "Folder" }, { "browser.sound", "Sound" },
     { "browser.path", "Path" }, { "browser.wave", "Browser waveform" }, { "browser.position", "Preview position" },

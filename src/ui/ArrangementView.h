@@ -104,6 +104,7 @@ private:
     void paintLane (juce::Graphics&, const Row&);
     void laneMouseDown (const juce::MouseEvent&, const Row&);
     void deletePoints();
+    void showLaneMenu (te::AutomatableParameter&, int point);   // right-click on a lane: the point's actions, or the lane's
 
     /** Right-click on a clip (selected first): Loop clips, Loop playback over the selection, Export MIDI file (MIDI
         clips), New chance roll (a MIDI clip with a note under 100%), all actions. */

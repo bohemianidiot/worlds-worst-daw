@@ -159,6 +159,8 @@ void setArmed (te::AudioTrack&, bool);
     or disarms it if it was the only one armed; `adding` (Ctrl-click, right-click > Arm) toggles it and leaves the rest
     alone. Beat tracks too (9.0b: they're MIDI tracks). Ignored while recording. */
 void clickArm (te::AudioTrack&, bool adding);
+/** Arms `track` and disarms the others (a new MIDI or beat track, or a MIDI input picked); during a take it only joins. */
+void armAlone (te::AudioTrack&);
 
 /** The rule behind clickArm, on each track's armed flag: what's armed after `clicked` is. */
 std::vector<bool> armedAfterClick (std::vector<bool> armed, size_t clicked, bool adding);

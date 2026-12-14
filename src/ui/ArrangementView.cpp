@@ -724,6 +724,11 @@ void ArrangementView::paint (juce::Graphics& g)
             g.setColour (t.trackColour (colourIndex (*r.track)).withAlpha (tint));
             g.fillRect (lane.getIntersection (lanes));
         }
+        if (r.lane != nullptr && r.lane.get() == selection.getLane())   // the lane you're working in
+        {
+            g.setColour (t.roles.selectionBox);
+            g.fillRect (lane.getIntersection (lanes));
+        }
         g.setColour (t.roles.divider);
         g.fillRect ((float) lane.getX(), (float) lane.getBottom() - lw, (float) lane.getWidth(), lw);
     }
@@ -960,7 +965,7 @@ void ArrangementView::paint (juce::Graphics& g)
 void ArrangementView::paintLane (juce::Graphics& g, const Row& r)
 {
     // The curve from the first point to the last, flat before and after; a lane with no points shows the value the
-    // parameter has, faintly. Points are squares, the selected ones in the accent (automation.md).
+    // parameter has, faintly. Points are squares in the line's colour, the selected ones in `automation.point` (automation.md).
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto& param = *r.lane;
     auto& curve = param.getCurve();
@@ -1010,7 +1015,7 @@ void ArrangementView::paintLane (juce::Graphics& g, const Row& r)
         if (x < left - size || x > right + size)
             continue;
         const auto square = juce::Rectangle<float> (size, size).withCentre ({ x, laneY (r, toLane (param, curve.getPointValue (i))) });
-        g.setColour (selected.contains (i) ? t.roles.accent : on ? t.roles.automationPoint : t.roles.automationOff);
+        g.setColour (selected.contains (i) ? t.roles.automationPoint : on ? t.roles.automationLine : t.roles.automationOff);
         g.fillRect (square);
     }
 
@@ -1295,11 +1300,11 @@ void ArrangementView::laneMouseDown (const juce::MouseEvent& e, const Row& row)
 {
     // Click selects, double-click draws (automation.md "Drawing and editing points").
     auto& param = *row.lane;
-    if (e.mods.isPopupMenu())
-        return styleMenu::show (gridMenu (edit));
     selection.selectTrack (row.track.get());
-
     const auto point = pointAt (row, e.getPosition());
+    if (e.mods.isPopupMenu())
+        return showLaneMenu (param, point);
+
     const auto segment = point < 0 ? segmentAt (row, e.getPosition()) : -1;
     const auto here = selection.getLane() == &param ? selection.getPoints() : juce::Array<int>();
     const auto startDrag = [&] (Drag mode, const juce::Array<int>& moving, int under)
@@ -1328,8 +1333,10 @@ void ArrangementView::laneMouseDown (const juce::MouseEvent& e, const Row& row)
         }
         else   // anywhere else: a new point; keep dragging to move it
         {
-            const auto index = addPoint (param, snapped (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) e.x)))),
-                                         fromLane (param, laneValueAt (row, (float) e.y)));
+            // On the line, at the line's value, so it stays straight; drag on to move it. An empty lane takes the mouse's height.
+            const auto time = snapped (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) e.x))));
+            const auto index = addPoint (param, time, param.getCurve().getNumPoints() > 0 ? param.getCurve().getValueAt (time)
+                                                                                           : fromLane (param, laneValueAt (row, (float) e.y)));
             selection.selectPoints (&param, { index });
             startDrag (Drag::points, { index }, index);
         }
@@ -1339,7 +1346,7 @@ void ArrangementView::laneMouseDown (const juce::MouseEvent& e, const Row& row)
 
     if (point >= 0)
     {
-        if (e.mods.isCommandDown())   // Ctrl-click adds or removes; no drag
+        if (e.mods.isCommandDown() || e.mods.isShiftDown())   // Ctrl- or Shift-click adds or removes; no drag
         {
             auto points = here;
             if (points.contains (point))
@@ -1365,10 +1372,44 @@ void ArrangementView::laneMouseDown (const juce::MouseEvent& e, const Row& row)
     }
 
     // Empty lane space: a press moves the playhead; a drag draws a box over points (Ctrl keeps what's selected).
-    pointBoxKeeps = e.mods.isCommandDown() ? here : juce::Array<int>();
+    pointBoxKeeps = e.mods.isCommandDown() || e.mods.isShiftDown() ? here : juce::Array<int>();
     selection.selectPoints (&param, pointBoxKeeps);
     startDrag (Drag::pointBox, {}, -1);
     box = { e.x, e.y, 0, 0 };
+}
+
+void ArrangementView::showLaneMenu (te::AutomatableParameter& param, int point)
+{
+    // On a point: it and the other selected points; elsewhere on the lane: the lane, then the grid.
+    juce::PopupMenu menu;
+    const te::AutomatableParameter::Ptr lane (&param);
+    if (point >= 0)
+    {
+        if (selection.getLane() != &param || ! selection.getPoints().contains (point))
+            selection.selectPoints (&param, { point });
+        menu.addItem ("Reset to default", param.getDefaultValue().has_value(), false, [this, lane, points = selection.getPoints()]
+        {
+            edit.getUndoManager().beginNewTransaction();
+            resetPoints (*lane, points);
+        });
+        for (auto* id : { "edit.cut", "edit.copy", "edit.duplicate", "edit.delete" })
+            actions.addTo (menu, id, this);
+    }
+    else
+    {
+        selection.selectPoints (&param, {});
+        actions.addTo (menu, "edit.paste", this);
+        menu.addItem ("Clear lane", param.getCurve().getNumPoints() > 0, false, [this, lane]
+        {
+            edit.getUndoManager().beginNewTransaction();
+            lane->getCurve().clear();
+            selection.selectPoints (lane.get(), {});
+        });
+        menu.addSeparator();
+        for (juce::PopupMenu::MenuItemIterator it (gridMenu (edit)); it.next();)
+            menu.addItem (it.getItem());
+    }
+    styleMenu::show (std::move (menu));
 }
 
 void ArrangementView::deletePoints()
@@ -1701,9 +1742,12 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         else if (pointUnder >= 0 && pointUnder < (int) pointsFrom.size() && e.mouseWasDraggedSinceMouseDown())
         {
             // The point under the mouse snaps to the grid (Alt: free); the others keep their distance from it.
+            // Shift locks the drag to time or to value, whichever way it has gone further.
+            const auto across = std::abs (e.getDistanceFromDragStartX()) >= std::abs (e.getDistanceFromDragStartY());
             const auto from = pointsFrom[(size_t) pointUnder].time.inSeconds();
-            const auto seconds = drag == Drag::segment ? 0.0 : snapped (at (from + xToTime ((float) e.x) - dragMouseFrom)).inSeconds() - from;
-            movePoints (*dragLane, pointsFrom, pointsDragged, seconds, laneDelta);
+            const auto seconds = drag == Drag::segment || (e.mods.isShiftDown() && ! across) ? 0.0
+                               : snapped (at (from + xToTime ((float) e.x) - dragMouseFrom)).inSeconds() - from;
+            movePoints (*dragLane, pointsFrom, pointsDragged, seconds, e.mods.isShiftDown() && across && drag == Drag::points ? 0.0f : laneDelta);
         }
         repaint();
         return;

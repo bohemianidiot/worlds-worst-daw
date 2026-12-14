@@ -96,6 +96,9 @@ int addPoint (te::AutomatableParameter&, te::TimePosition, float value);
 /** Removes the points at `indices`. */
 void removePoints (te::AutomatableParameter&, juce::Array<int> indices);
 
+/** Sets the points at `indices` to the parameter's default (0 dB, centre, a plugin's own default); none: unchanged. */
+void resetPoints (te::AutomatableParameter&, const juce::Array<int>& indices);
+
 /** Moves the points at `indices` (sorted) of a curve that was `from` when the drag began, by `seconds` and by
     `laneDelta` in lane units (0..1). Times move together and stop at the unselected neighbours and at 0, so the
     points keep their order and indices; each value stops at the parameter's range. */
