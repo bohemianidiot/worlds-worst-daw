@@ -6,7 +6,23 @@ One file per system. Name: `<system>.md`, matching the roadmap step. Claude draf
 2. **Pillars served**: which `pitch.md` pillars, and any it strains.
 3. **Prior art**: research shaped by the subject, not a fixed list of programs (CLAUDE.md "Staying on vision"): which products are rated best and used most for this feature, what users praise and complain about in the leaders, what makes it work at its most basic, our two users' own DAWs, and relevant standards (behaviour only). What we borrow, what we don't, and why. Keep the sources.
 4. **Behaviour**: what the user sees, hears and does; settings and what is customisable.
-5. **Not covered**: known gaps and later work.
-6. **Tests**: what is automated, what is the playtest.
+5. **Connections**: for each thing it adds, its answer to every shared system below (or why it doesn't apply).
+6. **Not covered**: known gaps and later work.
+7. **Tests**: what is automated, what is the playtest.
 
 Mark taste items `DRAFT`.
+
+## Shared systems: what every new feature plugs into
+The one list that spec *Connections* sections, the reviewer's lenses and the consistency sweep all check against. When a system becomes something every later feature must use, the step that builds it adds a line here in the same commit (CLAUDE.md workflow 5); the simplify session checks nothing is missing (workflow 6).
+
+| Shared system | Every feature must answer | Spec |
+|---|---|---|
+| Named actions | Is each command an action, in the right focus scope, with a menu or right-click home? | actions.md |
+| Styles | Does everything drawn take a style group (or a new named style) and theme tokens? | theme-engine.md |
+| Undo | Does each edit undo in one step? | editing.md |
+| Saving | Is its state in the right place (song, app settings, workspace, or nowhere), and does it round-trip and open in older songs? | portability.md, docking.md |
+| Focus and selection | Does it select like the other panels, and do Delete / Copy / Paste / Select all reach it? | actions.md, docking.md |
+| Parameters | Is each value the user can turn a parameter (so MIDI learn, and later automation and modulation, reach it)? | devices.md |
+| Routing and solo | Does its sound follow mute, solo and routing, and appear in export? | mixer.md, export.md |
+| Mac | Does it work on both OSes, with OS code only in `src/platform/`? | build.md |
+
