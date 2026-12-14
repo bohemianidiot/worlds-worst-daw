@@ -5,7 +5,7 @@
 
 namespace wwd
 {
-void showParameterMenu (te::AutomatableParameter& parameter)
+void showParameterMenu (te::AutomatableParameter& parameter, juce::PopupMenu extra)
 {
     te::AutomatableParameter::Ptr param (&parameter);
     juce::PopupMenu menu;
@@ -22,6 +22,12 @@ void showParameterMenu (te::AutomatableParameter& parameter)
             param->getEdit().getUndoManager().beginNewTransaction();
             setPinned (*param, false);
         });
+    if (extra.getNumItems() > 0)
+    {
+        menu.addSeparator();
+        for (juce::PopupMenu::MenuItemIterator item (extra); item.next();)
+            menu.addItem (item.getItem());
+    }
     styleMenu::show (std::move (menu));
 }
 

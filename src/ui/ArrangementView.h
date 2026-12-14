@@ -176,6 +176,8 @@ private:
     juce::Array<int> pointsDragged, pointBoxKeeps;
     int pointUnder = -1;
     float curveFrom = 0.0f;
+    float laneDragged = 0.0f;   // a lane drag's value change so far, in lane units
+    int laneDragY = 0;
     AutomationClipboard pointClipboard;
 
     /** Where a clip's gain line sits in its bounds: 0 dB a fifth down, -48 dB (and silence) at the bottom (DRAFT). */

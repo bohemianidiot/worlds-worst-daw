@@ -293,7 +293,7 @@ private:
 };
 
 //==============================================================================
-/** One send on a strip: the bus it feeds, its level, and Pre (lit) / post. Right-click to remove. */
+/** One send on a strip: the bus it feeds, its level, and Pre (lit) / post. Right-click: the level's parameter menu, and Remove send. */
 class MixerView::SendRow final : public juce::Component
 {
 public:
@@ -362,9 +362,9 @@ private:
 
     void showMenu()
     {
-        juce::PopupMenu menu;
-        menu.addItem ("Remove send", [s = send] { removeDevice (*s); });   // the strip drops this row on its next poll
-        styleMenu::show (std::move (menu));
+        juce::PopupMenu remove;
+        remove.addItem ("Remove send", [s = send] { removeDevice (*s); });   // the strip drops this row on its next poll
+        showParameterMenu (*send->gain, std::move (remove));   // the level's Show automation and MIDI learn, as any knob
     }
 };
 

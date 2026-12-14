@@ -6,8 +6,8 @@
 namespace wwd
 {
 /** The right-click menu every parameter control shares: Show automation, Learn MIDI / Cancel, the mapping with
-    Forget, and Unpin for a hosted plugin's pinned parameter. */
-void showParameterMenu (te::AutomatableParameter&);
+    Forget, and Unpin for a hosted plugin's pinned parameter; `extra` items (a send's Remove send) follow a separator. */
+void showParameterMenu (te::AutomatableParameter&, juce::PopupMenu extra = {});
 
 /** The mark a control with automation shows (automation.md, DRAFT): a dot in the automation colour at the bottom-left
     of `control`. */

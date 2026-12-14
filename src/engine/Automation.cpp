@@ -7,15 +7,6 @@ namespace wwd
 namespace
 {
 const juce::Identifier lanesID ("wwdLanes"), lanesOpenID ("wwdLanesOpen");
-
-te::Track* trackOf (te::AutomatableParameter& param)
-{
-    if (auto* t = param.getTrack())
-        return t;
-    if (auto* plugin = param.getPlugin())
-        return plugin->getOwnerTrack();
-    return nullptr;
-}
 } // namespace
 
 juce::String laneIdOf (te::AutomatableParameter& param)
@@ -114,7 +105,7 @@ void setLanesOpen (te::Track& track, bool open)
 
 void showLane (te::AutomatableParameter& param)
 {
-    auto* track = trackOf (param);
+    auto* track = param.getTrack();
     if (track == nullptr)
         return;
     setLanesOpen (*track, true);
@@ -173,6 +164,8 @@ void AutomationPasses::changeListenerCallback (juce::ChangeBroadcaster*)
         edit.getUndoManager().beginNewTransaction();
         watchParameters();
     }
+    if (playing && ! now)
+        playStopped();   // after Tracktion's own punch-out: its record manager listened to the transport first
     playing = now;
 }
 
@@ -191,37 +184,67 @@ void AutomationPasses::unwatchParameters()
     for (auto* param : watched)
         param->removeListener (this);
     watched.clear();
-    touchedFrom.clear();
+    passes.clear();
 }
 
 void AutomationPasses::recordingStatusChanged (te::AutomatableParameter& param)
 {
-    auto& curve = param.getCurve();
+    auto& transport = edit.getTransport();
     if (param.isCurrentlyRecording())
     {
-        auto* track = param.getTrack();
-        if (track != nullptr && track->automationMode.get() == te::AutomationMode::touch && curve.getNumPoints() > 0)
-            touchedFrom[&param] = curve.state.createCopy();
+        // Each controller's pass is its own undo step (a mouse touch already began one), so an edit made while the
+        // song plays doesn't split it.
+        edit.getUndoManager().beginNewTransaction();
+        if (auto* track = param.getTrack())
+            passes[&param] = { param.getCurve().state.createCopy(), track->automationMode.get(), false };
         return;
     }
 
-    const auto before = touchedFrom.find (&param);
-    if (before == touchedFrom.end())
+    const auto pass = passes.find (&param);
+    if (pass == passes.end())
         return;
-    te::AutomationCurve was ({}, before->second);
-    was.setOwnerParameter (&param);
-    touchedFrom.erase (before);
-
-    auto& transport = edit.getTransport();
     if (! transport.isPlaying() || ! transport.isPlayContextActive())
+    {
+        pass->second.stopped = true;   // Stop: finished in playStopped, after Tracktion's punch-out
         return;
-    constexpr auto touchReturn = te::TimeDuration::fromSeconds (0.25);
-    const auto release = transport.getCurrentPlaybackContext()->getPosition();
-    const auto back = release + touchReturn;
-    const auto held = curve.getValueAt (release);
-    curve.removePointsInRegion ({ release, back + te::TimeDuration::fromSeconds (1.0e-6) });
-    curve.addPoint (release, held, 0.0f);
-    curve.addPoint (back, was.getValueAt (back), 0.0f);
+    }
+    if (pass->second.mode == te::AutomationMode::touch)   // a release
+    {
+        constexpr auto touchReturn = te::TimeDuration::fromSeconds (0.25);
+        const auto release = transport.getCurrentPlaybackContext()->getPosition();
+        const auto back = release + touchReturn;
+        auto& curve = param.getCurve();
+        const auto returnTo = valueBefore (param, pass->second, back);
+        const auto held = curve.getValueAt (release);
+        curve.removePointsInRegion ({ release, back + te::TimeDuration::fromSeconds (1.0e-6) });
+        curve.addPoint (release, held, 0.0f);
+        curve.addPoint (back, returnTo, 0.0f);
+    }
+    passes.erase (pass);
+}
+
+void AutomationPasses::playStopped()
+{
+    // Tracktion's stop cuts back to a lane that had points; a lane that was empty would keep the last value to the
+    // end of the song, so it goes back to the value from before the pass where the pass stopped.
+    // Every point is the pass's, so its last one marks where Stop ended it.
+    for (auto& [param, pass] : passes)
+        if (auto& curve = param->getCurve(); pass.stopped && pass.before.getNumChildren() == 0 && curve.getNumPoints() > 0)
+            curve.addPoint (curve.getPointTime (curve.getNumPoints() - 1) + te::TimeDuration::fromSeconds (1.0e-3),
+                            valueBefore (*param, pass, {}), 0.0f);
+    passes.clear();
+}
+
+float AutomationPasses::valueBefore (te::AutomatableParameter& param, const Pass& pass, te::TimePosition time)
+{
+    if (pass.before.getNumChildren() > 0)
+    {
+        te::AutomationCurve was ({}, pass.before);
+        was.setOwnerParameter (&param);
+        return was.getValueAt (time);
+    }
+    // An empty lane: Tracktion anchors the pass with the value from before it, at its first point.
+    return param.getCurve().getNumPoints() > 0 ? param.getCurve().getPointValue (0) : param.getCurrentValue();
 }
 
 float toLane (te::AutomatableParameter& p, float value)   { return p.valueRange.convertTo0to1 (p.valueRange.getRange().clipValue (value)); }

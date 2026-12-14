@@ -42,6 +42,15 @@ Product-design findings waiting for a decision or a roadmap slot. Design checkpo
 - **Pitch automation for MIDI, open to any source** (for 9.4's controller lanes and note expressions, and Milestone 15): points and lines on a lane should be able to drive any parameter of a MIDI part, pitch included (pitch bend over a clip or per note), and the design should stay modular: the same target can be driven by a drawn lane, an LFO, a pedal, a knob, the mouse or anything later. 9.1's lane design (one curve shape with an origin) is the drawn half; Milestone 15's sources are the rest, so the spec for 9.4 and for 15.1 each check the other. *Spec gap, L.* Roadmap 9.4 and 15.1.
 - ~~**Main takes only one device**~~ (bug: Tracktion caps the master chain at 4 plugins and Main's fader, meter and loudness meter use 3). Fixed 2026-12-14: Main takes as many devices as a track (64).
 
+- **Automation polish from the full review (2026-12-14)**, after the 9.1–9.2 playtest unless it trips him up first:
+  - *Show automation* only scrolls when a track's lanes first open; a lane added to open lanes, or asked for from the Mixer or Devices with the Arrangement hidden, can look like nothing happened. Scroll to the lane itself whenever the shown list grows, and bring the Arrangement forward. *Bug, S.*
+  - Copied points live in the Arrangement view, not the app's shared clipboard, so they're lost on a song switch; and once a lane was last clicked, Paste only looks at points. One clipboard for clips and points. *Spec gap, S.*
+  - Right-clicks: Main's header doesn't select Main or offer *Show automation*; lane headers offer only the mode (no Hide, On); a point's right-click shows the grid menu rather than Delete, Cut, Copy, Duplicate as clips do. *Spec gap, S.*
+  - The drag readout's width is `size.rulerStep × 2`, so a long plugin value string is cut off; measure the text. *Style drift, S.*
+  - Selected points and the line are both `accent` in Graphite and every preset that inherits it, so a selected point barely stands out. *Taste, S*: for the playtest.
+  - A track whose shown lanes' devices are all deleted stays open (A lit, no rows). *Bug, S.*
+  - Clicking a lane on Main selects Main as the track; clip Paste is then enabled but pastes nothing. *Bug, S.*
+
 ## Stephen's playtest of 9.0c (2026-12-12)
 Built in the same session (decisions.md 2026-12-12): pop-ups no longer saved in workspaces (it looked like Ctrl+1/Ctrl+2 opened Settings and Routing), a blank bar on a new beat track, *Stop returns to the start*. Waiting:
 - **Shortcut list in Settings** (M, roadmap 11.2): every action with its keys, searchable, rebindable, saved as user data. He reached for it straight away; consider pulling 11.2 forward after automation.

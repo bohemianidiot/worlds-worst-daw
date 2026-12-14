@@ -56,18 +56,28 @@ public:
     explicit AutomationPasses (te::Edit&);
     ~AutomationPasses() override;
 
+    /** Finishes passes that Stop ended; the transport calls it (public for tests, which have no message loop). */
+    void playStopped();
+
 private:
     te::Edit& edit;
     bool playing = false;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
-    /* Touch's return: Tracktion holds a released Touch at its last value and ramps on to the lane's next point.
-       Like every DAW we studied, ours returns to the lane as it was, over touchReturn (250 ms, DRAFT): each parameter's
-       curve is copied when it starts recording in Touch, and when it stops while still playing (a release) the old
-       value is put back at release + touchReturn. Stop ends a pass with a cut back to the lane (Tracktion's own
-       punch-out). Watches every parameter, refreshed at each Play so devices added since are covered. */
+    /* Returns to the lane as it was. Tracktion holds a released Touch at its last value and ramps on to the lane's
+       next point, and a pass over an empty lane keeps its last value to the song's end. Like every DAW we studied,
+       ours goes back: a Touch release over touchReturn (250 ms, DRAFT), a Stop on a lane that was empty at once. Each
+       parameter's curve is copied when it starts recording. Watches every parameter, refreshed at each Play so devices
+       added since are covered. */
+    struct Pass
+    {
+        juce::ValueTree before;   // the curve before the pass (no points: the lane was empty)
+        te::AutomationMode mode;
+        bool stopped = false;     // Stop ended it (a release didn't)
+    };
+    std::map<te::AutomatableParameter*, Pass> passes;
     juce::ReferenceCountedArray<te::AutomatableParameter> watched;
-    std::map<te::AutomatableParameter*, juce::ValueTree> touchedFrom;
+    static float valueBefore (te::AutomatableParameter&, const Pass&, te::TimePosition);
     void watchParameters();
     void unwatchParameters();
     void curveHasChanged (te::AutomatableParameter&) override {}

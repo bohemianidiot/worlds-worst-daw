@@ -209,15 +209,18 @@ public:
             std::unique_ptr<te::test_utilities::EnginePlayer> player;
             std::unique_ptr<wwd::AutomationPasses> passes;
 
-            Pass (te::Engine& engine, te::AutomationMode mode) : edit (te::createEmptyEdit (engine, {}))
+            Pass (te::Engine& engine, te::AutomationMode mode, bool emptyLane = false) : edit (te::createEmptyEdit (engine, {}))
             {
                 edit->ensureNumberOfAudioTracks (1);
                 track = te::getAudioTracks (*edit)[0];
                 auto utility = edit->getPluginCache().createNewPlugin (wwd::UtilityPlugin::xmlTypeName, {});
                 wwd::insertDevice (*track, utility);
                 gain = utility->getAutomatableParameterByID ("gain").get();
-                wwd::addPoint (*gain, te::TimePosition(), 0.0f);   // a flat lane at 0 dB to write over
-                wwd::addPoint (*gain, te::TimePosition::fromSeconds (4.0), 0.0f);
+                if (! emptyLane)
+                {
+                    wwd::addPoint (*gain, te::TimePosition(), 0.0f);   // a flat lane at 0 dB to write over
+                    wwd::addPoint (*gain, te::TimePosition::fromSeconds (4.0), 0.0f);
+                }
                 wwd::setMode (*track, mode);
                 passes = std::make_unique<wwd::AutomationPasses> (*edit);
                 edit->getUndoManager().beginNewTransaction();
@@ -232,6 +235,7 @@ public:
             {
                 edit->getTransport().stop (false, false);
                 edit->getAutomationRecordManager().punchOut (false);
+                passes->playStopped();   // the transport's change message, which tests don't dispatch
             }
             ~Pass() { passes.reset(); }
             float valueAt (double s) const { return gain->getCurve().getValueAt (te::TimePosition::fromSeconds (s)); }
@@ -303,6 +307,44 @@ public:
             pass.stop();
             expectWithinAbsoluteError (pass.valueAt (0.6), -20.0f, 0.5f, "the controller's move is written");
             expectWithinAbsoluteError (pass.valueAt (0.25), 0.0f, 0.01f);
+        }
+
+        beginTest ("On an empty lane, a Touch and a Latch go back to the value from before");
+        {
+            {
+                Pass pass (t.engine, te::AutomationMode::touch, true);
+                pass.advance (0.5);
+                pass.edit->getUndoManager().beginNewTransaction();
+                pass.gain->parameterChangeGestureBegin();
+                pass.set (-20.0f);
+                pass.advance (0.25);
+                pass.gain->parameterChangeGestureEnd();
+                pass.advance (1.0);
+                pass.stop();
+                expectWithinAbsoluteError (pass.valueAt (0.3), 0.0f, 0.01f, "Touch: before the grab");
+                expectWithinAbsoluteError (pass.valueAt (0.7), -20.0f, 0.5f, "Touch: held");
+                expectWithinAbsoluteError (pass.valueAt (1.5), 0.0f, 0.01f, "Touch: back after the release");
+            }
+            Pass pass (t.engine, te::AutomationMode::latch, true);
+            pass.advance (0.5);
+            pass.gain->parameterChangeGestureBegin();
+            pass.set (-20.0f);
+            pass.advance (0.25);
+            pass.gain->parameterChangeGestureEnd();
+            pass.advance (0.5);
+            pass.stop();
+            expectWithinAbsoluteError (pass.valueAt (1.1), -20.0f, 0.5f, "Latch: held to Stop");
+            expectWithinAbsoluteError (pass.valueAt (2.0), 0.0f, 0.01f, "Latch: back after Stop, not held to the song's end");
+        }
+
+        beginTest ("In Read, a lane with one point is a static value the control edits");
+        {
+            Pass pass (t.engine, te::AutomationMode::read, true);
+            pass.stop();
+            wwd::addPoint (*pass.gain, te::TimePosition::fromSeconds (1.0), -6.0f);
+            pass.set (-12.0f);
+            expect (pass.gain->getCurve().getNumPoints() == 1, "still one point");
+            expectWithinAbsoluteError (pass.gain->getCurve().getPointValue (0), -12.0f, 0.01f, "the point takes the new value");
         }
 
         beginTest ("A fade-out drawn on Main is heard in the render");

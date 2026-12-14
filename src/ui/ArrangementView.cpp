@@ -1310,6 +1310,8 @@ void ArrangementView::laneMouseDown (const juce::MouseEvent& e, const Row& row)
         pointsDragged = moving;
         pointUnder = under;
         dragMouseFrom = xToTime ((float) e.x);
+        laneDragged = 0.0f;
+        laneDragY = e.y;
     };
 
     if (e.getNumberOfClicks() == 2)
@@ -1486,7 +1488,7 @@ void ArrangementView::addActions()
 {
     // Selected points first, else clips (automation.md): the arrangement has one selection at a time.
     const auto hasPoints = [this] { return selection.getLane() != nullptr && ! selection.getPoints().isEmpty(); };
-    const auto hasClips = [this, hasPoints] { return hasPoints() || ! selection.getClips().isEmpty(); };
+    const auto anySelected = [this, hasPoints] { return hasPoints() || ! selection.getClips().isEmpty(); };
     const auto copy = [this, hasPoints]
     {
         if (hasPoints())
@@ -1494,7 +1496,7 @@ void ArrangementView::addActions()
         else
             clipboard.copy (selection.getClips());
     };
-    handle ("edit.delete", [this, hasPoints] { hasPoints() ? deletePoints() : deleteSelection(); }, hasClips);
+    handle ("edit.delete", [this, hasPoints] { hasPoints() ? deletePoints() : deleteSelection(); }, anySelected);
     handle ("edit.selectAll", [this]
     {
         if (auto* lane = selection.getLane())   // the lane last clicked
@@ -1510,13 +1512,13 @@ void ArrangementView::addActions()
             clips.addArray (track->getClips());
         selection.selectClips (clips);
     });
-    handle ("edit.copy", copy, hasClips);
+    handle ("edit.copy", copy, anySelected);
     handle ("edit.cut", [this, copy, hasPoints]
     {
         const auto points = hasPoints();
         copy();
         points ? deletePoints() : deleteSelection();
-    }, hasClips);
+    }, anySelected);
     handle ("edit.paste", [this]
     {
         if (auto* lane = selection.getLane(); lane != nullptr && ! pointClipboard.isEmpty())
@@ -1546,7 +1548,7 @@ void ArrangementView::addActions()
             return;
         }
         selection.selectClips (duplicateClips (selection.getClips()));
-    }, hasClips);
+    }, anySelected);
 
     const auto headerOf = [this]() -> TrackHeader*
     {
@@ -1677,8 +1679,11 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
                 row = &r;
         if (row == nullptr)
             return;
-        const auto laneDelta = (float) (e.getMouseDownY() - e.y) / std::max (1.0f, laneArea (*row).toFloat().getHeight())
-                             * (e.mods.isCommandDown() ? 0.1f : 1.0f);   // Ctrl: fine
+        // Each move adds its own step, a tenth of it while Ctrl is held (fine), so pressing Ctrl mid-drag doesn't jump.
+        laneDragged += (float) (laneDragY - e.y) / std::max (1.0f, laneArea (*row).toFloat().getHeight())
+                     * (e.mods.isCommandDown() ? 0.1f : 1.0f);
+        laneDragY = e.y;
+        const auto laneDelta = laneDragged;
         if (drag == Drag::pointBox)
         {
             box = juce::Rectangle<int> (e.getMouseDownPosition(), e.getPosition());
