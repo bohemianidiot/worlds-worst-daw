@@ -89,6 +89,7 @@ Fixed in the same session: the crash on a beat track's arm button (*bug*: arming
 - **Looped MIDI clips in the arrangement (9.0a):** notes after a clip's first repeat are drawn at 60% of the line colour, a constant in ArrangementView.cpp.
 - **Beat view (9.0b):** a row's note name (*Show notes*) is drawn in `text.muted`, and the line showing where a dragged row will go in `accent`: roles, not Style elements of their own.
 - **Automation lanes (9.1):** the line is drawn 1.5× the theme's line width and the points at the `fadeHandle` size, constants in `paintLane`; it reads the `automation.*` roles but not the `arrangement/automation` element's part (so the Style tab's line and point edits for that element don't reach it yet).
+- **Automation mode dot (9.2):** the record-coloured dot on a writing track's A toggle uses the `state.record` role and the `knobArc` size directly, not a Style element of its own.
 - **Notes panel (8.1):** the black key's width (60% of the strip), when C labels show (rows of 8 px and up), the smallest row (4 px) and note (2 px), and the velocity stalk's width (two lines) are constants in NotesView.cpp; the stalk's dot is `space.xs` plus a line.
 
 ## Stephen's notes after the docking playtest (2026-12-10)

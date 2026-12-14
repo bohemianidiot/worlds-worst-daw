@@ -17,13 +17,61 @@ namespace wwd
 {
 namespace
 {
-/** A header's A toggle: shows or hides the track's automation lanes (automation.md, DRAFT). */
-void setUpAutomationToggle (juce::TextButton& button, te::Track& track)
+/** Read, Touch, Latch and Write for a track, its own ticked (automation.md "Recording automation"). */
+juce::PopupMenu modeMenu (te::Track& track)
 {
-    button.setTooltip ("Automation: show or hide this track's automation lanes.");
-    button.setWantsKeyboardFocus (false);
-    button.onClick = [&button, t = te::Track::Ptr (&track)] { setLanesOpen (*t, ! lanesOpen (*t)); button.setToggleState (lanesOpen (*t), juce::dontSendNotification); };
+    juce::PopupMenu menu;
+    using enum te::AutomationMode;
+    for (auto mode : { read, touch, latch, write })
+        menu.addItem (modeName (mode), true, modeOf (track) == mode, [t = te::Track::Ptr (&track), mode] { setMode (*t, mode); });
+    return menu;
 }
+
+/** A header's A toggle (automation.md, DRAFT): click shows or hides the track's lanes, right-click picks its mode. While
+    the mode writes, a dot in the record colour sits at its top right (the automated mark's size), open or not. */
+class AutomationToggle final : public juce::TextButton
+{
+public:
+    explicit AutomationToggle (te::Track& t) : juce::TextButton ("A"), track (&t)
+    {
+        setWantsKeyboardFocus (false);
+        onClick = [this] { setLanesOpen (*track, ! lanesOpen (*track)); refresh(); };
+    }
+
+    void refresh()
+    {
+        setToggleState (lanesOpen (*track), juce::dontSendNotification);
+        setTooltip ("Automation, " + modeName (modeOf (*track)) + ": click to show or hide this track's lanes; right-click for its mode.");
+        repaint();
+    }
+
+    void lookAndFeelChanged() override
+    {
+        setColour (textColourOnId, ThemeLookAndFeel::theme (*this).roles.automationLine);
+        juce::TextButton::lookAndFeelChanged();
+    }
+
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        juce::TextButton::paintButton (g, over, down);
+        if (! writes (modeOf (*track)))
+            return;
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto d = (float) t.size.knobArc * 2.0f;
+        g.setColour (t.roles.stateRecord);
+        g.fillEllipse (juce::Rectangle<float> (d, d).withPosition (getLocalBounds().toFloat().reduced ((float) t.space.xxs).getTopRight().translated (-d, 0.0f)));
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            return styleMenu::show (modeMenu (*track));
+        juce::TextButton::mouseDown (e);
+    }
+
+private:
+    te::Track::Ptr track;
+};
 } // namespace
 
 /** One track's header: name, R (arm), M, S, I (monitor), A (automation lanes) and the input picker. Click to select, right-click for
@@ -53,8 +101,7 @@ public:
         monitor.onClick = [this] { setMonitoring (*track, ! isMonitoring (*track)); refresh(); };
         input.onChange  = [this] { setTrackInput (*track, input.getSelectedItemIndex()); refresh(); };
 
-        setUpAutomationToggle (automation, t);
-        for (auto* b : { &arm, &mute, &solo, &monitor, &automation })
+        for (auto* b : std::initializer_list<juce::Button*> { &arm, &mute, &solo, &monitor, &automation })
         {
             b->setWantsKeyboardFocus (false);   // Space and R stay transport shortcuts
             addAndMakeVisible (b);
@@ -81,7 +128,7 @@ public:
         mute.setToggleState (isMuted (*track), juce::dontSendNotification);
         solo.setToggleState (isSoloed (*track), juce::dontSendNotification);
         monitor.setToggleState (isMonitoring (*track), juce::dontSendNotification);
-        automation.setToggleState (lanesOpen (*track), juce::dontSendNotification);
+        automation.refresh();
 
         if (const auto names = inputNames (*track); names != inputList)   // don't disturb an open picker
         {
@@ -138,7 +185,7 @@ public:
         name.setBounds (area.removeFromTop (t.size.row));
         area.removeFromTop (t.space.xs);
 
-        for (auto* b : { &arm, &mute, &solo, &monitor, &automation })
+        for (auto* b : std::initializer_list<juce::Component*> { &arm, &mute, &solo, &monitor, &automation })
         {
             b->setBounds (area.removeFromLeft (t.size.toggle));
             area.removeFromLeft (t.space.xxs);
@@ -156,7 +203,6 @@ public:
         mute.setColour (juce::TextButton::textColourOnId, r.stateWarning);
         solo.setColour (juce::TextButton::textColourOnId, r.accent);
         monitor.setColour (juce::TextButton::textColourOnId, r.accent);
-        automation.setColour (juce::TextButton::textColourOnId, r.automationLine);
         badge.setColour (juce::Label::textColourId, r.textMuted);
         resized();
     }
@@ -174,6 +220,7 @@ public:
         if (arm.isVisible())
             view.actions.addTo (menu, "track.arm", &view);
         view.actions.addTo (menu, "track.showAutomation", &view);
+        menu.addSubMenu ("Automation mode", modeMenu (*track));
         view.actions.addTo (menu, "track.rename", &view);
         view.actions.addTo (menu, "track.delete", &view);   // destroys this header via the edit change
         styleMenu::show (std::move (menu));
@@ -188,7 +235,8 @@ private:
     /** Arming one track can disarm the others. */
     void refreshAll() { view.refreshHeaders(); }
     juce::Label name;
-    juce::TextButton arm { "R" }, mute { "M" }, solo { "S" }, monitor { "I" }, automation { "A" };
+    juce::TextButton arm { "R" }, mute { "M" }, solo { "S" }, monitor { "I" };
+    AutomationToggle automation { *track };
     juce::Label badge { {}, "B" };
     juce::ComboBox input;
     juce::StringArray inputList;
@@ -203,7 +251,6 @@ public:
     {
         tagElement (*this, "arrangement/track");
         name.setInterceptsMouseClicks (false, false);
-        setUpAutomationToggle (automation, t);
         addAndMakeVisible (name);
         addAndMakeVisible (automation);
         lookAndFeelChanged();
@@ -211,7 +258,13 @@ public:
     }
 
     te::Track& getTrack() { return *track; }
-    void refresh() { automation.setToggleState (lanesOpen (*track), juce::dontSendNotification); }
+    void refresh() { automation.refresh(); }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            styleMenu::show (modeMenu (*track));
+    }
 
     void paint (juce::Graphics& g) override
     {
@@ -230,14 +283,13 @@ public:
     {
         const auto& r = ThemeLookAndFeel::theme (*this).roles;
         name.setColour (juce::Label::textColourId, r.textPrimary);
-        automation.setColour (juce::TextButton::textColourOnId, r.automationLine);
         resized();
     }
 
 private:
     te::Track::Ptr track;
     juce::Label name { {}, "Main" };
-    juce::TextButton automation { "A" };
+    AutomationToggle automation { *track };
 };
 
 //==============================================================================
@@ -272,6 +324,7 @@ public:
         for (auto* b : { &name, &on, &add, &hide })
         {
             b->setWantsKeyboardFocus (false);
+            b->addMouseListener (this, false);   // a right-click anywhere on the header is the mode menu
             addAndMakeVisible (b);
         }
         lookAndFeelChanged();
@@ -314,10 +367,24 @@ public:
         resized();
     }
 
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            styleMenu::show (modeMenu (*track));   // the mode is the track's, so every lane offers it
+    }
+
+    /** Buttons ignore right-clicks here: the header's mouseDown (listening to them) shows the mode menu instead. */
+    struct LeftClickButton final : juce::TextButton
+    {
+        using juce::TextButton::TextButton;
+        void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::TextButton::mouseDown (e); }
+        void mouseUp (const juce::MouseEvent& e) override   { if (! e.mods.isPopupMenu()) juce::TextButton::mouseUp (e); }
+    };
+
 private:
     te::Track::Ptr track;
     te::AutomatableParameter::Ptr param;
-    juce::TextButton name, on { "On" }, add { "+" }, hide { "x" };
+    LeftClickButton name, on { "On" }, add { "+" }, hide { "x" };
 
     /** Volume, Pan and sends, then a submenu per device; a tick marks a parameter with points. */
     juce::PopupMenu chooser (std::function<void (te::AutomatableParameter&)> picked)
