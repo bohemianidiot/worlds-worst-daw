@@ -5,7 +5,7 @@ Status: **Approved by Stephen, 2026-12-10**, with his answers to the taste items
 ## Purpose
 Today the main window is one fixed arrangement: transport on top, the browser beside one view, the devices below, and the Arrangement, Mixer and Beat views take turns in the middle. Stephen can't see the mixer and the arrangement together without a second OS window, can't give the Beat view the big area while he programs drums, and every pop-up (Settings, Routing) is an OS window that falls behind the DAW when he clicks it. His friend, coming from Ableton and FL, expects to shape the screen to the job.
 
-This system lets either of them put any panel anywhere (beside, above, as a tab of another, floating inside the app, or out on a second monitor), collapse what they don't need, and save the result as a named workspace they switch to with one key. Without it, every panel built after this (the notes editor in M8, automation lanes in M9, device panels in M10) would be placed by hand-written layout code and retrofitted later.
+This system lets either of them put any panel anywhere (beside, above, as a tab of another, floating inside the app, or out on a second monitor), collapse what they don't need, and save the result as a named workspace they switch to with one key. Without it, every panel built after this (the notes editor in M8, automation lanes in M9, device panels in M14) would be placed by hand-written layout code and retrofitted later.
 
 ## Pillars served
 - **1 (Sleek, modern UI):** "Dockable panels and saved workspaces (Beatmaking, Tracking, Mixing, Mastering)" is named in the pillar.
@@ -76,7 +76,7 @@ Sources: [Premiere Pro workspaces](https://learn.adobe.com/premiere-pro/using/wo
 ### Closing and reopening
 - **Close ✕** removes a panel from the layout. It's reopened from the **View** menu, which lists every panel (ticked when open); reopening puts it back where it was last docked if that place still exists, else floats it centred. Picking a ticked panel that shows closes it; one ticked but a hidden tab comes forward (second playtest).
 - **The app opens maximised** the first time (second playtest: floats can't leave the main window, so it should have the whole screen), and after that **where it was left**: its size, place and maximised state when the app closed (an app preference, 9.0; a screen that's gone puts it back on one that's there). The theme's window size is where un-maximising goes the first time. Snapshot runs (the audit) fill a 1920×1080 screen at the display's scaling, then shoot each workspace again filling a 2560×1440 one. (9.0 bug fix: fitting the window on screen used to move a maximised window, whose frame hangs past the screen edge by design, which un-maximised it.)
-- **Shortcuts to panels** (DRAFT): Ctrl+B stays the browser (Sounds). The others have no default keys (Ctrl+1–9 move to workspaces, below); they're assignable in 11.2.
+- **Shortcuts to panels** (DRAFT): Ctrl+B stays the browser (Sounds). The others have no default keys (Ctrl+1–9 move to workspaces, below); they're assignable in 10.3.
 - **Settings** opens as a floating panel inside the main window (never an OS window unless popped out), centred (Ctrl+,), wider than other floats by default and above them (Stephen 2026-12-10). Esc or ✕ closes it. It only floats or pops out: dragging it shows no drop zones, nothing joins it as a tab, it has no *Dock back*, its pop-out's ✕ closes it, and a layout that would dock it (an older one, or a place it once had) floats it centred instead (playtest 2026-12-10). **Routing** opens the same way but docks like any panel. **Plugin editors stay OS windows** (see *Not covered*).
 - Settings is `SettingsPage` and Routing `RoutingMatrix` (`src/ui/`), each in a `Panel`; `SettingsWindow` and `RoutingWindow` are gone. Settings belongs to the app, Routing to the song (it goes with it, like the other song panels). Esc closes whichever of the two is the front float.
 - **Pop-ups aren't part of a workspace** (spec gap found in the 9.0c playtest): Settings, and Routing while it floats or is popped out, are never saved into a workspace's layout. One that's open stays open over the next workspace when you switch; one you closed never comes back with a workspace. Routing docked into a layout is part of it, like any panel. Before this, a pop-up open when you left a workspace reopened every time you returned (it looked like Ctrl+1 opened Settings).
@@ -105,7 +105,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
   4. **Beatmaking**: Transport; Sounds at the left; Beat on top (half the height), Arrangement below it; Devices at the bottom; Mixer a tab beside Arrangement.
   5. **Mastering**: Transport; Arrangement across the top half; Devices below at full height (the chain shows whichever track is selected; select Main to see the mastering chain); Mixer a tab beside Devices; Sounds closed.
   
-  A **Session** preset (Arrange's counterpart for the clip-launch grid, Ableton's Arrangement/Session pair) is added when the grid exists (Milestone 20).
+  A **Session** preset (Arrange's counterpart for the clip-launch grid, Ableton's Arrangement/Session pair) is added when the grid exists (roadmap 18.1).
 
 ### What doesn't change
 - Every view draws, scrolls and edits as before; only who places it changes.
@@ -148,7 +148,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
 - **Locking the layout** against accidental drags (Logic's locked screensets). The 6 px drag threshold should be enough; add a lock if playtests say otherwise.
 - **Undo of layout changes.** Song undo (Ctrl+Z) never touches the layout; *Reset workspace* is the way back.
 - **Animated transitions** between workspaces.
-- **Panels inside the arrangement** (an inspector strip on the left of the tracks, Bitwig-style) and placeable visualizers: panels register through the same registry later (ux-backlog "Everything on screen is open").
+- **Panels inside the arrangement** (an inspector strip on the left of the tracks, Bitwig-style) and placeable visualizers: panels register through the same registry later (roadmap 14.5).
 - **Touch and pen.**
 
 ## Tests

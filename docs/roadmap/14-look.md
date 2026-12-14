@@ -1,0 +1,64 @@
+# M14 — The look
+
+**Status:** planned · **Needs:** [M11](11-every-piece.md) (every device kind exists to design for), [M12](12-tracking.md) (headers carry groups, colours and meters), [M13](13-modulation.md) (knobs carry modulation) · **Feeds:** every device built after it uses the kit · **Checkpoint 5** after this milestone.
+
+**Goal, in plain words:** one visual pass instead of four. Device panels, the device UI kit, an icon system, the track and lane headers and the Graphics revisit (the theme engine was built fast, ahead of most of the app) happen together, once the app has most of its parts, so they share one visual language and nothing gets redesigned twice. Was old Milestone 10 plus the Graphics revisit.
+
+**Pillars:** 1, 3, 9.
+
+## Steps
+- [ ] 14.0 ★ **Design session before speccing** (Stephen, 2026-12-09): how each device's visualiser looks, which parameters it shows, how stock devices connect through macros, an icon system; panels shouldn't be a flood of dials and labels. Try `prototypes/device-panel/` first.
+- [ ] 14.1 **Device panel redesign and device UI kit** (was 10.1): curves, meters, waveforms, plain names, icons, modulation rings; cards and panels paint through one surface-painting call by role (card, raised, inset, knob, screen) on theme materials; the theme's cable tokens get drawn.
+- [ ] 14.2 **Faces for every stock device** (was 10.2): EQ analyser, compressor defaults that don't pump, and faces for M11's stand-ins. Already built early: the EQ curve with draggable bands, the compressor's transfer curve and gain-reduction bar, the limiter's gain-reduction history (devices.md "Faces").
+- [ ] 14.3 **Icons and headers:** an icon system for the whole app; track and lane headers redesigned (crowded R M S I A, the lane's parameter drop-down plus "+", Main's row).
+- [ ] 14.4 **Graphics revisit** (★ Stephen, 2026-12-09): audit how the theme engine works, rethink its options, go through each preset's details; rounded corners as layout rather than clipping; tabs, menus, selection contrast, fonts; profile what feels slow in real use. Inputs: Backlog below, theme-adoption.md section 7 "What's left". Steps get split when it's planned.
+- [ ] 14.5 **Everything on screen is open:** hide or reduce any element, pick an element to style by clicking it, bind visual properties to live signals (level, MIDI, macro, beat), place visualisers as elements (theme-engine.md "Where this goes").
+- [ ] 14.6 **Style drift cleared:** every visual listed under "Style drift" below becomes a named style in the Style tab.
+
+## Backlog
+Devices and panels:
+- **Stock devices feel bare** (mixer.md, 2026-12-02): EQ curve and analyser, GR meter and transfer curve, limiter meters, plain names, compressor defaults, named presets. *Spec gap, L.* → 14.1–14.2.
+- **Device panel redesign**: direction in decisions.md (faces, tiles, signal flow); try `prototypes/device-panel/index.html`. *Change of mind, L.* → 14.1.
+- **Devices and Mixer turned on their side** when their panel is tall and thin: devices stacked, strips as rows. Devices first. *Spec gap, M.*
+- **A collapsed Devices panel as a strip of icons** for its chain. Nice-to-have. *Spec gap, S.*
+- **A learn mode shows it's on and what it acts on** (2026-12-14): while a card's + or Automate a control waits, the device gets a 5–10% fill of the highlight colour and a brighter, saturated outline, both a named style. *Spec gap, S.*
+
+Headers, lanes and colours:
+- **Track and lane header design** (automation playtest #12): R M S I A crowded, A unclear; the lane's parameter button doesn't read as a drop-down; a drop-down plus "+" confuses (he likes both switching a lane and many open); letters as icons aren't acceptable. *Change of mind, M.* → 14.3.
+- **Main's row in the arrangement** feels odd and short; maybe a colour, or pinned to the bottom as the Main strip sits at the mixer's edge (#5). *Spec gap, M.* → 14.3.
+- **Lanes take their track's colour** (2026-12-14; overrules the neutral lane tint as default, which he still likes): with a setting to use the highlight colour for monochrome looks. *Taste, S.*
+- **An icon system**, so not everything is spelled out in words. *Spec gap, M.* → 14.3.
+
+Theme engine and graphics:
+- **Rethink rounded corners, not patch them:** a rounded container lays its content out inside what its radius leaves free; clips still run past a panel's edge near corners, and the track list's cut doesn't follow the container's edge. On Lava, headers and tabs don't line up with corners and the main workspace shows a dark square at its corners. *Change of mind, M.*
+- **Tabs:** the tab strip starts where the panel's corner curve ends; how tabs look (shape, weight, the selected one); Console 70 and Terminal show dark-on-dark selected tab text; a panel with one tab drops the tab look (keep it). *S each.*
+- **Menus: contrast, not solid.** 9.0 made menus opaque on every look; a look should be able to have see-through menus where they stay readable (a Style setting, default solid). A `menu` material with a readability check if a theme ever needs its own menu look. *Spec gap, S.*
+- **Selection must stand out** (Lava's purple selection vanishes on its background): strong contrast, checked by the readability guard. *Bug, S.*
+- **Better fonts**, defaults and custom choices; **a pixel font for pixel looks** (Press Start 2P is available; does the Pixel look use it for headings? Stephen's call). *M, S.*
+- **Lava's arrangement gradient is too wild**: subtler gradients in nearby hues. *S.* **Lava's frame cost** is over budget (9–10.6 ms against 8); a smaller background field fixes it but changes the look. *Stephen's call, S.*
+- **Glass on floats falls back on both glass looks** (2.7–3.2 ms against a 2 ms share): allow 4 ms, refresh only on layout change or stop, or cache panel surfaces. *Stephen's call, M.*
+- **The toolbar's drag handle** looks off: too big, odd against rounded corners, crowded. *S.*
+- **Repeat lines on looped clips** get cluttered; and is a right-click the best way to loop a clip (Live's Loop button, FL's always-looping patterns, Logic's loop handle)? *Spec gap, S.* clips.md.
+- **The grid's Auto/grid button** isn't loved; a design pass per window decides its tools and buttons. *M.*
+- **More decals**, edge marks, labels, a decal library. *Spec gap, M.*
+- **A Calm preset**: Atkinson Hyperlegible, high contrast, Detail Bare, no motion. *Taste, S.*
+- **Shipped workspace presets are a first draft**; revisit which ship once real use shows which get used. *S.*
+- **Teaching Ctrl-to-dock:** maybe a *Dock back* icon in a float's header. *S.* **The float shadow as a slider** on the Appearance page. *S.* **The pop-out's 4 px border** still to be judged.
+- **Settings is slow to open on the Mac** (vault R-019): profile a real slow case rather than patching blind. *S.*
+- **Pick an element to style by clicking it** (vault R-011): styling shouldn't depend on someone having built a slider for it. → 14.5.
+- **Everything on screen is open** (fourth theme playtest): hide any element, bind any visual property to a live signal, place visualisers as elements. Hiding: M; signal bindings: L; visualisers: M. → 14.5.
+
+### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style") → 14.6
+- **Floating panel:** outline colour, shadow size, offset and darkness are tokens (`parts.float`), but only in the Code tab.
+- **Docking overlay:** drop-zone opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
+- **Notes panel lanes (8.3):** a beat clip's lane names and dividers use `text.muted` and `divider` directly.
+- **Notes panel keyboard (8.3):** the Sampler's root-key strip (`notes.root`, `space.xs` wide) isn't a Style element.
+- **Pop-out window border** (4 px): not a style.
+- **Looped MIDI clips (9.0a):** notes after a clip's first repeat at 60% of the line colour, a constant in ArrangementView.cpp.
+- **Beat view (9.0b):** a row's note name in `text.muted`, the drag line in `accent`: roles, not elements.
+- **Automation lanes (9.1):** line at 1.5× the theme's line width, points at the `fadeHandle` size, constants in `paintLane`; reads `automation.*` roles but not the `arrangement/automation` element's part.
+- **Automation mode dot (9.2):** `state.record` and `knobArc` directly.
+- **Notes panel (8.1):** black-key width (60%), when C labels show (rows ≥ 8 px), smallest row (4 px) and note (2 px), velocity stalk width: constants in NotesView.cpp.
+
+## Open questions
+- Lava's frame cost, glass on floats and the pixel font are Stephen's calls (above).

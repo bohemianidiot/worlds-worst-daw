@@ -287,7 +287,7 @@ What JUCE can't do cheaply:
   - an `OpenGLContext` on the window (`juce_opengl` is part of JUCE, but attaching it moves that window off Direct2D onto JUCE's GL renderer, a rendering-quality and maintenance change); or
   - compiling HLSL into Direct2D custom effects (`d3dcompiler`, a Windows SDK component and a new kind of build input).
 
-  Both are Stephen's call. They're parked as step 11.9 below, not designed here. The fixed post effects cover all four boards.
+  Both are Stephen's call. They're parked (was step 11.9, now the roadmap's parking lot), not designed here. The fixed post effects cover all four boards.
 
 ### Painting a material
 One function, `paintMaterial (Graphics&, Rectangle<float> area, const Material&, const PaintContext&, radius)`, used by `ThemeLookAndFeel` and by every custom `paint()`. No component paints a surface any other way. It paints in this order:
@@ -431,7 +431,7 @@ Replaces 1.4's Appearance section with its own page in Settings: the Settings wi
 - **Everything** writes each edit into all seven materials at once.
 - **A panel** also shows: its look (`zones.<z>.adjust.look`), its accent (`zones.<z>.palette.accent`, or Theme), and **Own effects** (off = same as window; on copies the window's effects into `zones.<z>.post` to edit).
 - **Material controls**, the same at every tier: Fill (Colour / Gradient / Glass / None), Opacity, Colour, Blur (glass), Corners and Fully round, Outline and its colour, **Shadow · outside the shape** (None / Drop / Soft) and **Inner shading · inside the shape** (None / Inset / Bevel / Bevel in), each a framed group of its own (they work together) with a line saying what it does, Size, Distance (not for bevels), Strength and its colours (Colour for a drop; Lit side and Dark side otherwise), Glow with size and colour, **Edge light** (a framed group: Lit edge, Dark edge, Width, Softness), Grain, Text colour, **Reset to theme**. Each writes one property of the material, replacing it whole (the merge rule).
-- **Part controls** are the `parts` keys of that part, plus Reset to theme. Right-clicking a track styles every track (its mark and lane tint); a single clip's or track's own colour is song data, not theme (see ux-backlog).
+- **Part controls** are the `parts` keys of that part, plus Reset to theme. Right-clicking a track styles every track (its mark and lane tint); a single clip's or track's own colour is song data, not theme (roadmap 12.3).
 
 ### The colour picker and your colour library
 Every colour control opens the same picker:
@@ -471,12 +471,12 @@ Stephen's aim (fourth playtest): the theme engine shouldn't be limited to the sl
 3. **Signal bindings.** Any visual property can follow a live value: a track's or the input's level, a MIDI note or CC, a macro, the beat. `{ "bind": "macro:3", "to": "glow.strength", "range": [0, 1] }` lights a section when its macro moves. The audio thread only publishes atomics (CLAUDE.md real-time rules); painting reads them on the UI timer.
 4. **Visualizers are elements you place**: scope, spectrum, level and the like, sized and placed through 11.3's workspaces, so "only a scope" is a layout plus a theme.
 
-Accessibility is the same system at the calm end: a DRAFT **Calm** preset (Atkinson Hyperlegible, high contrast, Detail Bare, no motion or effects, the cheapest path), and the readability guard stays on for every theme. Points 2–4 are proposed as roadmap steps after M10's device cards (ux-backlog "Everything on screen is open"); point 1 is in 11.4 now.
+Accessibility is the same system at the calm end: a DRAFT **Calm** preset (Atkinson Hyperlegible, high contrast, Detail Bare, no motion or effects, the cheapest path), and the readability guard stays on for every theme. Points 2–4 are roadmap 14.5; point 1 is in 11.4 now.
 
 ## Code-level customisation, now and later
 - **Now (11.4–11.8):** theme files (format 2) with live reload, `extends`, variants, zones, looks, SVG decal paths and decal files, and fonts bundled in a theme folder (`.ttf` / `.otf` registered when the theme loads, released when it unloads). Every visual property in this spec is a file key.
-- **M12 (add-ons):** the scripting engine may register **custom painters**: a named material property (`"painter": "my-addon.hexgrid"`) that draws into the same `PaintContext`, and custom decals. Specced with M12. The design here leaves that hook: materials are data plus one paint function.
-- **Shaders:** parked (11.9, Stephen's call). See "What we have, and what's honest".
+- **Add-ons (roadmap 20.6):** the scripting engine may register **custom painters**: a named material property (`"painter": "my-addon.hexgrid"`) that draws into the same `PaintContext`, and custom decals. Specced with 20.6. The design here leaves that hook: materials are data plus one paint function.
+- **Shaders:** parked (roadmap parking lot, was 11.9; Stephen's call). See "What we have, and what's honest".
 
 ## Tests
 JUCE `UnitTest`s, no windows, as in v1.
@@ -553,9 +553,9 @@ JUCE `UnitTest`s, no windows, as in v1.
   Tests: saving round trip.
 - **11.8 DRAFT presets:**
   - Graphite light, Orbit, Porcelain / Smoke, Lava, Signal, Console 70, Terminal;
-  - cables tokens drawn by the device chain and the routing view (dormant until M10's cards if those aren't built yet).
+  - cables tokens drawn by the device chain and the routing view (dormant until the device cards, roadmap 14.1).
 
-  As built: the cable tokens are read and resolved for every preset, and nothing draws them yet, because the device panel has no cables and the routing view is a matrix. They wait for M10's cards. Every preset in both modes resolves with no problems and passes the readability guard (a test). To pass, a few DRAFT values moved from the prototype:
+  As built: the cable tokens are read and resolved for every preset, and nothing draws them yet, because the device panel has no cables and the routing view is a matrix. They wait for the device cards (roadmap 14.1). Every preset in both modes resolves with no problems and passes the readability guard (a test). To pass, a few DRAFT values moved from the prototype:
   - lit buttons get dark text on bright accents (Console 70's orange, Lava's browser and devices zones, Signal's screens via `ink.dark`);
   - Lava's lit buttons are the zone accent darkened;
   - Signal's mixer pink is lighter;
@@ -564,7 +564,7 @@ JUCE `UnitTest`s, no windows, as in v1.
   Graphite's own zone touches (the transport gradient, the square mixer strips) are pinned back to each preset's panel and card. Known gap: the guard checks materials, not role-painted strips (track headers paint `surface.strip`), so a preset's zone that darkens its panel also sets `surface.strip`.
 
   Tests: shipped presets.
-- **11.9 Shader layer (parked):** decide OpenGL context vs Direct2D custom effects with Stephen before speccing.
+- **Shader layer (parked, was 11.9):** decide OpenGL context vs Direct2D custom effects with Stephen before speccing.
 
 **Done when** the tests pass, and on Stephen's PC:
 1. Graphite looks and feels exactly as before, and its frame time hasn't moved.
@@ -596,7 +596,7 @@ src/ui/FrameTimeOverlay.{h,cpp}            View → Show frame time
 
 ## Out of scope
 - Glass that blurs live content under it.
-- User shaders (11.9).
+- User shaders (parking lot, was 11.9).
 - Animated transitions between themes.
 - Per-track materials.
 - Themed plugin editors: third-party windows draw themselves.

@@ -1,0 +1,19 @@
+# M19 — Instruments, deep
+
+**Status:** planned · **Needs:** [M13](13-modulation.md), [M14](14-look.md), M11's stand-ins in use · **Feeds:** nothing yet.
+
+**Goal, in plain words:** the nice-to-haves at the end (Stephen, 2026-12-14): the deep synth, and really fleshed-out preset instruments (piano, strings and the rest), replacing or growing M11's simple ones. Their presets are taste: DRAFT until Stephen says.
+
+**Pillars:** 3, 2.
+
+## Steps
+- [ ] 19.1 The deep synth: oscillators, filter, amp; plays from the KeyLab (was 16.1). `[F]`
+- [ ] 19.2 Its built-in modulation and its UI on the device kit (was 16.2).
+- [ ] 19.3 DRAFT starting presets and macros (was 16.3).
+- [ ] 19.4 Piano and strings as multisampled instruments on the Sampler engine (from the parking lot; needs licensed samples), and fleshed-out preset packs for the Keys and drum kits.
+
+## Backlog
+- Checked: none.
+
+## Open questions
+- Where the piano and strings samples come from (licence must fit GPLv3).

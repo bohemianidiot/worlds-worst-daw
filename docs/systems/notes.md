@@ -52,7 +52,7 @@ Sources: [KVR: Which DAW has the most advanced piano roll editor?](https://www.k
 - **Click a note** selects it alone (outlined; one of several selected stays all selected while you drag them); **Ctrl-click** adds or removes it. **Drag on empty grid** draws a selection box (Ctrl-drag adds to the selection); a click on empty grid without a drag selects none. **Ctrl+A** with the panel focused selects every note.
 - **Drag a note's body** moves every selected note (the clicked one joins the selection) in time and pitch, snapped (Alt: free). The moved notes play their new pitch when it changes.
 - **Drag a note's right edge** (within `size.edgeGrab`) changes the length of every selected note by the same amount, snapped; the **left edge** moves the start, keeping the end. Never shorter than one grid step (1/64 note with the grid off).
-- **Delete** deletes the selected notes. **Right-click** anywhere in the grid opens the panel menu (Delete, grid, quantize, scale, ghost notes; ux-backlog "Grid settings where the grid is"); a right-clicked note that isn't selected becomes the selection first. (8.1's right-click-deletes, FL's way, is gone: with no menu of its own it also opened the app's fallback Style menu, and Stephen prefers select, then Delete.)
+- **Delete** deletes the selected notes. **Right-click** anywhere in the grid opens the panel menu (Delete, grid, quantize, scale, ghost notes; 9.0); a right-clicked note that isn't selected becomes the selection first. (8.1's right-click-deletes, FL's way, is gone: with no menu of its own it also opened the app's fallback Style menu, and Stephen prefers select, then Delete.)
 - **Arrow keys** (panel focused, DRAFT): Up/Down transpose the selection a semitone, Shift+Up/Down an octave; Left/Right move it one grid step.
 - **Copy, Cut, Paste, Duplicate** (Ctrl+C/X/V/D) act on notes while the Notes panel is focused: Paste puts the notes at the playhead (snapped), Duplicate right after the last selected note ends, rounded up to the grid so a bar's notes repeat on the next bar. They act on clips everywhere else, as before.
 - **Undo:** every gesture is one undo step, in the song's undo.
@@ -94,7 +94,7 @@ Checkpoint 2 (decisions.md 2026-12-10): beat patterns became MIDI clips whose no
 - Folding to used rows, a split-note tool, editing several clips at once (ghosts are read-only), looped MIDI clips' repeats (a loop shows its source only).
 - Quantize of note ends, swing and groove templates, humanize, a catch range.
 - Applying a MIDI file's tempo map to the song; exporting several clips, a track or the whole song as one file; MIDI file type 2 beyond its first track.
-- Step lengths other than one 16th, and steps beyond 16, for beat rows (Beat II, 19.1).
+- Step lengths other than one 16th, and steps beyond 16, for beat rows (Beat II, 17.1).
 
 ## Tests
 - **Notes (8.1):** on a MIDI clip, add three notes, move two by +1 beat and +2 semitones, resize one, delete one; each is one undo step and undo restores the notes exactly; a trimmed clip's notes keep their content beats; velocity change by delta clamps to 1–127.

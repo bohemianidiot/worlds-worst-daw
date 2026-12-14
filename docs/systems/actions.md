@@ -3,7 +3,7 @@
 Status: **Draft by Claude**, 2026-12-11, written and built in one session (CLAUDE.md "Session start"). Taste items are marked DRAFT and listed at the end.
 
 ## Purpose
-Every command in the app (Play, Delete, Duplicate, Loop clips, New chance roll, Show the Beat view…) is one **named action**: a stable id, a name you can read, a category and an optional default shortcut. A menu item, a keyboard shortcut, a right-click item, a transport button and the **command palette** all run an action the same way, and later a shortcut editor (11.2), a MIDI-mapped button (11.2) and an add-on script (Milestone 12) will too.
+Every command in the app (Play, Delete, Duplicate, Loop clips, New chance roll, Show the Beat view…) is one **named action**: a stable id, a name you can read, a category and an optional default shortcut. A menu item, a keyboard shortcut, a right-click item, a transport button and the **command palette** all run an action the same way, and later a shortcut editor (10.3), a MIDI-mapped button (10.3) and an add-on script (roadmap 20.4) will too.
 
 Who needs it: Stephen, to find and run any command by typing its name, without knowing where its menu is or what its shortcut is; and every later system, because automation (9.1), the MIDI editor's tool bar and saved rules (9.4), the shortcut editor and add-ons build on actions. Without it, commands are wired one by one (a switch in `Main.cpp`, each view's own menu code), Delete / Copy / Paste pick their panel by checking the focused panel's name, and every new feature needs its own hooks for shortcuts, menus and scripts.
 
@@ -63,7 +63,7 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the sele
 - **+ Track:** New audio track, New beat track, New bus are actions; *MIDI track ▸* lists Empty (`track.newMidi`) and then each instrument (a value).
 - **Transport buttons** run `transport.play`, `transport.record`, `transport.loop`, `transport.metronome`.
 - **Right-click on Play/Stop** (roadmap 9.0c): *Stop returns to where Play began*, *Stop stays where stopped* (ticked as the setting is; the same setting as Settings ▸ Audio's Stop behaviour), and *Go to start*.
-- Items that act on a thing under the mouse that has no selection stay plain menu items until arguments exist (11.2): the panel header menu (Pop out, Dock back, Collapse, Maximise, Close for *that* panel), a send's *Remove send*, a strip's *Colour*, empty lane space's *New clip* (at the mouse), and the Style items.
+- Items that act on a thing under the mouse that has no selection stay plain menu items until arguments exist (10.3): the panel header menu (Pop out, Dock back, Collapse, Maximise, Close for *that* panel), a send's *Remove send*, a strip's *Colour*, empty lane space's *New clip* (at the mouse), and the Style items.
 
 ### Command palette
 - **Ctrl+Shift+P** (DRAFT; VS Code's and Godot's key; Cmd+Shift+P on macOS), or *View ▸ Command palette*: a box drops from the top-centre of the window, drawn like a drop-down menu (the `menu` element, so the menu style reaches it), with a search field and a list.
@@ -72,11 +72,11 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the sele
 - Up/Down move, Enter or a click runs the highlighted action **on the panel that had focus when the palette opened**, and closes the palette; Esc or a click anywhere outside closes it, and so does opening another song.
 
 ### Customisation (pillar 9, DRAFT)
-- Shortcuts are JUCE key mappings keyed by the action, so 11.2's editor can rebind them and save them as user data; per-workspace shortcuts: no (DRAFT: one set; Reaper's sections already make keys mean different things per panel).
+- Shortcuts are JUCE key mappings keyed by the action, so 10.3's editor can rebind them and save them as user data; per-workspace shortcuts: no (DRAFT: one set; Reaper's sections already make keys mean different things per panel).
 - Rename or hide an action from the palette: not now (DRAFT: no one has asked; the id stays stable, so it can come later without breaking anything).
 
 ## Not covered
-- The shortcut editor (11.2), MIDI-mapped buttons, add-on scripting (Milestone 12), macros, the 9.4 tool bar.
+- The shortcut editor (10.3), MIDI-mapped buttons, add-on scripting (roadmap 20.4), macros, the 9.4 tool bar.
 - Actions with arguments (values, the thing under the mouse): the items listed above stay menu items.
 - Panel-specific handlers in the Mixer and Devices (Delete a device, Rename a strip): later, as each gets a selection.
 
