@@ -5,6 +5,7 @@
 #include "ui/theme/Elements.h"
 #include "ui/theme/PostEffect.h"
 #include "Knob.h"
+#include "engine/Automation.h"
 #include "StatusBar.h"
 #include "engine/LoudnessMeter.h"
 #include "engine/Song.h"
@@ -36,7 +37,7 @@ public:
     explicit Fader (te::AutomatableParameter& p) : param (&p), gesture (p)
     {
         tagElement (*this, "mixer/strip/fader");
-        setTooltip ("Volume. Drag, Ctrl-drag for fine moves, double-click for 0 dB, right-click to learn MIDI.");
+        setTooltip ("Volume. Drag, Ctrl-drag for fine moves, double-click for 0 dB, right-click to learn MIDI or show its automation.");
         refresh();
     }
 
@@ -44,9 +45,11 @@ public:
     {
         if (isMouseButtonDown())
             return;
-        if (const auto now = param->getCurrentNormalisedValue(); now != position)
+        const auto now = param->getCurrentNormalisedValue();
+        if (const bool nowAutomated = isAutomated (*param); now != position || nowAutomated != automated)
         {
             position = now;
+            automated = nowAutomated;
             repaint();
         }
     }
@@ -79,6 +82,8 @@ public:
                        capCtx, (float) t.radius.s);
         g.setColour (t.roles.textPrimary);
         g.fillRect (juce::Rectangle<float> (cap.getWidth() - 2.0f * (float) t.space.xs, lw).withCentre (cap.getCentre()));
+        if (automated)
+            paintAutomatedMark (g, t, getLocalBounds().toFloat());
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -128,6 +133,7 @@ private:
     te::AutomatableParameter::Ptr param;
     ParameterGesture gesture;
     float position = 0.0f, lastY = 0.0f;
+    bool automated = false;   // shows the automation mark
 
     static float unity() { return te::decibelsToVolumeFaderPosition (0.0f); }
 

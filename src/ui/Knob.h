@@ -5,9 +5,13 @@
 
 namespace wwd
 {
-/** The right-click menu every parameter control shares: Learn MIDI / Cancel, the mapping with Forget, and Unpin for
-    a hosted plugin's pinned parameter. */
+/** The right-click menu every parameter control shares: Show automation, Learn MIDI / Cancel, the mapping with
+    Forget, and Unpin for a hosted plugin's pinned parameter. */
 void showParameterMenu (te::AutomatableParameter&);
+
+/** The mark a control with automation shows (automation.md, DRAFT): a dot in the automation colour at the bottom-left
+    of `control`. */
+void paintAutomatedMark (juce::Graphics&, const Theme&, juce::Rectangle<float> control);
 
 /** A rotary slider that leaves right-clicks to a menu. */
 class Dial final : public juce::Slider
@@ -34,7 +38,8 @@ public:
 
 /** One parameter: its name above a dial and the value as the device spells it, or, for a parameter with two states
     (on/off, 12/24 dB), above a button that shows the value and flips it with a click. Polled with refresh(). A small
-    accent dot marks a parameter mapped to a MIDI controller. Right-click for MIDI learn. */
+    accent dot marks a parameter mapped to a MIDI controller, and the automation mark one with automation.
+    Right-click for MIDI learn and Show automation. */
 class Knob final : public juce::Component
 {
 public:
@@ -53,7 +58,7 @@ private:
     Dial dial;
     SwitchButton toggle;
     ParameterGesture gesture;
-    bool mapped = false;
+    bool mapped = false, automated = false;
     juce::Label name, value;
 
     juce::Component& control() { return isSwitch ? static_cast<juce::Component&> (toggle) : dial; }

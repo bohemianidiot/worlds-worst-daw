@@ -7,6 +7,7 @@ namespace wwd
 {
 class AudibilityWatcher;
 class BeatPropertyWatcher;
+class AutomationPasses;
 
 /** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
     Owns the Edit for that file. The file always exists on disk, so clip paths are stored relative to it.
@@ -67,6 +68,7 @@ private:
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<AudibilityWatcher> audibility;   // after the edit: it listens to it
     std::unique_ptr<BeatPropertyWatcher> beatProperties;   // so does this
+    std::unique_ptr<AutomationPasses> passes;              // and this (automation.md: a pass is its own undo step)
     juce::String loadError;
     bool neverSaved = false;   // created by this Song and not saved by the user yet
     bool recovered = false;    // opened from an autosave left behind

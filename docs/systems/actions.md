@@ -37,9 +37,9 @@ Research 2026-12-11 (a handful of searches; behaviour only).
 ### Where the Edit actions go (focus)
 | Action (DRAFT keys) | Arrangement | Notes panel | Beat view | Mixer, Devices, others |
 | --- | --- | --- | --- | --- |
-| Delete (Del, Backspace) | the selected clips | the selected notes | **clears the selected row's steps** in the clip being edited (docking.md promised "deletes steps"; Live's Delete on a pad) | disabled |
-| Select all (Ctrl+A) | every clip | every note | disabled | disabled |
-| Cut / Copy / Paste (Ctrl+X/C/V) | clips (paste at the playhead, on the selected track) | notes | disabled | disabled |
+| Delete (Del, Backspace) | the selected automation points, else the selected clips (automation.md) | the selected notes | **clears the selected row's steps** in the clip being edited (docking.md promised "deletes steps"; Live's Delete on a pad) | disabled |
+| Select all (Ctrl+A) | every point of the lane last clicked, else every clip | every note | disabled | disabled |
+| Cut / Copy / Paste (Ctrl+X/C/V) | points (paste at the playhead, in the lane last clicked), else clips (paste at the playhead, on the selected track) | notes | disabled | disabled |
 | Duplicate (Ctrl+D) | clips | notes | disabled | disabled |
 | Quantize (Q) | the selected MIDI clips (app) | the selected notes, or all | the selected MIDI clips (app) | the selected MIDI clips (app) |
 | Loop clips (Ctrl+L) | the selected clips (app) | the clip being edited | the selected clips (app) | the selected clips (app) |
@@ -49,7 +49,7 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the sele
 - **File:** `file.new` New, `file.open` Open…, `file.save` Save, `file.saveAs` Save As…, `file.export` Export…, `file.importAudio` Import audio file… (Ctrl+I, DRAFT), `file.importMidi` Import MIDI file…, `file.exportMidi` Export MIDI file…
 - **Edit:** `edit.undo`, `edit.redo`, `edit.delete`, `edit.selectAll`, `edit.cut`, `edit.copy`, `edit.paste`, `edit.duplicate`, `edit.split`, `edit.quantize`
 - **Clip:** `clip.edit` Edit clip (Enter), `clip.loop` Loop clips, `clip.loopPlayback` Loop playback over the selection (was *Loop playback over this clip*), `clip.newChanceRoll` New chance roll
-- **Track:** `track.newAudio` New audio track, `track.newMidi` New MIDI track (empty), `track.newBeat` New beat track, `track.newBus` New bus, `track.arm` Arm track (adds to the armed set, as right-click ▸ Arm did), `track.rename` Rename track, `track.delete` Delete track
+- **Track:** `track.newAudio` New audio track, `track.newMidi` New MIDI track (empty), `track.newBeat` New beat track, `track.newBus` New bus, `track.arm` Arm track (adds to the armed set, as right-click ▸ Arm did), `track.rename` Rename track, `track.delete` Delete track, `track.showAutomation` Show automation (the selected track's lanes, a toggle; automation.md, 9.1)
 - **Notes:** `notes.quantizeInput` Quantize recorded notes, `notes.ghosts` Show other clips' notes (song settings, so the app runs them wherever focus is)
 - **Beat:** `beat.editInPianoRoll`, `beat.renameRow`, `beat.replaceSample` Replace sample…, `beat.rowNote` Row note…, `beat.showNotes` Show notes, `beat.moveRowUp`, `beat.moveRowDown`, `beat.removeRow` (all on the selected row; the Beat view's handlers)
 - **Transport:** `transport.play` Play / Stop (Space), `transport.goToStart` Go to start (Home), `transport.record` Record (R), `transport.loop` Loop (L), `transport.metronome` Metronome, `transport.stopReturns` Stop returns to where Play began, `transport.stopStays` Stop stays where stopped, `transport.stopToStart` Stop returns to the start

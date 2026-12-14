@@ -24,5 +24,6 @@ The one list that spec *Connections* sections, the reviewer's lenses and the con
 | Focus and selection | Does it select like the other panels, and do Delete / Copy / Paste / Select all reach it? | actions.md, docking.md |
 | Parameters | Is each value the user can turn a parameter (so MIDI learn, and later automation and modulation, reach it)? | devices.md |
 | Routing and solo | Does its sound follow mute, solo and routing, and appear in export? | mixer.md, export.md |
+| Automation | Can each value it adds be automated (a parameter shows *Show automation*, and its control the automated mark), and does what it draws over time sit on a lane? | automation.md |
 | Mac | Does it work on both OSes, with OS code only in `src/platform/`? | build.md |
 

@@ -1,6 +1,7 @@
 #include "Knob.h"
 #include "StyleMenu.h"
 #include "engine/MidiLearn.h"
+#include "engine/Automation.h"
 
 namespace wwd
 {
@@ -8,6 +9,7 @@ void showParameterMenu (te::AutomatableParameter& parameter)
 {
     te::AutomatableParameter::Ptr param (&parameter);
     juce::PopupMenu menu;
+    menu.addItem ("Show automation", [param] { showLane (*param); });
     if (MidiLearn::isLearning (*param))
         menu.addItem ("Cancel MIDI learn", [param] { MidiLearn::cancel (param->getEdit().engine); });
     else
@@ -21,6 +23,13 @@ void showParameterMenu (te::AutomatableParameter& parameter)
             setPinned (*param, false);
         });
     styleMenu::show (std::move (menu));
+}
+
+void paintAutomatedMark (juce::Graphics& g, const Theme& t, juce::Rectangle<float> control)
+{
+    const auto d = (float) t.size.knobArc * 2.0f;   // as the MIDI-learn dot
+    g.setColour (t.roles.automationLine);
+    g.fillEllipse (juce::Rectangle<float> (d, d).withPosition (control.getBottomLeft().translated (0.0f, -d)));
 }
 
 void Dial::mouseDown (const juce::MouseEvent& e)
@@ -93,7 +102,7 @@ Knob::Knob (te::AutomatableParameter& p) : param (&p), isSwitch (hasTwoStates (p
     name.setText (param->getParameterName(), juce::dontSendNotification);
     addAndMakeVisible (name);
     for (auto* client : std::initializer_list<juce::SettableTooltipClient*> { &dial, &toggle })
-        client->setTooltip (parameterTooltip (*param) + " Right-click to learn MIDI.");
+        client->setTooltip (parameterTooltip (*param) + " Right-click to learn MIDI or show its automation.");
     lookAndFeelChanged();
     refresh();
 }
@@ -112,19 +121,22 @@ void Knob::refresh()
             dial.setValue (param->getCurrentNormalisedValue(), juce::dontSendNotification);
         value.setText (text, juce::dontSendNotification);
     }
-    if (const bool nowMapped = MidiLearn::isMapped (*param); nowMapped != mapped)
+    if (const bool nowMapped = MidiLearn::isMapped (*param), nowAutomated = isAutomated (*param); nowMapped != mapped || nowAutomated != automated)
     {
         mapped = nowMapped;
+        automated = nowAutomated;
         repaint();
     }
 }
 
 void Knob::paintOverChildren (juce::Graphics& g)
 {
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    if (automated)
+        paintAutomatedMark (g, t, control().getBounds().toFloat());
     if (! mapped)
         return;
 
-    const auto& t = ThemeLookAndFeel::theme (*this);
     const auto d = (float) t.size.knobArc * 2.0f;   // twice the arc's weight: reads as part of the knob
     g.setColour (t.roles.accent);
     g.fillEllipse (juce::Rectangle<float> (d, d).withPosition (control().getBounds().toFloat().getTopRight().translated (-d, 0.0f)));

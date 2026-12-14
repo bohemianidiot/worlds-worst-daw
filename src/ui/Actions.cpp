@@ -46,6 +46,7 @@ std::vector<ActionInfo> makeList()
         { "track.arm", "Arm track", "Track", "Arms the selected track for recording, keeping the others armed", {} },
         { "track.rename", "Rename track", "Track", "Edits the selected track's name", {} },
         { "track.delete", "Delete track", "Track", "Deletes the selected track", {} },
+        { "track.showAutomation", "Show automation", "Track", "Shows or hides the selected track's automation lanes", {} },
 
         { "notes.quantizeInput", "Quantize recorded notes", "Notes", "Recorded notes land on the grid", {} },
         { "notes.ghosts", "Show other clips' notes", "Notes", "Shows other clips' notes faintly in the Notes panel", {} },

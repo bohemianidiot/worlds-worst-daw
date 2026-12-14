@@ -1,4 +1,5 @@
 #include "DemoSong.h"
+#include "engine/Automation.h"
 #include "engine/Beat.h"
 #include "engine/Clips.h"
 #include "engine/Devices.h"
@@ -142,5 +143,18 @@ void buildDemoSong (te::Edit& edit, const juce::File& folder)
         bus->setName ("Reverb");
         addSend (*te::getAudioTracks (edit)[2], *bus);
     }
+
+    // Automation (automation.md): track 1's pan sweeps with a bent segment, and Main fades out over the last two bars,
+    // both with their lanes open.
+    auto& pan = *faderOf (*first)->panParam;
+    addPoint (pan, at (edit, 0), -0.6f);
+    addPoint (pan, at (edit, 4), 0.6f);
+    addPoint (pan, at (edit, 6), 0.0f);
+    bendSegment (pan, 0, 0.0f, 0.3f);
+    showLane (pan);
+    auto& main = *faderOf (mainTrack (edit))->volParam;
+    addPoint (main, at (edit, 6), te::decibelsToVolumeFaderPosition (0.0f));
+    addPoint (main, at (edit, 8), 0.0f);
+    showLane (main);
 }
 } // namespace wwd

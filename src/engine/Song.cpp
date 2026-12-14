@@ -1,4 +1,5 @@
 #include "Song.h"
+#include "Automation.h"
 #include "Devices.h"
 #include "Mixer.h"
 #include "Beat.h"
@@ -191,6 +192,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     migrateBeats (*edit);         // songs made before 9.0b
     audibility = std::make_unique<AudibilityWatcher> (*edit);
     beatProperties = std::make_unique<BeatPropertyWatcher> (*edit);
+    passes = std::make_unique<AutomationPasses> (*edit);
 
     if (! isNew && ! openElsewhere && journal.exists())   // a recording was cut off: its takes come back as clips
     {
@@ -231,6 +233,7 @@ Song::~Song()
     edit->getTransport().stop (false, true);
     audibility.reset();
     beatProperties.reset();
+    passes.reset();
     edit.reset();   // release the files before deleting them
     if (! openElsewhere)
     {

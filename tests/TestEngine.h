@@ -15,6 +15,7 @@ struct NoDevices final : te::EngineBehaviour
     bool autoInitialiseDeviceManager() override { return false; }
     bool addSystemAudioIODeviceTypes() override { return false; }
     te::EditLimits getEditLimits() override     { return editLimits(); }
+    bool enableExperimentalAutomation() override { return true; }   // as the app (automation.md 9.2)
     juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase tb, bool mpe) override
     {
         return playbackSequence (list, clip, tb, mpe);

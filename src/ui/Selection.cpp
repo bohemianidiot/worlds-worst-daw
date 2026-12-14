@@ -1,4 +1,5 @@
 #include "Selection.h"
+#include "engine/Automation.h"
 
 namespace wwd
 {
@@ -23,6 +24,11 @@ void Selection::selectTrack (te::Track* newTrack)
     if (id == track)
         return;
     track = id;
+    if (auto* parameter = getLane(); parameter != nullptr && parameter->getTrack() != newTrack)   // the points go with their track
+    {
+        lane = {};
+        points.clear();
+    }
     changed();
 }
 
@@ -45,9 +51,11 @@ void Selection::selectClips (const juce::Array<te::Clip*>& newClips)
     juce::Array<te::EditItemID> ids;
     for (auto* clip : newClips)
         ids.addIfNotAlreadyThere (clip->itemID);
-    if (ids == clips)
+    if (ids == clips && lane.isEmpty())
         return;
     clips = ids;
+    lane = {};   // clips are what Delete, Copy and Paste reach now
+    points.clear();
     changed();
 }
 
@@ -57,6 +65,28 @@ void Selection::toggleClip (te::Clip& clip)
         clips.removeFirstMatchingValue (clip.itemID);
     else
         clips.add (clip.itemID);
+    lane = {};
+    points.clear();
+    changed();
+}
+
+te::AutomatableParameter* Selection::getLane() const
+{
+    return lane.isEmpty() ? nullptr : findLane (edit, lane);
+}
+
+void Selection::selectPoints (te::AutomatableParameter* newLane, const juce::Array<int>& indices)
+{
+    auto sorted = indices;
+    sorted.sort();
+    const auto id = newLane != nullptr ? laneIdOf (*newLane) : juce::String();
+    if (id == lane && sorted == points && (newLane == nullptr || clips.isEmpty()))
+        return;
+    lane = id;
+    points = sorted;
+    pointCount = newLane != nullptr ? newLane->getCurve().getNumPoints() : 0;
+    if (newLane != nullptr)
+        clips.clear();
     changed();
 }
 
@@ -84,7 +114,18 @@ void Selection::songChanged()
     const auto editedGone = edited.isValid() && getEditedClip() == nullptr;
     if (editedGone)
         edited = {};
-    if (trackGone || editedGone || clips.size() != before)
+    // Points are kept by index, so a change in the lane's point count from outside (an undo, a redo, a recording)
+    // drops them rather than leave other points selected; a lane that's gone drops too.
+    const auto pointsBefore = points.size();
+    auto* parameter = getLane();
+    const auto laneGone = lane.isNotEmpty() && parameter == nullptr;
+    if (laneGone)
+        lane = {};
+    const auto count = parameter != nullptr ? parameter->getCurve().getNumPoints() : 0;
+    if (count != pointCount)
+        points.clear();
+    pointCount = count;
+    if (trackGone || editedGone || laneGone || clips.size() != before || points.size() != pointsBefore)
         changed();
 }
 } // namespace wwd

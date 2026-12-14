@@ -19,6 +19,7 @@ target_sources(WorldsWorstDAW PRIVATE
     DemoSong.cpp
     ${WWD_PLATFORM_SOURCES}
     engine/AudioEngine.cpp
+    engine/Automation.cpp
     engine/Beat.cpp
     engine/Clips.cpp
     engine/Browser.cpp

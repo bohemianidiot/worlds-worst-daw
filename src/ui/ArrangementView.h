@@ -6,6 +6,7 @@
 #include "SoundDrop.h"
 #include "Selection.h"
 #include "engine/Editing.h"
+#include "engine/Automation.h"
 #include "GridMenu.h"
 #include "theme/ThemeLookAndFeel.h"
 
@@ -14,8 +15,10 @@ namespace wwd
 /** The main canvas: track headers on the left, the ruler and track lanes with their clips on the right, and the
     playhead. Clips are selected, moved, trimmed and deleted here (see docs/systems/arrangement.md). Sounds dropped on an
     audio lane (from the browser or Explorer) become clips there; under the last track, a new track (browser.md).
-    With focus, the Edit actions (Delete, Select all, Cut, Copy, Paste, Duplicate) act on clips, and Rename track on
-    the selected track's header (actions.md). */
+    A track's automation lanes open as rows under it, and Main's at the bottom (automation.md); points are drawn,
+    selected, moved, curved and deleted there.
+    With focus, the Edit actions (Delete, Select all, Cut, Copy, Paste, Duplicate) act on the selected points if there
+    are any, otherwise on clips, and Rename track on the selected track's header (actions.md). */
 class ArrangementView final : public juce::Component,
                               public ActionScope,
                               public juce::SettableTooltipClient,
@@ -34,6 +37,10 @@ public:
 
     /** The headers read their tracks again (arming one can disarm the others: Arm track). */
     void refreshHeaders();
+
+    /** Scrolls so a track's rows (its clips and open lanes, or Main's) are in view, as far as they fit. Lanes that open
+        (the A toggle, Show automation) are shown this way. */
+    void scrollToShow (te::Track&);
 
     /** Removes the selected clips, if any, as one undo step. */
     void deleteSelection();
@@ -69,6 +76,34 @@ public:
 
 private:
     class TrackHeader;
+    class MainHeader;
+    class LaneHeader;
+
+    /** The rows under the ruler, top to bottom: each track's clips and then its open lanes, then Main's row and its
+        lanes. `y` is from the top of the rows, before scrolling. */
+    struct Row
+    {
+        te::Track::Ptr track;
+        te::AutomatableParameter::Ptr lane;   // null: the track's own row
+        int y = 0, height = 0;
+    };
+    std::vector<Row> rows;
+    juce::Array<te::EditItemID> openLanes;     // tracks whose lanes were open at the last change: a newly opened one is scrolled to
+    juce::Array<te::EditItemID> knownTracks;   // tracks with a row at the last change (new ones don't scroll)
+    std::vector<int> trackTops;   // each audio track's row (unscrolled y), by its index in te::getAudioTracks
+    int tracksBottom = 0;         // under the last track and its lanes: where a new track goes
+    int rowsBottom = 0;
+    void layoutRows();
+    int rowTop (const Row& r) const { return lanesArea().getY() - scrollY + r.y; }
+    const Row* laneAt (int y) const;
+    juce::Rectangle<int> laneArea (const Row&) const;   // where a lane's values are drawn
+    float laneY (const Row&, float laneValue) const;
+    float laneValueAt (const Row&, float y) const;
+    int pointAt (const Row&, juce::Point<int>) const;     // -1: none
+    int segmentAt (const Row&, juce::Point<int>) const;   // the point before the segment under the mouse; -1: none
+    void paintLane (juce::Graphics&, const Row&);
+    void laneMouseDown (const juce::MouseEvent&, const Row&);
+    void deletePoints();
 
     /** Right-click on a clip (selected first): Loop clips, Loop playback over the selection, Export MIDI file (MIDI
         clips), New chance roll (a MIDI clip with a note under 100%), all actions. */
@@ -76,7 +111,8 @@ private:
 
     /** A beat clip's notes as a dot per note, one dot row per sound row (repeats included). */
     void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area);
-    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade, newClip };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade, newClip,
+                      points, segment, curve, pointBox };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */
     te::Clip* makeClip (te::AudioTrack&, int x);
@@ -92,6 +128,8 @@ private:
     void addActions();
     juce::Component headerColumn;   // clips the headers below the ruler
     std::vector<std::unique_ptr<TrackHeader>> headers;
+    std::unique_ptr<MainHeader> mainHeader;
+    std::vector<std::unique_ptr<LaneHeader>> laneHeaders;
     juce::TextButton addTrack { "+ Track" };
     juce::TextButton gridButton;   // over the headers, beside the ruler: shows and sets the grid
     void showGridMenu();
@@ -131,6 +169,14 @@ private:
     juce::Rectangle<int> box;           // the selection box being drawn
     juce::Array<te::Clip*> boxKeeps;    // clips selected before a Ctrl box began
     te::EditItemID hovered;             // the clip under the mouse: only it shows its fade handles
+
+    // Automation drags: the lane, its points as the drag began, the points moving and the one under the mouse.
+    te::AutomatableParameter::Ptr dragLane;
+    AutomationPoints pointsFrom;
+    juce::Array<int> pointsDragged, pointBoxKeeps;
+    int pointUnder = -1;
+    float curveFrom = 0.0f;
+    AutomationClipboard pointClipboard;
 
     /** Where a clip's gain line sits in its bounds: 0 dB a fifth down, -48 dB (and silence) at the bottom (DRAFT). */
     static float gainY (juce::Rectangle<int> clipArea, float db);

@@ -125,6 +125,7 @@ struct AppBehaviour final : te::EngineBehaviour
 {
     bool canScanPluginsOutOfProcess() override { return true; }
     te::EditLimits getEditLimits() override    { return editLimits(); }
+    bool enableExperimentalAutomation() override { return true; }   // per-track Touch, Latch, Write (automation.md 9.2)
     juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase tb, bool mpe) override
     {
         return playbackSequence (list, clip, tb, mpe);   // docs/systems/clips.md, beat.md

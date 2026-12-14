@@ -28,8 +28,10 @@ target_sources(WorldsWorstDAWTests PRIVATE
     WorkspaceTest.cpp
     PortabilityTest.cpp
     ActionsTest.cpp
+    AutomationTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Automation.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Clips.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp

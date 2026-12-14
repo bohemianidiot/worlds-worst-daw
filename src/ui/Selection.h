@@ -4,7 +4,8 @@
 
 namespace wwd
 {
-/** What's selected in the open song: one track and any number of clips (docs/systems/arrangement.md, 7.2), and the
+/** What's selected in the open song: one track and any number of clips, or points in one automation lane (clips and
+    points are never selected together: automation.md) (docs/systems/arrangement.md, 7.2), and the
     clip being edited, which the Notes panel and Beat view show (clips.md "What the Notes panel and Beat view edit"). Owned by
     the song's session; every view reads and writes it, and none of them owns it. Selected things that go away (deleted,
     or their adding undone) drop out by themselves. Listeners hear about every change straight away. */
@@ -20,10 +21,17 @@ public:
 
     juce::Array<te::Clip*> getClips() const;
     bool isSelected (const te::Clip&) const;
-    /** Replaces the selected clips (none: an empty array). */
+    /** Replaces the selected clips (none: an empty array), and leaves no automation lane selected. */
     void selectClips (const juce::Array<te::Clip*>&);
     /** Adds or removes one clip (Ctrl-click). */
     void toggleClip (te::Clip&);
+
+    /** The automation lane last clicked (its points are the ones selected), or null; and the selected points'
+        indices in its curve. Picking a lane (with or without points) clears the selected clips; picking another track
+        drops the lane. */
+    te::AutomatableParameter* getLane() const;
+    juce::Array<int> getPoints() const { return points; }
+    void selectPoints (te::AutomatableParameter* lane, const juce::Array<int>& indices);
 
     /** The clip being edited: set by double-clicking a clip, making one, or Edit in piano roll, never by selecting one.
         Not saved; gone when the clip goes. */
@@ -36,6 +44,9 @@ private:
     te::EditItemID track;
     juce::Array<te::EditItemID> clips;
     te::EditItemID edited;
+    juce::String lane;          // laneIdOf
+    juce::Array<int> points;
+    int pointCount = 0;         // the lane's point count when its points were picked
 
     void changed() { sendSynchronousChangeMessage(); }
 

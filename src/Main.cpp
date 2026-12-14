@@ -1,5 +1,6 @@
 #include "DemoSong.h"
 #include "engine/AudioEngine.h"
+#include "engine/Automation.h"
 #include "engine/Devices.h"
 #include "engine/Editing.h"
 #include "engine/Export.h"
@@ -442,6 +443,7 @@ public:
         });
         steps->push_back ([this, shoot]
         {
+            session->arrangement.scrollToShow (*session->song.getEdit().getMasterTrack());   // Main's row and its lanes (automation.md)
             shoot ("maximised", *getTopLevelComponent());
             dockHost.toggleMaximised ("arrangement");
         });
@@ -704,6 +706,10 @@ private:
             session->arrangement.refreshHeaders();
         }, [armable] { return armable() != nullptr; }, [armable] { return armable() != nullptr && wwd::isArmed (*armable()); });
         a.handle ("track.delete", [this] { wwd::deleteTrack (*session->selection.getTrack()); }, deletable);
+        const auto selectedTrack = [this] { return session != nullptr ? session->selection.getTrack() : nullptr; };
+        a.handle ("track.showAutomation", [selectedTrack] { wwd::setLanesOpen (*selectedTrack(), ! wwd::lanesOpen (*selectedTrack())); },
+                  [selectedTrack] { return selectedTrack() != nullptr; },
+                  [selectedTrack] { return selectedTrack() != nullptr && wwd::lanesOpen (*selectedTrack()); });
 
         const auto notesSetting = [this, edit] (const char* id, bool wwd::NotesSettings::* setting)
         {
