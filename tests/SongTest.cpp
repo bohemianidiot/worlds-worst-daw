@@ -1,4 +1,5 @@
 #include "engine/Song.h"
+#include "engine/Transport.h"
 #include "engine/Devices.h"
 #include "engine/Sampler.h"
 #include "TestEngine.h"
@@ -295,6 +296,27 @@ public:
                 expect (reopened.getEdit().getTransport().getLoopRange() == own);
                 expect (! reopened.getEdit().getTransport().looping.get());
             }
+        }
+
+        beginTest ("The loop's on/off and range come back when a song reopens (timeline.md)");
+        {
+            const auto file = t.folder.getChildFile ("Looped").getChildFile ("Looped.wwdsong");
+            const te::TimeRange range { te::TimePosition::fromSeconds (4.0), te::TimePosition::fromSeconds (8.0) };
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.save());
+                expect (! song.hasUnsavedChanges());
+                wwd::setLoop (song.getEdit(), range);
+                expect (song.hasUnsavedChanges(), "changing only the loop marks the song changed");
+                expect (song.save());
+                wwd::toggleLoop (song.getEdit());
+                wwd::toggleLoop (song.getEdit());
+                expect (song.hasUnsavedChanges());
+                expect (song.save());
+            }
+            wwd::Song reopened (t.engine, file);
+            expect (reopened.getEdit().getTransport().looping.get());
+            expect (reopened.getEdit().getTransport().getLoopRange() == range);
         }
 
         const auto newSamplerFor = [] (te::Edit& e) { return e.getPluginCache().createNewPlugin (wwd::SamplerPlugin::xmlTypeName, {}); };

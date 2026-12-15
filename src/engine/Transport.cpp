@@ -78,6 +78,7 @@ void toggleLoop (te::Edit& edit)
         transport.setLoopRange ({ start, tempo.toTime (bar) });
     }
     transport.looping = ! transport.looping.get();
+    edit.markAsChanged();   // not an undo step, but saved with the song (timeline.md "The loop")
 }
 
 void setLoop (te::Edit& edit, te::TimeRange range)
@@ -86,5 +87,6 @@ void setLoop (te::Edit& edit, te::TimeRange range)
         return;
     edit.getTransport().setLoopRange (range);
     edit.getTransport().looping = true;
+    edit.markAsChanged();
 }
 } // namespace wwd

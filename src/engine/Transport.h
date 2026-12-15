@@ -34,7 +34,8 @@ private:
 };
 
 /** The song's loop (docs/systems/arrangement.md, "Loop"): on or off. Turning it on with no range yet sets 4 bars from
-    the bar the playhead is in. Not undoable: it's a playback setting, like the playhead. Neither this nor setLoop does
+    the bar the playhead is in. Not undoable: it's a playback setting, like the playhead; but it marks the song changed,
+    so it's saved (timeline.md "The loop"). Neither this nor setLoop does
     anything while recording (Rec turns Loop off). */
 void toggleLoop (te::Edit&);
 
