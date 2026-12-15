@@ -251,10 +251,9 @@ double NotesView::snap (double beat, bool floor) const
     const auto step = gridStep();
     if (step <= 0.0 || source == nullptr)
         return beat;
-    // Lines count from the song's beat 0, so a clip starting off the grid still snaps to the song's grid.
+    // The song's grid, counted from each bar's start (Grid.h), so a clip starting off the grid still snaps to it.
     const auto offset = source->songOffset();
-    const auto steps = (beat + offset) / step;
-    return (floor ? std::floor (steps + 1e-9) : std::round (steps)) * step - offset;
+    return snapBeat (edit.tempoSequence, beat + offset, step, floor) - offset;
 }
 
 double NotesView::minLength() const
@@ -483,9 +482,9 @@ void NotesView::paint (juce::Graphics& g)
     const auto fromBeat = viewStart, toBeat = xToBeat ((float) getWidth());
     if (const auto step = gridStep(); gridLines >= 2 && step > 0.0 && step * pixelsPerBeat >= t.size.gridStep)
     {
-        g.setColour (t.roles.grid);
-        for (auto b = std::ceil ((fromBeat + offset) / step) * step - offset; b < toBeat; b += step)
-            g.fillRect (beatToX (b), (float) grid.getY(), lw, (float) (grid.getHeight() + lane.getHeight()));
+        g.setColour (t.roles.grid);   // counted from each bar's start, as snapping is
+        for (auto b : gridLinesInBars (tempo, fromBeat + offset, toBeat + offset, step))
+            g.fillRect (beatToX (b - offset), (float) grid.getY(), lw, (float) (grid.getHeight() + lane.getHeight()));
     }
     {
         const auto barOf = [&] (double beat) { return tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (beat + offset))).bars; };
@@ -1116,7 +1115,7 @@ void NotesView::quantize()
     const auto step = zoomStep() > 0.0 ? zoomStep() : 0.25;   // Off: 1/16
     const auto some = selected.empty() ? notes : selectedNotes();
     begin();
-    commit (quantized (some, step, source->songOffset(), notesSettingsOf (edit).quantizeAmount));
+    commit (quantized (some, edit.tempoSequence, step, source->songOffset(), notesSettingsOf (edit).quantizeAmount));
     refresh();
 }
 } // namespace wwd

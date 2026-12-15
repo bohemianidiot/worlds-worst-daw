@@ -8,7 +8,7 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 
 ### Arrangement (1.5)
 - **Layout:** the transport strip on top, the status strip at the bottom, and the arrangement filling the middle. Track headers sit on the left, and the timeline with its ruler is on the right.
-- **Ruler:** bar numbers. Click or drag in it to move the playhead.
+- **Ruler:** bar numbers, under the timeline's Sections, Markers and Tempo rows (timeline.md). Click or drag in the bar numbers to move the playhead.
 - **Playhead:** a 1 px line across the ruler and every track, moving at screen rate while playing. While playing, the view pages to follow the playhead when it runs off the right edge.
 - **Tracks:** a new song starts with **2 audio tracks** (DRAFT). **+ Track** under the headers adds one. Right-click a header for *Rename* and *Delete*. Double-click the name to rename it.
 - **Header controls** (DRAFT order): name, **R** (arm, red when armed), **M** (mute), **S** (solo), **I** (input monitoring, teal when on), and an input picker (*No input*, then each mono input; stereo inputs come later).

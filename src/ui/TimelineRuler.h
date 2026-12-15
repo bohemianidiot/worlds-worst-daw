@@ -62,6 +62,10 @@ private:
     std::optional<RulerRow> rowAt (juce::Point<int>) const;   // none in the corner
     juce::Rectangle<int> rowArea (RulerRow) const;   // the row right of the corner; empty if hidden
     int left() const;                                 // where time starts: the track headers' width
+    /** While recording, nothing that moves time under the clips (tempo, signatures, section moves); names, colours,
+        markers and new sections are fine. */
+    bool recording() const { return edit.getTransport().isRecording(); }
+    juce::String keyFor (const juce::String& actionId) const;   // its shortcut and a space, as menus show it; or nothing
 
     /** A tag in the Tempo row: a tempo or a signature change, where it's drawn and what it says. */
     struct Tag
@@ -98,12 +102,14 @@ private:
     void showColourMenu (te::Clip&, juce::PopupMenu&);
     void showRowsMenu (juce::PopupMenu&);
 
-    /** The one text field: a tempo typed in, or a name. Enter applies, Esc or clicking away cancels. */
+    /** The one text field: a tempo typed in, or a name. Enter applies and Esc cancels; clicking away keeps a name and
+        cancels a tempo. */
     juce::TextEditor field;
     std::function<void (const juce::String&)> onField;
     std::function<void()> onFieldCancel;
+    bool fieldCommitsOnClickAway = false;   // a name commits when you click away; a tempo is cancelled (timeline.md)
     void openField (juce::Rectangle<int> over, const juce::String& text, std::function<void (const juce::String&)> apply,
-                    std::function<void()> cancel = nullptr);
+                    std::function<void()> cancel, TextStyle, bool commitOnClickAway);
 
     std::optional<Tag> dragged;   // a tempo or signature tag being moved
     te::Clip::Ptr draggedItem;    // or a marker or a section

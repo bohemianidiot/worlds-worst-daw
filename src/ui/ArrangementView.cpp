@@ -773,14 +773,10 @@ void ArrangementView::paint (juce::Graphics& g)
     {
         // Counted from each bar's start, as snapping is, so a bar of 3/4 doesn't shift the lines after it.
         g.setColour (t.roles.grid);
-        for (int bar = firstBar; timeToX (barAt (bar)) < (float) getWidth(); ++bar)
-        {
-            const auto from = tempo.toBeats (te::TimePosition::fromSeconds (barAt (bar))).inBeats();
-            const auto to = tempo.toBeats (te::TimePosition::fromSeconds (barAt (bar + 1))).inBeats();
-            for (auto beat = from + lineBeats; beat < to - 1.0e-6; beat += lineBeats)
-                g.fillRect (timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds()), (float) lanes.getY(), lw,
-                            (float) lanes.getHeight());
-        }
+        const auto beatAtX = [&] (float x) { return tempo.toBeats (te::TimePosition::fromSeconds (std::max (0.0, xToTime (x)))).inBeats(); };
+        for (auto beat : gridLinesInBars (tempo, beatAtX ((float) lanes.getX()), beatAtX ((float) getWidth()), lineBeats))
+            g.fillRect (timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds()), (float) lanes.getY(), lw,
+                        (float) lanes.getHeight());
     }
 
     const auto ticks = t.partsOf ("arrangement/ruler").ruler.ticks;
@@ -1637,7 +1633,10 @@ void ArrangementView::addActions()
             return;
         }
         selection.selectClips (duplicateClips (selection.getClips()));
-    }, [this, anySelected] { return anySelected() || dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()) != nullptr; });
+    }, [this, anySelected]
+    {
+        return anySelected() || (dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()) != nullptr && ! edit.getTransport().isRecording());
+    });
 
     const auto headerOf = [this]() -> TrackHeader*
     {

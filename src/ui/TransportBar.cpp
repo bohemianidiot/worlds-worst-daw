@@ -180,6 +180,11 @@ void TransportBar::refresh()
     loopButton.setToggleState (edit.getTransport().looping.get(), juce::dontSendNotification);
     metronome.setToggleState (edit.clickTrackEnabled.get(), juce::dontSendNotification);   // the palette may change it
     position.setText (formatPosition (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
+    // Tempo and signature move time under the clips, so not while recording (timeline.md, as the ruler).
+    const auto timeEditable = ! edit.getTransport().isRecording();
+    for (auto* c : std::initializer_list<juce::Component*> { &bpm, &numerator, &denominator })
+        if (c->isEnabled() != timeEditable)
+            c->setEnabled (timeEditable);
     if (! bpm.isMouseButtonDown() && ! bpm.hasKeyboardFocus (true))   // not while you're changing it
         bpm.setValue (tempoAt (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
     showSignature();

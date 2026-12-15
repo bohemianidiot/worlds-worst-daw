@@ -83,26 +83,53 @@ te::TimePosition snapToGrid (te::TimePosition time, Grid grid, const te::TempoSe
     const auto step = gridBeats (grid, tempo, time, pixelsPerSecond, minPixels);
     if (step <= 0.0)
         return time;
+    return tempo.toTime (te::BeatPosition::fromBeats (snapBeat (tempo, tempo.toBeats (time).inBeats(), step)));
+}
 
-    // Steps count from the start of the bar `time` is in, so a bar of 3/4 doesn't shift the grid after it (9.3).
-    auto bar = tempo.toBarsAndBeats (time);
+double snapBeat (const te::TempoSequence& tempo, double beat, double step, bool floor)
+{
+    if (step <= 0.0)
+        return beat;
+    // Steps count from the start of the bar `beat` is in, so a bar of 3/4 doesn't shift the grid after it (9.3).
+    auto bar = tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (beat)));
     const auto perBar = (double) bar.numerator;
+    const auto toLine = [floor] (double x) { return floor ? std::floor (x + 1.0e-9) : std::round (x); };
     if (step >= perBar)   // a bar or more: whole bars, in multiples of the step
     {
         const auto bars = std::max (1.0, std::round (step / perBar));
         const auto at = bar.bars + bar.beats.inBeats() / perBar;
-        bar.bars = (int) (std::round (at / bars) * bars);
+        bar.bars = (int) (toLine (at / bars) * bars);
         bar.beats = {};
-        return tempo.toTime (bar);
+        return tempo.toBeats (bar).inBeats();
     }
 
     const auto inBar = bar.beats.inBeats();
     bar.beats = {};
     const auto start = tempo.toBeats (bar).inBeats();
+    const auto stepped = std::min (toLine (inBar / step) * step, perBar);
+    if (floor)
+        return start + stepped;
     // The nearer of the step and the next bar line: a bar needn't hold a whole number of steps (1/2 in 3/4).
-    const auto stepped = std::min (std::round (inBar / step) * step, perBar);
-    const auto snapped = perBar - inBar < std::abs (stepped - inBar) ? perBar : stepped;
-    return tempo.toTime (te::BeatPosition::fromBeats (start + snapped));
+    return start + (perBar - inBar < std::abs (stepped - inBar) ? perBar : stepped);
+}
+
+std::vector<double> gridLinesInBars (const te::TempoSequence& tempo, double from, double to, double step)
+{
+    std::vector<double> lines;
+    if (step <= 0.0)
+        return lines;
+    auto bar = tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (std::max (0.0, from))));
+    bar.beats = {};
+    for (auto start = tempo.toBeats (bar).inBeats(); start < to; )
+    {
+        ++bar.bars;
+        const auto end = tempo.toBeats (bar).inBeats();
+        for (auto beat = start + step; beat < end - 1.0e-6; beat += step)
+            if (beat >= from && beat < to)
+                lines.push_back (beat);
+        start = end;
+    }
+    return lines;
 }
 
 } // namespace wwd

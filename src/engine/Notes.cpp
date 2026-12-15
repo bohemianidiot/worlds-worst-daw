@@ -141,16 +141,16 @@ bool isBlackKey (int pitch)
 }
 
 //==============================================================================
-std::vector<Note> quantized (const std::vector<Note>& notes, double gridBeats, double songOffset, double amount)
+std::vector<Note> quantized (const std::vector<Note>& notes, const te::TempoSequence& tempo, double gridBeats, double songOffset, double amount)
 {
     if (gridBeats <= 0.0)
         return notes;
     auto out = notes;
     for (auto& n : out)
     {
-        auto line = std::round ((n.start + songOffset) / gridBeats) * gridBeats - songOffset;
+        auto line = snapBeat (tempo, n.start + songOffset, gridBeats) - songOffset;
         if (line < 0.0)   // the clip starts off the grid: the first line inside it
-            line += gridBeats;
+            line = snapBeat (tempo, songOffset, gridBeats, true) + gridBeats - songOffset;
         n.start = std::max (0.0, n.start + (line - n.start) * amount);
     }
     return out;
@@ -245,7 +245,7 @@ void quantizeClips (te::Edit& edit, const juce::Array<te::Clip*>& clips)
         if (auto* midi = dynamic_cast<te::MidiClip*> (c))
         {
             ClipNotes source (*midi);
-            source.change (quantized (source.notes(), quantizeBeats (edit, midi->getPosition().getStart()), source.songOffset(), amount));
+            source.change (quantized (source.notes(), edit.tempoSequence, quantizeBeats (edit, midi->getPosition().getStart()), source.songOffset(), amount));
         }
 }
 

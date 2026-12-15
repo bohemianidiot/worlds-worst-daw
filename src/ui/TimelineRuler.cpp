@@ -1,5 +1,6 @@
 #include "TimelineRuler.h"
 #include "theme/Material.h"
+#include "theme/RenderCaches.h"
 #include "theme/ThemeLookAndFeel.h"
 #include "theme/ThemeText.h"
 
@@ -49,7 +50,14 @@ TimelineRuler::TimelineRuler (te::Edit& e, Selection& s, SongWatcher& w, Actions
         if (apply != nullptr)
             apply (text);
     };
-    field.onEscapeKey = field.onFocusLost = [this]
+    field.onFocusLost = [this]
+    {
+        if (fieldCommitsOnClickAway)   // a name, as track names do
+            field.onReturnKey();
+        else
+            field.onEscapeKey();
+    };
+    field.onEscapeKey = [this]
     {
         auto cancel = std::exchange (onFieldCancel, nullptr);
         onField = nullptr;
@@ -252,6 +260,10 @@ void TimelineRuler::paint (juce::Graphics& g)
     }
     g.reduceClipRegion (getLocalBounds().withTrimmedLeft (left()));
     const auto visible = [this] (juce::Rectangle<float> r) { return r.getRight() >= (float) left() && r.getX() <= (float) getWidth(); };
+    // What a block's or flag's name is read against, as clip names are: its translucent fill over the lane over the
+    // panel over the window (a near-clear layer is never read as solid).
+    const auto under = over (t.roles.trackLane, shownOver (panelMaterial (t), Backdrop::behind (*this, getLocalBounds().getCentre().toFloat(), t)));
+    const auto nameOn = [&] (juce::Colour fill) { return textOn (t.roles.clipName, over (fill, under)); };
 
     // The Sections row: a block over each section's bars in its colour, its name at the start.
     if (! rowArea (RulerRow::sections).isEmpty())
@@ -269,7 +281,8 @@ void TimelineRuler::paint (juce::Graphics& g)
             g.setColour (colour);
             if (part.outline > 0.0f)
                 g.drawRoundedRectangle (block.reduced (part.outline / 2), part.radius, part.outline);
-            g.setColour (t.roles.textPrimary);
+            // The clip-name role, kept readable on the block as clip names are on clips.
+            g.setColour (nameOn (colour.withAlpha (part.fill)));
             g.saveState();
             g.reduceClipRegion (block.toNearestInt());
             ThemeText::draw (g, t, TextStyle::small, section->getName(), block.withTrimmedLeft ((float) t.space.xs), juce::Justification::centredLeft);
@@ -316,10 +329,17 @@ void TimelineRuler::paint (juce::Graphics& g)
         g.setColour (colour.withAlpha (part.fill));
         g.fillRoundedRectangle (flag.area, part.radius);
         g.setColour (colour);
-        g.fillRect (flag.area.getX(), flag.area.getY(), lw, flag.area.getHeight());   // the marker's spot
+        {
+            // The marker's spot, inside the flag's rounded corners.
+            juce::Graphics::ScopedSaveState keep (g);
+            juce::Path shape;
+            shape.addRoundedRectangle (flag.area, part.radius);
+            g.reduceClipRegion (shape);
+            g.fillRect (flag.area.getX(), flag.area.getY(), lw, flag.area.getHeight());
+        }
         if (part.outline > 0.0f)
             g.drawRoundedRectangle (flag.area.reduced (part.outline / 2), part.radius, part.outline);
-        g.setColour (t.roles.textPrimary);
+        g.setColour (nameOn (colour.withAlpha (part.fill)));
         ThemeText::draw (g, t, TextStyle::small, flag.text, flag.area.withTrimmedLeft ((float) t.space.xs), juce::Justification::centredLeft);
         if (flag.marker == selection.getTimelineItem())
             paintSelection (g, t, flag.area, part.radius, "arrangement/marker");
@@ -329,6 +349,12 @@ void TimelineRuler::paint (juce::Graphics& g)
 void TimelineRuler::resized()
 {
     field.setVisible (false);
+}
+
+juce::String TimelineRuler::keyFor (const juce::String& id) const
+{
+    const auto key = actions.shortcutOf != nullptr ? actions.shortcutOf (id) : juce::String();
+    return key.isEmpty() ? juce::String() : key + " ";
 }
 
 //==============================================================================
@@ -345,7 +371,8 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
     else if (row == RulerRow::markers)
         setTooltip (markerAt (e.getPosition()) != nullptr
                         ? "Click to go there. Drag to move. Double-click to rename. Right-click for colour and delete."
-                        : "Markers: M adds one at the playhead, keys 1-9 go to them. Right-click to add one here.");
+                        : "Markers: " + keyFor ("marker.add") + "adds one at the playhead, " + keyFor ("marker.goTo1")
+                              + "goes to marker 1, and so on. Right-click to add one here.");
     else if (row == RulerRow::sections)
         setTooltip (section != nullptr
                         ? "Drag to move it with its music; Ctrl-drag to copy. Drag an edge to resize. Double-click to loop it, "
@@ -376,7 +403,7 @@ void TimelineRuler::mouseDown (const juce::MouseEvent& e)
         showRowsMenu (menu);
         return styleMenu::show (menu);
     }
-    if (row == RulerRow::tempo)
+    if (row == RulerRow::tempo && ! recording())
         if (const auto tag = tagAt (e.getPosition()); tag.has_value() && tag->index > 0)
             dragged = tag;
     if (row == RulerRow::markers)
@@ -398,6 +425,7 @@ void TimelineRuler::mouseDown (const juce::MouseEvent& e)
         sectionDrag = section == nullptr ? SectionDrag::draw
                     : part == SectionPart::start ? SectionDrag::start
                     : part == SectionPart::end ? SectionDrag::end
+                    : recording() ? SectionDrag::none   // a move cuts and shifts the clips being recorded
                     : SectionDrag::move;
     }
 }
@@ -657,16 +685,20 @@ void TimelineRuler::rename (te::Clip& item)
             return;
         edit.getUndoManager().beginNewTransaction();
         ptr->setName (text.trim());
-    });
+    }, nullptr, TextStyle::small, true);
 }
 
 void TimelineRuler::openField (juce::Rectangle<int> over, const juce::String& text, std::function<void (const juce::String&)> apply,
-                               std::function<void()> cancel)
+                               std::function<void()> cancel, TextStyle style, bool commitOnClickAway)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     onField = std::move (apply);
     onFieldCancel = std::move (cancel);
-    field.setBounds (over.withWidth (std::max (over.getWidth(), 6 * t.size.rulerRow)));
+    fieldCommitsOnClickAway = commitOnClickAway;
+    // As wide as a field, and always inside the row, even for something scrolled out of view.
+    const auto width = std::max (over.getWidth(), t.size.field);
+    field.setBounds (over.withWidth (width).withX (juce::jlimit (left(), std::max (left(), getWidth() - width), over.getX())));
+    field.applyFontToAllText (t.font (style));
     field.setText (text, false);
     field.selectAll();
     field.setVisible (true);
@@ -682,6 +714,8 @@ void TimelineRuler::undoAdd()
 
 void TimelineRuler::addTempo (te::TimePosition time)
 {
+    if (recording())
+        return;
     edit.getUndoManager().beginNewTransaction();
     const auto before = edit.tempoSequence.getNumTempos();
     const auto start = addTempoChange (edit, time).getStartTime();
@@ -690,6 +724,8 @@ void TimelineRuler::addTempo (te::TimePosition time)
 
 void TimelineRuler::addSignature (te::TimePosition time)
 {
+    if (recording())
+        return;
     edit.getUndoManager().beginNewTransaction();
     const auto before = edit.tempoSequence.getNumTimeSigs();
     const auto start = addSignatureChange (edit, time).getPosition().getStart();
@@ -698,6 +734,8 @@ void TimelineRuler::addSignature (te::TimePosition time)
 
 void TimelineRuler::editTempo (te::TimePosition time, bool added)
 {
+    if (recording())
+        return;
     // An added change and its value are one undo step; cancelling takes the change away again.
     const auto start = tempoChangeAt (edit, time).getStartTime();
     const auto cancel = [this, added]
@@ -717,18 +755,21 @@ void TimelineRuler::editTempo (te::TimePosition time, bool added)
         if (! added)
             edit.getUndoManager().beginNewTransaction();
         setTempoAt (edit, start, std::round (juce::jlimit (20.0, 300.0, typed) * 100.0) / 100.0);   // the engine's range, two decimals
-    }, cancel);
+    }, cancel, TextStyle::readout, false);
 }
 
 void TimelineRuler::editSignature (te::TimePosition time, bool added)
 {
+    if (recording())
+        return;
     const auto& change = signatureChangeAt (edit, time);
     const auto start = change.getPosition().getStart();
     const auto current = change.denominator.get() == 4 ? change.numerator.get() : 0;
     juce::PopupMenu menu;
     for (int n = 1; n <= 16; ++n)   // x/4 only (timeline.md decision 5)
         menu.addItem (n, juce::String (n) + "/4", true, n == current);
-    menu.showMenuAsync (juce::PopupMenu::Options(), [this, start, added, safe = SafePointer<TimelineRuler> (this)] (int n)
+    const auto tag = rowArea (RulerRow::tempo).withX (juce::jlimit (left(), getWidth() - 1, (int) view.timeToX (start.inSeconds()))).withWidth (1);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (tag)), [this, start, added, safe = SafePointer<TimelineRuler> (this)] (int n)
     {
         if (safe == nullptr)
             return;

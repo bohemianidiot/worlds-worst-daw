@@ -97,9 +97,9 @@ bool isBlackKey (int pitch);
 //==============================================================================
 // Quantize, scales and the song's piano-roll settings (8.2)
 
-/** Starts moved toward the nearest grid line by `amount` (0-1), lines counted from the song's beat 0 (`songOffset` is
-    where the notes' beat 0 is); lengths kept, never before beat 0. */
-std::vector<Note> quantized (const std::vector<Note>&, double gridBeats, double songOffset, double amount);
+/** Starts moved toward the nearest grid line by `amount` (0-1), lines counted from each bar's start as the song's grid
+    is (Grid.h snapBeat; `songOffset` is where the notes' beat 0 is in the song); lengths kept, never before beat 0. */
+std::vector<Note> quantized (const std::vector<Note>&, const te::TempoSequence&, double gridBeats, double songOffset, double amount);
 
 /** The scales the panel highlights (DRAFT list): names, and which of the 12 notes from the root are in each. */
 struct Scale { const char* name; std::array<bool, 12> in; };

@@ -534,8 +534,15 @@ public:
         if (index == 0)
             add ({ "file.new", "file.open", "file.save", "file.saveAs", "file.export", "file.importAudio", "file.importMidi", "file.exportMidi" });
         else if (index == 1)
+        {
             add ({ "edit.undo", "edit.redo", "edit.delete", "edit.selectAll", "edit.split", "edit.duplicate", "edit.cut", "edit.copy",
                    "edit.paste", "edit.quantize", "clip.loop", "clip.edit" });
+            juce::PopupMenu timeline;   // timeline.md: markers, sections, tempo
+            for (const auto* id : { "marker.add", "marker.previous", "marker.next", "timeline.rename", "section.add", "section.loop",
+                                    "tempo.addChange", "tempo.addSignatureChange" })
+                timeline.addCommandItem (&commandManager, commandOf (id));
+            menu.addSubMenu ("Timeline", timeline);
+        }
         else if (index == 2)
         {
             for (const auto* id : viewPanels)
@@ -753,14 +760,14 @@ private:
             wwd::showRow (edit(), wwd::RulerRow::tempo, true);
             session->arrangement.resized();
             session->arrangement.getTimeline().addTempo (playhead());
-        });
+        }, [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); });
         a.handle ("tempo.addSignatureChange", [this, edit, playhead]
         {
             dockHost.showPanel ("arrangement");
             wwd::showRow (edit(), wwd::RulerRow::tempo, true);
             session->arrangement.resized();
             session->arrangement.getTimeline().addSignature (playhead());
-        });
+        }, [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); });
         // Markers (timeline.md "Markers"): added on the grid at the playhead; jumps go through the transport, so
         // playing carries on from the marker and Stop can return there.
         a.handle ("marker.add", [this, edit, playhead]
@@ -771,6 +778,8 @@ private:
                 wwd::showRow (edit(), wwd::RulerRow::markers, true);
                 session->selection.selectTimelineItem (marker);
             }
+            else
+                statusBar.showNotice ("There's a marker at the playhead already.");
         });
         a.handle ("section.add", [this, edit, playhead]
         {

@@ -1,4 +1,5 @@
 #include "engine/Notes.h"
+#include "engine/Timeline.h"
 #include "engine/Grid.h"
 #include "engine/Beat.h"
 #include "engine/Clips.h"
@@ -126,17 +127,34 @@ public:
 
         beginTest ("Quantize: starts to the nearest line by the amount, lengths kept, lines counted from the song's beat 0");
         {
+            auto song = te::createEmptyEdit (t.engine, {});
+            wwd::applySongDefaults (*song);
             const std::vector<wwd::Note> played { { 1, 0.1, 0.3, 60, 100 }, { 2, 0.9, 0.7, 62, 100 } };
-            const auto full = wwd::quantized (played, 1.0, 0.0, 1.0);
+            const auto full = wwd::quantized (played, song->tempoSequence, 1.0, 0.0, 1.0);
             expectWithinAbsoluteError (full[0].start, 0.0, 1e-9);
             expectWithinAbsoluteError (full[1].start, 1.0, 1e-9);
-            const auto half = wwd::quantized (played, 1.0, 0.0, 0.5);
+            const auto half = wwd::quantized (played, song->tempoSequence, 1.0, 0.0, 0.5);
             expectWithinAbsoluteError (half[0].start, 0.05, 1e-9);
             expectWithinAbsoluteError (half[1].start, 0.95, 1e-9);
             expectEquals (full[0].length, 0.3);
             expectEquals (full[1].length, 0.7);
             // A clip whose beat 0 is at song beat 0.5: its note at 0.1 (song 0.6) goes to song 1.0, its own 0.5.
-            expectWithinAbsoluteError (wwd::quantized (played, 1.0, 0.5, 1.0)[0].start, 0.5, 1e-9);
+            expectWithinAbsoluteError (wwd::quantized (played, song->tempoSequence, 1.0, 0.5, 1.0)[0].start, 0.5, 1e-9);
+        }
+
+        beginTest ("Quantize counts from each bar: after a bar of 3/4, half notes land on the new bar's beats");
+        {
+            auto song = te::createEmptyEdit (t.engine, {});
+            wwd::applySongDefaults (*song);
+            wwd::addSignatureChange (*song, te::TimePosition::fromSeconds (2.0));
+            wwd::setSignatureAt (*song, te::TimePosition::fromSeconds (2.0), 3);   // bar 2 is 3/4: bar 3 starts at beat 7
+            wwd::addSignatureChange (*song, te::TimePosition::fromSeconds (3.5));
+            wwd::setSignatureAt (*song, te::TimePosition::fromSeconds (3.5), 4);
+            const std::vector<wwd::Note> played { { 1, 8.8, 0.5, 60, 100 } };   // near beat 9 = bar 3's beat 3
+            expectWithinAbsoluteError (wwd::quantized (played, song->tempoSequence, 2.0, 0.0, 1.0)[0].start, 9.0, 1e-9);
+            const auto lines = wwd::gridLinesInBars (song->tempoSequence, 4.0, 11.0, 2.0);
+            expect (lines == std::vector<double> { 6.0, 9.0 }, "bar 2 (beats 4-7): 6; bar 3 (7-11): 9");
+            expectWithinAbsoluteError (wwd::snapBeat (song->tempoSequence, 8.9, 2.0, true), 7.0, 1e-9, "floor: the line at or before");
         }
 
         beginTest ("Quantize from the arrangement: every note of the selected MIDI clips, one undo step");

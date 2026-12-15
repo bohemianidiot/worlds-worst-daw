@@ -160,6 +160,10 @@ public:
                 verse->setName ("Verse");
                 wwd::setPaletteColour (*verse, 3);
                 wwd::addMarker (edit, at (1.0));
+                auto* chorus = wwd::addSection (edit, te::TimeRange (at (4.0), at (7.0)));   // beats 8-15: bar 3, and bar 4 in 3/4
+                chorus->setName ("Chorus");
+                wwd::addSection (edit, at (0.0))->setName ("Intro");   // bars 1-2, cut at the chorus
+                wwd::setPaletteColour (*chorus, 5);
                 wwd::showRow (edit, wwd::RulerRow::sections, false);
                 expect (song.save());
                 wwd::showRow (edit, wwd::RulerRow::sections, false);   // the same again: nothing to save...
@@ -187,6 +191,16 @@ public:
             expectEquals (marks[1]->getName(), juce::String ("Verse"));
             expect (wwd::paletteColour (*marks[1]) == std::optional<int> (3));
             expect (! wwd::paletteColour (*marks[0]).has_value());
+            const auto parts = wwd::sections (song);
+            expectEquals ((int) parts.size(), 2);
+            expectEquals (parts[0]->getName(), juce::String ("Intro"));
+            expectEquals (parts[1]->getName(), juce::String ("Chorus"));
+            expect (wwd::paletteColour (*parts[1]) == std::optional<int> (5));
+            expect (! wwd::paletteColour (*parts[0]).has_value());
+            expectWithinAbsoluteError (parts[0]->getPosition().getStart().inSeconds(), 0.0, 1e-6);
+            expectWithinAbsoluteError (song.tempoSequence.toBeats (parts[1]->getPosition().getStart()).inBeats(), 8.0, 1e-6);
+            expectWithinAbsoluteError (song.tempoSequence.toBeats (parts[1]->getPosition().getEnd()).inBeats(), 15.0, 1e-6,
+                                       "bar 3 (4/4) and bar 4 (3/4 from beat 12)");
             expect (! wwd::showsRow (song, wwd::RulerRow::sections));
             expect (wwd::showsRow (song, wwd::RulerRow::markers) && wwd::showsRow (song, wwd::RulerRow::tempo));
         }
