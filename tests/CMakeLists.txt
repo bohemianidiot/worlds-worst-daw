@@ -29,6 +29,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     PortabilityTest.cpp
     ActionsTest.cpp
     AutomationTest.cpp
+    TimelineTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Automation.cpp
@@ -49,6 +50,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Sampler.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/TakeJournal.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Timeline.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/StockDsp.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp

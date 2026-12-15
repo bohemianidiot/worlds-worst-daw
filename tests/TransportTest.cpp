@@ -1,5 +1,6 @@
 #include "engine/Song.h"
 #include "engine/Transport.h"
+#include "engine/Timeline.h"
 #include "TestEngine.h"
 #include <tracktion_engine/testing/tracktion_EnginePlayer.h>
 
@@ -99,7 +100,7 @@ private:
         auto edit = newSong (t.engine);
         edit->tempoSequence.getTempo (0)->setBpm (bpm);
         edit->tempoSequence.getTimeSig (0)->setStringTimeSig (juce::String (beatsPerBar) + "/4");
-        edit->tempoSequence.updateTempoData();   // in the app this happens on the next message-loop pass
+        wwd::applyTempoMap (*edit);   // not left queued: a rebuild landing mid-render made this test flaky (9.3)
 
         const double samplesPerBeat = sampleRate * 60.0 / bpm;
         const int numBeats = 2 * beatsPerBar;

@@ -280,7 +280,9 @@ public:
                 auto& transport = song.getEdit().getTransport();
                 transport.setLoopRange (own);
                 transport.looping = false;
+                expect (song.save());
                 song.borrowLoop (borrowed);
+                expect (! song.hasUnsavedChanges(), "a borrowed loop isn't a change to the song");
                 expect (song.save());
                 expect (transport.getLoopRange() == borrowed && transport.looping.get());
                 const auto copy = song.saveCopyAs (t.folder.getChildFile ("Loop copy").getChildFile ("Loop copy.wwdsong"));

@@ -1,0 +1,202 @@
+#include "engine/Song.h"
+#include "engine/Timeline.h"
+#include "TestEngine.h"
+
+namespace
+{
+namespace te = tracktion;
+using wwd::test::TestEngine;
+
+te::TimePosition at (double seconds) { return te::TimePosition::fromSeconds (seconds); }
+
+std::unique_ptr<te::Edit> newSong (te::Engine& engine)
+{
+    auto edit = te::createEmptyEdit (engine, {});
+    wwd::applySongDefaults (*edit);   // 120 BPM, 4/4: a beat is 0.5 s, a bar 2 s
+    return edit;
+}
+
+// Start of each click: the first non-silent sample after at least 2000 silent ones; and its peak.
+struct Onset { int sample; float peak; };
+std::vector<Onset> onsetsOf (const juce::AudioBuffer<float>& buffer)
+{
+    std::vector<Onset> onsets;
+    int lastLoud = -2000;
+    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    {
+        if (std::abs (buffer.getSample (0, i)) < 1.0e-4f)
+            continue;
+        if (i - lastLoud >= 2000)
+            onsets.push_back ({ i, buffer.getMagnitude (0, i, std::min (2000, buffer.getNumSamples() - i)) });
+        lastLoud = i;
+    }
+    return onsets;
+}
+
+juce::AudioBuffer<float> renderClick (te::Edit& edit, int numSamples)
+{
+    te::HostedAudioDeviceInterface::Parameters params;
+    params.sampleRate = 48000.0;
+    params.blockSize = 256;
+    auto player = te::test_utilities::createEnginePlayer (edit, params);
+    player->process (numSamples);
+    auto output = player->getOutput();
+    juce::AudioBuffer<float> copy (1, numSamples);
+    copy.copyFrom (0, 0, output.getChannel (0).data.data, numSamples);
+    edit.getTransport().stop (false, false);
+    return copy;
+}
+
+class TimelineTest final : public juce::UnitTest
+{
+public:
+    TimelineTest() : UnitTest ("Timeline: tempo and time-signature changes, markers, sections", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        TestEngine t;
+
+        beginTest ("The click follows a tempo change: 120 BPM, then 90 from bar 3");
+        {
+            auto edit = newSong (t.engine);
+            auto& change = wwd::addTempoChange (*edit, at (4.0));   // bar 3
+            expectEquals (change.getStartBeat().inBeats(), 8.0);
+            wwd::setTempoAt (*edit, at (4.0), 90.0);
+            expectWithinAbsoluteError (wwd::tempoAt (*edit, at (3.9)), 120.0, 1e-9);
+            expectWithinAbsoluteError (wwd::tempoAt (*edit, at (4.1)), 90.0, 1e-9);
+
+            std::vector<int> expected;
+            for (int beat = 0; beat < 8; ++beat) expected.push_back (beat * 24000);
+            for (int beat = 0; beat < 8; ++beat) expected.push_back (192000 + beat * 32000);
+            checkClicks (renderClick (*edit, 192000 + 8 * 32000), expected, 4);
+        }
+
+        beginTest ("The click follows a time-signature change: 4/4, then 3/4 from bar 2");
+        {
+            auto edit = newSong (t.engine);
+            wwd::addSignatureChange (*edit, at (2.0));
+            wwd::setSignatureAt (*edit, at (2.0), 3);
+            std::vector<int> expected;
+            for (int beat = 0; beat < 13; ++beat) expected.push_back (beat * 24000);
+            const auto onsets = checkClicks (renderClick (*edit, 13 * 24000), expected, 0);
+            // Accents on each bar's first beat: beats 0, 4, 7 and 10.
+            for (size_t beat = 0; beat < onsets.size(); ++beat)
+            {
+                const bool first = beat == 0 || beat == 4 || beat == 7 || beat == 10;
+                expect (first ? onsets[beat].peak > onsets[1].peak : onsets[beat].peak < onsets[0].peak,
+                        "beat " + juce::String ((int) beat) + (first ? " should" : " shouldn't") + " be accented");
+            }
+            const auto bar = edit->tempoSequence.toBarsAndBeats (at (3.5));
+            expectEquals (bar.bars, 2);   // bar 3 (counting from 0) starts at 3.5 s
+            expectWithinAbsoluteError (bar.beats.inBeats(), 0.0, 1e-9);
+        }
+
+        beginTest ("Clips, automation, markers, sections and the loop stay on their bars as the tempo changes");
+        {
+            auto edit = newSong (t.engine);
+            const auto toneFile = t.folder.getChildFile ("tone.wav");
+            wwd::test::writeTone (toneFile);
+            auto* track = wwd::addAudioTrack (*edit);
+            auto audio = track->insertWaveClip ("Tone", toneFile, { { at (8.0), at (9.0) }, {} }, false);
+            auto midi = track->insertMIDIClip ({ at (12.0), at (14.0) }, nullptr);
+            auto& curve = track->getVolumePlugin()->volParam->getCurve();
+            curve.addPoint (at (8.0), 0.5f, 0.0f);
+            auto marker = edit->getMarkerManager().createMarker (1, at (8.0), {}, nullptr);
+            auto section = edit->getArrangerTrack()->insertNewClip (te::TrackItem::Type::arranger, { at (8.0), at (10.0) }, nullptr);
+            edit->getTransport().setLoopRange ({ at (8.0), at (10.0) });
+
+            // Bar 5 (beat 16) is at `seconds`; the MIDI clip covers bars 7-8 (beats 24-28).
+            const auto checkBar5 = [&] (double seconds, const juce::String& when)
+            {
+                const auto bar5 = at (seconds);
+                const auto& tempo = edit->tempoSequence;
+                expectWithinAbsoluteError (tempo.toBeats (audio->getPosition().getStart()).inBeats(), 16.0, 1e-6, when + ": audio clip start");
+                expectWithinAbsoluteError (audio->getPosition().getLength().inSeconds(), 1.0, 1e-6, when + ": audio keeps its length in seconds");
+                expectWithinAbsoluteError (tempo.toBeats (midi->getPosition().getStart()).inBeats(), 24.0, 1e-6, when + ": MIDI start");
+                expectWithinAbsoluteError (tempo.toBeats (midi->getPosition().getEnd()).inBeats(), 28.0, 1e-6, when + ": MIDI end");
+                expectWithinAbsoluteError (curve.getPointTime (0).inSeconds(), seconds, 1e-6, when + ": automation point");
+                expectWithinAbsoluteError (marker->getPosition().getStart().inSeconds(), seconds, 1e-6, when + ": marker");
+                expectWithinAbsoluteError (section->getPosition().getStart().inSeconds(), seconds, 1e-6, when + ": section");
+                expectWithinAbsoluteError (edit->getTransport().getLoopRange().getStart().inSeconds(), bar5.inSeconds(), 1e-6, when + ": loop");
+            };
+
+            wwd::setTempoAt (*edit, at (0.0), 60.0);
+            checkBar5 (16.0, "song tempo 60");
+            wwd::addTempoChange (*edit, at (8.0));        // bar 3 at 60 BPM
+            wwd::setTempoAt (*edit, at (8.0), 120.0);
+            checkBar5 (12.0, "120 from bar 3");
+            wwd::moveTempoChange (wwd::tempoChangeAt (*edit, at (9.0)), at (4.0));   // to bar 2
+            checkBar5 (10.0, "change moved to bar 2");
+            wwd::removeTempoChange (wwd::tempoChangeAt (*edit, at (5.0)));
+            checkBar5 (16.0, "change removed");
+            expectEquals (edit->tempoSequence.getNumTempos(), 1);
+        }
+
+        beginTest ("The first tempo and signature can't be moved or removed; changes stay steps");
+        {
+            auto edit = newSong (t.engine);
+            wwd::removeTempoChange (*edit->tempoSequence.getTempo (0));
+            wwd::removeSignatureChange (*edit->tempoSequence.getTimeSig (0));
+            expectEquals (edit->tempoSequence.getNumTempos(), 1);
+            expectEquals (edit->tempoSequence.getNumTimeSigs(), 1);
+            wwd::addTempoChange (*edit, at (4.0));
+            wwd::setTempoAt (*edit, at (4.0), 60.0);
+            expectWithinAbsoluteError (wwd::tempoAt (*edit, at (3.99)), 120.0, 1e-9, "no ramp into the change");
+            expect (&wwd::addTempoChange (*edit, at (4.1)) == edit->tempoSequence.getTempo (1), "adding where one is returns it");
+        }
+
+        beginTest ("Tempo and signature changes save and reopen");
+        {
+            const auto file = t.folder.getChildFile ("Tempo").getChildFile ("Tempo.wwdsong");
+            {
+                wwd::Song song (t.engine, file);
+                auto& edit = song.getEdit();
+                wwd::addTempoChange (edit, at (4.0));
+                wwd::setTempoAt (edit, at (4.0), 140.0);
+                wwd::addSignatureChange (edit, at (6.0));
+                wwd::setSignatureAt (edit, at (6.0), 3);
+                expect (song.save());
+            }
+            wwd::Song reopened (t.engine, file);
+            const auto& tempo = reopened.getEdit().tempoSequence;
+            expectEquals (tempo.getNumTempos(), 2);
+            expectEquals (tempo.getTempo (1)->getStartBeat().inBeats(), 8.0);
+            expectWithinAbsoluteError (tempo.getTempo (1)->getBpm(), 140.0, 1e-9);
+            expectEquals (tempo.getNumTimeSigs(), 2);
+            expectEquals (tempo.getTimeSig (1)->numerator.get(), 3);
+            expectEquals (tempo.getTimeSig (1)->getStartBeat().inBeats(), 12.0);
+        }
+
+        beginTest ("Undo puts a tempo change back, content and all");
+        {
+            auto edit = newSong (t.engine);
+            auto* track = wwd::addAudioTrack (*edit);
+            auto midi = track->insertMIDIClip ({ at (8.0), at (10.0) }, nullptr);
+            edit->getUndoManager().beginNewTransaction();
+            wwd::setTempoAt (*edit, at (0.0), 60.0);
+            expectWithinAbsoluteError (midi->getPosition().getStart().inSeconds(), 16.0, 1e-6);
+            wwd::undo (*edit);
+            wwd::applyTempoMap (*edit);
+            expectWithinAbsoluteError (wwd::tempoAt (*edit, at (0.0)), 120.0, 1e-9);
+            expectWithinAbsoluteError (midi->getPosition().getStart().inSeconds(), 8.0, 1e-6);
+        }
+    }
+
+private:
+    std::vector<Onset> checkClicks (const juce::AudioBuffer<float>& output, const std::vector<int>& expected, int beatsPerBar)
+    {
+        const auto onsets = onsetsOf (output);
+        expectEquals ((int) onsets.size(), (int) expected.size(), "number of clicks");
+        for (size_t i = 0; i < std::min (onsets.size(), expected.size()); ++i)
+        {
+            expect (std::abs (onsets[i].sample - expected[i]) <= 1,
+                    "click " + juce::String ((int) i) + " at " + juce::String (onsets[i].sample) + ", expected " + juce::String (expected[i]));
+            if (beatsPerBar > 0)
+                expect ((i % (size_t) beatsPerBar == 0) == (onsets[i].peak > onsets[1].peak), "accent on click " + juce::String ((int) i));
+        }
+        return onsets;
+    }
+};
+
+static TimelineTest timelineTest;
+} // namespace

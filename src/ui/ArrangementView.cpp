@@ -766,13 +766,15 @@ void ArrangementView::paint (juce::Graphics& g)
         lineBeats = std::min (lineBeats > 0.0 ? lineBeats : 1.0, gridLines == 3 ? 0.5 : 0.25);
     if (lineBeats > 0.0 && lineBeats * pixelsPerSecond / tempo.getBeatsPerSecondAt (viewFrom) >= t.size.gridStep)
     {
+        // Counted from each bar's start, as snapping is, so a bar of 3/4 doesn't shift the lines after it.
         g.setColour (t.roles.grid);
-        for (auto beat = std::floor (tempo.toBeats (viewFrom).inBeats() / lineBeats) * lineBeats;; beat += lineBeats)
+        for (int bar = firstBar; timeToX (barAt (bar)) < (float) getWidth(); ++bar)
         {
-            const auto x = timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds());
-            if (x >= (float) getWidth())
-                break;
-            g.fillRect (x, (float) lanes.getY(), lw, (float) lanes.getHeight());
+            const auto from = tempo.toBeats (te::TimePosition::fromSeconds (barAt (bar))).inBeats();
+            const auto to = tempo.toBeats (te::TimePosition::fromSeconds (barAt (bar + 1))).inBeats();
+            for (auto beat = from + lineBeats; beat < to - 1.0e-6; beat += lineBeats)
+                g.fillRect (timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds()), (float) lanes.getY(), lw,
+                            (float) lanes.getHeight());
         }
     }
 

@@ -24,10 +24,10 @@ void setGrid (te::Edit&, Grid);
 juce::String gridName (Grid);
 
 /** The step in beats at `time` (0: off). Auto picks the finest note value whose step is at least `minPixels` wide at
-    `pixelsPerSecond`, from 1/32 through 1/2, then bars. Steps count from beat 0, so bar lines after a time-signature
-    change (9.3) won't line up yet. */
+    `pixelsPerSecond`, from 1/32 through 1/2, then bars. */
 double gridBeats (Grid, const te::TempoSequence&, te::TimePosition time, double pixelsPerSecond, int minPixels);
 
-/** `time` moved to the nearest grid line (unchanged when the grid is off). */
+/** `time` moved to the nearest grid line (unchanged when the grid is off). Steps count from the start of the bar `time`
+    is in, and steps of a bar or more are whole bars, so the grid follows time-signature changes (timeline.md). */
 te::TimePosition snapToGrid (te::TimePosition time, Grid, const te::TempoSequence&, double pixelsPerSecond, int minPixels);
 } // namespace wwd

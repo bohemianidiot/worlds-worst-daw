@@ -38,6 +38,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Sampler.cpp
     engine/Song.cpp
     engine/TakeJournal.cpp
+    engine/Timeline.cpp
     engine/StockDsp.cpp
     engine/Transport.cpp
     engine/UtilityPlugin.cpp

@@ -83,7 +83,24 @@ te::TimePosition snapToGrid (te::TimePosition time, Grid grid, const te::TempoSe
     const auto step = gridBeats (grid, tempo, time, pixelsPerSecond, minPixels);
     if (step <= 0.0)
         return time;
-    const auto beats = tempo.toBeats (time).inBeats();
-    return tempo.toTime (te::BeatPosition::fromBeats (std::round (beats / step) * step));
+
+    // Steps count from the start of the bar `time` is in, so a bar of 3/4 doesn't shift the grid after it (9.3).
+    auto bar = tempo.toBarsAndBeats (time);
+    const auto perBar = (double) bar.numerator;
+    if (step >= perBar)   // a bar or more: whole bars, in multiples of the step
+    {
+        const auto bars = std::max (1.0, std::round (step / perBar));
+        const auto at = bar.bars + bar.beats.inBeats() / perBar;
+        bar.bars = (int) (std::round (at / bars) * bars);
+        bar.beats = {};
+        return tempo.toTime (bar);
+    }
+
+    const auto inBar = bar.beats.inBeats();
+    bar.beats = {};
+    const auto start = tempo.toBeats (bar).inBeats();
+    const auto snapped = std::min (std::round (inBar / step) * step, perBar);   // never past the next bar line
+    return tempo.toTime (te::BeatPosition::fromBeats (start + snapped));
 }
+
 } // namespace wwd

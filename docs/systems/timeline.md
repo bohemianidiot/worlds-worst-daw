@@ -115,7 +115,7 @@ Names and colours of markers and sections; which rows show; marker keys (actions
   - sections: `addSection (edit, time)` (bar, 8 bars, trimmed), `addSection (edit, range)`, `sections (edit)` sorted, `sectionAt`, `resizeSection`, `nextSectionName`, `sectionColour (name)` index;
   - moving song parts: `moveSection (edit, section, toBeat, copy)`: works in beats (so a move between tempos keeps bars), splits clips on every clip track at the section's edges and at the drop point, pins automation values at the same edges, then maps every clip start, automation point, marker and section through one piecewise function of beats (the reorder), or, for a copy, inserts space at the drop point and copies the section's clips and points into it;
   - tempo: `addTempoChange (edit, beat, bpm)`, `setTempoAt (edit, time, bpm)`, `moveTempoChange`, `removeTempoChange`, the same for signatures (numerator, /4); each edit that changes beats↔time runs through Tracktion's `EditTimecodeRemapperSnapshot` so content stays on its bars (setBpm and removeTempo already do; moves don't, so we wrap them);
-  - `updateNow (edit)`: forces the tempo sequence's pending update so playback and tests read the new map at once (the flaky click test's cause: a queued tempo update that rebuilt the playback mid-render; see Tests).
+  - `applyTempoMap (edit)`: runs the tempo and signature lists' queued rebuilds now, on the message thread, so playback and tests read the new map at once (see Tests, the flaky click test).
 - **Grid** (`src/engine/Grid.cpp`): `snapToGrid` and the lanes' grid lines count steps from the start of the bar at the time.
 - **Selection** gains one timeline item (`te::Clip` on the marker or arranger track), exclusive with clips and points.
 - **The ruler rows** are drawn and handled by `ArrangementView` (the ruler is already its own), with the Tempo row's field in a small call-out.
@@ -141,7 +141,7 @@ Automated (`tests/TimelineTest.cpp`, plus additions to `TransportTest`, `SongTes
 - **Grid:** Bar and 1/2 snap to bar lines after a 3/4 bar.
 - **Loop:** toggling marks the song changed; a borrowed loop doesn't.
 - **Export:** a section renders exactly its length.
-- **The flaky click test:** fixed by applying the tempo map before rendering (updateNow) rather than leaving an update queued; run 20 times in a row in CI's way.
+- **The flaky click test:** Tracktion's `updateTempoData` cancels the tempo list's queued rebuild but not the signature list's, and a queued rebuild runs from whichever thread next reads the map, including the audio workers mid-render, while the click reads it. `applyTempoMap` runs both queued rebuilds on the message thread before anything plays; every tempo edit and the test use it. Likely cause, never reproduced locally: CI on Windows confirms it over the next runs.
 
 Playtest (Stephen, on the Scarlett): mark the sections of a song, jump between markers by number, change the tempo into the last chorus and a bar to 3/4, loop a section, drag the bridge before the last chorus and copy a chorus, close and reopen, listen to the click and an export of a section.
 

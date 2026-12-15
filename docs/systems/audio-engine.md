@@ -128,4 +128,4 @@ Link `tracktion::tracktion_engine` into `WorldsWorstDAWTests` (it only links `ju
 5. Both Stop behaviours do what they say.
 
 ## Out of scope
-Count-in and pre-roll (with recording, 2.1), tap tempo, tempo or time-signature changes partway through a song, choosing custom click sounds in the UI, MIDI click output, more than one interface at a time, the themed look (1.3, see theme.md), timeline and playhead (1.5), and saving song settings (2.2).
+Count-in and pre-roll (with recording, 2.1), tap tempo, tempo or time-signature changes partway through a song (built in 9.3: timeline.md), choosing custom click sounds in the UI, MIDI click output, more than one interface at a time, the themed look (1.3, see theme.md), timeline and playhead (1.5), and saving song settings (2.2).

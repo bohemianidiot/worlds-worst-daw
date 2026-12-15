@@ -1,5 +1,6 @@
 #include "engine/Grid.h"
 #include "engine/Song.h"
+#include "engine/Timeline.h"
 #include "TestEngine.h"
 
 namespace
@@ -38,6 +39,24 @@ public:
             const auto bar = wwd::snapToGrid (te::TimePosition::fromSeconds (1.3), { wwd::Grid::Value::bar, false },
                                               waltz->tempoSequence, 60.0, 12);
             expectWithinAbsoluteError (bar.inSeconds(), 1.5, 1e-9);   // a 3/4 bar at 120 BPM is 1.5 s
+        }
+
+        beginTest ("After a bar of 3/4, Bar and 1/2 snap to the new bar lines (timeline.md)");
+        {
+            auto song = te::createEmptyEdit (t.engine, {});
+            wwd::applySongDefaults (*song);                      // 120 BPM: a beat is 0.5 s
+            auto at = [] (double s) { return te::TimePosition::fromSeconds (s); };
+            wwd::addSignatureChange (*song, at (2.0));
+            wwd::setSignatureAt (*song, at (2.0), 3);          // bar 2 in 3/4
+            wwd::addSignatureChange (*song, at (3.5));         // bar 3 at 3.5 s, a copy (3/4)...
+            wwd::setSignatureAt (*song, at (3.5), 4);          // ...made 4/4 again
+            const auto snapIn = [&] (double seconds, wwd::Grid::Value value)
+            {
+                return wwd::snapToGrid (at (seconds), { value, false }, song->tempoSequence, 60.0, 12).inSeconds();
+            };
+            expectWithinAbsoluteError (snapIn (3.4, wwd::Grid::Value::bar), 3.5, 1e-9);
+            expectWithinAbsoluteError (snapIn (4.4, wwd::Grid::Value::half), 4.5, 1e-9);   // beat 3 of bar 3, not 4.0 s
+            expectWithinAbsoluteError (snapIn (3.2, wwd::Grid::Value::half), 3.0, 1e-9);   // bar 2's beat 3, never past its end
         }
 
         beginTest ("Auto follows the zoom");
