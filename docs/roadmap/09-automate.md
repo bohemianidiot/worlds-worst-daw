@@ -45,17 +45,35 @@ From the 9.3 full review (2026-12-15), left for the playtest or later:
 - Tidy: the three row-name switches into one table; the two near-identical tempo-add lambdas in Main.cpp. *Simplify pass.*
 
 
-Stephen's 9.3 playtest (2026-12-15), not yet triaged into milestones (next session: fix the 9.3 bugs, file the rest per intake.md):
-- **Bug:** a signature change at the same bar as a tempo change draws beside it (`140 | 3/4`), so it reads as later. Show them as one tag at one line.
-- **Change:** M snaps the marker to the grid when stopped, but lands exactly where you tap while playing.
-- **Check:** the loop on/off has a shortcut.
-- Sections: select several and move them together; jump to sections (each section gives a marker, or keys for sections); a toggle for whether moving a section moves its music (where it lives: think it through); an option for new sections to be 1 bar named "Section N" with the rename field open; known-name colours and section defaults customisable in Settings.
-- Arrangement: an optional overlay per section (its colour, or alternating faint bands); marker guide lines through the arrangement, toggleable and styled.
-- Transport: options for Play starting at a grid line or exactly where it stopped, and for clicks in the bar numbers snapping the playhead (both off by default).
-- Tempo and signature changes anywhere, not only on a bar (later).
-- Look (14): square section corners as an option; replace the track colour side bar with something more intentional (clashes with rounded corners in Lava and Porcelain); the Sections/Markers/Tempo rows read as an empty box with stray lines in most presets (Graphite's row lines are better); a quick right-click recolour for tracks, sections and more; tempo and metre icons.
-- Menus: review File, Edit and View as a whole.
-- File: the first Save of a new song opens Save As (it makes an "Untitled" folder now); add Open Recent.
+Stephen's 9.3 playtest (2026-12-15). Its one bug (tempo and signature tags at one bar) is fixed, and the loop's shortcut was checked (**L**). An arrow names the milestone that builds an item; no arrow means M9 or undecided, for triage.
+
+Timeline:
+- **A marker added while playing lands exactly where tapped**; stopped, it snaps to the grid as now. *Change of mind, S.*
+- **Select several sections and move them together.** *Spec gap, M.*
+- **Jump to sections** as to markers: each section gives a marker, or keys of their own. *Spec gap, S–M.*
+- **A toggle for whether moving a section moves its music**; think through where it lives. *Spec gap, M.*
+- **Optionally, a new section is 1 bar, named "Section N", with the rename field open.** *Spec gap, S.*
+- **Section defaults customisable in Settings**, including the colour each known name gets. → 10. *Spec gap, M.*
+- **Section overlay in the arrangement** (optional): each section's colour, or faint alternating bands. *Spec gap, S–M.*
+- **Marker guide lines down the arrangement**, toggleable and styled. *Spec gap, S.*
+- **Tempo and signature changes anywhere**, not only on a bar (later; a tempo change already goes on any whole beat, so this is finer positions and mid-bar signatures). → 15. *Spec gap, M.*
+- **Grid zoomed out in odd time signatures (not urgent):** in 3/4, past one line per beat the grid goes to 2-beat lines, which sit off centre in the bar. Wanted as a rule for every odd signature (5/4, 7/4 too): keep one line per beat until there's only room for the bar lines. Check each signature at every zoom; Auto snap follows the same step (`gridBeats`, `src/engine/Grid.cpp`), and so does the triplet grid. *Spec gap, S.*
+
+Transport (both options off by default):
+- **Play starts at a grid line, or exactly where it stopped** (an option). → 10. *Spec gap, S.*
+- **A click in the bar numbers snaps the playhead** (an option). → 10. *Spec gap, S.*
+
+Look (→ 14):
+- **Square section corners** as an option. *Taste, S.*
+- **Something more intentional than the track colour side bar**, which clashes with rounded corners in Lava and Porcelain. *Taste, M.*
+- **The Sections, Markers and Tempo rows read as an empty box with stray lines** in most presets; Graphite's row lines are better. *Taste, S–M.*
+- **Quick right-click recolour** for tracks, sections and anything else with a colour. *Spec gap, S.*
+- **Tempo and metre icons.** *Taste, S.*
+
+App (→ 10):
+- **Review the File, Edit and View menus as a whole.** *Spec gap, M.*
+- **The first Save of a new song opens Save As** (today it makes an "Untitled" folder). *Change of mind, S.*
+- **Open Recent** in the File menu. *Spec gap, S.*
 
 ## Open questions
 - None waiting on Stephen.

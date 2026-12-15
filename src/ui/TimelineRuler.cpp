@@ -124,22 +124,21 @@ std::vector<TimelineRuler::Tag> TimelineRuler::tags() const
 
     auto& tempo = edit.tempoSequence;
     const auto pad = (float) t.space.xs;
-    const auto add = [&] (bool isTempo, int index, te::TimePosition start, const juce::String& text, float after)
+    const auto add = [&] (bool isTempo, int index, te::TimePosition start, const juce::String& text, std::optional<float> after)
     {
-        const auto x = std::max (view.timeToX (start.inSeconds()), after);
+        const auto x = after.value_or (view.timeToX (start.inSeconds()));
         const auto width = ThemeText::width (t, TextStyle::small, text) + 2.0f * pad;
-        found.push_back ({ isTempo, index, { x, (float) row.getY(), width, (float) row.getHeight() }, text });
-        return x + width;
+        found.push_back ({ isTempo, index, { x, (float) row.getY(), width, (float) row.getHeight() }, text, after.has_value() });
     };
 
-    // Tempos and signatures in time order; one at the same beat as a tempo sits just after its tag.
+    // A signature at the same beat as a tempo continues its tag; each half is still edited and dragged alone.
     for (int i = 0; i < tempo.getNumTempos(); ++i)
         add (true, i, tempo.getTempo (i)->getStartTime(), (i == 0 ? juce::String (juce::CharPointer_UTF8 ("\xe2\x99\xa9 ")) : juce::String())
-                                                            + bpmText (tempo.getTempo (i)->getBpm()), 0.0f);
+                                                            + bpmText (tempo.getTempo (i)->getBpm()), std::nullopt);
     for (int i = 0; i < tempo.getNumTimeSigs(); ++i)
     {
         auto* sig = tempo.getTimeSig (i);
-        float after = 0.0f;
+        std::optional<float> after;
         for (const auto& tag : found)
             if (tag.tempo && std::abs (tempo.getTempo (tag.index)->getStartBeat().inBeats() - sig->getStartBeat().inBeats()) < 1.0e-6)
                 after = tag.area.getRight();
@@ -311,7 +310,7 @@ void TimelineRuler::paint (juce::Graphics& g)
         if (! visible (tag.area))
             continue;
         g.setColour (t.roles.textFaint);
-        if (ticks)
+        if (ticks && ! tag.joined)
             g.fillRect (tag.area.getX(), tag.area.getY(), lw, tag.area.getHeight());
         g.setColour (dragged.has_value() && dragged->tempo == tag.tempo && dragged->index == tag.index ? t.roles.textPrimary : t.roles.textMuted);
         ThemeText::draw (g, t, TextStyle::small, tag.text, tag.area.withTrimmedLeft ((float) t.space.xs), juce::Justification::centredLeft);
@@ -405,7 +404,12 @@ void TimelineRuler::mouseDown (const juce::MouseEvent& e)
     }
     if (row == RulerRow::tempo && ! recording())
         if (const auto tag = tagAt (e.getPosition()); tag.has_value() && tag->index > 0)
+        {
             dragged = tag;
+            const auto start = tag->tempo ? edit.tempoSequence.getTempo (tag->index)->getStartTime()
+                                          : edit.tempoSequence.getTimeSig (tag->index)->getPosition().getStart();
+            dragOffset = view.xToTime ((float) e.x) - start.inSeconds();
+        }
     if (row == RulerRow::markers)
     {
         auto* marker = markerAt (e.getPosition());
@@ -480,10 +484,12 @@ void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
     }
     else if (dragged.has_value())
     {
+        // By where it was grabbed, as a marker: a joined signature's text sits well right of its bar.
+        const auto to = te::TimePosition::fromSeconds (std::max (0.0, time.inSeconds() - dragOffset));
         if (auto* change = dragged->tempo ? edit.tempoSequence.getTempo (dragged->index) : nullptr)   // null: undone meanwhile
-            moveTempoChange (*change, time);
+            moveTempoChange (*change, to);
         else if (auto* sig = dragged->tempo ? nullptr : edit.tempoSequence.getTimeSig (dragged->index))
-            moveSignatureChange (*sig, time);
+            moveSignatureChange (*sig, to);
     }
     repaint();
 }

@@ -74,6 +74,7 @@ private:
         int index = 0;         // in the tempo sequence's tempos or signatures
         juce::Rectangle<float> area;
         juce::String text;
+        bool joined = false;   // shares the line of the tempo tag before it, reading as one tag
     };
     std::vector<Tag> tags() const;
     std::optional<Tag> tagAt (juce::Point<int>) const;
