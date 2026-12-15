@@ -32,10 +32,15 @@ public:
     /** The rows shown, each size.rulerRow tall. */
     int preferredHeight() const;
 
-    /** Opens the tempo field on the tempo change starting at `time` (Add tempo change). */
-    void editTempo (te::TimePosition);
-    /** Opens the signature list on the signature change starting at `time` (Add time-signature change). */
-    void editSignature (te::TimePosition);
+    /** Add tempo change / Add time-signature change at `time`: the change, then its field or list. The change and the
+        value picked are one undo step; Esc, clicking away or closing the list takes the change away again. */
+    void addTempo (te::TimePosition);
+    void addSignature (te::TimePosition);
+    /** Opens the name field on a marker or section (Rename, double-click). */
+    void rename (te::Clip&);
+
+    /** A marker's flag was clicked: the playhead goes there as a marker key would take it (Main: the transport). */
+    std::function<void (te::TimePosition)> onJump;
 
     const char* elementAt (juce::Point<int>) const override;
     void paint (juce::Graphics&) override;
@@ -54,7 +59,7 @@ private:
     ActionScope& arrangement;   // where the arrangement's actions (Delete, Rename) run from
     View view;
 
-    std::optional<RulerRow> rowAt (int y) const;
+    std::optional<RulerRow> rowAt (juce::Point<int>) const;   // none in the corner
     juce::Rectangle<int> rowArea (RulerRow) const;   // the row right of the corner; empty if hidden
     int left() const;                                 // where time starts: the track headers' width
 
@@ -69,14 +74,32 @@ private:
     std::vector<Tag> tags() const;
     std::optional<Tag> tagAt (juce::Point<int>) const;
     void showTempoMenu (const juce::MouseEvent&);
+    void editTempo (te::TimePosition, bool added = false);       // the field on the change in effect at `time`
+    void editSignature (te::TimePosition, bool added = false);   // the x/4 list on it
+
+    /** A marker's flag in the Markers row: its number, then its name. */
+    struct Flag
+    {
+        te::MarkerClip* marker = nullptr;
+        juce::Rectangle<float> area;
+        juce::String text;
+    };
+    std::vector<Flag> flags() const;
+    te::MarkerClip* markerAt (juce::Point<int>) const;
+    void showMarkerMenu (const juce::MouseEvent&);
+    void showColourMenu (te::Clip&, juce::PopupMenu&);
     void showRowsMenu (juce::PopupMenu&);
 
     /** The one text field: a tempo typed in, or a name. Enter applies, Esc or clicking away cancels. */
     juce::TextEditor field;
     std::function<void (const juce::String&)> onField;
-    void openField (juce::Rectangle<int> over, const juce::String& text, std::function<void (const juce::String&)> apply);
+    std::function<void()> onFieldCancel;
+    void openField (juce::Rectangle<int> over, const juce::String& text, std::function<void (const juce::String&)> apply,
+                    std::function<void()> cancel = nullptr);
 
     std::optional<Tag> dragged;   // a tempo or signature tag being moved
+    te::Clip::Ptr draggedItem;    // or a marker
+    double dragOffset = 0.0;      // seconds from the item's start to where it was grabbed
     bool dragBegun = false;
 
     void songChanged() override { repaint(); }

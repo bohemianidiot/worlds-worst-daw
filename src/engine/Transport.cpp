@@ -15,12 +15,12 @@ void Transport::play()
     transport.play (false);
 }
 
-void Transport::toStart()
+void Transport::jumpTo (te::TimePosition time)
 {
     auto& transport = edit.getTransport();
     if (transport.isRecording())
         return;
-    playStart = te::TimePosition();
+    playStart = time;
     transport.setPosition (playStart);
 }
 

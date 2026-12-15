@@ -33,6 +33,11 @@ public:
     juce::Array<int> getPoints() const { return points; }
     void selectPoints (te::AutomatableParameter* lane, const juce::Array<int>& indices);
 
+    /** The marker or section last clicked (timeline.md "Focus and selection"), or null: one at a time. Picking one
+        clears the clips and points, and picking clips or points clears it. */
+    te::Clip* getTimelineItem() const;
+    void selectTimelineItem (te::Clip*);
+
     /** The clip being edited: set by double-clicking a clip, making one, or Edit in piano roll, never by selecting one.
         Not saved; gone when the clip goes. */
     te::Clip* getEditedClip() const;
@@ -44,6 +49,7 @@ private:
     te::EditItemID track;
     juce::Array<te::EditItemID> clips;
     te::EditItemID edited;
+    te::EditItemID timelineItem;
     juce::String lane;          // laneIdOf
     juce::Array<int> points;
     int pointCount = 0;         // the lane's point count when its points were picked

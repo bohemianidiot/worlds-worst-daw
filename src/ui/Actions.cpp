@@ -73,6 +73,11 @@ std::vector<ActionInfo> makeList()
         { "tempo.addChange", "Add tempo change", "Tempo", "A tempo change at the playhead's beat: type its tempo", {} },
         { "tempo.addSignatureChange", "Add time-signature change", "Tempo", "A time-signature change at the playhead's bar", {} },
 
+        { "marker.add", "Add marker", "Markers", "A numbered marker at the playhead", { key ('m') } },
+        { "marker.previous", "Previous marker", "Markers", "Moves the playhead to the marker before it", { key (',') } },
+        { "marker.next", "Next marker", "Markers", "Moves the playhead to the marker after it", { key ('.') } },
+        { "timeline.rename", "Rename marker or section", "Markers", "Edits the selected marker's or section's name", {} },
+
         { "view.arrangement", "Arrangement", "View", "Shows or hides the Arrangement panel", {} },
         { "view.mixer", "Mixer", "View", "Shows or hides the Mixer panel", {} },
         { "view.beat", "Beat", "View", "Shows or hides the Beat panel", {} },
@@ -95,6 +100,9 @@ std::vector<ActionInfo> makeList()
     for (int i = 1; i <= 9; ++i)
         list.push_back ({ "workspace." + juce::String (i), "Workspace " + juce::String (i), "Workspaces",
                           "Switches to workspace tab " + juce::String (i), { key ('0' + i, ctrl) } });
+    for (int i = 1; i <= 9; ++i)
+        list.push_back ({ "marker.goTo" + juce::String (i), "Go to marker " + juce::String (i), "Markers",
+                          "Moves the playhead to marker " + juce::String (i), { key ('0' + i) } });
     list.insert (list.end(), {
         { "workspace.new", "New workspace from preset...", "Workspaces", "Opens a preset as a new workspace tab", {} },
         { "workspace.reset", "Reset workspace to its preset", "Workspaces", "Puts the current workspace back as its preset has it", {} },

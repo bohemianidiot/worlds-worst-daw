@@ -5,6 +5,7 @@ namespace wwd
 namespace
 {
 const juce::Identifier rulerRowsID ("rulerRows");   // our property on the Edit: the rows hidden, e.g. "markers tempo"
+const juce::Identifier paletteColourID ("paletteColour");   // our property on a marker or section clip, as on tracks
 
 const char* nameOf (RulerRow row)
 {
@@ -124,7 +125,13 @@ te::TimeSigSetting& addSignatureChange (te::Edit& edit, te::TimePosition time)
 {
     const auto at = nearestBar (edit, time);
     te::TimeSigSetting* change = nullptr;
-    keepingBars (edit, [&] { change = edit.tempoSequence.insertTimeSig (at).get(); });   // a copy of the one in effect
+    keepingBars (edit, [&]
+    {
+        const auto before = edit.tempoSequence.getNumTimeSigs();
+        change = edit.tempoSequence.insertTimeSig (at).get();   // a copy of the one in effect, made x/4 (decision 5)
+        if (edit.tempoSequence.getNumTimeSigs() > before)
+            change->setStringTimeSig (juce::String (change->numerator.get()) + "/4");
+    });
     return *change;
 }
 
@@ -172,6 +179,64 @@ void showRow (te::Edit& edit, RulerRow row, bool shown)
         edit.state.removeProperty (rulerRowsID, nullptr);
     else
         edit.state.setProperty (rulerRowsID, hidden.joinIntoString (" "), nullptr);
+    edit.markAsChanged();   // not an undo step, but saved (as the loop is)
+}
+
+//==============================================================================
+te::MarkerClip* addMarker (te::Edit& edit, te::TimePosition time)
+{
+    for (auto* marker : markers (edit))
+        if (std::abs ((marker->getPosition().getStart() - time).inSeconds()) < 1.0e-6)
+            return nullptr;
+    auto& manager = edit.getMarkerManager();
+    auto marker = manager.createMarker (manager.getNextUniqueID(), time, {}, te::Clip::syncBarsBeats, nullptr);
+    if (marker != nullptr)
+        marker->setName ({});
+    return dynamic_cast<te::MarkerClip*> (marker.get());
+}
+
+std::vector<te::MarkerClip*> markers (te::Edit& edit)
+{
+    std::vector<te::MarkerClip*> found;
+    for (auto* marker : edit.getMarkerManager().getMarkers())
+        found.push_back (marker);
+    return found;
+}
+
+te::MarkerClip* markerNumbered (te::Edit& edit, int number)
+{
+    return edit.getMarkerManager().getMarkerByID (number);
+}
+
+te::MarkerClip* nextMarker (te::Edit& edit, te::TimePosition time)
+{
+    return edit.getMarkerManager().getNextMarker (time);
+}
+
+te::MarkerClip* previousMarker (te::Edit& edit, te::TimePosition time)
+{
+    return edit.getMarkerManager().getPrevMarker (time);
+}
+
+void moveMarker (te::MarkerClip& marker, te::TimePosition time)
+{
+    marker.setStart (te::TimePosition::fromSeconds (std::max (0.0, time.inSeconds())), false, true);
+}
+
+std::optional<int> paletteColour (const te::Clip& clip)
+{
+    if (! clip.state.hasProperty (paletteColourID))
+        return std::nullopt;
+    return (int) clip.state[paletteColourID];
+}
+
+void setPaletteColour (te::Clip& clip, std::optional<int> index)
+{
+    auto* um = &clip.edit.getUndoManager();
+    if (index.has_value())
+        clip.state.setProperty (paletteColourID, *index, um);
+    else
+        clip.state.removeProperty (paletteColourID, um);
 }
 
 //==============================================================================

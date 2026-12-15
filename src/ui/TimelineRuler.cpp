@@ -43,11 +43,20 @@ TimelineRuler::TimelineRuler (te::Edit& e, Selection& s, SongWatcher& w, Actions
     field.onReturnKey = [this]
     {
         const auto text = field.getText();
+        auto apply = std::exchange (onField, nullptr);
+        onFieldCancel = nullptr;
         field.setVisible (false);
-        if (onField != nullptr)
-            onField (text);
+        if (apply != nullptr)
+            apply (text);
     };
-    field.onEscapeKey = field.onFocusLost = [this] { field.setVisible (false); };
+    field.onEscapeKey = field.onFocusLost = [this]
+    {
+        auto cancel = std::exchange (onFieldCancel, nullptr);
+        onField = nullptr;
+        field.setVisible (false);
+        if (cancel != nullptr)
+            cancel();
+    };
     watcher.add (*this);
     selection.addChangeListener (this);
 }
@@ -88,12 +97,12 @@ juce::Rectangle<int> TimelineRuler::rowArea (RulerRow row) const
     return {};
 }
 
-std::optional<RulerRow> TimelineRuler::rowAt (int y) const
+std::optional<RulerRow> TimelineRuler::rowAt (juce::Point<int> p) const
 {
     for (auto row : rulerRows)
-        if (const auto area = rowArea (row); ! area.isEmpty() && y >= area.getY() && y < area.getBottom())
+        if (rowArea (row).contains (p))
             return row;
-    return std::nullopt;
+    return std::nullopt;   // the corner, where the rows are named
 }
 
 //==============================================================================
@@ -139,10 +148,40 @@ std::optional<TimelineRuler::Tag> TimelineRuler::tagAt (juce::Point<int> p) cons
     return std::nullopt;
 }
 
+std::vector<TimelineRuler::Flag> TimelineRuler::flags() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto row = rowArea (RulerRow::markers);
+    std::vector<Flag> found;
+    if (row.isEmpty())
+        return found;
+    for (auto* marker : markers (edit))
+    {
+        auto text = juce::String (marker->getMarkerID());
+        if (marker->getName().isNotEmpty())
+            text << " " << marker->getName();
+        const auto x = view.timeToX (marker->getPosition().getStart().inSeconds());
+        const auto width = ThemeText::width (t, TextStyle::small, text) + 2.0f * (float) t.space.xs;
+        found.push_back ({ marker, juce::Rectangle<float> (x, (float) row.getY(), width, (float) row.getHeight()).reduced (0.0f, (float) t.space.xxs), text });
+    }
+    return found;
+}
+
+te::MarkerClip* TimelineRuler::markerAt (juce::Point<int> p) const
+{
+    te::MarkerClip* found = nullptr;   // the last drawn is on top
+    for (const auto& flag : flags())
+        if (flag.area.contains (p.toFloat()))
+            found = flag.marker;
+    return found;
+}
+
 //==============================================================================
 const char* TimelineRuler::elementAt (juce::Point<int> p) const
 {
-    return p.x >= left() ? "arrangement/ruler" : "arrangement/header";
+    if (p.x < left())
+        return "arrangement/header";
+    return markerAt (p) != nullptr ? "arrangement/marker" : "arrangement/ruler";
 }
 
 void TimelineRuler::paint (juce::Graphics& g)
@@ -165,14 +204,37 @@ void TimelineRuler::paint (juce::Graphics& g)
 
     // The Tempo row: a tick and a tag at every tempo and signature change.
     g.reduceClipRegion (getLocalBounds().withTrimmedLeft (left()));
+    const auto ticks = t.partsOf ("arrangement/ruler").ruler.ticks;
     for (const auto& tag : tags())
     {
         if (tag.area.getRight() < (float) left() || tag.area.getX() > (float) getWidth())
             continue;
         g.setColour (t.roles.textFaint);
-        g.fillRect (tag.area.getX(), tag.area.getY(), lw, tag.area.getHeight());
+        if (ticks)
+            g.fillRect (tag.area.getX(), tag.area.getY(), lw, tag.area.getHeight());
         g.setColour (dragged.has_value() && dragged->tempo == tag.tempo && dragged->index == tag.index ? t.roles.textPrimary : t.roles.textMuted);
         ThemeText::draw (g, t, TextStyle::small, tag.text, tag.area.withTrimmedLeft ((float) t.space.xs), juce::Justification::centredLeft);
+    }
+
+    // The Markers row: a flag in the marker's colour (the accent by default) with its number and name.
+    const auto& part = t.partsOf ("arrangement/marker").clip;
+    for (const auto& flag : flags())
+    {
+        if (flag.area.getRight() < (float) left() || flag.area.getX() > (float) getWidth())
+            continue;
+        const auto index = paletteColour (*flag.marker);
+        const auto colour = index.has_value() ? t.trackColour (*index) : t.roles.accent;
+        paintGlow (g, flag.area, part.radius, colour, part.glow);
+        g.setColour (colour.withAlpha (part.fill));
+        g.fillRoundedRectangle (flag.area, part.radius);
+        g.setColour (colour);
+        g.fillRect (flag.area.getX(), flag.area.getY(), lw, flag.area.getHeight());   // the marker's spot
+        if (part.outline > 0.0f)
+            g.drawRoundedRectangle (flag.area.reduced (part.outline / 2), part.radius, part.outline);
+        g.setColour (t.roles.textPrimary);
+        ThemeText::draw (g, t, TextStyle::small, flag.text, flag.area.withTrimmedLeft ((float) t.space.xs), juce::Justification::centredLeft);
+        if (flag.marker == selection.getTimelineItem())
+            paintSelection (g, t, flag.area, part.radius, "arrangement/marker");
     }
 }
 
@@ -184,11 +246,15 @@ void TimelineRuler::resized()
 //==============================================================================
 void TimelineRuler::mouseMove (const juce::MouseEvent& e)
 {
-    const auto row = rowAt (e.y);
+    const auto row = rowAt (e.getPosition());
     if (row == RulerRow::tempo)
         setTooltip (tagAt (e.getPosition()).has_value()
                         ? "Drag to move (content stays on its bars). Double-click to edit. Right-click to delete."
                         : "Tempo and time-signature changes. Right-click to add one here.");
+    else if (row == RulerRow::markers)
+        setTooltip (markerAt (e.getPosition()) != nullptr
+                        ? "Click to go there. Drag to move. Double-click to rename. Right-click for colour and delete."
+                        : "Markers: M adds one at the playhead, keys 1-9 go to them. Right-click to add one here.");
     else
         setTooltip ({});
 }
@@ -196,12 +262,15 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
 void TimelineRuler::mouseDown (const juce::MouseEvent& e)
 {
     dragged.reset();
+    draggedItem = nullptr;
     dragBegun = false;
-    const auto row = rowAt (e.y);
+    const auto row = rowAt (e.getPosition());
     if (e.mods.isPopupMenu())
     {
         if (row == RulerRow::tempo)
             return showTempoMenu (e);
+        if (row == RulerRow::markers)
+            return showMarkerMenu (e);
         juce::PopupMenu menu;
         showRowsMenu (menu);
         return styleMenu::show (menu);
@@ -209,11 +278,21 @@ void TimelineRuler::mouseDown (const juce::MouseEvent& e)
     if (row == RulerRow::tempo)
         if (const auto tag = tagAt (e.getPosition()); tag.has_value() && tag->index > 0)
             dragged = tag;
+    if (row == RulerRow::markers)
+    {
+        auto* marker = markerAt (e.getPosition());
+        selection.selectTimelineItem (marker);
+        if (marker != nullptr)
+        {
+            draggedItem = marker;
+            dragOffset = view.xToTime ((float) e.x) - marker->getPosition().getStart().inSeconds();
+        }
+    }
 }
 
 void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! dragged.has_value() || e.getDistanceFromDragStart() < 3)
+    if ((! dragged.has_value() && draggedItem == nullptr) || e.getDistanceFromDragStart() < ThemeLookAndFeel::theme (*this).space.xs)
         return;
     if (! dragBegun)
     {
@@ -221,22 +300,30 @@ void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
         dragBegun = true;
     }
     const auto time = te::TimePosition::fromSeconds (std::max (0.0, view.xToTime ((float) e.x)));
-    if (dragged->tempo)
-        moveTempoChange (*edit.tempoSequence.getTempo (dragged->index), time);
-    else
-        moveSignatureChange (*edit.tempoSequence.getTimeSig (dragged->index), time);
+    if (auto* marker = dynamic_cast<te::MarkerClip*> (draggedItem.get()))
+        moveMarker (*marker, view.snapped (te::TimePosition::fromSeconds (std::max (0.0, time.inSeconds() - dragOffset))));
+    else if (auto* change = dragged->tempo ? edit.tempoSequence.getTempo (dragged->index) : nullptr)   // null: undone meanwhile
+        moveTempoChange (*change, time);
+    else if (auto* sig = dragged->tempo ? nullptr : edit.tempoSequence.getTimeSig (dragged->index))
+        moveSignatureChange (*sig, time);
     repaint();
 }
 
-void TimelineRuler::mouseUp (const juce::MouseEvent&)
+void TimelineRuler::mouseUp (const juce::MouseEvent& e)
 {
+    if (draggedItem != nullptr && ! dragBegun && e.getNumberOfClicks() == 1 && onJump != nullptr)
+        onJump (draggedItem->getPosition().getStart());
     dragged.reset();
+    draggedItem = nullptr;
     repaint();
 }
 
 void TimelineRuler::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (rowAt (e.y) != RulerRow::tempo)
+    if (rowAt (e.getPosition()) == RulerRow::markers)
+        if (auto* marker = markerAt (e.getPosition()))
+            return rename (*marker);
+    if (rowAt (e.getPosition()) != RulerRow::tempo)
         return;
     if (const auto tag = tagAt (e.getPosition()))
     {
@@ -262,43 +349,100 @@ void TimelineRuler::showTempoMenu (const juce::MouseEvent& e)
     if (const auto tag = tagAt (e.getPosition()))
     {
         const auto index = tag->index;
-        menu.addItem ("Edit...", [this, tag]
-        {
-            if (tag->tempo)
-                editTempo (edit.tempoSequence.getTempo (tag->index)->getStartTime());
-            else
-                editSignature (edit.tempoSequence.getTimeSig (tag->index)->getPosition().getStart());
-        });
-        menu.addItem (tag->tempo ? "Delete tempo change" : "Delete time-signature change", index > 0, false, [this, tag]
+        // Looked up again when picked: an undo while the menu was open may have removed it.
+        const auto start = tag->tempo ? edit.tempoSequence.getTempo (index)->getStartTime()
+                                      : edit.tempoSequence.getTimeSig (index)->getPosition().getStart();
+        const auto isTempo = tag->tempo;
+        menu.addItem ("Edit...", [this, start, isTempo] { isTempo ? editTempo (start) : editSignature (start); });
+        menu.addItem (isTempo ? "Delete tempo change" : "Delete time-signature change", index > 0, false, [this, start, isTempo]
         {
             edit.getUndoManager().beginNewTransaction();
-            if (tag->tempo)
-                removeTempoChange (*edit.tempoSequence.getTempo (tag->index));
+            if (isTempo)
+                removeTempoChange (tempoChangeAt (edit, start));
             else
-                removeSignatureChange (*edit.tempoSequence.getTimeSig (tag->index));
+                removeSignatureChange (signatureChangeAt (edit, start));
         });
     }
     else
     {
-        menu.addItem ("Add tempo change here", [this, time]
+        menu.addItem ("Add tempo change here", [this, time] { addTempo (time); });
+        menu.addItem ("Add time-signature change here", [this, time] { addSignature (time); });
+    }
+    showRowsMenu (menu);
+    styleMenu::show (menu);
+}
+
+void TimelineRuler::showMarkerMenu (const juce::MouseEvent& e)
+{
+    juce::PopupMenu menu;
+    if (te::MarkerClip::Ptr marker = markerAt (e.getPosition()))
+    {
+        selection.selectTimelineItem (marker.get());
+        actions.addTo (menu, "timeline.rename", &arrangement);
+        showColourMenu (*marker, menu);
+        menu.addItem ("Delete marker", [this, marker]
         {
             edit.getUndoManager().beginNewTransaction();
-            editTempo (addTempoChange (edit, time).getStartTime());
+            marker->removeFromParent();
         });
-        menu.addItem ("Add time-signature change here", [this, time]
+    }
+    else
+    {
+        const auto time = view.snapped (te::TimePosition::fromSeconds (std::max (0.0, view.xToTime ((float) e.x))));
+        menu.addItem ("Add marker here", [this, time]
         {
             edit.getUndoManager().beginNewTransaction();
-            editSignature (addSignatureChange (edit, time).getPosition().getStart());
+            selection.selectTimelineItem (addMarker (edit, time));
         });
     }
     showRowsMenu (menu);
     styleMenu::show (menu);
 }
 
-void TimelineRuler::openField (juce::Rectangle<int> over, const juce::String& text, std::function<void (const juce::String&)> apply)
+void TimelineRuler::showColourMenu (te::Clip& item, juce::PopupMenu& menu)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto current = paletteColour (item);
+    const te::Clip::Ptr ptr (&item);
+    juce::PopupMenu colours;
+    colours.addItem ("Default", true, ! current.has_value(), [this, ptr]
+    {
+        edit.getUndoManager().beginNewTransaction();
+        setPaletteColour (*ptr, std::nullopt);
+    });
+    for (int i = 0; i < (int) t.trackPalette.size(); ++i)
+    {
+        juce::PopupMenu::Item entry ("Colour " + juce::String (i + 1));
+        entry.setColour (t.trackPalette[(size_t) i]).setTicked (current.has_value() && t.wrapTrackColour (*current) == i)
+            .setAction ([this, ptr, i]
+            {
+                edit.getUndoManager().beginNewTransaction();
+                setPaletteColour (*ptr, i);
+            });
+        colours.addItem (std::move (entry));
+    }
+    menu.addSubMenu ("Colour", colours);
+}
+
+void TimelineRuler::rename (te::Clip& item)
+{
+    const auto row = rowArea (dynamic_cast<te::MarkerClip*> (&item) != nullptr ? RulerRow::markers : RulerRow::sections);
+    if (row.isEmpty())
+        return;
+    const auto x = juce::jmax (left(), (int) view.timeToX (item.getPosition().getStart().inSeconds()));
+    openField (row.withX (x).withWidth (1), item.getName(), [this, ptr = te::Clip::Ptr (&item)] (const juce::String& text)
+    {
+        edit.getUndoManager().beginNewTransaction();
+        ptr->setName (text.trim());
+    });
+}
+
+void TimelineRuler::openField (juce::Rectangle<int> over, const juce::String& text, std::function<void (const juce::String&)> apply,
+                               std::function<void()> cancel)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     onField = std::move (apply);
+    onFieldCancel = std::move (cancel);
     field.setBounds (over.withWidth (std::max (over.getWidth(), 6 * t.size.rulerRow)));
     field.setText (text, false);
     field.selectAll();
@@ -306,35 +450,67 @@ void TimelineRuler::openField (juce::Rectangle<int> over, const juce::String& te
     field.grabKeyboardFocus();
 }
 
-void TimelineRuler::editTempo (te::TimePosition time)
+void TimelineRuler::addTempo (te::TimePosition time)
 {
-    const auto row = rowArea (RulerRow::tempo);
-    if (row.isEmpty())
-        return;
-    auto& change = tempoChangeAt (edit, time);
-    const auto start = change.getStartTime();
-    const auto x = juce::jmax (left(), (int) view.timeToX (start.inSeconds()));
-    openField (row.withX (x).withWidth (1), bpmText (change.getBpm()), [this, start] (const juce::String& text)
-    {
-        const auto bpm = text.retainCharacters ("0123456789.").getDoubleValue();
-        if (bpm < 20.0 || bpm > 300.0)   // the engine's range
-            return;
-        edit.getUndoManager().beginNewTransaction();
-        setTempoAt (edit, start, bpm);
-    });
+    edit.getUndoManager().beginNewTransaction();
+    const auto before = edit.tempoSequence.getNumTempos();
+    const auto start = addTempoChange (edit, time).getStartTime();
+    editTempo (start, edit.tempoSequence.getNumTempos() > before);   // one already there is edited, never removed
 }
 
-void TimelineRuler::editSignature (te::TimePosition time)
+void TimelineRuler::addSignature (te::TimePosition time)
 {
-    const auto start = signatureChangeAt (edit, time).getPosition().getStart();
-    const auto current = signatureChangeAt (edit, time).numerator.get();
+    edit.getUndoManager().beginNewTransaction();
+    const auto before = edit.tempoSequence.getNumTimeSigs();
+    const auto start = addSignatureChange (edit, time).getPosition().getStart();
+    editSignature (start, edit.tempoSequence.getNumTimeSigs() > before);
+}
+
+void TimelineRuler::editTempo (te::TimePosition time, bool added)
+{
+    // An added change and its value are one undo step; cancelling takes the change away again.
+    const auto start = tempoChangeAt (edit, time).getStartTime();
+    const auto cancel = [this, start, added]
+    {
+        if (auto& change = tempoChangeAt (edit, start); added && change.getStartTime() == start)
+            removeTempoChange (change);
+    };
+    const auto row = rowArea (RulerRow::tempo);
+    if (row.isEmpty())
+        return cancel();
+    const auto x = juce::jmax (left(), (int) view.timeToX (start.inSeconds()));
+    openField (row.withX (x).withWidth (1), bpmText (tempoChangeAt (edit, start).getBpm()), [this, start, added, cancel] (const juce::String& text)
+    {
+        const auto typed = text.replaceCharacter (',', '.').retainCharacters ("0123456789.").getDoubleValue();
+        if (typed <= 0.0)
+            return cancel();
+        if (! added)
+            edit.getUndoManager().beginNewTransaction();
+        setTempoAt (edit, start, std::round (juce::jlimit (20.0, 300.0, typed) * 100.0) / 100.0);   // the engine's range, two decimals
+    }, cancel);
+}
+
+void TimelineRuler::editSignature (te::TimePosition time, bool added)
+{
+    const auto& change = signatureChangeAt (edit, time);
+    const auto start = change.getPosition().getStart();
+    const auto current = change.denominator.get() == 4 ? change.numerator.get() : 0;
     juce::PopupMenu menu;
     for (int n = 1; n <= 16; ++n)   // x/4 only (timeline.md decision 5)
-        menu.addItem (juce::String (n) + "/4", true, n == current, [this, start, n]
+        menu.addItem (n, juce::String (n) + "/4", true, n == current);
+    menu.showMenuAsync (juce::PopupMenu::Options(), [this, start, added, safe = SafePointer<TimelineRuler> (this)] (int n)
+    {
+        if (safe == nullptr)
+            return;
+        if (n == 0)   // dismissed
         {
+            if (auto& c = signatureChangeAt (edit, start); added && c.getPosition().getStart() == start)
+                removeSignatureChange (c);
+            return;
+        }
+        if (! added)
             edit.getUndoManager().beginNewTransaction();
-            setSignatureAt (edit, start, n);
-        });
-    styleMenu::show (menu);
+        setSignatureAt (edit, start, n, 4);
+    });
 }
 } // namespace wwd

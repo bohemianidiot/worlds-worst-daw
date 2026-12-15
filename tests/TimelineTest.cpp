@@ -1,5 +1,6 @@
 #include "engine/Song.h"
 #include "engine/Timeline.h"
+#include "engine/Transport.h"
 #include "TestEngine.h"
 
 namespace
@@ -155,6 +156,16 @@ public:
                 wwd::setTempoAt (edit, at (4.0), 140.0);
                 wwd::addSignatureChange (edit, at (6.0));
                 wwd::setSignatureAt (edit, at (6.0), 3);
+                auto* verse = wwd::addMarker (edit, at (2.0));
+                verse->setName ("Verse");
+                wwd::setPaletteColour (*verse, 3);
+                wwd::addMarker (edit, at (1.0));
+                wwd::showRow (edit, wwd::RulerRow::sections, false);
+                expect (song.save());
+                wwd::showRow (edit, wwd::RulerRow::sections, false);   // the same again: nothing to save...
+                wwd::showRow (edit, wwd::RulerRow::tempo, false);      // ...but hiding a row is
+                expect (song.hasUnsavedChanges(), "hiding a row marks the song changed");
+                wwd::showRow (edit, wwd::RulerRow::tempo, true);
                 expect (song.save());
             }
             wwd::Song reopened (t.engine, file);
@@ -165,6 +176,80 @@ public:
             expectEquals (tempo.getNumTimeSigs(), 2);
             expectEquals (tempo.getTimeSig (1)->numerator.get(), 3);
             expectEquals (tempo.getTimeSig (1)->getStartBeat().inBeats(), 12.0);
+
+            auto& song = reopened.getEdit();
+            const auto marks = wwd::markers (song);
+            expectEquals ((int) marks.size(), 2);
+            expectEquals (marks[0]->getMarkerID(), 2);
+            expectEquals (marks[0]->getName(), juce::String());
+            expectEquals (marks[1]->getMarkerID(), 1);
+            expectEquals (marks[1]->getName(), juce::String ("Verse"));
+            expect (wwd::paletteColour (*marks[1]) == std::optional<int> (3));
+            expect (! wwd::paletteColour (*marks[0]).has_value());
+            expect (! wwd::showsRow (song, wwd::RulerRow::sections));
+            expect (wwd::showsRow (song, wwd::RulerRow::markers) && wwd::showsRow (song, wwd::RulerRow::tempo));
+        }
+
+        beginTest ("A song from before 9.3 in 6/8: new and edited signatures are x/4");
+        {
+            auto edit = newSong (t.engine);
+            edit->tempoSequence.getTimeSig (0)->setStringTimeSig ("6/8");
+            wwd::applyTempoMap (*edit);
+            auto& added = wwd::addSignatureChange (*edit, at (12.0));
+            expectEquals (added.denominator.get(), 4);
+            expectEquals (added.numerator.get(), 6);
+            expectEquals (edit->tempoSequence.getTimeSig (0)->denominator.get(), 8, "the old one keeps its 8");
+            wwd::setSignatureAt (*edit, at (0.0), 3, 4);
+            expectEquals (edit->tempoSequence.getTimeSig (0)->getStringTimeSig(), juce::String ("3/4"));
+            expect (&wwd::addSignatureChange (*edit, added.getPosition().getStart()) == &added, "one already there is returned as it is");
+        }
+
+        beginTest ("Markers: the lowest free number, one per spot, next and previous");
+        {
+            auto edit = newSong (t.engine);
+            auto* one = wwd::addMarker (*edit, at (2.0));
+            auto* two = wwd::addMarker (*edit, at (6.0));
+            auto* three = wwd::addMarker (*edit, at (4.0));
+            expectEquals (one->getMarkerID(), 1);
+            expectEquals (two->getMarkerID(), 2);
+            expectEquals (three->getMarkerID(), 3);
+            expect (one->getName().isEmpty());
+            expect (wwd::addMarker (*edit, at (4.0)) == nullptr, "one already sits there");
+            expect (wwd::markerNumbered (*edit, 2) == two);
+            expect (wwd::nextMarker (*edit, at (2.0)) == three);
+            expect (wwd::previousMarker (*edit, at (4.0)) == one);
+            expect (wwd::previousMarker (*edit, at (2.0)) == nullptr);
+            expect (wwd::nextMarker (*edit, at (6.0)) == nullptr);
+            expect (wwd::markers (*edit) == std::vector<te::MarkerClip*> { one, three, two });
+
+            edit->getUndoManager().beginNewTransaction();
+            two->removeFromParent();
+            expectEquals (wwd::addMarker (*edit, at (8.0))->getMarkerID(), 2, "a freed number is taken again");
+            edit->getUndoManager().beginNewTransaction();
+            wwd::moveMarker (*one, at (10.0));
+            expectWithinAbsoluteError (one->getPosition().getStart().inSeconds(), 10.0, 1e-9);
+            wwd::undo (*edit);
+            expectWithinAbsoluteError (one->getPosition().getStart().inSeconds(), 2.0, 1e-9, "a move is one undo step");
+        }
+
+        beginTest ("Jumping to a marker while playing keeps playing; Stop returns there");
+        {
+            auto edit = newSong (t.engine);
+            auto* marker = wwd::addMarker (*edit, at (6.0));
+            t.storage->setStopBehaviour (wwd::StopBehaviour::returnToPlayStart);
+            wwd::Transport transport (*edit, *t.storage);
+            te::HostedAudioDeviceInterface::Parameters params;
+            params.sampleRate = 48000.0;
+            params.blockSize = 256;
+            auto player = te::test_utilities::createEnginePlayer (*edit, params);
+            transport.play();
+            player->process (4096);
+            transport.jumpTo (marker->getPosition().getStart());
+            expect (transport.isPlaying());
+            player->process (4096);
+            expect (edit->getTransport().getPosition().inSeconds() >= 6.0);
+            transport.stop();
+            expectWithinAbsoluteError (edit->getTransport().getPosition().inSeconds(), 6.0, 0.001);
         }
 
         beginTest ("Undo puts a tempo change back, content and all");

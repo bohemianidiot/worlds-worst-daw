@@ -749,18 +749,42 @@ private:
         const auto playhead = [edit] { return edit().getTransport().getPosition(); };
         a.handle ("tempo.addChange", [this, edit, playhead]
         {
-            edit().getUndoManager().beginNewTransaction();
+            dockHost.showPanel ("arrangement");
             wwd::showRow (edit(), wwd::RulerRow::tempo, true);
             session->arrangement.resized();
-            session->arrangement.getTimeline().editTempo (wwd::addTempoChange (edit(), playhead()).getStartTime());
+            session->arrangement.getTimeline().addTempo (playhead());
         });
         a.handle ("tempo.addSignatureChange", [this, edit, playhead]
         {
-            edit().getUndoManager().beginNewTransaction();
+            dockHost.showPanel ("arrangement");
             wwd::showRow (edit(), wwd::RulerRow::tempo, true);
             session->arrangement.resized();
-            session->arrangement.getTimeline().editSignature (wwd::addSignatureChange (edit(), playhead()).getPosition().getStart());
+            session->arrangement.getTimeline().addSignature (playhead());
         });
+        // Markers (timeline.md "Markers"): added on the grid at the playhead; jumps go through the transport, so
+        // playing carries on from the marker and Stop can return there.
+        a.handle ("marker.add", [this, edit, playhead]
+        {
+            edit().getUndoManager().beginNewTransaction();
+            if (auto* marker = wwd::addMarker (edit(), session->arrangement.snapped (playhead())))
+            {
+                wwd::showRow (edit(), wwd::RulerRow::markers, true);
+                session->selection.selectTimelineItem (marker);
+            }
+        });
+        const auto jumpTo = [this] (wwd::te::Clip* marker)
+        {
+            if (marker != nullptr)
+                session->transport.jumpTo (marker->getPosition().getStart());
+        };
+        for (int i = 1; i <= 9; ++i)
+            a.handle ("marker.goTo" + juce::String (i), [edit, jumpTo, i] { jumpTo (wwd::markerNumbered (edit(), i)); },
+                      [this, edit, i] { return session != nullptr && wwd::markerNumbered (edit(), i) != nullptr; });
+        a.handle ("marker.next", [edit, jumpTo, playhead] { jumpTo (wwd::nextMarker (edit(), playhead())); },
+                  [this, edit, playhead] { return session != nullptr && wwd::nextMarker (edit(), playhead()) != nullptr; });
+        a.handle ("marker.previous", [edit, jumpTo, playhead] { jumpTo (wwd::previousMarker (edit(), playhead())); },
+                  [this, edit, playhead] { return session != nullptr && wwd::previousMarker (edit(), playhead()) != nullptr; });
+
         const auto rowToggle = [this, edit] (const char* id, wwd::RulerRow row)
         {
             appActions.handle (id, [edit, row] { wwd::showRow (edit(), row, ! wwd::showsRow (edit(), row)); }, nullptr,
@@ -771,7 +795,7 @@ private:
         rowToggle ("view.rulerTempo", wwd::RulerRow::tempo);
 
         a.handle ("transport.play", [this] { session->transport.togglePlay(); });
-        a.handle ("transport.goToStart", [this] { session->transport.toStart(); });
+        a.handle ("transport.goToStart", [this] { session->transport.jumpTo ({}); });
         a.handle ("transport.record", [this] { session->transport.toggleRecord(); });
         a.handle ("transport.loop", [edit] { wwd::toggleLoop (edit()); }, nullptr,
                   [this, edit] { return session != nullptr && edit().getTransport().looping.get(); });
@@ -970,6 +994,7 @@ private:
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file, actions, clipboard);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
         session->arrangement.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
+        session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)
         {
             session->selection.editClip (&clip);   // the Notes panel shows the clip the Beat view edits

@@ -1552,7 +1552,20 @@ void ArrangementView::addActions()
         else
             clipboard.copy (selection.getClips());
     };
-    handle ("edit.delete", [this, hasPoints] { hasPoints() ? deletePoints() : deleteSelection(); }, anySelected);
+    // A selected marker or section comes first (timeline.md "Focus and selection"): picking one clears clips and points.
+    const auto timelineItem = [this] { return selection.getTimelineItem(); };
+    handle ("edit.delete", [this, hasPoints, timelineItem]
+    {
+        if (te::Clip::Ptr item = timelineItem())
+        {
+            edit.getUndoManager().beginNewTransaction();
+            item->removeFromParent();
+        }
+        else
+            hasPoints() ? deletePoints() : deleteSelection();
+    }, [anySelected, timelineItem] { return timelineItem() != nullptr || anySelected(); });
+    handle ("timeline.rename", [this, timelineItem] { timeline.rename (*timelineItem()); },
+            [timelineItem] { return timelineItem() != nullptr; });
     handle ("edit.selectAll", [this]
     {
         if (auto* lane = selection.getLane())   // the lane last clicked

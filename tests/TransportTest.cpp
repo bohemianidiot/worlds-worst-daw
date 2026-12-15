@@ -207,12 +207,12 @@ public:
         beginTest ("Home goes to the start, stopped or playing; Stop then returns there");
         t.storage->setStopBehaviour (wwd::StopBehaviour::returnToPlayStart);
         tc.setPosition (3s);
-        transport.toStart();
+        transport.jumpTo ({});
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
         tc.setPosition (2s);
         transport.play();
         player->process (4096);
-        transport.toStart();
+        transport.jumpTo ({});
         expect (transport.isPlaying());
         expect (tc.getPosition().inSeconds() < 0.2);
         player->process (4096);

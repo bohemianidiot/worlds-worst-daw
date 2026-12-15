@@ -118,7 +118,7 @@ Names and colours of markers and sections; which rows show; marker keys (actions
   - `applyTempoMap (edit)`: runs the tempo and signature lists' queued rebuilds now, on the message thread, so playback and tests read the new map at once (see Tests, the flaky click test).
 - **Grid** (`src/engine/Grid.cpp`): `snapToGrid` and the lanes' grid lines count steps from the start of the bar at the time.
 - **Selection** gains one timeline item (`te::Clip` on the marker or arranger track), exclusive with clips and points.
-- **The ruler rows** are drawn and handled by `ArrangementView` (the ruler is already its own), with the Tempo row's field in a small call-out.
+- **The ruler rows** are their own component, `TimelineRuler` (src/ui), across the top of `ArrangementView`, sharing its zoom and scroll through a small view of its time axis; the corner over the track headers names the rows. One inline text field serves the tempo and the names; the signature is a list. Adding a change and setting its value is one undo step, and cancelling the field or list takes the added change away. Clicking a marker's flag asks Main to jump (`onJump`), so it goes through the transport as the keys do.
 - **Loop saved:** `toggleLoop` and `setLoop` (`Transport.cpp`) mark the Edit changed; so do the ruler's loop drags (they call `setLoop`). Borrowing doesn't.
 - **Transport fields:** read and write the tempo and signature at the playhead (`Timeline`).
 - **Real-time:** no code of ours on the audio thread; the click and playback are Tracktion's graph reading its tempo map.

@@ -33,8 +33,8 @@ te::TimeSigSetting& signatureChangeAt (const te::Edit&, te::TimePosition);
     one; a song from before 9.3 may hold another). */
 void setSignatureAt (te::Edit&, te::TimePosition, int numerator, int denominator = 0);
 
-/** A signature change at the bar start nearest `time`, with the signature already in effect there; the one already
-    there if there is one. */
+/** A signature change at the bar start nearest `time`, with the top number already in effect there over 4 (decision 5);
+    the one already there if there is one. */
 te::TimeSigSetting& addSignatureChange (te::Edit&, te::TimePosition);
 
 /** Moves a change (not the first) to the nearest bar line of the signature before it, at least a bar after that one
@@ -47,6 +47,20 @@ void removeSignatureChange (te::TimeSigSetting&);
 /** The start of the bar `time` is in, and the bar start nearest it. */
 te::TimePosition barStart (const te::Edit&, te::TimePosition);
 te::TimePosition nearestBar (const te::Edit&, te::TimePosition);
+
+/** Markers (timeline.md "Markers"): Tracktion's marker clips on the song's marker track, numbered from 1, on their bar
+    when the tempo changes. Only a marker's start matters (the clip is a bar long because Tracktion's are). */
+te::MarkerClip* addMarker (te::Edit&, te::TimePosition);     // the lowest free number, no name; nullptr if one is there
+std::vector<te::MarkerClip*> markers (te::Edit&);            // in time order
+te::MarkerClip* markerNumbered (te::Edit&, int number);
+te::MarkerClip* nextMarker (te::Edit&, te::TimePosition);     // the first one after `time`, or nullptr
+te::MarkerClip* previousMarker (te::Edit&, te::TimePosition); // the last one before `time`, or nullptr
+void moveMarker (te::MarkerClip&, te::TimePosition);
+
+/** A marker's or a section's colour from the theme's track palette, picked in its Colour menu; none means its default
+    (a marker's: the accent). Our property `paletteColour`, as on tracks; undoable. */
+std::optional<int> paletteColour (const te::Clip&);
+void setPaletteColour (te::Clip&, std::optional<int>);
 
 /** The ruler's rows over the bar numbers (timeline.md "The ruler's rows"), top to bottom, and which show. Saved with the
     song as our property `rulerRows` on the Edit (not undoable, like the grid); a song without it shows them all. */

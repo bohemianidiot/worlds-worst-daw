@@ -19,9 +19,9 @@ public:
     void togglePlay()               { isPlaying() ? stop() : play(); }
     bool isPlaying() const          { return edit.getTransport().isPlaying(); }
 
-    /** Home: the playhead to the start of the song; playing carries on from there (and Stop returns there). Does
-        nothing while recording. */
-    void toStart();
+    /** The playhead to `time` (Home: the song's start; a marker): playing carries on from there, and Stop returns there in
+        Return-to-play-start mode. Does nothing while recording. */
+    void jumpTo (te::TimePosition);
 
     /** Records onto armed tracks from the playhead (beat tracks too); while recording, stops (keeping the takes). */
     void toggleRecord();
