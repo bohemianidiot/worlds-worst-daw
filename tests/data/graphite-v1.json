@@ -112,6 +112,7 @@
     "trackHeader": 220,
     "typeStripe": 3,
     "ruler": 24,
+    "rulerRow": 18,
     "rulerStep": 56,
     "toggle": 22,
     "edgeGrab": 6,

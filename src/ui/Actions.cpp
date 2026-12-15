@@ -70,6 +70,9 @@ std::vector<ActionInfo> makeList()
         { "transport.stopStays", "Stop stays where stopped", "Transport", "Stop leaves the playhead where it is; Stop again goes to the start", {} },
         { "transport.stopToStart", "Stop returns to the start", "Transport", "Stop puts the playhead at the start of the song", {} },
 
+        { "tempo.addChange", "Add tempo change", "Tempo", "A tempo change at the playhead's beat: type its tempo", {} },
+        { "tempo.addSignatureChange", "Add time-signature change", "Tempo", "A time-signature change at the playhead's bar", {} },
+
         { "view.arrangement", "Arrangement", "View", "Shows or hides the Arrangement panel", {} },
         { "view.mixer", "Mixer", "View", "Shows or hides the Mixer panel", {} },
         { "view.beat", "Beat", "View", "Shows or hides the Beat panel", {} },
@@ -83,6 +86,9 @@ std::vector<ActionInfo> makeList()
         { "view.popOut", "Pop out to window", "View", "Moves the focused panel into a window of its own", { key ('w', ctrl | shift) } },
         { "view.closePanel", "Close panel", "View", "Closes the focused panel (the View menu opens it again)", {} },
         { "view.bringOnScreen", "Bring all panels on screen", "View", "Moves every floating panel and panel window back where it can be seen", {} },
+        { "view.rulerSections", "Show sections", "View", "Shows or hides the ruler's Sections row", {} },
+        { "view.rulerMarkers", "Show markers", "View", "Shows or hides the ruler's Markers row", {} },
+        { "view.rulerTempo", "Show tempo", "View", "Shows or hides the ruler's Tempo row: tempo and time-signature changes", {} },
         { "view.frameTime", "Show frame time", "View", "Shows how long the window takes to paint", {} },
         { "view.palette", "Command palette", "View", "Finds and runs any action by name", { key ('p', ctrl | shift) } },
     };

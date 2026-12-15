@@ -445,8 +445,12 @@ private:
 
 //==============================================================================
 ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a, ClipClipboard& c)
-    : edit (e), selection (s), watcher (w), actions (a), clipboard (c)
+    : edit (e), selection (s), watcher (w), actions (a), clipboard (c),
+      timeline (e, s, w, a, *this, { [this] (double seconds) { return timeToX (seconds); },
+                                     [this] (float x) { return xToTime (x); },
+                                     [this] (te::TimePosition time) { return snapped (time); } })
 {
+    addAndMakeVisible (timeline);
     addActions();
     addAndMakeVisible (headerColumn);
     headerColumn.addAndMakeVisible (addTrack);
@@ -515,13 +519,13 @@ void ArrangementView::changeListenerCallback (juce::ChangeBroadcaster*)
 juce::Rectangle<int> ArrangementView::rulerArea() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return getLocalBounds().withTrimmedLeft (t.size.trackHeader).withHeight (t.size.ruler);
+    return getLocalBounds().withTrimmedLeft (t.size.trackHeader).withTrimmedTop (timeline.getHeight()).withHeight (t.size.ruler);
 }
 
 juce::Rectangle<int> ArrangementView::lanesArea() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return getLocalBounds().withTrimmedLeft (t.size.trackHeader).withTrimmedTop (t.size.ruler);
+    return getLocalBounds().withTrimmedLeft (t.size.trackHeader).withTrimmedTop (timeline.getHeight() + t.size.ruler);
 }
 
 float ArrangementView::timeToX (double seconds) const
@@ -711,9 +715,10 @@ void ArrangementView::paint (juce::Graphics& g)
     const auto lw = (float) t.line;
 
     // Corner above the headers, and the ruler.
-    paintHeader (g, *this, t, getLocalBounds().withWidth (t.size.trackHeader).withHeight (t.size.ruler).toFloat(), "arrangement/header", Side::right);
+    const auto corner = ruler.withX (0).withWidth (t.size.trackHeader);
+    paintHeader (g, *this, t, corner.toFloat(), "arrangement/header", Side::right);
     paintRuler (g, *this, t, ruler.toFloat(), "arrangement/ruler");
-    paintDivider (g, *this, t, getLocalBounds().withHeight (t.size.ruler).toFloat(), Side::bottom);
+    paintDivider (g, *this, t, ruler.withX (0).withWidth (getWidth()).toFloat(), Side::bottom);
 
     // Track lanes, their automation lanes, and Main's.
     const auto tracks = te::getAudioTracks (edit);
@@ -1045,8 +1050,10 @@ void ArrangementView::resized()
 
     layoutRows();
     clampScroll();
-    gridButton.setBounds (juce::Rectangle<int> (0, 0, t.size.trackHeader, t.size.ruler).reduced (t.space.xs));
-    headerColumn.setBounds (0, t.size.ruler, t.size.trackHeader, getHeight() - t.size.ruler);
+    timeline.setBounds (0, 0, getWidth(), timeline.preferredHeight());
+    const auto top = timeline.getHeight() + t.size.ruler;   // the rows, then the bar numbers
+    gridButton.setBounds (juce::Rectangle<int> (0, timeline.getHeight(), t.size.trackHeader, t.size.ruler).reduced (t.space.xs));
+    headerColumn.setBounds (0, top, t.size.trackHeader, getHeight() - top);
 
     // Headers follow their rows: a track's, a lane's, Main's.
     size_t track = 0, lane = 0;

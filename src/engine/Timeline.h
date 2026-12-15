@@ -29,8 +29,9 @@ void removeTempoChange (te::TempoSetting&);
 /** The signature in effect at `time`, and its change. */
 te::TimeSigSetting& signatureChangeAt (const te::Edit&, te::TimePosition);
 
-/** Sets the top number (1–16) of the change in effect at `time`; its bottom number stays (x/4 for every new one). */
-void setSignatureAt (te::Edit&, te::TimePosition, int numerator);
+/** Sets the change in effect at `time` to numerator (1–16) / denominator; denominator 0 keeps its own (x/4 for every new
+    one; a song from before 9.3 may hold another). */
+void setSignatureAt (te::Edit&, te::TimePosition, int numerator, int denominator = 0);
 
 /** A signature change at the bar start nearest `time`, with the signature already in effect there; the one already
     there if there is one. */

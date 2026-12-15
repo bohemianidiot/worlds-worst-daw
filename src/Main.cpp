@@ -11,6 +11,7 @@
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "ui/ArrangementView.h"
+#include "engine/Timeline.h"
 #include "ui/CommandPalette.h"
 #include "engine/Clips.h"
 #include "ui/BeatView.h"
@@ -542,6 +543,10 @@ public:
             add ({ "view.sounds" });
             menu.addSeparator();
             add ({ "view.palette", "view.maximise", "view.popOut", "view.closePanel", "view.bringOnScreen", "view.routing", "view.findSound", "view.frameTime" });
+            juce::PopupMenu ruler;   // the arrangement ruler's rows (timeline.md)
+            for (const auto* id : { "view.rulerSections", "view.rulerMarkers", "view.rulerTempo" })
+                ruler.addCommandItem (&commandManager, commandOf (id));
+            menu.addSubMenu ("Ruler", ruler);
             menu.addSeparator();
             juce::PopupMenu tabs;
             for (int i = 1; i <= std::min (9, (int) workspaces.getTabs().size()); ++i)
@@ -739,6 +744,31 @@ private:
         };
         notesSetting ("notes.quantizeInput", &wwd::NotesSettings::quantizeInput);
         notesSetting ("notes.ghosts", &wwd::NotesSettings::ghosts);
+
+        // The timeline (timeline.md): changes at the playhead; the Tempo row's field or list opens on them.
+        const auto playhead = [edit] { return edit().getTransport().getPosition(); };
+        a.handle ("tempo.addChange", [this, edit, playhead]
+        {
+            edit().getUndoManager().beginNewTransaction();
+            wwd::showRow (edit(), wwd::RulerRow::tempo, true);
+            session->arrangement.resized();
+            session->arrangement.getTimeline().editTempo (wwd::addTempoChange (edit(), playhead()).getStartTime());
+        });
+        a.handle ("tempo.addSignatureChange", [this, edit, playhead]
+        {
+            edit().getUndoManager().beginNewTransaction();
+            wwd::showRow (edit(), wwd::RulerRow::tempo, true);
+            session->arrangement.resized();
+            session->arrangement.getTimeline().editSignature (wwd::addSignatureChange (edit(), playhead()).getPosition().getStart());
+        });
+        const auto rowToggle = [this, edit] (const char* id, wwd::RulerRow row)
+        {
+            appActions.handle (id, [edit, row] { wwd::showRow (edit(), row, ! wwd::showsRow (edit(), row)); }, nullptr,
+                               [this, edit, row] { return session != nullptr && wwd::showsRow (edit(), row); });
+        };
+        rowToggle ("view.rulerSections", wwd::RulerRow::sections);
+        rowToggle ("view.rulerMarkers", wwd::RulerRow::markers);
+        rowToggle ("view.rulerTempo", wwd::RulerRow::tempo);
 
         a.handle ("transport.play", [this] { session->transport.togglePlay(); });
         a.handle ("transport.goToStart", [this] { session->transport.toStart(); });

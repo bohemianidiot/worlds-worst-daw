@@ -70,6 +70,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/SettingsPage.cpp
     ui/StatusBar.cpp
     ui/StyleMenu.cpp
+    ui/TimelineRuler.cpp
     ui/TransportBar.cpp
     ui/theme/Elements.cpp
     ui/theme/Fonts.cpp

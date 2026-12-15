@@ -112,12 +112,12 @@ te::TimeSigSetting& signatureChangeAt (const te::Edit& edit, te::TimePosition ti
     return edit.tempoSequence.getTimeSigAt (time);
 }
 
-void setSignatureAt (te::Edit& edit, te::TimePosition time, int numerator)
+void setSignatureAt (te::Edit& edit, te::TimePosition time, int numerator, int denominator)
 {
     // Keeps the change's own bottom number: new changes are x/4 (decision 5); a song from before 9.3 in 6/8 stays in
     // eighths. In x/4 nothing moves (only the bar lines); keepingBars covers the old x/8 songs, whose beat is an eighth.
     auto& change = signatureChangeAt (edit, time);
-    keepingBars (edit, [&] { change.setStringTimeSig (juce::String (juce::jlimit (1, 16, numerator)) + "/" + juce::String (change.denominator.get())); });
+    keepingBars (edit, [&] { change.setStringTimeSig (juce::String (juce::jlimit (1, 16, numerator)) + "/" + juce::String (denominator > 0 ? denominator : change.denominator.get())); });
 }
 
 te::TimeSigSetting& addSignatureChange (te::Edit& edit, te::TimePosition time)

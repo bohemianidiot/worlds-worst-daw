@@ -43,6 +43,7 @@ private:
     void frame() override { if (isShowing()) refresh(); }
     void refresh();                 // position and play state, every frame
     void applyTimeSignature();
+    void showSignature();   // the signature at the playhead, in the two lists
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TransportBar)
 };

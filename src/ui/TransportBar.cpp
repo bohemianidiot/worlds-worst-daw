@@ -1,4 +1,5 @@
 #include "TransportBar.h"
+#include "engine/Timeline.h"
 #include "StyleMenu.h"
 #include "theme/ThemeText.h"
 #include "ui/theme/Elements.h"
@@ -10,7 +11,6 @@ namespace wwd
 namespace
 {
 constexpr int ticksPerBeat = 960;
-constexpr int denominators[] = { 2, 4, 8, 16 };
 
 // "1.1.000   0:00.000"
 juce::String formatPosition (te::Edit& edit, te::TimePosition time)
@@ -64,20 +64,20 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     bpm.setNumDecimalPlacesToDisplay (2);
     bpm.setTextValueSuffix (" BPM");
     ThemeLookAndFeel::setTextStyle (bpm, TextStyle::readout);
-    bpm.setValue (edit.tempoSequence.getTempo (0)->getBpm(), juce::dontSendNotification);
-    bpm.onValueChange = [this] { edit.tempoSequence.getTempo (0)->setBpm (bpm.getValue()); };
+    // The tempo and signature at the playhead (timeline.md): typing or dragging changes the change in effect there.
+    bpm.setValue (tempoAt (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
+    bpm.onDragStart = [this] { edit.getUndoManager().beginNewTransaction(); };
+    bpm.onValueChange = [this]
+    {
+        if (! bpm.isMouseButtonDown())   // typed: its own undo step (a drag's began on the press)
+            edit.getUndoManager().beginNewTransaction();
+        setTempoAt (edit, edit.getTransport().getPosition(), bpm.getValue());
+    };
 
-    auto& timeSig = *edit.tempoSequence.getTimeSig (0);
-
-    for (int n = 1; n <= 32; ++n)
+    for (int n = 1; n <= 16; ++n)
         numerator.addItem (juce::String (n), n);
-
-    for (auto d : denominators)
-        denominator.addItem (juce::String (d), d);
-
-    numerator.setSelectedId (timeSig.numerator, juce::dontSendNotification);
-    denominator.setSelectedId (timeSig.denominator, juce::dontSendNotification);
     numerator.onChange = denominator.onChange = [this] { applyTimeSignature(); };
+    showSignature();
 
     // Item ID = Edit::CountIn value + 1. Saved with the song.
     countIn.addItem ("No count-in", (int) te::Edit::CountIn::none + 1);
@@ -180,11 +180,31 @@ void TransportBar::refresh()
     loopButton.setToggleState (edit.getTransport().looping.get(), juce::dontSendNotification);
     metronome.setToggleState (edit.clickTrackEnabled.get(), juce::dontSendNotification);   // the palette may change it
     position.setText (formatPosition (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
+    if (! bpm.isMouseButtonDown() && ! bpm.hasKeyboardFocus (true))   // not while you're changing it
+        bpm.setValue (tempoAt (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
+    showSignature();
 }
 
 void TransportBar::applyTimeSignature()
 {
-    auto& timeSig = *edit.tempoSequence.getTimeSig (0);
-    timeSig.setStringTimeSig (juce::String (numerator.getSelectedId()) + "/" + juce::String (denominator.getSelectedId()));
+    edit.getUndoManager().beginNewTransaction();
+    setSignatureAt (edit, edit.getTransport().getPosition(), numerator.getSelectedId(), denominator.getSelectedId());
+}
+
+void TransportBar::showSignature()
+{
+    // The signature at the playhead. New ones are x/4 (timeline.md decision 5); a song from before 9.3 in 6/8 lists
+    // its 8 too, until it's changed.
+    const auto& sig = signatureChangeAt (edit, edit.getTransport().getPosition());
+    if (! numerator.isPopupActive())
+        numerator.setSelectedId (sig.numerator, juce::dontSendNotification);
+    if (! denominator.isPopupActive() && denominator.getSelectedId() != sig.denominator)
+    {
+        denominator.clear (juce::dontSendNotification);
+        denominator.addItem ("4", 4);
+        if (sig.denominator != 4)
+            denominator.addItem (juce::String (sig.denominator.get()), sig.denominator);
+        denominator.setSelectedId (sig.denominator, juce::dontSendNotification);
+    }
 }
 } // namespace wwd

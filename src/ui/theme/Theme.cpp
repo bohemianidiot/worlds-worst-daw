@@ -620,6 +620,7 @@ const Token tokens[] = {
     WWD_TOKEN ("size/trackHeader", size.trackHeader, 0, 4000),
     WWD_TOKEN ("size/typeStripe", size.typeStripe, 0, 4000),
     WWD_TOKEN ("size/ruler", size.ruler, 0, 4000),
+    WWD_TOKEN ("size/rulerRow", size.rulerRow, 0, 4000),
     WWD_TOKEN ("size/rulerStep", size.rulerStep, 0, 4000),
     WWD_TOKEN ("size/toggle", size.toggle, 0, 4000),
     WWD_TOKEN ("size/edgeGrab", size.edgeGrab, 0, 4000),

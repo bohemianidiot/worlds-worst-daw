@@ -8,6 +8,7 @@
 #include "engine/Editing.h"
 #include "engine/Automation.h"
 #include "GridMenu.h"
+#include "TimelineRuler.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -59,6 +60,9 @@ public:
     /** File ▸ Import audio file: the sounds as clips at the playhead, end to end, on the selected track if it takes
         sounds, otherwise on a new audio track. */
     void importSounds (const juce::Array<juce::File>&);
+
+    /** The ruler's Sections, Markers and Tempo rows over the bar numbers (timeline.md). */
+    TimelineRuler& getTimeline() { return timeline; }
 
     /** A dropped sound that couldn't be used, in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
@@ -126,6 +130,7 @@ private:
     SongWatcher& watcher;
     Actions& actions;
     ClipClipboard& clipboard;
+    TimelineRuler timeline;         // the rows over the bar numbers, across the top
     void addActions();
     juce::Component headerColumn;   // clips the headers below the ruler
     std::vector<std::unique_ptr<TrackHeader>> headers;
