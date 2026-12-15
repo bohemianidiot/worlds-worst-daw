@@ -11,7 +11,7 @@
 - [ ] 11.2 **A simple synth:** a few waves and an ADSR, a handful of DRAFT presets. The spec decides whether it's the engine's own synth (Tracktion's 4OSC, already in the app) behind a plain panel, or our own small one.
 - [ ] 11.3 **Keys:** one instrument with presets such as piano, organ and electric piano. The spec decides synthesised or sampled (sampled needs a sample set whose licence fits GPLv3).
 - [ ] 11.4 **Drum kits and the Sampler:** stock kits as preset packs for beat tracks (was 19.4; licence and taste), Sampler presets, and the Sampler's waveform editor for start, end and loop (was 10.4).
-- [ ] 11.5 **Effects in every category:** two or three each for space (reverb), time (delay), colour (saturation, tape), movement (chorus, phaser) and pitch. Drawn from the engine's built-ins and its bundled Airwindows set (MIT), on today's generic panel. A song using one keeps opening when the deep version arrives (pillar 8).
+- [ ] 11.5 **Effects in every category:** two or three each for space (reverb), time (delay), colour (saturation, tape), movement (chorus, phaser) and pitch. Drawn from the engine's built-ins and its bundled Airwindows set (MIT), on today's generic panel. They're plain stock devices, not labelled as temporary (Stephen, 2026-12-14); a song using one keeps opening when it's improved or replaced (pillar 8).
 - [ ] 11.6 **MIDI effects:** arpeggiator, chord, scale, note randomiser, plain versions.
 - [ ] 11.7 **Other songs in the browser:** a Songs place that opens another song's tracks, clips, devices and samples for dragging in.
 
@@ -20,5 +20,4 @@
 - **Drops only know sounds**; presets, MIDI files and devices need typed payloads (Checkpoint 1). *Design note.* → 11.1.
 
 ## Open questions
-- **What stand-ins are called and how they look in + Device** (a "Sketch" label, or simply stock devices that get better later). *Taste, DRAFT.*
-- **MIDI effects and the device format:** decisions.md 2026-12-03 says the MIDI effects get written in our own device format ([20](20-extend.md)) to prove it. The engine already supports **Cmajor**, an existing open device language, which would answer M20's "our own or an existing open format?" If it's chosen now, 11.6 is written in it and nothing is built twice. It means adding the Cmajor runtime (a dependency: Stephen's call). If not, 11.6 is plain C++ and M20 rewrites it.
+- None waiting on Stephen. Settled 2026-12-14: stand-ins are plain stock devices with no special label, improved or replaced in place later (decisions.md). Cmajor gets researched when it becomes relevant (11.6's spec, the first place a device language matters), against the goals in [20](20-extend.md) (open, documented, plain text, welcoming), and decided then; until that research says otherwise, 11.6 is planned as plain C++.

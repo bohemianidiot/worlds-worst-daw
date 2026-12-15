@@ -20,4 +20,4 @@
 - **Transforms saved as rules** (8.x playtest, "Per-note settings"): rules you can save as presets and apply. → 20.7.
 
 ## Open questions
-- The 20.0 discussion. M11 may settle the language early (its open question).
+- The 20.0 discussion. Cmajor is researched when it first matters (11.6's spec) and judged against this milestone's goals; if it isn't chosen then, 20.0 decides.
