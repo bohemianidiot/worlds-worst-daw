@@ -33,5 +33,16 @@ For 9.4:
 For 9.R:
 - **Integrated loudness is advanced by the Mixer view's timer**, so engine state depends on a view (Checkpoint 1). *Spec gap, S.*
 
+
+From the 9.3 full review (2026-12-15), left for the playtest or later:
+- **The song's own loop goes stale while the Beat view borrows the loop:** a tempo or signature edit meanwhile remaps the borrowed range but not the saved one (seconds), so the handed-back loop lands off its bars. Store it in beats or remap it. *Bug, S.*
+- **Drawing a section previews past the next section** and is trimmed only on release; a Ctrl-drag looks like a move until release. *Polish, S.*
+- **The playhead line stops at the bar numbers**, not through the Sections, Markers and Tempo rows. *Look, S.*
+- **Tempo and signature tags can't be selected** (no outline, no Delete), and flags and tags keep the plain cursor while automation points show the hand. *Consistency, S.*
+- **Row menus' "Add … here" items aren't actions**, so they show no shortcut. *Consistency, S.*
+- **An old x/8 song:** the transport keeps /8 when you change the top number; the ruler's list makes it /4. Pick one (decision 5 says x/8 comes with 15). *Consistency, S.*
+- **The corner above the track headers is two stacked header blocks;** check it reads as one at 150% on every preset. *Look, audit.*
+- Tidy: the three row-name switches into one table; the two near-identical tempo-add lambdas in Main.cpp. *Simplify pass.*
+
 ## Open questions
 - None waiting on Stephen.
