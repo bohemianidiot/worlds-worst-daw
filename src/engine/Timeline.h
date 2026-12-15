@@ -79,9 +79,15 @@ int sectionColourIndex (const te::ArrangerClip&);
 /** Reorders the song (decision 3): the section and everything in it (clips on every track, cut at its edges; automation
     on every lane, its value kept at each edge; markers) moves to the bar line `to`, and the music between closes up
     behind it, so the song keeps its length. With `copy`, a copy goes in at `to` and everything from there on moves later
-    by its length. `to` is a place in the song as it is now; tempo and signature changes stay put. Returns the section
-    moved, or its copy; the original unchanged when `to` is inside it. Joins the caller's undo step. */
+    by its length. `to` is a place in the song as it is now, taken to sectionDropAt; it marks where the section is
+    inserted (moving later, it ends there). Clips keep their bars, content and length in beats wherever they land
+    (unwarped audio its seconds); tempo and signature changes stay put. Returns the section moved, or its copy; the
+    original unchanged when `to` is inside it. Joins the caller's undo step. */
 te::ArrangerClip* moveSection (te::ArrangerClip&, te::TimePosition to, bool copy);
+
+/** Where a section dropped at `time` goes in: the nearest bar line, or, if that's inside another section, that
+    section's nearer edge, so sections never overlap. */
+te::TimePosition sectionDropAt (te::ArrangerClip&, te::TimePosition);
 
 /** Loop this section: the loop over it, and Loop on. */
 void loopSection (te::ArrangerClip&);

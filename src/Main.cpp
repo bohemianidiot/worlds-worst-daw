@@ -780,6 +780,8 @@ private:
                 wwd::showRow (edit(), wwd::RulerRow::sections, true);
                 session->selection.selectTimelineItem (section);
             }
+            else
+                statusBar.showNotice ("There's a section at the playhead already.");
         });
         const auto jumpTo = [this] (wwd::te::Clip* marker)
         {

@@ -191,17 +191,25 @@ std::pair<te::ArrangerClip*, TimelineRuler::SectionPart> TimelineRuler::sectionA
     const auto& t = ThemeLookAndFeel::theme (*this);
     if (rowAt (p) != RulerRow::sections)
         return { nullptr, SectionPart::body };
-    const auto x = (float) p.x, reach = (float) t.space.s;   // an edge is this close
-    for (auto* section : sections (edit))
+    const auto x = (float) p.x, reach = (float) t.size.edgeGrab;
+    const auto all = sections (edit);
+    // An edge is grabbed from its own side first, so where two sections touch, each side reaches its own section's edge.
+    for (auto* section : all)
     {
         const auto block = blockOf (*section);
-        if (x < block.getX() - reach || x > block.getRight() + reach)
-            continue;
-        if (std::abs (x - block.getX()) <= reach && block.getWidth() > 3 * reach)
+        if (x >= block.getX() && x - block.getX() <= reach && block.getWidth() > 3 * reach)
             return { section, SectionPart::start };
-        if (std::abs (x - block.getRight()) <= reach)
+        if (x <= block.getRight() && block.getRight() - x <= reach)
             return { section, SectionPart::end };
-        if (block.contains ((float) p.x, block.getCentreY()))
+    }
+    for (auto* section : all)
+    {
+        const auto block = blockOf (*section);
+        if (x >= block.getX() - reach && x < block.getX())
+            return { section, SectionPart::start };
+        if (x > block.getRight() && x <= block.getRight() + reach)
+            return { section, SectionPart::end };
+        if (x >= block.getX() && x <= block.getRight())
         {
             const auto nameRight = block.getX() + 2.0f * (float) t.space.xs + ThemeText::width (t, TextStyle::small, section->getName());
             return { section, x < nameRight ? SectionPart::name : SectionPart::body };
@@ -404,7 +412,16 @@ void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
     // A move and a draw only show where they'll land; the song changes on release.
     if (sectionDrag == SectionDrag::move)
     {
-        dropAt = nearestBar (edit, time);
+        // A section edge within reach pulls the drop to it; else the nearest bar, never inside another section.
+        auto* moved = dynamic_cast<te::ArrangerClip*> (draggedItem.get());
+        if (moved == nullptr || moved->getParent() == nullptr)
+            return;
+        dropAt = sectionDropAt (*moved, time);
+        const auto reach = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
+        for (auto* section : sections (edit))
+            for (auto edge : { section->getPosition().getStart(), section->getPosition().getEnd() })
+                if (std::abs (view.timeToX (edge.inSeconds()) - (float) e.x) <= reach)
+                    dropAt = edge;
         return repaint();
     }
     if (sectionDrag == SectionDrag::draw)
@@ -630,12 +647,14 @@ void TimelineRuler::showColourMenu (te::Clip& item, juce::PopupMenu& menu)
 
 void TimelineRuler::rename (te::Clip& item)
 {
-    const auto row = rowArea (dynamic_cast<te::MarkerClip*> (&item) != nullptr ? RulerRow::markers : RulerRow::sections);
+    const auto row = rowArea (rowOf (&item).value_or (RulerRow::sections));
     if (row.isEmpty())
         return;
     const auto x = juce::jmax (left(), (int) view.timeToX (item.getPosition().getStart().inSeconds()));
     openField (row.withX (x).withWidth (1), item.getName(), [this, ptr = te::Clip::Ptr (&item)] (const juce::String& text)
     {
+        if (text.trim().isEmpty())   // keeps its name
+            return;
         edit.getUndoManager().beginNewTransaction();
         ptr->setName (text.trim());
     });

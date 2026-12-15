@@ -78,7 +78,7 @@ std::vector<ActionInfo> makeList()
         { "marker.next", "Next marker", "Markers", "Moves the playhead to the marker after it", { key ('.') } },
         { "timeline.rename", "Rename marker or section", "Markers", "Edits the selected marker's or section's name", {} },
         { "section.add", "Add section", "Sections", "An 8-bar song section from the playhead's bar", {} },
-        { "section.loop", "Loop this section", "Sections", "Loops the selected section and turns Loop on", {} },
+        { "section.loop", "Loop this section", "Sections", "Loops the selected section (or the one at the playhead) and turns Loop on", {} },
 
         { "view.arrangement", "Arrangement", "View", "Shows or hides the Arrangement panel", {} },
         { "view.mixer", "Mixer", "View", "Shows or hides the Mixer panel", {} },

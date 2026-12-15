@@ -7,7 +7,7 @@
 **Pillars:** 5, 6, 7, 9.
 
 ## Steps
-- [ ] 9.3 **The timeline:** markers and song sections; tempo and time-signature changes; the loop remembered when a song reopens and checked against the leading DAWs. Brief: [handoffs/timeline.md](../handoffs/timeline.md). The spec says what audio clips do when the tempo changes (without warping they keep their time; warping is [15.1](15-time-and-pitch.md)).
+- [ ] 9.3 *(built 2026-12-15, spec [timeline.md](../systems/timeline.md); playtest pending)* **The timeline:** markers and song sections; tempo and time-signature changes; the loop remembered when a song reopens and checked against the leading DAWs. Brief: [handoffs/timeline.md](../handoffs/timeline.md). The spec says what audio clips do when the tempo changes (without warping they keep their time; warping is [15.1](15-time-and-pitch.md)).
 - [ ] 9.4 **The MIDI editor's everyday tools**, researched in depth and specced first (its own planning session): a tool bar of edit modes (select, draw, trim, split, a pen with bezier handles shared with automation lanes, as Premiere's timeline tools); quantize with swing, groove templates and humanize; length and legato tools; release velocity; range selection beside note selection; Alt + wheel row height; Shift-drag locks timing; controller lanes (pitch bend, mod wheel, CC) on 9.1's lane design. Every tool is a named action. Moved out (2026-12-14): note expressions and pitch modulation to [13.3](13-modulation.md), transforms saved as rules to [20](20-extend.md).
 - [ ] 9.R Simplify and rebuild review ([process/simplify.md](../process/simplify.md)): for each system built or patched in M9 and the theme engine's corners, does a clean rebuild beat another patch? Propose rebuilds as steps. Then deletions, merges, the line count, and a triage of every milestone file.
 
@@ -15,9 +15,9 @@ End of M9: the Mac playtest (decisions.md 2026-12-10).
 
 ## Backlog
 For 9.3:
-- **Loop on/off isn't remembered** when a song reopens; check looping against the popular DAWs' arrangement loop (Stephen, automation playtest, 2026-12-14). *Bug + spec gap, S–M.*
-- **Custom and odd time signatures and groupings** (7/4 as 3+4 or 4+3, with accents), probably in a pop-up of their own; the grid menu's ratios maybe in a nested submenu (9.0 playtest, 2026-12-11). The spec decides whether 9.3 covers groupings or only the signature. *Spec gap, M–L.*
-- **Flaky click-timing test** (CI on Windows, run 49031338396, 2026-12-12): beats 6 and 7 of "97.5 BPM in 4/4" landed 2,816 samples late in `tests/TransportTest.cpp` ClickTimingTest; passes locally and on the Mac. Likely Tracktion updating tempo data on another thread mid-render. Find the race while the tempo code is open. *Bug, S.*
+- **Loop on/off isn't remembered** when a song reopens; check looping against the popular DAWs' arrangement loop (Stephen, automation playtest, 2026-12-14). *Bug + spec gap, S–M.* **Done in 9.3** (timeline.md "The loop").
+- **Custom and odd time signatures and groupings** (7/4 as 3+4 or 4+3, with accents), probably in a pop-up of their own; the grid menu's ratios maybe in a nested submenu (9.0 playtest, 2026-12-11). The spec decides whether 9.3 covers groupings or only the signature. *Spec gap, M–L.* **9.3 covers x/4 signatures only** (Stephen's pick, decisions.md 2026-12-15); eighth-note metres and groupings moved to [15](15-time-and-pitch.md)'s Backlog.
+- **Flaky click-timing test** (CI on Windows, run 49031338396, 2026-12-12): beats 6 and 7 of "97.5 BPM in 4/4" landed 2,816 samples late in `tests/TransportTest.cpp` ClickTimingTest; passes locally and on the Mac. Likely Tracktion updating tempo data on another thread mid-render. Find the race while the tempo code is open. *Bug, S.* **9.3:** probable cause a queued signature-map rebuild run mid-render; every tempo edit and the test now apply the map at once (`applyTempoMap`). Unverified until CI runs it a few times.
 
 For 9.4:
 - **The MIDI editor's tools, leader by leader** (8.x playtest, 2026-12-10): Cubase's Key Editor and Logical Editor, Live's clip view and MIDI Transformations, FL's piano roll tools, Logic, Bitwig's operators, Pro Tools' Event Operations; not just the core 8.x built. *Spec gap, L.*

@@ -335,6 +335,63 @@ public:
             expectWithinAbsoluteError (b->getPosition().getStart().inSeconds(), 4.0, 1e-6);
         }
 
+        beginTest ("A section moved across a tempo change keeps its bars, and its clips their bars and notes");
+        {
+            // 120 BPM, then 60 from bar 3 (beat 8, 4 s). A: bars 1-2 (beats 0-8), B: bars 3-4 (beats 8-16, 4-12 s).
+            auto edit = newSong (t.engine);
+            wwd::setTempoAt (*edit, wwd::addTempoChange (*edit, at (4.0)).getStartTime(), 60.0);
+            auto* track = wwd::addAudioTrack (*edit);
+            const auto beat = [&] (double b) { return edit->tempoSequence.toTime (te::BeatPosition::fromBeats (b)); };
+            const auto beatOf = [&] (te::TimePosition p) { return edit->tempoSequence.toBeats (p).inBeats(); };
+            auto* a = wwd::addSection (*edit, te::TimeRange (beat (0), beat (7.9)));
+            auto* b = wwd::addSection (*edit, te::TimeRange (beat (8), beat (15.9)));
+            auto inA = track->insertMIDIClip ({ beat (2), beat (6) }, nullptr);
+            inA->getSequence().addNote (60, te::BeatPosition::fromBeats (1.0), te::BeatDuration::fromBeats (1.0), 100, 0, nullptr);   // song beat 3
+            auto across = track->insertMIDIClip ({ beat (6), beat (10) }, nullptr);
+            across->getSequence().addNote (62, te::BeatPosition::fromBeats (3.0), te::BeatDuration::fromBeats (0.5), 100, 0, nullptr);   // song beat 9
+            const auto noteBeats = [&]
+            {
+                std::vector<double> found;   // each note's song beat, if its clip plays it
+                for (auto* clip : track->getClips())
+                    if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
+                        for (auto* note : midi->getSequence().getNotes())
+                            if (const auto at = midi->getContentStartBeat().inBeats() + note->getStartBeat().inBeats();
+                                at >= beatOf (clip->getPosition().getStart()) - 1e-6 && at < beatOf (clip->getPosition().getEnd()) - 1e-6)
+                                found.push_back (std::round (at * 1000.0) / 1000.0);
+                std::sort (found.begin(), found.end());
+                return found;
+            };
+            expect (noteBeats() == std::vector<double> { 3.0, 9.0 });
+
+            edit->getUndoManager().beginNewTransaction();
+            wwd::moveSection (*a, beat (16), false);   // after B: A is beats 8-16, B beats 0-8
+            expectWithinAbsoluteError (beatOf (a->getPosition().getStart()), 8.0, 1e-6);
+            expectWithinAbsoluteError (beatOf (a->getPosition().getEnd()), 16.0, 1e-6, "A keeps its bars under 60 BPM");
+            expectWithinAbsoluteError (beatOf (b->getPosition().getEnd()), 8.0, 1e-6, "B keeps its bars under 120 BPM");
+            expectWithinAbsoluteError (beatOf (inA->getPosition().getStart()), 10.0, 1e-6);
+            expectWithinAbsoluteError (beatOf (inA->getPosition().getEnd()), 14.0, 1e-6, "a MIDI clip keeps its length in beats");
+            expect (noteBeats() == std::vector<double> { 1.0, 11.0 }, "every note on its new beat, split clip too");
+            expectEquals (edit->tempoSequence.getNumTempos(), 2, "the tempo change stays put");
+            expectWithinAbsoluteError (edit->tempoSequence.getTempo (1)->getStartBeat().inBeats(), 8.0, 1e-9);
+        }
+
+        beginTest ("A section dropped inside another goes in at its nearer edge: sections never overlap");
+        {
+            auto edit = newSong (t.engine);
+            auto* a = wwd::addSection (*edit, te::TimeRange (at (0.0), at (3.9)));   // 0-4 s
+            auto* b = wwd::addSection (*edit, te::TimeRange (at (4.0), at (11.9)));  // 4-12 s
+            expectWithinAbsoluteError (wwd::sectionDropAt (*a, at (6.0)).inSeconds(), 4.0, 1e-9);
+            expectWithinAbsoluteError (wwd::sectionDropAt (*a, at (10.0)).inSeconds(), 12.0, 1e-9);
+            wwd::moveSection (*a, at (6.0), false);   // B's start: nothing to move past
+            wwd::moveSection (*a, at (10.0), true);    // a copy at B's end
+            const auto all = wwd::sections (*edit);
+            for (size_t i = 1; i < all.size(); ++i)
+                expect (all[i - 1]->getPosition().getEnd() <= all[i]->getPosition().getStart() + te::TimeDuration::fromSeconds (1e-6), "no overlap");
+            expectEquals ((int) all.size(), 3);
+            expectWithinAbsoluteError (all[2]->getPosition().getStart().inSeconds(), 12.0, 1e-6);
+            juce::ignoreUnused (b);
+        }
+
         beginTest ("Loop this section");
         {
             auto edit = newSong (t.engine);

@@ -1567,12 +1567,17 @@ void ArrangementView::addActions()
     handle ("timeline.rename", [this, timelineItem]
     {
         auto* item = timelineItem();
-        showRow (edit, dynamic_cast<te::MarkerClip*> (item) != nullptr ? RulerRow::markers : RulerRow::sections, true);
+        showRow (edit, rowOf (item).value_or (RulerRow::sections), true);
         resized();
         timeline.rename (*item);
     }, [timelineItem] { return timelineItem() != nullptr; });
-    handle ("section.loop", [this] { loopSection (*dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem())); },
-            [this] { return dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()) != nullptr; });
+    // The selected section, else the one at the playhead.
+    const auto sectionToLoop = [this]
+    {
+        auto* section = dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem());
+        return section != nullptr ? section : sectionAt (edit, edit.getTransport().getPosition());
+    };
+    handle ("section.loop", [sectionToLoop] { loopSection (*sectionToLoop()); }, [sectionToLoop] { return sectionToLoop() != nullptr; });
     handle ("edit.selectAll", [this]
     {
         if (auto* lane = selection.getLane())   // the lane last clicked
