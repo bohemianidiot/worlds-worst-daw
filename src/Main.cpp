@@ -772,6 +772,15 @@ private:
                 session->selection.selectTimelineItem (marker);
             }
         });
+        a.handle ("section.add", [this, edit, playhead]
+        {
+            edit().getUndoManager().beginNewTransaction();
+            if (auto* section = wwd::addSection (edit(), playhead()))
+            {
+                wwd::showRow (edit(), wwd::RulerRow::sections, true);
+                session->selection.selectTimelineItem (section);
+            }
+        });
         const auto jumpTo = [this] (wwd::te::Clip* marker)
         {
             if (marker != nullptr)
@@ -787,7 +796,13 @@ private:
 
         const auto rowToggle = [this, edit] (const char* id, wwd::RulerRow row)
         {
-            appActions.handle (id, [edit, row] { wwd::showRow (edit(), row, ! wwd::showsRow (edit(), row)); }, nullptr,
+            appActions.handle (id, [this, edit, row]
+            {
+                const auto shown = ! wwd::showsRow (edit(), row);
+                wwd::showRow (edit(), row, shown);
+                if (! shown && wwd::rowOf (session->selection.getTimelineItem()) == row)
+                    session->selection.selectTimelineItem (nullptr);   // nothing selected that can't be seen
+            }, nullptr,
                                [this, edit, row] { return session != nullptr && wwd::showsRow (edit(), row); });
         };
         rowToggle ("view.rulerSections", wwd::RulerRow::sections);

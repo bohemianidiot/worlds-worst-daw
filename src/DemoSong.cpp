@@ -5,6 +5,7 @@
 #include "engine/Devices.h"
 #include "engine/MixDevices.h"
 #include "engine/Mixer.h"
+#include "engine/Timeline.h"
 
 namespace wwd
 {
@@ -156,5 +157,12 @@ void buildDemoSong (te::Edit& edit, const juce::File& folder)
     addPoint (main, at (edit, 6), te::decibelsToVolumeFaderPosition (0.0f));
     addPoint (main, at (edit, 8), 0.0f);
     showLane (main);
+
+    // The timeline (timeline.md): two sections, two markers (one named) and a tempo change, so every ruler row shows.
+    addSection (edit, te::TimeRange (at (edit, 0), at (edit, 4)));
+    addSection (edit, te::TimeRange (at (edit, 4), at (edit, 8)));
+    addMarker (edit, at (edit, 0));
+    addMarker (edit, at (edit, 4))->setName ("Drop");
+    setTempoAt (edit, addTempoChange (edit, at (edit, 6)).getStartTime(), 128.0);
 }
 } // namespace wwd

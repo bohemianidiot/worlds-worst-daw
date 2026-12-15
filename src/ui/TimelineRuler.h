@@ -76,6 +76,7 @@ private:
     void showTempoMenu (const juce::MouseEvent&);
     void editTempo (te::TimePosition, bool added = false);       // the field on the change in effect at `time`
     void editSignature (te::TimePosition, bool added = false);   // the x/4 list on it
+    void undoAdd();                                              // cancelled: the change just added goes
 
     /** A marker's flag in the Markers row: its number, then its name. */
     struct Flag
@@ -87,6 +88,13 @@ private:
     std::vector<Flag> flags() const;
     te::MarkerClip* markerAt (juce::Point<int>) const;
     void showMarkerMenu (const juce::MouseEvent&);
+
+    /** A section's block in the Sections row, and the part of it under the mouse. */
+    enum class SectionPart { body, name, start, end };
+    juce::Rectangle<float> blockOf (const te::ArrangerClip&) const;
+    std::pair<te::ArrangerClip*, SectionPart> sectionAt (juce::Point<int>) const;
+    void showSectionMenu (const juce::MouseEvent&);
+    te::TimePosition timeAt (int x) const;   // the song's time under x, never before 0
     void showColourMenu (te::Clip&, juce::PopupMenu&);
     void showRowsMenu (juce::PopupMenu&);
 
@@ -98,9 +106,13 @@ private:
                     std::function<void()> cancel = nullptr);
 
     std::optional<Tag> dragged;   // a tempo or signature tag being moved
-    te::Clip::Ptr draggedItem;    // or a marker
+    te::Clip::Ptr draggedItem;    // or a marker or a section
     double dragOffset = 0.0;      // seconds from the item's start to where it was grabbed
     bool dragBegun = false;
+    enum class SectionDrag { none, move, start, end, draw } sectionDrag = SectionDrag::none;
+    te::TimePosition drawFrom;                 // where a new section's drag began
+    std::optional<te::TimeRange> drawn;        // the bars it covers so far
+    std::optional<te::TimePosition> dropAt;    // where a moved section will go, while dragging
 
     void songChanged() override { repaint(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }

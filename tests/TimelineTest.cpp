@@ -163,6 +163,7 @@ public:
                 wwd::showRow (edit, wwd::RulerRow::sections, false);
                 expect (song.save());
                 wwd::showRow (edit, wwd::RulerRow::sections, false);   // the same again: nothing to save...
+                expect (! song.hasUnsavedChanges(), "hiding a hidden row changes nothing");
                 wwd::showRow (edit, wwd::RulerRow::tempo, false);      // ...but hiding a row is
                 expect (song.hasUnsavedChanges(), "hiding a row marks the song changed");
                 wwd::showRow (edit, wwd::RulerRow::tempo, true);
@@ -230,6 +231,117 @@ public:
             expectWithinAbsoluteError (one->getPosition().getStart().inSeconds(), 10.0, 1e-9);
             wwd::undo (*edit);
             expectWithinAbsoluteError (one->getPosition().getStart().inSeconds(), 2.0, 1e-9, "a move is one undo step");
+        }
+
+        beginTest ("Sections: a bar, 8 bars, cut at the next; names from the list; never overlapping");
+        {
+            auto edit = newSong (t.engine);
+            auto* first = wwd::addSection (*edit, at (3.0));        // in bar 2 (2-4 s)
+            expectWithinAbsoluteError (first->getPosition().getStart().inSeconds(), 2.0, 1e-9);
+            expectWithinAbsoluteError (first->getPosition().getEnd().inSeconds(), 18.0, 1e-9, "8 bars");
+            expectEquals (first->getName(), juce::String ("Intro"));
+            expect (wwd::addSection (*edit, at (10.0)) == nullptr, "inside one");
+            auto* before = wwd::addSection (*edit, at (0.5));
+            expectWithinAbsoluteError (before->getPosition().getEnd().inSeconds(), 2.0, 1e-9, "cut at the next one");
+            expectEquals (before->getName(), juce::String ("Verse"));
+            auto* drawn = wwd::addSection (*edit, te::TimeRange (at (18.5), at (21.0)));   // bars 10-11
+            expectWithinAbsoluteError (drawn->getPosition().getStart().inSeconds(), 18.0, 1e-9);
+            expectWithinAbsoluteError (drawn->getPosition().getEnd().inSeconds(), 22.0, 1e-9);
+            expectEquals (drawn->getName(), juce::String ("Chorus"));
+            expect (wwd::sections (*edit) == std::vector<te::ArrangerClip*> { before, first, drawn });
+            expect (wwd::sectionAt (*edit, at (5.0)) == first);
+
+            wwd::resizeSection (*first, at (20.9), true);    // the end runs into the next one: stops there
+            expectWithinAbsoluteError (first->getPosition().getEnd().inSeconds(), 18.0, 1e-9);
+            wwd::resizeSection (*first, at (6.9), false);    // the start to the nearest bar line
+            expectWithinAbsoluteError (first->getPosition().getStart().inSeconds(), 6.0, 1e-9);
+            wwd::resizeSection (*first, at (30.0), false);   // never shorter than a bar
+            expectWithinAbsoluteError (first->getPosition().getStart().inSeconds(), 16.0, 1e-9);
+
+            drawn->setName ("Verse");
+            expectEquals (wwd::sectionColourIndex (*drawn), wwd::sectionColourIndex (*before), "the same name, the same colour");
+            expect (wwd::sectionColourIndex (*first) != wwd::sectionColourIndex (*before));
+            wwd::setPaletteColour (*drawn, 7);
+            expectEquals (wwd::sectionColourIndex (*drawn), 7);
+        }
+
+        beginTest ("Moving a section reorders the song: its clips, points and markers go with it; one undo puts it back");
+        {
+            // Three 2-bar sections at 0, 4 and 8 s. A clip in each, one across the A|B edge, a marker in B, and a
+            // volume ramp from 0 to 8 s.
+            auto edit = newSong (t.engine);
+            auto* track = wwd::addAudioTrack (*edit);
+            auto* a = wwd::addSection (*edit, te::TimeRange (at (0.0), at (3.9)));
+            auto* b = wwd::addSection (*edit, te::TimeRange (at (4.0), at (7.9)));
+            auto* c = wwd::addSection (*edit, te::TimeRange (at (8.0), at (11.9)));
+            auto inA = track->insertMIDIClip ({ at (1.0), at (2.0) }, nullptr);
+            auto inB = track->insertMIDIClip ({ at (5.0), at (6.0) }, nullptr);
+            auto across = track->insertMIDIClip ({ at (3.0), at (5.0) }, nullptr);
+            auto* marker = wwd::addMarker (*edit, at (6.0));
+            auto& curve = track->getVolumePlugin()->volParam->getCurve();
+            curve.addPoint (at (0.0), 0.0f, 0.0f);
+            curve.addPoint (at (8.0), 0.8f, 0.0f);
+            const auto clipsAt = [&]
+            {
+                std::vector<double> starts;
+                for (auto* clip : track->getClips())
+                    starts.push_back (std::round (clip->getPosition().getStart().inSeconds() * 1000.0) / 1000.0);
+                std::sort (starts.begin(), starts.end());
+                return starts;
+            };
+
+            edit->getUndoManager().beginNewTransaction();
+            expect (wwd::moveSection (*a, at (8.1), false) == a);   // after B
+            expectWithinAbsoluteError (a->getPosition().getStart().inSeconds(), 4.0, 1e-6);
+            expectWithinAbsoluteError (b->getPosition().getStart().inSeconds(), 0.0, 1e-6);
+            expectWithinAbsoluteError (c->getPosition().getStart().inSeconds(), 8.0, 1e-6, "after the move: untouched");
+            expectWithinAbsoluteError (inA->getPosition().getStart().inSeconds(), 5.0, 1e-6);
+            expectWithinAbsoluteError (inB->getPosition().getStart().inSeconds(), 1.0, 1e-6);
+            expect (clipsAt() == std::vector<double> { 0.0, 1.0, 5.0, 7.0 }, "the clip across the edge is cut, each part with its section");
+            expectWithinAbsoluteError (marker->getPosition().getStart().inSeconds(), 2.0, 1e-6);
+            expectWithinAbsoluteError (curve.getValueAt (at (4.0)), 0.0f, 1e-3f, "A's start value went with it");
+            expectWithinAbsoluteError (curve.getValueAt (at (6.0)), 0.2f, 1e-3f, "A's ramp, whole");
+            expectWithinAbsoluteError (curve.getValueAt (at (0.0)), 0.4f, 1e-3f, "B's start value");
+            expectWithinAbsoluteError (curve.getValueAt (at (9.0)), 0.8f, 1e-3f, "after: unchanged");
+
+            wwd::undo (*edit);
+            expectWithinAbsoluteError (a->getPosition().getStart().inSeconds(), 0.0, 1e-6);
+            expectWithinAbsoluteError (marker->getPosition().getStart().inSeconds(), 6.0, 1e-6);
+            expect (clipsAt() == std::vector<double> { 1.0, 3.0, 5.0 }, "one undo: the cut is gone too");
+            expectWithinAbsoluteError (curve.getValueAt (at (2.0)), 0.2f, 1e-3f);
+
+            edit->getUndoManager().beginNewTransaction();
+            wwd::moveSection (*c, at (0.0), false);   // to the front
+            expectWithinAbsoluteError (c->getPosition().getStart().inSeconds(), 0.0, 1e-6);
+            expectWithinAbsoluteError (a->getPosition().getStart().inSeconds(), 4.0, 1e-6);
+            expectWithinAbsoluteError (b->getPosition().getStart().inSeconds(), 8.0, 1e-6);
+            expectWithinAbsoluteError (inB->getPosition().getStart().inSeconds(), 9.0, 1e-6);
+            wwd::undo (*edit);
+
+            edit->getUndoManager().beginNewTransaction();
+            auto* copy = wwd::moveSection (*b, b->getPosition().getEnd(), true);   // Duplicate: right after it
+            expect (copy != nullptr && copy != b);
+            expectWithinAbsoluteError (copy->getPosition().getStart().inSeconds(), 8.0, 1e-6);
+            expectEquals (copy->getName(), b->getName());
+            expectWithinAbsoluteError (c->getPosition().getStart().inSeconds(), 12.0, 1e-6, "what's after moves later");
+            expect (clipsAt() == std::vector<double> { 1.0, 3.0, 4.0, 5.0, 8.0, 9.0 }, "B's clips copied in");
+            expectWithinAbsoluteError (curve.getValueAt (at (10.0)), curve.getValueAt (at (6.0)), 1e-3f, "and its automation");
+            expect (wwd::markers (*edit).size() == 1, "markers aren't copied");
+            wwd::undo (*edit);
+            expectEquals ((int) wwd::sections (*edit).size(), 3);
+            expect (clipsAt() == std::vector<double> { 1.0, 3.0, 5.0 });
+
+            expect (wwd::moveSection (*b, at (5.0), false) == b, "onto itself: nothing moves");
+            expectWithinAbsoluteError (b->getPosition().getStart().inSeconds(), 4.0, 1e-6);
+        }
+
+        beginTest ("Loop this section");
+        {
+            auto edit = newSong (t.engine);
+            auto* section = wwd::addSection (*edit, at (4.0));
+            wwd::loopSection (*section);
+            expect (edit->getTransport().looping.get());
+            expect (edit->getTransport().getLoopRange() == section->getPosition().time);
         }
 
         beginTest ("Jumping to a marker while playing keeps playing; Stop returns there");

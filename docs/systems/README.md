@@ -25,5 +25,6 @@ The one list that spec *Connections* sections, the reviewer's lenses and the con
 | Parameters | Is each value the user can turn a parameter (so MIDI learn, and later automation and modulation, reach it)? Does anything picked "by touching a control" use `ControlLearn` (Devices.h: Automate a control, a card's +)? | devices.md |
 | Routing and solo | Does its sound follow mute, solo and routing, and appear in export? | mixer.md, export.md |
 | Automation | Can each value it adds be automated (a parameter shows *Show automation*, and its control the automated mark), and does what it draws over time sit on a lane? | automation.md |
+| Song timeline | Does what it places in time (clips, points, notes, ranges) stay on its bar when the tempo or signature changes (`EditTimecodeRemapperSnapshot`), move with a section when sections are reordered or copied (`moveSection`), and offer a section as a range where a range is picked (loop, export, later punch)? | timeline.md |
 | Mac | Does it work on both OSes, with OS code only in `src/platform/`? | build.md |
 

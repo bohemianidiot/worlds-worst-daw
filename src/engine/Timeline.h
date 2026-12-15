@@ -55,7 +55,36 @@ std::vector<te::MarkerClip*> markers (te::Edit&);            // in time order
 te::MarkerClip* markerNumbered (te::Edit&, int number);
 te::MarkerClip* nextMarker (te::Edit&, te::TimePosition);     // the first one after `time`, or nullptr
 te::MarkerClip* previousMarker (te::Edit&, te::TimePosition); // the last one before `time`, or nullptr
-void moveMarker (te::MarkerClip&, te::TimePosition);
+void moveMarker (te::MarkerClip&, te::TimePosition);   // not onto another marker: it stays put then
+
+/** Sections (timeline.md "Sections"): Tracktion's arranger clips on the song's arranger track, on whole bars, never
+    overlapping. Each returns the section made, or nullptr where there's no room. */
+te::ArrangerClip* addSection (te::Edit&, te::TimePosition);   // from the bar `time` is in, 8 bars, cut at the next one
+te::ArrangerClip* addSection (te::Edit&, te::TimeRange);      // over the bars the range touches, cut at its neighbours
+std::vector<te::ArrangerClip*> sections (te::Edit&);          // in time order
+te::ArrangerClip* sectionAt (te::Edit&, te::TimePosition);
+
+/** Moves a section's start (or, with `end`, its end) to the bar line nearest `edge`, keeping it at least a bar long and
+    off its neighbours. Only the label changes, never the music under it. */
+void resizeSection (te::ArrangerClip&, te::TimePosition edge, bool end);
+
+/** The name list a new section takes its name from (DRAFT, taste item 2), and the next one for this song. */
+extern const juce::StringArray sectionNames;
+juce::String nextSectionName (te::Edit&);
+
+/** A section's colour as an index into the track palette: its own if one was picked, else one picked by its name, so
+    every chorus looks alike. The caller wraps it to the palette's size. */
+int sectionColourIndex (const te::ArrangerClip&);
+
+/** Reorders the song (decision 3): the section and everything in it (clips on every track, cut at its edges; automation
+    on every lane, its value kept at each edge; markers) moves to the bar line `to`, and the music between closes up
+    behind it, so the song keeps its length. With `copy`, a copy goes in at `to` and everything from there on moves later
+    by its length. `to` is a place in the song as it is now; tempo and signature changes stay put. Returns the section
+    moved, or its copy; the original unchanged when `to` is inside it. Joins the caller's undo step. */
+te::ArrangerClip* moveSection (te::ArrangerClip&, te::TimePosition to, bool copy);
+
+/** Loop this section: the loop over it, and Loop on. */
+void loopSection (te::ArrangerClip&);
 
 /** A marker's or a section's colour from the theme's track palette, picked in its Colour menu; none means its default
     (a marker's: the accent). Our property `paletteColour`, as on tracks; undoable. */
@@ -67,6 +96,7 @@ void setPaletteColour (te::Clip&, std::optional<int>);
 enum class RulerRow { sections, markers, tempo };
 constexpr RulerRow rulerRows[] { RulerRow::sections, RulerRow::markers, RulerRow::tempo };
 bool showsRow (const te::Edit&, RulerRow);
+std::optional<RulerRow> rowOf (const te::Clip*);   // a marker's or a section's row; none for anything else
 void showRow (te::Edit&, RulerRow, bool shown);
 
 /** Rebuilds the tempo map from the song now, rather than on the next message-loop pass, so nothing reads or plays a

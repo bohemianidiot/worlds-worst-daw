@@ -1564,8 +1564,15 @@ void ArrangementView::addActions()
         else
             hasPoints() ? deletePoints() : deleteSelection();
     }, [anySelected, timelineItem] { return timelineItem() != nullptr || anySelected(); });
-    handle ("timeline.rename", [this, timelineItem] { timeline.rename (*timelineItem()); },
-            [timelineItem] { return timelineItem() != nullptr; });
+    handle ("timeline.rename", [this, timelineItem]
+    {
+        auto* item = timelineItem();
+        showRow (edit, dynamic_cast<te::MarkerClip*> (item) != nullptr ? RulerRow::markers : RulerRow::sections, true);
+        resized();
+        timeline.rename (*item);
+    }, [timelineItem] { return timelineItem() != nullptr; });
+    handle ("section.loop", [this] { loopSection (*dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem())); },
+            [this] { return dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()) != nullptr; });
     handle ("edit.selectAll", [this]
     {
         if (auto* lane = selection.getLane())   // the lane last clicked
@@ -1580,7 +1587,7 @@ void ArrangementView::addActions()
         for (auto* track : te::getAudioTracks (edit))
             clips.addArray (track->getClips());
         selection.selectClips (clips);
-    });
+    }, [timelineItem] { return timelineItem() == nullptr; });   // a marker or section: not for it (timeline.md)
     handle ("edit.copy", copy, anySelected);
     handle ("edit.cut", [this, copy, hasPoints]
     {
@@ -1603,10 +1610,18 @@ void ArrangementView::addActions()
             return;
         edit.getUndoManager().beginNewTransaction();
         selection.selectClips (clipboard.paste (edit, *track, snapped (edit.getTransport().getPosition())));
-    }, [this] { return selection.getLane() != nullptr ? ! pointClipboard.isEmpty() : ! clipboard.isEmpty(); });
+    }, [this, timelineItem]
+    {
+        return timelineItem() == nullptr && (selection.getLane() != nullptr ? ! pointClipboard.isEmpty() : ! clipboard.isEmpty());
+    });
     handle ("edit.duplicate", [this, hasPoints]
     {
         edit.getUndoManager().beginNewTransaction();
+        if (auto* section = dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()))   // right after it, with its music
+        {
+            selection.selectTimelineItem (moveSection (*section, section->getPosition().getEnd(), true));
+            return;
+        }
         if (hasPoints())   // right after the last selected point
         {
             auto* lane = selection.getLane();
@@ -1617,7 +1632,7 @@ void ArrangementView::addActions()
             return;
         }
         selection.selectClips (duplicateClips (selection.getClips()));
-    }, anySelected);
+    }, [this, anySelected] { return anySelected() || dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()) != nullptr; });
 
     const auto headerOf = [this]() -> TrackHeader*
     {

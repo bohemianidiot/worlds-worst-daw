@@ -1,4 +1,6 @@
 #include "Timeline.h"
+#include "Editing.h"
+#include "Transport.h"
 
 namespace wwd
 {
@@ -115,8 +117,8 @@ te::TimeSigSetting& signatureChangeAt (const te::Edit& edit, te::TimePosition ti
 
 void setSignatureAt (te::Edit& edit, te::TimePosition time, int numerator, int denominator)
 {
-    // Keeps the change's own bottom number: new changes are x/4 (decision 5); a song from before 9.3 in 6/8 stays in
-    // eighths. In x/4 nothing moves (only the bar lines); keepingBars covers the old x/8 songs, whose beat is an eighth.
+    // Denominator 0 keeps the change's own bottom number (the ruler's list and the transport pass 4: decision 5). In x/4
+    // nothing moves (only the bar lines); keepingBars covers the old x/8 songs, whose beat is an eighth.
     auto& change = signatureChangeAt (edit, time);
     keepingBars (edit, [&] { change.setStringTimeSig (juce::String (juce::jlimit (1, 16, numerator)) + "/" + juce::String (denominator > 0 ? denominator : change.denominator.get())); });
 }
@@ -169,8 +171,18 @@ bool showsRow (const te::Edit& edit, RulerRow row)
     return ! juce::StringArray::fromTokens (edit.state[rulerRowsID].toString(), false).contains (nameOf (row));
 }
 
+std::optional<RulerRow> rowOf (const te::Clip* item)
+{
+    if (dynamic_cast<const te::MarkerClip*> (item) != nullptr)
+        return RulerRow::markers;
+    if (dynamic_cast<const te::ArrangerClip*> (item) != nullptr)
+        return RulerRow::sections;
+    return std::nullopt;
+}
+
 void showRow (te::Edit& edit, RulerRow row, bool shown)
 {
+    const auto before = edit.state[rulerRowsID];
     auto hidden = juce::StringArray::fromTokens (edit.state[rulerRowsID].toString(), false);
     hidden.removeString (nameOf (row));
     if (! shown)
@@ -179,7 +191,8 @@ void showRow (te::Edit& edit, RulerRow row, bool shown)
         edit.state.removeProperty (rulerRowsID, nullptr);
     else
         edit.state.setProperty (rulerRowsID, hidden.joinIntoString (" "), nullptr);
-    edit.markAsChanged();   // not an undo step, but saved (as the loop is)
+    if (edit.state[rulerRowsID] != before)
+        edit.markAsChanged();   // not an undo step, but saved (as the loop is)
 }
 
 //==============================================================================
@@ -220,7 +233,282 @@ te::MarkerClip* previousMarker (te::Edit& edit, te::TimePosition time)
 
 void moveMarker (te::MarkerClip& marker, te::TimePosition time)
 {
-    marker.setStart (te::TimePosition::fromSeconds (std::max (0.0, time.inSeconds())), false, true);
+    time = te::TimePosition::fromSeconds (std::max (0.0, time.inSeconds()));
+    for (auto* other : markers (marker.edit))
+        if (other != &marker && std::abs ((other->getPosition().getStart() - time).inSeconds()) < 1.0e-6)
+            return;
+    marker.setStart (time, false, true);
+}
+
+//==============================================================================
+namespace
+{
+double beatOf (const te::Edit& edit, te::TimePosition time)   { return edit.tempoSequence.toBeats (time).inBeats(); }
+te::TimePosition timeOf (const te::Edit& edit, double beat)   { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)); }
+
+/** The bar line `bars` bars after the start of the bar `time` is in. */
+te::TimePosition barsAfter (const te::Edit& edit, te::TimePosition time, int bars)
+{
+    auto bar = edit.tempoSequence.toBarsAndBeats (time);
+    bar.beats = {};
+    bar.bars += bars;
+    return edit.tempoSequence.toTime (bar);
+}
+
+constexpr double near = 1.0e-6;   // beats: closer than this is the same place
+
+/** Where the song has room for a section starting at `start`: up to the next section's start; none inside one. */
+std::optional<te::TimePosition> roomAfter (te::Edit& edit, te::TimePosition start, const te::Clip* ignoring = nullptr)
+{
+    std::optional<te::TimePosition> limit = te::TimePosition::fromSeconds (1.0e9);
+    for (auto* section : sections (edit))
+    {
+        if (section == ignoring)
+            continue;
+        const auto range = section->getPosition().time;
+        if (range.getStart() <= start && start < range.getEnd())
+            return std::nullopt;
+        if (range.getStart() > start)
+            limit = std::min (*limit, range.getStart());
+    }
+    return limit;
+}
+
+te::ArrangerClip* insertSection (te::Edit& edit, te::TimeRange range)
+{
+    auto* track = edit.getArrangerTrack();
+    if (track == nullptr || range.getLength() <= te::TimeDuration())
+        return nullptr;
+    const auto name = nextSectionName (edit);
+    auto* section = dynamic_cast<te::ArrangerClip*> (track->insertNewClip (te::TrackItem::Type::arranger, name, range, nullptr));
+    return section;
+}
+
+/** One stretch of the song that moves by `by` beats: [from, to). */
+struct Piece { double from, to, by; };
+
+double mapped (double beat, const std::vector<Piece>& pieces)
+{
+    for (const auto& p : pieces)
+        if (beat >= p.from - near && beat < p.to - near)
+            return beat + p.by;
+    return beat;
+}
+
+/** Cuts the song at `beat`: clips on every track split there, and every automation curve keeps its value just before
+    and at it with a point each, so each side's shape survives being moved apart. */
+void cutAt (te::Edit& edit, double beat)
+{
+    const auto time = timeOf (edit, beat);
+    juce::Array<te::Clip*> clips;
+    for (auto* track : te::getAudioTracks (edit))
+        clips.addArray (track->getClips());
+    splitClips (clips, time);
+
+    const auto before = timeOf (edit, beat - 1.0e-3);   // a thousandth of a beat: a jump you can't hear
+    for (auto* param : edit.getAllAutomatableParams (true))
+    {
+        auto& curve = param->getCurve();
+        if (curve.getNumPoints() == 0)
+            continue;
+        const auto has = [&curve] (te::TimePosition t)
+        {
+            for (int i = 0; i < curve.getNumPoints(); ++i)
+                if (std::abs ((curve.getPointTime (i) - t).inSeconds()) < 1.0e-9)
+                    return true;
+            return false;
+        };
+        const auto valueBefore = curve.getValueAt (before), valueAt = curve.getValueAt (time);
+        if (before.inSeconds() > 0.0 && ! has (before))
+            curve.addPoint (before, valueBefore, 0.0f);
+        if (! has (time))
+            curve.addPoint (time, valueAt, 0.0f);
+    }
+}
+
+/** Moves every clip, automation point, marker and section by the pieces (cut at their edges first). Positions are
+    read before anything moves, so a clip landing where another hasn't left yet changes nothing. */
+void movePieces (te::Edit& edit, const std::vector<Piece>& pieces)
+{
+    std::vector<std::pair<te::Clip::Ptr, double>> clips;
+    const auto collect = [&] (te::ClipTrack* track)
+    {
+        if (track != nullptr)
+            for (auto* clip : track->getClips())
+                clips.emplace_back (clip, beatOf (edit, clip->getPosition().getStart()));
+    };
+    for (auto* track : te::getAudioTracks (edit))
+        collect (track);
+    collect (edit.getMarkerTrack());
+    collect (edit.getArrangerTrack());
+    for (auto& [clip, beat] : clips)
+        if (const auto to = mapped (beat, pieces); std::abs (to - beat) > near)
+            clip->setStart (timeOf (edit, to), false, true);
+
+    for (auto* param : edit.getAllAutomatableParams (true))
+    {
+        auto& curve = param->getCurve();
+        if (curve.getNumPoints() == 0)
+            continue;
+        std::vector<te::AutomationCurve::AutomationPoint> points;
+        bool moves = false;
+        for (int i = 0; i < curve.getNumPoints(); ++i)
+        {
+            auto point = curve.getPoint (i);
+            const auto beat = beatOf (edit, point.time);
+            if (const auto to = mapped (beat, pieces); std::abs (to - beat) > near)
+            {
+                point.time = timeOf (edit, to);
+                moves = true;
+            }
+            points.push_back (point);
+        }
+        if (! moves)
+            continue;
+        curve.clear();
+        for (const auto& point : points)
+            curve.addPoint (point.time, point.value, point.curve);
+    }
+}
+
+/** Copies the clips on every track, the automation points and the section in [from, to) beats to start at `at`. */
+te::ArrangerClip* copyPiece (te::Edit& edit, te::ArrangerClip& section, double from, double to, double at)
+{
+    const auto inside = [&] (double beat) { return beat >= from - near && beat < to - near; };
+    for (auto* track : te::getAudioTracks (edit))
+        for (auto* clip : juce::Array<te::Clip*> (track->getClips()))
+            if (const auto beat = beatOf (edit, clip->getPosition().getStart()); inside (beat))
+                if (auto copy = te::duplicateClip (*clip))
+                    copy->setStart (timeOf (edit, at + beat - from), false, true);
+
+    for (auto* param : edit.getAllAutomatableParams (true))
+    {
+        auto& curve = param->getCurve();
+        std::vector<te::AutomationCurve::AutomationPoint> copies;
+        for (int i = 0; i < curve.getNumPoints(); ++i)
+            if (const auto beat = beatOf (edit, curve.getPointTime (i)); inside (beat))
+                copies.push_back ({ timeOf (edit, at + beat - from), curve.getPointValue (i), curve.getPointCurve (i) });
+        for (const auto& point : copies)
+            curve.addPoint (point.time, point.value, point.curve);
+    }
+
+    auto copy = te::duplicateClip (section);
+    if (copy == nullptr)
+        return nullptr;
+    copy->setStart (timeOf (edit, at), false, true);
+    return dynamic_cast<te::ArrangerClip*> (copy.get());
+}
+} // namespace
+
+const juce::StringArray sectionNames { "Intro", "Verse", "Chorus", "Verse", "Chorus", "Bridge", "Chorus", "Outro" };
+
+juce::String nextSectionName (te::Edit& edit)
+{
+    return sectionNames[(int) sections (edit).size() % sectionNames.size()];
+}
+
+int sectionColourIndex (const te::ArrangerClip& section)
+{
+    if (const auto own = paletteColour (section))
+        return *own;
+    const auto name = section.getName().trim().toLowerCase();
+    // The list's names get neighbouring colours in the order a song meets them; any other name one of its own.
+    const juce::StringArray known { "intro", "verse", "chorus", "bridge", "outro" };
+    if (const auto index = known.indexOf (name); index >= 0)
+        return index;
+    return known.size() + (int) ((juce::uint32) name.hashCode() % 64u);
+}
+
+te::ArrangerClip* addSection (te::Edit& edit, te::TimePosition time)
+{
+    const auto start = barStart (edit, time);
+    const auto room = roomAfter (edit, start);
+    if (! room.has_value())
+        return nullptr;
+    return insertSection (edit, { start, std::min (barsAfter (edit, start, 8), *room) });
+}
+
+te::ArrangerClip* addSection (te::Edit& edit, te::TimeRange range)
+{
+    const auto start = barStart (edit, range.getStart());
+    auto end = barStart (edit, range.getEnd());
+    if (end < range.getEnd() || end <= start)
+        end = barsAfter (edit, std::max (end, start), 1);
+    const auto room = roomAfter (edit, start);
+    if (! room.has_value())
+        return nullptr;
+    return insertSection (edit, { start, std::min (end, *room) });
+}
+
+std::vector<te::ArrangerClip*> sections (te::Edit& edit)
+{
+    std::vector<te::ArrangerClip*> found;
+    if (auto* track = edit.getArrangerTrack())
+        for (auto* clip : track->getClips())
+            if (auto* section = dynamic_cast<te::ArrangerClip*> (clip))
+                found.push_back (section);
+    std::sort (found.begin(), found.end(), [] (auto* a, auto* b) { return a->getPosition().getStart() < b->getPosition().getStart(); });
+    return found;
+}
+
+te::ArrangerClip* sectionAt (te::Edit& edit, te::TimePosition time)
+{
+    for (auto* section : sections (edit))
+        if (section->getPosition().time.contains (time))
+            return section;
+    return nullptr;
+}
+
+void resizeSection (te::ArrangerClip& section, te::TimePosition edge, bool end)
+{
+    auto& edit = section.edit;
+    auto before = te::TimePosition(), after = te::TimePosition::fromSeconds (1.0e9);
+    for (auto* other : sections (edit))
+    {
+        if (other == &section)
+            continue;
+        if (other->getPosition().getStart() < section.getPosition().getStart())
+            before = std::max (before, other->getPosition().getEnd());
+        else
+            after = std::min (after, other->getPosition().getStart());
+    }
+    auto range = section.getPosition().time;
+    if (end)
+        range = range.withEnd (std::min (after, std::max (barsAfter (edit, range.getStart(), 1), nearestBar (edit, edge))));
+    else
+        range = range.withStart (std::max (before, std::min (barsAfter (edit, range.getEnd(), -1), nearestBar (edit, edge))));
+    section.setPosition ({ range, te::TimeDuration() });
+}
+
+te::ArrangerClip* moveSection (te::ArrangerClip& section, te::TimePosition to, bool copy)
+{
+    auto& edit = section.edit;
+    const auto a = beatOf (edit, section.getPosition().getStart()), b = beatOf (edit, section.getPosition().getEnd());
+    const auto d = beatOf (edit, nearestBar (edit, to)), length = b - a;
+    if (! copy && d > a - near && d < b + near)
+        return &section;   // inside it, or onto its own edges: nowhere to go
+    if (copy && d > a + near && d < b - near)
+        return &section;
+
+    for (auto cut : { a, b, d })
+        cutAt (edit, cut);
+
+    if (copy)
+    {
+        movePieces (edit, { { d, 1.0e12, length } });   // make room
+        const auto from = a >= d - near ? a + length : a;
+        return copyPiece (edit, section, from, from + length, d);
+    }
+    if (d > b)
+        movePieces (edit, { { a, b, d - b }, { b, d, -length } });
+    else
+        movePieces (edit, { { a, b, d - a }, { d, a, length } });
+    return &section;
+}
+
+void loopSection (te::ArrangerClip& section)
+{
+    setLoop (section.edit, section.getPosition().time);
 }
 
 std::optional<int> paletteColour (const te::Clip& clip)
