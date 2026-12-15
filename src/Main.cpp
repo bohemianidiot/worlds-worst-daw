@@ -1049,16 +1049,23 @@ private:
     {
         auto* window = new juce::AlertWindow ("Export", "WAV files go to the song's exports folder.", juce::MessageBoxIconType::NoIcon, this);
         window->addComboBox ("what", { "Mix", "Stems (each track to Main, each bus)" }, "What");
-        window->addComboBox ("range", { "Whole song", "Loop" }, "Range");
+        // Whole song, Loop, then each section (timeline.md "Export a section").
+        auto ranges = std::vector<std::pair<juce::String, wwd::ExportRange>> { { "Whole song", wwd::ExportRange::song }, { "Loop", wwd::ExportRange::loop } };
+        for (auto& section : wwd::sectionRanges (session->song.getEdit()))
+            ranges.push_back (section);
+        juce::StringArray rangeNames;
+        for (const auto& [label, range] : ranges)
+            rangeNames.add (label);
+        window->addComboBox ("range", rangeNames, "Range");
         window->addComboBox ("format", { "24-bit", "16-bit", "32-bit float" }, "Format");   // DRAFT default 24-bit
         window->addButton ("Export", 1, juce::KeyPress (juce::KeyPress::returnKey));
         window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        window->enterModalState (true, juce::ModalCallbackFunction::create ([this, window] (int result)
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([this, window, ranges] (int result)
         {
             if (result != 1 || session == nullptr)
                 return;
             const auto stems = window->getComboBoxComponent ("what")->getSelectedItemIndex() == 1;
-            const auto range = window->getComboBoxComponent ("range")->getSelectedItemIndex() == 1 ? wwd::ExportRange::loop : wwd::ExportRange::song;
+            const auto range = ranges[(size_t) juce::jlimit (0, (int) ranges.size() - 1, window->getComboBoxComponent ("range")->getSelectedItemIndex())].second;
             const int bitDepths[] { 24, 16, 32 };
             const auto bitDepth = bitDepths[juce::jmax (0, window->getComboBoxComponent ("format")->getSelectedItemIndex())];
             startExport (range, stems, bitDepth);
@@ -1070,8 +1077,10 @@ private:
     void startExport (wwd::ExportRange range, bool stems, int bitDepth)
     {
         auto& edit = session->song.getEdit();
-        if (range == wwd::ExportRange::loop && edit.getTransport().getLoopRange().getLength() <= wwd::te::TimeDuration())
+        if (range.kind == wwd::ExportRange::loop && edit.getTransport().getLoopRange().getLength() <= wwd::te::TimeDuration())
             return statusBar.showNotice ("Set a loop first (Shift-drag on the ruler), or export the whole song.");
+        if (! range.timeIn (edit).has_value())
+            return statusBar.showNotice ("That section is gone: pick another range.");
         auto* device = audioEngine.getDeviceManager().getCurrentAudioDevice();
         if (device == nullptr)
             return statusBar.showNotice ("Export uses the interface's sample rate: connect it first.");

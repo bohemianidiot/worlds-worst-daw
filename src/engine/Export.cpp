@@ -1,4 +1,5 @@
 #include "Export.h"
+#include "Timeline.h"
 #include "Mixer.h"
 
 namespace wwd
@@ -28,7 +29,65 @@ te::TimeRange songRange (te::Edit& edit)
     return { te::TimePosition(), end };
 }
 
-std::vector<te::Renderer::Parameters> exportRenders (te::Edit& edit, const juce::File& folder, const juce::String& name,
+namespace
+{
+te::ArrangerClip* sectionOf (te::Edit& edit, te::EditItemID id)
+{
+    for (auto* section : sections (edit))
+        if (section->itemID == id)
+            return section;
+    return nullptr;
+}
+
+/** A section's name as the list and its files show it: a name used before in the song gets " 2", " 3", ... */
+juce::String sectionName (te::Edit& edit, const te::ArrangerClip& section)
+{
+    int same = 0;
+    for (auto* other : sections (edit))
+    {
+        if (other->getName() == section.getName())
+            ++same;
+        if (other == &section)
+            break;
+    }
+    return same > 1 ? section.getName() + " " + juce::String (same) : section.getName();
+}
+} // namespace
+
+std::optional<te::TimeRange> ExportRange::timeIn (te::Edit& edit) const
+{
+    switch (kind)
+    {
+        case song:    return songRange (edit);
+        case loop:    return edit.getTransport().getLoopRange();
+        case section: if (auto* s = sectionOf (edit, sectionId)) return s->getPosition().time; return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+juce::String ExportRange::fileName (te::Edit& edit, const juce::String& songName) const
+{
+    if (auto* s = kind == section ? sectionOf (edit, sectionId) : nullptr)
+        return songName + " - " + sectionName (edit, *s);
+    return songName;
+}
+
+std::vector<std::pair<juce::String, ExportRange>> sectionRanges (te::Edit& edit)
+{
+    std::vector<std::pair<juce::String, ExportRange>> list;
+    for (auto* s : sections (edit))
+    {
+        const auto& tempo = edit.tempoSequence;
+        const auto first = tempo.toBarsAndBeats (s->getPosition().getStart()).bars + 1;
+        const auto last = tempo.toBarsAndBeats (s->getPosition().getEnd() - te::TimeDuration::fromSeconds (1.0e-6)).bars + 1;
+        list.push_back ({ "Section: " + sectionName (edit, *s) + " (bars " + juce::String (first)
+                              + (last > first ? juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x93")) + juce::String (last) : juce::String()) + ")",
+                          ExportRange (ExportRange::section, s->itemID) });
+    }
+    return list;
+}
+
+std::vector<te::Renderer::Parameters> exportRenders (te::Edit& edit, const juce::File& folder, const juce::String& songName,
                                                      ExportRange range, bool stems, int bitDepth, double sampleRate)
 {
     static juce::WavAudioFormat wav;
@@ -38,8 +97,9 @@ std::vector<te::Renderer::Parameters> exportRenders (te::Edit& edit, const juce:
     base.sampleRateForAudio = sampleRate;
     base.canRenderInMono = false;   // always stereo: what a mix and stems are delivered as
     base.checkNodesForAudio = false;   // an empty track still gets its (silent) stem
-    base.time = range == ExportRange::loop ? edit.getTransport().getLoopRange() : songRange (edit);
-    base.endAllowance = range == ExportRange::loop ? te::TimeDuration() : tail;   // a loop stays exactly a loop long
+    base.time = range.timeIn (edit).value_or (te::TimeRange());
+    base.endAllowance = range.kind == ExportRange::song ? tail : te::TimeDuration();   // a loop stays exactly a loop long
+    const auto name = range.fileName (edit, songName);
 
     std::vector<te::Renderer::Parameters> renders;
     if (! stems)

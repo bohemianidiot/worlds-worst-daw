@@ -10,6 +10,7 @@ A finished song has to leave the app, and an unfinished one must never be lost. 
 - **File ▸ Export…** (**Ctrl+Shift+E**, DRAFT) asks three things and goes:
   - **What:** *Mix* (everything through Main, Main's devices included) or *Stems*.
   - **Range:** *Whole song* (from the start to where the last clip ends, plus up to 4 s for reverbs and delays to ring out, cut at silence) or *Loop* (exactly what's looping now, no tail, so it loops cleanly; with the Beat view showing, that's the beat clip it loops).
+  - **Sections** (timeline.md "Export a section", 9.3): after *Loop*, each section of the song by name and bars (`Section: Chorus (bars 17–24)`, a name used twice numbered `Chorus 2`), rendered exactly like *Loop*; its file is `<song> - <section>.wav` (stems in `<song> - <section> stems`).
   - **Format:** 24-bit (default), 16-bit or 32-bit float WAV, at the interface's sample rate.
 - **Stems** are one file per thing Main hears: each track that outputs to Main, and each bus with everything routed into it (a vocal routed to a vocal bus is in that bus's stem, not in one of its own). Each stem has its track's devices and fader; Main's devices are left out. A track with nothing on it still gets its stem, silent, so stems line up when imported elsewhere.
 - **Known limit:** what reaches a bus through a **send** (a reverb return) isn't in any stem yet: Tracktion renders a send only together with its source track's own output. Without sends, the stems played together are the mix before Main's devices. (roadmap 12.6.)
@@ -29,6 +30,7 @@ A finished song has to leave the app, and an unfinished one must never be lost. 
 - **`src/engine/Export.{h,cpp}`**:
   - `songRange (edit)`: 0 to the last clip's end (4 beats if there are none).
   - `exportRenders (edit, folder, name, range, stems, bitDepth, sampleRate)` → `te::Renderer::Parameters`, one per file. Stereo always; `checkNodesForAudio` off (silent stems still render); `endAllowance` 4 s for the song range, none for the loop; `useMasterPlugins` for the mix only.
+  - `ExportRange` is the song, the loop or a section (by its arranger clip's ID): `timeIn (edit)` gives its time (none for a section that's gone), `fileName` the files' name; `sectionRanges (edit)` builds the window's section items.
   - Tracks to render are bits by index in `te::getAllTracks`. The mix sets every bit (an empty set renders nothing, despite Tracktion's comment). Stems set one bit each and skip tracks whose output is a bus: Tracktion renders a bus with whatever feeds it, and a track routed into a bus that isn't rendered is silent. (`te::toBitSet` isn't used: in 3.2.0 it sets every track's bit.)
   - `RenderBatch (renders)`: makes the folders and builds every render task (`te::render_utils::createRenderTask`) on the message thread, as `te::EditRenderer` does (building one calls back to the message thread, which would deadlock against a join). `run (progress, cancel)` runs them in turn on whatever thread calls it, freeing each when it's done; on failure or cancel it deletes every file of the batch and the folders it made. Tests run it directly.
   - `Exporter`: a `RenderBatch` run on a `std::thread`, holding an `Edit::ScopedRenderStatus` begun on the message thread and ended on the render thread before the result is posted; the result comes back through `MessageManager::callAsync`, guarded by a token made fresh per export (a cancelled export's result never arrives); `cancel()` stops and joins.
@@ -38,6 +40,7 @@ A finished song has to leave the app, and an unfinished one must never be lost. 
 ## Tests
 - Mix of a 1 s clip: `Song.wav`, at least 1 s and under 5 s long, not silent. A second export is `Song 2.wav`.
 - Loop 0.25–0.75 s: a 0.5 s file.
+- A section over bar 1: a 2 s file called `Song - Chorus.wav`; a second Chorus is listed as `Chorus 2`.
 - Stems with tracks *Track 1, Vox (to Bus 1), Bass (empty), Bus 1*: files `01 Track 1`, `03 Bass`, `04 Bus 1` in `Song stems/`; Bass silent; the bus stem has Vox in it.
 - Known limit pinned: a track to Main with a send to a bus gives a dry stem and a silent bus stem.
 - A cancelled export leaves none of its files.

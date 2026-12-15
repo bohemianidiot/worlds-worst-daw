@@ -1,4 +1,5 @@
 #include "engine/Export.h"
+#include "engine/Timeline.h"
 #include "engine/Mixer.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
@@ -81,6 +82,27 @@ public:
             const auto [length, peak] = readBack (render (wwd::ExportRange::loop, false)[0].destFile);
             expectWithinAbsoluteError (length, 0.5, 0.01);
             expectGreaterThan (peak, 0.1f);
+        }
+
+        beginTest ("A section exports exactly its length, named after it; the list names each, numbering a name used twice");
+        {
+            // 120 BPM: a bar is 2 s. Sections over bar 1 and bar 2, both called Chorus.
+            auto* first = wwd::addSection (*edit, te::TimeRange (te::TimePosition(), te::TimePosition::fromSeconds (1.0)));
+            auto* second = wwd::addSection (*edit, te::TimeRange (te::TimePosition::fromSeconds (2.0), te::TimePosition::fromSeconds (6.0)));
+            first->setName ("Chorus");
+            second->setName ("Chorus");
+            const auto list = wwd::sectionRanges (*edit);
+            expectEquals ((int) list.size(), 2);
+            expectEquals (list[0].first, juce::String ("Section: Chorus (bars 1)"));
+            expectEquals (list[1].first, juce::String (juce::CharPointer_UTF8 ("Section: Chorus 2 (bars 2\xe2\x80\x93" "3)")));
+            const auto renders = render (list[0].second, false);
+            expectEquals (renders[0].destFile.getFileName(), juce::String ("Song - Chorus.wav"));
+            const auto [length, peak] = readBack (renders[0].destFile);
+            expectWithinAbsoluteError (length, 2.0, 0.01);
+            expectGreaterThan (peak, 0.1f);
+            second->removeFromParent();
+            expect (! list[1].second.timeIn (*edit).has_value(), "a section that's gone has no range");
+            first->removeFromParent();
         }
 
         beginTest ("Stems: one per track to Main and per bus, numbered in track order; a track routed into a bus is in the bus's stem");

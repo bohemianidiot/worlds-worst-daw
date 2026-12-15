@@ -4,8 +4,23 @@
 
 namespace wwd
 {
-/** Export (docs/systems/export.md, 7.7): the song or the loop to WAV, as one mix or as stems. */
-enum class ExportRange { song, loop };
+/** Export (docs/systems/export.md, 7.7): the song, the loop or a section (timeline.md "Export a section") to WAV, as one
+    mix or as stems. The loop and a section render exactly their length, with no tail. */
+struct ExportRange
+{
+    enum Kind { song, loop, section } kind = song;
+    te::EditItemID sectionId;   // for a section: its arranger clip
+
+    ExportRange (Kind k = song, te::EditItemID id = {}) : kind (k), sectionId (id) {}
+
+    /** The time it covers (a section that's gone: none), and what its files are called after the song's name. */
+    std::optional<te::TimeRange> timeIn (te::Edit&) const;
+    juce::String fileName (te::Edit&, const juce::String& songName) const;
+};
+
+/** The Export window's range list after Whole song and Loop: each section, "Section: Chorus (bars 17-24)", a name used
+    twice numbered ("Chorus 2"), in song order. */
+std::vector<std::pair<juce::String, ExportRange>> sectionRanges (te::Edit&);
 
 /** From 0 to where the last clip ends (4 beats of silence if there are no clips). */
 te::TimeRange songRange (te::Edit&);
