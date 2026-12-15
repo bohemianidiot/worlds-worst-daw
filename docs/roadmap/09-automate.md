@@ -44,5 +44,18 @@ From the 9.3 full review (2026-12-15), left for the playtest or later:
 - **The corner above the track headers is two stacked header blocks;** check it reads as one at 150% on every preset. *Look, audit.*
 - Tidy: the three row-name switches into one table; the two near-identical tempo-add lambdas in Main.cpp. *Simplify pass.*
 
+
+Stephen's 9.3 playtest (2026-12-15), not yet triaged into milestones (next session: fix the 9.3 bugs, file the rest per intake.md):
+- **Bug:** a signature change at the same bar as a tempo change draws beside it (`140 | 3/4`), so it reads as later. Show them as one tag at one line.
+- **Change:** M snaps the marker to the grid when stopped, but lands exactly where you tap while playing.
+- **Check:** the loop on/off has a shortcut.
+- Sections: select several and move them together; jump to sections (each section gives a marker, or keys for sections); a toggle for whether moving a section moves its music (where it lives: think it through); an option for new sections to be 1 bar named "Section N" with the rename field open; known-name colours and section defaults customisable in Settings.
+- Arrangement: an optional overlay per section (its colour, or alternating faint bands); marker guide lines through the arrangement, toggleable and styled.
+- Transport: options for Play starting at a grid line or exactly where it stopped, and for clicks in the bar numbers snapping the playhead (both off by default).
+- Tempo and signature changes anywhere, not only on a bar (later).
+- Look (14): square section corners as an option; replace the track colour side bar with something more intentional (clashes with rounded corners in Lava and Porcelain); the Sections/Markers/Tempo rows read as an empty box with stray lines in most presets (Graphite's row lines are better); a quick right-click recolour for tracks, sections and more; tempo and metre icons.
+- Menus: review File, Edit and View as a whole.
+- File: the first Save of a new song opens Save As (it makes an "Untitled" folder now); add Open Recent.
+
 ## Open questions
 - None waiting on Stephen.

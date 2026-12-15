@@ -90,4 +90,4 @@ No proprietary code, UI art, presets, names or trademarks from commercial DAWs. 
 - `build/` and IDE folders are git-ignored. Never commit binaries except via LFS (audio assets, later).
 
 ## Model hint
-If a step is marked `[F]` in the roadmap, or a bug resists two honest attempts, suggest the user switch to Fable for it.
+Stephen doesn't use Fable (2026-12-15). The reviewer's quick pass runs on Sonnet (its default); run the full pass with `model: opus`. Hand off to a fresh session when a chat passes about 150k tokens of context, not only at a system's end: past that, each turn costs more than a fresh start. Each handoff brief names the model for the next session (Sonnet for routine steps, Opus for design and hard engine work).

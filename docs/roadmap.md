@@ -2,7 +2,7 @@
 
 Baby steps. Each **step** is one system or slice, small enough to build, open and test in one sitting, then commit. Each **milestone** ends with something you can make music with, and has its own file: its goal, what it needs and feeds, its steps, the backlog slotted into it and its open questions. This page is the map; the files are the detail. The list is a plan, not a contract: [triage](process/triage.md) and [checkpoints](process/checkpoint.md) reorder it, and big changes are logged in `decisions.md`.
 
-`[F]` marks a step worth switching to Fable for (a high-stakes architecture call or tricky real-time code).
+`[F]` marks a step that needs the strongest model (Opus): a high-stakes architecture call or tricky real-time code. Stephen doesn't use Fable.
 
 ## Ordering logic
 1. **Build what everything else depends on first**, so nothing gets built twice: engine plumbing, then the device framework, then shared layers before their users (named actions before shortcuts and add-ons; modulation before the device look and the deep devices).
