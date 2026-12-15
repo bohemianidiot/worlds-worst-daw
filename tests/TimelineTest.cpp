@@ -176,9 +176,43 @@ public:
             wwd::setTempoAt (*edit, at (0.0), 60.0);
             expectWithinAbsoluteError (midi->getPosition().getStart().inSeconds(), 16.0, 1e-6);
             wwd::undo (*edit);
-            wwd::applyTempoMap (*edit);
             expectWithinAbsoluteError (wwd::tempoAt (*edit, at (0.0)), 120.0, 1e-9);
             expectWithinAbsoluteError (midi->getPosition().getStart().inSeconds(), 8.0, 1e-6);
+        }
+
+        beginTest ("Adding, moving and removing a change are one undo step each");
+        {
+            auto edit = newSong (t.engine);
+            auto* track = wwd::addAudioTrack (*edit);
+            auto midi = track->insertMIDIClip ({ at (8.0), at (10.0) }, nullptr);   // bar 5
+            auto& um = edit->getUndoManager();
+            um.beginNewTransaction();
+            wwd::setTempoAt (*edit, wwd::addTempoChange (*edit, at (4.0)).getStartTime(), 60.0);   // bar 3: one step
+            expectWithinAbsoluteError (midi->getPosition().getStart().inSeconds(), 12.0, 1e-6);
+            um.beginNewTransaction();
+            wwd::moveTempoChange (*edit->tempoSequence.getTempo (1), at (2.0));    // to bar 2
+            expectWithinAbsoluteError (midi->getPosition().getStart().inSeconds(), 14.0, 1e-6);
+            um.beginNewTransaction();
+            wwd::removeTempoChange (*edit->tempoSequence.getTempo (1));
+            expectWithinAbsoluteError (midi->getPosition().getStart().inSeconds(), 8.0, 1e-6);
+            for (const auto expected : { 14.0, 12.0, 8.0 })
+            {
+                wwd::undo (*edit);
+                expectWithinAbsoluteError (midi->getPosition().getStart().inSeconds(), expected, 1e-6, "after undo");
+            }
+            expectEquals (edit->tempoSequence.getNumTempos(), 1);
+        }
+
+        beginTest ("A signature change moves onto the bar lines of the one before it");
+        {
+            auto edit = newSong (t.engine);
+            wwd::addSignatureChange (*edit, at (4.0));       // bar 3 (beat 8)
+            wwd::setSignatureAt (*edit, at (4.0), 3);
+            auto& change = *edit->tempoSequence.getTimeSig (1);
+            wwd::moveSignatureChange (change, at (5.6));      // beat 11.2: nearest 4/4 bar line is beat 12
+            expectEquals (change.getStartBeat().inBeats(), 12.0);
+            wwd::moveSignatureChange (change, at (0.1));      // never onto or before the change before it
+            expectEquals (change.getStartBeat().inBeats(), 4.0);
         }
     }
 

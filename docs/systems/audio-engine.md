@@ -25,7 +25,7 @@ This step gets sound out of the audio interface: picking the device (1.1), then 
 - **A transport strip** along the top of the main window:
   - **Play/Stop** button. **Space** toggles it (DRAFT shortcut).
   - **Position** in bars.beats.ticks and in min:sec. It counts from bar 1 (there's no timeline until 1.4).
-  - **BPM**: 20–999 with two decimals. Type a value, or drag up and down on it.
+  - **BPM**: 20–300 with two decimals (Tracktion's range; it read 20–999 until 9.3, but the engine never went past 300). Type a value, or drag up and down on it.
   - **Time signature**: numerator 1–32, denominator 2, 4, 8 or 16.
   - **Metronome** on/off toggle and a **click volume** control.
 - **The click** uses the engine's built-in pair of samples: the high click on beat 1 of each bar and the low click on the other beats. It plays through the main outputs, and only while playing.

@@ -99,7 +99,9 @@ te::TimePosition snapToGrid (te::TimePosition time, Grid grid, const te::TempoSe
     const auto inBar = bar.beats.inBeats();
     bar.beats = {};
     const auto start = tempo.toBeats (bar).inBeats();
-    const auto snapped = std::min (std::round (inBar / step) * step, perBar);   // never past the next bar line
+    // The nearer of the step and the next bar line: a bar needn't hold a whole number of steps (1/2 in 3/4).
+    const auto stepped = std::min (std::round (inBar / step) * step, perBar);
+    const auto snapped = perBar - inBar < std::abs (stepped - inBar) ? perBar : stepped;
     return tempo.toTime (te::BeatPosition::fromBeats (start + snapped));
 }
 

@@ -60,7 +60,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
 
     // Type a value, or drag up and down on it.
     bpm.setSliderStyle (juce::Slider::LinearBarVertical);
-    bpm.setRange (20.0, 999.0, 0.01);
+    bpm.setRange (20.0, 300.0, 0.01);   // Tracktion's tempo range
     bpm.setNumDecimalPlacesToDisplay (2);
     bpm.setTextValueSuffix (" BPM");
     ThemeLookAndFeel::setTextStyle (bpm, TextStyle::readout);

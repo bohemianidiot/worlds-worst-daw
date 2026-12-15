@@ -1,4 +1,5 @@
 #include "Song.h"
+#include "Timeline.h"
 #include "Automation.h"
 #include "Devices.h"
 #include "Mixer.h"
@@ -295,12 +296,14 @@ void undo (te::Edit& edit)
 {
     ParametersFollowUndo follow (edit);
     edit.getUndoManager().undo();
+    applyTempoMap (edit);   // a tempo edit undone plays the old map at once (timeline.md)
 }
 
 void redo (te::Edit& edit)
 {
     ParametersFollowUndo follow (edit);
     edit.getUndoManager().redo();
+    applyTempoMap (edit);
 }
 
 void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID target)

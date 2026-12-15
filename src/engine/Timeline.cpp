@@ -4,6 +4,19 @@ namespace wwd
 {
 namespace
 {
+const juce::Identifier rulerRowsID ("rulerRows");   // our property on the Edit: the rows hidden, e.g. "markers tempo"
+
+const char* nameOf (RulerRow row)
+{
+    switch (row)
+    {
+        case RulerRow::sections: return "sections";
+        case RulerRow::markers:  return "markers";
+        case RulerRow::tempo:    return "tempo";
+    }
+    return "";
+}
+
 constexpr float step = 1.0f;   // Tracktion's curve value for a tempo that holds until the next change (no ramp)
 
 te::BeatPosition wholeBeat (const te::Edit& edit, te::TimePosition time)
@@ -34,7 +47,7 @@ te::BeatPosition between (te::BeatPosition beat, te::BeatPosition before, std::o
 void applyTempoMap (te::Edit& edit)
 {
     auto& tempo = edit.tempoSequence;
-    tempo.getTimeSigAt (te::TimePosition());   // runs any rebuild the tempo and signature lists have queued
+    tempo.toBeats (te::TimePosition());   // runs the rebuilds the tempo and signature lists have queued (toBeats does)
     tempo.updateTempoData();
 }
 
@@ -101,41 +114,64 @@ te::TimeSigSetting& signatureChangeAt (const te::Edit& edit, te::TimePosition ti
 
 void setSignatureAt (te::Edit& edit, te::TimePosition time, int numerator)
 {
-    // Every beat is a quarter note, so a signature change moves no content: only the bar lines (timeline.md).
-    signatureChangeAt (edit, time).setStringTimeSig (juce::String (juce::jlimit (1, 16, numerator)) + "/4");
-    applyTempoMap (edit);
+    // Keeps the change's own bottom number: new changes are x/4 (decision 5); a song from before 9.3 in 6/8 stays in
+    // eighths. In x/4 nothing moves (only the bar lines); keepingBars covers the old x/8 songs, whose beat is an eighth.
+    auto& change = signatureChangeAt (edit, time);
+    keepingBars (edit, [&] { change.setStringTimeSig (juce::String (juce::jlimit (1, 16, numerator)) + "/" + juce::String (change.denominator.get())); });
 }
 
 te::TimeSigSetting& addSignatureChange (te::Edit& edit, te::TimePosition time)
 {
-    auto& change = *edit.tempoSequence.insertTimeSig (nearestBar (edit, time));   // a copy of the one in effect
-    applyTempoMap (edit);
-    return change;
+    const auto at = nearestBar (edit, time);
+    te::TimeSigSetting* change = nullptr;
+    keepingBars (edit, [&] { change = edit.tempoSequence.insertTimeSig (at).get(); });   // a copy of the one in effect
+    return *change;
 }
 
 void moveSignatureChange (te::TimeSigSetting& change, te::TimePosition time)
 {
-    auto& tempo = change.edit.tempoSequence;
+    auto& edit = change.edit;
+    auto& tempo = edit.tempoSequence;
     const auto index = tempo.indexOfTimeSig (&change);
     if (index <= 0)
         return;
 
-    // Bar lines are counted from the changes before this one, so it can't move its own target.
-    const auto before = tempo.getTimeSig (index - 1)->getStartBeat();
-    const auto after = index + 1 < tempo.getNumTimeSigs() ? std::optional (tempo.getTimeSig (index + 1)->getStartBeat()) : std::nullopt;
-    const auto beat = between (tempo.toBeats (nearestBar (change.edit, time)), before, after, 1.0);
-    if (beat != change.getStartBeat())
-    {
-        change.startBeatNumber = beat;
-        applyTempoMap (change.edit);
-    }
+    // Onto a bar line of the signature before it (its own bar lines move with it), at least a bar after that change,
+    // and a bar of its own before the next one.
+    const auto& before = *tempo.getTimeSig (index - 1);
+    const auto from = before.getStartBeat().inBeats();
+    const auto perBar = (double) before.numerator.get();
+    auto beat = from + std::max (1.0, std::round ((tempo.toBeats (time).inBeats() - from) / perBar)) * perBar;
+    if (index + 1 < tempo.getNumTimeSigs())
+        beat = std::min (beat, tempo.getTimeSig (index + 1)->getStartBeat().inBeats() - change.numerator.get());
+    if (beat > from && te::BeatPosition::fromBeats (beat) != change.getStartBeat())
+        keepingBars (edit, [&] { change.startBeatNumber = te::BeatPosition::fromBeats (beat); });
 }
 
 void removeSignatureChange (te::TimeSigSetting& change)
 {
     auto& tempo = change.edit.tempoSequence;
-    tempo.removeTimeSig (tempo.indexOfTimeSig (&change));   // the first is never removed
-    applyTempoMap (change.edit);
+    const auto index = tempo.indexOfTimeSig (&change);
+    if (index > 0)   // the first is never removed
+        keepingBars (change.edit, [&] { tempo.removeTimeSig (index); });
+}
+
+//==============================================================================
+bool showsRow (const te::Edit& edit, RulerRow row)
+{
+    return ! juce::StringArray::fromTokens (edit.state[rulerRowsID].toString(), false).contains (nameOf (row));
+}
+
+void showRow (te::Edit& edit, RulerRow row, bool shown)
+{
+    auto hidden = juce::StringArray::fromTokens (edit.state[rulerRowsID].toString(), false);
+    hidden.removeString (nameOf (row));
+    if (! shown)
+        hidden.add (nameOf (row));
+    if (hidden.isEmpty())
+        edit.state.removeProperty (rulerRowsID, nullptr);
+    else
+        edit.state.setProperty (rulerRowsID, hidden.joinIntoString (" "), nullptr);
 }
 
 //==============================================================================

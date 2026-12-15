@@ -5,7 +5,7 @@
 namespace wwd
 {
 /** The song's tempo map (docs/systems/timeline.md): tempo changes are steps at whole beats, time-signature changes sit at
-    bar starts, and a beat is always a quarter note (x/4 signatures only, timeline.md decision 5). Every edit that changes
+    bar starts, and a beat is a quarter note in every new signature (x/4 only, timeline.md decision 5). Every edit that changes
     where beats fall keeps clips, automation, markers, sections and the loop on their bars (decision 1). Each edit joins
     the caller's undo step and applies the map at once (applyTempoMap), so playback and the next read see it. */
 
@@ -13,7 +13,7 @@ namespace wwd
 double tempoAt (const te::Edit&, te::TimePosition);
 te::TempoSetting& tempoChangeAt (const te::Edit&, te::TimePosition);
 
-/** Sets the tempo of the change in effect at `time` (20–999 BPM). */
+/** Sets the tempo of the change in effect at `time` (20–300 BPM: Tracktion's range). */
 void setTempoAt (te::Edit&, te::TimePosition, double bpm);
 
 /** A tempo change at the whole beat nearest `time`, starting at the tempo already playing there; the one already there
@@ -29,14 +29,15 @@ void removeTempoChange (te::TempoSetting&);
 /** The signature in effect at `time`, and its change. */
 te::TimeSigSetting& signatureChangeAt (const te::Edit&, te::TimePosition);
 
-/** Sets the change in effect at `time` to numerator/4 (1–16). */
+/** Sets the top number (1–16) of the change in effect at `time`; its bottom number stays (x/4 for every new one). */
 void setSignatureAt (te::Edit&, te::TimePosition, int numerator);
 
 /** A signature change at the bar start nearest `time`, with the signature already in effect there; the one already
     there if there is one. */
 te::TimeSigSetting& addSignatureChange (te::Edit&, te::TimePosition);
 
-/** Moves a change (not the first) to the bar start nearest `time`, kept between its neighbours. */
+/** Moves a change (not the first) to the nearest bar line of the signature before it, at least a bar after that one
+    and a bar of its own before the next. */
 void moveSignatureChange (te::TimeSigSetting&, te::TimePosition);
 
 /** Removes a change (not the first: it does nothing then). */
@@ -45,6 +46,13 @@ void removeSignatureChange (te::TimeSigSetting&);
 /** The start of the bar `time` is in, and the bar start nearest it. */
 te::TimePosition barStart (const te::Edit&, te::TimePosition);
 te::TimePosition nearestBar (const te::Edit&, te::TimePosition);
+
+/** The ruler's rows over the bar numbers (timeline.md "The ruler's rows"), top to bottom, and which show. Saved with the
+    song as our property `rulerRows` on the Edit (not undoable, like the grid); a song without it shows them all. */
+enum class RulerRow { sections, markers, tempo };
+constexpr RulerRow rulerRows[] { RulerRow::sections, RulerRow::markers, RulerRow::tempo };
+bool showsRow (const te::Edit&, RulerRow);
+void showRow (te::Edit&, RulerRow, bool shown);
 
 /** Rebuilds the tempo map from the song now, rather than on the next message-loop pass, so nothing reads or plays a
     stale one (the flaky click test: a queued rebuild landing mid-render). */

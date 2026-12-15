@@ -57,6 +57,7 @@ public:
             expectWithinAbsoluteError (snapIn (3.4, wwd::Grid::Value::bar), 3.5, 1e-9);
             expectWithinAbsoluteError (snapIn (4.4, wwd::Grid::Value::half), 4.5, 1e-9);   // beat 3 of bar 3, not 4.0 s
             expectWithinAbsoluteError (snapIn (3.2, wwd::Grid::Value::half), 3.0, 1e-9);   // bar 2's beat 3, never past its end
+            expectWithinAbsoluteError (snapIn (3.4, wwd::Grid::Value::half), 3.5, 1e-9);   // the bar line is nearer than beat 3
         }
 
         beginTest ("Auto follows the zoom");
