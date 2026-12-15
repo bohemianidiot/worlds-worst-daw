@@ -91,8 +91,8 @@ A lane is **a curve of values over a time range, drawn in a row, edited with the
 - The automated mark on send levels (their small dial has no overlay yet; their right-click has Show automation) and the plugin's own window.
 - Reordering lanes by dragging.
 - Settings for thinning amount, glide time, curve range, default mode.
-- Automation of tempo (9.3); modulation sources (15.x); control surfaces.
-- **Tempo changes:** points are stored in seconds, so changing the tempo moves automation off its bars. Decide with tempo changes (9.3): follow the bars, as Live and Pro Tools do.
+- Automation of tempo (ramps and tempo lanes: M15); modulation sources (15.x); control surfaces.
+- **Tempo changes (decided in 9.3, timeline.md):** points are stored in seconds but stay on their bars: every tempo edit remaps them (Tracktion's `EditTimecodeRemapperSnapshot`), as Live and Pro Tools keep them. A section move carries its points.
 - A Touch on a device added while the song plays gets Tracktion's ramp instead of the return (parameters are gathered at each Play).
 
 ## Tests
