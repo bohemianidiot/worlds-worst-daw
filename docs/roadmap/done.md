@@ -93,6 +93,7 @@ The director found beats kept as a second note model and clips with two length m
 - [x] 9.0c Named actions (moved from 11.1, decisions.md 2026-12-10 "Named actions before automation"): every command is a named action with a command palette to search and run it; commands go to the focused panel by focus-scoped handlers, not checks of its name. Includes Go to start (Home) and a right-click on Stop to choose where it leaves the playhead. `[F]` Spec: [actions.md](../systems/actions.md) (DRAFT, 4 taste items).
 - [x] 9.1 Automation lanes ([spec](../systems/automation.md), DRAFT 2026-12-13, 6 taste items): volume, pan and any device or plugin parameter; draw and edit points. One lane design that MIDI controller lanes (pitch bend, mod wheel, CC) and note expressions also use, specced with it. `[F]`
 - [x] 9.2 Record automation from knobs and the MIDI controller (write, touch, latch). Spec: [automation.md](../systems/automation.md).
+- [x] 9.3 The timeline: markers and song sections; tempo and time-signature changes; the loop saved with the song (built and playtested 2026-12-15). Spec: [timeline.md](../systems/timeline.md).
 
 ## Old Milestone 11 — Make it yours (theme engine, theme adoption, the floor, docking; built 2026-12-03 to 2026-12-10)
 

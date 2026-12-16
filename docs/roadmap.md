@@ -15,7 +15,7 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | # | Milestone | Status | In one line |
 |---|---|---|---|
 | 0–8 | [Built](roadmap/done.md) | done | Build, sound, recording, plugins, mixer, beats, browser, finishing a song, notes; plus the theme engine, docking and the floor (old 11.x) |
-| 9 | [Automate](roadmap/09-automate.md) | **in progress** | Automation (built), the timeline, the MIDI editor's tools |
+| 9 | [Automate](roadmap/09-automate.md) | **in progress** | Automation and the timeline (built), the MIDI editor's tools |
 | 10 | [Daily driver](roadmap/10-daily-driver.md) | next | Polish sweep, shortcut editor, plugin check, update check |
 | | **Checkpoint 3** | | Reviews 9–10; extra agenda: tools worth borrowing from Premiere, Illustrator, Blender |
 | 11 | [Every piece in play](roadmap/11-every-piece.md) | planned | Presets; a simple synth, keys, drum kits, effects in every category, MIDI effects |

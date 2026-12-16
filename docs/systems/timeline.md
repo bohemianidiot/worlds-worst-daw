@@ -1,6 +1,6 @@
 # The timeline: markers, song sections, tempo and time-signature changes, the loop (roadmap 9.3)
 
-Status: **Draft by Claude**, 2026-12-15, written and built in one session from [handoffs/timeline.md](../handoffs/timeline.md). The big behaviour choices were checked with Stephen before building (2026-12-15, below); the rest are DRAFT defaults, and the taste items are listed at the end.
+Status: **Draft by Claude**, 2026-12-15, written and built in one session from [handoffs/timeline.md](../handoffs/timeline.md). **Playtested by Stephen 2026-12-15** (notes in [M9](../roadmap/09-automate.md)). The big behaviour choices were checked with Stephen before building (2026-12-15, below); the rest are DRAFT defaults, and the taste items are listed at the end.
 
 ## Purpose
 A song has a shape (intro, verse, chorus, bridge), and until now the arrangement didn't know it. Stephen couldn't name a spot and jump back to it, couldn't see where the chorus starts, couldn't move or copy a whole section, and the song had one tempo and one time signature from start to end, so a slow intro, a tempo push into the last chorus or a bar of 3/4 couldn't be made. And Loop on/off wasn't remembered when a song reopened.
@@ -125,6 +125,7 @@ Names and colours of markers and sections; which rows show; marker keys (actions
 
 ## Not covered
 - **Eighth-note metres and groupings** (7/8, 6/8; 7/4 as 3+4 with accents): need a beat to mean the same thing in the engine and in our editors (decision 5). Filed in [M15 Time and pitch](../roadmap/15-time-and-pitch.md)'s Backlog.
+- **Signature changes finer than a bar** (on a beat, a subdivision or free) and tempo changes finer than a beat: wanted later (playtest, 2026-12-15), feasibility unchecked.
 - **Tempo ramps** and tempo automation (decision 4); **warping** audio to tempo (15.1).
 - Deleting or inserting a stretch of the song with its contents, and selecting a section's contents as a range: range selection (9.4 in the Notes panel, 12 in the arrangement). Tempo and signature changes moving with a section.
 - Arranger chains (Cubase) and alternative arrangements (Studio One's Scratch Pads).
