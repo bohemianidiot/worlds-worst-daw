@@ -38,7 +38,6 @@ public:
     void show (te::MidiClip*);
     /** After any change to the song: the lanes again, the selection kept where it still points at something. */
     void refresh();
-    juce::Array<int> kinds() const { return shown; }
 
     /** How tall the stack is in a panel this tall under a velocity lane this tall: every lane, up to half the panel
         (at least one lane), scrolling beyond that. */

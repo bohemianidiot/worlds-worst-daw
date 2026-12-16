@@ -226,9 +226,9 @@ void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<cons
             active->remove ({ point });
             select (*active, {});
         }
-        else if (handle >= 0 || (segment >= 0 && (points[(size_t) segment].curve != 0.0f || points[(size_t) segment].step)))
+        else if (handle >= 0 || (segment >= 0 && points[(size_t) segment].curve != 0.0f && ! points[(size_t) segment].step))
         {
-            setCurve (*active, handle >= 0 ? handle : segment, 0.0f);   // a bent (or stepped) segment: straight
+            setCurve (*active, handle >= 0 ? handle : segment, 0.0f);   // a bent segment: straight (a step keeps its shape)
         }
         else   // anywhere else: a new point, on the line at its value (an empty lane: the mouse's); keep dragging to move it
         {

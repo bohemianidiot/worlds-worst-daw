@@ -158,6 +158,9 @@ int ControllerLane::add (CurvePoint p) const
 
 void ControllerLane::remove (juce::Array<int> indices) const
 {
+    // A clip still showing every kind it has data for keeps its lanes from now on, so emptying one doesn't hide it.
+    if (! clip->state.hasProperty (lanesID))
+        setShownControllerLanes (*clip, controllerKindsIn (*clip));
     const auto all = events();
     std::vector<juce::ValueTree> going;   // by state: removing one event can rebuild Tracktion's list
     for (auto i : indices)
@@ -390,9 +393,13 @@ ControllerClipboard copyControllers (te::MidiClip& clip, juce::Range<double> ran
 
 void pasteControllers (te::MidiClip& clip, const ControllerClipboard& copied, double at)
 {
+    // What's there over the copy's span goes first, once (a second kind's clearing mustn't take the first's paste).
+    auto length = 0.0;
+    for (const auto& [kind, lane] : copied)
+        length = std::max (length, lane.length);
+    deleteControllers (clip, { at, at + length });
     for (const auto& [kind, lane] : copied)
     {
-        deleteControllers (clip, { at, at + lane.length });   // every kind it holds: replaced over its span
         const ControllerLane target (clip, kind);
         for (auto p : lane.points)
         {

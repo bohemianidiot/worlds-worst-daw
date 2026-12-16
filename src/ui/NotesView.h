@@ -64,6 +64,7 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool isKeyDown) override;
@@ -100,7 +101,8 @@ private:
     std::unique_ptr<ToolRow> toolRow;
     /** The controller lanes under the velocity lane (9.4c): the edited MIDI clip's, none for a beat clip. */
     std::unique_ptr<ControllerLanes> controllers;
-    te::MidiClip* editedMidiClip() const;
+    /** The edited MIDI clip whose controllers show and ranges carry; null for a beat clip (its rows' Samplers). */
+    te::MidiClip* controllerClip() const;
     /** A Draw drag in the velocity lane: the mouse's (beat, value) samples, shaped by the pen. */
     CurvePoints velocityPath;
     juce::int64 penSeed = 0;

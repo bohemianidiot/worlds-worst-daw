@@ -295,8 +295,6 @@ void ControllerLanes::mouseDown (const juce::MouseEvent& e, Press press)
     if (index < 0)
         return;
     const auto geo = geometry (index);
-    // An edit can empty a lane: a clip still showing what has data keeps its lanes from now on, so none vanishes.
-    setShownControllerLanes (*clip, shown);
     if (press == Press::edit || e.mods.isPopupMenu())
     {
         curves.mouseDown (e, lane (index), geo);
@@ -419,7 +417,7 @@ const char* ControllerLanes::elementAt (juce::Point<int> p) const
 void ControllerLanes::showPenMenu (juce::Component& target)
 {
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Draw in controller lanes");
+    menu.addSectionHeader ("Draw tool shape (lanes under the notes)");
     for (const auto& [shape, name] : penShapes())
         menu.addItem (name, true, shape == pen, [this, s = shape] { pen = s; });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target));

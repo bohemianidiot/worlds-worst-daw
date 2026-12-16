@@ -274,6 +274,27 @@ public:
             expect (times() == juce::Array<double> { 4.5, 5.5 });
         }
 
+        beginTest ("A range's paste keeps every kind it copied (pitch bend and mod wheel together)");
+        {
+            LaneSong s (t.engine);
+            const wwd::ControllerLane mod (*s.clip, wwd::lanes::modWheel), bend (*s.clip, wwd::lanes::pitchBend);
+            mod.add ({ 1.0, 0.5f, 0.0f, false });
+            bend.add ({ 2.0, 0.9f, 0.0f, false });
+            wwd::pasteControllers (*s.clip, wwd::copyControllers (*s.clip, { 0.0, 4.0 }), 4.0);
+            expectEquals ((int) mod.points().size(), 2, "the mod wheel's copy");
+            expectEquals ((int) bend.points().size(), 2, "the bend's copy, not cleared by the mod wheel's paste");
+        }
+
+        beginTest ("Emptying a lane a clip showed by default keeps it shown");
+        {
+            LaneSong s (t.engine);
+            const wwd::ControllerLane mod (*s.clip, wwd::lanes::modWheel);
+            mod.add ({ 1.0, 0.5f, 0.0f, false });
+            expect (wwd::shownControllerLanes (*s.clip) == juce::Array<int> { wwd::lanes::modWheel });
+            mod.remove ({ 0 });
+            expect (wwd::shownControllerLanes (*s.clip) == juce::Array<int> { wwd::lanes::modWheel });
+        }
+
         beginTest ("Pen shapes: Line runs straight, Triangle and Square change once per step, Random stays between the ends");
         {
             const wwd::CurvePoints path { { 0.0, 0.2f }, { 0.6, 0.4f }, { 1.0, 0.8f } };

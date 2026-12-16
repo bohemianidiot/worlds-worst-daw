@@ -176,8 +176,6 @@ float valueAt (const CurvePoints&, double time);
 /** Where a segment's bend handle sits: its curve's middle (the Bezier at half way). */
 CurvePoint handleOf (const CurveLane&, const CurvePoints&, int index);
 
-/** Removes the points at `indices`. */
-
 /** Sets the points at `indices` to the lane's default (0 dB, centre, a plugin's own); no default: unchanged. */
 void resetPoints (const CurveLane&, const juce::Array<int>& indices);
 

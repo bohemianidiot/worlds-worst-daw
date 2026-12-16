@@ -1137,7 +1137,7 @@ private:
         timerCallback();
     }
 
-    /** File â–¸ Export (docs/systems/export.md): what, which range and which format, then the files go to the song's
+    /** File ▸ Export (docs/systems/export.md): what, which range and which format, then the files go to the song's
         exports/ folder in the background, with progress in the status strip. */
     void showExport()
     {

@@ -20,6 +20,13 @@ End of M9: the Mac playtest (decisions.md 2026-12-10).
 For 9.R:
 - **Every MIDI clip's playback copies its notes** since 9.4b (groove, release velocity), even a plain clip; a cheap check could skip the copy when nothing applies (message thread, not the audio thread; reviewer 2026-12-15). *Spec gap, S.*
 - **The Groove button's *Groove from this clip* and *Commit groove* call the engine directly**, not the named actions, so a rebound key or the palette's name doesn't show on the button's menu (reviewer 2026-12-15). *Spec gap, S.*
+- **Lane rules differ between the arrangement and the Notes panel** (full review of 9.4, 2026-12-15): Select all and Paste act on "the lane last clicked" in the arrangement but need selected points in the Notes panel; Ctrl-fine is 0.25x on velocity stalks and 0.1x on curves; arrangement lanes' right-click ends with the Grid menu, controller lanes' with Bend range and Hide lane; the velocity lane has no right-click. Pick one rule each and write it into automation.md and midi-tools.md. *Spec gap, S.*
+- **Pen shapes are mouse-only** (the Draw button's right-click; not in the panel's Tool submenu, the palette or a key) and that menu skips the Style items every other right-click has. *Spec gap, S.*
+- **Moving or nudging a range over every row leaves its controller points behind** (Delete, Copy, Paste, Duplicate and stretch carry them). *Spec gap, S.*
+- **Curve-lane styles can't be picked by right-click:** a controller lane's curve picks the velocity well's style, and nothing picks `arrangement/automation/handle`. *Spec gap, S.*
+- **Menus and drags on lanes outlive a closing song**: curve-lane menu items capture the panel and clip without a SafePointer check; a Draw drag that undoes its own pass each move could split or undo an automation pass written while playing. Unlikely; guard them. *Spec gap, S.*
+- **The Step shape adds a hair point on controller lanes**, which can store a real step; `drawPoints` repeats `pastePoints`' remove-then-add. *Spec gap, S.*
+- **A clip pasted into another song keeps a song groove's name** that song doesn't have: it plays straight while the button shows the name. *Spec gap, S.*
 - **Integrated loudness is advanced by the Mixer view's timer**, so engine state depends on a view (Checkpoint 1). *Spec gap, S.*
 
 ## Open questions

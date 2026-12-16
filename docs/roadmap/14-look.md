@@ -59,7 +59,7 @@ Theme engine and graphics:
 - **Notes panel lanes (8.3):** a beat clip's lane names and dividers use `text.muted` and `divider` directly.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip (`notes.root`, `space.xs` wide) isn't a Style element.
 - **Pop-out window border** (4 px): not a style.
-- **Curve lanes (9.4c):** the curve's stroke (1.5 lines), how finely a bend is drawn (a step per 4 px, at most 64) and a controller lane's faint full name (`text.muted`) are constants in CurveLaneEditor and ControllerLanes.
+- **Curve lanes (9.4c):** the curve's stroke (1.5 lines), how finely a bend is drawn (a step per 4 px, at most 64) and a controller lane's faint full name (`text.muted`) are constants in CurveLaneEditor and ControllerLanes; the Notes tool icons' stroke (1.5 lines) in NotesView.
 - **Looped MIDI clips (9.0a):** notes after a clip's first repeat at 60% of the line colour, a constant in ArrangementView.cpp.
 - **Beat view (9.0b):** a row's note name in `text.muted`, the drag line in `accent`: roles, not elements.
 - **Automation lanes (9.1):** line at 1.5× the theme's line width, points at the `fadeHandle` size, constants in `paintLane`; reads `automation.*` roles but not the `arrangement/automation` element's part.

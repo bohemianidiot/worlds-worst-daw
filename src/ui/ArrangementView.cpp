@@ -1712,6 +1712,7 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
 
 void ArrangementView::mouseExit (const juce::MouseEvent&)
 {
+    curves.mouseExit();   // the hovered segment's bend handle goes
     if (hovered.isValid())
     {
         hovered = {};

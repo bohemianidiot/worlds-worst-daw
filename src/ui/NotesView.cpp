@@ -277,7 +277,7 @@ void NotesView::showSource()
     clearRange();
     drag = Drag::none;
     lastLength = 0.0;
-    controllers->show (namedLanes() ? nullptr : editedMidiClip());
+    controllers->show (controllerClip());
     refresh();
     zoomToFit();
 }
@@ -418,10 +418,10 @@ juce::Rectangle<int> NotesView::controllersArea() const
     return getLocalBounds().removeFromBottom (height).withTrimmedLeft (cornerArea().getWidth());
 }
 
-te::MidiClip* NotesView::editedMidiClip() const
+te::MidiClip* NotesView::controllerClip() const
 {
     auto* c = dynamic_cast<ClipNotes*> (source.get());
-    return c != nullptr ? &c->getClip() : nullptr;
+    return c != nullptr && ! namedLanes() ? &c->getClip() : nullptr;   // a beat clip has no controller lanes
 }
 
 juce::Rectangle<int> NotesView::keysArea() const
@@ -588,7 +588,7 @@ void NotesView::deleteSelection()
         selected.clear();
         begin();
         applyEdit (cutRange (notes, range));
-        if (auto* clip = editedMidiClip(); clip != nullptr && range.allRows)   // over every row: the points in its time too
+        if (auto* clip = controllerClip(); clip != nullptr && range.allRows)   // over every row: the points in its time too
             deleteControllers (*clip, { range.start, range.end });
         return;
     }
@@ -623,7 +623,7 @@ void NotesView::copy()
     if (! range.isEmpty())
     {
         clipboard = copyRange (notes, range);
-        if (auto* clip = editedMidiClip(); clip != nullptr && range.allRows)
+        if (auto* clip = controllerClip(); clip != nullptr && range.allRows)
             controllerClipboard = copyControllers (*clip, { range.start, range.end });
         return;
     }
@@ -654,7 +654,7 @@ void NotesView::paste()
         n.start += start;
         selected.insert (source->add (n));
     }
-    if (auto* clip = editedMidiClip(); clip != nullptr && ! controllerClipboard.empty())
+    if (auto* clip = controllerClip(); clip != nullptr && ! controllerClipboard.empty())
         pasteControllers (*clip, controllerClipboard, start);
     refresh();
 }
@@ -672,7 +672,7 @@ void NotesView::duplicate()
         selected.clear();
         begin();
         applyEdit (e);
-        if (auto* clip = editedMidiClip(); clip != nullptr && range.allRows)
+        if (auto* clip = controllerClip(); clip != nullptr && range.allRows)
             pasteControllers (*clip, copyControllers (*clip, { range.start, range.end }), range.end);
         setRange (range.movedBy (range.length(), 0));
         return;
@@ -1067,6 +1067,8 @@ void NotesView::updatePlayhead()
 //==============================================================================
 // Mouse and keys
 
+void NotesView::mouseExit (const juce::MouseEvent&)   { controllers->mouseExit(); }
+
 void NotesView::mouseMove (const juce::MouseEvent& e)
 {
     Drag mode = Drag::none;
@@ -1178,7 +1180,8 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
 
     if (controllers->area().contains (p))   // a controller lane: the tool decides (curve gestures, Draw's pen, Erase)
     {
-        selected.clear();
+        selected.clear();   // points are one selection, notes (and the range) another
+        clearRange();
         controllers->mouseDown (e, tool == Tool::draw ? ControllerLanes::Press::draw
                                  : tool == Tool::erase ? ControllerLanes::Press::erase : ControllerLanes::Press::edit);
         repaint();
@@ -1604,7 +1607,7 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
             begin();
             if (! preview.empty())
                 commit (preview);
-            if (auto* clip = editedMidiClip(); clip != nullptr && range.allRows)
+            if (auto* clip = controllerClip(); clip != nullptr && range.allRows)
                 stretchControllers (*clip, { rangeFrom.start, rangeFrom.end }, { range.start, range.end });
         }
         else if (drag == Drag::split)
