@@ -1813,9 +1813,18 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
     {
         case Drag::move:
         {
-            // Every selected clip moves by what snaps the one under the mouse, and as many tracks as it moved.
-            const auto offset = juce::jmax (0, te::getAudioTracks (edit).indexOf (trackAt (e.y))) - dragTrackFrom;
-            moveClips (movedFrom, snap (at (start + delta)) - dragFrom.getStart(), trackAt (e.y) != nullptr ? offset : 0);
+            // Every selected clip moves by what snaps the one under the mouse, and as many tracks as it moved. Shift
+            // locks whichever way the drag has gone less (midi-tools.md): up or down keeps the clips' time.
+            auto offset = trackAt (e.y) != nullptr ? juce::jmax (0, te::getAudioTracks (edit).indexOf (trackAt (e.y))) - dragTrackFrom : 0;
+            auto moved = snap (at (start + delta)) - dragFrom.getStart();
+            if (e.mods.isShiftDown())
+            {
+                if (std::abs (e.getDistanceFromDragStartX()) >= std::abs (e.getDistanceFromDragStartY()))
+                    offset = 0;
+                else
+                    moved = {};
+            }
+            moveClips (movedFrom, moved, offset);
             break;
         }
         case Drag::gain:

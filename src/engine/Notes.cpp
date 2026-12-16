@@ -129,6 +129,153 @@ std::vector<Note> withVelocityDelta (const std::vector<Note>& notes, int delta)
     return out;
 }
 
+//==============================================================================
+namespace
+{
+constexpr double eps = 1.0e-9;
+double endOf (const Note& n) { return n.start + n.length; }
+} // namespace
+
+std::vector<NoteId> apply (NoteSource& source, const NoteEdit& edit)
+{
+    if (! edit.removed.empty())
+        source.remove (edit.removed);
+    if (! edit.changed.empty())
+        source.change (edit.changed);
+    std::vector<NoteId> ids;
+    for (const auto& n : edit.added)
+        ids.push_back (source.add (n));
+    return ids;
+}
+
+NoteEdit split (const std::vector<Note>& notes, double beat)
+{
+    NoteEdit out;
+    for (const auto& n : notes)
+    {
+        if (beat <= n.start + eps || beat >= endOf (n) - eps)
+            continue;
+        auto first = n, second = n;
+        first.length = beat - n.start;
+        second.id = 0;
+        second.start = beat;
+        second.length = endOf (n) - beat;
+        out.changed.push_back (first);
+        out.added.push_back (second);
+    }
+    return out;
+}
+
+NoteEdit glue (const std::vector<Note>& notes)
+{
+    auto sorted = notes;
+    std::sort (sorted.begin(), sorted.end(), [] (auto& a, auto& b) { return a.pitch != b.pitch ? a.pitch < b.pitch : a.start < b.start; });
+    NoteEdit out;
+    for (size_t i = 0; i < sorted.size();)
+    {
+        auto joined = sorted[i];
+        auto end = endOf (joined);
+        size_t j = i + 1;
+        for (; j < sorted.size() && sorted[j].pitch == joined.pitch && sorted[j].start <= end + eps; ++j)
+        {
+            end = std::max (end, endOf (sorted[j]));
+            out.removed.push_back (sorted[j].id);
+        }
+        if (j > i + 1)
+        {
+            joined.length = end - joined.start;
+            out.changed.push_back (joined);
+        }
+        i = j;
+    }
+    return out;
+}
+
+std::vector<Note> paint (double from, double to, double step, double length, int pitch, int velocity)
+{
+    std::vector<Note> out;
+    if (step <= 0.0)
+        return out;
+    const auto len = std::min (length > 0.0 ? length : step, step);
+    for (auto b = from; out.empty() || b < to - eps; b += step)
+        out.push_back ({ 0, b, len, pitch, velocity });
+    return out;
+}
+
+NoteRange NoteRange::movedBy (double beats, int semitones) const
+{
+    auto r = *this;
+    r.start += beats;
+    r.end += beats;
+    r.low += semitones;
+    r.high += semitones;
+    return r;
+}
+
+std::vector<Note> notesIn (const std::vector<Note>& notes, const NoteRange& range)
+{
+    std::vector<Note> out;
+    for (const auto& n : notes)
+        if (range.holds (n))
+            out.push_back (n);
+    return out;
+}
+
+NoteEdit cutRange (const std::vector<Note>& notes, const NoteRange& range)
+{
+    NoteEdit out;
+    for (auto n : notes)
+    {
+        if (range.holds (n))
+            out.removed.push_back (n.id);
+        else if (range.coversRow (n.pitch) && n.start < range.start && endOf (n) > range.start + eps)
+        {
+            n.length = range.start - n.start;
+            out.changed.push_back (n);
+        }
+    }
+    return out;
+}
+
+std::vector<Note> copyRange (const std::vector<Note>& notes, const NoteRange& range)
+{
+    std::vector<Note> out;
+    for (auto n : notes)
+    {
+        if (! range.holds (n))
+            continue;
+        n.id = 0;
+        n.length = std::min (endOf (n), range.end) - n.start;
+        n.start -= range.start;
+        out.push_back (n);
+    }
+    return out;
+}
+
+NoteEdit duplicateRange (const std::vector<Note>& notes, const NoteRange& range)
+{
+    NoteEdit out;
+    out.added = copyRange (notes, range);
+    for (auto& n : out.added)
+        n.start += range.end;
+    return out;
+}
+
+NoteEdit stretchRange (const std::vector<Note>& notes, const NoteRange& from, const NoteRange& to)
+{
+    NoteEdit out;
+    if (from.isEmpty() || to.isEmpty())
+        return out;
+    const auto k = to.length() / from.length();
+    for (auto n : notesIn (notes, from))
+    {
+        n.start = to.start + (n.start - from.start) * k;
+        n.length *= k;
+        out.changed.push_back (n);
+    }
+    return out;
+}
+
 juce::String pitchName (int pitch)
 {
     return juce::MidiMessage::getMidiNoteName (pitch, true, true, 4);   // as the Sampler's Root key

@@ -365,6 +365,93 @@ public:
             expectEquals (other.track->getClips().size(), clipsBefore);
             folder.deleteRecursively();
         }
+
+        const auto byStart = [] (std::vector<wwd::Note> list)
+        {
+            std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.start != b.start ? a.start < b.start : a.pitch < b.pitch; });
+            return list;
+        };
+
+        beginTest ("Split, glue and paint (9.4a): each one undo step");
+        {
+            NotesSong s (t.engine);
+            wwd::ClipNotes source (*s.clip);
+            auto& undo = s.edit->getUndoManager();
+            undo.beginNewTransaction();
+            source.add ({ 0, 0.0, 2.0, 60, 90 });
+            undo.beginNewTransaction();
+            wwd::apply (source, wwd::split (source.notes(), 1.0));
+            auto now = byStart (source.notes());
+            expect (now.size() == 2 && now[0].length == 1.0 && now[1].start == 1.0 && now[1].length == 1.0);
+            expect (now[1].velocity == 90 && now[1].pitch == 60);
+
+            // A vertical split across three notes splits all three; a note it misses is left.
+            undo.beginNewTransaction();
+            source.remove ({ now[0].id, now[1].id });
+            for (int p : { 60, 64, 67 })
+                source.add ({ 0, 0.0, 2.0, p, 100 });
+            source.add ({ 0, 1.5, 0.5, 72, 100 });
+            wwd::apply (source, wwd::split (source.notes(), 1.0));
+            expectEquals ((int) source.notes().size(), 7);
+
+            // Glue: two touching C4s become one 2-beat note with the first's velocity; a different pitch stays apart.
+            NotesSong g (t.engine);
+            wwd::ClipNotes glued (*g.clip);
+            glued.add ({ 0, 0.0, 1.0, 60, 70 });
+            glued.add ({ 0, 1.0, 1.0, 60, 120 });
+            glued.add ({ 0, 1.0, 1.0, 62, 100 });
+            g.edit->getUndoManager().beginNewTransaction();
+            wwd::apply (glued, wwd::glue (glued.notes()));
+            now = byStart (glued.notes());
+            expect (now.size() == 2 && now[0].pitch == 60 && now[0].length == 2.0 && now[0].velocity == 70);
+            wwd::undo (*g.edit);
+            expectEquals ((int) glued.notes().size(), 3);
+
+            // Paint over a bar at 1/16: sixteen notes, never longer than a step.
+            const auto run = wwd::paint (0.0, 4.0, 0.25, 1.0, 42, 100);
+            expectEquals ((int) run.size(), 16);
+            expect (run.back().start == 3.75 && run.front().length == 0.25);
+            expectEquals ((int) wwd::paint (0.0, 0.0, 0.25, 0.25, 42, 100).size(), 1);
+        }
+
+        beginTest ("Ranges (9.4a): stretch, Duplicate and Delete");
+        {
+            const std::vector<wwd::Note> bar1 { { 1, 0.0, 1.0, 60, 100 }, { 2, 2.0, 1.0, 62, 100 }, { 3, 3.5, 1.0, 64, 100 }, { 4, 5.0, 1.0, 65, 100 } };
+            const wwd::NoteRange first { 0.0, 4.0 };
+
+            // Stretching bar 1 to two bars doubles starts and lengths from the range start; a later note stays.
+            auto stretched = wwd::stretchRange (bar1, first, { 0.0, 8.0 });
+            expect (stretched.changed.size() == 3);
+            expect (stretched.changed[1].start == 4.0 && stretched.changed[1].length == 2.0 && stretched.changed[2].start == 7.0);
+
+            // Duplicate: bar 1 again at bar 2, with the note crossing the range's end cut; then again at bar 3.
+            NotesSong s (t.engine);
+            wwd::ClipNotes source (*s.clip);
+            for (auto n : bar1)
+                if (n.start < 4.0)
+                    source.add (n);
+            auto range = first;
+            for (int k = 0; k < 2; ++k)
+            {
+                wwd::apply (source, wwd::duplicateRange (source.notes(), range));
+                range = range.movedBy (range.length(), 0);
+            }
+            const auto all = byStart (source.notes());
+            expectEquals ((int) all.size(), 9);
+            expect (all[2].start == 3.5 && all[2].length == 1.0);   // the original keeps its tail
+            expect (all[4].start == 6.0 && all[5].start == 7.5 && all[5].length == 0.5);
+            expect (all[8].start == 11.5 && all[8].length == 0.5);
+
+            // Delete on a range: notes starting inside go, one running into it is cut at its start.
+            const auto cut = wwd::cutRange (bar1, { 2.0, 4.0 });
+            expect (cut.removed.size() == 2 && cut.changed.empty());
+            const auto cut2 = wwd::cutRange (bar1, { 0.5, 3.0 });
+            expect (cut2.removed.size() == 1 && cut2.changed.size() == 1 && cut2.changed[0].length == 0.5);
+
+            // A range over some rows leaves the others alone.
+            wwd::NoteRange rows { 0.0, 8.0, 61, 64, false };
+            expectEquals ((int) wwd::notesIn (bar1, rows).size(), 2);
+        }
     }
 };
 

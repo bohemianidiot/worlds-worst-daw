@@ -49,6 +49,8 @@ public:
     std::function<ActionScope*()> focused;
     /** An action's shortcut as menus show it (the key mappings', which a later editor changes). */
     std::function<juce::String (const juce::String& id)> shortcutOf;
+    /** The keys that run an action now (a held tool key is told apart by them, midi-tools.md). */
+    std::function<juce::Array<juce::KeyPress> (const juce::String& id)> keysOf;
     /** After any action runs (menus' ticks and greying follow). */
     std::function<void()> onRun;
 

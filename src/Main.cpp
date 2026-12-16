@@ -152,6 +152,10 @@ public:
             const auto keys = commandManager.getKeyMappings()->getKeyPressesAssignedToCommand (commandOf (id));
             return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
         };
+        actions.keysOf = [this] (const juce::String& id)
+        {
+            return commandManager.getKeyMappings()->getKeyPressesAssignedToCommand (commandOf (id));
+        };
         actions.onRun = [this]
         {
             commandManager.commandStatusChanged();
@@ -318,6 +322,13 @@ public:
                 frameTime.setShown (false);
             });
         }
+        steps->push_back ([this, editFirst]   // the Notes panel's tools (midi-tools.md): a range over bar 2
+        {
+            editFirst (false);
+            dockHost.showPanel ("notes");
+            session->notes.setRange ({ 4.0, 8.0 });
+        });
+        steps->push_back ([this, shoot] { shoot ("notes-range", *getTopLevelComponent()); });
         steps->push_back ([this, editFirst]   // the Notes panel on a beat clip: one lane per row
         {
             editFirst (true);

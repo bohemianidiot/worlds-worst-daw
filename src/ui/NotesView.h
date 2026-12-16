@@ -9,10 +9,11 @@
 
 namespace wwd
 {
-/** The Notes panel, the piano roll (docs/systems/notes.md): the grid button over the keys, the ruler (named), the keyboard strip, the
-    note grid and the velocity lane, on whatever NoteSource the selection shows. One smart tool: click draws, drag
-    moves or resizes, right-click deletes, Ctrl-drag boxes. Every gesture draws a preview and commits once, as one undo
-    step. With focus, the Edit actions act on notes (actions.md). */
+/** The Notes panel, the piano roll (docs/systems/notes.md): the tool row, the grid button over the keys, the ruler
+    (named), the keyboard strip, the note grid and the velocity lane, on whatever NoteSource the selection shows. The
+    Pointer is the smart tool (click selects, double-click draws, drag moves or trims); the others are midi-tools.md's,
+    tapped to switch or held to borrow. Every gesture draws a preview and commits once, as one undo step. With focus,
+    the Edit actions act on a range first, then on the selected notes (actions.md). */
 class NotesView final : public juce::Component,
                         public ActionScope,
                         public juce::SettableTooltipClient,
@@ -33,6 +34,13 @@ public:
     void duplicate();
     /** Quantize (Q): the selected notes' starts, or all of them, by the song's amount (8.2). */
     void quantize();
+    void glue();
+
+    enum class Tool { pointer, draw, split, erase, range, listen };
+    Tool getTool() const { return tool; }
+    void setTool (Tool);
+    /** Selects a range: its notes become the selection. */
+    void setRange (NoteRange);
 
     const char* elementAt (juce::Point<int>) const override;
 
@@ -45,9 +53,12 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     bool keyPressed (const juce::KeyPress&) override;
+    bool keyStateChanged (bool isKeyDown) override;
 
 private:
-    enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, keys, ruler, loopMove, loopStart, loopEnd };
+    enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
+                      paint, split, erase, listen, range, rangeStart, rangeEnd };
+    class ToolRow;
 
     te::Edit& edit;
     Selection& selection;
@@ -65,6 +76,24 @@ private:
 
     juce::Label hint;
     juce::TextButton gridButton;
+    std::unique_ptr<ToolRow> toolRow;
+
+    Tool tool = Tool::pointer;          // the session's, not saved (DRAFT)
+    /** A tool key held down: let go after `holdMs`, it goes back to the tool before (Bitwig's borrow). */
+    struct Borrow { juce::String id; Tool before = Tool::pointer; juce::uint32 since = 0; } borrow;
+    static constexpr juce::uint32 holdMs = 250;   // DRAFT
+    static constexpr int clickSlop = 3;           // pixels a press may move and still be a click
+    static constexpr int newVelocity = 100;       // DRAFT: drawn and painted notes, and Erase in the velocity lane
+    void chooseTool (Tool, const juce::String& actionId);
+    bool isActionKeyDown (const juce::String& actionId) const;
+
+    /** The range (empty: none): session state, not saved, not an undo step. Its notes are the selection. */
+    NoteRange range;
+    NoteRange rangeFrom;                // the range when a drag on it began
+    void clearRange() { range = {}; }
+    juce::Rectangle<float> rangeZone() const;
+    /** rangeStart or rangeEnd when `p` is on one of the range's edges (in the ruler or the zone), else none. */
+    Drag rangeEdgeAt (juce::Point<int>) const;
 
     double viewStart = 0.0;             // beats at the left edge of the grid, in the source's beats
     double pixelsPerBeat = 0.0;
@@ -81,10 +110,17 @@ private:
     std::set<NoteId> boxKeeps;          // selected before a Ctrl box began
     juce::Rectangle<int> box;
     int lastAuditioned = -1;
+    std::vector<Note> adding;           // a painted run, before it's added
+    std::set<NoteId> erasing;           // notes an Erase drag has crossed
+    std::set<NoteId> listening;         // notes under a Listen drag
+    double splitBeat = 0.0;
+    double movedBeats = 0.0;            // how far a move drag has moved its notes, for the range to follow
+    int movedSemitones = 0;
 
     static inline std::vector<Note> clipboard;   // copied notes, start from the first one; app-wide
 
     // Areas.
+    juce::Rectangle<int> toolbarArea() const;  // across the top: the tool row
     juce::Rectangle<int> cornerArea() const;   // above the keys: the grid button
     juce::Rectangle<int> rulerArea() const;
     /** The loop brace: the lower half of the ruler over the loop (clips.md); empty when the clip doesn't loop. */
@@ -124,6 +160,7 @@ private:
     void begin() { edit.getUndoManager().beginNewTransaction(); }
     void audition (int pitch, int velocity = 100);
     void moveSelection (double beats, int semitones);
+    void applyEdit (const NoteEdit&);
     void drawNote (const juce::MouseEvent&);   // a double-click on empty grid
 
     void showSource();
@@ -135,7 +172,14 @@ private:
     void showMenu();
     void updatePlayhead();
 
-    void songChanged() override { showSource(); refresh(); }
+    void songChanged() override
+    {
+        showSource();
+        refresh();
+        if (! range.isEmpty())   // after an undo or any outside change, the range's notes are what's in it now
+            setRange (range);
+    }
+    void focusLost (FocusChangeType) override { borrow = {}; }
     void frame() override { if (isShowing()) updatePlayhead(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { showSource(); }
 

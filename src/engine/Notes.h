@@ -90,6 +90,52 @@ std::vector<Note> moved (const std::vector<Note>&, double beats, int semitones, 
 /** Velocities changed by `delta`, each kept to 1-127. */
 std::vector<Note> withVelocityDelta (const std::vector<Note>&, int delta);
 
+//==============================================================================
+// Tools and ranges (midi-tools.md 9.4a): pure edits, applied as one undo step by the caller.
+
+/** What an edit does to a source's notes. */
+struct NoteEdit
+{
+    std::vector<Note> changed, added;   // added notes' ids are ignored
+    std::vector<NoteId> removed;
+    bool empty() const { return changed.empty() && added.empty() && removed.empty(); }
+};
+/** Applies an edit; returns the added notes' ids, in order. */
+std::vector<NoteId> apply (NoteSource&, const NoteEdit&);
+
+/** Every note that runs across `beat` becomes two, meeting there (same pitch and velocity). */
+NoteEdit split (const std::vector<Note>&, double beat);
+/** Notes of one pitch that touch or overlap become one, from the first's start to the last end, with its velocity. */
+NoteEdit glue (const std::vector<Note>&);
+/** A run of notes from `from` to `to`, one per `step`, each `length` long (never longer than a step). At least one. */
+std::vector<Note> paint (double from, double to, double step, double length, int pitch, int velocity);
+
+/** A stretch of time and (unless it covers every row) of pitches: "bars 5-8", not "these notes". Beats are the
+    source's. */
+struct NoteRange
+{
+    double start = 0.0, end = 0.0;
+    int low = 0, high = 127;   // pitches, both included
+    bool allRows = true;
+
+    bool isEmpty() const { return end <= start; }
+    double length() const { return end - start; }
+    bool coversRow (int pitch) const { return allRows || (pitch >= low && pitch <= high); }
+    /** A note starting inside, in its rows: what the range selects. */
+    bool holds (const Note& n) const { return coversRow (n.pitch) && n.start >= start - 1.0e-9 && n.start < end - 1.0e-9; }
+    NoteRange movedBy (double beats, int semitones) const;
+    bool operator== (const NoteRange&) const = default;
+};
+std::vector<Note> notesIn (const std::vector<Note>&, const NoteRange&);
+/** Delete on a range: notes starting inside go, notes running into it are cut at its start. */
+NoteEdit cutRange (const std::vector<Note>&, const NoteRange&);
+/** Copy on a range: the notes starting inside, cut at its end, from its start (as the clipboard holds them). */
+std::vector<Note> copyRange (const std::vector<Note>&, const NoteRange&);
+/** Duplicate on a range: its copy, right after it. */
+NoteEdit duplicateRange (const std::vector<Note>&, const NoteRange&);
+/** The range's notes scaled in time from `from` to `to` (starts and lengths in proportion); others untouched. */
+NoteEdit stretchRange (const std::vector<Note>&, const NoteRange& from, const NoteRange& to);
+
 /** Pitch name, Middle C (MIDI 60) = C4, as the Sampler's Root key names it. */
 juce::String pitchName (int pitch);
 bool isBlackKey (int pitch);

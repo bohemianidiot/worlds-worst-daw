@@ -136,6 +136,7 @@
     "notes.row": 12,
     "notes.keys": 56,
     "notes.velocity": 64,
+    "notes.toolbar": 24,
     "browser.width": 260,
     "browser.widthMin": 180,
     "browser.widthMax": 600,
