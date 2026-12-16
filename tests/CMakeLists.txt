@@ -29,6 +29,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     PortabilityTest.cpp
     ActionsTest.cpp
     AutomationTest.cpp
+    ControllersTest.cpp
     NoteOperationsTest.cpp
     TimelineTest.cpp
     ${WWD_PLATFORM_SOURCES}
@@ -44,6 +45,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/LoudnessMeter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MixDevices.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Controllers.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Groove.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Notes.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiFiles.cpp

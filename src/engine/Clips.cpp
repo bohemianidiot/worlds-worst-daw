@@ -1,6 +1,7 @@
 #include "Clips.h"
 #include <map>
 #include "Beat.h"
+#include "Controllers.h"
 #include "Groove.h"
 #include "Song.h"
 
@@ -177,8 +178,8 @@ te::MidiClip* addClip (te::AudioTrack& track, te::TimeRange range)
 
 juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase timeBase, bool generateMPE)
 {
-    // The groove, chance, release velocity and (on a beat track) each note's Pitch, applied to a copy of what plays
-    // (beat.md "Playback", midi-tools.md "Playback"). Mute is Tracktion's own: a muted note isn't sent.
+    // The groove, chance, release velocity, controller ramps and (on a beat track) each note's Pitch, applied to a copy
+    // of what plays (beat.md "Playback", midi-tools.md "Playback"). Mute is Tracktion's own: a muted note isn't sent.
     if (clip.getSelectedEvents() != nullptr)   // playing selected notes only: Tracktion's own, unchanged
         return te::MidiList::createDefaultPlaybackMidiSequence (list, clip, timeBase, generateMPE);
 
@@ -188,6 +189,9 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
     te::MidiList played (list.state.createCopy(), nullptr);
     const auto seed = chanceSeed (clip);
     const auto shownFrom = (clip.edit.tempoSequence.toBeats (clip.getPosition().getStart()) - clip.getContentStartBeat()).inBeats();
+    const auto shownTo = (clip.edit.tempoSequence.toBeats (clip.getPosition().getEnd()) - clip.getContentStartBeat()).inBeats();
+    if (! beatTrack)   // controller lanes: ramps, each lane's value at the start, resets at the end (beat clips have none)
+        writeControllerPlayback (played, clip, { shownFrom, shownTo });
 
     std::vector<te::MidiNote*> dropped, kept;
     for (auto* note : played.getNotes())

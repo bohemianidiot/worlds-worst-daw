@@ -89,6 +89,8 @@ public:
         {
             auto* b = buttons.add (new ToolButton (info.tool));
             b->onClick = [this, t = info.tool] { view.setTool (t); };
+            if (info.tool == NotesView::Tool::draw)   // its right-click: the shape it draws in controller lanes
+                b->addMouseListener (this, false);
             addAndMakeVisible (b);
         }
         refresh();
@@ -101,7 +103,8 @@ public:
             const auto* info = findAction (toolList[i].action);
             const auto key = view.actions.shortcutOf != nullptr ? view.actions.shortcutOf (info->id) : juce::String();
             buttons[i]->setToggleState (view.tool == toolList[i].tool, juce::dontSendNotification);
-            buttons[i]->setTooltip (info->name + (key.isNotEmpty() ? "  (" + key + "; hold to borrow)" : juce::String()) + ". " + info->description + ".");
+            buttons[i]->setTooltip (info->name + (key.isNotEmpty() ? "  (" + key + "; hold to borrow)" : juce::String()) + ". " + info->description + "."
+                                    + (toolList[i].tool == Tool::draw ? " Right-click for the shape it draws in the lanes under the notes." : ""));
         }
         groove.refresh();
     }
@@ -123,6 +126,12 @@ public:
         paintHeader (g, *this, ThemeLookAndFeel::theme (*this), getLocalBounds().toFloat(), "arrangement/notes/tools", Side::bottom);
     }
 
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() && e.eventComponent != this)
+            view.controllers->showPenMenu (*e.eventComponent);
+    }
+
 private:
     NotesView& view;
     juce::OwnedArray<ToolButton> buttons;
@@ -131,13 +140,13 @@ private:
 
 NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : edit (e), selection (s), watcher (w), actions (a)
 {
-    const auto hasNotes = [this] { return ! selected.empty() || ! range.isEmpty(); };
+    const auto hasNotes = [this] { return ! selected.empty() || ! range.isEmpty() || controllers->hasSelection(); };
     const auto hasSource = [this] { return source != nullptr; };
     handle ("edit.delete", [this] { deleteSelection(); }, hasNotes);
     handle ("edit.selectAll", [this] { selectAll(); }, hasSource);
     handle ("edit.copy", [this] { copy(); }, hasNotes);
     handle ("edit.cut", [this] { cut(); }, hasNotes);
-    handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && ! clipboard.empty(); });
+    handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || (controllers->hasSelection() && controllers->canPaste())); });
     handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
     handle ("edit.quantize", [this] { quantize(); }, hasSource);
     handle ("notes.glue", [this] { glue(); }, [this] { return selected.size() > 1; });
@@ -193,6 +202,28 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     gridButton.setWantsKeyboardFocus (false);
     gridButton.setTooltip ("Grid: what notes snap to (the arrangement's too). Hold Alt for free.");
     gridButton.onClick = [this] { gridMenu (edit).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (gridButton)); };
+    ControllerLanes::Host host;
+    host.toX = [this] (double beat) { return beatToX (beat); };
+    host.toBeat = [this] (float x) { return xToBeat (x); };
+    host.snap = [this] (double beat, const juce::ModifierKeys& mods) { return mods.isAltDown() ? beat : snap (beat); };
+    host.step = [this] { return zoomStep(); };
+    host.pointsSelected = [this]
+    {
+        selected.clear();
+        clearRange();
+    };
+    host.movePlayhead = [this] (double beat)
+    {
+        if (source != nullptr && ! edit.getTransport().isRecording())
+            edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat + source->songOffset())));
+    };
+    host.beatText = [this] (double beat)
+    {
+        auto& tempo = edit.tempoSequence;
+        const auto bb = tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (beat + (source != nullptr ? source->songOffset() : 0.0))));
+        return juce::String (bb.bars + 1) + "." + juce::String (bb.getWholeBeats() + 1);
+    };
+    controllers = std::make_unique<ControllerLanes> (*this, actions, *this, std::move (host));
     toolRow = std::make_unique<ToolRow> (*this);
     addChildComponent (*toolRow);
     addChildComponent (laneButton);
@@ -246,6 +277,7 @@ void NotesView::showSource()
     clearRange();
     drag = Drag::none;
     lastLength = 0.0;
+    controllers->show (namedLanes() ? nullptr : editedMidiClip());
     refresh();
     zoomToFit();
 }
@@ -264,7 +296,9 @@ void NotesView::refresh()
     toolRow->setVisible (source != nullptr);
     toolRow->refresh();
     laneButton.setVisible (source != nullptr);
-    laneButton.setButtonText (juce::String (laneValue == LaneValue::velocity ? "Velocity" : "Release") + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
+    laneButton.setButtonText (juce::String (laneValue == LaneValue::velocity ? "Vel" : "Rel") + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
+    controllers->refresh();
+    resized();   // the lanes shown may have changed the stack's height
     repaint();
 }
 
@@ -371,9 +405,23 @@ NotesView::Drag NotesView::braceDragAt (juce::Point<int> p) const
 
 juce::Rectangle<int> NotesView::velocityArea() const
 {
-    // Never more than a quarter of the panel, so a short panel still shows notes.
+    // Never more than a quarter of the panel, so a short panel still shows notes; the controller lanes under it.
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return getLocalBounds().removeFromBottom (std::min (t.size.notesVelocity, getHeight() / 4)).withTrimmedLeft (cornerArea().getWidth());
+    return getLocalBounds().withTrimmedBottom (controllersArea().getHeight())
+               .removeFromBottom (std::min (t.size.notesVelocity, getHeight() / 4)).withTrimmedLeft (cornerArea().getWidth());
+}
+
+juce::Rectangle<int> NotesView::controllersArea() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto height = controllers->heightFor (getHeight(), std::min (t.size.notesVelocity, getHeight() / 4));
+    return getLocalBounds().removeFromBottom (height).withTrimmedLeft (cornerArea().getWidth());
+}
+
+te::MidiClip* NotesView::editedMidiClip() const
+{
+    auto* c = dynamic_cast<ClipNotes*> (source.get());
+    return c != nullptr ? &c->getClip() : nullptr;
 }
 
 juce::Rectangle<int> NotesView::keysArea() const
@@ -530,10 +578,18 @@ void NotesView::applyEdit (const NoteEdit& e)
 
 void NotesView::deleteSelection()
 {
+    if (controllers->hasSelection())
+    {
+        controllers->deleteSelected();
+        return;
+    }
     if (source != nullptr && ! range.isEmpty())   // a range: notes starting inside go, one running into it is cut
     {
         selected.clear();
+        begin();
         applyEdit (cutRange (notes, range));
+        if (auto* clip = editedMidiClip(); clip != nullptr && range.allRows)   // over every row: the points in its time too
+            deleteControllers (*clip, { range.start, range.end });
         return;
     }
     if (source == nullptr || selected.empty())
@@ -546,6 +602,11 @@ void NotesView::deleteSelection()
 
 void NotesView::selectAll()
 {
+    if (controllers->hasSelection())   // points selected: the rest of their lane's
+    {
+        controllers->selectAll();
+        return;
+    }
     for (const auto& n : notes)
         selected.insert (n.id);
     repaint();
@@ -553,9 +614,17 @@ void NotesView::selectAll()
 
 void NotesView::copy()
 {
+    if (controllers->hasSelection())
+    {
+        controllers->copySelected();
+        return;
+    }
+    controllerClipboard.clear();
     if (! range.isEmpty())
     {
         clipboard = copyRange (notes, range);
+        if (auto* clip = editedMidiClip(); clip != nullptr && range.allRows)
+            controllerClipboard = copyControllers (*clip, { range.start, range.end });
         return;
     }
     clipboard = selectedNotes();
@@ -568,9 +637,15 @@ void NotesView::copy()
 
 void NotesView::paste()
 {
-    if (source == nullptr || clipboard.empty())
+    const auto points = controllers->hasSelection() && controllers->canPaste();
+    if (source == nullptr || (clipboard.empty() && controllerClipboard.empty() && ! points))
         return;
     const auto at = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
+    if (points)   // points selected: the copied points into their lane, at the playhead
+    {
+        controllers->pasteAt (std::max (0.0, snap (at)));
+        return;
+    }
     begin();
     selected.clear();
     const auto start = std::max (0.0, snap (at));
@@ -579,16 +654,26 @@ void NotesView::paste()
         n.start += start;
         selected.insert (source->add (n));
     }
+    if (auto* clip = editedMidiClip(); clip != nullptr && ! controllerClipboard.empty())
+        pasteControllers (*clip, controllerClipboard, start);
     refresh();
 }
 
 void NotesView::duplicate()
 {
+    if (controllers->hasSelection())
+    {
+        controllers->duplicateSelected();
+        return;
+    }
     if (source != nullptr && ! range.isEmpty())   // the range again right after itself, and the range moves onto it
     {
         const auto e = duplicateRange (notes, range);
         selected.clear();
+        begin();
         applyEdit (e);
+        if (auto* clip = editedMidiClip(); clip != nullptr && range.allRows)
+            pasteControllers (*clip, copyControllers (*clip, { range.start, range.end }), range.end);
         setRange (range.movedBy (range.length(), 0));
         return;
     }
@@ -626,6 +711,8 @@ void NotesView::resized()
     toolRow->setBounds (toolbarArea());
     const auto lane = velocityArea();
     laneButton.setBounds (juce::Rectangle<int> (0, lane.getY(), lane.getX(), t.size.ruler).reduced (t.space.xxs));
+    const auto stack = controllersArea();
+    controllers->setBounds ({ 0, stack.getY(), stack.getX(), stack.getHeight() }, stack, { 0, lane.getY(), lane.getX(), lane.getHeight() });
     hint.setBounds (getLocalBounds());
     if (pixelsPerBeat <= 0.0)
         zoomToFit();
@@ -642,6 +729,8 @@ void NotesView::lookAndFeelChanged()
 
 const char* NotesView::elementAt (juce::Point<int> p) const
 {
+    if (const auto* lanes = controllers->elementAt (p))
+        return lanes;
     if (keysArea().contains (p))
         return "arrangement/notes/keys";
     if (velocityArea().contains (p))
@@ -671,6 +760,8 @@ void NotesView::paint (juce::Graphics& g)
     // Rows: the lane, black keys shaded, a stronger line under every B (between octaves).
     g.setColour (t.roles.trackLane);
     g.fillRect (grid);
+    controllers->paintWells (g);   // under the grid lines, which run down through every lane
+    const auto bottom = (float) getHeight();   // the bottom of the lanes under the notes
     const auto rowH = rowHeight();
     const auto settings = notesSettingsOf (edit);
     const auto lanes = namedLanes();
@@ -704,7 +795,7 @@ void NotesView::paint (juce::Graphics& g)
     {
         g.setColour (t.roles.grid);   // counted from each bar's start, as snapping is
         for (auto b : gridLinesInBars (tempo, fromBeat + offset, toBeat + offset, step))
-            g.fillRect (beatToX (b - offset), (float) grid.getY(), lw, (float) (grid.getHeight() + lane.getHeight()));
+            g.fillRect (beatToX (b - offset), (float) grid.getY(), lw, bottom - (float) grid.getY());
     }
     {
         const auto barOf = [&] (double beat) { return tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (beat + offset))).bars; };
@@ -723,7 +814,7 @@ void NotesView::paint (juce::Graphics& g)
             if (gridLines >= 1)
             {
                 g.setColour (t.roles.gridBar);
-                g.fillRect (x, (float) grid.getY(), lw, (float) (grid.getHeight() + lane.getHeight()));
+                g.fillRect (x, (float) grid.getY(), lw, bottom - (float) grid.getY());
             }
             if (bar % every == 0 && x >= (float) ruler.getX())
             {
@@ -820,19 +911,22 @@ void NotesView::paint (juce::Graphics& g)
         }
     }
 
+    // The controller lanes' curves and points, under the dimming, the range and the playhead as the notes are.
+    controllers->paintCurves (g);
+
     // Outside the clip (or, when it loops, outside the loop: the repeats are drawn faint): dimmed, notes there included.
     const auto played = source->loop().isEmpty() ? source->range() : source->loop();
     g.setColour (t.roles.notesOutside);
     g.fillRect (juce::Rectangle<float>::leftTopRightBottom ((float) grid.getX(), (float) grid.getY(),
-                                                            juce::jlimit ((float) grid.getX(), (float) grid.getRight(), beatToX (played.getStart())), (float) lane.getBottom()));
+                                                            juce::jlimit ((float) grid.getX(), (float) grid.getRight(), beatToX (played.getStart())), bottom));
     g.fillRect (juce::Rectangle<float>::leftTopRightBottom (juce::jlimit ((float) grid.getX(), (float) grid.getRight(), beatToX (played.getEnd())),
-                                                            (float) grid.getY(), (float) grid.getRight(), (float) lane.getBottom()));
+                                                            (float) grid.getY(), (float) grid.getRight(), bottom));
 
     // The range: a shaded zone over its time and rows, the ruler marked across it, its edges in the range's colour.
     if (const auto zone = rangeZone(); ! zone.isEmpty())
     {
         juce::Graphics::ScopedSaveState clip (g);
-        g.reduceClipRegion (grid.getUnion (lane).getUnion (ruler));
+        g.reduceClipRegion (grid.getUnion (lane).getUnion (ruler).getUnion (controllersArea()));
         const auto mark = zone.withY ((float) ruler.getY()).withHeight ((float) ruler.getHeight() / 2);
         g.setColour (t.roles.selectionBox);
         g.fillRect (zone);
@@ -949,7 +1043,7 @@ void NotesView::paint (juce::Graphics& g)
     {
         const auto& ph = t.partsOf ("arrangement/playhead").playhead;
         g.setColour (t.roles.playhead);
-        g.fillRect (playheadX, (float) ruler.getY(), ph.width, (float) (lane.getBottom() - ruler.getY()));
+        g.fillRect (playheadX, (float) ruler.getY(), ph.width, bottom - (float) ruler.getY());
     }
 }
 
@@ -976,6 +1070,13 @@ void NotesView::updatePlayhead()
 void NotesView::mouseMove (const juce::MouseEvent& e)
 {
     Drag mode = Drag::none;
+    if (source != nullptr && controllers->area().contains (e.getPosition()) && rangeEdgeAt (e.getPosition()) == Drag::none)
+    {
+        setTooltip (controllers->mouseMove (e, tool == Tool::draw ? ControllerLanes::Press::draw
+                                                : tool == Tool::erase ? ControllerLanes::Press::erase : ControllerLanes::Press::edit));
+        return;
+    }
+    controllers->mouseExit();
     if (rangeEdgeAt (e.getPosition()) != Drag::none)
     {
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
@@ -1041,7 +1142,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     }
     if (source == nullptr)
         return;
-    if (e.mods.isPopupMenu() && ! gridArea().contains (p))
+    if (e.mods.isPopupMenu() && ! gridArea().contains (p) && ! controllers->area().contains (p))
         return;
     if (keysArea().contains (p))
     {
@@ -1075,6 +1176,15 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         clearRange();
     }
 
+    if (controllers->area().contains (p))   // a controller lane: the tool decides (curve gestures, Draw's pen, Erase)
+    {
+        selected.clear();
+        controllers->mouseDown (e, tool == Tool::draw ? ControllerLanes::Press::draw
+                                 : tool == Tool::erase ? ControllerLanes::Press::erase : ControllerLanes::Press::edit);
+        repaint();
+        return;
+    }
+    controllers->clearSelection();   // anywhere else: points are one selection, notes another
     if (rulerArea().contains (p))
     {
         drag = Drag::ruler;   // a click moves the playhead; a drag makes a range (Pointer, Range) or scrubs
@@ -1082,6 +1192,16 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     }
     if (velocityArea().contains (p))
     {
+        if (tool == Tool::draw)   // the pen's shape sets the stalks it crosses
+        {
+            const auto inner = velocityArea().toFloat();
+            const auto beat = std::max (0.0, xToBeat ((float) e.x));
+            dragNotes = notes;
+            penSeed = juce::Time::currentTimeMillis();
+            velocityPath = { { e.mods.isAltDown() ? beat : snap (beat), juce::jlimit (0.0f, 1.0f, (inner.getBottom() - (float) e.y) / inner.getHeight()), 0.0f, false } };
+            drag = Drag::velocityDraw;
+            return;
+        }
         if (tool == Tool::erase)
         {
             dragNotes = notes;
@@ -1224,7 +1344,7 @@ void NotesView::drawNote (const juce::MouseEvent& e)
 
 void NotesView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (source == nullptr)
+    if (source == nullptr || controllers->mouseDrag (e))
         return;
     const auto dx = xToBeat ((float) e.x) - xToBeat ((float) dragFrom.x);
 
@@ -1403,6 +1523,28 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             break;
         }
 
+        case Drag::velocityDraw:
+        {
+            // The pen's points from the press to here (the shapes end on the grid); each note they span takes their
+            // value at its start.
+            const auto inner = velocityArea().toFloat();
+            velocityPath.push_back ({ std::max (0.0, xToBeat ((float) e.x)), juce::jlimit (0.0f, 1.0f, (inner.getBottom() - (float) e.y) / inner.getHeight()), 0.0f, false });
+            auto path = velocityPath;
+            if (controllers->pen != PenShape::free && ! e.mods.isAltDown())
+                path.back().time = std::max (0.0, snap (path.back().time));
+            const auto drawn = penPoints (controllers->pen, path, zoomStep(), penSeed);
+            preview.clear();
+            if (drawn.empty())
+                break;
+            for (auto n : dragNotes)
+                if (n.start >= drawn.front().time - 1.0e-9 && n.start <= drawn.back().time + 1.0e-9)
+                {
+                    setLaneValue (n, juce::jlimit (1, 127, juce::roundToInt (wwd::valueAt (drawn, n.start) * 127.0f)));
+                    preview.push_back (n);
+                }
+            break;
+        }
+
         case Drag::velocityErase:   // Erase: stalks under the drag go back to the default velocity
         case Drag::velocityLine:
         {
@@ -1431,6 +1573,11 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
 
 void NotesView::mouseUp (const juce::MouseEvent& e)
 {
+    if (controllers->mouseUp (e))
+    {
+        repaint();
+        return;
+    }
     if (source != nullptr)
     {
         const auto clicked = e.getDistanceFromDragStart() <= clickSlop;
@@ -1450,6 +1597,15 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
         {
             begin();
             source->remove ({ erasing.begin(), erasing.end() });
+        }
+        else if ((drag == Drag::rangeStart || drag == Drag::rangeEnd) && ! (range == rangeFrom))
+        {
+            // Stretch: the notes, and over every row the points, scale in time as one undo step.
+            begin();
+            if (! preview.empty())
+                commit (preview);
+            if (auto* clip = editedMidiClip(); clip != nullptr && range.allRows)
+                stretchControllers (*clip, { rangeFrom.start, rangeFrom.end }, { range.start, range.end });
         }
         else if (drag == Drag::split)
         {
@@ -1498,7 +1654,7 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
 
 void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    if (source == nullptr)
+    if (source == nullptr || controllers->mouseWheelMove (e, wheel))
         return;
     const auto delta = wheel.deltaY != 0.0f ? wheel.deltaY : wheel.deltaX;
     if ((e.mods.isCommandDown() && e.mods.isShiftDown()) || e.mods.isAltDown())
@@ -1813,6 +1969,7 @@ void NotesView::setRange (NoteRange r)
 {
     range = r;
     selected.clear();
+    controllers->clearSelection();
     for (const auto& n : notesIn (notes, range))
         selected.insert (n.id);
     repaint();
@@ -1824,7 +1981,7 @@ juce::Rectangle<float> NotesView::rangeZone() const
         return {};
     const auto grid = gridArea().toFloat();
     const auto top = range.allRows ? grid.getY() : pitchToY (range.high);
-    const auto bottom = range.allRows ? (float) velocityArea().getBottom() : pitchToY (range.low) + (float) rowHeight();
+    const auto bottom = range.allRows ? (float) getHeight() : pitchToY (range.low) + (float) rowHeight();   // every row: the lanes too
     return juce::Rectangle<float>::leftTopRightBottom (beatToX (range.start), top, beatToX (range.end), bottom);
 }
 

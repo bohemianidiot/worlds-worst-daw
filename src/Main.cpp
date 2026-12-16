@@ -15,6 +15,7 @@
 #include "engine/Timeline.h"
 #include "ui/CommandPalette.h"
 #include "engine/Clips.h"
+#include "engine/Controllers.h"
 #include "ui/BeatView.h"
 #include "ui/BrowserPanel.h"
 #include "ui/DevicePanel.h"
@@ -347,6 +348,15 @@ public:
                 wwd::ClipNotes source (*clip);
                 if (auto notes = source.notes(); ! notes.empty())
                     source.change (wwd::muteToggled ({ notes.front() }));
+                // Two controller lanes (9.4c): a pitch-bend swoop with a bent segment and a step, and a mod-wheel rise.
+                const wwd::ControllerLane bend (*clip, wwd::lanes::pitchBend), mod (*clip, wwd::lanes::modWheel);
+                bend.add ({ 0.0, 0.5f, 0.0f, false });
+                bend.add ({ 1.0, 0.85f, 0.3f, false });
+                bend.add ({ 2.5, 0.2f, 0.0f, true });
+                bend.add ({ 4.0, 0.5f, 0.0f, false });
+                mod.add ({ 0.0, 0.0f, 0.25f, false });
+                mod.add ({ 6.0, 0.8f, 0.0f, false });
+                wwd::setShownControllerLanes (*clip, { wwd::lanes::pitchBend, wwd::lanes::modWheel });
             }
             session->notes.setRange ({ 4.0, 8.0 });
         });

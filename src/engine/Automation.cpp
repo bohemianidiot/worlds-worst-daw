@@ -275,108 +275,270 @@ int addPoint (te::AutomatableParameter& param, te::TimePosition time, float valu
                                       param.valueRange.getRange().clipValue (value), 0.0f);
 }
 
-void removePoints (te::AutomatableParameter& param, juce::Array<int> indices)
+//==============================================================================
+float CurveLane::valueAt (double time) const
+{
+    const auto all = points();
+    return all.empty() ? defaultValue().value_or (0.0f) : wwd::valueAt (all, time);
+}
+
+float CurveLane::segmentAt (const CurvePoint& from, const CurvePoint& to, double time) const   { return segmentValue (from, to, time); }
+
+CurvePoints ParameterLane::points() const
+{
+    CurvePoints points;
+    for (const auto& p : pointsOf (*param))
+        points.push_back ({ p.time.inSeconds(), toLane (*param, p.value), p.curve, false });
+    return points;
+}
+
+int ParameterLane::add (CurvePoint p) const
+{
+    return param->getCurve().addPoint (te::TimePosition::fromSeconds (std::max (0.0, p.time)), fromLane (*param, p.value), p.curve);
+}
+
+void ParameterLane::remove (juce::Array<int> indices) const
 {
     indices.sort();
     for (int i = indices.size(); --i >= 0;)
-        if (indices[i] < param.getCurve().getNumPoints())
-            param.getCurve().removePoint (indices[i]);
+        if (juce::isPositiveAndBelow (indices[i], param->getCurve().getNumPoints()))
+            param->getCurve().removePoint (indices[i]);
 }
 
-void resetPoints (te::AutomatableParameter& param, const juce::Array<int>& indices)
+void ParameterLane::set (int index, CurvePoint p) const
 {
-    const auto value = param.getDefaultValue();
+    auto& curve = param->getCurve();
+    if (! juce::isPositiveAndBelow (index, curve.getNumPoints()))
+        return;
+    curve.setPointTime (index, te::TimePosition::fromSeconds (std::max (0.0, p.time)));
+    curve.setPointValue (index, fromLane (*param, p.value));
+    curve.setCurveValue (index, juce::jlimit (-0.5f, 0.5f, p.curve));
+}
+
+juce::String ParameterLane::text (float value) const   { return param->valueToString (fromLane (*param, value)); }
+
+std::optional<float> ParameterLane::defaultValue() const
+{
+    if (const auto value = param->getDefaultValue())
+        return toLane (*param, *value);
+    return std::nullopt;
+}
+
+float ParameterLane::valueAt (double time) const
+{
+    auto& curve = param->getCurve();
+    return curve.getNumPoints() > 0 ? toLane (*param, curve.getValueAt (te::TimePosition::fromSeconds (time)))
+                                    : toLane (*param, param->getCurrentValue());
+}
+
+bool ParameterLane::isOn() const                  { return isLaneOn (*param); }
+juce::UndoManager& ParameterLane::undo() const    { return param->getEdit().getUndoManager(); }
+
+namespace
+{
+/** Tracktion's one-handle Bezier (AutomationCurve::getBezierPoint): the control point of a segment bent by `curve`. */
+std::pair<double, float> controlPoint (const CurvePoint& a, const CurvePoint& b)
+{
+    const auto c = (double) juce::jlimit (-1.0f, 1.0f, a.curve * 2.0f);
+    const auto run = b.time - a.time;
+    const auto xc = a.time + run / 2.0;
+    const auto x = xc + run / 2.0 * c;
+    if (b.value > a.value)
+        return { x, (float) ((a.value + b.value) / 2.0 - (b.value - a.value) / 2.0 * c) };
+    return { x, (float) ((a.value + b.value) / 2.0 + (a.value - b.value) / 2.0 * c) };
+}
+
+/** A Bezier with one control point: y at x (AutomationCurve::getBezierYFromX). */
+float bezierY (double x, double x1, float y1, double xb, float yb, double x2, float y2)
+{
+    if (x1 == x2 || y1 == y2)
+        return y1;
+    const auto a = x1 - 2.0 * xb + x2, b = -2.0 * x1 + 2.0 * xb, c = x1 - x;
+    auto t = 0.0;
+    if (a == 0.0)
+        t = -c / b;
+    else
+    {
+        const auto root = std::sqrt (std::max (0.0, b * b - 4.0 * a * c));
+        t = (-b + root) / (2.0 * a);
+        if (t < 0.0 || t > 1.0)
+            t = (-b - root) / (2.0 * a);
+    }
+    return (float) ((1.0 - t) * (1.0 - t) * y1 + 2.0 * t * (1.0 - t) * yb + t * t * y2);
+}
+} // namespace
+
+float segmentValue (const CurvePoint& a, const CurvePoint& b, double time)
+{
+    if (time <= a.time || b.time <= a.time)
+        return a.value;
+    if (time >= b.time)
+        return b.value;
+    if (a.step)
+        return a.value;
+    if (a.curve == 0.0f)
+        return a.value + (float) ((time - a.time) / (b.time - a.time)) * (b.value - a.value);
+    const auto [xb, yb] = controlPoint (a, b);
+    return bezierY (time, a.time, a.value, xb, yb, b.time, b.value);
+}
+
+float valueAt (const CurvePoints& points, double time)
+{
+    if (points.empty())
+        return 0.0f;
+    const auto next = std::upper_bound (points.begin(), points.end(), time, [] (double t, const CurvePoint& p) { return t < p.time; });
+    if (next == points.begin())
+        return points.front().value;
+    if (next == points.end())
+        return points.back().value;
+    return segmentValue (*(next - 1), *next, time);
+}
+
+CurvePoint handleOf (const CurveLane& lane, const CurvePoints& points, int index)
+{
+    const auto& a = points[(size_t) index];
+    const auto& b = points[(size_t) index + 1];
+    // The Bezier at t = 0.5 is a quarter of each end plus half the control point (AutomationCurve::getBezierHandle).
+    const auto x = a.curve == 0.0f || a.step ? (a.time + b.time) / 2.0 : (a.time + b.time) / 4.0 + controlPoint (a, b).first / 2.0;
+    return { x, lane.valueAt (x), a.curve, a.step };
+}
+
+
+void resetPoints (const CurveLane& lane, const juce::Array<int>& indices)
+{
+    const auto value = lane.defaultValue();
     if (! value.has_value())
         return;
+    const auto points = lane.points();
     for (auto i : indices)
-        param.getCurve().setPointValue (i, *value);
+        if (juce::isPositiveAndBelow (i, (int) points.size()))
+        {
+            auto p = points[(size_t) i];
+            p.value = *value;
+            lane.set (i, p);
+        }
 }
 
-void movePoints (te::AutomatableParameter& param, const AutomationPoints& from, const juce::Array<int>& indices, double seconds, float laneDelta)
+void movePoints (const CurveLane& lane, const CurvePoints& from, const juce::Array<int>& indices, double time, float laneDelta)
 {
-    auto& curve = param.getCurve();
-    if (indices.isEmpty() || (int) from.size() != curve.getNumPoints())
+    if (indices.isEmpty() || from.size() != lane.points().size())
         return;
 
     // The time move stops where any selected point would reach an unselected neighbour, or 0.
     auto low = -std::numeric_limits<double>::max(), high = std::numeric_limits<double>::max();
     for (auto i : indices)
     {
-        const auto t = from[(size_t) i].time.inSeconds();
+        const auto t = from[(size_t) i].time;
         low = std::max (low, -t);
         if (i > 0 && ! indices.contains (i - 1))
-            low = std::max (low, from[(size_t) i - 1].time.inSeconds() - t);
+            low = std::max (low, from[(size_t) i - 1].time - t);
         if (i + 1 < (int) from.size() && ! indices.contains (i + 1))
-            high = std::min (high, from[(size_t) i + 1].time.inSeconds() - t);
+            high = std::min (high, from[(size_t) i + 1].time - t);
     }
-    const auto dt = juce::jlimit (std::min (low, 0.0), std::max (high, 0.0), seconds);
+    const auto dt = juce::jlimit (std::min (low, 0.0), std::max (high, 0.0), time);
 
     for (auto i : indices)
     {
-        const auto& p = from[(size_t) i];
-        curve.setPointTime (i, p.time + te::TimeDuration::fromSeconds (dt));
-        curve.setPointValue (i, fromLane (param, toLane (param, p.value) + laneDelta));
+        auto p = from[(size_t) i];
+        p.time += dt;
+        p.value = juce::jlimit (0.0f, 1.0f, p.value + laneDelta);
+        lane.set (i, p);
     }
 }
 
-void setCurve (te::AutomatableParameter& param, int index, float curve)
+void setCurve (const CurveLane& lane, int index, float curve)
 {
-    if (index >= 0 && index < param.getCurve().getNumPoints())
-        param.getCurve().setCurveValue (index, juce::jlimit (-0.5f, 0.5f, curve));
+    const auto points = lane.points();
+    if (! juce::isPositiveAndBelow (index, (int) points.size()))
+        return;
+    auto p = points[(size_t) index];
+    p.curve = juce::jlimit (-0.5f, 0.5f, curve);
+    p.step = false;
+    lane.set (index, p);
 }
 
-void bendSegment (te::AutomatableParameter& param, int index, float curveFrom, float laneDelta)
+void bendSegment (const CurveLane& lane, int index, float curveFrom, float laneDelta)
 {
-    auto& curve = param.getCurve();
-    if (index < 0 || index + 1 >= curve.getNumPoints())
+    const auto points = lane.points();
+    if (index < 0 || index + 1 >= (int) points.size())
         return;
-
-    // A flat or zero-length segment has no bend to show.
-    if (curve.getPointValue (index) == curve.getPointValue (index + 1) || curve.getPointTime (index) == curve.getPointTime (index + 1))
+    const auto& a = points[(size_t) index];
+    const auto& b = points[(size_t) index + 1];
+    if (a.value == b.value || a.time == b.time)   // a flat or zero-length segment has no bend to show
         return;
-
-    // Which way a positive curve bends depends on the slope (Tracktion's bezier): try one and look at the middle.
-    const auto linear = (curve.getPointValue (index) + curve.getPointValue (index + 1)) / 2.0f;
-    setCurve (param, index, 0.25f);
-    const auto up = curve.getBezierHandle (index).value >= linear ? 1.0f : -1.0f;
-    setCurve (param, index, curveFrom + up * laneDelta);
+    // Tracktion's Bezier: a positive curve lowers a rising segment's middle and raises a falling one's.
+    const auto up = b.value > a.value ? -1.0f : 1.0f;
+    setCurve (lane, index, curveFrom + up * laneDelta);
 }
 
-AutomationClipboard copyPoints (te::AutomatableParameter& param, const juce::Array<int>& indices)
+void setShape (const CurveLane& lane, int index, Shape shape)
 {
-    AutomationClipboard clip;
-    const auto all = pointsOf (param);
+    const auto points = lane.points();
+    if (index < 0 || index + 1 >= (int) points.size())
+        return;
+    const auto a = points[(size_t) index], b = points[(size_t) index + 1];
+    switch (shape)
+    {
+        case Shape::straight: setCurve (lane, index, 0.0f); break;
+        case Shape::bend:     setCurve (lane, index, 0.0f); bendSegment (lane, index, 0.0f, 0.25f); break;
+        case Shape::sCurve:
+        {
+            // A point at the middle on the straight line; the halves bent opposite ways, so it leaves the first value
+            // slowly and settles into the second (ease in and out).
+            setCurve (lane, index, 0.0f);
+            const auto rising = b.value > a.value;
+            const auto middle = lane.add ({ (a.time + b.time) / 2.0, (a.value + b.value) / 2.0f, 0.0f, false });
+            bendSegment (lane, middle - 1, 0.0f, rising ? -0.25f : 0.25f);
+            bendSegment (lane, middle, 0.0f, rising ? 0.25f : -0.25f);
+            break;
+        }
+        case Shape::step:
+        {
+            const auto at = std::max (a.time, b.time - lane.hair());
+            setCurve (lane, index, 0.0f);
+            if (at > a.time)
+                lane.add ({ at, a.value, 0.0f, false });
+            break;
+        }
+    }
+}
+
+CurveClipboard copyPoints (const CurveLane& lane, const juce::Array<int>& indices)
+{
+    CurveClipboard clip;
+    const auto all = lane.points();
     auto sorted = indices;
     sorted.sort();
     for (auto i : sorted)
-        if (i >= 0 && i < (int) all.size())
+        if (juce::isPositiveAndBelow (i, (int) all.size()))
             clip.points.push_back (all[(size_t) i]);
     if (clip.points.empty())
         return clip;
 
-    // Times from the first point; values in lane units, so points copied from one parameter paste into another.
     const auto first = clip.points.front().time;
     for (auto& p : clip.points)
-    {
-        p.time = te::TimePosition() + (p.time - first);
-        p.value = toLane (param, p.value);
-    }
-    clip.length = clip.points.back().time.inSeconds();
+        p.time -= first;
+    clip.length = clip.points.back().time;
     return clip;
 }
 
-juce::Array<int> pastePoints (te::AutomatableParameter& param, const AutomationClipboard& clip, te::TimePosition at)
+juce::Array<int> pastePoints (const CurveLane& lane, const CurveClipboard& clip, double at)
 {
     juce::Array<int> added;
     if (clip.isEmpty())
         return added;
 
-    auto& curve = param.getCurve();
-    const auto start = te::TimePosition::fromSeconds (std::max (0.0, at.inSeconds()));
-    curve.removePointsInRegion ({ start, start + te::TimeDuration::fromSeconds (clip.length) + te::TimeDuration::fromSeconds (1.0e-6) });
-    for (const auto& p : clip.points)
+    const auto start = std::max (0.0, at), end = start + clip.length;
+    juce::Array<int> covered;
+    const auto points = lane.points();
+    for (int i = 0; i < (int) points.size(); ++i)
+        if (points[(size_t) i].time >= start - 1.0e-9 && points[(size_t) i].time <= end + 1.0e-9)
+            covered.add (i);
+    lane.remove (covered);
+    for (auto p : clip.points)
     {
-        const auto index = curve.addPoint (start + toDuration (p.time), fromLane (param, p.value), p.curve);
+        p.time += start;
+        const auto index = lane.add (p);
         for (auto& a : added)   // a point added before one already added moves it along
             if (a >= index)
                 ++a;

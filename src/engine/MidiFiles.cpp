@@ -31,10 +31,12 @@ juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
     const auto ticks = [] (double beats) { return (double) juce::roundToInt (beats * midiFileTicks); };
     const auto startBeat = tempo.toBeats (start).inBeats();
     const auto length = tempo.toBeats (clip.getPosition().getEnd()).inBeats() - startBeat;
-    const auto addTrack = [&] (const juce::String& name, const std::vector<FileNote>& notes)
+    const auto addTrack = [&] (const juce::String& name, const std::vector<FileNote>& notes, const std::vector<juce::MidiMessage>& controllers)
     {
         juce::MidiMessageSequence sequence;
         sequence.addEvent (juce::MidiMessage::textMetaEvent (3, name));   // track name
+        for (const auto& m : controllers)
+            sequence.addEvent (m, ticks (m.getTimeStamp()));
         for (const auto& [from, to, channel, pitch, velocity, release] : notes)
         {
             sequence.addEvent (juce::MidiMessage::noteOn (channel, pitch, (juce::uint8) velocity), ticks (from));
@@ -45,23 +47,31 @@ juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
         midi.addTrack (sequence);
     };
 
-    // What the clip plays: its playback sequence (a loop's repeats, the groove, this clip's chance roll, mute and
-    // release velocity, as playback has them), from where it starts, cut at its end. A beat clip's notes go on the drum
-    // channel; a row's Pitch can't travel (the note says which row it is).
+    // What the clip plays: its playback sequence (a loop's repeats, the groove, this clip's chance roll, mute, release
+    // velocity and controller ramps, as playback has them), from where it starts, cut at its end. A beat clip's notes
+    // go on the drum channel; a row's Pitch can't travel (the note says which row it is).
     auto* track = clip.getTrack();
     const auto channel = track != nullptr && isBeatTrack (*track) ? drumChannel : 1;
     auto played = playbackSequence (clip.getSequenceLooped(), clip, te::MidiList::TimeBase::beats, false);
     played.updateMatchedPairs();
     std::vector<FileNote> notes;
+    std::vector<juce::MidiMessage> controllers;   // pitch bend, CCs and channel pressure, on the file's channel
     for (auto* e : played)
     {
         const auto& m = e->message;
+        if ((m.isController() || m.isPitchWheel() || m.isChannelPressure()) && m.getTimeStamp() > -1.0e-9 && m.getTimeStamp() < length - 1.0e-9)
+        {
+            auto onChannel = m;
+            onChannel.setChannel (channel);
+            controllers.push_back (onChannel);
+            continue;
+        }
         if (! m.isNoteOn() || e->noteOffObject == nullptr || m.getTimeStamp() < -1.0e-9 || m.getTimeStamp() >= length - 1.0e-9)
             continue;
         notes.push_back ({ m.getTimeStamp(), std::min (length, e->noteOffObject->message.getTimeStamp()), channel, m.getNoteNumber(),
                            (int) m.getVelocity(), (int) e->noteOffObject->message.getVelocity() });
     }
-    addTrack (clip.getName(), notes);
+    addTrack (clip.getName(), notes, controllers);
 
     // Through a temporary file, so a failed write leaves an old file of that name as it was.
     juce::TemporaryFile temp (file);

@@ -645,6 +645,7 @@ const Token tokens[] = {
     WWD_TOKEN ("size/notes.keys", size.notesKeys, 0, 4000),
     WWD_TOKEN ("size/notes.velocity", size.notesVelocity, 0, 4000),
     WWD_TOKEN ("size/notes.toolbar", size.notesToolbar, 0, 4000),
+    WWD_TOKEN ("size/notes.lane", size.notesLane, 0, 4000),
     WWD_TOKEN ("size/browser.width", size.browserWidth, 0, 4000),
     WWD_TOKEN ("size/browser.widthMin", size.browserWidthMin, 0, 4000),
     WWD_TOKEN ("size/browser.widthMax", size.browserWidthMax, 0, 4000),
@@ -876,6 +877,7 @@ const Key partKeys[] = {
     { "meter/width", Kind::number, 1, 16 }, { "meter/radius", Kind::number, 0, 8 }, { "meter/glow", Kind::number, 0, 16 },
     { "meter/ticks", Kind::integer, 0, 24 },
     { "playhead/width", Kind::number, 1, 6 }, { "playhead/glow", Kind::number, 0, 24 },
+    { "handle/size", Kind::number, 0, 24 }, { "handle/glow", Kind::number, 0, 24 },
     { "knobArc/show", Kind::boolean }, { "knobArc/width", Kind::number, 1, 8 },
     { "grid/lines", Kind::integer, 0, 4 }, { "screen/grid", Kind::integer, 0, 12 }, { "screen/guides", Kind::boolean },
     { "list/dividers", Kind::boolean },
@@ -1988,6 +1990,8 @@ private:
         out.meter.glow = number (get (P, "meter/glow"), 0.0f);
         out.playhead.width = number (get (P, "playhead/width"), 1.0f);
         out.playhead.glow = number (get (P, "playhead/glow"), 0.0f);
+        out.handle.size = number (get (P, "handle/size"), 0.0f);
+        out.handle.glow = number (get (P, "handle/glow"), 0.0f);
         out.knobArc.show = flag (get (P, "knobArc/show"), true);
         out.knobArc.width = number (get (P, "knobArc/width"), out.knobArc.width);
 

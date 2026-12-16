@@ -1,0 +1,106 @@
+#pragma once
+
+#include "engine/Automation.h"
+#include "Actions.h"
+
+namespace wwd
+{
+/** Where a curve lane sits in its component: the area values are drawn in (0 at the bottom, 1 at the top), how far
+    across the line runs, and time to x and back. */
+struct LaneGeometry
+{
+    juce::Rectangle<float> area;
+    float left = 0.0f, right = 0.0f;
+    std::function<float (double)> toX;
+    std::function<double (float)> toTime;
+
+    float y (float value) const   { return area.getBottom() - value * area.getHeight(); }
+    float value (float y) const   { return juce::jlimit (0.0f, 1.0f, (area.getBottom() - y) / std::max (1.0f, area.getHeight())); }
+};
+
+/** The curve-lane painter and gestures (automation.md "Drawing and editing points", midi-tools.md "Curves"), shared by
+    the arrangement's automation lanes and the Notes panel's controller lanes, so both behave alike: double-click adds a
+    point on the line (or deletes one, or straightens a bent segment), click selects, Ctrl/Shift-click adds, a drag on
+    empty space boxes points, dragging moves them (Alt off the grid, Shift locks an axis, Ctrl fine), a segment drags
+    up and down, Alt-drag or its bend handle bends it, right-click offers Reset to default, the Edit actions, a
+    segment's Shape and the host's own items. The host hands over each lane as it's pressed or painted. */
+class CurveLaneEditor
+{
+public:
+    CurveLaneEditor (juce::Component& owner, Actions&, ActionScope&);
+
+    /** What the host answers. `selectedIn`: the lane's selected points (none unless it's the selected lane).
+        `select`: makes the lane the selected one with these points. `snap`: a time on the grid (the host lets Alt
+        through). `snapValue`: a value as a drag puts it (pitch bend's centre), optional. `movePlayhead`: a click on
+        empty lane space. `laneMenuItems`: the host's items at the end of a lane's right-click. */
+    std::function<juce::Array<int> (const CurveLane&)> selectedIn;
+    std::function<void (const CurveLane&, const juce::Array<int>&)> select;
+    std::function<double (double, const juce::ModifierKeys&)> snap;
+    std::function<float (const CurveLane&, float, const juce::ModifierKeys&)> snapValue;
+    std::function<void (double)> movePlayhead;
+    std::function<void (juce::PopupMenu&, std::shared_ptr<const CurveLane>)> laneMenuItems;
+    /** A lane time as the tooltip says where it is ("3.2": bar 3, beat 2). */
+    std::function<juce::String (double)> timeText;
+
+    /** The lane's curve, points (the selected in `automation.point`), bend handles on the hovered segment and the
+        segments touching a selected point, and while a point moves its value beside it. */
+    void paint (juce::Graphics&, const CurveLane&, const LaneGeometry&) const;
+
+    void mouseDown (const juce::MouseEvent&, std::shared_ptr<const CurveLane>, const LaneGeometry&);
+    /** False when no lane drag is going on (the host handles the event). */
+    bool mouseDrag (const juce::MouseEvent&);
+    bool mouseUp (const juce::MouseEvent&);
+    /** Hover: the segment under the mouse shows its handle. Returns the tooltip for what's under it. */
+    juce::String mouseMove (const juce::MouseEvent&, const CurveLane&, const LaneGeometry&);
+    void mouseExit();
+    juce::MouseCursor cursorAt (const CurveLane&, const LaneGeometry&, juce::Point<int>) const;
+
+    bool isDragging() const { return drag != Drag::none; }
+    /** The selection box being drawn over points, or empty. */
+    juce::Rectangle<int> boxBeingDrawn() const { return drag == Drag::box ? box : juce::Rectangle<int>(); }
+    /** The lane a drag is in (to find its geometry again as the view scrolls), or null. `geometryOf` answers an
+        empty area for a lane that's gone, which ends the drag. */
+    const CurveLane* draggedLane() const { return active.get(); }
+    std::function<LaneGeometry (const CurveLane&)> geometryOf;
+
+    /** The Edit actions on a lane's selected points, each one undo step (automation.md "Edit actions"). */
+    void deleteSelected (const CurveLane&);
+    void copySelected (const CurveLane&);
+    /** Pastes at `time`, replacing the lane's points over the span. */
+    void paste (const CurveLane&, double time);
+    /** Repeats the selected points right after the last, on the grid. */
+    void duplicateSelected (const CurveLane&);
+    void selectAll (const CurveLane&);
+    bool canPaste() const { return ! clipboard.isEmpty(); }
+
+private:
+    juce::Component& owner;
+    Actions& actions;
+    ActionScope& scope;
+
+    enum class Drag { none, points, segment, bend, box };
+    Drag drag = Drag::none;
+    std::shared_ptr<const CurveLane> active;   // the lane a drag is in
+    CurvePoints pointsFrom;            // the lane as the drag began
+    juce::Array<int> moving, boxKeeps;
+    int under = -1;                    // the point (or segment's first point) under the mouse
+    float curveFrom = 0.0f;
+    float valueDragged = 0.0f;         // the drag's value change so far, in lane units
+    int lastY = 0;
+    double timeFrom = 0.0;             // the mouse's time as the drag began
+    juce::Rectangle<int> box;
+    juce::String hoverLane;            // the lane and segment showing their handle under the mouse
+    int hoverSegment = -1;
+    CurveClipboard clipboard;
+
+    float reach() const;
+    int pointAt (const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;
+    int segmentAt (const CurveLane&, const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;
+    int handleAt (const CurveLane&, const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;
+    bool hasHandle (const CurvePoints&, int segment) const;
+    void showMenu (std::shared_ptr<const CurveLane>, int point, int segment);
+    void startDrag (Drag, const juce::MouseEvent&, const juce::Array<int>& points, int pointUnder);
+    void endDrag();
+    void changed() { owner.repaint(); }
+};
+} // namespace wwd

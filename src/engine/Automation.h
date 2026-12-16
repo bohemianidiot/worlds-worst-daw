@@ -92,39 +92,123 @@ juce::Array<te::AutomatableParameter*> laneControls (te::Edit&);
 float toLane (te::AutomatableParameter&, float value);
 float fromLane (te::AutomatableParameter&, float laneValue);
 
+/** The parameter's points as Tracktion keeps them (times in seconds, values in the parameter's range). */
 AutomationPoints pointsOf (te::AutomatableParameter&);
 
 /** A new point (value in the parameter's range); returns its index. */
 int addPoint (te::AutomatableParameter&, te::TimePosition, float value);
 
-/** Removes the points at `indices`. */
-void removePoints (te::AutomatableParameter&, juce::Array<int> indices);
+//==============================================================================
+// Curve lanes (automation.md "The lane shape", midi-tools.md "Curves"): one set of point edits over any lane.
 
-/** Sets the points at `indices` to the parameter's default (0 dB, centre, a plugin's own default); none: unchanged. */
-void resetPoints (te::AutomatableParameter&, const juce::Array<int>& indices);
-
-/** Moves the points at `indices` (sorted) of a curve that was `from` when the drag began, by `seconds` and by
-    `laneDelta` in lane units (0..1). Times move together and stop at the unselected neighbours and at 0, so the
-    points keep their order and indices; each value stops at the parameter's range. */
-void movePoints (te::AutomatableParameter&, const AutomationPoints& from, const juce::Array<int>& indices, double seconds, float laneDelta);
-
-/** The bend of the segment after point `index`: -0.5..0.5, 0 straight. */
-void setCurve (te::AutomatableParameter&, int index, float curve);
-
-/** Bends the segment after point `index` from `curveFrom` by `laneDelta` (an Alt-drag): up raises its middle, down
-    lowers it, whichever way the segment slopes. A flat or zero-length segment doesn't bend. */
-void bendSegment (te::AutomatableParameter&, int index, float curveFrom, float laneDelta);
-
-/** Copied points: their times from 0 (the first copied point) and values in lane units (0..1, so they paste into any
-    lane), and the span they cover. */
-struct AutomationClipboard
+/** A point on a curve lane: time in the lane's own unit (seconds for track automation, the clip's content beats for a
+    controller lane), value in lane units (0..1), and the bend of the segment after it (-0.5..0.5, Tracktion's
+    one-handle Bezier). `step`: the segment after it holds this value and jumps at the next point (recorded controller
+    data; automation curves have no steps). */
+struct CurvePoint
 {
-    AutomationPoints points;
+    double time = 0.0;
+    float value = 0.0f, curve = 0.0f;
+    bool step = false;
+    bool operator== (const CurvePoint&) const = default;
+};
+using CurvePoints = std::vector<CurvePoint>;
+
+/** A handle to one lane's points. Its methods are const because they edit what it points at (a parameter's curve, a
+    clip's events), not the handle, so a lane made on the spot (`ParameterLane (gain)`) can be passed to the edits below. Every edit joins the
+    caller's undo step. Points are kept in time order. */
+class CurveLane
+{
+public:
+    virtual ~CurveLane() = default;
+    virtual CurvePoints points() const = 0;
+    /** Adds a point; returns its index. */
+    virtual int add (CurvePoint) const = 0;
+    virtual void remove (juce::Array<int> indices) const = 0;
+    /** Sets a point (its time kept between its neighbours by the caller, so indices stay). */
+    virtual void set (int index, CurvePoint) const = 0;
+    /** The value as the lane's control spells it: "-6.0 dB", "64", "+1.5 st". */
+    virtual juce::String text (float value) const = 0;
+    /** What "Reset to default" sets (lane units); none: the item is off. */
+    virtual std::optional<float> defaultValue() const = 0;
+    /** What the right-click's reset is called ("Reset to centre" for pitch bend). */
+    virtual juce::String resetName() const { return "Reset to default"; }
+    /** How far before the next point a Step shape's added point goes (a hair: 1 ms, or a 1/128 beat). */
+    virtual double hair() const = 0;
+    /** The lane's value at `time` (lane units): what plays (its default with no points). */
+    virtual float valueAt (double time) const;
+    /** A segment's value at `time`: segmentValue's maths, or the parameter's own curve. */
+    virtual float segmentAt (const CurvePoint& from, const CurvePoint& to, double time) const;
+    virtual bool isOn() const { return true; }
+    virtual juce::UndoManager& undo() const = 0;
+    /** Names the lane (the same for every handle to it), so a view can tell which lane it last worked in. */
+    virtual juce::String id() const = 0;
+};
+
+/** Track automation: a parameter's curve, in seconds. Made from a parameter wherever a lane is asked for. */
+class ParameterLane final : public CurveLane
+{
+public:
+    explicit ParameterLane (te::AutomatableParameter& p) : param (&p) {}
+    te::AutomatableParameter& parameter() const { return *param; }
+
+    CurvePoints points() const override;
+    int add (CurvePoint) const override;
+    void remove (juce::Array<int>) const override;
+    void set (int, CurvePoint) const override;
+    juce::String text (float) const override;
+    std::optional<float> defaultValue() const override;
+    double hair() const override { return 0.001; }
+    float valueAt (double) const override;   // Tracktion's own curve, in the parameter's units
+    float segmentAt (const CurvePoint&, const CurvePoint&, double time) const override { return valueAt (time); }
+    bool isOn() const override;
+    juce::UndoManager& undo() const override;
+    juce::String id() const override { return laneIdOf (*param); }
+
+private:
+    te::AutomatableParameter::Ptr param;
+};
+
+/** A straight or bent segment's value at `time` (lane units), with Tracktion's curve maths; flat outside it. */
+float segmentValue (const CurvePoint& from, const CurvePoint& to, double time);
+/** The points' value at `time`: the first's before it, the last's after it. */
+float valueAt (const CurvePoints&, double time);
+/** Where a segment's bend handle sits: its curve's middle (the Bezier at half way). */
+CurvePoint handleOf (const CurveLane&, const CurvePoints&, int index);
+
+/** Removes the points at `indices`. */
+
+/** Sets the points at `indices` to the lane's default (0 dB, centre, a plugin's own); no default: unchanged. */
+void resetPoints (const CurveLane&, const juce::Array<int>& indices);
+
+/** Moves the points at `indices` (sorted) of a lane that was `from` when the drag began, by `time` and by `laneDelta`
+    (0..1). Times move together and stop at the unselected neighbours and at 0, so the points keep their order and
+    indices; each value stops at 0..1. */
+void movePoints (const CurveLane&, const CurvePoints& from, const juce::Array<int>& indices, double time, float laneDelta);
+
+/** The bend of the segment after point `index`: -0.5..0.5, 0 straight (a step becomes a bend). */
+void setCurve (const CurveLane&, int index, float curve);
+
+/** Bends the segment after point `index` from `curveFrom` by `laneDelta` (an Alt-drag or the bend handle): up raises
+    its middle, down lowers it, whichever way the segment slopes. A flat or zero-length segment doesn't bend. */
+void bendSegment (const CurveLane&, int index, float curveFrom, float laneDelta);
+
+/** A segment's shape (right-click a segment, midi-tools.md): built from points and bends, nothing new stored.
+    Straight: no bend. Bend: bent up (as a drag up on the handle would). S-curve: a point at the middle, the halves bent
+    opposite ways. Step: holds the first value, with a point a hair before the next. */
+enum class Shape { straight, bend, sCurve, step };
+void setShape (const CurveLane&, int index, Shape);
+
+/** Copied points: times from 0 (the first copied point), values in lane units, and the span they cover. Each lane
+    editor keeps its own (automation lanes count seconds, controller lanes beats), so points paste between lanes of one kind. */
+struct CurveClipboard
+{
+    CurvePoints points;
     double length = 0.0;
     bool isEmpty() const { return points.empty(); }
 };
-AutomationClipboard copyPoints (te::AutomatableParameter&, const juce::Array<int>& indices);
+CurveClipboard copyPoints (const CurveLane&, const juce::Array<int>& indices);
 
 /** Puts copied points at `at`, replacing the lane's points over the span they cover; returns their indices. */
-juce::Array<int> pastePoints (te::AutomatableParameter&, const AutomationClipboard&, te::TimePosition at);
+juce::Array<int> pastePoints (const CurveLane&, const CurveClipboard&, double at);
 } // namespace wwd

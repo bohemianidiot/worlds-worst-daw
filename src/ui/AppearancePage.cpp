@@ -1431,6 +1431,12 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
         num ("Width", "width", 1, 1, 4, 0.5, pixels);
         num ("Glow", "glow", 0, 0, 20, 1, glow);
     }
+    else if (key == "handle")
+    {
+        num ("Size", "size", 0, 0, 24, 1, offOr (pixels));
+        num ("Glow", "glow", 0, 0, 20, 1, glow);
+        s.hint ("The diamond in the middle of a curve's segment: drag it to bend the segment. Off: the theme's handle size.");
+    }
     else if (key == "selection")
     {
         num ("Outline", "width", 1, 0, 4, 0.5, offOr (pixels));

@@ -151,7 +151,7 @@ void buildDemoSong (te::Edit& edit, const juce::File& folder)
     addPoint (pan, at (edit, 0), -0.6f);
     addPoint (pan, at (edit, 4), 0.6f);
     addPoint (pan, at (edit, 6), 0.0f);
-    bendSegment (pan, 0, 0.0f, 0.3f);
+    bendSegment (ParameterLane (pan), 0, 0.0f, 0.3f);
     showLane (pan);
     auto& main = *faderOf (mainTrack (edit))->volParam;
     addPoint (main, at (edit, 6), te::decibelsToVolumeFaderPosition (0.0f));

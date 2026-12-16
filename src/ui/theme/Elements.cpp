@@ -55,6 +55,7 @@ std::vector<ElementInfo> build()
         { "arrangement/notes/tools", "Notes tools", Zone::arrangement, std::nullopt, "header", "fill, divider, buttons" },
         { "arrangement/notes/range", "Range", Zone::arrangement, std::nullopt, "selection", "zone, outline" },
         { "arrangement/automation", "Automation lane", Zone::arrangement, std::nullopt, "clip", "line, points" },
+        { "arrangement/automation/handle", "Bend handle", Zone::arrangement, std::nullopt, "handle", "diamond, glow" },
         { "arrangement/marker", "Marker", Zone::arrangement, std::nullopt, "clip", "fill, outline, text" },
         { "arrangement/section", "Song section", Zone::arrangement, std::nullopt, "clip", "fill, outline, text" },
         { "mixer/strip", "Strip", Zone::mixer, MaterialRole::card, nullptr, "fill, outline" },

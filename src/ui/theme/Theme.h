@@ -137,6 +137,9 @@ struct Parts
 
     struct Meter { float width = 6.0f, radius = 0.0f, glow = 0.0f; int ticks = 0; } meter;
     struct Playhead { float width = 1.0f, glow = 0.0f; } playhead;
+    /** A curve segment's bend handle (midi-tools.md "Curves"): a diamond in automation.point, `size` px across (0:
+        size.fadeHandle), with a glow. */
+    struct Handle { float size = 0.0f, glow = 0.0f; } handle;
     struct KnobArc { bool show = true; float width = 3.0f; } knobArc;
     /** A panel's slim header strip, track headers and the corner above them (DRAFT defaults: today's Graphite). */
     struct Header { MaterialRole material = MaterialRole::card; bool divider = true; } header;
@@ -280,7 +283,7 @@ struct Theme
             settingsWidth = 0, settingsHeight = 0, windowWidth = 0, windowHeight = 0, windowMinWidth = 0, windowMinHeight = 0,
             track = 0, trackHeader = 0, typeStripe = 0, ruler = 0, rulerRow = 0, rulerStep = 0, toggle = 0, edgeGrab = 0, fadeHandle = 0, gridStep = 0, pixelsPerSecond = 0, automationLane = 0,
             devicePanel = 0, knob = 0, knobCell = 0, knobArc = 0, stripWidth = 0, stripWidthMin = 0, stripWidthMax = 0, fader = 0, meter = 0,
-            beatStep = 0, beatStepGap = 0, beatRowName = 0, beatRow = 0, notesRow = 0, notesKeys = 0, notesVelocity = 0, notesToolbar = 0,
+            beatStep = 0, beatStepGap = 0, beatRowName = 0, beatRow = 0, notesRow = 0, notesKeys = 0, notesVelocity = 0, notesToolbar = 0, notesLane = 0,
             browserWidth = 0, browserWidthMin = 0, browserWidthMax = 0, browserRow = 0, browserResult = 0, browserIndent = 0, browserPreview = 0;
     } size;
 

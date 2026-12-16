@@ -2,6 +2,7 @@
 #include "Groove.h"
 #include "Timeline.h"
 #include "Automation.h"
+#include "Controllers.h"
 #include "Devices.h"
 #include "Mixer.h"
 #include "Beat.h"
@@ -320,7 +321,11 @@ void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID
 void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, const juce::ReferenceCountedArray<te::Clip>& clips)
 {
     for (auto* clip : clips)
+    {
         overwriteUnder (*clip);
+        if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
+            thinControllers (*midi);   // dense recorded bends and CCs, as automation passes are (midi-tools.md)
+    }
     if (! clips.isEmpty())
     {
         edit->markAsChanged();   // Tracktion flags it later; the autosave below must see the clip now

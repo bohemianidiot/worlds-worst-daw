@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Notes.h"
+#include "ControllerLanes.h"
 #include "Actions.h"
 #include "GridMenu.h"
 #include "GrooveButton.h"
@@ -69,7 +70,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, listen, range, rangeStart, rangeEnd };
+                      paint, split, erase, listen, range, rangeStart, rangeEnd, velocityDraw };
     class ToolRow;
 
     te::Edit& edit;
@@ -97,6 +98,12 @@ private:
     void setLaneValue (Note&, int) const;
     int laneDefault() const;
     std::unique_ptr<ToolRow> toolRow;
+    /** The controller lanes under the velocity lane (9.4c): the edited MIDI clip's, none for a beat clip. */
+    std::unique_ptr<ControllerLanes> controllers;
+    te::MidiClip* editedMidiClip() const;
+    /** A Draw drag in the velocity lane: the mouse's (beat, value) samples, shaped by the pen. */
+    CurvePoints velocityPath;
+    juce::int64 penSeed = 0;
 
     Tool tool = Tool::pointer;          // the session's, not saved (DRAFT)
     /** A tool key held down: let go after `holdMs`, it goes back to the tool before (Bitwig's borrow). */
@@ -138,6 +145,7 @@ private:
     int movedSemitones = 0;
 
     static inline std::vector<Note> clipboard;   // copied notes, start from the first one; app-wide
+    static inline ControllerClipboard controllerClipboard;   // a range's points, copied with its notes
 
     // Areas.
     juce::Rectangle<int> toolbarArea() const;  // across the top: the tool row
@@ -150,6 +158,8 @@ private:
     juce::Rectangle<int> keysArea() const;
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> velocityArea() const;
+    /** The controller lanes, under the velocity lane, and their headers at the keys' side. */
+    juce::Rectangle<int> controllersArea() const;
 
     int rowHeight() const;
     /** The rows shown: the source's pitches (a beat clip's rows, or MIDI 0-127). */

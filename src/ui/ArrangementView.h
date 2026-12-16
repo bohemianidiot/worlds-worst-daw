@@ -7,6 +7,7 @@
 #include "Selection.h"
 #include "engine/Editing.h"
 #include "engine/Automation.h"
+#include "CurveLaneEditor.h"
 #include "GridMenu.h"
 #include "TimelineRuler.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -101,14 +102,12 @@ private:
     int rowTop (const Row& r) const { return lanesArea().getY() - scrollY + r.y; }
     const Row* laneAt (int y) const;
     juce::Rectangle<int> laneArea (const Row&) const;   // where a lane's values are drawn
-    float laneY (const Row&, float laneValue) const;
-    float laneValueAt (const Row&, float y) const;
-    int pointAt (const Row&, juce::Point<int>) const;     // -1: none
-    int segmentAt (const Row&, juce::Point<int>) const;   // the point before the segment under the mouse; -1: none
-    void paintLane (juce::Graphics&, const Row&);
-    void laneMouseDown (const juce::MouseEvent&, const Row&);
-    void deletePoints();
-    void showLaneMenu (te::AutomatableParameter&, int point);   // right-click on a lane: the point's actions, or the lane's
+    LaneGeometry geometryOf (const Row&) const;
+    const Row* rowFor (const CurveLane&) const;
+    /** The lanes' painter and gestures, shared with the Notes panel's controller lanes (automation.md, midi-tools.md). */
+    CurveLaneEditor curves;
+    /** The selected lane, as the editor takes it (null: none). */
+    std::unique_ptr<ParameterLane> selectedLane() const;
 
     /** Right-click on a clip (selected first): Loop clips, Loop playback over the selection, Export MIDI file (MIDI
         clips), New chance roll (a MIDI clip with a note under 100%), all actions. */
@@ -116,8 +115,7 @@ private:
 
     /** A beat clip's notes as a dot per note, one dot row per sound row (repeats included). */
     void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area);
-    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade, newClip,
-                      points, segment, curve, pointBox };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade, newClip };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */
     te::Clip* makeClip (te::AudioTrack&, int x);
@@ -176,15 +174,6 @@ private:
     juce::Array<te::Clip*> boxKeeps;    // clips selected before a Ctrl box began
     te::EditItemID hovered;             // the clip under the mouse: only it shows its fade handles
 
-    // Automation drags: the lane, its points as the drag began, the points moving and the one under the mouse.
-    te::AutomatableParameter::Ptr dragLane;
-    AutomationPoints pointsFrom;
-    juce::Array<int> pointsDragged, pointBoxKeeps;
-    int pointUnder = -1;
-    float curveFrom = 0.0f;
-    float laneDragged = 0.0f;   // a lane drag's value change so far, in lane units
-    int laneDragY = 0;
-    AutomationClipboard pointClipboard;
 
     /** Where a clip's gain line sits in its bounds: 0 dB a fifth down, -48 dB (and silence) at the bottom (DRAFT). */
     static float gainY (juce::Rectangle<int> clipArea, float db);

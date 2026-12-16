@@ -64,13 +64,13 @@ public:
             expectWithinAbsoluteError (valueAt (9.0), 0.0f, 1e-3f, "after the last: its value");
 
             // Bending up (a drag up) raises the middle, rising or falling.
-            wwd::bendSegment (gain, 0, 0.0f, 0.3f);
+            wwd::bendSegment (wwd::ParameterLane (gain), 0, 0.0f, 0.3f);
             expect (valueAt (1.5) > -12.0f + 0.5f, "a rising segment bent up is above its straight line");
-            wwd::bendSegment (gain, 0, 0.0f, -0.3f);
+            wwd::bendSegment (wwd::ParameterLane (gain), 0, 0.0f, -0.3f);
             expect (valueAt (1.5) < -12.0f - 0.5f, "bent down: below");
-            wwd::setCurve (gain, 0, 0.0f);
+            wwd::setCurve (wwd::ParameterLane (gain), 0, 0.0f);
             wwd::addPoint (gain, at (3.0), -24.0f);
-            wwd::bendSegment (gain, 1, 0.0f, 0.3f);
+            wwd::bendSegment (wwd::ParameterLane (gain), 1, 0.0f, 0.3f);
             expect (valueAt (2.5) > -12.0f + 0.5f, "a falling segment bent up is above its straight line too");
 
             expect (wwd::isAutomated (gain));
@@ -105,21 +105,21 @@ public:
             expect (times() == juce::Array<double> { 1.0, 2.0, 3.0, 4.0 });
 
             undo.beginNewTransaction();
-            const auto from = wwd::pointsOf (pan);
-            wwd::movePoints (pan, from, { 1 }, 5.0, 0.25f);   // far past its neighbour: stops at it
+            const auto from = wwd::ParameterLane (pan).points();
+            wwd::movePoints (wwd::ParameterLane (pan), from, { 1 }, 5.0, 0.25f);   // far past its neighbour: stops at it
             expect (times() == juce::Array<double> { 1.0, 3.0, 3.0, 4.0 }, "a point stops at its unselected neighbour");
             expectWithinAbsoluteError (wwd::pointsOf (pan)[1].value, 0.5f, 1e-4f, "a quarter of the lane is half of pan's range");
-            wwd::movePoints (pan, from, { 1, 2 }, 0.5, 0.0f);   // the same drag, now both selected
+            wwd::movePoints (wwd::ParameterLane (pan), from, { 1, 2 }, 0.5, 0.0f);   // the same drag, now both selected
             expect (times() == juce::Array<double> { 1.0, 2.5, 3.5, 4.0 }, "selected points move together");
-            wwd::movePoints (pan, from, { 0 }, -5.0, 0.0f);
+            wwd::movePoints (wwd::ParameterLane (pan), from, { 0 }, -5.0, 0.0f);
             expect (times()[0] == 0.0, "not before the song's start");
             undo.undo();
             expect (times() == juce::Array<double> { 1.0, 2.0, 3.0, 4.0 } && wwd::pointsOf (pan)[1].value == 0.0f, "a drag undoes in one step");
 
             undo.beginNewTransaction();
-            const auto copied = wwd::copyPoints (pan, { 0, 1 });
+            const auto copied = wwd::copyPoints (wwd::ParameterLane (pan), { 0, 1 });
             expectEquals (copied.length, 1.0);
-            const auto pasted = wwd::pastePoints (pan, copied, at (2.5));
+            const auto pasted = wwd::pastePoints (wwd::ParameterLane (pan), copied, 2.5);
             expect (times() == juce::Array<double> { 1.0, 2.0, 2.5, 3.5, 4.0 }, "paste replaces the points over its span (3.0 went)");
             expect (pasted == juce::Array<int> { 2, 3 });
             expectWithinAbsoluteError (wwd::pointsOf (pan)[2].value, -1.0f, 1e-4f);
@@ -127,7 +127,7 @@ public:
             expect (times() == juce::Array<double> { 1.0, 2.0, 3.0, 4.0 });
 
             undo.beginNewTransaction();
-            wwd::removePoints (pan, { 3, 0 });
+            wwd::ParameterLane (pan).remove ({ 3, 0 });
             expect (times() == juce::Array<double> { 2.0, 3.0 });
             undo.undo();
             expect (times() == juce::Array<double> { 1.0, 2.0, 3.0, 4.0 });
@@ -151,7 +151,7 @@ public:
             expect (selection.getLane() == nullptr && selection.getPoints().isEmpty());
 
             selection.selectPoints (&volume, { 0 });
-            wwd::removePoints (volume, { 0 });
+            wwd::ParameterLane (volume).remove ({ 0 });
             watcher.flush();
             expect (selection.getPoints().isEmpty(), "a deleted point drops out");
         }
@@ -168,7 +168,7 @@ public:
                 auto& gain = *utility->getAutomatableParameterByID ("gain");
                 wwd::addPoint (gain, at (0.5), -12.0f);
                 wwd::addPoint (gain, at (1.5), 3.0f);
-                wwd::setCurve (gain, 0, 0.25f);
+                wwd::setCurve (wwd::ParameterLane (gain), 0, 0.25f);
                 auto& pan = *wwd::faderOf (track)->panParam;
                 wwd::addPoint (pan, at (2.0), -0.5f);
                 wwd::setLaneOn (pan, false);
@@ -346,7 +346,7 @@ public:
             wwd::addPoint (gain, te::TimePosition::fromSeconds (2.0), -6.0f);
             auto& undo = pass.edit->getUndoManager();
             undo.beginNewTransaction();
-            wwd::resetPoints (gain, { 0, 1 });
+            wwd::resetPoints (wwd::ParameterLane (gain), { 0, 1 });
             const auto byDefault = gain.getDefaultValue().value_or (-99.0f);
             expectWithinAbsoluteError (gain.getCurve().getPointValue (0), byDefault, 0.01f, "reset: the parameter's default");
             expectWithinAbsoluteError (gain.getCurve().getPointValue (1), byDefault, 0.01f);
