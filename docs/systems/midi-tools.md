@@ -1,6 +1,6 @@
 # MIDI tools: the Notes panel's tool bar, note operations and controller lanes (roadmap 9.4a–9.4c)
 
-Status: **Draft by Claude**, 2026-12-15, planned in its own session (CLAUDE.md workflow 2); built in a fresh one. The four design calls were checked with Stephen before writing (multiple choice; he picked the recommended option each time, decisions.md 2026-12-15 "MIDI tools"). Taste items are marked DRAFT and listed at the end.
+Status: **Draft by Claude**, 2026-12-15, planned in its own session (CLAUDE.md workflow 2); built in a fresh one. The four design calls were checked with Stephen before writing (multiple choice; he picked the recommended option each time, decisions.md 2026-12-15 "MIDI tools"). Taste items are marked DRAFT and listed at the end. Stephen, after reading it (2026-12-15): the taste items stand as drafted for the build; the tool keys stay as they are until the shortcut-language rethink (10-daily-driver.md, For 10.3); controller lanes stay in the Notes panel, apart from the arrangement's track automation (decisions.md 2026-12-15 "MIDI tools").
 
 This page owns the tools, ranges, note operations, grooves and controller lanes. [notes.md](notes.md) still owns the panel itself (layout, drawing with the Pointer, velocity stalks, quantize, scale, ghosts, beat lanes, MIDI files); where 9.4 changes a behaviour there, notes.md says so and points here. The lane gestures are [automation.md](automation.md)'s; this page adds a source (clip controllers), the visible bend handle and segment shapes, which reach automation lanes too.
 

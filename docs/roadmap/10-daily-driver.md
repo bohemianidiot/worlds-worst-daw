@@ -43,6 +43,7 @@ For 10.2:
 - **A click in the bar numbers snaps the playhead** (an option). *Spec gap, S.*
 
 For 10.3:
+- **Rethink the shortcut language as a whole, once the core windows are built** (Stephen, 2026-12-15): consolidate the defaults into one consistent logic across every panel (the same key meaning the same kind of thing everywhere), choose carefully which keys are universal, and decide whether and how keys can differ per window. 10.3 builds the editor (the mechanism); this design pass waits until most core windows exist, so Checkpoint 3 places it (likely after [14](14-look.md)). Until then, keys stay as each spec drafts them. *Change of mind, M.*
 - **Shortcut list in Settings** (9.0c playtest: he reached for it straight away). *M.*
 - **Palette grouped by category** under collapsible headers once the list grows. *Taste, S.*
 - **Keyboard access to the menu bar** (Alt+F / Alt+E style, or actions that open each menu). *S.*

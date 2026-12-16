@@ -17,7 +17,7 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | 0–8 | [Built](roadmap/done.md) | done | Build, sound, recording, plugins, mixer, beats, browser, finishing a song, notes; plus the theme engine, docking and the floor (old 11.x) |
 | 9 | [Automate](roadmap/09-automate.md) | **in progress** | Automation and the timeline (built), the MIDI editor's tools |
 | 10 | [Daily driver](roadmap/10-daily-driver.md) | next | Polish sweep, shortcut editor, plugin check, update check |
-| | **Checkpoint 3** | | Reviews 9–10; extra agenda: tools worth borrowing from Premiere, Illustrator, Blender |
+| | **Checkpoint 3** | | Reviews 9–10; extra agenda: tools worth borrowing from Premiere, Illustrator, Blender; where the shortcut-language rethink goes (10-daily-driver.md, For 10.3) |
 | 11 | [Every piece in play](roadmap/11-every-piece.md) | planned | Presets; a simple synth, keys, drum kits, effects in every category, MIDI effects |
 | 12 | [Track like Pro Tools](roadmap/12-tracking.md) | planned | Punch, takes, comping, organising tracks, monitoring, freeze |
 | | **Checkpoint 4** | | Reviews 11–12 |

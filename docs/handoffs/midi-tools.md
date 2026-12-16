@@ -12,7 +12,7 @@
 
 **Prior art to study:** done, in the spec's Prior art section (with sources). Don't redo it.
 
-**Spec status:** DRAFT, design calls checked with Stephen (all four of his picks are in decisions.md 2026-12-15); taste items listed at the end of the spec, for the playtest.
+**Spec status:** DRAFT, design calls checked with Stephen (all four of his picks are in decisions.md 2026-12-15). He has read it and accepted the taste items as drafted for the build (still reacted to at the playtest); keys are provisional until the shortcut rethink filed for 10.3.
 
 **Done means:**
 - 9.4a, 9.4b and 9.4c built in that order, one commit each (reviewer quick pass on each, the full pass with `model: opus` once before the playtest), each naming its pillar and net lines.
