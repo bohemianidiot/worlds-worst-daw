@@ -81,8 +81,9 @@ private:
     juce::File autosaveFile() const { return file.getSiblingFile (file.getFileName() + ".autosave"); }
     void timerCallback() override { autosave(); }
 
-    struct Loop { te::TimeRange range; bool on; };
+    struct Loop { te::BeatRange beats; bool on; };   // in beats: a tempo change while it's aside leaves it on its bars
     std::optional<Loop> ownLoop;   // the song's own loop while a view borrows the transport's
+    te::TimeRange ownLoopRange() const;   // where its bars are now; only while borrowed
 
     /** Runs `write` with the song's own loop in the transport, then puts the borrowed one back. */
     bool withOwnLoop (const std::function<bool()>& write);

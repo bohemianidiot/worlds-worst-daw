@@ -768,12 +768,13 @@ private:
             session->arrangement.resized();
             session->arrangement.getTimeline().addSignature (playhead());
         }, [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); });
-        // Markers (timeline.md "Markers"): added on the grid at the playhead; jumps go through the transport, so
+        // Markers (timeline.md "Markers"): added at the playhead, on the grid unless playing; jumps go through the transport, so
         // playing carries on from the marker and Stop can return there.
         a.handle ("marker.add", [this, edit, playhead]
         {
             edit().getUndoManager().beginNewTransaction();
-            if (auto* marker = wwd::addMarker (edit(), session->arrangement.snapped (playhead())))
+            const auto at = edit().getTransport().isPlaying() ? playhead() : session->arrangement.snapped (playhead());
+            if (auto* marker = wwd::addMarker (edit(), at))
             {
                 wwd::showRow (edit(), wwd::RulerRow::markers, true);
                 session->selection.selectTimelineItem (marker);

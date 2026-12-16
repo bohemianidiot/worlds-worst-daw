@@ -1,6 +1,6 @@
 # The timeline: markers, song sections, tempo and time-signature changes, the loop (roadmap 9.3)
 
-Status: **Draft by Claude**, 2026-12-15, written and built in one session from [handoffs/timeline.md](../handoffs/timeline.md). **Playtested by Stephen 2026-12-15** (notes in [M9](../roadmap/09-automate.md)). The big behaviour choices were checked with Stephen before building (2026-12-15, below); the rest are DRAFT defaults, and the taste items are listed at the end.
+Status: **Draft by Claude**, 2026-12-15, written and built in one session from its handoff brief. **Playtested by Stephen 2026-12-15** (follow-ups in [M10](../roadmap/10-daily-driver.md)). The big behaviour choices were checked with Stephen before building (2026-12-15, below); the rest are DRAFT defaults, and the taste items are listed at the end.
 
 ## Purpose
 A song has a shape (intro, verse, chorus, bridge), and until now the arrangement didn't know it. Stephen couldn't name a spot and jump back to it, couldn't see where the chorus starts, couldn't move or copy a whole section, and the song had one tempo and one time signature from start to end, so a slow intro, a tempo push into the last chorus or a bar of 3/4 couldn't be made. And Loop on/off wasn't remembered when a song reopened.
@@ -46,7 +46,7 @@ Research 2026-12-15 (searches listed under Sources; behaviour only, CLAUDE.md "L
 - The bar numbers follow time-signature changes (bar 10 starts where the bars before it say), and so do the grid lines and snapping (below).
 
 ### Markers
-- **Add marker** (**M**, DRAFT): a marker at the playhead (snapped to the grid; Alt-free isn't needed, the playhead is where it is). It takes the **lowest free number** from 1 and no name; its flag shows the number, then the name if it has one. Adding one where another already sits does nothing.
+- **Add marker** (**M**, DRAFT): a marker at the playhead: snapped to the grid when stopped, exactly where you tap while playing or recording (playtest, 2026-12-15). It takes the **lowest free number** from 1 and no name; its flag shows the number, then the name if it has one. Adding one where another already sits does nothing.
 - **Jump:** keys **1–9** jump to markers 1–9 (DRAFT, Reaper's default), **`,`** to the previous marker and **`.`** to the next (DRAFT). Clicking a marker's flag jumps to it too. While playing, playback carries on from the marker, and in *Return to where Play began* mode Stop returns there (as Go to start does). Ignored while recording. While recording nothing that moves time is offered (tempo and signature edits, a section move or copy; the transport's tempo and signature fields grey out); markers, names, colours and new sections are fine.
 - **Edit:** drag a flag to move it (snaps to the grid; Alt for free). Double-click a flag to rename it (Enter or clicking away keeps the name, Esc cancels). Right-click a flag: *Rename*, *Colour ▸* (the track palette; default the accent, `roles.accent`), *Delete marker*. Clicking a flag selects it (outlined); **Delete** removes the selected marker.
 - Markers stay on their bar when the tempo changes (decision 1).
@@ -77,7 +77,7 @@ Research 2026-12-15 (searches listed under Sources; behaviour only, CLAUDE.md "L
 ### The loop
 - **Saved like the rest of the song:** turning Loop on or off, or changing its range, marks the song changed (`*` in the title), so it's saved, autosaved and comes back when the song reopens. *Bug fix:* before, changing only the loop left the song "unchanged", so closing without another edit lost it. It's still **not an undo step** (a playback setting, like the playhead), and the Beat view's borrowed loop still never reaches the file (arrangement.md).
 - **Checked against the leaders:** Play inside the loop repeats it; Play from before it runs into it and repeats; Play from after its end plays on to the end of the song without jumping back (Pro Tools, Live, Logic). Shift-drag in the ruler sets the loop; dragging its ends moves them; *Loop this section* (above) and *Loop playback over the selection* set it from a section or clips.
-- The loop stays on its bars when the tempo changes (decision 1; Tracktion's own remap).
+- The loop stays on its bars when the tempo changes (decision 1; Tracktion's own remap), including the song's loop while the Beat view borrows the transport's (kept aside in beats).
 
 ### Export a section
 - The Export window's range list gets **each section by name** after *Whole song* and *Loop* (`Section: Chorus (bars 17–24)`; duplicate names numbered), rendered exactly like *Loop* (no tail). Reaper's region render, minus its matrix.

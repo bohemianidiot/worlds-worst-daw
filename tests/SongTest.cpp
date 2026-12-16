@@ -1,4 +1,5 @@
 #include "engine/Song.h"
+#include "engine/Timeline.h"
 #include "engine/Transport.h"
 #include "engine/Devices.h"
 #include "engine/Sampler.h"
@@ -298,6 +299,18 @@ public:
                 expect (reopened.getEdit().getTransport().getLoopRange() == own);
                 expect (! reopened.getEdit().getTransport().looping.get());
             }
+        }
+
+        beginTest ("A borrowed loop's own range stays on its bars through a tempo change (timeline.md \"The loop\")");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Borrowed").getChildFile ("Borrowed.wwdsong"));
+            auto& transport = song.getEdit().getTransport();
+            wwd::setLoop (song.getEdit(), { te::TimePosition::fromSeconds (2.0), te::TimePosition::fromSeconds (6.0) });   // bars 2-3 at 120
+            song.borrowLoop ({ te::TimePosition::fromSeconds (10.0), te::TimePosition::fromSeconds (12.0) });
+            wwd::setTempoAt (song.getEdit(), {}, 60.0);
+            song.returnLoop();
+            expectWithinAbsoluteError (transport.getLoopRange().getStart().inSeconds(), 4.0, 1e-9);
+            expectWithinAbsoluteError (transport.getLoopRange().getEnd().inSeconds(), 12.0, 1e-9);
         }
 
         beginTest ("The loop's on/off and range come back when a song reopens (timeline.md)");

@@ -337,18 +337,26 @@ void Song::borrowLoop (te::TimeRange range)
     auto& transport = edit->getTransport();
     if (! ownLoop.has_value())
     {
-        ownLoop = Loop { transport.getLoopRange(), transport.looping.get() };
+        const auto own = transport.getLoopRange();
+        const auto& tempo = edit->tempoSequence;
+        ownLoop = Loop { { tempo.toBeats (own.getStart()), tempo.toBeats (own.getEnd()) }, transport.looping.get() };
         transport.looping = true;
     }
     if (transport.getLoopRange() != range)
         transport.setLoopRange (range);
 }
 
+te::TimeRange Song::ownLoopRange() const
+{
+    const auto& tempo = edit->tempoSequence;
+    return { tempo.toTime (ownLoop->beats.getStart()), tempo.toTime (ownLoop->beats.getEnd()) };
+}
+
 void Song::returnLoop()
 {
     if (! ownLoop.has_value())
         return;
-    edit->getTransport().setLoopRange (ownLoop->range);
+    edit->getTransport().setLoopRange (ownLoopRange());
     edit->getTransport().looping = ownLoop->on;
     ownLoop.reset();
 }
@@ -359,13 +367,14 @@ bool Song::withOwnLoop (const std::function<bool()>& write)
         return write();
 
     auto& transport = edit->getTransport();
-    const Loop borrowed { transport.getLoopRange(), transport.looping.get() };
+    const auto borrowed = transport.getLoopRange();
+    const auto borrowedOn = transport.looping.get();
     const auto own = *ownLoop;
     returnLoop();
     const auto written = write();
     ownLoop = own;
-    transport.setLoopRange (borrowed.range);
-    transport.looping = borrowed.on;
+    transport.setLoopRange (borrowed);
+    transport.looping = borrowedOn;
     return written;
 }
 
@@ -395,8 +404,9 @@ void Song::autosave()
     if (ownLoop.has_value())
     {
         auto transport = state.getChildWithName (te::IDs::TRANSPORT);
-        transport.setProperty (te::IDs::loopPoint1, ownLoop->range.getStart().inSeconds(), nullptr);
-        transport.setProperty (te::IDs::loopPoint2, ownLoop->range.getEnd().inSeconds(), nullptr);
+        const auto own = ownLoopRange();
+        transport.setProperty (te::IDs::loopPoint1, own.getStart().inSeconds(), nullptr);
+        transport.setProperty (te::IDs::loopPoint2, own.getEnd().inSeconds(), nullptr);
         transport.setProperty (te::IDs::looping, ownLoop->on, nullptr);
     }
     makeStatePortable (state);
