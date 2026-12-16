@@ -1,4 +1,6 @@
-# Handoff: the MIDI editor's everyday tools, roadmap steps 9.4a–9.4c (build session)
+# Handoff: the MIDI editor's everyday tools, roadmap steps 9.4b–9.4c (build session; 9.4a is done)
+
+**Where it stands (2026-12-15):** 9.4a is built, reviewed (quick pass, fixes in) and pushed as `b372853`. Not playtested yet: the one playtest after 9.4c covers 9.4a too. This session continues with **9.4b, then 9.4c**.
 
 **Model:** Opus. 9.4a and 9.4b are routine UI and pure note functions; 9.4c touches the playback sequence (ramps built on the message thread) and shares the lane painter between the arrangement and the Notes panel, which is the hard part. If the chat passes ~150k tokens before 9.4c, hand off again with a brief for 9.4c alone.
 
@@ -20,6 +22,15 @@
 - `tools/audit.ps1` shots of the Notes panel (tool row, a range, two controller lanes) in Graphite and two other presets at 150%, checked.
 - The shared curve-lane painter and gestures (`CurveLane`) go on the shared-systems list in docs/systems/README.md in 9.4c's commit, since modulation (13) reuses them. New styles (`arrangement/notes/tools`, `arrangement/notes/range`, the `handle` part of `arrangement/automation`) are named in theme-engine.md and the commit messages.
 - One playtest after 9.4c, from the spec's Playtest line, written as numbered "try this / you should see" steps, with the taste items listed for his reaction.
+
+**What 9.4a left for 9.4b and 9.4c to build on (read the code, not just this):**
+- `src/engine/Notes.{h,cpp}`: `NoteEdit` + `apply (NoteSource&, NoteEdit)` (remove, then change, then add, as one caller-begun undo step) is how every pure note edit lands; 9.4b's operations (legato, fixed length, humanize…) should return `std::vector<Note>` or `NoteEdit` the same way. `NoteRange` (start, end, low, high, allRows; `holds` = a note starting inside, in its rows) with `notesIn`, `cutRange`, `copyRange`, `duplicateRange`, `stretchRange`; 9.4c's "ranges carry points" extends these to controller points.
+- `src/ui/NotesView`: `Tool` enum, `ToolRow` (a child component across the top; 9.4b's **Groove** button goes at its right end), `chooseTool`/`keyStateChanged` for hold-to-borrow via `Actions::keysOf`, `range`/`setRange`/`rangeZone`/`rangeEdgeAt`, `Drag` modes `paint, split, erase, listen, range, rangeStart, rangeEnd, velocityErase`. `applyEdit` begins one undo step. Named constants `clickSlop`, `newVelocity` (DRAFT 100), `holdMs`.
+- **Action ids must be two parts** (`category.name`; ActionsTest checks): the tools are `notes.pointerTool`…`notes.listenTool`; 9.4b's `notes.humanize` etc. already fit.
+- **A new theme size token must also go into `tests/data/graphite-v1.json`** (ThemeTest "format 1 still loads" compares it with Graphite), as `size.notes.lane` will in 9.4c.
+- The audit (`tools/audit.ps1`, Main.cpp `snapshot`) now shoots `notes-range` (a range over bar 2); 9.4c adds two controller lanes to that shot. Graphite at 150% was checked; Lava and Graphite light shots exist but weren't looked at.
+- The reviewer's open, non-blocking notes: the icon stroke width is `t.line * 1.5` in code; a playtest check that plain-letter tool keys never fire while typing in a text field.
+- Work habit learned the hard way: never rewrite a file with a script that opens it for writing before reading it (`open(p,'w').write(open(p).read())` empties it). Use the Edit tool or read first.
 
 **Out of scope:** note expressions and MPE (13.3); modulation driving pitch bend (13.1); strum, arpeggiate, chop and other phrase transforms (M11 MIDI effects, M20 rules); the arrangement's range and tool bar (12.4); controller lanes on beat clips (17); two-handle Bézier points (Stephen chose one handle per segment).
 
