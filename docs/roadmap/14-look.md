@@ -28,6 +28,11 @@ Headers, lanes and colours:
 - **Main's row in the arrangement** feels odd and short; maybe a colour, or pinned to the bottom as the Main strip sits at the mixer's edge (#5). *Spec gap, M.* → 14.3.
 - **Lanes take their track's colour** (2026-12-14; overrules the neutral lane tint as default, which he still likes): with a setting to use the highlight colour for monochrome looks. *Taste, S.*
 - **An icon system**, so not everything is spelled out in words. *Spec gap, M.* → 14.3.
+- **Square section corners** as an option. *Taste, S.*
+- **Something more intentional than the track colour side bar**, which clashes with rounded corners in Lava and Porcelain. *Taste, M.*
+- **The Sections, Markers and Tempo rows read as an empty box with stray lines** in most presets; Graphite's row lines are better. *Taste, S–M.*
+- **Quick right-click recolour** for tracks, sections and anything else with a colour. *Spec gap, S.*
+- **Tempo and metre icons.** *Taste, S.*
 
 Theme engine and graphics:
 - **Rethink rounded corners, not patch them:** a rounded container lays its content out inside what its radius leaves free; clips still run past a panel's edge near corners, and the track list's cut doesn't follow the container's edge. On Lava, headers and tabs don't line up with corners and the main workspace shows a dark square at its corners. *Change of mind, M.*

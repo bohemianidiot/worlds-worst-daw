@@ -24,6 +24,8 @@ For 10.1:
 - **An empty Devices panel at the bottom can't be made taller** (sizes to its content; maximising it is odd). *Spec gap, S.*
 - **More workspace tabs than fit the bar** are reachable only by Ctrl+N or the View menu: overflow menu or scrolling (11.3d review). *Spec gap, S.*
 - **A docked Mixer below the Arrangement starts short**; Essentials at 1920×1080 on Porcelain squeezes the mixer until + Send overlaps M and S. Each view should report a real minimum. *Spec gap, S.*
+- **Review the File, Edit and View menus as a whole.** *Spec gap, M.*
+- **Open Recent** in the File menu. *Spec gap, S.*
 
 For 10.2:
 - **One clipboard for clips and points:** copied automation points live in the Arrangement view, lost on a song switch; once a lane was clicked, Paste only looks at points. *Spec gap, S.*
@@ -37,6 +39,8 @@ For 10.2:
 - **A pasted beat clip brings its rows' samples** when the target has no row on that note (bookmarked). *Spec gap, S.* beat.md.
 - **Fade slope:** a drag sets the fade curve's shape, not only the fixed equal-power curve (a friend's look). *Spec gap, S.* editing.md.
 - **Clicking to set the playhead snaps to the grid**; Alt goes off-grid. *Spec gap, S.* editing.md.
+- **Play starts at a grid line, or exactly where it stopped** (an option). *Spec gap, S.*
+- **A click in the bar numbers snaps the playhead** (an option). *Spec gap, S.*
 
 For 10.3:
 - **Shortcut list in Settings** (9.0c playtest: he reached for it straight away). *M.*
@@ -47,6 +51,23 @@ For 10.3:
 
 For 10.4:
 - **"Are we gonna recognise this plugin?"** (automation playtest notes): which plugin wasn't said (Analog Lab?). Ask when this step starts.
+
+Timeline follow-ups from 9.3 (its review and playtest, 2026-12-15), not yet in a step:
+- **Section defaults customisable in Settings**, including the colour each known name gets.. *Spec gap, M.*
+- **Drawing a section previews past the next section** and is trimmed only on release; a Ctrl-drag looks like a move until release. *Polish, S.*
+- **The playhead line stops at the bar numbers**, not through the Sections, Markers and Tempo rows. *Look, S.*
+- **Tempo and signature tags can't be selected** (no outline, no Delete), and flags and tags keep the plain cursor while automation points show the hand. *Consistency, S.*
+- **Row menus' "Add … here" items aren't actions**, so they show no shortcut. *Consistency, S.*
+- **An old x/8 song:** the transport keeps /8 when you change the top number; the ruler's list makes it /4. Pick one (decision 5 says x/8 comes with 15). *Consistency, S.*
+- **The corner above the track headers is two stacked header blocks;** check it reads as one at 150% on every preset. *Look, audit.*
+- Tidy: the three row-name switches into one table; the two near-identical tempo-add lambdas in Main.cpp. *Simplify pass.*
+- **Select several sections and move them together.** *Spec gap, M.*
+- **Jump to sections** as to markers: each section gives a marker, or keys of their own. *Spec gap, S–M.*
+- **A toggle for whether moving a section moves its music**; think through where it lives. *Spec gap, M.*
+- **Optionally, a new section is 1 bar, named "Section N", with the rename field open.** *Spec gap, S.*
+- **Section overlay in the arrangement** (optional): each section's colour, or faint alternating bands. *Spec gap, S–M.*
+- **Marker guide lines down the arrangement**, toggleable and styled. *Spec gap, S.*
+- **Grid zoomed out in odd time signatures (not urgent):** in 3/4, past one line per beat the grid goes to 2-beat lines, which sit off centre in the bar. Wanted as a rule for every odd signature (5/4, 7/4 too): keep one line per beat until there's only room for the bar lines. Check each signature at every zoom; Auto snap follows the same step (`gridBeats`, `src/engine/Grid.cpp`), and so does the triplet grid. *Spec gap, S.*
 
 ## Open questions
 - None waiting on Stephen.

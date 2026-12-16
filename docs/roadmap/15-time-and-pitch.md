@@ -15,6 +15,7 @@
 ## Backlog
 - **Eighth-note metres and groupings** (7/8, 6/8, 5/8; 7/4 as 3+4 or 4+3, with accents), probably in a pop-up of their own (9.0 playtest, 2026-12-11; 9.3 left them out, 2026-12-15, timeline.md decision 5). Tracktion counts a beat as the signature's bottom note, while our grid, Notes panel, quantize and Beat view count quarter notes, so a 4/4 loop in a 7/8 bar would play twice as fast. Needs one meaning of a beat everywhere (an engine patch or a translation layer: research first, likely Fable). Also the grid menu's ratios in a nested submenu. *Spec gap, L.*
 - **On drop or import, read the file's sample rate and offer to switch the song** to it, with "Don't ask again"; BPM and key detection maybe later (unreliable) (a friend's look). *Spec gap, M.* → 15.3.
+- **Finer placing of tempo and signature changes** (later): today a signature change moves a whole bar at a time and a tempo change a whole beat. Wanted: a signature change on a beat or subdivision, or free, and tempo changes finer than a beat. Whether the engine can start a signature mid-bar is unchecked; check that first. *Spec gap, M.*
 
 ## Open questions
 - None waiting on Stephen.
