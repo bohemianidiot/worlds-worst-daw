@@ -1,5 +1,7 @@
 #include "Clips.h"
+#include <map>
 #include "Beat.h"
+#include "Groove.h"
 #include "Song.h"
 
 namespace wwd
@@ -96,6 +98,8 @@ std::vector<PlayedNote> playedNotes (te::MidiClip& clip)
     std::vector<PlayedNote> played;
     for (auto* n : clip.getSequenceLooped().getNotes())
     {
+        if (n->isMute())   // what plays: a muted note doesn't (midi-tools.md)
+            continue;
         const auto start = origin + n->getStartBeat().inBeats(), end = origin + n->getEndBeat().inBeats();
         if (end <= from || start >= to)
             continue;
@@ -173,20 +177,14 @@ te::MidiClip* addClip (te::AudioTrack& track, te::TimeRange range)
 
 juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase timeBase, bool generateMPE)
 {
-    // Swing, chance and (on a beat track) each note's Pitch, applied to a copy of what plays (beat.md "Playback").
-    auto* track = clip.getTrack();
-    const auto beatTrack = track != nullptr && isBeatTrack (*track);
-    const auto swing = getSwing (clip);
-    const auto changes = [&]
-    {
-        for (auto* note : list.getNotes())
-            if (getValue (*note, StepValue::chance) < 100 || (beatTrack && getValue (*note, StepValue::pitch) != 0))
-                return true;
-        return swing > 0.0f;
-    }();
-    if (! changes || clip.getSelectedEvents() != nullptr)   // playing selected notes only: Tracktion's own, unchanged
+    // The groove, chance, release velocity and (on a beat track) each note's Pitch, applied to a copy of what plays
+    // (beat.md "Playback", midi-tools.md "Playback"). Mute is Tracktion's own: a muted note isn't sent.
+    if (clip.getSelectedEvents() != nullptr)   // playing selected notes only: Tracktion's own, unchanged
         return te::MidiList::createDefaultPlaybackMidiSequence (list, clip, timeBase, generateMPE);
 
+    auto* track = clip.getTrack();
+    const auto beatTrack = track != nullptr && isBeatTrack (*track);
+    const GroovePlay groove (clip);
     te::MidiList played (list.state.createCopy(), nullptr);
     const auto seed = chanceSeed (clip);
     const auto shownFrom = (clip.edit.tempoSequence.toBeats (clip.getPosition().getStart()) - clip.getContentStartBeat()).inBeats();
@@ -203,8 +201,11 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
 
     for (auto* note : kept)
     {
-        const auto start = swung (note->getStartBeat().inBeats(), swing);
-        if (start != note->getStartBeat().inBeats())
+        const auto beat = note->getStartBeat().inBeats();
+        const auto start = groove.start (beat, note->getNoteNumber());
+        if (const auto velocity = groove.velocity (beat, note->getNoteNumber(), note->getVelocity()); velocity != note->getVelocity())
+            note->setVelocity (velocity, nullptr);
+        if (start != beat)
             note->setStartAndLength (te::BeatPosition::fromBeats (start), note->getLengthBeats(), nullptr);
 
         // A row's Pitch travels as polyphonic aftertouch for its note, just before the note-on (Tracktion sends a
@@ -213,6 +214,27 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
             played.addControllerEvent (te::BeatPosition::fromBeats (start), te::MidiControllerEvent::aftertouchType,
                                        (SamplerPlugin::pitchCentre + pitch) << 7, note->getNoteNumber(), nullptr);
     }
-    return te::MidiList::createDefaultPlaybackMidiSequence (played, clip, timeBase, generateMPE);
+    auto sequence = te::MidiList::createDefaultPlaybackMidiSequence (played, clip, timeBase, generateMPE);
+    if (generateMPE)   // MPE sends Tracktion's own note-off velocities
+        return sequence;
+
+    // Release velocity: Tracktion sends note-offs at 0, so each takes its note's release, found by when and what the
+    // note-on is (the same times Tracktion gives it).
+    std::map<std::pair<int, juce::int64>, int> releases;   // (pitch, note-on time in microbeats/microseconds) -> release
+    const auto key = [] (double time) { return (juce::int64) std::llround (time * 1.0e6); };
+    for (auto* note : played.getNotes())
+    {
+        const auto at = timeBase == te::MidiList::TimeBase::beatsRaw ? note->getStartBeat().inBeats()
+                      : timeBase == te::MidiList::TimeBase::beats    ? note->getPlaybackBeats (te::MidiNote::startEdge, clip, nullptr).inBeats()
+                                                                     : note->getPlaybackTime (te::MidiNote::startEdge, clip, nullptr).inSeconds();
+        releases.emplace (std::pair { note->getNoteNumber(), key (std::max (0.0, at)) }, getValue (*note, StepValue::release));
+    }
+    sequence.updateMatchedPairs();
+    for (auto* e : sequence)
+        if (e->message.isNoteOn() && e->noteOffObject != nullptr)
+            if (const auto r = releases.find ({ e->message.getNoteNumber(), key (e->message.getTimeStamp()) }); r != releases.end())
+                e->noteOffObject->message = juce::MidiMessage::noteOff (e->noteOffObject->message.getChannel(), e->message.getNoteNumber(), (juce::uint8) r->second)
+                                                .withTimeStamp (e->noteOffObject->message.getTimeStamp());
+    return sequence;
 }
 } // namespace wwd

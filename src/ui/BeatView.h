@@ -2,6 +2,7 @@
 
 #include "engine/Beat.h"
 #include "Actions.h"
+#include "GrooveButton.h"
 #include "SoundDrop.h"
 #include "Selection.h"
 #include "engine/Song.h"
@@ -11,7 +12,7 @@ namespace wwd
 {
 /** The Beat view (see docs/systems/beat.md): the beat clip being edited (clips.md's edit target), one row per Sampler
     from the highest note down, each with a mute button, its name over its waveform and the clip's steps (the loop's
-    16ths), the step under the playhead lit. The header holds the track and clip name, Length, Swing and the edit
+    16ths), the step under the playhead lit. The header holds the track and clip name, Length, Groove and the edit
     modes: Steps, or a per-note Velocity, Pitch or Chance. While it shows, the song's loop repeats the clip.
     With no beat clip being edited it shows the selected beat track's rows, so sounds can be loaded, and a hint.
     Sounds dropped on a row (from the browser or Explorer) replace its sound; above the rows they add rows. It reads the
@@ -55,8 +56,8 @@ private:
     SongWatcher& watcher;
     Actions& actions;
     te::Track::Ptr track;
-    juce::Label title, hint, swingLabel;
-    juce::Slider swing;
+    juce::Label title, hint;
+    GrooveButton groove { [this] { return clip(); } };
     juce::TextButton lengthButton, addRowButton { "+ Row" };
     std::array<juce::TextButton, 4> modeButtons { juce::TextButton ("Steps"), juce::TextButton ("Velocity"),
                                                   juce::TextButton ("Pitch"), juce::TextButton ("Chance") };

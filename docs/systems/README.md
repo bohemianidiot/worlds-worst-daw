@@ -26,5 +26,6 @@ The one list that spec *Connections* sections, the reviewer's lenses and the con
 | Routing and solo | Does its sound follow mute, solo and routing, and appear in export? | mixer.md, export.md |
 | Automation | Can each value it adds be automated (a parameter shows *Show automation*, and its control the automated mark), and does what it draws over time sit on a lane? | automation.md |
 | Song timeline | Does what it places in time (clips, points, notes, ranges) stay on its bar when the tempo or signature changes (`EditTimecodeRemapperSnapshot`), move with a section when sections are reordered or copied (`moveSection`), and offer a section as a range where a range is picked (loop, export, later punch)? | timeline.md |
+| Operation popups | Does an operation with amounts open an `OperationCard` (src/ui/OperationCard.h) that previews as its sliders move, Enter or a click outside keeping it as one undo step and Esc putting it back? | midi-tools.md |
 | Mac | Does it work on both OSes, with OS code only in `src/platform/`? | build.md |
 

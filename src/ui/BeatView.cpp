@@ -436,25 +436,6 @@ BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w, Actions& a)
     lengthButton.setTooltip ("How long the clip's loop is, so how many steps it has.");   // DRAFT wording
     lengthButton.onClick = [this] { showLengthMenu(); };
 
-    const juce::String swingTip = "Delays every second 16th for a shuffled feel. 0%: straight.";   // DRAFT wording
-    swingLabel.setTooltip (swingTip);
-    swing.setTooltip (swingTip);
-    swing.setSliderStyle (juce::Slider::LinearHorizontal);
-    swing.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
-    swing.setRange (0.0, 100.0, 1.0);
-    swing.setDoubleClickReturnValue (true, 0.0);
-    swing.setWantsKeyboardFocus (false);
-    swing.setScrollWheelEnabled (false);   // a wheel flick would be many undo steps
-    swing.onDragStart = [this] { edit.getUndoManager().beginNewTransaction(); };   // a drag is one undo step
-    swing.onValueChange = [this]
-    {
-        if (! swing.isMouseButtonDown())
-            edit.getUndoManager().beginNewTransaction();   // a double-click reset
-        if (auto* c = clip())
-            setSwing (*c, (float) swing.getValue());
-        swingLabel.setText ("Swing " + juce::String (juce::roundToInt (swing.getValue())) + "%", juce::dontSendNotification);
-    };
-
     const juce::StringArray modeTips { "Steps: click a step to turn it on or off.",
                                        "Velocity: drag an on step up or down to set how hard it hits.",
                                        "Pitch: drag an on step up or down to raise or lower it.",
@@ -493,7 +474,7 @@ BeatView::BeatView (Song& s, Selection& sel, SongWatcher& w, Actions& a)
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (true, true);
     content.addAndMakeVisible (addRowButton);
-    for (auto* c : std::initializer_list<juce::Component*> { &title, &lengthButton, &swingLabel, &swing, &viewport, &hint })
+    for (auto* c : std::initializer_list<juce::Component*> { &title, &lengthButton, &groove, &viewport, &hint })
         addAndMakeVisible (c);
     lookAndFeelChanged();
     selection.addChangeListener (this);
@@ -618,7 +599,7 @@ void BeatView::refresh()
     hint.setVisible (hintText.isNotEmpty());
     title.setVisible (beat);
     viewport.setVisible (beat);
-    for (auto* comp : std::initializer_list<juce::Component*> { &lengthButton, &swingLabel, &swing })
+    for (auto* comp : std::initializer_list<juce::Component*> { &lengthButton, &groove })
         comp->setVisible (c != nullptr);
     for (auto& button : modeButtons)
         button.setVisible (c != nullptr);
@@ -653,11 +634,7 @@ void BeatView::refresh()
         const auto whole = std::abs (bars - std::round (bars)) < 1.0e-6;
         lengthButton.setButtonText (juce::String (bars, whole ? 0 : 2) + (whole && std::round (bars) == 1.0 ? " bar" : " bars")
                                     + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
-        if (! swing.isMouseButtonDown())
-        {
-            swing.setValue (getSwing (*c), juce::dontSendNotification);
-            swingLabel.setText ("Swing " + juce::String (juce::roundToInt (swing.getValue())) + "%", juce::dontSendNotification);
-        }
+        groove.refresh();
     }
 
     // The step under the playhead, while the clip plays.
@@ -782,10 +759,10 @@ void BeatView::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds().reduced (t.space.l);
     const auto cardInset = Panel::insetsFor (t, t.material (MaterialRole::card));
-    // The header: the name, then Length, Swing and the modes at the right. Too narrow for one line (a panel at the
+    // The header: the name, then Length, Groove and the modes at the right. Too narrow for one line (a panel at the
     // side), the modes get a line of their own below.
     const auto modesWidth = (int) modeButtons.size() * t.size.button + 3 * t.space.xs;
-    const auto restWidth = t.size.field + 2 * t.size.button + 4 * t.space.l;
+    const auto restWidth = groove.idealWidth() + t.size.button + 3 * t.space.l;
     auto header = area.removeFromTop (t.size.row);
     const auto twoLines = lengthButton.isVisible() && header.getWidth() < modesWidth + restWidth + t.size.field;
     auto modesLine = header;
@@ -809,8 +786,7 @@ void BeatView::resized()
     }
     if (! twoLines)
         header = modesLine;
-    swing.setBounds (header.removeFromRight (t.size.field));
-    swingLabel.setBounds (header.removeFromRight (t.size.button + t.space.l));
+    groove.setBounds (header.removeFromRight (groove.idealWidth()));
     header.removeFromRight (t.space.l);
     lengthButton.setBounds (header.removeFromRight (t.size.button));
     header.removeFromRight (t.space.l);
@@ -823,7 +799,6 @@ void BeatView::lookAndFeelChanged()
     const auto& r = ThemeLookAndFeel::theme (*this).roles;
     hint.setColour (juce::Label::textColourId, r.textMuted);
     title.setColour (juce::Label::textColourId, r.textPrimary);
-    swingLabel.setColour (juce::Label::textColourId, r.textMuted);
     for (auto& button : modeButtons)
         button.setColour (juce::TextButton::textColourOnId, r.accent);
     resized();

@@ -4,6 +4,7 @@
 #include "engine/Devices.h"
 #include "engine/Editing.h"
 #include "engine/Export.h"
+#include "engine/Groove.h"
 #include "engine/Browser.h"
 #include "engine/Preview.h"
 #include "engine/MidiLearn.h"
@@ -216,7 +217,7 @@ public:
         a 1920x1080 screen at the display's scaling for all of these, then every workspace is shot again filling a
         2560x1440 one (`workspace-<name>-2560x1440`), so the shots show the layout people see full screen.
         tools/audit.ps1 runs it for every preset. */
-    void snapshot (const juce::File& folder)
+    void snapshot (const juce::File& folder, const juce::StringArray& screens)
     {
         // A screen's pixels, in the window's logical px at the display's scaling (150 % makes 1920x1080 1280x720).
         const auto fillScreen = [this] (int width, int height)
@@ -254,6 +255,15 @@ public:
         // One step after another, each shown for a second before its shot (shadows and glows reach their host a frame
         // after a control changes), so a slow frame can't swap a view under a shot.
         auto steps = std::make_shared<std::vector<std::function<void()>>>();
+        // `--screens=notes*` (tools/audit.ps1 -Screens): only the steps of the screens named, by group (a group is the
+        // screens one set of steps shoots: "settings" is Settings, Appearance and Style; "dock" the three docking
+        // shots); every screen when none are named.
+        juce::String group;
+        const auto add = [&] (std::function<void()> step)
+        {
+            if (screens.isEmpty() || std::any_of (screens.begin(), screens.end(), [&] (auto& p) { return group.matchesWildcard (p, true); }))
+                steps->push_back (std::move (step));
+        };
         // Each view is also repainted whole for a second, then played for a second, its paint times written to
         // frames.txt (the budgets in theme-engine.md, measured as View > Show frame time does).
         folder.getChildFile ("frames.txt").replaceWithText ({});
@@ -275,12 +285,13 @@ public:
             };
         };
         // Every workspace tab (the shipped presets, in a fresh settings folder), then back to the one that was current.
+        group = "workspace";
         for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
         {
-            steps->push_back ([this, i] { workspaces.switchTo (i); showWorkspace(); });
-            steps->push_back ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase(), *getTopLevelComponent()); });
+            add ([this, i] { workspaces.switchTo (i); showWorkspace(); });
+            add ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase(), *getTopLevelComponent()); });
         }
-        steps->push_back ([this, was = workspaces.getCurrent()] { workspaces.switchTo (was); showWorkspace(); });
+        add ([this, was = workspaces.getCurrent()] { workspaces.switchTo (was); showWorkspace(); });
         // The Beat view edits the demo's drum clip, the Notes panel its chords.
         const auto editFirst = [this] (bool beat)
         {
@@ -295,18 +306,19 @@ public:
         };
         for (const auto* view : { "Arrangement", "Mixer", "Beat", "Notes" })
         {
-            steps->push_back ([this, view, editFirst]
+            group = juce::String (view).toLowerCase();
+            add ([this, view, editFirst]
             {
                 editFirst (juce::String (view) == "Beat");
                 dockHost.showPanel (juce::String (view).toLowerCase());
             });
-            steps->push_back ([this, view, shoot]
+            add ([this, view, shoot]
             {
                 shoot (juce::String (view).toLowerCase(), *getTopLevelComponent());
                 frameTime.setShown (true);
                 repaintEveryFrame.startTimerHz (60);
             });
-            steps->push_back ([this, view, folder, playSilently]
+            add ([this, view, folder, playSilently]
             {
                 repaintEveryFrame.stopTimer();
                 folder.getChildFile ("frames.txt").appendText (juce::String (view) + ": " + frameTime.report() + "\n");
@@ -314,7 +326,7 @@ public:
                 frameTime.setShown (true);   // starts a new count
                 playSilently();
             });
-            steps->push_back ([this, view, folder, restorePlayback]
+            add ([this, view, folder, restorePlayback]
             {
                 session->transport.stop();
                 (*restorePlayback)();
@@ -322,29 +334,40 @@ public:
                 frameTime.setShown (false);
             });
         }
-        steps->push_back ([this, editFirst]   // the Notes panel's tools (midi-tools.md): a range over bar 2, the panel maximised
+        group = "notes-range";
+        add ([this, editFirst]   // the Notes panel's tools (midi-tools.md): a range over bar 2, the panel maximised
         {                                    // so it's seen at a real working size, not squeezed into the layout
             editFirst (false);
             dockHost.showPanel ("notes");
             dockHost.toggleMaximised ("notes");
+            // A groove on the clip (the tool row's Groove button reads it) and its first note muted (drawn hollow).
+            if (auto* clip = dynamic_cast<wwd::te::MidiClip*> (session->selection.getEditedClip()))
+            {
+                wwd::setGroove (*clip, { "Swing 16ths", 55.0f });
+                wwd::ClipNotes source (*clip);
+                if (auto notes = source.notes(); ! notes.empty())
+                    source.change (wwd::muteToggled ({ notes.front() }));
+            }
             session->notes.setRange ({ 4.0, 8.0 });
         });
-        steps->push_back ([this, shoot]
+        add ([this, shoot]
         {
             shoot ("notes-range", *getTopLevelComponent());
             dockHost.toggleMaximised ("notes");
         });
-        steps->push_back ([this, editFirst]   // the Notes panel on a beat clip: one lane per row
+        group = "notes-beat";
+        add ([this, editFirst]   // the Notes panel on a beat clip: one lane per row
         {
             editFirst (true);
             dockHost.showPanel ("notes");
         });
-        steps->push_back ([this, shoot] { shoot ("notes-beat", *getTopLevelComponent()); });
-        steps->push_back ([this] { dockHost.showPanel ("arrangement"); openSettings(); });
-        steps->push_back ([this, shoot] { shoot ("settings", *getTopLevelComponent()); });   // floating over Arrange
-        steps->push_back ([this] { settings.showAppearance(); });
-        steps->push_back ([this, shoot] { shoot ("appearance", *getTopLevelComponent()); });
-        steps->push_back ([this, shoot]
+        add ([this, shoot] { shoot ("notes-beat", *getTopLevelComponent()); });
+        group = "settings";
+        add ([this] { dockHost.showPanel ("arrangement"); openSettings(); });
+        add ([this, shoot] { shoot ("settings", *getTopLevelComponent()); });   // floating over Arrange
+        add ([this] { settings.showAppearance(); });
+        add ([this, shoot] { shoot ("appearance", *getTopLevelComponent()); });
+        add ([this, shoot]
         {
             // The page's whole sheet, past what the window shows.
             std::function<juce::Component* (juce::Component&)> scrolled = [&scrolled] (juce::Component& c) -> juce::Component*
@@ -359,7 +382,7 @@ public:
             if (auto* sheet = scrolled (settings))
                 shoot ("appearance-full", *sheet);
         });
-        steps->push_back ([this]
+        add ([this]
         {
             // The Style tab, as a right-click on the first mixer strip would open it.
             dockHost.showPanel ("mixer");
@@ -367,13 +390,14 @@ public:
             if (auto* c = top->getComponentAt (top->getWidth() / 12, top->getHeight() / 2))
                 wwd::styleMenu::open (wwd::styleMenu::tiersAt (*c, c->getLocalPoint (top, juce::Point<int> (top->getWidth() / 12, top->getHeight() / 2))));
         });
-        steps->push_back ([this, shoot]
+        add ([this, shoot]
         {
             shoot ("style", *getTopLevelComponent());
             dockHost.closePanel ("settings");
             dockHost.showPanel ("routing");
         });
-        steps->push_back ([this, shoot]
+        group = "routing";
+        add ([this, shoot]
         {
             shoot ("routing", *getTopLevelComponent());
             dockHost.closePanel ("routing");
@@ -398,7 +422,8 @@ public:
                 panel.mouseUp (e);
         };
         const auto bottomOfBox = [this] { return session->arrangementPanel.getScreenBounds().getRelativePoint (0.5f, 0.75f); };
-        steps->push_back ([this, grab, mouse, bottomOfBox]
+        group = "dock";
+        add ([this, grab, mouse, bottomOfBox]
         {
             dockHost.showPanel ("arrangement");
             auto& panel = session->arrangementPanel;
@@ -407,7 +432,7 @@ public:
             mouse ((grab->second + bottomOfBox()) / 2, 1);
             mouse (bottomOfBox(), 1);
         });
-        steps->push_back ([this, shoot, mouse, bottomOfBox]
+        add ([this, shoot, mouse, bottomOfBox]
         {
             shoot ("dock-dragging", *getTopLevelComponent());
             mouse (bottomOfBox(), 2);
@@ -418,7 +443,7 @@ public:
             const auto t = session->transportPanel.getScreenBounds();
             return juce::Point<int> (t.getCentreX(), t.getBottom() + 1);
         };
-        steps->push_back ([this, shoot, grab, mouse, underTransport]
+        add ([this, shoot, grab, mouse, underTransport]
         {
             shoot ("dock-dropped", *getTopLevelComponent());
             auto& panel = session->devicesPanel;
@@ -427,12 +452,13 @@ public:
             mouse ((grab->second + underTransport()) / 2, 1);
             mouse (underTransport(), 1);
         });
-        steps->push_back ([this, shoot, mouse, underTransport]
+        add ([this, shoot, mouse, underTransport]
         {
             shoot ("dock-gap", *getTopLevelComponent());
             mouse (underTransport(), 2);
         });
-        steps->push_back ([this, grab, mouse]
+        group = "floating";
+        add ([this, grab, mouse]
         {
             auto& panel = session->mixerPanel;
             *grab = { &panel, panel.localPointToGlobal (juce::Point<int> (panel.getWidth() / 3, dockHost.dropMargin() * 3 / 4)) };   // its header
@@ -441,14 +467,14 @@ public:
             mouse (target, 1);
             mouse (target, 2);
         });
-        steps->push_back ([this, shoot, playSilently]
+        add ([this, shoot, playSilently]
         {
             shoot ("floating", *getTopLevelComponent());
             // A second of playback with the Mixer floating over the arrangement: what its glass costs (docking.md).
             frameTime.setShown (true);
             playSilently();
         });
-        steps->push_back ([this, folder, restorePlayback]
+        add ([this, folder, restorePlayback]
         {
             session->transport.stop();
             (*restorePlayback)();
@@ -458,23 +484,26 @@ public:
             frameTime.setShown (false);
             dockHost.toggleMaximised ("arrangement");
         });
-        steps->push_back ([this, shoot]
+        group = "maximised";
+        add ([this, shoot]
         {
             session->arrangement.scrollToShow (*session->song.getEdit().getMasterTrack());   // Main's row and its lanes (automation.md)
             shoot ("maximised", *getTopLevelComponent());
             dockHost.toggleMaximised ("arrangement");
         });
-        steps->push_back ([this] { actions.run ("view.palette"); });   // the command palette, open (actions.md)
-        steps->push_back ([this, shoot]
+        group = "palette";
+        add ([this] { actions.run ("view.palette"); });   // the command palette, open (actions.md)
+        add ([this, shoot]
         {
             shoot ("palette", *getTopLevelComponent());
             palette.close();
         });
-        steps->push_back ([fillScreen] { fillScreen (2560, 1440); });
+        group = "workspace";
+        add ([fillScreen] { fillScreen (2560, 1440); });
         for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
         {
-            steps->push_back ([this, i] { workspaces.switchTo (i); showWorkspace(); });
-            steps->push_back ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase() + "-2560x1440", *getTopLevelComponent()); });
+            add ([this, i] { workspaces.switchTo (i); showWorkspace(); });
+            add ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase() + "-2560x1440", *getTopLevelComponent()); });
         }
         steps->push_back ([] { juce::JUCEApplication::getInstance()->quit(); });
         runSteps (steps, 0, 1500);
@@ -697,6 +726,33 @@ private:
             for (auto* clip : chanceClips())
                 wwd::newChanceRoll (*clip);
         }, [chanceClips] { return ! chanceClips().isEmpty(); });
+        // The groove's actions on selected clips (midi-tools.md): extract from the first MIDI clip, commit every grooved one.
+        const auto midiClips = [clips]
+        {
+            juce::Array<wwd::te::MidiClip*> list;
+            for (auto* c : clips())
+                if (auto* midi = dynamic_cast<wwd::te::MidiClip*> (c))
+                    list.add (midi);
+            return list;
+        };
+        a.handle ("notes.extractGroove", [edit, midiClips]
+        {
+            edit().getUndoManager().beginNewTransaction();
+            wwd::extractGroove (*midiClips().getFirst());
+        }, [this, midiClips] { return session != nullptr && ! midiClips().isEmpty(); });
+        a.handle ("notes.commitGroove", [edit, midiClips]
+        {
+            edit().getUndoManager().beginNewTransaction();
+            for (auto* clip : midiClips())
+                if (! wwd::grooveOf (*clip).isOff())
+                    wwd::commitGroove (*clip);
+        }, [this, midiClips]
+        {
+            if (session == nullptr)
+                return false;
+            const auto list = midiClips();
+            return std::any_of (list.begin(), list.end(), [] (auto* c) { return ! wwd::grooveOf (*c).isOff(); });
+        });
 
         const auto addTrack = [this, edit] (auto make)
         {
@@ -1071,7 +1127,7 @@ private:
         timerCallback();
     }
 
-    /** File ▸ Export (docs/systems/export.md): what, which range and which format, then the files go to the song's
+    /** File â–¸ Export (docs/systems/export.md): what, which range and which format, then the files go to the song's
         exports/ folder in the background, with progress in the status strip. */
     void showExport()
     {
@@ -1390,6 +1446,7 @@ public:
         };
         const auto settings = option ("--settings=");
         const auto snapshot = option ("--snapshot=");
+        const auto screens = juce::StringArray::fromTokens (option ("--screens="), ",", {});
         audioEngine = std::make_unique<wwd::AudioEngine> (settings.isNotEmpty() ? std::make_unique<wwd::AppPropertyStorage> (juce::File (settings))
                                                                                 : std::make_unique<wwd::AppPropertyStorage>(),
                                                           std::make_unique<wwd::AppUIBehaviour>());
@@ -1401,7 +1458,7 @@ public:
                                                       : juce::File (snapshot).getChildFile ("song").getChildFile (juce::String ("song") + wwd::Song::extension);
         window = std::make_unique<MainWindow> (*audioEngine, *themeManager, *pluginScanner, snapshotSong);
         if (snapshot.isNotEmpty())
-            return static_cast<MainComponent*> (window->getContentComponent())->snapshot (juce::File (snapshot));
+            return static_cast<MainComponent*> (window->getContentComponent())->snapshot (juce::File (snapshot), screens);
         // Where it was left, else maximised (the theme's window size is where un-maximising goes).
         if (! window->restoreWindowStateFromString (audioEngine->getStorage().getWindowState()))
             window->setFullScreen (true);

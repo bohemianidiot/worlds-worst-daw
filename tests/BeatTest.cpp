@@ -1,6 +1,7 @@
 #include "engine/Beat.h"
 #include "engine/Clips.h"
 #include "engine/Devices.h"
+#include "engine/Groove.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
 #include <tracktion_engine/testing/tracktion_EnginePlayer.h>
@@ -119,14 +120,14 @@ public:
                 expectWithinAbsoluteError (times[4], 2.0, 1e-9);
             }
 
-            beginTest ("Swing 100% moves the second 16th from 0.125 to 0.1667 s");
+            beginTest ("Groove Swing 16ths at 100% moves the second 16th from 0.125 to 0.1667 s, as swing did");
             {
                 wwd::setStepOn (clip, 37, 1, true);
                 expectWithinAbsoluteError (onsets (clip, 37)[0], 0.125, 1e-9);
-                wwd::setSwing (clip, 100.0f);
+                wwd::setGroove (clip, { "Swing 16ths", 100.0f });
                 expectWithinAbsoluteError (onsets (clip, 37)[0], 1.0 / 6.0, 1e-9);
                 expectWithinAbsoluteError (onsets (clip, 36)[1], 0.5, 1e-9, "on-beat steps don't move");
-                wwd::setSwing (clip, 0.0f);
+                wwd::setGroove (clip, {});
                 wwd::setStepOn (clip, 37, 1, false);
             }
 
@@ -293,11 +294,11 @@ public:
 
             wwd::setValue (*wwd::stepNote (clip, 36, 0), wwd::StepValue::chance, 50, um);
             wwd::setValue (*wwd::stepNote (clip, 36, 4), wwd::StepValue::pitch, 7, um);
-            wwd::setSwing (clip, 30.0f);
+            wwd::setGroove (clip, { "Swing 16ths", 30.0f });
             expect (song.save());
         }
 
-        beginTest ("Round trip: rows' notes, clip notes with Pitch and Chance, swing, seed and loop survive save and open");
+        beginTest ("Round trip: rows' notes, clip notes with Pitch and Chance, groove, seed and loop survive save and open");
         {
             wwd::Song song (t.engine, songFile);
             te::AudioTrack* track = nullptr;
@@ -314,7 +315,7 @@ public:
                 expect (wwd::isStepOn (clip, 36, step) == (step % 4 == 0));
             expectEquals (wwd::getValue (*wwd::stepNote (clip, 36, 0), wwd::StepValue::chance), 50);
             expectEquals (wwd::getValue (*wwd::stepNote (clip, 36, 4), wwd::StepValue::pitch), 7);
-            expectWithinAbsoluteError (wwd::getSwing (clip), 30.0f, 1e-6f);
+            expect (wwd::grooveOf (clip) == wwd::GrooveSettings { "Swing 16ths", 30.0f });
             expect (wwd::chanceSeed (clip) != 0);
             expect (wwd::loopBeats (clip) == juce::Range<double> (0.0, 4.0));
             expectEquals (rows[0]->getSamplePath(), juce::String ("assets/samples/click.wav"));
@@ -389,7 +390,8 @@ public:
             }
             expect (names == juce::StringArray { "Groove", "Groove", "Pattern 1" }, names.joinIntoString (", "));
             auto& groove = dynamic_cast<te::MidiClip&> (*clips[0]);
-            expectWithinAbsoluteError (wwd::getSwing (groove), 50.0f, 1e-6f);
+            expect (wwd::grooveOf (groove) == wwd::GrooveSettings { "Swing 16ths", 50.0f }, "the old swing is Swing 16ths at the same amount");
+            expect (! groove.state.hasProperty ("swing"));
             expectEquals (wwd::getValue (*wwd::stepNote (groove, 37, 6), wwd::StepValue::velocity), 70);
             expectEquals (wwd::getValue (*wwd::stepNote (groove, 37, 10), wwd::StepValue::pitch), 5);
             expectEquals (wwd::getValue (*wwd::stepNote (groove, 38, 0), wwd::StepValue::chance), 50);

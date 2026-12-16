@@ -35,7 +35,7 @@ Stephen's note (2026-12-04): After Effects and Illustrator are the model. Every 
   - one bus with a send.
 - It shoots at the display's scaling (done in a0a2feb) every view plus Settings (General, Appearance at full length, Style). It also shoots **Settings over the main window**, as both windows actually appear on screen.
 - The first track is selected, so the shots show a selection and the device panel shows its EQ and compressor.
-- `tools/audit.ps1 [-Themes …]` runs it for every shipped preset in isolated settings folders, on Windows audio, never ASIO (a busy interface pops a driver dialog that blocks the run). It writes `build/audit/<preset>/*.png` and `frames.txt`, plus one `index.html` showing each preset × screen beside the prototype's shot of the same preset.
+- `tools/audit.ps1 [-Themes …]` runs it for every shipped preset in isolated settings folders, on Windows audio, never ASIO (a busy interface pops a driver dialog that blocks the run). It writes `build/audit/<preset>/*.png` and `frames.txt`, plus one `index.html` showing each preset × screen beside the prototype's shot of the same preset. `-Screens notes*` shoots only the screens a change touches (wildcards of the snapshot's screen groups: a view's name, `notes-range`, `notes-beat`, `settings` for Settings, Appearance and Style, `routing`, `dock`, `floating`, `maximised`, `palette`, `workspace`), in seconds rather than minutes a preset (inbox, Stephen 2026-12-15).
 - **Every step below ends with this audit.** The commit message lists the defects it removed and any left, by preset and screen.
 
 ### 1. Text through one door (11.11)

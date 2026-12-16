@@ -12,9 +12,11 @@
     .\tools\audit.ps1
     .\tools\audit.ps1 -Themes Lava, 'Graphite light'
     .\tools\audit.ps1 -Config Release      # frame timings (11.17): needs your Release app closed
+    .\tools\audit.ps1 -Screens notes*      # only the screens a change touches (the Notes panel's three), in seconds
 #>
 param(
     [string[]] $Themes,   # default: every shipped preset and each of its variants ("Graphite light")
+    [string[]] $Screens,  # default: every screen; else wildcards of the snapshot's screen groups (Main.cpp `snapshot`)
     [ValidateSet('Debug', 'Release')] [string] $Config = 'Debug',
     [string[]] $Device = @('LG Ultra HD (NVIDIA High Definition Audio)', 'Digital Audio (S/PDIF) (High Definition Audio Device)'),   # the first present one
     [int] $TimeoutSeconds = 180
@@ -83,7 +85,9 @@ foreach ($name in $Themes) {
 "@ | Set-Content -Encoding utf8 (Join-Path $settings 'Settings.xml')
 
     Write-Host "$name ..." -NoNewline
-    $app = Start-Process $exe -ArgumentList "--settings=`"$settings`"", "--snapshot=`"$dir`"" -PassThru
+    $appArgs = @("--settings=`"$settings`"", "--snapshot=`"$dir`"")
+    if ($Screens) { $appArgs += "--screens=$($Screens -join ',')" }
+    $app = Start-Process $exe -ArgumentList $appArgs -PassThru
     if (-not $app.WaitForExit($TimeoutSeconds * 1000)) {
         Stop-Process -Id $app.Id -Force   # ours only
         Write-Host " timed out" -ForegroundColor Red

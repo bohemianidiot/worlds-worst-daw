@@ -81,9 +81,10 @@ public:
 class NotesView::ToolRow final : public juce::Component
 {
 public:
-    ToolRow (NotesView& v) : view (v)
+    ToolRow (NotesView& v) : view (v), groove ([&v] { auto* c = dynamic_cast<ClipNotes*> (v.source.get()); return c != nullptr ? &c->getClip() : nullptr; })
     {
         tagElement (*this, "arrangement/notes/tools");
+        addAndMakeVisible (groove);
         for (const auto& info : toolList)
         {
             auto* b = buttons.add (new ToolButton (info.tool));
@@ -102,12 +103,14 @@ public:
             buttons[i]->setToggleState (view.tool == toolList[i].tool, juce::dontSendNotification);
             buttons[i]->setTooltip (info->name + (key.isNotEmpty() ? "  (" + key + "; hold to borrow)" : juce::String()) + ". " + info->description + ".");
         }
+        groove.refresh();
     }
 
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds().reduced (t.space.xs, t.space.xxs);
+        groove.setBounds (area.removeFromRight (groove.idealWidth()));
         for (auto* b : buttons)
         {
             b->setBounds (area.removeFromLeft (area.getHeight() + t.space.s));
@@ -123,6 +126,7 @@ public:
 private:
     NotesView& view;
     juce::OwnedArray<ToolButton> buttons;
+    GrooveButton groove;
 };
 
 NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : edit (e), selection (s), watcher (w), actions (a)
@@ -137,6 +141,19 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
     handle ("edit.quantize", [this] { quantize(); }, hasSource);
     handle ("notes.glue", [this] { glue(); }, [this] { return selected.size() > 1; });
+    const auto hasAnyNotes = [this] { return source != nullptr && ! notes.empty(); };
+    handle ("notes.humanize", [this] { humanize(); }, hasAnyNotes);
+    handle ("notes.velocity", [this] { velocityOperation(); }, hasAnyNotes);
+    handle ("notes.legato", [this] { legatoOperation(); }, hasAnyNotes);
+    handle ("notes.fixedLength", [this] { fixedLengthOperation(); }, hasAnyNotes);
+    handle ("notes.removeOverlaps", [this] { removeOverlapsOperation(); }, hasAnyNotes);
+    handle ("notes.quantizeEnds", [this] { quantizeEnds(); }, hasAnyNotes);
+    handle ("notes.mute", [this] { muteNotes(); }, hasAnyNotes);
+    // The groove is the clip's (the app's handlers take selected clips).
+    const auto editedClip = [this] { auto* c = dynamic_cast<ClipNotes*> (source.get()); return c != nullptr ? &c->getClip() : nullptr; };
+    handle ("notes.extractGroove", [this, editedClip] { begin(); extractGroove (*editedClip()); }, hasAnyNotes);
+    handle ("notes.commitGroove", [this, editedClip] { begin(); commitGroove (*editedClip()); refresh(); },
+            [editedClip] { return editedClip() != nullptr && ! grooveOf (*editedClip()).isOff(); });
     for (const auto& info : toolList)
         handle (info.action, [this, info] { chooseTool (info.tool, info.action); }, hasSource, [this, info] { return tool == info.tool; });
     // Loop playback over a range: the song's loop over its time (the app's handler takes selected clips).
@@ -178,6 +195,19 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     gridButton.onClick = [this] { gridMenu (edit).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (gridButton)); };
     toolRow = std::make_unique<ToolRow> (*this);
     addChildComponent (*toolRow);
+    addChildComponent (laneButton);
+    laneButton.setWantsKeyboardFocus (false);
+    laneButton.setTooltip ("What the lane under the notes shows: how hard each note starts (Velocity), or how fast it's let go "
+                           "(Release; most instruments ignore it).");   // DRAFT wording
+    laneButton.onClick = [this]
+    {
+        juce::Component::SafePointer<NotesView> safe (this);
+        const auto choose = [safe] (LaneValue v) { return [safe, v] { if (safe != nullptr) { safe->laneValue = v; safe->refresh(); } }; };
+        juce::PopupMenu menu;
+        menu.addItem ("Velocity", true, laneValue == LaneValue::velocity, choose (LaneValue::velocity));
+        menu.addItem ("Release", true, laneValue == LaneValue::release, choose (LaneValue::release));
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (laneButton));
+    };
 
     watcher.add (*this);
     selection.addChangeListener (this);
@@ -233,6 +263,8 @@ void NotesView::refresh()
     gridButton.setVisible (source != nullptr);
     toolRow->setVisible (source != nullptr);
     toolRow->refresh();
+    laneButton.setVisible (source != nullptr);
+    laneButton.setButtonText (juce::String (laneValue == LaneValue::velocity ? "Velocity" : "Release") + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
     repaint();
 }
 
@@ -592,6 +624,8 @@ void NotesView::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     gridButton.setBounds (cornerArea().reduced (t.space.xxs));
     toolRow->setBounds (toolbarArea());
+    const auto lane = velocityArea();
+    laneButton.setBounds (juce::Rectangle<int> (0, lane.getY(), lane.getX(), t.size.ruler).reduced (t.space.xxs));
     hint.setBounds (getLocalBounds());
     if (pixelsPerBeat <= 0.0)
         zoomToFit();
@@ -763,6 +797,16 @@ void NotesView::paint (juce::Graphics& g)
             const auto r = noteBounds (n).reduced (0.0f, lw);
             if (! r.intersects (grid.toFloat()))
                 continue;
+            // A muted note: hollow, its outline only (at least a line wide, so it shows in a theme with no outline).
+            if (n.muted)
+            {
+                const auto outline = std::max (part.outline, lw);
+                g.setColour (noteColour);
+                g.drawRoundedRectangle (r.reduced (outline / 2), part.radius, outline);
+                if (isSelected (n))
+                    paintSelection (g, t, r, part.radius, "arrangement/notes/note");
+                continue;
+            }
             paintGlow (g, r, part.radius, noteColour, part.glow);
             g.setColour (noteColour.withMultipliedAlpha (strength (n.velocity)));
             g.fillRoundedRectangle (r, part.radius);
@@ -867,7 +911,8 @@ void NotesView::paint (juce::Graphics& g)
     }
     paintHeader (g, *this, t, cornerArea().toFloat(), "arrangement/header", Side::right);
 
-    // Velocity: a stalk per note, as tall as its velocity.
+    // Velocity (or release): a stalk per note, as tall as its value. Its header under the keys holds the chooser.
+    paintHeader (g, *this, t, juce::Rectangle<int> (0, lane.getY(), lane.getX(), lane.getHeight()).toFloat(), "arrangement/header", Side::right);
     paintRuler (g, *this, t, lane.toFloat(), "arrangement/notes/velocity");
     paintDivider (g, *this, t, lane.toFloat(), Side::top);
     {
@@ -881,7 +926,7 @@ void NotesView::paint (juce::Graphics& g)
             const auto x = beatToX (n.start);
             if (x < (float) lane.getX() - dot || x > (float) lane.getRight() + dot)
                 continue;
-            const auto top = inner.getBottom() - inner.getHeight() * (float) n.velocity / 127.0f;
+            const auto top = inner.getBottom() - inner.getHeight() * (float) laneValueOf (n) / 127.0f;
             g.setColour (isSelected (n) ? selectionColour : noteColour);
             g.fillRect (x, top, lw * 2, inner.getBottom() - top);
             g.fillEllipse (x + lw - dot, top - dot, 2 * dot, 2 * dot);
@@ -894,7 +939,7 @@ void NotesView::paint (juce::Graphics& g)
             if (n.id == anchor.id)
             {
                 g.setColour (t.roles.textPrimary);
-                ThemeText::draw (g, t, TextStyle::readout, juce::String (n.velocity),
+                ThemeText::draw (g, t, TextStyle::readout, juce::String (laneValueOf (n)),
                                  juce::Rectangle<float> (beatToX (n.start) + (float) t.space.s, (float) lane.getY(), (float) t.size.rulerStep, (float) t.size.row),
                                  juce::Justification::centredLeft);
             }
@@ -952,7 +997,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     if (const auto* n = gridArea().contains (e.getPosition()) ? noteAt (e.getPosition(), mode) : nullptr)
     {
         setMouseCursor (mode == Drag::move ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
-        setTooltip (rowName (n->pitch) + "  velocity " + juce::String (n->velocity)
+        setTooltip (rowName (n->pitch) + "  velocity " + juce::String (n->velocity) + (n->muted ? "  (muted)" : "")
                     + ". Drag to move, drag an end to resize; Delete removes the selected.");
         return;
     }
@@ -968,7 +1013,8 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     else if (keysArea().contains (e.getPosition()))
         setTooltip (rowName (yToPitch (e.y)) + ". Click to hear it.");
     else if (velocityArea().contains (e.getPosition()))
-        setTooltip ("Velocity: drag a note's stalk up or down, or drag across to draw a line.");
+        setTooltip (juce::String (laneValue == LaneValue::velocity ? "Velocity" : "Release velocity")
+                    + ": drag a note's stalk up or down, or drag across to draw a line.");
     else if (rulerArea().contains (e.getPosition()))
         setTooltip ("Click to move the playhead; drag to select a range of bars (its edges stretch, Ctrl+D repeats it).");
     else
@@ -1351,7 +1397,9 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             const auto inner = velocityArea().toFloat();
             const auto fine = e.mods.isCommandDown() ? 0.25f : 1.0f;
             const auto delta = juce::roundToInt ((float) (dragFrom.y - e.y) * fine * 127.0f / inner.getHeight());
-            preview = withVelocityDelta (dragNotes, delta);
+            preview = dragNotes;
+            for (auto& n : preview)
+                setLaneValue (n, laneValueOf (n) + delta);
             break;
         }
 
@@ -1369,7 +1417,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
                 if (x < x1 || x > x2)
                     continue;
                 const auto t = x2 > x1 ? (x - (float) dragFrom.x) / (float) (e.x - dragFrom.x) : 0.0f;
-                n.velocity = drag == Drag::velocityErase ? newVelocity : valueAt ((float) dragFrom.y + t * (float) (e.y - dragFrom.y));   // DRAFT default
+                setLaneValue (n, drag == Drag::velocityErase ? laneDefault() : valueAt ((float) dragFrom.y + t * (float) (e.y - dragFrom.y)));
                 preview.push_back (n);
             }
             break;
@@ -1525,7 +1573,14 @@ void NotesView::showMenu()
     for (const auto& info : toolList)
         actions.addTo (tools, info.action, this);
     menu.addSubMenu ("Tool", tools);
-    actions.addTo (menu, "notes.glue", this);
+    juce::PopupMenu operations;
+    for (const auto* id : { "notes.humanize", "notes.velocity", "notes.legato", "notes.fixedLength", "notes.removeOverlaps",
+                            "notes.quantizeEnds", "notes.mute", "notes.glue" })
+        actions.addTo (operations, id, this);
+    operations.addSeparator();
+    actions.addTo (operations, "notes.extractGroove", this);
+    actions.addTo (operations, "notes.commitGroove", this);
+    menu.addSubMenu ("Notes", operations);
     menu.addSeparator();
     actions.addTo (menu, "edit.delete", this);
     if (auto* clip = selection.getEditedClip(); clip != nullptr && clip->canLoop())
@@ -1569,6 +1624,144 @@ void NotesView::quantize()
 void NotesView::glue()
 {
     applyEdit (wwd::glue (selectedNotes()));
+}
+
+//==============================================================================
+// Note operations (midi-tools.md 9.4b)
+
+namespace
+{
+// The popups' last values, for the session (DRAFT defaults).
+std::vector<double> humanizeLast { 10.0, 8.0 };   // timing: % of a 1/16; velocity: +-
+std::vector<double> velocityLast { 0.0, 100.0 };  // add; scale %
+std::vector<double> legatoLast { 0.0 };           // 1/128ths: negative a gap, positive an overlap
+
+juce::String signedText (double v) { return (v > 0.0 ? "+" : "") + juce::String (juce::roundToInt (v)); }
+
+/** "Gap 1/64", "Overlap 3/128", "None": 1/128ths reduced. */
+juce::String gapText (double v)
+{
+    auto n = std::abs (juce::roundToInt (v)), d = 128;
+    if (n == 0)
+        return "None";
+    while (n % 2 == 0)
+        n /= 2, d /= 2;
+    return juce::String (v < 0.0 ? "Gap " : "Overlap ") + juce::String (n) + "/" + juce::String (d);
+}
+} // namespace
+
+int NotesView::laneValueOf (const Note& n) const   { return laneValue == LaneValue::velocity ? n.velocity : n.release; }
+int NotesView::laneDefault() const                 { return laneValue == LaneValue::velocity ? newVelocity : rangeOf (StepValue::release).defaultValue; }
+
+void NotesView::setLaneValue (Note& n, int value) const
+{
+    (laneValue == LaneValue::velocity ? n.velocity : n.release) = juce::jlimit (1, 127, value);
+}
+
+std::vector<Note> NotesView::targets() const
+{
+    return selected.empty() ? notes : selectedNotes();
+}
+
+void NotesView::operateNow (const std::function<std::vector<Note> (const std::vector<Note>&)>& op)
+{
+    if (source == nullptr || notes.empty())
+        return;
+    begin();
+    commit (op (targets()));
+    refresh();
+}
+
+void NotesView::operate (const juce::String& title, std::vector<OperationCard::Amount> amounts, std::vector<double>& last,
+                         std::function<std::vector<Note> (const std::vector<Note>&, const std::vector<double>&)> op)
+{
+    if (source == nullptr || notes.empty())
+        return;
+    for (size_t i = 0; i < amounts.size() && i < last.size(); ++i)
+        amounts[i].value = last[i];
+    drag = Drag::none;
+    dragNotes = targets();
+    preview = op (dragNotes, last);
+    repaint();
+    juce::Component::SafePointer<NotesView> safe (this);
+    const auto shown = shownKey;   // if the panel shows another clip meanwhile, nothing is kept
+    OperationCard::show (title, std::move (amounts),
+                         [safe, op, &last] (const std::vector<double>& v)
+                         {
+                             last = v;
+                             if (safe == nullptr)
+                                 return;
+                             safe->preview = op (safe->dragNotes, v);
+                             safe->repaint();
+                         },
+                         [safe, shown] (bool keep)
+                         {
+                             if (safe == nullptr)
+                                 return;
+                             // Kept only if the notes it started from are still as they were (a recording or an
+                             // undo meanwhile would be written over).
+                             const auto unchanged = std::all_of (safe->dragNotes.begin(), safe->dragNotes.end(), [&] (const Note& d)
+                             {
+                                 return std::find (safe->notes.begin(), safe->notes.end(), d) != safe->notes.end();
+                             });
+                             if (keep && unchanged && safe->shownKey == shown && ! safe->preview.empty())
+                             {
+                                 safe->begin();
+                                 safe->commit (safe->preview);
+                             }
+                             safe->preview.clear();
+                             safe->refresh();
+                         },
+                         juce::Rectangle<int> (12, 12).withCentre (juce::Desktop::getMousePosition()));
+}
+
+void NotesView::humanize()
+{
+    const auto seed = juce::Random::getSystemRandom().nextInt64();   // each press rolls fresh randomness
+    operate ("Humanize",
+             { { "Timing", 0.0, 100.0, 1.0, 0.0, [] (double v) { return juce::String::fromUTF8 ("\xc2\xb1") + juce::String (juce::roundToInt (v)) + "% of a 1/16"; } },
+               { "Velocity", 0.0, 30.0, 1.0, 0.0, [] (double v) { return juce::String::fromUTF8 ("\xc2\xb1") + juce::String (juce::roundToInt (v)); } } },
+             humanizeLast,
+             [seed] (const std::vector<Note>& some, const std::vector<double>& v) { return humanized (some, v[0] / 100.0, juce::roundToInt (v[1]), seed); });
+}
+
+void NotesView::velocityOperation()
+{
+    operate ("Velocity",
+             { { "Add", -64.0, 64.0, 1.0, 0.0, signedText },
+               { "Scale", 50.0, 150.0, 1.0, 100.0, [] (double v) { return juce::String (juce::roundToInt (v)) + "%"; } } },
+             velocityLast,
+             [] (const std::vector<Note>& some, const std::vector<double>& v) { return velocityScaled (some, juce::roundToInt (v[0]), juce::roundToInt (v[1])); });
+}
+
+void NotesView::legatoOperation()
+{
+    operate ("Legato", { { "Gap or overlap", -4.0, 4.0, 1.0, 0.0, gapText } }, legatoLast,
+             [] (const std::vector<Note>& some, const std::vector<double>& v) { return legato (some, v[0] / 128.0 * 4.0); });
+}
+
+void NotesView::fixedLengthOperation()
+{
+    const auto step = zoomStep() > 0.0 ? zoomStep() : 0.25;   // Off: 1/16
+    operateNow ([step] (const std::vector<Note>& some) { return fixedLength (some, step); });
+}
+
+void NotesView::removeOverlapsOperation()
+{
+    operateNow ([] (const std::vector<Note>& some) { return removeOverlaps (some); });
+}
+
+void NotesView::quantizeEnds()
+{
+    const auto step = zoomStep() > 0.0 ? zoomStep() : 0.25;
+    const auto offset = source != nullptr ? source->songOffset() : 0.0;
+    const auto amount = notesSettingsOf (edit).quantizeAmount;
+    operateNow ([this, step, offset, amount] (const std::vector<Note>& some) { return quantizedEnds (some, edit.tempoSequence, step, offset, amount); });
+}
+
+void NotesView::muteNotes()
+{
+    operateNow ([] (const std::vector<Note>& some) { return muteToggled (some); });
 }
 
 //==============================================================================

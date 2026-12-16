@@ -8,8 +8,8 @@ namespace wwd
 {
 namespace
 {
-/** A note as a file track holds it: start and end in beats from the clip's start, channel, pitch, velocity. */
-struct FileNote { double from, to; int channel, pitch, velocity; };
+/** A note as a file track holds it: start and end in beats from the clip's start, channel, pitch, velocities. */
+struct FileNote { double from, to; int channel, pitch, velocity, release; };
 constexpr int drumChannel = 10;   // General MIDI's drum channel
 } // namespace
 
@@ -35,32 +35,31 @@ juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
     {
         juce::MidiMessageSequence sequence;
         sequence.addEvent (juce::MidiMessage::textMetaEvent (3, name));   // track name
-        for (const auto& [from, to, channel, pitch, velocity] : notes)
+        for (const auto& [from, to, channel, pitch, velocity, release] : notes)
         {
             sequence.addEvent (juce::MidiMessage::noteOn (channel, pitch, (juce::uint8) velocity), ticks (from));
-            sequence.addEvent (juce::MidiMessage::noteOff (channel, pitch), std::max (ticks (from) + 1, ticks (to)));
+            sequence.addEvent (juce::MidiMessage::noteOff (channel, pitch, (juce::uint8) release), std::max (ticks (from) + 1, ticks (to)));
         }
         sequence.updateMatchedPairs();
         sequence.addEvent (juce::MidiMessage::endOfTrack(), std::max (ticks (length), sequence.getEndTime()));
         midi.addTrack (sequence);
     };
 
-    // What the clip plays (a loop's repeats, swing and this clip's chance roll included), from where it starts, cut at
-    // its end. A beat clip's notes go on the drum channel; a row's Pitch can't travel (the note says which row it is).
+    // What the clip plays: its playback sequence (a loop's repeats, the groove, this clip's chance roll, mute and
+    // release velocity, as playback has them), from where it starts, cut at its end. A beat clip's notes go on the drum
+    // channel; a row's Pitch can't travel (the note says which row it is).
     auto* track = clip.getTrack();
     const auto channel = track != nullptr && isBeatTrack (*track) ? drumChannel : 1;
-    const auto clipStart = clip.getStartBeat().inBeats();
-    const auto swing = getSwing (clip);
-    const auto seed = chanceSeed (clip);
+    auto played = playbackSequence (clip.getSequenceLooped(), clip, te::MidiList::TimeBase::beats, false);
+    played.updateMatchedPairs();
     std::vector<FileNote> notes;
-    for (const auto& n : playedNotes (clip))
+    for (auto* e : played)
     {
-        const auto beat = n.note->getStartBeat().inBeats();   // in the looped sequence, as playback rolls it
-        const auto chance = getValue (*n.note, StepValue::chance);
-        if (n.start < clipStart || (chance < 100 && chanceRoll (seed, beat, n.pitch) >= chance))
+        const auto& m = e->message;
+        if (! m.isNoteOn() || e->noteOffObject == nullptr || m.getTimeStamp() < -1.0e-9 || m.getTimeStamp() >= length - 1.0e-9)
             continue;
-        const auto late = swung (beat, swing) - beat;
-        notes.push_back ({ std::min (length, n.start + late - clipStart), std::min (length, n.end + late - clipStart), channel, n.pitch, n.velocity });
+        notes.push_back ({ m.getTimeStamp(), std::min (length, e->noteOffObject->message.getTimeStamp()), channel, m.getNoteNumber(),
+                           (int) m.getVelocity(), (int) e->noteOffObject->message.getVelocity() });
     }
     addTrack (clip.getName(), notes);
 
@@ -114,8 +113,13 @@ MidiImport importMidiFile (te::Edit& edit, te::AudioTrack* first, const juce::Fi
             if (m.isTrackNameEvent() && part.name.isEmpty())
                 part.name = m.getTextFromTextMetaEvent();
             if (m.isNoteOn() && e->noteOffObject != nullptr)
-                part.notes.push_back ({ 0, m.getTimeStamp() / ppq, (e->noteOffObject->message.getTimeStamp() - m.getTimeStamp()) / ppq,
-                                        m.getNoteNumber(), juce::jlimit (1, 127, (int) m.getVelocity()) });
+            {
+                // A note-off of 0 (or a note-on of 0, as many files end notes) carries no release velocity: 64.
+                const auto& off = e->noteOffObject->message;
+                const auto release = off.isNoteOff (false) && off.getVelocity() > 0 ? (int) off.getVelocity() : 64;
+                part.notes.push_back ({ 0, m.getTimeStamp() / ppq, (off.getTimeStamp() - m.getTimeStamp()) / ppq,
+                                        m.getNoteNumber(), juce::jlimit (1, 127, (int) m.getVelocity()), release });
+            }
         }
         part.end = sequence.getEndTime() / ppq;
         if (part.notes.empty())

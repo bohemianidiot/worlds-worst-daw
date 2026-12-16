@@ -79,20 +79,14 @@ double lengthInBars (te::MidiClip&);
 void setLengthInBars (te::MidiClip&, int bars);
 
 //==============================================================================
-// Per-note values (any MIDI note carries them; the Beat view edits them), clip swing and chance
+// Per-note values (any MIDI note carries them; the Beat view and the Notes panel edit them) and chance
 
-enum class StepValue { velocity, pitch, chance };
+enum class StepValue { velocity, pitch, chance, release };
 struct StepValueRange { int min, max, defaultValue; };
 StepValueRange rangeOf (StepValue);
 
 int getValue (const te::MidiNote&, StepValue);
 void setValue (te::MidiNote&, StepValue, int, juce::UndoManager*);
-
-/** Swing, 0-100%: notes starting on an off 16th are late, up to a triplet feel at 100%. */
-float getSwing (const te::Clip&);
-void setSwing (te::Clip&, float percent);
-/** Where a note starting at `beat` (a clip's content beats) plays with the clip's swing. */
-double swung (double beat, float swingPercent);
 
 /** The seed chance rolls from (the same every play). */
 juce::int64 chanceSeed (const te::Clip&);
@@ -104,7 +98,7 @@ bool usesChance (te::MidiClip&);
 /** 0-99, the same for the same seed, note and beat (a loop's repeats have their own beats, so each rolls once). */
 int chanceRoll (juce::int64 seed, double beat, int note);
 
-/** Restarts playback when a clip's swing or chance seed changes, undo and redo included: Tracktion rebuilds a clip's
+/** Restarts playback when a clip's groove or chance seed changes, undo and redo included: Tracktion rebuilds a clip's
     playback only for its own properties. Lives as long as the Edit's state. */
 class BeatPropertyWatcher final : private juce::ValueTree::Listener
 {

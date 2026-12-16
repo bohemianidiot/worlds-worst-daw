@@ -1,6 +1,7 @@
 #include "Beat.h"
 #include "Clips.h"
 #include "Devices.h"
+#include "Groove.h"
 #include "Mixer.h"
 #include "Song.h"
 #include <functional>
@@ -12,12 +13,12 @@ namespace wwd
 namespace
 {
 // Our properties (docs/systems/beat.md): on a NOTE, on a MIDICLIP, on a beat TRACK.
-const juce::Identifier pitchID ("pitch"), chanceID ("chance"), swingID ("swing"), chanceSeedID ("chanceSeed"),
+const juce::Identifier pitchID ("pitch"), chanceID ("chance"), releaseID ("release"), chanceSeedID ("chanceSeed"),
     selectedRowID ("selectedRow");
 
 // Songs from before 9.0b (setAsideOldPatterns, migrateBeats).
 const juce::Identifier oldPatternsID ("WWD_OLD_PATTERNS"), patternTreeID ("PATTERN"), rowTreeID ("ROW"), idID ("id"),
-    nameID ("name"), samplerID ("sampler"), onID ("on"), patternID ("pattern"), velocityID ("velocity");
+    nameID ("name"), samplerID ("sampler"), onID ("on"), patternID ("pattern"), velocityID ("velocity"), swingID ("swing");
 constexpr int oldPatternSteps = 16;
 
 constexpr double tolerance = 1.0e-6;   // beats
@@ -353,6 +354,7 @@ StepValueRange rangeOf (StepValue value)
         case StepValue::velocity: return { 1, 127, 100 };
         case StepValue::pitch:    return { -24, 24, 0 };
         case StepValue::chance:   return { 0, 100, 100 };
+        case StepValue::release:  return { 1, 127, 64 };   // MIDI's "no release velocity" (midi-tools.md, DRAFT)
     }
     return {};
 }
@@ -365,6 +367,7 @@ int getValue (const te::MidiNote& note, StepValue value)
         case StepValue::velocity: return note.getVelocity();
         case StepValue::pitch:    return juce::jlimit (range.min, range.max, (int) note.state.getProperty (pitchID, range.defaultValue));
         case StepValue::chance:   return juce::jlimit (range.min, range.max, (int) note.state.getProperty (chanceID, range.defaultValue));
+        case StepValue::release:  return juce::jlimit (range.min, range.max, (int) note.state.getProperty (releaseID, range.defaultValue));
     }
     return 0;
 }
@@ -378,29 +381,13 @@ void setValue (te::MidiNote& note, StepValue value, int newValue, juce::UndoMana
         case StepValue::velocity: note.setVelocity (newValue, um); return;
         case StepValue::pitch:    break;
         case StepValue::chance:   break;
+        case StepValue::release:  break;
     }
-    const auto& id = value == StepValue::pitch ? pitchID : chanceID;
+    const auto& id = value == StepValue::pitch ? pitchID : value == StepValue::chance ? chanceID : releaseID;
     if (newValue == range.defaultValue)
         note.state.removeProperty (id, um);
     else
         note.state.setProperty (id, newValue, um);
-}
-
-float getSwing (const te::Clip& clip)
-{
-    return juce::jlimit (0.0f, 100.0f, (float) clip.state[swingID]);
-}
-
-void setSwing (te::Clip& clip, float percent)
-{
-    clip.state.setProperty (swingID, juce::jlimit (0.0f, 100.0f, percent), &undoOf (clip.edit));
-    clip.changed();   // the arrangement redraws; BeatPropertyWatcher restarts playback
-}
-
-double swung (double beat, float swingPercent)
-{
-    const auto sixteenth = (juce::int64) std::floor (beat / stepBeats + tolerance);
-    return sixteenth % 2 != 0 ? beat + swingPercent / 100.0 * stepBeats / 3.0 : beat;   // 100%: on the triplet
 }
 
 juce::int64 chanceSeed (const te::Clip& clip)
@@ -426,7 +413,7 @@ BeatPropertyWatcher::~BeatPropertyWatcher()
 
 void BeatPropertyWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
 {
-    if ((id == swingID || id == chanceSeedID) && te::Clip::isClipState (tree))
+    if ((isGrooveProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
         edit.restartPlayback();
 }
 
@@ -529,7 +516,7 @@ void migrateBeats (te::Edit& edit)
             const auto offsetBeats = std::fmod ((tempo.toBeats (start) - tempo.toBeats (start - clip->getPosition().getOffset())).inBeats(), loopLength);
             clip->setLoopRangeBeats ({ te::BeatPosition(), te::BeatPosition::fromBeats (loopLength) });
             clip->setOffset (start - tempo.toTime (tempo.toBeats (start) - te::BeatDuration::fromBeats (offsetBeats)));
-            clip->state.setProperty (swingID, pattern[swingID], nullptr);
+            clip->state.setProperty (swingID, pattern[swingID], nullptr);   // migrateSwing makes it a groove
             clip->setName (pattern[nameID].toString());
             clip->state.removeProperty (patternID, nullptr);
         }

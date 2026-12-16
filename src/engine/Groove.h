@@ -1,0 +1,87 @@
+#pragma once
+
+#include "Notes.h"
+
+namespace wwd
+{
+/** A clip's groove (docs/systems/midi-tools.md "Groove"): swing you can shape. A template says, for each step of a grid
+    over one 4/4 bar, how late the step plays and how its velocity changes; a clip plays its notes through one, by an
+    amount, without changing them (Live's Groove Pool). Replaces the clip's swing (beat.md 9.0b). No UI here. */
+struct Groove
+{
+    juce::String name;
+    int stepsPerBeat = 4;              // 4: 1/16 steps; 2: 1/8
+    std::vector<double> late, velocity; // per step over one bar: beats late at 100%, velocity change at 100%
+
+    int steps() const { return stepsPerBeat * 4; }
+    bool operator== (const Groove&) const = default;
+};
+
+/** What a clip plays through: a template by name (empty: none) and its amounts. Our properties on the clip. */
+struct GrooveSettings
+{
+    juce::String name;
+    float amount = 0.0f;      // 0-100%: scales the template's timing
+    float velocity = 0.0f;    // -100-100%: scales its velocity pattern (DRAFT 0)
+    float random = 0.0f;      // 0-10% of a 1/16, either way, per note (DRAFT 0)
+
+    bool isOff() const { return name.isEmpty(); }
+    bool operator== (const GrooveSettings&) const = default;
+};
+GrooveSettings grooveOf (const te::Clip&);
+/** Joins the caller's undo step; the arrangement redraws and playback restarts (BeatPropertyWatcher). */
+void setGroove (te::Clip&, const GrooveSettings&);
+/** `Swing 16 · 55%`, or `No groove`: what the Groove button reads. */
+juce::String grooveLabel (const GrooveSettings&);
+/** Whether a property of a clip is one of the groove's (playback restarts when one changes). */
+bool isGrooveProperty (const juce::Identifier&);
+
+/** The built-in templates (DRAFT): Swing 8ths and Swing 16ths, the off step late by a third of a step at 100%. */
+const std::vector<Groove>& builtInGrooves();
+/** The song's own grooves (extracted from clips), saved in it so both PCs play the same. */
+std::vector<Groove> songGrooves (const te::Edit&);
+/** A built-in or the song's, by name. */
+std::optional<Groove> findGroove (const te::Edit&, const juce::String& name);
+/** Adds a groove to the song (one undo step's part), named uniquely; returns the name it got. */
+juce::String addGroove (te::Edit&, Groove);
+/** Renames a song groove, and every clip playing it follows. False if the name is taken or isn't a song groove. */
+bool renameGroove (te::Edit&, const juce::String& from, const juce::String& to);
+/** Removes a song groove; clips playing it go to none. */
+void deleteGroove (te::Edit&, const juce::String& name);
+
+/** How a groove moves and shapes notes, pure (tested without a song). Steps are counted in the clip's own beats from
+    its content's beat 0 (x/4 only, as the grid is). Between two steps a note is moved in proportion, so the groove
+    warps time and never reorders notes. */
+class GroovePlay
+{
+public:
+    GroovePlay() = default;
+    GroovePlay (Groove, GrooveSettings, juce::int64 seed);
+    /** The clip's groove, as it plays (none: plays nothing differently). */
+    explicit GroovePlay (const te::Clip&);
+
+    bool isActive() const;
+    double start (double beat, int pitch) const;
+    int velocity (double beat, int pitch, int velocity) const;
+
+private:
+    Groove groove;
+    GrooveSettings settings;
+    juce::int64 seed = 0;
+};
+
+/** A groove measured from notes against the 1/16 grid: each step's average lateness, and its velocity against the
+    notes' average. */
+Groove extractGroove (const std::vector<Note>&, const juce::String& name);
+/** What the groove plays, written into the notes (timing and velocity). */
+std::vector<Note> committed (const std::vector<Note>&, const GroovePlay&);
+
+/** Groove from this clip: adds a groove measured from its notes to the song, named after it; returns its name. Joins
+    the caller's undo step. */
+juce::String extractGroove (te::MidiClip&);
+/** Commit groove: writes what the clip's groove plays into its notes and sets it to none. Joins the caller's step. */
+void commitGroove (te::MidiClip&);
+
+/** Songs made before 9.4b: a clip's swing becomes Swing 16ths at the same amount. */
+void migrateSwing (te::Edit&);
+} // namespace wwd

@@ -1,4 +1,5 @@
 #include "Song.h"
+#include "Groove.h"
 #include "Timeline.h"
 #include "Automation.h"
 #include "Devices.h"
@@ -191,6 +192,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     adoptMuteAndSolo (*edit);     // songs made before 9.0
     ensurePluginRoles (*edit);    // songs made before 9.0, and the fader and meter Tracktion gives new tracks
     migrateBeats (*edit);         // songs made before 9.0b
+    migrateSwing (*edit);         // songs made before 9.4b (after migrateBeats, whose clips carry swing)
     audibility = std::make_unique<AudibilityWatcher> (*edit);
     beatProperties = std::make_unique<BeatPropertyWatcher> (*edit);
     passes = std::make_unique<AutomationPasses> (*edit);

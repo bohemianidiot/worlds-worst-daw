@@ -1,0 +1,36 @@
+#pragma once
+
+#include "engine/Groove.h"
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace wwd
+{
+/** A clip's Groove control (midi-tools.md "Groove"), in the Notes panel's tool row and the Beat view's header: it reads
+    `Swing 16 · 55%`; a drag up or right raises the amount (one undo step); a click opens the list: none, the built-in
+    templates, the song's grooves, the amounts card, Groove from this clip and Commit groove. */
+class GrooveButton final : public juce::TextButton
+{
+public:
+    /** `clipOf` gives the clip it shows now (nullptr: none, and the button is off). */
+    explicit GrooveButton (std::function<te::MidiClip*()> clipOf);
+
+    /** Reads the clip again (call when the song changes). */
+    void refresh();
+    /** Wide enough for the longest label it usually shows (`Swing 16 · 100%`). */
+    int idealWidth() const;
+
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void clicked() override;
+
+private:
+    std::function<te::MidiClip*()> clipOf;
+    GrooveSettings dragFrom;
+    bool dragging = false;
+
+    void showMenu();
+    void showAmounts();
+    void rename (const juce::String& name);
+};
+} // namespace wwd

@@ -16,6 +16,8 @@ struct Note
     NoteId id = 0;
     double start = 0.0, length = 0.0;   // beats
     int pitch = 60, velocity = 100;
+    int release = 64;        // the note-off's velocity (midi-tools.md; DRAFT 64, MIDI's "none")
+    bool muted = false;      // kept but silent (Tracktion's note mute)
 
     bool operator== (const Note&) const = default;
 };
@@ -135,6 +137,26 @@ std::vector<Note> copyRange (const std::vector<Note>&, const NoteRange&);
 NoteEdit duplicateRange (const std::vector<Note>&, const NoteRange&);
 /** The range's notes scaled in time from `from` to `to` (starts and lengths in proportion); others untouched. */
 NoteEdit stretchRange (const std::vector<Note>&, const NoteRange& from, const NoteRange& to);
+
+//==============================================================================
+// Note operations (midi-tools.md 9.4b): pure, each returns the notes changed.
+
+/** Each note reaches where the next note (any pitch) starts, plus `gap` beats (negative: a gap, positive: an overlap);
+    notes starting together all reach the same next start, so chords stay chords. The last keep their lengths. */
+std::vector<Note> legato (const std::vector<Note>&, double gap);
+/** Every note `length` beats long. */
+std::vector<Note> fixedLength (const std::vector<Note>&, double length);
+/** A note running into the next of the same pitch is cut where that one starts (chords untouched). */
+std::vector<Note> removeOverlaps (const std::vector<Note>&);
+/** Ends moved toward the nearest grid line by `amount` (0-1), never shorter than a step; as `quantized` counts lines. */
+std::vector<Note> quantizedEnds (const std::vector<Note>&, const te::TempoSequence&, double gridBeats, double songOffset, double amount);
+/** Velocities scaled around the notes' average (`scale` percent: under 100 compresses, over expands), then `add`ed;
+    1-127. */
+std::vector<Note> velocityScaled (const std::vector<Note>&, int add, int scale);
+/** Random timing (+- `timing` x a 1/16) and velocity (+- `velocity`), the same for the same seed; never before 0. */
+std::vector<Note> humanized (const std::vector<Note>&, double timing, int velocity, juce::int64 seed);
+/** All muted, unless all already are: then all play again. */
+std::vector<Note> muteToggled (const std::vector<Note>&);
 
 /** Pitch name, Middle C (MIDI 60) = C4, as the Sampler's Root key names it. */
 juce::String pitchName (int pitch);

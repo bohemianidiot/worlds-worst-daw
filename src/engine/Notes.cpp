@@ -10,7 +10,8 @@ NoteId idOf (const te::MidiNote& n) { return (NoteId) reinterpret_cast<std::intp
 
 Note noteOf (const te::MidiNote& n)
 {
-    return { idOf (n), n.getStartBeat().inBeats(), n.getLengthBeats().inBeats(), n.getNoteNumber(), n.getVelocity() };
+    return { idOf (n), n.getStartBeat().inBeats(), n.getLengthBeats().inBeats(), n.getNoteNumber(), n.getVelocity(),
+             getValue (n, StepValue::release), n.isMute() };
 }
 } // namespace
 
@@ -36,7 +37,12 @@ NoteId ClipNotes::add (Note note)
 {
     auto* n = clip->getSequence().addNote (note.pitch, te::BeatPosition::fromBeats (note.start), te::BeatDuration::fromBeats (note.length),
                                           note.velocity, 0, &clip->edit.getUndoManager());
-    return n != nullptr ? idOf (*n) : 0;
+    if (n == nullptr)
+        return 0;
+    setValue (*n, StepValue::release, note.release, &clip->edit.getUndoManager());
+    if (note.muted)
+        n->setMute (true, &clip->edit.getUndoManager());
+    return idOf (*n);
 }
 
 std::vector<NoteId> ClipNotes::change (const std::vector<Note>& changes)
@@ -51,6 +57,8 @@ std::vector<NoteId> ClipNotes::change (const std::vector<Note>& changes)
             n->setStartAndLength (te::BeatPosition::fromBeats (c.start), te::BeatDuration::fromBeats (c.length), undo);
             n->setNoteNumber (c.pitch, undo);
             n->setVelocity (c.velocity, undo);
+            setValue (*n, StepValue::release, c.release, undo);
+            n->setMute (c.muted, undo);
         }
     }
     return ids;
@@ -273,6 +281,93 @@ NoteEdit stretchRange (const std::vector<Note>& notes, const NoteRange& from, co
         n.length *= k;
         out.changed.push_back (n);
     }
+    return out;
+}
+
+//==============================================================================
+std::vector<Note> legato (const std::vector<Note>& notes, double gap)
+{
+    std::vector<double> starts;
+    for (const auto& n : notes)
+        starts.push_back (n.start);
+    std::sort (starts.begin(), starts.end());
+    auto out = notes;
+    for (auto& n : out)
+    {
+        const auto next = std::upper_bound (starts.begin(), starts.end(), n.start + eps);
+        if (next != starts.end())
+            n.length = std::max (1.0 / 64.0, *next - n.start + gap);   // never shorter than a 1/256 note
+    }
+    return out;
+}
+
+std::vector<Note> fixedLength (const std::vector<Note>& notes, double length)
+{
+    auto out = notes;
+    for (auto& n : out)
+        n.length = length;
+    return out;
+}
+
+std::vector<Note> removeOverlaps (const std::vector<Note>& notes)
+{
+    auto out = notes;
+    for (auto& n : out)
+        for (const auto& other : notes)
+            if (other.pitch == n.pitch && other.start > n.start + eps && other.start < endOf (n) - eps)
+                n.length = other.start - n.start;
+    return out;
+}
+
+std::vector<Note> quantizedEnds (const std::vector<Note>& notes, const te::TempoSequence& tempo, double gridBeats, double songOffset, double amount)
+{
+    if (gridBeats <= 0.0)
+        return notes;
+    auto out = notes;
+    for (auto& n : out)
+    {
+        const auto end = endOf (n);
+        const auto line = snapBeat (tempo, end + songOffset, gridBeats) - songOffset;
+        const auto to = end + (line - end) * amount;
+        if (std::abs (to - end) > eps)   // only a moved end is kept to a step at least (amount 0 changes nothing)
+            n.length = std::max (gridBeats, to - n.start);
+    }
+    return out;
+}
+
+std::vector<Note> velocityScaled (const std::vector<Note>& notes, int add, int scale)
+{
+    if (notes.empty())
+        return notes;
+    double average = 0.0;
+    for (const auto& n : notes)
+        average += n.velocity;
+    average /= (double) notes.size();
+    auto out = notes;
+    for (auto& n : out)
+        n.velocity = juce::jlimit (1, 127, juce::roundToInt (average + (n.velocity - average) * scale / 100.0) + add);
+    return out;
+}
+
+std::vector<Note> humanized (const std::vector<Note>& notes, double timing, int velocity, juce::int64 seed)
+{
+    juce::Random random (seed);
+    auto out = notes;
+    for (auto& n : out)
+    {
+        n.start = std::max (0.0, n.start + (random.nextDouble() * 2.0 - 1.0) * timing * 0.25);
+        if (velocity > 0)
+            n.velocity = juce::jlimit (1, 127, n.velocity + random.nextInt ({ -velocity, velocity + 1 }));
+    }
+    return out;
+}
+
+std::vector<Note> muteToggled (const std::vector<Note>& notes)
+{
+    const auto mute = std::any_of (notes.begin(), notes.end(), [] (auto& n) { return ! n.muted; });
+    auto out = notes;
+    for (auto& n : out)
+        n.muted = mute;
     return out;
 }
 

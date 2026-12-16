@@ -30,6 +30,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/LoudnessMeter.cpp
     engine/MidiLearn.cpp
     engine/MixDevices.cpp
+    engine/Groove.cpp
     engine/Notes.cpp
     engine/MidiFiles.cpp
     engine/Mixer.cpp
@@ -62,6 +63,8 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/Knob.cpp
     ui/MixerView.cpp
     ui/NotesView.cpp
+    ui/OperationCard.cpp
+    ui/GrooveButton.cpp
     ui/Panel.cpp
     ui/PluginWindow.cpp
     ui/PluginsSection.cpp

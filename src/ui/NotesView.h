@@ -3,6 +3,8 @@
 #include "engine/Notes.h"
 #include "Actions.h"
 #include "GridMenu.h"
+#include "GrooveButton.h"
+#include "OperationCard.h"
 #include "Selection.h"
 #include "StyleMenu.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -35,6 +37,16 @@ public:
     /** Quantize (Q): the selected notes' starts, or all of them, by the song's amount (8.2). */
     void quantize();
     void glue();
+
+    /** Note operations (midi-tools.md 9.4b), on the selected notes or all of them, each one undo step. Those with
+        amounts open a popup card that previews the result as its sliders move. */
+    void humanize();
+    void velocityOperation();
+    void legatoOperation();
+    void fixedLengthOperation();
+    void removeOverlapsOperation();
+    void quantizeEnds();
+    void muteNotes();
 
     enum class Tool { pointer, draw, split, erase, range, listen };
     Tool getTool() const { return tool; }
@@ -76,6 +88,14 @@ private:
 
     juce::Label hint;
     juce::TextButton gridButton;
+    /** What the lane under the notes shows: each note's velocity, or its release velocity (the button under the keys
+        chooses). */
+    enum class LaneValue { velocity, release };
+    LaneValue laneValue = LaneValue::velocity;
+    juce::TextButton laneButton;
+    int laneValueOf (const Note&) const;
+    void setLaneValue (Note&, int) const;
+    int laneDefault() const;
     std::unique_ptr<ToolRow> toolRow;
 
     Tool tool = Tool::pointer;          // the session's, not saved (DRAFT)
@@ -161,6 +181,14 @@ private:
     void audition (int pitch, int velocity = 100);
     void moveSelection (double beats, int semitones);
     void applyEdit (const NoteEdit&);
+    /** What an operation acts on: the selected notes, or all of them (notes.md's Quantize rule). */
+    std::vector<Note> targets() const;
+    /** Runs an operation with amounts: a popup card under the mouse previews `op` (on the targets, with the sliders'
+        values, remembered in `last` for the session); kept, it's one undo step. */
+    void operate (const juce::String& title, std::vector<OperationCard::Amount>, std::vector<double>& last,
+                  std::function<std::vector<Note> (const std::vector<Note>&, const std::vector<double>&)> op);
+    /** An operation without amounts: the targets changed at once, as one undo step. */
+    void operateNow (const std::function<std::vector<Note> (const std::vector<Note>&)>& op);
     void drawNote (const juce::MouseEvent&);   // a double-click on empty grid
 
     void showSource();
