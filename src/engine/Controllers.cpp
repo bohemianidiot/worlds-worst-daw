@@ -204,7 +204,7 @@ juce::UndoManager& ControllerLane::undo() const   { return clip->edit.getUndoMan
 const std::vector<std::pair<PenShape, const char*>>& penShapes()
 {
     static const std::vector<std::pair<PenShape, const char*>> shapes { { PenShape::free, "Free" }, { PenShape::line, "Line" },
-        { PenShape::triangle, "Triangle" }, { PenShape::square, "Square" }, { PenShape::random, "Random" } };
+        { PenShape::sine, "Sine" }, { PenShape::triangle, "Triangle" }, { PenShape::square, "Square" }, { PenShape::random, "Random" } };
     return shapes;
 }
 
@@ -237,6 +237,14 @@ CurvePoints penPoints (PenShape shape, const CurvePoints& path, double step, juc
         out.push_back (first);
         if (last.time > first.time)
             out.push_back (last);
+        return out;
+    }
+    if (shape == PenShape::sine)   // eight straight pieces per step, swinging between the two ends' values
+    {
+        const auto pieces = (int) std::floor ((last.time - first.time) / step * 8.0 + 1.0e-9);
+        const auto middle = (first.value + last.value) / 2.0f, swing = (first.value - last.value) / 2.0f;
+        for (int k = 0; k <= pieces; ++k)
+            out.push_back ({ first.time + k * step / 8.0, middle + swing * (float) std::cos (juce::MathConstants<double>::pi * k / 8.0), 0.0f, false });
         return out;
     }
     juce::Random random (seed);

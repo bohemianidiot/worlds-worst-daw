@@ -417,7 +417,7 @@ const char* ControllerLanes::elementAt (juce::Point<int> p) const
 void ControllerLanes::showPenMenu (juce::Component& target)
 {
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Draw tool shape (lanes under the notes)");
+    menu.addSectionHeader ("What the Draw tool paints in velocity and controller lanes");
     for (const auto& [shape, name] : penShapes())
         menu.addItem (name, true, shape == pen, [this, s = shape] { pen = s; });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target));

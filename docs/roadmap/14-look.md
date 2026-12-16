@@ -17,6 +17,7 @@
 
 ## Backlog
 Devices and panels:
+- **The mouse pointer shows the tool** (9.4 playtest, 2026-12-16): each Notes panel tool gets its own pointer (today JUCE's standard ones), drawn from the theme and swappable by the user (pillar 9). *Spec gap, M.*
 - **Stock devices feel bare** (mixer.md, 2026-12-02): EQ curve and analyser, GR meter and transfer curve, limiter meters, plain names, compressor defaults, named presets. *Spec gap, L.* → 14.1–14.2.
 - **Device panel redesign**: direction in decisions.md (faces, tiles, signal flow); try `prototypes/device-panel/index.html`. *Change of mind, L.* → 14.1.
 - **Devices and Mixer turned on their side** when their panel is tall and thin: devices stacked, strips as rows. Devices first. *Spec gap, M.*

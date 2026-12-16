@@ -24,6 +24,11 @@ CurveLaneEditor::CurveLaneEditor (juce::Component& o, Actions& a, ActionScope& s
 
 float CurveLaneEditor::reach() const   { return (float) ThemeLookAndFeel::theme (owner).size.fadeHandle; }
 
+bool CurveLaneEditor::canBend (const CurvePoints& points, int segment) const
+{
+    return hasHandle (points, segment) && ! points[(size_t) segment].step;
+}
+
 bool CurveLaneEditor::hasHandle (const CurvePoints& points, int segment) const
 {
     // A segment that can bend: it goes somewhere (a flat or zero-length one has no bend to show).
@@ -171,12 +176,13 @@ juce::String CurveLaneEditor::mouseMove (const juce::MouseEvent& e, const CurveL
         return lane.text (points[(size_t) point].value) + where (points[(size_t) point].time)
              + ". Drag to move (Ctrl: fine, Alt: off the grid), Ctrl-click to add to the selection, double-click to delete.";
     if (handle >= 0)
-        return "Drag up or down to bend this segment; double-click to straighten it. Right-click for its shape.";
+        return "Drag up or down to bend this segment (Alt: move it). Right-click for its shape.";
     if (segment >= 0)
     {
         const auto time = geo.toTime ((float) e.x);
         return lane.text (lane.valueAt (time)) + where (time)
-             + ". Drag up or down to move this segment; drag its diamond (or Alt-drag) to bend it; right-click for its shape.";
+             + (canBend (points, segment) ? ". Drag up or down to bend this segment (Alt: move it)" : ". Drag up or down to move this segment")
+             + "; double-click to add a point; right-click for its shape.";
     }
     return "Double-click to add a point. Click to select, drag to select points with a box.";
 }
@@ -226,11 +232,7 @@ void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<cons
             active->remove ({ point });
             select (*active, {});
         }
-        else if (handle >= 0 || (segment >= 0 && points[(size_t) segment].curve != 0.0f && ! points[(size_t) segment].step))
-        {
-            setCurve (*active, handle >= 0 ? handle : segment, 0.0f);   // a bent segment: straight (a step keeps its shape)
-        }
-        else   // anywhere else: a new point, on the line at its value (an empty lane: the mouse's); keep dragging to move it
+        else   // anywhere else, a segment or its handle included: a new point, on the line at its value (an empty lane: the mouse's); keep dragging to move it
         {
             const auto time = snap (std::max (0.0, geo.toTime ((float) e.x)), e.mods);
             auto value = points.empty() ? geo.value ((float) e.y) : active->valueAt (time);
@@ -268,11 +270,11 @@ void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<cons
         return;
     }
 
-    if (handle >= 0 || segment >= 0)   // the handle bends; a segment moves up and down (Alt bends it)
+    if (handle >= 0 || segment >= 0)   // a segment (or its handle) bends; Alt moves it up and down, as does a plain drag on one that can't bend
     {
         const auto index = handle >= 0 ? handle : segment;
         undo.beginNewTransaction();
-        startDrag (handle >= 0 || e.mods.isAltDown() ? Drag::bend : Drag::segment, e, { index, index + 1 }, index);
+        startDrag (canBend (points, index) != e.mods.isAltDown() ? Drag::bend : Drag::segment, e, { index, index + 1 }, index);
         curveFrom = points[(size_t) index].step ? 0.0f : points[(size_t) index].curve;
         return;
     }

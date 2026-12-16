@@ -107,6 +107,7 @@ public:
                                     + (toolList[i].tool == Tool::draw ? " Right-click for the shape it draws in the lanes under the notes." : ""));
         }
         groove.refresh();
+        repaint();
     }
 
     void resized() override
@@ -123,7 +124,15 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        paintHeader (g, *this, ThemeLookAndFeel::theme (*this), getLocalBounds().toFloat(), "arrangement/notes/tools", Side::bottom);
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        paintHeader (g, *this, t, getLocalBounds().toFloat(), "arrangement/notes/tools", Side::bottom);
+        // What's open, named between the tools and the Groove button.
+        if (view.source != nullptr && ! buttons.isEmpty() && groove.getX() > buttons.getLast()->getRight())
+        {
+            const auto free = juce::Rectangle<int>::leftTopRightBottom (buttons.getLast()->getRight(), 0, groove.getX(), getHeight()).reduced (t.space.s, 0);
+            g.setColour (t.roles.textMuted);
+            ThemeText::draw (g, t, TextStyle::small, view.source->name(), free.toFloat(), juce::Justification::centredRight);
+        }
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -833,10 +842,6 @@ void NotesView::paint (juce::Graphics& g)
         g.fillRect (brace);
     }
 
-    // What's shown, named at the ruler's right end.
-    g.setColour (t.roles.textMuted);
-    ThemeText::draw (g, t, TextStyle::small, source->name(), ruler.toFloat().reduced ((float) t.space.s, 0.0f), juce::Justification::centredRight);
-
     // Notes: the track's colour (or the theme's MIDI clip colour), solid as they're loud; the selected outlined.
     const auto& part = t.partsOf ("arrangement/notes/note").clip;
     auto* track = source->track();
@@ -927,14 +932,21 @@ void NotesView::paint (juce::Graphics& g)
     {
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (grid.getUnion (lane).getUnion (ruler).getUnion (controllersArea()));
-        const auto mark = zone.withY ((float) ruler.getY()).withHeight ((float) ruler.getHeight() / 2);
+        // Over every row it runs up through the ruler as one zone; over chosen rows the ruler is marked apart.
+        const auto everyRow = range.allRows;
+        const auto shaded = everyRow ? zone.withTop ((float) ruler.getY()) : zone;
+        const auto mark = zone.withY ((float) ruler.getY()).withHeight ((float) ruler.getHeight());
         g.setColour (t.roles.selectionBox);
-        g.fillRect (zone);
-        g.fillRect (mark);
-        paintSelection (g, t, zone, 0.0f, "arrangement/notes/range");
-        g.setColour (t.partsOf ("arrangement/notes/range").selection.colour.value_or (t.roles.accent));
-        g.fillRect (mark.getX(), mark.getY(), lw, mark.getHeight());
-        g.fillRect (mark.getRight() - lw, mark.getY(), lw, mark.getHeight());
+        g.fillRect (shaded);
+        if (! everyRow)
+            g.fillRect (mark);
+        paintSelection (g, t, shaded, 0.0f, "arrangement/notes/range");
+        if (! everyRow)
+        {
+            g.setColour (t.partsOf ("arrangement/notes/range").selection.colour.value_or (t.roles.accent));
+            g.fillRect (mark.getX(), mark.getY(), lw, mark.getHeight());
+            g.fillRect (mark.getRight() - lw, mark.getY(), lw, mark.getHeight());
+        }
     }
 
     // A Split drag's line, where the notes it crosses will be cut.
@@ -1022,6 +1034,12 @@ void NotesView::paint (juce::Graphics& g)
                 continue;
             const auto top = inner.getBottom() - inner.getHeight() * (float) laneValueOf (n) / 127.0f;
             g.setColour (isSelected (n) ? selectionColour : noteColour);
+            if (n.muted)   // hollow, as its note is
+            {
+                g.fillRect (x + lw / 2, top, lw, inner.getBottom() - top);
+                g.drawEllipse (x + lw - dot + lw / 2, top - dot + lw / 2, 2 * dot - lw, 2 * dot - lw, lw);
+                continue;
+            }
             g.fillRect (x, top, lw * 2, inner.getBottom() - top);
             g.fillEllipse (x + lw - dot, top - dot, 2 * dot, 2 * dot);
         }

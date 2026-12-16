@@ -14,6 +14,7 @@
 
 ## Backlog
 - **Pitch automation for MIDI, open to any source** (2026-12-14): the same target can be driven by a drawn lane, an LFO, a pedal, a knob or the mouse; 9.4 builds the drawn half, so this spec checks 9.4's and the other way round. *Spec gap, L.* → 13.1, 13.3.
+- **Per-note pitch is the one he wants** (9.4 playtest, 2026-12-16): drawing a pitch curve on one or two notes so they glide into each other, not the channel's pitch wheel, which bends every note at once (9.4c built that lane). Keep the two apart on screen. *Confirmation of 13.3's scope.* → 13.3.
 - **Per-note settings** (8.x playtest): a selected note carries its own envelope-like settings, chance and more, shown for the selected notes in the panel. Chance and pitch came with beats (9.0b), release velocity is 9.4. *Spec gap, L.* → 13.3.
 - **Racks should hold beat rows** (Checkpoint 1). *Design note.* → 13.2.
 

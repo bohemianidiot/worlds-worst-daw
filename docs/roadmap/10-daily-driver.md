@@ -26,6 +26,7 @@ For 10.1:
 - **A docked Mixer below the Arrangement starts short**; Essentials at 1920×1080 on Porcelain squeezes the mixer until + Send overlaps M and S. Each view should report a real minimum. *Spec gap, S.*
 - **Review the File, Edit and View menus as a whole.** *Spec gap, M.*
 - **Open Recent** in the File menu. *Spec gap, S.*
+- **A new MIDI track picks a MIDI input** (the first controller found; none when there is none), and **a way to rescan** for a keyboard plugged in or switched on later (a Refresh in the input menu, or found on its own) (9.4 playtest, 2026-12-16). *Spec gap, S–M.*
 
 For 10.2:
 - **One clipboard for clips and points:** copied automation points live in the Arrangement view, lost on a song switch; once a lane was clicked, Paste only looks at points. *Spec gap, S.*
@@ -41,9 +42,13 @@ For 10.2:
 - **Clicking to set the playhead snaps to the grid**; Alt goes off-grid. *Spec gap, S.* editing.md.
 - **Play starts at a grid line, or exactly where it stopped** (an option). *Spec gap, S.*
 - **A click in the bar numbers snaps the playhead** (an option). *Spec gap, S.*
+- **Delete removes the selected track** when a track (not a clip) is selected (9.4 playtest, 2026-12-16). *Spec gap, S.*
+- **Loop a clip's length:** one action sets the song's loop to the selected clip, from the arrangement, and from the Notes panel for the clip it shows (9.4 playtest). *Spec gap, S.*
+- **Recording starts where the mouse clicked, off the grid, and its clip starts a bar early with a count-in** (9.4 playtest: a take began a hair after the old clip's start, leaving a sliver of it, and a bar before the playhead). Check against arrangement.md: the count-in shouldn't move the take, and the start should follow the playhead's snap (the item above). *Bug, S.*
 
 For 10.3:
 - **Rethink the shortcut language as a whole, once the core windows are built** (Stephen, 2026-12-15): consolidate the defaults into one consistent logic across every panel (the same key meaning the same kind of thing everywhere), choose carefully which keys are universal, and decide whether and how keys can differ per window. 10.3 builds the editor (the mechanism); this design pass waits until most core windows exist, so Checkpoint 3 places it (likely after [14](14-look.md)). Until then, keys stay as each spec drafts them. *Change of mind, M.*
+- **A rename key** for whatever is selected (a track, clip, section, marker), the same everywhere: F2 or Ctrl+R (9.4 playtest, 2026-12-16). *Spec gap, S.*
 - **Shortcut list in Settings** (9.0c playtest: he reached for it straight away). *M.*
 - **Palette grouped by category** under collapsible headers once the list grows. *Taste, S.*
 - **Keyboard access to the menu bar** (Alt+F / Alt+E style, or actions that open each menu). *S.*

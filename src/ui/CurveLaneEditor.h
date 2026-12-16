@@ -98,6 +98,7 @@ private:
     int segmentAt (const CurveLane&, const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;
     int handleAt (const CurveLane&, const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;
     bool hasHandle (const CurvePoints&, int segment) const;
+    bool canBend (const CurvePoints&, int segment) const;   // has a handle and isn't a step
     void showMenu (std::shared_ptr<const CurveLane>, int point, int segment);
     void startDrag (Drag, const juce::MouseEvent&, const juce::Array<int>& points, int pointUnder);
     void endDrag();

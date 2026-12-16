@@ -15,6 +15,8 @@
 - [ ] 12.6 Freeze and bounce in place; stems that include sends; CPU meter (was 13.4).
 
 ## Backlog
+- **Recording into a clip that's there** (9.4 playtest, 2026-12-16): record only controllers (mod wheel, a parameter) or more notes over an existing MIDI clip instead of a new clip over it; with the loop on, stack MIDI takes and stop at the loop's end. *Spec gap, L.* → 12.1.
+- **Capture what was just played** without recording (Live's Capture MIDI): the last stretch of MIDI input kept, brought in as a clip from a button or key (9.4 playtest). *Spec gap, M.* → 12.1.
 - **Colour labels** from a right-click on tracks and clips (Premiere's and Live's label colours), changing the mixer's colour bar; a group's colour tints its child tracks lighter or darker. Needs selecting several tracks and track groups (folder tracks with their own effects) (automation playtest #11). *Spec gap, L.* How the colours look: [14](14-look.md). → 12.3.
 - **A clip's or a track's own colour** (theme-engine playtest 2026-12-03): right-click ▸ Colour…, using the theme engine's colour picker; song data, not theme. *Spec gap, M.* → 12.3.
 - **Drag to reorder lanes and tracks** (2026-12-14): drag a lane by its header rather than retargeting through the parameter drop-down; the same for tracks. *Spec gap, M.* → 12.3.

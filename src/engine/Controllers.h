@@ -74,8 +74,8 @@ private:
 float snapToCentre (int kind, float value);
 
 /** The Draw tool's shapes in a lane (midi-tools.md, DRAFT list; Pro Tools' Pencil): Free follows the mouse, Line runs
-    straight from the press to the mouse, Triangle, Square and Random change value once per grid step. */
-enum class PenShape { free, line, triangle, square, random };
+    straight from the press to the mouse, Sine eases from one end's value to the other's each grid step and back the next, Triangle, Square and Random change value once per grid step. */
+enum class PenShape { free, line, sine, triangle, square, random };
 const std::vector<std::pair<PenShape, const char*>>& penShapes();
 
 /** The points a Draw drag lays from the press to the mouse now: `path` is the mouse's (time, value) samples in the

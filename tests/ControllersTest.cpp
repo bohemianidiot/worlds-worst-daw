@@ -295,7 +295,7 @@ public:
             expect (wwd::shownControllerLanes (*s.clip) == juce::Array<int> { wwd::lanes::modWheel });
         }
 
-        beginTest ("Pen shapes: Line runs straight, Triangle and Square change once per step, Random stays between the ends");
+        beginTest ("Pen shapes: Line runs straight, Sine swings, Triangle and Square change once per step, Random stays between the ends");
         {
             const wwd::CurvePoints path { { 0.0, 0.2f }, { 0.6, 0.4f }, { 1.0, 0.8f } };
             auto line = wwd::penPoints (wwd::PenShape::line, path, 0.25, 1);
@@ -310,6 +310,8 @@ public:
                 expect (p.value >= 0.2f && p.value <= 0.8f && p.step);
             expect (wwd::penPoints (wwd::PenShape::random, path, 0.25, 7) == wwd::penPoints (wwd::PenShape::random, path, 0.25, 7));
             expectEquals ((int) wwd::penPoints (wwd::PenShape::free, path, 0.25, 1).size(), 3);
+            auto sine = wwd::penPoints (wwd::PenShape::sine, path, 0.25, 1);
+            expect (std::abs (sine[0].value - 0.2f) < 1.0e-5f && std::abs (sine[8].value - 0.8f) < 1.0e-5f && std::abs (sine[16].value - sine[0].value) < 1.0e-5f);
 
             LaneSong s (t.engine);
             const wwd::ControllerLane mod (*s.clip, wwd::lanes::modWheel);
