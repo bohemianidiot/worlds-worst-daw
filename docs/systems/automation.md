@@ -44,7 +44,7 @@ A lane draws its curve across the song from the first point to the last (flat be
 - **Drag a point** (or any selected point): every selected point moves by the same time (snapped, Alt free) and value; a point can't pass its neighbours that aren't selected; **Shift** (pressed once the drag has begun, since Shift at the click picks points) locks a point drag to time or to value, whichever way it has gone further so far; **Ctrl** for fine value moves (a tenth; press it once the drag has begun, since Ctrl at the click picks points). While dragging, the value shows beside the mouse as the parameter spells it (`-6.0 dB`, `L 30`).
 - **Right-click a point:** *Reset to default* (the parameter's default: 0 dB, centre, a plugin's own), Cut, Copy, Duplicate, Delete, for it and the other selected points. **Right-click elsewhere on a lane:** Paste, *Clear lane*, then the grid.
 - **The lane you're working in** (last clicked) has the selection tint behind it. Points take the line's colour; selected ones turn `automation.point` (white in Graphite), so a selection stands out from the line.
-- **Drag a segment** up or down: both its points move together. **Alt-drag a segment** curves it (up bends it one way, down the other; Tracktion's curve −0.5…0.5, DRAFT range).
+- **Drag a segment** up or down: both its points move together. **Alt-drag a segment** curves it (up bends it one way, down the other; Tracktion's curve −0.5…0.5, DRAFT range). From 9.4c a visible **bend handle** in each segment's middle does the same, and right-click a segment ▸ *Shape* offers Straight, Bend, S-curve and Step, on these lanes and the Notes panel's controller lanes alike ([midi-tools.md](midi-tools.md)).
 - Hovering a point or segment shows its value and time in the tooltip.
 - **Selecting points** clears the selected clips and the reverse: the arrangement has one selection at a time. Points are selected in one lane at a time (DRAFT).
 - **Edit actions with the Arrangement focused** act on the selected points when there are any, otherwise on clips (actions.md): **Delete** removes them; **Select all** selects every point in the lane last clicked; **Copy / Cut** copy them (times relative to the first); **Paste** puts them at the playhead in the lane last clicked, replacing that lane's points over the pasted range; **Duplicate** repeats them right after the last. Each is one undo step.
@@ -86,7 +86,7 @@ A lane is **a curve of values over a time range, drawn in a row, edited with the
 ## Not covered
 - Trim mode, Latch Preview, Write to selection/end, Off as a mode (lanes have their own on/off).
 - Clip automation and "points move with clips"; FL-style automation clips.
-- Controller lanes (pitch bend, mod wheel, CC) and note expressions: 9.4, on this lane design.
+- Controller lanes (pitch bend, mod wheel, CC): 9.4c, on this lane design ([midi-tools.md](midi-tools.md)); note expressions: 13.3.
 - Editing several lanes at once; points selected across lanes.
 - The automated mark on send levels (their small dial has no overlay yet; their right-click has Show automation) and the plugin's own window.
 - Reordering lanes by dragging.

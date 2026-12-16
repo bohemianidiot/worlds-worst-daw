@@ -7,23 +7,26 @@
 **Pillars:** 5, 6, 7, 9.
 
 ## Steps
-- [ ] 9.4 **The MIDI editor's everyday tools**, researched in depth and specced first (its own planning session): a tool bar of edit modes (select, draw, trim, split, a pen with bezier handles shared with automation lanes, as Premiere's timeline tools); quantize with swing, groove templates and humanize; length and legato tools; release velocity; range selection beside note selection; Alt + wheel row height; Shift-drag locks timing; controller lanes (pitch bend, mod wheel, CC) on 9.1's lane design. Every tool is a named action. Moved out (2026-12-14): note expressions and pitch modulation to [13.3](13-modulation.md), transforms saved as rules to [20](20-extend.md).
+The MIDI editor's everyday tools (spec: [midi-tools.md](../systems/midi-tools.md), planned 2026-12-15; one build session, one playtest after 9.4c). Moved out (2026-12-14): note expressions and pitch modulation to [13.3](13-modulation.md), transforms saved as rules to [20](20-extend.md).
+- [ ] 9.4a **Tools and ranges:** a tool row in the Notes panel (Pointer, Draw with paint, Split, Erase, Range, Listen; tap a key to switch, hold to borrow); Glue; range selection (ruler drag or the Range tool) with stretch, Delete, Copy, Paste, Duplicate; Alt+wheel row height; Shift locks an axis (notes, and clips in the arrangement).
+- [ ] 9.4b **Note operations and groove:** operation popups; Humanize, Velocity, Legato, Fixed length, Remove overlaps, Quantize ends, Mute; release velocity and the velocity lane's chooser; Groove per clip (Swing 8ths/16ths, the song's grooves, extract, commit) replacing swing, with migration.
+- [ ] 9.4c **Controller lanes and curves:** pitch bend, mod wheel and CC lanes under the notes on 9.1's lane design (shared painter and gestures), Draw shapes, pitch bend's range, snap to centre and reset at the clip's end, recorded data thinned; a bend handle and segment shapes (Straight, Bend, S-curve, Step) on automation and controller lanes; ranges carry points.
 - [ ] 9.R Simplify and rebuild review ([process/simplify.md](../process/simplify.md)): for each system built or patched in M9 and the theme engine's corners, does a clean rebuild beat another patch? Propose rebuilds as steps. Then deletions, merges, the line count, and a triage of every milestone file.
 
 End of M9: the Mac playtest (decisions.md 2026-12-10).
 
 ## Backlog
 
-For 9.4:
-- **The MIDI editor's tools, leader by leader** (8.x playtest, 2026-12-10): Cubase's Key Editor and Logical Editor, Live's clip view and MIDI Transformations, FL's piano roll tools, Logic, Bitwig's operators, Pro Tools' Event Operations; not just the core 8.x built. *Spec gap, L.*
-- **A tool bar in the Notes panel** like Premiere's timeline tools (select, draw, trim ends, loop, fade, smart crop, split). Changes the "one smart tool" draft; the arrangement may want the same. *Change of mind, M.*
-- **A pen tool with bezier handles** for curves, one pen for lanes and notes; Alt-drag to bend stays (automation playtest #2). *Spec gap, M.*
-- **Range selection, as well as note selection** (2026-12-14): select a stretch of time (and rows) as a visible zone, like Live's time selection. With notes selected, dragging the last note's end moves every selected end (today); with a range, dragging its edge scales the whole phrase in proportion. Duplicate repeats the range. Research Live, Cubase, Logic, Bitwig, FL and Pro Tools (Selector vs Grabber). The arrangement takes the same design in [12](12-tracking.md). *Spec gap, L.*
-- **Alt + wheel makes rows taller** (Notes panel; arrangement lanes too if it fits). Alt while dragging stays off-grid. *Spec gap, S.*
-- **Shift while dragging a note locks its timing** (pitch only); in the arrangement, Shift keeps a clip's time while moving it between tracks. Check which axis each DAW locks. *Spec gap, S.*
-- **Swing should be customisable**: amount, what it shifts (8ths or 16ths), groove templates (9.0 playtest). *Spec gap, M.*
-- **Release velocity** per note (per-note settings, 8.x playtest); the rest of per-note settings is [13](13-modulation.md). *Spec gap, S.*
-- **Pitch automation for MIDI, open to any source** (2026-12-14): the drawn half (controller and pitch-bend lanes) is here; the spec checks [13.3](13-modulation.md) so any source (LFO, pedal, knob, mouse) can later drive the same target. *Spec gap, L.*
+For 9.4: every item below is taken into [midi-tools.md](../systems/midi-tools.md) (2026-12-15) and leaves when its step is built.
+- **The MIDI editor's tools, leader by leader** (8.x playtest): researched in the spec's Prior art; built across 9.4a–c, the rest in its Not covered. *Spec gap, L.*
+- **A tool bar in the Notes panel** like Premiere's: 9.4a (smart Pointer plus tools, Stephen's pick). *Change of mind, M.*
+- **A pen tool with bezier handles**, one pen for lanes and notes: 9.4c, as one bend handle per segment plus shapes (Stephen's pick). *Spec gap, M.*
+- **Range selection, as well as note selection**: 9.4a (ruler drag and the Range tool; the arrangement in 12.4). *Spec gap, L.*
+- **Alt + wheel makes rows taller**: 9.4a (Notes panel; arrangement lanes have no height yet). *Spec gap, S.*
+- **Shift while dragging locks timing**: 9.4a, as an axis lock for notes and clips. *Spec gap, S.*
+- **Swing should be customisable**: 9.4b's Groove. *Spec gap, M.*
+- **Release velocity** per note: 9.4b. *Spec gap, S.*
+- **Pitch automation for MIDI, open to any source**: 9.4c draws it; 13.1/13.3 add sources onto the track's pitch bend. *Spec gap, L.*
 
 For 9.R:
 - **Integrated loudness is advanced by the Mixer view's timer**, so engine state depends on a view (Checkpoint 1). *Spec gap, S.*

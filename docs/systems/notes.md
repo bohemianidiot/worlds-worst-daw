@@ -43,11 +43,12 @@ Sources: [KVR: Which DAW has the most advanced piano roll editor?](https://www.k
 - **Layout:** the **grid button** in the corner above the keyboard (as the arrangement's sits over its headers), the **ruler** (song bars, so bar 5 is the arrangement's bar 5) with the clip's name at its right end, the **keyboard strip** down the left, the **note grid**, and the **velocity lane** below it (at most a quarter of the panel, so a short panel still shows notes). Quantize and the scale are in the right-click menu (8.2); no header row of its own, since the panel's tab already names it (first look at 200 px tall left a 50 px grid).
 - **Rows:** one per pitch, C-1 to G9; black-key rows shaded (`notes.rowBlack`), and each C labelled on the keyboard (`C3`, Middle C = C4 = MIDI 60, as the Sampler's Root key names it). A Sampler track marks the Sampler's Root key on the keyboard (`notes.root`).
 - **Outside the clip** (before its start or after its end) the grid is dimmed (`notes.outside`); notes there are kept, dimmed, and don't play, as Tracktion trims them.
-- **Scroll and zoom:** wheel scrolls pitch, Shift+wheel scrolls time, Ctrl+wheel zooms time around the mouse, Ctrl+Shift+wheel zooms pitch (row height) (DRAFT). Opening a clip zooms to fit it and scrolls to its notes (or to C3–C5 when it's empty).
+- **Scroll and zoom:** wheel scrolls pitch, Shift+wheel scrolls time, Ctrl+wheel zooms time around the mouse, Ctrl+Shift+wheel and (from 9.4a) Alt+wheel zoom pitch (row height) (DRAFT). Opening a clip zooms to fit it and scrolls to its notes (or to C3–C5 when it's empty).
 - **Keyboard strip:** click a key to hear it on the track's instrument; drag down the keys to hear each.
-- **Ruler:** click or drag to move the playhead, as in the arrangement.
+- **Ruler:** click to move the playhead, as in the arrangement; dragging along it makes a range (9.4a, [midi-tools.md](midi-tools.md); until 9.4a a drag moved the playhead).
 
 ### Editing notes (8.1; changed after the playtest, decisions.md 2026-12-10)
+Everything below is the **Pointer**, the default tool. From 9.4a a tool row adds Draw, Split, Erase, Range and Listen, ranges, Glue and Shift's axis lock; 9.4b adds note operations, release velocity and grooves; 9.4c adds controller lanes under the velocity lane: all in [midi-tools.md](midi-tools.md).
 - **Double-click empty grid** adds a note at that pitch, snapped to the grid, as long as the **last note you drew or resized** (one grid step to start), velocity 100 (DRAFT); keep dragging right after the second click to make it longer. The note plays as it's placed. (8.1 drew on a single click, FL's way; Stephen found that too easy to do by accident.)
 - **Click a note** selects it alone (outlined; one of several selected stays all selected while you drag them); **Ctrl-click** adds or removes it. **Drag on empty grid** draws a selection box (Ctrl-drag adds to the selection); a click on empty grid without a drag selects none. **Ctrl+A** with the panel focused selects every note.
 - **Drag a note's body** moves every selected note (the clicked one joins the selection) in time and pitch, snapped (Alt: free). The moved notes play their new pitch when it changes.
@@ -89,10 +90,10 @@ Sources: [KVR: Which DAW has the most advanced piano roll editor?](https://www.k
 
 ## Not covered
 Checkpoint 2 (decisions.md 2026-12-10): beat patterns became MIDI clips whose notes are rows (9.0b), so `PatternNotes` and `fixedLength` went; clip length and loops are 9.0a's `clips.md`; the tool set below is 9.4.
-- Controller lanes (pitch bend, mod wheel, CC) and note expressions / MPE.
+- Tools, ranges, split and glue, note operations (legato, humanize, quantize of ends…), grooves, release velocity and controller lanes: 9.4, [midi-tools.md](midi-tools.md) (its own Not covered lists what 9.4 leaves).
+- Note expressions / MPE (13.3).
 - Chord and arpeggiator tools, strum, scale-locked drawing (only highlighting), note slides and portamento.
-- Folding to used rows, a split-note tool, editing several clips at once (ghosts are read-only), looped MIDI clips' repeats (a loop shows its source only).
-- Quantize of note ends, swing and groove templates, humanize, a catch range.
+- Folding to used rows, editing several clips at once (ghosts are read-only), looped MIDI clips' repeats (a loop shows its source only).
 - Applying a MIDI file's tempo map to the song; exporting several clips, a track or the whole song as one file; MIDI file type 2 beyond its first track.
 - Step lengths other than one 16th, and steps beyond 16, for beat rows (Beat II, 17.1).
 
@@ -110,7 +111,7 @@ Checkpoint 2 (decisions.md 2026-12-10): beat patterns became MIDI clips whose no
 - **8.3** `PatternNotes` and Edit in piano roll, Sampler root key, MIDI file export and import (menu and drop).
 
 ## Taste items for the playtest (DRAFT)
-1. **The tool:** decided at the playtest: click and drag select, double-click draws, Delete deletes, right-click is the menu. Next (9.4, Checkpoint 2): a small tool bar in the panel (select, draw, trim, split, and more), as Premiere's timeline has.
+1. **The tool:** decided at the playtest: click and drag select, double-click draws, Delete deletes, right-click is the menu. 9.4 (specced 2026-12-15, [midi-tools.md](midi-tools.md)): the Pointer stays as decided here and a tool row adds Draw, Split, Erase, Range and Listen, tapped or held (Stephen's pick).
 2. **Shortcuts:** Q quantize, arrows nudge/transpose, Ctrl+Shift+wheel zooms pitch.
 3. **Keyboard strip's look:** flat keys from `notes.key` / `notes.keyBlack`, C labels.
 4. **Where the panel sits:** a tab beside Devices in Arrange, Essentials and Beatmaking.

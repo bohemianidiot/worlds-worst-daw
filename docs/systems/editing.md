@@ -8,7 +8,7 @@ The arrangement's clip editing grows to what finishing a song needs: selecting s
 
 ### Selecting and editing several clips (7.3)
 - **Click** a clip selects it alone. **Ctrl-click** adds or removes it. **Drag on empty lane space** draws a selection box: every clip it touches is selected (Ctrl keeps the ones already selected). **Ctrl+A** selects every clip. Click empty space (without dragging) clears the selection and moves the playhead, as before.
-- **Move** drags every selected clip together, keeping their spacing and their tracks relative to each other (dragging down a track moves them all down one, where each lands on a track that takes it). **Trim** an edge trims just that clip.
+- **Move** drags every selected clip together, keeping their spacing and their tracks relative to each other (dragging down a track moves them all down one, where each lands on a track that takes it). From 9.4a, **Shift** pressed once the drag has begun locks the axis moved less: dragging between tracks with Shift keeps the clips' time ([midi-tools.md](midi-tools.md); the same rule as notes and automation points). **Trim** an edge trims just that clip.
 - **Delete** removes every selected clip.
 - **Split** (**Ctrl+E**, DRAFT; *Edit ▸ Split*): splits the selected clips at the playhead, or, with none selected, every clip under the playhead on the selected track. Both halves stay selected.
 - **Duplicate** (**Ctrl+D**, DRAFT): copies the selected clips to right after the last one ends, keeping their layout; the copies become the selection.
