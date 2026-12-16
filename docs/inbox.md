@@ -10,4 +10,4 @@ Decisions only he makes that no milestone owns:
 - **Pillar 9 is still DRAFT** (since 2026-11-21); confirm or edit. Proposed addition: "every element on screen can be restyled, hidden or bound to a signal, as data". *S.*
 
 ## New
-- (empty)
+- **The theme audit can shoot only the screens a change touches**: `tools/audit.ps1` always shoots every screen of every theme (about 25 shots and a couple of minutes per theme), even when a step changed one panel. A `-Screens notes*` filter (and the app's snapshot mode skipping the rest) would make a step's visual check take seconds. Shots of a panel under test should show it maximised, at a real working size, not squeezed into the docked layout (Stephen, 2026-12-15). *Spec gap, S.*

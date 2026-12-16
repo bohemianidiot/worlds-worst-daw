@@ -322,13 +322,18 @@ public:
                 frameTime.setShown (false);
             });
         }
-        steps->push_back ([this, editFirst]   // the Notes panel's tools (midi-tools.md): a range over bar 2
-        {
+        steps->push_back ([this, editFirst]   // the Notes panel's tools (midi-tools.md): a range over bar 2, the panel maximised
+        {                                    // so it's seen at a real working size, not squeezed into the layout
             editFirst (false);
             dockHost.showPanel ("notes");
+            dockHost.toggleMaximised ("notes");
             session->notes.setRange ({ 4.0, 8.0 });
         });
-        steps->push_back ([this, shoot] { shoot ("notes-range", *getTopLevelComponent()); });
+        steps->push_back ([this, shoot]
+        {
+            shoot ("notes-range", *getTopLevelComponent());
+            dockHost.toggleMaximised ("notes");
+        });
         steps->push_back ([this, editFirst]   // the Notes panel on a beat clip: one lane per row
         {
             editFirst (true);
