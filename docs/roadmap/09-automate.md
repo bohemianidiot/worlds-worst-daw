@@ -53,7 +53,7 @@ The MIDI editor's everyday tools (spec: [midi-tools.md](../systems/midi-tools.md
   - (c) *dog-eared (Stephen can't reproduce it): not reproduced: the Release dump is a null access at +0x65cbb0 with no symbols; needs his steps or a build with symbols* **Crash when "Other clips" is clicked off** (dump `WorldsWorstDAW.exe.22468.dmp`, 15:02); find it with a Debug repro. *Bug.*
   - (d) *built 2026-12-17* **Lane dividers:** the top edge of the first lane scales all lanes; an edge between two lanes moves only those two, stopping at a minimum height. *Bug against 9.10 d.*
   - (e) *built 2026-12-17* **Align selection to grid or to notes** as a visible toggle (the Select tool's option and the selection's right-click), off the Preferences page. *Change of mind.*
-  - (f) **Split like a razor:** a hover line previews the cut; Alt cuts off the grid; Shift cuts every note at that point. *Spec gap.*
+  - (f) *built 2026-12-17* **Split like a razor:** a hover line previews the cut; Alt cuts off the grid; Shift cuts every note at that point. *Spec gap.*
   - (g) *built 2026-12-17* **Listen tool removed** (its key Y, icon, pointer and action); the prior-art note on other useful Notes tools is in midi-tools.md (not built). *Note:* FL Studio's Playback is the same idea, so the 'unless a reputable DAW has one' test is borderline; removed as he asked.
   - (h) **Groove drop-down** half width or "Groove:" labelled, not like a section header; fold chevron points toward the open side. *Taste.*
   - (i) **Operations: the missing controls** (Quantize to a chosen value and to the grid, Humanize range as a value, Groove numbers), checked against 9.7's spec and earlier notes, and a Cubase-style survey of more operations. *Spec gap.*

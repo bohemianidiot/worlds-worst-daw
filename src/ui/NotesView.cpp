@@ -1317,6 +1317,13 @@ void NotesView::paint (juce::Graphics& g)
         g.fillRect (beatToX (splitBeat), (float) box.getY(), lw, (float) box.getHeight());
     }
 
+    // Split's hover line: where a click would cut (Shift: every note at that point).
+    if (splitHover.on)
+    {
+        g.setColour (t.partsOf ("arrangement/notes/range").selection.colour.value_or (t.roles.accent));
+        g.fillRect (beatToX (splitHover.beat), splitHover.top, lw, splitHover.bottom - splitHover.top);
+    }
+
     // The selection box.
     if (drag == Drag::box && ! box.isEmpty())
     {
@@ -1462,7 +1469,57 @@ void NotesView::updatePlayhead()
 //==============================================================================
 // Mouse and keys
 
-void NotesView::mouseExit (const juce::MouseEvent&)   { controllers->mouseExit(); }
+void NotesView::mouseExit (const juce::MouseEvent&)
+{
+    controllers->mouseExit();
+    updateSplitHover();
+}
+
+std::vector<Note> NotesView::splitTargets (juce::Point<int> p, double beat, bool all) const
+{
+    const auto crosses = [beat] (const Note& n) { return n.start + 1.0e-6 < beat && beat < n.start + n.length - 1.0e-6; };
+    std::vector<Note> out;
+    Drag mode = Drag::none;
+    const auto* hit = all ? nullptr : noteAt (p, mode);
+    for (const auto& n : all ? notes : hit == nullptr ? std::vector<Note>() : selected.contains (hit->id) ? selectedNotes() : std::vector<Note> { *hit })
+        if (crosses (n))
+            out.push_back (n);
+    return out;
+}
+
+void NotesView::updateSplitHover()
+{
+    SplitHover now;
+    const auto p = getMouseXYRelative();
+    if (tool == Tool::split && source != nullptr && drag == Drag::none && isMouseOver() && gridArea().contains (p))
+    {
+        const auto all = juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown();
+        const auto beat = std::max (0.0, snap (xToBeat ((float) p.x)));
+        if (const auto cut = splitTargets (p, beat, all); ! cut.empty())
+        {
+            now.on = true;
+            now.beat = beat;
+            now.top = (float) gridArea().getY();
+            now.bottom = (float) gridArea().getBottom();
+            if (! all)   // the line runs over the notes it would cut, a little past them
+            {
+                now.top = now.bottom = noteBounds (cut.front()).getY();
+                for (const auto& n : cut)
+                {
+                    now.top = std::min (now.top, noteBounds (n).getY());
+                    now.bottom = std::max (now.bottom, noteBounds (n).getBottom());
+                }
+                now.top -= (float) ThemeLookAndFeel::theme (*this).space.xs;
+                now.bottom += (float) ThemeLookAndFeel::theme (*this).space.xs;
+            }
+        }
+    }
+    if (! (now == splitHover))
+    {
+        splitHover = now;
+        repaint (gridArea());
+    }
+}
 
 juce::MouseCursor NotesView::pointerFor (Tool t) const
 {
@@ -1481,6 +1538,7 @@ juce::MouseCursor NotesView::pointerFor (Tool t) const
 
 void NotesView::mouseMove (const juce::MouseEvent& e)
 {
+    updateSplitHover();
     Drag mode = Drag::none;
     if (panelEdgeArea().contains (e.getPosition()))
     {
@@ -2143,11 +2201,11 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
         {
             // A click splits the note under it (and, if it's selected, every selected note under that time); a drag
             // up or down splits every note the line crosses (FL's Slice).
+            // Shift cuts every note at that point (9.11 f).
             std::vector<Note> targets;
-            Drag mode = Drag::none;
-            if (const auto* hit = clicked ? noteAt (dragFrom, mode) : nullptr)
-                targets = selected.contains (hit->id) ? selectedNotes() : std::vector<Note> { *hit };
-            else if (! clicked)
+            if (clicked)
+                targets = splitTargets (dragFrom, splitBeat, e.mods.isShiftDown());
+            else
                 for (const auto& n : notes)
                     if (n.pitch <= std::max (yToPitch (dragFrom.y), yToPitch (e.y)) && n.pitch >= std::min (yToPitch (dragFrom.y), yToPitch (e.y)))
                         targets.push_back (n);

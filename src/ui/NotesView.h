@@ -181,6 +181,18 @@ private:
     std::vector<Note> adding;           // a painted run, before it's added
     std::set<NoteId> erasing;           // notes an Erase drag has crossed
     double splitBeat = 0.0;
+    /** Split's hover line (9.11 f, Premiere's razor): where a click would cut, and the vertical extent it cuts across. */
+    struct SplitHover
+    {
+        bool on = false;
+        double beat = 0.0;
+        float top = 0.0f, bottom = 0.0f;
+        bool operator== (const SplitHover&) const = default;
+    } splitHover;
+    void updateSplitHover();
+    /** The notes a Split click at `beat` cuts: every note crossing it with `all` (Shift), else the one under `p`
+        (and the selected ones, when it is selected). */
+    std::vector<Note> splitTargets (juce::Point<int> p, double beat, bool all) const;
     double movedBeats = 0.0;            // how far a move drag has moved its notes, for a pinned span to follow
 
     static inline std::vector<Note> clipboard;   // copied notes, from the span's start; app-wide
@@ -276,7 +288,7 @@ private:
     void focusLost (FocusChangeType) override { borrow = {}; }
     /** The velocity lane's header (under the keys): the wheel there sizes the lane. */
     juce::Rectangle<int> velocityHeaderArea() const;
-    void frame() override { if (isShowing()) updatePlayhead(); }
+    void frame() override { if (isShowing()) { updatePlayhead(); updateSplitHover(); } }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { showSource(); }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NotesView)
