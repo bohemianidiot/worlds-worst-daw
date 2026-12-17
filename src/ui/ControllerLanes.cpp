@@ -1,4 +1,5 @@
 #include "ControllerLanes.h"
+#include "GridMenu.h"
 #include "StyleMenu.h"
 #include "theme/Material.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -9,7 +10,40 @@ namespace wwd
 namespace
 {
 const juce::String chooserArrow = juce::CharPointer_UTF8 (" \xe2\x96\xbe");
+
+/** A lane as a Draw or Erase drag will leave it: its points replaced by `shown`, everything else the lane's. */
+class PreviewLane final : public CurveLane
+{
+public:
+    PreviewLane (const CurveLane& l, CurvePoints p) : lane (l), shown (std::move (p)) {}
+    CurvePoints points() const override                         { return shown; }
+    int add (CurvePoint) const override                         { return -1; }
+    void remove (juce::Array<int>) const override               {}
+    void set (int, CurvePoint) const override                   {}
+    juce::String text (float v) const override                  { return lane.text (v); }
+    std::optional<float> defaultValue() const override          { return lane.defaultValue(); }
+    bool holdsSteps() const override                            { return lane.holdsSteps(); }
+    float segmentAt (const CurvePoint& a, const CurvePoint& b, double t) const override { return lane.segmentAt (a, b, t); }
+    bool isOn() const override                                  { return lane.isOn(); }
+    juce::UndoManager& undo() const override                    { return lane.undo(); }
+    juce::String id() const override                            { return lane.id(); }
+
+private:
+    const CurveLane& lane;
+    CurvePoints shown;
+};
+
+/** A step in beats as a note value ("1/16", "1/8 triplet" is never asked for: steps are the grid's x 2^n). */
+juce::String stepName (double beats)
+{
+    if (beats >= 4.0 - 1.0e-9)
+        return juce::String (juce::roundToInt (beats / 4.0)) + " bar" + (beats >= 8.0 - 1.0e-9 ? "s" : "");
+    const auto per = 4.0 / beats;
+    if (std::abs (per - std::round (per)) < 1.0e-6)
+        return "1/" + juce::String (juce::roundToInt (per));
+    return juce::String (beats, 3) + " beats";
 }
+} // namespace
 
 /** The lanes' headers at the keys' side: per lane its chooser, + and x, scrolled with the lanes and clipped to the
     stack (each a header button, `arrangement/header`'s). */
@@ -26,7 +60,8 @@ public:
         for (int i = 0; i < kinds.size(); ++i)
         {
             auto* chooser = choosers.add (new juce::TextButton (laneShortName (kinds[i]) + chooserArrow));
-            chooser->setTooltip (laneKindName (kinds[i]) + ": click to show another controller in this lane.");
+            chooser->setTooltip (laneKindName (kinds[i]) + ": click to show another controller in this lane. The wheel here makes the lane "
+                                 "taller or shorter; Shift+wheel sets every lane alike.");
             chooser->onClick = [this, i] { owner.showKindMenu (*choosers[i], i, false); };
             auto* add = adds.add (new juce::TextButton ("+"));
             add->setTooltip ("Add a controller lane below this one.");
@@ -50,14 +85,16 @@ public:
 
     void resized() override
     {
-        // Two rows per lane: the chooser, then + and x side by side.
+        // Two rows per lane: the chooser, then + and x side by side; a folded lane shows its chooser alone.
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto laneH = owner.laneHeight();
         for (int i = 0; i < choosers.size(); ++i)
         {
-            auto r = juce::Rectangle<int> (0, i * laneH - owner.scroll, getWidth(), laneH).withTrimmedTop (t.line);
+            auto r = juce::Rectangle<int> (0, owner.laneTop (i) - owner.scroll, getWidth(), owner.laneHeight (i)).withTrimmedTop (t.line);
             choosers[i]->setBounds (r.removeFromTop (t.size.ruler).reduced (t.space.xxs));
+            const auto roomy = r.getHeight() >= t.size.ruler;
             auto second = r.removeFromTop (t.size.ruler).reduced (t.space.xxs);
+            adds[i]->setVisible (roomy);
+            hides[i]->setVisible (roomy);
             adds[i]->setBounds (second.removeFromLeft (second.getWidth() / 2).withTrimmedRight (t.space.xxs / 2));
             hides[i]->setBounds (second.withTrimmedLeft (t.space.xxs / 2));
         }
@@ -68,8 +105,22 @@ private:
     juce::OwnedArray<juce::TextButton> choosers, adds, hides;
 };
 
-ControllerLanes::ControllerLanes (juce::Component& p, Actions& actions, ActionScope& scope, Host h)
-    : panel (p), host (std::move (h)), curves (p, actions, scope), headers (std::make_unique<Headers> (*this))
+const char* penActionOf (PenShape shape)
+{
+    switch (shape)
+    {
+        case PenShape::free:     return "notes.penFree";
+        case PenShape::line:     return "notes.penLine";
+        case PenShape::sine:     return "notes.penSine";
+        case PenShape::triangle: return "notes.penTriangle";
+        case PenShape::square:   return "notes.penSquare";
+        case PenShape::random:   return "notes.penRandom";
+    }
+    return "notes.penFree";
+}
+
+ControllerLanes::ControllerLanes (juce::Component& p, Actions& a, ActionScope& s, Host h)
+    : panel (p), actions (a), scope (s), host (std::move (h)), curves (p, a, s), headers (std::make_unique<Headers> (*this))
 {
     panel.addChildComponent (*headers);
     velocityAdd.setButtonText ("+");
@@ -124,7 +175,6 @@ void ControllerLanes::refresh()
         headers->rebuild (shown);
     }
     headers->setVisible (! shown.isEmpty());
-    velocityAdd.setVisible (clip != nullptr);
     // The selection stays only where it still points at a lane's points.
     if (const auto on = selected())
     {
@@ -148,14 +198,42 @@ void ControllerLanes::setShown (juce::Array<int> kinds)
     panel.repaint();
 }
 
-int ControllerLanes::laneHeight() const   { return std::max (1, ThemeLookAndFeel::theme (panel).size.notesLane); }
+int ControllerLanes::commonHeight() const   { return juce::jlimit (minHeight(), maxHeight(), allHeights > 0 ? allHeights : ThemeLookAndFeel::theme (panel).size.notesLane); }
+int ControllerLanes::minHeight() const      { const auto& t = ThemeLookAndFeel::theme (panel); return t.size.ruler + 2 * t.line; }
+int ControllerLanes::maxHeight() const      { return std::max (minHeight(), 4 * ThemeLookAndFeel::theme (panel).size.notesLane); }   // DRAFT
+
+int ControllerLanes::heightOfKind (int kind) const
+{
+    const auto it = heights.find (kind);
+    return it != heights.end() ? juce::jlimit (minHeight(), maxHeight(), it->second) : commonHeight();
+}
+
+void ControllerLanes::setAllHeights (int h)
+{
+    heights.clear();
+    allHeights = h;
+    clampScroll();
+    headers->resized();
+}
+
+int ControllerLanes::laneHeight (int index) const   { return juce::isPositiveAndBelow (index, shown.size()) ? heightOfKind (shown[index]) : commonHeight(); }
+
+int ControllerLanes::laneTop (int index) const
+{
+    auto top = 0;
+    for (int i = 0; i < index; ++i)
+        top += laneHeight (i);
+    return top;
+}
+
+int ControllerLanes::totalHeight() const   { return laneTop (shown.size()); }
 
 int ControllerLanes::heightFor (int panelHeight, int velocityHeight) const
 {
     if (shown.isEmpty())
         return 0;
     // With the velocity lane, half the panel; a short panel still gets a quarter of itself for one lane.
-    return std::min (shown.size() * laneHeight(), std::max (panelHeight / 2 - velocityHeight, std::min (laneHeight(), panelHeight / 4)));
+    return std::min (totalHeight(), std::max (panelHeight / 2 - velocityHeight, std::min (laneHeight (0), panelHeight / 4)));
 }
 
 void ControllerLanes::setBounds (juce::Rectangle<int> h, juce::Rectangle<int> l, juce::Rectangle<int> velocityHeader)
@@ -164,6 +242,7 @@ void ControllerLanes::setBounds (juce::Rectangle<int> h, juce::Rectangle<int> l,
     lanesArea = l;
     const auto& t = ThemeLookAndFeel::theme (panel);
     auto second = velocityHeader.withTrimmedTop (t.size.ruler).withHeight (t.size.ruler).reduced (t.space.xxs);
+    velocityAdd.setVisible (clip != nullptr && velocityHeader.getHeight() >= 2 * t.size.ruler);   // a folded velocity lane: no room
     velocityAdd.setBounds (second.withWidth (second.getWidth() / 2));
     clampScroll();
     headers->setBounds (headersArea);
@@ -172,20 +251,27 @@ void ControllerLanes::setBounds (juce::Rectangle<int> h, juce::Rectangle<int> l,
 
 void ControllerLanes::clampScroll()
 {
-    scroll = juce::jlimit (0, std::max (0, shown.size() * laneHeight() - lanesArea.getHeight()), scroll);
+    scroll = juce::jlimit (0, std::max (0, totalHeight() - lanesArea.getHeight()), scroll);
 }
 
 juce::Rectangle<int> ControllerLanes::laneArea (int index) const
 {
-    return { lanesArea.getX(), lanesArea.getY() + index * laneHeight() - scroll, lanesArea.getWidth(), laneHeight() };
+    return { lanesArea.getX(), lanesArea.getY() + laneTop (index) - scroll, lanesArea.getWidth(), laneHeight (index) };
+}
+
+int ControllerLanes::laneAtY (int y) const
+{
+    if (y < lanesArea.getY() || y >= lanesArea.getBottom())
+        return -1;
+    for (int i = 0; i < shown.size(); ++i)
+        if (const auto r = laneArea (i); y >= r.getY() && y < r.getBottom())
+            return i;
+    return -1;
 }
 
 int ControllerLanes::laneAt (juce::Point<int> p) const
 {
-    if (! lanesArea.contains (p))
-        return -1;
-    const auto index = (p.y - lanesArea.getY() + scroll) / laneHeight();
-    return juce::isPositiveAndBelow (index, shown.size()) ? index : -1;
+    return lanesArea.contains (p) ? laneAtY (p.y) : -1;
 }
 
 LaneGeometry ControllerLanes::geometry (int index) const
@@ -269,7 +355,28 @@ void ControllerLanes::paintCurves (juce::Graphics& g) const
         }
         juce::Graphics::ScopedSaveState inLane (g);
         g.reduceClipRegion (r);
-        curves.paint (g, *lane (i), geo);
+        const auto l = lane (i);
+        if (drag != Drag::none && drawing != nullptr && drawing->id() == l->id())   // a drag's preview
+        {
+            auto points = l->points();
+            if (drag == Drag::draw)
+                points = replacedPoints (points, placed);
+            else
+                for (int k = erased.size(); --k >= 0;)
+                    points.erase (points.begin() + erased[k]);
+            curves.paint (g, PreviewLane (*l, std::move (points)), geo);
+        }
+        else
+        {
+            curves.paint (g, *l, geo);
+        }
+    }
+    if (drag == Drag::draw && pen != PenShape::free && pen != PenShape::line)   // the step being drawn, by the mouse
+    {
+        g.setColour (t.roles.textPrimary);
+        ThemeText::draw (g, t, TextStyle::readout, penName (host.step != nullptr ? host.step() : 0.0),
+                         juce::Rectangle<float> ((float) drawnAt.x + (float) t.space.m, (float) drawnAt.y - (float) t.size.row,
+                                                 (float) t.size.rulerStep * 3, (float) t.size.row), juce::Justification::centredLeft);
     }
     if (const auto box = curves.boxBeingDrawn(); ! box.isEmpty())
     {
@@ -301,7 +408,6 @@ void ControllerLanes::mouseDown (const juce::MouseEvent& e, Press press)
         return;
     }
     drawing = lane (index);
-    drawing->undo().beginNewTransaction();
     const auto beat = std::max (0.0, host.toBeat ((float) e.x));
     if (press == Press::erase)
     {
@@ -321,45 +427,76 @@ bool ControllerLanes::mouseDrag (const juce::MouseEvent& e)
 {
     if (drag == Drag::none || drawing == nullptr)
         return curves.mouseDrag (e);
-    if (indexOf (*drawing) < 0)   // its lane was hidden mid-drag
-        return mouseUp (e);
-    // Each move undoes the drag's last preview and lays it again, so the whole drag is one undo step.
-    auto& undo = drawing->undo();
-    undo.undoCurrentTransactionOnly();
+    if (indexOf (*drawing) < 0)   // its lane was hidden mid-drag: nothing is written
+    {
+        drag = Drag::none;
+        drawing = nullptr;
+        return true;
+    }
+    drawnAt = e.getPosition();
+    drawMods = e.mods;
     const auto beat = std::max (0.0, host.toBeat ((float) e.x));
     if (drag == Drag::erase)
     {
         const auto span = juce::Range<double>::between (eraseFrom, beat);
         const auto points = drawing->points();
-        juce::Array<int> under;
+        erased.clear();
         for (int i = 0; i < (int) points.size(); ++i)
             if (points[(size_t) i].time >= span.getStart() && points[(size_t) i].time <= span.getEnd())
-                under.add (i);
-        if (! under.isEmpty())
-            drawing->remove (under);
+                erased.add (i);
     }
     else
     {
-        const auto geo = geometry (indexOf (*drawing));
         if (e.mouseWasDraggedSinceMouseDown())
-            path.push_back ({ beat, drawnValue (drawing->kind(), geo.value ((float) e.y), e.mods), 0.0f, false });
-        auto drawn = path;
-        if (pen != PenShape::free && drawn.size() > 1)   // the shapes run between grid lines (Alt: free)
-            drawn.back().time = std::max (0.0, host.snap (drawn.back().time, e.mods));
-        replacePoints (*drawing, penPoints (pen, drawn, host.step != nullptr ? host.step() : 0.0, seed));
+            path.push_back ({ beat, drawnValue (drawing->kind(), geometry (indexOf (*drawing)).value ((float) e.y), e.mods), 0.0f, false });
+        updateDrawing();
     }
     clearSelection();
     panel.repaint();
     return true;
 }
 
+void ControllerLanes::updateDrawing()
+{
+    auto drawn = path;
+    if (pen != PenShape::free && drawn.size() > 1)   // the shapes run between grid lines (Alt: free)
+        drawn.back().time = std::max (0.0, host.snap (drawn.back().time, drawMods));
+    placed = penPoints (pen, drawn, penStep (host.step != nullptr ? host.step() : 0.0), seed);
+}
+
+void ControllerLanes::wheelPen (float delta)
+{
+    if (delta == 0.0f)
+        return;
+    penScale = juce::jlimit (penScaleMin, penScaleMax, penScale + (delta > 0.0f ? 1 : -1));
+    if (drag == Drag::draw && drawing != nullptr)
+        updateDrawing();
+    panel.repaint();
+}
+
 bool ControllerLanes::mouseUp (const juce::MouseEvent& e)
 {
     if (drag == Drag::none)
         return curves.mouseUp (e);
+    // Written once, as one undo step.
+    if (drawing != nullptr && indexOf (*drawing) >= 0)
+    {
+        if (drag == Drag::draw && ! placed.empty())
+        {
+            drawing->undo().beginNewTransaction();
+            replacePoints (*drawing, placed);
+        }
+        else if (drag == Drag::erase && ! erased.isEmpty())
+        {
+            drawing->undo().beginNewTransaction();
+            drawing->remove (erased);
+        }
+    }
     drag = Drag::none;
     drawing = nullptr;
     path.clear();
+    placed.clear();
+    erased.clear();
     panel.repaint();
     return true;
 }
@@ -378,7 +515,7 @@ juce::String ControllerLanes::mouseMove (const juce::MouseEvent& e, Press press)
         for (const auto& [shape, name] : penShapes())
             if (shape == pen)
                 return juce::String ("Draw (") + name + "): drag to draw " + laneKindName (shown[index])
-                     + " values. Right-click the Draw button for another shape; hold Alt for free.";
+                     + " values; the wheel while drawing makes each step wider or narrower. Right-click the Draw button for another shape; hold Alt for free.";
     }
     if (press == Press::erase)
     {
@@ -393,11 +530,29 @@ juce::String ControllerLanes::mouseMove (const juce::MouseEvent& e, Press press)
 
 void ControllerLanes::mouseExit()   { curves.mouseExit(); }
 
+int ControllerLanes::heightStep (float delta) const
+{
+    // A wheel notch is a fair step; a trackpad's small deltas still move it by a pixel rather than nothing.
+    const auto step = juce::roundToInt (delta * 2.5f * (float) commonHeight());
+    return step != 0 || delta == 0.0f ? step : (delta > 0.0f ? 1 : -1);
+}
+
 bool ControllerLanes::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    if (! lanesArea.contains (e.getPosition()) || e.mods.isAnyModifierKeyDown() || shown.size() * laneHeight() <= lanesArea.getHeight())
+    // Over a lane's header: that lane taller or shorter (Premiere's track heights).
+    if (const auto index = headersArea.contains (e.getPosition()) ? laneAtY (e.y) : -1; index >= 0 && ! e.mods.isAnyModifierKeyDown())
+    {
+        const auto kind = shown[index];
+        heights[kind] = juce::jlimit (minHeight(), maxHeight(), heightOfKind (kind) + heightStep (wheel.deltaY));
+        clampScroll();
+        headers->resized();
+        panel.resized();
+        panel.repaint();
+        return true;
+    }
+    if (! lanesArea.contains (e.getPosition()) || e.mods.isAnyModifierKeyDown() || totalHeight() <= lanesArea.getHeight())
         return false;
-    scroll -= juce::roundToInt (wheel.deltaY * (float) laneHeight());
+    scroll -= juce::roundToInt (wheel.deltaY * (float) commonHeight());
     clampScroll();
     headers->resized();
     panel.repaint();
@@ -408,19 +563,39 @@ const char* ControllerLanes::elementAt (juce::Point<int> p) const
 {
     if (headersArea.contains (p))
         return "arrangement/header";
+    if (const auto index = laneAt (p); index >= 0)   // the bend handle or the curve under the mouse, else the lane's well
+        if (const auto* under = curves.elementAt (*lane (index), geometry (index), p))
+            return under;
     return lanesArea.contains (p) ? "arrangement/notes/velocity" : nullptr;
 }
 
 //==============================================================================
 // Menus
 
-void ControllerLanes::showPenMenu (juce::Component& target)
+juce::String ControllerLanes::penName (double grid) const
 {
+    juce::String name;
+    for (const auto& [shape, n] : penShapes())
+        if (shape == pen)
+            name = n;
+    if (pen == PenShape::free || pen == PenShape::line || grid <= 0.0)
+        return name;
+    return name + ", " + stepName (penStep (grid)) + " steps";
+}
+
+void ControllerLanes::showPenMenu (juce::Component&)
+{
+    // The pen actions (so a rebound key shows), then the step's width, then the Style items every right-click has.
     juce::PopupMenu menu;
     menu.addSectionHeader ("What the Draw tool paints in velocity and controller lanes");
     for (const auto& [shape, name] : penShapes())
-        menu.addItem (name, true, shape == pen, [this, s = shape] { pen = s; });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target));
+        actions.addTo (menu, penActionOf (shape), &scope);
+    juce::PopupMenu width;
+    for (int k = penScaleMin; k <= penScaleMax; ++k)
+        width.addItem (k == 0 ? juce::String ("The grid's step") : k > 0 ? juce::String (1 << k) + " grid steps" : "1/" + juce::String (1 << -k) + " of a grid step",
+                       true, k == penScale, [this, k] { penScale = k; });
+    menu.addSubMenu ("Step width (the wheel while drawing)", width);
+    styleMenu::show (std::move (menu));
 }
 
 void ControllerLanes::showKindMenu (juce::Component& target, int index, bool adding)
@@ -494,6 +669,8 @@ void ControllerLanes::laneMenuItems (juce::PopupMenu& menu, std::shared_ptr<cons
         kinds.removeFirstMatchingValue (kind);
         setShown (kinds);
     });
+    menu.addSeparator();   // the panel's: the grid
+    menu.addSubMenu ("Grid", gridMenu (clip->edit));
 }
 
 //==============================================================================

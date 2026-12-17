@@ -403,22 +403,25 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
         return;
     }
 
-    if (style != juce::Slider::LinearHorizontal)
+    const auto vertical = style == juce::Slider::LinearVertical;
+    if (style != juce::Slider::LinearHorizontal && ! vertical)
     {
         LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, sliderPos, minSliderPos, maxSliderPos, style, slider);
         return;
     }
 
-    // The groove is the fader part's material; the filled part follows its corners.
+    // The groove is the fader part's material; the filled part follows its corners. Upright, it fills from the bottom.
     const auto& fader = t.parts.fader;
-    const auto trackHeight = fader.width > 0.0f ? fader.width : (float) t.size.sliderTrack;
-    const juce::Rectangle<float> track ((float) x, (float) y + ((float) height - trackHeight) / 2, (float) width, trackHeight);
+    const auto trackWidth = fader.width > 0.0f ? fader.width : (float) t.size.sliderTrack;
+    const auto track = vertical ? juce::Rectangle<float> ((float) x + ((float) width - trackWidth) / 2, (float) y, trackWidth, (float) height)
+                                : juce::Rectangle<float> ((float) x, (float) y + ((float) height - trackWidth) / 2, (float) width, trackWidth);
     paintArt (g, slider, Post::Kind::controls, track, [&] (juce::Graphics& art)
     {
         const auto& m = materialOf (slider, fader.track);
         paintMaterial (art, track, m, ctx);
-        const auto fill = track.withRight (sliderPos);
-        art.setGradientFill (juce::ColourGradient::horizontal (t.roles.accentDeep, fill.getX(), t.roles.accent, fill.getRight()));
+        const auto fill = vertical ? track.withTop (sliderPos) : track.withRight (sliderPos);
+        art.setGradientFill (vertical ? juce::ColourGradient::vertical (t.roles.accent, fill.getY(), t.roles.accentDeep, fill.getBottom())
+                                      : juce::ColourGradient::horizontal (t.roles.accentDeep, fill.getX(), t.roles.accent, fill.getRight()));
         art.fillRoundedRectangle (fill, materialRadius (m, track));
     });
 
@@ -427,8 +430,8 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
         const auto d = (float) t.size.sliderThumb;
         PaintContext thumb { t, &slider };
         thumb.outline = t.roles.edge;
-        paintMaterial (g, juce::Rectangle<float> (d, d).withCentre ({ sliderPos, track.getCentreY() }),
-                       t.material (MaterialRole::knob), thumb, d / 2);   // a circle, as a knob cap is
+        const auto centre = vertical ? juce::Point<float> (track.getCentreX(), sliderPos) : juce::Point<float> (sliderPos, track.getCentreY());
+        paintMaterial (g, juce::Rectangle<float> (d, d).withCentre (centre), t.material (MaterialRole::knob), thumb, d / 2);   // a circle, as a knob cap is
     }
 }
 

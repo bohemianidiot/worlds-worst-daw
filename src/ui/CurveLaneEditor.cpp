@@ -150,6 +150,14 @@ int CurveLaneEditor::segmentAt (const CurveLane& lane, const CurvePoints& points
     return std::abs (y - (float) p.y) <= (float) ThemeLookAndFeel::theme (owner).size.edgeGrab ? index : -1;
 }
 
+const char* CurveLaneEditor::elementAt (const CurveLane& lane, const LaneGeometry& geo, juce::Point<int> p) const
+{
+    const auto points = lane.points();
+    if (pointAt (points, geo, p) < 0 && handleAt (lane, points, geo, p) >= 0)
+        return handleElement;
+    return pointAt (points, geo, p) >= 0 || segmentAt (lane, points, geo, p) >= 0 ? "arrangement/automation" : nullptr;
+}
+
 juce::MouseCursor CurveLaneEditor::cursorAt (const CurveLane& lane, const LaneGeometry& geo, juce::Point<int> p) const
 {
     const auto points = lane.points();
@@ -356,7 +364,8 @@ void CurveLaneEditor::endDrag()
 
 void CurveLaneEditor::showMenu (std::shared_ptr<const CurveLane> on, int point, int segment)
 {
-    // On a point: it and the other selected points; on a segment: its shape, then the lane's items; elsewhere the lane's.
+    // One order on every lane (midi-tools.md "Lane right-clicks", 9.5): what's under the mouse (a point and the other
+    // selected, or a segment's shape), then Paste and Clear lane, then the host's: the lane's own, then the panel's.
     juce::PopupMenu menu;
     const juce::Component::SafePointer<juce::Component> safe (&owner);
     const auto edit = [safe, on] (std::function<void()> f)
@@ -376,12 +385,13 @@ void CurveLaneEditor::showMenu (std::shared_ptr<const CurveLane> on, int point, 
         menu.addItem (on->resetName(), on->defaultValue().has_value(), false, edit ([this, on] { resetPoints (*on, selectedIn (*on)); }));
         for (auto* id : { "edit.cut", "edit.copy", "edit.duplicate", "edit.delete" })
             actions.addTo (menu, id, &scope);
-        styleMenu::show (std::move (menu));
-        return;
+        menu.addSeparator();
     }
-
-    select (*on, {});
-    if (segment >= 0)
+    else
+    {
+        select (*on, {});
+    }
+    if (segment >= 0 && point < 0)
     {
         juce::PopupMenu shapes;
         for (auto [shape, name] : { std::pair { Shape::straight, "Straight" }, { Shape::bend, "Bend" }, { Shape::sCurve, "S-curve" }, { Shape::step, "Step" } })

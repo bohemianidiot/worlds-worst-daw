@@ -373,8 +373,12 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-operations", *getTopLevelComponent());
+            dockHost.toggleMaximised ("notes");   // docked in the layout: short, so Apply and Discard must still show (9.5)
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-docked", *getTopLevelComponent());
             actions.run ("notes.operations", &session->notes);
-            dockHost.toggleMaximised ("notes");
         });
         group = "notes-beat";
         add ([this, editFirst]   // the Notes panel on a beat clip: one lane per row

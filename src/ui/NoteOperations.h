@@ -47,8 +47,10 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
+
     struct Amount
     {
         juce::String name;
@@ -75,6 +77,14 @@ private:
     juce::OwnedArray<juce::TextButton> extras;       // its action buttons
     juce::TextButton apply, discardButton;           // Commit and From this clip in Groove
     GrooveButton templateButton;
+    /** The sections, scrolled with the wheel when the panel is too short for them (Apply and Discard stay below). */
+    class Body;
+    std::unique_ptr<Body> body;
+    int scroll = 0;
+    int openTop = 0;                                 // the open section's header, from the top unscrolled
+    int openEnd = 0;                                 // the open section's last control's bottom, unscrolled
+    int shownHeight = 0;                             // the body's height at the last layout
+    bool revealOpen = false;                         // a section just opened: scroll to it
 
     bool previewing = false;
     std::vector<Note> base;                          // the notes when the preview began
@@ -86,6 +96,9 @@ private:
     void moved();
     void neutral();
     juce::Rectangle<int> labelOf (const juce::Slider&) const;
+    /** Lays the sections out in the body, `scroll` pixels up; returns how tall they are. */
+    int layOut();
+    void paintLabels (juce::Graphics&) const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NoteOperations)
 };

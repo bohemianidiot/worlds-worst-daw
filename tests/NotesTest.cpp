@@ -415,6 +415,17 @@ public:
             expectEquals ((int) wwd::paint (0.0, 0.0, 0.25, 0.25, 42, 100).size(), 1);
         }
 
+        beginTest ("Crop to clip (9.5): notes outside go, notes across an edge are cut there");
+        {
+            const std::vector<wwd::Note> notes { { 1, 0.0, 1.0, 60, 100 }, { 2, 1.5, 1.0, 62, 100 }, { 3, 3.0, 1.0, 64, 100 },
+                                                 { 4, 7.5, 1.0, 65, 100 }, { 5, 9.0, 1.0, 67, 100 } };
+            const auto e = wwd::cropTo (notes, { 2.0, 8.0 });
+            expect (e.removed == std::vector<wwd::NoteId> { 1, 5 });
+            expect (e.added.empty() && e.changed.size() == 2);
+            expect (e.changed[0].id == 2 && e.changed[0].start == 2.0 && e.changed[0].length == 0.5);
+            expect (e.changed[1].id == 4 && e.changed[1].start == 7.5 && e.changed[1].length == 0.5);
+        }
+
         beginTest ("One selection (9.6): stretch, Duplicate, Delete and the early catch");
         {
             const std::vector<wwd::Note> bar1 { { 1, 0.0, 1.0, 60, 100 }, { 2, 2.0, 1.0, 62, 100 }, { 3, 3.5, 1.0, 64, 100 }, { 4, 5.0, 1.0, 65, 100 } };

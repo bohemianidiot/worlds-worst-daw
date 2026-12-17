@@ -554,4 +554,18 @@ juce::Array<int> replacePoints (const CurveLane& lane, const CurvePoints& placed
     }
     return added;
 }
+
+CurvePoints replacedPoints (const CurvePoints& lane, const CurvePoints& placed)
+{
+    if (placed.empty())
+        return lane;
+    const auto start = placed.front().time, end = placed.back().time;
+    CurvePoints out;
+    for (const auto& p : lane)
+        if (p.time < start - 1.0e-9 || p.time > end + 1.0e-9)
+            out.push_back (p);
+    out.insert (out.end(), placed.begin(), placed.end());
+    std::stable_sort (out.begin(), out.end(), [] (const CurvePoint& a, const CurvePoint& b) { return a.time < b.time; });
+    return out;
+}
 } // namespace wwd

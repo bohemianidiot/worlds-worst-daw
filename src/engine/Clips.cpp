@@ -90,19 +90,35 @@ juce::Range<double> extentBeats (const te::MidiClip& clip)
     return { start, start + clip.getLengthInBeats().inBeats() };
 }
 
+namespace
+{
+const juce::Identifier earlyNotesID ("wwdEarlyNotes");
+}
+
+bool playsEarlyNotes (const te::MidiClip& clip)  { return clip.state.getProperty (earlyNotesID, true); }
+
+void setPlaysEarlyNotes (te::MidiClip& clip, bool on)
+{
+    if (on)
+        clip.state.removeProperty (earlyNotesID, &clip.edit.getUndoManager());
+    else
+        clip.state.setProperty (earlyNotesID, false, &clip.edit.getUndoManager());
+}
+
 std::vector<PlayedNote> playedNotes (te::MidiClip& clip)
 {
     // Tracktion's looped sequence has each repeat's notes, from the loop's start; unlooped it's the clip's own.
     const auto origin = clip.getContentStartBeat().inBeats();
     const auto from = clip.getStartBeat().inBeats(), to = clip.getEndBeat().inBeats();
     const auto loopLength = clip.isLooping() ? clip.getLoopLengthBeats().inBeats() : 0.0;
+    const auto early = playsEarlyNotes (clip) || clip.isLooping();   // a loop plays what's in it, as playback does
     std::vector<PlayedNote> played;
     for (auto* n : clip.getSequenceLooped().getNotes())
     {
         if (n->isMute())   // what plays: a muted note doesn't (midi-tools.md)
             continue;
         const auto start = origin + n->getStartBeat().inBeats(), end = origin + n->getEndBeat().inBeats();
-        if (end <= from || start >= to)
+        if (end <= from || start >= to || (start < from - 1.0e-9 && ! early))
             continue;
         const auto repeat = loopLength > 0.0 ? (int) std::floor (n->getStartBeat().inBeats() / loopLength + 1.0e-9) : 0;
         played.push_back ({ std::max (from, start), std::min (to, end), n->getNoteNumber(), n->getVelocity(), repeat, n });
@@ -193,11 +209,14 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
     if (! beatTrack)   // controller lanes: ramps, each lane's value at the start, resets at the end (beat clips have none)
         writeControllerPlayback (played, clip, { shownFrom, shownTo });
 
+    // A note starting before the clip's start plays from it (Tracktion cuts it there) unless the clip says not.
+    const auto early = playsEarlyNotes (clip) || clip.isLooping();
     std::vector<te::MidiNote*> dropped, kept;
     for (auto* note : played.getNotes())
     {
         const auto chance = getValue (*note, StepValue::chance);
-        const auto fails = chance < 100 && chanceRoll (seed, note->getStartBeat().inBeats(), note->getNoteNumber()) >= chance;
+        const auto fails = (chance < 100 && chanceRoll (seed, note->getStartBeat().inBeats(), note->getNoteNumber()) >= chance)
+                        || (! early && note->getStartBeat().inBeats() < shownFrom - 1.0e-9);
         (fails ? dropped : kept).push_back (note);
     }
     for (auto* note : dropped)

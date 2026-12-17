@@ -195,6 +195,34 @@ public:
             expect (! wwd::loops (*b));
             expectWithinAbsoluteError (b->getPosition().getOffset().inSeconds(), 0.5, 1e-6);
         }
+
+        beginTest ("Notes started before a clip's start: one running into it plays unless the clip says not (9.5)");
+        {
+            // The clip shows from 2.5 s (beat 5); its content starts at 2 s (beat 4). One note ends before the start,
+            // one runs into it, one starts inside.
+            auto edit = midiSong();
+            auto* track = te::getAudioTracks (*edit).getLast();
+            auto clip = track->insertMIDIClip ({ seconds (2.0), seconds (6.0) }, nullptr);
+            for (auto [beat, length] : { std::pair { 0.0, 0.25 }, { 0.5, 1.0 }, { 2.0, 1.0 } })
+                clip->getSequence().addNote (60, te::BeatPosition::fromBeats (beat), te::BeatDuration::fromBeats (length), 100, 0, nullptr);
+            clip->setStart (seconds (2.5), true, false);
+            const auto ons = [&]
+            {
+                int count = 0;
+                for (auto* e : wwd::playbackSequence (clip->getSequence(), *clip, te::MidiList::TimeBase::seconds, false))
+                    count += e->message.isNoteOn() ? 1 : 0;
+                return count;
+            };
+            expect (wwd::playsEarlyNotes (*clip));
+            expectEquals (ons(), 2);
+            expectEquals ((int) wwd::playedNotes (*clip).size(), 2);
+            edit->getUndoManager().beginNewTransaction();
+            wwd::setPlaysEarlyNotes (*clip, false);
+            expectEquals (ons(), 1);
+            expectEquals ((int) wwd::playedNotes (*clip).size(), 1);
+            edit->getUndoManager().undo();
+            expect (wwd::playsEarlyNotes (*clip));
+        }
     }
 };
 

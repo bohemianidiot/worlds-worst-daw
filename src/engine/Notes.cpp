@@ -174,6 +174,26 @@ NoteEdit split (const std::vector<Note>& notes, double beat)
     return out;
 }
 
+NoteEdit cropTo (const std::vector<Note>& notes, juce::Range<double> shown)
+{
+    NoteEdit out;
+    for (const auto& n : notes)
+    {
+        if (endOf (n) <= shown.getStart() + eps || n.start >= shown.getEnd() - eps)
+        {
+            out.removed.push_back (n.id);
+            continue;
+        }
+        if (n.start >= shown.getStart() - eps && endOf (n) <= shown.getEnd() + eps)
+            continue;
+        auto cut = n;
+        cut.start = std::max (n.start, shown.getStart());
+        cut.length = std::min (endOf (n), shown.getEnd()) - cut.start;
+        out.changed.push_back (cut);
+    }
+    return out;
+}
+
 NoteEdit glue (const std::vector<Note>& notes)
 {
     auto sorted = notes;

@@ -46,6 +46,8 @@ public:
     void removeOverlapsOperation();
     void quantizeEnds();
     void muteNotes();
+    /** Crop to clip (notes.md "Outside the clip"): notes outside what plays go, those across its edges are cut. */
+    void cropToClip();
 
     enum class Tool { pointer, draw, split, erase, listen };
     Tool getTool() const { return tool; }
@@ -69,7 +71,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw };
+                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw, clipStart, clipEnd };
     class ToolRow;
 
     te::Edit& edit;
@@ -93,6 +95,12 @@ private:
     enum class LaneValue { velocity, release };
     LaneValue laneValue = LaneValue::velocity;
     juce::TextButton laneButton;
+    void showLaneMenu();                 // the velocity lane's right-click
+    int velocityHeight = 0;              // what the wheel or the lane slider set (0: the theme's); session state
+    /** Every lane under the notes to one height (Premiere's track height control), at the lanes' right. */
+    juce::Slider laneSlider { juce::Slider::LinearVertical, juce::Slider::NoTextBox };
+    juce::Rectangle<int> laneSliderArea() const;
+    int laneSliderWidth() const;
     int laneValueOf (const Note&) const;
     void setLaneValue (Note&, int) const;
     int laneDefault() const;
@@ -139,6 +147,9 @@ private:
     int scrollY = 0;                    // pixels from the top of pitch 127
     float playheadX = -1.0f;
     double lastLength = 0.0;            // what a new note's length is: the last drawn or resized (0: a grid step)
+    double drawnLength = 0.0;           // a note being drawn: its length, set by the drag or the wheel
+    /** The key that lights: the pitch being drawn, clicked, dragged or played on the keys (-1: none). */
+    int litPitch() const;
 
     Drag drag = Drag::none;
     juce::Point<int> dragFrom;
@@ -168,6 +179,9 @@ private:
     juce::Rectangle<float> braceArea() const;
     Drag braceDragAt (juce::Point<int>) const;
     juce::Range<double> loopFrom;   // the loop when a brace drag began
+    /** clipStart or clipEnd when `p` is on the clip's start or end in the ruler (its upper half when a loop brace shows). */
+    Drag clipEdgeAt (juce::Point<int>) const;
+    juce::Range<double> clipFrom;   // the clip's extent when an edge drag began
     juce::Rectangle<int> keysArea() const;
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> velocityArea() const;
@@ -234,6 +248,8 @@ private:
             selectTime (pin.span);
     }
     void focusLost (FocusChangeType) override { borrow = {}; }
+    /** The velocity lane's header (under the keys): the wheel there sizes the lane. */
+    juce::Rectangle<int> velocityHeaderArea() const;
     void frame() override { if (isShowing()) updatePlayhead(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { showSource(); }
 

@@ -335,6 +335,30 @@ public:
             expectEquals ((int) mod.points().size(), 6, "the drawing replaces the points in its span");
         }
 
+        beginTest ("A Draw drag's preview is what it writes; a wider pen step draws fewer changes (9.5)");
+        {
+            const wwd::CurvePoints lane { { 0.0, 0.2f, 0.0f, false }, { 1.0, 0.4f, 0.0f, false }, { 2.0, 0.6f, 0.0f, false }, { 5.0, 0.8f, 0.0f, false } };
+            const wwd::CurvePoints placed { { 0.5, 1.0f, 0.0f, false }, { 2.5, 0.0f, 0.0f, false } };
+            const auto shown = wwd::replacedPoints (lane, placed);
+            expectEquals ((int) shown.size(), 4);
+            expect (shown[0].time == 0.0 && shown[1].time == 0.5 && shown[2].time == 2.5 && shown[3].time == 5.0);
+
+            LaneSong s (t.engine);
+            const wwd::ControllerLane written (*s.clip, wwd::lanes::modWheel);
+            for (const auto& p : lane)
+                written.add (p);
+            wwd::replacePoints (written, placed);
+            const auto after = written.points();
+            expectEquals ((int) after.size(), (int) shown.size());
+            for (size_t i = 0; i < after.size(); ++i)
+                expectWithinAbsoluteError (after[i].time, shown[i].time, 1.0e-6);
+
+            const wwd::CurvePoints drag { { 0.0, 0.0f, 0.0f, false }, { 4.0, 1.0f, 0.0f, false } };
+            const auto fine = wwd::penPoints (wwd::PenShape::square, drag, 0.25, 1);
+            const auto wide = wwd::penPoints (wwd::PenShape::square, drag, 0.5, 1);
+            expect (wide.size() < fine.size() && wide.size() >= 8);
+        }
+
         beginTest ("Pitch bend reads in semitones and snaps to centre within 3%");
         {
             LaneSong s (t.engine);

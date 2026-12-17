@@ -35,6 +35,12 @@ struct PlayedNote
 };
 std::vector<PlayedNote> playedNotes (te::MidiClip&);
 
+/** Whether a note starting before the clip's start that runs into it plays, cut to start there (on, the default), or
+    stays silent as one wholly before the start does (off: Live's rule, only notes starting inside play). notes.md
+    "Outside the clip"; saved on the clip, joining the caller's undo step. */
+bool playsEarlyNotes (const te::MidiClip&);
+void setPlaysEarlyNotes (te::MidiClip&, bool);
+
 /** Song beats where a looped clip's repeats start (after its first), inside the clip; empty unlooped. For audio clips
     too (looping audio). */
 std::vector<double> repeatStarts (te::Clip&);

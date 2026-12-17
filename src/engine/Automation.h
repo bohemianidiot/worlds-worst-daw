@@ -214,4 +214,7 @@ CurveClipboard copyPoints (const CurveLane&, const juce::Array<int>& indices);
 juce::Array<int> pastePoints (const CurveLane&, const CurveClipboard&, double at);
 /** Replaces the lane's points over the span `placed` covers with them (in time order); returns their indices. */
 juce::Array<int> replacePoints (const CurveLane&, const CurvePoints& placed);
+/** What replacePoints would leave, without touching the lane: `lane`'s points outside `placed`'s span, and `placed`,
+    in time order (a Draw drag's preview). */
+CurvePoints replacedPoints (const CurvePoints& lane, const CurvePoints& placed);
 } // namespace wwd

@@ -25,8 +25,8 @@ struct LaneGeometry
     the arrangement's automation lanes and the Notes panel's controller lanes, so both behave alike: double-click adds a
     point on the line (or deletes one, or straightens a bent segment), click selects, Ctrl/Shift-click adds, a drag on
     empty space boxes points, dragging moves them (Alt off the grid, Shift locks an axis, Ctrl fine), a segment drags
-    up and down, Alt-drag or its bend handle bends it, right-click offers Reset to default, the Edit actions, a
-    segment's Shape and the host's own items. The host hands over each lane as it's pressed or painted. */
+    up and down, Alt-drag or its bend handle bends it, right-click offers (in this order) Reset to default and the Edit
+    actions on a point or a segment's Shape, then Paste and Clear lane, then the host's own items. The host hands over each lane as it's pressed or painted. */
 class CurveLaneEditor
 {
 public:
@@ -57,6 +57,8 @@ public:
     juce::String mouseMove (const juce::MouseEvent&, const CurveLane&, const LaneGeometry&);
     void mouseExit();
     juce::MouseCursor cursorAt (const CurveLane&, const LaneGeometry&, juce::Point<int>) const;
+    /** The style element under `p` (Settings' picker): the bend handle, the curve (a point or segment), or null. */
+    const char* elementAt (const CurveLane&, const LaneGeometry&, juce::Point<int>) const;
 
     bool isDragging() const { return drag != Drag::none; }
     /** The selection box being drawn over points, or empty. */

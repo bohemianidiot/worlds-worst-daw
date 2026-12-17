@@ -5,6 +5,9 @@
 
 namespace wwd
 {
+/** The named action that picks a pen shape (`notes.penFree`, ...). */
+const char* penActionOf (PenShape);
+
 /** The Notes panel's controller lanes (midi-tools.md "Controller lanes", 9.4c): the stack under the velocity lane, one
     lane per controller the clip shows (pitch bend, mod wheel, any CC, channel pressure), each a curve lane edited with
     the shared CurveLaneEditor and headed at the keys' side by its chooser, + (add a lane below) and x (hide it). Not a
@@ -42,6 +45,17 @@ public:
     /** How tall the stack is in a panel this tall under a velocity lane this tall: every lane, up to half the panel
         (at least one lane), scrolling beyond that. */
     int heightFor (int panelHeight, int velocityHeight) const;
+
+    /** Lane heights (midi-tools.md "Lane heights", 9.5; Premiere's track heights): the wheel over a lane's header sizes
+        that lane; the panel's lane slider sets every lane to one height again. Per kind of lane, for every clip, for
+        the session (a view choice, not saved). */
+    int heightOfKind (int kind) const;
+    void setAllHeights (int);
+    int commonHeight() const;
+    int heightStep (float wheelDelta) const;   // a lane's height change for a wheel move over its header
+    /** The shortest a lane goes (folded: its chooser alone) and the tallest. */
+    int minHeight() const;
+    int maxHeight() const;
     /** Where it goes: `headers` at the keys' side, `lanes` under the grid; `velocityHeader` is the velocity lane's
         header, whose second row holds its +. */
     void setBounds (juce::Rectangle<int> headers, juce::Rectangle<int> lanes, juce::Rectangle<int> velocityHeader);
@@ -51,9 +65,17 @@ public:
     void paintWells (juce::Graphics&) const;
     void paintCurves (juce::Graphics&) const;
 
-    /** The Draw tool's shape (session state; the Draw button's right-click chooses). */
+    /** The Draw tool's shape and its step's width (session state): the pen actions, the Draw button's menu, and the
+        wheel while drawing choose. A step is the grid's x 2^penScale. */
     PenShape pen = PenShape::free;
+    int penScale = 0;
+    static constexpr int penScaleMin = -2, penScaleMax = 3;
+    double penStep (double grid) const { return grid * std::pow (2.0, penScale); }
+    /** "Square, 1/8 steps": the shape, and the step for shapes that have one. */
+    juce::String penName (double grid) const;
     void showPenMenu (juce::Component& target);
+    /** The wheel during a Draw drag (here or in the velocity lane): the step half or twice as wide. */
+    void wheelPen (float delta);
 
     /** The panel's tool decides what a press in a lane does: Draw draws with the pen, Erase deletes points under its
         drag, the others are the curve-lane gestures. */
@@ -67,6 +89,7 @@ public:
     /** A plain wheel over the stack scrolls it, when it's taller than shown. */
     bool mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&);
     bool isDragging() const { return drag != Drag::none || curves.isDragging(); }
+    bool isDrawing() const { return drag == Drag::draw; }
 
     /** Points selected in a lane: the Edit actions act on them (the notes otherwise). */
     bool hasSelection() const { return ! selectedPoints.isEmpty(); }
@@ -86,6 +109,8 @@ public:
 private:
     class Headers;
     juce::Component& panel;
+    Actions& actions;
+    ActionScope& scope;
     Host host;
     CurveLaneEditor curves;
     std::unique_ptr<Headers> headers;
@@ -98,15 +123,29 @@ private:
     juce::String selectedLane;          // the lane last clicked (its id), whose points are selected, one lane at a time
     juce::Array<int> selectedPoints;
 
+    std::map<int, int> heights;         // a lane kind's height, where the wheel set it
+    int allHeights = 0;                 // every other lane's (0: the theme's)
+
+    /** A Draw or Erase drag shows what it will do and writes it once, on release (one undo step, nothing written
+        meanwhile for a recording pass to join). */
     enum class Drag { none, draw, erase };
     Drag drag = Drag::none;
     std::shared_ptr<const ControllerLane> drawing;
     CurvePoints path;                   // the Draw drag's (beat, value) samples
+    CurvePoints placed;                 // what the drag will write (Draw), or the points it will delete (Erase)
+    juce::Array<int> erased;
+    juce::Point<int> drawnAt;           // the mouse, for the pen's readout
+    juce::ModifierKeys drawMods;
     juce::int64 seed = 0;
     double eraseFrom = 0.0;
+    void updateDrawing();
 
-    int laneHeight() const;
+    int laneHeight (int index) const;
+    int totalHeight() const;
+    int laneTop (int index) const;      // from the stack's top, unscrolled
     juce::Rectangle<int> laneArea (int index) const;
+    /** The lane whose header or well is at height `y`, or -1. */
+    int laneAtY (int y) const;
     int laneAt (juce::Point<int>) const;
     LaneGeometry geometry (int index) const;
     std::shared_ptr<const ControllerLane> lane (int index) const;

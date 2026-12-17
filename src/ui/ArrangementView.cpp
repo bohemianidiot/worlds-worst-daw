@@ -1146,8 +1146,11 @@ const char* ArrangementView::elementAt (juce::Point<int> p) const
 {
     if (! lanesArea().contains (p))
         return nullptr;
-    if (laneAt (p.y) != nullptr)
-        return "arrangement/automation";
+    if (const auto* lane = laneAt (p.y))   // the bend handle under the mouse, else the lane
+    {
+        const auto* under = curves.elementAt (ParameterLane (*lane->lane), geometryOf (*lane), p);
+        return under != nullptr ? under : "arrangement/automation";
+    }
     Drag mode = Drag::none;
     if (clipAt (p, mode) != nullptr)
         return "arrangement/clip";

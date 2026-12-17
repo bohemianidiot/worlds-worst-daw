@@ -28,10 +28,21 @@ juce::String gapText (double v)
 const char* const sectionNames[] = { "Groove", "Quantize", "Humanize", "Velocity", "Length" };
 } // namespace
 
+class NoteOperations::Body final : public juce::Component
+{
+public:
+    explicit Body (NoteOperations& o) : owner (o) { setInterceptsMouseClicks (false, true); }
+    void paint (juce::Graphics& g) override { owner.paintLabels (g); }
+
+private:
+    NoteOperations& owner;
+};
+
 NoteOperations::NoteOperations (te::Edit& e, Actions& a, ActionScope& s, Host h)
-    : edit (e), actions (a), scope (s), host (std::move (h)), templateButton (host.clip, a, s)
+    : edit (e), actions (a), scope (s), host (std::move (h)), templateButton (host.clip, a, s), body (std::make_unique<Body> (*this))
 {
     tagElement (*this, "arrangement/notes/operations");
+    addAndMakeVisible (*body);
     const auto toGrid = [this] (std::vector<Note> some, double amount, bool ends)
     {
         if (amount <= 0.0)
@@ -76,7 +87,7 @@ NoteOperations::NoteOperations (te::Edit& e, Actions& a, ActionScope& s, Host h)
         header->setWantsKeyboardFocus (false);
         header->setClickingTogglesState (false);
         header->onClick = [this, i] { open ((Section) i); };
-        addAndMakeVisible (header);
+        body->addAndMakeVisible (header);
     }
     for (auto* b : { &apply, &discardButton })
     {
@@ -98,7 +109,7 @@ NoteOperations::NoteOperations (te::Edit& e, Actions& a, ActionScope& s, Host h)
             discard();
     };
     templateButton.listsAmounts = false;
-    addChildComponent (templateButton);
+    body->addChildComponent (templateButton);
     build();
 }
 
@@ -108,6 +119,7 @@ void NoteOperations::open (Section s)
 {
     settle();
     shown = s;
+    revealOpen = true;   // the open section's header at the top, as far as the panel allows
     build();
 }
 
@@ -144,9 +156,10 @@ void NoteOperations::build()
         s->setValue (a.neutral, juce::dontSendNotification);
         s->setDoubleClickReturnValue (true, a.neutral);
         s->setWantsKeyboardFocus (false);
+        s->setScrollWheelEnabled (false);   // the wheel scrolls the panel
         s->onDragStart = [this] { if (shown == Section::groove) edit.getUndoManager().beginNewTransaction(); };
         s->onValueChange = [this] { moved(); repaint(); };
-        addAndMakeVisible (s);
+        body->addAndMakeVisible (s);
     }
     for (const auto* id : part().buttons)
     {
@@ -154,7 +167,7 @@ void NoteOperations::build()
         b->setWantsKeyboardFocus (false);
         b->setTooltip (findAction (id)->description);
         b->onClick = [this, id] { settle(); actions.run (id, &scope); };
-        addAndMakeVisible (b);
+        body->addAndMakeVisible (b);
     }
     const auto groove = shown == Section::groove;
     templateButton.setVisible (groove);
@@ -274,8 +287,27 @@ juce::Rectangle<int> NoteOperations::labelOf (const juce::Slider& s) const
 
 void NoteOperations::resized()
 {
+    // Apply and Discard (Commit and From this clip in Groove) at the bottom, always in reach; the sections above them.
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds().reduced (t.space.s);
+    auto buttons = area.removeFromBottom (t.size.ruler + t.space.xs);
+    apply.setBounds (buttons.removeFromLeft (buttons.getWidth() / 2).withTrimmedRight (t.space.xxs));
+    discardButton.setBounds (buttons.withTrimmedLeft (t.space.xxs));
+    area.removeFromBottom (t.space.xs);
+    body->setBounds (area);
+    const auto tall = layOut();
+    // A section just opened, or the panel changed height: the open section in view, its header first.
+    if (std::exchange (revealOpen, false) || std::exchange (shownHeight, area.getHeight()) != area.getHeight())
+        scroll = juce::jlimit (std::min (openTop, openEnd - area.getHeight()), openTop, scroll);
+    scroll = juce::jlimit (0, std::max (0, tall - area.getHeight()), scroll);
+    layOut();
+}
+
+int NoteOperations::layOut()
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto area = body->getLocalBounds().withHeight (100000).translated (0, -scroll);
+    const auto top = area.getY();
     const auto row = t.size.ruler + t.space.xs;
     for (int i = 0; i < headers.size(); ++i)
     {
@@ -283,30 +315,40 @@ void NoteOperations::resized()
         area.removeFromTop (t.space.xxs);
         if (i != (int) shown)
             continue;
-        auto body = area.removeFromTop (0);
-        auto take = [&] (int h) { auto r = area.removeFromTop (h); body = body.getUnion (r); return r; };
-        take (t.space.xs);
+        openTop = headers[i]->getY() + scroll;
+        area.removeFromTop (t.space.xs);
         if (templateButton.isVisible())
-            templateButton.setBounds (take (row).reduced (0, t.space.xxs));
+            templateButton.setBounds (area.removeFromTop (row).reduced (0, t.space.xxs));
         for (auto* s : sliders)
         {
-            take (t.size.ruler);                  // its name and value, painted
-            s->setBounds (take (row));
+            area.removeFromTop (t.size.ruler);   // its name and value, painted
+            s->setBounds (area.removeFromTop (row));
         }
-        take (t.space.xs);
+        area.removeFromTop (t.space.xs);
         for (auto* b : extras)
-            b->setBounds (take (row).reduced (0, t.space.xxs));
-        auto buttons = take (row);
-        apply.setBounds (buttons.removeFromLeft (buttons.getWidth() / 2).withTrimmedRight (t.space.xxs));
-        discardButton.setBounds (buttons.withTrimmedLeft (t.space.xxs));
-        take (t.space.s);
+            b->setBounds (area.removeFromTop (row).reduced (0, t.space.xxs));
+        openEnd = area.getY() + scroll;
+        area.removeFromTop (t.space.s);
     }
+    body->repaint();
+    return area.getY() - top;
+}
+
+void NoteOperations::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+{
+    scroll -= juce::roundToInt (wheel.deltaY * 10.0f * (float) ThemeLookAndFeel::theme (*this).size.ruler);
+    resized();
 }
 
 void NoteOperations::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     paintMaterial (g, getLocalBounds().toFloat(), t.material (MaterialRole::card, "arrangement/notes/operations"), { t, this });
+}
+
+void NoteOperations::paintLabels (juce::Graphics& g) const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
     for (int i = 0; i < sliders.size(); ++i)
     {
         const auto& a = part().amounts[(size_t) i];
