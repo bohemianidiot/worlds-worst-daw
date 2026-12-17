@@ -663,6 +663,26 @@ void paintGlow (juce::Graphics& g, juce::Rectangle<float> shape, float radius, j
     juce::DropShadow (colour.withMultipliedAlpha (0.6f), juce::roundToInt (glow), {}).drawForPath (g, p);
 }
 
+void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chevron direction)
+{
+    const auto a = (float) t.space.xs;
+    juce::Path p;
+    if (direction == Chevron::down)
+    {
+        p.startNewSubPath (c.x - a, c.y - a / 2);
+        p.lineTo (c.x, c.y + a / 2);
+        p.lineTo (c.x + a, c.y - a / 2);
+    }
+    else
+    {
+        p.startNewSubPath (c.x - a / 2, c.y - a);
+        p.lineTo (c.x + a / 2, c.y);
+        p.lineTo (c.x - a / 2, c.y + a);
+    }
+    g.setColour (t.roles.textFaint);
+    g.strokePath (p, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
 void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> area, float radius, const juce::String& element)
 {
     const auto& part = t.partsOf (element).selection;

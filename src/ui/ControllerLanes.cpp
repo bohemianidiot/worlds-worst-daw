@@ -47,6 +47,18 @@ juce::String stepName (double beats)
 
 /** The lanes' headers at the keys' side: per lane its chooser, + and x, scrolled with the lanes and clipped to the
     stack (each a header button, `arrangement/header`'s). */
+FoldButton::FoldButton()
+{
+    setWantsKeyboardFocus (false);
+    setTooltip ("Fold this lane to its header row, or open it again.");
+}
+
+void FoldButton::paintButton (juce::Graphics& g, bool, bool down)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    paintChevron (g, t, getLocalBounds().toFloat().getCentre().translated (down ? (float) t.line : 0.0f, 0.0f), folded ? Chevron::right : Chevron::down);
+}
+
 class ControllerLanes::Headers final : public juce::Component
 {
 public:
@@ -55,14 +67,27 @@ public:
     void rebuild (const juce::Array<int>& kinds)
     {
         choosers.clear();
+        folds.clear();
         adds.clear();
         hides.clear();
         for (int i = 0; i < kinds.size(); ++i)
         {
             auto* chooser = choosers.add (new juce::TextButton (laneShortName (kinds[i]) + chooserArrow));
             chooser->setTooltip (laneKindName (kinds[i]) + ": click to show another controller in this lane. The wheel here makes the lane "
-                                 "taller or shorter; Shift+wheel sets every lane alike.");
+                                 "taller or shorter with Alt held; Shift+Alt+wheel sets every lane alike.");
             chooser->onClick = [this, i] { owner.showKindMenu (*choosers[i], i, false); };
+            auto* fold = folds.add (new FoldButton());
+            fold->folded = owner.folded.count (kinds[i]) > 0;
+            fold->onClick = [this, i]
+            {
+                const auto kind = owner.shown[i];
+                if (! owner.folded.erase (kind))
+                    owner.folded.insert (kind);
+                folds[i]->folded = owner.folded.count (kind) > 0;
+                owner.clampScroll();
+                owner.panel.resized();
+                owner.panel.repaint();
+            };
             auto* add = adds.add (new juce::TextButton ("+"));
             add->setTooltip ("Add a controller lane below this one.");
             add->onClick = [this, i] { owner.showKindMenu (*adds[i], i, true); };
@@ -74,7 +99,7 @@ public:
                 kinds.remove (i);
                 owner.setShown (kinds);
             };
-            for (auto* b : { chooser, add, hide })
+            for (auto* b : std::initializer_list<juce::Component*> { chooser, fold, add, hide })
             {
                 b->setWantsKeyboardFocus (false);
                 addAndMakeVisible (b);
@@ -90,7 +115,10 @@ public:
         for (int i = 0; i < choosers.size(); ++i)
         {
             auto r = juce::Rectangle<int> (0, owner.laneTop (i) - owner.scroll, getWidth(), owner.laneHeight (i)).withTrimmedTop (t.line);
-            choosers[i]->setBounds (r.removeFromTop (t.size.ruler).reduced (t.space.xxs));
+            auto first = r.removeFromTop (t.size.ruler).reduced (t.space.xxs);
+            folds[i]->folded = owner.folded.count (owner.shown[i]) > 0;
+            folds[i]->setBounds (first.removeFromLeft (first.getHeight()));
+            choosers[i]->setBounds (first);
             const auto roomy = r.getHeight() >= t.size.ruler;
             auto second = r.removeFromTop (t.size.ruler).reduced (t.space.xxs);
             adds[i]->setVisible (roomy);
@@ -103,6 +131,7 @@ public:
 private:
     ControllerLanes& owner;
     juce::OwnedArray<juce::TextButton> choosers, adds, hides;
+    juce::OwnedArray<FoldButton> folds;
 };
 
 const char* penActionOf (PenShape shape)
@@ -200,7 +229,7 @@ void ControllerLanes::setShown (juce::Array<int> kinds)
 
 int ControllerLanes::commonHeight() const   { return juce::jlimit (minHeight(), maxHeight(), allHeights > 0 ? allHeights : ThemeLookAndFeel::theme (panel).size.notesLane); }
 int ControllerLanes::minHeight() const      { const auto& t = ThemeLookAndFeel::theme (panel); return t.size.ruler + 2 * t.line; }
-int ControllerLanes::maxHeight() const      { return std::max (minHeight(), 4 * ThemeLookAndFeel::theme (panel).size.notesLane); }   // DRAFT
+int ControllerLanes::maxHeight() const      { return std::max (minHeight(), tallest * ThemeLookAndFeel::theme (panel).size.notesLane); }   // Settings: Tallest lane
 
 int ControllerLanes::heightOfKind (int kind) const
 {
@@ -211,12 +240,39 @@ int ControllerLanes::heightOfKind (int kind) const
 void ControllerLanes::setAllHeights (int h)
 {
     heights.clear();
+    folded.clear();
     allHeights = h;
     clampScroll();
     headers->resized();
 }
 
-int ControllerLanes::laneHeight (int index) const   { return juce::isPositiveAndBelow (index, shown.size()) ? heightOfKind (shown[index]) : commonHeight(); }
+int ControllerLanes::laneHeight (int index) const
+{
+    if (! juce::isPositiveAndBelow (index, shown.size()))
+        return commonHeight();
+    return folded.count (shown[index]) > 0 ? minHeight() : heightOfKind (shown[index]);
+}
+
+void ControllerLanes::setLaneHeight (int index, int height)
+{
+    if (! juce::isPositiveAndBelow (index, shown.size()))
+        return;
+    folded.erase (shown[index]);   // sized by hand: open
+    heights[shown[index]] = juce::jlimit (minHeight(), maxHeight(), height);
+    clampScroll();
+    headers->resized();
+}
+
+int ControllerLanes::dividerAt (juce::Point<int> p) const
+{
+    if (! lanesArea.contains (p.withY (lanesArea.getY())) && ! headersArea.contains (p.withY (headersArea.getY())))
+        return -1;
+    const auto grab = ThemeLookAndFeel::theme (panel).size.edgeGrab / 2;
+    for (int i = 0; i + 1 < shown.size(); ++i)
+        if (std::abs (p.y - (lanesArea.getY() + laneTop (i + 1) - scroll)) <= grab && lanesArea.getY() + laneTop (i + 1) - scroll < lanesArea.getBottom())
+            return i;
+    return -1;
+}
 
 int ControllerLanes::laneTop (int index) const
 {
@@ -547,17 +603,15 @@ int ControllerLanes::heightStep (float delta) const
 bool ControllerLanes::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     // Over a lane's header: that lane taller or shorter (Premiere's track heights).
-    if (const auto index = headersArea.contains (e.getPosition()) ? laneAtY (e.y) : -1; index >= 0 && ! e.mods.isAnyModifierKeyDown())
+    if (const auto index = headersArea.contains (e.getPosition()) ? laneAtY (e.y) : -1;
+        index >= 0 && e.mods.isAltDown() && ! e.mods.isShiftDown())   // Alt+wheel, as Alt+wheel sizes note rows
     {
-        const auto kind = shown[index];
-        heights[kind] = juce::jlimit (minHeight(), maxHeight(), heightOfKind (kind) + heightStep (wheel.deltaY));
-        clampScroll();
-        headers->resized();
+        setLaneHeight (index, laneHeight (index) + heightStep (wheel.deltaY));
         panel.resized();
         panel.repaint();
         return true;
     }
-    if (! lanesArea.contains (e.getPosition()) || e.mods.isAnyModifierKeyDown() || totalHeight() <= lanesArea.getHeight())
+    if ((! lanesArea.contains (e.getPosition()) && ! headersArea.contains (e.getPosition())) || e.mods.isAnyModifierKeyDown() || totalHeight() <= lanesArea.getHeight())
         return false;
     scroll -= juce::roundToInt (wheel.deltaY * (float) commonHeight());
     clampScroll();
@@ -655,6 +709,11 @@ void ControllerLanes::laneMenuItems (juce::PopupMenu& menu, std::shared_ptr<cons
         menu.addSubMenu ("Bend range", range);
     }
     const auto kind = c->kind();
+    menu.addItem ("Equal heights", [this, kind]
+    {
+        if (equalHeights != nullptr)
+            equalHeights (heightOfKind (kind));
+    });
     menu.addItem ("Hide lane", [this, kind]
     {
         auto kinds = shown;

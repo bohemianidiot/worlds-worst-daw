@@ -55,6 +55,10 @@ public:
     bool getBoxToNotes();
     void setBoxToNotes (bool);
 
+    /** The tallest a Notes panel lane can be, in times the theme's lane height (2, 3, 4, 6 or 8; default 4). */
+    int getLaneTallest();
+    void setLaneTallest (int);
+
     /** The mixer's strip width in logical px, set by its zoom bar; `fallback` (the theme's width) until it's moved. */
     int getStripWidth (int fallback);
     void setStripWidth (int);

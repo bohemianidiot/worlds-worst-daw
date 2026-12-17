@@ -2,10 +2,20 @@
 
 #include "engine/Controllers.h"
 #include <optional>
+#include <set>
 #include "CurveLaneEditor.h"
 
 namespace wwd
 {
+/** A lane header's fold arrow (9.10 d): a chevron, right when the lane is folded to its header row, down when open. */
+class FoldButton final : public juce::TextButton
+{
+public:
+    FoldButton();
+    bool folded = false;
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+};
+
 /** The named action that picks a pen shape (`notes.penFree`, ...). */
 const char* penActionOf (PenShape);
 
@@ -47,16 +57,23 @@ public:
         (at least one lane), scrolling beyond that. */
     int heightFor (int panelHeight, int velocityHeight) const;
 
-    /** Lane heights (midi-tools.md "Lane heights", 9.5; Premiere's track heights): the wheel over a lane's header sizes
-        that lane; the panel's lane slider sets every lane to one height again. Per kind of lane, for every clip, for
-        the session (a view choice, not saved). */
+    /** Lane heights (midi-tools.md "Lane heights", 9.5, 9.10 d; Premiere's track heights): Alt+wheel over a lane's header
+        or a drag of the divider under it sizes that lane; Shift+Alt+wheel and *Equal heights* set every lane to one
+        height. A lane can fold to its header row. Per kind of lane, for every clip, for the session (not saved). */
     int heightOfKind (int kind) const;
     void setAllHeights (int);
     int commonHeight() const;
     int heightStep (float wheelDelta) const;   // a lane's height change for a wheel move over its header
-    /** The shortest a lane goes (folded: its chooser alone) and the tallest. */
+    /** The shortest a lane goes (folded: its chooser alone) and the tallest (`tallest` times the theme's lane height). */
     int minHeight() const;
     int maxHeight() const;
+    int tallest = 4;
+    /** Every lane (the velocity lane too) to this height: the lane right-click's *Equal heights*. The panel sets it. */
+    std::function<void (int)> equalHeights;
+    int laneHeight (int index) const;
+    void setLaneHeight (int index, int height);
+    /** The lane whose bottom edge (its divider) is at `p`, or -1. The last lane's edge is the panel's. */
+    int dividerAt (juce::Point<int> p) const;
     /** Where it goes: `headers` at the keys' side, `lanes` under the grid; `velocityHeader` is the velocity lane's
         header, whose second row holds its +. */
     void setBounds (juce::Rectangle<int> headers, juce::Rectangle<int> lanes, juce::Rectangle<int> velocityHeader);
@@ -66,7 +83,7 @@ public:
     void paintWells (juce::Graphics&) const;
     void paintCurves (juce::Graphics&) const;
 
-    /** The Draw tool's shape and its step's width (session state): the pen actions, the Draw button's menu, and the
+    /** The Draw tool's shape and its step's width (session state): the pen actions, the tool options bar, and the
         wheel while drawing choose. A step is the grid's x 2^penScale; the wheel moves it by whole powers, Alt+wheel freely. */
     PenShape pen = PenShape::free;
     double penScale = 0.0;
@@ -123,7 +140,8 @@ private:
     juce::String selectedLane;          // the lane last clicked (its id), whose points are selected, one lane at a time
     juce::Array<int> selectedPoints;
 
-    std::map<int, int> heights;         // a lane kind's height, where the wheel set it
+    std::map<int, int> heights;         // a lane kind's height, where the wheel or a divider set it
+    std::set<int> folded;               // the kinds folded to their header row
     int allHeights = 0;                 // every other lane's (0: the theme's)
 
     /** A Draw or Erase drag shows what it will do and writes it once, on release (one undo step, nothing written
@@ -141,7 +159,6 @@ private:
     double eraseFrom = 0.0;
     void updateDrawing();
 
-    int laneHeight (int index) const;
     int totalHeight() const;
     int laneTop (int index) const;      // from the stack's top, unscrolled
     juce::Rectangle<int> laneArea (int index) const;

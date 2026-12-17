@@ -42,29 +42,12 @@ class NoteOperations::Header final : public juce::TextButton
 {
 public:
     using TextButton::TextButton;
-    bool openNow = false;
-
     void paintButton (juce::Graphics& g, bool highlighted, bool down) override
     {
         TextButton::paintButton (g, highlighted, down);
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto a = (float) t.space.xs;
-        const auto c = juce::Point<float> ((float) getWidth() - (float) t.space.m - a, (float) getHeight() / 2.0f);
-        juce::Path chevron;
-        if (openNow)
-        {
-            chevron.startNewSubPath (c.x - a, c.y - a / 2);
-            chevron.lineTo (c.x, c.y + a / 2);
-            chevron.lineTo (c.x + a, c.y - a / 2);
-        }
-        else
-        {
-            chevron.startNewSubPath (c.x - a / 2, c.y - a);
-            chevron.lineTo (c.x + a / 2, c.y);
-            chevron.lineTo (c.x - a / 2, c.y + a);
-        }
-        g.setColour (t.roles.textFaint);
-        g.strokePath (chevron, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        paintChevron (g, t, { (float) getWidth() - (float) t.space.m - (float) t.space.xs, (float) getHeight() / 2.0f },
+                      getToggleState() ? Chevron::down : Chevron::right);
     }
 };
 
@@ -189,7 +172,6 @@ void NoteOperations::build()
     for (int i = 0; i < headers.size(); ++i)
     {
         headers[i]->setToggleState (expanded && i == (int) shown, juce::dontSendNotification);
-        headers[i]->openNow = expanded && i == (int) shown;
         headers[i]->repaint();
     }
     for (const auto& a : part().amounts)

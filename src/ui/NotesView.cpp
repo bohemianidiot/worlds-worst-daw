@@ -469,18 +469,15 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         menu.addItem ("Release", true, laneValue == LaneValue::release, choose (LaneValue::release));
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (laneButton));
     };
-    addChildComponent (laneSlider);
-    laneSlider.setWantsKeyboardFocus (false);
-    laneSlider.setScrollWheelEnabled (false);
-    laneSlider.setTooltip ("Every lane under the notes to one height. The wheel over a lane's name sizes that lane alone.");   // DRAFT wording
-    laneSlider.onValueChange = [this]
+    addChildComponent (velocityFold);
+    velocityFold.onClick = [this]
     {
-        const auto h = juce::roundToInt (laneSlider.getValue());
-        velocityHeight = h;
-        controllers->setAllHeights (h);
+        velocityFolded = ! velocityFolded;
+        velocityFold.folded = velocityFolded;
         resized();
         repaint();
     };
+    controllers->equalHeights = [this] (int h) { setAllLaneHeights (h); };
 
     watcher.add (*this);
     selection.addChangeListener (this);
@@ -697,13 +694,15 @@ juce::Rectangle<int> NotesView::velocityArea() const
     // so a short panel still shows notes; the controller lanes under it, the lane slider at their right.
     const auto height = velocityLaneHeight();
     return editArea().withTrimmedBottom (controllersArea().getHeight()).removeFromBottom (height)
-               .withTrimmedLeft (cornerArea().getWidth()).withTrimmedRight (laneSliderWidth());
+               .withTrimmedLeft (cornerArea().getWidth());
 }
 
 int NotesView::velocityLaneHeight() const
 {
-    // Never shorter than its header's two rows, so its + (the way to add a controller lane) always shows.
+    // Folded: its header row alone (its + beside the chooser). Else never shorter than the header's two rows, so + shows.
     const auto& t = ThemeLookAndFeel::theme (*this);
+    if (velocityFolded)
+        return controllers->minHeight();
     const auto height = velocityHeight > 0 ? std::min (velocityHeight, getHeight() / 3) : std::min (t.size.notesVelocity, getHeight() / 4);
     return std::max (height, 2 * t.size.ruler);
 }
@@ -711,15 +710,38 @@ int NotesView::velocityLaneHeight() const
 juce::Rectangle<int> NotesView::controllersArea() const
 {
     const auto height = controllers->heightFor (getHeight(), velocityLaneHeight());
-    return editArea().removeFromBottom (height).withTrimmedLeft (cornerArea().getWidth()).withTrimmedRight (laneSliderWidth());
+    return editArea().removeFromBottom (height).withTrimmedLeft (cornerArea().getWidth());
 }
 
-int NotesView::laneSliderWidth() const   { return ThemeLookAndFeel::theme (*this).size.scrollbar + ThemeLookAndFeel::theme (*this).space.xxs * 2; }
-
-juce::Rectangle<int> NotesView::laneSliderArea() const
+NotesView::Divider NotesView::dividerAt (juce::Point<int> p) const
 {
-    const auto lanes = velocityArea();
-    return juce::Rectangle<int>::leftTopRightBottom (lanes.getRight(), lanes.getY(), editArea().getRight(), getHeight());
+    // The lanes' dividers (9.10 d): each lane's bottom edge sizes it; the velocity lane's top edge too (up is taller).
+    if (source == nullptr || p.x >= editArea().getRight())
+        return {};
+    const auto grab = ThemeLookAndFeel::theme (*this).size.edgeGrab / 2;
+    const auto lane = velocityArea();
+    if (std::abs (p.y - lane.getY()) <= grab && p.y >= rulerArea().getBottom())
+        return { true, -1, -1 };
+    if (! controllersArea().isEmpty() && std::abs (p.y - lane.getBottom()) <= grab)
+        return { true, -1, 1 };
+    if (const auto i = controllers->dividerAt (p); i >= 0)
+        return { true, i, 1 };
+    return {};
+}
+
+void NotesView::setAllLaneHeights (int h)
+{
+    velocityHeight = h;
+    velocityFolded = false;
+    velocityFold.folded = false;
+    controllers->setAllHeights (h);
+    resized();
+    repaint();
+}
+
+AppPropertyStorage* NotesView::appStorage() const
+{
+    return dynamic_cast<AppPropertyStorage*> (const_cast<te::PropertyStorage*> (&edit.engine.getPropertyStorage()));
 }
 
 juce::Rectangle<int> NotesView::velocityHeaderArea() const
@@ -1016,14 +1038,18 @@ void NotesView::resized()
     toolRow->setBounds (toolbarArea());
     operations->setBounds (panelArea());
     const auto lane = velocityArea();
-    laneButton.setBounds (juce::Rectangle<int> (0, lane.getY(), lane.getX(), t.size.ruler).reduced (t.space.xxs));
+    if (auto* storage = appStorage())
+        controllers->tallest = storage->getLaneTallest();
+    // The velocity lane's header: fold arrow and chooser, then + under them (beside them when folded).
+    auto first = juce::Rectangle<int> (0, lane.getY(), lane.getX(), t.size.ruler).reduced (t.space.xxs);
+    velocityFold.setBounds (first.removeFromLeft (first.getHeight()));
+    if (velocityFolded)
+        laneButton.setBounds (first.removeFromLeft (first.getWidth() * 3 / 5));
+    else
+        laneButton.setBounds (first);
+    velocityFold.setVisible (source != nullptr);
     const auto stack = controllersArea();
     controllers->setBounds ({ 0, stack.getY(), stack.getX(), stack.getHeight() }, stack, velocityHeaderArea());
-    laneSlider.setBounds (laneSliderArea().reduced (t.space.xxs));
-    laneSlider.setRange (controllers->minHeight(), controllers->maxHeight(), 1.0);   // quietly: notifications only from a drag
-    if (! laneSlider.isMouseButtonDown())
-        laneSlider.setValue (controllers->commonHeight(), juce::dontSendNotification);
-    laneSlider.setVisible (source != nullptr);
     hint.setBounds (getLocalBounds());
     if (pixelsPerBeat <= 0.0)
         zoomToFit();
@@ -1368,9 +1394,6 @@ void NotesView::paint (juce::Graphics& g)
                          juce::Justification::centredLeft);
     }
 
-    // The lane slider's column, at the lanes' right: a header, as the lanes' names are at their left.
-    paintHeader (g, *this, t, laneSliderArea().toFloat(), "arrangement/header", Side::left);
-
     // The playhead.
     if (playheadX >= (float) grid.getX())
     {
@@ -1409,6 +1432,12 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     {
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
         setTooltip ("Drag to make the operations panel wider or narrower.");
+        return;
+    }
+    if (dividerAt (e.getPosition()).hit)
+    {
+        setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+        setTooltip ("Drag to make the lane taller or shorter.");
         return;
     }
     if (source != nullptr && controllers->area().contains (e.getPosition()) && spanEdgeAt (e.getPosition()) == Drag::none)
@@ -1477,7 +1506,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
         setTooltip (juce::String (laneValue == LaneValue::velocity ? "Velocity" : "Release velocity")
                     + ": drag a note's stalk up or down, or drag across to draw a line. Right-click to reset it.");
     else if (velocityHeaderArea().contains (e.getPosition()))
-        setTooltip ("The wheel here makes this lane taller or shorter; Shift+wheel, or the slider at the lanes' right, sets them all alike.");
+        setTooltip ("Alt+wheel here makes this lane taller or shorter; Shift+Alt+wheel sets them all alike. The arrow folds it.");
     else if (rulerArea().contains (e.getPosition()))
         setTooltip ("Click to move the playhead; drag to select bars, with notes played a little early (its edges stretch, Ctrl+D repeats it).");
     else
@@ -1500,6 +1529,13 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     if (! e.mods.isPopupMenu() && panelEdgeArea().contains (p))
     {
         drag = Drag::panelEdge;
+        return;
+    }
+    if (const auto d = e.mods.isPopupMenu() ? Divider() : dividerAt (p); d.hit)
+    {
+        drag = Drag::divider;
+        divider = d;
+        dividerFrom = d.lane < 0 ? velocityArea().getHeight() : controllers->laneHeight (d.lane);
         return;
     }
     if (e.mods.isPopupMenu() && rulerArea().contains (p))
@@ -1746,6 +1782,23 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
 
     switch (drag)
     {
+        case Drag::divider:   // a lane's height follows the mouse (up is taller for the velocity lane's top edge)
+        {
+            const auto h = dividerFrom + divider.sign * (e.y - dragFrom.y);
+            if (divider.lane < 0)
+            {
+                velocityFolded = false;
+                velocityFold.folded = false;
+                velocityHeight = juce::jlimit (controllers->minHeight(), controllers->maxHeight(), h);
+            }
+            else
+            {
+                controllers->setLaneHeight (divider.lane, h);
+            }
+            resized();
+            repaint();
+            return;
+        }
         case Drag::panelEdge:   // the panel's width follows the mouse; its left edge is under it
             operationsWidth = getWidth() - e.x;
             resized();
@@ -2102,15 +2155,17 @@ void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
                           || juce::Rectangle<int> (0, stack.getY(), stack.getX(), stack.getHeight()).contains (e.getPosition());
     if (overHeaders && (drag != Drag::none || controllers->isDragging()))
         return;
-    // Shift over any lane's header: every lane to one height (Premiere's Shift+wheel), as the lane slider does.
-    if (overHeaders && e.mods.isShiftDown())
+    // Shift+Alt over any lane's header: every lane to one height (Premiere's Shift+wheel, with Alt as note rows' Alt+wheel).
+    if (overHeaders && e.mods.isShiftDown() && e.mods.isAltDown())
     {
-        laneSlider.setValue (controllers->commonHeight() + controllers->heightStep (delta), juce::sendNotificationSync);
+        setAllLaneHeights (controllers->commonHeight() + controllers->heightStep (delta));
         return;
     }
-    // Over the velocity lane's header: that lane taller or shorter (a controller lane's header: the same, in the stack).
-    if (velocityHeaderArea().contains (e.getPosition()) && ! e.mods.isAnyModifierKeyDown())
+    // Alt over the velocity lane's header: that lane taller or shorter (a controller lane's header: the same, in the stack).
+    if (velocityHeaderArea().contains (e.getPosition()) && e.mods.isAltDown())
     {
+        velocityFolded = false;
+        velocityFold.folded = false;
         velocityHeight = juce::jlimit (controllers->minHeight(), controllers->maxHeight(),
                                        velocityArea().getHeight() + controllers->heightStep (delta));
         resized();
@@ -2385,7 +2440,7 @@ NoteSpan NotesView::span() const
         return {};
     // The zoom's grid, whatever the keys (Alt frees a drag, not the box); Settings can have the notes' own edges (9.9 h).
     const auto step = zoomStep();
-    auto* storage = dynamic_cast<AppPropertyStorage*> (const_cast<te::PropertyStorage*> (&edit.engine.getPropertyStorage()));
+    auto* storage = appStorage();
     if (step <= 0.0 || (storage != nullptr && storage->getBoxToNotes()))
         return { from, to, false };
     const auto offset = source->songOffset();
@@ -2545,6 +2600,8 @@ void NotesView::showLaneMenu()
             return out;
         });
     });
+    menu.addSeparator();
+    menu.addItem ("Equal heights", [safe] { if (safe != nullptr) safe->setAllLaneHeights (safe->velocityArea().getHeight()); });
     menu.addSeparator();
     menu.addSubMenu ("Grid", gridMenu (edit));
     styleMenu::show (std::move (menu));

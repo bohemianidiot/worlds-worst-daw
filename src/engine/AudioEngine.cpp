@@ -34,6 +34,9 @@ void AppPropertyStorage::setStopBehaviour (StopBehaviour b)
 bool AppPropertyStorage::getBoxToNotes()                    { return getPropertiesFile().getBoolValue ("boxToNotes", false); }
 void AppPropertyStorage::setBoxToNotes (bool on)            { getPropertiesFile().setValue ("boxToNotes", on); }
 
+int AppPropertyStorage::getLaneTallest()                    { return juce::jlimit (2, 8, getPropertiesFile().getIntValue ("laneTallest", 4)); }
+void AppPropertyStorage::setLaneTallest (int times)         { getPropertiesFile().setValue ("laneTallest", times); }
+
 DeviceId AppPropertyStorage::getWantedDevice()
 {
     auto& props = getPropertiesFile();

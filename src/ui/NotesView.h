@@ -13,6 +13,7 @@
 
 namespace wwd
 {
+class AppPropertyStorage;
 /** The Notes panel, the piano roll (docs/systems/notes.md): the tool row, the grid button over the keys, the ruler
     (named), the keyboard strip, the note grid and the velocity lane, on whatever NoteSource the selection shows. The
     Pointer is the smart tool (click selects, double-click draws, drag moves or trims); the others are midi-tools.md's,
@@ -72,7 +73,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, panelEdge };
+                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, panelEdge, divider };
     class ToolRow;
 
     te::Edit& edit;
@@ -97,11 +98,18 @@ private:
     LaneValue laneValue = LaneValue::velocity;
     juce::TextButton laneButton;
     void showLaneMenu();                 // the velocity lane's right-click
-    int velocityHeight = 0;              // what the wheel or the lane slider set (0: the theme's); session state
+    int velocityHeight = 0;              // what the wheel or a divider set (0: the theme's); session state
     /** Every lane under the notes to one height (Premiere's track height control), at the lanes' right. */
-    juce::Slider laneSlider { juce::Slider::LinearVertical, juce::Slider::NoTextBox };
-    juce::Rectangle<int> laneSliderArea() const;
-    int laneSliderWidth() const;
+    FoldButton velocityFold;             // its header's fold arrow
+    bool velocityFolded = false;         // folded to its header row (session state)
+    /** A lane's divider under the mouse (`hit`): the controller lane `lane` (-1: the velocity lane), and which way the
+        mouse moves it taller (`sign`: +1 down, -1 up for the velocity lane's top edge). */
+    struct Divider { bool hit = false; int lane = -1; int sign = 1; };
+    Divider dividerAt (juce::Point<int>) const;
+    Divider divider;
+    int dividerFrom = 0;
+    void setAllLaneHeights (int);
+    AppPropertyStorage* appStorage() const;
     int laneValueOf (const Note&) const;
     void setLaneValue (Note&, int) const;
     int laneDefault() const;
