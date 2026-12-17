@@ -1,4 +1,9 @@
-# Handoff: finishing M9, roadmap steps 9.7, 9.5 and 9.8 (9.6 built)
+# Handoff: finishing M9, roadmap steps 9.9 and 9.10 (9.5–9.8 built)
+
+**Next session (written 2026-12-17, fifth session):** Stephen playtested 9.5–9.8 on 2026-12-17. Results and the two steps proposed from it are in `docs/roadmap/09-automate.md` ("M9 finish playtest" and steps **9.9 Playtest fixes** and **9.10 Tools and panels, the new rules**); if he hasn't OK'd them in chat, ask first. Read decisions.md 2026-12-17 and CLAUDE.md's new UI rules ("Panels resize", "Tools work like Adobe's", "One Style item") and Session start step 4 (the research pitch: these are small fixes with no new research, so the pitch is a few lines saying how each item will be done, then wait). **Sonnet** is enough. Each item: spec first (midi-tools.md, notes.md, theme-engine.md), then build, the reviewer's quick pass per step (it now has an Options lens), tests, commit with net lines and pillars; the full Opus pass once on 9.9–9.10; CI; one playtest that also covers the two items he couldn't reach (*Crop to clip*, *Play notes started before the clip*: say exactly how to open the menu they're in). Then M9's triage and the Mac playtest. Known causes found while filing: an operation's preview isn't played (`panelHost.preview` in NotesView.cpp only sets `preview`); Velocity's Scale is a spread around the average (`velocityScaled`, engine/Notes.cpp); the wheel's note length (NotesView::mouseWheelMove) is overwritten by the next mouseDrag.
+
+The sections below are the earlier sessions' brief, kept for its context.
+
 
 **Where it stands (2026-12-16, fourth session, end):** **9.5–9.8 are all built, reviewed (quick passes and the full Opus pass) and pushed; CI green.** Commits c3a2ded (9.5), befcd3e (9.8) and the full-review fixes after them. What's left is **Stephen's one playtest** (the list below, "The M9 finish playtest"), then the triage at the end of M9 and the Mac playtest. The review's polish is in 10-daily-driver.md's Backlog ("Polish from M9's full review"). The 9.8 playtest's last item asks what about bending still feels limited: write his answer into 13-modulation.md's "vector pen" entry.
 

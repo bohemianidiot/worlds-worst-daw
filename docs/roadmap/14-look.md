@@ -17,12 +17,13 @@
 
 ## Backlog
 Devices and panels:
-- **The mouse pointer shows the tool** (9.4 playtest, 2026-12-16): each Notes panel tool gets its own pointer (today JUCE's standard ones), drawn from the theme and swappable by the user (pillar 9). *Spec gap, M.*
 - **Stock devices feel bare** (mixer.md, 2026-12-02): EQ curve and analyser, GR meter and transfer curve, limiter meters, plain names, compressor defaults, named presets. *Spec gap, L.* → 14.1–14.2.
 - **Device panel redesign**: direction in decisions.md (faces, tiles, signal flow); try `prototypes/device-panel/index.html`. *Change of mind, L.* → 14.1.
 - **Devices and Mixer turned on their side** when their panel is tall and thin: devices stacked, strips as rows. Devices first. *Spec gap, M.*
 - **A collapsed Devices panel as a strip of icons** for its chain. Nice-to-have. *Spec gap, S.*
 - **A learn mode shows it's on and what it acts on** (2026-12-14): while a card's + or Automate a control waits, the device gets a 5–10% fill of the highlight colour and a brighter, saturated outline, both a named style. *Spec gap, S.*
+
+- **The operations panel as a properties panel** (Stephen, 2026-12-17): its hierarchy is confusing today (section headers, the Groove picker and the sliders all look alike). He pictures Illustrator's Properties panel: open by default, each section with an icon, folding, showing what fits what you're looking at; and a right-hand panel like it that any view can open for its own tools and settings. Design it once as a shared side panel, here with the visual pass. *Change of mind, M–L.* → 14.3 or a step of its own.
 
 Headers, lanes and colours:
 - **Track and lane header design** (automation playtest #12): R M S I A crowded, A unclear; the lane's parameter button doesn't read as a drop-down; a drop-down plus "+" confuses (he likes both switching a lane and many open); letters as icons aren't acceptable. *Change of mind, M.* → 14.3.

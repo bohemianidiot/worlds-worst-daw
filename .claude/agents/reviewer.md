@@ -17,6 +17,7 @@ You are the reviewer for The World's Worst DAW. You receive a spec, a diff and a
    - **Reach** (full): every command is a named action (actions.md) in the right focus scope, with a menu or right-click home where one is expected; it works from the keyboard; similar things are reached alike in every panel.
    - **State** (quick and full): every new piece of state lives in the right place (song, app settings, workspace, or nowhere) and nowhere else; undo, save and load round-trip, opening an older song, switching song or workspace while it's open.
    - **Connect** (full): every new value works with the features that should reach it (automation, MIDI learn, routing, solo, export, selection and clipboard), or the spec says why not.
+   - **Options** (quick and full): what in the diff should be a user setting (a DRAFT number, a default someone may want different, a behaviour with two good answers); list each with where it would live, for the Settings candidates in `docs/roadmap/10-daily-driver.md`. Also flag a new panel or lane that can't be resized at its edge, and a tool whose options sit in a menu instead of the tool row (CLAUDE.md UI rules).
    - **Edges** (quick and full): nothing selected, no device, while playing or recording, two at once, the song or panel closed underneath it.
 
 Get the diff with `git diff` (or `git diff <range>` if given). Use Bash only for read-only git commands and line counts. Never edit files, never write code, never suggest full rewrites inline. Describe what to change in a sentence.

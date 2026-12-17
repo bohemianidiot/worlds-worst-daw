@@ -16,5 +16,7 @@
 - **+ Row at the top of the Beat view isn't intuitive**; seeing a row's note visually (as well as the Note… menu) would help (9.0 playtest). *Spec gap, S.* → 17.4.
 - **Row order is bookmarked, not settled:** lowest note at the bottom (decisions.md 2026-12-10) makes old songs' rows flip and a pasted beat read upside down from how he built it. Revisit with + Row. *Taste, S–M.* → 17.4.
 
+- **Grooves you can shape** (Stephen, 2026-12-17): Groove gives presets (Swing 8ths, Swing 16ths, From this clip) and an amount; he wants finer control: set the swing ratio, edit a groove's per-step timing and velocity, save his own, while the presets stay one click and set everything for you. Its amount (and which groove) can be driven by other sources (13-modulation.md "Every amount can be driven"). *Spec gap, M.* → 17.1 or its own step.
+
 ## Open questions
 - Row order (above).

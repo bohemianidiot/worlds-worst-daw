@@ -26,6 +26,7 @@ For 10.1:
 - **A docked Mixer below the Arrangement starts short**; Essentials at 1920×1080 on Porcelain squeezes the mixer until + Send overlaps M and S. Each view should report a real minimum. *Spec gap, S.*
 - **Review the File, Edit and View menus as a whole.** *Spec gap, M.*
 - **Open Recent** in the File menu. *Spec gap, S.*
+- **Every panel and side panel resizes by its edges** (Stephen, 2026-12-17, now a CLAUDE.md UI rule): go through every view for panels, side panels, lanes and tracks that can't be dragged wider or taller at their edge (the Notes panel's operations panel is 9.10's; the Devices panel, the Beat view's rows, the Mixer's strips, the Browser), and fix each. *Spec gap, M.*
 - **A new MIDI track picks a MIDI input** (the first controller found; none when there is none), and **a way to rescan** for a keyboard plugged in or switched on later (a Refresh in the input menu, or found on its own) (9.4 playtest, 2026-12-16). *Spec gap, S–M.*
 
 For 10.2:
@@ -74,6 +75,10 @@ Timeline follow-ups from 9.3 (its review and playtest, 2026-12-15), not yet in a
 - **Section overlay in the arrangement** (optional): each section's colour, or faint alternating bands. *Spec gap, S–M.*
 - **Marker guide lines down the arrangement**, toggleable and styled. *Spec gap, S.*
 - **Grid zoomed out in odd time signatures (not urgent):** in 3/4, past one line per beat the grid goes to 2-beat lines, which sit off centre in the bar. Wanted as a rule for every odd signature (5/4, 7/4 too): keep one line per beat until there's only room for the bar lines. Check each signature at every zoom; Auto snap follows the same step (`gridBeats`, `src/engine/Grid.cpp`), and so does the triplet grid. *Spec gap, S.*
+
+A Settings plan (Stephen, 2026-12-17; proposed as its own step before Checkpoint 3, or the checkpoint places it):
+- **A deep dive on Settings:** what goes in it, how it's organised (by panel? by kind?), searched and shown, and the empty Options menu ("we have nothing in our options"). Today settings land wherever each step put them. Study how Ableton, Bitwig, Reaper, Blender and Adobe's apps organise preferences. *Spec gap, L.*
+- **Candidates so far** (every step's review now lists its own, CLAUDE.md workflow 5): how far the Notes selection box's span snaps (grid or notes, 9.9); the tallest a lane can be (9.10); whether *Play notes started before the clip* starts on or off for new clips; ghost notes' strength; whether workspace tabs reset at launch (10.1); playhead snapping and where Play starts (10.2); section defaults and colours (timeline follow-ups above); lanes in the track colour or the accent (14-look.md); the shortcut list (10.3).
 
 Polish from M9's full review (2026-12-16; bugs were fixed in M9, these are consistency and simplification, none urgent):
 - **One Grid item everywhere:** the Notes lanes' right-clicks have a *Grid* submenu, the arrangement's automation lanes list the grid items flat; pick one. *Consistency, S.*
