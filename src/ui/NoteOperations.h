@@ -32,6 +32,9 @@ public:
     ~NoteOperations() override;
 
     void open (Section);
+    /** Folds the open section (all closed is allowed); a preview showing is discarded. */
+    void close();
+    bool isOpen() const { return expanded; }
     /** Sets the open section's `index`th slider, as a drag on it would (a preview, or the groove changing). */
     void setAmount (int index, double value);
     double amount (int index) const;
@@ -71,8 +74,10 @@ private:
     Host host;
     std::vector<Part> parts;
     Section shown = Section::groove;
+    bool expanded = true;                            // the shown section is open (false: every section folded)
 
-    juce::OwnedArray<juce::TextButton> headers;
+    class Header;
+    juce::OwnedArray<Header> headers;
     juce::OwnedArray<juce::Slider> sliders;          // the open section's
     juce::OwnedArray<juce::TextButton> extras;       // its action buttons
     juce::TextButton apply, discardButton;           // Commit and From this clip in Groove

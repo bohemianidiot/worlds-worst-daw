@@ -51,6 +51,10 @@ public:
     float getUiScale();
     void setUiScale (float);
 
+    /** The Notes panel's selection box (midi-tools.md 9.9 h): out to the grid (default) or to the notes' own edges. */
+    bool getBoxToNotes();
+    void setBoxToNotes (bool);
+
     /** The mixer's strip width in logical px, set by its zoom bar; `fallback` (the theme's width) until it's moved. */
     int getStripWidth (int fallback);
     void setStripWidth (int);

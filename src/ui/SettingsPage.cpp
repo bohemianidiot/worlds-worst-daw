@@ -105,21 +105,34 @@ public:
             storage.setStopBehaviour ((StopBehaviour) stopBehaviour.getSelectedItemIndex());
         };
 
+        boxCaption.setText ("Selection box", juce::dontSendNotification);
+        ThemeLookAndFeel::setTextStyle (boxCaption, TextStyle::label);
+        boxCaption.setJustificationType (juce::Justification::centredRight);
+        boxEdges.addItemList ({ "Out to the grid", "To the notes' own edges" }, 1);   // the Notes panel's box round several notes
+        boxEdges.setSelectedItemIndex (storage.getBoxToNotes() ? 1 : 0, juce::dontSendNotification);
+        boxEdges.onChange = [this, &storage] { storage.setBoxToNotes (boxEdges.getSelectedItemIndex() == 1); };
+
         addAndMakeVisible (stopCaption);
         addAndMakeVisible (stopBehaviour);
+        addAndMakeVisible (boxCaption);
+        addAndMakeVisible (boxEdges);
         lookAndFeelChanged();
     }
 
-    static constexpr int numRows = 1;
+    static constexpr int numRows = 2;
 
     void resized() override
     {
-        placeRow (stopCaption, stopBehaviour, getLocalBounds());
+        auto area = getLocalBounds();
+        const auto rowHeight = ThemeLookAndFeel::theme (*this).size.row;
+        placeRow (stopCaption, stopBehaviour, area.removeFromTop (rowHeight));
+        placeRow (boxCaption, boxEdges, area.removeFromTop (rowHeight));
     }
 
     void lookAndFeelChanged() override
     {
         stopCaption.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
+        boxCaption.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
         resized();
     }
 
@@ -127,8 +140,8 @@ public:
     void parentHierarchyChanged() override { if (reread != nullptr) reread(); }
 
 private:
-    juce::Label stopCaption;
-    juce::ComboBox stopBehaviour;
+    juce::Label stopCaption, boxCaption;
+    juce::ComboBox stopBehaviour, boxEdges;
     std::function<void()> reread;
 };
 

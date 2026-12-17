@@ -69,6 +69,22 @@ void GrooveButton::mouseUp (const juce::MouseEvent& e)
     TextButton::mouseUp (e);
 }
 
+void GrooveButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    TextButton::paintButton (g, highlighted, down);
+    if (! dropDown)
+        return;
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto a = (float) t.space.xs;
+    const auto c = juce::Point<float> ((float) getWidth() - (float) t.space.m - a, (float) getHeight() / 2.0f);
+    juce::Path chevron;
+    chevron.startNewSubPath (c.x - a, c.y - a / 2);
+    chevron.lineTo (c.x, c.y + a / 2);
+    chevron.lineTo (c.x + a, c.y - a / 2);
+    g.setColour (t.roles.textFaint);
+    g.strokePath (chevron, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
 void GrooveButton::clicked()
 {
     if (onOpen != nullptr)

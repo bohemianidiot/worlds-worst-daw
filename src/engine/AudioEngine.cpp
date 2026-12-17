@@ -31,6 +31,9 @@ void AppPropertyStorage::setStopBehaviour (StopBehaviour b)
     getPropertiesFile().setValue ("stopBehaviour", stopNames[(int) b]);
 }
 
+bool AppPropertyStorage::getBoxToNotes()                    { return getPropertiesFile().getBoolValue ("boxToNotes", false); }
+void AppPropertyStorage::setBoxToNotes (bool on)            { getPropertiesFile().setValue ("boxToNotes", on); }
+
 DeviceId AppPropertyStorage::getWantedDevice()
 {
     auto& props = getPropertiesFile();

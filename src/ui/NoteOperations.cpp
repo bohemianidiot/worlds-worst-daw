@@ -37,6 +37,37 @@ private:
     NoteOperations& owner;
 };
 
+/** A section's header: a full-width button with a chevron that points right when folded and down when open. */
+class NoteOperations::Header final : public juce::TextButton
+{
+public:
+    using TextButton::TextButton;
+    bool openNow = false;
+
+    void paintButton (juce::Graphics& g, bool highlighted, bool down) override
+    {
+        TextButton::paintButton (g, highlighted, down);
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto a = (float) t.space.xs;
+        const auto c = juce::Point<float> ((float) getWidth() - (float) t.space.m - a, (float) getHeight() / 2.0f);
+        juce::Path chevron;
+        if (openNow)
+        {
+            chevron.startNewSubPath (c.x - a, c.y - a / 2);
+            chevron.lineTo (c.x, c.y + a / 2);
+            chevron.lineTo (c.x + a, c.y - a / 2);
+        }
+        else
+        {
+            chevron.startNewSubPath (c.x - a / 2, c.y - a);
+            chevron.lineTo (c.x + a / 2, c.y);
+            chevron.lineTo (c.x - a / 2, c.y + a);
+        }
+        g.setColour (t.roles.textFaint);
+        g.strokePath (chevron, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+};
+
 NoteOperations::NoteOperations (te::Edit& e, Actions& a, ActionScope& s, Host h)
     : edit (e), actions (a), scope (s), host (std::move (h)), templateButton (host.clip, a, s), body (std::make_unique<Body> (*this))
 {
@@ -82,10 +113,10 @@ NoteOperations::NoteOperations (te::Edit& e, Actions& a, ActionScope& s, Host h)
 
     for (int i = 0; i < (int) parts.size(); ++i)
     {
-        auto* header = headers.add (new juce::TextButton (parts[(size_t) i].name));
+        auto* header = headers.add (new Header (parts[(size_t) i].name));
         header->setWantsKeyboardFocus (false);
         header->setClickingTogglesState (false);
-        header->onClick = [this, i] { open ((Section) i); };
+        header->onClick = [this, i] { if (expanded && shown == (Section) i) close(); else open ((Section) i); };   // the open one folds
         body->addAndMakeVisible (header);
     }
     for (auto* b : { &apply, &discardButton })
@@ -108,6 +139,7 @@ NoteOperations::NoteOperations (te::Edit& e, Actions& a, ActionScope& s, Host h)
             discard();
     };
     templateButton.listsAmounts = false;
+    templateButton.dropDown = true;
     body->addChildComponent (templateButton);
     build();
 }
@@ -118,7 +150,15 @@ void NoteOperations::open (Section s)
 {
     leave();
     shown = s;
+    expanded = true;
     revealOpen = true;   // the open section's header at the top, as far as the panel allows
+    build();
+}
+
+void NoteOperations::close()
+{
+    leave();
+    expanded = false;
     build();
 }
 
@@ -147,9 +187,15 @@ void NoteOperations::build()
     sliders.clear();
     extras.clear();
     for (int i = 0; i < headers.size(); ++i)
-        headers[i]->setToggleState (i == (int) shown, juce::dontSendNotification);
+    {
+        headers[i]->setToggleState (expanded && i == (int) shown, juce::dontSendNotification);
+        headers[i]->openNow = expanded && i == (int) shown;
+        headers[i]->repaint();
+    }
     for (const auto& a : part().amounts)
     {
+        if (! expanded)
+            break;
         auto* s = sliders.add (new juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox));
         s->setRange (a.min, a.max, a.step);
         s->setValue (a.neutral, juce::dontSendNotification);
@@ -162,6 +208,8 @@ void NoteOperations::build()
     }
     for (const auto* id : part().buttons)
     {
+        if (! expanded)
+            break;
         auto* b = extras.add (new juce::TextButton (findAction (id)->name.trimCharactersAtEnd (".")));
         b->setWantsKeyboardFocus (false);
         b->setTooltip (findAction (id)->description);
@@ -169,7 +217,9 @@ void NoteOperations::build()
         body->addAndMakeVisible (b);
     }
     const auto groove = shown == Section::groove;
-    templateButton.setVisible (groove);
+    templateButton.setVisible (groove && expanded);
+    apply.setVisible (expanded);
+    discardButton.setVisible (expanded);
     apply.setButtonText (groove ? "Commit" : "Apply");
     discardButton.setButtonText (groove ? "From this clip" : "Discard");
     apply.setTooltip (groove ? findAction ("notes.commitGroove")->description : juce::String ("Keep the change as one undo step (Enter)"));
@@ -289,10 +339,11 @@ void NoteOperations::resized()
     // Apply and Discard (Commit and From this clip in Groove) at the bottom, always in reach; the sections above them.
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds().reduced (t.space.s);
-    auto buttons = area.removeFromBottom (t.size.ruler + t.space.xs);
+    auto buttons = expanded ? area.removeFromBottom (t.size.ruler + t.space.xs) : juce::Rectangle<int>();
     apply.setBounds (buttons.removeFromLeft (buttons.getWidth() / 2).withTrimmedRight (t.space.xxs));
     discardButton.setBounds (buttons.withTrimmedLeft (t.space.xxs));
-    area.removeFromBottom (t.space.xs);
+    if (expanded)
+        area.removeFromBottom (t.space.xs);
     body->setBounds (area);
     const auto tall = layOut();
     // A section just opened, or the panel changed height: the open section in view, its header first.
@@ -312,7 +363,7 @@ int NoteOperations::layOut()
     {
         headers[i]->setBounds (area.removeFromTop (row));
         area.removeFromTop (t.space.xxs);
-        if (i != (int) shown)
+        if (i != (int) shown || ! expanded)
             continue;
         openTop = headers[i]->getY() + scroll;
         area.removeFromTop (t.space.xs);

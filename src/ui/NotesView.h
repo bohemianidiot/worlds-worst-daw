@@ -72,7 +72,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead };
+                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, panelEdge };
     class ToolRow;
 
     te::Edit& edit;
@@ -172,7 +172,9 @@ private:
 
     // Areas.
     juce::Rectangle<int> toolbarArea() const;  // across the top: the tool row
-    juce::Rectangle<int> panelArea() const;    // down the right under it: the operations panel, when shown
+    juce::Rectangle<int> panelArea() const;
+    /** The strip along the panel's left edge that drags its width. */
+    juce::Rectangle<int> panelEdgeArea() const;    // down the right under it: the operations panel, when shown
     juce::Rectangle<int> editArea() const;     // the rest: keys, ruler, grid and lanes
     juce::Rectangle<int> cornerArea() const;   // above the keys: the grid button
     juce::Rectangle<int> rulerArea() const;
@@ -228,6 +230,7 @@ private:
     std::vector<Note> targets() const;
     /** The operations panel down the right (9.7), shown for the session once opened. */
     std::unique_ptr<NoteOperations> operations;
+    int operationsWidth = 0;       // the operations panel's width, dragged at its left edge (session state; 0: the theme's)
     bool operationsShown = true;   // open with the panel (Stephen, 2026-12-17)
     void showOperations (bool show);
     void openOperations (NoteOperations::Section);

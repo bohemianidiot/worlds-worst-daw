@@ -130,6 +130,14 @@ public:
                 panel.refresh ({});          // the notes changed from outside: the preview is dropped
                 expect (! panel.isPreviewing());
                 expectEquals (kept, 1);
+
+                // Every section can be folded, all closed included (9.9 k); a preview showing is discarded by it.
+                panel.setAmount (0, 50.0);
+                expect (panel.isPreviewing());
+                panel.close();
+                expect (! panel.isOpen() && ! panel.isPreviewing());
+                panel.open (wwd::NoteOperations::Section::velocity);
+                expect (panel.isOpen());
             }
             juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         }

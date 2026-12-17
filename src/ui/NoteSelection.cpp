@@ -24,11 +24,16 @@ void paintSpan (juce::Graphics& g, const Theme& t, juce::Rectangle<float> zone, 
         paintSelection (g, t, shaded, 0.0f, "arrangement/notes/range");
         return;
     }
+    // The box is a subtle fill with its two edge lines, as the ruler's mark is (9.9 g), not an outline.
     g.fillRect (mark);
+    g.fillRect (zone);
+    const auto edge = std::max (lw, t.partsOf ("arrangement/notes/range").selection.width);
     g.setColour (colour);
-    g.fillRect (mark.getX(), mark.getY(), lw, mark.getHeight());
-    g.fillRect (mark.getRight() - lw, mark.getY(), lw, mark.getHeight());
-    paintSelection (g, t, zone, 0.0f, "arrangement/notes/range");
+    for (const auto& r : { mark, zone })
+    {
+        g.fillRect (r.getX(), r.getY(), edge, r.getHeight());
+        g.fillRect (r.getRight() - edge, r.getY(), edge, r.getHeight());
+    }
     for (const auto& h : spanHandles (t, zone))
         g.fillRoundedRectangle (h, lw);
 }

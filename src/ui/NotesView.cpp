@@ -1,6 +1,7 @@
 #include "NotesView.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
+#include "engine/AudioEngine.h"
 #include "engine/Beat.h"
 #include "engine/Mixer.h"
 #include "engine/Song.h"
@@ -486,7 +487,18 @@ juce::Rectangle<int> NotesView::panelArea() const
 {
     if (! operationsShown)
         return {};
-    return getLocalBounds().withTrimmedTop (toolbarArea().getHeight()).removeFromRight (ThemeLookAndFeel::theme (*this).size.notesPanel);
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto width = operationsWidth > 0 ? juce::jlimit (t.size.notesPanel / 2, std::max (t.size.notesPanel / 2, getWidth() / 2), operationsWidth)
+                                           : t.size.notesPanel;
+    return getLocalBounds().withTrimmedTop (toolbarArea().getHeight()).removeFromRight (width);
+}
+
+juce::Rectangle<int> NotesView::panelEdgeArea() const
+{
+    const auto panel = panelArea();
+    if (panel.isEmpty())
+        return {};
+    return panel.withWidth (ThemeLookAndFeel::theme (*this).size.edgeGrab).translated (-ThemeLookAndFeel::theme (*this).size.edgeGrab, 0);
 }
 
 juce::Rectangle<int> NotesView::editArea() const
@@ -1265,6 +1277,12 @@ void NotesView::mouseExit (const juce::MouseEvent&)   { controllers->mouseExit()
 void NotesView::mouseMove (const juce::MouseEvent& e)
 {
     Drag mode = Drag::none;
+    if (panelEdgeArea().contains (e.getPosition()))
+    {
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        setTooltip ("Drag to make the operations panel wider or narrower.");
+        return;
+    }
     if (source != nullptr && controllers->area().contains (e.getPosition()) && spanEdgeAt (e.getPosition()) == Drag::none)
     {
         setTooltip (controllers->mouseMove (e, tool == Tool::draw ? ControllerLanes::Press::draw
@@ -1345,6 +1363,11 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     movedBeats = 0.0;
     dragFrom = e.getPosition();
     const auto p = e.getPosition();
+    if (! e.mods.isPopupMenu() && panelEdgeArea().contains (p))
+    {
+        drag = Drag::panelEdge;
+        return;
+    }
     if (e.mods.isPopupMenu() && rulerArea().contains (p))
     {
         styleMenu::show (gridMenu (edit));
@@ -1442,9 +1465,20 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
                 nearest = &n;
         if (nearest != nullptr)
         {
+            // A press on a stalk selects its note, as a box-drag does (Ctrl adds or takes it off); a selected one drags with the selection.
             anchor = *nearest;
+            if (e.mods.isCommandDown())
+            {
+                if (! selected.erase (nearest->id))
+                    selected.insert (nearest->id);
+            }
+            else if (! selected.contains (nearest->id))
+            {
+                selected = { nearest->id };
+            }
             dragNotes = selected.contains (nearest->id) ? selectedNotes() : std::vector<Note> { *nearest };
             drag = Drag::velocity;
+            repaint();
         }
         else
         {
@@ -1573,6 +1607,11 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
 
     switch (drag)
     {
+        case Drag::panelEdge:   // the panel's width follows the mouse; its left edge is under it
+            operationsWidth = getWidth() - e.x;
+            resized();
+            repaint();
+            return;
         case Drag::keys:
             if (const auto pitch = yToPitch (e.y); pitch != lastAuditioned)
                 audition (pitch);
@@ -2204,9 +2243,10 @@ NoteSpan NotesView::span() const
         }
     if (from > to)
         return {};
-    // The zoom's grid, whatever the keys (Alt frees a drag, not the box).
+    // The zoom's grid, whatever the keys (Alt frees a drag, not the box); Settings can have the notes' own edges (9.9 h).
     const auto step = zoomStep();
-    if (step <= 0.0)
+    auto* storage = dynamic_cast<AppPropertyStorage*> (const_cast<te::PropertyStorage*> (&edit.engine.getPropertyStorage()));
+    if (step <= 0.0 || (storage != nullptr && storage->getBoxToNotes()))
         return { from, to, false };
     const auto offset = source->songOffset();
     const auto line = [&] (double beat) { return snapBeat (edit.tempoSequence, beat + offset, step, true) - offset; };
