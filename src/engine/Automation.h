@@ -173,9 +173,8 @@ private:
 };
 
 /** How far a segment bends, either way (Tracktion's curve: 0 straight, 0.5 the corner as the Bezier's control point,
-    past it the ends pull in towards a corner at 1). DRAFT 0.9 (9.8): the most that still rounds its corner; 0.97 reads
-    as a step, which Shape > Step already gives. */
-inline constexpr float maxCurve = 0.9f;
+    past it the ends pull in towards a hard corner at 1, which is Stephen's call, 9.9 i: "allow it to go 100%"). */
+inline constexpr float maxCurve = 1.0f;
 
 /** A straight or bent segment's value at `time` (lane units), with Tracktion's curve maths; flat outside it. */
 float segmentValue (const CurvePoint& from, const CurvePoint& to, double time);

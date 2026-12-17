@@ -1159,9 +1159,9 @@ void NotesView::paint (juce::Graphics& g)
                 g.setColour (t.roles.divider);
                 g.fillRect (row.getX(), row.getY(), row.getWidth(), lw);
             }
-            if (pitch == lit)   // the pitch being drawn, clicked or dragged: the key takes the note's colour
+            if (pitch == lit)   // the pitch being drawn, clicked or dragged: the key takes the accent
             {
-                g.setColour (noteColour);
+                g.setColour (t.roles.accent);
                 g.fillRect (isBlackKey (pitch) ? row.withWidth (inner.getWidth() * 0.6f) : row);
             }
             if (pitch == root)   // the Sampler's Root key: a strip of `notes.root` at the key's end
@@ -1291,7 +1291,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
         setMouseCursor (toolCursor);
         for (const auto& info : toolList)
             if (info.tool == tool)
-                setTooltip (findAction (info.action)->description + (tool == Tool::draw ? " (drag to set its length, or the wheel while holding)" : "")
+                setTooltip (findAction (info.action)->description + (tool == Tool::draw ? " (drag to set its length)" : "")
                             + ". Esc goes back to the Pointer.");
         return;
     }
@@ -1908,21 +1908,12 @@ void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     if (source == nullptr)
         return;
     const auto delta = wheel.deltaY != 0.0f ? wheel.deltaY : wheel.deltaX;
-    // While drawing, the wheel shapes what's drawn: a lane's pen step, or the note's length by a grid step.
+    // While drawing in a lane, the wheel shapes the pen's step (a drawn note's length follows the mouse only).
     if (drag == Drag::velocityDraw || controllers->isDrawing())
     {
         controllers->wheelPen (delta);
         if (drag == Drag::velocityDraw)
             mouseDrag (e.withNewPosition (e.getPosition()));
-        return;
-    }
-    if (drag == Drag::draw)
-    {
-        drawnLength = std::max (minLength(), drawnLength + (delta > 0.0f ? 1.0 : -1.0) * std::max (gridStep(), minLength()));
-        preview = dragNotes;
-        for (auto& n : preview)
-            n.length = drawnLength;
-        repaint();
         return;
     }
     // Over a lane's header while something is dragged: nothing (a lane resizing under a drag would move what's dragged).
