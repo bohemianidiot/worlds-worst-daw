@@ -355,6 +355,8 @@ public:
                 bend.add ({ 2.5, 0.2f, 0.0f, true });
                 bend.add ({ 4.0, 0.5f, 0.0f, false });
                 mod.add ({ 0.0, 0.0f, 0.25f, false });
+                mod.add ({ 2.0, 0.8f, 0.0f, false });
+                mod.add ({ 2.5, 0.0f, wwd::maxCurve, false });   // the most a line bends (9.8)
                 mod.add ({ 6.0, 0.8f, 0.0f, false });
                 wwd::setShownControllerLanes (*clip, { wwd::lanes::pitchBend, wwd::lanes::modWheel });
             }

@@ -294,7 +294,7 @@ CurvePoints ParameterLane::points() const
 
 int ParameterLane::add (CurvePoint p) const
 {
-    return param->getCurve().addPoint (te::TimePosition::fromSeconds (std::max (0.0, p.time)), fromLane (*param, p.value), p.curve);
+    return param->getCurve().addPoint (te::TimePosition::fromSeconds (std::max (0.0, p.time)), fromLane (*param, p.value), juce::jlimit (-maxCurve, maxCurve, p.curve));
 }
 
 void ParameterLane::remove (juce::Array<int> indices) const
@@ -312,7 +312,7 @@ void ParameterLane::set (int index, CurvePoint p) const
         return;
     curve.setPointTime (index, te::TimePosition::fromSeconds (std::max (0.0, p.time)));
     curve.setPointValue (index, fromLane (*param, p.value));
-    curve.setCurveValue (index, juce::jlimit (-0.5f, 0.5f, p.curve));
+    curve.setCurveValue (index, juce::jlimit (-maxCurve, maxCurve, p.curve));
 }
 
 juce::String ParameterLane::text (float value) const   { return param->valueToString (fromLane (*param, value)); }
@@ -366,6 +366,20 @@ float bezierY (double x, double x1, float y1, double xb, float yb, double x2, fl
     }
     return (float) ((1.0 - t) * (1.0 - t) * y1 + 2.0 * t * (1.0 - t) * yb + t * t * y2);
 }
+/** Past half way the curve is pulled in at its ends (AutomationCurve::getBezierEnds): flat from one point, then a
+    rounding into the other's value, sharper as it nears a corner. The Bezier runs between the two ends. */
+struct Ends { double x1; float y1; double x2; float y2; };
+Ends endsOf (const CurvePoint& a, const CurvePoint& b)
+{
+    if (std::abs (a.curve) <= 0.5f)
+        return { a.time, a.value, b.time, b.value };
+    const auto minic = (std::abs (a.curve) - 0.5f) * 2.0f;
+    const auto run = minic * (b.time - a.time);
+    const auto rise = minic * std::abs (b.value - a.value);
+    if (a.curve > 0.0f)
+        return { a.time + run, a.value, b.time, a.value < b.value ? b.value - rise : b.value + rise };
+    return { a.time, a.value < b.value ? a.value + rise : a.value - rise, b.time - run, b.value };
+}
 } // namespace
 
 float segmentValue (const CurvePoint& a, const CurvePoint& b, double time)
@@ -378,8 +392,13 @@ float segmentValue (const CurvePoint& a, const CurvePoint& b, double time)
         return a.value;
     if (a.curve == 0.0f)
         return a.value + (float) ((time - a.time) / (b.time - a.time)) * (b.value - a.value);
+    const auto e = endsOf (a, b);
+    if (time <= e.x1)
+        return a.value;
+    if (time >= e.x2)
+        return b.value;
     const auto [xb, yb] = controlPoint (a, b);
-    return bezierY (time, a.time, a.value, xb, yb, b.time, b.value);
+    return bezierY (time, e.x1, e.y1, xb, yb, e.x2, e.y2);
 }
 
 float valueAt (const CurvePoints& points, double time)
@@ -399,7 +418,8 @@ CurvePoint handleOf (const CurveLane& lane, const CurvePoints& points, int index
     const auto& a = points[(size_t) index];
     const auto& b = points[(size_t) index + 1];
     // The Bezier at t = 0.5 is a quarter of each end plus half the control point (AutomationCurve::getBezierHandle).
-    const auto x = a.curve == 0.0f || a.step ? (a.time + b.time) / 2.0 : (a.time + b.time) / 4.0 + controlPoint (a, b).first / 2.0;
+    const auto e = endsOf (a, b);
+    const auto x = a.curve == 0.0f || a.step ? (a.time + b.time) / 2.0 : (e.x1 + e.x2) / 4.0 + controlPoint (a, b).first / 2.0;
     return { x, lane.valueAt (x), a.curve, a.step };
 }
 
@@ -452,7 +472,7 @@ void setCurve (const CurveLane& lane, int index, float curve)
     if (! juce::isPositiveAndBelow (index, (int) points.size()))
         return;
     auto p = points[(size_t) index];
-    p.curve = juce::jlimit (-0.5f, 0.5f, curve);
+    p.curve = juce::jlimit (-maxCurve, maxCurve, curve);
     p.step = false;
     lane.set (index, p);
 }

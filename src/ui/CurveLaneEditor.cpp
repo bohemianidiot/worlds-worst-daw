@@ -69,7 +69,7 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
             line.lineTo (geo.toX (b.time), geo.y (a.value));
         else if (a.curve != 0.0f)   // a bent segment: follow it
         {
-            const auto steps = juce::jlimit (2, 64, juce::roundToInt ((geo.toX (b.time) - x) / 4.0f));
+            const auto steps = juce::jlimit (2, 256, juce::roundToInt ((geo.toX (b.time) - x) / 2.0f));   // fine enough for a strong bend's corner
             for (int s = 1; s < steps; ++s)
             {
                 const auto at = a.time + (b.time - a.time) * s / steps;
@@ -109,17 +109,31 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
         g.fillPath (diamond (c, handleSize));
     }
 
-    // While a point moves, its value beside it, as the lane spells it.
-    if ((drag == Drag::points || drag == Drag::segment) && active != nullptr && lane.id() == active->id() && juce::isPositiveAndBelow (under, count))
+    // While a point moves, its value beside it, as the lane spells it; while a line bends, how far (of the most it can).
+    const auto readout = [&] (juce::String text, juce::Point<float> at)
     {
-        const auto x = geo.toX (points[(size_t) under].time), y = geo.y (points[(size_t) under].value);
         g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::readout, lane.text (points[(size_t) under].value),
-                         juce::Rectangle<float> (x + size, juce::jlimit (geo.area.getY(), std::max (geo.area.getY(), geo.area.getBottom() - (float) t.size.row),
-                                                                         y - (float) t.size.row),
-                                                 (float) t.size.rulerStep * 2, (float) t.size.row),
+        ThemeText::draw (g, t, TextStyle::readout, text,
+                         juce::Rectangle<float> (at.x + size, juce::jlimit (geo.area.getY(), std::max (geo.area.getY(), geo.area.getBottom() - (float) t.size.row),
+                                                                            at.y - (float) t.size.row),
+                                             (float) t.size.rulerStep * 2, (float) t.size.row),
                          juce::Justification::centredLeft);
+    };
+    if (active == nullptr || lane.id() != active->id())
+        return;
+    if ((drag == Drag::points || drag == Drag::segment) && juce::isPositiveAndBelow (under, count))
+        readout (lane.text (points[(size_t) under].value), { geo.toX (points[(size_t) under].time), geo.y (points[(size_t) under].value) });
+    else if (drag == Drag::bend && under >= 0 && under + 1 < count && hasHandle (points, under))
+    {
+        const auto h = handleOf (lane, points, under);
+        readout (bendText (points[(size_t) under].curve), { geo.toX (h.time), geo.y (h.value) });
     }
+}
+
+juce::String CurveLaneEditor::bendText (float curve)
+{
+    const auto percent = juce::roundToInt (std::abs (curve) / maxCurve * 100.0f);
+    return percent == 0 ? juce::String ("Straight") : "Bend " + juce::String (percent) + "%";
 }
 
 int CurveLaneEditor::pointAt (const CurvePoints& points, const LaneGeometry& geo, juce::Point<int> p) const

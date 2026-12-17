@@ -77,6 +77,8 @@ public:
     void duplicateSelected (const CurveLane&);
     void selectAll (const CurveLane&);
     bool canPaste() const { return ! clipboard.isEmpty(); }
+    /** A bend's readout while dragging: `Bend 40%` of the most a line bends, `Straight` at none. */
+    static juce::String bendText (float curve);
 
 private:
     juce::Component& owner;

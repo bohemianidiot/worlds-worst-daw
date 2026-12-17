@@ -151,7 +151,7 @@ int ControllerLane::add (CurvePoint p) const
     if (e == nullptr)
         return -1;
     if (! p.step)
-        e->state.setProperty (curveID, juce::jlimit (-0.5f, 0.5f, p.curve), undoOf (*clip));
+        e->state.setProperty (curveID, juce::jlimit (-maxCurve, maxCurve, p.curve), undoOf (*clip));
     const auto all = events();
     return (int) (std::find (all.begin(), all.end(), e) - all.begin());
 }
@@ -182,7 +182,7 @@ void ControllerLane::set (int index, CurvePoint p) const
     if (p.step)
         e->state.removeProperty (curveID, undo);
     else
-        e->state.setProperty (curveID, juce::jlimit (-0.5f, 0.5f, p.curve), undo);
+        e->state.setProperty (curveID, juce::jlimit (-maxCurve, maxCurve, p.curve), undo);
 }
 
 juce::String ControllerLane::text (float value) const

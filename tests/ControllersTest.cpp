@@ -70,6 +70,41 @@ public:
                 expectWithinAbsoluteError (wwd::valueAt (points, s), lane.valueAt (s), 1.0e-4f);
         }
 
+        beginTest ("Bends past half way (9.8) still play what AutomationCurve plays, and stop at the most a line bends");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            edit->ensureNumberOfAudioTracks (1);
+            auto& pan = *wwd::faderOf (*te::getAudioTracks (*edit)[0])->panParam;
+            const wwd::ParameterLane lane (pan);
+            lane.add ({ 1.0, 0.1f, 0.7f, false });
+            lane.add ({ 3.0, 0.9f, -0.75f, false });
+            lane.add ({ 4.0, 0.2f, 0.6f, false });
+            lane.add ({ 6.0, 0.7f, -0.55f, false });
+            lane.add ({ 7.0, 0.3f, 0.85f, false });    // falling, bent the other way
+            lane.add ({ 8.0, 0.8f, -0.8f, false });    // rising, bent the other way
+            lane.add ({ 9.0, 0.4f, 0.0f, false });
+            const auto points = lane.points();
+            expectWithinAbsoluteError (points[0].curve, 0.7f, 1.0e-6f, "past 0.5 is kept");
+            for (double s = 0.5; s < 9.5; s += 0.125)
+                expectWithinAbsoluteError (wwd::valueAt (points, s), lane.valueAt (s), 1.0e-4f);
+            for (int i = 0; i + 1 < (int) points.size(); ++i)   // the handle where Tracktion's is
+            {
+                const auto ours = wwd::handleOf (lane, points, i);
+                const auto theirs = pan.getCurve().getBezierHandle (i);
+                expectWithinAbsoluteError (ours.time, te::toTime (theirs.time, edit->tempoSequence).inSeconds(), 1.0e-6);
+                expectWithinAbsoluteError (pan.valueRange.convertFrom0to1 (ours.value), theirs.value, 1.0e-4f);
+            }
+            expectWithinAbsoluteError (wwd::valueAt (points, 1.2), points[0].value, 1.0e-6f, "a strong bend holds its first value a while");
+
+            wwd::setCurve (lane, 0, 5.0f);
+            expectEquals (lane.points()[0].curve, wwd::maxCurve, "a drag stops at the most");
+            LaneSong s (t.engine);
+            const wwd::ControllerLane mod (*s.clip, wwd::lanes::modWheel);
+            mod.add ({ 1.0, 0.0f, -3.0f, false });
+            mod.add ({ 2.0, 1.0f, 0.0f, false });
+            expectEquals (mod.points()[0].curve, -wwd::maxCurve, "a controller lane keeps the same most");
+        }
+
         beginTest ("A straight CC1 segment from 0 to 127 over a beat plays rising values ending at 127; a step plays one change");
         {
             LaneSong s (t.engine);
