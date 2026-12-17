@@ -94,12 +94,14 @@ void writeControllerPlayback (te::MidiList& played, te::MidiClip&, juce::Range<d
     the last one and returns to the default kept). Returns how many went. Joins the caller's undo step. */
 int thinControllers (te::MidiClip&);
 
-/** Ranges over every row carry the clip's controller points (midi-tools.md "Range selection"), each joining the
+/** A time selection carries the clip's controller points (midi-tools.md "One selection"), each joining the
     caller's undo step. Beats are content beats. */
 using ControllerClipboard = std::map<int, CurveClipboard>;
 void deleteControllers (te::MidiClip&, juce::Range<double>);
 ControllerClipboard copyControllers (te::MidiClip&, juce::Range<double>);
 void pasteControllers (te::MidiClip&, const ControllerClipboard&, double at);
-/** Scales the points in `from` to `to`, holding the edge that doesn't move (as stretchRange does notes). */
+/** Scales the points in `from` to `to`, holding the edge that doesn't move (as stretchSpan does notes). */
 void stretchControllers (te::MidiClip&, juce::Range<double> from, juce::Range<double> to);
+/** A time selection's points moved by `beats` (midi-tools.md 9.6), replacing what was where they land. */
+void moveControllers (te::MidiClip&, juce::Range<double> from, double beats);
 } // namespace wwd

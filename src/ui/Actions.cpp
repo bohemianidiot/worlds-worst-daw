@@ -52,11 +52,10 @@ std::vector<ActionInfo> makeList()
         { "notes.quantizeInput", "Quantize recorded notes", "Notes", "Recorded notes land on the grid", {} },
         { "notes.ghosts", "Show other clips' notes", "Notes", "Shows other clips' notes faintly in the Notes panel", {} },
         // The Notes panel's tools (midi-tools.md): tap the key to switch, hold it to borrow the tool until you let go.
-        { "notes.pointerTool", "Pointer tool", "Notes", "Selects, moves and trims notes; drag the ruler for a range", { key ('v') } },
+        { "notes.pointerTool", "Pointer tool", "Notes", "Selects, moves and trims notes; drag the ruler to select bars", { key ('v') } },
         { "notes.drawTool", "Draw tool", "Notes", "A click places a note; Ctrl-drag paints a run of them", { key ('p') } },
         { "notes.splitTool", "Split tool", "Notes", "Click a note to cut it in two; drag up or down to cut every note the line crosses", { key ('c') } },
         { "notes.eraseTool", "Erase tool", "Notes", "Click or drag across notes to delete them", { key ('e') } },
-        { "notes.rangeTool", "Range tool", "Notes", "Drag to select a stretch of time over the rows dragged", { key ('a') } },
         { "notes.listenTool", "Listen tool", "Notes", "Drag across the notes to hear them", { key ('y') } },
         { "notes.glue", "Glue", "Notes", "Joins the selected notes that touch on the same pitch into one", { key ('j', ctrl) } },
         // Note operations (midi-tools.md 9.4b): on the selected notes, or all of them; those with amounts open a popup.

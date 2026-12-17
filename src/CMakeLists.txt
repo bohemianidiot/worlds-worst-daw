@@ -65,6 +65,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/DevicePanel.cpp
     ui/Knob.cpp
     ui/MixerView.cpp
+    ui/NoteSelection.cpp
     ui/NotesView.cpp
     ui/OperationCard.cpp
     ui/GrooveButton.cpp

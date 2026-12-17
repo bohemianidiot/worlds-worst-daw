@@ -5,6 +5,7 @@
 #include "Actions.h"
 #include "GridMenu.h"
 #include "GrooveButton.h"
+#include "NoteSelection.h"
 #include "OperationCard.h"
 #include "Selection.h"
 #include "StyleMenu.h"
@@ -16,7 +17,7 @@ namespace wwd
     (named), the keyboard strip, the note grid and the velocity lane, on whatever NoteSource the selection shows. The
     Pointer is the smart tool (click selects, double-click draws, drag moves or trims); the others are midi-tools.md's,
     tapped to switch or held to borrow. Every gesture draws a preview and commits once, as one undo step. With focus,
-    the Edit actions act on a range first, then on the selected notes (actions.md). */
+    the Edit actions act on the one selection: the selected notes and their span (midi-tools.md 9.6, actions.md). */
 class NotesView final : public juce::Component,
                         public ActionScope,
                         public juce::SettableTooltipClient,
@@ -49,11 +50,11 @@ public:
     void quantizeEnds();
     void muteNotes();
 
-    enum class Tool { pointer, draw, split, erase, range, listen };
+    enum class Tool { pointer, draw, split, erase, listen };
     Tool getTool() const { return tool; }
     void setTool (Tool);
-    /** Selects a range: its notes become the selection. */
-    void setRange (NoteRange);
+    /** A time selection (a ruler drag): the notes it catches become the selection, and the span is pinned. */
+    void selectTime (NoteSpan);
 
     const char* elementAt (juce::Point<int>) const override;
 
@@ -71,7 +72,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, listen, range, rangeStart, rangeEnd, velocityDraw };
+                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw };
     class ToolRow;
 
     te::Edit& edit;
@@ -116,13 +117,24 @@ private:
     void chooseTool (Tool, const juce::String& actionId);
     bool isActionKeyDown (const juce::String& actionId) const;
 
-    /** The range (empty: none): session state, not saved, not an undo step. Its notes are the selection. */
-    NoteRange range;
-    NoteRange rangeFrom;                // the range when a drag on it began
-    void clearRange() { range = {}; }
-    juce::Rectangle<float> rangeZone() const;
-    /** rangeStart or rangeEnd when `p` is on one of the range's edges (in the ruler or the zone), else none. */
-    Drag rangeEdgeAt (juce::Point<int>) const;
+    /** The span's pin (session state): a time selection, or a span an edit set; it holds while `selected` is the
+        notes it was made with. */
+    SpanPin pin;
+    SpanPin pinFrom;                    // the selection when a gesture began: what its undo step goes back to
+    bool stretchPinned = false;         // whether the span was pinned when a stretch began
+    /** The selection's span: the pin's, else the selected notes' out to the grid (following a drag's preview). */
+    NoteSpan span() const;
+    SpanPin snapshot() const { return { span(), selected, shownKey }; }
+    void clearSpan() { pin = {}; }
+    /** Pins `s` to the selection as it is now; given `before`, as part of the undo step being built. */
+    void pinSpan (NoteSpan s, const SpanPin* before = nullptr);
+    void restorePin (const SpanPin&);
+    /** The box round several selected notes, or a time selection's zone; empty for one note or none. */
+    juce::Rectangle<float> spanZone() const;
+    /** spanStart or spanEnd when `p` is on a stretch handle (in the ruler, on the box or a time selection's edges). */
+    Drag spanEdgeAt (juce::Point<int>) const;
+    /** A time selection's points follow its notes when they move in time. */
+    void moveTimePoints (const NoteSpan& from, double beats);
 
     double viewStart = 0.0;             // beats at the left edge of the grid, in the source's beats
     double pixelsPerBeat = 0.0;
@@ -143,11 +155,11 @@ private:
     std::set<NoteId> erasing;           // notes an Erase drag has crossed
     std::set<NoteId> listening;         // notes under a Listen drag
     double splitBeat = 0.0;
-    double movedBeats = 0.0;            // how far a move drag has moved its notes, for the range to follow
-    int movedSemitones = 0;
+    double movedBeats = 0.0;            // how far a move drag has moved its notes, for a pinned span to follow
 
-    static inline std::vector<Note> clipboard;   // copied notes, start from the first one; app-wide
-    static inline ControllerClipboard controllerClipboard;   // a range's points, copied with its notes
+    static inline std::vector<Note> clipboard;   // copied notes, from the span's start; app-wide
+    static inline double clipboardLength = 0.0;  // the copied span's length
+    static inline ControllerClipboard controllerClipboard;   // a time selection's points, copied with its notes
 
     // Areas.
     juce::Rectangle<int> toolbarArea() const;  // across the top: the tool row
@@ -214,10 +226,11 @@ private:
 
     void songChanged() override
     {
+        const auto timeHeld = pin.span.wholeTime && pin.holds (selected, shownKey);
         showSource();
         refresh();
-        if (! range.isEmpty())   // after an undo or any outside change, the range's notes are what's in it now
-            setRange (range);
+        if (timeHeld)   // after an undo or any outside change, a time selection's notes are what's in it now
+            selectTime (pin.span);
     }
     void focusLost (FocusChangeType) override { borrow = {}; }
     void frame() override { if (isShowing()) updatePlayhead(); }

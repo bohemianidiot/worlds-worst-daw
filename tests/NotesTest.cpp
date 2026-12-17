@@ -5,6 +5,7 @@
 #include "engine/Clips.h"
 #include "engine/MidiFiles.h"
 #include "engine/Song.h"
+#include "ui/NoteSelection.h"
 #include "TestEngine.h"
 
 namespace
@@ -414,27 +415,27 @@ public:
             expectEquals ((int) wwd::paint (0.0, 0.0, 0.25, 0.25, 42, 100).size(), 1);
         }
 
-        beginTest ("Ranges (9.4a): stretch, Duplicate and Delete");
+        beginTest ("One selection (9.6): stretch, Duplicate, Delete and the early catch");
         {
             const std::vector<wwd::Note> bar1 { { 1, 0.0, 1.0, 60, 100 }, { 2, 2.0, 1.0, 62, 100 }, { 3, 3.5, 1.0, 64, 100 }, { 4, 5.0, 1.0, 65, 100 } };
-            const wwd::NoteRange first { 0.0, 4.0 };
+            const wwd::NoteSpan first { 0.0, 4.0, true };
 
-            // Stretching bar 1 to two bars doubles starts and lengths from the range start; a later note stays.
-            auto stretched = wwd::stretchRange (bar1, first, { 0.0, 8.0 });
+            // Stretching bar 1 to two bars doubles starts and lengths from the span's start; a later note stays.
+            auto stretched = wwd::stretchSpan (wwd::caught (bar1, first), first, { 0.0, 8.0, true });
             expect (stretched.changed.size() == 3);
             expect (stretched.changed[1].start == 4.0 && stretched.changed[1].length == 2.0 && stretched.changed[2].start == 7.0);
 
-            // Duplicate: bar 1 again at bar 2, with the note crossing the range's end cut; then again at bar 3.
+            // Duplicate: bar 1 again at bar 2, with the note crossing the span's end cut; then again at bar 3.
             NotesSong s (t.engine);
             wwd::ClipNotes source (*s.clip);
             for (auto n : bar1)
                 if (n.start < 4.0)
                     source.add (n);
-            auto range = first;
+            auto span = first;
             for (int k = 0; k < 2; ++k)
             {
-                wwd::apply (source, wwd::duplicateRange (source.notes(), range));
-                range = range.movedBy (range.length(), 0);
+                wwd::apply (source, wwd::duplicateSpan (wwd::caught (source.notes(), span), span));
+                span = span.movedBy (span.length());
             }
             const auto all = byStart (source.notes());
             expectEquals ((int) all.size(), 9);
@@ -442,15 +443,39 @@ public:
             expect (all[4].start == 6.0 && all[5].start == 7.5 && all[5].length == 0.5);
             expect (all[8].start == 11.5 && all[8].length == 0.5);
 
-            // Delete on a range: notes starting inside go, one running into it is cut at its start.
-            const auto cut = wwd::cutRange (bar1, { 2.0, 4.0 });
+            // Delete on a time selection: its notes go, one running into it is cut at its start; on a note selection,
+            // only the selected go.
+            const wwd::NoteSpan late { 2.0, 4.0, true };
+            const auto cut = wwd::deleteSelection (bar1, wwd::caught (bar1, late), late);
             expect (cut.removed.size() == 2 && cut.changed.empty());
-            const auto cut2 = wwd::cutRange (bar1, { 0.5, 3.0 });
+            const wwd::NoteSpan mid { 0.5, 3.0, true };
+            const auto cut2 = wwd::deleteSelection (bar1, wwd::caught (bar1, mid), mid);
             expect (cut2.removed.size() == 1 && cut2.changed.size() == 1 && cut2.changed[0].length == 0.5);
+            const auto notesOnly = wwd::deleteSelection (bar1, { bar1[1] }, { 2.0, 3.0, false });
+            expect (notesOnly.removed.size() == 1 && notesOnly.changed.empty());
 
-            // A range over some rows leaves the others alone.
-            wwd::NoteRange rows { 0.0, 8.0, 61, 64, false };
-            expectEquals ((int) wwd::notesIn (bar1, rows).size(), 2);
+            // A note played a 1/64 early is bar 2's, not bar 1's; one a 1/64 before bar 2 is bar 2's too.
+            const std::vector<wwd::Note> played { { 1, 3.9375, 0.5, 60, 100 }, { 2, 4.5, 0.5, 62, 100 }, { 3, 7.9375, 0.5, 64, 100 } };
+            const auto bar2 = wwd::caught (played, { 4.0, 8.0, true });
+            expect (bar2.size() == 2 && bar2[0].id == 1 && bar2[1].id == 2);
+            expect (wwd::caught (played, { 0.0, 4.0, true }).empty());
+
+            // Copy keeps an early note early, counted from the span's start.
+            const auto copied = wwd::copySpan (bar2, { 4.0, 8.0, true });
+            expect (copied[0].start == -0.0625 && copied[0].id == 0);
+        }
+
+        beginTest ("A span changed by an edit comes back on undo, with its selection (9.6)");
+        {
+            juce::UndoManager undo;
+            wwd::SpanPin shown { { 0.0, 4.0, true }, { 1, 2 }, "clip" };
+            const auto before = shown;
+            undo.beginNewTransaction();
+            undo.perform (new wwd::SpanStep ([&] (const wwd::SpanPin& p) { shown = p; }, before, { { 0.0, 8.0, true }, { 1, 2 }, "clip" }));
+            expect (shown.span.end == 8.0);
+            undo.undo();
+            expect (shown.span == before.span && shown.ids == before.ids);
+            expect (shown.holds ({ 1, 2 }, "clip") && ! shown.holds ({ 1 }, "clip") && ! shown.holds ({ 1, 2 }, "other"));
         }
     }
 };

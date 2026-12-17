@@ -14,7 +14,7 @@ struct ToolInfo { NotesView::Tool tool; const char* action; };
 const ToolInfo toolList[] = {
     { NotesView::Tool::pointer, "notes.pointerTool" }, { NotesView::Tool::draw, "notes.drawTool" },
     { NotesView::Tool::split, "notes.splitTool" },     { NotesView::Tool::erase, "notes.eraseTool" },
-    { NotesView::Tool::range, "notes.rangeTool" },     { NotesView::Tool::listen, "notes.listenTool" },
+    { NotesView::Tool::listen, "notes.listenTool" },
 };
 
 /** A tool's icon in a unit square (DRAFT shapes, until M14's icon pass): stroked in the button's text colour. */
@@ -39,11 +39,6 @@ juce::Path toolIcon (NotesView::Tool tool)
             p.startNewSubPath (0.1f, 0.6f); p.lineTo (0.5f, 0.2f); p.lineTo (0.9f, 0.6f); p.lineTo (0.65f, 0.85f);
             p.lineTo (0.35f, 0.85f); p.closeSubPath();
             p.startNewSubPath (0.3f, 0.4f); p.lineTo (0.7f, 0.8f);
-            break;
-        case NotesView::Tool::range:     // a bracketed stretch
-            p.startNewSubPath (0.3f, 0.15f); p.lineTo (0.15f, 0.15f); p.lineTo (0.15f, 0.85f); p.lineTo (0.3f, 0.85f);
-            p.startNewSubPath (0.7f, 0.15f); p.lineTo (0.85f, 0.15f); p.lineTo (0.85f, 0.85f); p.lineTo (0.7f, 0.85f);
-            p.startNewSubPath (0.35f, 0.5f); p.lineTo (0.65f, 0.5f);
             break;
         case NotesView::Tool::listen:    // a speaker
             p.startNewSubPath (0.1f, 0.4f); p.lineTo (0.3f, 0.4f); p.lineTo (0.55f, 0.15f); p.lineTo (0.55f, 0.85f);
@@ -149,7 +144,7 @@ private:
 
 NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : edit (e), selection (s), watcher (w), actions (a)
 {
-    const auto hasNotes = [this] { return ! selected.empty() || ! range.isEmpty() || controllers->hasSelection(); };
+    const auto hasNotes = [this] { return ! span().isEmpty() || controllers->hasSelection(); };
     const auto hasSource = [this] { return source != nullptr; };
     handle ("edit.delete", [this] { deleteSelection(); }, hasNotes);
     handle ("edit.selectAll", [this] { selectAll(); }, hasSource);
@@ -174,24 +169,14 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
             [editedClip] { return editedClip() != nullptr && ! grooveOf (*editedClip()).isOff(); });
     for (const auto& info : toolList)
         handle (info.action, [this, info] { chooseTool (info.tool, info.action); }, hasSource, [this, info] { return tool == info.tool; });
-    // Loop playback over a range: the song's loop over its time (the app's handler takes selected clips).
+    // Loop playback over the selection's span, else what the clip shows (the app's handler takes selected clips).
     handle ("clip.loopPlayback", [this]
     {
-        // The range, else the selected notes' span, else what the clip shows.
-        auto span = juce::Range<double> (range.start, range.end);
-        if (range.isEmpty())
-        {
-            span = source->range();
-            if (const auto some = selectedNotes(); ! some.empty())
-            {
-                span = { some.front().start, some.front().start };
-                for (const auto& n : some)
-                    span = span.getUnionWith ({ n.start, n.start + n.length });
-            }
-        }
+        const auto s = span();
+        const auto bounds = s.isEmpty() ? source->range() : juce::Range<double> (s.start, s.end);
         auto& tempo = edit.tempoSequence;
         const auto at = [&] (double beat) { return tempo.toTime (te::BeatPosition::fromBeats (beat + source->songOffset())); };
-        setLoop (edit, { at (span.getStart()), at (span.getEnd()) });
+        setLoop (edit, { at (bounds.getStart()), at (bounds.getEnd()) });
     }, hasSource);
     // Loop clips here is the clip being edited's (clips.md).
     const auto looping = [this] { auto* clip = selection.getEditedClip(); return clip != nullptr && clip->canLoop() ? clip : nullptr; };
@@ -219,7 +204,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     host.pointsSelected = [this]
     {
         selected.clear();
-        clearRange();
+        clearSpan();
     };
     host.movePlayhead = [this] (double beat)
     {
@@ -283,7 +268,7 @@ void NotesView::showSource()
     shownKey = key;
     source = std::move (next);
     selected.clear();
-    clearRange();
+    clearSpan();
     drag = Drag::none;
     lastLength = 0.0;
     controllers->show (controllerClip());
@@ -565,12 +550,18 @@ void NotesView::moveSelection (double beats, int semitones)
 {
     if (source == nullptr || selected.empty())
         return;
+    const auto before = snapshot();
+    const auto pinned = pin.holds (selected, shownKey);
     begin();
     const auto now = selectedNotes();
     const auto after = wwd::moved (now, beats, semitones, source->pitches());
     commit (after);
-    if (! range.isEmpty() && ! now.empty())
-        range = range.movedBy (after.front().start - now.front().start, after.front().pitch - now.front().pitch);
+    if (pinned && ! now.empty())   // a pinned span goes with its notes (a time selection's points too)
+    {
+        const auto delta = after.front().start - now.front().start;
+        moveTimePoints (pin.span, delta);
+        pinSpan (pin.span.movedBy (delta), &before);
+    }
     refresh();   // a second arrow before the song's next change must read these
     if (semitones != 0 && now.size() == 1)
         audition (juce::jlimit (lowestPitch(), highestPitch(), now.front().pitch + semitones), now.front().velocity);
@@ -592,20 +583,16 @@ void NotesView::deleteSelection()
         controllers->deleteSelected();
         return;
     }
-    if (source != nullptr && ! range.isEmpty())   // a range: notes starting inside go, one running into it is cut
-    {
-        selected.clear();
-        begin();
-        applyEdit (cutRange (notes, range));
-        if (auto* clip = controllerClip(); clip != nullptr && range.allRows)   // over every row: the points in its time too
-            deleteControllers (*clip, { range.start, range.end });
+    const auto s = span();
+    if (source == nullptr || s.isEmpty())
         return;
-    }
-    if (source == nullptr || selected.empty())
-        return;
+    // The selected notes; a time selection also cuts notes running into it, and takes its points.
     begin();
-    source->remove ({ selected.begin(), selected.end() });
+    wwd::apply (*source, wwd::deleteSelection (notes, selectedNotes(), s));
+    if (auto* clip = controllerClip(); clip != nullptr && s.wholeTime)
+        deleteControllers (*clip, { s.start, s.end });
     selected.clear();
+    clearSpan();
     refresh();
 }
 
@@ -628,20 +615,14 @@ void NotesView::copy()
         controllers->copySelected();
         return;
     }
+    const auto s = span();
+    if (s.isEmpty())
+        return;
+    clipboard = copySpan (selectedNotes(), s);
+    clipboardLength = s.length();
     controllerClipboard.clear();
-    if (! range.isEmpty())
-    {
-        clipboard = copyRange (notes, range);
-        if (auto* clip = controllerClip(); clip != nullptr && range.allRows)
-            controllerClipboard = copyControllers (*clip, { range.start, range.end });
-        return;
-    }
-    clipboard = selectedNotes();
-    if (clipboard.empty())
-        return;
-    const auto first = std::min_element (clipboard.begin(), clipboard.end(), [] (auto& a, auto& b) { return a.start < b.start; })->start;
-    for (auto& n : clipboard)
-        n.start -= first;
+    if (auto* clip = controllerClip(); clip != nullptr && s.wholeTime)
+        controllerClipboard = copyControllers (*clip, { s.start, s.end });
 }
 
 void NotesView::paste()
@@ -655,16 +636,19 @@ void NotesView::paste()
         controllers->pasteAt (std::max (0.0, snap (at)));
         return;
     }
+    const auto before = snapshot();
     begin();
     selected.clear();
     const auto start = std::max (0.0, snap (at));
     for (auto n : clipboard)
     {
-        n.start += start;
+        n.start = std::max (0.0, n.start + start);
         selected.insert (source->add (n));
     }
     if (auto* clip = controllerClip(); clip != nullptr && ! controllerClipboard.empty())
         pasteControllers (*clip, controllerClipboard, start);
+    if (! clipboard.empty())   // the pasted notes with the copied span, so Duplicate repeats it
+        pinSpan ({ start, start + clipboardLength, false }, &before);
     refresh();
 }
 
@@ -675,38 +659,18 @@ void NotesView::duplicate()
         controllers->duplicateSelected();
         return;
     }
-    if (source != nullptr && ! range.isEmpty())   // the range again right after itself, and the range moves onto it
-    {
-        const auto e = duplicateRange (notes, range);
-        selected.clear();
-        begin();
-        applyEdit (e);
-        if (auto* clip = controllerClip(); clip != nullptr && range.allRows)
-            pasteControllers (*clip, copyControllers (*clip, { range.start, range.end }), range.end);
-        setRange (range.movedBy (range.length(), 0));
+    // The span again right after itself, and the selection moves onto the copy (Live), so pressing again keeps building.
+    const auto s = span();
+    if (source == nullptr || s.isEmpty())
         return;
-    }
-    const auto now = selectedNotes();
-    if (source == nullptr || now.empty())
-        return;
-    double first = now.front().start, last = 0.0;
-    for (const auto& n : now)
-    {
-        first = std::min (first, n.start);
-        last = std::max (last, n.start + n.length);
-    }
-    // Right after the last one ends, on the grid, keeping their layout.
-    const auto step = gridStep();
-    auto offset = last - first;
-    if (step > 0.0)
-        offset = std::ceil (offset / step - 1e-9) * step;
+    const auto before = snapshot();
     begin();
-    selected.clear();
-    for (auto n : now)
-    {
-        n.start += offset;
-        selected.insert (source->add (n));
-    }
+    const auto added = wwd::apply (*source, duplicateSpan (selectedNotes(), s));
+    selected = { added.begin(), added.end() };
+    selected.erase (0);
+    if (auto* clip = controllerClip(); clip != nullptr && s.wholeTime)
+        pasteControllers (*clip, copyControllers (*clip, { s.start, s.end }), s.end);
+    pinSpan (s.movedBy (s.length()), &before);
     refresh();
 }
 
@@ -916,7 +880,7 @@ void NotesView::paint (juce::Graphics& g)
         }
     }
 
-    // The controller lanes' curves and points, under the dimming, the range and the playhead as the notes are.
+    // The controller lanes' curves and points, under the dimming, the selection's span and the playhead as the notes are.
     controllers->paintCurves (g);
 
     // Outside the clip (or, when it loops, outside the loop: the repeats are drawn faint): dimmed, notes there included.
@@ -927,26 +891,12 @@ void NotesView::paint (juce::Graphics& g)
     g.fillRect (juce::Rectangle<float>::leftTopRightBottom (juce::jlimit ((float) grid.getX(), (float) grid.getRight(), beatToX (played.getEnd())),
                                                             (float) grid.getY(), (float) grid.getRight(), bottom));
 
-    // The range: a shaded zone over its time and rows, the ruler marked across it, its edges in the range's colour.
-    if (const auto zone = rangeZone(); ! zone.isEmpty())
+    // The selection's span: a box with stretch handles round several notes, or a time selection's zone.
+    if (const auto zone = spanZone(); ! zone.isEmpty())
     {
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (grid.getUnion (lane).getUnion (ruler).getUnion (controllersArea()));
-        // Over every row it runs up through the ruler as one zone; over chosen rows the ruler is marked apart.
-        const auto everyRow = range.allRows;
-        const auto shaded = everyRow ? zone.withTop ((float) ruler.getY()) : zone;
-        const auto mark = zone.withY ((float) ruler.getY()).withHeight ((float) ruler.getHeight());
-        g.setColour (t.roles.selectionBox);
-        g.fillRect (shaded);
-        if (! everyRow)
-            g.fillRect (mark);
-        paintSelection (g, t, shaded, 0.0f, "arrangement/notes/range");
-        if (! everyRow)
-        {
-            g.setColour (t.partsOf ("arrangement/notes/range").selection.colour.value_or (t.roles.accent));
-            g.fillRect (mark.getX(), mark.getY(), lw, mark.getHeight());
-            g.fillRect (mark.getRight() - lw, mark.getY(), lw, mark.getHeight());
-        }
+        paintSpan (g, t, zone, ruler.toFloat(), span().wholeTime);
     }
 
     // A Split drag's line, where the notes it crosses will be cut.
@@ -1090,25 +1040,24 @@ void NotesView::mouseExit (const juce::MouseEvent&)   { controllers->mouseExit()
 void NotesView::mouseMove (const juce::MouseEvent& e)
 {
     Drag mode = Drag::none;
-    if (source != nullptr && controllers->area().contains (e.getPosition()) && rangeEdgeAt (e.getPosition()) == Drag::none)
+    if (source != nullptr && controllers->area().contains (e.getPosition()) && spanEdgeAt (e.getPosition()) == Drag::none)
     {
         setTooltip (controllers->mouseMove (e, tool == Tool::draw ? ControllerLanes::Press::draw
                                                 : tool == Tool::erase ? ControllerLanes::Press::erase : ControllerLanes::Press::edit));
         return;
     }
     controllers->mouseExit();
-    if (rangeEdgeAt (e.getPosition()) != Drag::none)
+    if (spanEdgeAt (e.getPosition()) != Drag::none)
     {
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
-        setTooltip ("Drag the range's edge to stretch its notes in time. Snaps to the grid; hold Alt for free.");
+        setTooltip ("Drag to stretch the selected notes in time; the other side holds still. Snaps to the grid; hold Alt for free.");
         return;
     }
     if (gridArea().contains (e.getPosition()) && tool != Tool::pointer && ! (tool == Tool::draw && noteAt (e.getPosition(), mode) != nullptr))
     {
         // DRAFT cursors: JUCE's standard ones until M14's icon pass.
         const auto toolCursor = tool == Tool::draw ? juce::MouseCursor::CrosshairCursor : tool == Tool::split ? juce::MouseCursor::UpDownResizeCursor
-                          : tool == Tool::erase ? juce::MouseCursor::PointingHandCursor : tool == Tool::range ? juce::MouseCursor::IBeamCursor
-                          : juce::MouseCursor::DraggingHandCursor;
+                          : tool == Tool::erase ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::DraggingHandCursor;
         setMouseCursor (toolCursor);
         for (const auto& info : toolList)
             if (info.tool == tool)
@@ -1137,7 +1086,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
         setTooltip (juce::String (laneValue == LaneValue::velocity ? "Velocity" : "Release velocity")
                     + ": drag a note's stalk up or down, or drag across to draw a line.");
     else if (rulerArea().contains (e.getPosition()))
-        setTooltip ("Click to move the playhead; drag to select a range of bars (its edges stretch, Ctrl+D repeats it).");
+        setTooltip ("Click to move the playhead; drag to select bars, with notes played a little early (its edges stretch, Ctrl+D repeats it).");
     else
         setTooltip ({});
 }
@@ -1152,7 +1101,6 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     listening.clear();
     box = {};
     movedBeats = 0.0;
-    movedSemitones = 0;
     dragFrom = e.getPosition();
     const auto p = e.getPosition();
     if (e.mods.isPopupMenu() && rulerArea().contains (p))
@@ -1177,29 +1125,29 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         loopFrom = source->loop();
         return;
     }
-    if (const auto edge = e.mods.isPopupMenu() ? Drag::none : rangeEdgeAt (p); edge != Drag::none)
+    if (const auto edge = e.mods.isPopupMenu() ? Drag::none : spanEdgeAt (p); edge != Drag::none)
     {
-        // An edge of the range stretches its notes, holding the other edge.
+        // A stretch handle scales the selected notes in time, holding the other side.
         drag = edge;
-        rangeFrom = range;
-        dragNotes = notesIn (notes, range);
+        stretchPinned = pin.holds (selected, shownKey);
+        pinFrom = snapshot();
+        dragNotes = selectedNotes();
         return;
     }
 
     Drag mode = Drag::none;
     const auto* hit = gridArea().contains (p) ? noteAt (p, mode) : nullptr;
-    const auto inRange = rangeZone().contains (p.toFloat());
-    if (! inRange && ! (e.mods.isPopupMenu() && hit == nullptr))   // a press outside the range clears it
+    const auto inTime = span().wholeTime && spanZone().contains (p.toFloat());
+    if (span().wholeTime && ! inTime && ! (e.mods.isPopupMenu() && hit == nullptr))   // a press outside a time selection clears it
     {
-        if (! range.isEmpty())
-            selected.clear();
-        clearRange();
+        selected.clear();
+        clearSpan();
     }
 
     if (controllers->area().contains (p))   // a controller lane: the tool decides (curve gestures, Draw's pen, Erase)
     {
-        selected.clear();   // points are one selection, notes (and the range) another
-        clearRange();
+        selected.clear();   // points are one selection, notes another
+        clearSpan();
         controllers->mouseDown (e, tool == Tool::draw ? ControllerLanes::Press::draw
                                  : tool == Tool::erase ? ControllerLanes::Press::erase : ControllerLanes::Press::edit);
         repaint();
@@ -1208,7 +1156,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     controllers->clearSelection();   // anywhere else: points are one selection, notes another
     if (rulerArea().contains (p))
     {
-        drag = Drag::ruler;   // a click moves the playhead; a drag makes a range (Pointer, Range) or scrubs
+        drag = Drag::ruler;   // a click moves the playhead; a drag makes a time selection
         return;
     }
     if (velocityArea().contains (p))
@@ -1277,9 +1225,6 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
             drag = Drag::listen;
             mouseDrag (e);
             return;
-        case Tool::range:
-            drag = Drag::range;
-            return;
         case Tool::draw:
             if (hit != nullptr && ! e.mods.isCommandDown())
                 break;   // over a note the Pencil still grabs it (Pro Tools)
@@ -1317,12 +1262,12 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
 
     if (hit == nullptr)
     {
-        if (inRange)
+        if (inTime)
         {
-            // Inside the range: drag its notes, and the range goes with them.
-            anchor = { 0, range.start, 0.0, yToPitch (e.y), newVelocity };
-            rangeFrom = range;
-            dragNotes = notesIn (notes, range);
+            // Inside a time selection: drag its notes, and the span (and its points) go with them.
+            anchor = { 0, span().start, 0.0, yToPitch (e.y), newVelocity };
+            pinFrom = snapshot();
+            dragNotes = selectedNotes();
             drag = Drag::move;
             return;
         }
@@ -1334,12 +1279,11 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    if (! range.isEmpty() && ! range.holds (*hit))   // a note that isn't the range's: it becomes the selection
-        clearRange();
     anchor = *hit;
-    if (! selected.contains (hit->id))
+    if (! selected.contains (hit->id))   // a note outside the selection becomes it
         selected = { hit->id };
     dragNotes = selectedNotes();
+    pinFrom = snapshot();
     drag = mode;
     if (mode == Drag::move)
         audition (hit->pitch, hit->velocity);
@@ -1377,20 +1321,12 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             return;
 
         case Drag::ruler:
-        {
-            if ((tool == Tool::pointer || tool == Tool::range) && e.getDistanceFromDragStart() > clickSlop)
+            if (e.getDistanceFromDragStart() > clickSlop)   // a time selection: every row, and the lanes' points
             {
-                // A range over every row (and, from 9.4c, the lanes' points).
                 const auto a = std::max (0.0, snap (xToBeat ((float) dragFrom.x))), b = std::max (0.0, snap (xToBeat ((float) e.x)));
-                setRange ({ std::min (a, b), std::max (a, b) });
-                return;
+                selectTime ({ std::min (a, b), std::max (a, b), true });
             }
-            if (tool == Tool::pointer || tool == Tool::range || edit.getTransport().isRecording())
-                return;
-            const auto beat = std::max (0.0, xToBeat ((float) e.x) + source->songOffset());
-            edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)));
             return;
-        }
 
         case Drag::loopMove:
         case Drag::loopStart:
@@ -1422,16 +1358,13 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
                     beats = 0.0;
             }
             preview = wwd::moved (dragNotes, beats, semitones, source->pitches());
-            if (preview.empty())   // a range with no notes: it moves alone
+            if (preview.empty())   // a time selection with no notes: it moves alone
             {
-                movedBeats = std::max (beats, -rangeFrom.start);
-                movedSemitones = semitones;
-                range = rangeFrom.movedBy (movedBeats, movedSemitones);
+                movedBeats = std::max (beats, -pinFrom.span.start);
                 break;
             }
             movedBeats = preview.front().start - dragNotes.front().start;
-            movedSemitones = preview.front().pitch - dragNotes.front().pitch;
-            if (const auto pitch = anchor.pitch + movedSemitones; anchor.id != 0 && pitch != lastAuditioned)
+            if (const auto pitch = anchor.pitch + preview.front().pitch - dragNotes.front().pitch; anchor.id != 0 && pitch != lastAuditioned)
                 audition (pitch, anchor.velocity);
             break;
         }
@@ -1474,25 +1407,18 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             return;
         }
 
-        case Drag::range:
+        case Drag::spanStart:
+        case Drag::spanEnd:
         {
-            const auto a = std::max (0.0, snap (xToBeat ((float) dragFrom.x))), b = std::max (0.0, snap (xToBeat ((float) e.x)));
-            const auto p1 = yToPitch (dragFrom.y), p2 = yToPitch (e.y);
-            setRange ({ std::min (a, b), std::max (a, b), std::min (p1, p2), std::max (p1, p2), false });
-            return;
-        }
-
-        case Drag::rangeStart:
-        case Drag::rangeEnd:
-        {
-            // Stretch: the notes inside scale in time, holding the other edge (Live's stretch markers).
-            auto to = rangeFrom;
-            if (drag == Drag::rangeEnd)
-                to.end = std::max (to.start + minLength(), snap (rangeFrom.end + dx));
+            // Stretch: the selected notes scale in time, holding the other side (Logic's time handles).
+            const auto from = pinFrom.span;
+            auto to = from;
+            if (drag == Drag::spanEnd)
+                to.end = std::max (to.start + minLength(), snap (from.end + dx));
             else
-                to.start = juce::jlimit (0.0, to.end - minLength(), snap (rangeFrom.start + dx));
-            range = to;
-            preview = stretchRange (dragNotes, rangeFrom, to).changed;
+                to.start = juce::jlimit (0.0, to.end - minLength(), snap (from.start + dx));
+            pin = { to, selected, shownKey };
+            preview = stretchSpan (dragNotes, from, to).changed;
             break;
         }
 
@@ -1619,14 +1545,27 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
             begin();
             source->remove ({ erasing.begin(), erasing.end() });
         }
-        else if ((drag == Drag::rangeStart || drag == Drag::rangeEnd) && ! (range == rangeFrom))
+        else if (drag == Drag::spanStart || drag == Drag::spanEnd)
         {
-            // Stretch: the notes, and over every row the points, scale in time as one undo step.
+            // Stretch: the notes, and a time selection's points, scale in time as one undo step with the span.
+            const auto to = pin.span, from = pinFrom.span;
+            pin = stretchPinned ? pinFrom : SpanPin {};   // as it was: a derived span stays derived
+            if (! (to == from))
+            {
+                begin();
+                if (! preview.empty())
+                    commit (preview);
+                if (auto* clip = controllerClip(); clip != nullptr && to.wholeTime)
+                    stretchControllers (*clip, { from.start, from.end }, { to.start, to.end });
+                pinSpan (to, &pinFrom);
+            }
+        }
+        else if (drag == Drag::move && dragNotes.empty() && movedBeats != 0.0 && pin.holds (selected, shownKey))
+        {
+            // A time selection with no notes, moved: its points go with it.
             begin();
-            if (! preview.empty())
-                commit (preview);
-            if (auto* clip = controllerClip(); clip != nullptr && range.allRows)
-                stretchControllers (*clip, { rangeFrom.start, rangeFrom.end }, { range.start, range.end });
+            moveTimePoints (pin.span, movedBeats);
+            pinSpan (pin.span.movedBy (movedBeats), &pinFrom);
         }
         else if (drag == Drag::split)
         {
@@ -1646,13 +1585,17 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
         {
             if (drag != Drag::draw)   // a drawn note's stretch joins the step that drew it
                 begin();
+            const auto pinned = drag == Drag::move && pin.holds (selected, shownKey);
             commit (preview);
             if (drag == Drag::draw || drag == Drag::resizeEnd || drag == Drag::resizeStart)
                 for (const auto& n : preview)
                     if (n.id == anchor.id)
                         lastLength = n.length;
-            if (drag == Drag::move && ! range.isEmpty())   // the range goes with its notes
-                range = range.movedBy (movedBeats, movedSemitones);
+            if (pinned)   // a pinned span goes with its notes (a time selection's points too)
+            {
+                moveTimePoints (pin.span, movedBeats);
+                pinSpan (pin.span.movedBy (movedBeats), &pinFrom);
+            }
         }
         else if (drag == Drag::draw)
         {
@@ -1661,7 +1604,6 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
         else if (drag == Drag::move && preview.empty() && anchor.id != 0)   // a click on one of several selected: it alone
         {
             selected = { anchor.id };
-            clearRange();
         }
     }
     drag = Drag::none;
@@ -1709,11 +1651,11 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
 {
     if (key == juce::KeyPress::escapeKey && source != nullptr)
     {
-        // Esc: clears the range, else goes back to the Pointer.
+        // Esc: clears the selection, else goes back to the Pointer.
         borrow = {};
-        if (! range.isEmpty())
+        if (! span().isEmpty())
         {
-            clearRange();
+            clearSpan();
             selected.clear();
             repaint();
             return true;
@@ -1986,42 +1928,106 @@ bool NotesView::keyStateChanged (bool)
     return false;
 }
 
-void NotesView::setRange (NoteRange r)
+void NotesView::selectTime (NoteSpan s)
 {
-    range = r;
     selected.clear();
     controllers->clearSelection();
-    for (const auto& n : notesIn (notes, range))
+    for (const auto& n : caught (notes, s))
         selected.insert (n.id);
+    pinSpan (s);
+}
+
+NoteSpan NotesView::span() const
+{
+    if (pin.holds (selected, shownKey))
+        return drag == Drag::move ? pin.span.movedBy (movedBeats) : pin.span;
+    // The selected notes, as drawn now, out to the grid: the line at or before the first start, at or after the last end.
+    auto from = std::numeric_limits<double>::max(), to = std::numeric_limits<double>::lowest();
+    for (const auto& n : shownNotes())
+        if (selected.contains (n.id))
+        {
+            from = std::min (from, n.start);
+            to = std::max (to, n.start + n.length);
+        }
+    if (from > to)
+        return {};
+    // The zoom's grid, whatever the keys (Alt frees a drag, not the box).
+    const auto step = zoomStep();
+    if (step <= 0.0)
+        return { from, to, false };
+    const auto offset = source->songOffset();
+    const auto line = [&] (double beat) { return snapBeat (edit.tempoSequence, beat + offset, step, true) - offset; };
+    return { line (from), line (to + step - 1.0e-9), false };
+}
+
+void NotesView::pinSpan (NoteSpan s, const SpanPin* before)
+{
+    const SpanPin after { s, selected, shownKey };
+    if (before == nullptr)
+    {
+        restorePin (after);
+        return;
+    }
+    juce::Component::SafePointer<NotesView> safe (this);
+    edit.getUndoManager().perform (new SpanStep ([safe] (const SpanPin& p) { if (safe != nullptr) safe->restorePin (p); }, *before, after));
+}
+
+void NotesView::restorePin (const SpanPin& p)
+{
+    if (p.key != shownKey)   // the panel shows another clip now
+        return;
+    pin = p;
+    selected = p.ids;
     repaint();
 }
 
-juce::Rectangle<float> NotesView::rangeZone() const
+void NotesView::moveTimePoints (const NoteSpan& from, double beats)
 {
-    if (range.isEmpty())
-        return {};
-    const auto grid = gridArea().toFloat();
-    const auto top = range.allRows ? grid.getY() : pitchToY (range.high);
-    const auto bottom = range.allRows ? (float) getHeight() : pitchToY (range.low) + (float) rowHeight();   // every row: the lanes too
-    return juce::Rectangle<float>::leftTopRightBottom (beatToX (range.start), top, beatToX (range.end), bottom);
+    if (auto* clip = controllerClip(); clip != nullptr && from.wholeTime)
+        moveControllers (*clip, { from.start, from.end }, beats);
 }
 
-NotesView::Drag NotesView::rangeEdgeAt (juce::Point<int> p) const
+juce::Rectangle<float> NotesView::spanZone() const
 {
-    if (range.isEmpty())
+    const auto s = span();
+    if (s.isEmpty() || ! (pin.holds (selected, shownKey) || selected.size() > 1))
+        return {};
+    const auto grid = gridArea().toFloat();
+    if (s.wholeTime)   // every row, and the lanes under them
+        return juce::Rectangle<float>::leftTopRightBottom (beatToX (s.start), grid.getY(), beatToX (s.end), (float) getHeight());
+    int low = 127, high = 0;
+    for (const auto& n : shownNotes())
+        if (selected.contains (n.id))
+        {
+            low = std::min (low, n.pitch);
+            high = std::max (high, n.pitch);
+        }
+    if (low > high)
+        return {};
+    return juce::Rectangle<float>::leftTopRightBottom (beatToX (s.start), pitchToY (high), beatToX (s.end), pitchToY (low) + (float) rowHeight());
+}
+
+NotesView::Drag NotesView::spanEdgeAt (juce::Point<int> p) const
+{
+    const auto zone = spanZone();
+    if (zone.isEmpty())
         return Drag::none;
-    const auto zone = rangeZone();
-    const auto ruler = rulerArea().toFloat();
+    const auto& t = ThemeLookAndFeel::theme (*this);
     const auto y = (float) p.y;
-    const auto inRuler = ruler.contains (p.toFloat()) && (braceArea().isEmpty() || y < braceArea().getY());   // the brace keeps its own
-    const auto inZone = y >= zone.getY() && y <= zone.getBottom() && (float) p.x >= (float) gridArea().getX();
-    if (! inRuler && ! inZone)
+    const auto inRuler = rulerArea().toFloat().contains (p.toFloat()) && (braceArea().isEmpty() || y < braceArea().getY());   // the brace keeps its own
+    const auto inZone = span().wholeTime && y >= zone.getY() && y <= zone.getBottom() && (float) p.x >= (float) gridArea().getX();
+    if (inRuler || inZone)
+    {
+        const auto grab = (float) t.size.edgeGrab;
+        if (std::abs ((float) p.x - zone.getRight()) <= grab)
+            return Drag::spanEnd;
+        if (std::abs ((float) p.x - zone.getX()) <= grab)
+            return Drag::spanStart;
         return Drag::none;
-    const auto grab = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
-    if (std::abs ((float) p.x - zone.getRight()) <= grab)
-        return Drag::rangeEnd;
-    if (std::abs ((float) p.x - zone.getX()) <= grab)
-        return Drag::rangeStart;
-    return Drag::none;
+    }
+    if (span().wholeTime)
+        return Drag::none;
+    const auto handles = spanHandles (t, zone);
+    return handles[1].contains (p.toFloat()) ? Drag::spanEnd : handles[0].contains (p.toFloat()) ? Drag::spanStart : Drag::none;
 }
 } // namespace wwd

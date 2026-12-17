@@ -210,74 +210,62 @@ std::vector<Note> paint (double from, double to, double step, double length, int
     return out;
 }
 
-NoteRange NoteRange::movedBy (double beats, int semitones) const
-{
-    auto r = *this;
-    r.start += beats;
-    r.end += beats;
-    r.low += semitones;
-    r.high += semitones;
-    return r;
-}
-
-std::vector<Note> notesIn (const std::vector<Note>& notes, const NoteRange& range)
+std::vector<Note> caught (const std::vector<Note>& notes, const NoteSpan& span, double early)
 {
     std::vector<Note> out;
     for (const auto& n : notes)
-        if (range.holds (n))
+        if (n.start >= span.start - early - eps && n.start < span.end - early - eps)
             out.push_back (n);
     return out;
 }
 
-NoteEdit cutRange (const std::vector<Note>& notes, const NoteRange& range)
+NoteEdit deleteSelection (const std::vector<Note>& all, const std::vector<Note>& selected, const NoteSpan& span)
 {
     NoteEdit out;
-    for (auto n : notes)
-    {
-        if (range.holds (n))
-            out.removed.push_back (n.id);
-        else if (range.coversRow (n.pitch) && n.start < range.start && endOf (n) > range.start + eps)
-        {
-            n.length = range.start - n.start;
-            out.changed.push_back (n);
-        }
-    }
+    for (const auto& n : selected)
+        out.removed.push_back (n.id);
+    if (span.wholeTime)
+        for (auto n : all)
+            if (std::none_of (selected.begin(), selected.end(), [&] (const Note& s) { return s.id == n.id; })
+                && n.start < span.start && endOf (n) > span.start + eps)
+            {
+                n.length = span.start - n.start;
+                out.changed.push_back (n);
+            }
     return out;
 }
 
-std::vector<Note> copyRange (const std::vector<Note>& notes, const NoteRange& range)
+std::vector<Note> copySpan (const std::vector<Note>& selected, const NoteSpan& span)
 {
     std::vector<Note> out;
-    for (auto n : notes)
+    for (auto n : selected)
     {
-        if (! range.holds (n))
-            continue;
         n.id = 0;
-        n.length = std::min (endOf (n), range.end) - n.start;
-        n.start -= range.start;
+        n.length = std::max (1.0 / 64.0, std::min (endOf (n), span.end) - n.start);
+        n.start -= span.start;
         out.push_back (n);
     }
     return out;
 }
 
-NoteEdit duplicateRange (const std::vector<Note>& notes, const NoteRange& range)
+NoteEdit duplicateSpan (const std::vector<Note>& selected, const NoteSpan& span)
 {
     NoteEdit out;
-    out.added = copyRange (notes, range);
+    out.added = copySpan (selected, span);
     for (auto& n : out.added)
-        n.start += range.end;
+        n.start += span.end;
     return out;
 }
 
-NoteEdit stretchRange (const std::vector<Note>& notes, const NoteRange& from, const NoteRange& to)
+NoteEdit stretchSpan (const std::vector<Note>& selected, const NoteSpan& from, const NoteSpan& to)
 {
     NoteEdit out;
     if (from.isEmpty() || to.isEmpty())
         return out;
     const auto k = to.length() / from.length();
-    for (auto n : notesIn (notes, from))
+    for (auto n : selected)
     {
-        n.start = to.start + (n.start - from.start) * k;
+        n.start = std::max (0.0, to.start + (n.start - from.start) * k);
         n.length *= k;
         out.changed.push_back (n);
     }

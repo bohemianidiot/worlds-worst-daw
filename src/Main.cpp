@@ -336,7 +336,7 @@ public:
             });
         }
         group = "notes-range";
-        add ([this, editFirst]   // the Notes panel's tools (midi-tools.md): a range over bar 2, the panel maximised
+        add ([this, editFirst]   // the Notes panel's tools (midi-tools.md): bar 2 selected in the ruler, the panel maximised
         {                                    // so it's seen at a real working size, not squeezed into the layout
             editFirst (false);
             dockHost.showPanel ("notes");
@@ -358,11 +358,16 @@ public:
                 mod.add ({ 6.0, 0.8f, 0.0f, false });
                 wwd::setShownControllerLanes (*clip, { wwd::lanes::pitchBend, wwd::lanes::modWheel });
             }
-            session->notes.setRange ({ 4.0, 8.0 });
+            session->notes.selectTime ({ 4.0, 8.0, true });
         });
         add ([this, shoot]
         {
             shoot ("notes-range", *getTopLevelComponent());
+            session->notes.selectAll();   // a note selection: the box round its span, with its stretch handles (9.6)
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-selection", *getTopLevelComponent());
             dockHost.toggleMaximised ("notes");
         });
         group = "notes-beat";

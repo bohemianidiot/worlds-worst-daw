@@ -281,6 +281,11 @@ public:
 
             wwd::deleteControllers (*s.clip, { 0.0, 4.0 });
             expect (times() == juce::Array<double> { 4.5, 5.5 });
+
+            // A time selection moved (9.6): its points go with it and replace what was where they land.
+            mod.add ({ 1.0, 0.3f, 0.0f, false });
+            wwd::moveControllers (*s.clip, { 0.0, 4.0 }, 4.0);
+            expect (times() == juce::Array<double> { 5.0 }, "1.0 moved to 5.0; 4.5 and 5.5 were where it landed");
         }
 
         beginTest ("A range's paste keeps every kind it copied (pitch bend and mod wheel together)");

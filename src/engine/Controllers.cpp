@@ -426,4 +426,13 @@ void stretchControllers (te::MidiClip& clip, juce::Range<double> from, juce::Ran
             lane.add (p);
     }
 }
+
+void moveControllers (te::MidiClip& clip, juce::Range<double> from, double beats)
+{
+    if (beats == 0.0 || from.isEmpty())
+        return;
+    const auto moved = copyControllers (clip, from);
+    deleteControllers (clip, from);
+    pasteControllers (clip, moved, std::max (0.0, from.getStart() + beats));
+}
 } // namespace wwd

@@ -112,31 +112,32 @@ NoteEdit glue (const std::vector<Note>&);
 /** A run of notes from `from` to `to`, one per `step`, each `length` long (never longer than a step). At least one. */
 std::vector<Note> paint (double from, double to, double step, double length, int pitch, int velocity);
 
-/** A stretch of time and (unless it covers every row) of pitches: "bars 5-8", not "these notes". Beats are the
-    source's. */
-struct NoteRange
+/** The time a selection covers (midi-tools.md "One selection", 9.6), in the source's beats: its notes' span out to
+    the grid, or a time selection dragged in the ruler (`wholeTime`: every row, and the controller lanes' points). */
+struct NoteSpan
 {
     double start = 0.0, end = 0.0;
-    int low = 0, high = 127;   // pitches, both included
-    bool allRows = true;
+    bool wholeTime = false;
 
     bool isEmpty() const { return end <= start; }
     double length() const { return end - start; }
-    bool coversRow (int pitch) const { return allRows || (pitch >= low && pitch <= high); }
-    /** A note starting inside, in its rows: what the range selects. */
-    bool holds (const Note& n) const { return coversRow (n.pitch) && n.start >= start - 1.0e-9 && n.start < end - 1.0e-9; }
-    NoteRange movedBy (double beats, int semitones) const;
-    bool operator== (const NoteRange&) const = default;
+    NoteSpan movedBy (double beats) const { return { start + beats, end + beats, wholeTime }; }
+    bool operator== (const NoteSpan&) const = default;
 };
-std::vector<Note> notesIn (const std::vector<Note>&, const NoteRange&);
-/** Delete on a range: notes starting inside go, notes running into it are cut at its start. */
-NoteEdit cutRange (const std::vector<Note>&, const NoteRange&);
-/** Copy on a range: the notes starting inside, cut at its end, from its start (as the clipboard holds them). */
-std::vector<Note> copyRange (const std::vector<Note>&, const NoteRange&);
-/** Duplicate on a range: its copy, right after it. */
-NoteEdit duplicateRange (const std::vector<Note>&, const NoteRange&);
-/** The range's notes scaled in time from `from` to `to` (starts and lengths in proportion); others untouched. */
-NoteEdit stretchRange (const std::vector<Note>&, const NoteRange& from, const NoteRange& to);
+/** How early a note may start and still be a time selection's: a 1/32 note (DRAFT; Logic's Q-Range, Cubase's catch
+    range), so a note played a little early counts as on the beat. */
+constexpr double earlyCatch = 1.0 / 8.0;
+/** The notes a time selection selects: starting in it, or up to `early` before its start; one starting up to `early`
+    before its end is the next span's. */
+std::vector<Note> caught (const std::vector<Note>&, const NoteSpan&, double early = earlyCatch);
+/** Delete: the selected notes go; a time selection also cuts the other notes running into it at its start. */
+NoteEdit deleteSelection (const std::vector<Note>& all, const std::vector<Note>& selected, const NoteSpan&);
+/** Copy: the selected notes, cut at the span's end, counted from its start (as the clipboard holds them). */
+std::vector<Note> copySpan (const std::vector<Note>& selected, const NoteSpan&);
+/** Duplicate: the copy, right after the span. */
+NoteEdit duplicateSpan (const std::vector<Note>& selected, const NoteSpan&);
+/** Stretch: the selected notes' starts and lengths scaled from `from` to `to`. */
+NoteEdit stretchSpan (const std::vector<Note>& selected, const NoteSpan& from, const NoteSpan& to);
 
 //==============================================================================
 // Note operations (midi-tools.md 9.4b): pure, each returns the notes changed.
