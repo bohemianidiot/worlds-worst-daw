@@ -101,6 +101,10 @@ int addPoint (te::AutomatableParameter&, te::TimePosition, float value);
 //==============================================================================
 // Curve lanes (automation.md "The lane shape", midi-tools.md "Curves"): one set of point edits over any lane.
 
+/** How far apart two points nearly at one time go (a Step shape's held point before the next, a duplicate's gap with
+    the grid off): 1 ms on automation, 1/1000 beat on a controller lane. */
+constexpr double laneHair = 0.001;
+
 /** A point on a curve lane: time in the lane's own unit (seconds for track automation, the clip's content beats for a
     controller lane), value in lane units (0..1), and the bend of the segment after it (-0.5..0.5, Tracktion's
     one-handle Bezier). `step`: the segment after it holds this value and jumps at the next point (recorded controller
@@ -133,7 +137,7 @@ public:
     virtual std::optional<float> defaultValue() const = 0;
     /** What the right-click's reset is called ("Reset to centre" for pitch bend). */
     virtual juce::String resetName() const { return "Reset to default"; }
-    /** Whether a point's `step` is stored (controller lanes). Without it, a Step shape adds a point 1 ms before the next. */
+    /** Whether a point's `step` is stored (controller lanes). Without it, a Step shape adds a point `laneHair` before the next. */
     virtual bool holdsSteps() const { return false; }
     /** The lane's value at `time` (lane units): what plays (its default with no points). */
     virtual float valueAt (double time) const;

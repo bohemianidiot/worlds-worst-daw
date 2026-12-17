@@ -246,6 +246,10 @@ public:
             wwd::undo (*s.edit);
             expect (wwd::grooveOf (*s.clip) == wwd::GrooveSettings { "Swing 16ths", 60.0f }, "one undo step brings the groove back");
             expect (at (source.notes(), 0.25, 60) != nullptr);
+
+            wwd::setGroove (*s.clip, { "From another song", 80.0f });   // a clip pasted from a song with that groove
+            expect (wwd::grooveOf (*s.clip).isOff(), "a groove this song lacks reads as None");
+            expect (! wwd::GroovePlay (*s.clip).isActive(), "and plays straight");
         }
 
         beginTest ("The song's grooves: extracted, renamed, used by a clip, deleted; they and the clip's groove survive save and open");

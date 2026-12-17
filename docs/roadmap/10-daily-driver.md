@@ -30,7 +30,7 @@ For 10.1:
 
 For 10.2:
 - **One clipboard for clips and points:** copied automation points live in the Arrangement view, lost on a song switch; once a lane was clicked, Paste only looks at points. *Spec gap, S.*
-- **Right-clicks:** Main's header doesn't select Main or offer *Show automation*; lane headers offer only the mode (no Hide, On); a point's right-click shows the grid menu rather than Delete, Cut, Copy, Duplicate. *Spec gap, S.*
+- **Right-clicks:** Main's header doesn't select Main or offer *Show automation*; lane headers offer only the mode (no Hide, On). (A point's right-click already offers Reset, Cut, Copy, Duplicate, Delete since 9.4c; the order of a lane's right-click is 9.5's.) *Spec gap, S.*
 - **The drag readout's width** is `size.rulerStep × 2`, cutting off long plugin values: measure the text. *Style drift, S.*
 - **A track whose shown lanes' devices are all deleted stays open** (A lit, no rows). *Bug, S.*
 - **Clicking a lane on Main selects Main**; clip Paste is then enabled but pastes nothing. *Bug, S.*

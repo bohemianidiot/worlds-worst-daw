@@ -497,7 +497,7 @@ void setShape (const CurveLane& lane, int index, Shape shape)
             setCurve (lane, index, 0.0f);
             if (lane.holdsSteps())
                 lane.set (index, { a.time, a.value, 0.0f, true });
-            else if (const auto at = std::max (a.time, b.time - 0.001); at > a.time)
+            else if (const auto at = std::max (a.time, b.time - laneHair); at > a.time)
                 lane.add ({ at, a.value, 0.0f, false });
             break;
         }
