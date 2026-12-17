@@ -17,6 +17,7 @@
 - **Per-note pitch is the one he wants** (9.4 playtest, 2026-12-16): drawing a pitch curve on one or two notes so they glide into each other, not the channel's pitch wheel, which bends every note at once (9.4c built that lane). Keep the two apart on screen. *Confirmation of 13.3's scope.* → 13.3.
 - **Per-note settings** (8.x playtest): a selected note carries its own envelope-like settings, chance and more, shown for the selected notes in the panel. Chance and pitch came with beats (9.0b), release velocity is 9.4. *Spec gap, L.* → 13.3.
 - **Racks should hold beat rows** (Checkpoint 1). *Design note.* → 13.2.
+- **A vector pen for curve lanes** (Stephen, 2026-12-16, from 9.R): shape an automation or controller line like a vector in a drawing app: each point gets arms ending in knobs (one each side, one at the ends), and dragging a knob aims and stretches the curve, so one or two points make a shape that today takes many small ones. Needs our own curve model (Tracktion's curve has one bend per line) and, for track automation, a dense run of points written for playback; controller lanes already play through our maths. Belongs with 13.1's drawn-lane source and 13.3's note expressions, which need the same model. Prior art in 09-automate.md (9.R research: Reaper's direct slope drag, Bitwig, Logic, Live one control per line; Cubase users asking for Béziers). The 9.8 playtest records what still feels limited. *Change of mind, L.* → 13.1 or its own step at Checkpoint 4.
 
 ## Open questions
 - None waiting on Stephen.
