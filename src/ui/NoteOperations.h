@@ -9,8 +9,8 @@ namespace wwd
 {
 /** The Notes panel's operations panel (midi-tools.md "Note operations: one side panel", 9.7): a column of five
     sections, one open at a time (Groove, Quantize, Humanize, Velocity, Length). An operation's sliders preview on the
-    notes as they were when the preview began; Apply keeps it as one undo step, Discard puts the notes back, and both
-    set the sliders back to neutral. Groove is the clip's live setting: its sliders change the clip as they move. */
+    notes as they were when the preview began, and change them for real as they move (so they play as heard); Apply, Enter
+    or doing anything else keeps it as one undo step, Discard, Esc or Ctrl+Z (in the Notes panel) puts the notes back, and each sets the sliders back to neutral. Groove is the clip's live setting: its sliders change the clip as they move. */
 class NoteOperations final : public juce::Component
 {
 public:
@@ -18,9 +18,10 @@ public:
     struct Host
     {
         std::function<std::vector<Note>()> targets;                                   // the selected notes, or all
-        std::function<void (const std::vector<Note>& from, const std::vector<Note>& to)> preview;
-        std::function<void (const std::vector<Note>&)> keep;                          // one undo step
-        std::function<void()> clearPreview;
+        std::function<void (const std::vector<Note>& from, const std::vector<Note>& to)> preview;   // writes `to` into the clip, live
+        std::function<void()> begin;                                                  // the first preview: opens the undo step
+        std::function<void()> keep;                                                   // closes the undo step: what was written stays
+        std::function<void()> revert;                                                 // undoes everything since begin
         std::function<double()> gridStep;                                             // beats; never 0
         std::function<double()> songOffset;
         std::function<te::MidiClip*()> clip;                                          // the groove's; may be null
@@ -32,7 +33,7 @@ public:
     ~NoteOperations() override;
 
     void open (Section);
-    /** Folds the open section (all closed is allowed); a preview showing is discarded. */
+    /** Folds the open section (all closed is allowed); a preview showing is kept. */
     void close();
     bool isOpen() const { return expanded; }
     /** Sets the open section's `index`th slider, as a drag on it would (a preview, or the groove changing). */
@@ -40,7 +41,7 @@ public:
     double amount (int index) const;
     /** Keeps the preview as one undo step (Apply, Enter) and sets the sliders back to neutral. */
     void applyNow();
-    /** Discards a preview, if one is showing (anything else done in the Notes panel, a click outside the section, does this). */
+    /** Keeps a preview, if one is showing (anything else done in the Notes panel, a click outside the section, does this). */
     void leave();
     /** Puts the notes back and the sliders to neutral. */
     void discard();
@@ -93,6 +94,7 @@ private:
 
     bool previewing = false;
     std::vector<Note> base;                          // the notes when the preview began
+    std::vector<Note> written;                       // what the preview last wrote into the clip
     juce::int64 seed = 0;
 
     const Part& part() const { return parts[(size_t) shown]; }

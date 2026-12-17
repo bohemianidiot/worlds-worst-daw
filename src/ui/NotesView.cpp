@@ -7,6 +7,7 @@
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "theme/Elements.h"
+#include <numeric>
 
 namespace wwd
 {
@@ -442,21 +443,21 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     controllers = std::make_unique<ControllerLanes> (*this, actions, *this, std::move (host));
     NoteOperations::Host panelHost;
     panelHost.targets = [this] { return targets(); };
-    panelHost.preview = [this] (const std::vector<Note>& from, const std::vector<Note>& to)
+    // A slider's preview writes the notes for real (9.11 a), so they play as heard: one undo step from the first move,
+    // closed by keep, rolled back by revert.
+    panelHost.begin = [this] { edit.getUndoManager().beginNewTransaction(); };
+    panelHost.preview = [this] (const std::vector<Note>&, const std::vector<Note>& to)
     {
         drag = Drag::none;
-        dragNotes = from;
-        preview = to;
-        repaint();
-    };
-    panelHost.keep = [this] (const std::vector<Note>& to)
-    {
-        begin();
         commit (to);
-        preview.clear();
         refresh();
     };
-    panelHost.clearPreview = [this] { preview.clear(); repaint(); };
+    panelHost.keep = [this] { edit.getUndoManager().beginNewTransaction(); };
+    panelHost.revert = [this]
+    {
+        edit.getUndoManager().undoCurrentTransactionOnly();
+        refresh();
+    };
     panelHost.gridStep = [this] { return zoomStep() > 0.0 ? zoomStep() : 0.25; };   // Off: 1/16
     panelHost.songOffset = [this] { return source != nullptr ? source->songOffset() : 0.0; };
     panelHost.clip = [this] { auto* c = dynamic_cast<ClipNotes*> (source.get()); return c != nullptr ? &c->getClip() : nullptr; };
@@ -518,7 +519,7 @@ void NotesView::showSource()
 
     if (key == shownKey)
         return;
-    operations->discard();   // a preview belongs to the clip it was made on
+    operations->leave();   // a preview belongs to the clip it was made on
     shownKey = key;
     source = std::move (next);
     selected.clear();
@@ -723,17 +724,17 @@ juce::Rectangle<int> NotesView::controllersArea() const
 
 NotesView::Divider NotesView::dividerAt (juce::Point<int> p) const
 {
-    // The lanes' dividers (9.10 d): each lane's bottom edge sizes it; the velocity lane's top edge too (up is taller).
+    // The lanes' dividers (9.11 d): the stack's top edge scales every lane; an edge between two lanes moves space from one to the other.
     if (source == nullptr || p.x >= editArea().getRight())
         return {};
     const auto grab = ThemeLookAndFeel::theme (*this).size.edgeGrab / 2;
     const auto lane = velocityArea();
     if (std::abs (p.y - lane.getY()) <= grab && p.y >= rulerArea().getBottom())
-        return { true, -1, -1 };
+        return { true, -1 };
     if (! controllersArea().isEmpty() && std::abs (p.y - lane.getBottom()) <= grab)
-        return { true, -1, 1 };
+        return { true, 0 };
     if (const auto i = controllers->dividerAt (p); i >= 0)
-        return { true, i, 1 };
+        return { true, i + 1 };
     return {};
 }
 
@@ -1533,7 +1534,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
 void NotesView::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
-    operations->leave();   // anything done here discards the operations panel's preview
+    operations->leave();   // anything done here keeps the operations panel's preview
     drag = Drag::none;
     preview.clear();
     adding.clear();
@@ -1552,7 +1553,9 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     {
         drag = Drag::divider;
         divider = d;
-        dividerFrom = d.lane < 0 ? velocityArea().getHeight() : controllers->laneHeight (d.lane);
+        laneStarts = { velocityArea().getHeight() };
+        for (int i = 0; i < controllers->count(); ++i)
+            laneStarts.push_back (controllers->laneHeight (i));
         return;
     }
     if (e.mods.isPopupMenu() && rulerArea().contains (p))
@@ -1799,18 +1802,39 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
 
     switch (drag)
     {
-        case Drag::divider:   // a lane's height follows the mouse (up is taller for the velocity lane's top edge)
+        case Drag::divider:
         {
-            const auto h = dividerFrom + divider.sign * (e.y - dragFrom.y);
-            if (divider.lane < 0)
+            const auto low = controllers->minHeight(), high = controllers->maxHeight();
+            const auto dy = e.y - dragFrom.y;
+            auto heights = laneStarts;
+            if (divider.above < 0)   // the top edge: up is taller; every lane scales alike
             {
-                velocityFolded = false;
-                velocityFold.folded = false;
-                velocityHeight = juce::jlimit (controllers->minHeight(), controllers->maxHeight(), h);
+                const auto total = std::accumulate (laneStarts.begin(), laneStarts.end(), 0);
+                const auto scale = std::max (0.0, (double) (total - dy) / (double) std::max (1, total));
+                for (auto& h : heights)
+                    h = juce::jlimit (low, high, juce::roundToInt ((double) h * scale));
             }
-            else
+            else   // between two lanes: what one gains the other loses, down to the smallest a lane can be
             {
-                controllers->setLaneHeight (divider.lane, h);
+                const auto upper = (size_t) divider.above, lower = upper + 1;
+                const auto from = std::max (low - laneStarts[upper], laneStarts[lower] - high);
+                const auto to = std::min (high - laneStarts[upper], laneStarts[lower] - low);
+                const auto moved = from <= to ? juce::jlimit (from, to, dy) : 0;   // no room either way: nothing moves
+                heights[upper] = laneStarts[upper] + moved;
+                heights[lower] = laneStarts[lower] - moved;
+            }
+            for (size_t i = 0; i < heights.size(); ++i)
+            {
+                if (heights[i] == laneStarts[i])
+                    continue;
+                if (i == 0)
+                {
+                    velocityFolded = false;
+                    velocityFold.folded = false;
+                    velocityHeight = heights[0];
+                }
+                else
+                    controllers->setLaneHeight ((int) i - 1, heights[i]);
             }
             resized();
             repaint();
@@ -2396,7 +2420,7 @@ void NotesView::muteNotes()
 
 void NotesView::setTool (Tool t)
 {
-    operations->leave();   // anything done here discards the operations panel's preview
+    operations->leave();   // anything done here keeps the operations panel's preview
     tool = t;
     toolRow->refresh();
     actions.onRun();   // menus' ticks

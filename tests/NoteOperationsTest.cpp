@@ -72,17 +72,18 @@ public:
             expectWithinAbsoluteError (overlapped[2].length, 2.0 + 1.0 / 32.0, 1e-9);
         }
 
-        beginTest ("Operations panel (9.7): a preview acts on the notes as they began, Discard leaves them, Apply is once and resets");
+        beginTest ("Operations panel (9.7, 9.11 a): a preview writes the notes live from where they began, Discard puts them back, Apply and leaving keep them");
         {
             OpsSong song (t.engine);
             std::vector<wwd::Note> notes { { 1, 0.0, 0.5, 60, 60 }, { 2, 1.0, 0.5, 62, 80 } };
-            std::vector<wwd::Note> shown;
-            int kept = 0;
+            std::vector<wwd::Note> before;   // what Discard puts back
+            int kept = 0, begun = 0;
             wwd::NoteOperations::Host host;
             host.targets = [&] { return notes; };
-            host.preview = [&] (const std::vector<wwd::Note>&, const std::vector<wwd::Note>& to) { shown = to; };
-            host.keep = [&] (const std::vector<wwd::Note>& to) { notes = to; shown.clear(); ++kept; };
-            host.clearPreview = [&] { shown.clear(); };
+            host.begin = [&] { before = notes; ++begun; };
+            host.preview = [&] (const std::vector<wwd::Note>&, const std::vector<wwd::Note>& to) { notes = to; };
+            host.keep = [&] { ++kept; };
+            host.revert = [&] { notes = before; };
             host.gridStep = [] { return 0.25; };
             host.songOffset = [] { return 0.0; };
             host.clip = [&] { return song.clip.get(); };
@@ -98,10 +99,10 @@ public:
                 panel.setAmount (0, 10.0);
                 panel.setAmount (0, 20.0);   // from the same notes: +20, not +30
                 expect (panel.isPreviewing());
-                expectEquals (shown[0].velocity, 80);
-                expectEquals (notes[0].velocity, 60, "a preview changes nothing yet");
+                expectEquals (notes[0].velocity, 80, "the notes change as the slider moves");
+                expectEquals (begun, 1, "one undo step for the whole drag");
                 panel.discard();
-                expect (! panel.isPreviewing() && shown.empty() && kept == 0);
+                expect (! panel.isPreviewing() && kept == 0);
                 expectEquals (notes[0].velocity, 60);
                 expectEquals (panel.amount (0), 0.0, "Discard sets the sliders back to neutral");
 
@@ -114,24 +115,25 @@ public:
                 expectEquals (kept, 1);
 
                 panel.setAmount (0, 5.0);
-                panel.open (wwd::NoteOperations::Section::quantize);   // anything else discards a preview (9.9 b2)
-                expectEquals (kept, 1);
-                expect (! panel.isPreviewing() && shown.empty());
-                expectEquals (notes[0].velocity, 70);
+                panel.open (wwd::NoteOperations::Section::quantize);   // anything else keeps a preview (9.11 a)
+                expectEquals (kept, 2);
+                expect (! panel.isPreviewing());
+                expectEquals (notes[0].velocity, 75);
                 panel.setAmount (0, 0.0);
-                expect (shown.empty() || shown[0].start == notes[0].start, "Quantize starts at 0% changes nothing");
+                expectEquals (notes[0].start, 0.0, "Quantize starts at 0% changes nothing");
 
                 panel.open (wwd::NoteOperations::Section::length);
                 panel.setAmount (0, 50.0);   // Legato halfway: the first note reaches half of the way to beat 1
-                expectWithinAbsoluteError (shown[0].length, 0.75, 1e-9);
+                expectWithinAbsoluteError (notes[0].length, 0.75, 1e-9);
                 panel.discard();
+                expectEquals (notes[0].length, 0.5);
                 panel.setAmount (1, -4.0);   // the gap alone: fully legato, a 1/32 short of the next note
-                expectWithinAbsoluteError (shown[0].length, 1.0 - 0.125, 1e-9);   // a 1/32 is an eighth of a beat
-                panel.refresh ({});          // the notes changed from outside: the preview is dropped
+                expectWithinAbsoluteError (notes[0].length, 1.0 - 0.125, 1e-9);   // a 1/32 is an eighth of a beat
+                panel.refresh ({});          // the notes changed from outside: the preview ends where it is
                 expect (! panel.isPreviewing());
-                expectEquals (kept, 1);
+                expectEquals (kept, 2);
 
-                // Every section can be folded, all closed included (9.9 k); a preview showing is discarded by it.
+                // Every section can be folded, all closed included (9.9 k); a preview showing is kept by it.
                 panel.setAmount (0, 50.0);
                 expect (panel.isPreviewing());
                 panel.close();

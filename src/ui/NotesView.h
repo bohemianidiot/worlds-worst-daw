@@ -106,10 +106,10 @@ private:
     bool velocityFolded = false;         // folded to its header row (session state)
     /** A lane's divider under the mouse (`hit`): the controller lane `lane` (-1: the velocity lane), and which way the
         mouse moves it taller (`sign`: +1 down, -1 up for the velocity lane's top edge). */
-    struct Divider { bool hit = false; int lane = -1; int sign = 1; };
+    struct Divider { bool hit = false; int above = -1; };   // above: the lane over the edge (0 = velocity); -1 = the stack's top edge
     Divider dividerAt (juce::Point<int>) const;
     Divider divider;
-    int dividerFrom = 0;
+    std::vector<int> laneStarts;   // the lanes' heights (velocity first) when a divider drag began
     void setAllLaneHeights (int);
     AppPropertyStorage* appStorage() const;
     int laneValueOf (const Note&) const;

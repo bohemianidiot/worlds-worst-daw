@@ -17,6 +17,7 @@ Playtest list for this milestone (things never tried): ghost notes (on at 18%: d
 
 ## Backlog
 For 10.1:
+- **Operations preview: keep or discard on leaving** (9.11 a): kept today, with Ctrl+Z undoing it; a Settings candidate (Notes). Known and accepted: another write (a recording) or the app's own undo during a preview joins or ends its undo step without the panel noticing. *Note.*
 - **Settings is a layer above everything, not a dock container** (Stephen, 2026-12-17): it and any pop-up window or menu open above every panel, even a maximised one (9.11 b patches it). Also group Settings by what a setting controls and say where it applies: a Notes tab (Selection box becomes a tool option, Tallest lane lives here and shouldn't also limit the Arrangement), an Arrangement tab; no catch-all "Preferences". [handoffs/m9-playtest-2-feedback.md](../handoffs/m9-playtest-2-feedback.md) items 1, 14, 17. *Change of mind, L.*
 - **One rule for modifier keys** (Stephen, 2026-12-17): Shift adds to a selection like Adobe; ask him for the whole rule (Ctrl, Shift, Alt) and apply it in every panel. *Taste, M.*
 - **A menu on every panel's header** (9.10 g built it for the Notes panel and the Arrangement; `PanelMenu::addPanelMenu`): the Mixer, Beat, Devices, Routing and Browser panels still hold their options only in right-clicks. *Spec gap, S.*

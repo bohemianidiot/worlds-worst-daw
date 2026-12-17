@@ -73,6 +73,7 @@ public:
     int maxHeight() const;
     /** Every lane (the velocity lane too) to this height: the lane right-click's *Equal heights*. The panel sets it. */
     std::function<void (int)> equalHeights;
+    int count() const { return shown.size(); }   // lanes shown under velocity
     int laneHeight (int index) const;
     void setLaneHeight (int index, int height);
     /** The lane whose bottom edge (its divider) is at `p`, or -1. The last lane's edge is the panel's. */

@@ -574,6 +574,7 @@ void DockHost::relayout()
 
     // Floats, back to front, kept inside the area, each with its shadow just under it and its resize edges just above.
     size_t border = 0, shadow = 0;
+    std::vector<juce::Component*> aboveMaximised;   // the other floats stay over a maximised panel (Settings, say), back to front
     for (const auto& f : layout.floats)
     {
         const auto shown = [&]
@@ -598,15 +599,22 @@ void DockHost::relayout()
             addChildComponent (*shadows.emplace_back (std::make_unique<FloatShadow>()));
         shadows[shadow]->set (*panel);
         shadows[shadow]->setVisible (true);
-        shadows[shadow++]->toFront (false);
+        shadows[shadow]->toFront (false);
         panel->toFront (false);
+        const auto over = ! f.node.panels.contains (maximised);
+        if (over)
+            aboveMaximised.insert (aboveMaximised.end(), { shadows[shadow].get(), panel });
+        ++shadow;
         if (collapsed)
             continue;
         if (border == borders.size())
             addChildComponent (*borders.emplace_back (std::make_unique<FloatBorder> (*this)));
         borders[border]->set (shown, *panel, std::max (1, t.size.edgeGrab / 2));
         borders[border]->setVisible (true);
-        borders[border++]->toFront (false);
+        borders[border]->toFront (false);
+        if (over)
+            aboveMaximised.push_back (borders[border].get());
+        ++border;
     }
     for (; border < borders.size(); ++border)
         borders[border]->setVisible (false);   // spare ones only hide: one may be in the middle of its own drag
@@ -628,17 +636,20 @@ void DockHost::relayout()
             e.panel->setVisible (false);
         }
 
-    // Maximised: that panel over the whole area, nothing else showing. The layout stays as it is under it.
+    // Maximised: that panel over the whole area, nothing else docked showing; the other floats stay above it. The
+    // layout stays as it is under it.
     if (auto* big = panelFor (maximised); big != nullptr && big->getParentComponent() == this)
     {
         for (auto* child : getChildren())
-            if (child != big && child != overlay.get())
+            if (child != big && child != overlay.get() && std::find (aboveMaximised.begin(), aboveMaximised.end(), child) == aboveMaximised.end())
                 child->setVisible (false);
         big->setDividers ({});
         big->setFloating (false);
         big->setBounds (area);
         big->setVisible (true);
         big->toFront (false);
+        for (auto* c : aboveMaximised)
+            c->toFront (false);
     }
     overlay->setBounds (area);
     overlay->toFront (false);

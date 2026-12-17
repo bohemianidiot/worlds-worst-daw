@@ -235,8 +235,10 @@ void NoteOperations::moved()
             return;
         previewing = true;
         seed = juce::Random::getSystemRandom().nextInt64();   // each preview rolls fresh randomness
+        host.begin();
     }
-    host.preview (base, part().op (base, values()));
+    written = part().op (base, values());   // before the write: the panel is refreshed by it and must know what it wrote
+    host.preview (base, written);
     apply.setEnabled (true);
     discardButton.setEnabled (true);
 }
@@ -245,16 +247,15 @@ void NoteOperations::applyNow()
 {
     if (! previewing)
         return;
-    const auto result = part().op (base, values());
-    previewing = false;   // before keep: its undo step settles nothing
-    host.keep (result);
+    previewing = false;
+    host.keep();
     neutral();
 }
 
 void NoteOperations::leave()
 {
-    if (previewing && shown != Section::groove)   // leaving is "never mind" (9.9 b2); Enter or Apply keeps it
-        discard();
+    if (previewing && shown != Section::groove)   // leaving keeps it (Stephen, 2026-12-17: the notes really change; Ctrl+Z puts them back)
+        applyNow();
 }
 
 void NoteOperations::discard()
@@ -262,7 +263,7 @@ void NoteOperations::discard()
     if (! previewing)
         return;
     previewing = false;
-    host.clearPreview();
+    host.revert();
     neutral();
 }
 
@@ -296,16 +297,13 @@ void NoteOperations::refresh (const std::vector<Note>& notesNow)
         repaint();
         return;
     }
-    // A preview's notes changed from outside (a recording, an undo, another clip): it's dropped.
-    const auto unchanged = std::all_of (base.begin(), base.end(), [&] (const Note& b)
+    // A preview's notes changed from outside (a recording, an undo, another clip): the preview ends where it is.
+    const auto unchanged = std::all_of (written.begin(), written.end(), [&] (const Note& w)
     {
-        return std::find (notesNow.begin(), notesNow.end(), b) != notesNow.end();
+        return std::find (notesNow.begin(), notesNow.end(), w) != notesNow.end();
     });
     if (previewing && ! unchanged)
-    {
         previewing = false;
-        host.clearPreview();
-    }
     if (! previewing)
         neutral();
 }
