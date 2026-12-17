@@ -43,6 +43,7 @@ Theme engine and graphics:
 - **Selection must stand out** (Lava's purple selection vanishes on its background): strong contrast, checked by the readability guard. *Bug, S.*
 - **Better fonts**, defaults and custom choices; **a pixel font for pixel looks** (Press Start 2P is available; does the Pixel look use it for headings? Stephen's call). *M, S.*
 - **Lava's arrangement gradient is too wild**: subtler gradients in nearby hues. *S.* **Lava's frame cost** is over budget (9–10.6 ms against 8); a smaller background field fixes it but changes the look. *Stephen's call, S.*
+- **The outer glow is too much** in Lava and Sunrise Glass (Stephen, 2026-12-17, "a little out of control"), and probably in other presets: tone the outer glow down across every preset that uses it, checked preset by preset on screen, not only the two named. *Taste, S.*
 - **Glass on floats falls back on both glass looks** (2.7–3.2 ms against a 2 ms share): allow 4 ms, refresh only on layout change or stop, or cache panel surfaces. *Stephen's call, M.*
 - **The toolbar's drag handle** looks off: too big, odd against rounded corners, crowded. *S.*
 - **Repeat lines on looped clips** get cluttered; and is a right-click the best way to loop a clip (Live's Loop button, FL's always-looping patterns, Logic's loop handle)? *Spec gap, S.* clips.md.

@@ -128,6 +128,9 @@ public:
         groove.setTooltip ("The clip's groove: swing, or a feel taken from another clip. Drag up or down to change the amount; "
                            "click for the Groove section of the operations panel.");   // DRAFT wording
         addAndMakeVisible (panelButton);
+        addAndMakeVisible (ghostButton);
+        ghostButton.setWantsKeyboardFocus (false);
+        ghostButton.onClick = [&v] { v.actions.run ("notes.ghosts", &v); };
         panelButton.setWantsKeyboardFocus (false);
         panelButton.onClick = [&v] { v.actions.run ("notes.operations", &v); };
         for (const auto& info : toolList)
@@ -154,6 +157,8 @@ public:
         }
         groove.refresh();
         panelButton.setToggleState (view.operationsShown, juce::dontSendNotification);
+        ghostButton.setToggleState (notesSettingsOf (view.edit).ghosts, juce::dontSendNotification);
+        ghostButton.setTooltip (findAction ("notes.ghosts")->description);
         const auto key = view.actions.shortcutOf != nullptr ? view.actions.shortcutOf ("notes.operations") : juce::String();
         panelButton.setTooltip (findAction ("notes.operations")->description + (key.isNotEmpty() ? "  (" + key + ")" : juce::String()));
         repaint();
@@ -164,6 +169,8 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds().reduced (t.space.xs, t.space.xxs);
         panelButton.setBounds (area.removeFromRight (juce::roundToInt (ThemeText::width (t, TextStyle::body, panelButton.getButtonText())) + 2 * t.space.l));
+        area.removeFromRight (t.space.xxs);
+        ghostButton.setBounds (area.removeFromRight (juce::roundToInt (ThemeText::width (t, TextStyle::body, ghostButton.getButtonText())) + 2 * t.space.l));
         area.removeFromRight (t.space.xxs);
         groove.setBounds (area.removeFromRight (groove.idealWidth()));
         for (auto* b : buttons)
@@ -191,6 +198,7 @@ private:
     juce::OwnedArray<ToolButton> buttons;
     GrooveButton groove;
     juce::TextButton panelButton { "Operations" };   // DRAFT label
+    juce::TextButton ghostButton { "Other clips" };   // DRAFT label; toggles notes.ghosts
 };
 
 NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : edit (e), selection (s), watcher (w), actions (a)
@@ -1263,6 +1271,12 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
         return;
     }
     controllers->mouseExit();
+    if (playheadAt (e.getPosition()))
+    {
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        setTooltip ("The playhead: drag it anywhere, it snaps to the grid, the clip's start and bar 1 (Alt for free). A click on empty grid or in the ruler moves it too.");
+        return;
+    }
     if (spanEdgeAt (e.getPosition()) != Drag::none)
     {
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
@@ -1345,6 +1359,12 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     {
         drag = Drag::keys;
         audition (yToPitch (e.y));
+        return;
+    }
+    if (! e.mods.isPopupMenu() && playheadAt (p))
+    {
+        drag = Drag::playhead;
+        dragPlayheadTo (xToBeat ((float) p.x), e.mods.isAltDown());
         return;
     }
     if (const auto brace = braceDragAt (p); brace != Drag::none)
@@ -1555,6 +1575,10 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
         case Drag::keys:
             if (const auto pitch = yToPitch (e.y); pitch != lastAuditioned)
                 audition (pitch);
+            return;
+
+        case Drag::playhead:
+            dragPlayheadTo (xToBeat ((float) e.x), e.mods.isAltDown());
             return;
 
         case Drag::ruler:
@@ -1789,11 +1813,8 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
     if (source != nullptr)
     {
         const auto clicked = e.getDistanceFromDragStart() <= clickSlop;
-        if ((drag == Drag::ruler || drag == Drag::clipStart || drag == Drag::clipEnd) && clicked && ! edit.getTransport().isRecording())
-        {
-            const auto beat = std::max (0.0, xToBeat ((float) dragFrom.x) + source->songOffset());
-            edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)));
-        }
+        if ((drag == Drag::ruler || drag == Drag::clipStart || drag == Drag::clipEnd || (drag == Drag::box && ! e.mods.isCommandDown())) && clicked)
+            dragPlayheadTo (xToBeat ((float) dragFrom.x), e.mods.isAltDown());   // a click on empty grid, not only the ruler, moves the playhead
         else if (drag == Drag::paint && ! adding.empty())
         {
             begin();
@@ -2284,6 +2305,32 @@ int NotesView::litPitch() const
         default:
             return -1;
     }
+}
+
+bool NotesView::playheadAt (juce::Point<int> p) const
+{
+    if (source == nullptr || playheadX < 0.0f)
+        return false;
+    const auto grab = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
+    if (std::abs ((float) p.x - playheadX) > grab)
+        return false;
+    if (rulerArea().contains (p))
+        return clipEdgeAt (p) == Drag::none;   // the clip's own edges keep the ruler's upper half where they sit
+    Drag mode = Drag::none;
+    return gridArea().contains (p) && spanEdgeAt (p) == Drag::none && noteAt (p, mode) == nullptr;
+}
+
+void NotesView::dragPlayheadTo (double beat, bool free)
+{
+    if (source == nullptr || edit.getTransport().isRecording())
+        return;
+    auto at = std::max (0.0, free ? beat : snap (beat));
+    // Magnets: the clip's start and bar 1 pull the playhead in when it is close, so getting there needs no aim.
+    const auto pull = 8.0 / std::max (1.0f, beatToX (1.0) - beatToX (0.0));
+    for (const auto target : { source->range().getStart(), -source->songOffset() })
+        if (std::abs (at - target) <= pull)
+            at = target;
+    edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::max (0.0, at + source->songOffset()))));
 }
 
 NotesView::Drag NotesView::clipEdgeAt (juce::Point<int> p) const

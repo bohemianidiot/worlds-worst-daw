@@ -330,3 +330,7 @@ Stephen approved the draft from his M9 finish playtest notes. Pillar 2 now reach
 
 ## 2026-12-17 — Operations: leaving a preview discards it; Scale becomes Uniformity
 Change of mind from the M9 finish playtest, reversing 2026-12-16 "a preview is kept when you do anything else". Stephen tweaks a section, listens, and then clicks away or presses Ctrl+Z meaning "never mind"; Apply and Discard sit too far away to reach for. Now a click outside the open section and Ctrl+Z during a preview both work as Discard, Enter or Apply keeps it, and Play and Stop leave it showing so he can listen first (09-automate.md 9.9 b2). Velocity's Scale becomes **Uniformity**, inverted: 0% leaves velocities as they are, 100% makes them all their average (9.9 b). His velocity-not-heard report was his Vital patch, not the app.
+
+
+## 2026-12-17 — Notes panel: the playhead is easy to move; other clips' notes off; operations panel open
+Stephen's playtest notes. A click on empty grid moves the playhead and the playhead itself can be grabbed (snaps, pulled to the clip's start and bar 1); the ruler's drag-to-select stays (his call: "keep it"). Other clips' notes start **off** and fainter (Graphite fill 0.09), with a tool-row toggle. The operations panel is open by default. Ctrl+L's meaning waits for M10's loop rethink (10-daily-driver.md); the outer-glow toning waits for M14.

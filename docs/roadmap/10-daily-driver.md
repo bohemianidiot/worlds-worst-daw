@@ -45,6 +45,7 @@ For 10.2:
 - **A click in the bar numbers snaps the playhead** (an option). *Spec gap, S.*
 - **Delete removes the selected track** when a track (not a clip) is selected (9.4 playtest, 2026-12-16). *Spec gap, S.*
 - **Loop a clip's length:** one action sets the song's loop to the selected clip, from the arrangement, and from the Notes panel for the clip it shows (9.4 playtest). *Spec gap, S.*
+- **Loop, rethought as one clean design** (Stephen, 2026-12-17): Ctrl+L turning a clip's own Loop on (Live's clip-view habit, clips.md) confuses him: he expects Ctrl+L to loop playback in the arrangement. Two things share the word "loop" today (the song's playback loop and a clip repeating its content), reached by different menus, keys and the Notes panel's brace. Rethink them together: what Ctrl+L does (likely the playback loop over the selection, as Live's arrangement and Pro Tools do), how a clip's repeat is switched and named so it doesn't read as the same thing, and fold in the item above and 14-look.md's "Repeat lines on looped clips". *Change of mind, M.* clips.md, timeline.md; with 10.3's shortcut rethink.
 - **Recording starts where the mouse clicked, off the grid, and its clip starts a bar early with a count-in** (9.4 playtest: a take began a hair after the old clip's start, leaving a sliver of it, and a bar before the playhead). Check against arrangement.md: the count-in shouldn't move the take, and the start should follow the playhead's snap (the item above). *Bug, S.*
 
 For 10.3:

@@ -188,7 +188,7 @@ struct NotesSettings
     bool quantizeInput = false;    // DRAFT
     int scaleRoot = 0;             // C
     int scale = -1;                // none
-    bool ghosts = true;            // DRAFT
+    bool ghosts = false;           // DRAFT: off (Stephen, 2026-12-17: too much behind the notes)
 
     bool operator== (const NotesSettings&) const = default;
 };

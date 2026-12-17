@@ -218,3 +218,7 @@ Tool keys, the hold time (250 ms), the toolbar's height, the lane height, pitch-
 - **9.6** One selection: notes with a span (stretch handles, Duplicate of the span, early catch from the ruler, the span in undo); the Range tool and the separate range removed.
 - **9.7** One home for note operations: the operations panel (Groove, Quantize, Humanize, Velocity, Length), live preview with Apply and Discard, sliders back to neutral; the Notes panel's popups removed.
 - **9.8** More control from the bend: the most a line bends to 0.9 (DRAFT), Tracktion's pulled-in ends in our maths, the bend readout; Ctrl bends finely.
+
+
+## Playhead and panel defaults (9.9 l–n, 2026-12-17)
+See notes.md "Moving the playhead". **The operations panel is open when the Notes panel opens** (Stephen; closing it keeps it closed for the session). Why a ruler drag near bar 1 "moved all the notes" is unchecked: the likely cause is the clip's start handle in the ruler's upper half (it trims the clip, so the view shifts); the playhead now has a grab of its own so that drag isn't needed.

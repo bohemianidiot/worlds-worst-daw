@@ -72,7 +72,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw, clipStart, clipEnd };
+                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead };
     class ToolRow;
 
     te::Edit& edit;
@@ -182,6 +182,10 @@ private:
     juce::Range<double> loopFrom;   // the loop when a brace drag began
     /** clipStart or clipEnd when `p` is on the clip's start or end in the ruler (its upper half when a loop brace shows). */
     Drag clipEdgeAt (juce::Point<int>) const;
+    /** The playhead line, grabbable within a few pixels in the ruler and over empty grid (9.9 l). */
+    bool playheadAt (juce::Point<int>) const;
+    /** Moves the song's playhead to a beat of this clip (snapped to the grid, the clip's start and bar 1 attract; Alt is free). */
+    void dragPlayheadTo (double beat, bool free);
     juce::Range<double> clipFrom;   // the clip's extent when an edge drag began
     juce::Rectangle<int> keysArea() const;
     juce::Rectangle<int> gridArea() const;
@@ -224,7 +228,7 @@ private:
     std::vector<Note> targets() const;
     /** The operations panel down the right (9.7), shown for the session once opened. */
     std::unique_ptr<NoteOperations> operations;
-    bool operationsShown = false;
+    bool operationsShown = true;   // open with the panel (Stephen, 2026-12-17)
     void showOperations (bool show);
     void openOperations (NoteOperations::Section);
     /** An operation without amounts: the targets changed at once, as one undo step. */
