@@ -6,7 +6,6 @@ Format of an item: **title**: the intent in plain words (who, date). *Tag (bug /
 
 ## Waiting on Stephen
 Decisions only he makes that no milestone owns:
-- **Pillar 1 wording** says "flat" and "one dark theme and one light theme"; the theme engine goes further. Proposed: "Sleek, modern UI. Vector and crisp at any scale, with a theme engine from flat to glass to pixel art; Graphite (dark and light) is the default." *S.*
-- **Pillar 9 is still DRAFT** (since 2026-11-21); confirm or edit. Proposed addition: "every element on screen can be restyled, hidden or bound to a signal, as data". *S.*
+- None.
 
 ## New

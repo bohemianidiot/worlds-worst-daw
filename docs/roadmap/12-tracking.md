@@ -4,7 +4,7 @@
 
 **Goal, in plain words:** recording and organising a session works the way you track in Pro Tools: punch in, loop takes and comp the best one, select and group tracks, see what's coming in, and bounce or freeze what's finished.
 
-**Pillars:** 6, 5, 8.
+**Pillars:** 6, 5, 8, 10.
 
 ## Steps
 - [ ] 12.1 Punch in/out; loop recording into takes (was 13.1).

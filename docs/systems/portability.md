@@ -6,7 +6,7 @@ Status: approved by the handoff brief; no taste items (nothing here is seen or h
 Stephen records on Windows and on a MacBook, and a friend will join. A song folder saved on one OS must open on the other with the same audio, samples, plugin (with its settings) and automation, and nothing in the song file may name a machine's folders. Without it a moved song opens with missing audio or a silent plugin, and nobody finds out until it matters. It also keeps the song file diff-friendly: a file that holds `C:/Program Files/...` changes on every machine that saves it.
 
 ## Pillars served
-8 (collaboration-ready project folder; a missing plugin never crashes the app or loses its settings), 9 (nothing machine-specific hard-coded). Pitch platform line: "A song folder opens on either OS with no machine-specific paths."
+8 (never lose work: songs open on Windows and the Mac with no machine's paths; a missing plugin never crashes the app or loses its settings), 10 (collaboration-ready folder), 9 (nothing machine-specific hard-coded). Pillar numbers as rewritten 2026-12-16. Pitch platform line: "A song folder opens on either OS with no machine-specific paths."
 
 ## Prior art (searched 2026-12-09; behaviour only)
 - **Ableton Live:** a plain Save stores references to files where they are; *Collect All and Save* copies every used sample into the project folder so it "can be moved freely without the samples becoming unlinked". Third-party plugins are never collected. ([Collect All and Save](https://help.ableton.com/hc/en-us/articles/209775645), [Managing Files and Sets](https://www.ableton.com/en/live-manual/11/managing-files-and-sets/)). **Borrow:** the folder is self-contained by construction (assets are copied in at import, 5.x/7.x), no manual collect step. **Don't:** references to files outside the folder.
@@ -23,7 +23,7 @@ Stephen records on Windows and on a MacBook, and a friend will join. A song fold
 5. **Customisation (pillar 9):** nothing to configure; the format is the format.
 
 ## Not covered
-- Freezing a track so a missing plugin still sounds (separate roadmap item, pitch pillar 8).
+- Freezing a track so a missing plugin still sounds (separate roadmap item, pitch pillar 10).
 - Plugin state compatibility between the Windows and Mac builds of one plugin (up to the plugin; Reaper-style caveat).
 - Moving audio outside `assets/` into the folder (nothing writes such clips today; imports always copy).
 - A missing-plugin notice or relink UI.

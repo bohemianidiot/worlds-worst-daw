@@ -109,7 +109,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
 
 ### What doesn't change
 - Every view draws, scrolls and edits as before; only who places it changes.
-- The song file holds no layout (pillar 8: two users, one song, their own screens).
+- The song file holds no layout (pillar 10: two users, one song, their own screens).
 
 ## Technical design
 
