@@ -54,7 +54,7 @@ The MIDI editor's everyday tools (spec: [midi-tools.md](../systems/midi-tools.md
   - (d) *built 2026-12-17* **Lane dividers:** the top edge of the first lane scales all lanes; an edge between two lanes moves only those two, stopping at a minimum height. *Bug against 9.10 d.*
   - (e) **Align selection to grid or to notes** as a visible toggle (the Select tool's option and the selection's right-click), off the Preferences page. *Change of mind.*
   - (f) **Split like a razor:** a hover line previews the cut; Alt cuts off the grid; Shift cuts every note at that point. *Spec gap.*
-  - (g) **Listen tool removed;** a prior-art pass for other useful Notes tools.
+  - (g) *built 2026-12-17* **Listen tool removed** (its key Y, icon, pointer and action); the prior-art note on other useful Notes tools is in midi-tools.md (not built). *Note:* FL Studio's Playback is the same idea, so the 'unless a reputable DAW has one' test is borderline; removed as he asked.
   - (h) **Groove drop-down** half width or "Groove:" labelled, not like a section header; fold chevron points toward the open side. *Taste.*
   - (i) **Operations: the missing controls** (Quantize to a chosen value and to the grid, Humanize range as a value, Groove numbers), checked against 9.7's spec and earlier notes, and a Cubase-style survey of more operations. *Spec gap.*
   - (j) **Tool options bar:** more space after the tools; the divider centred; a label on Step width; shown only for the shapes that use it. *Bug / taste.*

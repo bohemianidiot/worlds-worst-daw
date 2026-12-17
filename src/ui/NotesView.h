@@ -53,7 +53,7 @@ public:
     void cropToClip();
     int velocityLaneHeight() const;
 
-    enum class Tool { pointer, draw, split, erase, listen };
+    enum class Tool { pointer, draw, split, erase };
     Tool getTool() const { return tool; }
     void setTool (Tool);
     /** A time selection (a ruler drag): the notes it catches become the selection, and the span is pinned. */
@@ -75,7 +75,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, listen, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, panelEdge, divider };
+                      paint, split, erase, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, panelEdge, divider };
     class ToolRow;
 
     te::Edit& edit;
@@ -177,7 +177,6 @@ private:
     int lastAuditioned = -1;
     std::vector<Note> adding;           // a painted run, before it's added
     std::set<NoteId> erasing;           // notes an Erase drag has crossed
-    std::set<NoteId> listening;         // notes under a Listen drag
     double splitBeat = 0.0;
     double movedBeats = 0.0;            // how far a move drag has moved its notes, for a pinned span to follow
 

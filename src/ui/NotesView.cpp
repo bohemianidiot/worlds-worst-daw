@@ -17,7 +17,6 @@ struct ToolInfo { NotesView::Tool tool; const char* action; };
 const ToolInfo toolList[] = {
     { NotesView::Tool::pointer, "notes.pointerTool" }, { NotesView::Tool::draw, "notes.drawTool" },
     { NotesView::Tool::split, "notes.splitTool" },     { NotesView::Tool::erase, "notes.eraseTool" },
-    { NotesView::Tool::listen, "notes.listenTool" },
 };
 
 /** A tool's icon in a unit square (DRAFT shapes, until M14's icon pass): stroked in the button's text colour. */
@@ -42,12 +41,6 @@ juce::Path toolIcon (NotesView::Tool tool)
             p.startNewSubPath (0.1f, 0.6f); p.lineTo (0.5f, 0.2f); p.lineTo (0.9f, 0.6f); p.lineTo (0.65f, 0.85f);
             p.lineTo (0.35f, 0.85f); p.closeSubPath();
             p.startNewSubPath (0.3f, 0.4f); p.lineTo (0.7f, 0.8f);
-            break;
-        case NotesView::Tool::listen:    // a speaker
-            p.startNewSubPath (0.1f, 0.4f); p.lineTo (0.3f, 0.4f); p.lineTo (0.55f, 0.15f); p.lineTo (0.55f, 0.85f);
-            p.lineTo (0.3f, 0.6f); p.lineTo (0.1f, 0.6f); p.closeSubPath();
-            p.startNewSubPath (0.7f, 0.35f); p.quadraticTo (0.8f, 0.5f, 0.7f, 0.65f);
-            p.startNewSubPath (0.8f, 0.2f); p.quadraticTo (0.98f, 0.5f, 0.8f, 0.8f);
             break;
     }
     return p;
@@ -107,7 +100,7 @@ juce::MouseCursor toolCursor (const Theme& t, NotesView::Tool tool, float scale)
     const auto at = [&] (float x, float y) { return juce::Point<int> (juce::roundToInt (pad + span * x), juce::roundToInt (pad + span * y)); };
     const auto hot = tool == NotesView::Tool::draw ? at (0.15f, 0.85f)       // the pencil's point
                    : tool == NotesView::Tool::erase ? at (0.5f, 0.8f)       // the eraser's edge
-                   : at (0.5f, 0.5f);                                       // the blade's cut, the speaker's middle
+                   : at (0.5f, 0.5f);                                       // the blade's cut
     return juce::MouseCursor (image, hot.x, hot.y, scale);
 }
 
@@ -1539,7 +1532,6 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     preview.clear();
     adding.clear();
     erasing.clear();
-    listening.clear();
     box = {};
     movedBeats = 0.0;
     dragFrom = e.getPosition();
@@ -1706,10 +1698,6 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
             if (hit != nullptr)
                 erasing.insert (hit->id);
             repaint();
-            return;
-        case Tool::listen:
-            drag = Drag::listen;
-            mouseDrag (e);
             return;
         case Tool::draw:
             if (hit != nullptr && ! e.mods.isCommandDown())
@@ -1942,22 +1930,6 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             break;
         }
 
-        case Drag::listen:
-        {
-            // Every note under the mouse's time sounds as the mouse reaches it (FL's Playback).
-            const auto beat = xToBeat ((float) e.x);
-            std::set<NoteId> under;
-            for (const auto& n : notes)
-                if (n.start <= beat && beat < n.start + n.length)
-                {
-                    under.insert (n.id);
-                    if (! listening.contains (n.id))
-                        audition (n.pitch, n.velocity);
-                }
-            listening = under;
-            return;
-        }
-
         case Drag::spanStart:
         case Drag::spanEnd:
         {
@@ -2171,7 +2143,6 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
     preview.clear();
     adding.clear();
     erasing.clear();
-    listening.clear();
     box = {};
     refresh();
 }

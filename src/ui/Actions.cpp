@@ -56,7 +56,6 @@ std::vector<ActionInfo> makeList()
         { "notes.drawTool", "Draw tool", "Notes", "A click places a note; Ctrl-drag paints a run of them", { key ('d') } },
         { "notes.splitTool", "Split tool", "Notes", "Click a note to cut it in two; drag up or down to cut every note the line crosses", { key ('c') } },
         { "notes.eraseTool", "Erase tool", "Notes", "Click or drag across notes to delete them", { key ('e') } },
-        { "notes.listenTool", "Listen tool", "Notes", "Drag across the notes to hear them", { key ('y') } },
         { "notes.penFree", "Pen: Free", "Notes", "The Draw tool draws lanes freehand, following the mouse", {} },
         { "notes.penLine", "Pen: Line", "Notes", "The Draw tool draws a straight line in lanes, from where you press to where you let go", {} },
         { "notes.penSine", "Pen: Sine", "Notes", "The Draw tool draws a wave in lanes, easing between the two ends' values every step", {} },
