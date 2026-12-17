@@ -52,23 +52,77 @@ juce::Path toolIcon (NotesView::Tool tool)
     return p;
 }
 
-/** A tool's button. One with a menu (the Draw tool's pen shapes) opens it on a right-click or a press held 400 ms
-    (Adobe's habit; DRAFT time), and shows a small mark in its corner that says so. */
+/** A pen shape's icon in a unit square: a small drawing of the line it draws (DRAFT, until M14's icon pass). */
+juce::Path penIcon (PenShape shape)
+{
+    juce::Path p;
+    switch (shape)
+    {
+        case PenShape::free:
+            p.startNewSubPath (0.05f, 0.7f); p.cubicTo (0.2f, 0.1f, 0.35f, 0.9f, 0.5f, 0.4f); p.cubicTo (0.6f, 0.1f, 0.8f, 0.8f, 0.95f, 0.3f);
+            break;
+        case PenShape::line:
+            p.startNewSubPath (0.1f, 0.85f); p.lineTo (0.9f, 0.15f);
+            break;
+        case PenShape::sine:
+            p.startNewSubPath (0.05f, 0.5f); p.cubicTo (0.2f, 0.0f, 0.3f, 0.0f, 0.5f, 0.5f); p.cubicTo (0.7f, 1.0f, 0.8f, 1.0f, 0.95f, 0.5f);
+            break;
+        case PenShape::triangle:
+            p.startNewSubPath (0.05f, 0.8f); p.lineTo (0.275f, 0.2f); p.lineTo (0.5f, 0.8f); p.lineTo (0.725f, 0.2f); p.lineTo (0.95f, 0.8f);
+            break;
+        case PenShape::square:
+            p.startNewSubPath (0.05f, 0.8f); p.lineTo (0.05f, 0.2f); p.lineTo (0.35f, 0.2f); p.lineTo (0.35f, 0.8f);
+            p.lineTo (0.65f, 0.8f); p.lineTo (0.65f, 0.2f); p.lineTo (0.95f, 0.2f);
+            break;
+        case PenShape::random:
+            for (const auto& bar : { std::pair { 0.15f, 0.6f }, std::pair { 0.35f, 0.2f }, std::pair { 0.55f, 0.75f }, std::pair { 0.75f, 0.4f } })
+            {
+                p.startNewSubPath (bar.first, 0.9f);
+                p.lineTo (bar.first, bar.second);
+            }
+            break;
+    }
+    return p;
+}
+
+/** A tool's pointer (9.10 f): its icon, drawn from the theme (ink with a halo so it reads on any fill), hotspot at
+    the tool's working point. */
+juce::MouseCursor toolCursor (const Theme& t, NotesView::Tool tool)
+{
+    constexpr int size = 48;   // 32 logical at 1.5x
+    juce::Image image (juce::Image::ARGB, size, size, true);
+    {
+        juce::Graphics g (image);
+        auto icon = toolIcon (tool);
+        icon.applyTransform (juce::AffineTransform::scale ((float) size * 0.8f).translated ((float) size * 0.1f, (float) size * 0.1f));
+        g.setColour (t.roles.surface);
+        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 4.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (t.roles.textPrimary);
+        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    const auto at = [size] (float x, float y) { return juce::Point<int> (juce::roundToInt (((float) size * 0.1f) + (float) size * 0.8f * x),
+                                                                      juce::roundToInt (((float) size * 0.1f) + (float) size * 0.8f * y)); };
+    const auto hot = tool == NotesView::Tool::draw ? at (0.15f, 0.85f)       // the pencil's point
+                   : tool == NotesView::Tool::erase ? at (0.5f, 0.8f)       // the eraser's edge
+                   : at (0.5f, 0.5f);                                       // the blade's cut, the speaker's middle
+    return juce::MouseCursor (image, hot.x, hot.y, 1.5f);
+}
+
+/** A tool's button. A tool with variants opens them on a press held 400 ms (Adobe's tool groups; DRAFT time) and shows
+    a small mark in its corner that says so; one without has no mark. A right-click never opens variants. */
 class ToolButton final : public juce::TextButton, private juce::Timer
 {
 public:
     explicit ToolButton (NotesView::Tool t) : tool (t) { setWantsKeyboardFocus (false); }
 
-    std::function<void()> onMenu;
+    std::function<void()> onVariants;
     /** True once, after a held press opened the menu: the click that ends it changes nothing. */
     bool takeHeld() { return std::exchange (held, false); }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
         held = false;
-        if (onMenu != nullptr && e.mods.isPopupMenu())
-            return onMenu();
-        if (onMenu != nullptr)
+        if (onVariants != nullptr && ! e.mods.isPopupMenu())
             startTimer (400);
         juce::TextButton::mouseDown (e);
     }
@@ -90,7 +144,7 @@ public:
         icon.applyTransform (juce::AffineTransform::scale (side).translated (area.getCentreX() - side / 2, area.getCentreY() - side / 2));
         g.setColour (findColour (on ? textColourOnId : textColourOffId));
         g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        if (onMenu != nullptr)   // the menu mark: a small triangle in the bottom-right corner, in the icon's colour
+        if (onVariants != nullptr)   // the variants mark: a small triangle in the bottom-right corner, in the icon's colour
         {
             const auto r = getLocalBounds().toFloat().reduced ((float) t.space.xxs);
             const auto m = (float) t.space.xs + (float) t.line;
@@ -108,14 +162,36 @@ private:
     void timerCallback() override
     {
         stopTimer();
-        if (isDown() && onMenu != nullptr)
+        if (isDown() && onVariants != nullptr)
         {
             held = true;
-            onMenu();
+            onVariants();
         }
     }
 };
 } // namespace
+
+/** A pen shape's button in the tool options bar: its icon, lit when it is the pen. */
+class PenButton final : public juce::TextButton
+{
+public:
+    explicit PenButton (PenShape s) : shape (s) { setWantsKeyboardFocus (false); }
+
+    void paintButton (juce::Graphics& g, bool highlighted, bool down) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto on = getToggleState();
+        getLookAndFeel().drawButtonBackground (g, *this, findColour (on ? buttonOnColourId : buttonColourId), highlighted, down);
+        const auto area = getLocalBounds().toFloat().reduced ((float) t.space.xs);
+        const auto side = std::min (area.getWidth(), area.getHeight());
+        auto icon = penIcon (shape);
+        icon.applyTransform (juce::AffineTransform::scale (side).translated (area.getCentreX() - side / 2, area.getCentreY() - side / 2));
+        g.setColour (findColour (on ? textColourOnId : textColourOffId));
+        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    const PenShape shape;
+};
 
 /** The slim row across the top of the panel (midi-tools.md): a button per tool, the current one lit. */
 class NotesView::ToolRow final : public juce::Component
@@ -138,23 +214,56 @@ public:
         {
             auto* b = buttons.add (new ToolButton (info.tool));
             b->onClick = [this, b, t = info.tool] { if (! b->takeHeld()) view.setTool (t); };
-            if (info.tool == NotesView::Tool::draw)   // its menu: the shape it draws in the lanes, and the step's width
-                b->onMenu = [this, b] { view.controllers->showPenMenu (*b); };
             addAndMakeVisible (b);
         }
+        // The current tool's options, after a divider: Draw's pen shapes and step width (9.10 a).
+        for (const auto& [shape, name] : penShapes())
+        {
+            auto* b = penButtons.add (new PenButton (shape));
+            b->onClick = [&v, id = penActionOf (shape)] { v.actions.run (id, &v); };
+            addChildComponent (b);
+        }
+        stepWidth.setTooltip ("How wide a step the Sine, Triangle, Square and Random pens use, from the grid's step. "
+                              "The wheel while drawing changes it by steps; Alt and the wheel, freely.");
+        stepWidth.onChange = [this]
+        {
+            if (const auto id = stepWidth.getSelectedId(); id > 0)
+                view.controllers->penScale = (double) (id - 1 + ControllerLanes::penScaleMin);
+        };
+        for (int k = ControllerLanes::penScaleMin; k <= ControllerLanes::penScaleMax; ++k)
+            stepWidth.addItem (k == 0 ? juce::String ("Grid step") : k > 0 ? juce::String (1 << k) + " grid steps" : "1/" + juce::String (1 << -k) + " step",
+                               k - ControllerLanes::penScaleMin + 1);
+        addChildComponent (stepWidth);
         refresh();
     }
 
     void refresh()
     {
+        const auto drawing = view.tool == Tool::draw;
+        for (auto* b : penButtons)
+        {
+            b->setVisible (drawing);
+            b->setToggleState (view.controllers->pen == b->shape, juce::dontSendNotification);
+            for (const auto& [shape, name] : penShapes())
+                if (shape == b->shape)
+                    b->setTooltip (juce::String (name) + ": what the Draw tool paints in the velocity and controller lanes. Shift+P cycles the shapes.");
+        }
+        stepWidth.setVisible (drawing);
+        {
+            const auto scale = view.controllers->penScale;
+            if (std::abs (scale - std::round (scale)) < 1.0e-6)
+                stepWidth.setSelectedId ((int) std::round (scale) - ControllerLanes::penScaleMin + 1, juce::dontSendNotification);
+            else   // a free width from Alt and the wheel: named, not in the list
+                stepWidth.setText (juce::String (std::pow (2.0, scale), 2) + " grid steps", juce::dontSendNotification);
+        }
+        resized();
         for (int i = 0; i < buttons.size(); ++i)
         {
             const auto* info = findAction (toolList[i].action);
             const auto key = view.actions.shortcutOf != nullptr ? view.actions.shortcutOf (info->id) : juce::String();
             buttons[i]->setToggleState (view.tool == toolList[i].tool, juce::dontSendNotification);
-            buttons[i]->setTooltip (info->name + (key.isNotEmpty() ? "  (" + key + "; hold to borrow)" : juce::String()) + ". " + info->description + "."
-                                    + (toolList[i].tool == Tool::draw ? " Right-click or hold for the shape it draws in the lanes under the notes ("
-                                                                        + view.controllers->penName (view.zoomStep()) + ")." : juce::String()));
+            buttons[i]->setTooltip (info->name + (key.isNotEmpty() ? "  (" + key + "; hold the key to borrow)" : juce::String()) + ". " + info->description + "."
+                                    + (buttons[i]->onVariants != nullptr ? " Hold for more tools." : juce::String()));
         }
         groove.refresh();
         panelButton.setToggleState (view.operationsShown, juce::dontSendNotification);
@@ -179,16 +288,32 @@ public:
             b->setBounds (area.removeFromLeft (area.getHeight() + t.space.s));
             area.removeFromLeft (t.space.xxs);
         }
+        optionsStart = area.getX() + t.space.s;   // a divider, then the current tool's options
+        area.removeFromLeft (2 * t.space.s);
+        for (auto* b : penButtons)
+        {
+            b->setBounds (area.removeFromLeft (area.getHeight() + t.space.s));
+            area.removeFromLeft (t.space.xxs);
+        }
+        area.removeFromLeft (t.space.xs);
+        stepWidth.setBounds (area.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::body, "8 grid steps")) + 4 * t.space.l));
+        optionsEnd = area.getX();
     }
 
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         paintHeader (g, *this, t, getLocalBounds().toFloat(), "arrangement/notes/tools", Side::bottom);
-        // What's open, named between the tools and the Groove button.
-        if (view.source != nullptr && ! buttons.isEmpty() && groove.getX() > buttons.getLast()->getRight())
+        const auto after = view.tool == Tool::draw ? stepWidth.getRight() : buttons.isEmpty() ? 0 : buttons.getLast()->getRight();
+        if (view.tool == Tool::draw && ! buttons.isEmpty())   // the divider between the tools and the tool's options
         {
-            const auto free = juce::Rectangle<int>::leftTopRightBottom (buttons.getLast()->getRight(), 0, groove.getX(), getHeight()).reduced (t.space.s, 0);
+            g.setColour (t.roles.divider);
+            g.fillRect ((float) optionsStart, (float) t.space.xs, (float) t.line, (float) (getHeight() - 2 * t.space.xs));
+        }
+        // What's open, named between the tools and the Groove button.
+        if (view.source != nullptr && ! buttons.isEmpty() && groove.getX() > after)
+        {
+            const auto free = juce::Rectangle<int>::leftTopRightBottom (after, 0, groove.getX(), getHeight()).reduced (t.space.s, 0);
             g.setColour (t.roles.textMuted);
             ThemeText::draw (g, t, TextStyle::small, view.source->name(), free.toFloat(), juce::Justification::centredRight);
         }
@@ -197,6 +322,9 @@ public:
 private:
     NotesView& view;
     juce::OwnedArray<ToolButton> buttons;
+    juce::OwnedArray<PenButton> penButtons;
+    juce::ComboBox stepWidth;
+    int optionsStart = 0, optionsEnd = 0;
     GrooveButton groove;
     juce::TextButton panelButton { "Operations" };   // DRAFT label
     juce::TextButton ghostButton { "Other clips" };   // DRAFT label; toggles notes.ghosts
@@ -1304,10 +1432,16 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     }
     if (gridArea().contains (e.getPosition()) && tool != Tool::pointer && ! (tool == Tool::draw && noteAt (e.getPosition(), mode) != nullptr))
     {
-        // DRAFT cursors: JUCE's standard ones until M14's icon pass.
-        const auto toolCursor = tool == Tool::draw ? juce::MouseCursor::CrosshairCursor : tool == Tool::split ? juce::MouseCursor::UpDownResizeCursor
-                          : tool == Tool::erase ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::DraggingHandCursor;
-        setMouseCursor (toolCursor);
+        // Each tool's own pointer, drawn from the theme (9.10 f).
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        if (cursorTool != tool || cursorInk != t.roles.textPrimary || cursorHalo != t.roles.surface)
+        {
+            cursor = toolCursor (t, tool);
+            cursorTool = tool;
+            cursorInk = t.roles.textPrimary;
+            cursorHalo = t.roles.surface;
+        }
+        setMouseCursor (cursor);
         for (const auto& info : toolList)
             if (info.tool == tool)
                 setTooltip (findAction (info.action)->description + (tool == Tool::draw ? " (drag to set its length)" : "")
@@ -1476,7 +1610,12 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
             {
                 selected = { nearest->id };
             }
-            dragNotes = selected.contains (nearest->id) ? selectedNotes() : std::vector<Note> { *nearest };
+            if (! selected.contains (nearest->id))   // Ctrl took it off: nothing to drag
+            {
+                repaint();
+                return;
+            }
+            dragNotes = selectedNotes();
             drag = Drag::velocity;
             repaint();
         }
@@ -1951,7 +2090,8 @@ void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     // While drawing in a lane, the wheel shapes the pen's step (a drawn note's length follows the mouse only).
     if (drag == Drag::velocityDraw || controllers->isDrawing())
     {
-        controllers->wheelPen (delta);
+        controllers->wheelPen (delta, e.mods.isAltDown());
+        toolRow->refresh();
         if (drag == Drag::velocityDraw)
             mouseDrag (e.withNewPosition (e.getPosition()));
         return;

@@ -459,11 +459,14 @@ void ControllerLanes::updateDrawing()
     placed = penPoints (pen, drawn, penStep (host.step != nullptr ? host.step() : 0.0), seed);
 }
 
-void ControllerLanes::wheelPen (float delta)
+void ControllerLanes::wheelPen (float delta, bool free)
 {
     if (delta == 0.0f)
         return;
-    penScale = juce::jlimit (penScaleMin, penScaleMax, penScale + (delta > 0.0f ? 1 : -1));
+    const auto sign = delta > 0.0f ? 1.0 : -1.0;
+    // A whole power of two a notch (from where it stands, to the next whole one); Alt: a quarter of a power, off the list's steps.
+    penScale = free ? juce::jlimit ((double) penScaleMin, (double) penScaleMax, penScale + 0.25 * sign)
+                    : juce::jlimit ((double) penScaleMin, (double) penScaleMax, sign > 0 ? std::floor (penScale + 1.0 + 1.0e-9) : std::ceil (penScale - 1.0 - 1.0e-9));
     if (drag == Drag::draw && drawing != nullptr)
         updateDrawing();
     panel.repaint();
@@ -585,21 +588,6 @@ juce::String ControllerLanes::penName (double grid) const
     if (pen == PenShape::free || pen == PenShape::line || grid <= 0.0)
         return name;
     return name + ", " + stepName (penStep (grid)) + " steps";
-}
-
-void ControllerLanes::showPenMenu (juce::Component&)
-{
-    // The pen actions (so a rebound key shows), then the step's width, then the Style items every right-click has.
-    juce::PopupMenu menu;
-    menu.addSectionHeader ("What the Draw tool paints in velocity and controller lanes");
-    for (const auto& [shape, name] : penShapes())
-        actions.addTo (menu, penActionOf (shape), &scope);
-    juce::PopupMenu width;
-    for (int k = penScaleMin; k <= penScaleMax; ++k)
-        width.addItem (k == 0 ? juce::String ("The grid's step") : k > 0 ? juce::String (1 << k) + " grid steps" : "1/" + juce::String (1 << -k) + " of a grid step",
-                       true, k == penScale, [this, k] { penScale = k; });
-    menu.addSubMenu ("Step width (the wheel while drawing)", width);
-    styleMenu::show (std::move (menu));
 }
 
 void ControllerLanes::showKindMenu (juce::Component& target, int index, bool adding)

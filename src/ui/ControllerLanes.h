@@ -67,16 +67,15 @@ public:
     void paintCurves (juce::Graphics&) const;
 
     /** The Draw tool's shape and its step's width (session state): the pen actions, the Draw button's menu, and the
-        wheel while drawing choose. A step is the grid's x 2^penScale. */
+        wheel while drawing choose. A step is the grid's x 2^penScale; the wheel moves it by whole powers, Alt+wheel freely. */
     PenShape pen = PenShape::free;
-    int penScale = 0;
+    double penScale = 0.0;
     static constexpr int penScaleMin = -2, penScaleMax = 3;
     double penStep (double grid) const { return grid * std::pow (2.0, penScale); }
     /** "Square, 1/8 steps": the shape, and the step for shapes that have one. */
     juce::String penName (double grid) const;
-    void showPenMenu (juce::Component& target);
     /** The wheel during a Draw drag (here or in the velocity lane): the step half or twice as wide. */
-    void wheelPen (float delta);
+    void wheelPen (float delta, bool free);
 
     /** The panel's tool decides what a press in a lane does: Draw draws with the pen, Erase deletes points under its
         drag, the others are the curve-lane gestures. */

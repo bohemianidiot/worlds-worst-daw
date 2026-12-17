@@ -114,6 +114,9 @@ private:
     CurvePoints velocityPath;
     juce::int64 penSeed = 0;
 
+    juce::MouseCursor cursor;           // the current tool's pointer, drawn from the theme (rebuilt when the tool or its colours change)
+    Tool cursorTool = Tool::pointer;
+    juce::Colour cursorInk, cursorHalo;
     Tool tool = Tool::pointer;          // the session's, not saved (DRAFT)
     /** A tool key held down: let go after `holdMs`, it goes back to the tool before (Bitwig's borrow). */
     struct Borrow { juce::String id; Tool before = Tool::pointer; juce::uint32 since = 0; } borrow;
@@ -172,9 +175,9 @@ private:
 
     // Areas.
     juce::Rectangle<int> toolbarArea() const;  // across the top: the tool row
-    juce::Rectangle<int> panelArea() const;
+    juce::Rectangle<int> panelArea() const;       // down the right under the tool row: the operations panel, when shown
     /** The strip along the panel's left edge that drags its width. */
-    juce::Rectangle<int> panelEdgeArea() const;    // down the right under it: the operations panel, when shown
+    juce::Rectangle<int> panelEdgeArea() const;
     juce::Rectangle<int> editArea() const;     // the rest: keys, ruler, grid and lanes
     juce::Rectangle<int> cornerArea() const;   // above the keys: the grid button
     juce::Rectangle<int> rulerArea() const;
