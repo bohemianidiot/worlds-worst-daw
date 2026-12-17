@@ -114,7 +114,7 @@ std::vector<Note> paint (double from, double to, double step, double length, int
 
 /** Crop to clip (notes.md "Outside the clip"): notes wholly outside `shown` go, and those crossing its edges are cut
     there, so what's left is what plays. */
-NoteEdit cropTo (const std::vector<Note>&, juce::Range<double> shown, bool earlyNotesPlay = true);
+NoteEdit cropTo (const std::vector<Note>&, juce::Range<double> shown);
 
 /** The time a selection covers (midi-tools.md "One selection", 9.6), in the source's beats: its notes' span out to
     the grid, or a time selection dragged in the ruler (`wholeTime`: every row, and the controller lanes' points). */
@@ -156,9 +156,9 @@ std::vector<Note> fixedLength (const std::vector<Note>&, double length);
 std::vector<Note> removeOverlaps (const std::vector<Note>&);
 /** Ends moved toward the nearest grid line by `amount` (0-1), never shorter than a step; as `quantized` counts lines. */
 std::vector<Note> quantizedEnds (const std::vector<Note>&, const te::TempoSequence&, double gridBeats, double songOffset, double amount);
-/** Velocities scaled around the notes' average (`scale` percent: under 100 compresses, over expands), then `add`ed;
-    1-127. */
-std::vector<Note> velocityScaled (const std::vector<Note>&, int add, int scale);
+/** Velocities pulled toward the notes' average (`uniformity` percent: 0 leaves them, 100 makes them all the average,
+    negative spreads them apart), then `add`ed; 1-127. */
+std::vector<Note> velocityScaled (const std::vector<Note>&, int add, int uniformity);
 /** Random timing (+- `timing` x a 1/16) and velocity (+- `velocity`), the same for the same seed; never before 0. */
 std::vector<Note> humanized (const std::vector<Note>&, double timing, int velocity, juce::int64 seed);
 /** All muted, unless all already are: then all play again. */

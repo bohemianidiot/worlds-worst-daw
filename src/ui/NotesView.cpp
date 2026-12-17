@@ -2374,7 +2374,6 @@ void NotesView::cropToClip()
     if (source == nullptr)
         return;
     const auto played = source->loop().isEmpty() ? source->range() : source->loop();
-    auto* clip = dynamic_cast<ClipNotes*> (source.get());
-    applyEdit (cropTo (notes, played, clip == nullptr || playsEarlyNotes (clip->getClip()) || clip->getClip().isLooping()));
+    applyEdit (cropTo (notes, played));
 }
 } // namespace wwd

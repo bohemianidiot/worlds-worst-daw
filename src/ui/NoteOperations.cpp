@@ -66,7 +66,7 @@ NoteOperations::NoteOperations (te::Edit& e, Actions& a, ActionScope& s, Host h)
           [this] (const std::vector<Note>& some, const std::vector<double>& v) { return humanized (some, v[0] / 100.0, juce::roundToInt (v[1]), seed); },
           {} },
         { "Velocity",
-          { { "Add", -127.0, 127.0, 1.0, 0.0, signedText }, { "Scale", 0.0, 200.0, 1.0, 100.0, percent } },
+          { { "Add", -127.0, 127.0, 1.0, 0.0, signedText }, { "Uniformity", -100.0, 100.0, 1.0, 0.0, percent } },
           [] (const std::vector<Note>& some, const std::vector<double>& v) { return velocityScaled (some, juce::roundToInt (v[0]), juce::roundToInt (v[1])); },
           {} },
         { "Length",

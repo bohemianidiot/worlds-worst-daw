@@ -159,18 +159,20 @@ public:
             expectWithinAbsoluteError (none[1].length, 0.05, 1e-9, "amount 0 changes nothing");
         }
 
-        beginTest ("Velocity: add and scale around the average, clamped to 1-127");
+        beginTest ("Velocity: add and uniformity (0 leaves them, 100 all the average, negative spreads), clamped to 1-127");
         {
             const std::vector<wwd::Note> notes { { 1, 0.0, 1.0, 60, 60 }, { 2, 1.0, 1.0, 60, 100 } };   // average 80
             auto out = wwd::velocityScaled (notes, 0, 50);
             expectEquals (out[0].velocity, 70);
             expectEquals (out[1].velocity, 90);
-            out = wwd::velocityScaled (notes, 10, 150);
+            out = wwd::velocityScaled (notes, 10, -50);
             expectEquals (out[0].velocity, 60);
             expectEquals (out[1].velocity, 120);
-            out = wwd::velocityScaled (notes, 64, 100);
+            out = wwd::velocityScaled (notes, 64, 0);
             expectEquals (out[1].velocity, 127);
-            out = wwd::velocityScaled (notes, -64, 100);
+            out = wwd::velocityScaled (notes, 0, 100);
+            expectEquals (out[0].velocity, 80);
+            out = wwd::velocityScaled (notes, -64, 0);
             expectEquals (out[0].velocity, 1);
         }
 

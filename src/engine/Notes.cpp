@@ -174,13 +174,13 @@ NoteEdit split (const std::vector<Note>& notes, double beat)
     return out;
 }
 
-NoteEdit cropTo (const std::vector<Note>& notes, juce::Range<double> shown, bool earlyNotesPlay)
+NoteEdit cropTo (const std::vector<Note>& notes, juce::Range<double> shown)
 {
     NoteEdit out;
     for (const auto& n : notes)
     {
-        // A note running into the start is cut there if it plays (the clip's option), else it goes, as it's silent.
-        if (endOf (n) <= shown.getStart() + eps || n.start >= shown.getEnd() - eps || (! earlyNotesPlay && n.start < shown.getStart() - eps))
+        // Only notes wholly outside go; one running into the start is cut to begin there (9.9 c2), whatever the early-notes option says.
+        if (endOf (n) <= shown.getStart() + eps || n.start >= shown.getEnd() - eps)
         {
             out.removed.push_back (n.id);
             continue;
@@ -344,7 +344,7 @@ std::vector<Note> quantizedEnds (const std::vector<Note>& notes, const te::Tempo
     return out;
 }
 
-std::vector<Note> velocityScaled (const std::vector<Note>& notes, int add, int scale)
+std::vector<Note> velocityScaled (const std::vector<Note>& notes, int add, int uniformity)
 {
     if (notes.empty())
         return notes;
@@ -354,7 +354,7 @@ std::vector<Note> velocityScaled (const std::vector<Note>& notes, int add, int s
     average /= (double) notes.size();
     auto out = notes;
     for (auto& n : out)
-        n.velocity = juce::jlimit (1, 127, juce::roundToInt (average + (n.velocity - average) * scale / 100.0) + add);
+        n.velocity = juce::jlimit (1, 127, juce::roundToInt (average + (n.velocity - average) * (100 - uniformity) / 100.0) + add);
     return out;
 }
 
