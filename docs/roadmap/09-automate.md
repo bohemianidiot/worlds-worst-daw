@@ -29,7 +29,7 @@ The MIDI editor's everyday tools (spec: [midi-tools.md](../systems/midi-tools.md
   - (c2) *built 2026-12-17* **Crop to clip keeps a note running into the clip's start**, cut to begin at the start, whatever the early-notes option says; only notes wholly outside go. Reverts the full review's rule (Crop deleted it when the clip doesn't play early notes): "keep everything in the clip, just crop it to start at the beginning". *Change of mind.*
   - (d) *built 2026-12-17* **The lit key takes the accent**, not the note's colour (brown in Graphite). *Taste, his call.*
   - (e) **A click on a velocity stalk selects its note** (Ctrl adds), as a box-drag does, and the stalk shows selected. *Spec gap.*
-  - (f) **Notes drag before the clip's start** (they stop at it today), so a note that starts early can be made without trimming the clip, and *Play notes started before the clip* can be heard. Check clips.md. *Spec gap.*
+  - (f) ~~Notes drag before the clip's start~~ dropped (Stephen, 2026-12-17: "doesn't matter anymore").
   - (g) **The selection box is a subtle fill with its edge lines**, as the ruler's time selection looks, not an outline (his pick between the two screenshots). A style change to the selection element. *Taste, his call.*
   - (h) **The box's span snaps to the grid (today) or to the notes' own edges**, an option (Settings, grid by default): out to the grid makes Duplicate clean, to the notes is sometimes what you want. *Spec gap.*
   - (i) *built 2026-12-17* **A bend reaches a hard corner:** `maxCurve` 1.0 (his call: "allow it to go 100%"; 9.8 had 0.9 DRAFT). *Change of mind, S.*
