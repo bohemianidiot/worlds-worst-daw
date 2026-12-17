@@ -223,6 +223,14 @@ public:
             b->onClick = [&v, id = penActionOf (shape)] { v.actions.run (id, &v); };
             addChildComponent (b);
         }
+        alignLabel.setText ("Align selection to", juce::dontSendNotification);
+        ThemeLookAndFeel::setTextStyle (alignLabel, TextStyle::label);
+        addChildComponent (alignLabel);
+        alignBox.addItemList ({ "The grid", "The notes' own edges" }, 1);
+        alignBox.setTooltip ("Where the box round several selected notes goes: out to the grid's lines, or hugging the notes' own edges "
+                             "(Duplicate then follows the notes). Also in the selection's right-click.");
+        alignBox.onChange = [this] { view.setAlignToNotes (alignBox.getSelectedItemIndex() == 1); };
+        addChildComponent (alignBox);
         stepWidth.setTooltip ("How wide a step the Sine, Triangle, Square and Random pens use, from the grid's step. "
                               "The wheel while drawing changes it by steps; Alt and the wheel, freely.");
         stepWidth.onChange = [this]
@@ -249,6 +257,10 @@ public:
                     b->setTooltip (juce::String (name) + ": what the Draw tool paints in the velocity and controller lanes. Shift+P cycles the shapes.");
         }
         stepWidth.setVisible (drawing);
+        const auto selecting = view.tool == Tool::pointer;
+        alignLabel.setVisible (selecting);
+        alignBox.setVisible (selecting);
+        alignBox.setSelectedItemIndex (view.alignToNotes() ? 1 : 0, juce::dontSendNotification);
         {
             const auto scale = view.controllers->penScale;
             if (std::abs (scale - std::round (scale)) < 1.0e-6)
@@ -297,14 +309,23 @@ public:
         }
         area.removeFromLeft (t.space.xs);
         stepWidth.setBounds (area.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::body, "8 grid steps")) + 4 * t.space.l));
+        alignLabel.setBounds (area.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::label, alignLabel.getText())) + 2 * t.space.s));
+        alignBox.setBounds (area.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::body, "The notes' own edges")) + 4 * t.space.l));
+    }
+
+    void lookAndFeelChanged() override
+    {
+        alignLabel.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
     }
 
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         paintHeader (g, *this, t, getLocalBounds().toFloat(), "arrangement/notes/tools", Side::bottom);
-        const auto after = view.tool == Tool::draw ? stepWidth.getRight() : buttons.isEmpty() ? 0 : buttons.getLast()->getRight();
-        if (view.tool == Tool::draw && ! buttons.isEmpty())   // the divider between the tools and the tool's options
+        const auto hasOptions = view.tool == Tool::draw || view.tool == Tool::pointer;
+        const auto after = view.tool == Tool::draw ? stepWidth.getRight() : view.tool == Tool::pointer ? alignBox.getRight()
+                         : buttons.isEmpty() ? 0 : buttons.getLast()->getRight();
+        if (hasOptions && ! buttons.isEmpty())   // the divider between the tools and the tool's options
         {
             g.setColour (t.roles.divider);
             g.fillRect ((float) optionsStart, (float) t.space.xs, (float) t.line, (float) (getHeight() - 2 * t.space.xs));
@@ -323,6 +344,8 @@ private:
     juce::OwnedArray<ToolButton> buttons;
     juce::OwnedArray<PenButton> penButtons;
     juce::ComboBox stepWidth;
+    juce::Label alignLabel;
+    juce::ComboBox alignBox;
     int optionsStart = 0;
     GrooveButton groove;
     juce::TextButton panelButton { "Operations" };   // DRAFT label
@@ -376,6 +399,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
             if (all[i].first == controllers->pen)
                 return choosePen (all[(i + 1) % all.size()].first);
     }, hasSource);
+    handle ("notes.alignToNotes", [this] { setAlignToNotes (! alignToNotes()); }, hasSource, [this] { return alignToNotes(); });
     handle ("notes.cropToClip", [this] { cropToClip(); }, hasAnyNotes);
     handle ("notes.earlyNotes", [this, editedClip]
     {
@@ -738,6 +762,21 @@ void NotesView::setAllLaneHeights (int h)
     velocityFold.folded = false;
     controllers->setAllHeights (h);
     resized();
+    repaint();
+}
+
+bool NotesView::alignToNotes() const
+{
+    auto* storage = appStorage();
+    return storage != nullptr && storage->getBoxToNotes();
+}
+
+void NotesView::setAlignToNotes (bool on)
+{
+    if (auto* storage = appStorage())
+        storage->setBoxToNotes (on);
+    toolRow->refresh();
+    actions.onRun();   // menus' ticks
     repaint();
 }
 
@@ -2295,6 +2334,7 @@ void NotesView::addPanelMenu (juce::PopupMenu& menu)
     menu.addSubMenu ("Notes", ops);
     menu.addSeparator();
     actions.addTo (menu, "edit.delete", this);
+    actions.addTo (menu, "notes.alignToNotes", this);
     if (auto* clip = selection.getEditedClip(); clip != nullptr && clip->canLoop())
         actions.addTo (menu, "clip.loop", this);
     menu.addSeparator();

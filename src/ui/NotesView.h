@@ -52,6 +52,9 @@ public:
     /** Crop to clip (notes.md "Outside the clip"): notes outside what plays go, those across its edges are cut. */
     void cropToClip();
     int velocityLaneHeight() const;
+    /** Where a selection's box goes: out to the grid (default) or to the notes' own edges (9.11 e; the app's `boxToNotes`). */
+    bool alignToNotes() const;
+    void setAlignToNotes (bool);
 
     enum class Tool { pointer, draw, split, erase };
     Tool getTool() const { return tool; }

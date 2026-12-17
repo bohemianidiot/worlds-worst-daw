@@ -105,13 +105,6 @@ public:
             storage.setStopBehaviour ((StopBehaviour) stopBehaviour.getSelectedItemIndex());
         };
 
-        boxCaption.setText ("Selection box", juce::dontSendNotification);
-        ThemeLookAndFeel::setTextStyle (boxCaption, TextStyle::label);
-        boxCaption.setJustificationType (juce::Justification::centredRight);
-        boxEdges.addItemList ({ "Out to the grid", "To the notes' own edges" }, 1);   // the Notes panel's box round several notes
-        boxEdges.setSelectedItemIndex (storage.getBoxToNotes() ? 1 : 0, juce::dontSendNotification);
-        boxEdges.onChange = [this, &storage] { storage.setBoxToNotes (boxEdges.getSelectedItemIndex() == 1); };
-
         tallCaption.setText ("Tallest lane", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (tallCaption, TextStyle::label);
         tallCaption.setJustificationType (juce::Justification::centredRight);
@@ -124,12 +117,10 @@ public:
         addAndMakeVisible (tallest);
         addAndMakeVisible (stopCaption);
         addAndMakeVisible (stopBehaviour);
-        addAndMakeVisible (boxCaption);
-        addAndMakeVisible (boxEdges);
         lookAndFeelChanged();
     }
 
-    static constexpr int numRows = 3;
+    static constexpr int numRows = 2;
     static constexpr int laneTimes[] { 2, 3, 4, 6, 8 };
 
     void resized() override
@@ -137,14 +128,12 @@ public:
         auto area = getLocalBounds();
         const auto rowHeight = ThemeLookAndFeel::theme (*this).size.row;
         placeRow (stopCaption, stopBehaviour, area.removeFromTop (rowHeight));
-        placeRow (boxCaption, boxEdges, area.removeFromTop (rowHeight));
         placeRow (tallCaption, tallest, area.removeFromTop (rowHeight));
     }
 
     void lookAndFeelChanged() override
     {
         stopCaption.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
-        boxCaption.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
         tallCaption.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
         resized();
     }
@@ -153,8 +142,8 @@ public:
     void parentHierarchyChanged() override { if (reread != nullptr) reread(); }
 
 private:
-    juce::Label stopCaption, boxCaption, tallCaption;
-    juce::ComboBox stopBehaviour, boxEdges, tallest;
+    juce::Label stopCaption, tallCaption;
+    juce::ComboBox stopBehaviour, tallest;
     std::function<void()> reread;
 };
 

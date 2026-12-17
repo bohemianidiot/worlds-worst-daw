@@ -50,6 +50,7 @@ std::vector<ActionInfo> makeList()
         { "automation.learn", "Automate a control", "Automation", "Switch on, then move any control (a knob, a fader, or one in a plugin's own window): its automation lane opens", {} },
 
         { "notes.quantizeInput", "Quantize recorded notes", "Notes", "Recorded notes land on the grid", {} },
+        { "notes.alignToNotes", "Align selection to the notes' edges", "Notes", "The selection's box hugs the notes' own edges; off, it goes out to the grid (Duplicate follows it)", {} },
         { "notes.ghosts", "Show other clips' notes", "Notes", "Shows other clips' notes faintly in the Notes panel", {} },
         // The Notes panel's tools (midi-tools.md): tap the key to switch, hold it to borrow the tool until you let go.
         { "notes.pointerTool", "Pointer tool", "Notes", "Selects, moves and trims notes; drag the ruler to select bars", { key ('v') } },
