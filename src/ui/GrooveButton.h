@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Groove.h"
+#include "Actions.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace wwd
@@ -11,8 +12,9 @@ namespace wwd
 class GrooveButton final : public juce::TextButton
 {
 public:
-    /** `clipOf` gives the clip it shows now (nullptr: none, and the button is off). */
-    explicit GrooveButton (std::function<te::MidiClip*()> clipOf);
+    /** `clipOf` gives the clip it shows now (nullptr: none, and the button is off). Groove from this clip and Commit
+        groove are the actions as `scope` runs them (its handlers act on that clip). */
+    GrooveButton (std::function<te::MidiClip*()> clipOf, Actions&, ActionScope& scope);
 
     /** Reads the clip again (call when the song changes). */
     void refresh();
@@ -26,6 +28,8 @@ public:
 
 private:
     std::function<te::MidiClip*()> clipOf;
+    Actions& actions;
+    ActionScope& scope;
     GrooveSettings dragFrom;
     bool dragging = false;
 

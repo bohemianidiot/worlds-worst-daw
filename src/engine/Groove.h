@@ -17,7 +17,8 @@ struct Groove
     bool operator== (const Groove&) const = default;
 };
 
-/** What a clip plays through: a template by name (empty: none) and its amounts. Our properties on the clip. */
+/** What a clip plays through: a template by name (empty: none) and its amounts. Our properties on the clip; a name
+    the song has no groove for (a clip pasted from another song) reads as none. */
 struct GrooveSettings
 {
     juce::String name;

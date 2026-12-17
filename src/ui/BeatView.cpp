@@ -551,6 +551,10 @@ void BeatView::addActions()
 
     handle ("edit.delete", undoable ([this, row] { clearRow (*clip(), row()->getSampler().getRowNote()); }),
             [this, row] { return clip() != nullptr && row() != nullptr; });
+    // The groove is this clip's (as in the Notes panel; the app's handlers take selected clips).
+    handle ("notes.extractGroove", undoable ([this] { extractGroove (*clip()); }), [this] { return clip() != nullptr; });
+    handle ("notes.commitGroove", undoable ([this] { commitGroove (*clip()); groove.refresh(); }),
+            [this] { return clip() != nullptr && ! grooveOf (*clip()).isOff(); });
     handle ("beat.editInPianoRoll", [this] { if (onEditRow != nullptr) onEditRow (*clip()); }, [this] { return clip() != nullptr; });
     handle ("beat.renameRow", [row] { row()->rename(); }, hasRow);
     handle ("beat.replaceSample", [row] { row()->chooseSample(); }, hasRow);

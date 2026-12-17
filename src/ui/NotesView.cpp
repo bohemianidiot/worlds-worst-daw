@@ -81,7 +81,7 @@ public:
 class NotesView::ToolRow final : public juce::Component
 {
 public:
-    ToolRow (NotesView& v) : view (v), groove ([&v] { auto* c = dynamic_cast<ClipNotes*> (v.source.get()); return c != nullptr ? &c->getClip() : nullptr; })
+    ToolRow (NotesView& v) : view (v), groove ([&v] { auto* c = dynamic_cast<ClipNotes*> (v.source.get()); return c != nullptr ? &c->getClip() : nullptr; }, v.actions, v)
     {
         tagElement (*this, "arrangement/notes/tools");
         addAndMakeVisible (groove);

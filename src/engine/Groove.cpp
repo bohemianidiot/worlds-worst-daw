@@ -69,6 +69,8 @@ GrooveSettings grooveOf (const te::Clip& clip)
     const auto& s = clip.state;
     GrooveSettings g;
     g.name = s[grooveID].toString();
+    if (! g.isOff() && ! findGroove (clip.edit, g.name))   // a clip pasted from another song names a groove this one lacks
+        return {};
     g.amount = juce::jlimit (0.0f, 100.0f, (float) s.getProperty (amountID, 0.0f));
     g.velocity = juce::jlimit (-100.0f, 100.0f, (float) s.getProperty (velocityID, 0.0f));
     g.random = juce::jlimit (0.0f, 10.0f, (float) s.getProperty (randomID, 0.0f));
@@ -200,8 +202,6 @@ GroovePlay::GroovePlay (const te::Clip& clip) : settings (grooveOf (clip)), seed
 {
     if (auto g = findGroove (clip.edit, settings.name))
         groove = *g;
-    else
-        settings = {};
 }
 
 bool GroovePlay::isActive() const

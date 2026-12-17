@@ -57,7 +57,7 @@ private:
     Actions& actions;
     te::Track::Ptr track;
     juce::Label title, hint;
-    GrooveButton groove { [this] { return clip(); } };
+    GrooveButton groove { [this] { return clip(); }, actions, *this };
     juce::TextButton lengthButton, addRowButton { "+ Row" };
     std::array<juce::TextButton, 4> modeButtons { juce::TextButton ("Steps"), juce::TextButton ("Velocity"),
                                                   juce::TextButton ("Pitch"), juce::TextButton ("Chance") };

@@ -14,7 +14,7 @@ constexpr int clickSlop = 3;
 juce::String percent (double v) { return juce::String (juce::roundToInt (v)) + "%"; }
 } // namespace
 
-GrooveButton::GrooveButton (std::function<te::MidiClip*()> c) : clipOf (std::move (c))
+GrooveButton::GrooveButton (std::function<te::MidiClip*()> c, Actions& a, ActionScope& s) : clipOf (std::move (c)), actions (a), scope (s)
 {
     setWantsKeyboardFocus (false);
     setTooltip ("The clip's groove: swing, or a feel taken from another clip. Drag up or down to change the amount; "
@@ -126,23 +126,8 @@ void GrooveButton::showMenu()
         });
     }
     menu.addSeparator();
-    menu.addItem ("Groove from this clip", [safe]
-    {
-        if (auto* c = safe != nullptr ? safe->clipOf() : nullptr)
-        {
-            c->edit.getUndoManager().beginNewTransaction();
-            extractGroove (*c);
-        }
-    });
-    menu.addItem ("Commit groove", ! now.isOff(), false, [safe]
-    {
-        if (auto* c = safe != nullptr ? safe->clipOf() : nullptr)
-        {
-            c->edit.getUndoManager().beginNewTransaction();
-            commitGroove (*c);
-            safe->refresh();
-        }
-    });
+    actions.addTo (menu, "notes.extractGroove", &scope);
+    actions.addTo (menu, "notes.commitGroove", &scope);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
 }
 
