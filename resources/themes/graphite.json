@@ -301,6 +301,7 @@
     "notes.velocity": 64,
     "notes.toolbar": 24,
     "notes.lane": 64,
+    "notes.panel": 220,
     "browser.width": 260,
     "browser.widthMin": 180,
     "browser.widthMax": 600,

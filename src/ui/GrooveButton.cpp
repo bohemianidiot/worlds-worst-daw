@@ -71,6 +71,8 @@ void GrooveButton::mouseUp (const juce::MouseEvent& e)
 
 void GrooveButton::clicked()
 {
+    if (onOpen != nullptr)
+        return onOpen();
     showMenu();
 }
 
@@ -109,7 +111,8 @@ void GrooveButton::showMenu()
             menu.addItem (g.name, true, now.name == g.name, choose (g.name));
     }
     menu.addSeparator();
-    menu.addItem ("Amounts...", ! now.isOff(), false, [safe] { if (safe != nullptr) safe->showAmounts(); });
+    if (listsAmounts)
+        menu.addItem ("Amounts...", ! now.isOff(), false, [safe] { if (safe != nullptr) safe->showAmounts(); });
     const auto isOwn = findGroove (clip->edit, now.name).has_value()
                     && std::none_of (builtInGrooves().begin(), builtInGrooves().end(), [&] (auto& g) { return g.name == now.name; });
     if (isOwn)

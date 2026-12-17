@@ -143,8 +143,9 @@ NoteEdit stretchSpan (const std::vector<Note>& selected, const NoteSpan& from, c
 // Note operations (midi-tools.md 9.4b): pure, each returns the notes changed.
 
 /** Each note reaches where the next note (any pitch) starts, plus `gap` beats (negative: a gap, positive: an overlap);
-    notes starting together all reach the same next start, so chords stay chords. The last keep their lengths. */
-std::vector<Note> legato (const std::vector<Note>&, double gap);
+    notes starting together all reach the same next start, so chords stay chords. The last keep their lengths. `amount`
+    (0-1) moves each end only that share of the way (the operations panel's Legato). */
+std::vector<Note> legato (const std::vector<Note>&, double gap, double amount = 1.0);
 /** Every note `length` beats long. */
 std::vector<Note> fixedLength (const std::vector<Note>&, double length);
 /** A note running into the next of the same pitch is cut where that one starts (chords untouched). */

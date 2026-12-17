@@ -4,6 +4,9 @@
 #include "engine/Groove.h"
 #include "engine/MidiFiles.h"
 #include "engine/Song.h"
+#include "ui/NoteOperations.h"
+#include "ui/theme/ThemeLookAndFeel.h"
+#include "ui/theme/ThemeManager.h"
 #include "TestEngine.h"
 
 namespace
@@ -67,6 +70,67 @@ public:
             const auto gapped = wwd::legato (notes, -1.0 / 32.0), overlapped = wwd::legato (notes, 1.0 / 32.0);
             expectWithinAbsoluteError (gapped[2].length, 2.0 - 1.0 / 32.0, 1e-9);
             expectWithinAbsoluteError (overlapped[2].length, 2.0 + 1.0 / 32.0, 1e-9);
+        }
+
+        beginTest ("Operations panel (9.7): a preview acts on the notes as they began, Discard leaves them, Apply is once and resets");
+        {
+            OpsSong song (t.engine);
+            std::vector<wwd::Note> notes { { 1, 0.0, 0.5, 60, 60 }, { 2, 1.0, 0.5, 62, 80 } };
+            std::vector<wwd::Note> shown;
+            int kept = 0;
+            wwd::NoteOperations::Host host;
+            host.targets = [&] { return notes; };
+            host.preview = [&] (const std::vector<wwd::Note>&, const std::vector<wwd::Note>& to) { shown = to; };
+            host.keep = [&] (const std::vector<wwd::Note>& to) { notes = to; shown.clear(); ++kept; };
+            host.clearPreview = [&] { shown.clear(); };
+            host.gridStep = [] { return 0.25; };
+            host.songOffset = [] { return 0.0; };
+            host.clip = [&] { return song.clip.get(); };
+            wwd::ActionScope app;
+            wwd::Actions actions (app);
+            wwd::ThemeLookAndFeel lookAndFeel;   // as the app sets before any window exists
+            lookAndFeel.apply (wwd::ThemeManager::graphite());
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            {
+                wwd::NoteOperations panel (*song.edit, actions, app, host);
+
+                panel.open (wwd::NoteOperations::Section::velocity);
+                panel.setAmount (0, 10.0);
+                panel.setAmount (0, 20.0);   // from the same notes: +20, not +30
+                expect (panel.isPreviewing());
+                expectEquals (shown[0].velocity, 80);
+                expectEquals (notes[0].velocity, 60, "a preview changes nothing yet");
+                panel.discard();
+                expect (! panel.isPreviewing() && shown.empty() && kept == 0);
+                expectEquals (notes[0].velocity, 60);
+                expectEquals (panel.amount (0), 0.0, "Discard sets the sliders back to neutral");
+
+                panel.setAmount (0, 10.0);
+                panel.applyNow();
+                expectEquals (kept, 1);
+                expectEquals (notes[0].velocity, 70);
+                expectEquals (panel.amount (0), 0.0, "Apply sets the sliders back to neutral");
+                panel.applyNow();            // nothing moved since: nothing applied twice
+                expectEquals (kept, 1);
+
+                panel.setAmount (0, 5.0);
+                panel.open (wwd::NoteOperations::Section::quantize);   // anything else keeps a preview
+                expectEquals (kept, 2);
+                expectEquals (notes[0].velocity, 75);
+                panel.setAmount (0, 0.0);
+                expect (shown.empty() || shown[0].start == notes[0].start, "Quantize starts at 0% changes nothing");
+
+                panel.open (wwd::NoteOperations::Section::length);
+                panel.setAmount (0, 50.0);   // Legato halfway: the first note reaches half of the way to beat 1
+                expectWithinAbsoluteError (shown[0].length, 0.75, 1e-9);
+                panel.discard();
+                panel.setAmount (1, -4.0);   // the gap alone: fully legato, a 1/32 short of the next note
+                expectWithinAbsoluteError (shown[0].length, 1.0 - 0.125, 1e-9);   // a 1/32 is an eighth of a beat
+                panel.refresh ({});          // the notes changed from outside: the preview is dropped
+                expect (! panel.isPreviewing());
+                expectEquals (kept, 2);
+            }
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         }
 
         beginTest ("Fixed length at 1/8; Remove overlaps cuts per pitch and leaves a chord");

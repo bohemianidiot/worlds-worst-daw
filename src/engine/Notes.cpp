@@ -273,7 +273,7 @@ NoteEdit stretchSpan (const std::vector<Note>& selected, const NoteSpan& from, c
 }
 
 //==============================================================================
-std::vector<Note> legato (const std::vector<Note>& notes, double gap)
+std::vector<Note> legato (const std::vector<Note>& notes, double gap, double amount)
 {
     std::vector<double> starts;
     for (const auto& n : notes)
@@ -284,7 +284,7 @@ std::vector<Note> legato (const std::vector<Note>& notes, double gap)
     {
         const auto next = std::upper_bound (starts.begin(), starts.end(), n.start + eps);
         if (next != starts.end())
-            n.length = std::max (1.0 / 64.0, *next - n.start + gap);   // never shorter than a 1/256 note
+            n.length = std::max (1.0 / 64.0, n.length + amount * (*next - n.start + gap - n.length));   // never shorter than a 1/256 note
     }
     return out;
 }

@@ -6,7 +6,7 @@
 #include "GridMenu.h"
 #include "GrooveButton.h"
 #include "NoteSelection.h"
-#include "OperationCard.h"
+#include "NoteOperations.h"
 #include "Selection.h"
 #include "StyleMenu.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -41,10 +41,7 @@ public:
     void glue();
 
     /** Note operations (midi-tools.md 9.4b), on the selected notes or all of them, each one undo step. Those with
-        amounts open a popup card that previews the result as its sliders move. */
-    void humanize();
-    void velocityOperation();
-    void legatoOperation();
+        amounts live in the operations panel (9.7), which previews them; these act at once. */
     void fixedLengthOperation();
     void removeOverlapsOperation();
     void quantizeEnds();
@@ -163,6 +160,8 @@ private:
 
     // Areas.
     juce::Rectangle<int> toolbarArea() const;  // across the top: the tool row
+    juce::Rectangle<int> panelArea() const;    // down the right under it: the operations panel, when shown
+    juce::Rectangle<int> editArea() const;     // the rest: keys, ruler, grid and lanes
     juce::Rectangle<int> cornerArea() const;   // above the keys: the grid button
     juce::Rectangle<int> rulerArea() const;
     /** The loop brace: the lower half of the ruler over the loop (clips.md); empty when the clip doesn't loop. */
@@ -201,16 +200,18 @@ private:
     const Note* noteAt (juce::Point<int>, Drag& mode) const;
     std::vector<Note> selectedNotes() const;
     void commit (const std::vector<Note>& changed);
-    void begin() { edit.getUndoManager().beginNewTransaction(); }
+    /** Starts an undo step; a preview in the operations panel is kept first (anything else done here keeps it). */
+    void begin();
     void audition (int pitch, int velocity = 100);
     void moveSelection (double beats, int semitones);
     void applyEdit (const NoteEdit&);
     /** What an operation acts on: the selected notes, or all of them (notes.md's Quantize rule). */
     std::vector<Note> targets() const;
-    /** Runs an operation with amounts: a popup card under the mouse previews `op` (on the targets, with the sliders'
-        values, remembered in `last` for the session); kept, it's one undo step. */
-    void operate (const juce::String& title, std::vector<OperationCard::Amount>, std::vector<double>& last,
-                  std::function<std::vector<Note> (const std::vector<Note>&, const std::vector<double>&)> op);
+    /** The operations panel down the right (9.7), shown for the session once opened. */
+    std::unique_ptr<NoteOperations> operations;
+    bool operationsShown = false;
+    void showOperations (bool show);
+    void openOperations (NoteOperations::Section);
     /** An operation without amounts: the targets changed at once, as one undo step. */
     void operateNow (const std::function<std::vector<Note> (const std::vector<Note>&)>& op);
     void drawNote (const juce::MouseEvent&);   // a double-click on empty grid

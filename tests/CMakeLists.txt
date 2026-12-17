@@ -71,7 +71,10 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeText.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Panel.cpp
-    ${PROJECT_SOURCE_DIR}/src/ui/Workspace.cpp)
+    ${PROJECT_SOURCE_DIR}/src/ui/Workspace.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NoteOperations.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/GrooveButton.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp)
 
 target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src)
 

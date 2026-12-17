@@ -368,6 +368,12 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-selection", *getTopLevelComponent());
+            actions.run ("notes.velocity", &session->notes);   // the operations panel (9.7), open at Velocity
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-operations", *getTopLevelComponent());
+            actions.run ("notes.operations", &session->notes);
             dockHost.toggleMaximised ("notes");
         });
         group = "notes-beat";
