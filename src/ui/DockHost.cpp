@@ -989,6 +989,12 @@ bool DockHost::Escape::keyPressed (const juce::KeyPress& key, juce::Component* f
 void DockHost::showMenu (const juce::String& id)
 {
     juce::PopupMenu menu;
+    if (auto* panel = panelFor (id))   // the content's own menu first (what its right-click on empty space holds), then the panel's
+        if (auto* own = dynamic_cast<PanelMenu*> (&panel->getContent()))
+        {
+            own->addPanelMenu (menu);
+            menu.addSeparator();
+        }
     const auto where = layout.where (id);
     const auto collapsed = layout.collapsed.count (id) > 0;
     menu.addItem ("Pop out to window", where != Layout::Where::poppedOut, false, [this, id] { popOut (id); });

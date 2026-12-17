@@ -2,7 +2,7 @@
 
 #include "engine/Song.h"
 #include "Actions.h"
-#include "StyleMenu.h"
+#include "Panel.h"
 #include "SoundDrop.h"
 #include "Selection.h"
 #include "engine/Editing.h"
@@ -26,6 +26,7 @@ class ArrangementView final : public juce::Component,
                               public juce::SettableTooltipClient,
                               public SoundDropTarget,
                               public DrawsElements,
+                              public PanelMenu,
                               private SongWatcher::Listener,
                               private juce::ChangeListener
 {
@@ -69,6 +70,7 @@ public:
     std::function<void (const juce::String&)> onNotice;
 
     void paint (juce::Graphics&) override;
+    void addPanelMenu (juce::PopupMenu&) override;
     void resized() override;
     void lookAndFeelChanged() override;
     void mouseDown (const juce::MouseEvent&) override;

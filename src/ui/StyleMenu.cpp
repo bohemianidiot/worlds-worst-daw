@@ -35,22 +35,20 @@ void addItems (juce::PopupMenu& menu, const StyleTarget& target)
         return;
     if (menu.getNumItems() > 0)
         menu.addSeparator();
-    for (auto i = target.tiers.size(); i-- > 0;)
+    // One item (9.10 e): the most specific thing under the mouse; the Style tab's tier buttons (Everything › the panel ›
+    // the thing) are the choice of a wider group.
+    const auto i = target.tiers.size() - 1;
+    const auto& tier = target.tiers[i];
+    const auto label = tier.kind == StyleTier::Kind::everything ? juce::String ("Style everything")
+                     : tier.kind == StyleTier::Kind::panel      ? "Style " + tier.label + " panel"
+                                                                : "Style " + tier.label.toLowerCase() + "s";
+    menu.addItem (label + juce::String (juce::CharPointer_UTF8 ("\xe2\x80\xa6")), [target, i]
     {
-        const auto& tier = target.tiers[i];
-        const auto label = tier.kind == StyleTier::Kind::everything ? juce::String ("Style everything")
-                         : tier.kind == StyleTier::Kind::panel      ? "Style " + tier.label + " panel"
-                                                                    : "Style " + tier.label.toLowerCase() + "s";
-        if (tier.kind != StyleTier::Kind::everything && tier.kind != StyleTier::Kind::panel && i + 1 != target.tiers.size())
-            continue;   // the menu offers the thing clicked, its panel and everything; the tab shows the rest
-        menu.addItem (label + juce::String (juce::CharPointer_UTF8 ("\xe2\x80\xa6")), [target, i]
-        {
-            auto t = target;
-            t.selected = i;
-            if (open != nullptr)
-                open (t);
-        });
-    }
+        auto t = target;
+        t.selected = i;
+        if (open != nullptr)
+            open (t);
+    });
 }
 
 bool styleable (const juce::Component& c)

@@ -5,6 +5,15 @@
 
 namespace wwd
 {
+/** A panel's content that has a menu of its own (9.10 g): what its right-click on empty space holds, shown too by the
+    menu button on the panel's header, so nothing lives only in a right-click. */
+class PanelMenu
+{
+public:
+    virtual ~PanelMenu() = default;
+    virtual void addPanelMenu (juce::PopupMenu&) = 0;
+};
+
 /** The container for a zone (theme-adoption.md "Panels and layout"): it is the zone's root, paints the zone's panel
     material, keeps its content clear of corners, outlines, bevels and decals, and has a slim header with its name.
     Docked (docking.md "Panels"), the header holds the group's tabs, a collapse chevron, a panel menu and a close

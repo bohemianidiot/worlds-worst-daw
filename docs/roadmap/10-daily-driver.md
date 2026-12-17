@@ -17,6 +17,9 @@ Playtest list for this milestone (things never tried): ghost notes (on at 18%: d
 
 ## Backlog
 For 10.1:
+- **A menu on every panel's header** (9.10 g built it for the Notes panel and the Arrangement; `PanelMenu::addPanelMenu`): the Mixer, Beat, Devices, Routing and Browser panels still hold their options only in right-clicks. *Spec gap, S.*
+- **A tall-lane and lane-size setting set** (9.10 d added *Tallest lane*, 9.9 h *Selection box*): add them to the Settings plan when 10's Settings are built. *Note.*
+- **Hearing an operations preview** (9.9 a2): a slider's preview is drawn, not heard, until Apply. Making it heard means writing the clip live (an undo step opened on the first move, replaced on each move, discarded by undoing), and the panel then must tell its own writes from outside changes. *Proposed to Stephen; M.*
 - **Plugin and device windows stay above the main window** when you click back into it (automation playtest #7). *Bug-like spec gap, S.* Docking a plugin window (fixed size, padded or cropped in a panel) is later, with [14](14-look.md). *M.*
 - **Floating panels come back when switching workspace tabs or reopening the app**; floats aren't remembered across restarts; should tabs reset to their defaults at launch, with a setting to keep the last layout? (#13). *Change of mind, S–M.* docking.md.
 - **Save asks for a name the first time** (9.0c and automation playtests; 51 "Untitled" folders piled up, 47 binned 2026-12-14): a new song lives in a temporary place until its first Save, which works as Save As; untitled songs never saved are cleaned up. *Change of mind, M.* export.md / recovery.md.

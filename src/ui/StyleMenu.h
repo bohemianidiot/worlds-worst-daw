@@ -37,8 +37,8 @@ namespace styleMenu
     /** The tiers under `where` in `clicked`, widest first, with the innermost picked. */
     StyleTarget tiersAt (juce::Component& clicked, juce::Point<int> where);
 
-    /** Shows a right-click menu with the Style items added (theme-engine.md "Style tab"): Style <kind>s…,
-        Style <panel>…, Style everything…, for what's under the mouse. */
+    /** Shows a right-click menu with the Style items added (theme-engine.md "Style tab"): one item for the
+        most specific thing under the mouse (the Style tab's tiers choose a wider group). */
     void show (juce::PopupMenu);
 
     /** Where the Style items go: the main window opens Settings › Appearance › Style at the tier. */

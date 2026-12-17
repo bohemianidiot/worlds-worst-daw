@@ -7,6 +7,7 @@
 #include "GrooveButton.h"
 #include "NoteSelection.h"
 #include "NoteOperations.h"
+#include "Panel.h"
 #include "Selection.h"
 #include "StyleMenu.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -23,6 +24,7 @@ class NotesView final : public juce::Component,
                         public ActionScope,
                         public juce::SettableTooltipClient,
                         public DrawsElements,
+                        public PanelMenu,
                         private SongWatcher::Listener,
                         private juce::ChangeListener
 {
@@ -256,6 +258,7 @@ private:
     /** The key that plays a Sampler's sample as recorded (its Root key), on a track or row with one; -1: none. */
     int rootKey() const;
     void showMenu();
+    void addPanelMenu (juce::PopupMenu&) override;
     void updatePlayhead();
 
     void songChanged() override

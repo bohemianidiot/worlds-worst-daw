@@ -722,6 +722,11 @@ void ArrangementView::clampScroll()
 }
 
 //==============================================================================
+void ArrangementView::addPanelMenu (juce::PopupMenu& menu)
+{
+    menu.addSubMenu ("Grid", gridMenu (edit));
+}
+
 void ArrangementView::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);

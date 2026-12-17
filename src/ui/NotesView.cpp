@@ -2243,6 +2243,13 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
 
 void NotesView::showMenu()
 {
+    juce::PopupMenu menu;
+    addPanelMenu (menu);
+    styleMenu::show (std::move (menu));
+}
+
+void NotesView::addPanelMenu (juce::PopupMenu& menu)
+{
     // The settings here are the song's (saved with it, not undoable), so the menu closes before the song can: `e`.
     auto* e = &edit;
     const auto now = notesSettingsOf (edit);
@@ -2250,7 +2257,6 @@ void NotesView::showMenu()
     const auto set = [e] (auto change) { return [e, change] { auto s = notesSettingsOf (*e); change (s); setNotesSettings (*e, s); }; };
 
     // Actions first; the grid, the amount and the scale are values (actions.md).
-    juce::PopupMenu menu;
     juce::PopupMenu tools;
     for (const auto& info : toolList)
         actions.addTo (tools, info.action, this);
@@ -2301,7 +2307,6 @@ void NotesView::showMenu()
         scale.addItem (scales()[(size_t) i].name, true, now.scale == i, set ([i] (NotesSettings& s) { s.scale = i; }));
     menu.addSubMenu (now.scale < 0 ? juce::String ("Scale") : "Scale: " + keyName (now.scaleRoot) + " " + scales()[(size_t) now.scale].name, scale);
     actions.addTo (menu, "notes.ghosts", this);
-    styleMenu::show (std::move (menu));
 }
 
 void NotesView::quantize()
