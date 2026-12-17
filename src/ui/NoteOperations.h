@@ -37,8 +37,8 @@ public:
     double amount (int index) const;
     /** Keeps the preview as one undo step (Apply, Enter) and sets the sliders back to neutral. */
     void applyNow();
-    /** Keeps a preview, if one is showing (anything else done in the Notes panel does this). */
-    void settle();
+    /** Discards a preview, if one is showing (anything else done in the Notes panel, a click outside the section, does this). */
+    void leave();
     /** Puts the notes back and the sliders to neutral. */
     void discard();
     bool isPreviewing() const { return previewing; }

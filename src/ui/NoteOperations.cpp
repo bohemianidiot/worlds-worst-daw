@@ -116,7 +116,7 @@ NoteOperations::~NoteOperations() = default;
 
 void NoteOperations::open (Section s)
 {
-    settle();
+    leave();
     shown = s;
     revealOpen = true;   // the open section's header at the top, as far as the panel allows
     build();
@@ -165,7 +165,7 @@ void NoteOperations::build()
         auto* b = extras.add (new juce::TextButton (findAction (id)->name.trimCharactersAtEnd (".")));
         b->setWantsKeyboardFocus (false);
         b->setTooltip (findAction (id)->description);
-        b->onClick = [this, id] { settle(); actions.run (id, &scope); };
+        b->onClick = [this, id] { leave(); actions.run (id, &scope); };
         body->addAndMakeVisible (b);
     }
     const auto groove = shown == Section::groove;
@@ -219,10 +219,10 @@ void NoteOperations::applyNow()
     neutral();
 }
 
-void NoteOperations::settle()
+void NoteOperations::leave()
 {
-    if (previewing && shown != Section::groove)
-        applyNow();
+    if (previewing && shown != Section::groove)   // leaving is "never mind" (9.9 b2); Enter or Apply keeps it
+        discard();
 }
 
 void NoteOperations::discard()

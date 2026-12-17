@@ -114,9 +114,10 @@ public:
                 expectEquals (kept, 1);
 
                 panel.setAmount (0, 5.0);
-                panel.open (wwd::NoteOperations::Section::quantize);   // anything else keeps a preview
-                expectEquals (kept, 2);
-                expectEquals (notes[0].velocity, 75);
+                panel.open (wwd::NoteOperations::Section::quantize);   // anything else discards a preview (9.9 b2)
+                expectEquals (kept, 1);
+                expect (! panel.isPreviewing() && shown.empty());
+                expectEquals (notes[0].velocity, 70);
                 panel.setAmount (0, 0.0);
                 expect (shown.empty() || shown[0].start == notes[0].start, "Quantize starts at 0% changes nothing");
 
@@ -128,7 +129,7 @@ public:
                 expectWithinAbsoluteError (shown[0].length, 1.0 - 0.125, 1e-9);   // a 1/32 is an eighth of a beat
                 panel.refresh ({});          // the notes changed from outside: the preview is dropped
                 expect (! panel.isPreviewing());
-                expectEquals (kept, 2);
+                expectEquals (kept, 1);
             }
             juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         }

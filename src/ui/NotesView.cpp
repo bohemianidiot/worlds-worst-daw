@@ -212,6 +212,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || (controllers->hasLane() && controllers->canPaste())); });
     handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
     handle ("edit.quantize", [this] { quantize(); }, hasSource);
+    handle ("edit.undo", [this] { operations->discard(); }, [this] { return operations != nullptr && operations->isPreviewing(); });   // Ctrl+Z during a preview is Discard (9.9 b2)
     handle ("notes.glue", [this] { glue(); }, [this] { return selected.size() > 1; });
     const auto hasAnyNotes = [this] { return source != nullptr && ! notes.empty(); };
     handle ("notes.humanize", [this] { openOperations (NoteOperations::Section::humanize); }, hasSource);
@@ -496,7 +497,7 @@ juce::Rectangle<int> NotesView::editArea() const
 void NotesView::showOperations (bool show)
 {
     if (! show)
-        operations->settle();
+        operations->leave();
     operationsShown = show;
     refresh();
 }
@@ -509,7 +510,7 @@ void NotesView::openOperations (NoteOperations::Section s)
 
 void NotesView::begin()
 {
-    operations->settle();
+    operations->leave();
     edit.getUndoManager().beginNewTransaction();
 }
 
@@ -764,7 +765,7 @@ void NotesView::applyEdit (const NoteEdit& e)
 
 void NotesView::deleteSelection()
 {
-    operations->settle();
+    operations->leave();
     if (controllers->hasSelection())
     {
         controllers->deleteSelected();
@@ -820,7 +821,7 @@ void NotesView::paste()
     const auto at = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
     if (points)   // the copied points into the lane last clicked, at the playhead
     {
-        operations->settle();
+        operations->leave();
         controllers->pasteAt (std::max (0.0, snap (at)));
         return;
     }
@@ -844,7 +845,7 @@ void NotesView::paste()
 
 void NotesView::duplicate()
 {
-    operations->settle();
+    operations->leave();
     if (controllers->hasSelection())
     {
         controllers->duplicateSelected();
@@ -1334,7 +1335,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
 void NotesView::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
-    operations->settle();   // anything done here keeps the operations panel's preview
+    operations->leave();   // anything done here discards the operations panel's preview
     drag = Drag::none;
     preview.clear();
     adding.clear();
@@ -1974,7 +1975,7 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
         if (key == juce::KeyPress::escapeKey)
             operations->discard();
         else
-            operations->settle();
+            operations->leave();
         return true;
     }
     if (key == juce::KeyPress::escapeKey && source != nullptr)
@@ -2139,7 +2140,7 @@ void NotesView::muteNotes()
 
 void NotesView::setTool (Tool t)
 {
-    operations->settle();   // anything done here keeps the operations panel's preview
+    operations->leave();   // anything done here discards the operations panel's preview
     tool = t;
     toolRow->refresh();
     actions.onRun();   // menus' ticks
