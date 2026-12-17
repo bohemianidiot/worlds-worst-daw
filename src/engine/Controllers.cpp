@@ -258,21 +258,6 @@ CurvePoints penPoints (PenShape shape, const CurvePoints& path, double step, juc
     return out;
 }
 
-void drawPoints (const CurveLane& lane, const CurvePoints& drawn)
-{
-    if (drawn.empty())
-        return;
-    const auto from = drawn.front().time, to = drawn.back().time;
-    juce::Array<int> covered;
-    const auto points = lane.points();
-    for (int i = 0; i < (int) points.size(); ++i)
-        if (points[(size_t) i].time >= from - 1.0e-9 && points[(size_t) i].time <= to + 1.0e-9)
-            covered.add (i);
-    lane.remove (covered);
-    for (const auto& p : drawn)
-        lane.add (p);
-}
-
 //==============================================================================
 void writeControllerPlayback (te::MidiList& played, te::MidiClip& clip, juce::Range<double> shown)
 {

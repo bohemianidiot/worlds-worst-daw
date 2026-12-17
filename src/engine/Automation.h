@@ -133,8 +133,8 @@ public:
     virtual std::optional<float> defaultValue() const = 0;
     /** What the right-click's reset is called ("Reset to centre" for pitch bend). */
     virtual juce::String resetName() const { return "Reset to default"; }
-    /** How far before the next point a Step shape's added point goes (a hair: 1 ms, or a 1/128 beat). */
-    virtual double hair() const = 0;
+    /** Whether a point's `step` is stored (controller lanes). Without it, a Step shape adds a point 1 ms before the next. */
+    virtual bool holdsSteps() const { return false; }
     /** The lane's value at `time` (lane units): what plays (its default with no points). */
     virtual float valueAt (double time) const;
     /** A segment's value at `time`: segmentValue's maths, or the parameter's own curve. */
@@ -158,7 +158,6 @@ public:
     void set (int, CurvePoint) const override;
     juce::String text (float) const override;
     std::optional<float> defaultValue() const override;
-    double hair() const override { return 0.001; }
     float valueAt (double) const override;   // Tracktion's own curve, in the parameter's units
     float segmentAt (const CurvePoint&, const CurvePoint&, double time) const override { return valueAt (time); }
     bool isOn() const override;
@@ -193,7 +192,7 @@ void bendSegment (const CurveLane&, int index, float curveFrom, float laneDelta)
 
 /** A segment's shape (right-click a segment, midi-tools.md): built from points and bends, nothing new stored.
     Straight: no bend. Bend: bent up (as a drag up on the handle would). S-curve: a point at the middle, the halves bent
-    opposite ways. Step: holds the first value, with a point a hair before the next. */
+    opposite ways. Step: holds the first value until the next point (a stored step, or a point 1 ms before it). */
 enum class Shape { straight, bend, sCurve, step };
 void setShape (const CurveLane&, int index, Shape);
 
@@ -209,4 +208,6 @@ CurveClipboard copyPoints (const CurveLane&, const juce::Array<int>& indices);
 
 /** Puts copied points at `at`, replacing the lane's points over the span they cover; returns their indices. */
 juce::Array<int> pastePoints (const CurveLane&, const CurveClipboard&, double at);
+/** Replaces the lane's points over the span `placed` covers with them (in time order); returns their indices. */
+juce::Array<int> replacePoints (const CurveLane&, const CurvePoints& placed);
 } // namespace wwd

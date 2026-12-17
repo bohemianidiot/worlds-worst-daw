@@ -60,7 +60,7 @@ public:
     juce::String text (float) const override;
     std::optional<float> defaultValue() const override { return laneDefault (type); }
     juce::String resetName() const override { return type == lanes::pitchBend ? "Reset to centre" : "Reset to default"; }
-    double hair() const override { return 1.0 / 128.0; }
+    bool holdsSteps() const override { return true; }
     juce::UndoManager& undo() const override;
     juce::String id() const override { return clip->itemID.toString() + "/" + juce::String (type); }
 
@@ -82,9 +82,6 @@ const std::vector<std::pair<PenShape, const char*>>& penShapes();
     order it moved (Free uses them all, thinned; the others its first and last); `step` the grid step (0: off, a 1/16). Triangle alternates the two ends' values with straight segments, Square with steps, Random picks
     a value between them at each step (the same for the same `seed`). In time order, spanning the drag. */
 CurvePoints penPoints (PenShape, const CurvePoints& path, double step, juce::int64 seed);
-
-/** Replaces a lane's points over the span of `drawn` with them (a Draw drag's result). */
-void drawPoints (const CurveLane&, const CurvePoints& drawn);
 
 /** What playback sends for the clip's controllers (midi-tools.md "Playback"), written into `played`, a copy of the
     list that plays (its looped sequence when it loops), whose `shown` beats are what the clip shows: each lane starts

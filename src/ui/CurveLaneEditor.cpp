@@ -441,7 +441,7 @@ void CurveLaneEditor::duplicateSelected (const CurveLane& on)
     for (auto i : chosen)
         if (juce::isPositiveAndBelow (i, (int) points.size()))
             after = std::max (after, points[(size_t) i].time);
-    const auto gap = std::max (snap (after + on.hair(), {}) - after, on.hair());   // right after the last, on the grid
+    const auto gap = std::max (snap (after + 0.001, {}) - after, 0.001);   // right after the last, on the grid
     on.undo().beginNewTransaction();
     select (on, pastePoints (on, copied, after + gap));
     changed();

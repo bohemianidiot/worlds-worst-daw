@@ -494,9 +494,10 @@ void setShape (const CurveLane& lane, int index, Shape shape)
         }
         case Shape::step:
         {
-            const auto at = std::max (a.time, b.time - lane.hair());
             setCurve (lane, index, 0.0f);
-            if (at > a.time)
+            if (lane.holdsSteps())
+                lane.set (index, { a.time, a.value, 0.0f, true });
+            else if (const auto at = std::max (a.time, b.time - 0.001); at > a.time)
                 lane.add ({ at, a.value, 0.0f, false });
             break;
         }
@@ -524,20 +525,27 @@ CurveClipboard copyPoints (const CurveLane& lane, const juce::Array<int>& indice
 
 juce::Array<int> pastePoints (const CurveLane& lane, const CurveClipboard& clip, double at)
 {
+    auto placed = clip.points;
+    for (auto& p : placed)
+        p.time += std::max (0.0, at);
+    return replacePoints (lane, placed);
+}
+
+juce::Array<int> replacePoints (const CurveLane& lane, const CurvePoints& placed)
+{
     juce::Array<int> added;
-    if (clip.isEmpty())
+    if (placed.empty())
         return added;
 
-    const auto start = std::max (0.0, at), end = start + clip.length;
+    const auto start = placed.front().time, end = placed.back().time;
     juce::Array<int> covered;
     const auto points = lane.points();
     for (int i = 0; i < (int) points.size(); ++i)
         if (points[(size_t) i].time >= start - 1.0e-9 && points[(size_t) i].time <= end + 1.0e-9)
             covered.add (i);
     lane.remove (covered);
-    for (auto p : clip.points)
+    for (const auto& p : placed)
     {
-        p.time += start;
         const auto index = lane.add (p);
         for (auto& a : added)   // a point added before one already added moves it along
             if (a >= index)

@@ -155,7 +155,7 @@ public:
                           "the return to centre stays");
         }
 
-        beginTest ("Shapes: S-curve adds one middle point bent the opposite ways; Step adds one just before the next; one undo step each, on both lanes");
+        beginTest ("Shapes: S-curve adds one middle point bent the opposite ways; Step holds the first value (a stored step on a controller lane, a point 1 ms before the next on automation); one undo step each, on both lanes");
         {
             LaneSong s (t.engine);
             const auto pan = std::make_unique<wwd::ParameterLane> (*wwd::faderOf (*s.track)->panParam);
@@ -179,9 +179,18 @@ public:
                 undo.beginNewTransaction();
                 wwd::setShape (*lane, 0, wwd::Shape::step);
                 points = lane->points();
-                expectEquals ((int) points.size(), 3);
-                expectWithinAbsoluteError (points[1].time, 3.0 - lane->hair(), 1.0e-9);
-                expectWithinAbsoluteError (points[1].value, 0.2f, 0.01f, "holds the first value");
+                if (lane->holdsSteps())
+                {
+                    expectEquals ((int) points.size(), 2, "no added point");
+                    expect (points[0].step, "the segment is a stored step");
+                    expectWithinAbsoluteError (lane->valueAt (2.9), 0.2f, 0.01f, "holds the first value");
+                }
+                else
+                {
+                    expectEquals ((int) points.size(), 3);
+                    expectWithinAbsoluteError (points[1].time, 3.0 - 0.001, 1.0e-9);
+                    expectWithinAbsoluteError (points[1].value, 0.2f, 0.01f, "holds the first value");
+                }
                 undo.undo();
                 expectEquals ((int) lane->points().size(), 2, "one undo step");
 
@@ -317,7 +326,7 @@ public:
             const wwd::ControllerLane mod (*s.clip, wwd::lanes::modWheel);
             mod.add ({ 0.5, 1.0f, 0.0f, false });
             mod.add ({ 3.0, 1.0f, 0.0f, false });
-            wwd::drawPoints (mod, triangle);
+            wwd::replacePoints (mod, triangle);
             expectEquals ((int) mod.points().size(), 6, "the drawing replaces the points in its span");
         }
 

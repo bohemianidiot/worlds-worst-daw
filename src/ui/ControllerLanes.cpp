@@ -346,7 +346,7 @@ bool ControllerLanes::mouseDrag (const juce::MouseEvent& e)
         auto drawn = path;
         if (pen != PenShape::free && drawn.size() > 1)   // the shapes run between grid lines (Alt: free)
             drawn.back().time = std::max (0.0, host.snap (drawn.back().time, e.mods));
-        drawPoints (*drawing, penPoints (pen, drawn, host.step != nullptr ? host.step() : 0.0, seed));
+        replacePoints (*drawing, penPoints (pen, drawn, host.step != nullptr ? host.step() : 0.0, seed));
     }
     clearSelection();
     panel.repaint();
