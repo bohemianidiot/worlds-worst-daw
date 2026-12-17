@@ -59,7 +59,7 @@ Everything below is the **Pointer**, the default tool. From 9.4a a tool row adds
 - **Undo:** every gesture is one undo step, in the song's undo.
 
 ### Velocity (8.1)
-- **The velocity lane** under the grid (`size.notes.velocity`, DRAFT 64 px, at most a quarter of the panel) has a **stalk** per note at its start, as tall as its velocity (1–127), the selected ones lit. Drag a stalk up or down: it, and every selected note if it's one of them, change by the same amount; Ctrl for fine moves; the value shows beside the stalk while dragging. Stalks are grabbed within `size.edgeGrab`. Drag across empty lane space draws a line: every note it crosses takes the line's value there (Pro Tools' pencil).
+- **The velocity lane** under the grid (`size.notes.velocity`, DRAFT 64 px, at most a quarter of the panel) has a **stalk** per note at its start, as tall as its velocity (1–127), the selected ones lit. Drag a stalk up or down: it, and every selected note if it's one of them, change by the same amount; Ctrl for fine moves (a tenth, as on curve lanes); the value shows beside the stalk while dragging. Stalks are grabbed within `size.edgeGrab`. Drag across empty lane space draws a line: every note it crosses takes the line's value there (Pro Tools' pencil).
 - **Notes show their velocity** as their fill's strength (Logic): soft notes are faint, hard ones solid.
 
 ### Quantize, scale, ghost notes (8.2)

@@ -70,6 +70,8 @@ public:
 
     /** Points selected in a lane: the Edit actions act on them (the notes otherwise). */
     bool hasSelection() const { return ! selectedPoints.isEmpty(); }
+    /** A lane was clicked last (with or without points): Select all and Paste act on it, as in the arrangement. */
+    bool hasLane() const { return selectedLane.isNotEmpty(); }
     bool canPaste() const { return curves.canPaste(); }
     void clearSelection();
     void deleteSelected();
@@ -93,7 +95,7 @@ private:
     juce::Rectangle<int> headersArea, lanesArea;
     int scroll = 0;
 
-    juce::String selectedLane;          // the lane whose points are selected (its id), one at a time
+    juce::String selectedLane;          // the lane last clicked (its id), whose points are selected, one lane at a time
     juce::Array<int> selectedPoints;
 
     enum class Drag { none, draw, erase };

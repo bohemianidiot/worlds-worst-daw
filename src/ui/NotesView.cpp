@@ -155,7 +155,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("edit.selectAll", [this] { selectAll(); }, hasSource);
     handle ("edit.copy", [this] { copy(); }, hasNotes);
     handle ("edit.cut", [this] { cut(); }, hasNotes);
-    handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || (controllers->hasSelection() && controllers->canPaste())); });
+    handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || (controllers->hasLane() && controllers->canPaste())); });
     handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
     handle ("edit.quantize", [this] { quantize(); }, hasSource);
     handle ("notes.glue", [this] { glue(); }, [this] { return selected.size() > 1; });
@@ -611,7 +611,7 @@ void NotesView::deleteSelection()
 
 void NotesView::selectAll()
 {
-    if (controllers->hasSelection())   // points selected: the rest of their lane's
+    if (controllers->hasLane())   // the lane last clicked: all its points
     {
         controllers->selectAll();
         return;
@@ -646,11 +646,11 @@ void NotesView::copy()
 
 void NotesView::paste()
 {
-    const auto points = controllers->hasSelection() && controllers->canPaste();
+    const auto points = controllers->hasLane() && controllers->canPaste();
     if (source == nullptr || (clipboard.empty() && controllerClipboard.empty() && ! points))
         return;
     const auto at = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
-    if (points)   // points selected: the copied points into their lane, at the playhead
+    if (points)   // the copied points into the lane last clicked, at the playhead
     {
         controllers->pasteAt (std::max (0.0, snap (at)));
         return;
@@ -1536,7 +1536,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
         case Drag::velocity:
         {
             const auto inner = velocityArea().toFloat();
-            const auto fine = e.mods.isCommandDown() ? 0.25f : 1.0f;
+            const auto fine = e.mods.isCommandDown() ? fineDrag : 1.0f;
             const auto delta = juce::roundToInt ((float) (dragFrom.y - e.y) * fine * 127.0f / inner.getHeight());
             preview = dragNotes;
             for (auto& n : preview)

@@ -297,7 +297,7 @@ bool CurveLaneEditor::mouseDrag (const juce::MouseEvent& e)
         return true;
     }
     // Each move adds its own step, a tenth of it while Ctrl is held (fine), so pressing Ctrl mid-drag doesn't jump.
-    valueDragged += (float) (lastY - e.y) / std::max (1.0f, geo.area.getHeight()) * (e.mods.isCommandDown() ? 0.1f : 1.0f);
+    valueDragged += (float) (lastY - e.y) / std::max (1.0f, geo.area.getHeight()) * (e.mods.isCommandDown() ? fineDrag : 1.0f);
     lastY = e.y;
 
     if (drag == Drag::box)
