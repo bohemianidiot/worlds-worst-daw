@@ -16,6 +16,8 @@
 - [ ] 14.6 **Style drift cleared:** every visual listed under "Style drift" below becomes a named style in the Style tab.
 
 ## Backlog
+- **The properties portal** (Stephen, 2026-12-17; extends the operations panel as a properties panel): every window gets one side panel: a top zone of that window's settings and toggles, a responsive zone for the tool in hand or the selection (pen shape, step width, split modes), then its fold-out sections. The tool row's right-hand buttons (Groove, Other clips, the clip's name) move into it, so the tool row, the portal and the lane stack are each draggable, dockable sub-panels with headers; the panel's ... menu keeps container things (pop out, collapse, maximise, scale). Design first. See [handoffs/m9-playtest-2-feedback.md](../handoffs/m9-playtest-2-feedback.md) item 15. *Change of mind, L.*
+- **Colour parenting is unclear and track colours do nothing** (Stephen, 2026-12-17): Graphite shows a muddy brown for tracks, clips and notes whatever he picks; the accent doesn't reach them; "generate from range" and the extra gradient picker aren't understood. Find what overwrites the track colour (a bug), then give one visible inheritance (where each colour comes from). *Bug + design, L.* Also: update all icons and make the icon set customisable.
 Devices and panels:
 - **Stock devices feel bare** (mixer.md, 2026-12-02): EQ curve and analyser, GR meter and transfer curve, limiter meters, plain names, compressor defaults, named presets. *Spec gap, L.* → 14.1–14.2.
 - **Device panel redesign**: direction in decisions.md (faces, tiles, signal flow); try `prototypes/device-panel/index.html`. *Change of mind, L.* → 14.1.

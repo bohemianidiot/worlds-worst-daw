@@ -17,6 +17,8 @@ Playtest list for this milestone (things never tried): ghost notes (on at 18%: d
 
 ## Backlog
 For 10.1:
+- **Settings is a layer above everything, not a dock container** (Stephen, 2026-12-17): it and any pop-up window or menu open above every panel, even a maximised one (9.11 b patches it). Also group Settings by what a setting controls and say where it applies: a Notes tab (Selection box becomes a tool option, Tallest lane lives here and shouldn't also limit the Arrangement), an Arrangement tab; no catch-all "Preferences". [handoffs/m9-playtest-2-feedback.md](../handoffs/m9-playtest-2-feedback.md) items 1, 14, 17. *Change of mind, L.*
+- **One rule for modifier keys** (Stephen, 2026-12-17): Shift adds to a selection like Adobe; ask him for the whole rule (Ctrl, Shift, Alt) and apply it in every panel. *Taste, M.*
 - **A menu on every panel's header** (9.10 g built it for the Notes panel and the Arrangement; `PanelMenu::addPanelMenu`): the Mixer, Beat, Devices, Routing and Browser panels still hold their options only in right-clicks. *Spec gap, S.*
 - **Settings candidates from M9's finish (the full review):** the playhead's pull distance in the Notes panel, whether a click on empty grid moves the playhead, whether ruler clicks snap (Notes and Arrangement disagree today), ghosts on or off as an app default rather than per song, the 400 ms variants hold, the operations panel's default width and whether it opens with the Notes panel. *Note.*
 - **A tall-lane and lane-size setting set** (9.10 d added *Tallest lane*, 9.9 h *Selection box*): add them to the Settings plan when 10's Settings are built. *Note.*

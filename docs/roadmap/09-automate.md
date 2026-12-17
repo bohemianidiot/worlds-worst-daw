@@ -47,6 +47,20 @@ The MIDI editor's everyday tools (spec: [midi-tools.md](../systems/midi-tools.md
   - (f) *built 2026-12-17* **Each tool shows its own pointer** (Draw a pencil, Erase an eraser, Split a blade), drawn from the theme. Moved from 14-look.md's Backlog: he lost track of being in Draw twice. *Spec gap.*
   - (g) *built 2026-12-17 for the Notes panel and the Arrangement; the other panels' menus are filed in 10-daily-driver.md* **Every panel has a visible menu** (a button on its header) holding what its right-click on empty space holds. The Notes panel's has *Crop to clip* and *Play notes started before the clip*, which he couldn't find: the playtest list called the grid's right-click "the Notes panel's menu". He'd rather have a real Notes menu than options in a right-click; some (clip options) might also sit in the operations panel. *Spec gap.*
 
+- [ ] 9.11 **Playtest 2 fixes and the Notes panel's second pass** (Stephen, 2026-12-17; the full list is [handoffs/m9-playtest-2-feedback.md](../handoffs/m9-playtest-2-feedback.md); *L, Sonnet, the design of (k) and (l) needs a short research pitch first*):
+  - (a) **Hear an operation's preview:** the notes really change while a slider moves; Ctrl+Z or Discard puts them back; clicking elsewhere keeps the change. *Change of mind.*
+  - (b) **Settings (and every pop-up menu or window) opens above a maximised panel.** Patch now; the proper layer comes with the Settings redo (10-daily-driver.md). *Bug.*
+  - (c) **Crash when "Other clips" is clicked off** (dump `WorldsWorstDAW.exe.22468.dmp`, 15:02); find it with a Debug repro. *Bug.*
+  - (d) **Lane dividers:** the top edge of the first lane scales all lanes; an edge between two lanes moves only those two, stopping at a minimum height. *Bug against 9.10 d.*
+  - (e) **Align selection to grid or to notes** as a visible toggle (the Select tool's option and the selection's right-click), off the Preferences page. *Change of mind.*
+  - (f) **Split like a razor:** a hover line previews the cut; Alt cuts off the grid; Shift cuts every note at that point. *Spec gap.*
+  - (g) **Listen tool removed;** a prior-art pass for other useful Notes tools.
+  - (h) **Groove drop-down** half width or "Groove:" labelled, not like a section header; fold chevron points toward the open side. *Taste.*
+  - (i) **Operations: the missing controls** (Quantize to a chosen value and to the grid, Humanize range as a value, Groove numbers), checked against 9.7's spec and earlier notes, and a Cubase-style survey of more operations. *Spec gap.*
+  - (j) **Tool options bar:** more space after the tools; the divider centred; a label on Step width; shown only for the shapes that use it. *Bug / taste.*
+  - (k) **Lanes, second pass:** header column drags wider (pushes the keys right); full titles; one "add lane" at the bottom; lanes reorder by dragging and select and delete like arrangement lanes (hide, data stays; a dot marks lanes holding data); Velocity optional (default on at the top); the header's right-click has the lane-height items (*Match all lanes to this height*, *Reset lane heights*) and every lane's right-click matches Velocity's. Real containers, not drawn dividers. *Change of mind.*
+  - (l) **The properties portal** (14-look.md Backlog) is the design these move toward; do the design before more panel chrome.
+
 End of M9: the Mac playtest (decisions.md 2026-12-10).
 
 ## M9 finish playtest (Stephen, 2026-12-17)
