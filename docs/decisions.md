@@ -334,3 +334,6 @@ Change of mind from the M9 finish playtest, reversing 2026-12-16 "a preview is k
 
 ## 2026-12-17 — Notes panel: the playhead is easy to move; other clips' notes off; operations panel open
 Stephen's playtest notes. A click on empty grid moves the playhead and the playhead itself can be grabbed (snaps, pulled to the clip's start and bar 1); the ruler's drag-to-select stays (his call: "keep it"). Other clips' notes start **off** and fainter (Graphite fill 0.09), with a tool-row toggle. The operations panel is open by default. Ctrl+L's meaning waits for M10's loop rethink (10-daily-driver.md); the outer-glow toning waits for M14.
+
+## 2026-12-17 — Modifier keys while dragging, clicking and scrolling; operations previews are real
+Stephen, after playtest 2. **Alt:** free movement (off the grid) and copying. **Shift:** including and adding (to a selection, to what a click acts on) and rigid locks (hold one axis while moving). **Ctrl:** the shortcut or utility variant. Guides for every panel, not an eternal rule; they apply to mouse gestures and the wheel, not to key shortcuts. Replaces the Ctrl-adds-to-selection habit in the Notes panel (to change in 9.11). Also: an operations slider changes the notes for real so they play as heard; leaving keeps the change and Ctrl+Z undoes it, reversing "Operations: leaving a preview discards it" above (built in 9.11 a).

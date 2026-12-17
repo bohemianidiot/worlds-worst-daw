@@ -6,6 +6,6 @@ Format of an item: **title**: the intent in plain words (who, date). *Tag (bug /
 
 ## Waiting on Stephen
 Decisions only he makes that no milestone owns:
-- **Modifier keys, the whole rule:** Shift adds to a selection (he prefers it); what do Ctrl, Alt and Shift each mean everywhere? (2026-12-17; filed in 10-daily-driver.md.)
+- None.
 
 ## New
