@@ -43,6 +43,10 @@ public:
         std::function<void (double)> movePlayhead;
         /** A bar.beat for a beat, for tooltips. */
         std::function<juce::String (double)> beatText;
+        /** The tool's pointer for Draw or Erase in a lane (null: the system's). */
+        std::function<juce::MouseCursor (bool draw)> toolPointer;
+        /** How many times the theme's lane height a lane may grow to (Settings: Tallest lane). */
+        std::function<int()> tallest;
     };
 
     ControllerLanes (juce::Component& panel, Actions&, ActionScope&, Host);
@@ -64,10 +68,9 @@ public:
     void setAllHeights (int);
     int commonHeight() const;
     int heightStep (float wheelDelta) const;   // a lane's height change for a wheel move over its header
-    /** The shortest a lane goes (folded: its chooser alone) and the tallest (`tallest` times the theme's lane height). */
+    /** The shortest a lane goes (folded: its chooser alone) and the tallest (Settings' Tallest lane, times the theme's lane height). */
     int minHeight() const;
     int maxHeight() const;
-    int tallest = 4;
     /** Every lane (the velocity lane too) to this height: the lane right-click's *Equal heights*. The panel sets it. */
     std::function<void (int)> equalHeights;
     int laneHeight (int index) const;

@@ -724,7 +724,8 @@ void ArrangementView::clampScroll()
 //==============================================================================
 void ArrangementView::addPanelMenu (juce::PopupMenu& menu)
 {
-    menu.addSubMenu ("Grid", gridMenu (edit));
+    for (juce::PopupMenu::MenuItemIterator it (gridMenu (edit)); it.next();)   // inline, as its right-click lists them
+        menu.addItem (it.getItem());
 }
 
 void ArrangementView::paint (juce::Graphics& g)

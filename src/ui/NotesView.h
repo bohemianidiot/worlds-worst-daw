@@ -124,9 +124,11 @@ private:
     CurvePoints velocityPath;
     juce::int64 penSeed = 0;
 
-    juce::MouseCursor cursor;           // the current tool's pointer, drawn from the theme (rebuilt when the tool or its colours change)
-    Tool cursorTool = Tool::pointer;
-    juce::Colour cursorInk, cursorHalo;
+    mutable juce::MouseCursor cursor;           // the current tool's pointer, drawn from the theme (rebuilt when the tool or its colours change)
+    mutable Tool cursorTool = Tool::pointer;
+    mutable juce::Colour cursorInk, cursorHalo;
+    mutable float cursorScale = 1.0f;
+    juce::MouseCursor pointerFor (Tool) const;
     Tool tool = Tool::pointer;          // the session's, not saved (DRAFT)
     /** A tool key held down: let go after `holdMs`, it goes back to the tool before (Bitwig's borrow). */
     struct Borrow { juce::String id; Tool before = Tool::pointer; juce::uint32 since = 0; } borrow;

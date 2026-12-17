@@ -190,26 +190,7 @@ const Material& ThemeLookAndFeel::materialOf (const juce::Component& c, Material
 
 void ThemeLookAndFeel::drawChevron (juce::Graphics& g, juce::Rectangle<float> area, bool pointsRight) const
 {
-    const auto a = (float) current.space.xs;
-    const auto c = area.getCentre();
-    juce::Path p;
-
-    if (pointsRight)
-    {
-        p.startNewSubPath (c.x - a / 2, c.y - a);
-        p.lineTo (c.x + a / 2, c.y);
-        p.lineTo (c.x - a / 2, c.y + a);
-    }
-    else
-    {
-        p.startNewSubPath (c.x - a, c.y - a / 2);
-        p.lineTo (c.x, c.y + a / 2);
-        p.lineTo (c.x + a, c.y - a / 2);
-    }
-
-    g.setColour (current.roles.textFaint);
-    g.strokePath (p, juce::PathStrokeType ((float) current.line * 1.5f, juce::PathStrokeType::curved,
-                                           juce::PathStrokeType::rounded));
+    paintChevron (g, current, area.getCentre(), pointsRight ? Chevron::right : Chevron::down);
 }
 
 juce::Typeface::Ptr ThemeLookAndFeel::getTypefaceForFont (const juce::Font& font)

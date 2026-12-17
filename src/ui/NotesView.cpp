@@ -85,27 +85,29 @@ juce::Path penIcon (PenShape shape)
     return p;
 }
 
-/** A tool's pointer (9.10 f): its icon, drawn from the theme (ink with a halo so it reads on any fill), hotspot at
-    the tool's working point. */
-juce::MouseCursor toolCursor (const Theme& t, NotesView::Tool tool)
+/** A tool's pointer (9.10 f): its icon, drawn from the theme (ink with a halo so it reads on any fill) at the
+    display's scale so it stays crisp, hotspot at the tool's working point. */
+juce::MouseCursor toolCursor (const Theme& t, NotesView::Tool tool, float scale)
 {
-    constexpr int size = 48;   // 32 logical at 1.5x
-    juce::Image image (juce::Image::ARGB, size, size, true);
+    const auto logical = (float) (t.size.row + t.size.row / 4);
+    const auto side = juce::roundToInt (logical * scale);
+    const auto pad = (float) t.space.xs * scale;
+    const auto span = (float) side - 2 * pad;
+    juce::Image image (juce::Image::ARGB, side, side, true);
     {
         juce::Graphics g (image);
         auto icon = toolIcon (tool);
-        icon.applyTransform (juce::AffineTransform::scale ((float) size * 0.8f).translated ((float) size * 0.1f, (float) size * 0.1f));
+        icon.applyTransform (juce::AffineTransform::scale (span).translated (pad, pad));
         g.setColour (t.roles.surface);
-        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 4.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 3.0f * scale, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         g.setColour (t.roles.textPrimary);
-        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f * scale, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
-    const auto at = [size] (float x, float y) { return juce::Point<int> (juce::roundToInt (((float) size * 0.1f) + (float) size * 0.8f * x),
-                                                                      juce::roundToInt (((float) size * 0.1f) + (float) size * 0.8f * y)); };
+    const auto at = [&] (float x, float y) { return juce::Point<int> (juce::roundToInt (pad + span * x), juce::roundToInt (pad + span * y)); };
     const auto hot = tool == NotesView::Tool::draw ? at (0.15f, 0.85f)       // the pencil's point
                    : tool == NotesView::Tool::erase ? at (0.5f, 0.8f)       // the eraser's edge
                    : at (0.5f, 0.5f);                                       // the blade's cut, the speaker's middle
-    return juce::MouseCursor (image, hot.x, hot.y, 1.5f);
+    return juce::MouseCursor (image, hot.x, hot.y, scale);
 }
 
 /** A tool's button. A tool with variants opens them on a press held 400 ms (Adobe's tool groups; DRAFT time) and shows
@@ -122,7 +124,9 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         held = false;
-        if (onVariants != nullptr && ! e.mods.isPopupMenu())
+        if (e.mods.isPopupMenu())   // a right-click never switches the tool or opens variants
+            return;
+        if (onVariants != nullptr)
             startTimer (400);
         juce::TextButton::mouseDown (e);
     }
@@ -130,6 +134,8 @@ public:
     void mouseUp (const juce::MouseEvent& e) override
     {
         stopTimer();
+        if (e.mods.isPopupMenu())
+            return;
         juce::TextButton::mouseUp (e);
     }
 
@@ -297,7 +303,6 @@ public:
         }
         area.removeFromLeft (t.space.xs);
         stepWidth.setBounds (area.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::body, "8 grid steps")) + 4 * t.space.l));
-        optionsEnd = area.getX();
     }
 
     void paint (juce::Graphics& g) override
@@ -324,7 +329,7 @@ private:
     juce::OwnedArray<ToolButton> buttons;
     juce::OwnedArray<PenButton> penButtons;
     juce::ComboBox stepWidth;
-    int optionsStart = 0, optionsEnd = 0;
+    int optionsStart = 0;
     GrooveButton groove;
     juce::TextButton panelButton { "Operations" };   // DRAFT label
     juce::TextButton ghostButton { "Other clips" };   // DRAFT label; toggles notes.ghosts
@@ -341,7 +346,8 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || (controllers->hasLane() && controllers->canPaste())); });
     handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
     handle ("edit.quantize", [this] { quantize(); }, hasSource);
-    handle ("edit.undo", [this] { operations->discard(); }, [this] { return operations != nullptr && operations->isPreviewing(); });   // Ctrl+Z during a preview is Discard (9.9 b2)
+    // Ctrl+Z during a preview is Discard (9.9 b2); otherwise the app's undo (a scope's handler replaces it, so it runs it here).
+    handle ("edit.undo", [this] { if (operations->isPreviewing()) operations->discard(); else wwd::undo (edit); });
     handle ("notes.glue", [this] { glue(); }, [this] { return selected.size() > 1; });
     const auto hasAnyNotes = [this] { return source != nullptr && ! notes.empty(); };
     handle ("notes.humanize", [this] { openOperations (NoteOperations::Section::humanize); }, hasSource);
@@ -431,6 +437,8 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         const auto bb = tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (beat + (source != nullptr ? source->songOffset() : 0.0))));
         return juce::String (bb.bars + 1) + "." + juce::String (bb.getWholeBeats() + 1);
     };
+    host.toolPointer = [this] (bool draw) { return pointerFor (draw ? Tool::draw : Tool::erase); };
+    host.tallest = [this] { auto* storage = appStorage(); return storage != nullptr ? storage->getLaneTallest() : 4; };
     controllers = std::make_unique<ControllerLanes> (*this, actions, *this, std::move (host));
     NoteOperations::Host panelHost;
     panelHost.targets = [this] { return targets(); };
@@ -1038,8 +1046,6 @@ void NotesView::resized()
     toolRow->setBounds (toolbarArea());
     operations->setBounds (panelArea());
     const auto lane = velocityArea();
-    if (auto* storage = appStorage())
-        controllers->tallest = storage->getLaneTallest();
     // The velocity lane's header: fold arrow and chooser, then + under them (beside them when folded).
     auto first = juce::Rectangle<int> (0, lane.getY(), lane.getX(), t.size.ruler).reduced (t.space.xxs);
     velocityFold.setBounds (first.removeFromLeft (first.getHeight()));
@@ -1425,6 +1431,21 @@ void NotesView::updatePlayhead()
 
 void NotesView::mouseExit (const juce::MouseEvent&)   { controllers->mouseExit(); }
 
+juce::MouseCursor NotesView::pointerFor (Tool t) const
+{
+    const auto& theme = ThemeLookAndFeel::theme (*this);
+    const auto scale = (float) juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())->scale;
+    if (cursorTool != t || cursorInk != theme.roles.textPrimary || cursorHalo != theme.roles.surface || cursorScale != scale)
+    {
+        cursor = toolCursor (theme, t, scale);
+        cursorTool = t;
+        cursorInk = theme.roles.textPrimary;
+        cursorHalo = theme.roles.surface;
+        cursorScale = scale;
+    }
+    return cursor;
+}
+
 void NotesView::mouseMove (const juce::MouseEvent& e)
 {
     Drag mode = Drag::none;
@@ -1462,15 +1483,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     if (gridArea().contains (e.getPosition()) && tool != Tool::pointer && ! (tool == Tool::draw && noteAt (e.getPosition(), mode) != nullptr))
     {
         // Each tool's own pointer, drawn from the theme (9.10 f).
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        if (cursorTool != tool || cursorInk != t.roles.textPrimary || cursorHalo != t.roles.surface)
-        {
-            cursor = toolCursor (t, tool);
-            cursorTool = tool;
-            cursorInk = t.roles.textPrimary;
-            cursorHalo = t.roles.surface;
-        }
-        setMouseCursor (cursor);
+        setMouseCursor (pointerFor (tool));
         for (const auto& info : toolList)
             if (info.tool == tool)
                 setTooltip (findAction (info.action)->description + (tool == Tool::draw ? " (drag to set its length)" : "")
@@ -1503,8 +1516,12 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     else if (keysArea().contains (e.getPosition()))
         setTooltip (rowName (yToPitch (e.y)) + ". Click to hear it.");
     else if (velocityArea().contains (e.getPosition()))
+    {
+        if (tool == Tool::draw || tool == Tool::erase)
+            setMouseCursor (pointerFor (tool));
         setTooltip (juce::String (laneValue == LaneValue::velocity ? "Velocity" : "Release velocity")
                     + ": drag a note's stalk up or down, or drag across to draw a line. Right-click to reset it.");
+    }
     else if (velocityHeaderArea().contains (e.getPosition()))
         setTooltip ("Alt+wheel here makes this lane taller or shorter; Shift+Alt+wheel sets them all alike. The arrow folds it.");
     else if (rulerArea().contains (e.getPosition()))
@@ -2558,7 +2575,7 @@ void NotesView::dragPlayheadTo (double beat, bool free)
         return;
     auto at = std::max (0.0, free ? beat : snap (beat));
     // Magnets: the clip's start and bar 1 pull the playhead in when it is close, so getting there needs no aim.
-    const auto pull = 8.0 / std::max (1.0f, beatToX (1.0) - beatToX (0.0));
+    const auto pull = (double) ThemeLookAndFeel::theme (*this).size.edgeGrab / std::max (1.0f, beatToX (1.0) - beatToX (0.0));
     for (const auto target : { source->range().getStart(), -source->songOffset() })
         if (std::abs (at - target) <= pull)
             at = target;

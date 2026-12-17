@@ -45,20 +45,22 @@ juce::String stepName (double beats)
 }
 } // namespace
 
-/** The lanes' headers at the keys' side: per lane its chooser, + and x, scrolled with the lanes and clipped to the
-    stack (each a header button, `arrangement/header`'s). */
 FoldButton::FoldButton()
 {
     setWantsKeyboardFocus (false);
     setTooltip ("Fold this lane to its header row, or open it again.");
 }
 
-void FoldButton::paintButton (juce::Graphics& g, bool, bool down)
+void FoldButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
+    if (highlighted || down)
+        getLookAndFeel().drawButtonBackground (g, *this, findColour (buttonColourId), highlighted, down);
     paintChevron (g, t, getLocalBounds().toFloat().getCentre().translated (down ? (float) t.line : 0.0f, 0.0f), folded ? Chevron::right : Chevron::down);
 }
 
+/** The lanes' headers at the keys' side: per lane its fold arrow, chooser, + and x, scrolled with the lanes and clipped
+    to the stack (each a header button, `arrangement/header`'s). */
 class ControllerLanes::Headers final : public juce::Component
 {
 public:
@@ -229,7 +231,7 @@ void ControllerLanes::setShown (juce::Array<int> kinds)
 
 int ControllerLanes::commonHeight() const   { return juce::jlimit (minHeight(), maxHeight(), allHeights > 0 ? allHeights : ThemeLookAndFeel::theme (panel).size.notesLane); }
 int ControllerLanes::minHeight() const      { const auto& t = ThemeLookAndFeel::theme (panel); return t.size.ruler + 2 * t.line; }
-int ControllerLanes::maxHeight() const      { return std::max (minHeight(), tallest * ThemeLookAndFeel::theme (panel).size.notesLane); }   // Settings: Tallest lane
+int ControllerLanes::maxHeight() const      { return std::max (minHeight(), (host.tallest != nullptr ? host.tallest() : 4) * ThemeLookAndFeel::theme (panel).size.notesLane); }   // Settings: Tallest lane
 
 int ControllerLanes::heightOfKind (int kind) const
 {
@@ -574,15 +576,15 @@ juce::String ControllerLanes::mouseMove (const juce::MouseEvent& e, Press press)
     }
     if (press == Press::draw)
     {
-        panel.setMouseCursor (juce::MouseCursor::CrosshairCursor);
+        panel.setMouseCursor (host.toolPointer != nullptr ? host.toolPointer (true) : juce::MouseCursor (juce::MouseCursor::CrosshairCursor));
         for (const auto& [shape, name] : penShapes())
             if (shape == pen)
                 return juce::String ("Draw (") + name + "): drag to draw " + laneKindName (shown[index])
-                     + " values; the wheel while drawing makes each step wider or narrower. Right-click the Draw button for another shape; hold Alt for free.";
+                     + " values; the wheel while drawing makes each step wider or narrower (Alt and the wheel: freely). The shapes are in the tool row; Shift+P cycles them.";
     }
     if (press == Press::erase)
     {
-        panel.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        panel.setMouseCursor (host.toolPointer != nullptr ? host.toolPointer (false) : juce::MouseCursor (juce::MouseCursor::PointingHandCursor));
         return "Erase: drag across points to delete them.";
     }
     const auto l = lane (index);
