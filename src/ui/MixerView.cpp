@@ -771,7 +771,6 @@ void MixerView::songChanged()
 
 void MixerView::frame()
 {
-    loudnessOf (edit)->update();   // integrated loudness keeps counting while the mixer is hidden
     if (! isShowing())
         return;   // the song keeps the values; nothing to draw
     for (auto& strip : strips)

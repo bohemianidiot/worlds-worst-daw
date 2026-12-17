@@ -31,7 +31,7 @@ public:
         float momentary = none, shortTerm = none, integrated = none, rms = none;   // LUFS, LUFS, LUFS, dBFS
     };
 
-    /** Message thread (the mixer's timer, the one caller): takes the blocks measured since the last call and returns
+    /** Message thread (SongWatcher's display tick, the one caller): takes the blocks measured since the last call and returns
         the current readings. A second writer (an offline render of this same plugin) would need its own instance. */
     Readings update();
     Readings getReadings() const { return readings; }

@@ -1,4 +1,6 @@
 #include "SongWatcher.h"
+#include "engine/LoudnessMeter.h"
+#include "engine/Mixer.h"
 
 namespace wwd
 {
@@ -36,6 +38,8 @@ void SongWatcher::handleAsyncUpdate()
 
 void SongWatcher::timerCallback()
 {
+    if (auto* loudness = loudnessOf (edit))
+        loudness->update();   // the song's own measurement, kept whichever panels show
     listeners.call ([] (Listener& l) { l.frame(); });
 }
 } // namespace wwd
