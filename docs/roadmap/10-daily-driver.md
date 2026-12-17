@@ -75,5 +75,15 @@ Timeline follow-ups from 9.3 (its review and playtest, 2026-12-15), not yet in a
 - **Marker guide lines down the arrangement**, toggleable and styled. *Spec gap, S.*
 - **Grid zoomed out in odd time signatures (not urgent):** in 3/4, past one line per beat the grid goes to 2-beat lines, which sit off centre in the bar. Wanted as a rule for every odd signature (5/4, 7/4 too): keep one line per beat until there's only room for the bar lines. Check each signature at every zoom; Auto snap follows the same step (`gridBeats`, `src/engine/Grid.cpp`), and so does the triplet grid. *Spec gap, S.*
 
+Polish from M9's full review (2026-12-16; bugs were fixed in M9, these are consistency and simplification, none urgent):
+- **One Grid item everywhere:** the Notes lanes' right-clicks have a *Grid* submenu, the arrangement's automation lanes list the grid items flat; pick one. *Consistency, S.*
+- **The Groove section's buttons as its own actions** (Commit, From this clip, as Fixed length is in Length), removing most of NoteOperations' Groove special cases and GrooveButton's two flags (`onOpen`, `listsAmounts`). Needs a one-line spec tweak. *Simplify, S–M.*
+- **The Notes ruler's clip trims use `trimmedStart`/`trimmedEnd`** (engine/Song.h), as the arrangement's do; its own limits differ at the start today. *Simplify, S.*
+- **The pen step's name in 3/4 and 6/8:** `stepName` (ControllerLanes.cpp) assumes 4-beat bars. *Bug, S.*
+- **Reach:** an action (and key) to open the Quantize section; *Step width* also in Tool ▸ Pen shape; *Play notes started before the clip* on clips selected in the arrangement, as Loop is. *Reach, S each.*
+- **Shared systems:** add the time selection (`NoteSpan`/`SpanPin`; 12.4 and punch will take it) to docs/systems/README.md; the tool button's menu mark as a convention for every tool row (`ToolButton` is private to NotesView.cpp today). *Docs and a move, S.*
+- **A narrow Notes panel with the operations panel open** leaves little grid (220 px fixed): the panel could narrow or overlay below a width. *Spec gap, S.*
+- **A time selection re-catches notes by time after a change**, so Quantize or Humanize on it can change which notes are selected; check in the playtest, then decide. *Open, S.*
+
 ## Open questions
 - None waiting on Stephen.

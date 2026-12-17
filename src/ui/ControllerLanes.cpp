@@ -361,9 +361,9 @@ void ControllerLanes::paintCurves (juce::Graphics& g) const
             auto points = l->points();
             if (drag == Drag::draw)
                 points = replacedPoints (points, placed);
-            else
-                for (int k = erased.size(); --k >= 0;)
-                    points.erase (points.begin() + erased[k]);
+            else if (erasing.has_value())
+                points.erase (std::remove_if (points.begin(), points.end(), [this] (auto& p) { return erases (p.time); }),
+                              points.end());
             curves.paint (g, PreviewLane (*l, std::move (points)), geo);
         }
         else
@@ -438,12 +438,7 @@ bool ControllerLanes::mouseDrag (const juce::MouseEvent& e)
     const auto beat = std::max (0.0, host.toBeat ((float) e.x));
     if (drag == Drag::erase)
     {
-        const auto span = juce::Range<double>::between (eraseFrom, beat);
-        const auto points = drawing->points();
-        erased.clear();
-        for (int i = 0; i < (int) points.size(); ++i)
-            if (points[(size_t) i].time >= span.getStart() && points[(size_t) i].time <= span.getEnd())
-                erased.add (i);
+        erasing = juce::Range<double>::between (eraseFrom, beat);
     }
     else
     {
@@ -486,17 +481,26 @@ bool ControllerLanes::mouseUp (const juce::MouseEvent& e)
             drawing->undo().beginNewTransaction();
             replacePoints (*drawing, placed);
         }
-        else if (drag == Drag::erase && ! erased.isEmpty())
+        else if (drag == Drag::erase && erasing.has_value())
         {
-            drawing->undo().beginNewTransaction();
-            drawing->remove (erased);
+            // The points in the span as the lane is now (it may have changed since the drag began).
+            const auto points = drawing->points();
+            juce::Array<int> erased;
+            for (int i = 0; i < (int) points.size(); ++i)
+                if (erases (points[(size_t) i].time))
+                    erased.add (i);
+            if (! erased.isEmpty())
+            {
+                drawing->undo().beginNewTransaction();
+                drawing->remove (erased);
+            }
         }
     }
     drag = Drag::none;
     drawing = nullptr;
     path.clear();
     placed.clear();
-    erased.clear();
+    erasing.reset();
     panel.repaint();
     return true;
 }

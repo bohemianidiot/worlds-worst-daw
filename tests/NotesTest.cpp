@@ -424,6 +424,8 @@ public:
             expect (e.added.empty() && e.changed.size() == 2);
             expect (e.changed[0].id == 2 && e.changed[0].start == 2.0 && e.changed[0].length == 0.5);
             expect (e.changed[1].id == 4 && e.changed[1].start == 7.5 && e.changed[1].length == 0.5);
+            const auto silent = wwd::cropTo (notes, { 2.0, 8.0 }, false);   // early notes off: one running in is silent, so it goes
+            expect (silent.removed == std::vector<wwd::NoteId> { 1, 2, 5 } && silent.changed.size() == 1);
         }
 
         beginTest ("One selection (9.6): stretch, Duplicate, Delete and the early catch");

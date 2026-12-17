@@ -25,7 +25,6 @@ juce::String gapText (double v)
     return juce::String (v < 0.0 ? "Gap " : "Overlap ") + juce::String (n) + "/" + juce::String (d);
 }
 
-const char* const sectionNames[] = { "Groove", "Quantize", "Humanize", "Velocity", "Length" };
 } // namespace
 
 class NoteOperations::Body final : public juce::Component
@@ -83,7 +82,7 @@ NoteOperations::NoteOperations (te::Edit& e, Actions& a, ActionScope& s, Host h)
 
     for (int i = 0; i < (int) parts.size(); ++i)
     {
-        auto* header = headers.add (new juce::TextButton (sectionNames[i]));
+        auto* header = headers.add (new juce::TextButton (parts[(size_t) i].name));
         header->setWantsKeyboardFocus (false);
         header->setClickingTogglesState (false);
         header->onClick = [this, i] { open ((Section) i); };

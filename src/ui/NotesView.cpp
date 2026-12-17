@@ -239,12 +239,12 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
                 return choosePen (all[(i + 1) % all.size()].first);
     }, hasSource);
     handle ("notes.cropToClip", [this] { cropToClip(); }, hasAnyNotes);
-    handle ("notes.earlyNotes", [this]
+    handle ("notes.earlyNotes", [this, editedClip]
     {
-        auto* clip = controllerClip();
+        auto* clip = editedClip();
         begin();
         setPlaysEarlyNotes (*clip, ! playsEarlyNotes (*clip));
-    }, [this] { return controllerClip() != nullptr; }, [this] { return controllerClip() != nullptr && playsEarlyNotes (*controllerClip()); });
+    }, [editedClip] { return editedClip() != nullptr; }, [editedClip] { return editedClip() != nullptr && playsEarlyNotes (*editedClip()); });
     // Loop playback over the selection's span, else what the clip shows (the app's handler takes selected clips).
     handle ("clip.loopPlayback", [this]
     {
@@ -546,17 +546,22 @@ juce::Rectangle<int> NotesView::velocityArea() const
 {
     // As tall as the wheel or the lane slider set (at most a third of the panel), else the theme's (at most a quarter),
     // so a short panel still shows notes; the controller lanes under it, the lane slider at their right.
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto height = velocityHeight > 0 ? std::min (velocityHeight, getHeight() / 3) : std::min (t.size.notesVelocity, getHeight() / 4);
+    const auto height = velocityLaneHeight();
     return editArea().withTrimmedBottom (controllersArea().getHeight()).removeFromBottom (height)
                .withTrimmedLeft (cornerArea().getWidth()).withTrimmedRight (laneSliderWidth());
 }
 
+int NotesView::velocityLaneHeight() const
+{
+    // Never shorter than its header's two rows, so its + (the way to add a controller lane) always shows.
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto height = velocityHeight > 0 ? std::min (velocityHeight, getHeight() / 3) : std::min (t.size.notesVelocity, getHeight() / 4);
+    return std::max (height, 2 * t.size.ruler);
+}
+
 juce::Rectangle<int> NotesView::controllersArea() const
 {
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto velocity = velocityHeight > 0 ? std::min (velocityHeight, getHeight() / 3) : std::min (t.size.notesVelocity, getHeight() / 4);
-    const auto height = controllers->heightFor (getHeight(), velocity);
+    const auto height = controllers->heightFor (getHeight(), velocityLaneHeight());
     return editArea().removeFromBottom (height).withTrimmedLeft (cornerArea().getWidth()).withTrimmedRight (laneSliderWidth());
 }
 
@@ -710,10 +715,21 @@ void NotesView::audition (int pitch, int velocity)
 
 void NotesView::moveSelection (double beats, int semitones)
 {
-    if (source == nullptr || selected.empty())
+    if (source == nullptr)
         return;
     const auto before = snapshot();
     const auto pinned = pin.holds (selected, shownKey);
+    if (selected.empty())
+    {
+        // A time selection with no notes: its points move by time, as a drag moves them (up and down have nothing to move).
+        if (! pinned || beats == 0.0)
+            return;
+        begin();
+        moveTimePoints (pin.span, beats);
+        pinSpan (pin.span.movedBy (beats), &before);
+        refresh();
+        return;
+    }
     begin();
     const auto now = selectedNotes();
     const auto after = wwd::moved (now, beats, semitones, source->pitches());
@@ -811,8 +827,10 @@ void NotesView::paste()
     }
     if (auto* clip = controllerClip(); clip != nullptr && ! controllerClipboard.empty())
         pasteControllers (*clip, controllerClipboard, start);
-    if (! clipboard.empty())   // the pasted notes with the copied span, so Duplicate repeats it
-        pinSpan ({ start, start + clipboardLength, false }, &before);
+    selected.erase (0);   // a note that couldn't be added (as Duplicate does)
+    // The pasted notes with the copied span, so Duplicate repeats it; a time selection's span stays one, with its points.
+    if (! clipboard.empty() || ! controllerClipboard.empty())
+        pinSpan ({ start, start + clipboardLength, ! controllerClipboard.empty() }, &before);
     refresh();
 }
 
@@ -881,6 +899,8 @@ const char* NotesView::elementAt (juce::Point<int> p) const
         return "arrangement/notes/velocity";
     if (rulerArea().contains (p))
         return "arrangement/ruler";
+    if (spanEdgeAt (p) != Drag::none)   // the selection box's outline and stretch tabs
+        return "arrangement/notes/range";
     Drag mode = Drag::none;
     if (gridArea().contains (p))
         return noteAt (p, mode) != nullptr ? "arrangement/notes/note" : "arrangement/grid";
@@ -1769,7 +1789,7 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
     if (source != nullptr)
     {
         const auto clicked = e.getDistanceFromDragStart() <= clickSlop;
-        if (drag == Drag::ruler && clicked && ! edit.getTransport().isRecording())
+        if ((drag == Drag::ruler || drag == Drag::clipStart || drag == Drag::clipEnd) && clicked && ! edit.getTransport().isRecording())
         {
             const auto beat = std::max (0.0, xToBeat ((float) dragFrom.x) + source->songOffset());
             edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)));
@@ -2210,7 +2230,7 @@ void NotesView::moveTimePoints (const NoteSpan& from, double beats)
 juce::Rectangle<float> NotesView::spanZone() const
 {
     const auto s = span();
-    if (s.isEmpty() || ! (pin.holds (selected, shownKey) || selected.size() > 1))
+    if (s.isEmpty() || ! (selected.size() > 1 || (s.wholeTime && pin.holds (selected, shownKey))))   // one note: no box
         return {};
     const auto grid = gridArea().toFloat();
     if (s.wholeTime)   // every row, and the lanes under them
@@ -2271,7 +2291,9 @@ NotesView::Drag NotesView::clipEdgeAt (juce::Point<int> p) const
     auto* edited = dynamic_cast<ClipNotes*> (source.get());
     const auto ruler = rulerArea().toFloat();
     const auto brace = braceArea();
-    if (edited == nullptr || ! ruler.contains (p.toFloat()) || (! brace.isEmpty() && (float) p.y >= brace.getY()))
+    // The ruler's upper half (above the brace when one shows): its lower half keeps time selections from the clip's start.
+    const auto top = ruler.withHeight (brace.isEmpty() ? ruler.getHeight() / 2.0f : std::min (ruler.getHeight() / 2.0f, brace.getY() - ruler.getY()));
+    if (edited == nullptr || ! top.contains (p.toFloat()))
         return Drag::none;
     const auto grab = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
     const auto shown = source->range();
@@ -2314,6 +2336,7 @@ void NotesView::cropToClip()
     if (source == nullptr)
         return;
     const auto played = source->loop().isEmpty() ? source->range() : source->loop();
-    applyEdit (cropTo (notes, played));
+    auto* clip = dynamic_cast<ClipNotes*> (source.get());
+    applyEdit (cropTo (notes, played, clip == nullptr || playsEarlyNotes (clip->getClip()) || clip->getClip().isLooping()));
 }
 } // namespace wwd

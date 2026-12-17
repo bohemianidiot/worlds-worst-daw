@@ -114,7 +114,7 @@ std::vector<Note> paint (double from, double to, double step, double length, int
 
 /** Crop to clip (notes.md "Outside the clip"): notes wholly outside `shown` go, and those crossing its edges are cut
     there, so what's left is what plays. */
-NoteEdit cropTo (const std::vector<Note>&, juce::Range<double> shown);
+NoteEdit cropTo (const std::vector<Note>&, juce::Range<double> shown, bool earlyNotesPlay = true);
 
 /** The time a selection covers (midi-tools.md "One selection", 9.6), in the source's beats: its notes' span out to
     the grid, or a time selection dragged in the ruler (`wholeTime`: every row, and the controller lanes' points). */

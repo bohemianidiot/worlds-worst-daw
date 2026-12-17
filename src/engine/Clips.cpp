@@ -95,6 +95,8 @@ namespace
 const juce::Identifier earlyNotesID ("wwdEarlyNotes");
 }
 
+bool isEarlyNotesProperty (const juce::Identifier& id)  { return id == earlyNotesID; }
+
 bool playsEarlyNotes (const te::MidiClip& clip)  { return clip.state.getProperty (earlyNotesID, true); }
 
 void setPlaysEarlyNotes (te::MidiClip& clip, bool on)

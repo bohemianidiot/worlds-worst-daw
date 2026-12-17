@@ -174,12 +174,13 @@ NoteEdit split (const std::vector<Note>& notes, double beat)
     return out;
 }
 
-NoteEdit cropTo (const std::vector<Note>& notes, juce::Range<double> shown)
+NoteEdit cropTo (const std::vector<Note>& notes, juce::Range<double> shown, bool earlyNotesPlay)
 {
     NoteEdit out;
     for (const auto& n : notes)
     {
-        if (endOf (n) <= shown.getStart() + eps || n.start >= shown.getEnd() - eps)
+        // A note running into the start is cut there if it plays (the clip's option), else it goes, as it's silent.
+        if (endOf (n) <= shown.getStart() + eps || n.start >= shown.getEnd() - eps || (! earlyNotesPlay && n.start < shown.getStart() - eps))
         {
             out.removed.push_back (n.id);
             continue;

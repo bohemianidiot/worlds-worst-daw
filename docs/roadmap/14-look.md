@@ -55,6 +55,7 @@ Theme engine and graphics:
 - **Everything on screen is open** (fourth theme playtest): hide any element, bind any visual property to a live signal, place visualisers as elements. Hiding: M; signal bindings: L; visualisers: M. → 14.5.
 
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style") → 14.6
+- **Notes panel proportions (9.6, 9.5):** the selection box's stretch tabs are 3 × `edgeGrab` with a corner of one line width (NoteSelection.cpp); the pen readout is `rulerStep` × 3 wide where a point's readout is × 2.
 - **Floating panel:** outline colour, shadow size, offset and darkness are tokens (`parts.float`), but only in the Code tab.
 - **Docking overlay:** drop-zone opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
 - **Notes panel lanes (8.3):** a beat clip's lane names and dividers use `text.muted` and `divider` directly.

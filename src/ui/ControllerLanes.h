@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Controllers.h"
+#include <optional>
 #include "CurveLaneEditor.h"
 
 namespace wwd
@@ -133,7 +134,8 @@ private:
     std::shared_ptr<const ControllerLane> drawing;
     CurvePoints path;                   // the Draw drag's (beat, value) samples
     CurvePoints placed;                 // what the drag will write (Draw), or the points it will delete (Erase)
-    juce::Array<int> erased;
+    bool erases (double time) const { return erasing.has_value() && time >= erasing->getStart() && time <= erasing->getEnd(); }
+    std::optional<juce::Range<double>> erasing;   // an Erase drag's time span; its points are found on release
     juce::Point<int> drawnAt;           // the mouse, for the pen's readout
     juce::ModifierKeys drawMods;
     juce::int64 seed = 0;

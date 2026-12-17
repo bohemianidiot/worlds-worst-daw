@@ -40,6 +40,8 @@ std::vector<PlayedNote> playedNotes (te::MidiClip&);
     "Outside the clip"; saved on the clip, joining the caller's undo step. */
 bool playsEarlyNotes (const te::MidiClip&);
 void setPlaysEarlyNotes (te::MidiClip&, bool);
+/** Whether a clip property is the early-notes option (playback restarts when it changes, as for a groove). */
+bool isEarlyNotesProperty (const juce::Identifier&);
 
 /** Song beats where a looped clip's repeats start (after its first), inside the clip; empty unlooped. For audio clips
     too (looping audio). */

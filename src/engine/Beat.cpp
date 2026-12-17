@@ -413,7 +413,7 @@ BeatPropertyWatcher::~BeatPropertyWatcher()
 
 void BeatPropertyWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
 {
-    if ((isGrooveProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
+    if ((isGrooveProperty (id) || isEarlyNotesProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
         edit.restartPlayback();
 }
 

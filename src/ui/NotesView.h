@@ -48,6 +48,7 @@ public:
     void muteNotes();
     /** Crop to clip (notes.md "Outside the clip"): notes outside what plays go, those across its edges are cut. */
     void cropToClip();
+    int velocityLaneHeight() const;
 
     enum class Tool { pointer, draw, split, erase, listen };
     Tool getTool() const { return tool; }
