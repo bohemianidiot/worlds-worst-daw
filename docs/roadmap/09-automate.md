@@ -1,6 +1,6 @@
 # M9 — Automate
 
-**Status:** in progress (9.S–9.3 in [done.md](done.md); 9.4a–c, 9.R and 9.5–9.8 built; the full review and the playtest next) · **Needs:** the clip model, beats as MIDI, named actions (built) · **Feeds:** [10 Daily driver](10-daily-driver.md), [12 Tracking](12-tracking.md) (ranges for punch and comping), [13 Modulation](13-modulation.md) (the lane design) · **Checkpoint 3** follows [M10](10-daily-driver.md).
+**Status:** in progress (9.S–9.3 in [done.md](done.md); 9.4a–c, 9.R and 9.5–9.8 built and reviewed; Stephen's playtest next) · **Needs:** the clip model, beats as MIDI, named actions (built) · **Feeds:** [10 Daily driver](10-daily-driver.md), [12 Tracking](12-tracking.md) (ranges for punch and comping), [13 Modulation](13-modulation.md) (the lane design) · **Checkpoint 3** follows [M10](10-daily-driver.md).
 
 **Goal, in plain words:** a song can change over time and has a shape. Automation (built), markers, sections, tempo and metre changes, and a MIDI editor with real tools, so a song can be finished without workarounds.
 
