@@ -1472,7 +1472,7 @@ void NotesView::paint (juce::Graphics& g)
         // Its handle in the ruler: a small flag to grab it by.
         const auto half = (float) t.space.s, mid = playheadX + ph.width / 2;
         juce::Path flag;
-        flag.addTriangle (mid - half, (float) ruler.getY(), mid + half, (float) ruler.getY(), mid, (float) ruler.getY() + half * 1.5f);
+        flag.addTriangle (mid - half, (float) ruler.getY(), mid + half, (float) ruler.getY(), mid, (float) ruler.getY() + (float) t.space.m);
         g.fillPath (flag);
     }
 }
