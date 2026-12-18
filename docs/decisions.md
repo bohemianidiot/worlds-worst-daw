@@ -343,3 +343,6 @@ Design session from playtest 2 item 15 (spec: docs/systems/properties-portal.md;
 
 ## 2026-12-17 — Portal build: full-height on the right, one snap, no keys for tabs, Q from the tab
 Stephen's answers to the 9.12 research pitch (properties-portal.md). **The Properties panel takes the Notes panel's full height on the right**; the tool row ends at its left edge (it docks elsewhere in 9.14). **One snap:** This song ▸ Snap is the switch, Alt frees a single drag; the Pointer's own *Snap while dragging* row is dropped (two switches for one thing). **Adjustment tabs have no default keys** (he doesn't need them); their actions stay, bindable; H is freed. **Q quantizes at once** with the Quantize tab's grid, tuplet, swing, catch, leave-alone and random, at *Quantize strength for Q* as its strength. Recording's quantize shows in Now while recording as well as in Notes settings (the same control twice, on purpose). Also: the CLAUDE.md UI rule "Tools work like Adobe's" now puts a tool's options in Now, not after a divider in the tool row.
+
+## 2026-12-17 — A typed grid of 1/5 is five to the bar
+The portal spec's test said a typed `1/5` means fifths of a beat, while 1/4 in the same list is one beat. Stephen: a typed 1/N is a note value like the rest (1/5 is five to a 4/4 bar); `5 per beat` says the other.

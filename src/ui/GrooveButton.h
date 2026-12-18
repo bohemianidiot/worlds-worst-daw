@@ -29,8 +29,6 @@ public:
 
     /** Set: a chevron at the right says it opens a list (the operations panel's picker, which read as a section header). */
     bool dropDown = false;
-    /** Set: a click runs this instead of opening the list (the Notes tool row opens the operations panel). */
-    std::function<void()> onOpen;
     /** Whether the list offers the Amounts card (not where the amounts are already showing). */
     bool listsAmounts = true;
 

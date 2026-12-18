@@ -32,17 +32,6 @@ private:
     const CurveLane& lane;
     CurvePoints shown;
 };
-
-/** A step in beats as a note value ("1/16", "1/8 triplet" is never asked for: steps are the grid's x 2^n). */
-juce::String stepName (double beats)
-{
-    if (beats >= 4.0 - 1.0e-9)
-        return juce::String (juce::roundToInt (beats / 4.0)) + " bar" + (beats >= 8.0 - 1.0e-9 ? "s" : "");
-    const auto per = 4.0 / beats;
-    if (std::abs (per - std::round (per)) < 1.0e-6)
-        return "1/" + juce::String (juce::roundToInt (per));
-    return juce::String (beats, 3) + " beats";
-}
 } // namespace
 
 FoldButton::FoldButton()
@@ -429,7 +418,7 @@ void ControllerLanes::paintCurves (juce::Graphics& g) const
             curves.paint (g, *l, geo);
         }
     }
-    if (drag == Drag::draw && pen != PenShape::free && pen != PenShape::line)   // the step being drawn, by the mouse
+    if (drag == Drag::draw && penUsesStep (host.tools().pen))   // the step being drawn, by the mouse
     {
         g.setColour (t.roles.textPrimary);
         ThemeText::draw (g, t, TextStyle::readout, penName (host.step != nullptr ? host.step() : 0.0),
@@ -512,9 +501,9 @@ bool ControllerLanes::mouseDrag (const juce::MouseEvent& e)
 void ControllerLanes::updateDrawing()
 {
     auto drawn = path;
-    if (pen != PenShape::free && drawn.size() > 1)   // the shapes run between grid lines (Alt: free)
+    if (host.tools().pen != PenShape::free && drawn.size() > 1)   // the shapes run between grid lines (Alt: free)
         drawn.back().time = std::max (0.0, host.snap (drawn.back().time, drawMods));
-    placed = penPoints (pen, drawn, penStep (host.step != nullptr ? host.step() : 0.0), seed);
+    placed = penPoints (host.tools().pen, drawn, host.tools().penStepBeats (host.step != nullptr ? host.step() : 0.0), seed);
 }
 
 void ControllerLanes::wheelPen (float delta, bool free)
@@ -522,9 +511,7 @@ void ControllerLanes::wheelPen (float delta, bool free)
     if (delta == 0.0f)
         return;
     const auto sign = delta > 0.0f ? 1.0 : -1.0;
-    // A whole power of two a notch (from where it stands, to the next whole one); Alt: a quarter of a power, off the list's steps.
-    penScale = free ? juce::jlimit ((double) penScaleMin, (double) penScaleMax, penScale + 0.25 * sign)
-                    : juce::jlimit ((double) penScaleMin, (double) penScaleMax, sign > 0 ? std::floor (penScale + 1.0 + 1.0e-9) : std::ceil (penScale - 1.0 - 1.0e-9));
+    host.tools().wheelPenStep (sign, free);
     if (drag == Drag::draw && drawing != nullptr)
         updateDrawing();
     panel.repaint();
@@ -578,9 +565,9 @@ juce::String ControllerLanes::mouseMove (const juce::MouseEvent& e, Press press)
     {
         panel.setMouseCursor (host.toolPointer != nullptr ? host.toolPointer (true) : juce::MouseCursor (juce::MouseCursor::CrosshairCursor));
         for (const auto& [shape, name] : penShapes())
-            if (shape == pen)
+            if (shape == host.tools().pen)
                 return juce::String ("Draw (") + name + "): drag to draw " + laneKindName (shown[index])
-                     + " values; the wheel while drawing makes each step wider or narrower (Alt and the wheel: freely). The shapes are in the tool row; Shift+P cycles them.";
+                     + " values; the wheel while drawing makes each step wider or narrower (Alt and the wheel: freely). The shapes are in Properties; Shift+P cycles them.";
     }
     if (press == Press::erase)
     {
@@ -639,11 +626,11 @@ juce::String ControllerLanes::penName (double grid) const
 {
     juce::String name;
     for (const auto& [shape, n] : penShapes())
-        if (shape == pen)
+        if (shape == host.tools().pen)
             name = n;
-    if (pen == PenShape::free || pen == PenShape::line || grid <= 0.0)
+    if (! penUsesStep (host.tools().pen))
         return name;
-    return name + ", " + stepName (penStep (grid)) + " steps";
+    return name + ", " + noteValueText (host.tools().penStepBeats (grid)) + " steps";
 }
 
 void ControllerLanes::showKindMenu (juce::Component& target, int index, bool adding)

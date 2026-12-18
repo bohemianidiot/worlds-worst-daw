@@ -4,6 +4,7 @@
 #include <optional>
 #include <set>
 #include "CurveLaneEditor.h"
+#include "NoteToolOptions.h"
 
 namespace wwd
 {
@@ -45,6 +46,8 @@ public:
         std::function<juce::String (double)> beatText;
         /** The tool's pointer for Draw or Erase in a lane (null: the system's). */
         std::function<juce::MouseCursor (bool draw)> toolPointer;
+        /** The Draw tool's pen (its shape and step width: the tool's options, the panel's). */
+        std::function<NoteToolOptions&()> tools;
         /** How many times the theme's lane height a lane may grow to (Settings: Tallest lane). */
         std::function<int()> tallest;
     };
@@ -87,12 +90,6 @@ public:
     void paintWells (juce::Graphics&) const;
     void paintCurves (juce::Graphics&) const;
 
-    /** The Draw tool's shape and its step's width (session state): the pen actions, the tool options bar, and the
-        wheel while drawing choose. A step is the grid's x 2^penScale; the wheel moves it by whole powers, Alt+wheel freely. */
-    PenShape pen = PenShape::free;
-    double penScale = 0.0;
-    static constexpr int penScaleMin = -2, penScaleMax = 3;
-    double penStep (double grid) const { return grid * std::pow (2.0, penScale); }
     /** "Square, 1/8 steps": the shape, and the step for shapes that have one. */
     juce::String penName (double grid) const;
     /** The wheel during a Draw drag (here or in the velocity lane): the step half or twice as wide. */

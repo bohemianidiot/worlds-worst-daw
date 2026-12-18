@@ -83,6 +83,65 @@ public:
             p.setRowValue ("test.a", 42.0);
             expectEquals (value, 42.0);
         }
+
+        beginTest ("A typed value may pass the slider's travel, as far as the row allows");
+        {
+            auto d = threeTabs ("portalTest4", value);
+            d.tabs[1].rows[0].lowest = -10.0;
+            d.tabs[1].rows[0].highest = 500.0;
+            wwd::Portal p (std::move (d), nullptr);
+            p.typeInRow ("test.b", "250");
+            expectEquals (value, 250.0);
+            p.typeInRow ("test.b", "9999");
+            expectEquals (value, 500.0);
+            p.typeInRow ("test.b", "-50%");
+            expectEquals (value, -10.0);
+            p.typeInRow ("test.b", "nonsense");
+            expectEquals (value, -10.0, "text that isn't a number changes nothing");
+            p.typeInRow ("test.a", "250");
+            expectEquals (value, 100.0, "with no limits of its own, the travel's");
+        }
+
+        beginTest ("Slider ranges and presets are remembered");
+        {
+            {
+                wwd::Portal p (threeTabs ("portalTest5", value), nullptr);
+                p.setRange ("test.a", wwd::SliderRange { -5.5, 40.0, 0.25, true });
+                value = 33.0;
+                p.savePreset ("a", "My \"tight\" one");
+            }
+            wwd::Portal again (threeTabs ("portalTest5", value), nullptr);
+            const auto r = again.getRange ("test.a");
+            expectEquals (r.min, -5.5);
+            expectEquals (r.max, 40.0);
+            expectEquals (r.step, 0.25);
+            expect (r.fine);
+            expectEquals (again.getRange ("test.b").max, 100.0, "the others keep theirs");
+            expect (again.presetNames ("a") == juce::StringArray { "My \"tight\" one" });
+            expect (again.presetNames ("b").isEmpty());
+            value = 0.0;
+            again.applyPreset ("a", "My \"tight\" one");
+            expectEquals (value, 33.0);
+            again.setRange ("test.a", std::nullopt);
+            expectEquals (again.getRange ("test.a").max, 100.0, "back to the usual range");
+        }
+
+        beginTest ("A value with two units has a travel for each");
+        {
+            auto d = threeTabs ("portalTest6", value);
+            int unit = 0;
+            auto& row = d.tabs[0].rows[0];
+            row.units = { { "ms", 0.0, 2000.0, 1.0 }, { "note", -4.0, 2.0, 1.0 } };
+            row.unit = [&unit] { return unit; };
+            row.setUnit = [&unit] (int u) { unit = u; };
+            wwd::Portal p (std::move (d), nullptr);
+            expectEquals (p.getRange ("test.a").max, 2000.0);
+            p.setRange ("test.a", wwd::SliderRange { 0.0, 50.0, 1.0, false });
+            unit = 1;
+            expectEquals (p.getRange ("test.a").max, 2.0, "the other unit keeps its own");
+            unit = 0;
+            expectEquals (p.getRange ("test.a").max, 50.0);
+        }
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
 };

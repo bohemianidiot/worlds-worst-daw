@@ -4,9 +4,9 @@
 #include "ControllerLanes.h"
 #include "Actions.h"
 #include "GridMenu.h"
-#include "GrooveButton.h"
 #include "NoteSelection.h"
 #include "NoteAdjustments.h"
+#include "NoteToolOptions.h"
 #include "Portal.h"
 #include "Panel.h"
 #include "Selection.h"
@@ -142,7 +142,16 @@ private:
     struct Borrow { juce::String id; Tool before = Tool::pointer; juce::uint32 since = 0; } borrow;
     static constexpr juce::uint32 holdMs = 250;   // DRAFT
     static constexpr int clickSlop = 3;           // pixels a press may move and still be a click
-    static constexpr int newVelocity = 100;       // DRAFT: drawn and painted notes, and Erase in the velocity lane
+    static constexpr int defaultVelocity = 100;   // DRAFT: what Reset and Erase put a velocity back to
+    /** The tools' options (Properties' Now), and what to do after one changed: saved, and everything showing it again. */
+    NoteToolOptions tools;
+    void toolsChanged();
+    /** The grid step (a 1/16 with the grid off) and tempo at a beat, for a length in any unit. */
+    TimeScale timeScaleAt (double beat) const;
+    /** A new note's length and velocity by the Draw tool's options; `index`th of a run, so a run's random stays put. */
+    double newNoteLength (double beat) const;
+    int newNoteVelocity (int index = 0) const;
+    int lastVelocity = defaultVelocity;           // the last note clicked, drawn or changed: *Last used*
     void chooseTool (Tool, const juce::String& actionId);
     bool isActionKeyDown (const juce::String& actionId) const;
 
@@ -189,15 +198,24 @@ private:
     /** Split's hover line (9.11 f, Premiere's razor): where a click would cut, and the vertical extent it cuts across. */
     struct SplitHover
     {
-        bool on = false;
-        double beat = 0.0;
-        float top = 0.0f, bottom = 0.0f;
+        struct Line { double beat; float top, bottom; bool operator== (const Line&) const = default; };
+        std::vector<Line> lines;
         bool operator== (const SplitHover&) const = default;
     } splitHover;
     void updateSplitHover();
-    /** The notes a Split click at `beat` cuts: every note crossing it with `all` (Shift), else the one under `p`
-        (and the selected ones, when it is selected). */
+    /** Where a Split click at `p` cuts: on the grid, or off it by the option or Alt (which flips it). */
+    double splitBeatAt (juce::Point<int> p) const;
+    /** The notes a Split click at `beat` cuts: every note crossing it (`all`: the option, or Shift), the selected ones,
+        or the one nearest `p` (and every selected one, when it is selected). */
     std::vector<Note> splitTargets (juce::Point<int> p, double beat, bool all) const;
+    bool cutsEvery (bool shift) const { return shift || tools.cuts == NoteToolOptions::Cuts::every; }
+    /** The cut itself: in two, or into pieces, the later pieces' velocity by the option. */
+    NoteEdit splitEdit (const std::vector<Note>&, double beat) const;
+    /** What the Erase tool takes. */
+    bool erasesNotes() const { return tools.erases != NoteToolOptions::Erases::points; }
+    bool erasesLanes() const { return tools.erases != NoteToolOptions::Erases::notes; }
+    /** What a press in a controller lane does with this tool. */
+    ControllerLanes::Press lanePress() const;
     double movedBeats = 0.0;            // how far a move drag has moved its notes, for a pinned span to follow
 
     static inline std::vector<Note> clipboard;   // copied notes, from the span's start; app-wide
@@ -245,7 +263,8 @@ private:
     /** The step a gesture snaps to: zoomStep, or 0 while Alt is held (beat rows always keep theirs). */
     double gridStep() const;
     /** A beat snapped to the nearest grid line, or the earlier one. */
-    double snap (double beat, bool floor = false) const;
+    double snap (double beat, bool floor = false) const { return snapTo (beat, gridStep(), floor); }
+    double snapTo (double beat, double step, bool floor = false) const;
     double minLength() const;
 
     /** The notes as drawn now: the source's, with a drag's preview over them. */
@@ -265,7 +284,8 @@ private:
     /** The Properties panel: Now, Notes settings and the adjustment tabs. */
     std::unique_ptr<Portal> portal;
     bool portalShown = true;       // DRAFT: shown (the operations panel opened with the panel, Stephen 2026-12-17)
-    PortalDescription describePortal();
+    PortalDescription describePortal();   // NotesPortal.cpp, with its parts
+    std::vector<PortalBlock> describeNow();
     /** Opens an adjustment tab in Properties (showing them); Ctrl-click's "alone" is the panel's own. */
     void openAdjustment (const juce::String& tab);
     /** An operation without amounts: the targets changed at once, as one undo step. */

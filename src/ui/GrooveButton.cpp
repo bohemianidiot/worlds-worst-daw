@@ -85,8 +85,6 @@ void GrooveButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 
 void GrooveButton::clicked()
 {
-    if (onOpen != nullptr)
-        return onOpen();
     showMenu();
 }
 

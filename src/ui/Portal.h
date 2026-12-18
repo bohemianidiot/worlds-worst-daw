@@ -11,7 +11,7 @@ class AppPropertyStorage;
     go through `get` and `set` as numbers: a switch is 0 or 1, a chooser the chosen index, a slider its value. */
 struct PortalRow
 {
-    enum class Kind { toggle, slider, choice, buttons, custom };
+    enum class Kind { toggle, slider, choice, field, buttons, custom };
     juce::String id, label, tip;
     Kind kind = Kind::toggle;
     std::function<double()> get;
@@ -22,6 +22,14 @@ struct PortalRow
     std::optional<double> lowest, highest;
     std::function<juce::String (double)> text;                          // a slider's value as read (empty: the number)
     std::function<std::optional<double> (const juce::String&)> parse;   // a typed value (empty: the number typed)
+    /** A value with two natural units: the button after its number switches between them (`setUnit` keeps the value's
+        length). Each has its own travel; values through `get` and `set` are in the current one. */
+    struct Unit { juce::String name; double min = 0.0, max = 1.0, step = 1.0; };
+    std::vector<Unit> units;
+    std::function<int()> unit;
+    std::function<void (int)> setUnit;
+    std::function<juce::String()> fieldText;                            // a `field`: what it reads; typing replaces it
+    std::function<void (const juce::String&)> setFieldText;             // (text that makes no sense changes nothing)
     std::function<void()> dragStarted, dragEnded;                       // a slider drag, for one undo step per drag
     std::function<juce::StringArray()> options;                         // a chooser's items
     struct Button { juce::String name, tip; std::function<void()> click; std::function<bool()> enabled; };
@@ -98,6 +106,15 @@ public:
     void showSettings();
     /** A row by id, for the window's own hooks (typing in a test). */
     void setRowValue (const juce::String& id, double);
+    void typeInRow (const juce::String& id, const juce::String& text);
+
+    /** A slider's travel as the user set it (in its current unit; none: back to its usual one). */
+    void setRange (const juce::String& rowId, std::optional<SliderRange>);
+    SliderRange getRange (const juce::String& rowId) const;
+    /** A tab's presets: its values by name, saved for you. */
+    void savePreset (const juce::String& tabId, const juce::String& name);
+    void applyPreset (const juce::String& tabId, const juce::String& name);
+    juce::StringArray presetNames (const juce::String& tabId) const;
 
     /** Folded to a strip with its name sideways; the window lays it out narrower. */
     bool isFolded() const { return folded; }
@@ -147,7 +164,12 @@ private:
     void showPresets (const juce::String& tabId, juce::Component& near);
     void showRowMenu (RowView&);
     void resetTab (const juce::String& id);
+    /** The row's travel: the user's for its current unit, else the row's own (`usual`). */
     SliderRange rangeOf (const PortalRow&) const;
+    static SliderRange usualRange (const PortalRow&);
+    /** What a row's range is saved under: its id, and its unit's number when it has units. */
+    static juce::String rangeKey (const PortalRow&);
+    const PortalRow* row (const juce::String& id) const;
     PortalTab* tab (const juce::String& id);
     const PortalTab* tab (const juce::String& id) const;
     std::vector<RowView*> rowsOf (const juce::String& owner) const;

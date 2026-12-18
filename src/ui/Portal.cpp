@@ -114,6 +114,17 @@ public:
                 s->onDragEnd = [this] { if (row.dragEnded) row.dragEnded(); };
                 control = std::move (s);
                 applyRange();
+                if (! row.units.empty())
+                {
+                    unitButton.setWantsKeyboardFocus (false);
+                    unitButton.setTooltip ("What this value is measured in. Click for the other; the length stays the same.");
+                    unitButton.onClick = [this]
+                    {
+                        row.setUnit ((row.unit() + 1) % (int) row.units.size());
+                        portal.refresh();
+                    };
+                    addAndMakeVisible (unitButton);
+                }
                 break;
             }
             case PortalRow::Kind::choice:
@@ -125,6 +136,8 @@ public:
                 control = std::move (c);
                 break;
             }
+            case PortalRow::Kind::field:
+                break;
             case PortalRow::Kind::buttons:
                 for (const auto& spec : row.buttons)
                 {
@@ -175,6 +188,11 @@ public:
         {
             applyRange();
             s->setValue (row.get(), juce::dontSendNotification);
+            if (! row.units.empty())
+            {
+                unitButton.setButtonText (row.units[(size_t) row.unit()].name);
+                unitButton.setEnabled (on);
+            }
         }
         else if (auto* c = dynamic_cast<juce::ComboBox*> (control.get()))
         {
@@ -219,15 +237,24 @@ public:
         {
             case PortalRow::Kind::slider:
                 labelArea = area.removeFromTop (h);
+                if (! row.units.empty())
+                {
+                    unitButton.setBounds (labelArea.removeFromRight (2 * h).reduced (0, t.space.xxs));
+                    labelArea.removeFromRight (t.space.xs);
+                }
                 valueArea = labelArea.withTrimmedLeft (labelArea.getWidth() / 2);
                 control->setBounds (area);
+                break;
+            case PortalRow::Kind::field:
+                labelArea = area.withWidth (area.getWidth() / 2);
+                valueArea = area.withTrimmedLeft (labelArea.getWidth()).reduced (0, t.space.xxs);
                 break;
             case PortalRow::Kind::toggle:
                 labelArea = area;
                 control->setBounds (area.removeFromRight (t.size.switchWidth + t.space.s).reduced (0, t.space.xxs));
                 break;
             case PortalRow::Kind::choice:
-                labelArea = area.withWidth (area.getWidth() * 2 / 5);
+                labelArea = area.withWidth (area.getWidth() / 2);
                 control->setBounds (area.withTrimmedLeft (labelArea.getWidth()).reduced (0, t.space.xxs));
                 break;
             case PortalRow::Kind::buttons:
@@ -263,10 +290,21 @@ public:
             g.setColour (t.roles.textMuted);
             ThemeText::draw (g, t, TextStyle::readout, valueText(), valueArea.toFloat(), juce::Justification::centredRight);
         }
+        if (row.kind == PortalRow::Kind::field && ! editor.isVisible())   // the chosen value in a darker field, as the pickers'
+        {
+            paintMaterial (g, valueArea.toFloat(), t.material (MaterialRole::inset, "field"), { t, this, isMouseOver() && on });
+            g.setColour (on ? t.roles.textPrimary : t.roles.textDisabled);
+            ThemeText::draw (g, t, TextStyle::body, row.fieldText(), valueArea.toFloat().reduced ((float) t.space.s, 0.0f), juce::Justification::centredLeft);
+        }
     }
+
+    void mouseEnter (const juce::MouseEvent&) override { if (row.kind == PortalRow::Kind::field) repaint(); }
+    void mouseExit (const juce::MouseEvent&) override  { if (row.kind == PortalRow::Kind::field) repaint(); }
 
     juce::String valueText() const
     {
+        if (row.kind == PortalRow::Kind::field)
+            return row.fieldText();
         const auto v = row.get();
         return row.text != nullptr ? row.text (v) : juce::String (v, row.step < 1.0 ? 1 : 0);
     }
@@ -275,14 +313,14 @@ public:
     {
         if (e.mods.isPopupMenu())
             return portal.showRowMenu (*this);
-        if (row.kind == PortalRow::Kind::slider && valueArea.contains (e.getPosition()) && (row.enabled == nullptr || row.enabled()))
+        if ((row.kind == PortalRow::Kind::slider || row.kind == PortalRow::Kind::field) && valueArea.contains (e.getPosition()) && (row.enabled == nullptr || row.enabled()))
             startTyping();
     }
 
     void startTyping()
     {
         editor.setText (valueText(), juce::dontSendNotification);
-        editor.setJustification (juce::Justification::centredRight);
+        editor.setJustification (row.kind == PortalRow::Kind::field ? juce::Justification::centredLeft : juce::Justification::centredRight);
         editor.setBounds (valueArea);
         editor.setVisible (true);
         editor.grabKeyboardFocus();
@@ -296,17 +334,30 @@ public:
             return;
         editor.setVisible (false);
         if (keep)
-        {
-            const auto typed = editor.getText();
-            if (auto v = row.parse != nullptr ? row.parse (typed) : plainNumber (typed))
-            {
-                const auto r = portal.rangeOf (row);
-                const auto low = row.lowest.value_or (std::min (r.min, row.min)), high = row.highest.value_or (std::max (r.max, row.max));
-                row.set (juce::jlimit (low, high, *v));
-                portal.refresh();
-            }
-        }
+            type (editor.getText());
         repaint();
+    }
+
+    /** Typed text, kept if it reads as a value: past the slider's travel, as far as the row allows. */
+    void type (const juce::String& typed)
+    {
+        if (typed == valueText())   // left as it was: the value keeps what its text rounds off
+            return;
+        if (row.kind == PortalRow::Kind::field)
+        {
+            row.setFieldText (typed);
+        }
+        else if (const auto v = row.parse != nullptr ? row.parse (typed) : plainNumber (typed))
+        {
+            const auto r = portal.rangeOf (row), usual = usualRange (row);
+            const auto low = row.lowest.value_or (std::min (r.min, usual.min)), high = row.highest.value_or (std::max (r.max, usual.max));
+            if (row.dragStarted)   // typing is one undo step, as a drag is
+                row.dragStarted();
+            row.set (juce::jlimit (low, high, *v));
+            if (row.dragEnded)
+                row.dragEnded();
+        }
+        portal.refresh();
     }
 
     const juce::String owner;   // "now:<block>", "settings:<group>" or "tab:<id>"
@@ -316,6 +367,7 @@ private:
     std::unique_ptr<juce::Component> control;
     juce::OwnedArray<juce::TextButton> buttons;
     juce::TextEditor editor;
+    juce::TextButton unitButton;
     juce::StringArray shownItems;
     juce::Rectangle<int> labelArea, valueArea;
     bool updating = false;
@@ -598,12 +650,46 @@ std::vector<Portal::RowView*> Portal::rowsOf (const juce::String& owner) const
     return out;
 }
 
+Range Portal::usualRange (const PortalRow& row)
+{
+    if (row.units.empty())
+        return { row.min, row.max, row.step, false };
+    const auto& u = row.units[(size_t) row.unit()];
+    return { u.min, u.max, u.step, false };
+}
+
+juce::String Portal::rangeKey (const PortalRow& row)
+{
+    return "range." + row.id + (row.units.empty() ? juce::String() : "." + juce::String (row.unit()));
+}
+
+const PortalRow* Portal::row (const juce::String& id) const
+{
+    for (auto* r : rows)
+        if (r->row.id == id)
+            return &r->row;
+    return nullptr;
+}
+
+void Portal::setRange (const juce::String& rowId, std::optional<Range> r)
+{
+    if (const auto* found = row (rowId))
+        Saved::set (*this, rangeKey (*found), r ? rangeText (*r) : juce::String());
+    refresh();
+}
+
+Range Portal::getRange (const juce::String& rowId) const
+{
+    const auto* found = row (rowId);
+    return found != nullptr ? rangeOf (*found) : Range();
+}
+
 Range Portal::rangeOf (const PortalRow& row) const
 {
     if (row.id.isNotEmpty())
-        if (auto r = parseRange (Saved::get (*this, "range." + row.id)))
+        if (auto r = parseRange (Saved::get (*this, rangeKey (row))))
             return *r;
-    return { row.min, row.max, row.step, false };
+    return usualRange (row);
 }
 
 void Portal::refresh()
@@ -907,6 +993,13 @@ void Portal::setRowValue (const juce::String& id, double v)
         }
 }
 
+void Portal::typeInRow (const juce::String& id, const juce::String& text)
+{
+    for (auto* r : rows)
+        if (r->row.id == id)
+            return r->type (text);
+}
+
 void Portal::resetTab (const juce::String& id)
 {
     if (auto* t = tab (id))
@@ -1017,37 +1110,61 @@ juce::var presetsOf (const juce::String& text)
 }
 } // namespace
 
+juce::StringArray Portal::presetNames (const juce::String& tabId) const
+{
+    juce::StringArray names;
+    const auto all = presetsOf (Saved::get (*this, "presets." + tabId));
+    for (const auto& p : all.getDynamicObject()->getProperties())
+        names.add (p.name.toString());
+    return names;
+}
+
+void Portal::savePreset (const juce::String& tabId, const juce::String& name)
+{
+    const auto* t = tab (tabId);
+    if (t == nullptr)
+        return;
+    const juce::var values (new juce::DynamicObject());
+    for (const auto& r : t->rows)
+        if (r.id.isNotEmpty() && r.get != nullptr)
+            values.getDynamicObject()->setProperty (r.id, r.get());
+    auto presets = presetsOf (Saved::get (*this, "presets." + tabId));
+    presets.getDynamicObject()->setProperty (name, values);
+    Saved::set (*this, "presets." + tabId, juce::JSON::toString (presets, true));
+}
+
+void Portal::applyPreset (const juce::String& tabId, const juce::String& name)
+{
+    auto* t = tab (tabId);
+    const auto presets = presetsOf (Saved::get (*this, "presets." + tabId));
+    if (t == nullptr || ! presets.hasProperty (name))
+        return;
+    const auto values = presets[juce::Identifier (name)];
+    std::map<juce::String, double> map;
+    if (auto* o = values.getDynamicObject())
+        for (const auto& p : o->getProperties())
+            map[p.name.toString()] = (double) p.value;
+    if (t->applyPreset != nullptr)
+        t->applyPreset (map);
+    else
+        for (const auto& r : t->rows)
+            if (auto it = map.find (r.id); it != map.end() && r.set != nullptr)
+                r.set (it->second);
+    refresh();
+}
+
 void Portal::showPresets (const juce::String& tabId, juce::Component& near)
 {
     auto* t = tab (tabId);
     if (t == nullptr)
         return;
     const auto key = "presets." + tabId;
-    auto all = presetsOf (Saved::get (*this, key));
-    const auto names = all.getDynamicObject()->getProperties();
-    const auto applyValues = [this, tabId] (const juce::var& values)
-    {
-        auto* tt = tab (tabId);
-        if (tt == nullptr)
-            return;
-        std::map<juce::String, double> map;
-        if (auto* o = values.getDynamicObject())
-            for (const auto& p : o->getProperties())
-                map[p.name.toString()] = (double) p.value;
-        if (tt->applyPreset != nullptr)
-            tt->applyPreset (map);
-        else
-            for (const auto& r : tt->rows)
-                if (auto it = map.find (r.id); it != map.end() && r.set != nullptr)
-                    r.set (it->second);
-        refresh();
-    };
+    const auto names = presetNames (tabId);
     juce::PopupMenu m, rename, remove;
     m.addItem ("Default", [this, tabId] { resetTab (tabId); });
-    for (const auto& p : names)
+    for (const auto& name : names)
     {
-        const auto name = p.name.toString();
-        m.addItem (name, [applyValues, value = p.value] { applyValues (value); });
+        m.addItem (name, [this, tabId, name] { applyPreset (tabId, name); });
         rename.addItem (name, [this, key, name]
         {
             auto* w = new juce::AlertWindow ("Rename preset", {}, juce::MessageBoxIconType::NoIcon);
@@ -1075,25 +1192,16 @@ void Portal::showPresets (const juce::String& tabId, juce::Component& near)
         });
     }
     m.addSeparator();
-    m.addItem ("Save as preset...", [this, tabId, key]
+    m.addItem ("Save as preset...", [this, tabId]
     {
         auto* w = new juce::AlertWindow ("Save as preset", "A name for this tab's settings", juce::MessageBoxIconType::NoIcon);
         w->addTextEditor ("name", {});
         w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
         w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        w->enterModalState (true, juce::ModalCallbackFunction::create ([this, w, tabId, key] (int result)
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([this, w, tabId] (int result)
         {
-            const auto name = w->getTextEditorContents ("name").trim();
-            const auto* tt = tab (tabId);
-            if (result != 1 || name.isEmpty() || tt == nullptr)
-                return;
-            auto values = juce::var (new juce::DynamicObject());
-            for (const auto& r : tt->rows)
-                if (r.id.isNotEmpty() && r.get != nullptr && r.kind != PortalRow::Kind::buttons && r.kind != PortalRow::Kind::custom)
-                    values.getDynamicObject()->setProperty (r.id, r.get());
-            auto presets = presetsOf (Saved::get (*this, key));
-            presets.getDynamicObject()->setProperty (name, values);
-            Saved::set (*this, key, juce::JSON::toString (presets, true));
+            if (const auto name = w->getTextEditorContents ("name").trim(); result == 1 && name.isNotEmpty())
+                savePreset (tabId, name);
         }), true);
     });
     m.addSubMenu ("Rename", rename, ! names.isEmpty());
@@ -1218,14 +1326,10 @@ void Portal::showRanges (const juce::String& tabId)
     std::vector<RangesEditor::Line> lines;
     for (const auto& r : t->rows)
         if (r.kind == PortalRow::Kind::slider && r.id.isNotEmpty())
-            lines.push_back ({ r.id, r.label, rangeOf (r), { r.min, r.max, r.step, false } });
+            lines.push_back ({ r.id, r.label, rangeOf (r), usualRange (r) });
     if (lines.empty())
         return;
-    auto editor = std::make_unique<RangesEditor> (std::move (lines), [this] (const juce::String& id, std::optional<Range> r)
-    {
-        Saved::set (*this, "range." + id, r ? rangeText (*r) : juce::String());
-        refresh();
-    });
+    auto editor = std::make_unique<RangesEditor> (std::move (lines), [this] (const juce::String& id, std::optional<Range> r) { setRange (id, r); });
     juce::Component* near = this;
     for (auto* title : titles)
         if (title->id == tabId)

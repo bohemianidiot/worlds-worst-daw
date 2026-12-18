@@ -1,0 +1,111 @@
+#include "NoteToolOptions.h"
+#include "engine/AudioEngine.h"
+
+namespace wwd
+{
+namespace
+{
+/** Every option with the name it's saved under. */
+template <typename Options, typename Visit>
+void visit (Options& o, Visit&& v)
+{
+    v ("hearMoves", o.hearMoves);
+    v ("pen", o.pen);
+    v ("penStep", o.penStep);
+    v ("newLength", o.newLength);
+    v ("fixedLength", o.fixedLength);
+    v ("newVelocity", o.newVelocity);
+    v ("velocity", o.velocity);
+    v ("velocityLow", o.velocityLow);
+    v ("velocityHigh", o.velocityHigh);
+    v ("paintRuns", o.paintRuns);
+    v ("cuts", o.cuts);
+    v ("offGrid", o.offGrid);
+    v ("pieces", o.pieces);
+    v ("pieceLength", o.pieceLength);
+    v ("keepVelocity", o.keepVelocity);
+    v ("secondVelocity", o.secondVelocity);
+    v ("erases", o.erases);
+    v ("onePitch", o.onePitch);
+}
+
+/** The last value of each choice, so a setting from a newer version opens as the default. */
+constexpr int lastOf (PenShape)                  { return (int) PenShape::random; }
+constexpr int lastOf (NoteToolOptions::Length)   { return (int) NoteToolOptions::Length::fixed; }
+constexpr int lastOf (NoteToolOptions::Velocity) { return (int) NoteToolOptions::Velocity::random; }
+constexpr int lastOf (NoteToolOptions::Cuts)     { return (int) NoteToolOptions::Cuts::selected; }
+constexpr int lastOf (NoteToolOptions::Erases)   { return (int) NoteToolOptions::Erases::points; }
+
+constexpr auto storedAs = "notes.toolOptions";
+} // namespace
+
+double NoteToolOptions::penStepBeats (double grid) const
+{
+    return std::max (shortest, penStep.toBeats ({ grid > 0.0 ? grid : 0.25, 2.0 }));   // a note value or grid steps: the tempo doesn't matter
+}
+
+void NoteToolOptions::wheelPenStep (double direction, bool free)
+{
+    const auto steps = penStep.unit == TimeUnit::gridSteps;
+    const auto power = std::log2 (penStep.amount);
+    const auto next = free ? power + 0.25 * direction
+                           : direction > 0.0 ? std::floor (power + 1.0 + 1.0e-9) : std::ceil (power - 1.0 - 1.0e-9);   // the next whole power of two
+    penStep.amount = juce::jlimit (steps ? penStepsMin : penNoteMin, steps ? penStepsMax : penNoteMax, std::pow (2.0, next));
+}
+
+juce::String NoteToolOptions::toString() const
+{
+    auto* o = new juce::DynamicObject();
+    const juce::var json (o);
+    visit (*this, [o] (const char* name, const auto& value)
+    {
+        using T = std::decay_t<decltype (value)>;
+        if constexpr (std::is_same_v<T, TimeValue>)
+            o->setProperty (name, value.toString());
+        else if constexpr (std::is_enum_v<T>)
+            o->setProperty (name, (int) value);
+        else
+            o->setProperty (name, value);
+    });
+    return juce::JSON::toString (json, true);
+}
+
+NoteToolOptions NoteToolOptions::fromString (const juce::String& text)
+{
+    NoteToolOptions options;
+    const auto json = juce::JSON::parse (text);
+    visit (options, [&json] (const char* name, auto& value)
+    {
+        using T = std::decay_t<decltype (value)>;
+        if (! json.hasProperty (name))
+            return;
+        const auto saved = json[name];
+        if constexpr (std::is_same_v<T, TimeValue>)
+        {
+            if (const auto v = TimeValue::fromString (saved.toString()); v && v->amount > 0.0)
+                value = *v;
+        }
+        else if constexpr (std::is_enum_v<T>)
+        {
+            if (juce::isPositiveAndNotGreaterThan ((int) saved, lastOf (value)))
+                value = (T) (int) saved;
+        }
+        else if constexpr (std::is_same_v<T, int>)   // every number here is a velocity
+            value = juce::jlimit (1, 127, (int) saved);
+        else
+            value = (T) saved;
+    });
+    return options;
+}
+
+NoteToolOptions NoteToolOptions::load (AppPropertyStorage* storage)
+{
+    return storage != nullptr ? fromString (storage->getPortalState (storedAs)) : NoteToolOptions();
+}
+
+void NoteToolOptions::save (AppPropertyStorage* storage) const
+{
+    if (storage != nullptr)
+        storage->setPortalState (storedAs, toString());
+}
+} // namespace wwd

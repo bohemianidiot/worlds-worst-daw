@@ -375,6 +375,17 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-properties", *getTopLevelComponent());
+            actions.run ("notes.drawTool", &session->notes);   // Now: each tool's options
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-draw", *getTopLevelComponent());
+            actions.run ("notes.splitTool", &session->notes);
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-split", *getTopLevelComponent());
+            actions.run ("notes.pointerTool", &session->notes);
             dockHost.toggleMaximised ("notes");   // docked in the layout: short, so Apply and Discard must still show (9.5)
         });
         add ([this, shoot]

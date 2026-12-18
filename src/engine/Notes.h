@@ -110,6 +110,10 @@ std::vector<NoteId> apply (NoteSource&, const NoteEdit&);
 const Note* soundingNearest (const std::vector<Note>&, double beat, int pitch);
 /** Every note that runs across `beat` becomes two, meeting there (same pitch and velocity). */
 NoteEdit split (const std::vector<Note>&, double beat);
+/** Every note becomes pieces `length` beats long from its start, the last what's left (Split's *Cut into pieces*); at most
+    `maxPieces` each. */
+NoteEdit chop (const std::vector<Note>&, double length);
+constexpr int maxPieces = 512;
 /** Notes of one pitch that touch or overlap become one, from the first's start to the last end, with its velocity. */
 NoteEdit glue (const std::vector<Note>&);
 /** A run of notes from `from` to `to`, one per `step`, each `length` long (never longer than a step). At least one. */

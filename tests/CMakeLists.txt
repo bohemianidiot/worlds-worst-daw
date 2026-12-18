@@ -32,6 +32,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ControllersTest.cpp
     NoteOperationsTest.cpp
     PortalTest.cpp
+    NoteToolsTest.cpp
     TimelineTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
@@ -49,6 +50,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Controllers.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Groove.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Notes.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/TimeValue.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiFiles.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Preview.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Mixer.cpp
@@ -75,6 +77,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/Workspace.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteAdjustments.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Portal.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NoteToolOptions.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveButton.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp)
 
