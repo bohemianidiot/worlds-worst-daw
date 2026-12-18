@@ -83,6 +83,7 @@ std::vector<ActionInfo> makeList()
         { "notes.extractGroove", "Groove from this clip", "Notes", "Measures the clip's timing and velocity as a groove other clips can use", {} },
         { "notes.commitGroove", "Commit groove", "Notes", "Writes what the clip's groove plays into its notes and turns the groove off", {} },
         { "notes.settings", "Notes settings...", "Notes", "Shows the Notes panel's settings in Properties: this clip's, this song's, and how the panel looks", {} },
+        { "notes.resetInnerLayout", "Reset the inner layout", "Notes", "Puts the Notes panel's tool row, lanes and Properties back where they start", {} },
         { "view.properties", "Show properties", "View", "Shows or hides the Properties panel beside the notes: the tool's options, the Notes settings and the adjustment tabs", { key ('p') } },
 
         { "beat.editInPianoRoll", "Edit in piano roll", "Beat", "Shows the beat clip in the Notes panel", {} },

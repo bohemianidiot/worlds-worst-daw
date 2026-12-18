@@ -20,9 +20,8 @@ constexpr int modWheel = 1, expression = 11, sustain = 64;
 } // namespace lanes
 
 bool isControllerLane (int kind);
-/** "Pitch bend", "Mod wheel", "CC 74: Sound Controller 5"; `shortName` for the narrow header: "Bend", "Mod", "CC 74". */
+/** "Pitch bend", "Mod wheel", "CC 74: Sound Controller 5". */
 juce::String laneKindName (int kind);
-juce::String laneShortName (int kind);
 /** The lane choosers' items, in order (DRAFT): Velocity, Release (the stalk lane's), then Pitch bend, Mod wheel,
     Expression, Sustain, Channel pressure; then any CC by number. */
 const std::vector<int>& mainLaneKinds();
@@ -30,10 +29,34 @@ const std::vector<int>& mainLaneKinds();
 /** The controller kinds this clip has events of (no aftertouch or program changes: not lanes). */
 juce::Array<int> controllerKindsIn (te::MidiClip&);
 
-/** The controller lanes shown under the clip's notes and its velocity lane, top to bottom (a view choice saved on the
-    clip, `wwdControllerLanes`, not an undo step). A clip that never chose: every controller it has. */
-juce::Array<int> shownControllerLanes (te::MidiClip&, bool openThoseWithData = true);
-void setShownControllerLanes (te::MidiClip&, const juce::Array<int>&);
+/** Velocity or Release: each note's own value, drawn as stalks. */
+bool isStalkLane (int kind);
+
+/** The lanes a clip opens with until its own are chosen (Notes settings, View). */
+struct LaneDefaults { bool velocity = true, withData = true; };
+/** The lanes under the clip's notes, top to bottom, Velocity and Release among them (a view choice saved on the clip,
+    `wwdLaneOrder`, not an undo step). A clip that never chose: Velocity, then every controller it has, by `LaneDefaults`.
+    A song from before 9.14 kept its controller lanes alone (`wwdControllerLanes`): they open under Velocity. */
+juce::Array<int> shownLanes (te::MidiClip&, LaneDefaults = {});
+void setShownLanes (te::MidiClip&, const juce::Array<int>&);
+/** Whether the clip has its own list (else `LaneDefaults` decide). */
+bool hasChosenLanes (const te::MidiClip&);
+
+/** How one controller lane behaves in this clip (properties-portal.md "A lane"), saved with it (`wwdLane<kind>`); each
+    change joins the caller's undo step. */
+struct LaneOptions
+{
+    bool resetAtEnd = false;       // its value goes back to the default just before the clip ends
+    bool newLinesStep = false;     // a point added by hand holds its value until the next (else a straight line)
+    enum class Values { number, percent, onOff } values = Values::number;   // how its values read (pitch bend: always semitones)
+    bool operator== (const LaneOptions&) const = default;
+};
+/** A kind's usual options: pitch bend, mod wheel, expression and sustain reset; sustain reads On or Off. */
+LaneOptions usualLaneOptions (int kind);
+LaneOptions laneOptions (const te::MidiClip&, int kind);
+void setLaneOptions (te::MidiClip&, int kind, LaneOptions);
+/** Whether a clip property is a lane's options (playback restarts when they change, as for a groove). */
+bool isLaneOptionsProperty (const juce::Identifier&);
 
 /** The semitones a pitch-bend lane shows at its top (a display only: the synth sets its own range). DRAFT 2. One undo
     step's worth, joining the caller's. */
@@ -58,6 +81,8 @@ public:
     void remove (juce::Array<int>) const override;
     void set (int, CurvePoint) const override;
     juce::String text (float) const override;
+    /** A typed value as `text` reads it (semitones, 0-127, a percentage, On or Off) in lane units; nothing when it isn't one. */
+    std::optional<float> parse (const juce::String&) const;
     std::optional<float> defaultValue() const override { return laneDefault (type); }
     juce::String resetName() const override { return type == lanes::pitchBend ? "Reset to centre" : "Reset to default"; }
     bool holdsSteps() const override { return true; }
@@ -70,8 +95,8 @@ private:
     std::vector<te::MidiControllerEvent*> events() const;   // this kind's, in time order
 };
 
-/** Pitch bend's snap to centre while drawing: within 3% of the lane (DRAFT), a value goes to centre. */
-float snapToCentre (int kind, float value);
+/** Pitch bend's snap to centre while drawing: a value `within` this much of the lane's height (0: off) goes to centre. */
+float snapToCentre (int kind, float value, float within);
 
 /** The Draw tool's shapes in a lane (midi-tools.md, DRAFT list; Pro Tools' Pencil): Free follows the mouse, Line runs
     straight from the press to the mouse, Sine eases from one end's value to the other's each grid step and back the next, Triangle, Square and Random change value once per grid step. */
@@ -88,8 +113,8 @@ CurvePoints penPoints (PenShape, const CurvePoints& path, double step, juce::int
 /** What playback sends for the clip's controllers (midi-tools.md "Playback"), written into `played`, a copy of the
     list that plays (its looped sequence when it loops), whose `shown` beats are what the clip shows: each lane starts
     at its value where the clip (or each repeat of its loop) starts, ramps between points along their curves (a value
-    every 1/64 beat or per value change, whichever is fewer), and pitch bend, mod wheel and expression go back to their
-    defaults (and sustain lifts) just before the clip ends. Message thread. */
+    every 1/64 beat or per value change, whichever is fewer), and those that reset (LaneOptions) go back to their
+    defaults just before the clip ends. Message thread. */
 void writeControllerPlayback (te::MidiList& played, te::MidiClip&, juce::Range<double> shown);
 
 /** After a take: each controller's dense recorded events thinned (values that barely move dropped; held values,

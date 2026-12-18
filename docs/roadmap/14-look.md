@@ -17,7 +17,6 @@
 
 ## Backlog
 - *Designed 2026-12-17 ([properties-portal.md](../systems/properties-portal.md)); built in M9 as 9.12–9.15; left for M14: panel scale, tab and row icons.* **The properties portal** (Stephen, 2026-12-17; extends the operations panel as a properties panel): every window gets one side panel: a top zone of that window's settings and toggles, a responsive zone for the tool in hand or the selection (pen shape, step width, split modes), then its fold-out sections. The tool row's right-hand buttons (Groove, Other clips, the clip's name) move into it, so the tool row, the portal and the lane stack are each draggable, dockable sub-panels with headers; the panel's ... menu keeps container things (pop out, collapse, maximise, scale). Design first. See [handoffs/m9-playtest-2-feedback.md](../handoffs/m9-playtest-2-feedback.md) item 15. *Change of mind, L.*
-- *In 9.12.* **The portal also takes** (Stephen, 2026-12-17, playtest 3): *Align selection to* (grid or the notes' own edges), the **Groove picker**, **Other clips** and the **pen options** (shapes, step width) move into the properties portal; the Notes tool row's divider goes away with them (the row keeps only the tools). Not removed from the tool row until the portal exists.
 - **Style drift:** the Notes ruler's playhead flag has no style of its own (colour from the playhead role, size from space tokens). *S.*
 - **Console 70: the open panel tab's name is unreadable** (the *Notes* tab in a dark panel's header: dark text on dark; seen in 9.13's screenshots). Titles and tool icons had the same fault, fixed in 9.13 with `buttonInk`. *Bug, S.*
 - **Style drift (9.12a, the Properties panel):** drawn from roles with no element of their own: an adjustment tab's title (the zone's button look), its reset and presets marks, the preview dot, a dragged tab's landing line, the panel header's Properties button; the Slider ranges box uses fixed pixel sizes (440 wide, 28 px lines) and the tab drag starts after 4 px. Give them elements (and space/size tokens) in the visual pass. *S.*
@@ -72,8 +71,9 @@ Theme engine and graphics:
 - **Docking overlay:** drop-zone opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
 - **Notes panel lanes (8.3):** a beat clip's lane names and dividers use `text.muted` and `divider` directly.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip (`notes.root`, `space.xs` wide) isn't a Style element.
+- **Dragging a part or a lane (9.14):** the Notes panel's drop places use docking's constants (wash 0.25, faint 0.35; InnerDock.cpp) and the line where a dragged lane lands is `accent`, two lines thick: no elements yet.
 - **Pop-out window border** (4 px): not a style.
-- **Curve lanes (9.4c):** the curve's stroke (1.5 lines), how finely a bend is drawn (a step per 4 px, at most 64) and a controller lane's faint full name (`text.muted`) are constants in CurveLaneEditor and ControllerLanes; the Notes tool icons' stroke (1.5 lines) in NotesView.
+- **Curve lanes (9.4c):** the curve's stroke (1.5 lines), how finely a bend is drawn (a step per 4 px, at most 64), are constants in CurveLaneEditor; the Notes tool icons' stroke (1.5 lines) in NotesView.
 - **Looped MIDI clips (9.0a):** notes after a clip's first repeat at 60% of the line colour, a constant in ArrangementView.cpp.
 - **Beat view (9.0b):** a row's note name in `text.muted`, the drag line in `accent`: roles, not elements.
 - **Automation lanes (9.1):** line at 1.5× the theme's line width, points at the `fadeHandle` size, constants in `paintLane`; reads `automation.*` roles but not the `arrangement/automation` element's part.

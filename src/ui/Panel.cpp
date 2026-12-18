@@ -10,6 +10,20 @@ namespace
 const Theme& headerTheme() { return ThemeLookAndFeel::window().getTheme(); }
 } // namespace
 
+void paintGrip (juce::Graphics& g, const Theme& t, juce::Rectangle<float> area, juce::Colour colour)
+{
+    g.setColour (colour);
+    const auto dot = (float) std::max (2, t.space.xxs * 2);
+    const auto upright = area.getHeight() >= area.getWidth();
+    const auto each = juce::jlimit (0, 2, (int) ((std::max (area.getWidth(), area.getHeight()) - dot) / (dot * 4)));   // either side of the middle: what fits, five at most
+    for (int i = -each; i <= each; ++i)
+    {
+        const auto along = (float) i * dot * 2;
+        const auto c = area.getCentre() + (upright ? juce::Point<float> (0.0f, along) : juce::Point<float> (along, 0.0f));
+        g.fillEllipse (c.x - dot / 2, c.y - dot / 2, dot, dot);
+    }
+}
+
 Panel::Panel (Zone z, const juce::String& t, juce::Component& c) : zone (z), title (t), content (c)
 {
     addAndMakeVisible (content);
@@ -226,11 +240,7 @@ void Panel::paint (juce::Graphics& g)
 
     if (const auto grip = gripArea(); ! grip.isEmpty())
     {
-        // A column of dots, accent while focused (DRAFT look).
-        g.setColour (header.focused ? t.roles.accent : t.roles.textFaint);
-        const auto dot = (float) std::max (2, t.space.xxs * 2);
-        for (auto y = (float) grip.getCentreY() - 2.5f * dot * 2; y <= (float) grip.getCentreY() + 2.5f * dot * 2; y += dot * 2)
-            g.fillEllipse ((float) grip.getCentreX() - dot / 2, y - dot / 2, dot, dot);
+        paintGrip (g, t, grip.toFloat(), header.focused ? t.roles.accent : t.roles.textFaint);
     }
 
     const auto area = headerArea();

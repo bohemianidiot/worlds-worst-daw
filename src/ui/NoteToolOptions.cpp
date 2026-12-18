@@ -42,6 +42,7 @@ void visit (Options& o, Visit&& v)
     v ("hearKeys", o.hearKeys);
     v ("velocityLane", o.velocityLane);
     v ("dataLanes", o.dataLanes);
+    v ("bendSnap", o.bendSnap, 0, 25);
 }
 
 /** The last value of each choice, so a setting from a newer version opens as the default. */

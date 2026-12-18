@@ -52,7 +52,9 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/ColourPicker.cpp
     ui/CommandPalette.cpp
     ui/CurveLaneEditor.cpp
-    ui/ControllerLanes.cpp
+    ui/LaneStack.cpp
+    ui/InnerDock.cpp
+    ui/NotesLayout.cpp
     ui/ArrangementView.cpp
     ui/BeatView.cpp
     ui/BrowserPanel.cpp

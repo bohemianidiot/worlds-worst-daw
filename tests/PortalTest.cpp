@@ -57,22 +57,24 @@ public:
             expect (! p.isTabHidden ("b") && p.isTabOpen ("b"), "opening a hidden tab shows it");
         }
 
-        beginTest ("Order, open tabs, hidden tabs, folding and width are remembered");
+        beginTest ("Order, open tabs and hidden tabs are remembered; where it sits is the window's");
         {
             {
                 wwd::Portal p (threeTabs ("portalTest2", value), nullptr);
                 p.moveTab ("c", 0);
                 p.foldTab ("a");
                 p.setTabHidden ("b", true);
-                p.setFolded (true);
             }
             wwd::Portal again (threeTabs ("portalTest2", value), nullptr);
             expectEquals (again.tabOrder().joinIntoString (" "), juce::String ("c a b"));
             expect (! again.isTabOpen ("a"), "all folded stays folded");
             expect (again.isTabHidden ("b"));
-            expect (again.isFolded());
+            again.setPlace ({ false, true, 0 });
             expectEquals (again.widthIn (1000), again.widthIn (2000), "folded: the strip, whatever the window");
-            again.setFolded (false);
+            int told = 0;
+            again.onPlaceChanged = [&] { ++told; };
+            again.openTab ("a");
+            expect (! again.getPlace().folded && told == 1, "opening a tab unfolds it, and the window hears");
             expect (again.widthIn (300) >= wwd::Portal::minWidth, "never narrower than its minimum");
             expect (again.widthIn (1000) <= 500, "never wider than half the window");
         }

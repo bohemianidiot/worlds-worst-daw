@@ -41,6 +41,8 @@ public:
     std::function<double (double, const juce::ModifierKeys&)> snap;
     std::function<float (const CurveLane&, float, const juce::ModifierKeys&)> snapValue;
     std::function<void (double)> movePlayhead;
+    /** Whether a point added by hand holds its value until the next (a step) in this lane; empty: a straight line. */
+    std::function<bool (const CurveLane&)> newPointsStep;
     std::function<void (juce::PopupMenu&, std::shared_ptr<const CurveLane>)> laneMenuItems;
     /** A lane time as the tooltip says where it is ("3.2": bar 3, beat 2). */
     std::function<juce::String (double)> timeText;
@@ -76,6 +78,8 @@ public:
     /** Repeats the selected points right after the last, on the grid. */
     void duplicateSelected (const CurveLane&);
     void selectAll (const CurveLane&);
+    /** The lane's right-click away from its points (from its header). */
+    void showLaneMenu (std::shared_ptr<const CurveLane> on) { showMenu (std::move (on), -1, -1); }
     bool canPaste() const { return ! clipboard.isEmpty(); }
     /** A bend's readout while dragging: `Bend 40%` of the most a line bends, `Straight` at none. */
     static juce::String bendText (float curve);

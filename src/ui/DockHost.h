@@ -164,6 +164,7 @@ private:
     juce::Rectangle<int> floatBounds (const juce::String& id) const;
     std::map<Panel*, juce::StringArray> tabIds;                      // the ids behind each shown panel's tabs
 
+    juce::String innerLayoutOf (const juce::String& id) const;   // how the workspace has a panel's own parts
     const Entry* entryFor (const juce::String& id) const;
     juce::String idOf (const Panel&) const;
     PanelInfo infoFor (const juce::String& id) const;

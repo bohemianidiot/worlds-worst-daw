@@ -4,9 +4,8 @@ namespace wwd
 {
 namespace
 {
-const juce::Identifier curveID ("wwdCurve"), lanesID ("wwdControllerLanes"), bendRangeID ("wwdBendRange");
+const juce::Identifier curveID ("wwdCurve"), lanesID ("wwdLaneOrder"), oldLanesID ("wwdControllerLanes"), bendRangeID ("wwdBendRange");
 constexpr int defaultBendRange = 2;           // semitones (DRAFT)
-constexpr float centreSnap = 0.03f;           // of the lane (DRAFT)
 constexpr double rampStep = 1.0 / 64.0;       // beats between ramp values at most
 constexpr double resetLead = 1.0 / 512.0;     // beats before the clip's end: events at its end aren't sent
 
@@ -14,6 +13,8 @@ juce::UndoManager* undoOf (te::MidiClip& clip)   { return &clip.edit.getUndoMana
 
 /** The value steps a kind has: 16384 for pitch bend, 128 for the rest. */
 int stepOf (int kind, int raw)   { return kind == lanes::pitchBend ? raw : raw >> 7; }
+
+juce::Identifier optionsID (int kind)   { return "wwdLane" + juce::String (kind); }
 } // namespace
 
 bool isControllerLane (int kind)
@@ -38,20 +39,7 @@ juce::String laneKindName (int kind)
     return "CC " + juce::String (kind) + (name.isNotEmpty() ? ": " + name : juce::String());
 }
 
-juce::String laneShortName (int kind)
-{
-    switch (kind)
-    {
-        case lanes::velocity:   return "Vel";
-        case lanes::release:    return "Rel";
-        case lanes::pitchBend:  return "Bend";
-        case lanes::pressure:   return "Press";
-        case lanes::modWheel:   return "Mod";
-        case lanes::expression: return "Expr";
-        case lanes::sustain:    return "Sus";
-        default:                return "CC " + juce::String (kind);
-    }
-}
+bool isStalkLane (int kind)   { return kind == lanes::velocity || kind == lanes::release; }
 
 const std::vector<int>& mainLaneKinds()
 {
@@ -75,23 +63,73 @@ juce::Array<int> controllerKindsIn (te::MidiClip& clip)
     return kinds;
 }
 
-juce::Array<int> shownControllerLanes (te::MidiClip& clip, bool openThoseWithData)
+bool hasChosenLanes (const te::MidiClip& clip)   { return clip.state.hasProperty (lanesID) || clip.state.hasProperty (oldLanesID); }
+
+juce::Array<int> shownLanes (te::MidiClip& clip, LaneDefaults open)
 {
-    if (! clip.state.hasProperty (lanesID))
-        return openThoseWithData ? controllerKindsIn (clip) : juce::Array<int>();
     juce::Array<int> shown;
-    for (const auto& token : juce::StringArray::fromTokens (clip.state[lanesID].toString(), "|", {}))
-        if (const auto kind = token.getIntValue(); isControllerLane (kind))
-            shown.addIfNotAlreadyThere (kind);
+    const auto saved = [&] (const juce::Identifier& id)
+    {
+        for (const auto& token : juce::StringArray::fromTokens (clip.state[id].toString(), "|", {}))
+            if (const auto kind = token.getIntValue(); isControllerLane (kind) || isStalkLane (kind))
+                shown.addIfNotAlreadyThere (kind);
+    };
+    if (clip.state.hasProperty (lanesID))
+    {
+        saved (lanesID);
+        return shown;
+    }
+    if (open.velocity)
+        shown.add (lanes::velocity);
+    if (clip.state.hasProperty (oldLanesID))
+        saved (oldLanesID);
+    else if (open.withData)
+        shown.addArray (controllerKindsIn (clip));
     return shown;
 }
 
-void setShownControllerLanes (te::MidiClip& clip, const juce::Array<int>& shown)
+void setShownLanes (te::MidiClip& clip, const juce::Array<int>& shown)
 {
     juce::StringArray tokens;
     for (auto kind : shown)
         tokens.addIfNotAlreadyThere (juce::String (kind));
     clip.state.setProperty (lanesID, tokens.joinIntoString ("|"), nullptr);
+    clip.state.removeProperty (oldLanesID, nullptr);
+}
+
+LaneOptions usualLaneOptions (int kind)
+{
+    LaneOptions o;
+    o.resetAtEnd = kind == lanes::pitchBend || kind == lanes::modWheel || kind == lanes::expression || kind == lanes::sustain;
+    o.values = kind == lanes::sustain ? LaneOptions::Values::onOff : LaneOptions::Values::number;
+    return o;
+}
+
+bool isLaneOptionsProperty (const juce::Identifier& id)   { return id.toString().startsWith ("wwdLane") && id != lanesID; }
+
+LaneOptions laneOptions (const te::MidiClip& clip, int kind)
+{
+    auto o = usualLaneOptions (kind);
+    const auto saved = clip.state[optionsID (kind)].toString();   // "reset step onOff", every choice named
+    if (saved.isEmpty())
+        return o;
+    const auto words = juce::StringArray::fromTokens (saved, " ", {});
+    o.resetAtEnd = words.contains ("reset");
+    o.newLinesStep = words.contains ("step");
+    o.values = words.contains ("percent") ? LaneOptions::Values::percent : words.contains ("onOff") ? LaneOptions::Values::onOff : LaneOptions::Values::number;
+    return o;
+}
+
+void setLaneOptions (te::MidiClip& clip, int kind, LaneOptions o)
+{
+    if (o == usualLaneOptions (kind))
+    {
+        clip.state.removeProperty (optionsID (kind), undoOf (clip));
+        return;
+    }
+    juce::StringArray words { o.resetAtEnd ? "reset" : "keep", o.newLinesStep ? "step" : "line",
+                              o.values == LaneOptions::Values::percent ? "percent" : o.values == LaneOptions::Values::onOff ? "onOff" : "number" };
+    clip.state.setProperty (optionsID (kind), words.joinIntoString (" "), undoOf (clip));
 }
 
 int bendRange (const te::MidiClip& clip)   { return clip.state.getProperty (bendRangeID, defaultBendRange); }
@@ -116,10 +154,10 @@ float laneDefault (int kind)
     return kind == lanes::pitchBend ? toLaneValue (kind, 8192) : kind == lanes::expression ? 1.0f : 0.0f;
 }
 
-float snapToCentre (int kind, float value)
+float snapToCentre (int kind, float value, float within)
 {
     const auto centre = laneDefault (lanes::pitchBend);
-    return kind == lanes::pitchBend && std::abs (value - centre) <= centreSnap ? centre : value;
+    return kind == lanes::pitchBend && std::abs (value - centre) <= within ? centre : value;
 }
 
 //==============================================================================
@@ -158,9 +196,6 @@ int ControllerLane::add (CurvePoint p) const
 
 void ControllerLane::remove (juce::Array<int> indices) const
 {
-    // A clip still showing every kind it has data for keeps its lanes from now on, so emptying one doesn't hide it.
-    if (! clip->state.hasProperty (lanesID))
-        setShownControllerLanes (*clip, controllerKindsIn (*clip));
     const auto all = events();
     std::vector<juce::ValueTree> going;   // by state: removing one event can rebuild Tracktion's list
     for (auto i : indices)
@@ -193,9 +228,30 @@ juce::String ControllerLane::text (float value) const
         const auto semitones = (double) (raw - 8192) / (raw >= 8192 ? 8191.0 : 8192.0) * bendRange (*clip);
         return std::abs (semitones) < 0.005 ? juce::String ("0 st") : (semitones > 0 ? "+" : "") + juce::String (semitones, 2) + " st";
     }
-    if (type == lanes::sustain)
-        return (raw >> 7) >= 64 ? "On" : "Off";
+    switch (laneOptions (*clip, type).values)
+    {
+        case LaneOptions::Values::onOff:   return (raw >> 7) >= 64 ? "On" : "Off";
+        case LaneOptions::Values::percent: return juce::String (juce::roundToInt (value * 100.0f)) + "%";
+        case LaneOptions::Values::number:  break;
+    }
     return juce::String (raw >> 7);
+}
+
+std::optional<float> ControllerLane::parse (const juce::String& typed) const
+{
+    const auto word = typed.trim().toLowerCase();
+    if (word == "on" || word == "off")
+        return word == "on" ? 1.0f : 0.0f;
+    if (! word.containsAnyOf ("0123456789"))
+        return {};
+    const auto number = word.getDoubleValue();
+    if (type == lanes::pitchBend)
+    {
+        const auto centre = (double) laneDefault (type);
+        return juce::jlimit (0.0f, 1.0f, (float) (centre + number / bendRange (*clip) * (number >= 0.0 ? 1.0 - centre : centre)));
+    }
+    const auto percent = word.endsWithChar ('%') || laneOptions (*clip, type).values == LaneOptions::Values::percent;
+    return juce::jlimit (0.0f, 1.0f, (float) (number / (percent ? 100.0 : 127.0)));
 }
 
 juce::UndoManager& ControllerLane::undo() const   { return clip->edit.getUndoManager(); }
@@ -290,7 +346,7 @@ void writeControllerPlayback (te::MidiList& played, te::MidiClip& clip, juce::Ra
 
         const auto points = ControllerLane (clip, kind).points();
         const auto resetAt = shown.getEnd() - resetLead;
-        const auto resets = kind == lanes::pitchBend || kind == lanes::modWheel || kind == lanes::expression || kind == lanes::sustain;
+        const auto resets = laneOptions (clip, kind).resetAtEnd;
         std::vector<std::pair<double, int>> sent;   // (beat in `played`, raw), in time order
         for (const auto& w : windows)
         {

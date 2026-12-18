@@ -1,5 +1,6 @@
 #include "Beat.h"
 #include "Clips.h"
+#include "Controllers.h"
 #include "Devices.h"
 #include "Groove.h"
 #include "Mixer.h"
@@ -413,7 +414,7 @@ BeatPropertyWatcher::~BeatPropertyWatcher()
 
 void BeatPropertyWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
 {
-    if ((isGrooveProperty (id) || isEarlyNotesProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
+    if ((isGrooveProperty (id) || isEarlyNotesProperty (id) || isLaneOptionsProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
         edit.restartPlayback();
 }
 

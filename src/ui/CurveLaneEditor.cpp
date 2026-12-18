@@ -260,7 +260,7 @@ void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<cons
             auto value = points.empty() ? geo.value ((float) e.y) : active->valueAt (time);
             if (snapValue != nullptr)
                 value = snapValue (*active, value, e.mods);
-            const auto index = active->add ({ time, value, 0.0f, false });
+            const auto index = active->add ({ time, value, 0.0f, newPointsStep != nullptr && newPointsStep (*active) });
             select (*active, { index });
             startDrag (Drag::points, e, { index }, index);
         }
@@ -413,8 +413,16 @@ void CurveLaneEditor::showMenu (std::shared_ptr<const CurveLane> on, int point, 
         menu.addSubMenu ("Shape", shapes);
         menu.addSeparator();
     }
-    actions.addTo (menu, "edit.paste", &scope);
     const auto count = (int) on->points().size();
+    if (point < 0)   // the whole lane, as a point's item does the selected ones
+        menu.addItem (on->resetName() + " (every point)", count > 0 && on->defaultValue().has_value(), false, edit ([on, count]
+        {
+            juce::Array<int> all;
+            for (int i = 0; i < count; ++i)
+                all.add (i);
+            resetPoints (*on, all);
+        }));
+    actions.addTo (menu, "edit.paste", &scope);
     menu.addItem ("Clear lane", count > 0, false, edit ([this, on, count]
     {
         juce::Array<int> all;

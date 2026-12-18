@@ -622,8 +622,6 @@ void Portal::load()
     const auto openText = Saved::get (*this, "open");
     open = openText.isEmpty() ? description.openByDefault : juce::StringArray::fromTokens (openText, " ", "");
     open.removeString ("-");
-    width = Saved::get (*this, "width").getIntValue();
-    folded = Saved::get (*this, "folded") == "1";
 }
 
 void Portal::save() const
@@ -632,8 +630,6 @@ void Portal::save() const
     Saved::set (*this, "hidden", hidden.joinIntoString (" "));
     Saved::set (*this, "hiddenRows", hiddenRows.joinIntoString (" "));
     Saved::set (*this, "open", open.isEmpty() ? juce::String ("-") : open.joinIntoString (" "));   // "-": all folded, not "never set"
-    Saved::set (*this, "width", juce::String (width));
-    Saved::set (*this, "folded", folded ? "1" : "0");
 }
 
 void Portal::build()
@@ -828,35 +824,39 @@ int Portal::layOut (int w)
 juce::Rectangle<int> Portal::headerArea() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return getLocalBounds().withTrimmedLeft (t.space.xs).removeFromTop (t.size.notesToolbar);
+    auto area = getLocalBounds();
+    (void) (place.left ? area.removeFromRight (t.space.xs) : area.removeFromLeft (t.space.xs));
+    return area.removeFromTop (t.size.notesToolbar);
 }
 
 juce::Rectangle<int> Portal::edgeArea() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return getLocalBounds().removeFromLeft (std::max (t.space.xs, t.size.edgeGrab / 2));
+    const auto depth = std::max (t.space.xs, t.size.edgeGrab / 2);
+    auto area = getLocalBounds();
+    return place.left ? area.removeFromRight (depth) : area.removeFromLeft (depth);   // the edge toward the window's middle
 }
 
 int Portal::widthIn (int available) const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    if (folded)
+    if (place.folded)
         return t.size.notesToolbar;
     const auto most = std::max (minWidth, available / 2);
-    return juce::jlimit (minWidth, most, width > 0 ? width : t.size.portal);
+    return juce::jlimit (minWidth, most, place.width > 0 ? place.width : t.size.portal);
 }
 
 void Portal::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto header = headerArea();
-    menuButton.setVisible (! folded);
-    viewport.setVisible (! folded);
-    if (folded)
+    menuButton.setVisible (! place.folded);
+    viewport.setVisible (! place.folded);
+    if (place.folded)
         return;
     menuButton.setBounds (header.removeFromRight (header.getHeight() + t.space.s).reduced (t.space.xxs));
     auto body = getLocalBounds().withTrimmedTop (header.getBottom());
-    body = body.withTrimmedLeft (edgeArea().getWidth());
+    body = place.left ? body.withTrimmedRight (edgeArea().getWidth()) : body.withTrimmedLeft (edgeArea().getWidth());
     viewport.setBounds (body);
     const auto w = std::max (0, body.getWidth() - viewport.getScrollBarThickness());
     column->setSize (w, layOut (w));   // once: a shorter column on the way would scroll the view to the top
@@ -870,7 +870,7 @@ void Portal::paint (juce::Graphics& g)
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto* element = description.element != nullptr ? description.element : "";
     paintMaterial (g, getLocalBounds().toFloat(), t.material (MaterialRole::card, element), { t, this });
-    if (folded)   // a strip with its name sideways
+    if (place.folded)   // a strip with its name sideways
     {
         g.setColour (t.roles.textPrimary);
         juce::Graphics::ScopedSaveState state (g);
@@ -890,53 +890,60 @@ void Portal::paint (juce::Graphics& g)
 
 void Portal::mouseMove (const juce::MouseEvent& e)
 {
-    const auto onEdge = ! folded && edgeArea().contains (e.getPosition());
+    const auto onEdge = ! place.folded && edgeArea().contains (e.getPosition());
     setMouseCursor (onEdge ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
     setTooltip (onEdge ? "Drag to make Properties wider or narrower; double-click for its usual width"
-                : folded ? "Click to open Properties" : headerArea().contains (e.getPosition()) ? "Click to fold Properties to a strip" : "");
+                : place.folded ? "Click to open Properties; drag it to the other side of the panel"
+                : headerArea().contains (e.getPosition()) ? "Click to fold Properties to a strip; drag it to the other side of the panel" : "");
 }
 
 void Portal::mouseDown (const juce::MouseEvent& e)
 {
-    dragFrom = ! folded && edgeArea().contains (e.getPosition()) ? getWidth() : -1;
+    const auto onEdge = ! place.folded && edgeArea().contains (e.getPosition());
+    dragFrom = onEdge ? getWidth() : -1;
+    gripping = ! onEdge && (place.folded || headerArea().contains (e.getPosition()));
 }
 
 void Portal::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragFrom < 0)
-        return;
-    width = std::max (minWidth, dragFrom - e.getDistanceFromDragStartX());
-    if (onLayoutChanged)
-        onLayoutChanged();
+    if (dragFrom >= 0)
+        changePlace ({ place.left, false, juce::jlimit (minWidth, std::max (minWidth, getParentWidth() / 2), dragFrom + (place.left ? 1 : -1) * e.getDistanceFromDragStartX()) });
+    else if (gripping && onGripDrag != nullptr)
+        onGripDrag (e);
 }
 
 void Portal::mouseUp (const juce::MouseEvent& e)
 {
-    if (std::exchange (dragFrom, -1) >= 0)
-        return save();
-    if (e.mouseWasClicked() && (folded || headerArea().contains (e.getPosition())))
-        setFolded (! folded);
+    if (std::exchange (dragFrom, -1) >= 0 || ! std::exchange (gripping, false))
+        return;
+    if (e.mouseWasClicked())
+        changePlace ({ place.left, ! place.folded, place.width });
+    else if (onGripDrop != nullptr)
+        onGripDrop();
 }
 
 void Portal::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! folded && edgeArea().contains (e.getPosition()))
-    {
-        width = 0;
-        save();
-        if (onLayoutChanged)
-            onLayoutChanged();
-    }
+    if (! place.folded && edgeArea().contains (e.getPosition()))
+        changePlace ({ place.left, false, 0 });
 }
 
-void Portal::setFolded (bool f)
+void Portal::setPlace (Place p)
 {
-    folded = f;
-    save();
+    if (p == place)
+        return;
+    place = p;
     resized();
     repaint();
-    if (onLayoutChanged)
-        onLayoutChanged();
+}
+
+void Portal::changePlace (Place p)
+{
+    if (p == place)
+        return;
+    setPlace (p);
+    if (onPlaceChanged != nullptr)
+        onPlaceChanged();
 }
 
 bool Portal::isTabOpen (const juce::String& id) const   { return open.contains (id); }
@@ -951,15 +958,12 @@ void Portal::openTab (const juce::String& id, bool alone)
     if (alone)
         open.clear();
     open.addIfNotAlreadyThere (id);
-    if (folded)
-        folded = false;
     save();
+    changePlace ({ place.left, false, place.width });   // unfolded
     refresh();
     for (auto* title : titles)
         if (title->id == id)
             viewport.setViewPosition (0, title->getY() - ThemeLookAndFeel::theme (*this).space.s);
-    if (onLayoutChanged)
-        onLayoutChanged();
 }
 
 void Portal::foldTab (const juce::String& id)
@@ -991,8 +995,7 @@ void Portal::moveTab (const juce::String& id, int toIndex)
 
 void Portal::showSettings()
 {
-    if (folded)
-        setFolded (false);
+    changePlace ({ place.left, false, place.width });   // unfolded
     hiddenRows.removeString ("part:settings");
     save();
     refresh();
@@ -1079,12 +1082,11 @@ void Portal::showMenu()
         hidden.clear();
         hiddenRows.clear();
         open = description.openByDefault;
-        width = 0;
         save();
         refresh();
-        if (onLayoutChanged)
-            onLayoutChanged();
+        changePlace ({});
     });
+    m.addItem (place.left ? "Properties on the right" : "Properties on the left", [this] { changePlace ({ ! place.left, place.folded, place.width }); });
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (menuButton));
 }
 

@@ -61,7 +61,8 @@ struct NoteViewOptions
     enum class Follow { off, page, smooth } follow = Follow::off;   // DRAFT
     bool velocityAsStrength = true;      // soft notes faint
     bool hearKeys = true;
-    bool velocityLane = true, dataLanes = true;   // the lanes open when a clip opens
+    bool velocityLane = true, dataLanes = true;   // the lanes a clip opens with until its own are chosen
+    int bendSnap = 3;                    // DRAFT: pitch bend drawn this close to centre (percent of the lane) goes there; 0: off
 
     static constexpr int strongest = 50;
 

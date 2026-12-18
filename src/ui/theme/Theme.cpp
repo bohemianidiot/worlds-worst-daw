@@ -646,6 +646,7 @@ const Token tokens[] = {
     WWD_TOKEN ("size/notes.velocity", size.notesVelocity, 0, 4000),
     WWD_TOKEN ("size/notes.toolbar", size.notesToolbar, 0, 4000),
     WWD_TOKEN ("size/notes.lane", size.notesLane, 0, 4000),
+    WWD_TOKEN ("size/notes.laneHeaderMax", size.notesLaneHeaderMax, 0, 4000),
     WWD_TOKEN ("size/portal", size.portal, 0, 4000),
     WWD_TOKEN ("size/portal.row", size.portalRow, 0, 4000),
     WWD_TOKEN ("size/browser.width", size.browserWidth, 0, 4000),

@@ -88,7 +88,7 @@ struct PortalDescription
     fold mark, then Now, the window's settings and the adjustment tabs in one scrolling column. Tabs fold (several open;
     Ctrl-click opens one alone), reorder by dragging their titles, hide from their right-click, and keep presets and
     slider ranges. Which tabs and rows show, their order, which are open, the presets and ranges are the user's (app
-    settings); the window keeps the values. Its width drags at its left edge. */
+    settings); the window keeps the values, and where the panel sits. Its width drags at its inner edge. */
 class Portal final : public juce::Component,
                      public juce::SettableTooltipClient
 {
@@ -120,14 +120,23 @@ public:
     void applyPreset (const juce::String& tabId, const juce::String& name);
     juce::StringArray presetNames (const juce::String& tabId) const;
 
-    /** Folded to a strip with its name sideways; the window lays it out narrower. */
-    bool isFolded() const { return folded; }
-    void setFolded (bool);
-    /** Its width while open (0: the theme's), clamped by the window. */
-    int getPreferredWidth() const { return width; }
+    /** Where it sits: the side of its window (so which edge sizes it), its width while open (0: the theme's), and whether
+        it's folded to a strip with its name sideways. The window's, kept with its inner layout: it's set here, and read
+        back after `onPlaceChanged` (the user folded it, dragged its edge, or asked for the other side). */
+    struct Place
+    {
+        bool left = false, folded = false;
+        int width = 0;
+        bool operator== (const Place&) const = default;
+    };
+    const Place& getPlace() const { return place; }
+    void setPlace (Place);
+    std::function<void()> onPlaceChanged;
+    /** Its header as a grip, to dock it on the other side: each move of a drag, and the end of one. */
+    std::function<void (const juce::MouseEvent&)> onGripDrag;
+    std::function<void()> onGripDrop;
     /** The width it takes in a window `available` wide: folded, the strip; else its width, between `minWidth` and half. */
     int widthIn (int available) const;
-    std::function<void()> onLayoutChanged;   // width, folded or side changed: the window lays out again
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -154,9 +163,10 @@ private:
     juce::OwnedArray<RowView> rows;
     juce::OwnedArray<TabTitle> titles;
     juce::StringArray order, hidden, open, hiddenRows;
-    bool folded = false;   // the side it docks on comes with 9.14 (on the right until then)
-    int width = 0;
-    int dragFrom = -1;   // the width when an edge drag began (-1: none)
+    Place place;
+    int dragFrom = -1;        // the width when an edge drag began (-1: none)
+    bool gripping = false;    // the header was pressed: a drag moves it, a click folds it
+    void changePlace (Place);
 
     void build();
     int layOut (int columnWidth);   // lays the column out; its height

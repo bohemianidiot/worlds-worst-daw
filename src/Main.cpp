@@ -358,7 +358,7 @@ public:
                 mod.add ({ 2.0, 0.8f, 0.0f, false });
                 mod.add ({ 2.5, 0.0f, wwd::maxCurve, false });   // the most a line bends (9.8)
                 mod.add ({ 6.0, 0.8f, 0.0f, false });
-                wwd::setShownControllerLanes (*clip, { wwd::lanes::pitchBend, wwd::lanes::modWheel });
+                wwd::setShownLanes (*clip, { wwd::lanes::velocity, wwd::lanes::pitchBend, wwd::lanes::modWheel });
             }
             session->notes.selectTime ({ 4.0, 8.0, true });
         });
@@ -449,6 +449,23 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-settings", *getTopLevelComponent());
+            session->notes.getLanes().setShown ({ wwd::lanes::velocity, wwd::lanes::pitchBend, wwd::lanes::pressure });   // mod wheel hidden: its dot
+            session->notes.getLanes().selectLane (wwd::lanes::pitchBend);   // Now: a lane's options (9.14)
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-lane", *getTopLevelComponent());
+            session->notes.setInnerLayout (R"({"tools":"left","lanes":"top","properties":"left"})");   // the parts on their other sides
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-layout", *getTopLevelComponent());
+            session->notes.setInnerLayout (R"({"toolsFolded":true,"lanesFolded":true,"propertiesFolded":true})");
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-folded", *getTopLevelComponent());
+            session->notes.setInnerLayout ({});
             dockHost.toggleMaximised ("notes");   // docked in the layout: short, so Apply and Discard must still show (9.5)
         });
         add ([this, shoot]

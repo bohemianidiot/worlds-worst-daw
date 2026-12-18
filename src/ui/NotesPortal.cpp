@@ -265,7 +265,160 @@ std::vector<PortalBlock> NotesView::describeNow()
         return n == 0 ? juce::String ("Nothing selected (whole clip)")
                       : juce::String ((int) n) + (n == 1 ? " note selected" : " notes selected");
     };
-    return { std::move (pointer), std::move (draw), std::move (cut), std::move (erase), std::move (chosen) };
+    return { std::move (pointer), std::move (draw), std::move (cut), std::move (erase), std::move (chosen), describeLane() };
+}
+
+PortalBlock NotesView::describeLane()
+{
+    // The lane last clicked, by its header or in it; with points selected, theirs too. Its options are the clip's.
+    PortalBlock b;
+    b.id = "lane";
+    b.shown = [this] { return laneStack->selectedKind().has_value(); };
+    const auto kind = [this] { return laneStack->selectedKind().value_or (lanes::velocity); };
+    const auto points = [this] { return laneStack->points().size(); };
+    b.heading = [kind, points]
+    {
+        const auto n = points();
+        return laneKindName (kind()) + " lane" + (n == 0 ? juce::String() : n == 1 ? juce::String (", 1 point") : ", " + juce::String (n) + " points");
+    };
+    const auto isBend = [kind] { return kind() == lanes::pitchBend; };
+    const auto isCurve = [this] { return laneStack->selectedCurve() != nullptr; };
+    const auto isController = [isBend, isCurve] { return isCurve() && ! isBend(); };
+    const auto hasPoints = [isCurve, points] { return isCurve() && points() > 0; };
+    const auto oneStep = [this] (PortalRow row) { row.dragStarted = [this] { begin(); }; return row; };   // a drag or a typed value: one undo step
+
+    // What it shows: the usual kinds, its own when it's another CC, and the rest behind a menu.
+    const auto kindsHere = [this, kind]
+    {
+        std::vector<int> kinds;
+        for (auto k : mainLaneKinds())
+            if (! namedLanes() || isStalkLane (k))
+                kinds.push_back (k);
+        if (std::find (kinds.begin(), kinds.end(), kind()) == kinds.end())
+            kinds.push_back (kind());
+        return kinds;
+    };
+    auto shows = choiceRow ("notes.lane.shows", "Shows", "What this lane shows. Another lane showing it already swaps with this one", {},
+                            [kindsHere, kind]
+                            {
+                                const auto kinds = kindsHere();
+                                return (int) (std::find (kinds.begin(), kinds.end(), kind()) - kinds.begin());
+                            },
+                            [this, kindsHere, kind] (int i)
+                            {
+                                const auto kinds = kindsHere();
+                                if (juce::isPositiveAndBelow (i, (int) kinds.size()))
+                                    laneStack->changeKind (kind(), kinds[(size_t) i]);
+                                else
+                                    laneStack->showKindMenu (*portal, kind());
+                            });
+    shows.options = [this, kindsHere]
+    {
+        juce::StringArray names;
+        for (auto k : kindsHere())
+            names.add (laneKindName (k));
+        if (! namedLanes())
+            names.add ("Other controller...");
+        return names;
+    };
+    auto height = rowOf (PortalRow::Kind::slider, "notes.lane.height", "Height", "How tall this lane is, in this and every clip, until you close the app");
+    height.min = 20.0;
+    height.max = 400.0;
+    height.neutral = 64.0;
+    height.lowest = 1.0;
+    height.highest = 2000.0;   // held to the shortest and tallest a lane can be
+    height.text = [] (double v) { return juce::String (juce::roundToInt (v)) + " px"; };
+    height.get = [this, kind] { return (double) laneStack->heightOfKind (kind()); };
+    height.set = [this, kind] (double v) { laneStack->setHeightOfKind (kind(), juce::roundToInt (v)); };
+
+    auto range = rowOf (PortalRow::Kind::slider, "notes.lane.bendRange", "Bend range", "What the top and bottom of the lane mean, in semitones. Set it to the synth's own range so they agree; saved with this clip");
+    range.min = 1.0;
+    range.max = 48.0;
+    range.neutral = 2.0;
+    range.text = [] (double v) { return juce::String (juce::CharPointer_UTF8 ("\xc2\xb1")) + juce::String (juce::roundToInt (v)) + " st"; };
+    range.parse = [] (const juce::String& typed) { return std::optional<double> (typed.retainCharacters ("0123456789.").getDoubleValue()); };
+    range.get = [this] { auto* c = shownClip(); return c != nullptr ? (double) bendRange (*c) : 2.0; };
+    range.set = [this] (double v) { if (auto* c = shownClip()) { setBendRange (*c, juce::roundToInt (v)); repaint(); } };
+    auto snapCentre = percentRow ("notes.lane.centre", "Snap to centre within", "A bend drawn or dragged this close to the centre line lands on it (Alt: free). 0 is off; saved for you", 25.0, 3.0,
+                                  [this] { return (double) viewOptions.bendSnap; }, [this] (double v) { viewOptions.bendSnap = juce::roundToInt (v); viewChanged(); });
+
+    const auto options = [this, kind] { auto* c = shownClip(); return c != nullptr ? laneOptions (*c, kind()) : LaneOptions(); };
+    const auto change = [this, kind, options] (std::function<void (LaneOptions&)> edit)
+    {
+        auto* c = shownClip();
+        if (c == nullptr)
+            return;
+        auto o = options();
+        edit (o);
+        begin();
+        setLaneOptions (*c, kind(), o);
+        repaint();
+    };
+    auto resets = toggleRow ("notes.lane.reset", "Reset at the clip's end", "The controller goes back to its resting value just before the clip ends, so nothing after it is left bent or held; saved with this clip",
+                             [options] { return options().resetAtEnd; }, [change] (bool on) { change ([on] (LaneOptions& o) { o.resetAtEnd = on; }); });
+    auto values = choiceRow ("notes.lane.values", "Value shown as", "How this lane's values read: as MIDI sends them, as a percentage, or On and Off for a switch such as a pedal; saved with this clip", { "0-127", "%", "On / Off" },
+                             [options] { return (int) options().values; }, [change] (int i) { change ([i] (LaneOptions& o) { o.values = (LaneOptions::Values) i; }); });
+    auto lines = choiceRow ("notes.lane.lines", "New lines are", "What a point you add or draw does until the next one: run to it in a straight line, or hold its value and step; saved with this clip", { "Straight", "Stepped" },
+                            [options] { return options().newLinesStep ? 1 : 0; }, [change] (int i) { change ([i] (LaneOptions& o) { o.newLinesStep = i == 1; }); });
+
+    // The selected points. A value set here goes to each of them.
+    const auto eachPoint = [this] (const std::function<void (CurvePoint&)>& edit)
+    {
+        const auto lane = laneStack->selectedCurve();
+        if (lane == nullptr)
+            return;
+        const auto all = lane->points();
+        for (auto i : laneStack->points())
+            if (juce::isPositiveAndBelow (i, (int) all.size()))
+            {
+                auto p = all[(size_t) i];
+                edit (p);
+                lane->set (i, p);
+            }
+        repaint();
+    };
+    const auto first = [this]
+    {
+        const auto lane = laneStack->selectedCurve();
+        const auto all = lane != nullptr ? lane->points() : CurvePoints();
+        const auto i = laneStack->points().isEmpty() ? -1 : laneStack->points()[0];
+        return juce::isPositiveAndBelow (i, (int) all.size()) ? all[(size_t) i] : CurvePoint();
+    };
+    auto value = rowOf (PortalRow::Kind::slider, "notes.lane.value", "Value", "The selected points' value, typed as it reads; several selected all go to it");
+    value.step = 0.0;
+    value.text = [this] (double v) { const auto lane = laneStack->selectedCurve(); return lane != nullptr ? lane->text ((float) v) : juce::String(); };
+    value.parse = [this] (const juce::String& typed) -> std::optional<double>
+    {
+        const auto lane = laneStack->selectedCurve();
+        const auto v = lane != nullptr ? lane->parse (typed) : std::nullopt;
+        return v.has_value() ? std::optional<double> (*v) : std::nullopt;
+    };
+    value.get = [first] { return (double) first().value; };
+    value.set = [eachPoint] (double v) { eachPoint ([v] (CurvePoint& p) { p.value = (float) v; }); };
+    auto bend = percentRow ("notes.lane.bend", "Bend", "How the line after each selected point bends: up above 0, down below it", 100.0, 0.0,
+                            [first] { return first().step ? 0.0 : 100.0 * first().curve / maxCurve; },
+                            [eachPoint] (double v) { eachPoint ([v] (CurvePoint& p) { p.curve = (float) (v / 100.0) * maxCurve; p.step = false; }); });
+    bend.min = -100.0;
+    auto shape = choiceRow ("notes.lane.shape", "Shape", "The line after each selected point: straight, bent, an S (a new point at its middle), or holding until the next point", { "Straight", "Bend", "S-curve", "Step" },
+                            [first] { return first().step ? 3 : std::abs (first().curve) > 0.0f ? 1 : 0; },
+                            [this] (int i)
+                            {
+                                const auto lane = laneStack->selectedCurve();
+                                if (lane == nullptr)
+                                    return;
+                                begin();
+                                auto chosen = laneStack->points();
+                                chosen.sort();
+                                for (int n = chosen.size(); --n >= 0;)   // from the last: an S adds a point after its own
+                                    setShape (*lane, chosen[n], (Shape) i);
+                                if ((Shape) i == Shape::sCurve && chosen.size() > 1)
+                                    laneStack->selectLane (lane->kind());   // the new points renumbered the others
+                                repaint();
+                            });
+
+    b.rows = { shows, height, when (oneStep (range), isBend, 0), when (snapCentre, isBend, 0), when (resets, isCurve, 0), when (values, isController, 0), when (lines, isCurve, 0),
+               when (oneStep (value), hasPoints, 0), when (oneStep (bend), hasPoints, 0), when (shape, hasPoints, 0) };
+    return b;
 }
 
 std::vector<PortalBlock> NotesView::describeSettings()
@@ -437,13 +590,6 @@ std::vector<PortalBlock> NotesView::describeSettings()
     auto tracks = rowOf (PortalRow::Kind::buttons, "notes.view.otherTracks", "Tracks", "The tracks whose clips show (the tracks are saved with this song)");
     tracks.buttons = { { "Choose tracks...", tracks.tip, {}, {} } };
     tracks.buttons[0].click = [this] { showTrackMenu (*portal); };
-    auto velocityOpen = viewToggle ("notes.view.velocityLane", "Velocity lane open", "How the velocity lane starts: open under the notes, or folded to its header. The arrow on the lane folds it for now only", &View::velocityLane);
-    velocityOpen.set = [this, changed] (double v)
-    {
-        viewOptions.velocityLane = v > 0.5;
-        velocityFolded = velocityFold.folded = ! viewOptions.velocityLane;   // and now
-        changed();
-    };
     auto tallest = rowOf (PortalRow::Kind::slider, "notes.view.tallestLane", "Tallest lane", "How tall a lane under the notes can be made, as a multiple of its usual height");
     tallest.min = 2.0;
     tallest.max = 8.0;
@@ -473,7 +619,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
                    { "Off", "Page", "Smooth" }, [this] { return (int) viewOptions.follow; }, [this, changed] (int i) { viewOptions.follow = (View::Follow) i; followHeld = false; changed(); }),
         viewToggle ("notes.view.velocityStrength", "Velocity as note strength", "Soft notes are drawn fainter than loud ones", &View::velocityAsStrength),
         viewToggle ("notes.view.hearKeys", "Hear keys when clicked", "A click on the keyboard at the left plays that note", &View::hearKeys),
-        velocityOpen,
+        viewToggle ("notes.view.velocityLane", "Open the velocity lane", "A clip opens with the velocity lane showing, at the top of its lanes, until you choose its lanes yourself", &View::velocityLane),
         viewToggle ("notes.view.dataLanes", "Open lanes holding data", "A clip with pitch bend, mod wheel or other controller data opens with those lanes showing, until you choose its lanes yourself", &View::dataLanes),
         tallest,
     });

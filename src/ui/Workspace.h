@@ -69,6 +69,9 @@ struct Layout
     std::vector<PlacedNode> popOuts;
     std::set<juce::String> collapsed;
     std::map<juce::String, LastPlace> lastPlace;
+    /** How each panel with parts of its own arranges them inside (InnerLayoutOwner), as compact JSON; a panel at its
+        defaults has none. */
+    std::map<juce::String, juce::String> inner;
 
     bool operator== (const Layout&) const;
 

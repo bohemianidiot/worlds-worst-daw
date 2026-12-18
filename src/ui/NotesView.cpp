@@ -142,9 +142,10 @@ private:
 };
 } // namespace
 
-/** The slim row across the top of the panel (midi-tools.md): a button per tool, the current one lit, and what's open. The
-    tools' options are in Properties (properties-portal.md "Now"). */
-class NotesView::ToolRow final : public juce::Component
+/** The tool row (midi-tools.md, properties-portal.md "The Notes panel's inner layout"): its grip, a button per tool, the
+    current one lit, and what's open. Along the top, or stood on its side as a column. Drag it to dock it elsewhere in the
+    panel; double-click folds it to its grip. The tools' options are in Properties. */
+class NotesView::ToolRow final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     explicit ToolRow (NotesView& v) : view (v)
@@ -175,19 +176,35 @@ public:
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds().reduced (t.space.xs, t.space.xxs);
+        const auto folded = view.layout.toolsFolded, column = isColumn();
+        setTooltip (folded ? "The tools, folded: click to open them, or drag them to another side."
+                           : "Drag to put the tools along the top or down a side; double-click folds them to this grip.");
+        auto area = getLocalBounds().reduced (column ? t.space.xxs : t.space.xs, column ? t.space.xs : t.space.xxs);
+        grip = folded ? getLocalBounds() : column ? area.removeFromTop (t.space.m) : area.removeFromLeft (t.space.m);
         for (auto* b : buttons)
         {
-            b->setBounds (area.removeFromLeft (area.getHeight() + t.space.s));
-            area.removeFromLeft (t.space.xxs);
+            b->setVisible (! folded);
+            if (column)
+            {
+                b->setBounds (area.removeFromTop (area.getWidth()));
+                area.removeFromTop (t.space.xxs);
+            }
+            else
+            {
+                b->setBounds (area.removeFromLeft (area.getHeight() + t.space.s));
+                area.removeFromLeft (t.space.xxs);
+            }
         }
     }
 
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        paintHeader (g, *this, t, getLocalBounds().toFloat(), "arrangement/notes/tools", Side::bottom);
-        if (view.source != nullptr)   // what's open, named at the right
+        const auto side = view.layout.tools;
+        paintHeader (g, *this, t, getLocalBounds().toFloat(), "arrangement/notes/tools",
+                     side == DockSide::left ? Side::right : side == DockSide::right ? Side::left : Side::bottom);
+        paintGrip (g, t, grip.toFloat(), t.roles.textFaint);
+        if (view.source != nullptr && ! isColumn() && ! view.layout.toolsFolded)   // what's open, named at the right
         {
             const auto free = getLocalBounds().withLeft (buttons.getLast()->getRight()).reduced (t.space.s, 0);
             g.setColour (t.roles.textMuted);
@@ -195,20 +212,45 @@ public:
         }
     }
 
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.getNumberOfClicks() == 1)
+            justOpened = false;
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { view.dragPart (NotesLayout::Part::tools, e); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        view.dropPart (NotesLayout::Part::tools);
+        if (e.mouseWasClicked() && view.layout.toolsFolded)
+        {
+            justOpened = true;   // a double-click's second half doesn't fold it again
+            view.changeLayout ([] (NotesLayout& l) { l.toolsFolded = false; });
+        }
+    }
+    void mouseDoubleClick (const juce::MouseEvent&) override
+    {
+        if (! justOpened)
+            view.changeLayout ([] (NotesLayout& l) { l.toolsFolded = true; });
+    }
+
 private:
     NotesView& view;
     juce::OwnedArray<ToolButton> buttons;
+    juce::Rectangle<int> grip;
+    bool justOpened = false;
+
+    bool isColumn() const { return view.layout.tools != DockSide::top; }
 };
 
 NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : edit (e), selection (s), watcher (w), actions (a)
 {
-    const auto hasNotes = [this] { return ! span().isEmpty() || controllers->hasSelection(); };
+    const auto hasNotes = [this] { return ! span().isEmpty() || laneStack->hasSelection(); };
     const auto hasSource = [this] { return source != nullptr; };
-    handle ("edit.delete", [this] { deleteSelection(); }, hasNotes);
+    handle ("edit.delete", [this] { deleteSelection(); }, [this, hasNotes] { return hasNotes() || laneStack->isLaneSelected(); });
     handle ("edit.selectAll", [this] { selectAll(); }, hasSource);
     handle ("edit.copy", [this] { copy(); }, hasNotes);
     handle ("edit.cut", [this] { cut(); }, hasNotes);
-    handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || (controllers->hasLane() && controllers->canPaste())); });
+    handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || laneStack->canPaste()); });
     handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
     handle ("edit.quantize", [this] { quantize(); }, hasSource);
     // Ctrl+Z during a preview is Discard (9.9 b2); otherwise the app's undo (a scope's handler replaces it, so it runs it here).
@@ -220,7 +262,8 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
              { "velocity", "notes.adjustVelocity" }, { "length", "notes.adjustLength" }, { "transpose", "notes.adjustTranspose" },
              { "reverse", "notes.adjustReverse" }, { "mirror", "notes.adjustMirror" } })
         handle (id, [this, tab = juce::String (tab)] { openAdjustment (tab); }, hasSource);
-    handle ("view.properties", [this] { showProperties (! portalShown); }, hasSource, [this] { return portalShown; });
+    handle ("view.properties", [this] { showProperties (! layout.propertiesShown); }, hasSource, [this] { return layout.propertiesShown; });
+    handle ("notes.resetInnerLayout", [this] { changeLayout ([] (NotesLayout& l) { l = {}; }); }, hasSource);
     handle ("notes.settings", [this] { showProperties (true); portal->showSettings(); }, hasSource);
     handle ("notes.fixedLength", [this] { fixedLengthOperation(); }, hasAnyNotes);
     handle ("notes.removeOverlaps", [this] { removeOverlapsOperation(); }, hasAnyNotes);
@@ -283,16 +326,28 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     gridButton.setWantsKeyboardFocus (false);
     gridButton.setTooltip ("Grid: what notes snap to (the arrangement's too). Hold Alt for free. Type your own in Properties, Notes settings.");
     gridButton.onClick = [this] { gridMenu (edit).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (gridButton)); };
-    ControllerLanes::Host host;
+    LaneStack::Host host;
     host.toX = [this] (double beat) { return beatToX (beat); };
     host.toBeat = [this] (float x) { return xToBeat (x); };
     host.snap = [this] (double beat, const juce::ModifierKeys& mods) { return mods.isAltDown() ? beat : snap (beat); };
     host.step = [this] { return zoomStep(); };
-    host.pointsSelected = [this]
+    host.selected = [this]
     {
         selected.clear();
         clearSpan();
     };
+    host.selectionChanged = [this] { if (portal != nullptr) portal->refresh(); };
+    host.relayout = [this] { resized(); repaint(); };
+    host.setFolded = [this] (bool folded) { changeLayout ([folded] (NotesLayout& l) { l.lanesFolded = folded; }); };
+    host.setHeaderWidth = [this] (int width)
+    {
+        // Kept as it shows, so a drag back from past the limit moves it at once.
+        const auto most = ThemeLookAndFeel::theme (*this).size.notesLaneHeaderMax;
+        changeLayout ([width, most] (NotesLayout& l) { l.laneHeader = std::min (width, most); });
+    };
+    host.gripDrag = [this] (const juce::MouseEvent& e) { dragPart (NotesLayout::Part::lanes, e); };
+    host.gripDrop = [this] { dropPart (NotesLayout::Part::lanes); };
+    host.stalkItems = [this] (juce::PopupMenu& menu, int kind) { addStalkItems (menu, kind); };
     host.movePlayhead = [this] (double beat)
     {
         if (source != nullptr && ! edit.getTransport().isRecording())
@@ -306,11 +361,10 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     };
     host.toolPointer = [this] (bool draw) { return pointerFor (draw ? Tool::draw : Tool::erase); };
     host.tools = [this]() -> NoteToolOptions& { return tools; };
-    host.openThoseWithData = [this] { return viewOptions.dataLanes; };
+    host.view = [this]() -> const NoteViewOptions& { return viewOptions; };
     host.tallest = [this] { auto* storage = appStorage(); return storage != nullptr ? storage->getLaneTallest() : 4; };
     viewOptions = NoteViewOptions::load (appStorage());
-    velocityFolded = velocityFold.folded = ! viewOptions.velocityLane;
-    controllers = std::make_unique<ControllerLanes> (*this, actions, *this, std::move (host));
+    laneStack = std::make_unique<LaneStack> (*this, actions, *this, std::move (host));
     NoteAdjustments::Host panelHost;
     panelHost.targets = [this] { return targets(); };
     // A slider's preview writes the notes for real (9.11 a), so they play as heard: one undo step from the first move,
@@ -337,36 +391,23 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     };
     adjustments = std::make_unique<NoteAdjustments> (edit, actions, *this, std::move (panelHost), appStorage());
     tools = NoteToolOptions::load (appStorage());
-    if (auto* storage = appStorage())
-        portalShown = storage->getPortalState ("notes.shown") != "0";
     portal = std::make_unique<Portal> (describePortal(), appStorage());
-    portal->onLayoutChanged = [this] { resized(); repaint(); };
+    portal->onPlaceChanged = [this]
+    {
+        changeLayout ([place = portal->getPlace()] (NotesLayout& l)
+        {
+            l.properties = place.left ? DockSide::left : DockSide::right;
+            l.propertiesFolded = place.folded;
+            l.propertiesWidth = place.width;
+        });
+    };
+    portal->onGripDrag = [this] (const juce::MouseEvent& e) { dragPart (NotesLayout::Part::properties, e); };
+    portal->onGripDrop = [this] { dropPart (NotesLayout::Part::properties); };
     adjustments->onChanged = [this] { portal->refresh(); };
     addChildComponent (*portal);
     toolRow = std::make_unique<ToolRow> (*this);
     addChildComponent (*toolRow);
-    addChildComponent (laneButton);
-    laneButton.setWantsKeyboardFocus (false);
-    laneButton.setTooltip ("What the lane under the notes shows: how hard each note starts (Velocity), or how fast it's let go "
-                           "(Release; most instruments ignore it).");   // DRAFT wording
-    laneButton.onClick = [this]
-    {
-        juce::Component::SafePointer<NotesView> safe (this);
-        const auto choose = [safe] (LaneValue v) { return [safe, v] { if (safe != nullptr) { safe->laneValue = v; safe->refresh(); } }; };
-        juce::PopupMenu menu;
-        menu.addItem ("Velocity", true, laneValue == LaneValue::velocity, choose (LaneValue::velocity));
-        menu.addItem ("Release", true, laneValue == LaneValue::release, choose (LaneValue::release));
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (laneButton));
-    };
-    addChildComponent (velocityFold);
-    velocityFold.onClick = [this]
-    {
-        velocityFolded = ! velocityFolded;
-        velocityFold.folded = velocityFolded;
-        resized();
-        repaint();
-    };
-    controllers->equalHeights = [this] (int h) { setAllLaneHeights (h); };
+    addChildComponent (dock);
 
     watcher.add (*this);
     selection.addChangeListener (this);
@@ -406,9 +447,11 @@ void NotesView::showSource()
     clearSpan();
     drag = Drag::none;
     lastLength = 0.0;
-    controllers->show (controllerClip());
+    laneStack->show (shownClip(), namedLanes());
     refresh();
     zoomToFit();
+    if (auto* panel = findParentComponentOfClass<Panel>())
+        panel->repaint();   // its header's Properties button comes and goes with the clip
 }
 
 void NotesView::refresh()
@@ -425,13 +468,11 @@ void NotesView::refresh()
     gridButton.setVisible (source != nullptr);
     toolRow->setVisible (source != nullptr);
     toolRow->refresh();
-    laneButton.setVisible (source != nullptr);
-    laneButton.setButtonText (juce::String (laneValue == LaneValue::velocity ? "Vel" : "Rel") + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
-    controllers->refresh();
+    laneStack->refresh();
     adjustments->refresh (notes);
     if (portal != nullptr)
     {
-        portal->setVisible (source != nullptr && portalShown);
+        portal->setVisible (source != nullptr && layout.propertiesShown);
         portal->refresh();
     }
     resized();   // the lanes shown may have changed the stack's height
@@ -506,30 +547,101 @@ void NotesView::zoomToFit()
 //==============================================================================
 // Geometry
 
-juce::Rectangle<int> NotesView::toolbarArea() const
+NotesView::Areas NotesView::areasFor (const NotesLayout& l) const
 {
-    return getLocalBounds().withTrimmedRight (portalArea().getWidth()).withHeight (ThemeLookAndFeel::theme (*this).size.notesToolbar);
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    Areas a;
+    if (source == nullptr)
+        return a;
+    const auto outer = l.areas (getLocalBounds(), l.toolsFolded ? t.space.m : t.size.notesToolbar, portal->widthIn (getWidth()));
+    a.tools = outer.tools;
+    a.properties = outer.properties;
+    a.edit = outer.edit;
+    // One column holds the lanes' headers and the keys (a beat clip's row names): as wide as it was dragged, or as the
+    // lanes' titles need, but the notes keep most of a narrow panel.
+    const auto least = namedLanes() ? t.size.beatRowName : t.size.notesKeys;
+    const auto column = juce::jlimit (least, std::max (least, std::min (t.size.notesLaneHeaderMax, a.edit.getWidth() / 3)), l.laneHeader > 0 ? l.laneHeader : laneStack->fittingHeaderWidth());
+    auto under = a.edit;
+    a.ruler = under.removeFromTop (t.size.ruler);
+    a.corner = a.ruler.removeFromLeft (column);
+    const auto body = l.body (under, laneStack->heightFor (getHeight()));
+    a.lanes = body.lanes;
+    a.grid = body.notes;
+    a.keys = a.grid.removeFromLeft (column);
+    return a;
 }
 
-juce::Rectangle<int> NotesView::portalArea() const
+void NotesView::setInnerLayout (const juce::String& text)
 {
-    if (! portalShown || source == nullptr || portal == nullptr)
-        return {};
-    return getLocalBounds().removeFromRight (portal->widthIn (getWidth()));   // the full height: the tool row ends at its edge (Stephen, 2026-12-17)
+    dock.cancel();   // a part being dragged was the last layout's
+    const auto next = NotesLayout::fromString (text);
+    if (next == layout)
+        return;
+    if (! next.propertiesShown)
+        adjustments->leave();
+    layout = next;
+    applyLayout();
 }
 
-juce::Rectangle<int> NotesView::editArea() const
+void NotesView::changeLayout (const std::function<void (NotesLayout&)>& change)
 {
-    return getLocalBounds().withTrimmedRight (portalArea().getWidth());
+    const auto before = layout;
+    change (layout);
+    if (layout == before)
+        return;
+    applyLayout();
+    if (onInnerLayoutChanged != nullptr)
+        onInnerLayoutChanged();
+}
+
+void NotesView::applyLayout()
+{
+    portal->setPlace ({ layout.properties == DockSide::left, layout.propertiesFolded, layout.propertiesWidth });
+    laneStack->setFolded (layout.lanesFolded);
+    portal->setVisible (source != nullptr && layout.propertiesShown);
+    resized();
+    toolRow->resized();   // its side or fold may change without its size
+    toolRow->repaint();
+    repaint();
+}
+
+void NotesView::dragPart (NotesLayout::Part part, const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+        return;
+    dock.drag (e, [this, part]
+    {
+        grabKeyboardFocus();   // Esc cancels
+        std::vector<InnerDock::Place> places;
+        for (const auto side : { DockSide::top, DockSide::left, DockSide::right, DockSide::bottom })
+        {
+            if (! NotesLayout::canTake (part, side))
+                continue;
+            auto there = layout;
+            there.dock (part, side);
+            const auto a = areasFor (there);
+            if (part == NotesLayout::Part::lanes)
+                places.push_back ({ side, a.lanes, side == DockSide::top ? "Lanes over the notes" : "Lanes under the notes" });
+            else
+                places.push_back ({ side, part == NotesLayout::Part::tools ? a.tools : a.properties,
+                                    juce::String (part == NotesLayout::Part::tools ? "Tools " : "Properties ")
+                                        + (side == DockSide::top ? "along the top" : side == DockSide::left ? "down the left" : "down the right") });
+        }
+        return places;
+    });
+}
+
+void NotesView::dropPart (NotesLayout::Part part)
+{
+    if (const auto side = dock.drop())
+        changeLayout ([part, side] (NotesLayout& l) { l.dock (part, *side); });
 }
 
 void NotesView::showProperties (bool show)
 {
     if (! show)
         adjustments->leave();
-    portalShown = show;
-    if (auto* storage = appStorage())
-        storage->setPortalState ("notes.shown", show ? "1" : "0");
+    changeLayout ([show] (NotesLayout& l) { l.propertiesShown = show; });
     actions.onRun();   // menus' ticks
     refresh();
     if (auto* panel = findParentComponentOfClass<Panel>())
@@ -538,7 +650,7 @@ void NotesView::showProperties (bool show)
 
 void NotesView::openAdjustment (const juce::String& tab)
 {
-    if (! portalShown)
+    if (! layout.propertiesShown)
         showProperties (true);
     portal->openTab (tab);
 }
@@ -547,18 +659,6 @@ void NotesView::begin()
 {
     adjustments->leave();
     edit.getUndoManager().beginNewTransaction();
-}
-
-juce::Rectangle<int> NotesView::cornerArea() const
-{
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    return { 0, toolbarArea().getBottom(), namedLanes() ? t.size.beatRowName : t.size.notesKeys, t.size.ruler };   // a beat clip's row names: the Beat view's width
-}
-
-juce::Rectangle<int> NotesView::rulerArea() const
-{
-    const auto corner = cornerArea();
-    return juce::Rectangle<int>::leftTopRightBottom (corner.getRight(), corner.getY(), editArea().getRight(), corner.getBottom());
 }
 
 juce::Rectangle<float> NotesView::braceArea() const
@@ -584,57 +684,6 @@ NotesView::Drag NotesView::braceDragAt (juce::Point<int> p) const
     if (std::abs ((float) p.x - beatToX (loop.getStart())) <= grab)
         return Drag::loopStart;
     return brace.contains (p.toFloat()) ? Drag::loopMove : Drag::none;
-}
-
-juce::Rectangle<int> NotesView::velocityArea() const
-{
-    // As tall as the wheel or the lane slider set (at most a third of the panel), else the theme's (at most a quarter),
-    // so a short panel still shows notes; the controller lanes under it, the lane slider at their right.
-    const auto height = velocityLaneHeight();
-    return editArea().withTrimmedBottom (controllersArea().getHeight()).removeFromBottom (height)
-               .withTrimmedLeft (cornerArea().getWidth());
-}
-
-int NotesView::velocityLaneHeight() const
-{
-    // Folded: its header row alone (its + beside the chooser). Else never shorter than the header's two rows, so + shows.
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    if (velocityFolded)
-        return controllers->minHeight();
-    const auto height = velocityHeight > 0 ? std::min (velocityHeight, getHeight() / 3) : std::min (t.size.notesVelocity, getHeight() / 4);
-    return std::max (height, 2 * t.size.ruler);
-}
-
-juce::Rectangle<int> NotesView::controllersArea() const
-{
-    const auto height = controllers->heightFor (getHeight(), velocityLaneHeight());
-    return editArea().removeFromBottom (height).withTrimmedLeft (cornerArea().getWidth());
-}
-
-NotesView::Divider NotesView::dividerAt (juce::Point<int> p) const
-{
-    // The lanes' dividers (9.11 d): the stack's top edge scales every lane; an edge between two lanes moves space from one to the other.
-    if (source == nullptr || p.x >= editArea().getRight())
-        return {};
-    const auto grab = ThemeLookAndFeel::theme (*this).size.edgeGrab / 2;
-    const auto lane = velocityArea();
-    if (std::abs (p.y - lane.getY()) <= grab && p.y >= rulerArea().getBottom())
-        return { true, -1 };
-    if (! controllersArea().isEmpty() && std::abs (p.y - lane.getBottom()) <= grab)
-        return { true, 0 };
-    if (const auto i = controllers->dividerAt (p); i >= 0)
-        return { true, i + 1 };
-    return {};
-}
-
-void NotesView::setAllLaneHeights (int h)
-{
-    velocityHeight = h;
-    velocityFolded = false;
-    velocityFold.folded = false;
-    controllers->setAllHeights (h);
-    resized();
-    repaint();
 }
 
 bool NotesView::alignToNotes() const
@@ -712,20 +761,14 @@ int NotesView::newNoteVelocity (int index) const
     return tools.velocity;
 }
 
-ControllerLanes::Press NotesView::lanePress() const
+LaneStack::Press NotesView::lanePress() const
 {
-    return tool == Tool::draw ? ControllerLanes::Press::draw : tool == Tool::erase ? ControllerLanes::Press::erase : ControllerLanes::Press::edit;
+    return tool == Tool::draw ? LaneStack::Press::draw : tool == Tool::erase ? LaneStack::Press::erase : LaneStack::Press::edit;
 }
 
 AppPropertyStorage* NotesView::appStorage() const
 {
     return dynamic_cast<AppPropertyStorage*> (const_cast<te::PropertyStorage*> (&edit.engine.getPropertyStorage()));
-}
-
-juce::Rectangle<int> NotesView::velocityHeaderArea() const
-{
-    const auto lane = velocityArea();
-    return { 0, lane.getY(), lane.getX(), lane.getHeight() };
 }
 
 te::MidiClip* NotesView::shownClip() const
@@ -737,16 +780,6 @@ te::MidiClip* NotesView::shownClip() const
 te::MidiClip* NotesView::controllerClip() const
 {
     return namedLanes() ? nullptr : shownClip();   // a beat clip has no controller lanes
-}
-
-juce::Rectangle<int> NotesView::keysArea() const
-{
-    return juce::Rectangle<int>::leftTopRightBottom (0, rulerArea().getBottom(), cornerArea().getRight(), velocityArea().getY());
-}
-
-juce::Rectangle<int> NotesView::gridArea() const
-{
-    return juce::Rectangle<int>::leftTopRightBottom (keysArea().getRight(), rulerArea().getBottom(), editArea().getRight(), velocityArea().getY());
 }
 
 int NotesView::rowHeight() const
@@ -971,9 +1004,9 @@ void NotesView::applyEdit (const NoteEdit& e)
 void NotesView::deleteSelection()
 {
     adjustments->leave();
-    if (controllers->hasSelection())
+    if (laneStack->hasSelection() || laneStack->isLaneSelected())   // points, or a lane by its header: hidden
     {
-        controllers->deleteSelected();
+        laneStack->deleteSelected();
         return;
     }
     const auto s = span();
@@ -991,9 +1024,9 @@ void NotesView::deleteSelection()
 
 void NotesView::selectAll()
 {
-    if (controllers->hasLane())   // the lane last clicked: all its points
+    if (laneStack->selectedCurve() != nullptr)   // the lane last clicked: all its points
     {
-        controllers->selectAll();
+        laneStack->selectAll();
         return;
     }
     for (const auto& n : notes)
@@ -1003,9 +1036,9 @@ void NotesView::selectAll()
 
 void NotesView::copy()
 {
-    if (controllers->hasSelection())
+    if (laneStack->hasSelection())
     {
-        controllers->copySelected();
+        laneStack->copySelected();
         return;
     }
     const auto s = span();
@@ -1020,14 +1053,14 @@ void NotesView::copy()
 
 void NotesView::paste()
 {
-    const auto points = controllers->hasLane() && controllers->canPaste();
+    const auto points = laneStack->canPaste();
     if (source == nullptr || (clipboard.empty() && controllerClipboard.empty() && ! points))
         return;
     const auto at = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
     if (points)   // the copied points into the lane last clicked, at the playhead
     {
         adjustments->leave();
-        controllers->pasteAt (std::max (0.0, snap (at)));
+        laneStack->pasteAt (std::max (0.0, snap (at)));
         return;
     }
     const auto before = snapshot();
@@ -1051,9 +1084,9 @@ void NotesView::paste()
 void NotesView::duplicate()
 {
     adjustments->leave();
-    if (controllers->hasSelection())
+    if (laneStack->hasSelection())
     {
-        controllers->duplicateSelected();
+        laneStack->duplicateSelected();
         return;
     }
     // The span again right after itself, and the selection moves onto the copy (Live), so pressing again keeps building.
@@ -1077,21 +1110,12 @@ void NotesView::duplicate()
 void NotesView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    gridButton.setBounds (cornerArea().reduced (t.space.xxs));
-    toolRow->setBounds (toolbarArea());
-    if (portal != nullptr)
-        portal->setBounds (portalArea());
-    const auto lane = velocityArea();
-    // The velocity lane's header: fold arrow and chooser, then + under them (beside them when folded).
-    auto first = juce::Rectangle<int> (0, lane.getY(), lane.getX(), t.size.ruler).reduced (t.space.xxs);
-    velocityFold.setBounds (first.removeFromLeft (first.getHeight()));
-    if (velocityFolded)
-        laneButton.setBounds (first.removeFromLeft (first.getWidth() * 3 / 5));
-    else
-        laneButton.setBounds (first);
-    velocityFold.setVisible (source != nullptr);
-    const auto stack = controllersArea();
-    controllers->setBounds ({ 0, stack.getY(), stack.getX(), stack.getHeight() }, stack, velocityHeaderArea());
+    areas = areasFor (layout);
+    gridButton.setBounds (areas.corner.reduced (t.space.xxs));
+    toolRow->setBounds (areas.tools);
+    portal->setBounds (areas.properties);
+    laneStack->setBounds (areas.lanes, areas.keys.getWidth(), layout.lanes == DockSide::top);
+    dock.setBounds (getLocalBounds());
     hint.setBounds (getLocalBounds());
     if (pixelsPerBeat <= 0.0)
         zoomToFit();
@@ -1108,12 +1132,10 @@ void NotesView::lookAndFeelChanged()
 
 const char* NotesView::elementAt (juce::Point<int> p) const
 {
-    if (const auto* lanes = controllers->elementAt (p))
+    if (const auto* lanes = laneStack->elementAt (p))
         return lanes;
     if (keysArea().contains (p))
         return "arrangement/notes/keys";
-    if (velocityArea().contains (p))
-        return "arrangement/notes/velocity";
     if (rulerArea().contains (p))
         return "arrangement/ruler";
     if (spanEdgeAt (p) != Drag::none)   // the selection box's outline and stretch tabs
@@ -1131,18 +1153,19 @@ void NotesView::paint (juce::Graphics& g)
     if (source == nullptr)
         return;
 
+    g.excludeClipRegion (laneStack->addRowArea());   // the grid lines and playhead run through the lanes, not their last row
     const auto grid = gridArea();
     const auto ruler = rulerArea();
     const auto keys = keysArea();
-    const auto lane = velocityArea();
+    const auto time = timeArea();
     const auto offset = source->songOffset();
     auto& tempo = edit.tempoSequence;
 
     // Rows: the lane, black keys shaded, a stronger line under every B (between octaves).
     g.setColour (t.roles.trackLane);
     g.fillRect (grid);
-    controllers->paintWells (g);   // under the grid lines, which run down through every lane
-    const auto bottom = (float) getHeight();   // the bottom of the lanes under the notes
+    laneStack->paintWells (g);   // under the grid lines, which run down through every lane
+    const auto top = (float) ruler.getBottom(), bottom = (float) time.getBottom();   // the notes and the lanes, whichever is above
     const auto rowH = rowHeight();
     const auto settings = notesSettingsOf (edit);
     const auto lanes = namedLanes();
@@ -1173,12 +1196,12 @@ void NotesView::paint (juce::Graphics& g)
     // Grid lines and bar lines, counted in the song's beats; bar numbers in the ruler.
     paintRuler (g, *this, t, ruler.toFloat(), "arrangement/ruler");
     const auto gridLines = t.partsOf ("arrangement/grid").gridLines;
-    const auto fromBeat = viewStart, toBeat = xToBeat ((float) editArea().getRight());
+    const auto fromBeat = viewStart, toBeat = xToBeat ((float) time.getRight());
     if (const auto step = gridStep(); gridLines >= 2 && step > 0.0 && step * pixelsPerBeat >= t.size.gridStep)
     {
         g.setColour (t.roles.grid);   // counted from each bar's start, as snapping is
         for (auto b : gridLinesInBars (tempo, fromBeat + offset, toBeat + offset, step))
-            g.fillRect (beatToX (b - offset), (float) grid.getY(), lw, bottom - (float) grid.getY());
+            g.fillRect (beatToX (b - offset), top, lw, bottom - top);
     }
     {
         const auto barOf = [&] (double beat) { return tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (beat + offset))).bars; };
@@ -1197,7 +1220,7 @@ void NotesView::paint (juce::Graphics& g)
             if (gridLines >= 1)
             {
                 g.setColour (t.roles.gridBar);
-                g.fillRect (x, (float) grid.getY(), lw, bottom - (float) grid.getY());
+                g.fillRect (x, top, lw, bottom - top);
             }
             if (bar % every == 0 && x >= (float) ruler.getX())
             {
@@ -1302,27 +1325,56 @@ void NotesView::paint (juce::Graphics& g)
     }
 
     // The controller lanes' curves and points, under the dimming, the selection's span and the playhead as the notes are.
-    controllers->paintCurves (g);
+    laneStack->paintCurves (g);
+
+    // Velocity and Release: a stalk per note, as tall as its value.
+    for (const auto kind : laneStack->kinds())
+    {
+        if (! isStalkLane (kind))
+            continue;
+        const auto lane = laneStack->areaOf (kind);
+        juce::Graphics::ScopedSaveState clip (g);
+        g.reduceClipRegion (lane.getIntersection (laneStack->area()));
+        const auto inner = lane.toFloat().reduced (0.0f, (float) t.space.xs);
+        const auto dot = (float) t.space.xs + lw;
+        const auto selectionColour = t.partsOf ("arrangement/notes/note").selection.colour.value_or (t.roles.accent);
+        for (const auto& n : shown)
+        {
+            const auto x = beatToX (n.start);
+            if (x < (float) lane.getX() - dot || x > (float) lane.getRight() + dot)
+                continue;
+            const auto tip = inner.getBottom() - inner.getHeight() * (float) laneValueOf (n, kind) / 127.0f;
+            g.setColour (isSelected (n) ? selectionColour : noteColour);
+            if (n.muted)   // hollow, as its note is
+            {
+                g.fillRect (x + lw / 2, tip, lw, inner.getBottom() - tip);
+                g.drawEllipse (x + lw - dot + lw / 2, tip - dot + lw / 2, 2 * dot - lw, 2 * dot - lw, lw);
+                continue;
+            }
+            g.fillRect (x, tip, lw * 2, inner.getBottom() - tip);
+            g.fillEllipse (x + lw - dot, tip - dot, 2 * dot, 2 * dot);
+        }
+    }
 
     // Outside the clip (or, when it loops, outside the loop: the repeats are drawn faint): dimmed, notes there included.
     // The ruler is dimmed outside the clip itself, so its start and end show where they drag.
-    const auto dimOutside = [&] (juce::Range<double> inside, float top, float to)
+    const auto dimOutside = [&] (juce::Range<double> inside, float from, float to)
     {
         const auto x0 = juce::jlimit ((float) grid.getX(), (float) grid.getRight(), beatToX (inside.getStart()));
         const auto x1 = juce::jlimit ((float) grid.getX(), (float) grid.getRight(), beatToX (inside.getEnd()));
-        g.fillRect (juce::Rectangle<float>::leftTopRightBottom ((float) grid.getX(), top, x0, to));
-        g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x1, top, (float) grid.getRight(), to));
+        g.fillRect (juce::Rectangle<float>::leftTopRightBottom ((float) grid.getX(), from, x0, to));
+        g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x1, from, (float) grid.getRight(), to));
     };
     const auto played = source->loop().isEmpty() ? source->range() : source->loop();
     g.setColour (t.roles.notesOutside);
-    dimOutside (played, (float) grid.getY(), bottom);
+    dimOutside (played, top, bottom);
     dimOutside (source->range(), (float) ruler.getY(), (float) ruler.getBottom());
 
     // The selection's span: a box with stretch handles round several notes, or a time selection's zone.
     if (const auto zone = spanZone(); ! zone.isEmpty())
     {
         juce::Graphics::ScopedSaveState clip (g);
-        g.reduceClipRegion (grid.getUnion (lane).getUnion (ruler).getUnion (controllersArea()));
+        g.reduceClipRegion (time);
         paintSpan (g, t, zone, ruler.toFloat(), span().wholeTime);
     }
 
@@ -1398,35 +1450,7 @@ void NotesView::paint (juce::Graphics& g)
             }
         }
     }
-    paintHeader (g, *this, t, cornerArea().toFloat(), "arrangement/header", Side::right);
-
-    // Velocity (or release): a stalk per note, as tall as its value. Its header under the keys holds the chooser.
-    paintHeader (g, *this, t, juce::Rectangle<int> (0, lane.getY(), lane.getX(), lane.getHeight()).toFloat(), "arrangement/header", Side::right);
-    paintRuler (g, *this, t, lane.toFloat(), "arrangement/notes/velocity");
-    paintDivider (g, *this, t, lane.toFloat(), Side::top);
-    {
-        juce::Graphics::ScopedSaveState clip (g);
-        g.reduceClipRegion (lane);
-        const auto inner = lane.toFloat().reduced (0.0f, (float) t.space.xs);
-        const auto dot = (float) t.space.xs + lw;
-        const auto selectionColour = t.partsOf ("arrangement/notes/note").selection.colour.value_or (t.roles.accent);
-        for (const auto& n : shown)
-        {
-            const auto x = beatToX (n.start);
-            if (x < (float) lane.getX() - dot || x > (float) lane.getRight() + dot)
-                continue;
-            const auto top = inner.getBottom() - inner.getHeight() * (float) laneValueOf (n) / 127.0f;
-            g.setColour (isSelected (n) ? selectionColour : noteColour);
-            if (n.muted)   // hollow, as its note is
-            {
-                g.fillRect (x + lw / 2, top, lw, inner.getBottom() - top);
-                g.drawEllipse (x + lw - dot + lw / 2, top - dot + lw / 2, 2 * dot - lw, 2 * dot - lw, lw);
-                continue;
-            }
-            g.fillRect (x, top, lw * 2, inner.getBottom() - top);
-            g.fillEllipse (x + lw - dot, top - dot, 2 * dot, 2 * dot);
-        }
-    }
+    paintHeader (g, *this, t, areas.corner.toFloat(), "arrangement/header", Side::right);
 
     // The value being dragged, by the anchor's stalk.
     if (drag == Drag::velocity)
@@ -1434,8 +1458,8 @@ void NotesView::paint (juce::Graphics& g)
             if (n.id == anchor.id)
             {
                 g.setColour (t.roles.textPrimary);
-                ThemeText::draw (g, t, TextStyle::readout, juce::String (laneValueOf (n)),
-                                 juce::Rectangle<float> (beatToX (n.start) + (float) t.space.s, (float) lane.getY(), (float) t.size.rulerStep, (float) t.size.row),
+                ThemeText::draw (g, t, TextStyle::readout, juce::String (laneValueOf (n, stalkKind)),
+                                 juce::Rectangle<float> (beatToX (n.start) + (float) t.space.s, (float) stalkArea().getY(), (float) t.size.rulerStep, (float) t.size.row),
                                  juce::Justification::centredLeft);
             }
 
@@ -1444,7 +1468,7 @@ void NotesView::paint (juce::Graphics& g)
     {
         const auto at = getMouseXYRelative();
         g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::readout, controllers->penName (zoomStep()),
+        ThemeText::draw (g, t, TextStyle::readout, laneStack->penName (zoomStep()),
                          juce::Rectangle<float> ((float) at.x + (float) t.space.m, (float) at.y - (float) t.size.row, (float) t.size.rulerStep * 3, (float) t.size.row),
                          juce::Justification::centredLeft);
     }
@@ -1469,7 +1493,7 @@ void NotesView::followPlayhead (double beat)
     if (playing && ! wasPlaying)
         followHeld = false;
     wasPlaying = playing;
-    if (! playing || followHeld || viewOptions.follow == NoteViewOptions::Follow::off || drag != Drag::none || controllers->isDragging()
+    if (! playing || followHeld || viewOptions.follow == NoteViewOptions::Follow::off || drag != Drag::none || laneStack->isDragging()
         || ! source->range().contains (beat) || pixelsPerBeat <= 0.0)
         return;
     const auto shown = gridArea().getWidth() / pixelsPerBeat;
@@ -1492,7 +1516,7 @@ void NotesView::updatePlayhead()
         const auto beat = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
         followPlayhead (beat);
         x = beatToX (beat);
-        if (x < (float) gridArea().getX() || x > (float) editArea().getRight())
+        if (x < (float) gridArea().getX() || x > (float) gridArea().getRight())
             x = -1.0f;
     }
     if (std::abs (x - playheadX) >= 0.5f)
@@ -1507,7 +1531,7 @@ void NotesView::updatePlayhead()
 
 void NotesView::mouseExit (const juce::MouseEvent&)
 {
-    controllers->mouseExit();
+    laneStack->mouseExit();
     updateSplitHover();
 }
 
@@ -1594,26 +1618,26 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
 {
     updateSplitHover();
     Drag mode = Drag::none;
-    if (dividerAt (e.getPosition()).hit)
+    if (juce::String tip; laneStack->hoverEdge (e.getPosition(), tip))
     {
-        setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
-        setTooltip ("Drag to make the lane taller or shorter.");
+        setTooltip (tip);
         return;
     }
-    const auto overLanes = controllers->area().contains (e.getPosition()) || velocityArea().contains (e.getPosition());
+    const auto overLanes = laneStack->area().contains (e.getPosition());
+    const auto stalks = laneStack->stalkLaneAt (e.getPosition());
     if (source != nullptr && tool == Tool::erase && (overLanes ? ! erasesLanes() : gridArea().contains (e.getPosition()) && ! erasesNotes()))
     {
-        controllers->mouseExit();
+        laneStack->mouseExit();
         setMouseCursor (juce::MouseCursor::NormalCursor);
         setTooltip (overLanes ? "Erase takes notes only (Properties, Erase tool)." : "Erase takes the lanes only (Properties, Erase tool).");
         return;
     }
-    if (source != nullptr && controllers->area().contains (e.getPosition()) && spanEdgeAt (e.getPosition()) == Drag::none)
+    if (source != nullptr && overLanes && ! stalks.has_value() && spanEdgeAt (e.getPosition()) == Drag::none)
     {
-        setTooltip (controllers->mouseMove (e, lanePress()));
+        setTooltip (laneStack->mouseMove (e, lanePress()));
         return;
     }
-    controllers->mouseExit();
+    laneStack->mouseExit();
     if (playheadAt (e.getPosition()))
     {
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
@@ -1661,15 +1685,13 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
         setTooltip (rowName (yToPitch (e.y)) + ". Double-click to draw a note; drag to select (Ctrl adds); right-click for what you can do with the selection.");
     else if (keysArea().contains (e.getPosition()))
         setTooltip (rowName (yToPitch (e.y)) + ". Click to hear it.");
-    else if (velocityArea().contains (e.getPosition()))
+    else if (stalks.has_value())
     {
         if (tool == Tool::draw || tool == Tool::erase)
             setMouseCursor (pointerFor (tool));
-        setTooltip (juce::String (laneValue == LaneValue::velocity ? "Velocity" : "Release velocity")
+        setTooltip (juce::String (*stalks == lanes::velocity ? "Velocity" : "Release: how fast each note is let go (most instruments ignore it)")
                     + ": drag a note's stalk up or down, or drag across to draw a line. Right-click to reset it.");
     }
-    else if (velocityHeaderArea().contains (e.getPosition()))
-        setTooltip ("Alt+wheel here makes this lane taller or shorter; Shift+Alt+wheel sets them all alike. The arrow folds it.");
     else if (rulerArea().contains (e.getPosition()))
         setTooltip ("Click to move the playhead; drag to select bars, with notes played a little early (its edges stretch, Ctrl+D repeats it).");
     else
@@ -1688,15 +1710,9 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     movedBeats = 0.0;
     dragFrom = e.getPosition();
     const auto p = e.getPosition();
-    if (const auto d = e.mods.isPopupMenu() ? Divider() : dividerAt (p); d.hit)
-    {
-        drag = Drag::divider;
-        divider = d;
-        laneStarts = { velocityArea().getHeight() };
-        for (int i = 0; i < controllers->count(); ++i)
-            laneStarts.push_back (controllers->laneHeight (i));
+    if (! e.mods.isPopupMenu() && laneStack->pressEdge (e))
         return;
-    }
+    const auto stalks = laneStack->stalkLaneAt (p);
     if (e.mods.isPopupMenu() && rulerArea().contains (p))
     {
         styleMenu::show (gridMenu (edit));
@@ -1704,9 +1720,9 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     }
     if (source == nullptr)
         return;
-    if (e.mods.isPopupMenu() && (velocityArea().contains (p) || velocityHeaderArea().contains (p)))
-        return showLaneMenu();
-    if (e.mods.isPopupMenu() && ! gridArea().contains (p) && ! controllers->area().contains (p))
+    if (e.mods.isPopupMenu() && stalks.has_value())
+        return laneStack->showStalkMenu (*stalks);
+    if (e.mods.isPopupMenu() && ! gridArea().contains (p) && ! laneStack->area().contains (p))
         return;
     if (keysArea().contains (p))
     {
@@ -1753,27 +1769,28 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         clearSpan();
     }
 
-    if (controllers->area().contains (p))   // a controller lane: the tool decides (curve gestures, Draw's pen, Erase)
+    if (laneStack->area().contains (p) && ! stalks.has_value())   // a controller lane: the tool decides (curve gestures, Draw's pen, Erase)
     {
         if (tool == Tool::erase && ! erasesLanes() && ! e.mods.isPopupMenu())
             return;
         selected.clear();   // points are one selection, notes another
         clearSpan();
-        controllers->mouseDown (e, lanePress());
+        laneStack->mouseDown (e, lanePress());
         repaint();
         return;
     }
-    controllers->clearSelection();   // anywhere else: points are one selection, notes another
+    laneStack->clearSelection();   // anywhere else: points are one selection, notes another
     if (rulerArea().contains (p))
     {
         drag = Drag::ruler;   // a click moves the playhead; a drag makes a time selection
         return;
     }
-    if (velocityArea().contains (p))
+    if (stalks.has_value())
     {
+        stalkKind = *stalks;
         if (tool == Tool::draw)   // the pen's shape sets the stalks it crosses
         {
-            const auto inner = velocityArea().toFloat();
+            const auto inner = stalkArea().toFloat();
             const auto beat = std::max (0.0, xToBeat ((float) e.x));
             dragNotes = notes;
             penSeed = juce::Time::currentTimeMillis();
@@ -1940,50 +1957,12 @@ void NotesView::drawNote (const juce::MouseEvent& e)
 
 void NotesView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (source == nullptr || controllers->mouseDrag (e))
+    if (source == nullptr || laneStack->mouseDrag (e))
         return;
     const auto dx = xToBeat ((float) e.x) - xToBeat ((float) dragFrom.x);
 
     switch (drag)
     {
-        case Drag::divider:
-        {
-            const auto low = controllers->minHeight(), high = controllers->maxHeight();
-            const auto dy = e.y - dragFrom.y;
-            auto heights = laneStarts;
-            if (divider.above < 0)   // the top edge: up is taller; every lane scales alike
-            {
-                const auto total = std::accumulate (laneStarts.begin(), laneStarts.end(), 0);
-                const auto scale = std::max (0.0, (double) (total - dy) / (double) std::max (1, total));
-                for (auto& h : heights)
-                    h = juce::jlimit (low, high, juce::roundToInt ((double) h * scale));
-            }
-            else   // between two lanes: what one gains the other loses, down to the smallest a lane can be
-            {
-                const auto upper = (size_t) divider.above, lower = upper + 1;
-                const auto from = std::max (low - laneStarts[upper], laneStarts[lower] - high);
-                const auto to = std::min (high - laneStarts[upper], laneStarts[lower] - low);
-                const auto moved = from <= to ? juce::jlimit (from, to, dy) : 0;   // no room either way: nothing moves
-                heights[upper] = laneStarts[upper] + moved;
-                heights[lower] = laneStarts[lower] - moved;
-            }
-            for (size_t i = 0; i < heights.size(); ++i)
-            {
-                if (heights[i] == laneStarts[i])
-                    continue;
-                if (i == 0)
-                {
-                    velocityFolded = false;
-                    velocityFold.folded = false;
-                    velocityHeight = heights[0];
-                }
-                else
-                    controllers->setLaneHeight ((int) i - 1, heights[i]);
-            }
-            resized();
-            repaint();
-            return;
-        }
         case Drag::keys:
             if (const auto pitch = yToPitch (e.y); pitch != lastAuditioned)
                 hearKey (pitch);
@@ -2147,12 +2126,12 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::velocity:
         {
-            const auto inner = velocityArea().toFloat();
+            const auto inner = stalkArea().toFloat();
             const auto fine = e.mods.isCommandDown() ? fineDrag : 1.0f;
             const auto delta = juce::roundToInt ((float) (dragFrom.y - e.y) * fine * 127.0f / inner.getHeight());
             preview = dragNotes;
             for (auto& n : preview)
-                setLaneValue (n, laneValueOf (n) + delta);
+                setLaneValue (n, stalkKind, laneValueOf (n, stalkKind) + delta);
             break;
         }
 
@@ -2160,7 +2139,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
         {
             // The pen's points from the press to here (the shapes end on the grid); each note they span takes their
             // value at its start.
-            const auto inner = velocityArea().toFloat();
+            const auto inner = stalkArea().toFloat();
             velocityPath.push_back ({ std::max (0.0, xToBeat ((float) e.x)), juce::jlimit (0.0f, 1.0f, (inner.getBottom() - (float) e.y) / inner.getHeight()), 0.0f, false });
             auto path = velocityPath;
             if (tools.pen != PenShape::free && ! e.mods.isAltDown())
@@ -2172,7 +2151,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             for (auto n : dragNotes)
                 if (n.start >= drawn.front().time - 1.0e-9 && n.start <= drawn.back().time + 1.0e-9)
                 {
-                    setLaneValue (n, juce::jlimit (1, 127, juce::roundToInt (wwd::valueAt (drawn, n.start) * 127.0f)));
+                    setLaneValue (n, stalkKind, juce::jlimit (1, 127, juce::roundToInt (wwd::valueAt (drawn, n.start) * 127.0f)));
                     preview.push_back (n);
                 }
             break;
@@ -2182,7 +2161,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
         case Drag::velocityLine:
         {
             // Every note whose stalk the line crosses takes the line's value there.
-            const auto inner = velocityArea().toFloat();
+            const auto inner = stalkArea().toFloat();
             const auto valueAt = [&] (float y) { return juce::jlimit (1, 127, juce::roundToInt ((inner.getBottom() - y) / inner.getHeight() * 127.0f)); };
             const auto x1 = (float) std::min (dragFrom.x, e.x), x2 = (float) std::max (dragFrom.x, e.x);
             preview.clear();
@@ -2192,7 +2171,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
                 if (x < x1 || x > x2)
                     continue;
                 const auto t = x2 > x1 ? (x - (float) dragFrom.x) / (float) (e.x - dragFrom.x) : 0.0f;
-                setLaneValue (n, drag == Drag::velocityErase ? laneDefault() : valueAt ((float) dragFrom.y + t * (float) (e.y - dragFrom.y)));
+                setLaneValue (n, stalkKind, drag == Drag::velocityErase ? stalkDefault (stalkKind) : valueAt ((float) dragFrom.y + t * (float) (e.y - dragFrom.y)));
                 preview.push_back (n);
             }
             break;
@@ -2206,7 +2185,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
 
 void NotesView::mouseUp (const juce::MouseEvent& e)
 {
-    if (controllers->mouseUp (e))
+    if (laneStack->mouseUp (e))
     {
         repaint();
         return;
@@ -2305,38 +2284,18 @@ void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
         return;
     const auto delta = wheel.deltaY != 0.0f ? wheel.deltaY : wheel.deltaX;
     // While drawing in a lane, the wheel shapes the pen's step (a drawn note's length follows the mouse only).
-    if (drag == Drag::velocityDraw || controllers->isDrawing())
+    if (drag == Drag::velocityDraw || laneStack->isDrawing())
     {
-        controllers->wheelPen (delta, e.mods.isAltDown());
+        laneStack->wheelPen (delta, e.mods.isAltDown());
         toolsChanged();
         if (drag == Drag::velocityDraw)
             mouseDrag (e.withNewPosition (e.getPosition()));
         return;
     }
     // Over a lane's header while something is dragged: nothing (a lane resizing under a drag would move what's dragged).
-    const auto stack = controllersArea();
-    const auto overHeaders = velocityHeaderArea().contains (e.getPosition())
-                          || juce::Rectangle<int> (0, stack.getY(), stack.getX(), stack.getHeight()).contains (e.getPosition());
-    if (overHeaders && (drag != Drag::none || controllers->isDragging()))
+    if (laneStack->headerArea().contains (e.getPosition()) && (drag != Drag::none || laneStack->isDragging()))
         return;
-    // Shift+Alt over any lane's header: every lane to one height (Premiere's Shift+wheel, with Alt as note rows' Alt+wheel).
-    if (overHeaders && e.mods.isShiftDown() && e.mods.isAltDown())
-    {
-        setAllLaneHeights (controllers->commonHeight() + controllers->heightStep (delta));
-        return;
-    }
-    // Alt over the velocity lane's header: that lane taller or shorter (a controller lane's header: the same, in the stack).
-    if (velocityHeaderArea().contains (e.getPosition()) && e.mods.isAltDown())
-    {
-        velocityFolded = false;
-        velocityFold.folded = false;
-        velocityHeight = juce::jlimit (controllers->minHeight(), controllers->maxHeight(),
-                                       velocityArea().getHeight() + controllers->heightStep (delta));
-        resized();
-        repaint();
-        return;
-    }
-    if (controllers->mouseWheelMove (e, wheel))
+    if (laneStack->mouseWheelMove (e, wheel))
         return;
     if ((e.mods.isCommandDown() && e.mods.isShiftDown()) || e.mods.isAltDown())
     {
@@ -2369,6 +2328,15 @@ void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 
 bool NotesView::keyPressed (const juce::KeyPress& key)
 {
+    if (dock.isDragging() && key == juce::KeyPress::escapeKey)   // a part stays where it was
+    {
+        dock.cancel();
+        return true;
+    }
+    if (key == juce::KeyPress::escapeKey && laneStack->cancelMove())
+    {
+        return true;
+    }
     if (adjustments->isPreviewing() && (key == juce::KeyPress::escapeKey || key == juce::KeyPress::returnKey))
     {
         // An adjustment tab's preview: Esc puts the notes back, Enter keeps them.
@@ -2437,7 +2405,8 @@ void NotesView::showMenu()
 
 void NotesView::addPanelMenu (juce::PopupMenu& menu)
 {
-    actions.addTo (menu, "view.properties", this);   // the rest of the header's menu is about the panel itself
+    actions.addTo (menu, "view.properties", this);
+    actions.addTo (menu, "notes.resetInnerLayout", this);   // the rest of the header's menu is about the panel itself
 }
 
 void NotesView::quantize()
@@ -2461,12 +2430,12 @@ void NotesView::glue()
 //==============================================================================
 // Note operations (midi-tools.md 9.4b)
 
-int NotesView::laneValueOf (const Note& n) const   { return laneValue == LaneValue::velocity ? n.velocity : n.release; }
-int NotesView::laneDefault() const                 { return laneValue == LaneValue::velocity ? defaultVelocity : rangeOf (StepValue::release).defaultValue; }
+int NotesView::laneValueOf (const Note& n, int kind)   { return kind == lanes::release ? n.release : n.velocity; }
+int NotesView::stalkDefault (int kind)                 { return kind == lanes::release ? rangeOf (StepValue::release).defaultValue : defaultVelocity; }
 
-void NotesView::setLaneValue (Note& n, int value) const
+void NotesView::setLaneValue (Note& n, int kind, int value)
 {
-    (laneValue == LaneValue::velocity ? n.velocity : n.release) = juce::jlimit (1, 127, value);
+    (kind == lanes::release ? n.release : n.velocity) = juce::jlimit (1, 127, value);
 }
 
 std::vector<Note> NotesView::targets() const
@@ -2556,7 +2525,7 @@ bool NotesView::keyStateChanged (bool)
 void NotesView::selectTime (NoteSpan s)
 {
     selected.clear();
-    controllers->clearSelection();
+    laneStack->clearSelection();
     for (const auto& n : caught (notes, s))
         selected.insert (n.id);
     pinSpan (s);
@@ -2617,9 +2586,8 @@ juce::Rectangle<float> NotesView::spanZone() const
     const auto s = span();
     if (s.isEmpty() || ! (selected.size() > 1 || (s.wholeTime && pin.holds (selected, shownKey))))   // one note: no box
         return {};
-    const auto grid = gridArea().toFloat();
-    if (s.wholeTime)   // every row, and the lanes under them
-        return juce::Rectangle<float>::leftTopRightBottom (beatToX (s.start), grid.getY(), beatToX (s.end), (float) getHeight());
+    if (s.wholeTime)   // every row, and the lanes
+        return juce::Rectangle<float>::leftTopRightBottom (beatToX (s.start), (float) rulerArea().getBottom(), beatToX (s.end), (float) timeArea().getBottom());
     juce::Rectangle<float> around;
     for (const auto& n : shownNotes())
         if (selected.contains (n.id))
@@ -2709,33 +2677,22 @@ NotesView::Drag NotesView::clipEdgeAt (juce::Point<int> p) const
     return Drag::none;
 }
 
-void NotesView::showLaneMenu()
+void NotesView::addStalkItems (juce::PopupMenu& menu, int kind)
 {
-    // The velocity lane's right-click, in the lanes' order: what it shows, its own items, then the panel's (the grid).
     juce::Component::SafePointer<NotesView> safe (this);
-    const auto choose = [safe] (LaneValue v) { return [safe, v] { if (safe != nullptr) { safe->laneValue = v; safe->refresh(); } }; };
-    juce::PopupMenu menu;
-    menu.addItem ("Velocity", true, laneValue == LaneValue::velocity, choose (LaneValue::velocity));
-    menu.addItem ("Release", true, laneValue == LaneValue::release, choose (LaneValue::release));
-    menu.addSeparator();
-    const auto name = laneValue == LaneValue::velocity ? juce::String ("velocity") : juce::String ("release velocity");
-    menu.addItem ("Reset " + name + " to " + juce::String (laneDefault()) + (selected.empty() ? "" : " (the selected notes)"), ! notes.empty(), false, [safe]
+    const auto name = kind == lanes::velocity ? juce::String ("velocity") : juce::String ("release velocity");
+    menu.addItem ("Reset " + name + " to " + juce::String (stalkDefault (kind)) + (selected.empty() ? " (every note)" : " (the selected notes)"), ! notes.empty(), false, [safe, kind]
     {
         if (safe == nullptr)
             return;
-        safe->operateNow ([safe] (const std::vector<Note>& some)
+        safe->operateNow ([kind] (const std::vector<Note>& some)
         {
             auto out = some;
             for (auto& n : out)
-                safe->setLaneValue (n, safe->laneDefault());
+                setLaneValue (n, kind, stalkDefault (kind));
             return out;
         });
     });
-    menu.addSeparator();
-    menu.addItem ("Equal heights", [safe] { if (safe != nullptr) safe->setAllLaneHeights (safe->velocityArea().getHeight()); });
-    menu.addSeparator();
-    menu.addSubMenu ("Grid", gridMenu (edit));
-    styleMenu::show (std::move (menu));
 }
 
 void NotesView::cropToClip()

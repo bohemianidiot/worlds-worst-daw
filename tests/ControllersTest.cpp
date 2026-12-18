@@ -262,7 +262,7 @@ public:
                 const wwd::ControllerLane bend (*clip, wwd::lanes::pitchBend);
                 bend.add ({ 0.0, 0.5f, 0.25f, false });
                 bend.add ({ 1.0, 1.0f, 0.0f, true });
-                wwd::setShownControllerLanes (*clip, { wwd::lanes::pitchBend, wwd::lanes::modWheel });
+                wwd::setShownLanes (*clip, { wwd::lanes::pitchBend, wwd::lanes::velocity, wwd::lanes::modWheel });
                 wwd::setBendRange (*clip, 12);
                 expect (song.save());
             }
@@ -273,7 +273,7 @@ public:
                 expectEquals ((int) points.size(), 2);
                 expectWithinAbsoluteError (points[0].curve, 0.25f, 1.0e-6f);
                 expect (! points[0].step && points[1].step);
-                expect (wwd::shownControllerLanes (clip) == juce::Array<int> { wwd::lanes::pitchBend, wwd::lanes::modWheel });
+                expect (wwd::shownLanes (clip) == juce::Array<int> { wwd::lanes::pitchBend, wwd::lanes::velocity, wwd::lanes::modWheel });
                 expectEquals (wwd::bendRange (clip), 12);
                 expectEquals (wwd::ControllerLane (clip, wwd::lanes::pitchBend).text (1.0f), juce::String ("+12.00 st"));
             }
@@ -282,11 +282,12 @@ public:
         beginTest ("A clip that never chose shows every controller it has; recorded ones are steps, drawn ones straight");
         {
             LaneSong s (t.engine);
-            expect (wwd::shownControllerLanes (*s.clip).isEmpty());
+            expect (wwd::shownLanes (*s.clip) == juce::Array<int> { wwd::lanes::velocity });
+            expect (wwd::shownLanes (*s.clip, { false, true }).isEmpty(), "Notes settings: no velocity lane by itself");
             s.clip->getSequence().addControllerEvent (te::BeatPosition::fromBeats (1.0), 11, 64 << 7, nullptr);
             wwd::ControllerLane (*s.clip, wwd::lanes::pitchBend).add ({ 0.0, 0.7f, 0.0f, false });
-            expect (wwd::shownControllerLanes (*s.clip) == juce::Array<int> { wwd::lanes::pitchBend, wwd::lanes::expression }, "in the chooser's order");
-            expect (wwd::shownControllerLanes (*s.clip, false).isEmpty(), "Notes settings: data lanes not opened by themselves");
+            expect (wwd::shownLanes (*s.clip) == juce::Array<int> { wwd::lanes::velocity, wwd::lanes::pitchBend, wwd::lanes::expression }, "in the chooser's order");
+            expect (wwd::shownLanes (*s.clip, { true, false }) == juce::Array<int> { wwd::lanes::velocity }, "Notes settings: data lanes not opened by themselves");
             expect (wwd::ControllerLane (*s.clip, 11).points()[0].step);
             expect (! wwd::ControllerLane (*s.clip, wwd::lanes::pitchBend).points()[0].step);
         }
@@ -333,16 +334,6 @@ public:
             wwd::pasteControllers (*s.clip, wwd::copyControllers (*s.clip, { 0.0, 4.0 }), 4.0);
             expectEquals ((int) mod.points().size(), 2, "the mod wheel's copy");
             expectEquals ((int) bend.points().size(), 2, "the bend's copy, not cleared by the mod wheel's paste");
-        }
-
-        beginTest ("Emptying a lane a clip showed by default keeps it shown");
-        {
-            LaneSong s (t.engine);
-            const wwd::ControllerLane mod (*s.clip, wwd::lanes::modWheel);
-            mod.add ({ 1.0, 0.5f, 0.0f, false });
-            expect (wwd::shownControllerLanes (*s.clip) == juce::Array<int> { wwd::lanes::modWheel });
-            mod.remove ({ 0 });
-            expect (wwd::shownControllerLanes (*s.clip) == juce::Array<int> { wwd::lanes::modWheel });
         }
 
         beginTest ("Pen shapes: Line runs straight, Sine swings, Triangle and Square change once per step, Random stays between the ends");
@@ -405,10 +396,40 @@ public:
             const wwd::ControllerLane bend (*s.clip, wwd::lanes::pitchBend);
             expectEquals (bend.text (wwd::laneDefault (wwd::lanes::pitchBend)), juce::String ("0 st"));
             expectEquals (bend.text (0.0f), juce::String ("-2.00 st"));
-            expectEquals (wwd::snapToCentre (wwd::lanes::pitchBend, 0.52f), wwd::laneDefault (wwd::lanes::pitchBend));
-            expectEquals (wwd::snapToCentre (wwd::lanes::pitchBend, 0.6f), 0.6f);
-            expectEquals (wwd::snapToCentre (wwd::lanes::modWheel, 0.01f), 0.01f);
+            expectEquals (wwd::snapToCentre (wwd::lanes::pitchBend, 0.52f, 0.03f), wwd::laneDefault (wwd::lanes::pitchBend));
+            expectEquals (wwd::snapToCentre (wwd::lanes::pitchBend, 0.6f, 0.03f), 0.6f);
+            expectEquals (wwd::snapToCentre (wwd::lanes::modWheel, 0.01f, 0.03f), 0.01f);
+            expectEquals (wwd::snapToCentre (wwd::lanes::pitchBend, 0.501f, 0.0f), 0.501f, "0: off");
             expectEquals (wwd::ControllerLane (*s.clip, wwd::lanes::sustain).text (1.0f), juce::String ("On"));
+        }
+
+        beginTest ("A lane's options: how values read and are typed, saved with the clip, undone");
+        {
+            LaneSong s (t.engine);
+            const wwd::ControllerLane bend (*s.clip, wwd::lanes::pitchBend), mod (*s.clip, wwd::lanes::modWheel);
+            expectEquals (bend.text (bend.parse ("+1").value_or (0.0f)), juce::String ("+1.00 st"));
+            expectEquals (bend.parse ("-9").value_or (1.0f), 0.0f, "past the range: its end");
+            expectWithinAbsoluteError (mod.parse ("64").value_or (0.0f), 64.0f / 127.0f, 1.0e-6f);
+            expectWithinAbsoluteError (mod.parse ("50%").value_or (0.0f), 0.5f, 1.0e-6f);
+            expect (! mod.parse ("loud").has_value());
+            auto& undo = s.clip->edit.getUndoManager();
+            undo.beginNewTransaction();
+            wwd::setLaneOptions (*s.clip, wwd::lanes::modWheel, { false, true, wwd::LaneOptions::Values::percent });
+            expect (wwd::laneOptions (*s.clip, wwd::lanes::modWheel) == wwd::LaneOptions { false, true, wwd::LaneOptions::Values::percent });
+            expectEquals (mod.text (0.5f), juce::String ("50%"));
+            expectWithinAbsoluteError (mod.parse ("50").value_or (0.0f), 0.5f, 1.0e-6f, "read as it's shown");
+            undo.undo();
+            expect (wwd::laneOptions (*s.clip, wwd::lanes::modWheel) == wwd::usualLaneOptions (wwd::lanes::modWheel));
+            expect (wwd::isLaneOptionsProperty ("wwdLane1") && ! wwd::isLaneOptionsProperty ("wwdLaneOrder"), "playback follows the options, not the order");
+        }
+
+        beginTest ("A song from before 9.14 opens its controller lanes under Velocity");
+        {
+            LaneSong s (t.engine);
+            s.clip->state.setProperty ("wwdControllerLanes", "11|1", nullptr);
+            expect (wwd::shownLanes (*s.clip) == juce::Array<int> { wwd::lanes::velocity, wwd::lanes::expression, wwd::lanes::modWheel });
+            wwd::setShownLanes (*s.clip, { wwd::lanes::modWheel });
+            expect (wwd::shownLanes (*s.clip) == juce::Array<int> { wwd::lanes::modWheel }, "its own list from then on");
         }
 
         beginTest ("A MIDI file has the controllers as they play");

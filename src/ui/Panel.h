@@ -19,6 +19,20 @@ public:
     virtual void showProperties (bool) {}
 };
 
+/** A panel's content with parts of its own that dock inside it (properties-portal.md "The Notes panel's inner layout").
+    Where they are is the workspace's: the docking host hands it over, and hears when the user changes it. */
+class InnerLayoutOwner
+{
+public:
+    virtual ~InnerLayoutOwner() = default;
+    virtual juce::String innerLayout() const = 0;   // compact JSON; empty: the defaults
+    virtual void setInnerLayout (const juce::String&) = 0;
+    std::function<void()> onInnerLayoutChanged;
+};
+
+/** A grip's dots (the transport's, a part's inside a panel), along `area`'s longer side (DRAFT look). */
+void paintGrip (juce::Graphics&, const Theme&, juce::Rectangle<float> area, juce::Colour);
+
 /** The container for a zone (theme-adoption.md "Panels and layout"): it is the zone's root, paints the zone's panel
     material, keeps its content clear of corners, outlines, bevels and decals, and has a slim header with its name.
     Docked (docking.md "Panels"), the header holds the group's tabs, a collapse chevron, a panel menu and a close

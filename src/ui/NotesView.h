@@ -1,7 +1,9 @@
 #pragma once
 
 #include "engine/Notes.h"
-#include "ControllerLanes.h"
+#include "InnerDock.h"
+#include "LaneStack.h"
+#include "NotesLayout.h"
 #include "Actions.h"
 #include "GridMenu.h"
 #include "NoteSelection.h"
@@ -17,7 +19,7 @@ namespace wwd
 {
 class AppPropertyStorage;
 /** The Notes panel, the piano roll (docs/systems/notes.md): the tool row, the grid button over the keys, the ruler
-    (named), the keyboard strip, the note grid and the velocity lane, on whatever NoteSource the selection shows. The
+    (named), the keyboard strip, the note grid, the lane stack and Properties, on whatever NoteSource the selection shows. The
     Pointer is the smart tool (click selects, double-click draws, drag moves or trims); the others are midi-tools.md's,
     tapped to switch or held to borrow. Every gesture draws a preview and commits once, as one undo step. With focus,
     the Edit actions act on the one selection: the selected notes and their span (midi-tools.md 9.6, actions.md). */
@@ -26,6 +28,7 @@ class NotesView final : public juce::Component,
                         public juce::SettableTooltipClient,
                         public DrawsElements,
                         public PanelMenu,
+                        public InnerLayoutOwner,
                         private SongWatcher::Listener,
                         private juce::ChangeListener
 {
@@ -51,10 +54,11 @@ public:
     void quantizeEnds();
     /** Properties' adjustment tabs (the snapshot sets their controls). */
     NoteAdjustments& getAdjustments() { return *adjustments; }
+    /** The lanes under or over the notes (the snapshot selects one). */
+    LaneStack& getLanes() { return *laneStack; }
     void muteNotes();
     /** Crop to clip (notes.md "Outside the clip"): notes outside what plays go, those across its edges are cut. */
     void cropToClip();
-    int velocityLaneHeight() const;
     /** Where a selection's box goes: out to the grid (default) or to the notes' own edges (9.11 e; the app's `boxToNotes`). */
     bool alignToNotes() const;
     void setAlignToNotes (bool);
@@ -66,10 +70,14 @@ public:
     void selectTime (NoteSpan);
 
     const char* elementAt (juce::Point<int>) const override;
-    /** The Properties panel down the right (properties-portal.md): shown or hidden (P, the header's button). */
-    bool hasProperties() const override { return true; }
-    bool propertiesShown() const override { return portalShown; }
+    /** The Properties panel down its side (properties-portal.md): shown or hidden (P, the header's button, which shows
+        while a clip is open). */
+    bool hasProperties() const override { return source != nullptr; }
+    bool propertiesShown() const override { return layout.propertiesShown; }
     void showProperties (bool) override;
+    /** Where the tool row, the lanes and Properties sit inside the panel, kept with the workspace. */
+    juce::String innerLayout() const override { return layout.toString(); }
+    void setInnerLayout (const juce::String&) override;
     /** Other clips' notes behind these (Notes settings ▸ View), for the app's action. */
     bool otherClipsShown() const { return viewOptions.otherClips; }
     void setOtherClipsShown (bool);
@@ -88,7 +96,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, divider };
+                      paint, split, erase, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead };
     class ToolRow;
 
     te::Edit& edit;
@@ -107,30 +115,18 @@ private:
 
     juce::Label hint;
     juce::TextButton gridButton;
-    /** What the lane under the notes shows: each note's velocity, or its release velocity (the button under the keys
-        chooses). */
-    enum class LaneValue { velocity, release };
-    LaneValue laneValue = LaneValue::velocity;
-    juce::TextButton laneButton;
-    void showLaneMenu();                 // the velocity lane's right-click
-    int velocityHeight = 0;              // what the wheel or a divider set (0: the theme's); session state
-    /** Every lane under the notes to one height (Premiere's track height control), at the lanes' right. */
-    FoldButton velocityFold;             // its header's fold arrow
-    bool velocityFolded = false;         // folded to its header row (session state)
-    /** A lane's divider under the mouse (`hit`): the controller lane `lane` (-1: the velocity lane), and which way the
-        mouse moves it taller (`sign`: +1 down, -1 up for the velocity lane's top edge). */
-    struct Divider { bool hit = false; int above = -1; };   // above: the lane over the edge (0 = velocity); -1 = the stack's top edge
-    Divider dividerAt (juce::Point<int>) const;
-    Divider divider;
-    std::vector<int> laneStarts;   // the lanes' heights (velocity first) when a divider drag began
-    void setAllLaneHeights (int);
+    /** The Velocity or Release lane a drag is in. */
+    int stalkKind = lanes::velocity;
+    juce::Rectangle<int> stalkArea() const { return laneStack->areaOf (stalkKind); }
+    void addStalkItems (juce::PopupMenu&, int kind);   // a stalk lane's own right-click items
     AppPropertyStorage* appStorage() const;
-    int laneValueOf (const Note&) const;
-    void setLaneValue (Note&, int) const;
-    int laneDefault() const;
+    /** A note's value in the Velocity or Release lane. */
+    static int laneValueOf (const Note&, int kind);
+    static void setLaneValue (Note&, int kind, int value);
+    static int stalkDefault (int kind);
     std::unique_ptr<ToolRow> toolRow;
-    /** The controller lanes under the velocity lane (9.4c): the edited MIDI clip's, none for a beat clip. */
-    std::unique_ptr<ControllerLanes> controllers;
+    /** The lanes under (or over) the notes: Velocity, Release and the clip's controllers. */
+    std::unique_ptr<LaneStack> laneStack;
     /** The edited MIDI clip whose controllers show and ranges carry; null for a beat clip (its rows' Samplers). */
     te::MidiClip* controllerClip() const;
     /** A Draw drag in the velocity lane: the mouse's (beat, value) samples, shaped by the pen. */
@@ -225,7 +221,7 @@ private:
     bool erasesNotes() const { return tools.erases != NoteToolOptions::Erases::points; }
     bool erasesLanes() const { return tools.erases != NoteToolOptions::Erases::notes; }
     /** What a press in a controller lane does with this tool. */
-    ControllerLanes::Press lanePress() const;
+    LaneStack::Press lanePress() const;
     double movedBeats = 0.0;            // how far a move drag has moved its notes, for a pinned span to follow
 
     static inline std::vector<Note> clipboard;   // copied notes, from the span's start; app-wide
@@ -233,11 +229,23 @@ private:
     static inline ControllerClipboard controllerClipboard;   // a time selection's points, copied with its notes
 
     // Areas.
-    juce::Rectangle<int> toolbarArea() const;  // across the top, left of Properties: the tool row
-    juce::Rectangle<int> portalArea() const;   // down the right, the panel's full height: Properties, when shown
-    juce::Rectangle<int> editArea() const;     // the rest: keys, ruler, grid and lanes
-    juce::Rectangle<int> cornerArea() const;   // above the keys: the grid button
-    juce::Rectangle<int> rulerArea() const;
+    /** The panel cut up by `layout`: the tool row, Properties, and between them the edit area: the corner over the keys
+        (the grid button), the ruler, the keys, the notes, and the lane stack with its headers. Found once, in resized. */
+    struct Areas { juce::Rectangle<int> tools, properties, edit, corner, ruler, keys, grid, lanes; };
+    Areas areas;
+    Areas areasFor (const NotesLayout&) const;
+    juce::Rectangle<int> rulerArea() const   { return areas.ruler; }
+    juce::Rectangle<int> keysArea() const    { return areas.keys; }
+    juce::Rectangle<int> gridArea() const    { return areas.grid; }
+    /** Everything that shares the ruler's time: the ruler, the notes and the lanes. */
+    juce::Rectangle<int> timeArea() const    { return areas.edit.withLeft (areas.ruler.getX()); }
+    NotesLayout layout;
+    InnerDock dock;
+    /** The user moved, sized or folded a part: laid out again and kept with the workspace. */
+    void changeLayout (const std::function<void (NotesLayout&)>&);
+    void applyLayout();
+    void dragPart (NotesLayout::Part, const juce::MouseEvent&);
+    void dropPart (NotesLayout::Part);
     /** The loop brace: the lower half of the ruler over the loop (clips.md); empty when the clip doesn't loop. */
     juce::Rectangle<float> braceArea() const;
     Drag braceDragAt (juce::Point<int>) const;
@@ -249,11 +257,6 @@ private:
     /** Moves the song's playhead to a beat of this clip (snapped to the grid, the clip's start and bar 1 attract; Alt is free). */
     void dragPlayheadTo (double beat, bool free);
     juce::Range<double> clipFrom;   // the clip's extent when an edge drag began
-    juce::Rectangle<int> keysArea() const;
-    juce::Rectangle<int> gridArea() const;
-    juce::Rectangle<int> velocityArea() const;
-    /** The controller lanes, under the velocity lane, and their headers at the keys' side. */
-    juce::Rectangle<int> controllersArea() const;
 
     int rowHeight() const;
     /** The pitches with a row, highest first: all of them, or, folded to the scale, the scale's and any holding a note. */
@@ -304,9 +307,9 @@ private:
     std::unique_ptr<NoteAdjustments> adjustments;
     /** The Properties panel: Now, Notes settings and the adjustment tabs. */
     std::unique_ptr<Portal> portal;
-    bool portalShown = true;       // DRAFT: shown (the operations panel opened with the panel, Stephen 2026-12-17)
     PortalDescription describePortal();   // NotesPortal.cpp, with its parts
     std::vector<PortalBlock> describeNow();
+    PortalBlock describeLane();
     std::vector<PortalBlock> describeSettings();
     te::MidiClip* shownClip() const;         // the clip being edited (null: none)
     void showTrackMenu (juce::Component&);   // the tracks other clips' notes come from
@@ -339,8 +342,6 @@ private:
             selectTime (pin.span);
     }
     void focusLost (FocusChangeType) override { borrow = {}; }
-    /** The velocity lane's header (under the keys): the wheel there sizes the lane. */
-    juce::Rectangle<int> velocityHeaderArea() const;
     void frame() override { if (isShowing()) { updatePlayhead(); updateSplitHover(); } }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { showSource(); }
 

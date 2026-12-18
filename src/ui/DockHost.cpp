@@ -1,4 +1,5 @@
 #include "DockHost.h"
+#include "InnerDock.h"
 #include "theme/ThemeText.h"
 #include "PopOutWindow.h"
 
@@ -108,19 +109,8 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto line = (float) std::max (1, t.line);
         const auto area = getLocalBounds().toFloat();
-        // Words by the pointer: where it lands, or how to dock a float (DRAFT look: a card-coloured pill).
-        const auto say = [&] (const juce::String& text, juce::Colour edge)
-        {
-            const auto pill = juce::Rectangle<float> ((float) ThemeText::fitWidth (t, TextStyle::small, text), (float) t.size.row)
-                                  .withPosition (getMouseXYRelative().toFloat() + juce::Point<float> (0.0f, (float) t.size.row))
-                                  .constrainedWithin (area);
-            g.setColour (t.roles.surfaceCard);
-            g.fillRoundedRectangle (pill, pill.getHeight() / 2);
-            g.setColour (edge);
-            g.drawRoundedRectangle (pill.reduced (line / 2), pill.getHeight() / 2, line);
-            g.setColour (t.roles.textPrimary);
-            ThemeText::draw (g, t, TextStyle::small, text, pill, juce::Justification::centred);
-        };
+        // Words by the pointer: where it lands, or how to dock a float.
+        const auto say = [&] (const juce::String& text, juce::Colour edge) { paintDragWords (g, t, text, getMouseXYRelative().toFloat(), area, edge); };
         if (! host.drag->docking)
         {
             const auto& ids = host.drag->ids;
@@ -130,7 +120,7 @@ public:
         }
         // DRAFT look: zones outlined in accent, faint; the one under the pointer filled; the landing place washed in
         // accent (grey where refused), outlined twice the line.
-        constexpr float wash = 0.25f, faint = 0.35f, lit = 0.5f, outline = 2.0f;
+        constexpr float faint = 0.35f, lit = 0.5f;
         const auto none = Drag::Drop {};
         const auto& d = host.drag->drop.has_value() ? *host.drag->drop : none;
         const auto colour = d.result.has_value() ? t.roles.accent : t.roles.textDisabled;
@@ -180,12 +170,7 @@ public:
         }
 
         if (! d.zone.isEmpty())
-        {
-            g.setColour (colour.withAlpha (wash));
-            g.fillRect (d.zone);
-            g.setColour (colour);
-            g.drawRect (d.zone.toFloat(), outline * line);
-        }
+            paintLanding (g, t, d.zone, colour);
 
         if (d.label.isNotEmpty())
             say (d.label + (d.result.has_value() ? juce::String() : juce::String (" (can't go here)")), colour);
@@ -218,9 +203,12 @@ void DockHost::setPanel (const juce::String& id, Panel* panel, std::function<juc
     auto it = std::find_if (entries.begin(), entries.end(), [&] (const auto& e) { return e.id == id; });
     if (it == entries.end())
         it = entries.insert (entries.end(), { id, nullptr, {} });
+    const auto inside = [] (Panel* p) { return p != nullptr ? dynamic_cast<InnerLayoutOwner*> (&p->getContent()) : nullptr; };
     if (it->panel != nullptr && it->panel != panel)
     {
         it->panel->setListener (nullptr);
+        if (auto* parts = inside (it->panel))
+            parts->onInnerLayoutChanged = nullptr;
         if (it->panel->getParentComponent() == this)
             removeChildComponent (it->panel);
     }
@@ -238,6 +226,19 @@ void DockHost::setPanel (const juce::String& id, Panel* panel, std::function<juc
     it->measured = std::move (measured);
     if (panel != nullptr)
         panel->setListener (this);
+    if (auto* parts = inside (panel))   // its own parts: where this workspace has them, and kept as the user moves them
+    {
+        parts->setInnerLayout (innerLayoutOf (id));
+        parts->onInnerLayoutChanged = [this, id, parts]
+        {
+            if (const auto now = parts->innerLayout(); now.isEmpty())
+                layout.inner.erase (id);
+            else
+                layout.inner[id] = now;
+            if (onLayoutChanged != nullptr)
+                onLayoutChanged();
+        };
+    }
     relayout();
 }
 
@@ -291,7 +292,16 @@ void DockHost::setLayout (Layout l)
 {
     maximised.clear();
     layout = floatingOnly (std::move (l));
+    for (const auto& e : entries)
+        if (auto* parts = e.panel != nullptr ? dynamic_cast<InnerLayoutOwner*> (&e.panel->getContent()) : nullptr)
+            parts->setInnerLayout (innerLayoutOf (e.id));
     relayout();
+}
+
+juce::String DockHost::innerLayoutOf (const juce::String& id) const
+{
+    const auto it = layout.inner.find (id);
+    return it != layout.inner.end() ? it->second : juce::String();
 }
 
 void DockHost::change (Layout l)

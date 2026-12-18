@@ -29,7 +29,8 @@ bool LayoutNode::operator== (const LayoutNode& o) const
 
 bool Layout::operator== (const Layout& o) const
 {
-    return docked == o.docked && floats == o.floats && popOuts == o.popOuts && collapsed == o.collapsed && lastPlace == o.lastPlace;
+    return docked == o.docked && floats == o.floats && popOuts == o.popOuts && collapsed == o.collapsed && lastPlace == o.lastPlace
+        && inner == o.inner;
 }
 
 namespace
@@ -1029,6 +1030,13 @@ juce::var toVar (const Layout& layout)
         places->setProperty (id, e);
     }
     o->setProperty ("lastPlace", places);
+    if (! layout.inner.empty())
+    {
+        auto* inner = new juce::DynamicObject();
+        for (const auto& [id, parts] : layout.inner)
+            inner->setProperty (id, juce::JSON::parse (parts));
+        o->setProperty ("inner", inner);
+    }
     return o;
 }
 
@@ -1049,6 +1057,10 @@ Layout fromVar (const juce::var& v)
             layout.lastPlace[p.name.toString()] = { p.value["beside"].toString(), sideFrom (p.value["side"].toString()),
                                                     std::max (0, (int) p.value.getProperty ("up", 0)), std::max (0, (int) p.value.getProperty ("size", 0)),
                                                     (bool) p.value.getProperty ("grow", true) };
+    if (const auto* inner = v["inner"].getDynamicObject())
+        for (const auto& p : inner->getProperties())
+            if (p.value.isObject())
+                layout.inner[p.name.toString()] = juce::JSON::toString (p.value, true);
     return layout.normalised();
 }
 } // namespace layoutFile

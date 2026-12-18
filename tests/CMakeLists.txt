@@ -35,6 +35,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     NoteToolsTest.cpp
     NoteAdjustTest.cpp
     TimelineTest.cpp
+    NotesLayoutTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Automation.cpp
@@ -77,6 +78,11 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeText.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Panel.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Workspace.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/CurveLaneEditor.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/InnerDock.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/LaneStack.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NotesLayout.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/StyleMenu.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteAdjustments.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteAdjustmentTabs.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/PortalRows.cpp
