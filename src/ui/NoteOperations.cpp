@@ -37,7 +37,7 @@ private:
     NoteOperations& owner;
 };
 
-/** A section's header: a full-width button with a chevron that points right when folded and down when open. */
+/** A section's header: a full-width button with a chevron that points left when folded (the panel sits at the right, so a section opens toward the notes) and down when open (9.11 h). */
 class NoteOperations::Header final : public juce::TextButton
 {
 public:
@@ -47,7 +47,7 @@ public:
         TextButton::paintButton (g, highlighted, down);
         const auto& t = ThemeLookAndFeel::theme (*this);
         paintChevron (g, t, { (float) getWidth() - (float) t.space.m - (float) t.space.xs, (float) getHeight() / 2.0f },
-                      getToggleState() ? Chevron::down : Chevron::right);
+                      getToggleState() ? Chevron::down : Chevron::left);
     }
 };
 
@@ -347,8 +347,12 @@ int NoteOperations::layOut()
             continue;
         openTop = headers[i]->getY() + scroll;
         area.removeFromTop (t.space.xs);
-        if (templateButton.isVisible())
-            templateButton.setBounds (area.removeFromTop (row).reduced (0, t.space.xxs));
+        if (templateButton.isVisible())   // "Groove" and, in a darker field, the chosen name: not a section header's look
+        {
+            auto line = area.removeFromTop (row).reduced (0, t.space.xxs);
+            pickerLabel = line.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::small, "Groove")) + t.space.s);
+            templateButton.setBounds (line);
+        }
         for (auto* s : sliders)
         {
             area.removeFromTop (t.size.ruler);   // its name and value, painted
@@ -379,6 +383,11 @@ void NoteOperations::paint (juce::Graphics& g)
 void NoteOperations::paintLabels (juce::Graphics& g) const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
+    if (templateButton.isVisible())
+    {
+        g.setColour (t.roles.textMuted);
+        ThemeText::draw (g, t, TextStyle::small, "Groove", pickerLabel.toFloat(), juce::Justification::centredLeft);
+    }
     for (int i = 0; i < sliders.size(); ++i)
     {
         const auto& a = part().amounts[(size_t) i];

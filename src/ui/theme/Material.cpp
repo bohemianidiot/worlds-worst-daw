@@ -673,6 +673,12 @@ void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chev
         p.lineTo (c.x, c.y + a / 2);
         p.lineTo (c.x + a, c.y - a / 2);
     }
+    else if (direction == Chevron::left)
+    {
+        p.startNewSubPath (c.x + a / 2, c.y - a);
+        p.lineTo (c.x - a / 2, c.y);
+        p.lineTo (c.x + a / 2, c.y + a);
+    }
     else
     {
         p.startNewSubPath (c.x - a / 2, c.y - a);

@@ -72,10 +72,14 @@ void GrooveButton::mouseUp (const juce::MouseEvent& e)
 
 void GrooveButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
-    TextButton::paintButton (g, highlighted, down);
-    if (! dropDown)
-        return;
     const auto& t = ThemeLookAndFeel::theme (*this);
+    if (! dropDown)
+        return TextButton::paintButton (g, highlighted, down);
+    // A drop-down field (the operations panel's picker): an inset well with the name at its left, not a header's look.
+    paintMaterial (g, getLocalBounds().toFloat(), t.material (down ? MaterialRole::active : MaterialRole::inset, "arrangement/notes/operations"),
+                   { t, this, highlighted && ! down });
+    g.setColour (isEnabled() ? t.roles.textPrimary : t.roles.textDisabled);
+    ThemeText::draw (g, t, TextStyle::body, getButtonText(), getLocalBounds().toFloat().reduced ((float) t.space.m, 0.0f), juce::Justification::centredLeft);
     paintChevron (g, t, { (float) getWidth() - (float) t.space.m - (float) t.space.xs, (float) getHeight() / 2.0f }, Chevron::down);
 }
 

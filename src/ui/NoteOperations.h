@@ -83,6 +83,7 @@ private:
     juce::OwnedArray<juce::TextButton> extras;       // its action buttons
     juce::TextButton apply, discardButton;           // Commit and From this clip in Groove
     GrooveButton templateButton;
+    juce::Rectangle<int> pickerLabel;                // "Groove", left of the picker
     /** The sections, scrolled with the wheel when the panel is too short for them (Apply and Discard stay below). */
     class Body;
     std::unique_ptr<Body> body;
