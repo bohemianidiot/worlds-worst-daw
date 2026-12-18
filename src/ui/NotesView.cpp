@@ -227,6 +227,7 @@ public:
         }
         alignLabel.setText ("Align selection to", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (alignLabel, TextStyle::label);
+        alignLabel.setBorderSize ({});   // its text starts at its left edge, so the room after the divider is the room before it
         addChildComponent (alignLabel);
         alignBox.addItemList ({ "The grid", "The notes' own edges" }, 1);
         alignBox.setTooltip ("Where the box round several selected notes goes: out to the grid's lines, or hugging the notes' own edges "
@@ -235,6 +236,7 @@ public:
         addChildComponent (alignBox);
         stepLabel.setText ("Step width", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (stepLabel, TextStyle::label);
+        stepLabel.setBorderSize ({});
         addChildComponent (stepLabel);
         stepWidth.setTooltip ("How wide a step the Sine, Triangle, Square and Random pens use, from the grid's step. "
                               "The wheel while drawing changes it by steps; Alt and the wheel, freely.");
@@ -308,9 +310,10 @@ public:
             area.removeFromLeft (t.space.xxs);
         }
         // A divider with the same room each side, then the current tool's options (9.11 j).
-        const auto pad = t.space.l;
-        optionsStart = (buttons.isEmpty() ? area.getX() : buttons.getLast()->getRight()) + pad;
-        area.removeFromLeft (optionsStart + t.line + pad - area.getX());
+        // Labels have no inset of their own (set up below), so the first control's visible edge is its left edge.
+        const auto split = groupDivider (buttons.isEmpty() ? area.getX() : buttons.getLast()->getRight(), t.space.l, t.line);
+        optionsStart = split.x;
+        area.removeFromLeft (split.next - area.getX());
         const auto place = [&] (juce::Component& c, int width) { c.setBounds (area.removeFromLeft (width)); };
         // Each tool's options start at the divider, so a hidden tool's controls leave no gap.
         if (view.tool == Tool::draw)

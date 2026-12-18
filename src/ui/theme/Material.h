@@ -72,6 +72,12 @@ void paintRuler (juce::Graphics&, const juce::Component&, const Theme&, juce::Re
 
 /** A soft glow of `colour` around a rounded rectangle, `glow` px wide (a part's `glow` key: marks, clips, selection). */
 void paintGlow (juce::Graphics&, juce::Rectangle<float> shape, float radius, juce::Colour, float glow);
+/** A divider between two groups of controls: `x` is the divider's left edge, `next` where the next group's first visible
+    edge goes; the room before and after the divider is `gap` each. Controls whose visible edge is inside their bounds
+    (a label's text inset) must start `inset` earlier: nothing is added here, so the gaps stay equal. */
+struct GroupDivider { int x, next; };
+constexpr GroupDivider groupDivider (int previousRight, int gap, int line) { return { previousRight + gap, previousRight + gap + line + gap }; }
+
 /** A small chevron (down: open, right: folded) in `text.faint`, centred on `centre`; the combo boxes', drop-downs',
     folds' and section headers' mark (the one painter). */
 enum class Chevron { down, right };

@@ -1,4 +1,5 @@
 #include "ui/Panel.h"
+#include "ui/theme/Material.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/theme/RenderCaches.h"
 
@@ -24,6 +25,17 @@ public:
         screws.decals = wwd::Material::Decals { "screws", {}, 10.0f, 1.0f, 4.0f };
         expectGreaterOrEqual (wwd::Panel::insetsFor (t, screws), 14);
         expectEquals (wwd::Panel::insetsFor (t, wwd::Material {}), t.space.s);
+
+        beginTest ("a divider between control groups has equal room each side");
+        for (const int gap : { 4, 8, 12, 18 })
+            for (const int line : { 1, 2 })
+            {
+                const auto d = wwd::groupDivider (170, gap, line);
+                expectEquals (d.x - 170, d.next - (d.x + line));
+            }
+        juce::Label label;
+        label.setBorderSize ({});
+        expectEquals (label.getBorderSize().getLeft(), 0);   // the tool row's labels: the text is the visible edge
 
         beginTest ("chips wrap in balanced rows, never one orphan");
         const std::vector<int> seven (7, 100);
