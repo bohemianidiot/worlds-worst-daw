@@ -55,7 +55,7 @@ std::vector<ActionInfo> makeList()
         // The Notes panel's tools (midi-tools.md): tap the key to switch, hold it to borrow the tool until you let go.
         { "notes.pointerTool", "Pointer tool", "Notes", "Selects, moves and trims notes; drag the ruler to select bars", { key ('v') } },
         { "notes.drawTool", "Draw tool", "Notes", "A click places a note; Ctrl-drag paints a run of them", { key ('d') } },
-        { "notes.splitTool", "Split tool", "Notes", "A line shows where a click cuts a note in two; Alt cuts anywhere, off the grid; Shift cuts every note at that point; drag up or down to cut every note the line crosses", { key ('c') } },
+        { "notes.splitTool", "Split tool", "Notes", "A line shows where a click cuts a note in two; Alt cuts anywhere, off the grid; Shift cuts every note at that point; a click cuts the note nearest the pointer, no need to hit it", { key ('c') } },
         { "notes.eraseTool", "Erase tool", "Notes", "Click or drag across notes to delete them", { key ('e') } },
         { "notes.penFree", "Pen: Free", "Notes", "The Draw tool draws lanes freehand, following the mouse", {} },
         { "notes.penLine", "Pen: Line", "Notes", "The Draw tool draws a straight line in lanes, from where you press to where you let go", {} },

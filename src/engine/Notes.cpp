@@ -156,6 +156,15 @@ std::vector<NoteId> apply (NoteSource& source, const NoteEdit& edit)
     return ids;
 }
 
+const Note* soundingNearest (const std::vector<Note>& notes, double beat, int pitch)
+{
+    const Note* best = nullptr;
+    for (const auto& n : notes)
+        if (n.start + 1.0e-6 < beat && beat < n.start + n.length - 1.0e-6 && (best == nullptr || std::abs (n.pitch - pitch) < std::abs (best->pitch - pitch)))
+            best = &n;
+    return best;
+}
+
 NoteEdit split (const std::vector<Note>& notes, double beat)
 {
     NoteEdit out;

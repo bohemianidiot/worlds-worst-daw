@@ -395,6 +395,14 @@ public:
             wwd::apply (source, wwd::split (source.notes(), 1.0));
             expectEquals ((int) source.notes().size(), 7);
 
+            // The razor's target: the sounding note nearest the pointer's row; none where nothing sounds.
+            const std::vector<wwd::Note> row { { 1, 0.0, 2.0, 60, 90 }, { 2, 0.0, 2.0, 70, 90 }, { 3, 3.0, 1.0, 65, 90 } };
+            expect (wwd::soundingNearest (row, 1.0, 62)->id == 1);
+            expect (wwd::soundingNearest (row, 1.0, 68)->id == 2);
+            expect (wwd::soundingNearest (row, 1.0, 20)->id == 1);
+            expect (wwd::soundingNearest (row, 2.5, 65) == nullptr);
+            expect (wwd::soundingNearest (row, 0.0, 65) == nullptr);   // an edge is not inside
+
             // Glue: two touching C4s become one 2-beat note with the first's velocity; a different pitch stays apart.
             NotesSong g (t.engine);
             wwd::ClipNotes glued (*g.clip);

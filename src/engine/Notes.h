@@ -105,6 +105,9 @@ struct NoteEdit
 /** Applies an edit; returns the added notes' ids, in order. */
 std::vector<NoteId> apply (NoteSource&, const NoteEdit&);
 
+/** The note that runs across `beat` (strictly inside it) whose pitch is nearest `pitch`, or nullptr; the first of equals.
+    Split's click needs no aim at a thin note (9.11 f, playtest 3). */
+const Note* soundingNearest (const std::vector<Note>&, double beat, int pitch);
 /** Every note that runs across `beat` becomes two, meeting there (same pitch and velocity). */
 NoteEdit split (const std::vector<Note>&, double beat);
 /** Notes of one pitch that touch or overlap become one, from the first's start to the last end, with its velocity. */

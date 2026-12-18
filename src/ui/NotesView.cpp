@@ -33,9 +33,11 @@ juce::Path toolIcon (NotesView::Tool tool)
             p.startNewSubPath (0.15f, 0.85f); p.lineTo (0.2f, 0.65f); p.lineTo (0.7f, 0.15f); p.lineTo (0.85f, 0.3f);
             p.lineTo (0.35f, 0.8f); p.closeSubPath();
             break;
-        case NotesView::Tool::split:     // a note cut by a line
-            p.addRectangle (0.1f, 0.4f, 0.8f, 0.2f);
-            p.startNewSubPath (0.5f, 0.1f); p.lineTo (0.5f, 0.9f);
+        case NotesView::Tool::split:     // a razor blade (cut edge, slot) over the line it cuts along
+            p.startNewSubPath (0.1f, 0.65f); p.lineTo (0.1f, 0.35f); p.lineTo (0.9f, 0.35f); p.lineTo (0.9f, 0.65f); p.closeSubPath();
+            p.addRectangle (0.3f, 0.45f, 0.4f, 0.1f);
+            p.startNewSubPath (0.5f, 0.05f); p.lineTo (0.5f, 0.25f);
+            p.startNewSubPath (0.5f, 0.75f); p.lineTo (0.5f, 0.95f);
             break;
         case NotesView::Tool::erase:     // an eraser
             p.startNewSubPath (0.1f, 0.6f); p.lineTo (0.5f, 0.2f); p.lineTo (0.9f, 0.6f); p.lineTo (0.65f, 0.85f);
@@ -1335,13 +1337,6 @@ void NotesView::paint (juce::Graphics& g)
         paintSpan (g, t, zone, ruler.toFloat(), span().wholeTime);
     }
 
-    // A Split drag's line, where the notes it crosses will be cut.
-    if (drag == Drag::split && ! box.isEmpty())
-    {
-        g.setColour (t.partsOf ("arrangement/notes/range").selection.colour.value_or (t.roles.accent));
-        g.fillRect (beatToX (splitBeat), (float) box.getY(), lw, (float) box.getHeight());
-    }
-
     // Split's hover line: where a click would cut (Shift: every note at that point).
     if (splitHover.on)
     {
@@ -1471,6 +1466,11 @@ void NotesView::paint (juce::Graphics& g)
         const auto& ph = t.partsOf ("arrangement/playhead").playhead;
         g.setColour (t.roles.playhead);
         g.fillRect (playheadX, (float) ruler.getY(), ph.width, bottom - (float) ruler.getY());
+        // Its handle in the ruler: a small flag to grab it by.
+        const auto half = (float) t.space.s, mid = playheadX + ph.width / 2;
+        juce::Path flag;
+        flag.addTriangle (mid - half, (float) ruler.getY(), mid + half, (float) ruler.getY(), mid, (float) ruler.getY() + half * 1.5f);
+        g.fillPath (flag);
     }
 }
 
@@ -1504,9 +1504,9 @@ std::vector<Note> NotesView::splitTargets (juce::Point<int> p, double beat, bool
 {
     const auto crosses = [beat] (const Note& n) { return n.start + 1.0e-6 < beat && beat < n.start + n.length - 1.0e-6; };
     std::vector<Note> out;
-    Drag mode = Drag::none;
-    const auto* hit = all ? nullptr : noteAt (p, mode);
-    for (const auto& n : all ? notes : hit == nullptr ? std::vector<Note>() : selected.contains (hit->id) ? selectedNotes() : std::vector<Note> { *hit })
+    // The razor needs no aim: the note sounding at `beat` whose row is nearest the pointer's (9.11 f, playtest 3).
+    const auto* nearest = all ? nullptr : soundingNearest (notes, beat, yToPitch (p.y));
+    for (const auto& n : all ? notes : nearest == nullptr ? std::vector<Note>() : selected.contains (nearest->id) ? selectedNotes() : std::vector<Note> { *nearest })
         if (crosses (n))
             out.push_back (n);
     return out;
@@ -1587,7 +1587,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     if (playheadAt (e.getPosition()))
     {
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
-        setTooltip ("The playhead: drag it anywhere, it snaps to the grid, the clip's start and bar 1 (Alt for free). A click on empty grid or in the ruler moves it too.");
+        setTooltip ("The playhead's handle: drag it along the ruler, it snaps to the grid, the clip's start and bar 1 (Alt for free). A click in the ruler moves it too.");
         return;
     }
     if (spanEdgeAt (e.getPosition()) != Drag::none)
@@ -2040,8 +2040,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             break;
         }
 
-        case Drag::split:
-            box = juce::Rectangle<int> (dragFrom, e.getPosition());
+        case Drag::split:   // one way to cut: a click (9.11 f, playtest 3)
             break;
 
         case Drag::erase:
@@ -2180,8 +2179,8 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
     if (source != nullptr)
     {
         const auto clicked = e.getDistanceFromDragStart() <= clickSlop;
-        if ((drag == Drag::ruler || drag == Drag::clipStart || drag == Drag::clipEnd || (drag == Drag::box && ! e.mods.isCommandDown())) && clicked)
-            dragPlayheadTo (xToBeat ((float) dragFrom.x), e.mods.isAltDown());   // a click on empty grid, not only the ruler, moves the playhead
+        if ((drag == Drag::ruler || drag == Drag::clipStart || drag == Drag::clipEnd) && clicked)
+            dragPlayheadTo (xToBeat ((float) dragFrom.x), e.mods.isAltDown());   // a click in the ruler moves the playhead; one on the grid never does
         else if (drag == Drag::paint && ! adding.empty())
         {
             begin();
@@ -2224,17 +2223,10 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
         }
         else if (drag == Drag::split)
         {
-            // A click splits the note under it (and, if it's selected, every selected note under that time); a drag
-            // up or down splits every note the line crosses (FL's Slice).
-            // Shift cuts every note at that point (9.11 f).
-            std::vector<Note> targets;
+            // A click cuts the note nearest the pointer's row that sounds there (and, if it's selected, every selected
+            // note under that time); Shift cuts every note at that point (9.11 f). A drag cuts nothing.
             if (clicked)
-                targets = splitTargets (dragFrom, splitBeat, e.mods.isShiftDown());
-            else
-                for (const auto& n : notes)
-                    if (n.pitch <= std::max (yToPitch (dragFrom.y), yToPitch (e.y)) && n.pitch >= std::min (yToPitch (dragFrom.y), yToPitch (e.y)))
-                        targets.push_back (n);
-            applyEdit (split (targets, splitBeat));
+                applyEdit (split (splitTargets (dragFrom, splitBeat, e.mods.isShiftDown()), splitBeat));
         }
         else if (! preview.empty() && preview != dragNotes)
         {
@@ -2680,10 +2672,7 @@ bool NotesView::playheadAt (juce::Point<int> p) const
     const auto grab = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
     if (std::abs ((float) p.x - playheadX) > grab)
         return false;
-    if (rulerArea().contains (p))
-        return clipEdgeAt (p) == Drag::none;   // the clip's own edges keep the ruler's upper half where they sit
-    Drag mode = Drag::none;
-    return gridArea().contains (p) && spanEdgeAt (p) == Drag::none && noteAt (p, mode) == nullptr;
+    return rulerArea().contains (p) && clipEdgeAt (p) == Drag::none;   // only the ruler's handle drags it (playtest 3); the clip's own edges keep the ruler's upper half where they sit
 }
 
 void NotesView::dragPlayheadTo (double beat, bool free)
