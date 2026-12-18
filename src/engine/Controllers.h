@@ -77,6 +77,8 @@ float snapToCentre (int kind, float value);
     straight from the press to the mouse, Sine eases from one end's value to the other's each grid step and back the next, Triangle, Square and Random change value once per grid step. */
 enum class PenShape { free, line, sine, triangle, square, random };
 const std::vector<std::pair<PenShape, const char*>>& penShapes();
+/** Whether the shape's points depend on the step width: Sine, Triangle, Square and Random; Free and Line do not. */
+bool penUsesStep (PenShape);
 
 /** The points a Draw drag lays from the press to the mouse now: `path` is the mouse's (time, value) samples in the
     order it moved (Free uses them all, thinned; the others its first and last); `step` the grid step (0: off, a 1/16). Triangle alternates the two ends' values with straight segments, Square with steps, Random picks

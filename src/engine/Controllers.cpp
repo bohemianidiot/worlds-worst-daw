@@ -208,6 +208,11 @@ const std::vector<std::pair<PenShape, const char*>>& penShapes()
     return shapes;
 }
 
+bool penUsesStep (PenShape shape)
+{
+    return shape != PenShape::free && shape != PenShape::line;
+}
+
 CurvePoints penPoints (PenShape shape, const CurvePoints& path, double step, juce::int64 seed)
 {
     CurvePoints out;

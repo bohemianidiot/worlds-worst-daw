@@ -359,6 +359,10 @@ public:
                 expect (p.value >= 0.2f && p.value <= 0.8f && p.step);
             expect (wwd::penPoints (wwd::PenShape::random, path, 0.25, 7) == wwd::penPoints (wwd::PenShape::random, path, 0.25, 7));
             expectEquals ((int) wwd::penPoints (wwd::PenShape::free, path, 0.25, 1).size(), 3);
+            // The options bar shows Step width only for the shapes whose points change with it.
+            const wwd::CurvePoints longPath { { 0.0, 0.2f }, { 3.0, 0.8f } };
+            for (const auto& [shape, name] : wwd::penShapes())
+                expect ((wwd::penPoints (shape, longPath, 0.25, 3) != wwd::penPoints (shape, longPath, 0.5, 3)) == wwd::penUsesStep (shape), name);
             auto sine = wwd::penPoints (wwd::PenShape::sine, path, 0.25, 1);
             expect (std::abs (sine[0].value - 0.2f) < 1.0e-5f && std::abs (sine[8].value - 0.8f) < 1.0e-5f && std::abs (sine[16].value - sine[0].value) < 1.0e-5f);
 

@@ -231,6 +231,9 @@ public:
                              "(Duplicate then follows the notes). Also in the selection's right-click.");
         alignBox.onChange = [this] { view.setAlignToNotes (alignBox.getSelectedItemIndex() == 1); };
         addChildComponent (alignBox);
+        stepLabel.setText ("Step width", juce::dontSendNotification);
+        ThemeLookAndFeel::setTextStyle (stepLabel, TextStyle::label);
+        addChildComponent (stepLabel);
         stepWidth.setTooltip ("How wide a step the Sine, Triangle, Square and Random pens use, from the grid's step. "
                               "The wheel while drawing changes it by steps; Alt and the wheel, freely.");
         stepWidth.onChange = [this]
@@ -256,7 +259,9 @@ public:
                 if (shape == b->shape)
                     b->setTooltip (juce::String (name) + ": what the Draw tool paints in the velocity and controller lanes. Shift+P cycles the shapes.");
         }
-        stepWidth.setVisible (drawing);
+        const auto usesStep = drawing && penUsesStep (view.controllers->pen);
+        stepWidth.setVisible (usesStep);
+        stepLabel.setVisible (usesStep);
         const auto selecting = view.tool == Tool::pointer;
         alignLabel.setVisible (selecting);
         alignBox.setVisible (selecting);
@@ -300,22 +305,34 @@ public:
             b->setBounds (area.removeFromLeft (area.getHeight() + t.space.s));
             area.removeFromLeft (t.space.xxs);
         }
-        optionsStart = area.getX() + t.space.s;   // a divider, then the current tool's options
-        area.removeFromLeft (2 * t.space.s);
-        for (auto* b : penButtons)
+        // A divider with the same room each side, then the current tool's options (9.11 j).
+        const auto pad = t.space.l;
+        optionsStart = (buttons.isEmpty() ? area.getX() : buttons.getLast()->getRight()) + pad;
+        area.removeFromLeft (optionsStart + t.line + pad - area.getX());
+        const auto place = [&] (juce::Component& c, int width) { c.setBounds (area.removeFromLeft (width)); };
+        // Each tool's options start at the divider, so a hidden tool's controls leave no gap.
+        if (view.tool == Tool::draw)
         {
-            b->setBounds (area.removeFromLeft (area.getHeight() + t.space.s));
-            area.removeFromLeft (t.space.xxs);
+            for (auto* b : penButtons)
+            {
+                place (*b, area.getHeight() + t.space.s);
+                area.removeFromLeft (t.space.xxs);
+            }
+            area.removeFromLeft (t.space.s);
+            place (stepLabel, juce::roundToInt (ThemeText::width (t, TextStyle::label, stepLabel.getText())) + t.space.m);
+            place (stepWidth, juce::roundToInt (ThemeText::width (t, TextStyle::body, "8 grid steps")) + 4 * t.space.l);
         }
-        area.removeFromLeft (t.space.xs);
-        stepWidth.setBounds (area.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::body, "8 grid steps")) + 4 * t.space.l));
-        alignLabel.setBounds (area.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::label, alignLabel.getText())) + 2 * t.space.s));
-        alignBox.setBounds (area.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::body, "The notes' own edges")) + 4 * t.space.l));
+        else if (view.tool == Tool::pointer)
+        {
+            place (alignLabel, juce::roundToInt (ThemeText::width (t, TextStyle::label, alignLabel.getText())) + t.space.m);
+            place (alignBox, juce::roundToInt (ThemeText::width (t, TextStyle::body, "The notes' own edges")) + 4 * t.space.l);
+        }
     }
 
     void lookAndFeelChanged() override
     {
-        alignLabel.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
+        for (auto* label : { &alignLabel, &stepLabel })
+            label->setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
     }
 
     void paint (juce::Graphics& g) override
@@ -323,8 +340,7 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         paintHeader (g, *this, t, getLocalBounds().toFloat(), "arrangement/notes/tools", Side::bottom);
         const auto hasOptions = view.tool == Tool::draw || view.tool == Tool::pointer;
-        const auto after = view.tool == Tool::draw ? stepWidth.getRight() : view.tool == Tool::pointer ? alignBox.getRight()
-                         : buttons.isEmpty() ? 0 : buttons.getLast()->getRight();
+        const auto after = hasOptions ? visibleOptionsEnd() : buttons.isEmpty() ? 0 : buttons.getLast()->getRight();
         if (hasOptions && ! buttons.isEmpty())   // the divider between the tools and the tool's options
         {
             g.setColour (t.roles.divider);
@@ -344,9 +360,18 @@ private:
     juce::OwnedArray<ToolButton> buttons;
     juce::OwnedArray<PenButton> penButtons;
     juce::ComboBox stepWidth;
-    juce::Label alignLabel;
+    juce::Label alignLabel, stepLabel;
     juce::ComboBox alignBox;
     int optionsStart = 0;
+    /** The right edge of the current tool's last visible option. */
+    int visibleOptionsEnd() const
+    {
+        auto end = optionsStart;
+        for (auto* c : std::initializer_list<const juce::Component*> { &stepWidth, &alignBox, penButtons.getLast() })
+            if (c != nullptr && c->isVisible())
+                end = std::max (end, c->getRight());
+        return end;
+    }
     GrooveButton groove;
     juce::TextButton panelButton { "Operations" };   // DRAFT label
     juce::TextButton ghostButton { "Other clips" };   // DRAFT label; toggles notes.ghosts
