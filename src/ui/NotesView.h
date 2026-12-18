@@ -49,6 +49,8 @@ public:
     void fixedLengthOperation();
     void removeOverlapsOperation();
     void quantizeEnds();
+    /** Properties' adjustment tabs (the snapshot sets their controls). */
+    NoteAdjustments& getAdjustments() { return *adjustments; }
     void muteNotes();
     /** Crop to clip (notes.md "Outside the clip"): notes outside what plays go, those across its edges are cut. */
     void cropToClip();
@@ -154,6 +156,8 @@ private:
     void viewChanged();
     /** The grid step (Snap on or off) and tempo at a beat, for a length in any unit. */
     TimeScale timeScaleAt (double beat) const;
+    /** Where the clip's notes sit, and the grid's step, for the note transforms. */
+    NotePlace notePlace() const;
     /** A new note's length and velocity by the Draw tool's options; `index`th of a run, so a run's random stays put. */
     double newNoteLength (double beat) const;
     int newNoteVelocity (int index = 0) const;

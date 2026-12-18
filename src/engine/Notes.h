@@ -152,36 +152,24 @@ NoteEdit duplicateSpan (const std::vector<Note>& selected, const NoteSpan&);
 NoteEdit stretchSpan (const std::vector<Note>& selected, const NoteSpan& from, const NoteSpan& to);
 
 //==============================================================================
-// Note operations (midi-tools.md 9.4b): pure, each returns the notes changed.
+// Note operations (midi-tools.md 9.4b): pure, each returns the notes changed. The adjustment tabs' are in NoteAdjust.h.
 
-/** Each note reaches where the next note (any pitch) starts, plus `gap` beats (negative: a gap, positive: an overlap);
-    notes starting together all reach the same next start, so chords stay chords. The last keep their lengths. `amount`
-    (0-1) moves each end only that share of the way (the operations panel's Legato). */
-std::vector<Note> legato (const std::vector<Note>&, double gap, double amount = 1.0);
 /** Every note `length` beats long. */
 std::vector<Note> fixedLength (const std::vector<Note>&, double length);
-/** A note running into the next of the same pitch is cut where that one starts (chords untouched). */
-std::vector<Note> removeOverlaps (const std::vector<Note>&);
-/** Ends moved toward the nearest grid line by `amount` (0-1), never shorter than a step; as `quantized` counts lines. */
-std::vector<Note> quantizedEnds (const std::vector<Note>&, const te::TempoSequence&, double gridBeats, double songOffset, double amount);
-/** Velocities pulled toward the notes' average (`uniformity` percent: 0 leaves them, 100 makes them all the average,
-    negative spreads them apart), then `add`ed; 1-127. */
-std::vector<Note> velocityScaled (const std::vector<Note>&, int add, int uniformity);
-/** Random timing (+- `timing` x a 1/16) and velocity (+- `velocity`), the same for the same seed; never before 0. */
-std::vector<Note> humanized (const std::vector<Note>&, double timing, int velocity, juce::int64 seed);
+/** A note running into the next of the same pitch is cut where that one starts (chords untouched); `anyPitch`: into the
+    next of any pitch, so one note or chord sounds at a time. */
+std::vector<Note> removeOverlaps (const std::vector<Note>&, bool anyPitch = false);
 /** All muted, unless all already are: then all play again. */
 std::vector<Note> muteToggled (const std::vector<Note>&);
 
 /** Pitch name, Middle C (MIDI 60) = C4, as the Sampler's Root key names it. */
 juce::String pitchName (int pitch);
+/** A typed pitch: "C4", "F#3", "Bb2" or its number, 0-127. */
+std::optional<int> parsePitch (const juce::String&);
 bool isBlackKey (int pitch);
 
 //==============================================================================
 // Quantize, scales and the song's piano-roll settings (8.2)
-
-/** Starts moved toward the nearest grid line by `amount` (0-1), lines counted from each bar's start as the song's grid
-    is (Grid.h snapBeat; `songOffset` is where the notes' beat 0 is in the song); lengths kept, never before beat 0. */
-std::vector<Note> quantized (const std::vector<Note>&, const te::TempoSequence&, double gridBeats, double songOffset, double amount);
 
 /** The scales the panel highlights (DRAFT list): names, and which of the 12 notes from the root are in each. */
 struct Scale { const char* name; std::array<bool, 12> in; };
@@ -224,8 +212,6 @@ double recordQuantizeBeats (const te::Edit&, te::TimePosition time);
 /** The step Quantize uses outside the Notes panel (the arrangement's Q, recording): the song's grid at `time`, Snap on or
     off, 1/16 when it's Auto (the panel judges Auto at its own zoom). */
 double quantizeBeats (const te::Edit&, te::TimePosition time);
-/** Quantizes every note of the MIDI clips (beat clips too) by the song's amount, at quantizeBeats. One undo step. */
-void quantizeClips (te::Edit&, const juce::Array<te::Clip*>&);
 /** Sets every MIDI input's record quantisation from the song's settings, before Record. */
 void applyInputQuantize (te::Edit&, te::TimePosition recordFrom);
 } // namespace wwd

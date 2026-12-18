@@ -99,7 +99,7 @@ public:
                 auto b = std::make_unique<juce::ToggleButton>();
                 b->setWantsKeyboardFocus (false);
                 b->setTooltip (row.tip);
-                b->onClick = [this, raw = b.get()] { if (! updating) { row.set (raw->getToggleState() ? 1.0 : 0.0); portal.refresh(); } };
+                b->onClick = [this, raw = b.get()] { if (! updating) change ([&] { row.set (raw->getToggleState() ? 1.0 : 0.0); }); };
                 control = std::move (b);
                 break;
             }
@@ -117,12 +117,8 @@ public:
                 if (! row.units.empty())
                 {
                     unitButton.setWantsKeyboardFocus (false);
-                    unitButton.setTooltip ("What this value is measured in. Click for the other; the length stays the same.");
-                    unitButton.onClick = [this]
-                    {
-                        row.setUnit ((row.unit() + 1) % (int) row.units.size());
-                        portal.refresh();
-                    };
+                    unitButton.setTooltip ("What this value is measured in. Click for the next; the value stays the same where it can.");
+                    unitButton.onClick = [this] { change ([this] { row.setUnit ((row.unit() + 1) % (int) row.units.size()); }); };
                     addAndMakeVisible (unitButton);
                 }
                 break;
@@ -132,7 +128,7 @@ public:
                 auto c = std::make_unique<juce::ComboBox>();
                 c->setWantsKeyboardFocus (false);
                 c->setTooltip (row.tip);
-                c->onChange = [this, raw = c.get()] { if (! updating && raw->getSelectedItemIndex() >= 0) { row.set ((double) raw->getSelectedItemIndex()); portal.refresh(); } };
+                c->onChange = [this, raw = c.get()] { if (! updating && raw->getSelectedItemIndex() >= 0) change ([&] { row.set ((double) raw->getSelectedItemIndex()); }); };
                 control = std::move (c);
                 break;
             }
@@ -353,16 +349,29 @@ public:
         {
             row.setFieldText (typed);
         }
-        else if (const auto v = row.parse != nullptr ? row.parse (typed) : plainNumber (typed))
+        else if (row.parse != nullptr ? row.parse (typed).has_value() : plainNumber (typed).has_value())
         {
-            const auto r = portal.rangeOf (row), usual = usualRange (row);
-            const auto low = row.lowest.value_or (std::min (r.min, usual.min)), high = row.highest.value_or (std::max (r.max, usual.max));
-            if (row.dragStarted)   // typing is one undo step, as a drag is
-                row.dragStarted();
-            row.set (juce::jlimit (low, high, *v));
-            if (row.dragEnded)
-                row.dragEnded();
+            return change ([&]
+            {
+                if (const auto unit = row.typedUnit != nullptr ? row.typedUnit (typed) : std::nullopt; unit && *unit != row.unit())
+                    row.setUnit (*unit);
+                const auto r = portal.rangeOf (row), usual = usualRange (row);
+                const auto low = row.lowest.value_or (std::min (r.min, usual.min)), high = row.highest.value_or (std::max (r.max, usual.max));
+                row.set (juce::jlimit (low, high, row.parse != nullptr ? *row.parse (typed) : *plainNumber (typed)));
+            });
         }
+        portal.refresh();
+    }
+
+    /** A change that isn't a drag (typing, a switch, a choice, another unit): one undo step, as a drag is. */
+    template <typename Fn>
+    void change (Fn&& fn)
+    {
+        if (row.dragStarted)
+            row.dragStarted();
+        fn();
+        if (row.dragEnded)
+            row.dragEnded();
         portal.refresh();
     }
 
@@ -403,28 +412,31 @@ public:
         const auto opened = portal.isTabOpen (id);
         auto& lf = getLookAndFeel();
         juce::TextButton look;   // the zone's button, as the old section headers were
+        look.setLookAndFeel (&lf);
         look.setSize (getWidth(), getHeight());
         look.setToggleState (opened, juce::dontSendNotification);
         lf.drawButtonBackground (g, look, findColour (juce::TextButton::buttonColourId), isMouseOver (true), false);
-        paintChevron (g, t, { (float) t.space.m + (float) t.space.xs, (float) getHeight() / 2.0f }, opened ? Chevron::down : Chevron::right);
+        const auto ink = ThemeLookAndFeel::buttonInk (look);
+        const auto mark = [&] (juce::Colour usual) { return ink == t.roles.textPrimary ? usual : ink; };   // on a lit title with its own text colour, every mark takes it
+        paintChevron (g, t, { (float) t.space.m + (float) t.space.xs, (float) getHeight() / 2.0f }, opened ? Chevron::down : Chevron::right, mark (t.roles.textFaint));
         auto text = getLocalBounds().withTrimmedLeft (2 * t.space.m + t.space.xs).withTrimmedRight (2 * getHeight());
         const auto* tab = portal.tab (id);
-        g.setColour (t.roles.textPrimary);
+        g.setColour (ink);
         const auto name = tab != nullptr ? tab->name : id;
         ThemeText::draw (g, t, TextStyle::button, name, text.toFloat(), juce::Justification::centredLeft);
         const auto nameWidth = juce::roundToInt (ThemeText::width (t, TextStyle::button, name)) + t.space.s;
         if (tab != nullptr && tab->previewing != nullptr && tab->previewing())   // a preview showing, folded or not
         {
-            g.setColour (t.roles.accent);
+            g.setColour (mark (t.roles.accent));
             const auto r = (float) t.space.xs * 0.75f;
             g.fillEllipse (juce::Rectangle<float> (2 * r, 2 * r).withCentre ({ (float) (text.getX() + nameWidth), (float) getHeight() / 2.0f }));
         }
         if (tab != nullptr && tab->actsOn != nullptr)
         {
-            g.setColour (t.roles.textMuted);
+            g.setColour (mark (t.roles.textMuted));
             ThemeText::draw (g, t, TextStyle::small, tab->actsOn(), text.withTrimmedLeft (nameWidth + t.space.s).toFloat(), juce::Justification::centredRight);
         }
-        g.setColour (t.roles.textMuted);
+        g.setColour (mark (t.roles.textMuted));
         g.strokePath (presetsIcon (presetsArea().toFloat()), juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         g.strokePath (resetIcon (resetArea().toFloat()), juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
@@ -1130,9 +1142,13 @@ void Portal::savePreset (const juce::String& tabId, const juce::String& name)
     if (t == nullptr)
         return;
     const juce::var values (new juce::DynamicObject());
-    for (const auto& r : t->rows)
-        if (r.id.isNotEmpty() && r.get != nullptr)
-            values.getDynamicObject()->setProperty (r.id, r.get());
+    if (t->presetValues != nullptr)
+        for (const auto& [id, v] : t->presetValues())
+            values.getDynamicObject()->setProperty (id, v);
+    else
+        for (const auto& r : t->rows)
+            if (r.id.isNotEmpty() && r.get != nullptr)
+                values.getDynamicObject()->setProperty (r.id, r.get());
     auto presets = presetsOf (Saved::get (*this, "presets." + tabId));
     presets.getDynamicObject()->setProperty (name, values);
     Saved::set (*this, "presets." + tabId, juce::JSON::toString (presets, true));
@@ -1223,7 +1239,14 @@ namespace
 class RangesEditor final : public juce::Component
 {
 public:
-    struct Line { juce::String id, name; Range range, fallback; };
+    /** `text` and `parse`: a limit as the row reads it ("1/16", "F#3"), for a row that does (its step stays a number). */
+    struct Line
+    {
+        juce::String id, name;
+        Range range, fallback;
+        std::function<juce::String (double)> text;
+        std::function<std::optional<double> (const juce::String&)> parse;
+    };
     RangesEditor (std::vector<Line> l, std::function<void (const juce::String&, std::optional<Range>)> s) : lines (std::move (l)), store (std::move (s))
     {
         for (size_t i = 0; i < lines.size(); ++i)
@@ -1231,7 +1254,8 @@ public:
             for (int f = 0; f < 3; ++f)
             {
                 auto* e = fields.add (new juce::TextEditor());
-                e->setInputRestrictions (12, "-0123456789.");
+                if (f == 2 || lines[i].parse == nullptr)
+                    e->setInputRestrictions (12, "-0123456789.");
                 e->onTextChange = [this, i] { changed (i); };
                 addAndMakeVisible (e);
             }
@@ -1301,8 +1325,9 @@ private:
         for (size_t i = 0; i < lines.size(); ++i)
         {
             const auto& r = lines[i].range;
-            fields[(int) i * 3]->setText (juce::String (r.min), false);
-            fields[(int) i * 3 + 1]->setText (juce::String (r.max), false);
+            const auto text = [&line = lines[i]] (double v) { return line.parse != nullptr ? line.text (v) : juce::String (v); };
+            fields[(int) i * 3]->setText (text (r.min), false);
+            fields[(int) i * 3 + 1]->setText (text (r.max), false);
             fields[(int) i * 3 + 2]->setText (juce::String (r.step), false);
             feels[(int) i]->setSelectedItemIndex (r.fine ? 1 : 0, juce::dontSendNotification);
         }
@@ -1312,8 +1337,15 @@ private:
     {
         if (showing)
             return;
-        Range r { fields[(int) i * 3]->getText().getDoubleValue(), fields[(int) i * 3 + 1]->getText().getDoubleValue(),
-                  fields[(int) i * 3 + 2]->getText().getDoubleValue(), feels[(int) i]->getSelectedItemIndex() == 1 };
+        const auto read = [&line = lines[i], this, i] (int f)
+        {
+            const auto typed = fields[(int) i * 3 + f]->getText();
+            return line.parse != nullptr ? line.parse (typed) : std::optional<double> (typed.getDoubleValue());
+        };
+        const auto min = read (0), max = read (1);
+        if (! min || ! max)   // half typed
+            return;
+        Range r { *min, *max, fields[(int) i * 3 + 2]->getText().getDoubleValue(), feels[(int) i]->getSelectedItemIndex() == 1 };
         if (r.max > r.min && r.step >= 0.0)
         {
             lines[i].range = r;
@@ -1331,7 +1363,7 @@ void Portal::showRanges (const juce::String& tabId)
     std::vector<RangesEditor::Line> lines;
     for (const auto& r : t->rows)
         if (r.kind == PortalRow::Kind::slider && r.id.isNotEmpty())
-            lines.push_back ({ r.id, r.label, rangeOf (r), usualRange (r) });
+            lines.push_back ({ r.id, r.label, rangeOf (r), usualRange (r), r.text, r.text != nullptr ? r.parse : nullptr });
     if (lines.empty())
         return;
     auto editor = std::make_unique<RangesEditor> (std::move (lines), [this] (const juce::String& id, std::optional<Range> r) { setRange (id, r); });

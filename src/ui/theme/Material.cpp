@@ -663,7 +663,7 @@ void paintGlow (juce::Graphics& g, juce::Rectangle<float> shape, float radius, j
     juce::DropShadow (colour.withMultipliedAlpha (0.6f), juce::roundToInt (glow), {}).drawForPath (g, p);
 }
 
-void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chevron direction)
+void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chevron direction, std::optional<juce::Colour> colour)
 {
     const auto a = (float) t.space.xs;
     juce::Path p;
@@ -679,7 +679,7 @@ void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chev
         p.lineTo (c.x + a / 2, c.y);
         p.lineTo (c.x - a / 2, c.y + a);
     }
-    g.setColour (t.roles.textFaint);
+    g.setColour (colour.value_or (t.roles.textFaint));
     g.strokePath (p, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 

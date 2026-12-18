@@ -6,6 +6,7 @@
 #include "engine/Timeline.h"
 #include "ColourMenu.h"
 #include "GrooveButton.h"
+#include "PortalRows.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
 
@@ -95,7 +96,7 @@ private:
             const auto side = std::min (area.getWidth(), area.getHeight());
             auto icon = penIcon (shape);
             icon.applyTransform (juce::AffineTransform::scale (side).translated (area.getCentreX() - side / 2, area.getCentreY() - side / 2));
-            g.setColour (findColour (on ? textColourOnId : textColourOffId));
+            g.setColour (ThemeLookAndFeel::buttonInk (*this, down));
             g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
@@ -108,34 +109,6 @@ private:
 //==============================================================================
 // Rows, from the values they show. `changed` is called after the value changed.
 
-PortalRow rowOf (PortalRow::Kind kind, const juce::String& id, const juce::String& label, const juce::String& tip)
-{
-    PortalRow row;
-    row.kind = kind;
-    row.id = id;
-    row.label = label;
-    row.tip = tip;
-    return row;
-}
-
-PortalRow toggleRow (const juce::String& id, const juce::String& label, const juce::String& tip, std::function<bool()> get, std::function<void (bool)> set)
-{
-    auto row = rowOf (PortalRow::Kind::toggle, id, label, tip);
-    row.get = [get = std::move (get)] { return get() ? 1.0 : 0.0; };
-    row.set = [set = std::move (set)] (double v) { set (v > 0.5); };
-    return row;
-}
-
-PortalRow choiceRow (const juce::String& id, const juce::String& label, const juce::String& tip, juce::StringArray options,
-                     std::function<int()> get, std::function<void (int)> set)
-{
-    auto row = rowOf (PortalRow::Kind::choice, id, label, tip);
-    row.options = [options = std::move (options)] { return options; };
-    row.get = [get = std::move (get)] { return (double) get(); };
-    row.set = [set = std::move (set)] (double v) { set (juce::roundToInt (v)); };
-    return row;
-}
-
 PortalRow velocityRow (const juce::String& id, const juce::String& label, const juce::String& tip, int& value, std::function<void()> changed)
 {
     auto row = rowOf (PortalRow::Kind::slider, id, label, tip);
@@ -147,60 +120,17 @@ PortalRow velocityRow (const juce::String& id, const juce::String& label, const 
     return row;
 }
 
-/** A length in any of `units`, switched by the button after it. Note values and grid steps slide by halving and doubling
-    (the slider holds the power of two), milliseconds evenly; any length can be typed, in any of the units. */
-PortalRow lengthRow (const juce::String& id, const juce::String& label, const juce::String& tip, TimeValue& value, std::vector<TimeUnit> units,
+/** One of the tools' lengths, in `units`; always longer than nothing. */
+PortalRow lengthRow (const juce::String& id, const juce::String& label, const juce::String& tip, TimeValue& value, const std::vector<TimeUnit>& units,
                      std::function<TimeScale()> scale, std::function<void()> changed)
 {
     using Options = NoteToolOptions;
-    const auto toSlider = [] (const TimeValue& v) { return v.unit == TimeUnit::milliseconds ? v.amount : std::log2 (v.amount); };
-    auto row = rowOf (PortalRow::Kind::slider, id, label, tip + ". Click the number to type any length, like 1/16, 1/8T or 20 ms");
+    std::vector<TimeTravel> travels;
     for (const auto u : units)
-        row.units.push_back (u == TimeUnit::milliseconds ? PortalRow::Unit { "ms", 5.0, 2000.0, 1.0 }
-                           : u == TimeUnit::gridSteps    ? PortalRow::Unit { "grid", std::log2 (Options::penStepsMin), std::log2 (Options::penStepsMax), 1.0 }
-                                                         : PortalRow::Unit { "note", std::log2 (Options::penNoteMin), std::log2 (Options::penNoteMax), 1.0 });
-    row.lowest = -8.0;       // for what's typed: a 1/1024
-    row.highest = 10000.0;   // ten seconds
-    row.get = [&value, toSlider] { return toSlider (value); };
-    row.set = [&value, changed] (double v)
-    {
-        value.amount = value.unit == TimeUnit::milliseconds ? std::max (1.0, v) : std::pow (2.0, std::min (v, 6.0));   // at most 16 bars of 4/4
-        changed();
-    };
-    row.unit = [&value, units] { return std::max (0, (int) (std::find (units.begin(), units.end(), value.unit) - units.begin())) % (int) units.size(); };
-    row.setUnit = [&value, units, scale, changed] (int i) { value = value.in (units[(size_t) i], scale()); changed(); };
-    row.text = [&value] (double) { return value.text(); };
-    row.parse = [&value, units, scale, toSlider] (const juce::String& typed) -> std::optional<double>
-    {
-        auto v = TimeValue::parse (typed, value.unit);
-        if (! v || v->amount <= 0.0)
-            return std::nullopt;
-        if (std::find (units.begin(), units.end(), v->unit) == units.end())
-            v = v->in (value.unit, scale());
-        value.unit = v->unit;   // "20 ms" typed over a note value switches the row to ms
-        return toSlider (*v);
-    };
-    return row;
-}
-
-PortalRow percentRow (const juce::String& id, const juce::String& label, const juce::String& tip, double highest, double neutral,
-                      std::function<double()> get, std::function<void (double)> set)
-{
-    auto row = rowOf (PortalRow::Kind::slider, id, label, tip);
-    row.max = highest;
-    row.neutral = neutral;
-    row.text = [] (double v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    row.get = std::move (get);
-    row.set = std::move (set);
-    return row;
-}
-
-PortalRow fieldRow (const juce::String& id, const juce::String& label, const juce::String& tip, std::function<juce::String()> get, std::function<void (const juce::String&)> set)
-{
-    auto row = rowOf (PortalRow::Kind::field, id, label, tip);
-    row.fieldText = std::move (get);
-    row.setFieldText = std::move (set);
-    return row;
+        travels.push_back (u == TimeUnit::milliseconds ? TimeTravel { u, 5.0, 2000.0 }
+                         : u == TimeUnit::gridSteps    ? TimeTravel { u, Options::penStepsMin, Options::penStepsMax }
+                                                       : TimeTravel { u, Options::penNoteMin, Options::penNoteMax });
+    return timeRow (id, label, tip, [&value] { return value; }, [&value, changed = std::move (changed)] (TimeValue v) { value = v; changed(); }, std::move (travels), std::move (scale));
 }
 
 /** A clip's colour: the chosen one in a field like the other pickers', its list the theme's track colours. */
@@ -252,13 +182,6 @@ private:
 /** The grids Quantize recorded notes offers besides the song's. */
 constexpr const char* recordGrids[] { "1/4", "1/4t", "1/8", "1/8t", "1/16", "1/16t", "1/32", "1/32t", "1/64" };
 
-/** Shown while `shown` holds; indented under the row above when it's that row's option. */
-PortalRow when (PortalRow row, std::function<bool()> shown, int indent = 1)
-{
-    row.shown = std::move (shown);
-    row.indent = indent;
-    return row;
-}
 } // namespace
 
 std::vector<PortalBlock> NotesView::describeNow()

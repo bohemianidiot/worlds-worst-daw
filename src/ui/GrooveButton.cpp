@@ -1,5 +1,6 @@
 #include "GrooveButton.h"
 #include "OperationCard.h"
+#include "PortalRows.h"
 #include "theme/Material.h"
 #include "theme/ThemeLookAndFeel.h"
 #include "theme/ThemeText.h"
@@ -163,15 +164,17 @@ void GrooveButton::showAmounts()
             auto g = before;
             g.amount = (float) v[0];
             g.velocity = (float) v[1];
-            g.random = (float) v[2];
+            g.random = timeFromSlider (v[2], before.random.unit);
             setGroove (*c, g);
             safe->refresh();
         }
     };
+    const TimeValue mostRandom = TimeValue { 0.125 }.in (before.random.unit, { 0.25, 2.0 });   // a 1/32 (at 120 BPM)
     OperationCard::show (before.name,
                          { { "Amount", 0.0, 100.0, 1.0, before.amount, percent },
                            { "Velocity", -100.0, 100.0, 1.0, before.velocity, percent },
-                           { "Random", 0.0, 10.0, 0.5, before.random, [] (double v) { return v <= 0.0 ? juce::String ("Off") : juce::String::fromUTF8 ("\xc2\xb1") + juce::String (v, 1) + "%"; } } },
+                           { "Random", 0.0, timeToSlider (mostRandom), 1.0, timeToSlider (before.random),
+                             [unit = before.random.unit] (double v) { return v <= 0.0 ? juce::String ("Off") : eitherWay (timeFromSlider (v, unit)); } } },
                          set,
                          [safe, before] (bool keep)
                          {

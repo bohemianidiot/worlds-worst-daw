@@ -326,22 +326,6 @@ NoteEdit stretchSpan (const std::vector<Note>& selected, const NoteSpan& from, c
 }
 
 //==============================================================================
-std::vector<Note> legato (const std::vector<Note>& notes, double gap, double amount)
-{
-    std::vector<double> starts;
-    for (const auto& n : notes)
-        starts.push_back (n.start);
-    std::sort (starts.begin(), starts.end());
-    auto out = notes;
-    for (auto& n : out)
-    {
-        const auto next = std::upper_bound (starts.begin(), starts.end(), n.start + eps);
-        if (next != starts.end())
-            n.length = std::max (1.0 / 64.0, n.length + amount * (*next - n.start + gap - n.length));   // never shorter than a 1/256 note
-    }
-    return out;
-}
-
 std::vector<Note> fixedLength (const std::vector<Note>& notes, double length)
 {
     auto out = notes;
@@ -350,56 +334,14 @@ std::vector<Note> fixedLength (const std::vector<Note>& notes, double length)
     return out;
 }
 
-std::vector<Note> removeOverlaps (const std::vector<Note>& notes)
+std::vector<Note> removeOverlaps (const std::vector<Note>& notes, bool anyPitch)
 {
     auto out = notes;
+    const auto after = anyPitch ? 1.0 / 32.0 : eps;   // a chord played a little loose stays one
     for (auto& n : out)
         for (const auto& other : notes)
-            if (other.pitch == n.pitch && other.start > n.start + eps && other.start < endOf (n) - eps)
+            if ((anyPitch || other.pitch == n.pitch) && other.start > n.start + after && other.start < endOf (n) - eps)
                 n.length = other.start - n.start;
-    return out;
-}
-
-std::vector<Note> quantizedEnds (const std::vector<Note>& notes, const te::TempoSequence& tempo, double gridBeats, double songOffset, double amount)
-{
-    if (gridBeats <= 0.0)
-        return notes;
-    auto out = notes;
-    for (auto& n : out)
-    {
-        const auto end = endOf (n);
-        const auto line = snapBeat (tempo, end + songOffset, gridBeats) - songOffset;
-        const auto to = end + (line - end) * amount;
-        if (std::abs (to - end) > eps)   // only a moved end is kept to a step at least (amount 0 changes nothing)
-            n.length = std::max (gridBeats, to - n.start);
-    }
-    return out;
-}
-
-std::vector<Note> velocityScaled (const std::vector<Note>& notes, int add, int uniformity)
-{
-    if (notes.empty())
-        return notes;
-    double average = 0.0;
-    for (const auto& n : notes)
-        average += n.velocity;
-    average /= (double) notes.size();
-    auto out = notes;
-    for (auto& n : out)
-        n.velocity = juce::jlimit (1, 127, juce::roundToInt (average + (n.velocity - average) * (100 - uniformity) / 100.0) + add);
-    return out;
-}
-
-std::vector<Note> humanized (const std::vector<Note>& notes, double timing, int velocity, juce::int64 seed)
-{
-    juce::Random random (seed);
-    auto out = notes;
-    for (auto& n : out)
-    {
-        n.start = std::max (0.0, n.start + (random.nextDouble() * 2.0 - 1.0) * timing * 0.25);
-        if (velocity > 0)
-            n.velocity = juce::jlimit (1, 127, n.velocity + random.nextInt ({ -velocity, velocity + 1 }));
-    }
     return out;
 }
 
@@ -417,6 +359,22 @@ juce::String pitchName (int pitch)
     return juce::MidiMessage::getMidiNoteName (pitch, true, true, 4);   // as the Sampler's Root key
 }
 
+std::optional<int> parsePitch (const juce::String& typed)
+{
+    const auto t = typed.trim().toLowerCase();
+    auto pitch = t.getIntValue();
+    if (const auto name = juce::String ("c d ef g a b").indexOfChar (t[0]); name >= 0)
+    {
+        const auto rest = t.substring (1).trimCharactersAtStart ("#b");
+        if (! rest.containsAnyOf ("0123456789"))
+            return std::nullopt;
+        pitch = 12 * (rest.getIntValue() + 1) + name + (t[1] == '#' ? 1 : t[1] == 'b' ? -1 : 0);
+    }
+    else if (! t.containsOnly ("0123456789") || t.isEmpty())
+        return std::nullopt;
+    return juce::isPositiveAndBelow (pitch, 128) ? std::optional<int> (pitch) : std::nullopt;
+}
+
 bool isBlackKey (int pitch)
 {
     const auto k = ((pitch % 12) + 12) % 12;
@@ -424,21 +382,6 @@ bool isBlackKey (int pitch)
 }
 
 //==============================================================================
-std::vector<Note> quantized (const std::vector<Note>& notes, const te::TempoSequence& tempo, double gridBeats, double songOffset, double amount)
-{
-    if (gridBeats <= 0.0)
-        return notes;
-    auto out = notes;
-    for (auto& n : out)
-    {
-        auto line = snapBeat (tempo, n.start + songOffset, gridBeats) - songOffset;
-        if (line < 0.0)   // the clip starts off the grid: the first line inside it
-            line = snapBeat (tempo, songOffset, gridBeats, true) + gridBeats - songOffset;
-        n.start = std::max (0.0, n.start + (line - n.start) * amount);
-    }
-    return out;
-}
-
 const std::vector<Scale>& scales()
 {
     const auto of = [] (std::initializer_list<int> steps)
@@ -555,18 +498,6 @@ double recordQuantizeBeats (const te::Edit& edit, te::TimePosition time)
 {
     const auto own = notesSettingsOf (edit).recordGrid;
     return own ? gridBeats (*own, edit.tempoSequence, time, 0.0, 0) : quantizeBeats (edit, time);
-}
-
-void quantizeClips (te::Edit& edit, const juce::Array<te::Clip*>& clips)
-{
-    const auto amount = notesSettingsOf (edit).quantizeAmount;
-    edit.getUndoManager().beginNewTransaction();
-    for (auto* c : clips)
-        if (auto* midi = dynamic_cast<te::MidiClip*> (c))
-        {
-            ClipNotes source (*midi);
-            source.change (quantized (source.notes(), edit.tempoSequence, quantizeBeats (edit, midi->getPosition().getStart()), source.songOffset(), amount));
-        }
 }
 
 void applyInputQuantize (te::Edit& edit, te::TimePosition recordFrom)

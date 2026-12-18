@@ -33,6 +33,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Controllers.cpp
     engine/Groove.cpp
     engine/Notes.cpp
+    engine/NoteAdjust.cpp
     engine/TimeValue.cpp
     engine/MidiFiles.cpp
     engine/Mixer.cpp
@@ -68,6 +69,8 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/MixerView.cpp
     ui/NoteSelection.cpp
     ui/NoteAdjustments.cpp
+    ui/NoteAdjustmentTabs.cpp
+    ui/PortalRows.cpp
     ui/Portal.cpp
     ui/NotesView.cpp
     ui/NotesPortal.cpp

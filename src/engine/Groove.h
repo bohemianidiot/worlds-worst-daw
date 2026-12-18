@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Notes.h"
+#include "TimeValue.h"
+#include <array>
 
 namespace wwd
 {
@@ -17,6 +19,9 @@ struct Groove
     bool operator== (const Groove&) const = default;
 };
 
+/** The grids a groove can sit on, in steps per beat, as Base lists them (1/8, 1/16, 1/8T, 1/16T); 0: the template's own. */
+inline constexpr std::array grooveBases { 0, 2, 4, 3, 6 };
+
 /** What a clip plays through: a template by name (empty: none) and its amounts. Our properties on the clip; a name
     the song has no groove for (a clip pasted from another song) reads as none. */
 struct GrooveSettings
@@ -24,7 +29,8 @@ struct GrooveSettings
     juce::String name;
     float amount = 0.0f;      // 0-100%: scales the template's timing
     float velocity = 0.0f;    // -100-100%: scales its velocity pattern (DRAFT 0)
-    float random = 0.0f;      // 0-10% of a 1/16, either way, per note (DRAFT 0)
+    TimeValue random { 0.0 }; // up to this much either way, per note (DRAFT 0); at most a beat
+    int base = 0;             // the grid the template's steps sit on, one of grooveBases (Live's Base)
 
     bool isOff() const { return name.isEmpty(); }
     bool operator== (const GrooveSettings&) const = default;
@@ -57,7 +63,8 @@ class GroovePlay
 {
 public:
     GroovePlay() = default;
-    GroovePlay (Groove, GrooveSettings, juce::int64 seed);
+    /** `beatsPerSecondAt` is the tempo at one of the notes' beats, for a Random in milliseconds (none: 120 BPM). */
+    GroovePlay (Groove, GrooveSettings, juce::int64 seed, std::function<double (double)> beatsPerSecondAt = {});
     /** The clip's groove, as it plays (none: plays nothing differently). */
     explicit GroovePlay (const te::Clip&);
 
@@ -69,17 +76,24 @@ private:
     Groove groove;
     GrooveSettings settings;
     juce::int64 seed = 0;
+    std::function<double (double)> beatsPerSecondAt;
+
+    int stepsPerBeat() const { return settings.base > 0 ? settings.base : groove.stepsPerBeat; }
+    /** The template's step that plays at the `k`th step from beat 0. */
+    size_t stepAt (juce::int64 k) const;
 };
 
+/** What a groove takes from a clip. */
+enum class GrooveTake { both, timing, velocity };
 /** A groove measured from notes against the 1/16 grid: each step's average lateness, and its velocity against the
     notes' average. */
-Groove extractGroove (const std::vector<Note>&, const juce::String& name);
+Groove extractGroove (const std::vector<Note>&, const juce::String& name, GrooveTake = GrooveTake::both);
 /** What the groove plays, written into the notes (timing and velocity). */
 std::vector<Note> committed (const std::vector<Note>&, const GroovePlay&);
 
 /** Groove from this clip: adds a groove measured from its notes to the song, named after it; returns its name. Joins
     the caller's undo step. */
-juce::String extractGroove (te::MidiClip&);
+juce::String extractGroove (te::MidiClip&, GrooveTake = GrooveTake::both);
 /** Commit groove: writes what the clip's groove plays into its notes and sets it to none. Joins the caller's step. */
 void commitGroove (te::MidiClip&);
 

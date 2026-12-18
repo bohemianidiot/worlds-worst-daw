@@ -375,6 +375,60 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-properties", *getTopLevelComponent());
+            // The adjustment tabs, with the rows that only show for some choices.
+            auto& tabs = session->notes.getAdjustments();
+            tabs.setValue ("quantize", "grid", 12.0);       // Custom
+            tabs.setValue ("quantize", "swing", 55.0);
+            actions.run ("notes.adjustQuantize", &session->notes);
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-quantize", *getTopLevelComponent());
+            session->notes.getAdjustments().setValue ("humanize", "timing", 0.125);
+            actions.run ("notes.adjustHumanize", &session->notes);
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-humanize", *getTopLevelComponent());
+            auto& tabs = session->notes.getAdjustments();
+            tabs.discard();
+            tabs.setValue ("velocity", "ramp", 1.0);
+            tabs.setValue ("velocity", "accent", 4.0);      // Custom
+            actions.run ("notes.adjustVelocity", &session->notes);
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-velocity", *getTopLevelComponent());
+            auto& tabs = session->notes.getAdjustments();
+            tabs.discard();
+            tabs.setValue ("length", "gap", -0.0625);
+            tabs.setValue ("length", "setAll", 1.0);
+            actions.run ("notes.adjustLength", &session->notes);
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-length", *getTopLevelComponent());
+            auto& tabs = session->notes.getAdjustments();
+            tabs.discard();
+            tabs.setValue ("transpose", "scale", 1.0);      // Choose
+            tabs.setValue ("transpose", "keepWithin", 1.0);
+            actions.run ("notes.adjustTranspose", &session->notes);
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-transpose", *getTopLevelComponent());
+            auto& tabs = session->notes.getAdjustments();
+            tabs.discard();
+            tabs.setValue ("reverse", "within", 3.0);       // Each length
+            tabs.setValue ("mirror", "around", 4.0);        // A note
+            tabs.setValue ("mirror", "on", 1.0);
+            actions.run ("notes.adjustReverse", &session->notes);
+            actions.run ("notes.adjustMirror", &session->notes);
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-mirror", *getTopLevelComponent());
+            session->notes.getAdjustments().discard();
             actions.run ("notes.drawTool", &session->notes);   // Now: each tool's options
         });
         add ([this, shoot]
@@ -732,7 +786,7 @@ private:
             split.addArray (wwd::splitClips (split, edit().getTransport().getPosition()));
             session->selection.selectClips (split);
         });
-        a.handle ("edit.quantize", [edit, clips] { wwd::quantizeClips (edit(), clips()); }, hasClips);
+        a.handle ("edit.quantize", [this, edit, clips] { wwd::quantizeClips (edit(), clips(), wwd::NoteAdjustments::quantizeOptions (&audioEngine.getStorage())); }, hasClips);
 
         a.handle ("clip.edit", [this, clips] { openClip (*clips().getFirst()->getTrack(), clips().getFirst()); },
                   [this, hasClips] { return hasClips() && dynamic_cast<wwd::te::MidiClip*> (session->selection.getClips().getFirst()) != nullptr; });

@@ -16,6 +16,7 @@ double TimeValue::toBeats (TimeScale scale) const
     {
         case TimeUnit::milliseconds: return amount / 1000.0 * scale.beatsPerSecond;
         case TimeUnit::gridSteps:    return amount * scale.gridStep;
+        case TimeUnit::percentOfNote: return amount / 100.0 * scale.noteLength;
         case TimeUnit::noteValue:    break;
     }
     return amount;
@@ -30,6 +31,7 @@ TimeValue TimeValue::in (TimeUnit to, TimeScale scale) const
     {
         case TimeUnit::milliseconds: return { beats / scale.beatsPerSecond * 1000.0, to };
         case TimeUnit::gridSteps:    return { beats / scale.gridStep, to };
+        case TimeUnit::percentOfNote: return { beats / scale.noteLength * 100.0, to };
         case TimeUnit::noteValue:    break;
     }
     return { beats, to };
@@ -40,6 +42,7 @@ juce::String TimeValue::text() const
     switch (unit)
     {
         case TimeUnit::milliseconds: return juce::String (amount, amount < 10.0 && amount != std::floor (amount) ? 1 : 0) + " ms";
+        case TimeUnit::percentOfNote: return trimmed (amount) + "%";
         case TimeUnit::gridSteps:
             for (int k = 1; k <= 3; ++k)
                 if (std::abs (amount * (1 << k) - 1.0) < 1.0e-6)
@@ -57,6 +60,8 @@ std::optional<TimeValue> TimeValue::parse (const juce::String& typed, TimeUnit u
         return std::nullopt;
     if (t.endsWith ("ms"))
         return TimeValue { std::max (0.0, t.getDoubleValue()), TimeUnit::milliseconds };
+    if (t.endsWithChar ('%'))
+        return TimeValue { std::max (0.0, t.getDoubleValue()), TimeUnit::percentOfNote };
     const auto steps = t.contains ("step");
     const auto fraction = parseNoteValue (t.upToFirstOccurrenceOf (" ", false, false));   // "1/4 grid step": a quarter of one
     if (steps || (unit == TimeUnit::gridSteps && ! fraction))
@@ -68,7 +73,8 @@ std::optional<TimeValue> TimeValue::parse (const juce::String& typed, TimeUnit u
 
 juce::String TimeValue::toString() const
 {
-    return juce::String (amount) + (unit == TimeUnit::milliseconds ? " ms" : unit == TimeUnit::gridSteps ? " steps" : " beats");
+    return juce::String (amount) + (unit == TimeUnit::milliseconds ? " ms" : unit == TimeUnit::gridSteps ? " steps"
+                                  : unit == TimeUnit::percentOfNote ? " %" : " beats");
 }
 
 std::optional<TimeValue> TimeValue::fromString (const juce::String& s)

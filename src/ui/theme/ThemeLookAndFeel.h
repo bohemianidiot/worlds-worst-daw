@@ -25,6 +25,8 @@ public:
 
     /** The theme of a component's LookAndFeel. Layout code reads sizes and fonts from it. */
     static const Theme& theme (const juce::Component&);
+    /** What a button's text and drawn icon are inked in, lit or not: the material's own text colour, else the button's. */
+    static juce::Colour buttonInk (const juce::Button&, bool down = false);
 
     /** Makes a component a zone root: it and everything inside it draw with that zone's theme, and it wears the
         zone's whole-panel post effects. */

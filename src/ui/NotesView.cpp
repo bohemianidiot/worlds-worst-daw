@@ -113,7 +113,7 @@ public:
         const auto side = std::min (area.getWidth(), area.getHeight());
         auto icon = toolIcon (tool);
         icon.applyTransform (juce::AffineTransform::scale (side).translated (area.getCentreX() - side / 2, area.getCentreY() - side / 2));
-        g.setColour (findColour (on ? textColourOnId : textColourOffId));
+        g.setColour (ThemeLookAndFeel::buttonInk (*this, down));
         g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         if (onVariants != nullptr)   // the variants mark: a small triangle in the bottom-right corner, in the icon's colour
         {
@@ -217,7 +217,8 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     const auto hasAnyNotes = [this] { return source != nullptr && ! notes.empty(); };
     for (const auto& [tab, id] : std::initializer_list<std::pair<const char*, const char*>> {
              { "groove", "notes.adjustGroove" }, { "quantize", "notes.adjustQuantize" }, { "humanize", "notes.adjustHumanize" },
-             { "velocity", "notes.adjustVelocity" }, { "length", "notes.adjustLength" } })
+             { "velocity", "notes.adjustVelocity" }, { "length", "notes.adjustLength" }, { "transpose", "notes.adjustTranspose" },
+             { "reverse", "notes.adjustReverse" }, { "mirror", "notes.adjustMirror" } })
         handle (id, [this, tab = juce::String (tab)] { openAdjustment (tab); }, hasSource);
     handle ("view.properties", [this] { showProperties (! portalShown); }, hasSource, [this] { return portalShown; });
     handle ("notes.settings", [this] { showProperties (true); portal->showSettings(); }, hasSource);
@@ -227,7 +228,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("notes.mute", [this] { muteNotes(); }, hasAnyNotes);
     // The groove is the clip's (the app's handlers take selected clips).
     const auto editedClip = [this] { return shownClip(); };
-    handle ("notes.extractGroove", [this, editedClip] { begin(); extractGroove (*editedClip()); }, hasAnyNotes);
+    handle ("notes.extractGroove", [this, editedClip] { begin(); extractGroove (*editedClip(), adjustments->grooveTake()); }, hasAnyNotes);
     handle ("notes.commitGroove", [this, editedClip] { begin(); commitGroove (*editedClip()); refresh(); },
             [editedClip] { return editedClip() != nullptr && ! grooveOf (*editedClip()).isOff(); });
     for (const auto& info : toolList)
@@ -327,15 +328,14 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         edit.getUndoManager().undoCurrentTransactionOnly();
         refresh();
     };
-    panelHost.gridStep = [this] { return valueStep(); };
-    panelHost.songOffset = [this] { return source != nullptr ? source->songOffset() : 0.0; };
+    panelHost.place = [this] { return notePlace(); };
     panelHost.clip = [this] { return shownClip(); };
     panelHost.actsOn = [this]
     {
         const auto n = selected.size();
         return n == 0 ? juce::String ("whole clip") : n == 1 ? juce::String ("1 note") : juce::String ((int) n) + " notes";
     };
-    adjustments = std::make_unique<NoteAdjustments> (edit, actions, *this, std::move (panelHost));
+    adjustments = std::make_unique<NoteAdjustments> (edit, actions, *this, std::move (panelHost), appStorage());
     tools = NoteToolOptions::load (appStorage());
     if (auto* storage = appStorage())
         portalShown = storage->getPortalState ("notes.shown") != "0";
@@ -676,6 +676,11 @@ TimeScale NotesView::timeScaleAt (double beat) const
     auto& tempo = edit.tempoSequence;
     const auto at = tempo.toTime (te::BeatPosition::fromBeats (std::max (0.0, beat + (source != nullptr ? source->songOffset() : 0.0))));
     return { valueStep(), tempo.getBeatsPerSecondAt (at) };
+}
+
+NotePlace NotesView::notePlace() const
+{
+    return { edit.tempoSequence, source != nullptr ? source->songOffset() : 0.0, valueStep() };
 }
 
 double NotesView::newNoteLength (double beat) const
@@ -2412,7 +2417,8 @@ void NotesView::showMenu()
     for (const auto* id : { "edit.quantize", "notes.mute", "notes.glue" })
         actions.addTo (menu, id, this);
     juce::PopupMenu adjust;
-    for (const auto* id : { "notes.adjustGroove", "notes.adjustQuantize", "notes.adjustHumanize", "notes.adjustVelocity", "notes.adjustLength" })
+    for (const auto* id : { "notes.adjustGroove", "notes.adjustQuantize", "notes.adjustHumanize", "notes.adjustVelocity", "notes.adjustLength",
+                            "notes.adjustTranspose", "notes.adjustReverse", "notes.adjustMirror" })
         actions.addTo (adjust, id, this);
     adjust.addSeparator();
     for (const auto* id : { "notes.fixedLength", "notes.removeOverlaps", "notes.quantizeEnds" })
@@ -2438,10 +2444,12 @@ void NotesView::quantize()
 {
     if (source == nullptr)
         return;
-    const auto step = valueStep();
-    const auto some = selected.empty() ? notes : selectedNotes();
-    begin();
-    commit (quantized (some, edit.tempoSequence, step, source->songOffset(), notesSettingsOf (edit).quantizeAmount));
+    begin();   // keeps a preview: the notes may change here
+    auto options = adjustments->quantizeOptions();
+    options.starts = notesSettingsOf (edit).quantizeAmount;
+    commit (quantized (targets(), notePlace(), options, juce::Random::getSystemRandom().nextInt64()));
+    if (auto* clip = shownClip(); clip != nullptr && options.takesGrooveOff() && ! notes.empty())
+        setGroove (*clip, {});
     refresh();
 }
 
@@ -2488,10 +2496,9 @@ void NotesView::removeOverlapsOperation()
 
 void NotesView::quantizeEnds()
 {
-    const auto step = valueStep();
-    const auto offset = source != nullptr ? source->songOffset() : 0.0;
-    const auto amount = notesSettingsOf (edit).quantizeAmount;
-    operateNow ([this, step, offset, amount] (const std::vector<Note>& some) { return quantizedEnds (some, edit.tempoSequence, step, offset, amount); });
+    auto options = adjustments->quantizeOptions();
+    options.ends = notesSettingsOf (edit).quantizeAmount;
+    operateNow ([this, options] (const std::vector<Note>& some) { return quantized (some, notePlace(), options); });
 }
 
 void NotesView::muteNotes()

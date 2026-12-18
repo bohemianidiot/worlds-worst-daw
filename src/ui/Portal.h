@@ -21,16 +21,17 @@ struct PortalRow
     double min = 0.0, max = 1.0, step = 1.0, neutral = 0.0;
     std::optional<double> lowest, highest;
     std::function<juce::String (double)> text;                          // a slider's value as read (empty: the number)
-    std::function<std::optional<double> (const juce::String&)> parse;   // a typed value (empty: the number typed)
+    std::function<std::optional<double> (const juce::String&)> parse;   // a typed value (empty: the number typed), in the unit it has
     /** A value with two natural units: the button after its number switches between them (`setUnit` keeps the value's
         length). Each has its own travel; values through `get` and `set` are in the current one. */
     struct Unit { juce::String name; double min = 0.0, max = 1.0, step = 1.0; };
     std::vector<Unit> units;
     std::function<int()> unit;
     std::function<void (int)> setUnit;
+    std::function<std::optional<int> (const juce::String&)> typedUnit;  // the unit typed text names ("20 ms"): the row switches to it
     std::function<juce::String()> fieldText;                            // a `field`: what it reads; typing replaces it
     std::function<void (const juce::String&)> setFieldText;             // (text that makes no sense changes nothing)
-    std::function<void()> dragStarted, dragEnded;                       // a slider drag, for one undo step per drag
+    std::function<void()> dragStarted, dragEnded;                       // round each change (a whole slider drag), for one undo step each
     std::function<juce::StringArray()> options;                         // a chooser's items
     struct Button { juce::String name, tip; std::function<void()> click; std::function<bool()> enabled; };
     std::vector<Button> buttons;                                        // `buttons`: side by side, the row's width
@@ -67,7 +68,9 @@ struct PortalTab
     std::function<juce::String()> actsOn;       // "12 notes", "whole clip"
     std::function<bool()> previewing;           // a preview shows (a dot on a folded title)
     std::function<void()> reset;                // every control back to neutral (after the rows' own neutral is set)
-    std::function<void (const std::map<juce::String, double>&)> applyPreset;   // empty: each row's set, in order
+    /** The values a preset keeps, by name, and how they're put back (empty: each row's, in order). */
+    std::function<std::map<juce::String, double>()> presetValues;
+    std::function<void (const std::map<juce::String, double>&)> applyPreset;
 };
 
 /** What a window puts in its Properties panel: three parts in this order, Now, its settings and its adjustments. */

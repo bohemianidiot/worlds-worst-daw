@@ -1,17 +1,20 @@
 #include "Groove.h"
 #include "Beat.h"
+#include "Clips.h"
 
 namespace wwd
 {
 namespace
 {
 // Our properties on a MIDICLIP, and the song's GROOVES (midi-tools.md "Saving").
-const juce::Identifier grooveID ("groove"), amountID ("grooveAmount"), velocityID ("grooveVelocity"), randomID ("grooveRandom"),
+const juce::Identifier grooveID ("groove"), amountID ("grooveAmount"), velocityID ("grooveVelocity"), randomID ("grooveRandomTime"),
+    baseID ("grooveBase"), oldRandomID ("grooveRandom"),   // before 9.13: a percentage of a 1/16
     oldSwingID ("swing"), groovesID ("GROOVES"), grooveTreeID ("GROOVE"), nameID ("name"), stepsPerBeatID ("stepsPerBeat"),
     lateID ("late"), velocitiesID ("velocity");
 
 constexpr double tolerance = 1.0e-6;      // beats
 constexpr double sixteenth = 0.25;        // beats
+constexpr TimeScale slowest { 1.0, 1.0 }; // what Random's limit is judged at: a beat, or a second
 
 /** A swing template: every off step late by a third of a step (100%: the triplet), as 9.0b's swing was. */
 Groove swing (const char* name, int stepsPerBeat)
@@ -73,7 +76,13 @@ GrooveSettings grooveOf (const te::Clip& clip)
         return {};
     g.amount = juce::jlimit (0.0f, 100.0f, (float) s.getProperty (amountID, 0.0f));
     g.velocity = juce::jlimit (-100.0f, 100.0f, (float) s.getProperty (velocityID, 0.0f));
-    g.random = juce::jlimit (0.0f, 10.0f, (float) s.getProperty (randomID, 0.0f));
+    if (const auto random = TimeValue::fromString (s[randomID].toString()))
+        g.random = *random;
+    else
+        g.random = { juce::jlimit (0.0, 10.0, (double) s.getProperty (oldRandomID, 0.0)) / 100.0 * sixteenth };
+    g.base = (int) s.getProperty (baseID, 0);
+    if (std::find (grooveBases.begin(), grooveBases.end(), g.base) == grooveBases.end())
+        g.base = 0;
     return g;
 }
 
@@ -83,7 +92,7 @@ void setGroove (te::Clip& clip, const GrooveSettings& g)
     auto& s = clip.state;
     if (g.isOff())
     {
-        for (const auto* id : { &grooveID, &amountID, &velocityID, &randomID })
+        for (const auto* id : { &grooveID, &amountID, &velocityID, &randomID, &oldRandomID, &baseID })
             s.removeProperty (*id, um);
     }
     else
@@ -91,7 +100,10 @@ void setGroove (te::Clip& clip, const GrooveSettings& g)
         s.setProperty (grooveID, g.name, um);
         s.setProperty (amountID, juce::jlimit (0.0f, 100.0f, g.amount), um);
         s.setProperty (velocityID, juce::jlimit (-100.0f, 100.0f, g.velocity), um);
-        s.setProperty (randomID, juce::jlimit (0.0f, 10.0f, g.random), um);
+        const auto most = TimeValue { 1.0 }.in (g.random.unit, slowest).amount;
+        s.setProperty (randomID, TimeValue { juce::jlimit (0.0, most, g.random.amount), g.random.unit }.toString(), um);
+        s.removeProperty (oldRandomID, um);
+        s.setProperty (baseID, g.base, um);
     }
     clip.changed();   // the arrangement redraws; BeatPropertyWatcher restarts playback
 }
@@ -107,7 +119,7 @@ juce::String grooveLabel (const GrooveSettings& g)
 
 bool isGrooveProperty (const juce::Identifier& id)
 {
-    return id == grooveID || id == amountID || id == velocityID || id == randomID;
+    return id == grooveID || id == amountID || id == velocityID || id == randomID || id == oldRandomID || id == baseID;
 }
 
 const std::vector<Groove>& builtInGrooves()
@@ -196,18 +208,32 @@ void deleteGroove (te::Edit& edit, const juce::String& name)
 }
 
 //==============================================================================
-GroovePlay::GroovePlay (Groove g, GrooveSettings s, juce::int64 sd) : groove (std::move (g)), settings (std::move (s)), seed (sd) {}
+GroovePlay::GroovePlay (Groove g, GrooveSettings s, juce::int64 sd, std::function<double (double)> tempoAt)
+    : groove (std::move (g)), settings (std::move (s)), seed (sd), beatsPerSecondAt (std::move (tempoAt)) {}
 
 GroovePlay::GroovePlay (const te::Clip& clip) : settings (grooveOf (clip)), seed (chanceSeed (clip))
 {
     if (auto g = findGroove (clip.edit, settings.name))
         groove = *g;
+    if (auto* midi = dynamic_cast<const te::MidiClip*> (&clip))
+        beatsPerSecondAt = [&tempo = clip.edit.tempoSequence, offset = contentOffsetBeats (*midi)] (double beat)
+        {
+            return tempo.getBeatsPerSecondAt (tempo.toTime (te::BeatPosition::fromBeats (std::max (0.0, beat + offset))));
+        };
+}
+
+size_t GroovePlay::stepAt (juce::int64 k) const
+{
+    // The template runs through its steps and round again; on a triplet base, which can't hold it whole, from each bar's start.
+    const auto size = (juce::int64) groove.steps();
+    const auto cycle = stepsPerBeat() % 3 == 0 ? (juce::int64) stepsPerBeat() * 4 : size;
+    return (size_t) ((((k % cycle) + cycle) % cycle) % size);
 }
 
 bool GroovePlay::isActive() const
 {
     return ! settings.isOff() && groove.steps() > 0 && (int) groove.late.size() == groove.steps()
-        && (settings.amount > 0.0f || settings.velocity != 0.0f || settings.random > 0.0f);
+        && (settings.amount > 0.0f || settings.velocity != 0.0f || settings.random.amount > 0.0);
 }
 
 double GroovePlay::start (double beat, int pitch) const
@@ -215,14 +241,14 @@ double GroovePlay::start (double beat, int pitch) const
     if (! isActive())
         return beat;
     // The step the note is in, and how far through it: moved between the step's lateness and the next one's.
-    const auto step = 1.0 / groove.stepsPerBeat;
+    // On another base the lateness keeps its share of a step.
+    const auto step = 1.0 / stepsPerBeat(), scale = (double) groove.stepsPerBeat / stepsPerBeat();
     const auto k = (juce::int64) std::floor (beat / step + tolerance);
     const auto through = juce::jlimit (0.0, 1.0, beat / step - (double) k);
-    const auto n = (juce::int64) groove.steps();
-    const auto lateAt = [&] (juce::int64 i) { return (double) groove.late[(size_t) (((i % n) + n) % n)]; };
+    const auto lateAt = [&] (juce::int64 i) { return groove.late[stepAt (i)] * scale; };
     auto late = (lateAt (k) + through * (lateAt (k + 1) - lateAt (k))) * settings.amount / 100.0;
-    if (settings.random > 0.0f)
-        late += roll (seed, beat, pitch) * settings.random / 100.0 * sixteenth;
+    if (settings.random.amount > 0.0)
+        late += roll (seed, beat, pitch) * settings.random.toBeats ({ step, beatsPerSecondAt != nullptr ? beatsPerSecondAt (beat) : 2.0 });
     return std::max (0.0, beat + late);
 }
 
@@ -230,13 +256,12 @@ int GroovePlay::velocity (double beat, int, int velocity) const
 {
     if (! isActive() || settings.velocity == 0.0f)
         return velocity;
-    const auto n = (juce::int64) groove.steps();
-    const auto k = (juce::int64) std::floor (beat * groove.stepsPerBeat + 0.5);   // the nearest step
-    const auto change = (double) groove.velocity[(size_t) (((k % n) + n) % n)] * settings.velocity / 100.0;
+    const auto k = (juce::int64) std::floor (beat * stepsPerBeat() + 0.5);   // the nearest step
+    const auto change = groove.velocity[stepAt (k)] * settings.velocity / 100.0;
     return juce::jlimit (1, 127, juce::roundToInt (velocity + change));
 }
 
-Groove extractGroove (const std::vector<Note>& notes, const juce::String& name)
+Groove extractGroove (const std::vector<Note>& notes, const juce::String& name, GrooveTake take)
 {
     Groove g { name, 4, std::vector<double> (16, 0.0), std::vector<double> (16, 0.0) };
     std::array<double, 16> late {}, velocity {};
@@ -255,8 +280,10 @@ Groove extractGroove (const std::vector<Note>& notes, const juce::String& name)
     for (size_t k = 0; k < 16; ++k)
         if (count[k] > 0)
         {
-            g.late[k] = late[k] / count[k];
-            g.velocity[k] = velocity[k] / count[k] - average;
+            if (take != GrooveTake::velocity)
+                g.late[k] = late[k] / count[k];
+            if (take != GrooveTake::timing)
+                g.velocity[k] = velocity[k] / count[k] - average;
         }
     return g;
 }
@@ -272,9 +299,9 @@ std::vector<Note> committed (const std::vector<Note>& notes, const GroovePlay& p
     return out;
 }
 
-juce::String extractGroove (te::MidiClip& clip)
+juce::String extractGroove (te::MidiClip& clip, GrooveTake take)
 {
-    return addGroove (clip.edit, extractGroove (ClipNotes (clip).notes(), clip.getName()));
+    return addGroove (clip.edit, extractGroove (ClipNotes (clip).notes(), clip.getName(), take));
 }
 
 void commitGroove (te::MidiClip& clip)

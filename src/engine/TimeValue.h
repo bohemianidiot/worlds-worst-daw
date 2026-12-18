@@ -5,13 +5,15 @@
 
 namespace wwd
 {
-/** What a length is measured against where it's used: the grid's step there, and the tempo there. */
-struct TimeScale { double gridStep = 0.25, beatsPerSecond = 2.0; };
+/** What a length is measured against where it's used: the grid's step and the tempo there, and the length of the note
+    it's about. */
+struct TimeScale { double gridStep = 0.25, beatsPerSecond = 2.0, noteLength = 1.0; };
 
-enum class TimeUnit { noteValue, milliseconds, gridSteps };
+enum class TimeUnit { noteValue, milliseconds, gridSteps, percentOfNote };
 
 /** A length with its unit (properties-portal.md "Units"): a note value (the amount in beats, so it follows the tempo),
-    milliseconds (the same time at any tempo) or grid steps (as wide as the grid is). The amount is kept as entered. */
+    milliseconds (the same time at any tempo), grid steps (as wide as the grid is) or a percentage of a note's length. The
+    amount is kept as entered. */
 struct TimeValue
 {
     double amount = 1.0;
@@ -20,13 +22,13 @@ struct TimeValue
     double toBeats (TimeScale) const;
     /** The same length in another unit, at this tempo and grid (the unit switch). */
     TimeValue in (TimeUnit, TimeScale) const;
-    /** "1/16", "1/8T", "20 ms", "2 grid steps". */
+    /** "1/16", "1/8T", "20 ms", "2 grid steps", "50%". */
     juce::String text() const;
-    /** A typed length: a note value ("1/16", "1/8T", "1/8."), "20 ms", "2 steps", or a bare number, read in `unit` (a bare
+    /** A typed length: a note value ("1/16", "1/8T", "1/8."), "20 ms", "2 steps", "50%", or a bare number, read in `unit` (a bare
         number of note values is in beats). */
     static std::optional<TimeValue> parse (const juce::String&, TimeUnit unit);
 
-    /** As saved: "0.25 beats", "20 ms", "2 steps". */
+    /** As saved: "0.25 beats", "20 ms", "2 steps", "50 %". */
     juce::String toString() const;
     static std::optional<TimeValue> fromString (const juce::String&);
 

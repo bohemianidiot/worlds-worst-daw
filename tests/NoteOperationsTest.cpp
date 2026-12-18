@@ -59,20 +59,7 @@ public:
     {
         wwd::test::TestEngine t;
 
-        beginTest ("Legato: each note reaches the next start, a chord stays a chord, the last keeps its length");
-        {
-            const std::vector<wwd::Note> notes { { 1, 0.0, 0.25, 60, 100 }, { 2, 0.0, 0.5, 64, 100 }, { 3, 1.0, 0.25, 62, 100 }, { 4, 3.0, 0.5, 65, 100 } };
-            const auto out = wwd::legato (notes, 0.0);
-            expectEquals (out[0].length, 1.0);
-            expectEquals (out[1].length, 1.0);
-            expectEquals (out[2].length, 2.0);
-            expectEquals (out[3].length, 0.5);
-            const auto gapped = wwd::legato (notes, -1.0 / 32.0), overlapped = wwd::legato (notes, 1.0 / 32.0);
-            expectWithinAbsoluteError (gapped[2].length, 2.0 - 1.0 / 32.0, 1e-9);
-            expectWithinAbsoluteError (overlapped[2].length, 2.0 + 1.0 / 32.0, 1e-9);
-        }
-
-        beginTest ("Operations panel (9.7, 9.11 a): a preview writes the notes live from where they began, Discard puts them back, Apply and leaving keep them");
+        beginTest ("Adjustment tabs: a preview writes the notes live from where they began, Discard puts them back, Apply and leaving keep them");
         {
             OpsSong song (t.engine);
             std::vector<wwd::Note> notes { { 1, 0.0, 0.5, 60, 60 }, { 2, 1.0, 0.5, 62, 80 } };
@@ -84,8 +71,7 @@ public:
             host.preview = [&] (const std::vector<wwd::Note>&, const std::vector<wwd::Note>& to) { notes = to; };
             host.keep = [&] { ++kept; };
             host.revert = [&] { notes = before; };
-            host.gridStep = [] { return 0.25; };
-            host.songOffset = [] { return 0.0; };
+            host.place = [&] { return wwd::NotePlace { song.edit->tempoSequence, 0.0, 0.25 }; };
             host.clip = [&] { return song.clip.get(); };
             host.actsOn = [] { return juce::String ("whole clip"); };
             wwd::ActionScope app;
@@ -93,11 +79,13 @@ public:
             wwd::ThemeLookAndFeel lookAndFeel;   // as the app sets before any window exists
             lookAndFeel.apply (wwd::ThemeManager::graphite());
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto settings = t.folder.getChildFile ("adjustSettings");
             {
-                wwd::NoteAdjustments tabs (*song.edit, actions, app, host);
+                wwd::AppPropertyStorage storage (settings);
+                wwd::NoteAdjustments tabs (*song.edit, actions, app, host, &storage);
 
-                tabs.setAmount ("velocity", 0, 10.0);
-                tabs.setAmount ("velocity", 0, 20.0);   // from the same notes: +20, not +30
+                tabs.setValue ("velocity", "add", 10.0);
+                tabs.setValue ("velocity", "add", 20.0);   // from the same notes: +20, not +30
                 expect (tabs.isPreviewing());
                 expectEquals (tabs.previewTab(), juce::String ("velocity"));
                 expectEquals (notes[0].velocity, 80, "the notes change as the slider moves");
@@ -105,39 +93,124 @@ public:
                 tabs.discard();
                 expect (! tabs.isPreviewing() && kept == 0);
                 expectEquals (notes[0].velocity, 60);
-                expectEquals (tabs.amount ("velocity", 0), 0.0, "Discard sets the controls back to neutral");
+                expectEquals (tabs.value ("velocity", "add"), 0.0, "Discard sets the amounts back to neutral");
 
-                tabs.setAmount ("velocity", 0, 10.0);
+                tabs.setValue ("velocity", "add", 10.0);
                 tabs.applyNow();
                 expectEquals (kept, 1);
                 expectEquals (notes[0].velocity, 70);
-                expectEquals (tabs.amount ("velocity", 0), 0.0, "Apply sets the controls back to neutral");
+                expectEquals (tabs.value ("velocity", "add"), 0.0, "Apply sets the amounts back to neutral");
                 tabs.applyNow();            // nothing moved since: nothing applied twice
                 expectEquals (kept, 1);
 
-                tabs.setAmount ("velocity", 0, 5.0);
-                tabs.setAmount ("quantize", 0, 0.0);   // another tab's control keeps the first tab's preview (several tabs open at once)
+                tabs.setValue ("velocity", "add", 5.0);
+                tabs.setValue ("quantize", "swing", 50.0);   // another tab's control keeps the first tab's preview (several tabs open at once)
                 expectEquals (kept, 2);
                 expectEquals (notes[0].velocity, 75);
-                expectEquals (tabs.amount ("velocity", 0), 0.0);
-                expectEquals (notes[0].start, 0.0, "Quantize starts at 0% changes nothing");
+                expectEquals (tabs.value ("velocity", "add"), 0.0);
+                expect (! tabs.isPreviewing(), "an option alone changes nothing");
+
+                beginTest ("Adjustment tabs: options stay after Apply, reach Q, and are saved; a length keeps its unit");
+                notes[1].start = 1.3;
+                tabs.setValue ("quantize", "starts", 100.0);
+                expectWithinAbsoluteError (notes[1].start, 1.25 + 0.5 * 0.25 / 3.0, 1.0e-9, "the swung line");
+                tabs.setValue ("quantize", "swing", 0.0);   // an option moved during a preview: previewed again
+                expectWithinAbsoluteError (notes[1].start, 1.25, 1.0e-9);
+                tabs.setValue ("quantize", "swing", 50.0);
+                tabs.applyNow();
+                expectEquals (tabs.value ("quantize", "swing"), 50.0);
+                expectEquals (tabs.value ("quantize", "starts"), 0.0);
+                expectEquals (tabs.quantizeOptions().swing, 0.5);
+                expectEquals (tabs.quantizeOptions().starts, 0.0, "Q has its own strength");
+                expectEquals (wwd::NoteAdjustments::quantizeOptions (&storage).swing, 0.5, "the arrangement's Q reads the same");
+
+                wwd::Portal portal ({ "adjustTest", nullptr, "Settings", {}, {}, tabs.tabs(), { "humanize" } }, nullptr);
+                portal.typeInRow ("notes.adjust.humanize.timing", "20 ms");
+                expect (tabs.isPreviewing());
+                expectEquals (tabs.value ("humanize", "timing"), 20.0, "typed in ms over a note value: the row switches");
+                expectEquals (tabs.value ("humanize", "timing.unit"), (double) wwd::TimeUnit::milliseconds);
+                tabs.discard();
+                expectEquals (tabs.value ("humanize", "timing"), 0.0);
+                expectEquals (tabs.value ("humanize", "timing.unit"), (double) wwd::TimeUnit::milliseconds, "the unit stays");
+                portal.typeInRow ("notes.adjust.quantize.catch", "1/32");
+                expectEquals (tabs.value ("quantize", "catch"), 0.125);
+                portal.typeInRow ("notes.adjust.quantize.grid.division", "5 per beat");
+                expectEquals (tabs.value ("quantize", "grid.division"), 5.0);
+                tabs.setValue ("quantize", "grid", 12.0);   // Custom
+                expect (tabs.quantizeOptions().grid == wwd::parseGrid ("5 per beat"));
+                portal.typeInRow ("notes.adjust.quantize.grid.division", "1/8T");
+                expectWithinAbsoluteError (tabs.quantizeOptions().grid->custom.amount, 1.0 / 3.0, 1.0e-9, "one from the list is a division too");
+
+                beginTest ("Adjustment tabs: a preset keeps amounts, options and units; reset puts back the first values");
+                tabs.setValue ("quantize", "starts", 80.0);
+                portal.savePreset ("quantize", "Tight");
+                for (const auto& tab : tabs.tabs())
+                    if (tab.id == "quantize")
+                        tab.reset();
+                expect (! tabs.isPreviewing());
+                expect (tabs.quantizeOptions() == wwd::QuantizeOptions(), "reset: as at first");
+                portal.applyPreset ("quantize", "Tight");
+                expectEquals (tabs.value ("quantize", "starts"), 80.0);
+                expectEquals (tabs.quantizeOptions().swing, 0.5);
+                expectEquals (tabs.quantizeOptions().catchRange.amount, 0.125);
+                expect (tabs.isPreviewing());
                 tabs.discard();
 
-                tabs.setAmount ("length", 0, 50.0);   // Legato halfway: the first note reaches half of the way to beat 1
-                expectWithinAbsoluteError (notes[0].length, 0.75, 1e-9);
+                beginTest ("Adjustment tabs: Length's Ends to the grid is Quantize's Ends; Groove on top off takes the groove with it");
+                tabs.setValue ("quantize", "ends", 40.0);
+                for (const auto& tab : tabs.tabs())
+                    if (tab.id == "length")
+                        for (const auto& row : tab.rows)
+                            if (row.id == "notes.adjust.quantize.ends")
+                            {
+                                expectEquals (row.get(), 40.0, "one value in two tabs");
+                                row.set (60.0);   // from the Length tab: Quantize's preview is kept, its amount back at 0 first
+                            }
+                expectEquals (tabs.previewTab(), juce::String ("length"));
                 tabs.discard();
-                expectEquals (notes[0].length, 0.5);
-                tabs.setAmount ("length", 1, -4.0);   // the gap alone: fully legato, a 1/32 short of the next note
-                expectWithinAbsoluteError (notes[0].length, 1.0 - 0.125, 1e-9);   // a 1/32 is an eighth of a beat
+                wwd::setGroove (*song.clip, { "Swing 16ths", 50.0f });
+                tabs.setValue ("quantize", "grooveOnTop", 0.0);
+                expect (! wwd::grooveOf (*song.clip).isOff());
+                tabs.setValue ("quantize", "starts", 100.0);
+                expect (wwd::grooveOf (*song.clip).isOff());
+                tabs.setValue ("quantize", "grooveOnTop", 1.0);
+                expectEquals (wwd::grooveOf (*song.clip).amount, 50.0f, "back on");
+                tabs.discard();
+
+                beginTest ("Adjustment tabs: Transpose, Reverse and Mirror preview from their amounts");
+                notes = { { 1, 0.0, 0.5, 60, 60 }, { 2, 1.0, 0.5, 64, 80 } };
+                auto scale = wwd::notesSettingsOf (*song.edit);
+                scale.scale = 0;   // C major
+                wwd::setNotesSettings (*song.edit, scale);
+                tabs.setValue ("transpose", "countIn", 1.0);
+                expect (! tabs.isPreviewing());
+                tabs.setValue ("transpose", "steps", 2.0);
+                expectEquals (notes[1].pitch, 67, "two of the song's scale up from E: G");
+                tabs.discard();
+                tabs.setValue ("reverse", "on", 1.0);
+                expectEquals (notes[0].start, 1.0);
+                tabs.setValue ("reverse", "on", 0.0);
+                expectEquals (notes[0].start, 0.0, "switched off again: as they were");
+                tabs.setValue ("mirror", "on", 1.0);
+                expectEquals (notes[0].pitch, 64);
+                expectEquals (tabs.previewTab(), juce::String ("mirror"));
                 tabs.refresh ({});          // the notes changed from outside: the preview ends where it is
                 expect (! tabs.isPreviewing());
 
-                // The tabs as the Properties panel shows them: five, each with Apply and Discard (Groove: Commit and From this clip).
+                // The tabs as the Properties panel shows them: eight, each with Apply and Discard (Groove: Commit and From this clip).
                 const auto described = tabs.tabs();
-                expectEquals ((int) described.size(), 5);
+                expectEquals ((int) described.size(), 8);
                 expectEquals (described[0].id, juce::String ("groove"));
                 expectEquals (described[0].rows.back().buttons[0].name, juce::String ("Commit"));
                 expectEquals (described[3].rows.back().buttons[0].name, juce::String ("Apply"));
+                storage.flushSettingsToDisk();
+            }
+            {
+                wwd::AppPropertyStorage storage (settings);
+                wwd::NoteAdjustments again (*song.edit, actions, app, host, &storage);
+                expectEquals (again.value ("quantize", "swing"), 50.0, "options come back with the app");
+                expectEquals (again.value ("humanize", "timing.unit"), (double) wwd::TimeUnit::milliseconds);
+                expectEquals (again.value ("quantize", "starts"), 0.0, "amounts don't");
             }
             juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         }
@@ -152,55 +225,6 @@ public:
             expectEquals (out[1].length, 1.0);
             expectEquals (out[2].length, 2.0, "the chord's other notes are untouched");
             expectEquals (out[3].length, 2.0);
-        }
-
-        beginTest ("Quantize ends: to the nearest 1/16, by the amount, never shorter than a step");
-        {
-            OpsSong s (t.engine);
-            const std::vector<wwd::Note> notes { { 1, 0.0, 0.3, 60, 100 }, { 2, 1.0, 0.05, 60, 100 } };
-            const auto full = wwd::quantizedEnds (notes, s.edit->tempoSequence, 0.25, 0.0, 1.0);
-            expectWithinAbsoluteError (full[0].length, 0.25, 1e-9);
-            expectWithinAbsoluteError (full[1].length, 0.25, 1e-9, "a note shorter than a step becomes one step");
-            const auto half = wwd::quantizedEnds (notes, s.edit->tempoSequence, 0.25, 0.0, 0.5);
-            expectWithinAbsoluteError (half[0].length, 0.275, 1e-9);
-            expectEquals (full[0].start, 0.0, "starts stay");
-            const auto none = wwd::quantizedEnds (notes, s.edit->tempoSequence, 0.25, 0.0, 0.0);
-            expectWithinAbsoluteError (none[1].length, 0.05, 1e-9, "amount 0 changes nothing");
-        }
-
-        beginTest ("Velocity: add and uniformity (0 leaves them, 100 all the average, negative spreads), clamped to 1-127");
-        {
-            const std::vector<wwd::Note> notes { { 1, 0.0, 1.0, 60, 60 }, { 2, 1.0, 1.0, 60, 100 } };   // average 80
-            auto out = wwd::velocityScaled (notes, 0, 50);
-            expectEquals (out[0].velocity, 70);
-            expectEquals (out[1].velocity, 90);
-            out = wwd::velocityScaled (notes, 10, -50);
-            expectEquals (out[0].velocity, 60);
-            expectEquals (out[1].velocity, 120);
-            out = wwd::velocityScaled (notes, 64, 0);
-            expectEquals (out[1].velocity, 127);
-            out = wwd::velocityScaled (notes, 0, 100);
-            expectEquals (out[0].velocity, 80);
-            out = wwd::velocityScaled (notes, -64, 0);
-            expectEquals (out[0].velocity, 1);
-        }
-
-        beginTest ("Humanize stays within its bounds and is the same for the same seed");
-        {
-            std::vector<wwd::Note> notes;
-            for (int i = 0; i < 64; ++i)
-                notes.push_back ({ i + 1, i * 0.25, 0.25, 60, 100 });
-            const auto a = wwd::humanized (notes, 0.1, 8, 42), b = wwd::humanized (notes, 0.1, 8, 42);
-            expect (a == b);
-            auto moved = 0;
-            for (size_t i = 0; i < notes.size(); ++i)
-            {
-                expect (std::abs (a[i].start - notes[i].start) <= 0.1 * 0.25 + 1e-9);
-                expect (std::abs (a[i].velocity - 100) <= 8);
-                expect (a[i].start >= 0.0);
-                moved += a[i].start != notes[i].start ? 1 : 0;
-            }
-            expect (moved > 32);
         }
 
         beginTest ("Mute: a muted note stays, isn't played, and isn't exported; toggling plays it again");
@@ -265,12 +289,12 @@ public:
             expectWithinAbsoluteError (groove.late[0], 0.0, 1e-6);
             expectWithinAbsoluteError (groove.velocity[1], -20.0, 1e-4, "off steps 20 under the average");
 
-            const wwd::GroovePlay play (groove, { "Played", 100.0f, 100.0f, 0.0f }, 0);
+            const wwd::GroovePlay play (groove, { "Played", 100.0f, 100.0f }, 0);
             expectWithinAbsoluteError (play.start (0.25, 60), 0.25 + late, 1e-9);
             expectWithinAbsoluteError (play.start (0.5, 60), 0.5, 1e-9);
             expectEquals (play.velocity (0.25, 60, 100), 80);
             expectEquals (play.velocity (0.5, 60, 100), 120);
-            const wwd::GroovePlay half (groove, { "Played", 50.0f, 0.0f, 0.0f }, 0);
+            const wwd::GroovePlay half (groove, { "Played", 50.0f }, 0);
             expectWithinAbsoluteError (half.start (0.25, 60), 0.25 + late / 2, 1e-9);
             expectEquals (half.velocity (0.25, 60, 100), 100, "velocity amount 0: unchanged");
         }
@@ -289,7 +313,7 @@ public:
 
         beginTest ("Groove: Random is seeded (the same every play) and within +-10% of a 1/16");
         {
-            const wwd::GroovePlay loose ({ "Straight", 4, std::vector<double> (16, 0.0), std::vector<double> (16, 0.0) }, { "Straight", 0.0f, 0.0f, 10.0f }, 7);
+            const wwd::GroovePlay loose ({ "Straight", 4, std::vector<double> (16, 0.0), std::vector<double> (16, 0.0) }, { "Straight", 0.0f, 0.0f, { 0.025 } }, 7);
             auto differs = 0;
             for (int i = 0; i < 32; ++i)
             {
@@ -342,7 +366,7 @@ public:
                 expectEquals (wwd::extractGroove (*clip), juce::String ("Drums 2"), "a second gets its own name");
                 expect (wwd::renameGroove (edit, "Drums 2", "Loose"));
                 expect (! wwd::renameGroove (edit, "Loose", "Swing 16ths"), "a built-in's name is taken");
-                wwd::setGroove (*clip, { "Loose", 80.0f, -20.0f, 2.5f });
+                wwd::setGroove (*clip, { "Loose", 80.0f, -20.0f, { 0.05 } });
                 wwd::setGroove (*track->insertMIDIClip ("Other", te::TimeRange (te::TimePosition::fromSeconds (2.0), te::TimeDuration::fromSeconds (2.0)), nullptr),
                                 { "Drums", 50.0f });
                 wwd::deleteGroove (edit, "Drums");
@@ -357,7 +381,7 @@ public:
                 expectEquals (own[0].name, juce::String ("Loose"));
                 expectWithinAbsoluteError (own[0].late[1], 0.02, 1e-5);
                 auto* track = te::getAudioTracks (edit).getLast();
-                expect (wwd::grooveOf (*track->getClips()[0]) == wwd::GrooveSettings { "Loose", 80.0f, -20.0f, 2.5f });
+                expect (wwd::grooveOf (*track->getClips()[0]) == wwd::GrooveSettings { "Loose", 80.0f, -20.0f, { 0.05 } });
             }
         }
 

@@ -76,7 +76,7 @@ void paintGlow (juce::Graphics&, juce::Rectangle<float> shape, float radius, juc
 /** A small chevron (down: open, right: folded) in `text.faint`, centred on `centre`; the combo boxes', drop-downs',
     folds' and section headers' mark (the one painter). */
 enum class Chevron { down, right };
-void paintChevron (juce::Graphics&, const Theme&, juce::Point<float> centre, Chevron);
+void paintChevron (juce::Graphics&, const Theme&, juce::Point<float> centre, Chevron, std::optional<juce::Colour> = {});   // textFaint by default
 /** The `selection` part: an outline just inside `area`, on the selected thing's own shape (`radius`). */
 void paintSelection (juce::Graphics&, const Theme&, juce::Rectangle<float> area, float radius, const juce::String& element = {});
 

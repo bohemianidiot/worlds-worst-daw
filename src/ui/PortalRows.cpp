@@ -1,0 +1,173 @@
+#include "PortalRows.h"
+#include "engine/Notes.h"
+
+namespace wwd
+{
+PortalRow rowOf (PortalRow::Kind kind, const juce::String& id, const juce::String& label, const juce::String& tip)
+{
+    PortalRow row;
+    row.kind = kind;
+    row.id = id;
+    row.label = label;
+    row.tip = tip;
+    return row;
+}
+
+PortalRow toggleRow (const juce::String& id, const juce::String& label, const juce::String& tip, std::function<bool()> get, std::function<void (bool)> set)
+{
+    auto row = rowOf (PortalRow::Kind::toggle, id, label, tip);
+    row.get = [get = std::move (get)] { return get() ? 1.0 : 0.0; };
+    row.set = [set = std::move (set)] (double v) { set (v > 0.5); };
+    return row;
+}
+
+PortalRow choiceRow (const juce::String& id, const juce::String& label, const juce::String& tip, juce::StringArray options,
+                     std::function<int()> get, std::function<void (int)> set)
+{
+    auto row = rowOf (PortalRow::Kind::choice, id, label, tip);
+    row.options = [options = std::move (options)] { return options; };
+    row.get = [get = std::move (get)] { return (double) get(); };
+    row.set = [set = std::move (set)] (double v) { set (juce::roundToInt (v)); };
+    return row;
+}
+
+PortalRow percentRow (const juce::String& id, const juce::String& label, const juce::String& tip, double highest, double neutral,
+                      std::function<double()> get, std::function<void (double)> set)
+{
+    auto row = rowOf (PortalRow::Kind::slider, id, label, tip);
+    row.max = highest;
+    row.neutral = neutral;
+    row.text = [] (double v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    row.get = std::move (get);
+    row.set = std::move (set);
+    return row;
+}
+
+PortalRow pitchRow (const juce::String& id, const juce::String& label, const juce::String& tip, int neutral,
+                    std::function<int()> get, std::function<void (int)> set)
+{
+    auto row = rowOf (PortalRow::Kind::slider, id, label, tip + ". Click the note to type one, like F#3");
+    row.max = 127.0;
+    row.neutral = neutral;
+    row.text = [] (double v) { return pitchName (juce::roundToInt (v)); };
+    row.parse = [] (const juce::String& typed) -> std::optional<double>
+    {
+        const auto pitch = parsePitch (typed);
+        return pitch ? std::optional<double> (*pitch) : std::nullopt;
+    };
+    row.get = [get = std::move (get)] { return (double) get(); };
+    row.set = [set = std::move (set)] (double v) { set (juce::roundToInt (v)); };
+    return row;
+}
+
+PortalRow fieldRow (const juce::String& id, const juce::String& label, const juce::String& tip, std::function<juce::String()> get, std::function<void (const juce::String&)> set)
+{
+    auto row = rowOf (PortalRow::Kind::field, id, label, tip);
+    row.fieldText = std::move (get);
+    row.setFieldText = std::move (set);
+    return row;
+}
+
+//==============================================================================
+namespace
+{
+/** The shortest length a halving slider names; below it the slider runs evenly down to 0. */
+double finest (TimeUnit unit) { return unit == TimeUnit::gridSteps ? 0.25 : 1.0 / 32.0; }   // a quarter of a step; a 1/128
+bool halves (TimeUnit unit)   { return unit == TimeUnit::noteValue || unit == TimeUnit::gridSteps; }
+constexpr double longestTyped = 64.0;      // beats or grid steps: 16 bars of 4/4
+constexpr double longestTypedMs = 10000.0;
+
+const char* unitName (TimeUnit unit)
+{
+    switch (unit)
+    {
+        case TimeUnit::milliseconds:  return "ms";
+        case TimeUnit::gridSteps:     return "grid";
+        case TimeUnit::percentOfNote: return "%";
+        case TimeUnit::noteValue:     break;
+    }
+    return "note";
+}
+} // namespace
+
+double timeToSlider (TimeValue v)
+{
+    if (! halves (v.unit))
+        return v.amount;
+    const auto x = std::abs (v.amount) / finest (v.unit);
+    return std::copysign (x <= 1.0 ? x : std::log2 (x) + 1.0, v.amount);
+}
+
+TimeValue timeFromSlider (double position, TimeUnit unit)
+{
+    if (! halves (unit))
+        return { position, unit };
+    const auto p = std::abs (position);
+    return { std::copysign ((p <= 1.0 ? p : std::pow (2.0, p - 1.0)) * finest (unit), position), unit };
+}
+
+juce::String eitherWay (TimeValue v) { return juce::String::fromUTF8 ("\xc2\xb1") + v.text(); }
+
+PortalRow timeRow (const juce::String& id, const juce::String& label, const juce::String& tip, std::function<TimeValue()> get, std::function<void (TimeValue)> set,
+                   std::vector<TimeTravel> travels, std::function<TimeScale()> scale, const juce::String& zero, std::function<juce::String (TimeValue)> format)
+{
+    auto row = rowOf (PortalRow::Kind::slider, id, label, tip + ". Click the number to type any length, like 1/16, 1/8T or 20 ms");
+    for (const auto& t : travels)
+        row.units.push_back ({ unitName (t.unit), timeToSlider ({ t.min, t.unit }), timeToSlider ({ t.max, t.unit }), 1.0 });
+    const auto below = travels.front().min < 0.0, none = travels.front().min <= 0.0;
+    const auto kept = [below, none] (TimeValue v)   // what a typed or dragged length is held to
+    {
+        const auto most = halves (v.unit) ? longestTyped : longestTypedMs;
+        const auto least = below ? -most : none ? 0.0 : halves (v.unit) ? finest (v.unit) / 8.0 : 1.0;
+        return TimeValue { juce::jlimit (least, most, v.amount), v.unit };
+    };
+    const auto indexOf = [travels] (TimeUnit unit)
+    {
+        for (size_t i = 0; i < travels.size(); ++i)
+            if (travels[i].unit == unit)
+                return (int) i;
+        return -1;
+    };
+    row.lowest = -longestTypedMs;   // `kept` says which
+    row.highest = longestTypedMs;
+    row.get = [get] { return timeToSlider (get()); };
+    row.set = [get, set, kept] (double v) { set (kept (timeFromSlider (v, get().unit))); };
+    row.unit = [get, indexOf] { return std::max (0, indexOf (get().unit)); };
+    row.setUnit = [get, set, travels, scale] (int i) { set (get().in (travels[(size_t) i].unit, scale())); };
+    row.text = [get, zero, format] (double v)
+    {
+        const auto value = timeFromSlider (v, get().unit);
+        return std::abs (value.amount) < 1.0e-9 && zero.isNotEmpty() ? zero : format != nullptr ? format (value) : value.text();
+    };
+    // Typed: "20 ms" over a note value switches the row to ms; a unit the row lacks is worked out in the one it has.
+    const auto read = [get, below, none, zero] (const juce::String& typed) -> std::optional<TimeValue>
+    {
+        auto t = typed.trim().toLowerCase().trimCharactersAtStart (juce::String::fromUTF8 ("\xc2\xb1+ "));
+        if (none && (t == zero.toLowerCase() || t == "0" || t == "off" || t == "none"))
+            return TimeValue { 0.0, get().unit };
+        const auto minus = below && (t.startsWithChar ('-') || t.startsWith ("gap"));
+        auto v = TimeValue::parse (t.trimCharactersAtStart ("-gapoverl "), get().unit);
+        if (v && minus)
+            v->amount = -v->amount;
+        return v && (none || v->amount > 0.0) ? v : std::nullopt;
+    };
+    row.typedUnit = [read, indexOf] (const juce::String& typed) -> std::optional<int>
+    {
+        const auto v = read (typed);
+        return v && indexOf (v->unit) >= 0 ? std::optional<int> (indexOf (v->unit)) : std::nullopt;
+    };
+    row.parse = [get, read, scale] (const juce::String& typed) -> std::optional<double>
+    {
+        const auto v = read (typed);
+        return v ? std::optional<double> (timeToSlider (v->in (get().unit, scale()))) : std::nullopt;
+    };
+    return row;
+}
+
+PortalRow when (PortalRow row, std::function<bool()> shown, int indent)
+{
+    row.shown = std::move (shown);
+    row.indent = indent;
+    return row;
+}
+} // namespace wwd

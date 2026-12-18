@@ -171,6 +171,15 @@ const Theme& ThemeLookAndFeel::theme (const juce::Component& c)
     return lf->current;
 }
 
+juce::Colour ThemeLookAndFeel::buttonInk (const juce::Button& button, bool down)
+{
+    auto* lf = dynamic_cast<ThemeLookAndFeel*> (&button.getLookAndFeel());
+    jassert (lf != nullptr);   // as theme()
+    const bool on = button.getToggleState();
+    return textColour (lf->materialOf (button, on || down ? MaterialRole::active : MaterialRole::raised),
+                       button.findColour (on ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId));
+}
+
 void ThemeLookAndFeel::setTextStyle (juce::Component& c, TextStyle style)
 {
     c.getProperties().set (textStyleProperty, (int) style);
@@ -231,10 +240,7 @@ void ThemeLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& butt
 {
     // The material's own text colour wins (a theme that fills lit buttons with the accent sets one); else a colour
     // set on the button (a state colour); else the default.
-    const bool on = button.getToggleState();
-    const auto id = on ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId;
-    const auto& m = materialOf (button, on || down ? MaterialRole::active : MaterialRole::raised);
-    const auto colour = textColour (m, button.findColour (id));
+    const auto colour = buttonInk (button, down);
 
     const auto font = getTextButtonFont (button, button.getHeight());
     g.setFont (font);
