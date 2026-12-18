@@ -105,36 +105,23 @@ public:
             storage.setStopBehaviour ((StopBehaviour) stopBehaviour.getSelectedItemIndex());
         };
 
-        tallCaption.setText ("Tallest lane", juce::dontSendNotification);
-        ThemeLookAndFeel::setTextStyle (tallCaption, TextStyle::label);
-        tallCaption.setJustificationType (juce::Justification::centredRight);
-        for (int i = 0; i < (int) std::size (laneTimes); ++i)
-            tallest.addItem (juce::String (laneTimes[i]) + " times the usual height", i + 1);   // the Notes panel's lanes under the notes
-        tallest.setSelectedId ((int) (std::find (std::begin (laneTimes), std::end (laneTimes), storage.getLaneTallest()) - std::begin (laneTimes)) + 1,
-                               juce::dontSendNotification);
-        tallest.onChange = [this, &storage] { storage.setLaneTallest (laneTimes[std::max (0, tallest.getSelectedId() - 1)]); };
-        addAndMakeVisible (tallCaption);
-        addAndMakeVisible (tallest);
         addAndMakeVisible (stopCaption);
         addAndMakeVisible (stopBehaviour);
         lookAndFeelChanged();
     }
 
-    static constexpr int numRows = 2;
-    static constexpr int laneTimes[] { 2, 3, 4, 6, 8 };
+    static constexpr int numRows = 1;
 
     void resized() override
     {
         auto area = getLocalBounds();
         const auto rowHeight = ThemeLookAndFeel::theme (*this).size.row;
         placeRow (stopCaption, stopBehaviour, area.removeFromTop (rowHeight));
-        placeRow (tallCaption, tallest, area.removeFromTop (rowHeight));
     }
 
     void lookAndFeelChanged() override
     {
         stopCaption.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
-        tallCaption.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
         resized();
     }
 
@@ -142,8 +129,8 @@ public:
     void parentHierarchyChanged() override { if (reread != nullptr) reread(); }
 
 private:
-    juce::Label stopCaption, tallCaption;
-    juce::ComboBox stopBehaviour, tallest;
+    juce::Label stopCaption;
+    juce::ComboBox stopBehaviour;
     std::function<void()> reread;
 };
 

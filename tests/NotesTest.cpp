@@ -164,7 +164,7 @@ public:
             wwd::ClipNotes source (*s.clip);
             source.add ({ 0, 0.1, 0.5, 60, 100 });
             source.add ({ 0, 2.2, 0.5, 64, 100 });
-            wwd::setGrid (*s.edit, { wwd::Grid::Value::quarter, false });
+            wwd::setGrid (*s.edit, { wwd::Grid::Value::quarter });
             wwd::quantizeClips (*s.edit, juce::Array<te::Clip*> { s.clip.get() });
             auto starts = std::vector<double>();
             for (const auto& n : source.notes())
@@ -185,8 +185,46 @@ public:
             expectEquals (wwd::recordQuantisationType (4.0), juce::String ("1 beat"));           // a bar: as coarse as it goes
             NotesSong s (t.engine);
             expectWithinAbsoluteError (wwd::quantizeBeats (*s.edit, {}), 0.25, 1e-9);   // Auto: 1/16
-            wwd::setGrid (*s.edit, { wwd::Grid::Value::eighth, false });
+            wwd::setGrid (*s.edit, { wwd::Grid::Value::eighth });
             expectWithinAbsoluteError (wwd::quantizeBeats (*s.edit, {}), 0.5, 1e-9);
+            wwd::setGrid (*s.edit, { .value = wwd::Grid::Value::eighth, .snap = false });
+            expectWithinAbsoluteError (wwd::quantizeBeats (*s.edit, {}), 0.5, 1e-9, "Snap off: the grid's value still");
+
+            // Tracktion records on its own list of steps: the coarsest that has every line of the grid, or none.
+            expectEquals (wwd::recordQuantisationType (0.75), juce::String ("1/4 beat"));   // 1/8 dotted
+            expectEquals (wwd::recordQuantisationType (0.8), juce::String ("(none)"));      // 1/5
+            expectWithinAbsoluteError (wwd::recordQuantizeBeats (*s.edit, {}), 0.5, 1e-9, "the song's grid");
+            auto settings = wwd::notesSettingsOf (*s.edit);
+            settings.recordGrid = wwd::Grid { wwd::Grid::Value::sixteenth, wwd::Grid::Feel::triplets };
+            wwd::setNotesSettings (*s.edit, settings);
+            expectWithinAbsoluteError (wwd::recordQuantizeBeats (*s.edit, {}), 1.0 / 6.0, 1e-9, "its own");
+        }
+
+        beginTest ("Draw in the scale: the nearest scale note, the lower of two; or the next one up or down");
+        {
+            const auto major = 0;
+            expectEquals (wwd::fitToScale (60, 0, major), 60);
+            expectEquals (wwd::fitToScale (61, 0, major), 60);
+            expectEquals (wwd::fitToScale (61, 0, major, 1), 62);
+            expectEquals (wwd::fitToScale (63, 0, major, -1), 62);
+            expectEquals (wwd::fitToScale (61, 0, -1), 61, "no scale");
+            expectEquals (wwd::fitToScale (126, 0, major, 1), 127);
+            expectEquals (wwd::fitToScale (0, 1, major, -1), 0, "nothing lower: it stays");
+        }
+
+        beginTest ("A clip's own colour: kept over its track's, undone in one step, and back to its track's");
+        {
+            NotesSong s (t.engine);
+            const auto tracks = wwd::colourIndex (*s.clip);
+            expectEquals (wwd::ownColour (*s.clip), -1);
+            s.edit->getUndoManager().beginNewTransaction();
+            wwd::setOwnColour (*s.clip, tracks + 3);
+            expectEquals (wwd::colourIndex (*s.clip), tracks + 3);
+            s.edit->getUndoManager().undo();
+            expectEquals (wwd::ownColour (*s.clip), -1);
+            wwd::setOwnColour (*s.clip, tracks + 3);
+            wwd::setOwnColour (*s.clip, -1);
+            expectEquals (wwd::colourIndex (*s.clip), tracks);
         }
 
         beginTest ("Scales: C major holds C, D, E and not C#; A minor's root is A; no scale holds nothing");
@@ -204,7 +242,16 @@ public:
             NotesSong s (t.engine);
             expect (wwd::notesSettingsOf (*s.edit) == wwd::NotesSettings {});
             s.edit->getUndoManager().clearUndoHistory();
-            wwd::NotesSettings changed { 0.5, true, 9, 1, false };
+            wwd::NotesSettings changed;
+            changed.quantizeAmount = 0.5;
+            changed.quantizeInput = true;
+            changed.scaleRoot = 9;
+            changed.scale = 1;
+            changed.highlightScale = false;
+            changed.foldToScale = changed.drawInScale = changed.noteNames = true;
+            changed.recordAmount = 0.8;
+            changed.recordGrid = wwd::parseGrid ("1/8T");
+            changed.otherClipsFrom = { s.clip->getTrack()->itemID };
             wwd::setNotesSettings (*s.edit, changed);
             expect (wwd::notesSettingsOf (*s.edit) == changed);
             expect (! s.edit->getUndoManager().canUndo());

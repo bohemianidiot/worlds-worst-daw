@@ -41,7 +41,7 @@ void Transport::toggleRecord()
         transport.looping = false;   // recording doesn't go into a loop (Loop turns off), and that's saved
         edit.markAsChanged();
     }
-    applyInputQuantize (edit, quantizeBeats (edit, playStart));
+    applyInputQuantize (edit, playStart);
     transport.record (false);
 }
 

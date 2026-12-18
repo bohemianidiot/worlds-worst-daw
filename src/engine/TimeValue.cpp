@@ -87,6 +87,8 @@ juce::String noteValueText (double beats)
             if (std::abs (whole * d * 1.5 - 1.0) < 1.0e-6)
                 return "1/" + juce::String (d) + "T";
         }
+    if (const auto d = 1.0 / whole; beats > 0.0 && d < 64.5 && std::abs (d - std::round (d)) < 1.0e-6)
+        return "1/" + juce::String (juce::roundToInt (d));   // "1/5": five to a 4/4 bar
     return trimmed (beats) + " beats";
 }
 

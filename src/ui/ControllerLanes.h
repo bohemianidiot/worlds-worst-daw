@@ -48,8 +48,10 @@ public:
         std::function<juce::MouseCursor (bool draw)> toolPointer;
         /** The Draw tool's pen (its shape and step width: the tool's options, the panel's). */
         std::function<NoteToolOptions&()> tools;
-        /** How many times the theme's lane height a lane may grow to (Settings: Tallest lane). */
+        /** How many times the theme's lane height a lane may grow to (Notes settings: Tallest lane). */
         std::function<int()> tallest;
+        /** Whether a clip that never chose its lanes opens those holding data (Notes settings). */
+        std::function<bool()> openThoseWithData;
     };
 
     ControllerLanes (juce::Component& panel, Actions&, ActionScope&, Host);
@@ -71,7 +73,7 @@ public:
     void setAllHeights (int);
     int commonHeight() const;
     int heightStep (float wheelDelta) const;   // a lane's height change for a wheel move over its header
-    /** The shortest a lane goes (folded: its chooser alone) and the tallest (Settings' Tallest lane, times the theme's lane height). */
+    /** The shortest a lane goes (folded: its chooser alone) and the tallest (Notes settings' Tallest lane, times the theme's lane height). */
     int minHeight() const;
     int maxHeight() const;
     /** Every lane (the velocity lane too) to this height: the lane right-click's *Equal heights*. The panel sets it. */

@@ -75,10 +75,10 @@ juce::Array<int> controllerKindsIn (te::MidiClip& clip)
     return kinds;
 }
 
-juce::Array<int> shownControllerLanes (te::MidiClip& clip)
+juce::Array<int> shownControllerLanes (te::MidiClip& clip, bool openThoseWithData)
 {
     if (! clip.state.hasProperty (lanesID))
-        return controllerKindsIn (clip);
+        return openThoseWithData ? controllerKindsIn (clip) : juce::Array<int>();
     juce::Array<int> shown;
     for (const auto& token : juce::StringArray::fromTokens (clip.state[lanesID].toString(), "|", {}))
         if (const auto kind = token.getIntValue(); isControllerLane (kind))

@@ -467,7 +467,9 @@ bool inScale (int pitch, int root, int scale)
 namespace
 {
 const juce::Identifier quantizeAmountID ("quantizeAmount"), quantizeInputID ("quantizeInput"), scaleRootID ("scaleRoot"),
-                       scaleID ("scale"), ghostsID ("ghosts");
+                       scaleID ("scale"), highlightScaleID ("scaleHighlight"), foldToScaleID ("scaleFold"), drawInScaleID ("scaleDraw"),
+                       noteNamesID ("noteNames"), recordAmountID ("recordQuantizeAmount"), recordGridID ("recordQuantizeGrid"),
+                       otherClipsFromID ("otherClipsFrom");
 } // namespace
 
 NotesSettings notesSettingsOf (const te::Edit& edit)
@@ -481,7 +483,15 @@ NotesSettings notesSettingsOf (const te::Edit& edit)
     for (size_t i = 0; i < scales().size(); ++i)
         if (name == scales()[i].name)
             s.scale = (int) i;
-    s.ghosts = state.getProperty (ghostsID, s.ghosts);
+    s.highlightScale = state.getProperty (highlightScaleID, s.highlightScale);
+    s.foldToScale = state.getProperty (foldToScaleID, s.foldToScale);
+    s.drawInScale = state.getProperty (drawInScaleID, s.drawInScale);
+    s.noteNames = state.getProperty (noteNamesID, s.noteNames);
+    s.recordAmount = juce::jlimit (0.0, 1.0, (double) state.getProperty (recordAmountID, s.quantizeAmount));   // an older song has one amount
+    s.recordGrid = parseGrid (state[recordGridID].toString());
+    for (const auto& id : juce::StringArray::fromTokens (state[otherClipsFromID].toString(), " ", {}))
+        if (const auto track = te::EditItemID::fromString (id); track.isValid())
+            s.otherClipsFrom.push_back (track);
     return s;
 }
 
@@ -492,21 +502,41 @@ void setNotesSettings (te::Edit& edit, const NotesSettings& s)
     state.setProperty (quantizeInputID, s.quantizeInput, nullptr);
     state.setProperty (scaleRootID, s.scaleRoot, nullptr);
     state.setProperty (scaleID, juce::isPositiveAndBelow (s.scale, (int) scales().size()) ? scales()[(size_t) s.scale].name : "", nullptr);
-    state.setProperty (ghostsID, s.ghosts, nullptr);
+    state.setProperty (highlightScaleID, s.highlightScale, nullptr);
+    state.setProperty (foldToScaleID, s.foldToScale, nullptr);
+    state.setProperty (drawInScaleID, s.drawInScale, nullptr);
+    state.setProperty (noteNamesID, s.noteNames, nullptr);
+    state.setProperty (recordAmountID, s.recordAmount, nullptr);
+    state.setProperty (recordGridID, s.recordGrid ? gridName (*s.recordGrid).toLowerCase() : juce::String(), nullptr);
+    juce::StringArray from;
+    for (const auto& id : s.otherClipsFrom)
+        from.add (id.toString());
+    state.setProperty (otherClipsFromID, from.joinIntoString (" "), nullptr);
+}
+
+int fitToScale (int pitch, int root, int scale, int towards)
+{
+    if (! juce::isPositiveAndBelow (scale, (int) scales().size()))
+        return pitch;
+    for (int away = 0; away < 12; ++away)
+        for (const auto way : { -1, 1 })
+            if (const auto p = pitch + way * away; way != -towards && juce::isPositiveAndBelow (p, 128) && inScale (p, root, scale))
+                return p;
+    return pitch;
 }
 
 juce::String recordQuantisationType (double gridBeats)
 {
     // Tracktion's types are fractions of a beat, finest first after "(none)".
     const auto types = te::QuantisationType::getAvailableQuantiseTypes (false);
-    juce::String best = types[1];
+    juce::String best = types[0];
     for (int i = 1; i < types.size(); ++i)
     {
         const auto fraction = types[i].upToFirstOccurrenceOf (" ", false, false);
         const auto beats = fraction.containsChar ('/')
             ? fraction.upToFirstOccurrenceOf ("/", false, false).getDoubleValue() / fraction.fromFirstOccurrenceOf ("/", false, false).getDoubleValue()
             : fraction.getDoubleValue();
-        if (beats <= gridBeats + 1e-9)
+        if (const auto times = gridBeats / beats; times > 0.5 && std::abs (times - std::round (times)) < 1e-6)
             best = types[i];
     }
     return best;
@@ -514,10 +544,17 @@ juce::String recordQuantisationType (double gridBeats)
 
 double quantizeBeats (const te::Edit& edit, te::TimePosition time)
 {
-    const auto grid = gridOf (edit);
-    if (grid.value == Grid::Value::autoZoom || grid.value == Grid::Value::off)
+    auto grid = gridOf (edit);
+    if (grid.value == Grid::Value::autoZoom)
         return 0.25;
+    grid.snap = true;
     return gridBeats (grid, edit.tempoSequence, time, 0.0, 0);
+}
+
+double recordQuantizeBeats (const te::Edit& edit, te::TimePosition time)
+{
+    const auto own = notesSettingsOf (edit).recordGrid;
+    return own ? gridBeats (*own, edit.tempoSequence, time, 0.0, 0) : quantizeBeats (edit, time);
 }
 
 void quantizeClips (te::Edit& edit, const juce::Array<te::Clip*>& clips)
@@ -532,13 +569,14 @@ void quantizeClips (te::Edit& edit, const juce::Array<te::Clip*>& clips)
         }
 }
 
-void applyInputQuantize (te::Edit& edit, double gridBeats)
+void applyInputQuantize (te::Edit& edit, te::TimePosition recordFrom)
 {
     const auto settings = notesSettingsOf (edit);
+    const auto type = settings.quantizeInput ? recordQuantisationType (recordQuantizeBeats (edit, recordFrom)) : juce::String ("(none)");
     for (auto& device : edit.engine.getDeviceManager().getMidiInDevices())
     {
-        device->quantisation.setType (settings.quantizeInput ? recordQuantisationType (gridBeats) : "(none)");
-        device->quantisation.setProportion ((float) settings.quantizeAmount);
+        device->quantisation.setType (type);
+        device->quantisation.setProportion ((float) settings.recordAmount);
         device->quantisation.setIsQuantisingNoteOffs (false);   // lengths kept, as the panel's Quantize
     }
 }

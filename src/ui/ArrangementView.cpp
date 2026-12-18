@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "ColourMenu.h"
 #include "engine/Clips.h"
 #include "engine/MidiFiles.h"
 #include "theme/ThemeText.h"
@@ -839,10 +840,9 @@ void ArrangementView::paint (juce::Graphics& g)
                 continue;
 
             const auto& part = t.partsOf ("arrangement/clip").clip;
-            const auto trackColour = t.trackColour (colourIndex (*tracks[i]));
-            const auto fill = part.trackColour ? trackColour.withAlpha (part.fill)
-                                               : dynamic_cast<te::MidiClip*> (clip) != nullptr ? t.roles.clipMidiFill : t.roles.clipFill;
-            const auto under = over (trackColour.withAlpha (laneTint), over (t.roles.trackLane, panel));
+            const auto trackColour = t.trackColour (colourIndex (*clip));   // its own, else the track's
+            const auto fill = usesTrackColour (part, *clip) ? trackColour.withAlpha (part.fill) : clipColour (t, part, *clip);
+            const auto under = over (t.trackColour (colourIndex (*tracks[i])).withAlpha (laneTint), over (t.roles.trackLane, panel));
             const auto drawn = over (fill, under);
             const auto lines = lineColour (part.wave, drawn);
             auto inner = r.reduced (t.space.xs, t.space.xxs);

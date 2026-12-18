@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include <optional>
 
 namespace wwd
 {
@@ -25,6 +26,15 @@ void moveTempoChange (te::TempoSetting&, te::TimePosition);
 
 /** Removes a change (not the first: it does nothing then). */
 void removeTempoChange (te::TempoSetting&);
+
+/** A place in the song as bars, beats and ticks (960 to a beat), counted from 1: "5.1.000"; and a typed one ("5", "5.3",
+    "5.3.480") as song beats. */
+juce::String positionText (const te::Edit&, double songBeat);
+std::optional<double> parsePosition (const te::Edit&, const juce::String&);
+/** A length in bars, beats and ticks, in the signature at `songBeat`: "2.0.000" is two bars. Typed: "2" (bars), "0.2" (two
+    beats), "1.2.240", or a note value ("1/4"). */
+juce::String lengthText (const te::Edit&, double songBeat, double beats);
+std::optional<double> parseLength (const te::Edit&, double songBeat, const juce::String&);
 
 /** The signature in effect at `time`, and its change. */
 te::TimeSigSetting& signatureChangeAt (const te::Edit&, te::TimePosition);

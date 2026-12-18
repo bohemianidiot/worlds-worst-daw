@@ -68,6 +68,9 @@ public:
     bool hasProperties() const override { return true; }
     bool propertiesShown() const override { return portalShown; }
     void showProperties (bool) override;
+    /** Other clips' notes behind these (Notes settings ▸ View), for the app's action. */
+    bool otherClipsShown() const { return viewOptions.otherClips; }
+    void setOtherClipsShown (bool);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -97,7 +100,7 @@ private:
 
     /** Another clip's note, drawn faintly behind these (8.2), in this source's beats. The colour is found when
         painting, so a theme change reaches it. */
-    struct Ghost { Note note; int colourIndex; };
+    struct Ghost { Note note; int colourIndex; bool ownColour; };
     std::vector<Ghost> ghosts;
 
     juce::Label hint;
@@ -146,7 +149,10 @@ private:
     /** The tools' options (Properties' Now), and what to do after one changed: saved, and everything showing it again. */
     NoteToolOptions tools;
     void toolsChanged();
-    /** The grid step (a 1/16 with the grid off) and tempo at a beat, for a length in any unit. */
+    /** How any clip shows here (Notes settings' View), and what to do after one changed. */
+    NoteViewOptions viewOptions;
+    void viewChanged();
+    /** The grid step (Snap on or off) and tempo at a beat, for a length in any unit. */
     TimeScale timeScaleAt (double beat) const;
     /** A new note's length and velocity by the Draw tool's options; `index`th of a run, so a run's random stays put. */
     double newNoteLength (double beat) const;
@@ -246,6 +252,15 @@ private:
     juce::Rectangle<int> controllersArea() const;
 
     int rowHeight() const;
+    /** The pitches with a row, highest first: all of them, or, folded to the scale, the scale's and any holding a note. */
+    std::vector<int> rows;
+    void findRows();
+    int rowIndex (int pitch) const;          // its row, or the next one down that shows
+    bool hasRow (int pitch) const;
+    /** *Draw in the scale*: pitches moved onto the song's scale (fitToScale's `towards`), or left as they are. */
+    int onScale (int pitch, int towards = 0) const;
+    std::vector<Note> onScale (std::vector<Note>, int towards) const;
+    int drawnPitch (int y) const { return onScale (yToPitch (y)); }
     /** The rows shown: the source's pitches (a beat clip's rows, or MIDI 0-127). */
     int lowestPitch() const;
     int highestPitch() const;
@@ -258,8 +273,10 @@ private:
     juce::Rectangle<float> noteBounds (const Note&) const;
     void clampScroll();
 
-    /** The grid step in beats at the current zoom (0: off), whatever the modifier keys (Quantize uses it). */
+    /** The grid step in beats at the current zoom (0: Snap is off), whatever the modifier keys. */
     double zoomStep() const;
+    /** The grid's value there, Snap on or off: what Quantize and lengths in grid steps use. */
+    double valueStep() const;
     /** The step a gesture snaps to: zoomStep, or 0 while Alt is held (beat rows always keep theirs). */
     double gridStep() const;
     /** A beat snapped to the nearest grid line, or the earlier one. */
@@ -286,6 +303,10 @@ private:
     bool portalShown = true;       // DRAFT: shown (the operations panel opened with the panel, Stephen 2026-12-17)
     PortalDescription describePortal();   // NotesPortal.cpp, with its parts
     std::vector<PortalBlock> describeNow();
+    std::vector<PortalBlock> describeSettings();
+    te::MidiClip* shownClip() const;         // the clip being edited (null: none)
+    void showTrackMenu (juce::Component&);   // the tracks other clips' notes come from
+    void hearKey (int pitch);                // a press on the keys, heard or not by the option
     /** Opens an adjustment tab in Properties (showing them); Ctrl-click's "alone" is the panel's own. */
     void openAdjustment (const juce::String& tab);
     /** An operation without amounts: the targets changed at once, as one undo step. */
@@ -301,6 +322,9 @@ private:
     void showMenu();
     void addPanelMenu (juce::PopupMenu&) override;
     void updatePlayhead();
+    /** Scrolls with playback by the option, inside the clip, until a scroll by hand (then until the next Play). */
+    void followPlayhead (double beat);
+    bool wasPlaying = false, followHeld = false;
 
     void songChanged() override
     {

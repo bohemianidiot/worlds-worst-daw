@@ -10,18 +10,13 @@ namespace wwd
 {
 namespace
 {
-constexpr int ticksPerBeat = 960;
-
 // "1.1.000   0:00.000"
 juce::String formatPosition (te::Edit& edit, te::TimePosition time)
 {
-    const auto bb = edit.tempoSequence.toBarsAndBeats (time);
-    const auto ticks = juce::jlimit (0, ticksPerBeat - 1, (int) (bb.getFractionalBeats().inBeats() * ticksPerBeat));
     const auto seconds = time.inSeconds();
     const auto minutes = (int) (seconds / 60.0);
 
-    return juce::String (bb.bars + 1) + "." + juce::String (bb.getWholeBeats() + 1) + "."
-           + juce::String (ticks).paddedLeft ('0', 3) + "   " + juce::String (minutes) + ":"
+    return positionText (edit, edit.tempoSequence.toBeats (time).inBeats()) + "   " + juce::String (minutes) + ":"
            + juce::String (seconds - minutes * 60.0, 3).paddedLeft ('0', 6);
 }
 } // namespace

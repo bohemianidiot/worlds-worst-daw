@@ -1,4 +1,6 @@
 #include "Grid.h"
+#include "TimeValue.h"
+#include <cstring>
 
 namespace wwd
 {
@@ -6,12 +8,14 @@ namespace
 {
 const juce::Identifier gridID ("grid");   // our property on the Edit
 
-// name: saved; shown: on the grid button; beats: quarter notes (auto and bar work theirs out).
+// name: saved; shown: on the grid button; beats: quarter notes (auto, bar and custom work theirs out).
 struct Named { Grid::Value value; const char* name; const char* shown; double beats; };
-constexpr Named values[] { { Grid::Value::autoZoom, "auto", "Auto", 0.0 }, { Grid::Value::off, "off", "Off", 0.0 },
-                           { Grid::Value::bar, "bar", "Bar", 0.0 }, { Grid::Value::half, "1/2", "1/2", 2.0 },
-                           { Grid::Value::quarter, "1/4", "1/4", 1.0 }, { Grid::Value::eighth, "1/8", "1/8", 0.5 },
-                           { Grid::Value::sixteenth, "1/16", "1/16", 0.25 }, { Grid::Value::thirtySecond, "1/32", "1/32", 0.125 } };
+constexpr Named values[] { { Grid::Value::autoZoom, "auto", "Auto", 0.0 }, { Grid::Value::bar, "bar", "Bar", 0.0 },
+                           { Grid::Value::half, "1/2", "1/2", 2.0 }, { Grid::Value::quarter, "1/4", "1/4", 1.0 },
+                           { Grid::Value::eighth, "1/8", "1/8", 0.5 }, { Grid::Value::sixteenth, "1/16", "1/16", 0.25 },
+                           { Grid::Value::thirtySecond, "1/32", "1/32", 0.125 }, { Grid::Value::sixtyFourth, "1/64", "1/64", 0.0625 } };
+constexpr double finest = 1.0 / 32.0, longest = 16.0;   // beats, for a typed grid
+constexpr const char* offPrefix = "off";
 
 const Named& named (Grid::Value value)
 {
@@ -30,39 +34,94 @@ double beatsPerBar (const te::TempoSequence& tempo, te::TimePosition time)
 
 Grid gridOf (const te::Edit& edit)
 {
-    auto text = edit.state[gridID].toString();
-    if (text.isEmpty())
-        return {};
-    Grid grid;
-    grid.triplets = text.endsWithChar ('t');
-    text = text.trimCharactersAtEnd ("t");
-    for (const auto& n : values)
-        if (text == n.name)
-            grid.value = n.value;
+    const auto text = edit.state[gridID].toString();
+    const auto off = text.startsWith (offPrefix);
+    auto grid = parseGrid (off ? text.substring (3) : text).value_or (Grid());
+    grid.snap = ! off;
     return grid;
 }
 
 void setGrid (te::Edit& edit, Grid grid)
 {
-    const auto triplets = grid.triplets && grid.value != Grid::Value::off;
-    edit.state.setProperty (gridID, juce::String (named (grid.value).name) + (triplets ? "t" : ""), nullptr);
+    const auto snap = grid.snap;
+    grid.snap = true;
+    edit.state.setProperty (gridID, (snap ? juce::String() : juce::String (offPrefix) + " ") + gridName (grid).toLowerCase(), nullptr);
 }
 
 juce::String gridName (Grid grid)
 {
-    const auto shown = juce::String (named (grid.value).shown);
-    if (! grid.triplets || grid.value == Grid::Value::off)
-        return shown;
-    return shown + (named (grid.value).beats > 0.0 ? "T" : " T");   // "1/8T", "Auto T"
+    if (! grid.snap)
+        return "Off";
+    if (grid.value == Grid::Value::custom)
+    {
+        if (grid.custom.per == Grid::Division::Per::noteValue)
+            return noteValueText (grid.custom.amount);
+        return juce::String (grid.custom.amount) + (grid.custom.per == Grid::Division::Per::beat ? " per beat" : " per bar");
+    }
+    const auto shown = juce::String (named (grid.value).shown) + (named (grid.value).beats > 0.0 ? "" : " ");   // "1/8T", "Auto T"
+    switch (grid.feel)
+    {
+        case Grid::Feel::triplets: return shown + "T";
+        case Grid::Feel::dotted:   return shown + ".";
+        case Grid::Feel::straight: break;
+    }
+    return shown.trim();
+}
+
+std::optional<Grid> parseGrid (const juce::String& typed)
+{
+    const auto text = typed.trim().toLowerCase();
+    Grid grid;
+    for (const auto& n : values)
+        if (text.startsWith (n.name))   // "1/16t", "auto t", "bar"
+        {
+            const auto end = text.substring ((int) std::strlen (n.name)).trim();
+            if (end.isNotEmpty() && end != "t" && end != "." && end != "d")
+                continue;
+            grid.value = n.value;
+            grid.feel = end.isEmpty() ? Grid::Feel::straight : end == "t" ? Grid::Feel::triplets : Grid::Feel::dotted;
+            return grid;
+        }
+
+    grid.value = Grid::Value::custom;
+    const auto perBeat = text.endsWith ("beat"), perBar = text.endsWith ("bar");
+    if (perBeat || perBar)   // "5 per beat", "5/bar"
+    {
+        const auto count = text.getDoubleValue();
+        grid.custom = { perBeat ? Grid::Division::Per::beat : Grid::Division::Per::bar, count };
+        if (count < 1.0 || count > (perBeat ? 1.0 : 4.0) / finest)
+            return std::nullopt;
+        return grid;
+    }
+    auto beats = parseNoteValue (text);
+    if (! beats && text.endsWith ("beats"))   // a note value too odd for a fraction, as it's shown
+        beats = text.getDoubleValue();
+    if (! beats || *beats < finest || *beats > longest)
+        return std::nullopt;
+    if (const auto written = noteValueText (*beats).toLowerCase(); written != text)   // "1/24" is the list's 1/16T
+        return parseGrid (written);
+    grid.custom = { Grid::Division::Per::noteValue, *beats };
+    return grid;
 }
 
 double gridBeats (Grid grid, const te::TempoSequence& tempo, te::TimePosition time, double pixelsPerSecond, int minPixels)
 {
-    const auto factor = grid.triplets ? 2.0 / 3.0 : 1.0;
+    if (! grid.snap)
+        return 0.0;
+    const auto dotted = grid.feel == Grid::Feel::dotted;
+    const auto factor = grid.feel == Grid::Feel::triplets ? 2.0 / 3.0 : dotted ? 1.5 : 1.0;
+    const auto barFactor = dotted ? 1.0 : factor;   // there's no dotted bar: steps of a bar or more are whole bars
     switch (grid.value)
     {
-        case Grid::Value::off:      return 0.0;
-        case Grid::Value::bar:      return beatsPerBar (tempo, time) * factor;
+        case Grid::Value::bar:      return beatsPerBar (tempo, time) * barFactor;
+        case Grid::Value::custom:
+            switch (grid.custom.per)
+            {
+                case Grid::Division::Per::beat:      return 1.0 / grid.custom.amount;
+                case Grid::Division::Per::bar:       return beatsPerBar (tempo, time) / grid.custom.amount;
+                case Grid::Division::Per::noteValue: break;
+            }
+            return grid.custom.amount;
         case Grid::Value::autoZoom:
         {
             const auto pixelsPerBeat = tempo.getBeatsPerSecondAt (time) > 0.0 ? pixelsPerSecond / tempo.getBeatsPerSecondAt (time) : 0.0;
@@ -70,9 +129,9 @@ double gridBeats (Grid grid, const te::TempoSequence& tempo, te::TimePosition ti
                 if (beats * factor * pixelsPerBeat >= minPixels)
                     return beats * factor;
             auto bars = beatsPerBar (tempo, time);   // coarser than 1/2: a bar, then 2, 4, ... bars
-            while (bars * factor * pixelsPerBeat < minPixels && bars < 1024.0)
+            while (bars * barFactor * pixelsPerBeat < minPixels && bars < 1024.0)
                 bars *= 2.0;
-            return bars * factor;
+            return bars * barFactor;
         }
         default:                    return named (grid.value).beats * factor;
     }

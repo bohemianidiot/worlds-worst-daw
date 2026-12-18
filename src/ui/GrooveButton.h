@@ -31,6 +31,8 @@ public:
     bool dropDown = false;
     /** Whether the list offers the Amounts card (not where the amounts are already showing). */
     bool listsAmounts = true;
+    /** Set: the list's Amounts does this instead of opening the card (Notes settings: the Groove tab). */
+    std::function<void()> onAmounts;
 
 private:
     std::function<te::MidiClip*()> clipOf;

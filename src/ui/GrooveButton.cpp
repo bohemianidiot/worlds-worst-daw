@@ -148,6 +148,8 @@ void GrooveButton::showMenu()
 
 void GrooveButton::showAmounts()
 {
+    if (onAmounts != nullptr)
+        return onAmounts();
     auto* clip = clipOf();
     if (clip == nullptr)
         return;

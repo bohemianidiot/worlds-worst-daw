@@ -3,6 +3,7 @@
 #include "Beat.h"
 #include "Controllers.h"
 #include "Groove.h"
+#include "Mixer.h"
 #include "Song.h"
 
 namespace wwd
@@ -105,6 +106,28 @@ void setPlaysEarlyNotes (te::MidiClip& clip, bool on)
         clip.state.removeProperty (earlyNotesID, &clip.edit.getUndoManager());
     else
         clip.state.setProperty (earlyNotesID, false, &clip.edit.getUndoManager());
+}
+
+namespace
+{
+const juce::Identifier ownColourID ("paletteColour");   // as on tracks, markers and sections
+}
+
+int ownColour (const te::Clip& clip)  { return clip.state.getProperty (ownColourID, -1); }
+
+void setOwnColour (te::Clip& clip, int index)
+{
+    if (index < 0)
+        clip.state.removeProperty (ownColourID, &clip.edit.getUndoManager());
+    else
+        clip.state.setProperty (ownColourID, index, &clip.edit.getUndoManager());
+}
+
+int colourIndex (te::Clip& clip)
+{
+    const auto own = ownColour (clip);
+    auto* track = clip.getTrack();
+    return own >= 0 || track == nullptr ? std::max (0, own) : colourIndex (*track);
 }
 
 std::vector<PlayedNote> playedNotes (te::MidiClip& clip)

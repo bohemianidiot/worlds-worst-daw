@@ -386,6 +386,15 @@ public:
         {
             shoot ("notes-split", *getTopLevelComponent());
             actions.run ("notes.pointerTool", &session->notes);
+            auto song = wwd::notesSettingsOf (session->song.getEdit());   // a scale and recording on, so their rows show
+            song.scale = 0;
+            song.foldToScale = song.noteNames = song.quantizeInput = true;
+            wwd::setNotesSettings (session->song.getEdit(), song);
+            actions.run ("notes.settings", &session->notes);
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-settings", *getTopLevelComponent());
             dockHost.toggleMaximised ("notes");   // docked in the layout: short, so Apply and Discard must still show (9.5)
         });
         add ([this, shoot]
@@ -850,17 +859,14 @@ private:
             statusBar.showNotice ("Automate a control: move a knob, a fader or a control in a plugin's window");
         }, [this] { return session != nullptr; }, [this] { return session != nullptr && session->song.getControlLearn().getPurpose() == wwd::ControlLearn::automate; });
 
-        const auto notesSetting = [this, edit] (const char* id, bool wwd::NotesSettings::* setting)
+        a.handle ("notes.quantizeInput", [edit]
         {
-            appActions.handle (id, [edit, setting]
-            {
-                auto s = wwd::notesSettingsOf (edit());
-                s.*setting = ! (s.*setting);
-                wwd::setNotesSettings (edit(), s);
-            }, nullptr, [this, edit, setting] { return session != nullptr && wwd::notesSettingsOf (edit()).*setting; });
-        };
-        notesSetting ("notes.quantizeInput", &wwd::NotesSettings::quantizeInput);
-        notesSetting ("notes.ghosts", &wwd::NotesSettings::ghosts);
+            auto s = wwd::notesSettingsOf (edit());
+            s.quantizeInput = ! s.quantizeInput;
+            wwd::setNotesSettings (edit(), s);
+        }, nullptr, [this, edit] { return session != nullptr && wwd::notesSettingsOf (edit()).quantizeInput; });
+        a.handle ("notes.ghosts", [this] { session->notes.setOtherClipsShown (! session->notes.otherClipsShown()); },
+                  [this] { return session != nullptr; }, [this] { return session != nullptr && session->notes.otherClipsShown(); });
 
         // The timeline (timeline.md): changes at the playhead; the Tempo row's field or list opens on them.
         const auto playhead = [edit] { return edit().getTransport().getPosition(); };

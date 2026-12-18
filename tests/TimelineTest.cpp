@@ -219,6 +219,22 @@ public:
             expect (&wwd::addSignatureChange (*edit, added.getPosition().getStart()) == &added, "one already there is returned as it is");
         }
 
+        beginTest ("Places and lengths as bars, beats and ticks, read back from typing");
+        {
+            auto song = te::createEmptyEdit (t.engine, {});
+            wwd::applySongDefaults (*song);
+            expectEquals (wwd::positionText (*song, 0.0), juce::String ("1.1.000"));
+            expectEquals (wwd::positionText (*song, 18.5), juce::String ("5.3.480"));
+            expectWithinAbsoluteError (wwd::parsePosition (*song, "5.3.480").value_or (-1.0), 18.5, 1.0e-6);
+            expectWithinAbsoluteError (wwd::parsePosition (*song, "5").value_or (-1.0), 16.0, 1.0e-6);
+            expect (! wwd::parsePosition (*song, "x").has_value() && ! wwd::parsePosition (*song, "").has_value());
+            expectEquals (wwd::lengthText (*song, 0.0, 8.0), juce::String ("2.0.000"));
+            expectWithinAbsoluteError (wwd::parseLength (*song, 0.0, "0.2").value_or (-1.0), 2.0, 1.0e-6);
+            expectWithinAbsoluteError (wwd::parseLength (*song, 0.0, "1.2.240").value_or (-1.0), 6.25, 1.0e-6);
+            expectWithinAbsoluteError (wwd::parseLength (*song, 0.0, "1/4").value_or (-1.0), 1.0, 1.0e-6);
+            expect (! wwd::parseLength (*song, 0.0, "x").has_value() && ! wwd::parseLength (*song, 0.0, "0").has_value());
+        }
+
         beginTest ("Markers: the lowest free number, one per spot, next and previous");
         {
             auto edit = newSong (t.engine);

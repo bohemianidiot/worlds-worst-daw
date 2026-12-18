@@ -286,6 +286,7 @@ public:
             s.clip->getSequence().addControllerEvent (te::BeatPosition::fromBeats (1.0), 11, 64 << 7, nullptr);
             wwd::ControllerLane (*s.clip, wwd::lanes::pitchBend).add ({ 0.0, 0.7f, 0.0f, false });
             expect (wwd::shownControllerLanes (*s.clip) == juce::Array<int> { wwd::lanes::pitchBend, wwd::lanes::expression }, "in the chooser's order");
+            expect (wwd::shownControllerLanes (*s.clip, false).isEmpty(), "Notes settings: data lanes not opened by themselves");
             expect (wwd::ControllerLane (*s.clip, 11).points()[0].step);
             expect (! wwd::ControllerLane (*s.clip, wwd::lanes::pitchBend).points()[0].step);
         }

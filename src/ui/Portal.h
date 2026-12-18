@@ -37,6 +37,7 @@ struct PortalRow
     std::function<std::unique_ptr<juce::Component>()> make;             // `custom`: the control (under its label, if any)
     std::function<void (juce::Component&)> update;                      // `custom`: on every refresh
     int customHeight = 0;                                               // 0: a row
+    bool beside = false;                                                // `custom`: beside its label, as a chooser is
     std::function<bool()> shown;                                        // empty: always
     std::function<bool()> enabled;                                      // empty: always
     int indent = 0;                                                     // a row's options, under it while it's on
@@ -155,7 +156,7 @@ private:
     int dragFrom = -1;   // the width when an edge drag began (-1: none)
 
     void build();
-    int layOut();   // lays the column out; its height
+    int layOut (int columnWidth);   // lays the column out; its height
     void save() const;
     void load();
     void showMenu();

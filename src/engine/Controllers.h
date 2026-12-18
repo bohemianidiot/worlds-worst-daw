@@ -32,7 +32,7 @@ juce::Array<int> controllerKindsIn (te::MidiClip&);
 
 /** The controller lanes shown under the clip's notes and its velocity lane, top to bottom (a view choice saved on the
     clip, `wwdControllerLanes`, not an undo step). A clip that never chose: every controller it has. */
-juce::Array<int> shownControllerLanes (te::MidiClip&);
+juce::Array<int> shownControllerLanes (te::MidiClip&, bool openThoseWithData = true);
 void setShownControllerLanes (te::MidiClip&, const juce::Array<int>&);
 
 /** The semitones a pitch-bend lane shows at its top (a display only: the synth sets its own range). DRAFT 2. One undo

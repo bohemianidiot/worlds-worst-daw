@@ -33,7 +33,7 @@ struct TimeValue
     bool operator== (const TimeValue&) const = default;
 };
 
-/** A length in beats as a note value: "1/16", "1/8T", "3/16", or "0.3 beats" when it's none. */
+/** A length in beats as a note value: "1/16", "1/8T", "3/16", "1/5", or "0.3 beats" when it's none. */
 juce::String noteValueText (double beats);
 /** "1/16", "1/8T", "1/8." (dotted) in beats: 1/4 is one beat. */
 std::optional<double> parseNoteValue (const juce::String&);

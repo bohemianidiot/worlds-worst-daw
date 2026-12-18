@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "ColourMenu.h"
 #include "Panel.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
@@ -702,16 +703,8 @@ private:
     void showColourMenu()
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        juce::PopupMenu colours;
-        for (int i = 0; i < (int) t.trackPalette.size(); ++i)
-        {
-            juce::PopupMenu::Item item ("Colour " + juce::String (i + 1));
-            item.setColour (t.trackPalette[(size_t) i]).setTicked (t.wrapTrackColour (colourIndex (*track)) == i)
-                .setAction ([tr = track, i] { setColourIndex (*tr, i); });
-            colours.addItem (std::move (item));
-        }
         juce::PopupMenu menu;
-        menu.addSubMenu ("Colour", colours);
+        menu.addSubMenu ("Colour", colourMenu (t, colourIndex (*track), [tr = track] (int i) { setColourIndex (*tr, i); }));
         styleMenu::show (std::move (menu));
     }
 };

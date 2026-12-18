@@ -95,6 +95,19 @@ public:
             expectEquals (wwd::NoteToolOptions::fromString ("{\"velocity\": 500}").velocity, 127);
         }
 
+        beginTest ("Notes settings' View rows are saved, and text from elsewhere opens as defaults");
+        {
+            wwd::NoteViewOptions o;
+            o.otherClips = true;
+            o.otherClipsStrength = 35;
+            o.from = wwd::NoteViewOptions::From::picked;
+            o.follow = wwd::NoteViewOptions::Follow::smooth;
+            o.velocityAsStrength = o.hearKeys = o.velocityLane = o.dataLanes = false;
+            expect (wwd::NoteViewOptions::fromString (o.toString()) == o);
+            expect (wwd::NoteViewOptions::fromString ("nonsense") == wwd::NoteViewOptions());
+            expectEquals (wwd::NoteViewOptions::fromString ("{\"otherClipsStrength\": 900}").otherClipsStrength, wwd::NoteViewOptions::strongest);
+        }
+
         beginTest ("The wheel halves and doubles the pen's step, within its limits");
         {
             wwd::NoteToolOptions o;

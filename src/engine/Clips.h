@@ -43,6 +43,13 @@ void setPlaysEarlyNotes (te::MidiClip&, bool);
 /** Whether a clip property is the early-notes option (playback restarts when it changes, as for a groove). */
 bool isEarlyNotesProperty (const juce::Identifier&);
 
+/** A clip's own colour, an index into the theme's track colours as a track's is (Mixer.h colourIndex); -1: its track's,
+    which it follows. Saved on the clip, joining the caller's undo step. */
+int ownColour (const te::Clip&);
+void setOwnColour (te::Clip&, int index);
+/** The colour it shows: its own, else its track's. */
+int colourIndex (te::Clip&);
+
 /** Song beats where a looped clip's repeats start (after its first), inside the clip; empty unlooped. For audio clips
     too (looping audio). */
 std::vector<double> repeatStarts (te::Clip&);

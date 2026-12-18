@@ -1,4 +1,6 @@
 #include "Timeline.h"
+#include "TimeValue.h"
+#include <array>
 #include "Editing.h"
 #include "Transport.h"
 
@@ -110,6 +112,71 @@ void removeTempoChange (te::TempoSetting& change)
 }
 
 //==============================================================================
+namespace
+{
+constexpr int ticksPerBeat = 960;
+
+double barLengthAt (const te::Edit& edit, double songBeat)
+{
+    auto& tempo = edit.tempoSequence;
+    return tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (std::max (0.0, songBeat)))).numerator;
+}
+
+/** "a.b.c" as three numbers, the missing ones -1; nothing when it isn't that. */
+std::optional<std::array<double, 3>> threeNumbers (const juce::String& typed)
+{
+    const auto text = typed.trim();
+    const auto parts = juce::StringArray::fromTokens (text, ".", {});
+    if (text.isEmpty() || ! text.containsOnly ("0123456789.") || parts.size() > 3)
+        return std::nullopt;
+    std::array<double, 3> out { -1.0, -1.0, -1.0 };
+    for (int i = 0; i < parts.size(); ++i)
+        if (parts[i].isNotEmpty())
+            out[(size_t) i] = parts[i].getDoubleValue();
+    return out;
+}
+} // namespace
+
+juce::String positionText (const te::Edit& edit, double songBeat)
+{
+    auto& tempo = edit.tempoSequence;
+    // To the nearest tick first, so 4.9999 reads as the bar it is.
+    const auto beat = std::round (songBeat * ticksPerBeat) / ticksPerBeat;
+    const auto bb = tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (beat + 1.0e-7)));
+    const auto ticks = juce::jlimit (0, ticksPerBeat - 1, (int) (bb.getFractionalBeats().inBeats() * ticksPerBeat + 1.0e-2));
+    return juce::String (bb.bars + 1) + "." + juce::String (bb.getWholeBeats() + 1) + "." + juce::String (ticks).paddedLeft ('0', 3);
+}
+
+std::optional<double> parsePosition (const te::Edit& edit, const juce::String& typed)
+{
+    const auto n = threeNumbers (typed);
+    if (! n || (*n)[0] < 1.0)
+        return std::nullopt;
+    te::tempo::BarsAndBeats bar;
+    bar.bars = (int) (*n)[0] - 1;
+    return edit.tempoSequence.toBeats (bar).inBeats() + std::max (0.0, (*n)[1] - 1.0) + std::max (0.0, (*n)[2]) / ticksPerBeat;
+}
+
+juce::String lengthText (const te::Edit& edit, double songBeat, double beats)
+{
+    const auto perBar = barLengthAt (edit, songBeat);
+    const auto ticks = (juce::int64) std::llround (std::max (0.0, beats) * ticksPerBeat);
+    const auto barTicks = std::max<juce::int64> (1, std::llround (perBar * ticksPerBeat));
+    return juce::String (ticks / barTicks) + "." + juce::String (ticks % barTicks / ticksPerBeat) + "."
+           + juce::String (ticks % barTicks % ticksPerBeat).paddedLeft ('0', 3);
+}
+
+std::optional<double> parseLength (const te::Edit& edit, double songBeat, const juce::String& typed)
+{
+    if (const auto note = parseNoteValue (typed))
+        return note;
+    const auto n = threeNumbers (typed);
+    if (! n)
+        return std::nullopt;
+    const auto beats = std::max (0.0, (*n)[0]) * barLengthAt (edit, songBeat) + std::max (0.0, (*n)[1]) + std::max (0.0, (*n)[2]) / ticksPerBeat;
+    return beats > 0.0 ? std::optional (beats) : std::nullopt;
+}
+
 te::TimeSigSetting& signatureChangeAt (const te::Edit& edit, te::TimePosition time)
 {
     return edit.tempoSequence.getTimeSigAt (time);

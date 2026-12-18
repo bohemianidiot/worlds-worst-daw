@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "Grid.h"
 #include "Clips.h"
 #include "Sampler.h"
 
@@ -195,21 +196,36 @@ struct NotesSettings
     bool quantizeInput = false;    // DRAFT
     int scaleRoot = 0;             // C
     int scale = -1;                // none
-    bool ghosts = false;           // DRAFT: off (Stephen, 2026-12-17: too much behind the notes)
+    // While there's a scale (properties-portal.md "Notes settings"; DRAFT defaults):
+    bool highlightScale = true;    // its rows lit
+    bool foldToScale = false;      // only its rows show (and any row holding a note)
+    bool drawInScale = false;      // a drawn or moved note lands on it
+    bool noteNames = false;        // each note's name on it, scale or not
+    // Quantize recorded notes:
+    double recordAmount = 1.0;
+    std::optional<Grid> recordGrid;                  // none: follow the song's grid
+    std::vector<te::EditItemID> otherClipsFrom;      // the tracks picked for other clips' notes (a View setting; the tracks are this song's)
 
     bool operator== (const NotesSettings&) const = default;
 };
 NotesSettings notesSettingsOf (const te::Edit&);
 void setNotesSettings (te::Edit&, const NotesSettings&);
 
-/** Tracktion's record quantisation type for a grid step: 0.25 beats (a 1/16) is "1/4 beat"; the finest type no longer
-    than the step, at most "1 beat". */
+/** The nearest pitch in the scale (the lower of two as near); `towards` 1 or -1: the first one at or above, or at or
+    below. The pitch itself when there's no scale, or none of it within 0-127 that way. */
+int fitToScale (int pitch, int root, int scale, int towards = 0);
+
+/** Tracktion's record quantisation type for a grid step: 0.25 beats (a 1/16) is "1/4 beat". The coarsest type that goes
+    into the step a whole number of times, so every line of the grid is one it lands on; "(none)" when none does (a
+    custom grid like 1/5: Tracktion records only on its own list). */
 juce::String recordQuantisationType (double gridBeats);
-/** The step Quantize uses outside the Notes panel (the arrangement's Q, recording): the song's grid at `time`, 1/16 when
-    it's Auto or Off (the panel judges Auto at its own zoom). */
+/** The grid recorded notes land on: the settings' own, or the song's (quantizeBeats). */
+double recordQuantizeBeats (const te::Edit&, te::TimePosition time);
+/** The step Quantize uses outside the Notes panel (the arrangement's Q, recording): the song's grid at `time`, Snap on or
+    off, 1/16 when it's Auto (the panel judges Auto at its own zoom). */
 double quantizeBeats (const te::Edit&, te::TimePosition time);
 /** Quantizes every note of the MIDI clips (beat clips too) by the song's amount, at quantizeBeats. One undo step. */
 void quantizeClips (te::Edit&, const juce::Array<te::Clip*>&);
 /** Sets every MIDI input's record quantisation from the song's settings, before Record. */
-void applyInputQuantize (te::Edit&, double gridBeats);
+void applyInputQuantize (te::Edit&, te::TimePosition recordFrom);
 } // namespace wwd

@@ -171,7 +171,7 @@ public:
         switch (row.kind)
         {
             case PortalRow::Kind::slider:  return 2 * h;
-            case PortalRow::Kind::custom:  return (row.label.isNotEmpty() ? h : 0) + (row.customHeight > 0 ? row.customHeight : h);
+            case PortalRow::Kind::custom:  return (row.label.isNotEmpty() && ! row.beside ? h : 0) + (row.customHeight > 0 ? row.customHeight : h);
             default:                       return h;
         }
     }
@@ -270,6 +270,12 @@ public:
                 break;
             }
             case PortalRow::Kind::custom:
+                if (row.beside)
+                {
+                    labelArea = area.withWidth (area.getWidth() / 2);
+                    control->setBounds (area.withTrimmedLeft (labelArea.getWidth()).reduced (0, t.space.xxs));
+                    break;
+                }
                 labelArea = row.label.isNotEmpty() ? area.removeFromTop (h) : juce::Rectangle<int>();
                 if (control != nullptr)
                     control->setBounds (area);
@@ -702,10 +708,9 @@ void Portal::refresh()
     repaint();
 }
 
-int Portal::layOut()
+int Portal::layOut (int w)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto w = column->getWidth();
     auto y = t.space.s;
     const auto pad = t.space.s;
     column->headings.clear();
@@ -841,8 +846,8 @@ void Portal::resized()
     auto body = getLocalBounds().withTrimmedTop (header.getBottom());
     body = body.withTrimmedLeft (edgeArea().getWidth());
     viewport.setBounds (body);
-    column->setSize (std::max (0, body.getWidth() - viewport.getScrollBarThickness()), 1);
-    column->setSize (column->getWidth(), layOut());
+    const auto w = std::max (0, body.getWidth() - viewport.getScrollBarThickness());
+    column->setSize (w, layOut (w));   // once: a shorter column on the way would scroll the view to the top
     column->repaint();
 }
 

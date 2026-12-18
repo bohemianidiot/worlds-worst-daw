@@ -188,7 +188,7 @@ void ControllerLanes::show (te::MidiClip* c)
 
 void ControllerLanes::refresh()
 {
-    const auto now = clip != nullptr ? shownControllerLanes (*clip) : juce::Array<int>();
+    const auto now = clip != nullptr ? shownControllerLanes (*clip, host.openThoseWithData == nullptr || host.openThoseWithData()) : juce::Array<int>();
     if (now != shown)
     {
         shown = now;
@@ -220,7 +220,7 @@ void ControllerLanes::setShown (juce::Array<int> kinds)
 
 int ControllerLanes::commonHeight() const   { return juce::jlimit (minHeight(), maxHeight(), allHeights > 0 ? allHeights : ThemeLookAndFeel::theme (panel).size.notesLane); }
 int ControllerLanes::minHeight() const      { const auto& t = ThemeLookAndFeel::theme (panel); return t.size.ruler + 2 * t.line; }
-int ControllerLanes::maxHeight() const      { return std::max (minHeight(), (host.tallest != nullptr ? host.tallest() : 4) * ThemeLookAndFeel::theme (panel).size.notesLane); }   // Settings: Tallest lane
+int ControllerLanes::maxHeight() const      { return std::max (minHeight(), (host.tallest != nullptr ? host.tallest() : 4) * ThemeLookAndFeel::theme (panel).size.notesLane); }   // Notes settings: Tallest lane
 
 int ControllerLanes::heightOfKind (int kind) const
 {

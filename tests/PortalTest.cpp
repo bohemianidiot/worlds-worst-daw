@@ -142,6 +142,23 @@ public:
             unit = 0;
             expectEquals (p.getRange ("test.a").max, 50.0);
         }
+
+        beginTest ("Changing a value or the size leaves the panel where it's scrolled");
+        {
+            wwd::Portal p (threeTabs ("portalTest7", value), nullptr);
+            p.setSize (260, 80);
+            juce::Viewport* view = nullptr;
+            for (auto* c : p.getChildren())
+                if (auto* v = dynamic_cast<juce::Viewport*> (c))
+                    view = v;
+            expect (view != nullptr);
+            view->setViewPosition (0, 30);
+            expectEquals (view->getViewPositionY(), 30);
+            p.setRowValue ("test.a", 20.0);
+            expectEquals (view->getViewPositionY(), 30);
+            p.setSize (270, 80);
+            expectEquals (view->getViewPositionY(), 30);
+        }
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
 };
