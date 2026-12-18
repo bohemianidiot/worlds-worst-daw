@@ -37,7 +37,7 @@ private:
     NoteOperations& owner;
 };
 
-/** A section's header: a full-width button with a chevron that points left when folded (the panel sits at the right, so a section opens toward the notes) and down when open (9.11 h). */
+/** A section's header: a full-width button with a chevron that points right when folded and down when open, at the header's left edge (9.11 h, playtest 3). */
 class NoteOperations::Header final : public juce::TextButton
 {
 public:
@@ -46,8 +46,8 @@ public:
     {
         TextButton::paintButton (g, highlighted, down);
         const auto& t = ThemeLookAndFeel::theme (*this);
-        paintChevron (g, t, { (float) getWidth() - (float) t.space.m - (float) t.space.xs, (float) getHeight() / 2.0f },
-                      getToggleState() ? Chevron::down : Chevron::left);
+        paintChevron (g, t, { (float) t.space.m + (float) t.space.xs, (float) getHeight() / 2.0f },
+                      getToggleState() ? Chevron::down : Chevron::right);
     }
 };
 

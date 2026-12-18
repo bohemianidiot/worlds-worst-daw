@@ -27,6 +27,8 @@ Devices and panels:
 
 - **The operations panel as a properties panel** (Stephen, 2026-12-17): its hierarchy is confusing today (section headers, the Groove picker and the sliders all look alike). He pictures Illustrator's Properties panel: open by default, each section with an icon, folding, showing what fits what you're looking at; and a right-hand panel like it that any view can open for its own tools and settings. Design it once as a shared side panel, here with the visual pass. *Change of mind, M–L.* → 14.3 or a step of its own.
 
+- **Chevron style as a graphic setting** (Stephen, 2026-12-17): the fold chevron reads too fat; he'd prefer a solid triangle. Make the fold mark (chevron or solid triangle, weight) a customisable graphic setting of the theme, not a constant of `paintChevron`. *Taste, S.*
+
 Headers, lanes and colours:
 - **Track and lane header design** (automation playtest #12): R M S I A crowded, A unclear; the lane's parameter button doesn't read as a drop-down; a drop-down plus "+" confuses (he likes both switching a lane and many open); letters as icons aren't acceptable. *Change of mind, M.* → 14.3.
 - **Main's row in the arrangement** feels odd and short; maybe a colour, or pinned to the bottom as the Main strip sits at the mixer's edge (#5). *Spec gap, M.* → 14.3.
