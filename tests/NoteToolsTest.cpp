@@ -123,6 +123,43 @@ public:
             o.penStep = { 0.0001, TimeUnit::noteValue };
             expectEquals (o.penStepBeats (0.25), wwd::NoteToolOptions::shortest, "a tiny typed step never floods");
         }
+
+        beginTest ("Typed values for a selection: set, move by, mixed (properties-portal.md \"What's selected\")");
+        {
+            using wwd::Note;
+            using wwd::NoteValue;
+            const auto change = wwd::typedChange ("+5");
+            expect (change.relative && change.text == "5");
+            expect (wwd::typedChange ("-5").relative && wwd::typedChange ("-5").text == "-5");
+            expect (! wwd::typedChange ("90").relative && ! wwd::typedChange ("F#3").relative);
+
+            std::vector<Note> twelve;
+            for (int i = 0; i < 12; ++i)
+                twelve.push_back ({ i + 1, i * 0.5, 0.5, 60 + i, 60 + i * 5, 64, false, 100 });
+            expect (! wwd::shared (twelve, NoteValue::velocity).has_value(), "different velocities read as mixed");
+            const auto set = wwd::withValue (twelve, NoteValue::velocity, 90, false);
+            expectEquals (wwd::shared (set, NoteValue::velocity).value_or (-1), 90);
+            expect (set[3].pitch == twelve[3].pitch && set[3].start == twelve[3].start, "only the value changes");
+            const auto up = wwd::withValue (twelve, NoteValue::velocity, 5, true);
+            for (size_t i = 0; i < twelve.size(); ++i)
+                expectEquals (up[i].velocity, std::min (127, twelve[i].velocity + 5));
+            expectEquals (wwd::withValue (twelve, NoteValue::velocity, -500, true).front().velocity, 1, "never below 1");
+            expectEquals (wwd::withValue (twelve, NoteValue::pitch, 100, true, { 36, 52 }).front().pitch, 51, "a pitch stays on the rows there are");
+            expectEquals (wwd::withValue (twelve, NoteValue::chance, 150, false).front().chance, 100);
+            expectEquals (wwd::withValue (twelve, NoteValue::chance, -30, true).front().chance, 70);
+            expectEquals (wwd::parsePitch ("F#3").value_or (-1), 54);
+
+            const auto moved = wwd::withStart (twelve, -1.0, true);
+            expectEquals (moved[0].start, 0.0, "never before the clip's start");
+            expectEquals (moved[4].start, 1.0);
+            expectEquals (wwd::withStart (twelve, 2.0, false)[7].start, 2.0);
+            expectEquals (wwd::withLength (twelve, 0.25, true, 0.0625)[0].length, 0.75);
+            expectEquals (wwd::withLength (twelve, 0.0, false, 0.0625)[0].length, 0.0625, "a length is never nothing");
+
+            const auto same = wwd::samePitch ({ twelve[0], twelve[1], { 99, 9.0, 1.0, 60, 100, 64, false, 100 } }, { 1 });
+            expect (same == std::set<wwd::NoteId> { 1, 99 }, "the other note on that pitch joins");
+            expect (wwd::inverted (twelve, { 1, 2 }).size() == 10 && ! wwd::inverted (twelve, { 1, 2 }).contains (1));
+        }
     }
 };
 

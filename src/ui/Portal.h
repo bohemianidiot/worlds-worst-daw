@@ -33,6 +33,7 @@ struct PortalRow
     std::function<void (const juce::String&)> setFieldText;             // (text that makes no sense changes nothing)
     std::function<void()> dragStarted, dragEnded;                       // round each change (a whole slider drag), for one undo step each
     std::function<juce::StringArray()> options;                         // a chooser's items
+    juce::String unset;                                                 // what a chooser reads when `get` is -1 (selected notes that differ: "mixed")
     struct Button { juce::String name, tip; std::function<void()> click; std::function<bool()> enabled; };
     std::vector<Button> buttons;                                        // `buttons`: side by side, the row's width
     std::function<std::unique_ptr<juce::Component>()> make;             // `custom`: the control (under its label, if any)

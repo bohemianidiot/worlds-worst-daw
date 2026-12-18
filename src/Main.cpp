@@ -478,6 +478,9 @@ public:
         {
             editFirst (true);
             dockHost.showPanel ("notes");
+            session->notes.showProperties (true);
+            dockHost.toggleMaximised ("notes");
+            session->notes.selectAll();   // Now: the selected notes' Row and Chance, and the beat clip's Row height (9.15)
         });
         add ([this, shoot] { shoot ("notes-beat", *getTopLevelComponent()); });
         group = "settings";

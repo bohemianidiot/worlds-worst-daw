@@ -256,6 +256,8 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     // Ctrl+Z during a preview is Discard (9.9 b2); otherwise the app's undo (a scope's handler replaces it, so it runs it here).
     handle ("edit.undo", [this] { if (adjustments->isPreviewing()) adjustments->discard(); else wwd::undo (edit); });
     handle ("notes.glue", [this] { glue(); }, [this] { return selected.size() > 1; });
+    handle ("notes.selectSamePitch", [this] { selectSamePitch(); }, [this] { return ! selected.empty(); });
+    handle ("notes.invertSelection", [this] { invertSelection(); }, [this] { return source != nullptr && ! notes.empty(); });
     const auto hasAnyNotes = [this] { return source != nullptr && ! notes.empty(); };
     for (const auto& [tab, id] : std::initializer_list<std::pair<const char*, const char*>> {
              { "groove", "notes.adjustGroove" }, { "quantize", "notes.adjustQuantize" }, { "humanize", "notes.adjustHumanize" },
@@ -1034,6 +1036,22 @@ void NotesView::selectAll()
     refresh();   // Properties says what's selected
 }
 
+void NotesView::selectSamePitch()
+{
+    laneStack->clearSelection();
+    selected = wwd::samePitch (notes, selected);
+    clearSpan();
+    refresh();
+}
+
+void NotesView::invertSelection()
+{
+    laneStack->clearSelection();
+    selected = wwd::inverted (notes, selected);
+    clearSpan();
+    refresh();
+}
+
 void NotesView::copy()
 {
     if (laneStack->hasSelection())
@@ -1510,6 +1528,11 @@ void NotesView::followPlayhead (double beat)
 
 void NotesView::updatePlayhead()
 {
+    if (const auto recording = edit.getTransport().isRecording(); recording != wasRecording)
+    {
+        wasRecording = recording;
+        portal->refresh();   // Now's Recording block comes and goes
+    }
     float x = -1.0f;
     if (source != nullptr)
     {

@@ -256,16 +256,298 @@ std::vector<PortalBlock> NotesView::describeNow()
                    [this] { return tools.onePitch; }, [this, changed] (bool on) { tools.onePitch = on; changed(); }),
     };
 
-    // What's selected: its rows come with 9.15; the heading says what the adjustments act on.
-    PortalBlock chosen;
-    chosen.id = "selection";
-    chosen.heading = [this]
+    return { std::move (pointer), std::move (draw), std::move (cut), std::move (erase), describeSelection(), describeTimeSelection(), describeBeatRows(), describeRecording(), describeLane() };
+}
+
+namespace
+{
+/** A typed whole number, with a % or not ("90", "-5", "50%"); nothing for anything else. */
+std::optional<int> typedNumber (juce::String text)
+{
+    text = text.trim().trimCharactersAtEnd ("%").trim();
+    if (text.isEmpty() || ! text.containsOnly ("0123456789-") || text.substring (1).containsChar ('-') || text == "-")
+        return std::nullopt;
+    return text.getIntValue();
+}
+
+constexpr const char* mixed = "mixed";
+} // namespace
+
+PortalBlock NotesView::describeSelection()
+{
+    // What's selected (properties-portal.md "Now, in the Notes panel"): typed values for the selected notes. A field
+    // reads "mixed" when they differ; a number sets each note, a leading + or - moves each by that much.
+    PortalBlock b;
+    b.id = "selection";
+    b.heading = [this]
     {
         const auto n = selected.size();
         return n == 0 ? juce::String ("Nothing selected (whole clip)")
                       : juce::String ((int) n) + (n == 1 ? " note selected" : " notes selected");
     };
-    return { std::move (pointer), std::move (draw), std::move (cut), std::move (erase), std::move (chosen), describeLane() };
+    const auto any = [this] { return ! selected.empty(); };
+    const auto offset = [this] { return source != nullptr ? source->songOffset() : 0.0; };
+    const auto sharedBeats = [this] (bool starts) -> std::optional<double>
+    {
+        const auto list = selectedNotes();
+        if (list.empty())
+            return std::nullopt;
+        const auto of = [starts] (const Note& n) { return starts ? n.start : n.length; };
+        for (const auto& n : list)
+            if (std::abs (of (n) - of (list.front())) > 1.0e-9)
+                return std::nullopt;
+        return of (list.front());
+    };
+    const auto firstStart = [this]
+    {
+        const auto list = selectedNotes();
+        return list.empty() ? 0.0 : list.front().start;
+    };
+
+    // A whole-number value (pitch, velocity, release, chance), shown by `show`, typed by `read` (a number, or a note name).
+    const auto numberField = [this] (const juce::String& id, const juce::String& label, const juce::String& tip, NoteValue v,
+                                     std::function<juce::String (int)> show, std::function<std::optional<int> (const juce::String&)> read)
+    {
+        return fieldRow (id, label, tip + ". Type a value to set every selected note to it, or +5 or -5 to move each by that much",
+                         [this, v, show] { const auto s = shared (selectedNotes(), v); return s ? show (*s) : selected.empty() ? juce::String() : juce::String (mixed); },
+                         [this, v, read] (const juce::String& typed)
+                         {
+                             const auto change = typedChange (typed);
+                             const auto amount = change.relative ? typedNumber (change.text) : read (change.text);
+                             if (! amount || source == nullptr || selected.empty())
+                                 return;
+                             begin();
+                             const auto now = selectedNotes();
+                             const auto after = withValue (now, v, *amount, change.relative, source->pitches());
+                             commit (after);
+                             if (v == NoteValue::release || v == NoteValue::chance)
+                                 edit.restartPlayback();   // these live on the note's state, not in what Tracktion plays from: restart so it's heard
+                             refresh();
+                             if (v == NoteValue::pitch && now.size() == 1 && tools.hearMoves)
+                                 audition (after.front().pitch, after.front().velocity);
+                         });
+    };
+    const auto plain = [] (int v) { return juce::String (v); };
+    const auto number = [] (const juce::String& t) { return typedNumber (t); };
+
+    auto pitch = numberField ("notes.note.pitch", "Pitch", "The selected notes' pitch, a name like F#3 or a number", NoteValue::pitch,
+                              [] (int p) { return pitchName (p); }, [] (const juce::String& t) { return parsePitch (t); });
+    auto row = choiceRow ("notes.note.row", "Row", "The beat row the selected notes sit on", {},
+                          [this] { const auto s = shared (selectedNotes(), NoteValue::pitch); return s && *s >= lowestPitch() && *s <= highestPitch() ? *s - lowestPitch() : -1; },
+                          [this] (int i)
+                          {
+                              if (source == nullptr || selected.empty())
+                                  return;
+                              begin();
+                              commit (withValue (selectedNotes(), NoteValue::pitch, lowestPitch() + i, false, source->pitches()));
+                              refresh();
+                          });
+    row.unset = mixed;
+    row.options = [this]
+    {
+        juce::StringArray names;
+        for (int p = lowestPitch(); p <= highestPitch(); ++p)
+            names.add (rowName (p));
+        return names;
+    };
+
+    auto start = fieldRow ("notes.note.start", "Start", "Where the selected notes start, in bars.beats.ticks from the song's start. Type a place to put every note there, or +1/16 or -0.1 to move each by that much",
+                           [this, sharedBeats, offset] { const auto s = sharedBeats (true); return s ? positionText (edit, offset() + *s) : selected.empty() ? juce::String() : juce::String (mixed); },
+                           [this, offset, firstStart] (const juce::String& typed)
+                           {
+                               if (source == nullptr || selected.empty())
+                                   return;
+                               const auto change = typedChange (typed);
+                               std::optional<double> beats;
+                               if (change.relative)
+                               {
+                                   const auto minus = change.text.startsWithChar ('-');
+                                   beats = parseLength (edit, offset() + firstStart(), minus ? change.text.substring (1) : change.text);
+                                   if (beats && minus)
+                                       beats = -*beats;
+                               }
+                               else if (const auto place = parsePosition (edit, change.text))
+                                   beats = *place - offset();
+                               if (! beats)
+                                   return;
+                               begin();
+                               commit (withStart (selectedNotes(), *beats, change.relative));
+                               refresh();
+                           });
+    auto length = fieldRow ("notes.note.length", "Length", "How long the selected notes are, in bars.beats.ticks or a note value like 1/16. Type a length to set every note to it, or +1/16 or -1/16 to change each by that much",
+                            [this, sharedBeats, offset, firstStart] { const auto s = sharedBeats (false); return s ? lengthText (edit, offset() + firstStart(), *s) : selected.empty() ? juce::String() : juce::String (mixed); },
+                            [this, offset, firstStart] (const juce::String& typed)
+                            {
+                                if (source == nullptr || selected.empty())
+                                    return;
+                                const auto change = typedChange (typed);
+                                const auto minus = change.relative && change.text.startsWithChar ('-');
+                                auto beats = parseLength (edit, offset() + firstStart(), minus ? change.text.substring (1) : change.text);
+                                if (! beats)
+                                    return;
+                                begin();
+                                commit (withLength (selectedNotes(), minus ? -*beats : *beats, change.relative, minLength()));
+                                refresh();
+                            });
+    auto velocity = numberField ("notes.note.velocity", "Velocity", "How hard the selected notes play, 1 to 127", NoteValue::velocity, plain, number);
+    auto release = numberField ("notes.note.release", "Release", "The note-off's velocity, 1 to 127 (64 is MIDI's \"none\")", NoteValue::release, plain, number);
+    auto chance = numberField ("notes.note.chance", "Chance", "How often the selected notes sound, 0 to 100%", NoteValue::chance, [] (int c) { return juce::String (c) + "%"; }, number);
+    auto muted = toggleRow ("notes.note.muted", "Muted", "The selected notes stay but are silent; drawn hollow",
+                            [this] { const auto list = selectedNotes(); return ! list.empty() && std::all_of (list.begin(), list.end(), [] (const Note& n) { return n.muted; }); },
+                            [this] (bool on)
+                            {
+                                if (source == nullptr || selected.empty())
+                                    return;
+                                begin();
+                                auto list = selectedNotes();
+                                for (auto& n : list)
+                                    n.muted = on;
+                                commit (list);
+                                refresh();
+                            });
+    auto buttons = rowOf (PortalRow::Kind::buttons, "notes.note.select", "Select", "Picks other notes by what the selection is");
+    buttons.buttons = {
+        { "Same pitch", "Also selects every note on the selected notes' pitches", [this] { actions.run ("notes.selectSamePitch", this); }, {} },
+        { "Invert", "Selects the notes that aren't, and lets go of those that are", [this] { actions.run ("notes.invertSelection", this); }, {} },
+    };
+    b.rows = { when (pitch, [this, any] { return any() && ! namedLanes(); }, 0), when (row, [this, any] { return any() && namedLanes(); }, 0),
+               when (start, any, 0), when (length, any, 0), when (velocity, any, 0), when (release, any, 0),
+               when (chance, [this, any] { return any() && namedLanes(); }, 0), when (muted, any, 0), buttons };
+    return b;
+}
+
+PortalBlock NotesView::describeTimeSelection()
+{
+    // A span dragged in the ruler (midi-tools.md 9.6): its place and length typed, stretched to a length, and its three actions.
+    PortalBlock b;
+    b.id = "timeSelection";
+    const auto pinned = [this] { return source != nullptr && pin.holds (selected, shownKey) && pin.span.wholeTime; };
+    b.shown = pinned;
+    const auto offset = [this] { return source != nullptr ? source->songOffset() : 0.0; };
+    const auto barOf = [this, offset] (double beat)
+    {
+        auto& tempo = edit.tempoSequence;
+        return tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (std::max (0.0, beat + offset())))).bars + 1;
+    };
+    b.heading = [this, barOf]
+    {
+        const auto s = span();
+        const auto first = barOf (s.start), last = barOf (std::max (s.start, s.end - 1.0e-6));
+        return first == last ? "Time selection, bar " + juce::String (first)
+                             : "Time selection, bars " + juce::String (first) + juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x93")) + juce::String (last);
+    };
+    // Typing a place or length picks the notes it now catches (as dragging the ruler does).
+    const auto reselect = [this] (double from, double to)
+    {
+        if (to - from < minLength())
+            to = from + minLength();
+        selectTime ({ std::max (0.0, from), to, true });
+        refresh();
+    };
+    auto start = fieldRow ("notes.span.start", "Start", "Where the time selection starts, in bars.beats.ticks",
+                           [this, offset] { return positionText (edit, offset() + span().start); },
+                           [this, offset, reselect] (const juce::String& typed)
+                           {
+                               if (const auto place = parsePosition (edit, typed))
+                                   reselect (*place - offset(), std::max (span().end, *place - offset() + minLength()));
+                           });
+    auto end = fieldRow ("notes.span.end", "End", "Where the time selection ends, in bars.beats.ticks",
+                         [this, offset] { return positionText (edit, offset() + span().end); },
+                         [this, offset, reselect] (const juce::String& typed)
+                         {
+                             if (const auto place = parsePosition (edit, typed); place && *place - offset() > span().start)
+                                 reselect (span().start, *place - offset());
+                         });
+    auto length = fieldRow ("notes.span.length", "Length", "How long the time selection is, in bars.beats.ticks or a note value like 1/4; its start stays",
+                            [this, offset] { return lengthText (edit, offset() + span().start, span().length()); },
+                            [this, offset, reselect] (const juce::String& typed)
+                            {
+                                if (const auto beats = parseLength (edit, offset() + span().start, typed))
+                                    reselect (span().start, span().start + *beats);
+                            });
+    auto around = choiceRow ("notes.span.around", "Stretch around", "Which part of the time selection stays put when Stretch to changes its length", { "Its start", "Its middle", "Its end" },
+                             [this] { return stretchAround; }, [this] (int i) { stretchAround = i; });
+    auto stretch = fieldRow ("notes.span.stretch", "Stretch to", "Scales the notes (and the lanes' points) in time to a new length: a length like 2 (bars) or 1/2, or a percentage like 150%, around the part chosen above",
+                             [this, offset] { return lengthText (edit, offset() + span().start, span().length()); },
+                             [this, offset] (const juce::String& typed)
+                             {
+                                 const auto from = span();
+                                 std::optional<double> beats;
+                                 if (typed.trim().endsWithChar ('%'))
+                                 {
+                                     if (const auto percent = typedNumber (typed); percent && *percent > 0)
+                                         beats = from.length() * *percent / 100.0;
+                                 }
+                                 else
+                                     beats = parseLength (edit, offset() + from.start, typed);
+                                 if (! beats || source == nullptr || *beats < minLength())
+                                     return;
+                                 auto to = from;
+                                 const auto place = stretchAround == 0 ? from.start : stretchAround == 2 ? from.end - *beats : from.start + (from.length() - *beats) / 2.0;
+                                 to.start = std::max (0.0, place);
+                                 to.end = to.start + *beats;
+                                 if (to == from)
+                                     return;
+                                 const auto before = snapshot();
+                                 begin();
+                                 commit (stretchSpan (selectedNotes(), from, to).changed);
+                                 if (auto* clip = controllerClip())
+                                     stretchControllers (*clip, { from.start, from.end }, { to.start, to.end });
+                                 pinSpan (to, &before);
+                                 refresh();
+                             });
+    auto buttons = rowOf (PortalRow::Kind::buttons, "notes.span.actions", "Actions", "What to do with the time selection");
+    buttons.buttons = {
+        { "Duplicate", "Copies it right after itself", [this] { actions.run ("edit.duplicate", this); }, {} },
+        { "Loop it", "Plays just this stretch over and over", [this, offset]
+          {
+              const auto s = span();
+              const auto at = [this, offset] (double beat) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat + offset())); };
+              auto& transport = edit.getTransport();
+              transport.setLoopRange ({ at (s.start), at (s.end) });
+              transport.looping = true;
+          }, {} },
+        { "Delete", "Takes its notes and points away", [this] { actions.run ("edit.delete", this); }, {} },
+    };
+    b.rows = { start, end, length, around, stretch, buttons };
+    return b;
+}
+
+PortalBlock NotesView::describeBeatRows()
+{
+    // A beat clip's rows, which both the Beat view and this panel draw.
+    PortalBlock b;
+    b.id = "beatRows";
+    b.heading = [] { return juce::String ("Beat clip"); };
+    b.shown = [this] { return source != nullptr && namedLanes(); };
+    const auto usual = [this] { return (double) ThemeLookAndFeel::theme (*this).size.beatRow; };
+    auto height = rowOf (PortalRow::Kind::slider, "notes.beat.rowHeight", "Row height", "How tall each row is here (Alt+wheel does this too)");
+    height.min = 8.0;
+    height.max = 120.0;
+    height.neutral = usual();
+    height.lowest = 4.0;
+    height.highest = 400.0;
+    height.text = [] (double v) { return juce::String (juce::roundToInt (v)) + " px"; };
+    height.get = [this] { return (double) rowHeight(); };
+    height.set = [this, usual] (double v)
+    {
+        rowZoom = juce::jlimit (0.5, 4.0, v / usual());
+        resized();
+        repaint();
+    };
+    b.rows = { height };
+    return b;
+}
+
+PortalBlock NotesView::describeRecording()
+{
+    // While recording into the clip: the song's Quantize recorded notes, here where the eye is.
+    PortalBlock b;
+    b.id = "recording";
+    b.heading = [] { return juce::String ("Recording"); };
+    b.shown = [this] { return source != nullptr && edit.getTransport().isRecording(); };
+    b.rows = recordRows ("notes.now");
+    return b;
 }
 
 PortalBlock NotesView::describeLane()
@@ -421,6 +703,47 @@ PortalBlock NotesView::describeLane()
     return b;
 }
 
+std::vector<PortalRow> NotesView::recordRows (const juce::String& prefix)
+{
+    // Quantize recorded notes: in Notes settings, and again in Now while recording (the same values, on purpose).
+    const auto song = [this] { return notesSettingsOf (edit); };
+    const auto setSong = [this] (std::function<void (NotesSettings&)> change)
+    {
+        auto s = notesSettingsOf (edit);
+        change (s);
+        setNotesSettings (edit, s);
+        refresh();
+    };
+    juce::StringArray recordNames;
+    for (const auto* name : recordGrids)
+        recordNames.add (juce::String (name).toUpperCase());
+    auto recordGrid = choiceRow (prefix + ".recordGrid", "Grid", "The grid recorded notes land on: the song's, or one of its own. Recording can't follow a typed grid like 1/5: those notes stay as played, and Q puts them on it after",
+                                 {}, [song]
+                                 {
+                                     const auto own = song().recordGrid;
+                                     for (int i = 0; own && i < (int) std::size (recordGrids); ++i)
+                                         if (gridName (*own).equalsIgnoreCase (recordGrids[i]))
+                                             return i + 1;
+                                     return 0;
+                                 },
+                                 [setSong] (int i) { setSong ([i] (NotesSettings& s) { s.recordGrid = i > 0 ? parseGrid (recordGrids[i - 1]) : std::nullopt; }); });
+    recordGrid.options = [this, recordNames]
+    {
+        auto list = recordNames;
+        const auto lands = recordQuantisationType (quantizeBeats (edit, edit.getTransport().getPosition())) != "(none)";
+        list.insert (0, lands ? "The song's" : "The song's (can't: " + gridName (gridOf (edit)) + ")");
+        return list;
+    };
+    const auto recording = [song] { return song().quantizeInput; };
+    return {
+        toggleRow (prefix + ".recordQuantize", "Quantize recorded notes", "Notes you record land on the grid",
+                   [song] { return song().quantizeInput; }, [setSong] (bool on) { setSong ([on] (NotesSettings& s) { s.quantizeInput = on; }); }),
+        when (recordGrid, recording),
+        when (percentRow (prefix + ".recordStrength", "Strength", "How far recorded notes move toward the grid", 100.0, 100.0,
+                          [song] { return song().recordAmount * 100.0; }, [setSong] (double v) { setSong ([v] (NotesSettings& s) { s.recordAmount = v / 100.0; }); }), recording),
+    };
+}
+
 std::vector<PortalBlock> NotesView::describeSettings()
 {
     const auto group = [] (const juce::String& id, const juce::String& name, const juce::String& saved, std::vector<PortalRow> rows)
@@ -520,7 +843,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
     {
         return toggleRow (id, label, tip, [song, value] { return song().*value; }, [setSong, value] (bool on) { setSong ([value, on] (NotesSettings& s) { s.*value = on; }); });
     };
-    juce::StringArray gridNames, scaleNames { "Off" }, rootNames, recordNames;
+    juce::StringArray gridNames, scaleNames { "Off" }, rootNames;
     for (int v = 0; v < (int) Grid::Value::custom; ++v)
         gridNames.add (gridName ({ (Grid::Value) v }));
     gridNames.add ("Custom");
@@ -528,27 +851,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
         scaleNames.add (s.name);
     for (int key = 0; key < 12; ++key)
         rootNames.add (juce::MidiMessage::getMidiNoteName (key, true, false, 4));
-    for (const auto* name : recordGrids)
-        recordNames.add (juce::String (name).toUpperCase());
-    auto recordGrid = choiceRow ("notes.song.recordGrid", "Grid", "The grid recorded notes land on: the song's, or one of its own. Recording can't follow a typed grid like 1/5: those notes stay as played, and Q puts them on it after",
-                                 {}, [song]
-                                 {
-                                     const auto own = song().recordGrid;
-                                     for (int i = 0; own && i < (int) std::size (recordGrids); ++i)
-                                         if (gridName (*own).equalsIgnoreCase (recordGrids[i]))
-                                             return i + 1;
-                                     return 0;
-                                 },
-                                 [setSong] (int i) { setSong ([i] (NotesSettings& s) { s.recordGrid = i > 0 ? parseGrid (recordGrids[i - 1]) : std::nullopt; }); });
-    recordGrid.options = [this, recordNames]
-    {
-        auto list = recordNames;
-        const auto lands = recordQuantisationType (quantizeBeats (edit, edit.getTransport().getPosition())) != "(none)";
-        list.insert (0, lands ? "The song's" : "The song's (can't: " + gridName (gridOf (edit)) + ")");
-        return list;
-    };
-    const auto recording = [song] { return song().quantizeInput; };
-    auto thisSong = group ("song", "This song", "Saved with this song", {
+    std::vector<PortalRow> songRows {
         choiceRow ("notes.song.grid", "Grid", "What notes and clips snap to, here and in the arrangement. Auto follows the zoom; Custom takes any division you type",
                    gridNames, [this] { return (int) gridOf (edit).value; }, [setGridTo] (int i) { setGridTo ([i] (Grid& g) { g.value = (Grid::Value) i; }); }),
         when (fieldRow ("notes.song.gridCustom", "Division", "Any division: a note value like 1/5 or 1/7 (five or seven to a bar of 4/4), 3 per beat, 5 per bar",
@@ -571,13 +874,12 @@ std::vector<PortalBlock> NotesView::describeSettings()
         when (songToggle ("notes.song.scaleFold", "Fold to the scale", "Only the scale's rows show, and any other row holding a note", &NotesSettings::foldToScale), hasScale),
         when (songToggle ("notes.song.scaleDraw", "Draw in the scale", "Each note you draw, or move up or down, lands on the scale's nearest note (so a chord's shape can change)", &NotesSettings::drawInScale), hasScale),
         songToggle ("notes.song.noteNames", "Note names on notes", "Each note shows its name, where there's room", &NotesSettings::noteNames),
-        songToggle ("notes.song.recordQuantize", "Quantize recorded notes", "Notes you record land on the grid", &NotesSettings::quantizeInput),
-        when (recordGrid, recording),
-        when (percentRow ("notes.song.recordStrength", "Strength", "How far recorded notes move toward the grid", 100.0, 100.0,
-                          [song] { return song().recordAmount * 100.0; }, [setSong] (double v) { setSong ([v] (NotesSettings& s) { s.recordAmount = v / 100.0; }); }), recording),
-        percentRow ("notes.song.quantizeStrength", "Quantize strength for Q", "How far the Q key moves notes toward the grid", 100.0, 100.0,
-                    [song] { return song().quantizeAmount * 100.0; }, [setSong] (double v) { setSong ([v] (NotesSettings& s) { s.quantizeAmount = v / 100.0; }); }),
-    });
+    };
+    for (auto& row : recordRows ("notes.song"))   // Quantize recorded notes, with its grid and strength
+        songRows.push_back (std::move (row));
+    songRows.push_back (percentRow ("notes.song.quantizeStrength", "Quantize strength for Q", "How far the Q key moves notes toward the grid", 100.0, 100.0,
+                                    [song] { return song().quantizeAmount * 100.0; }, [setSong] (double v) { setSong ([v] (NotesSettings& s) { s.quantizeAmount = v / 100.0; }); }));
+    auto thisSong = group ("song", "This song", "Saved with this song", std::move (songRows));
 
     // View: how any clip shows here.
     using View = NoteViewOptions;

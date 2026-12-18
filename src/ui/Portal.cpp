@@ -128,6 +128,7 @@ public:
                 auto c = std::make_unique<juce::ComboBox>();
                 c->setWantsKeyboardFocus (false);
                 c->setTooltip (row.tip);
+                c->setTextWhenNothingSelected (row.unset);
                 c->onChange = [this, raw = c.get()] { if (! updating && raw->getSelectedItemIndex() >= 0) change ([&] { row.set ((double) raw->getSelectedItemIndex()); }); };
                 control = std::move (c);
                 break;

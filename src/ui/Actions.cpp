@@ -65,6 +65,8 @@ std::vector<ActionInfo> makeList()
         { "notes.penRandom", "Pen: Random", "Notes", "The Draw tool draws a random value every step", {} },
         { "notes.nextPen", "Next pen shape", "Notes", "Switches the Draw tool to its next shape for lanes", { key ('p', shift) } },
         { "notes.glue", "Glue", "Notes", "Joins the selected notes that touch on the same pitch into one", { key ('j', ctrl) } },
+        { "notes.selectSamePitch", "Select the same pitch", "Notes", "Also selects every note on the pitches of the selected notes", {} },
+        { "notes.invertSelection", "Invert selection", "Notes", "Selects the notes that aren't selected, and lets go of those that are", {} },
         // Adjustment tabs (properties-portal.md): each opens its tab in Properties; no default keys (Stephen, 2026-12-17).
         { "notes.adjustGroove", "Groove...", "Notes", "Opens the Groove tab in Properties: the clip's swing or feel, and how much of it plays", {} },
         { "notes.adjustQuantize", "Quantize...", "Notes", "Opens the Quantize tab in Properties: the notes' starts and ends go toward a grid, with swing, a catch range and more", {} },

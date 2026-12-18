@@ -11,7 +11,7 @@ NoteId idOf (const te::MidiNote& n) { return (NoteId) reinterpret_cast<std::intp
 Note noteOf (const te::MidiNote& n)
 {
     return { idOf (n), n.getStartBeat().inBeats(), n.getLengthBeats().inBeats(), n.getNoteNumber(), n.getVelocity(),
-             getValue (n, StepValue::release), n.isMute() };
+             getValue (n, StepValue::release), n.isMute(), getValue (n, StepValue::chance) };
 }
 } // namespace
 
@@ -40,6 +40,7 @@ NoteId ClipNotes::add (Note note)
     if (n == nullptr)
         return 0;
     setValue (*n, StepValue::release, note.release, &clip->edit.getUndoManager());
+    setValue (*n, StepValue::chance, note.chance, &clip->edit.getUndoManager());
     if (note.muted)
         n->setMute (true, &clip->edit.getUndoManager());
     return idOf (*n);
@@ -58,6 +59,7 @@ std::vector<NoteId> ClipNotes::change (const std::vector<Note>& changes)
             n->setNoteNumber (c.pitch, undo);
             n->setVelocity (c.velocity, undo);
             setValue (*n, StepValue::release, c.release, undo);
+            setValue (*n, StepValue::chance, c.chance, undo);
             n->setMute (c.muted, undo);
         }
     }
@@ -351,6 +353,92 @@ std::vector<Note> muteToggled (const std::vector<Note>& notes)
     auto out = notes;
     for (auto& n : out)
         n.muted = mute;
+    return out;
+}
+
+TypedChange typedChange (const juce::String& typed)
+{
+    auto t = typed.trim();
+    if (t.startsWithChar ('+'))
+        return { true, t.substring (1).trim() };
+    if (t.startsWithChar ('-'))   // nothing here is negative, so a minus always means "by this much less"
+        return { true, t };
+    return { false, t };
+}
+
+int valueOf (const Note& n, NoteValue v)
+{
+    switch (v)
+    {
+        case NoteValue::pitch:    return n.pitch;
+        case NoteValue::velocity: return n.velocity;
+        case NoteValue::release:  return n.release;
+        case NoteValue::chance:   return n.chance;
+    }
+    return 0;
+}
+
+std::optional<int> shared (const std::vector<Note>& notes, NoteValue v)
+{
+    if (notes.empty())
+        return std::nullopt;
+    const auto first = valueOf (notes.front(), v);
+    for (const auto& n : notes)
+        if (valueOf (n, v) != first)
+            return std::nullopt;
+    return first;
+}
+
+std::vector<Note> withValue (std::vector<Note> notes, NoteValue v, int amount, bool relative, juce::Range<int> pitches)
+{
+    for (auto& n : notes)
+    {
+        const auto now = valueOf (n, v);
+        const auto to = relative ? now + amount : amount;
+        switch (v)
+        {
+            case NoteValue::pitch:    n.pitch = juce::jlimit (pitches.getStart(), std::max (pitches.getStart(), pitches.getEnd() - 1), to); break;
+            case NoteValue::velocity: n.velocity = juce::jlimit (1, 127, to); break;
+            case NoteValue::release:  n.release = juce::jlimit (1, 127, to); break;
+            case NoteValue::chance:   n.chance = juce::jlimit (0, 100, to); break;
+        }
+    }
+    return notes;
+}
+
+std::vector<Note> withStart (std::vector<Note> notes, double beats, bool relative)
+{
+    for (auto& n : notes)
+        n.start = std::max (0.0, relative ? n.start + beats : beats);
+    return notes;
+}
+
+std::vector<Note> withLength (std::vector<Note> notes, double beats, bool relative, double least)
+{
+    for (auto& n : notes)
+        n.length = std::max (least, relative ? n.length + beats : beats);
+    return notes;
+}
+
+std::set<NoteId> samePitch (const std::vector<Note>& all, const std::set<NoteId>& selected)
+{
+    std::set<int> pitches;
+    for (const auto& n : all)
+        if (selected.contains (n.id))
+            pitches.insert (n.pitch);
+    std::set<NoteId> out;
+    for (const auto& n : all)
+        if (pitches.contains (n.pitch))
+            out.insert (n.id);
+    return out;
+}
+
+std::set<NoteId> inverted (const std::vector<Note>& all, const std::set<NoteId>& selected)
+{
+    std::set<NoteId> out;
+    for (const auto& n : all)
+        if (! selected.contains (n.id))
+            out.insert (n.id);
     return out;
 }
 

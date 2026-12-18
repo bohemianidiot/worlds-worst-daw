@@ -37,6 +37,25 @@ public:
     {
         wwd::test::TestEngine t;
 
+        beginTest ("A note's chance: kept by add and change, a Beat view's chance survives an edit of another value, 100 leaves nothing");
+        {
+            NotesSong s (t.engine);
+            wwd::ClipNotes source (*s.clip);
+            const auto id = source.add ({ 0, 1.0, 0.5, 60, 100, 64, false, 40 });
+            expectEquals (source.notes().front().chance, 40);
+            auto n = source.notes().front();
+            n.velocity = 80;
+            source.change ({ n });
+            expectEquals (source.notes().front().chance, 40, "a change of velocity keeps it");
+            n = source.notes().front();
+            n.chance = 100;
+            source.change ({ n });
+            expectEquals (source.notes().front().chance, 100);
+            auto* raw = s.clip->getSequence().getNotes().getFirst();
+            expect (! raw->state.hasProperty ("chance"), "the default is not written");
+            expect (id != 0);
+        }
+
         beginTest ("Add, move, resize and delete: each one undo step, undo restores the notes exactly");
         {
             NotesSong s (t.engine);

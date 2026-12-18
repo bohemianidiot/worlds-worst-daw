@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include <set>
 #include "Grid.h"
 #include "Clips.h"
 #include "Sampler.h"
@@ -19,6 +20,7 @@ struct Note
     int pitch = 60, velocity = 100;
     int release = 64;        // the note-off's velocity (midi-tools.md; DRAFT 64, MIDI's "none")
     bool muted = false;      // kept but silent (Tracktion's note mute)
+    int chance = 100;        // the percent of plays it sounds (beat.md; any note carries it)
 
     bool operator== (const Note&) const = default;
 };
@@ -161,6 +163,32 @@ std::vector<Note> fixedLength (const std::vector<Note>&, double length);
 std::vector<Note> removeOverlaps (const std::vector<Note>&, bool anyPitch = false);
 /** All muted, unless all already are: then all play again. */
 std::vector<Note> muteToggled (const std::vector<Note>&);
+
+//==============================================================================
+// Typed values for a selection (properties-portal.md "What's selected", 9.15)
+
+/** What typed text means for a selection's value: a number or name sets every note to it; a leading + or - moves each
+    note by that much (Cubase's info line). `text` is what's left to read (the sign of a "-" kept, a "+" dropped). */
+struct TypedChange
+{
+    bool relative = false;
+    juce::String text;
+};
+TypedChange typedChange (const juce::String&);
+
+/** The values of a note a selection can be typed into. */
+enum class NoteValue { pitch, velocity, release, chance };
+int valueOf (const Note&, NoteValue);
+/** The value every note has, or nothing when they differ (a field then reads "mixed"; none: nothing). */
+std::optional<int> shared (const std::vector<Note>&, NoteValue);
+/** Every note's value set to `amount`, or moved by it, kept to what's possible (a pitch within `pitches`). */
+std::vector<Note> withValue (std::vector<Note>, NoteValue, int amount, bool relative, juce::Range<int> pitches = { 0, 128 });
+/** The notes' starts (or lengths) set to `beats`, or moved by it; never before beat 0, never shorter than `least`. */
+std::vector<Note> withStart (std::vector<Note>, double beats, bool relative);
+std::vector<Note> withLength (std::vector<Note>, double beats, bool relative, double least);
+/** The notes of `all` with the pitch of any selected note (Select the same pitch), and the others (Invert selection). */
+std::set<NoteId> samePitch (const std::vector<Note>& all, const std::set<NoteId>& selected);
+std::set<NoteId> inverted (const std::vector<Note>& all, const std::set<NoteId>& selected);
 
 /** Pitch name, Middle C (MIDI 60) = C4, as the Sampler's Root key names it. */
 juce::String pitchName (int pitch);

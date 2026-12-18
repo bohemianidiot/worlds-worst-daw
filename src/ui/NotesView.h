@@ -46,6 +46,9 @@ public:
     /** Quantize (Q): the selected notes' starts, or all of them, by the song's amount (8.2). */
     void quantize();
     void glue();
+    /** Selects every note on the selected notes' pitches (notes.selectSamePitch), or the others (notes.invertSelection). */
+    void selectSamePitch();
+    void invertSelection();
 
     /** Note operations (midi-tools.md 9.4b), on the selected notes or all of them, each one undo step. Those with
         amounts live in the adjustment tabs (properties-portal.md), which preview them; these act at once. */
@@ -309,7 +312,15 @@ private:
     std::unique_ptr<Portal> portal;
     PortalDescription describePortal();   // NotesPortal.cpp, with its parts
     std::vector<PortalBlock> describeNow();
+    PortalBlock describeSelection();
+    PortalBlock describeTimeSelection();
+    PortalBlock describeBeatRows();
+    PortalBlock describeRecording();
     PortalBlock describeLane();
+    /** Quantize recorded notes with its grid and strength, as rows under ids starting `prefix` (in Notes settings and in Now). */
+    std::vector<PortalRow> recordRows (const juce::String& prefix);
+    int stretchAround = 0;   // Properties' Stretch to holds the time selection's start (0), middle (1) or end (2); the session's
+    bool wasRecording = false;
     std::vector<PortalBlock> describeSettings();
     te::MidiClip* shownClip() const;         // the clip being edited (null: none)
     void showTrackMenu (juce::Component&);   // the tracks other clips' notes come from
