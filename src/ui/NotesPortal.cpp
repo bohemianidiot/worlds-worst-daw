@@ -184,6 +184,22 @@ constexpr const char* recordGrids[] { "1/4", "1/4t", "1/8", "1/8t", "1/16", "1/1
 
 } // namespace
 
+PortalBlock NotesView::describePreview()
+{
+    // While an adjustment tab previews: Apply and Discard at the top, where the eye is (not only at the tab's bottom).
+    PortalBlock b;
+    b.id = "preview";
+    b.heading = [] { return juce::String ("Adjustment preview"); };
+    b.shown = [this] { return adjustments->isPreviewing(); };
+    auto buttons = rowOf (PortalRow::Kind::buttons, "notes.preview.buttons", "Preview", "Keep or put back what the adjustment tab is showing");
+    buttons.buttons = {
+        { "Apply", "Keeps the preview as one undo step (Enter)", [this] { adjustments->applyNow(); }, {} },
+        { "Discard", "Puts the notes back (Esc, or Ctrl+Z)", [this] { adjustments->discard(); }, {} },
+    };
+    b.rows = { buttons };
+    return b;
+}
+
 std::vector<PortalBlock> NotesView::describeNow()
 {
     using Options = NoteToolOptions;
@@ -256,7 +272,7 @@ std::vector<PortalBlock> NotesView::describeNow()
                    [this] { return tools.onePitch; }, [this, changed] (bool on) { tools.onePitch = on; changed(); }),
     };
 
-    return { std::move (pointer), std::move (draw), std::move (cut), std::move (erase), describeSelection(), describeTimeSelection(), describeBeatRows(), describeRecording(), describeLane() };
+    return { std::move (pointer), std::move (draw), std::move (cut), std::move (erase), describePreview(), describeSelection(), describeTimeSelection(), describeBeatRows(), describeRecording(), describeLane() };
 }
 
 namespace
@@ -499,14 +515,7 @@ PortalBlock NotesView::describeTimeSelection()
     auto buttons = rowOf (PortalRow::Kind::buttons, "notes.span.actions", "Actions", "What to do with the time selection");
     buttons.buttons = {
         { "Duplicate", "Copies it right after itself", [this] { actions.run ("edit.duplicate", this); }, {} },
-        { "Loop it", "Plays just this stretch over and over", [this, offset]
-          {
-              const auto s = span();
-              const auto at = [this, offset] (double beat) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat + offset())); };
-              auto& transport = edit.getTransport();
-              transport.setLoopRange ({ at (s.start), at (s.end) });
-              transport.looping = true;
-          }, {} },
+        { "Loop it", "Plays just this stretch over and over", [this] { actions.run ("clip.loopPlayback", this); }, {} },
         { "Delete", "Takes its notes and points away", [this] { actions.run ("edit.delete", this); }, {} },
     };
     b.rows = { start, end, length, around, stretch, buttons };

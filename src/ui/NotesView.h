@@ -312,6 +312,7 @@ private:
     std::unique_ptr<Portal> portal;
     PortalDescription describePortal();   // NotesPortal.cpp, with its parts
     std::vector<PortalBlock> describeNow();
+    PortalBlock describePreview();
     PortalBlock describeSelection();
     PortalBlock describeTimeSelection();
     PortalBlock describeBeatRows();

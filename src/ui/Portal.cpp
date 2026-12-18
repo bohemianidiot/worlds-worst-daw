@@ -732,10 +732,13 @@ int Portal::layOut (int w)
     };
     const auto placeRows = [&] (const juce::String& owner, bool hideable)
     {
-        auto any = false;
+        auto any = false, parentHidden = false;   // a row's options go with it when it's hidden
         for (auto* r : rowsOf (owner))
         {
-            const auto shows = r->applies() && ! (hideable && hiddenRows.contains (r->row.id));
+            const auto hiddenByUser = hideable && hiddenRows.contains (r->row.id);
+            if (r->row.indent == 0)
+                parentHidden = hiddenByUser;
+            const auto shows = r->applies() && ! hiddenByUser && ! (r->row.indent > 0 && parentHidden);
             r->setVisible (shows);
             if (! shows)
                 continue;
