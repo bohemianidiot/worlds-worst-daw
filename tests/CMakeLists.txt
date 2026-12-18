@@ -31,6 +31,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     AutomationTest.cpp
     ControllersTest.cpp
     NoteOperationsTest.cpp
+    PortalTest.cpp
     TimelineTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
@@ -72,7 +73,8 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeText.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Panel.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Workspace.cpp
-    ${PROJECT_SOURCE_DIR}/src/ui/NoteOperations.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NoteAdjustments.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/Portal.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveButton.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp)
 

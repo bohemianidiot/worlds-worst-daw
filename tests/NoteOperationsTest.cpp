@@ -4,7 +4,7 @@
 #include "engine/Groove.h"
 #include "engine/MidiFiles.h"
 #include "engine/Song.h"
-#include "ui/NoteOperations.h"
+#include "ui/NoteAdjustments.h"
 #include "ui/theme/ThemeLookAndFeel.h"
 #include "ui/theme/ThemeManager.h"
 #include "TestEngine.h"
@@ -78,7 +78,7 @@ public:
             std::vector<wwd::Note> notes { { 1, 0.0, 0.5, 60, 60 }, { 2, 1.0, 0.5, 62, 80 } };
             std::vector<wwd::Note> before;   // what Discard puts back
             int kept = 0, begun = 0;
-            wwd::NoteOperations::Host host;
+            wwd::NoteAdjustments::Host host;
             host.targets = [&] { return notes; };
             host.begin = [&] { before = notes; ++begun; };
             host.preview = [&] (const std::vector<wwd::Note>&, const std::vector<wwd::Note>& to) { notes = to; };
@@ -87,59 +87,57 @@ public:
             host.gridStep = [] { return 0.25; };
             host.songOffset = [] { return 0.0; };
             host.clip = [&] { return song.clip.get(); };
+            host.actsOn = [] { return juce::String ("whole clip"); };
             wwd::ActionScope app;
             wwd::Actions actions (app);
             wwd::ThemeLookAndFeel lookAndFeel;   // as the app sets before any window exists
             lookAndFeel.apply (wwd::ThemeManager::graphite());
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
             {
-                wwd::NoteOperations panel (*song.edit, actions, app, host);
+                wwd::NoteAdjustments tabs (*song.edit, actions, app, host);
 
-                panel.open (wwd::NoteOperations::Section::velocity);
-                panel.setAmount (0, 10.0);
-                panel.setAmount (0, 20.0);   // from the same notes: +20, not +30
-                expect (panel.isPreviewing());
+                tabs.setAmount ("velocity", 0, 10.0);
+                tabs.setAmount ("velocity", 0, 20.0);   // from the same notes: +20, not +30
+                expect (tabs.isPreviewing());
+                expectEquals (tabs.previewTab(), juce::String ("velocity"));
                 expectEquals (notes[0].velocity, 80, "the notes change as the slider moves");
                 expectEquals (begun, 1, "one undo step for the whole drag");
-                panel.discard();
-                expect (! panel.isPreviewing() && kept == 0);
+                tabs.discard();
+                expect (! tabs.isPreviewing() && kept == 0);
                 expectEquals (notes[0].velocity, 60);
-                expectEquals (panel.amount (0), 0.0, "Discard sets the sliders back to neutral");
+                expectEquals (tabs.amount ("velocity", 0), 0.0, "Discard sets the controls back to neutral");
 
-                panel.setAmount (0, 10.0);
-                panel.applyNow();
+                tabs.setAmount ("velocity", 0, 10.0);
+                tabs.applyNow();
                 expectEquals (kept, 1);
                 expectEquals (notes[0].velocity, 70);
-                expectEquals (panel.amount (0), 0.0, "Apply sets the sliders back to neutral");
-                panel.applyNow();            // nothing moved since: nothing applied twice
+                expectEquals (tabs.amount ("velocity", 0), 0.0, "Apply sets the controls back to neutral");
+                tabs.applyNow();            // nothing moved since: nothing applied twice
                 expectEquals (kept, 1);
 
-                panel.setAmount (0, 5.0);
-                panel.open (wwd::NoteOperations::Section::quantize);   // anything else keeps a preview (9.11 a)
+                tabs.setAmount ("velocity", 0, 5.0);
+                tabs.setAmount ("quantize", 0, 0.0);   // another tab's control keeps the first tab's preview (several tabs open at once)
                 expectEquals (kept, 2);
-                expect (! panel.isPreviewing());
                 expectEquals (notes[0].velocity, 75);
-                panel.setAmount (0, 0.0);
+                expectEquals (tabs.amount ("velocity", 0), 0.0);
                 expectEquals (notes[0].start, 0.0, "Quantize starts at 0% changes nothing");
+                tabs.discard();
 
-                panel.open (wwd::NoteOperations::Section::length);
-                panel.setAmount (0, 50.0);   // Legato halfway: the first note reaches half of the way to beat 1
+                tabs.setAmount ("length", 0, 50.0);   // Legato halfway: the first note reaches half of the way to beat 1
                 expectWithinAbsoluteError (notes[0].length, 0.75, 1e-9);
-                panel.discard();
+                tabs.discard();
                 expectEquals (notes[0].length, 0.5);
-                panel.setAmount (1, -4.0);   // the gap alone: fully legato, a 1/32 short of the next note
+                tabs.setAmount ("length", 1, -4.0);   // the gap alone: fully legato, a 1/32 short of the next note
                 expectWithinAbsoluteError (notes[0].length, 1.0 - 0.125, 1e-9);   // a 1/32 is an eighth of a beat
-                panel.refresh ({});          // the notes changed from outside: the preview ends where it is
-                expect (! panel.isPreviewing());
-                expectEquals (kept, 2);
+                tabs.refresh ({});          // the notes changed from outside: the preview ends where it is
+                expect (! tabs.isPreviewing());
 
-                // Every section can be folded, all closed included (9.9 k); a preview showing is kept by it.
-                panel.setAmount (0, 50.0);
-                expect (panel.isPreviewing());
-                panel.close();
-                expect (! panel.isOpen() && ! panel.isPreviewing());
-                panel.open (wwd::NoteOperations::Section::velocity);
-                expect (panel.isOpen());
+                // The tabs as the Properties panel shows them: five, each with Apply and Discard (Groove: Commit and From this clip).
+                const auto described = tabs.tabs();
+                expectEquals ((int) described.size(), 5);
+                expectEquals (described[0].id, juce::String ("groove"));
+                expectEquals (described[0].rows.back().buttons[0].name, juce::String ("Commit"));
+                expectEquals (described[3].rows.back().buttons[0].name, juce::String ("Apply"));
             }
             juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         }

@@ -90,8 +90,11 @@ juce::Rectangle<int> Panel::controlArea (Listener::Control c) const
     const auto box = headerTheme().size.row;
     if (header.sideways)
         return c == Listener::Control::collapse ? area.removeFromTop (box) : juce::Rectangle<int>();
-    for (auto each : { Listener::Control::close, Listener::Control::menu, Listener::Control::collapse })
+    const auto* own = dynamic_cast<const PanelMenu*> (&content);
+    for (auto each : { Listener::Control::close, Listener::Control::menu, Listener::Control::collapse, Listener::Control::properties })
     {
+        if (each == Listener::Control::properties && (own == nullptr || ! own->hasProperties()))
+            return {};
         const auto r = area.removeFromRight (box);
         if (each == c)
             return r;
@@ -101,7 +104,7 @@ juce::Rectangle<int> Panel::controlArea (Listener::Control c) const
 
 std::optional<Panel::Listener::Control> Panel::controlAt (juce::Point<int> p) const
 {
-    for (auto c : { Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
+    for (auto c : { Listener::Control::properties, Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
         if (controlArea (c).contains (p))
             return c;
     return std::nullopt;
@@ -263,7 +266,7 @@ void Panel::paint (juce::Graphics& g)
     }
 
     // The controls, as lines (DRAFT icons until the icon system exists).
-    for (auto c : { Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
+    for (auto c : { Listener::Control::properties, Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
     {
         const auto box = controlArea (c).toFloat();
         if (box.isEmpty())
@@ -271,7 +274,16 @@ void Panel::paint (juce::Graphics& g)
         g.setColour (hovered == c ? t.roles.textPrimary : t.roles.textMuted);
         const auto r = box.withSizeKeepingCentre (box.getHeight() * 0.36f, box.getHeight() * 0.36f);
         juce::Path p;
-        if (c == Listener::Control::collapse)
+        if (c == Listener::Control::properties)   // a panel with its right-hand column filled; the accent while Properties shows
+        {
+            const auto* own = dynamic_cast<const PanelMenu*> (&content);
+            const auto lit = own != nullptr && own->propertiesShown();
+            const auto stroke = (float) std::max (1, t.line);
+            g.setColour (lit ? t.roles.accent : hovered == c ? t.roles.textPrimary : t.roles.textMuted);
+            g.drawRect (r.expanded (r.getWidth() * 0.2f), stroke);
+            g.fillRect (r.expanded (r.getWidth() * 0.2f).withTrimmedLeft (r.getWidth() * 0.8f));
+        }
+        else if (c == Listener::Control::collapse)
         {
             if (header.collapsed)   // points the way it opens
                 p.addTriangle (r.getX() + r.getWidth() * 0.25f, r.getY(), r.getRight() - r.getWidth() * 0.15f, r.getCentreY(), r.getX() + r.getWidth() * 0.25f, r.getBottom());

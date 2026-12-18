@@ -81,6 +81,11 @@ public:
     juce::String getWindowState();
     void setWindowState (const juce::String&);
 
+    /** A Properties panel's layout, presets and slider ranges (properties-portal.md: yours, the same in every song), by
+        name under the panel's key, e.g. "notes.order". Empty until set. */
+    juce::String getPortalState (const juce::String& name);
+    void setPortalState (const juce::String& name, const juce::String&);
+
     /** The command palette's recently run actions, by id, most recent first (actions.md). */
     juce::StringArray getRecentActions();
     void setRecentActions (const juce::StringArray&);

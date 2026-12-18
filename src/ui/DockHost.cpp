@@ -713,7 +713,13 @@ void DockHost::syncWindows()
 void DockHost::headerControl (Panel& panel, Control control)
 {
     const auto id = idOf (panel);
-    if (control == Control::collapse)
+    if (control == Control::properties)
+    {
+        if (auto* own = dynamic_cast<PanelMenu*> (&panel.getContent()))
+            own->showProperties (! own->propertiesShown());
+        panel.repaint();
+    }
+    else if (control == Control::collapse)
         toggleCollapsed (id);
     else if (control == Control::menu)
         showMenu (id);

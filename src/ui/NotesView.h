@@ -6,7 +6,8 @@
 #include "GridMenu.h"
 #include "GrooveButton.h"
 #include "NoteSelection.h"
-#include "NoteOperations.h"
+#include "NoteAdjustments.h"
+#include "Portal.h"
 #include "Panel.h"
 #include "Selection.h"
 #include "StyleMenu.h"
@@ -44,7 +45,7 @@ public:
     void glue();
 
     /** Note operations (midi-tools.md 9.4b), on the selected notes or all of them, each one undo step. Those with
-        amounts live in the operations panel (9.7), which previews them; these act at once. */
+        amounts live in the adjustment tabs (properties-portal.md), which preview them; these act at once. */
     void fixedLengthOperation();
     void removeOverlapsOperation();
     void quantizeEnds();
@@ -63,6 +64,10 @@ public:
     void selectTime (NoteSpan);
 
     const char* elementAt (juce::Point<int>) const override;
+    /** The Properties panel down the right (properties-portal.md): shown or hidden (P, the header's button). */
+    bool hasProperties() const override { return true; }
+    bool propertiesShown() const override { return portalShown; }
+    void showProperties (bool) override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -78,7 +83,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, panelEdge, divider };
+                      paint, split, erase, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, divider };
     class ToolRow;
 
     te::Edit& edit;
@@ -200,10 +205,8 @@ private:
     static inline ControllerClipboard controllerClipboard;   // a time selection's points, copied with its notes
 
     // Areas.
-    juce::Rectangle<int> toolbarArea() const;  // across the top: the tool row
-    juce::Rectangle<int> panelArea() const;       // down the right under the tool row: the operations panel, when shown
-    /** The strip along the panel's left edge that drags its width. */
-    juce::Rectangle<int> panelEdgeArea() const;
+    juce::Rectangle<int> toolbarArea() const;  // across the top, left of Properties: the tool row
+    juce::Rectangle<int> portalArea() const;   // down the right, the panel's full height: Properties, when shown
     juce::Rectangle<int> editArea() const;     // the rest: keys, ruler, grid and lanes
     juce::Rectangle<int> cornerArea() const;   // above the keys: the grid button
     juce::Rectangle<int> rulerArea() const;
@@ -250,19 +253,21 @@ private:
     const Note* noteAt (juce::Point<int>, Drag& mode) const;
     std::vector<Note> selectedNotes() const;
     void commit (const std::vector<Note>& changed);
-    /** Starts an undo step; a preview in the operations panel is kept first (anything else done here keeps it). */
+    /** Starts an undo step; an adjustment tab's preview is kept first (anything else done here keeps it). */
     void begin();
     void audition (int pitch, int velocity = 100);
     void moveSelection (double beats, int semitones);
     void applyEdit (const NoteEdit&);
     /** What an operation acts on: the selected notes, or all of them (notes.md's Quantize rule). */
     std::vector<Note> targets() const;
-    /** The operations panel down the right (9.7), shown for the session once opened. */
-    std::unique_ptr<NoteOperations> operations;
-    int operationsWidth = 0;       // the operations panel's width, dragged at its left edge (session state; 0: the theme's)
-    bool operationsShown = true;   // open with the panel (Stephen, 2026-12-17)
-    void showOperations (bool show);
-    void openOperations (NoteOperations::Section);
+    /** The adjustment tabs (properties-portal.md), shown in `portal`; they outlive it. */
+    std::unique_ptr<NoteAdjustments> adjustments;
+    /** The Properties panel: Now, Notes settings and the adjustment tabs. */
+    std::unique_ptr<Portal> portal;
+    bool portalShown = true;       // DRAFT: shown (the operations panel opened with the panel, Stephen 2026-12-17)
+    PortalDescription describePortal();
+    /** Opens an adjustment tab in Properties (showing them); Ctrl-click's "alone" is the panel's own. */
+    void openAdjustment (const juce::String& tab);
     /** An operation without amounts: the targets changed at once, as one undo step. */
     void operateNow (const std::function<std::vector<Note> (const std::vector<Note>&)>& op);
     void drawNote (const juce::MouseEvent&);   // a double-click on empty grid

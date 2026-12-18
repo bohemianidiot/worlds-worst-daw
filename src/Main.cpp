@@ -370,17 +370,17 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-selection", *getTopLevelComponent());
-            actions.run ("notes.velocity", &session->notes);   // the operations panel (9.7), open at Velocity
+            actions.run ("notes.adjustVelocity", &session->notes);   // Properties, the Velocity tab open
         });
         add ([this, shoot]
         {
-            shoot ("notes-operations", *getTopLevelComponent());
+            shoot ("notes-properties", *getTopLevelComponent());
             dockHost.toggleMaximised ("notes");   // docked in the layout: short, so Apply and Discard must still show (9.5)
         });
         add ([this, shoot]
         {
             shoot ("notes-docked", *getTopLevelComponent());
-            actions.run ("notes.operations", &session->notes);
+            actions.run ("view.properties", &session->notes);
         });
         group = "notes-beat";
         add ([this, editFirst]   // the Notes panel on a beat clip: one lane per row

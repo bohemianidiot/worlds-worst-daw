@@ -12,6 +12,11 @@ class PanelMenu
 public:
     virtual ~PanelMenu() = default;
     virtual void addPanelMenu (juce::PopupMenu&) = 0;
+    /** A content with a Properties panel (properties-portal.md) says so: its panel's header then has a Properties button,
+        lit while it shows. */
+    virtual bool hasProperties() const { return false; }
+    virtual bool propertiesShown() const { return false; }
+    virtual void showProperties (bool) {}
 };
 
 /** The container for a zone (theme-adoption.md "Panels and layout"): it is the zone's root, paints the zone's panel
@@ -52,7 +57,7 @@ public:
     struct Listener
     {
         virtual ~Listener() = default;
-        enum class Control { collapse, menu, close };
+        enum class Control { properties, collapse, menu, close };
         virtual void headerControl (Panel&, Control) = 0;
         virtual void tabClicked (Panel&, int tab) = 0;
         virtual void headerDoubleClicked (Panel&) = 0;

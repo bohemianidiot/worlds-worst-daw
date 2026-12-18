@@ -65,10 +65,12 @@ std::vector<ActionInfo> makeList()
         { "notes.penRandom", "Pen: Random", "Notes", "The Draw tool draws a random value every step", {} },
         { "notes.nextPen", "Next pen shape", "Notes", "Switches the Draw tool to its next shape for lanes", { key ('p', shift) } },
         { "notes.glue", "Glue", "Notes", "Joins the selected notes that touch on the same pitch into one", { key ('j', ctrl) } },
-        // Note operations (midi-tools.md 9.4b): on the selected notes, or all of them; those with amounts open a popup.
-        { "notes.humanize", "Humanize...", "Notes", "Opens the operations panel at Humanize: loosens the notes' timing and velocity by a random amount you set", { key ('h') } },
-        { "notes.velocity", "Velocity...", "Notes", "Opens the operations panel at Velocity: adds to the notes' velocities, or spreads them out or squeezes them together", {} },
-        { "notes.legato", "Legato...", "Notes", "Opens the operations panel at Length: each note lasts toward the next one's start, with a gap or overlap you set", {} },
+        // Adjustment tabs (properties-portal.md): each opens its tab in Properties; no default keys (Stephen, 2026-12-17).
+        { "notes.adjustGroove", "Groove...", "Notes", "Opens the Groove tab in Properties: the clip's swing or feel, and how much of it plays", {} },
+        { "notes.adjustQuantize", "Quantize...", "Notes", "Opens the Quantize tab in Properties: moves the notes' starts and ends toward the grid by an amount you set", {} },
+        { "notes.adjustHumanize", "Humanize...", "Notes", "Opens the Humanize tab in Properties: loosens the notes' timing and velocity by a random amount you set", {} },
+        { "notes.adjustVelocity", "Velocity...", "Notes", "Opens the Velocity tab in Properties: adds to the notes' velocities, or spreads them out or squeezes them together", {} },
+        { "notes.adjustLength", "Length...", "Notes", "Opens the Length tab in Properties: each note lasts toward the next one's start, with a gap or overlap you set", {} },
         { "notes.fixedLength", "Fixed length", "Notes", "Every note becomes one grid step long", {} },
         { "notes.removeOverlaps", "Remove overlaps", "Notes", "Cuts a note where the next one of the same pitch starts", {} },
         { "notes.quantizeEnds", "Quantize ends", "Notes", "Moves the notes' ends to the grid", {} },
@@ -77,7 +79,7 @@ std::vector<ActionInfo> makeList()
         { "notes.mute", "Mute notes", "Notes", "Silences the notes, or lets them play again; muted notes stay, drawn hollow", { key ('0') } },
         { "notes.extractGroove", "Groove from this clip", "Notes", "Measures the clip's timing and velocity as a groove other clips can use", {} },
         { "notes.commitGroove", "Commit groove", "Notes", "Writes what the clip's groove plays into its notes and turns the groove off", {} },
-        { "notes.operations", "Operations panel", "Notes", "Shows or hides the panel beside the notes with the groove, quantize, humanize, velocity and length", {} },
+        { "view.properties", "Show properties", "View", "Shows or hides the Properties panel beside the notes: the tool's options, the Notes settings and the adjustment tabs", { key ('p') } },
 
         { "beat.editInPianoRoll", "Edit in piano roll", "Beat", "Shows the beat clip in the Notes panel", {} },
         { "beat.renameRow", "Rename row", "Beat", "Edits the selected row's name", {} },

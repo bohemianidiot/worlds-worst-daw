@@ -203,15 +203,12 @@ public:
     {
         tagElement (*this, "arrangement/notes/tools");
         addAndMakeVisible (groove);
-        groove.onOpen = [&v] { v.openOperations (NoteOperations::Section::groove); };
+        groove.onOpen = [&v] { v.openAdjustment ("groove"); };
         groove.setTooltip ("The clip's groove: swing, or a feel taken from another clip. Drag up or down to change the amount; "
-                           "click for the Groove section of the operations panel.");   // DRAFT wording
-        addAndMakeVisible (panelButton);
+                           "click for the Groove tab in Properties.");   // DRAFT wording
         addAndMakeVisible (ghostButton);
         ghostButton.setWantsKeyboardFocus (false);
         ghostButton.onClick = [&v] { v.actions.run ("notes.ghosts", &v); };
-        panelButton.setWantsKeyboardFocus (false);
-        panelButton.onClick = [&v] { v.actions.run ("notes.operations", &v); };
         for (const auto& info : toolList)
         {
             auto* b = buttons.add (new ToolButton (info.tool));
@@ -287,11 +284,8 @@ public:
                                     + (buttons[i]->onVariants != nullptr ? " Hold for more tools." : juce::String()));
         }
         groove.refresh();
-        panelButton.setToggleState (view.operationsShown, juce::dontSendNotification);
         ghostButton.setToggleState (notesSettingsOf (view.edit).ghosts, juce::dontSendNotification);
         ghostButton.setTooltip (findAction ("notes.ghosts")->description);
-        const auto key = view.actions.shortcutOf != nullptr ? view.actions.shortcutOf ("notes.operations") : juce::String();
-        panelButton.setTooltip (findAction ("notes.operations")->description + (key.isNotEmpty() ? "  (" + key + ")" : juce::String()));
         repaint();
     }
 
@@ -299,8 +293,6 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         auto area = getLocalBounds().reduced (t.space.xs, t.space.xxs);
-        panelButton.setBounds (area.removeFromRight (juce::roundToInt (ThemeText::width (t, TextStyle::body, panelButton.getButtonText())) + 2 * t.space.l));
-        area.removeFromRight (t.space.xxs);
         ghostButton.setBounds (area.removeFromRight (juce::roundToInt (ThemeText::width (t, TextStyle::body, ghostButton.getButtonText())) + 2 * t.space.l));
         area.removeFromRight (t.space.xxs);
         groove.setBounds (area.removeFromRight (groove.idealWidth()));
@@ -378,7 +370,6 @@ private:
         return end;
     }
     GrooveButton groove;
-    juce::TextButton panelButton { "Operations" };   // DRAFT label
     juce::TextButton ghostButton { "Other clips" };   // DRAFT label; toggles notes.ghosts
 };
 
@@ -394,13 +385,14 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
     handle ("edit.quantize", [this] { quantize(); }, hasSource);
     // Ctrl+Z during a preview is Discard (9.9 b2); otherwise the app's undo (a scope's handler replaces it, so it runs it here).
-    handle ("edit.undo", [this] { if (operations->isPreviewing()) operations->discard(); else wwd::undo (edit); });
+    handle ("edit.undo", [this] { if (adjustments->isPreviewing()) adjustments->discard(); else wwd::undo (edit); });
     handle ("notes.glue", [this] { glue(); }, [this] { return selected.size() > 1; });
     const auto hasAnyNotes = [this] { return source != nullptr && ! notes.empty(); };
-    handle ("notes.humanize", [this] { openOperations (NoteOperations::Section::humanize); }, hasSource);
-    handle ("notes.velocity", [this] { openOperations (NoteOperations::Section::velocity); }, hasSource);
-    handle ("notes.legato", [this] { openOperations (NoteOperations::Section::length); }, hasSource);
-    handle ("notes.operations", [this] { showOperations (! operationsShown); }, hasSource, [this] { return operationsShown; });
+    for (const auto& [tab, id] : std::initializer_list<std::pair<const char*, const char*>> {
+             { "groove", "notes.adjustGroove" }, { "quantize", "notes.adjustQuantize" }, { "humanize", "notes.adjustHumanize" },
+             { "velocity", "notes.adjustVelocity" }, { "length", "notes.adjustLength" } })
+        handle (id, [this, tab = juce::String (tab)] { openAdjustment (tab); }, hasSource);
+    handle ("view.properties", [this] { showProperties (! portalShown); }, hasSource, [this] { return portalShown; });
     handle ("notes.fixedLength", [this] { fixedLengthOperation(); }, hasAnyNotes);
     handle ("notes.removeOverlaps", [this] { removeOverlapsOperation(); }, hasAnyNotes);
     handle ("notes.quantizeEnds", [this] { quantizeEnds(); }, hasAnyNotes);
@@ -488,7 +480,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     host.toolPointer = [this] (bool draw) { return pointerFor (draw ? Tool::draw : Tool::erase); };
     host.tallest = [this] { auto* storage = appStorage(); return storage != nullptr ? storage->getLaneTallest() : 4; };
     controllers = std::make_unique<ControllerLanes> (*this, actions, *this, std::move (host));
-    NoteOperations::Host panelHost;
+    NoteAdjustments::Host panelHost;
     panelHost.targets = [this] { return targets(); };
     // A slider's preview writes the notes for real (9.11 a), so they play as heard: one undo step from the first move,
     // closed by keep, rolled back by revert.
@@ -508,8 +500,18 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     panelHost.gridStep = [this] { return zoomStep() > 0.0 ? zoomStep() : 0.25; };   // Off: 1/16
     panelHost.songOffset = [this] { return source != nullptr ? source->songOffset() : 0.0; };
     panelHost.clip = [this] { auto* c = dynamic_cast<ClipNotes*> (source.get()); return c != nullptr ? &c->getClip() : nullptr; };
-    operations = std::make_unique<NoteOperations> (edit, actions, *this, std::move (panelHost));
-    addChildComponent (*operations);
+    panelHost.actsOn = [this]
+    {
+        const auto n = selected.size();
+        return n == 0 ? juce::String ("whole clip") : n == 1 ? juce::String ("1 note") : juce::String ((int) n) + " notes";
+    };
+    adjustments = std::make_unique<NoteAdjustments> (edit, actions, *this, std::move (panelHost));
+    if (auto* storage = appStorage())
+        portalShown = storage->getPortalState ("notes.shown") != "0";
+    portal = std::make_unique<Portal> (describePortal(), appStorage());
+    portal->onLayoutChanged = [this] { resized(); repaint(); };
+    adjustments->onChanged = [this] { portal->refresh(); };
+    addChildComponent (*portal);
     toolRow = std::make_unique<ToolRow> (*this);
     addChildComponent (*toolRow);
     addChildComponent (laneButton);
@@ -566,7 +568,7 @@ void NotesView::showSource()
 
     if (key == shownKey)
         return;
-    operations->leave();   // a preview belongs to the clip it was made on
+    adjustments->leave();   // a preview belongs to the clip it was made on
     shownKey = key;
     source = std::move (next);
     selected.clear();
@@ -594,8 +596,12 @@ void NotesView::refresh()
     laneButton.setVisible (source != nullptr);
     laneButton.setButtonText (juce::String (laneValue == LaneValue::velocity ? "Vel" : "Rel") + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
     controllers->refresh();
-    operations->setVisible (source != nullptr && operationsShown);
-    operations->refresh (notes);
+    adjustments->refresh (notes);
+    if (portal != nullptr)
+    {
+        portal->setVisible (source != nullptr && portalShown);
+        portal->refresh();
+    }
     resized();   // the lanes shown may have changed the stack's height
     repaint();
 }
@@ -657,53 +663,62 @@ void NotesView::zoomToFit()
 }
 
 //==============================================================================
+// Properties (properties-portal.md): what the Notes panel puts in its portal
+
+PortalDescription NotesView::describePortal()
+{
+    PortalDescription d;
+    d.key = "notes";
+    d.element = "arrangement/notes/portal";
+    d.settingsName = "Notes settings";
+    d.tabs = adjustments->tabs();
+    d.openByDefault = { "groove", "quantize" };   // DRAFT (properties-portal.md taste item 3)
+    return d;
+}
+
+//==============================================================================
 // Geometry
 
 juce::Rectangle<int> NotesView::toolbarArea() const
 {
-    return getLocalBounds().withHeight (ThemeLookAndFeel::theme (*this).size.notesToolbar);
+    return getLocalBounds().withTrimmedRight (portalArea().getWidth()).withHeight (ThemeLookAndFeel::theme (*this).size.notesToolbar);
 }
 
-juce::Rectangle<int> NotesView::panelArea() const
+juce::Rectangle<int> NotesView::portalArea() const
 {
-    if (! operationsShown)
+    if (! portalShown || source == nullptr || portal == nullptr)
         return {};
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto width = operationsWidth > 0 ? juce::jlimit (t.size.notesPanel / 2, std::max (t.size.notesPanel / 2, getWidth() / 2), operationsWidth)
-                                           : t.size.notesPanel;
-    return getLocalBounds().withTrimmedTop (toolbarArea().getHeight()).removeFromRight (width);
-}
-
-juce::Rectangle<int> NotesView::panelEdgeArea() const
-{
-    const auto panel = panelArea();
-    if (panel.isEmpty())
-        return {};
-    return panel.withWidth (ThemeLookAndFeel::theme (*this).size.edgeGrab).translated (-ThemeLookAndFeel::theme (*this).size.edgeGrab, 0);
+    return getLocalBounds().removeFromRight (portal->widthIn (getWidth()));   // the full height: the tool row ends at its edge (Stephen, 2026-12-17)
 }
 
 juce::Rectangle<int> NotesView::editArea() const
 {
-    return getLocalBounds().withTrimmedRight (panelArea().getWidth());
+    return getLocalBounds().withTrimmedRight (portalArea().getWidth());
 }
 
-void NotesView::showOperations (bool show)
+void NotesView::showProperties (bool show)
 {
     if (! show)
-        operations->leave();
-    operationsShown = show;
+        adjustments->leave();
+    portalShown = show;
+    if (auto* storage = appStorage())
+        storage->setPortalState ("notes.shown", show ? "1" : "0");
+    actions.onRun();   // menus' ticks
     refresh();
+    if (auto* panel = findParentComponentOfClass<Panel>())
+        panel->repaint();   // its header's Properties button
 }
 
-void NotesView::openOperations (NoteOperations::Section s)
+void NotesView::openAdjustment (const juce::String& tab)
 {
-    operations->open (s);
-    showOperations (true);
+    if (! portalShown)
+        showProperties (true);
+    portal->openTab (tab);
 }
 
 void NotesView::begin()
 {
-    operations->leave();
+    adjustments->leave();
     edit.getUndoManager().beginNewTransaction();
 }
 
@@ -998,7 +1013,7 @@ void NotesView::applyEdit (const NoteEdit& e)
 
 void NotesView::deleteSelection()
 {
-    operations->leave();
+    adjustments->leave();
     if (controllers->hasSelection())
     {
         controllers->deleteSelected();
@@ -1054,7 +1069,7 @@ void NotesView::paste()
     const auto at = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
     if (points)   // the copied points into the lane last clicked, at the playhead
     {
-        operations->leave();
+        adjustments->leave();
         controllers->pasteAt (std::max (0.0, snap (at)));
         return;
     }
@@ -1078,7 +1093,7 @@ void NotesView::paste()
 
 void NotesView::duplicate()
 {
-    operations->leave();
+    adjustments->leave();
     if (controllers->hasSelection())
     {
         controllers->duplicateSelected();
@@ -1107,7 +1122,8 @@ void NotesView::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     gridButton.setBounds (cornerArea().reduced (t.space.xxs));
     toolRow->setBounds (toolbarArea());
-    operations->setBounds (panelArea());
+    if (portal != nullptr)
+        portal->setBounds (portalArea());
     const auto lane = velocityArea();
     // The velocity lane's header: fold arrow and chooser, then + under them (beside them when folded).
     auto first = juce::Rectangle<int> (0, lane.getY(), lane.getX(), t.size.ruler).reduced (t.space.xxs);
@@ -1568,12 +1584,6 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
 {
     updateSplitHover();
     Drag mode = Drag::none;
-    if (panelEdgeArea().contains (e.getPosition()))
-    {
-        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
-        setTooltip ("Drag to make the operations panel wider or narrower.");
-        return;
-    }
     if (dividerAt (e.getPosition()).hit)
     {
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
@@ -1652,7 +1662,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
 void NotesView::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
-    operations->leave();   // anything done here keeps the operations panel's preview
+    adjustments->leave();   // anything done here keeps an adjustment tab's preview
     drag = Drag::none;
     preview.clear();
     adding.clear();
@@ -1661,11 +1671,6 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     movedBeats = 0.0;
     dragFrom = e.getPosition();
     const auto p = e.getPosition();
-    if (! e.mods.isPopupMenu() && panelEdgeArea().contains (p))
-    {
-        drag = Drag::panelEdge;
-        return;
-    }
     if (const auto d = e.mods.isPopupMenu() ? Divider() : dividerAt (p); d.hit)
     {
         drag = Drag::divider;
@@ -1953,11 +1958,6 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             repaint();
             return;
         }
-        case Drag::panelEdge:   // the panel's width follows the mouse; its left edge is under it
-            operationsWidth = getWidth() - e.x;
-            resized();
-            repaint();
-            return;
         case Drag::keys:
             if (const auto pitch = yToPitch (e.y); pitch != lastAuditioned)
                 audition (pitch);
@@ -2332,13 +2332,13 @@ void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 
 bool NotesView::keyPressed (const juce::KeyPress& key)
 {
-    if (operations->isPreviewing() && (key == juce::KeyPress::escapeKey || key == juce::KeyPress::returnKey))
+    if (adjustments->isPreviewing() && (key == juce::KeyPress::escapeKey || key == juce::KeyPress::returnKey))
     {
-        // The operations panel's preview: Esc puts the notes back, Enter keeps them.
+        // An adjustment tab's preview: Esc puts the notes back, Enter keeps them.
         if (key == juce::KeyPress::escapeKey)
-            operations->discard();
+            adjustments->discard();
         else
-            operations->leave();
+            adjustments->leave();
         return true;
     }
     if (key == juce::KeyPress::escapeKey && source != nullptr)
@@ -2398,9 +2398,10 @@ void NotesView::addPanelMenu (juce::PopupMenu& menu)
     tools.addSubMenu ("Pen shape", pens);
     menu.addSubMenu ("Tool", tools);
     juce::PopupMenu ops;
-    actions.addTo (ops, "notes.operations", this);
+    actions.addTo (ops, "view.properties", this);
     ops.addSeparator();
-    for (const auto* id : { "notes.humanize", "notes.velocity", "notes.legato", "notes.fixedLength", "notes.removeOverlaps",
+    for (const auto* id : { "notes.adjustGroove", "notes.adjustQuantize", "notes.adjustHumanize", "notes.adjustVelocity", "notes.adjustLength",
+                            "notes.fixedLength", "notes.removeOverlaps",
                             "notes.quantizeEnds", "notes.mute", "notes.glue" })
         actions.addTo (ops, id, this);
     ops.addSeparator();
@@ -2509,7 +2510,7 @@ void NotesView::muteNotes()
 
 void NotesView::setTool (Tool t)
 {
-    operations->leave();   // anything done here keeps the operations panel's preview
+    adjustments->leave();   // anything done here keeps an adjustment tab's preview
     tool = t;
     toolRow->refresh();
     actions.onRun();   // menus' ticks

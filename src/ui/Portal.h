@@ -1,0 +1,162 @@
+#pragma once
+
+#include "theme/ThemeLookAndFeel.h"
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace wwd
+{
+class AppPropertyStorage;
+
+/** One row of a Properties panel (properties-portal.md "Rows"): a label at the left, its control at the right. Values
+    go through `get` and `set` as numbers: a switch is 0 or 1, a chooser the chosen index, a slider its value. */
+struct PortalRow
+{
+    enum class Kind { toggle, slider, choice, buttons, custom };
+    juce::String id, label, tip;
+    Kind kind = Kind::toggle;
+    std::function<double()> get;
+    std::function<void (double)> set;
+    /** A slider's travel and step, and its neutral (double-click, the tab's reset). Typed values may go past the travel,
+        as far as `lowest` and `highest` (by default the travel). */
+    double min = 0.0, max = 1.0, step = 1.0, neutral = 0.0;
+    std::optional<double> lowest, highest;
+    std::function<juce::String (double)> text;                          // a slider's value as read (empty: the number)
+    std::function<std::optional<double> (const juce::String&)> parse;   // a typed value (empty: the number typed)
+    std::function<void()> dragStarted, dragEnded;                       // a slider drag, for one undo step per drag
+    std::function<juce::StringArray()> options;                         // a chooser's items
+    struct Button { juce::String name, tip; std::function<void()> click; std::function<bool()> enabled; };
+    std::vector<Button> buttons;                                        // `buttons`: side by side, the row's width
+    std::function<std::unique_ptr<juce::Component>()> make;             // `custom`: the control (under its label, if any)
+    std::function<void (juce::Component&)> update;                      // `custom`: on every refresh
+    int customHeight = 0;                                               // 0: a row
+    std::function<bool()> shown;                                        // empty: always
+    std::function<bool()> enabled;                                      // empty: always
+    int indent = 0;                                                     // a row's options, under it while it's on
+};
+
+/** A slider's travel as the user set it (properties-portal.md "Slider ranges"): lowest, highest, step and feel. */
+struct SliderRange
+{
+    double min = 0.0, max = 1.0, step = 1.0;
+    bool fine = false;   // Fine near zero: more travel for small amounts
+};
+
+/** A labelled block of rows: a Now block (shown while `shown` holds) or a settings group (This clip, This song, View). */
+struct PortalBlock
+{
+    juce::String id;
+    std::function<juce::String()> heading;
+    std::vector<PortalRow> rows;
+    std::function<bool()> shown;
+};
+
+/** An adjustment tab (properties-portal.md "Adjustment tabs"): its controls, what it acts on, its Apply and Discard. */
+struct PortalTab
+{
+    juce::String id, name;
+    std::vector<PortalRow> rows;                // the controls; the buttons rows sit after them
+    std::function<juce::String()> actsOn;       // "12 notes", "whole clip"
+    std::function<bool()> previewing;           // a preview shows (a dot on a folded title)
+    std::function<void()> reset;                // every control back to neutral (after the rows' own neutral is set)
+    std::function<void (const std::map<juce::String, double>&)> applyPreset;   // empty: each row's set, in order
+};
+
+/** What a window puts in its Properties panel: three parts in this order, Now, its settings and its adjustments. */
+struct PortalDescription
+{
+    juce::String key;                           // "notes": where its layout is saved (ids here and in rows have no spaces)
+    const char* element = nullptr;              // its style, e.g. "arrangement/notes/portal"
+    juce::String settingsName;                  // "Notes settings"
+    std::vector<PortalBlock> now, settings;
+    std::vector<PortalTab> tabs;
+    juce::StringArray openByDefault;            // the tabs open at first
+};
+
+/** The Properties panel (properties-portal.md, the shell every window repeats): a header with its name, its ... menu and a
+    fold mark, then Now, the window's settings and the adjustment tabs in one scrolling column. Tabs fold (several open;
+    Ctrl-click opens one alone), reorder by dragging their titles, hide from their right-click, and keep presets and
+    slider ranges. Which tabs and rows show, their order, which are open, the presets and ranges are the user's (app
+    settings); the window keeps the values. Its width drags at its left edge. */
+class Portal final : public juce::Component,
+                     public juce::SettableTooltipClient
+{
+public:
+    Portal (PortalDescription, AppPropertyStorage*);
+    ~Portal() override;
+
+    /** Reads every value again and shows the blocks and rows that apply now. Cheap enough to call on every change. */
+    void refresh();
+    /** Opens a tab (showing it if hidden) and scrolls to it; `alone` folds the others. */
+    void openTab (const juce::String& id, bool alone = false);
+    void foldTab (const juce::String& id);
+    bool isTabOpen (const juce::String& id) const;
+    bool isTabHidden (const juce::String& id) const;
+    void setTabHidden (const juce::String& id, bool);
+    juce::StringArray tabOrder() const;
+    void moveTab (const juce::String& id, int toIndex);
+    /** Scrolls the window's settings into view (the right-click's *Notes settings...*). */
+    void showSettings();
+    /** A row by id, for the window's own hooks (typing in a test). */
+    void setRowValue (const juce::String& id, double);
+
+    /** Folded to a strip with its name sideways; the window lays it out narrower. */
+    bool isFolded() const { return folded; }
+    void setFolded (bool);
+    /** Its width while open (0: the theme's), clamped by the window. */
+    int getPreferredWidth() const { return width; }
+    /** The width it takes in a window `available` wide: folded, the strip; else its width, between `minWidth` and half. */
+    int widthIn (int available) const;
+    std::function<void()> onLayoutChanged;   // width, folded or side changed: the window lays out again
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+
+    static constexpr int minWidth = 200;   // DRAFT
+
+private:
+    class RowView;
+    class TabTitle;
+    class Column;
+    struct Saved;
+
+    PortalDescription description;
+    AppPropertyStorage* storage;
+    std::unique_ptr<Column> column;
+    juce::Viewport viewport;
+    juce::TextButton menuButton { "..." };
+    juce::OwnedArray<RowView> rows;
+    juce::OwnedArray<TabTitle> titles;
+    juce::StringArray order, hidden, open, hiddenRows;
+    bool folded = false;   // the side it docks on comes with 9.14 (on the right until then)
+    int width = 0;
+    int dragFrom = -1;   // the width when an edge drag began (-1: none)
+
+    void build();
+    int layOut();   // lays the column out; its height
+    void save() const;
+    void load();
+    void showMenu();
+    void showTabMenu (const juce::String& id);
+    void showRanges (const juce::String& tabId);
+    void showPresets (const juce::String& tabId, juce::Component& near);
+    void showRowMenu (RowView&);
+    void resetTab (const juce::String& id);
+    SliderRange rangeOf (const PortalRow&) const;
+    PortalTab* tab (const juce::String& id);
+    const PortalTab* tab (const juce::String& id) const;
+    std::vector<RowView*> rowsOf (const juce::String& owner) const;
+    juce::Rectangle<int> headerArea() const;
+    juce::Rectangle<int> edgeArea() const;
+    friend class Column;
+    friend class TabTitle;
+    friend class RowView;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Portal)
+};
+} // namespace wwd

@@ -66,6 +66,8 @@ juce::StringArray AppPropertyStorage::getRecentActions()
     return juce::StringArray::fromTokens (getPropertiesFile().getValue ("recentActions"), " ", "");
 }
 void AppPropertyStorage::setRecentActions (const juce::StringArray& ids) { getPropertiesFile().setValue ("recentActions", ids.joinIntoString (" ")); }
+juce::String AppPropertyStorage::getPortalState (const juce::String& name) { return getPropertiesFile().getValue ("portal." + name); }
+void AppPropertyStorage::setPortalState (const juce::String& name, const juce::String& v) { getPropertiesFile().setValue ("portal." + name, v); }
 juce::String AppPropertyStorage::getWindowState()          { return getPropertiesFile().getValue ("windowState"); }
 void AppPropertyStorage::setWindowState (const juce::String& s) { getPropertiesFile().setValue ("windowState", s); }
 
