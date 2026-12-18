@@ -2578,10 +2578,9 @@ NoteSpan NotesView::span() const
         }
     if (from > to)
         return {};
-    // The zoom's grid, whatever the keys (Alt frees a drag, not the box); Settings can have the notes' own edges (9.9 h).
+    // The zoom's grid, whatever the keys (Alt frees a drag, not the box); the Select tool's Align option can have the notes' own edges (9.11 e).
     const auto step = zoomStep();
-    auto* storage = appStorage();
-    if (step <= 0.0 || (storage != nullptr && storage->getBoxToNotes()))
+    if (step <= 0.0 || alignToNotes())
         return { from, to, false };
     const auto offset = source->songOffset();
     const auto line = [&] (double beat) { return snapBeat (edit.tempoSequence, beat + offset, step, true) - offset; };
