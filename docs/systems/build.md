@@ -65,7 +65,7 @@ Signalsmith Stretch and the CLAP SDK aren't added yet. Each one arrives with the
 ## 0.3 Test target
 
 - Console target `WorldsWorstDAWTests` using **JUCE's built-in `UnitTest` framework**, so there's no new dependency. It's registered with CTest.
-- `.\build.ps1 -Test` builds it, runs it, and prints each test's result plus a summary. The exit code is non-zero if any test fails.
+- `.\build.ps1 -Test` builds it, runs it, and prints each test's result plus a summary. The exit code is non-zero if any test fails. `.\tools\test-parts.ps1` runs the same tests, already built, in parts at once (about 30 s instead of 90).
 - It ships with one sanity test. Before the step is accepted, a deliberately failing test is added locally once to confirm that a failure reports and exits non-zero, then that test is removed.
 - Later steps put their tests here (DSP, save/load round-trip, routing).
 

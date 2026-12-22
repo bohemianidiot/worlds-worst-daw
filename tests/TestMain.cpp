@@ -13,12 +13,26 @@ class ConsoleRunner final : public juce::UnitTestRunner
 } // namespace
 
 // Runs our juce::UnitTests (category "WorldsWorstDAW"). Exits non-zero if any check fails.
-int main()
+// --part=2/4 runs the second of four parts, so the parts can run at once (give each its own TMP folder); together they are every test.
+int main (int argc, char* argv[])
 {
     const juce::ScopedJuceInitialiser_GUI juceInit;  // message thread for timers and the Tracktion Engine
+    wwd::fonts::registerBundled();                   // as the app at launch, so no test relies on another having done it
     ConsoleRunner runner;
     runner.setAssertOnFailure (false);
-    runner.runTestsInCategory ("WorldsWorstDAW");   // linking Tracktion also registers its own tests; skip those
+    const auto part = juce::ArgumentList (argc, argv).getValueForOption ("--part");
+    const auto parts = std::max (1, part.fromFirstOccurrenceOf ("/", false, false).getIntValue());
+    const auto first = part.isEmpty() ? 0 : part.getIntValue() - 1;
+    const auto all = juce::UnitTest::getTestsInCategory ("WorldsWorstDAW");   // linking Tracktion also registers its own tests; skip those
+    juce::Array<juce::UnitTest*> tests;
+    for (int i = first; juce::isPositiveAndBelow (i, all.size()); i += parts)
+        tests.add (all[i]);
+    if (tests.isEmpty() || (part.isNotEmpty() && (! part.containsChar ('/') || first >= parts)))   // a part that isn't one
+    {
+        std::cout << "FAIL: no tests in part \"" << part << "\"" << std::endl;
+        return 1;
+    }
+    runner.runTests (tests);
 
     wwd::RenderCaches::clear();   // cached images and fonts are statics, which JUCE's leak check sees first
     wwd::fonts::clear();
