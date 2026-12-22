@@ -16,6 +16,10 @@ namespace ThemeText
     void draw (juce::Graphics&, const Theme&, TextStyle, const juce::String& text, juce::Rectangle<float> area,
                juce::Justification, int maxLines = 1);
 
+    /** Text wrapped to `width`, to measure (its height) and then draw: a page of prose, where draw() needs the line
+        count up front. */
+    juce::TextLayout wrapped (const Theme&, TextStyle, const juce::String& text, float width, juce::Colour);
+
     /** draw() in a font of its own, as a font list previews it: the theme's case, but the font's own tracking. */
     void draw (juce::Graphics&, const Theme&, const juce::Font&, const juce::String& text, juce::Rectangle<float> area,
                juce::Justification);

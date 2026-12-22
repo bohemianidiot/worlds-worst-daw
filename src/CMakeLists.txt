@@ -28,6 +28,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Editing.cpp
     engine/Export.cpp
     engine/Grid.cpp
+    engine/Guide.cpp
     engine/LoudnessMeter.cpp
     engine/MidiLearn.cpp
     engine/MixDevices.cpp
@@ -61,6 +62,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/BeatView.cpp
     ui/BrowserPanel.cpp
     ui/FrameTimeOverlay.cpp
+    ui/GuideView.cpp
     ui/SoundDrop.cpp
     ui/SongWatcher.cpp
     ui/DockHost.cpp

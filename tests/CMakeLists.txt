@@ -11,6 +11,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     RecoveryTest.cpp
     EditingTest.cpp
     GridTest.cpp
+    GuideTest.cpp
     ExportTest.cpp
     SongWatcherTest.cpp
     DevicesTest.cpp
@@ -48,6 +49,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Export.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/ComputerKeys.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Grid.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Guide.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/LoudnessMeter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MixDevices.cpp

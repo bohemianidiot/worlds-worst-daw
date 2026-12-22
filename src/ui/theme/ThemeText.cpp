@@ -26,6 +26,15 @@ void draw (juce::Graphics& g, const Theme& t, const juce::Font& font, const juce
     g.drawText (spelled (t, TextStyle::body, text), area, justification, true);
 }
 
+juce::TextLayout wrapped (const Theme& t, TextStyle style, const juce::String& text, float width, juce::Colour colour)
+{
+    juce::AttributedString string;
+    string.append (spelled (t, style, text), t.font (style), colour);
+    juce::TextLayout layout;
+    layout.createLayout (string, width);
+    return layout;
+}
+
 float width (const Theme& t, TextStyle style, const juce::String& text)
 {
     return juce::GlyphArrangement::getStringWidth (t.font (style), spelled (t, style, text));

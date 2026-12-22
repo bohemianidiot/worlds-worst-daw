@@ -32,10 +32,11 @@ foreach(font IN LISTS WWD_FONT_FILES)
     endif()
 endforeach()
 
-# Shipped themes and bundled fonts, embedded in the exe (and the tests) as BinaryData.
+# Shipped themes, bundled fonts and the in-app guide, embedded in the exe (and the tests) as BinaryData.
 file(GLOB WWD_THEME_FILES "${PROJECT_SOURCE_DIR}/resources/themes/*.json" "${PROJECT_SOURCE_DIR}/resources/themes/looks/*.json"
      "${PROJECT_SOURCE_DIR}/resources/themes/presets/*.json")
-juce_add_binary_data(WorldsWorstDAWResources SOURCES ${WWD_THEME_FILES} ${WWD_FONT_FILES})
+juce_add_binary_data(WorldsWorstDAWResources SOURCES ${WWD_THEME_FILES} ${WWD_FONT_FILES}
+    "${PROJECT_SOURCE_DIR}/resources/help/guide.md")
 
 add_subdirectory(src)
 enable_testing()

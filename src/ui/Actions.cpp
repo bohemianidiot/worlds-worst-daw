@@ -148,6 +148,7 @@ std::vector<ActionInfo> makeList()
         { "workspace.close", "Close workspace", "Workspaces", "Closes the current workspace tab", {} },
         { "options.computerKeyboard", "Computer keyboard as MIDI keyboard", "Options", "Plays notes from the letter keys (A to ; with the row above as black keys; Z and X move the octave, C and V the velocity) into the Computer keyboard input, for a machine with no MIDI keyboard", {} },
         { "options.settings", "Settings...", "Options", "Opens Settings, floating over the app", { key (',', ctrl) } },
+        { "help.guide", "Guide", "Help", "Shows or hides the guide: what each panel does, and how to make a first song", {} },
     });
     return list;
 }

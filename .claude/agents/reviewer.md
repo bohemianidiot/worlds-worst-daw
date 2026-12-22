@@ -11,7 +11,7 @@ You are the reviewer for The World's Worst DAW. You receive a spec, a diff and a
 1. **Spec match:** does the diff do what the spec says, and nothing it doesn't? List each spec requirement touched by the diff as met / partly met / not met, citing file:line.
 2. **Unjustified complexity:** what does the diff add that the spec doesn't justify? Look especially for new flags, one-off `if`s for special cases, "fallback" paths, speculative abstractions, and config nobody asked for.
 3. **Deletable code:** what could be removed with no loss: dead paths, old code paths left behind after a replacement, duplicated helpers, commented-out code.
-4. **Rule breaks** from CLAUDE.md: audio-thread allocations, locks or I/O; hard-coded colors/sizes instead of theme tokens; missing tests where the spec calls for them.
+4. **Rule breaks** from CLAUDE.md: a change to what a user sees or does that `resources/help/guide.md` doesn't reflect; audio-thread allocations, locks or I/O; hard-coded colors/sizes instead of theme tokens; missing tests where the spec calls for them.
 5. **Lenses**, each over the inventory (skip a lens with nothing in it; flag what the spec's *Connections* section missed). Check against the shared-systems list in `docs/systems/README.md`, not from memory; if the diff builds something later features must plug into and the list doesn't have it, say so:
    - **Look** (full): every drawn thing takes an existing style group or a new named style (theme-engine.md); content respects its container's corners; crisp at 100–200%.
    - **Reach** (full): every command is a named action (actions.md) in the right focus scope, with a menu or right-click home where one is expected; it works from the keyboard; similar things are reached alike in every panel.

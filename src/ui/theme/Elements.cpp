@@ -41,6 +41,7 @@ std::vector<ElementInfo> build()
     const ElementInfo named[] = {
         { "window/tab", "Panel tab", Zone::window, std::nullopt, "tab", "strip, outline, focus line" },
         { "transport/position", "Position display", Zone::transport, MaterialRole::screen, nullptr, "fill, outline, text" },
+        { "browser/guide", "Guide", Zone::browser, MaterialRole::card, nullptr, "fill, outline" },
         { "browser/list", "Sound list", Zone::browser, std::nullopt, "list", "rows, dividers" },
         { "arrangement/track", "Track", Zone::arrangement, std::nullopt, "track", "mark, lane" },
         { "arrangement/header", "Track header", Zone::arrangement, std::nullopt, "header", "fill, divider" },

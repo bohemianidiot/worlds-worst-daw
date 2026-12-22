@@ -19,6 +19,7 @@
 #include "engine/Controllers.h"
 #include "ui/BeatView.h"
 #include "ui/BrowserPanel.h"
+#include "ui/GuideView.h"
 #include "ui/DevicePanel.h"
 #include "ui/NotesView.h"
 #include "engine/MidiFiles.h"
@@ -102,6 +103,7 @@ public:
         audioEngine.getDeviceManager().addAudioCallback (&preview);
         addAndMakeVisible (dockHost);
         dockHost.setPanel ("sounds", &browserPanel);
+        dockHost.setPanel ("guide", &guidePanel);
         dockHost.setPanel ("settings", &settingsPanel);
         // Settings and Routing open floating, centred, at their own size, and Esc closes them (docking.md).
         dockHost.floatSize = [this] (const juce::String& id)
@@ -109,6 +111,8 @@ public:
             const auto& t = wwd::ThemeLookAndFeel::theme (settings);
             if (id == "settings")
                 return juce::Point<int> (settingsPanel.widthFor (t.size.settingsWidth), settingsPanel.heightFor (t.size.settingsHeight));
+            if (id == "guide")
+                return juce::Point<int> (guidePanel.widthFor (t.size.settingsWidth / 2), guidePanel.heightFor (t.size.settingsHeight));
             if (id == "routing" && session != nullptr)
             {
                 const auto size = session->routing.sizeNeeded();
@@ -129,6 +133,8 @@ public:
         };
         dockHost.onClosedByUser = [this] (const juce::String& id)
         {
+            if (id == "guide")
+                showGuide (false);
             if (id == "sounds" && session != nullptr)   // closed by hand: stays closed for this kind of work
                 audioEngine.getStorage().setBrowserShown (isSampleWork(), false);
         };
@@ -215,7 +221,7 @@ public:
 
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, builds the demo song, writes
         every workspace, each view (Notes on the demo's chords; and its frame times, frames.txt), then Settings floating over Arrange (General,
-        Appearance, the Appearance sheet at full length, the Style tab for a mixer strip), Routing, the docking drags,
+        Appearance, the Appearance sheet at full length, the Style tab for a mixer strip), Routing, the Guide, the docking drags,
         a float over the arrangement while playing (frames.txt), a maximised panel and the command palette, as PNGs into
         the folder, then quits. The window fills
         a 1920x1080 screen at the display's scaling for all of these, then every workspace is shot again filling a
@@ -526,6 +532,13 @@ public:
             shoot ("routing", *getTopLevelComponent());
             dockHost.closePanel ("routing");
         });
+        group = "guide";
+        add ([this] { dockHost.showPanel ("guide", wwd::DockSide::right); });
+        add ([this, shoot]
+        {
+            shoot ("guide", *getTopLevelComponent());
+            dockHost.closePanel ("guide");
+        });
         // Docking by a scripted drag, as a hand would: the Mixer tab onto the bottom of the Arrangement's drop box
         // (the overlay mid-drag, then the result); then the Mixer's header onto the ring around the Arrangement's box,
         // where it floats.
@@ -693,7 +706,7 @@ public:
     void paintOverChildren (juce::Graphics& g) override { frameTime.frameDone (g); }
 
     // MenuBarModel
-    juce::StringArray getMenuBarNames() override { return { "File", "Edit", "View", "Options" }; }
+    juce::StringArray getMenuBarNames() override { return { "File", "Edit", "View", "Options", "Help" }; }
 
     juce::PopupMenu getMenuForIndex (int index, const juce::String&) override
     {
@@ -732,8 +745,10 @@ public:
                 tabs.addCommandItem (&commandManager, commandOf (id));
             menu.addSubMenu ("Workspaces", tabs);
         }
-        else
+        else if (index == 3)
             add ({ "options.computerKeyboard", "options.settings" });
+        else
+            add ({ "help.guide" });
 
         return menu;
     }
@@ -1051,6 +1066,10 @@ private:
                 actions.run ("view.sounds");
             browser.focusSearch();
         });
+        a.handle ("help.guide", [this]
+        {
+            showGuide (! dockHost.isShowing ("guide"));
+        }, nullptr, [this] { return dockHost.isOpen ("guide"); });
         a.handle ("view.routing", [this] { dockHost.showPanel ("routing"); }, nullptr, [this] { return dockHost.isOpen ("routing"); });
         a.handle ("view.maximise", [this]
         {
@@ -1160,6 +1179,8 @@ private:
     wwd::Panel menuPanel { wwd::Zone::window, {}, menuRow };
     wwd::Panel statusPanel { wwd::Zone::window, {}, statusBar };
     wwd::Panel browserPanel { wwd::Zone::browser, "Sounds", browser };   // DRAFT title
+    wwd::GuideView guide { actions, audioEngine.getStorage() };   // survives song changes
+    wwd::Panel guidePanel { wwd::Zone::browser, "Guide", guide };
     wwd::SettingsPage settings { audioEngine.getDeviceManager(), audioEngine.getStorage(), themeManager, pluginScanner, places };
     wwd::Panel settingsPanel { wwd::Zone::settings, "Settings", settings };   // opens floating (Options > Settings)
     bool updatingBrowser = false;
@@ -1172,6 +1193,17 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 
     wwd::AppUIBehaviour& uiBehaviour() { return static_cast<wwd::AppUIBehaviour&> (audioEngine.getEngine().getUIBehaviour()); }
+
+    /** The Guide is open or closed for the whole app, so it follows you from tab to tab; where it sits is each
+        workspace's (help.md). */
+    void showGuide (bool shown)
+    {
+        audioEngine.getStorage().setPortalState ("guide.shown", shown ? "1" : "");
+        if (shown)
+            dockHost.showPanel ("guide", wwd::DockSide::right);
+        else
+            dockHost.closePanel ("guide");
+    }
 
     /** Settings and Routing floating or in a window of their own are pop-ups (docking.md "Pop-ups"): never kept in a
         workspace, so switching workspace doesn't bring back one closed elsewhere. Routing docked is part of the layout. */
@@ -1195,6 +1227,8 @@ private:
         dockHost.setLayout (withoutPopUps (workspaces.layout()));
         for (const auto& id : open)
             dockHost.showPanel (id);
+        if (const auto guideShown = audioEngine.getStorage().getPortalState ("guide.shown").isNotEmpty(); guideShown != dockHost.isOpen ("guide"))
+            showGuide (guideShown);
         menuRow.resized();   // the tabs' names may have changed
         workspaceBar.repaint();
         saveWorkspaces.startTimer (1000);

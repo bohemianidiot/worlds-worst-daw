@@ -1,0 +1,122 @@
+# Around the app
+
+## Start here
+This guide sits beside your work: click a heading to open or close it. Drag the Guide by its header to move it or float it, and open it again from Help.
+The window is made of panels. Drag a panel by its header to move it, drag the line between two panels to resize them, and use the View menu to bring back one you closed. {view.maximise} makes the panel you're in fill the window.
+The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts.
+Right-click almost anything to see what you can do with it. {view.palette} finds any command by name.
+{edit.undo} undoes and {edit.redo} redoes. {file.save} saves. A song is a folder: copy the folder and you've copied the song.
+No sound? Open {options.settings} and pick your speakers or interface under Audio.
+
+## The transport {transport}
+The strip across the top plays and records.
+- {transport.play} starts and stops.
+- {transport.record} records onto armed tracks.
+- {transport.loop} repeats a stretch of the song. Shift-drag on the ruler to choose the stretch.
+- {transport.metronome} turns the click on and off. The count-in list gives you bars of click before recording starts.
+- Type in the tempo (BPM) box to change the speed, and pick the time signature from the two lists beside it.
+
+## Arrangement: your song on a timeline {arrangement}
+Each row is a track. Time runs left to right, and the blocks on a track are clips.
+- "+ Track" under the track names adds an audio track (for mics and instruments), a MIDI track (notes that play an instrument), a beat track (drums) or a bus (a group for mixing).
+- On each track: R arms it for recording, M mutes it, S solos it, I lets you hear its input, A shows its automation, and the list picks its input.
+- Double-click empty space on a MIDI or beat track to make a clip. Double-click a MIDI or beat clip to open it.
+- Drag a clip to move it, or drag its edges to trim it. {alt}-drag ignores the grid.
+- {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. {clip.loop} makes a clip repeat.
+- The mouse wheel scrolls the tracks, Shift+wheel scrolls in time, and {ctrl}+wheel zooms.
+- The ruler's top rows hold song sections, markers and tempo changes. Right-click them to add one.
+
+## Beat: making drums {beat}
+The Beat panel is a step grid. Each row is one sound and each box is a moment in the bar.
+- Click a box to turn a hit on or off; drag to paint several.
+- Drag an audio file onto a row to give it a sound, or onto the strip above the rows to add a row.
+- Length sets how many bars the pattern is. Groove adds swing.
+- The Velocity, Pitch and Chance modes change how hard, how high and how often each step plays: drag up or down on a lit box. Switch back to Steps to turn hits on and off.
+- While the Beat panel shows, Play loops the pattern.
+
+## Notes: the piano roll {notes}
+Double-click a MIDI clip to edit its notes. Higher notes are higher up.
+- Double-click empty grid to add a note. Drag a note to move it, or drag its ends to change its length.
+- Tools: {notes.pointerTool}, {notes.drawTool}, {notes.splitTool} and {notes.eraseTool}.
+- The stalks under the grid are velocity (how hard each note is played). Drag them up or down.
+- {edit.quantize} moves notes onto the grid, to tighten up timing.
+- The Properties side panel holds the options for the current tool and selection, with bigger changes such as Humanize and Transpose. {view.properties} shows or hides it.
+
+## Devices: instruments and effects {devices}
+This panel shows what's on the selected track, in the order the sound passes through it.
+- "+ Device" adds an instrument or an effect. Built in: the Sampler (under Instruments), and Utility, EQ, Compressor and Limiter (under Stock). Plugins you have installed are listed too.
+- The switch on a device turns it off and on; the x removes it.
+- Edit opens a plugin's own window. Its "+" adds one of the plugin's controls to the card: click it, then move that control.
+- Right-click a knob to link it to a knob on a MIDI controller or to automate it.
+
+## Sounds: your samples {sounds}
+Show it with {view.sounds}.
+- "+ Add folder..." adds a folder of audio files from your computer.
+- Click a sound to hear it. Drag it onto a beat row, a Sampler or an audio track.
+- {view.findSound} searches all your folders.
+
+## Mixer: balancing the song {mixer}
+One strip per track, and Main (everything together) on the right.
+- The fader sets how loud the track is, the knob sets left or right, M mutes and S solos.
+- The meter shows the level. Keep Main out of the red.
+- "+ Send" copies some of a track to a bus, for example to share one effect between tracks. Make the bus first ("+ Track", then "Bus" in the Arrangement).
+- Click Main to see and add the effects on the whole song.
+- {view.routing} shows where every track goes.
+
+## Settings {settings}
+{options.settings} holds your audio device, plugin list, sample folders and the look of the app (under Appearance).
+
+## Routing {routing}
+{view.routing} shows tracks down the side and destinations across the top. Click a cell to change where a track goes.
+
+# Make your first song
+
+## 1. A new song
+1. Choose {file.new}, then {file.save} and give it a name.
+2. Set the tempo at the top to 90.
+3. You'll need a few short sounds: a kick, a snare and a hat, or any audio files you like. On a Mac, the folder /System/Library/Sounds has some to practise with (press Command+Shift+G in the folder picker and type that path).
+4. Open Sounds ({view.sounds}) and use "+ Add folder..." to add the folder with your sounds.
+
+## 2. Make a beat
+1. In the Arrangement, choose "+ Track", then "Beat track".
+2. In the Beat panel, drag a sound from Sounds onto each of three rows.
+3. Press {transport.play}. The pattern loops while the Beat panel shows.
+4. Click boxes: kick on 1 and 9, snare on 5 and 13, hat on every other box.
+5. Try a little Groove for swing.
+
+## 3. Play a part
+1. Close the Beat panel (the x on its header), so Play stops looping the pattern.
+2. Choose "+ Track", then "MIDI track", then "Sampler" (or any instrument plugin you have).
+3. For the Sampler, drag a sound with a clear pitch onto it in the Devices panel. Set its Note length to "As played".
+4. No MIDI keyboard? Turn on {options.computerKeyboard} in the Options menu: the A to ; keys play notes, and Z and X change octave. While it is on, those letters no longer work as shortcuts, so turn it off when you have finished playing.
+5. Choose a count-in, click Rec and play. Press {transport.play} to stop.
+6. Double-click the new clip. In the Notes panel, select all the notes and use {edit.quantize} if the timing wobbles. Add or fix notes by hand.
+
+## 4. Record a sound (optional)
+1. Choose "+ Track", then "Audio track". Pick your microphone from its input list and click R.
+2. Wear headphones, press {transport.record}, and sing, clap or play.
+3. Press {transport.play} to stop. Your take appears as a clip.
+
+## 5. Arrange it
+1. In the Arrangement, drag the right edge of the beat clip to repeat it for more bars.
+2. Select your other clips and use {edit.duplicate} to copy them along the song. Leave some parts out at the start so the song builds.
+3. Right-click the ruler's Sections row to mark Intro, Verse and Chorus. Drag a section to reorder the song.
+
+## 6. Add effects
+1. Click a track, then the Devices tab at the bottom.
+2. Choose "+ Device", then "Stock".
+3. Try EQ to take out low rumble, and Compressor to even out loud and quiet.
+
+## 7. Mix it
+1. Open the Mixing tab at the top.
+2. Start with the drums, then bring each other track in until it sits well. Pan some parts left and right.
+3. To stop the loudest moments clipping, click Main in the Mixer, click the folded Devices strip at the bottom to open it, then choose "+ Device", "Stock", "Limiter".
+
+## 8. Automate a change
+1. Go back to the Arrange tab at the top.
+2. Click A on a track to show its Volume lane.
+3. Double-click on the line to add points, then drag them to make a fade in or out.
+
+## 9. Export
+1. Choose {file.export}, pick "Mix" and "Whole song", and click Export.
+2. The finished WAV file is in the exports folder inside your song's folder.

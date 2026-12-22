@@ -27,7 +27,7 @@ Desktop DAW for Windows and macOS, GPLv3. Vision: `docs/pitch.md`. Build order: 
 6. **Every few steps:** a simplify-only session with a rebuild review, a consistency sweep, a checklist check and a docs check: [docs/process/simplify.md](docs/process/simplify.md).
 7. **Design checkpoint, every second milestone** (marked in the roadmap's table, or when the user asks): its own fresh session, no code, which also re-plans the roadmap: [docs/process/checkpoint.md](docs/process/checkpoint.md).
 8. **Prototypes** live in `prototypes/` and never get imported by `src/`. A proven prototype updates its spec, then gets rebuilt cleanly in `src/`.
-9. **Specs that drift:** if the code is right and the doc is stale, fix the doc in the same commit.
+9. **Specs that drift:** if the code is right and the doc is stale, fix the doc in the same commit. **The in-app guide** (`resources/help/guide.md`, [docs/systems/help.md](docs/systems/help.md)) is such a doc: a step that changes what a user sees or does updates it in that step's commit.
 10. **Requests mid-session** for another part of the project are filed in that milestone's file, not built and not left in chat: [docs/process/intake.md](docs/process/intake.md). **Triage** ([docs/process/triage.md](docs/process/triage.md)) runs at every handoff to keep the roadmap current.
 
 ## Where things live
