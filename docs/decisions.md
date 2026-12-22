@@ -346,3 +346,6 @@ Stephen's answers to the 9.12 research pitch (properties-portal.md). **The Prope
 
 ## 2026-12-17 — A typed grid of 1/5 is five to the bar
 The portal spec's test said a typed `1/5` means fifths of a beat, while 1/4 in the same list is one beat. Stephen: a typed 1/N is a note value like the rest (1/5 is five to a 4/4 bar); `5 per beat` says the other.
+
+## 2026-12-22 — PROPOSAL: the Properties panel gets compact rows and adjustments on demand
+First playtest notes (Stephen): the panel has the right controls but is too long; Now and settings bury the adjustment tabs; one two-line row per parameter is overkill; tab headers' icons are too big and the reset and presets marks unclear; *Notes settings* reads as settings of the notes. Proposal, to confirm in the redesign session (roadmap 9.16): Adobe-style compact rows and blocks; adjustments added from a *+ Add adjustment* menu (Photoshop's adjustment layers, Premiere's Effect Controls) rather than eight tabs always listed, each starting folded; maybe tabs for Tool and settings above the adjustments. Reverses 'adjustments are a fixed list of tabs, Groove and Quantize open' (properties-portal.md). Nothing is removed.
