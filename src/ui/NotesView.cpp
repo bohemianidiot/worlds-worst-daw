@@ -266,10 +266,12 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         handle (id, [this, tab = juce::String (tab)] { openAdjustment (tab); }, hasSource);
     handle ("view.properties", [this] { showProperties (! layout.propertiesShown); }, hasSource, [this] { return layout.propertiesShown; });
     handle ("notes.resetInnerLayout", [this] { changeLayout ([] (NotesLayout& l) { l = {}; }); }, hasSource);
+    handle ("notes.focusProperties", [this] { showProperties (true); portal->takeKeys(); }, hasSource);
     handle ("notes.settings", [this] { showProperties (true); portal->showSettings(); }, hasSource);
     handle ("notes.fixedLength", [this] { fixedLengthOperation(); }, hasAnyNotes);
     handle ("notes.removeOverlaps", [this] { removeOverlapsOperation(); }, hasAnyNotes);
     handle ("notes.quantizeEnds", [this] { quantizeEnds(); }, hasAnyNotes);
+    handle ("notes.humanizeNow", [this] { humanizeNow(); }, hasAnyNotes);
     handle ("notes.mute", [this] { muteNotes(); }, hasAnyNotes);
     // The groove is the clip's (the app's handlers take selected clips).
     const auto editedClip = [this] { return shownClip(); };
@@ -326,7 +328,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     addAndMakeVisible (hint);
     addAndMakeVisible (gridButton);
     gridButton.setWantsKeyboardFocus (false);
-    gridButton.setTooltip ("Grid: what notes snap to (the arrangement's too). Hold Alt for free. Type your own in Properties, Notes settings.");
+    gridButton.setTooltip ("Grid: what notes snap to (the arrangement's too). Hold Alt for free. Type your own in Properties, Settings.");
     gridButton.onClick = [this] { gridMenu (edit).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (gridButton)); };
     LaneStack::Host host;
     host.toX = [this] (double beat) { return beatToX (beat); };
@@ -2414,10 +2416,15 @@ void NotesView::showMenu()
     adjust.addSeparator();
     for (const auto* id : { "notes.fixedLength", "notes.removeOverlaps", "notes.quantizeEnds" })
         actions.addTo (adjust, id, this);
+    actions.addTo (adjust, "notes.humanizeNow", this);
     adjust.addSeparator();
     actions.addTo (adjust, "notes.extractGroove", this);
     actions.addTo (adjust, "notes.commitGroove", this);
     menu.addSubMenu ("Adjust", adjust);
+    juce::PopupMenu select;
+    for (const auto* id : { "edit.selectAll", "notes.selectSamePitch", "notes.invertSelection" })
+        actions.addTo (select, id, this);
+    menu.addSubMenu ("Select", select);
     menu.addSeparator();
     actions.addTo (menu, "clip.loopPlayback", this);
     actions.addTo (menu, "notes.alignToNotes", this);
@@ -2429,6 +2436,7 @@ void NotesView::showMenu()
 void NotesView::addPanelMenu (juce::PopupMenu& menu)
 {
     actions.addTo (menu, "view.properties", this);
+    actions.addTo (menu, "notes.focusProperties", this);
     actions.addTo (menu, "notes.resetInnerLayout", this);   // the rest of the header's menu is about the panel itself
 }
 
@@ -2491,6 +2499,14 @@ void NotesView::quantizeEnds()
     auto options = adjustments->quantizeOptions();
     options.ends = notesSettingsOf (edit).quantizeAmount;
     operateNow ([this, options] (const std::vector<Note>& some) { return quantized (some, notePlace(), options); });
+}
+
+void NotesView::humanizeNow()
+{
+    auto options = adjustments->humanizeOptions();   // DRAFT amounts: a player's looseness, not a mistake
+    options.timing = { 10.0, TimeUnit::milliseconds };
+    options.velocity = 8;
+    operateNow ([this, options] (const std::vector<Note>& some) { return humanized (some, notePlace(), options, juce::Random::getSystemRandom().nextInt64()); });
 }
 
 void NotesView::muteNotes()

@@ -59,6 +59,8 @@ public:
     QuantizeOptions quantizeOptions() const;
     /** The same as saved, for Q where there's no Notes panel (the arrangement). */
     static QuantizeOptions quantizeOptions (AppPropertyStorage*);
+    /** The Humanize tab's options, for Humanize now (its amounts at 0: that has its own). */
+    HumanizeOptions humanizeOptions() const;
     /** What *From this clip* takes. */
     GrooveTake grooveTake() const;
 

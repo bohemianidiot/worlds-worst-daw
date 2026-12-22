@@ -226,6 +226,9 @@
   "elements": {
     "arrangement/notes/ghost": {
       "fill": 0.09
+    },
+    "arrangement/notes/portal/block": {
+      "divider": true
     }
   },
   "type": {
@@ -304,6 +307,11 @@
     "notes.laneHeaderMax": 200,
     "portal": 260,
     "portal.row": 24,
+    "portal.header": 24,
+    "portal.min": 200,
+    "portal.pad": 8,
+    "portal.field": 48,
+    "portal.icon": 14,
     "browser.width": 260,
     "browser.widthMin": 180,
     "browser.widthMax": 600,

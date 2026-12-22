@@ -1,5 +1,6 @@
 #include "NoteAdjustments.h"
 #include "GrooveButton.h"
+#include "PortalIcons.h"
 #include "PortalRows.h"
 
 // The adjustment tabs' controls and what each tab does with them (properties-portal.md "The tabs"). Ranges and starting
@@ -15,6 +16,7 @@ using Values = std::map<juce::String, double>;
 juce::String plainText (double v)     { return juce::String (juce::roundToInt (v)); }
 juce::String signedText (double v)    { return (v > 0.0 ? "+" : "") + plainText (v); }
 juce::String eitherText (double v)    { return juce::String::fromUTF8 ("\xc2\xb1") + plainText (v); }
+juce::String eitherSide (TimeValue v) { return juce::String::fromUTF8 ("\xc2\xb1") + v.number(); }
 juce::String percentText (double v)   { return plainText (v) + "%"; }
 
 double valueOf (const Values& values, const juce::String& name, double otherwise = 0.0)
@@ -140,6 +142,14 @@ public:
     {
         return choice (role, name, label, tip, std::function<juce::StringArray()> ([items] { return items; }));
     }
+    /** The last row added, drawn as icons. */
+    PortalRow& asIcons (juce::Path (*icon) (int))
+    {
+        auto& row = get().rows.back();
+        row.kind = PortalRow::Kind::icons;
+        row.icon = icon;
+        return row;
+    }
     PortalRow& pitch (const juce::String& name, const juce::String& label, const juce::String& tip, int start)
     {
         const auto id = declare (option, name, start);
@@ -177,9 +187,17 @@ public:
     {
         const auto id = toggle (role, "keepWithin", "Keep within", "A note that would land past these two moves by octaves to fit between them", false).id;
         const auto shown = [get = reads (id)] { return get() > 0.5; };
-        under (pitch ("lowest", "Lowest note", "The lowest note allowed", 36), shown);      // C2
-        under (pitch ("highest", "Highest note", "The highest note allowed", 84), shown);   // C6
+        under (pitch ("lowest", "Lowest", "The lowest note allowed", 36), shown);      // C2
+        under (pitch ("highest", "Highest", "The highest note allowed", 84), shown);   // C6
+        pair ("lowest", "highest");
     }
+
+    /** The named rows go under the block's *More*. */
+    void more (std::initializer_list<const char*> names) { for (const auto* name : names) named (name).more = true; }
+    /** The named rows are numbers: fields without a slider's track. */
+    void numbers (std::initializer_list<const char*> names) { for (const auto* name : names) named (name).kind = PortalRow::Kind::number; }
+    /** The second row shares the first one's line. */
+    void pair (const char* first, const char* second) { named (second).pairWith = named (first).id; }
 
     /** Makes a row the one above's option: shown while `shown` holds, and indented. */
     static void under (PortalRow& row, std::function<bool()> shown, int indent = 1) { row = when (std::move (row), std::move (shown), indent); }
@@ -187,6 +205,15 @@ public:
 private:
     NoteAdjustments& owner;
     const juce::String tab;
+
+    PortalRow& named (const char* name)
+    {
+        for (auto& row : get().rows)
+            if (row.id == prefix + tab + "." + name)
+                return row;
+        jassertfalse;
+        return get().rows.back();
+    }
 
     PortalRow valueRow (PortalRow::Kind kind, Role role, const juce::String& name, const juce::String& label, const juce::String& tip, double start)
     {
@@ -202,10 +229,10 @@ private:
 //======================================================================================================================
 void NoteAdjustments::describe()   // in their first order
 {
-    describeGroove();
     describeQuantize();
-    describeHumanize();
     describeVelocity();
+    describeGroove();
+    describeHumanize();
     describeLength();
     describeTranspose();
     describeReverse();
@@ -224,11 +251,12 @@ void NoteAdjustments::describeGroove()
         return std::unique_ptr<juce::Component> (std::move (button));
     };
     picker.update = [] (juce::Component& c) { static_cast<GrooveButton&> (c).refresh(); };
+    picker.beside = true;
     b.add (std::move (picker));
     b.percent (Builder::amount, "amount", "Amount", "How much of the groove's timing plays", 0.0, 100.0);
     b.percent (Builder::amount, "velocity", "Velocity", "How much of the groove's loud and soft plays; below 0, the other way round", -100.0, 100.0);
     b.time (Builder::amount, "random", "Random", "A little random timing on every play, up to this much early or late", { 0.0 },
-            { { TimeUnit::noteValue, 0.0, 0.125 }, { TimeUnit::milliseconds, 0.0, 60.0 } }, "Off", eitherWay);
+            { { TimeUnit::noteValue, 0.0, 0.125 }, { TimeUnit::milliseconds, 0.0, 60.0 } }, "Off", eitherSide);
     b.choice (Builder::amount, "base", "Base", "The grid the template's steps sit on: Swing 16ths on 1/8 swings the 8ths", juce::StringArray { "The template's", "1/8", "1/16", "1/8T", "1/16T" });
     for (auto& row : b.get().rows)
         if (row.kind != PortalRow::Kind::custom)
@@ -237,6 +265,8 @@ void NoteAdjustments::describeGroove()
             row.enabled = [this] { auto* clip = host.clip(); return clip != nullptr && ! grooveOf (*clip).isOff(); };
         }
     b.choice (Builder::option, "take", "Take", "What From this clip takes as a new groove", juce::StringArray { "Timing and velocity", "Timing only", "Velocity only" });
+    b.numbers ({ "random" });
+    b.more ({ "random", "base", "take" });
 }
 
 void NoteAdjustments::describeQuantize()
@@ -248,17 +278,20 @@ void NoteAdjustments::describeQuantize()
     b.grid (Builder::option, "grid", "Grid", "What the notes go to: the song's grid, or one of this tab's own. The Q key uses this and the rows below too", "The song's", quantizeGrids, names);
     b.slider (Builder::option, "tuplet", "Tuplet", "Cuts each step of the grid into this many: 3, 5, 7, or any number you type", 1.0, 9.0, 1.0,
               [] (double v) { return v < 1.5 ? juce::String ("Off") : plainText (v); }).highest = 64.0;
+    b.percent (Builder::option, "swing", "Swing", "Every second line of the grid is late: at 100% the triplet", 0.0, 100.0);
     b.percent (Builder::amount, "starts", "Starts", "How far each note's start moves to the grid", 0.0, 100.0);
     b.percent (Builder::amount, "ends", "Ends", "How far each note's end moves to the grid", 0.0, 100.0);
     b.toggle (Builder::option, "keepLengths", "Keep lengths", "Each note's end moves with its start; off, ends stay where they are and the notes stretch", true);
-    b.percent (Builder::option, "swing", "Swing", "Every second line of the grid is late: at 100% the triplet", 0.0, 100.0);
     b.time (Builder::option, "catch", "Catch range", "Only notes this close to a line move", { 0.0 },
             { { TimeUnit::noteValue, 0.0, 0.5 }, { TimeUnit::milliseconds, 0.0, 200.0 } }, "All");
     b.time (Builder::option, "leave", "Leave alone within", "Notes already this close to a line stay as played", { 0.0 },
             { { TimeUnit::noteValue, 0.0, 0.25 }, { TimeUnit::milliseconds, 0.0, 100.0 } }, "Off");
     b.time (Builder::option, "random", "Random", "Each note lands up to this much off its line, so it isn't machine-tight", { 0.0 },
-            { { TimeUnit::noteValue, 0.0, 0.125 }, { TimeUnit::milliseconds, 0.0, 50.0 } }, "Off", eitherWay);
+            { { TimeUnit::noteValue, 0.0, 0.125 }, { TimeUnit::milliseconds, 0.0, 50.0 } }, "Off", eitherSide);
     b.toggle (Builder::option, "grooveOnTop", "Groove on top", "The clip's groove still plays over the result; off, quantizing takes the clip's groove off, so it plays exactly on the grid", true);
+    b.numbers ({ "tuplet", "swing", "catch", "leave", "random" });
+    b.pair ("tuplet", "swing");
+    b.more ({ "catch", "leave", "random", "grooveOnTop" });
     b.op ([this] (const std::vector<Note>& some)
     {
         return quantized (some, host.place(), quantizeOptions(), seed);
@@ -269,17 +302,20 @@ void NoteAdjustments::describeHumanize()
 {
     Builder b (*this, "humanize", "Humanize");
     b.time (Builder::amount, "timing", "Timing", "How far each note may move early or late, at random", { 0.0 },
-            { { TimeUnit::noteValue, 0.0, 0.5 }, { TimeUnit::milliseconds, 0.0, 100.0 } }, "Off", eitherWay);
+            { { TimeUnit::noteValue, 0.0, 0.5 }, { TimeUnit::milliseconds, 0.0, 100.0 } }, "Off", eitherSide);
     b.slider (Builder::amount, "velocity", "Velocity", "How much louder or softer each note may get, at random", 0.0, 64.0, 0.0, eitherText).highest = 127.0;
     b.time (Builder::amount, "length", "Length", "How much longer or shorter each note may get, at random", { 0.0, TimeUnit::percentOfNote },
-            { { TimeUnit::percentOfNote, 0.0, 100.0 }, { TimeUnit::noteValue, 0.0, 0.5 }, { TimeUnit::milliseconds, 0.0, 200.0 } }, "Off", eitherWay);
+            { { TimeUnit::percentOfNote, 0.0, 100.0 }, { TimeUnit::noteValue, 0.0, 0.5 }, { TimeUnit::milliseconds, 0.0, 200.0 } }, "Off", eitherSide);
     b.choice (Builder::option, "spread", "Spread", "Even: any amount as likely as another. Natural: most notes move a little and a few a lot, as a player's do", juce::StringArray { "Even", "Natural" });
+    b.asIcons (portalIcons::spread);
     b.slider (Builder::option, "lean", "Lean", "Which way the timing leans: early pushes, late drags", -100.0, 100.0, 0.0,
               [] (double v) { return std::abs (v) < 0.5 ? juce::String ("Neither") : percentText (std::abs (v)) + (v < 0.0 ? " early" : " late"); });
     b.toggle (Builder::option, "chords", "Keep chords together", "Notes starting together move together", true);
     b.toggle (Builder::option, "leaveOnBeat", "Leave on-beat notes", "Notes on a beat keep their timing; the ones between loosen", false);
+    b.more ({ "spread", "lean", "chords", "leaveOnBeat" });
     PortalRow again;
     again.kind = PortalRow::Kind::buttons;
+    again.footer = true;
     again.buttons.push_back ({ "New roll", "Rolls the random amounts again", [this]
     {
         seed = juce::Random::getSystemRandom().nextInt64();
@@ -288,14 +324,10 @@ void NoteAdjustments::describeHumanize()
     b.add (std::move (again));
     b.op ([this] (const std::vector<Note>& some)
     {
-        HumanizeOptions o;
+        auto o = humanizeOptions();
         o.timing = time ("humanize.timing");
         o.velocity = whole ("humanize.velocity");
         o.length = time ("humanize.length");
-        o.natural = on ("humanize.spread");
-        o.lean = num ("humanize.lean") / 100.0;
-        o.keepChords = on ("humanize.chords");
-        o.leaveOnBeat = on ("humanize.leaveOnBeat");
         return humanized (some, host.place(), o, seed);
     });
 }
@@ -317,14 +349,20 @@ void NoteAdjustments::describeVelocity()
     Builder::under (b.slider (Builder::option, "toBy", "To", "How much is added to the last note", -127.0, 127.0, 30.0, signedText), ramp (2));
     Builder::under (b.choice (Builder::option, "curve", "Curve", "How the ramp gets there: evenly, slow at first, slow at the end, or slow at both", juce::StringArray { "Straight", "Ease in", "Ease out", "S" }),
                     [this] { return on ("velocity.ramp"); });
+    b.asIcons (portalIcons::curve);
 
     b.grid (Builder::amount, "accent", "Accent", "The notes on these steps get louder or softer", "Off", accentGrids, { "Every beat", "Every 1/8", "Every 1/16" });
     auto& by = b.slider (Builder::option, "accentBy", "By", "How much louder or softer the accented notes are", -64.0, 64.0, 20.0, signedText);
     by.lowest = -127.0;
     by.highest = 127.0;
     Builder::under (by, [this] { return on ("velocity.accent"); });
-    b.slider (Builder::amount, "lowest", "No softer than", "The softest a note can end up, after everything else in this tab", 1.0, 127.0, 1.0, plainText);
-    b.slider (Builder::amount, "highest", "No louder than", "The loudest a note can end up, after everything else in this tab", 1.0, 127.0, 127.0, plainText);
+    b.slider (Builder::amount, "lowest", "Softest", "The softest a note can end up, after everything else in this tab", 1.0, 127.0, 1.0, plainText);
+    b.slider (Builder::amount, "highest", "Loudest", "The loudest a note can end up, after everything else in this tab", 1.0, 127.0, 127.0, plainText);
+    b.numbers ({ "all", "from", "to", "fromBy", "toBy", "accentBy", "lowest", "highest" });
+    b.pair ("setAll", "all");
+    b.pair ("from", "to");
+    b.pair ("fromBy", "toBy");
+    b.pair ("lowest", "highest");
     b.op ([this] (const std::vector<Note>& some)
     {
         VelocityOptions o;
@@ -350,9 +388,9 @@ void NoteAdjustments::describeLength()
 {
     Builder b (*this, "length", "Length");
     b.percent (Builder::amount, "legato", "Legato", "How far each note reaches toward the next", 0.0, 100.0);
-    b.time (Builder::amount, "gap", "Gap or overlap", "Legato stops this short of the next note (a gap, below 0), or runs this far into it; by itself, fully legato with it", { 0.0 },
+    b.time (Builder::amount, "gap", "Gap or overlap", "Legato stops this short of the next note (a gap, below 0), or runs this far into it (an overlap, above 0); by itself, fully legato with it", { 0.0 },
             { { TimeUnit::noteValue, -0.25, 0.25 }, { TimeUnit::milliseconds, -100.0, 100.0 } }, "None",
-            [] (TimeValue v) { return (v.amount < 0.0 ? "Gap " : "Overlap ") + TimeValue { std::abs (v.amount), v.unit }.text(); });
+            [] (TimeValue v) { return (v.amount < 0.0 ? "-" : "+") + TimeValue { std::abs (v.amount), v.unit }.number(); });
     auto& scale = b.percent (Builder::amount, "scale", "Scale", "Every note's length times this: clipped short below 100%, held above", 10.0, 400.0, 100.0);
     scale.lowest = 1.0;
     scale.highest = 6400.0;
@@ -365,6 +403,8 @@ void NoteAdjustments::describeLength()
     b.time (Builder::amount, "longest", "Longest", "No note ends up longer than this", { 0.0 }, limits, "Off");
     b.choice (Builder::amount, "overlaps", "Remove overlaps", "Cuts a note where the next begins: the next of the same pitch, or of any pitch, so one note or chord sounds at a time",
               juce::StringArray { "Off", "Same pitch", "Any pitch" });
+    b.numbers ({ "all", "shortest", "longest" });
+    b.more ({ "shortest", "longest" });
     // Quantize's Ends, here too because it's about length: one value, shown in both tabs.
     auto ends = rowOf (PortalRow::Kind::slider, prefix + "quantize.ends", "Ends to the grid", "How far each note's end moves to the grid (the Quantize tab's Ends, with that tab's grid)");
     ends.max = 100.0;
@@ -403,17 +443,20 @@ void NoteAdjustments::describeTranspose()
     auto& octaves = b.slider (Builder::amount, "octaves", "Octaves", "And by whole octaves", -4.0, 4.0, 0.0, signedText);
     octaves.lowest = -10.0;
     octaves.highest = 10.0;
+    b.numbers ({ "steps", "octaves" });
 
-    b.choice (Builder::option, "scale", "Scale", "The scale this tab counts and fits in: the song's (Notes settings), one of its own, or none",
+    b.choice (Builder::option, "scale", "Scale", "The scale this tab counts and fits in: the song's (Properties, Settings), one of its own, or none",
               std::function<juce::StringArray()> ([this] { return juce::StringArray { "Song: " + songScaleName(), "Choose", "Off" }; }));
     const auto chosen = [this] { return whole ("transpose.scale") == 1; };
-    juce::StringArray names;
-    for (const auto& s : scales())
-        names.add (s.name);
     Builder::under (b.choice (Builder::option, "root", "Root", "The scale's first note", rootNames()), chosen);
-    Builder::under (b.choice (Builder::option, "kind", "Notes", "Which scale", names), chosen);
+    const auto list = scaleList();
+    auto& kind = b.choice (Builder::option, "kind", "Notes", "Which scale", list.names);
+    kind.get = [list, get = kind.get] { return (double) list.itemOf (juce::roundToInt (get())); };   // the value is the scale's own index
+    kind.set = [list, set = kind.set] (double item) { set (list.order[(size_t) juce::roundToInt (item)]); };
+    Builder::under (kind, chosen);
     b.choice (Builder::amount, "outside", "Outside the scale", "What happens to a note that isn't in the scale; by itself, this fits a part to the scale",
               juce::StringArray { "Leave it", "To the nearest", "Move up", "Move down" });
+    b.asIcons (portalIcons::outside);
     b.within (Builder::amount);
     b.op ([this] (const std::vector<Note>& some)
     {
@@ -436,11 +479,13 @@ void NoteAdjustments::describeReverse()
     b.toggle (Builder::amount, "on", "Reverse", "Runs the notes backwards, as the rows below say", false);
     b.choice (Builder::option, "what", "What", "Play the notes backwards, or keep the rhythm and run only the melody, the velocities or the lengths backwards",
               juce::StringArray { "Timing and pitch", "Pitch only", "Velocity only", "Lengths only" });
+    b.asIcons (portalIcons::backwards);
     b.choice (Builder::option, "within", "Within", "Backwards from end to end, or piece by piece, each bar or beat in its own place",
               juce::StringArray { "The selection", "Each bar", "Each beat", "Each length" });
     Builder::under (b.time (Builder::option, "each", "Each", "How long each piece is, counted from its bar's start", { 2.0 },
                             { { TimeUnit::noteValue, 0.125, 16.0 }, { TimeUnit::gridSteps, 1.0, 16.0 } }),
                     [this] { return whole ("reverse.within") == 3; });
+    b.numbers ({ "each" });
     Builder::under (b.toggle (Builder::option, "keepStarts", "Keep starts on the grid", "Each note lands where another one started, so the rhythm stays tight; off, a mirror image in time: ends become starts", true),
                     [this] { return whole ("reverse.what") == 0; }, 0);
     b.op ([this] (const std::vector<Note>& some)
@@ -463,7 +508,7 @@ void NoteAdjustments::describeMirror()
     b.choice (Builder::option, "around", "Around", "The pitch that stays where it is, with the rest flipped round it",
               juce::StringArray { "The middle", "The highest note", "The lowest note", "The scale's root", "A note" });
     Builder::under (b.pitch ("note", "Note", "The note that stays where it is", 60), [this] { return whole ("mirror.around") == 4; });
-    b.choice (Builder::option, "countIn", "Count in", "Semitones flip it exactly; scale steps keep it in the song's scale (Notes settings)",
+    b.choice (Builder::option, "countIn", "Count in", "Semitones flip it exactly; scale steps keep it in the song's scale (Properties, Settings)",
               std::function<juce::StringArray()> ([this] { return juce::StringArray { "Semitones", "Scale steps (" + songScaleName() + ")" }; }));
     b.toggle (Builder::option, "velocity", "Also mirror velocity", "Loud notes become soft and soft ones loud, around their average", false);
     b.within (Builder::option);
@@ -509,6 +554,16 @@ TimeScale NoteAdjustments::scaleHere() const
     const auto start = notes.empty() ? 0.0 : notes.front().start;
     const auto at = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::max (0.0, start + place.songOffset)));
     return { place.gridStep, edit.tempoSequence.getBeatsPerSecondAt (at), length > 0.0 ? length : 1.0 };
+}
+
+HumanizeOptions NoteAdjustments::humanizeOptions() const
+{
+    HumanizeOptions o;
+    o.natural = on ("humanize.spread");
+    o.lean = num ("humanize.lean") / 100.0;
+    o.keepChords = on ("humanize.chords");
+    o.leaveOnBeat = on ("humanize.leaveOnBeat");
+    return o;
 }
 
 QuantizeOptions NoteAdjustments::quantizeOptions() const                         { return quantizeFrom (values); }

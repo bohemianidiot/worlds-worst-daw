@@ -31,6 +31,21 @@ PortalRow choiceRow (const juce::String& id, const juce::String& label, const ju
     return row;
 }
 
+PortalRow iconRow (const juce::String& id, const juce::String& label, const juce::String& tip, juce::StringArray names, std::function<juce::Path (int)> icon,
+                   std::function<int()> get, std::function<void (int)> set)
+{
+    auto row = choiceRow (id, label, tip, std::move (names), std::move (get), std::move (set));
+    row.kind = PortalRow::Kind::icons;
+    row.icon = std::move (icon);
+    return row;
+}
+
+PortalRow asNumber (PortalRow row)
+{
+    row.kind = PortalRow::Kind::number;
+    return row;
+}
+
 PortalRow percentRow (const juce::String& id, const juce::String& label, const juce::String& tip, double highest, double neutral,
                       std::function<double()> get, std::function<void (double)> set)
 {
@@ -46,7 +61,7 @@ PortalRow percentRow (const juce::String& id, const juce::String& label, const j
 PortalRow pitchRow (const juce::String& id, const juce::String& label, const juce::String& tip, int neutral,
                     std::function<int()> get, std::function<void (int)> set)
 {
-    auto row = rowOf (PortalRow::Kind::slider, id, label, tip + ". Click the note to type one, like F#3");
+    auto row = rowOf (PortalRow::Kind::number, id, label, tip + ". Click the note to type one, like F#3");
     row.max = 127.0;
     row.neutral = neutral;
     row.text = [] (double v) { return pitchName (juce::roundToInt (v)); };
@@ -137,7 +152,7 @@ PortalRow timeRow (const juce::String& id, const juce::String& label, const juce
     row.text = [get, zero, format] (double v)
     {
         const auto value = timeFromSlider (v, get().unit);
-        return std::abs (value.amount) < 1.0e-9 && zero.isNotEmpty() ? zero : format != nullptr ? format (value) : value.text();
+        return std::abs (value.amount) < 1.0e-9 && zero.isNotEmpty() ? zero : format != nullptr ? format (value) : value.number();
     };
     // Typed: "20 ms" over a note value switches the row to ms; a unit the row lacks is worked out in the one it has.
     const auto read = [get, below, none, zero] (const juce::String& typed) -> std::optional<TimeValue>
@@ -161,6 +176,35 @@ PortalRow timeRow (const juce::String& id, const juce::String& label, const juce
         const auto v = read (typed);
         return v ? std::optional<double> (timeToSlider (v->in (get().unit, scale()))) : std::nullopt;
     };
+    return row;
+}
+
+int ScaleList::itemOf (int scale) const
+{
+    const auto at = std::find (order.begin(), order.end(), scale);
+    return at == order.end() ? -1 : (int) (at - order.begin());
+}
+
+ScaleList scaleList()
+{
+    ScaleList list;
+    for (const auto modal : { false, true })
+    {
+        if (modal)
+            list.names.add ("--Modal");
+        for (int i = 0; i < (int) scales().size(); ++i)
+            if (scales()[(size_t) i].modal == modal)
+            {
+                list.names.add (scales()[(size_t) i].name);
+                list.order.push_back (i);
+            }
+    }
+    return list;
+}
+
+PortalRow beside (PortalRow row, const juce::String& previousId)
+{
+    row.pairWith = previousId;
     return row;
 }
 

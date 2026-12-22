@@ -52,7 +52,7 @@ public:
         std::function<juce::MouseCursor (bool draw)> toolPointer;
         /** The Draw tool's pen (its shape and step width: the tool's options, the panel's). */
         std::function<NoteToolOptions&()> tools;
-        /** How any clip's lanes open and behave (Notes settings, View), and how many times the theme's lane height a lane
+        /** How any clip's lanes open and behave (Properties, Settings ▸ View), and how many times the theme's lane height a lane
             may grow to. */
         std::function<const NoteViewOptions&()> view;
         std::function<int()> tallest;

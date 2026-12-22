@@ -50,10 +50,10 @@ const wwd::Note* at (const std::vector<wwd::Note>& notes, double start, int pitc
     return nullptr;
 }
 
-class NoteOperationsTest final : public juce::UnitTest
+class NoteAdjustmentsTest final : public juce::UnitTest
 {
 public:
-    NoteOperationsTest() : UnitTest ("Notes: operations, groove and release velocity (midi-tools.md 9.4b)", "WorldsWorstDAW") {}
+    NoteAdjustmentsTest() : UnitTest ("Notes: operations, groove and release velocity (midi-tools.md 9.4b)", "WorldsWorstDAW") {}
 
     void runTest() override
     {
@@ -124,7 +124,7 @@ public:
                 expectEquals (tabs.quantizeOptions().starts, 0.0, "Q has its own strength");
                 expectEquals (wwd::NoteAdjustments::quantizeOptions (&storage).swing, 0.5, "the arrangement's Q reads the same");
 
-                wwd::Portal portal ({ "adjustTest", nullptr, "Settings", {}, {}, tabs.tabs(), { "humanize" } }, nullptr);
+                wwd::Portal portal ({ "adjustTest", nullptr, {}, {}, tabs.tabs(), { "quantize" } }, nullptr);
                 portal.typeInRow ("notes.adjust.humanize.timing", "20 ms");
                 expect (tabs.isPreviewing());
                 expectEquals (tabs.value ("humanize", "timing"), 20.0, "typed in ms over a note value: the row switches");
@@ -197,12 +197,12 @@ public:
                 tabs.refresh ({});          // the notes changed from outside: the preview ends where it is
                 expect (! tabs.isPreviewing());
 
-                // The tabs as the Properties panel shows them: eight, each with Apply and Discard (Groove: Commit and From this clip).
+                // The tabs as the Properties panel lists them: eight, Quantize first (Groove with Commit and From this clip; the others' Apply and Discard are in the panel's header).
                 const auto described = tabs.tabs();
                 expectEquals ((int) described.size(), 8);
-                expectEquals (described[0].id, juce::String ("groove"));
-                expectEquals (described[0].rows.back().buttons[0].name, juce::String ("Commit"));
-                expectEquals (described[3].rows.back().buttons[0].name, juce::String ("Apply"));
+                expectEquals (described[2].id, juce::String ("groove"));
+                expectEquals (described[2].rows.back().buttons[0].name, juce::String ("Commit"));
+                expect (described[0].rows.back().buttons.empty());
                 storage.flushSettingsToDisk();
             }
             {
@@ -402,5 +402,5 @@ public:
     }
 };
 
-static NoteOperationsTest noteOperationsTest;
+static NoteAdjustmentsTest noteAdjustmentsTest;
 } // namespace

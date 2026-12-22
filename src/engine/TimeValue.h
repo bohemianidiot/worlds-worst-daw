@@ -24,6 +24,8 @@ struct TimeValue
     TimeValue in (TimeUnit, TimeScale) const;
     /** "1/16", "1/8T", "20 ms", "2 grid steps", "50%". */
     juce::String text() const;
+    /** The same without its unit, for a field that shows the unit beside it ("20"; a note value stays "1/16"). */
+    juce::String number() const;
     /** A typed length: a note value ("1/16", "1/8T", "1/8."), "20 ms", "2 steps", "50%", or a bare number, read in `unit` (a bare
         number of note values is in beats). */
     static std::optional<TimeValue> parse (const juce::String&, TimeUnit unit);

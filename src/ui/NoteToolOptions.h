@@ -51,7 +51,7 @@ struct NoteToolOptions
     bool operator== (const NoteToolOptions&) const = default;
 };
 
-/** Notes settings' View rows (properties-portal.md "Notes settings"): how the panel shows any clip. Saved for you (app
+/** The Settings tab's View rows (properties-portal.md "The Settings tab"): how the panel shows any clip. Saved for you (app
     settings). The tallest a lane can be is AppPropertyStorage's own. */
 struct NoteViewOptions
 {

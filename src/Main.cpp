@@ -449,6 +449,12 @@ public:
         {
             shoot ("notes-split", *getTopLevelComponent());
             actions.run ("notes.pointerTool", &session->notes);
+            session->notes.getLanes().setShown ({ wwd::lanes::velocity, wwd::lanes::pitchBend, wwd::lanes::pressure });   // mod wheel hidden: its dot
+            session->notes.getLanes().selectLane (wwd::lanes::pitchBend);   // Tool: a lane's options (9.14)
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-lane", *getTopLevelComponent());
             auto song = wwd::notesSettingsOf (session->song.getEdit());   // a scale and recording on, so their rows show
             song.scale = 0;
             song.foldToScale = song.noteNames = song.quantizeInput = true;
@@ -458,12 +464,6 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-settings", *getTopLevelComponent());
-            session->notes.getLanes().setShown ({ wwd::lanes::velocity, wwd::lanes::pitchBend, wwd::lanes::pressure });   // mod wheel hidden: its dot
-            session->notes.getLanes().selectLane (wwd::lanes::pitchBend);   // Now: a lane's options (9.14)
-        });
-        add ([this, shoot]
-        {
-            shoot ("notes-lane", *getTopLevelComponent());
             session->notes.setInnerLayout (R"({"tools":"left","lanes":"top","properties":"left"})");   // the parts on their other sides
         });
         add ([this, shoot]

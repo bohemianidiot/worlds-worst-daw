@@ -32,7 +32,7 @@ juce::Array<int> controllerKindsIn (te::MidiClip&);
 /** Velocity or Release: each note's own value, drawn as stalks. */
 bool isStalkLane (int kind);
 
-/** The lanes a clip opens with until its own are chosen (Notes settings, View). */
+/** The lanes a clip opens with until its own are chosen (Properties, Settings ▸ View). */
 struct LaneDefaults { bool velocity = true, withData = true; };
 /** The lanes under the clip's notes, top to bottom, Velocity and Release among them (a view choice saved on the clip,
     `wwdLaneOrder`, not an undo step). A clip that never chose: Velocity, then every controller it has, by `LaneDefaults`.

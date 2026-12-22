@@ -1,3 +1,4 @@
+#include "ui/DragFeel.h"
 #include "ui/Portal.h"
 #include "ui/theme/ThemeLookAndFeel.h"
 #include "ui/theme/ThemeManager.h"
@@ -9,7 +10,6 @@ wwd::PortalDescription threeTabs (const juce::String& key, double& value)
 {
     wwd::PortalDescription d;
     d.key = key;
-    d.settingsName = "Test settings";
     for (const auto* id : { "a", "b", "c" })
     {
         wwd::PortalTab tab;
@@ -26,14 +26,54 @@ wwd::PortalDescription threeTabs (const juce::String& key, double& value)
         tab.rows.push_back (row);
         d.tabs.push_back (tab);
     }
-    d.openByDefault = { "a" };
+    d.required = { "a" };
     return d;
+}
+
+/** The component of the panel that has the keys (only one ever takes them). */
+juce::Component* withKeys (juce::Component& in)
+{
+    for (auto* c : in.getChildren())
+        if (c->getWantsKeyboardFocus() && dynamic_cast<juce::TextEditor*> (c) == nullptr)
+            return c;
+        else if (auto* inside = withKeys (*c))
+            return inside;
+    return nullptr;
+}
+
+/** A key as it arrives: at what has the keys, then at each parent up to the panel. */
+void press (wwd::Portal& p, int code, juce::ModifierKeys mods = {})
+{
+    const juce::KeyPress key (code, mods, 0);
+    auto* at = withKeys (p);
+    for (auto* c = at != nullptr ? at : &p; c != nullptr && ! c->keyPressed (key);)
+        c = c == &p ? nullptr : c->getParentComponent();
+}
+
+/** A drag in `c` by as much as from one place to another, after the few pixels that make a press a drag (the mouse with `mods` held). */
+void drag (juce::Component& c, juce::Point<float> from, juce::Point<float> to, juce::ModifierKeys mods = {})
+{
+    const auto now = juce::Time::getCurrentTime();
+    const auto onScreen = c.localPointToGlobal (juce::Point<float>());
+    const auto at = [&] (juce::Point<float> local)   // the mouse is where it is on the screen, wherever `c` has gone
+    {
+        const auto p = c.getLocalPoint (nullptr, onScreen + local), down = c.getLocalPoint (nullptr, onScreen + from);
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), p, mods.withFlags (juce::ModifierKeys::leftButtonModifier),
+                                 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, down, now, 1, local != from);
+    };
+    const auto starts = from + (to - from) * ((float) wwd::dragSlop / from.getDistanceFrom (to));
+    const auto ends = starts + (to - from);
+    c.mouseDown (at (from));
+    c.mouseDrag (at (starts));
+    c.mouseDrag (at (starts + (to - from) * 0.5f));
+    c.mouseDrag (at (ends));
+    c.mouseUp (at (ends));
 }
 
 class PortalTest final : public juce::UnitTest
 {
 public:
-    PortalTest() : UnitTest ("Properties panel: tabs open, fold, hide, reorder and are remembered (properties-portal.md)", "WorldsWorstDAW") {}
+    PortalTest() : UnitTest ("Properties panel: adjustments are added, open, fold, reorder and are remembered (properties-portal.md)", "WorldsWorstDAW") {}
 
     void runTest() override
     {
@@ -42,40 +82,60 @@ public:
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         double value = 0.0;
 
-        beginTest ("Several tabs open; Ctrl-click (alone) leaves one; a hidden tab opened by its action shows again");
+        beginTest ("Only the required adjustment is there at first, folded; added ones start folded; several open; Ctrl-click (alone) leaves one");
         {
             wwd::Portal p (threeTabs ("portalTest1", value), nullptr);
             p.setSize (260, 600);
-            expect (p.isTabOpen ("a") && ! p.isTabOpen ("b"), "the default tabs open at first");
+            expect (! p.isTabHidden ("a") && p.isTabHidden ("b") && p.isTabHidden ("c"), "the required one is the only one");
+            expect (! p.isTabOpen ("a"), "folded at first");
+            p.addTab ("b");
+            expect (! p.isTabHidden ("b") && ! p.isTabOpen ("b"), "an added one starts folded");
+            p.openTab ("a");
             p.openTab ("b");
             expect (p.isTabOpen ("a") && p.isTabOpen ("b"), "several open at once");
             p.openTab ("c", true);
-            expect (p.isTabOpen ("c") && ! p.isTabOpen ("a") && ! p.isTabOpen ("b"), "alone folds the others");
-            p.setTabHidden ("b", true);
-            expect (p.isTabHidden ("b"));
-            p.openTab ("b");
-            expect (! p.isTabHidden ("b") && p.isTabOpen ("b"), "opening a hidden tab shows it");
+            expect (p.isTabOpen ("c") && ! p.isTabOpen ("a") && ! p.isTabOpen ("b"), "alone folds the others; opening an absent one adds it");
+            expect (! p.isTabHidden ("c"));
         }
 
-        beginTest ("Order, open tabs and hidden tabs are remembered; where it sits is the window's");
+        beginTest ("A required adjustment can't be removed; a removed one comes back from the menu (added again, folded)");
+        {
+            wwd::Portal p (threeTabs ("portalTest1b", value), nullptr);
+            p.removeTab ("a");
+            expect (! p.isTabHidden ("a"), "Quantize-like: stays");
+            p.addTab ("b");
+            p.openTab ("b");
+            p.removeTab ("b");
+            expect (p.isTabHidden ("b") && ! p.isTabOpen ("b"));
+            p.addTab ("b");
+            expect (! p.isTabHidden ("b") && ! p.isTabOpen ("b"), "back, folded");
+            expectEquals (p.tabOrder().joinIntoString (" "), juce::String ("a b"));
+        }
+
+        beginTest ("The chosen side tab, the added adjustments, their order and open state are remembered; where it sits is the window's");
         {
             {
                 wwd::Portal p (threeTabs ("portalTest2", value), nullptr);
+                expect (p.side() == wwd::Portal::Pane::tool);
+                p.setSide (wwd::Portal::Pane::settings);
+                p.addTab ("b");
+                p.addTab ("c");
                 p.moveTab ("c", 0);
-                p.foldTab ("a");
-                p.setTabHidden ("b", true);
+                p.openTab ("b");
             }
             wwd::Portal again (threeTabs ("portalTest2", value), nullptr);
+            expect (again.side() == wwd::Portal::Pane::settings, "the tab is remembered");
             expectEquals (again.tabOrder().joinIntoString (" "), juce::String ("c a b"));
-            expect (! again.isTabOpen ("a"), "all folded stays folded");
-            expect (again.isTabHidden ("b"));
+            expect (again.isTabOpen ("b") && ! again.isTabOpen ("a"));
+            again.showSettings();
+            expect (again.side() == wwd::Portal::Pane::settings);
             again.setPlace ({ false, true, 0 });
             expectEquals (again.widthIn (1000), again.widthIn (2000), "folded: the strip, whatever the window");
             int told = 0;
             again.onPlaceChanged = [&] { ++told; };
             again.openTab ("a");
             expect (! again.getPlace().folded && told == 1, "opening a tab unfolds it, and the window hears");
-            expect (again.widthIn (300) >= wwd::Portal::minWidth, "never narrower than its minimum");
+            expect (again.widthIn (300) >= lookAndFeel.getTheme().size.portalMin, "never narrower than its minimum");
             expect (again.widthIn (1000) <= 500, "never wider than half the window");
         }
 
@@ -145,11 +205,157 @@ public:
             expectEquals (p.getRange ("test.a").max, 50.0);
         }
 
+        beginTest ("Rows that pair share a line, and part when one goes; More folds its rows away and is remembered; the footer stays last");
+        {
+            auto d = threeTabs ("portalTest8", value);
+            auto second = d.tabs[0].rows[0], rare = second, last = second;
+            second.id = "test.second";
+            second.pairWith = "test.a";
+            auto secondShows = true;
+            second.shown = [&secondShows] { return secondShows; };
+            rare.id = "test.rare";
+            rare.more = true;
+            last.id = "test.last";
+            last.footer = true;
+            d.tabs[0].rows = { last, d.tabs[0].rows[0], second, rare };
+            wwd::Portal p (std::move (d), nullptr);
+            p.setSize (300, 600);
+            p.openTab ("a");
+            expectEquals (p.rowBounds ("test.a").getY(), p.rowBounds ("test.second").getY(), "one line");
+            expect (p.rowBounds ("test.a").getRight() < p.rowBounds ("test.second").getX(), "side by side");
+            expect (p.rowBounds ("test.rare").isEmpty(), "More starts folded");
+            const auto footer = p.rowBounds ("test.last").getY();
+            expect (footer > p.rowBounds ("test.a").getY(), "after the rows, wherever it was described");
+            p.openMore ("tab:a", true);
+            expect (p.rowBounds ("test.rare").getY() > p.rowBounds ("test.a").getY() && p.rowBounds ("test.rare").getY() < p.rowBounds ("test.last").getY());
+            secondShows = false;
+            p.refresh();
+            expect (p.rowBounds ("test.second").isEmpty() && p.rowBounds ("test.a").getWidth() > 200, "alone, it takes the line");
+        }
+
+        beginTest ("Checks, icon rows and choosers with a heading are set by id; the panel's parts hide and come back");
+        {
+            auto d = threeTabs ("portalTest9", value);
+            auto& row = d.tabs[0].rows[0];
+            row.kind = wwd::PortalRow::Kind::icons;
+            row.options = [] { return juce::StringArray { "One", "Two" }; };
+            row.icon = [] (int) { return juce::Path(); };
+            auto& chooser = d.tabs[1].rows[0];
+            chooser.kind = wwd::PortalRow::Kind::choice;
+            chooser.options = [] { return juce::StringArray { "One", "--Heading", "Two" }; };
+            wwd::Portal p (std::move (d), nullptr);
+            p.setSize (300, 600);
+            p.setRowValue ("test.a", 1.0);
+            expectEquals (value, 1.0);
+            p.openTab ("b");
+            p.setRowValue ("test.b", 1.0);
+            expectEquals (value, 1.0, "a heading isn't counted as a choice, and showing the choice changes nothing");
+        }
+
+        beginTest ("The keys: Down and Tab go on, Up goes back, Left and Right change a value, Esc gives them back; none are taken until asked");
+        {
+            wwd::Portal p (threeTabs ("portalTest10", value), nullptr);
+            p.setSize (300, 140);   // short, so its list scrolls: the arrows still move between rows
+            p.openTab ("a");
+            expect (withKeys (p) == nullptr, "a click never lands the keys in a row");
+            p.takeKeys();   // the adjustments' header: there's nothing on the Tool tab here
+            auto* header = withKeys (p);
+            press (p, juce::KeyPress::leftKey);
+            press (p, juce::KeyPress::downKey);
+            expect (header != nullptr && withKeys (p) == header, "folded: nothing under it");
+            press (p, juce::KeyPress::returnKey);
+            press (p, juce::KeyPress::downKey);
+            auto* title = withKeys (p);
+            expect (title != nullptr);
+            press (p, juce::KeyPress::leftKey);
+            expect (! p.isTabOpen ("a"), "Left folds it");
+            press (p, juce::KeyPress::returnKey);
+            expect (p.isTabOpen ("a"), "Enter opens it");
+            press (p, juce::KeyPress::downKey);
+            expect (withKeys (p) != title);
+            value = 10.0;
+            press (p, juce::KeyPress::rightKey);
+            expectEquals (value, 11.0);
+            press (p, juce::KeyPress::leftKey, juce::ModifierKeys::shiftModifier);
+            expectEquals (value, 1.0, "Shift: ten steps");
+            press (p, juce::KeyPress::tabKey, juce::ModifierKeys::shiftModifier);
+            expect (withKeys (p) == title, "Shift+Tab goes back");
+            press (p, juce::KeyPress::escapeKey);
+            expect (withKeys (p) == nullptr);
+            expect (! p.keyPressed (juce::KeyPress (juce::KeyPress::upKey)), "then the arrows are the window's again");
+        }
+
+        beginTest ("A number drags on its text, one undo step a drag; Ctrl is fine; it stops at the ends of its travel");
+        {
+            auto d = threeTabs ("portalTest11", value);
+            auto& row = d.tabs[0].rows[0];
+            row.kind = wwd::PortalRow::Kind::number;
+            int started = 0, ended = 0;
+            row.dragStarted = [&started] { ++started; };
+            row.dragEnded = [&ended] { ++ended; };
+            wwd::Portal p (std::move (d), nullptr);
+            p.setSize (300, 600);
+            p.openTab ("a");
+            juce::Component* view = nullptr;
+            for (auto* c : p.getChildren())
+                if (auto* v = dynamic_cast<juce::Viewport*> (c))
+                    view = v->getViewedComponent();
+            auto* field = view->getComponentAt (p.rowBounds ("test.a").getCentre());
+            const juce::Point<float> from { (float) field->getWidth() - 20.0f, 10.0f };
+            value = 50.0;
+            drag (*field, from, from.translated (0.0f, -40.0f));
+            expectEquals (value, 70.0, "up is more: 200 pixels for all of 0 to 100");
+            expect (started == 1 && ended == 1, "one undo step");
+            drag (*field, from, from.translated (0.0f, -40.0f), juce::ModifierKeys::ctrlModifier);
+            expectEquals (value, juce::ModifierKeys (juce::ModifierKeys::ctrlModifier).isCommandDown() ? 72.0 : 90.0);
+            drag (*field, from, from.translated (0.0f, 900.0f));
+            expectEquals (value, 0.0);
+            drag (*field, { 5.0f, 10.0f }, { 5.0f, -90.0f });
+            expectEquals (value, 0.0, "its label doesn't drag");
+        }
+
+        beginTest ("A drag goes on when a row appearing over it moves it; the keys move on when their row goes");
+        {
+            auto d = threeTabs ("portalTest12", value);
+            d.tabs[0].rows[0].kind = wwd::PortalRow::Kind::number;
+            auto over = d.tabs[0].rows[0];
+            over.id = "test.over";
+            over.shown = [&value] { return value > 5.0; };
+            d.tabs[0].rows.insert (d.tabs[0].rows.begin(), over);
+            wwd::Portal p (std::move (d), nullptr);
+            p.setSize (300, 600);
+            p.openTab ("a");
+            value = 0.0;
+            p.refresh();
+            juce::Component* view = nullptr;
+            for (auto* c : p.getChildren())
+                if (auto* v = dynamic_cast<juce::Viewport*> (c))
+                    view = v->getViewedComponent();
+            const auto was = p.rowBounds ("test.a");
+            auto* field = view->getComponentAt (was.getCentre());
+            const juce::Point<float> from { (float) field->getWidth() - 20.0f, 10.0f };
+            drag (*field, from, from.translated (0.0f, -40.0f));
+            expectEquals (value, 20.0);
+            expect (p.rowBounds ("test.a").getY() > was.getY(), "it did move");
+            p.takeKeys();
+            press (p, juce::KeyPress::downKey);
+            press (p, juce::KeyPress::downKey);   // past the title, onto the row that comes and goes
+            auto* gone = withKeys (p);
+            value = 0.0;
+            p.refresh();
+            expect (gone != nullptr && ! gone->isVisible() && withKeys (p) != gone);
+        }
+
         beginTest ("Changing a value or the size leaves the panel where it's scrolled");
         {
             wwd::Portal p (threeTabs ("portalTest7", value), nullptr);
-            p.setSize (260, 80);
-            juce::Viewport* view = nullptr;
+            p.addTab ("b");
+            p.addTab ("c");
+            p.setSize (260, 200);
+            p.openTab ("a");
+            p.openTab ("b");
+            p.openTab ("c");
+            juce::Viewport* view = nullptr;   // the adjustments': the last
             for (auto* c : p.getChildren())
                 if (auto* v = dynamic_cast<juce::Viewport*> (c))
                     view = v;
@@ -158,7 +364,7 @@ public:
             expectEquals (view->getViewPositionY(), 30);
             p.setRowValue ("test.a", 20.0);
             expectEquals (view->getViewPositionY(), 30);
-            p.setSize (270, 80);
+            p.setSize (270, 200);
             expectEquals (view->getViewPositionY(), 30);
         }
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);

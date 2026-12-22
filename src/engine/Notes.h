@@ -181,10 +181,12 @@ enum class NoteValue { pitch, velocity, release, chance };
 int valueOf (const Note&, NoteValue);
 /** The value every note has, or nothing when they differ (a field then reads "mixed"; none: nothing). */
 std::optional<int> shared (const std::vector<Note>&, NoteValue);
-/** Every note's value set to `amount`, or moved by it, kept to what's possible (a pitch within `pitches`). */
+/** Every note's value set to `amount`, or moved by it, kept to what's possible (a pitch within `pitches`; moved pitches keep
+    their distances, as `moved` does). */
 std::vector<Note> withValue (std::vector<Note>, NoteValue, int amount, bool relative, juce::Range<int> pitches = { 0, 128 });
-/** The notes' starts (or lengths) set to `beats`, or moved by it; never before beat 0, never shorter than `least`. */
-std::vector<Note> withStart (std::vector<Note>, double beats, bool relative);
+/** Every note starting at `beats`, never before beat 0 (`moved` moves them together). */
+std::vector<Note> withStart (std::vector<Note>, double beats);
+/** The notes' lengths set to `beats`, or changed by it; never shorter than `least`. */
 std::vector<Note> withLength (std::vector<Note>, double beats, bool relative, double least);
 /** The notes of `all` with the pitch of any selected note (Select the same pitch), and the others (Invert selection). */
 std::set<NoteId> samePitch (const std::vector<Note>& all, const std::set<NoteId>& selected);
@@ -199,8 +201,9 @@ bool isBlackKey (int pitch);
 //==============================================================================
 // Quantize, scales and the song's piano-roll settings (8.2)
 
-/** The scales the panel highlights (DRAFT list): names, and which of the 12 notes from the root are in each. */
-struct Scale { const char* name; std::array<bool, 12> in; };
+/** The scales the panel highlights (DRAFT list): names, and which of the 12 notes from the root are in each. They're saved
+    by name and indexed by their place here, so a new one goes at the end; `modal` ones are listed under *Modal* in a chooser. */
+struct Scale { const char* name; std::array<bool, 12> in; bool modal = false; };
 const std::vector<Scale>& scales();
 /** `scale` indexes scales(); -1: no scale (nothing is in it). */
 bool inScale (int pitch, int root, int scale);
@@ -212,7 +215,7 @@ struct NotesSettings
     bool quantizeInput = false;    // DRAFT
     int scaleRoot = 0;             // C
     int scale = -1;                // none
-    // While there's a scale (properties-portal.md "Notes settings"; DRAFT defaults):
+    // While there's a scale (properties-portal.md "The Settings tab"; DRAFT defaults):
     bool highlightScale = true;    // its rows lit
     bool foldToScale = false;      // only its rows show (and any row holding a note)
     bool drawInScale = false;      // a drawn or moved note lands on it

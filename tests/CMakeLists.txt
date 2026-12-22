@@ -31,7 +31,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ActionsTest.cpp
     AutomationTest.cpp
     ControllersTest.cpp
-    NoteOperationsTest.cpp
+    NoteAdjustmentsTest.cpp
     PortalTest.cpp
     NoteToolsTest.cpp
     ComputerKeysTest.cpp
@@ -89,6 +89,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/StyleMenu.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteAdjustments.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteAdjustmentTabs.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/PortalIcons.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/PortalRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Portal.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteToolOptions.cpp

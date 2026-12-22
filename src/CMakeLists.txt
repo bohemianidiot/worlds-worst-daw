@@ -76,6 +76,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/NoteSelection.cpp
     ui/NoteAdjustments.cpp
     ui/NoteAdjustmentTabs.cpp
+    ui/PortalIcons.cpp
     ui/PortalRows.cpp
     ui/Portal.cpp
     ui/NotesView.cpp

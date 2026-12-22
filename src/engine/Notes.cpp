@@ -391,6 +391,8 @@ std::optional<int> shared (const std::vector<Note>& notes, NoteValue v)
 
 std::vector<Note> withValue (std::vector<Note> notes, NoteValue v, int amount, bool relative, juce::Range<int> pitches)
 {
+    if (relative && v == NoteValue::pitch)
+        return moved (notes, 0.0, amount, pitches);
     for (auto& n : notes)
     {
         const auto now = valueOf (n, v);
@@ -406,10 +408,10 @@ std::vector<Note> withValue (std::vector<Note> notes, NoteValue v, int amount, b
     return notes;
 }
 
-std::vector<Note> withStart (std::vector<Note> notes, double beats, bool relative)
+std::vector<Note> withStart (std::vector<Note> notes, double beats)
 {
     for (auto& n : notes)
-        n.start = std::max (0.0, relative ? n.start + beats : beats);
+        n.start = std::max (0.0, beats);
     return notes;
 }
 
@@ -481,9 +483,19 @@ const std::vector<Scale>& scales()
     };
     static const std::vector<Scale> list {
         { "Major", of ({ 0, 2, 4, 5, 7, 9, 11 }) },          { "Minor", of ({ 0, 2, 3, 5, 7, 8, 10 }) },
-        { "Harmonic minor", of ({ 0, 2, 3, 5, 7, 8, 11 }) }, { "Dorian", of ({ 0, 2, 3, 5, 7, 9, 10 }) },
-        { "Mixolydian", of ({ 0, 2, 4, 5, 7, 9, 10 }) },     { "Major pentatonic", of ({ 0, 2, 4, 7, 9 }) },
+        { "Harmonic minor", of ({ 0, 2, 3, 5, 7, 8, 11 }) }, { "Dorian", of ({ 0, 2, 3, 5, 7, 9, 10 }), true },
+        { "Mixolydian", of ({ 0, 2, 4, 5, 7, 9, 10 }), true }, { "Major pentatonic", of ({ 0, 2, 4, 7, 9 }) },
         { "Minor pentatonic", of ({ 0, 3, 5, 7, 10 }) },     { "Blues", of ({ 0, 3, 5, 6, 7, 10 }) },
+        // Added in 9.16: the other modes of the major scale, then the melodic minor and the modes of it and the harmonic minor.
+        { "Phrygian", of ({ 0, 1, 3, 5, 7, 8, 10 }), true },  { "Lydian", of ({ 0, 2, 4, 6, 7, 9, 11 }), true },
+        { "Aeolian", of ({ 0, 2, 3, 5, 7, 8, 10 }), true },   { "Locrian", of ({ 0, 1, 3, 5, 6, 8, 10 }), true },
+        { "Melodic minor", of ({ 0, 2, 3, 5, 7, 9, 11 }) },
+        { "Dorian b2", of ({ 0, 1, 3, 5, 7, 9, 10 }), true }, { "Lydian augmented", of ({ 0, 2, 4, 6, 8, 9, 11 }), true },
+        { "Lydian dominant", of ({ 0, 2, 4, 6, 7, 9, 10 }), true }, { "Mixolydian b6", of ({ 0, 2, 4, 5, 7, 8, 10 }), true },
+        { "Locrian natural 2", of ({ 0, 2, 3, 5, 6, 8, 10 }), true }, { "Altered", of ({ 0, 1, 3, 4, 6, 8, 10 }), true },
+        { "Locrian natural 6", of ({ 0, 1, 3, 5, 6, 9, 10 }), true }, { "Ionian augmented", of ({ 0, 2, 4, 5, 8, 9, 11 }), true },
+        { "Dorian #4", of ({ 0, 2, 3, 6, 7, 9, 10 }), true }, { "Phrygian dominant", of ({ 0, 1, 4, 5, 7, 8, 10 }), true },
+        { "Lydian #2", of ({ 0, 3, 4, 6, 7, 9, 11 }), true }, { "Ultralocrian", of ({ 0, 1, 3, 4, 6, 8, 9 }), true },
     };
     return list;
 }

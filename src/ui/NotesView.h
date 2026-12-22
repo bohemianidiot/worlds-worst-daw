@@ -55,6 +55,7 @@ public:
     void fixedLengthOperation();
     void removeOverlapsOperation();
     void quantizeEnds();
+    void humanizeNow();
     /** Properties' adjustment tabs (the snapshot sets their controls). */
     NoteAdjustments& getAdjustments() { return *adjustments; }
     /** The lanes under or over the notes (the snapshot selects one). */
@@ -81,7 +82,7 @@ public:
     /** Where the tool row, the lanes and Properties sit inside the panel, kept with the workspace. */
     juce::String innerLayout() const override { return layout.toString(); }
     void setInnerLayout (const juce::String&) override;
-    /** Other clips' notes behind these (Notes settings ▸ View), for the app's action. */
+    /** Other clips' notes behind these (Properties, Settings ▸ View), for the app's action. */
     bool otherClipsShown() const { return viewOptions.otherClips; }
     void setOtherClipsShown (bool);
 
@@ -150,7 +151,7 @@ private:
     /** The tools' options (Properties' Now), and what to do after one changed: saved, and everything showing it again. */
     NoteToolOptions tools;
     void toolsChanged();
-    /** How any clip shows here (Notes settings' View), and what to do after one changed. */
+    /** How any clip shows here (Settings' View), and what to do after one changed. */
     NoteViewOptions viewOptions;
     void viewChanged();
     /** The grid step (Snap on or off) and tempo at a beat, for a length in any unit. */
@@ -308,19 +309,19 @@ private:
     std::vector<Note> targets() const;
     /** The adjustment tabs (properties-portal.md), shown in `portal`; they outlive it. */
     std::unique_ptr<NoteAdjustments> adjustments;
-    /** The Properties panel: Now, Notes settings and the adjustment tabs. */
+    /** The Properties panel: the tool's options and the selection, the panel's settings, and the adjustments. */
     std::unique_ptr<Portal> portal;
     PortalDescription describePortal();   // NotesPortal.cpp, with its parts
     std::vector<PortalBlock> describeNow();
-    PortalBlock describePreview();
     PortalBlock describeSelection();
     PortalBlock describeTimeSelection();
     PortalBlock describeBeatRows();
     PortalBlock describeRecording();
     PortalBlock describeLane();
-    /** Quantize recorded notes with its grid and strength, as rows under ids starting `prefix` (in Notes settings and in Now). */
+    PortalBlock describeQuickActions();
+    /** Quantize recorded notes with its grid and strength, as rows under ids starting `prefix` (in Settings and in Tool). */
     std::vector<PortalRow> recordRows (const juce::String& prefix);
-    int stretchAround = 0;   // Properties' Stretch to holds the time selection's start (0), middle (1) or end (2); the session's
+    int stretchAround = 0;   // Properties' Stretch holds the time selection's start (0), middle (1) or end (2); the session's
     bool wasRecording = false;
     std::vector<PortalBlock> describeSettings();
     te::MidiClip* shownClip() const;         // the clip being edited (null: none)

@@ -53,22 +53,17 @@ std::vector<PortalTab> NoteAdjustments::tabs()
                 edit.getUndoManager().beginNewTransaction();
             set (adj.id, to);
         };
-        PortalRow keep;
-        keep.kind = PortalRow::Kind::buttons;
-        if (groove)
+        if (groove)   // live, so it's kept by its own button; the others' Apply and Discard are in the panel's Adjustments header
         {
+            PortalRow keep;
+            keep.kind = PortalRow::Kind::buttons;
+            keep.footer = true;
             const auto hasGroove = [this] { auto* clip = host.clip(); return clip != nullptr && ! grooveOf (*clip).isOff(); };
             const auto hasNotes = [this] { auto* clip = host.clip(); return clip != nullptr && clip->getSequence().getNumNotes() > 0; };
             keep.buttons.push_back ({ "Commit", findAction ("notes.commitGroove")->description, [this] { actions.run ("notes.commitGroove", &scope); }, hasGroove });
             keep.buttons.push_back ({ "From this clip", findAction ("notes.extractGroove")->description, [this] { actions.run ("notes.extractGroove", &scope); }, hasNotes });
+            tab.rows.push_back (std::move (keep));
         }
-        else
-        {
-            const auto showing = [this, id = adj.id] { return previewing && active == id; };
-            keep.buttons.push_back ({ "Apply", "Keep the change as one undo step (Enter)", [this] { applyNow(); }, showing });
-            keep.buttons.push_back ({ "Discard", "Put the notes back (Esc)", [this] { discard(); }, showing });
-        }
-        tab.rows.push_back (std::move (keep));
         out.push_back (std::move (tab));
     }
     return out;

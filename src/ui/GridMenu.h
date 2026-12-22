@@ -22,7 +22,7 @@ inline juce::PopupMenu gridMenu (te::Edit& edit)
     item ("1/16", Grid::Value::sixteenth);
     item ("1/32", Grid::Value::thirtySecond);
     item ("1/64", Grid::Value::sixtyFourth);
-    if (grid.value == Grid::Value::custom)   // typed in Notes settings
+    if (grid.value == Grid::Value::custom)   // typed in Properties
     {
         auto shown = grid;
         shown.snap = true;

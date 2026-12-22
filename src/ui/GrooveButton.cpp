@@ -77,7 +77,7 @@ void GrooveButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     if (! dropDown)
         return TextButton::paintButton (g, highlighted, down);
     // A drop-down field (the operations panel's picker): an inset well with the name at its left, not a header's look.
-    paintMaterial (g, getLocalBounds().toFloat(), t.material (down ? MaterialRole::active : MaterialRole::inset, "arrangement/notes/portal"),
+    paintMaterial (g, getLocalBounds().toFloat(), t.material (down ? MaterialRole::active : MaterialRole::inset, "arrangement/notes/portal/field"),
                    { t, this, highlighted && ! down });
     g.setColour (isEnabled() ? t.roles.textPrimary : t.roles.textDisabled);
     ThemeText::draw (g, t, TextStyle::body, getButtonText(), getLocalBounds().toFloat().reduced ((float) t.space.m, 0.0f), juce::Justification::centredLeft);

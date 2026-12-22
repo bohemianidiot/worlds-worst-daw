@@ -139,7 +139,7 @@ public:
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (! moving.has_value() || (dropAt < 0 && e.getDistanceFromDragStart() < 4))
+        if (! moving.has_value() || (dropAt < 0 && e.getDistanceFromDragStart() < dragSlop))
             return;
         dropAt = 0;
         while (dropAt < owner.shown.size() && e.y > owner.laneTop (dropAt) - owner.scroll + owner.laneHeight (dropAt) / 2)
@@ -355,7 +355,7 @@ void LaneStack::changeKind (int from, int to)
 }
 
 int LaneStack::minHeight() const      { const auto& t = ThemeLookAndFeel::theme (panel); return t.size.ruler + 2 * t.line; }
-int LaneStack::maxHeight() const      { return std::max (minHeight(), host.tallest() * ThemeLookAndFeel::theme (panel).size.notesLane); }   // Notes settings: Tallest lane
+int LaneStack::maxHeight() const      { return std::max (minHeight(), host.tallest() * ThemeLookAndFeel::theme (panel).size.notesLane); }   // Settings ▸ View: Tallest lane
 
 int LaneStack::heightOfKind (int kind) const
 {

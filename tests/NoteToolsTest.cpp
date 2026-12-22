@@ -144,15 +144,15 @@ public:
             for (size_t i = 0; i < twelve.size(); ++i)
                 expectEquals (up[i].velocity, std::min (127, twelve[i].velocity + 5));
             expectEquals (wwd::withValue (twelve, NoteValue::velocity, -500, true).front().velocity, 1, "never below 1");
-            expectEquals (wwd::withValue (twelve, NoteValue::pitch, 100, true, { 36, 52 }).front().pitch, 51, "a pitch stays on the rows there are");
+            expectEquals (wwd::withValue (twelve, NoteValue::pitch, 100, false, { 36, 52 }).front().pitch, 51, "a pitch stays on the rows there are");
+            const auto higher = wwd::withValue (twelve, NoteValue::pitch, 100, true, { 36, 82 });
+            expect (higher.back().pitch == 81 && higher.front().pitch == 70, "a chord moved to the top keeps its shape");
             expectEquals (wwd::withValue (twelve, NoteValue::chance, 150, false).front().chance, 100);
             expectEquals (wwd::withValue (twelve, NoteValue::chance, -30, true).front().chance, 70);
             expectEquals (wwd::parsePitch ("F#3").value_or (-1), 54);
 
-            const auto moved = wwd::withStart (twelve, -1.0, true);
-            expectEquals (moved[0].start, 0.0, "never before the clip's start");
-            expectEquals (moved[4].start, 1.0);
-            expectEquals (wwd::withStart (twelve, 2.0, false)[7].start, 2.0);
+            expectEquals (wwd::withStart (twelve, 2.0)[7].start, 2.0);
+            expectEquals (wwd::withStart (twelve, -1.0)[0].start, 0.0, "never before the clip's start");
             expectEquals (wwd::withLength (twelve, 0.25, true, 0.0625)[0].length, 0.75);
             expectEquals (wwd::withLength (twelve, 0.0, false, 0.0625)[0].length, 0.0625, "a length is never nothing");
 

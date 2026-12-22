@@ -1,3 +1,4 @@
+#include "ui/PortalRows.h"
 #include "engine/Notes.h"
 #include "engine/NoteAdjust.h"
 #include "engine/Timeline.h"
@@ -256,6 +257,41 @@ public:
             expect (! wwd::inScale (61, 0, major));
             expect (wwd::inScale (57, 9, minor) && wwd::inScale (60, 9, minor) && ! wwd::inScale (61, 9, minor));
             expect (! wwd::inScale (60, 0, -1));
+        }
+
+        beginTest ("Every mode is there, listed once under Modal; the scales songs already use keep their place, and each comes back by name");
+        {
+            const std::array<const char*, 8> first { "Major", "Minor", "Harmonic minor", "Dorian", "Mixolydian", "Major pentatonic", "Minor pentatonic", "Blues" };
+            for (size_t i = 0; i < first.size(); ++i)
+                expectEquals (juce::String (wwd::scales()[i].name), juce::String (first[i]));
+            const auto list = wwd::scaleList();
+            expectEquals (list.order.size(), wwd::scales().size());
+            expectEquals (std::set<int> (list.order.begin(), list.order.end()).size(), wwd::scales().size(), "each once");
+            expect (list.names.contains ("--Modal"));
+            // A mode is its parent scale started on another of its notes: the seven of major, melodic minor and harmonic minor.
+            const auto rotated = [] (const std::array<bool, 12>& in, int by)
+            {
+                std::array<bool, 12> out {};
+                for (int i = 0; i < 12; ++i)
+                    out[(size_t) i] = in[(size_t) ((i + by) % 12)];
+                return out;
+            };
+            for (const auto* parent : { "Major", "Melodic minor", "Harmonic minor" })
+            {
+                const auto from = std::find_if (wwd::scales().begin(), wwd::scales().end(), [parent] (const auto& s) { return juce::String (s.name) == parent; });
+                for (int step = 0; step < 12; ++step)
+                    if (from->in[(size_t) step])
+                        expect (std::any_of (wwd::scales().begin(), wwd::scales().end(), [&] (const auto& s) { return s.in == rotated (from->in, step); }),
+                                juce::String (parent) + " from its step " + juce::String (step));
+            }
+            NotesSong s (t.engine);
+            for (int i = 0; i < (int) wwd::scales().size(); ++i)
+            {
+                auto settings = wwd::notesSettingsOf (*s.edit);
+                settings.scale = i;
+                wwd::setNotesSettings (*s.edit, settings);
+                expectEquals (wwd::notesSettingsOf (*s.edit).scale, i, wwd::scales()[(size_t) i].name);
+            }
         }
 
         beginTest ("The song's piano-roll settings: defaults, saved on the song, not undoable");

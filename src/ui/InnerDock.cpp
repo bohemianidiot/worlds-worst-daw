@@ -1,4 +1,5 @@
 #include "InnerDock.h"
+#include "DragFeel.h"
 #include "theme/ThemeText.h"
 
 namespace wwd
@@ -43,8 +44,7 @@ int InnerDock::placeAt (const std::vector<Place>& all, juce::Point<int> p, int r
 
 void InnerDock::drag (const juce::MouseEvent& e, const std::function<std::vector<Place>()>& find)
 {
-    constexpr int slop = 6;   // as the app's panels: a click on a grip never moves anything
-    if (cancelled == e.mouseDownTime || (! isDragging() && e.getDistanceFromDragStart() < slop))
+    if (cancelled == e.mouseDownTime || (! isDragging() && e.getDistanceFromDragStart() < dragSlop))
         return;
     pressed = e.mouseDownTime;
     if (! isDragging())

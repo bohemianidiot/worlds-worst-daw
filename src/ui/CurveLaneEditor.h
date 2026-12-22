@@ -2,12 +2,10 @@
 
 #include "engine/Automation.h"
 #include "Actions.h"
+#include "DragFeel.h"
 
 namespace wwd
 {
-/** Ctrl while dragging a value in any lane (curve points, velocity stalks): a tenth of the move. */
-constexpr float fineDrag = 0.1f;
-
 /** Where a curve lane sits in its component: the area values are drawn in (0 at the bottom, 1 at the top), how far
     across the line runs, and time to x and back. */
 struct LaneGeometry

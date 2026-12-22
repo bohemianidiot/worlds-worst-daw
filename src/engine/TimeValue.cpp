@@ -53,6 +53,8 @@ juce::String TimeValue::text() const
     return noteValueText (amount);
 }
 
+juce::String TimeValue::number() const { return unit == TimeUnit::noteValue ? noteValueText (amount) : trimmed (unit == TimeUnit::milliseconds && amount >= 10.0 ? std::round (amount) : amount); }
+
 std::optional<TimeValue> TimeValue::parse (const juce::String& typed, TimeUnit unit)
 {
     const auto t = typed.trim().toLowerCase();
