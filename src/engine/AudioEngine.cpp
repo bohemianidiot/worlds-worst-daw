@@ -31,6 +31,8 @@ void AppPropertyStorage::setStopBehaviour (StopBehaviour b)
     getPropertiesFile().setValue ("stopBehaviour", stopNames[(int) b]);
 }
 
+bool AppPropertyStorage::getComputerKeyboard()              { return getPropertiesFile().getBoolValue ("computerKeyboard", false); }
+void AppPropertyStorage::setComputerKeyboard (bool on)      { getPropertiesFile().setValue ("computerKeyboard", on); }
 bool AppPropertyStorage::getBoxToNotes()                    { return getPropertiesFile().getBoolValue ("boxToNotes", false); }
 void AppPropertyStorage::setBoxToNotes (bool on)            { getPropertiesFile().setValue ("boxToNotes", on); }
 
@@ -299,6 +301,10 @@ void AudioEngine::configureInputs()
         }
     }
 
+    // The computer keyboard's own MIDI input, so a machine with no controller (a laptop) can still play and record.
+    if (computerKeyboardInput() == nullptr)
+        [[maybe_unused]] const auto made = dm.createVirtualMidiDevice (computerKeyboardName);
+
     // MIDI inputs: all enabled, with automatic monitoring (an armed MIDI track plays from the keys; I forces it on).
     // Each take makes its own clip rather than merging into one underneath, so it overwrites like audio does.
     for (auto& midi : dm.getMidiInDevices())
@@ -313,6 +319,14 @@ void AudioEngine::configureInputs()
     }
 
     dm.dispatchPendingUpdates();   // apply the changes now, before a song looks at the inputs
+}
+
+te::MidiInputDevice* AudioEngine::computerKeyboardInput()
+{
+    for (auto& midi : engine.getDeviceManager().getMidiInDevices())
+        if (midi != nullptr && midi->getName() == computerKeyboardName)
+            return midi.get();
+    return nullptr;
 }
 
 void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)

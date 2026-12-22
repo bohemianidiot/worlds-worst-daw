@@ -58,7 +58,7 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the sele
 - **Sections (timeline.md, 9.3):** `section.add` Add section, `section.loop` Loop this section; `edit.duplicate` and `edit.delete` act on a selected section (Delete keeps the music)
 - **View:** `view.arrangement`, `view.mixer`, `view.beat`, `view.notes`, `view.devices`, `view.transport` (show or hide each panel), `view.sounds` (Ctrl+B), `view.findSound` (Ctrl+F), `view.routing`, `view.maximise` (Tab), `view.popOut` (Ctrl+Shift+W), `view.closePanel`, `view.bringOnScreen`, `view.frameTime`, `view.rulerSections` / `view.rulerMarkers` / `view.rulerTempo` Show sections / markers / tempo (the ruler's rows; View ▸ Ruler), `view.palette` Command palette (**Ctrl+Shift+P**, DRAFT)
 - **Workspaces:** `workspace.1` … `workspace.9` (Ctrl+1–9, named after the tab), `workspace.new`, `workspace.reset`, `workspace.savePreset`, `workspace.close`
-- **Options:** `options.settings` Settings… (Ctrl+,)
+- **Options:** `options.settings` Settings… (Ctrl+,), `options.computerKeyboard` Computer keyboard as MIDI keyboard (no key; computer-keyboard.md)
 
 ### Menus, right-click items and buttons
 - The menu bar lists actions (name, shortcut, tick, greyed when disabled), as before.

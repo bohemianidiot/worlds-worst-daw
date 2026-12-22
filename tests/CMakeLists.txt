@@ -33,6 +33,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     NoteOperationsTest.cpp
     PortalTest.cpp
     NoteToolsTest.cpp
+    ComputerKeysTest.cpp
     NoteAdjustTest.cpp
     TimelineTest.cpp
     NotesLayoutTest.cpp
@@ -45,6 +46,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Editing.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Export.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/ComputerKeys.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Grid.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/LoudnessMeter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp

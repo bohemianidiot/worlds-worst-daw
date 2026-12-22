@@ -14,6 +14,7 @@
 #include "ui/ArrangementView.h"
 #include "engine/Timeline.h"
 #include "ui/CommandPalette.h"
+#include "ui/ComputerKeyboard.h"
 #include "engine/Clips.h"
 #include "engine/Controllers.h"
 #include "ui/BeatView.h"
@@ -209,6 +210,7 @@ public:
 
     juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
     juce::KeyListener& getEscapeKey() { return dockHost.escapeKey(); }
+    juce::KeyListener& getComputerKeyboard() { return computerKeyboard; }
 
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, builds the demo song, writes
         every workspace, each view (Notes on the demo's chords; and its frame times, frames.txt), then Settings floating over Arrange (General,
@@ -730,7 +732,7 @@ public:
             menu.addSubMenu ("Workspaces", tabs);
         }
         else
-            add ({ "options.settings" });
+            add ({ "options.computerKeyboard", "options.settings" });
 
         return menu;
     }
@@ -1089,6 +1091,12 @@ private:
         a.handle ("workspace.close", [this] { workspaces.close (workspaces.getCurrent()); showWorkspace(); },
                   [this] { return workspaces.getTabs().size() > 1; });
         a.handle ("options.settings", [this] { openSettings(); });
+        a.handle ("options.computerKeyboard", [this]
+        {
+            computerKeyboard.setEnabled (! computerKeyboard.isEnabled());
+            audioEngine.getStorage().setComputerKeyboard (computerKeyboard.isEnabled());
+        }, nullptr, [this] { return computerKeyboard.isEnabled(); });
+        computerKeyboard.setEnabled (audioEngine.getStorage().getComputerKeyboard(), true);   // as it was left
     }
 
     /** A clip is to be edited (clips.md): the Notes panel, or for a beat clip (or a beat track with none yet) the Beat
@@ -1117,6 +1125,7 @@ private:
     wwd::AudioEngine& audioEngine;
     wwd::ThemeManager& themeManager;
     wwd::PluginScanner& pluginScanner;
+    wwd::ComputerKeyboard computerKeyboard { [this] { return audioEngine.computerKeyboardInput(); }, [this] (const juce::String& message) { statusBar.showNotice (message); } };
     bool wasScanning = false;
     juce::ApplicationCommandManager commandManager;
     wwd::ActionScope appActions;
@@ -1518,6 +1527,7 @@ public:
 
         // On the window, not the content: keys travel up from whatever has focus, and land on the
         // window itself when nothing does, so shortcuts work either way.
+        addKeyListener (&content->getComputerKeyboard());   // before the shortcuts: while on, its letters are notes
         addKeyListener (content->getKeyMappings());
         addKeyListener (&content->getEscapeKey());   // cancels a panel drag, puts a maximised panel back
         setResizable (true, false);

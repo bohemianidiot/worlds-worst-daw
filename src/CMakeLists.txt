@@ -22,6 +22,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Automation.cpp
     engine/Beat.cpp
     engine/Clips.cpp
+    engine/ComputerKeys.cpp
     engine/Browser.cpp
     engine/Devices.cpp
     engine/Editing.cpp
@@ -51,6 +52,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/AppearancePage.cpp
     ui/ColourPicker.cpp
     ui/CommandPalette.cpp
+    ui/ComputerKeyboard.cpp
     ui/CurveLaneEditor.cpp
     ui/LaneStack.cpp
     ui/InnerDock.cpp

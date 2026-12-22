@@ -13,6 +13,9 @@ enum class StopBehaviour
     returnToStart        // Stop always goes to the song's start (Stephen's playtest of 9.0c)
 };
 
+/** What the computer keyboard's MIDI input is called (docs/systems/computer-keyboard.md). */
+constexpr const char* computerKeyboardName = "Computer keyboard";
+
 /** An output device as JUCE names it: driver type ("ASIO", "Windows Audio", ...) and device name. */
 struct DeviceId
 {
@@ -54,6 +57,10 @@ public:
     /** The Notes panel's selection box (midi-tools.md 9.9 h): out to the grid (default) or to the notes' own edges. */
     bool getBoxToNotes();
     void setBoxToNotes (bool);
+
+    /** The computer keyboard played as a MIDI keyboard (docs/systems/computer-keyboard.md); off until switched on. */
+    bool getComputerKeyboard();
+    void setComputerKeyboard (bool);
 
     /** The tallest a Notes panel lane can be, in times the theme's lane height (2, 3, 4, 6 or 8; default 4). */
     int getLaneTallest();
@@ -136,6 +143,8 @@ public:
         until a track's I is on. Runs again whenever the input list changes; call it before opening a song so the
         song sees the inputs. */
     void configureInputs();
+    /** The "Computer keyboard" MIDI input (always listed; only the app's key listener plays into it), or null before it's made. */
+    te::MidiInputDevice* computerKeyboardInput();
 
     /** Called on the message thread with a short, non-blocking message for the user. */
     std::function<void (const juce::String&)> onNotice;

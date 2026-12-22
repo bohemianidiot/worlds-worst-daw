@@ -16,7 +16,10 @@ constexpr int newSongTracks = 2;   // DRAFT
 
 bool isMidi (te::InputDeviceInstance& input)
 {
-    return input.getInputDevice().getDeviceType() == te::InputDevice::physicalMidiDevice;
+    const auto& device = input.getInputDevice();
+    // The computer keyboard is a virtual input; Tracktion's own "All MIDI Ins" is another, which the app doesn't offer.
+    return device.getDeviceType() == te::InputDevice::physicalMidiDevice
+        || (device.getDeviceType() == te::InputDevice::virtualMidiDevice && device.getName() == computerKeyboardName);
 }
 
 /** The inputs a track can record from: audio inputs, then MIDI inputs. */
@@ -30,6 +33,8 @@ std::vector<te::InputDeviceInstance*> trackInputs (te::Edit& edit)
         else if (isMidi (*instance))
             midi.push_back (instance);
     }
+    // Real controllers first, so a new track picks one before the computer keyboard.
+    std::stable_partition (midi.begin(), midi.end(), [] (auto* i) { return i->getInputDevice().getDeviceType() == te::InputDevice::physicalMidiDevice; });
     audio.insert (audio.end(), midi.begin(), midi.end());
     return audio;
 }
