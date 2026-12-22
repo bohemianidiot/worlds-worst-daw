@@ -203,6 +203,7 @@ public:
         closeSession();
         audioEngine.getDeviceManager().removeAudioCallback (&preview);
         pluginScanner.removeChangeListener (this);
+        uiBehaviour().keys = nullptr;
         audioEngine.onNotice = nullptr;
         themeManager.onNotice = nullptr;
         wwd::styleMenu::open = nullptr;
@@ -1097,6 +1098,7 @@ private:
             audioEngine.getStorage().setComputerKeyboard (computerKeyboard.isEnabled());
         }, nullptr, [this] { return computerKeyboard.isEnabled(); });
         computerKeyboard.setEnabled (audioEngine.getStorage().getComputerKeyboard(), true);   // as it was left
+        uiBehaviour().keys = &computerKeyboard;   // plugin windows pass it the keys too
     }
 
     /** A clip is to be edited (clips.md): the Notes panel, or for a beat clip (or a beat track with none yet) the Beat

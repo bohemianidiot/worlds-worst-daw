@@ -10,6 +10,8 @@ std::unique_ptr<juce::Component> AppUIBehaviour::createPluginWindow (te::PluginW
         return {};   // stock devices have no window of their own; a missing plugin has nothing to show
 
     auto window = std::make_unique<PluginWindow> (*plugin);
+    if (keys != nullptr)
+        window->addKeyListener (keys);
     window->setVisible (true);
     window->toFront (true);
     return window;

@@ -16,6 +16,10 @@ public:
     te::Edit* getCurrentlyFocusedEdit() override    { return openEdit; }
     te::Edit* getLastFocusedEdit() override         { return openEdit; }
 
+    /** Hears the keys in every plugin window too (the computer keyboard plays from there; a plugin's editor passes on the
+        keys it doesn't use, which would otherwise beep). Set before windows open. */
+    juce::KeyListener* keys = nullptr;
+
 private:
     te::Edit* openEdit = nullptr;
 };
