@@ -75,6 +75,17 @@ private:
         takes::useAll (track, a);
         expectEquals (track.getClips().size(), 1);
 
+        beginTest ("Next take and Previous take go round them, from whichever plays most");
+        const auto playsAll = [&] (const takes::Lane& lane, const takes::Lane& other) { return takes::playing (track, lane).size() == 1 && takes::playing (track, other).empty(); };
+        takes::use (track, b, range (0.4, 0.6));
+        takes::useNext (track, 1);
+        expect (playsAll (b, a));
+        takes::useNext (track, 1);
+        expect (playsAll (a, b));
+        takes::useNext (track, -1);
+        expect (playsAll (b, a));
+        takes::useAll (track, a);
+
         beginTest ("Two pieces of one recording in a lane both play");
         {
             auto& other = *addAudioTrack (edit);

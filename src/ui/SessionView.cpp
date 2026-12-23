@@ -903,10 +903,9 @@ void SessionView::showCellMenu (te::Clip& clip)
         };
     };
     juce::PopupMenu modes;
-    const std::pair<LaunchMode, const char*> names[] { { LaunchMode::trigger, "Trigger: a press starts it" }, { LaunchMode::gate, "Gate: it plays while held" },
-                                                       { LaunchMode::toggle, "Toggle: a press starts it, the next stops it" } };
-    for (const auto& [mode, name] : names)
-        modes.addItem (name, true, launchMode (clip) == mode, each ([mode] (te::Clip& c) { setLaunchMode (c, mode); }));
+    actions.addTo (modes, "session.trigger", this, "Trigger: a press starts it");
+    actions.addTo (modes, "session.gate", this, "Gate: it plays while held");
+    actions.addTo (modes, "session.toggle", this, "Toggle: a press starts it, the next stops it");
     menu.addSubMenu ("Launch mode", modes);
 
     juce::PopupMenu waits;
@@ -1044,6 +1043,14 @@ void SessionView::addActions()
             actions.run ("edit.rename", nullptr);
     }, [this, onScene] { return chosenClip() != nullptr || onScene() || actions.isEnabled ("edit.rename", nullptr); });
     handle ("session.launchCell", [this] { pressCell (*chosenClip()); }, [this] { return chosenClip() != nullptr; });
+    for (const auto& [id, to] : { std::pair ("session.trigger", LaunchMode::trigger), std::pair ("session.gate", LaunchMode::gate), std::pair ("session.toggle", LaunchMode::toggle) })
+        handle (id, [this, mode = to]
+        {
+            edit.getUndoManager().beginNewTransaction();
+            for (auto* clip : selectedCells())
+                setLaunchMode (*clip, mode);
+            repaint();
+        }, [this] { return chosenClip() != nullptr; }, [this, mode = to] { return chosenClip() != nullptr && launchMode (*chosenClip()) == mode; });
     handle ("session.launchScene", [this] { launchScene (edit, chosen.scene); }, onScene);
     handle ("session.stopTrack", [this] { stopCells (*chosenTrack()); }, [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track); });
     handle ("session.renameScene", [this]

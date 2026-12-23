@@ -1436,6 +1436,29 @@ private:
         a.handle ("track.showTakes", [selectedTrack] { wwd::takes::setShown (*selectedTrack(), ! wwd::takes::isShown (*selectedTrack())); },
                   [selectedTrack] { return selectedTrack() != nullptr && ! wwd::takes::lanesOf (*selectedTrack()).empty(); },
                   [selectedTrack] { return selectedTrack() != nullptr && wwd::takes::isShown (*selectedTrack()); });
+        const auto onTrack = [selectedTrack] { return selectedTrack() != nullptr; };
+        const auto onTakes = [selectedTrack] { return selectedTrack() != nullptr && wwd::takes::lanesOf (*selectedTrack()).size() > 1; };
+        for (const auto& [id, by] : { std::pair ("take.next", 1), std::pair ("take.previous", -1) })
+            a.handle (id, [selectedTrack, step = by]
+            {
+                selectedTrack()->edit.getUndoManager().beginNewTransaction();
+                wwd::takes::useNext (*selectedTrack(), step);
+            }, onTakes);
+        using Mode = wwd::te::AutomationMode;
+        for (const auto& [id, to] : { std::pair ("automation.read", Mode::read), std::pair ("automation.touch", Mode::touch),
+                                      std::pair ("automation.latch", Mode::latch), std::pair ("automation.write", Mode::write) })
+            a.handle (id, [selectedTrack, mode = to] { wwd::setMode (*selectedTrack(), mode); }, onTrack,
+                      [selectedTrack, mode = to] { return selectedTrack() != nullptr && wwd::modeOf (*selectedTrack()) == mode; });
+        using Kind = wwd::SourceKind;
+        for (const auto& [id, of] : { std::pair ("modulation.macro", Kind::macro), std::pair ("modulation.lfo", Kind::lfo), std::pair ("modulation.steps", Kind::steps),
+                                      std::pair ("modulation.random", Kind::random), std::pair ("modulation.follower", Kind::follower), std::pair ("modulation.keys", Kind::keys) })
+            a.handle (id, [this, selectedTrack, kind = of]
+            {
+                auto& track = *selectedTrack();
+                track.edit.getUndoManager().beginNewTransaction();
+                wwd::setShownSource (track, wwd::addSource (track, kind).id());
+                dockHost.showPanel ("devices");
+            }, onTrack);
         a.handle ("automation.learn", [this]
         {
             auto& learn = session->song.getControlLearn();

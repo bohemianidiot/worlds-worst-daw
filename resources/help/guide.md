@@ -34,6 +34,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Drag a header to move tracks, or into and out of a group. Drag its bottom edge to make the row taller or lower.
 - {track.soloSafe} keeps a track playing when you solo others: use it on a reverb.
 - Under a track with takes shown, drag across a take to play that part of it, or press Use for all of it. The parts you hear are bright.
+- {take.next} and {take.previous} play your takes one after another, to choose the best. Give them keys in Settings, Keys.
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click any clip to open it.
 - Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead: it lands on the grid, or exactly there with Alt.
 - Point at an audio clip and drag a square at its top corner to fade it in or out. Drag up or down as well to change the fade's shape.
