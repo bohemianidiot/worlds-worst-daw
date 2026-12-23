@@ -1,4 +1,5 @@
 #include "CurveLaneEditor.h"
+#include "DragFeel.h"
 #include "StyleMenu.h"
 #include "theme/Material.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -234,7 +235,7 @@ juce::String CurveLaneEditor::mouseMove (const juce::MouseEvent& e, const CurveL
     const auto where = [this] (double time) { return timeText != nullptr ? " at " + timeText (time) : juce::String(); };
     if (point >= 0)
         return lane.text (points[(size_t) point].value) + where (points[(size_t) point].time)
-             + ". Drag to move (Ctrl: fine, Alt: off the grid), Ctrl-click to add to the selection, double-click to delete.";
+             + ". Drag to move (Ctrl: fine, Alt: off the grid), Shift-click to add to the selection, double-click to delete.";
     if (handle >= 0)
         return "Drag up or down to bend this segment (Alt: move it). Right-click for its shape.";
     if (segment >= 0)
@@ -300,7 +301,7 @@ void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<cons
 
     if (point >= 0)
     {
-        if (e.mods.isCommandDown() || e.mods.isShiftDown())   // Ctrl- or Shift-click adds or removes; no drag
+        if (addsToSelection (e.mods))   // adds or removes; no drag
         {
             auto chosen = here;
             if (chosen.contains (point))
@@ -337,8 +338,8 @@ void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<cons
         return;
     }
 
-    // Empty lane space: a press moves the playhead; a drag draws a box over points (Ctrl or Shift keeps what's selected).
-    boxKeeps = e.mods.isCommandDown() || e.mods.isShiftDown() ? here : juce::Array<int>();
+    // Empty lane space: a press moves the playhead; a drag draws a box over points (Shift keeps what's selected).
+    boxKeeps = addsToSelection (e.mods) ? here : juce::Array<int>();
     select (*active, boxKeeps);
     startDrag (Drag::box, e, {}, -1);
     box = { e.x, e.y, 0, 0 };

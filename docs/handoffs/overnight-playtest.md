@@ -4,28 +4,31 @@ Everything here passed the automated tests on Windows and was looked at in scree
 
 **To open it:** close the app, then `git switch overnight-build` in the project folder and double-click `Launch.cmd`. To go back to how it was: `git switch main`. Work on a copy of any song you care about: songs saved by the new version may not open fully in the old one.
 
-Do them in any order; stop whenever. For each: does it do what you'd expect, and does it feel right?
+Recording and saving come first, since a fault there matters most; after that any order. Stop whenever. For each: does it do what you'd expect, and does it feel right?
 
-## 1. Sounds (20 min)
+## 1. Recording and saving (20 min, Scarlett)
+1. Loop four bars, arm, Rec, and go round three times. The takes appear under the track: drag across parts to build the best one. Try *Next take* from the command palette.
+2. **Punch**: only the marked stretch records.
+3. Play without recording, then *Capture what I just played*.
+4. **Unplug the Scarlett in the middle of a throwaway recording.** What you'd recorded should still be there. This is the one I'm least sure of.
+5. *Transpose what I play* while monitoring: is the delay bearable?
+6. Save, close, reopen: takes, devices and sounds are all as they were.
+7. With takes on a track and another track frozen, change the song's tempo, then drag a section somewhere else. The takes should still line up with what plays.
+
+## 2. Sounds (20 min)
 1. + Track, MIDI track, **Wavetable**. Go through its presets from the KeyLab. Drag its picture up and down. Try the pitch and mod wheels.
 2. The same with **Synth** and **Keys**. Which presets are worth keeping?
 3. A beat track with each of the three **kits** (Presets on its Sampler or the browser's My presets and Stock sounds).
 4. On a vocal or guitar: **EQ** (the live picture), Compressor, Delay, Reverb (try Shimmer and Duck), Saturator's modes, Chorus, **Vocoder** (pick a synth track as its Voice or Sidechain source).
 5. Drag on the devices' **pictures**: the tooltip says what they turn.
 
-## 2. Recording (15 min, Scarlett)
-1. Loop four bars, arm, Rec, and go round three times. The takes appear under the track: drag across parts to build the best one. Try *Next take* from the command palette.
-2. **Punch**: only the marked stretch records.
-3. Play without recording, then *Capture what I just played*.
-4. **Unplug the Scarlett in the middle of a throwaway recording.** What you'd recorded should still be there. This is the one I'm least sure of.
-5. *Transpose what I play* while monitoring: is the delay bearable?
-
 ## 3. Arranging (15 min)
-1. Drag across empty space (a stretch of time), then Delete, Ctrl+D, Ctrl+X. Ctrl-drag still boxes whole clips. **Is this the right way round?**
+1. Drag across empty space (a stretch of time), then Delete, Ctrl+D, Ctrl+X. Shift-drag boxes whole clips. In the Notes panel the plain drag boxes notes instead. **Is this the right way round?**
 2. **Main** now stays at the bottom while tracks scroll.
 3. Groups: Ctrl+G, fold, drag tracks in and out. Freeze a heavy track; bounce one.
 4. Drop in a loop with a known tempo, *Follow tempo*, change the song's tempo. Then the Audio panel: drag a warp marker, transpose it.
-5. *Open recent*, Save on a new song, closing one you never saved.
+5. **Shift adds, Alt copies** in every panel now (Ctrl still does both): clips, notes, Session cells, sections.
+6. *Open recent*, Save on a new song, closing one you never saved.
 
 ## 4. Session grid (10 min)
 1. The Session workspace tab. Double-click cells to make clips, launch them, launch a scene.
@@ -34,7 +37,8 @@ Do them in any order; stop whenever. For each: does it do what you'd expect, and
 ## 5. Moving things (10 min)
 1. Devices panel, + Modulation, LFO. Drag it onto a knob, on one of our devices and on Vital. Alt-drag a ring.
 2. Put effects in a rack, + Macro, turn it with a KeyLab knob.
-3. Notes panel, B: bend a note's pitch line.
+3. Click a device, then *Next preset* from the command palette, or give it a KeyLab button.
+4. Notes panel, B: bend a note's pitch line.
 
 ## 6. Beats (10 min)
 1. A pattern longer than a bar, 7 steps, triplets; variations A, B, C.
@@ -45,6 +49,9 @@ Do them in any order; stop whenever. For each: does it do what you'd expect, and
 2. Settings, Appearance: **Calm** (new), then Lava, Porcelain and Orbit. Icons in place of R M S I A: clearer or not? Track colours: a bar, a wash (Lava) or a dot (Porcelain)?
 
 ## Questions only you can answer
+- **VCAs** (a fader that moves other faders with no sound through it): needed? I'd leave them out for now; groups and moving several faders together cover most of it.
+- **When does this become the main version?** I'd say after recording, saving and the Mac hold up, not after every matter of taste.
+- Is a row of device cards, as in Live, the final shape, with more picture than knobs? That's the first talk to have after this playtest.
 - Which plugin gave you trouble before the plugin check (10.4)?
 - CLAP plugins need a new library. Yes or no?
 - Piano and strings need recordings with a licence. Is there a budget, or free ones only?

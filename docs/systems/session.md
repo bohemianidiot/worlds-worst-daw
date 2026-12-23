@@ -25,7 +25,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **How a cell is launched** (right-click): Trigger, Gate (plays while held) or Toggle. DRAFT default: Trigger.
 - **A cell loops** its whole length unless its loop is turned off.
 - **Which one you hear:** a track plays its cells or its arrangement, never both. Launching takes the track over; its arrangement lane dims, and a **Back to arrangement** button shows on it and in the transport (all tracks).
-- **Filling cells:** double-click an empty one on a MIDI or beat track for a new one-bar clip; drag clips between the arrangement and the grid (it copies, DRAFT), or between cells (it moves; Ctrl copies); drop sounds, MIDI files and clips from other songs. A selected cell opens in the Notes panel and the beat grid like any clip.
+- **Filling cells:** double-click an empty one on a MIDI or beat track for a new one-bar clip; drag clips between the arrangement and the grid (it copies, DRAFT), or between cells (it moves; Alt copies); drop sounds, MIDI files and clips from other songs. A selected cell opens in the Notes panel and the beat grid like any clip.
 - **Keys in the panel:** the arrows move between cells, Enter edits, Ctrl+D copies to the next empty cell below, and Cut, Copy and Paste work with the arrangement's.
 - **Sizes:** drag the right edge of a track's name for the columns' width, or a scene's bottom edge for the rows' height. Kept on this computer.
 - **A frozen track's cells don't play:** its devices are off.

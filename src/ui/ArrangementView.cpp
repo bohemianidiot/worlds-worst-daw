@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "DragFeel.h"
 #include "TrackMenus.h"
 #include "LevelMeter.h"
 #include "ColourMenu.h"
@@ -110,10 +111,10 @@ public:
 
         arm.onClick     = [this]
         {
-            clickArm (*track, juce::ModifierKeys::currentModifiers.isCommandDown());
+            clickArm (*track, addsToSelection (juce::ModifierKeys::currentModifiers));
             refreshAll();
         };
-        arm.setTooltip ("Record-arm: Rec records onto this track. Click arms only this track; Ctrl-click (Cmd on a Mac) adds it to the armed ones.");
+        arm.setTooltip ("Record-arm: Rec records onto this track. Click arms only this track; Shift-click adds it to the armed ones.");
         mute.setTooltip ("Mute");
         solo.setTooltip ("Solo: hear only soloed tracks.");
         monitor.setTooltip ("Input monitoring: hear the input through the track.");
@@ -1752,12 +1753,13 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     Drag mode = Drag::none;
     if (auto* clip = clipAt (e.getPosition(), mode))
     {
-        if (e.mods.isCommandDown() && ! e.mods.isPopupMenu() && mode != Drag::gain)   // Ctrl on the gain line: a fine drag
-        {
-            selection.toggleClip (*clip);   // Ctrl-click adds or removes; no drag
-            return;
-        }
-        if (! selection.isSelected (*clip) || (selection.getRange().has_value() && ! e.mods.isPopupMenu()))   // the clip, not the stretch of time over it
+        takesOut = {};
+        const auto adds = addsToSelection (e.mods) && ! e.mods.isPopupMenu() && mode != Drag::gain;   // Ctrl on the gain line: a fine drag
+        if (adds && selection.isSelected (*clip))
+            takesOut = clip->itemID;
+        else if (adds)
+            selection.toggleClip (*clip);
+        else if (! selection.isSelected (*clip) || (selection.getRange().has_value() && ! e.mods.isPopupMenu()))   // the clip, not the stretch of time over it
             selection.selectClips ({ clip });
         dragClip = clip->itemID;
         edit.getUndoManager().beginNewTransaction();
@@ -1816,11 +1818,11 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     else
     {
         // Empty lane space: a click puts the edit cursor there, on that track; a drag selects a stretch of time on the
-        // tracks it crosses. Ctrl-drag draws a box that adds whole clips. (The bar numbers move the playhead.)
-        boxKeeps = e.mods.isCommandDown() ? selection.getClips() : juce::Array<te::Clip*>();
+        // tracks it crosses. Shift-drag draws a box that adds whole clips. (The bar numbers move the playhead.)
+        boxKeeps = addsToSelection (e.mods) ? selection.getClips() : juce::Array<te::Clip*>();
         selection.selectClips (boxKeeps);
         dragClip = {};
-        drag = e.mods.isCommandDown() ? Drag::box : Drag::range;
+        drag = addsToSelection (e.mods) ? Drag::box : Drag::range;
         box = {};
         dragMouseFrom = xToTime ((float) e.x);
         rangeFromY = e.y;
@@ -2393,6 +2395,9 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
 {
     if (curves.mouseUp (e))
         return;
+    if (const auto id = std::exchange (takesOut, {}); id.isValid() && ! e.mouseWasDraggedSinceMouseDown())
+        if (auto* clip = te::findClipForID (edit, id))
+            selection.toggleClip (*clip);
     if (drag == Drag::move && outside.drop (selection.getClips()))
         drag = Drag::none;
     // A clip dropped onto others replaces what it covers, as a new take does (same undo step as the drag).
@@ -2467,7 +2472,7 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
               : mode == Drag::gain ? "Clip gain: drag up or down (Ctrl for fine), double-click for 0 dB."
               : mode == Drag::fadeIn || mode == Drag::fadeOut ? "Fade: drag in or out for its length, up or down for its shape. Double-click to remove it."
               : mode == Drag::crossfade ? "Crossfade: drag sideways to set its length. Double-click to remove it."
-              : mode == Drag::move ? "Click to select, Ctrl-click to add or remove, drag to move every selected clip. Drag on empty space to select a stretch of time, Ctrl-drag to box whole clips."
+              : mode == Drag::move ? "Click to select, Shift-click to add or remove, drag to move every selected clip. Drag on empty space to select a stretch of time, Shift-drag to box whole clips."
                                    : juce::String());
 }
 

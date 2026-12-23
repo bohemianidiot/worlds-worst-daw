@@ -17,24 +17,34 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | 0–8 | [Built](roadmap/done.md) | done | Build, sound, recording, plugins, mixer, beats, browser, finishing a song, notes; plus the theme engine, docking and the floor (old 11.x) |
 | 9 | [Automate](roadmap/09-automate.md) | built, to playtest | Automation, the timeline and the MIDI editor's tools (built, simplified in 9.R); adjustments as layers (9.17) built 2026-12-22; 9.18 (one loop) built 2026-12-23; next: the Mac playtest |
 | 10 | [Daily driver](roadmap/10-daily-driver.md) | built 2026-12-23, to playtest | Polish sweep, shortcut editor, plugin check, update check |
-| | **Checkpoint 3** | | Reviews 9–10; extra agenda: tools worth borrowing from Premiere, Illustrator, Blender; where the shortcut-language rethink goes (10-daily-driver.md, For 10.3) |
+| | **Checkpoint 3** | held 2026-12-23, together | Reviews 9–10; extra agenda: tools worth borrowing from Premiere, Illustrator, Blender; where the shortcut-language rethink goes (10-daily-driver.md, For 10.3) |
 | 11 | [Every piece in play](roadmap/11-every-piece.md) | built 2026-12-23, to playtest | Presets; a simple synth, keys, drum kits, effects in every category, MIDI effects |
 | 12 | [Track like Pro Tools](roadmap/12-tracking.md) | built 2026-12-23, to playtest | Punch, takes, comping, organising tracks, monitoring, freeze |
-| | **Checkpoint 4** | | Reviews 11–12 |
+| | **Checkpoint 4** | held 2026-12-23, together | Reviews 11–12 |
 | 13 | [Modulation and racks](roadmap/13-modulation.md) | built 2026-12-23, to playtest | LFOs, envelopes, macros, racks, note expressions |
 | 14 | [The look](roadmap/14-look.md) | **in progress**: 14.2 and parts of 14.3, 14.4, 14.6 built 2026-12-23; 14.0 is a talk with Stephen | Device panels and kit, icons, headers, the Graphics revisit |
-| | **Checkpoint 5** | | Reviews 13–14 |
+| | **Checkpoint 5** | held 2026-12-23, together | Reviews 13–14 |
 | 15 | [Time and pitch](roadmap/15-time-and-pitch.md) | built 2026-12-23, to playtest | Warping, clip tempo and transpose, live input transpose |
 | 16 | [Effects, deep](roadmap/16-effects.md) | built 2026-12-23, to playtest; CLAP waits for Stephen | Our delay, reverb, saturator, chorus, vocoder; CLAP |
-| | **Checkpoint 6** | | Reviews 15–16 |
+| | **Checkpoint 6** | held 2026-12-23, together | Reviews 15–16 |
 | 17 | [Beat II](roadmap/17-beat-2.md) | built 2026-12-23, to playtest | Any pattern length and metre, choke, per-row effects, slicing |
 | 18 | [Jam](roadmap/18-jam.md) | built 2026-12-23, to playtest | Clip-launch grid, recording a jam |
-| | **Checkpoint 7** | | Reviews 17–18 |
+| | **Checkpoint 7** | held 2026-12-23, together | Reviews 17–18 |
 | 19 | [Instruments, deep](roadmap/19-instruments.md) | 19.1-19.3 built 2026-12-23, to playtest; 19.4 waits for samples | The deep synth, piano and strings, fleshed-out presets |
 | 20 | [Extend with code](roadmap/20-extend.md) | planned | Device format and add-ons, one language |
 | | **Checkpoint 8** | | Reviews 19–20 |
 | 21 | [Collaborate](roadmap/21-collaborate.md) | planned | Sharing a song, freeze cache, change notes |
 | — | [Parking lot](roadmap/parking-lot.md) | | Unscheduled until needed |
+
+## Next, proposed by checkpoints 3 to 7 (2026-12-23, DRAFT: Stephen's to reorder)
+No new features until the playtest is triaged. M20 and M21 stay last: a way to write devices would fix the song's shape before anyone has used it.
+1. Playtest, recording and saving first, on a copy of a song ([the list](handoffs/overnight-playtest.md)); fix what it finds; then the Mac.
+2. A simplify session and docs check, then merge to `main` once recording, saving and the Mac hold up.
+3. Settings as data: each setting declared once, with its group and where it's saved, so the page, its search and the defaults come from that; then triage the settings candidates (10-daily-driver.md).
+4. 14.0, the talk about how devices look, then 14.1, with Wavetable's links dragged like any other source.
+5. Properties for the Arrangement, Beat and Session panels (Notes and Audio have it).
+6. Racks, modulation sources and takes that can be selected, so their commands become named actions; a jam that survives a crash.
+7. The rest of pillar 2: sources on Main and across tracks, then note amounts and lanes; parallel chains in a rack.
 
 New notes with no home yet: [inbox.md](inbox.md).
 

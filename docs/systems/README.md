@@ -19,6 +19,7 @@ The one list that spec *Connections* sections, the reviewer's lenses and the con
 |---|---|---|
 | Named actions | Is each command an action, in the right focus scope, with a menu or right-click home? (It is then in the palette and Settings ▸ Keys and MIDI by itself.) Does something with a name answer `edit.rename`? Do its keys come from `Actions::shortcutOf`, never written out? | actions.md |
 | Styles | Does everything drawn take a style group (or a new named style) and theme tokens? | theme-engine.md |
+| Held keys | Does a click or drag ask `addsToSelection` and `copiesDrag` (src/ui/DragFeel.h) what a held key means (Shift adds, Alt copies, Ctrl does either too; in a list Shift selects up to the click), use Alt for off the grid and `fineDrag` for Ctrl on a value? | decisions.md 2026-12-17, 2026-12-23 |
 | Undo | Does each edit undo in one step? | editing.md |
 | Saving | Is its state in the right place (song, app settings, workspace, or nowhere), and does it round-trip and open in older songs? | portability.md, docking.md |
 | Focus and selection | Does it select like the other panels, and do Delete / Copy / Paste / Select all reach it? | actions.md, docking.md |

@@ -6,7 +6,7 @@ Status: **DRAFT by Claude**, built 2026-12-23 in the overnight run. Taste choice
 Big instruments and long effect chains use up the computer. Freeze plays a file instead until you want to change something. Bounce commits a track, or a stretch of it, to audio you can cut and drag.
 
 ## Pillars served
-6 (mixes like Pro Tools), 3 (stays light on the computer), 8. Strains none.
+6 (tracking and mixing like Pro Tools), 8 (nothing is lost: everything a frozen track had comes back). Strains none.
 
 ## Prior art
 From general knowledge of these programs, not looked up tonight; check before leaning on a detail.

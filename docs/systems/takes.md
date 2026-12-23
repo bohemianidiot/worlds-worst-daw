@@ -6,7 +6,7 @@ Status: **DRAFT by Claude**, built 2026-12-23 in the overnight run. Taste choice
 You rarely sing or play a part right the first time. Without takes you record over the last try and lose it, or stop, rewind and re-arm between tries. Here the song goes round, every try is kept, and you pick the best bits.
 
 ## Pillars served
-6 (records like Pro Tools), 5 (nothing you played is lost), 8, 10. Strains none.
+6 (loop takes and comping), 8 (nothing you played is lost), 10. Strains none.
 
 ## Prior art
 From general knowledge of these programs, not looked up tonight; check before leaning on a detail.

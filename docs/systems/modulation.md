@@ -6,7 +6,7 @@ Status: **DRAFT by Claude**, built 2026-12-23 in the overnight run. Taste choice
 Things that move knobs for you: a wave that goes round, a pattern, chance, how loud the track is, which key is played, or one knob (yours, or a MIDI controller's) that turns several others. Any of them drags onto any knob of the track, ours or a plugin's.
 
 ## Pillars served
-2 (one device ecosystem: the same source moves a stock knob, a plugin's knob or the fader), 3 (drag and see it move), 9 (every source and amount is the user's). Strains none.
+2 (one device ecosystem: the same source moves a stock knob, a plugin's knob or the fader), 9 (every source and amount is the user's). Strains 2: a source reaches only its own track's devices and mixer, not Main, lanes or note amounts yet.
 
 ## Prior art
 From general knowledge of these programs, not looked up tonight; check before leaning on a detail.

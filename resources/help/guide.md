@@ -38,7 +38,8 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click any clip to open it.
 - Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead: it lands on the grid, or exactly there with Alt.
 - Point at an audio clip and drag a square at its top corner to fade it in or out. Drag up or down as well to change the fade's shape.
-- {ctrl}-drag on empty space draws a box around whole clips.
+- Shift-click adds a clip to the ones selected, or takes it out, and Shift-drag on empty space draws a box round whole clips. Notes, automation points and Session cells work the same way.
+- After recording several takes, use the take lanes to pick the best parts. To keep different versions of a pattern in one clip, use its variations. To try parts against each other live, put them in the Session grid.
 - {track.freeze} turns a track into plain audio to save the computer work; choose it again to get everything back. {track.bounce} makes an audio copy on a new track. Nothing new goes on a frozen track until you bring it back.
 - Drag a clip to move it, or drag its edges to trim it. {alt}-drag ignores the grid.
 - {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. {clip.loop} makes a clip repeat its content to its end.
@@ -51,7 +52,7 @@ The Session panel is a grid for trying things out: a column for each track, a ro
 - Press a cell's triangle to start it. It waits for the next bar, and the track's other cell stops there. The Launch list sets how long it waits.
 - A square stops the track. The triangles down the right start a whole row, and tracks with nothing there stop.
 - A track plays its cells or its arrangement, never both. While it plays cells its lane in the arrangement is dimmed: press Back to arrangement on it to hear the arrangement again.
-- Drag a clip to another cell to move it, or hold Ctrl (Cmd on a Mac) to copy. Drag it into the arrangement to use it there. Double-click a clip to edit its notes.
+- Drag a clip to another cell to move it, or hold Alt to copy. Drag it into the arrangement to use it there. Double-click a clip to edit its notes.
 - Rec jam writes what you play into the arrangement: turn it on, press Play and launch cells. Press Stop and the clips are there, where you heard them. One undo takes the whole jam back.
 - Right-click a cell to choose whether it starts on a press, plays only while held, or starts and stops in turn.
 - Drag the right edge of a track's name to set the columns' width, or the bottom edge of a scene to set the rows' height.
@@ -167,7 +168,7 @@ One strip per track, and Main (everything together) on the right.
 ## 5. Arrange it
 1. In the Arrangement, drag the right edge of the beat clip to repeat it for more bars.
 2. Select your other clips and use {edit.duplicate} to copy them along the song. Leave some parts out at the start so the song builds.
-3. Right-click the ruler's Sections row to mark Intro, Verse and Chorus. Drag a section to reorder the song.
+3. Right-click the ruler's Sections row to mark Intro, Verse and Chorus. Drag a section to reorder the song, or hold Alt to copy it.
 
 ## 6. Add effects
 1. Click a track, then the Devices tab at the bottom.

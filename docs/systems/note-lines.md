@@ -6,7 +6,7 @@ Status: **DRAFT by Claude**, built 2026-12-23 in the overnight run. Taste choice
 A note gets a pitch line of its own, with points, drawn on the note in the Notes panel. One note glides, scoops or wobbles while the others hold still. The channel's pitch bend lane bends every note at once; this doesn't.
 
 ## Pillars served
-1 (sound moves the way you draw it), 3 (the same curve gestures as every lane), 2 (stock instruments and MPE plugins follow the same line). Strains none.
+5 (a MIDI editor with real tools), 2 (stock instruments and MPE plugins follow the same line), 9. Strains none.
 
 ## Prior art
 From Stephen's note (2026-12-17) and general knowledge, not looked up tonight; check before leaning on a detail.

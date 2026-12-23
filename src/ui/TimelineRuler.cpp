@@ -1,4 +1,5 @@
 #include "TimelineRuler.h"
+#include "DragFeel.h"
 #include "theme/Material.h"
 #include "theme/RenderCaches.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -379,7 +380,7 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
                               + "goes to marker 1, and so on. Right-click to add one here.");
     else if (row == RulerRow::sections)
         setTooltip (section != nullptr
-                        ? "Drag to move it with its music; Ctrl-drag to copy. Drag an edge to resize. Double-click to loop it, "
+                        ? "Drag to move it with its music; Alt-drag to copy. Drag an edge to resize. Double-click to loop it, "
                           "or its name to rename."
                         : "Song sections: drag across bars to make one, or right-click to add one here.");
     else
@@ -506,7 +507,7 @@ void TimelineRuler::mouseUp (const juce::MouseEvent& e)
         if (auto* section = dynamic_cast<te::ArrangerClip*> (draggedItem.get()); section != nullptr && section->getParent() != nullptr)
         {
             edit.getUndoManager().beginNewTransaction();
-            selection.selectTimelineItem (moveSection (*section, *dropAt, e.mods.isCommandDown()));
+            selection.selectTimelineItem (moveSection (*section, *dropAt, copiesDrag (e.mods)));
         }
     }
     else if (sectionDrag == SectionDrag::draw && drawn.has_value())

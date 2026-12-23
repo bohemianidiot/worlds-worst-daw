@@ -1,4 +1,5 @@
 #include "NotesView.h"
+#include "DragFeel.h"
 #include "GrooveShape.h"
 #include "ColourMenu.h"
 #include "theme/Material.h"
@@ -1777,7 +1778,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     }
     setMouseCursor (juce::MouseCursor::NormalCursor);
     if (gridArea().contains (e.getPosition()))
-        setTooltip (rowName (yToPitch (e.y)) + ". Double-click to draw a note; drag to select (Ctrl adds); right-click for what you can do with the selection.");
+        setTooltip (rowName (yToPitch (e.y)) + ". Double-click to draw a note; drag to select (Shift adds); right-click for what you can do with the selection.");
     else if (keysArea().contains (e.getPosition()))
         setTooltip (rowName (yToPitch (e.y)) + ". Click to hear it.");
     else if (stalks.has_value())
@@ -1995,14 +1996,6 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    if (e.mods.isCommandDown() && hit != nullptr)
-    {
-        if (! selected.erase (hit->id))
-            selected.insert (hit->id);
-        repaint();
-        return;
-    }
-
     if (hit == nullptr)
     {
         if (inTime)
@@ -2014,16 +2007,19 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
             drag = Drag::move;
             return;
         }
-        // Empty grid: a drag boxes notes (Ctrl adds to the selection); a click without a drag selects none.
+        // Empty grid: a drag boxes notes (Shift adds to the selection); a click without a drag selects none.
         drag = Drag::box;
-        boxKeeps = e.mods.isCommandDown() ? selected : std::set<NoteId>();
+        boxKeeps = addsToSelection (e.mods) ? selected : std::set<NoteId>();
         selected = boxKeeps;
         repaint();
         return;
     }
 
     anchor = *hit;
-    if (! selected.contains (hit->id))   // a note outside the selection becomes it
+    takesOut = addsToSelection (e.mods) && selected.contains (hit->id) ? hit->id : 0;
+    if (addsToSelection (e.mods))
+        selected.insert (hit->id);
+    else if (! selected.contains (hit->id))   // a note outside the selection becomes it
         selected = { hit->id };
     dragNotes = selectedNotes();
     pinFrom = snapshot();
@@ -2304,7 +2300,12 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
         repaint();
         return;
     }
-    if (source != nullptr)
+    const auto out = std::exchange (takesOut, 0);
+    if (out != 0 && ! e.mouseWasDraggedSinceMouseDown())
+    {
+        selected.erase (out);
+    }
+    else if (source != nullptr)
     {
         const auto clicked = e.getDistanceFromDragStart() <= clickSlop;
         if ((drag == Drag::ruler || drag == Drag::clipStart || drag == Drag::clipEnd) && clicked)
@@ -2379,7 +2380,7 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
         {
             lastLength = anchor.length;
         }
-        else if (drag == Drag::move && preview.empty() && anchor.id != 0)   // a click on one of several selected: it alone
+        else if (drag == Drag::move && preview.empty() && anchor.id != 0 && ! addsToSelection (e.mods))   // a click on one of several selected: it alone
         {
             selected = { anchor.id };
         }

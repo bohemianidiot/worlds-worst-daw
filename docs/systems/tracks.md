@@ -6,7 +6,7 @@ Status: **DRAFT by Claude**, built 2026-12-23 in the overnight run.
 A real song has twenty tracks. You need to put the drums together, turn them all down at once, fold them away, and move things into an order that makes sense.
 
 ## Pillars served
-6, 3, 8, 10. Strains none.
+6 (groups, buses and mixing several tracks at once), 9, 10. Strains 6: no VCAs (decisions.md 2026-12-23).
 
 ## Prior art
 From general knowledge of these programs, not looked up tonight.

@@ -609,7 +609,7 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
         held = clip->itemID;
         return pressCell (*clip);
     }
-    if (clip != nullptr && e.mods.isCommandDown() && ! e.mods.isPopupMenu())
+    if (clip != nullptr && addsToSelection (e.mods) && ! e.mods.isPopupMenu())
     {
         chosen = { track.itemID, scene };
         return selection.toggleClip (*clip);
@@ -654,7 +654,7 @@ void SessionView::mouseDrag (const juce::MouseEvent& e)
     for (const auto& id : dragged)
         if (auto* clip = te::findClipForID (edit, id))
             clips.add (clip);
-    setMouseCursor (e.mods.isCommandDown() ? juce::MouseCursor::CopyingCursor : juce::MouseCursor::DraggingHandCursor);
+    setMouseCursor (copiesDrag (e.mods) ? juce::MouseCursor::CopyingCursor : juce::MouseCursor::DraggingHandCursor);
     setLanding (outside.isOver (e, clips, *this) ? juce::Array<Chosen>() : landingFor (clips, placeAt (e.getPosition())));
 }
 
@@ -685,7 +685,7 @@ void SessionView::mouseUp (const juce::MouseEvent& e)
     std::vector<CellPlace> places;
     for (const auto& place : to)
         places.push_back ({ dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, place.track)), place.scene });
-    selection.selectClips (moveCells (clips, places, e.mods.isCommandDown()));   // Ctrl copies
+    selection.selectClips (moveCells (clips, places, copiesDrag (e.mods)));
     chosen = to.getFirst();
 }
 
@@ -719,7 +719,7 @@ void SessionView::mouseMove (const juce::MouseEvent& e)
                     return "Launches this group's cells in the scene.";
                 if (auto* clip = cellClip (*place.track, place.scene))
                     return place.button ? "Launch: it starts at the next launch point, and the track's other cell stops there."
-                                        : clip->getName() + ": double-click to edit; drag to another cell (Ctrl copies) or into the arrangement.";
+                                        : clip->getName() + ": double-click to edit; drag to another cell (Alt copies) or into the arrangement.";
                 return place.button ? "Stops this track at the next launch point."
                                     : takesNewClips (*place.track) ? "Double-click for a new clip, or drop a MIDI file or a clip here." : "Drop a sound or a clip here.";
             case Place::Kind::scene:   return "The button launches the row; tracks with nothing there stop. Double-click to name it.";

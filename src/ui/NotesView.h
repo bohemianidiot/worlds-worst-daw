@@ -202,7 +202,8 @@ private:
     std::vector<Note> dragNotes;        // the notes a drag changes, as they were when it began
     Note anchor;                        // the note under the mouse when it began
     std::vector<Note> preview;          // those notes as they'd be if the drag ended now
-    std::set<NoteId> boxKeeps;          // selected before a Ctrl box began
+    std::set<NoteId> boxKeeps;          // selected before an adding box began
+    NoteId takesOut = 0;                // a selected note pressed with an adding key: out of the selection unless it's dragged
     juce::Rectangle<int> box;
     int lastAuditioned = -1;
     std::vector<Note> adding;           // a painted run, before it's added

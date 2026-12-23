@@ -6,7 +6,7 @@ Status: **DRAFT by Claude**, built 2026-12-23 in the overnight run. Taste choice
 Several devices held together under one name, with a few knobs of the rack's own that turn whatever you choose inside. Moved, switched off, folded, saved and dropped as one thing.
 
 ## Pillars served
-2 (stock devices and plugins sit in the same rack and answer to the same macros), 3 (fold a long chain to the knobs that matter), 9 (your own devices, built from ours). Strains none.
+2 (stock devices and plugins sit in the same rack and answer to the same macros), 9 (your own devices, built from ours). Strains 2: one row of devices, no parallel chains yet.
 
 ## Prior art
 From general knowledge of these programs, not looked up tonight; check before leaning on a detail.

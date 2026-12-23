@@ -358,7 +358,7 @@ Change of mind from playtest 5, agreed the same day (Stephen: "lets go"). An adj
 Rec used to turn Loop off. Now it goes round and keeps each pass as a take (takes.md). Beat tracks overdub into their pattern instead.
 
 ## 2026-12-23 — In the arrangement a click selects and only the bar numbers move the playhead (overnight run)
-From the 9.0 playtest. Empty space gets an edit cursor for Paste, and dragging it selects time, as in the Notes panel and Live (editing.md).
+From the 9.0 playtest. Empty space gets an edit cursor for Paste, and dragging it selects time, as in Live (editing.md). In the Notes panel the same drag boxes notes, on purpose: time is picked on its ruler. Stephen to confirm.
 
 ## 2026-12-23 — Our own freeze, not Tracktion's (overnight run)
 Tracktion's refuses tracks that go to another track, so nothing in a group could be frozen. Ours is the bounce with the file put in the track's place (bounce.md).
@@ -392,3 +392,20 @@ Changes 9.0's Ctrl+L (a clip's own loop, Live's clip view). Stephen expected Ctr
 
 ## 2026-12-23 — Clips and automation points share one clipboard (overnight run)
 Paste means whatever was copied last, wherever it goes, instead of depending on which lane was clicked. It outlives the song, as clips' did.
+
+## 2026-12-23 — Shift adds, Alt copies: now true in every panel (overnight run)
+Carries out Stephen's 2026-12-17 rule, which only the automation lanes followed. One place says what a held key means (`src/ui/DragFeel.h`). Ctrl still does both, so nobody's habit breaks. Lists keep the usual meaning, where Shift selects everything up to the click.
+
+## 2026-12-23 — Design checkpoints 3 to 7, held together (overnight run)
+The review of M9 to M19 against the pitch. Breadth is on course; what drifted was held keys (above) and content a track keeps but doesn't play, which ignored the tempo and sections (fixed the same day: `keptClips`). The order it proposes is in roadmap.md, for Stephen to change. Choices made while building that hadn't been written down:
+- **Our own synths and effects,** not 4OSC or Airwindows: one look, one set of rules, no new dependency (stock-devices.md).
+- **Wavetable sits beside the Synth,** with links of its own that move for each note (stock-devices.md).
+- **A modulation source belongs to its track.** No envelope per note outside an instrument (modulation.md).
+- **A rack is a label round devices in a row,** not an engine of its own; no parallel chains yet (racks.md).
+- **Takes are plain clips in lanes.** There's no separate comp to manage: what the track plays is the comp (takes.md).
+- **A track plays its Session cells or its arrangement,** never both (session.md).
+- **A plugin gets pitch lines only when** *Send pitch lines (MPE)* is ticked (note-lines.md).
+- **The Pitch device shows its delay but doesn't report it,** an exception to the real-time rule: it's for playing through, and reporting it would make every other track wait while you track (stock-devices.md).
+
+## 2026-12-23 — PROPOSED: VCAs wait (Stephen's call)
+Pillar 6 names VCAs (a fader that moves other faders, with no sound through it). Groups and moving several selected faders together cover most of it. Proposed: leave them out for now and say so in the pitch.

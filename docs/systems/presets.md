@@ -6,7 +6,7 @@ Status: **DRAFT by Claude**, 2026-12-23, overnight run. The sounds, their names 
 Turning thirty knobs is a slow way to hear what a synth can do. Presets give every device good starting points, let the user keep their own, and make a beat track playable without hunting for samples.
 
 ## Pillars served
-4 (open formats: a preset is a small text file), 7 (a new user hears something good straight away), 9 (the user's own beside ours), 10 (a preset opens on the other person's machine).
+3 (each device with a few starting presets), 9 (the user's own beside ours, each a small text file), 10 (a preset opens on the other person's machine).
 
 ## Prior art
 From general knowledge, not a web search in this session.
