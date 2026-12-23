@@ -6,14 +6,14 @@
 #include "GrooveButton.h"
 #include "SoundDrop.h"
 #include "Selection.h"
+#include "Panel.h"
 #include "engine/Song.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
 {
 /** The Beat view (see docs/systems/beat.md): the beat clip being edited (clips.md's edit target), one row per Sampler
-    from the highest note down, each with a mute button, its name over its waveform and the clip's steps (the loop's
-    16ths), the step under the playhead lit. The header holds the track and clip name, Length, Groove and the edit
+    from the first (lowest note) down, or as the piano roll does from the highest, each with a mute button, its name over its waveform and the clip's steps, the step under the playhead lit. The header holds the track and clip name, Length, Groove and the edit
     modes: Steps, or a per-note Velocity, Pitch or Chance. While it shows, the song's loop repeats the clip.
     With no beat clip being edited it shows the selected beat track's rows, so sounds can be loaded, and a hint.
     Sounds dropped on a row (from the browser or Explorer) replace its sound; above the rows they add rows. It reads the
@@ -21,13 +21,14 @@ namespace wwd
     It handles the Beat actions on the selected row, and with focus Delete clears that row's steps (actions.md). */
 class BeatView final : public juce::Component,
                        public ActionScope,
+                       public PanelMenu,
                        public SoundDropTarget,
                        private SongWatcher::Listener,
                        private juce::ChangeListener
 {
 public:
     /** While the view shows it borrows the song's loop for the edited clip (Song::borrowLoop), so saving never writes it. */
-    BeatView (Song&, Selection&, SongWatcher&, Actions&);
+    BeatView (Song&, AppPropertyStorage&, Selection&, SongWatcher&, Actions&);
     ~BeatView() override;
 
     /** A row was picked: the device panel shows its Sampler. */
@@ -36,9 +37,13 @@ public:
     /** A row's "Edit in piano roll": show the clip in the Notes panel. */
     std::function<void (te::Clip&)> onEditRow;
 
+    /** "Show its channel": the row's bus, for the Devices panel. */
+    std::function<void (te::Track&)> onShowTrack;
+
     /** Something went wrong (a file that isn't audio), in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
 
+    void addPanelMenu (juce::PopupMenu&) override;
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
@@ -53,24 +58,28 @@ private:
 
     Song& song;
     te::Edit& edit;
+    AppPropertyStorage& storage;
     Selection& selection;
     SongWatcher& watcher;
     Actions& actions;
     te::Track::Ptr track;
     juce::Label title, hint;
     GrooveButton groove { [this] { return clip(); }, actions, *this };
-    juce::TextButton lengthButton, addRowButton { "+ Row" };
+    juce::TextButton lengthButton, stepSizeButton, addRowButton { "+ Row" };
     std::array<juce::TextButton, 4> modeButtons { juce::TextButton ("Steps"), juce::TextButton ("Velocity"),
                                                   juce::TextButton ("Pitch"), juce::TextButton ("Chance") };
+    std::array<juce::TextButton, maxVariations> variationButtons { juce::TextButton ("A"), juce::TextButton ("B"), juce::TextButton ("C"), juce::TextButton ("D") };
     juce::Viewport viewport;
     juce::Component content;
-    std::vector<std::unique_ptr<Row>> rows;   // top first: the highest note
+    std::vector<std::unique_ptr<Row>> rows;   // top first
 
     int playingStep = -1;
     int stepCount = 16;                   // the clip's steps (16 with no clip)
+    int beatSteps = 4;                    // how many make a beat: a group
     int stepSize = 0, stepGap = 0;        // fitted to the view's width (layoutRows)
     std::optional<StepValue> mode;        // what a step edits: nothing (Steps: on/off) or one of its values
-    bool showNotes = false;               // each row's note beside its name (a view setting, not saved)
+    bool showNotes = true;                // each row's note beside its name (an app setting, as is:)
+    bool firstAtTop = true;               // rows run from the lowest note down, + Row under them; else as the piano roll
     int dropRow = -1;                     // while sounds are dragged over: the row they'd replace, rows.size() for
                                           // "new rows above", -1 for nowhere
     int moveTo = -1, moveFrom = -1;       // while a row's name is dragged: the place it would go (else -1), and its own
@@ -85,6 +94,12 @@ private:
     int selectedIndex() const;
     void addActions();
     void showLengthMenu();
+    void showStepSizeMenu();
+    void askLength();
+    /** One change to the clip being edited, as an undo step. */
+    void change (const std::function<void (te::MidiClip&)>&);
+    /** A row's place in rowsOf's order (lowest note first) from its place here, or the other way about. */
+    int placeOf (int index) const { return firstAtTop ? index : (int) rows.size() - 1 - index; }
     void layoutRows();
     int rowAt (int y);
     /** Reads the song: rows for what's there, and their values. */

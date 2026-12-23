@@ -1,4 +1,5 @@
 #include "Beat.h"
+#include "RowChannels.h"
 #include "Racks.h"
 #include "MidiEffects.h"
 #include "Clips.h"
@@ -22,15 +23,16 @@ const juce::Identifier pitchID ("pitch"), chanceID ("chance"), releaseID ("relea
     selectedRowID ("selectedRow");
 
 // Songs from before 9.0b (setAsideOldPatterns, migrateBeats).
-const juce::Identifier oldPatternsID ("WWD_OLD_PATTERNS"), patternTreeID ("PATTERN"), rowTreeID ("ROW"), idID ("id"),
+const juce::Identifier stepsPerBeatID ("wwdStepsPerBeat"), notesTreeID ("NOTES"), oldPatternsID ("WWD_OLD_PATTERNS"), patternTreeID ("PATTERN"), rowTreeID ("ROW"), idID ("id"),
     nameID ("name"), samplerID ("sampler"), onID ("on"), patternID ("pattern"), velocityID ("velocity"), swingID ("swing");
 constexpr int oldPatternSteps = 16;
+constexpr double oldStepBeats = 0.25;
 
 constexpr double tolerance = 1.0e-6;   // beats
 
 juce::UndoManager& undoOf (te::Edit& edit) { return edit.getUndoManager(); }
 
-/** Every MIDI clip on a track. */
+/** Every MIDI clip on a track, in its cells too. */
 juce::Array<te::MidiClip*> midiClipsOf (te::Track& track)
 {
     juce::Array<te::MidiClip*> clips;
@@ -38,7 +40,23 @@ juce::Array<te::MidiClip*> midiClipsOf (te::Track& track)
         for (auto* clip : clipTrack->getClips())
             if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
                 clips.add (midi);
+    if (auto* audio = dynamic_cast<te::AudioTrack*> (&track))
+        for (auto* slot : audio->getClipSlotList().getClipSlots())
+            if (auto* midi = dynamic_cast<te::MidiClip*> (slot->getClip()))
+                clips.add (midi);
     return clips;
+}
+
+/** The notes of a clip's variations that aren't playing (each a NOTE, the last first, so one can be taken away). */
+void forEachStoredNote (te::MidiClip& clip, const std::function<void (juce::ValueTree parent, juce::ValueTree note)>& fn)
+{
+    for (const auto& variation : clip.state.getChildWithName ("WWDVARIATIONS"))
+    {
+        auto notes = variation.getChildWithName (notesTreeID);
+        for (int i = notes.getNumChildren(); --i >= 0;)
+            if (notes.getChild (i).hasType (te::IDs::NOTE))
+                fn (notes, notes.getChild (i));
+    }
 }
 
 /** Gives rows new notes and rewrites every MIDI clip on the track to match (`moves`: old note -> new note, all at
@@ -51,6 +69,11 @@ void renumber (te::Track& track, const std::map<int, int>& moves)
         for (auto* note : clip->getSequence().getNotes())
             if (const auto to = moves.find (note->getNoteNumber()); to != moves.end())
                 note->setNoteNumber (to->second, um);
+        forEachStoredNote (*clip, [&] (juce::ValueTree, juce::ValueTree note)
+        {
+            if (const auto to = moves.find ((int) note[te::IDs::p]); to != moves.end())
+                note.setProperty (te::IDs::p, to->second, um);
+        });
         updateNotes (*clip);
     }
 
@@ -159,7 +182,10 @@ SamplerPlugin* addRow (te::Track& track, int note)
         ++at;
     for (auto* row : rows)
         at = std::max (at, track.pluginList.indexOf (row) + 1);
-    track.pluginList.insertPlugin (plugin, at, nullptr);
+    {
+        const KeepRowChannels keep (track);
+        track.pluginList.insertPlugin (plugin, at, nullptr);
+    }
     joinRackAround (*plugin);
     return sampler;
 }
@@ -177,9 +203,15 @@ void removeRow (SamplerPlugin& sampler)
         for (int i = sequence.getNotes().size(); --i >= 0;)
             if (auto* n = sequence.getNotes()[i]; n->getNoteNumber() == note)
                 sequence.removeNote (*n, &undoOf (track->edit));
+        forEachStoredNote (*clip, [&] (juce::ValueTree notes, juce::ValueTree n)
+        {
+            if ((int) n[te::IDs::p] == note)
+                notes.removeChild (n, &undoOf (track->edit));
+        });
         updateNotes (*clip);
     }
 
+    removeRowChannel (sampler);
     sampler.deleteFromParent();   // the selected row falls back to the lowest by itself (selectedRow)
 }
 
@@ -274,10 +306,26 @@ void setSelectedRow (te::Track& track, int note)
 }
 
 //==============================================================================
+int stepsPerBeat (const te::MidiClip& clip)
+{
+    const int own = clip.state.getProperty (stepsPerBeatID, 4);
+    return std::any_of (stepSizes.begin(), stepSizes.end(), [&] (auto& s) { return s.perBeat == own; }) ? own : 4;
+}
+
+void setStepsPerBeat (te::MidiClip& clip, int perBeat)
+{
+    if (perBeat == 4)
+        clip.state.removeProperty (stepsPerBeatID, &undoOf (clip.edit));
+    else
+        clip.state.setProperty (stepsPerBeatID, perBeat, &undoOf (clip.edit));
+}
+
+double stepBeats (const te::MidiClip& clip) { return 1.0 / stepsPerBeat (clip); }
+
 int stepsOf (const te::MidiClip& clip)
 {
     const auto beats = loops (clip) ? loopBeats (clip).getLength() : extentBeats (const_cast<te::MidiClip&> (clip)).getLength();
-    return std::max (1, (int) std::ceil (beats / stepBeats - tolerance));
+    return std::max (1, (int) std::ceil (beats / stepBeats (clip) - tolerance));
 }
 
 double firstStepBeat (const te::MidiClip& clip)
@@ -287,11 +335,12 @@ double firstStepBeat (const te::MidiClip& clip)
 
 te::MidiNote* stepNote (te::MidiClip& clip, int note, int step)
 {
-    const auto from = firstStepBeat (clip) + step * stepBeats;
+    const auto size = stepBeats (clip);
+    const auto from = firstStepBeat (clip) + step * size;
     for (auto* n : clip.getSequence().getNotes())
     {
         const auto start = n->getStartBeat().inBeats();
-        if (n->getNoteNumber() == note && start >= from - tolerance && start < from + stepBeats - tolerance)
+        if (n->getNoteNumber() == note && start >= from - tolerance && start < from + size - tolerance)
             return n;
     }
     return nullptr;
@@ -308,8 +357,8 @@ void setStepOn (te::MidiClip& clip, int note, int step, bool on)
     if (on)
     {
         if (! isStepOn (clip, note, step))
-            clip.getSequence().addNote (note, te::BeatPosition::fromBeats (firstStepBeat (clip) + step * stepBeats),
-                                        te::BeatDuration::fromBeats (stepBeats), 100, 0, um);
+            clip.getSequence().addNote (note, te::BeatPosition::fromBeats (firstStepBeat (clip) + step * stepBeats (clip)),
+                                        te::BeatDuration::fromBeats (stepBeats (clip)), 100, 0, um);
         return;
     }
     while (auto* n = stepNote (clip, note, step))
@@ -337,18 +386,19 @@ int stepAt (te::MidiClip& clip, te::TimePosition time)
         const auto loop = loopBeats (clip);
         beat = loop.getStart() + std::fmod (std::fmod (beat - loop.getStart(), loop.getLength()) + loop.getLength(), loop.getLength());
     }
-    const auto step = (int) std::floor ((beat - firstStepBeat (clip)) / stepBeats + tolerance);
+    const auto step = (int) std::floor ((beat - firstStepBeat (clip)) / stepBeats (clip) + tolerance);
     return juce::isPositiveAndBelow (step, stepsOf (clip)) ? step : -1;
 }
 
 double lengthInBars (te::MidiClip& clip)
 {
-    return stepsOf (clip) * stepBeats / barBeatsOf (clip);
+    return stepsOf (clip) * stepBeats (clip) / barBeatsOf (clip);
 }
 
-void setLengthInBars (te::MidiClip& clip, int bars)
+namespace
 {
-    const auto beats = bars * barBeatsOf (clip);
+void setLengthInBeats (te::MidiClip& clip, double beats)
+{
     if (loops (clip))
     {
         const auto loop = loopBeats (clip);
@@ -358,6 +408,83 @@ void setLengthInBars (te::MidiClip& clip, int bars)
     auto& tempo = clip.edit.tempoSequence;
     const auto start = clip.getPosition().getStart();
     clip.setEnd (tempo.toTime (tempo.toBeats (start) + te::BeatDuration::fromBeats (beats)), true);
+}
+
+// A clip's variations: a WWDVARIATIONS child with one VARIATION for each that isn't playing.
+const juce::Identifier variationsID ("WWDVARIATIONS"), variationTreeID ("VARIATION"), variationID ("wwdVariation"), whichID ("which"),
+    startID ("loopStart"), lengthID ("loopLength"), noteLayersTreeID ("WWDLAYERS");
+
+juce::ValueTree variationTree (const te::MidiClip& clip, int which) { return clip.state.getChildWithName (variationsID).getChildWithProperty (whichID, which); }
+
+/** Replaces `into`'s child of the type with a copy of `from`'s (none: takes it away). */
+void copyChild (const juce::ValueTree& from, juce::ValueTree into, const juce::Identifier& type, juce::UndoManager* um)
+{
+    if (const auto old = into.getChildWithName (type); old.isValid())
+        into.removeChild (old, um);
+    if (const auto child = from.getChildWithName (type); child.isValid())
+        into.addChild (child.createCopy(), -1, um);
+}
+} // namespace
+
+void setLengthInBars (te::MidiClip& clip, int bars) { setLengthInBeats (clip, bars * barBeatsOf (clip)); }
+void setLengthInSteps (te::MidiClip& clip, int steps) { setLengthInBeats (clip, juce::jlimit (1, mostSteps, steps) * stepBeats (clip)); }
+
+int variationOf (const te::MidiClip& clip) { return juce::jlimit (0, maxVariations - 1, (int) clip.state.getProperty (variationID, 0)); }
+bool hasVariation (const te::MidiClip& clip, int which) { return which == variationOf (clip) || variationTree (clip, which).isValid(); }
+bool hasVariations (const te::MidiClip& clip) { return clip.state.getChildWithName (variationsID).getNumChildren() > 0; }
+
+void showVariation (te::MidiClip& clip, int which)
+{
+    const auto now = variationOf (clip);
+    if (which == now || ! juce::isPositiveAndBelow (which, maxVariations))
+        return;
+    auto* um = &undoOf (clip.edit);
+    auto all = clip.state.getOrCreateChildWithName (variationsID, um);
+
+    // The one playing is put away...
+    juce::ValueTree kept (variationTreeID);
+    kept.setProperty (whichID, now, nullptr);
+    if (loops (clip))
+    {
+        kept.setProperty (startID, loopBeats (clip).getStart(), nullptr);
+        kept.setProperty (lengthID, loopBeats (clip).getLength(), nullptr);
+    }
+    if (clip.state.hasProperty (stepsPerBeatID))
+        kept.setProperty (stepsPerBeatID, clip.state[stepsPerBeatID], nullptr);
+    juce::ValueTree notes (notesTreeID);
+    for (const auto& child : clip.getSequence().state)
+        notes.appendChild (child.createCopy(), nullptr);
+    kept.appendChild (notes, nullptr);
+    copyChild (clip.state, kept, noteLayersTreeID, nullptr);
+    all.appendChild (kept, um);
+
+    // ...and the other comes out, if there is one: a new one starts as this one.
+    if (auto next = variationTree (clip, which); next.isValid())
+    {
+        auto sequence = clip.getSequence().state;
+        sequence.removeAllChildren (um);
+        for (const auto& child : next.getChildWithName (notesTreeID))
+            sequence.appendChild (child.createCopy(), um);
+        copyChild (next, clip.state, noteLayersTreeID, um);
+        if (loops (clip) && next.hasProperty (lengthID))
+            setLoopBeats (clip, { (double) next[startID], (double) next[startID] + (double) next[lengthID] });
+        setStepsPerBeat (clip, next.getProperty (stepsPerBeatID, 4));
+        all.removeChild (next, um);
+    }
+    clip.state.setProperty (variationID, which, um);
+    clip.changed();
+}
+
+juce::String variationName (const te::Clip& clip)
+{
+    const auto* midi = dynamic_cast<const te::MidiClip*> (&clip);
+    return midi != nullptr && hasVariations (*midi) ? "  " + juce::String::charToString ((juce::juce_wchar) ('A' + variationOf (*midi))) : juce::String();
+}
+
+void removeVariation (te::MidiClip& clip, int which)
+{
+    if (auto tree = variationTree (clip, which); tree.isValid())
+        clip.state.getChildWithName (variationsID).removeChild (tree, &undoOf (clip.edit));
 }
 
 //==============================================================================
@@ -519,8 +646,8 @@ void migrateBeats (te::Edit& edit)
                 {
                     if (on[step] != '1')
                         continue;
-                    auto* n = clip->getSequence().addNote (note->second, te::BeatPosition::fromBeats (step * stepBeats),
-                                                           te::BeatDuration::fromBeats (stepBeats), velocity[(size_t) step], 0, nullptr);
+                    auto* n = clip->getSequence().addNote (note->second, te::BeatPosition::fromBeats (step * oldStepBeats),
+                                                           te::BeatDuration::fromBeats (oldStepBeats), velocity[(size_t) step], 0, nullptr);
                     setValue (*n, StepValue::pitch, pitch[(size_t) step], nullptr);
                     setValue (*n, StepValue::chance, chance[(size_t) step], nullptr);
                 }
@@ -528,7 +655,7 @@ void migrateBeats (te::Edit& edit)
 
             // Loop on over the 16 steps, the clip's offset kept (inside one loop: the old steps repeated the same way).
             const auto start = clip->getPosition().getStart();
-            const auto loopLength = oldPatternSteps * stepBeats;
+            const auto loopLength = oldPatternSteps * oldStepBeats;
             const auto offsetBeats = std::fmod ((tempo.toBeats (start) - tempo.toBeats (start - clip->getPosition().getOffset())).inBeats(), loopLength);
             clip->setLoopRangeBeats ({ te::BeatPosition(), te::BeatPosition::fromBeats (loopLength) });
             clip->setOffset (start - tempo.toTime (tempo.toBeats (start) - te::BeatDuration::fromBeats (offsetBeats)));

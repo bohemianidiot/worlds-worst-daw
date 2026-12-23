@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DragFeel.h"
+#include "engine/Slicing.h"
 #include "engine/Song.h"
 #include "Actions.h"
 #include "ClipDrag.h"
@@ -76,6 +77,7 @@ public:
 
     /** A dropped sound that couldn't be used, in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
+    std::function<void (te::WaveAudioClip&, SliceBy)> onSlice;             // Slice to a beat track, in a clip's menu
     std::function<void (const juce::Array<juce::File>&)> onSoundsAdded;   // files that came in as audio clips
 
     void paint (juce::Graphics&) override;

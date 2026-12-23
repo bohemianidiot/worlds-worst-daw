@@ -54,6 +54,12 @@ void clearWarpMarks (te::AudioClipBase&);
 double placeOfSound (const std::vector<WarpMark>&, double fileLength, double sound);
 double soundAtPlace (const std::vector<WarpMark>&, double fileLength, double at);
 
+/** The song's beat a place falls on (a WarpMark's `at`; the first time round, in a loop), and back. */
+double beatOfPlace (const te::AudioClipBase&, double at);
+double placeOfBeat (const te::AudioClipBase&, double beat);
+/** The places a clip plays: its loop, or from its offset to its end. */
+juce::Range<double> playedPlaces (const te::AudioClipBase&);
+
 /** File seconds per song second where the clip starts, markers aside (1 at its own speed). */
 double playSpeed (const te::AudioClipBase&);
 

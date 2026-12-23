@@ -2,7 +2,11 @@
 #include "engine/Clips.h"
 #include "engine/Devices.h"
 #include "engine/Groove.h"
+#include "engine/Mixer.h"
+#include "engine/Racks.h"
+#include "engine/RowChannels.h"
 #include "engine/Song.h"
+#include "engine/Tracks.h"
 #include "TestEngine.h"
 #include <tracktion_engine/testing/tracktion_EnginePlayer.h>
 
@@ -99,7 +103,7 @@ public:
             for (int step : { 0, 4, 8, 12 })
                 wwd::setStepOn (clip, 36, step, true);
             expectEquals (clip.getSequence().getNumNotes(), 4);
-            expectEquals (clip.getSequence().getNotes()[0]->getLengthBeats().inBeats(), wwd::stepBeats);
+            expectEquals (clip.getSequence().getNotes()[0]->getLengthBeats().inBeats(), wwd::stepBeats (clip));
 
             beginTest ("A beat track's arm button is a MIDI track's: clicking it arms or disarms it (it crashed in 9.0b)");
             {
@@ -349,11 +353,134 @@ public:
                 expectEquals (wwd::rowsOf (*track).getLast()->getSampleName(), juce::String ("ride"));
 
                 juce::Array<juce::File> many;
-                for (int i = 0; i < 12; ++i)
+                for (int i = 0; i < wwd::maxRows; ++i)
                     many.add (t.folder.getChildFile ("ride.wav"));
-                expect (wwd::dropSamples (*track, many, nullptr).contains ("16"));
+                expect (wwd::dropSamples (*track, many, nullptr).contains (juce::String (wwd::maxRows)));
                 expectEquals (wwd::rowsOf (*track).size(), wwd::maxRows);
             }
+        }
+
+        beginTest ("Steps of any size, patterns of any length, and variations in one clip");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Songs/Steps/Steps.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* track = wwd::addBeatTrack (edit);
+            auto& clip = *wwd::addClip (*track, { te::TimePosition(), te::TimePosition::fromSeconds (8.0) });
+            edit.getUndoManager().beginNewTransaction();
+            wwd::setStepsPerBeat (clip, 6);
+            expectEquals (wwd::stepsOf (clip), 24);
+            wwd::setStepOn (clip, 36, 1, true);
+            const auto& note = *clip.getSequence().getNotes()[0];
+            expectWithinAbsoluteError (note.getStartBeat().inBeats(), 1.0 / 6.0, 1.0e-4);
+            expect (wwd::isStepOn (clip, 36, 1) && ! wwd::isStepOn (clip, 36, 0) && ! wwd::isStepOn (clip, 36, 2));
+            wwd::undo (edit);
+            expectEquals (wwd::stepsOf (clip), 16);
+
+            wwd::setLengthInSteps (clip, 14);   // 7/8 in a 4/4 song
+            wwd::setStepOn (clip, 36, 0, true);
+            expectEquals (wwd::stepsOf (clip), 14);
+            const auto times = onsets (clip, 36);
+            expect (times.size() >= 4);
+            for (size_t i = 0; i < times.size(); ++i)
+                expectWithinAbsoluteError (times[i], (double) i * 1.75, 1.0e-6);
+
+            edit.getUndoManager().beginNewTransaction();
+            wwd::showVariation (clip, 1);   // B, a copy of A
+            expect (wwd::variationOf (clip) == 1 && wwd::hasVariation (clip, 0) && ! wwd::hasVariation (clip, 2) && wwd::isStepOn (clip, 36, 0));
+            wwd::setStepOn (clip, 36, 0, false);
+            wwd::setStepOn (clip, 37, 3, true);
+            wwd::setValue (*wwd::stepNote (clip, 37, 3), wwd::StepValue::chance, 40, &edit.getUndoManager());
+            wwd::setLengthInSteps (clip, 8);
+            wwd::showVariation (clip, 0);
+            expect (wwd::isStepOn (clip, 36, 0) && ! wwd::isStepOn (clip, 37, 3) && wwd::stepsOf (clip) == 14);
+            expect (song.save());
+            {
+                wwd::Song again (t.engine, song.getFile());
+                auto& loaded = firstClip (*te::getAudioTracks (again.getEdit()).getLast());
+                wwd::showVariation (loaded, 1);
+                expect (wwd::isStepOn (loaded, 37, 3) && ! wwd::isStepOn (loaded, 36, 0) && wwd::stepsOf (loaded) == 8);
+                expectEquals (wwd::getValue (*wwd::stepNote (loaded, 37, 3), wwd::StepValue::chance), 40);
+                expect (onsets (loaded, 36).empty());
+            }
+            // A row's new note, and its going, reach the variations that aren't playing.
+            wwd::moveRow (*wwd::rowFor (*track, 37), 0);   // to 36
+            wwd::showVariation (clip, 1);
+            expect (wwd::isStepOn (clip, 36, 3) && ! wwd::isStepOn (clip, 37, 3));
+            wwd::showVariation (clip, 0);
+            wwd::removeRow (*wwd::rowFor (*track, 36));
+            wwd::showVariation (clip, 1);
+            expect (! wwd::isStepOn (clip, 36, 3));
+            wwd::undo (edit);   // all of it was one step
+            expect (! wwd::hasVariations (clip) && wwd::isStepOn (clip, 36, 0) && wwd::stepsOf (clip) == 14);
+        }
+
+        beginTest ("A row's own channel takes its sound, and only its, out of the beat track");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Songs/Channels/Channels.wwdsong"));
+            auto& edit = song.getEdit();
+            edit.clickTrackEnabled = false;
+            auto* track = wwd::addBeatTrack (edit);
+            auto clip = wwd::addClip (*track, { te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
+            auto rows = wwd::rowsOf (*track);
+            for (int i = 0; i < 3; ++i)
+            {
+                const auto file = t.folder.getChildFile ("row " + juce::String (i) + ".wav");
+                writeClick (file);
+                expectEquals (wwd::dropSamples (*track, { file }, rows[i]), juce::String());
+                wwd::setStepOn (*clip, rows[i]->getRowNote(), 4 * i, true);   // at 0, 0.5 and 1 s
+            }
+            for (int tries = 0; tries < 200 && ! std::all_of (rows.begin(), rows.begin() + 3, [] (auto* r) { return r->getStatus() == wwd::SamplerPlugin::Status::ready; }); ++tries)
+                juce::Thread::sleep (10);
+            const auto levels = [&]
+            {
+                const auto out = renderTwoSeconds (edit);
+                std::array<float, 3> peaks;
+                for (int i = 0; i < 3; ++i)
+                    peaks[(size_t) i] = out.getMagnitude (0, i * 24000, 4000);
+                return peaks;
+            };
+            const auto whole = levels();
+            expect (whole[0] > 0.1f && whole[1] > 0.1f && whole[2] > 0.1f);
+
+            edit.getUndoManager().beginNewTransaction();
+            auto* channel = wwd::addRowChannel (*rows[1]);
+            expect (channel != nullptr && wwd::rowChannel (*rows[1]) == channel && wwd::hasRowChannels (*track));
+            expectEquals (channel->getName(), juce::String ("row 1"));
+            const auto same = levels();
+            for (size_t i = 0; i < 3; ++i)
+                expectWithinAbsoluteError (same[i], whole[i], 0.001f);   // nothing twice, nothing lost
+
+            auto* second = wwd::addRowChannel (*rows[2]);
+            wwd::faderOf (*channel)->setVolumeDb (-100.0f);
+            auto now = levels();
+            expect (now[0] > 0.1f && now[1] < 0.001f && now[2] > 0.1f, "its fader moves only its row");
+            wwd::faderOf (*channel)->setVolumeDb (0.0f);
+            wwd::faderOf (*track)->setVolumeDb (-100.0f);
+            now = levels();
+            expect (now[0] < 0.001f && now[1] > 0.1f && now[2] > 0.1f, "the beat track's moves only the rest");
+            wwd::faderOf (*track)->setVolumeDb (0.0f);
+            wwd::toggleMute (*track);
+            now = levels();
+            expect (now[0] < 0.001f && now[1] < 0.001f && now[2] < 0.001f, "muting the beat track mutes every row");
+            wwd::toggleMute (*track);
+            wwd::toggleSolo (*channel);
+            now = levels();
+            expect (now[0] < 0.001f && now[1] > 0.1f && now[2] < 0.001f, "soloing a channel leaves its row");
+            wwd::toggleSolo (*channel);
+
+            // Devices moved and added around it leave it whole.
+            auto* added = wwd::addRow (*track);
+            expect (added != nullptr);
+            expect (wwd::moveDevices (*track, { rows[1] }, added, {}));
+            now = levels();
+            expect (now[0] > 0.1f && now[1] > 0.1f && now[2] > 0.1f && wwd::rowChannel (*rows[1]) == channel && wwd::rowChannel (*rows[2]) == second);
+
+            wwd::deleteTracks (edit, { channel });   // the row plays in the beat track again
+            now = levels();
+            expect (now[1] > 0.1f && wwd::rowChannel (*rows[1]) == nullptr);
+            wwd::removeRowChannel (*rows[2]);
+            expect (! wwd::hasRowChannels (*track) && ! te::getAudioTracks (edit).contains (second));
+            expectWithinAbsoluteError (levels()[2], whole[2], 0.001f);
         }
 
         beginTest ("A song from before 9.0b opens with its patterns as clips' notes, rows on 36 up, and no pattern player");

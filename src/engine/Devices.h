@@ -40,7 +40,7 @@ const std::vector<StockDevice>& stockDevices();
 te::Plugin::Ptr createStock (te::Edit&, const juce::String& type);
 void registerStockDevices (te::Engine&);
 
-/** Room for a beat track's 16 rows, the mixer's own devices and effects (Tracktion's default
+/** Room for a beat track's 32 rows, the mixer's own devices and effects (Tracktion's default
     is 16 devices per track). Every EngineBehaviour returns these. */
 te::EditLimits editLimits();
 

@@ -1,0 +1,122 @@
+#include "Slicing.h"
+#include "Beat.h"
+#include "Clips.h"
+#include "Mixer.h"
+#include "Session.h"
+#include "Tracks.h"
+
+namespace wwd
+{
+namespace
+{
+/** What the clip plays the first time through, as places in its sound (ClipTime.h WarpMark::at). */
+juce::Range<double> playedOnce (te::AudioClipBase& clip)
+{
+    const auto part = playedPlaces (clip);
+    return { std::max (0.0, part.getStart()), std::min (clip.getSourceLength().inSeconds(), part.getEnd()) };
+}
+} // namespace
+
+std::vector<double> cutsEvery (te::AudioClipBase& clip, double beats)
+{
+    std::vector<double> cuts;
+    const auto part = playedOnce (clip);
+    const auto marks = warpMarks (clip);
+    if (beats > 0.0 && ! part.isEmpty())
+        for (auto beat = beatOfPlace (clip, part.getStart()) + beats; cuts.size() < 4096; beat += beats)
+        {
+            const auto place = placeOfBeat (clip, beat);
+            if (place >= part.getEnd() - 0.005)
+                break;
+            cuts.push_back (soundAtPlace (marks, clip.getSourceLength().inSeconds(), place));
+        }
+    return cuts;
+}
+
+te::AudioTrack* sliceToBeat (te::WaveAudioClip& clip, const std::vector<double>& cuts, juce::String& problem)
+{
+    auto* from = clip.getClipTrack();
+    const auto length = clip.getSourceLength().inSeconds();
+    const auto part = playedOnce (clip);
+    if (from == nullptr || isCell (clip) || part.isEmpty())
+        return nullptr;
+    auto& edit = clip.edit;
+    const auto imported = importSample (edit, clip.getOriginalFile());
+    if (imported.error.isNotEmpty())
+    {
+        problem = imported.error;
+        return nullptr;
+    }
+
+    // Where each piece starts in the sound, and its end.
+    const auto marks = warpMarks (clip);
+    std::vector<double> edges { soundAtPlace (marks, length, part.getStart()) };
+    const auto last = soundAtPlace (marks, length, part.getEnd());
+    constexpr auto shortest = 0.01;
+    for (const auto cut : cuts)
+        if (cut > edges.back() + shortest && cut < last - shortest)
+            edges.push_back (cut);
+    edges.push_back (last);
+    while ((int) edges.size() - 1 > maxRows)
+    {
+        size_t least = 1;
+        for (size_t i = 1; i + 1 < edges.size(); ++i)
+            if (edges[i + 1] - edges[i] < edges[least + 1] - edges[least])
+                least = i;
+        edges.erase (edges.begin() + (int) least);
+    }
+    const auto pieces = (int) edges.size() - 1;
+
+    auto* track = addBeatTrack (edit);
+    track->setName (clip.getName());
+    // Just below the clip's own track, in its group.
+    const auto all = te::getAudioTracks (edit);
+    auto* next = all[all.indexOf (dynamic_cast<te::AudioTrack*> (from)) + 1];
+    auto* group = groupOf (*from);
+    if (next != track)
+        moveTracks (edit, { track }, next != nullptr && groupOf (*next) == group ? next : nullptr, group);
+    setColours ({ track }, colourIndex (*from));   // joins this undo step
+    while (rowsOf (*track).size() > pieces)
+        removeRow (*rowsOf (*track).getLast());
+    while (rowsOf (*track).size() < pieces)
+        addRow (*track);
+    const auto rows = rowsOf (*track);
+    const auto percent = [length] (double seconds) { return (float) (100.0 * seconds / length); };
+    const auto set = [] (te::AutomatableParameter::Ptr p, float v) { p->setParameter (v, juce::dontSendNotification); };
+    for (int i = 0; i < pieces; ++i)
+    {
+        auto& row = *rows[i];
+        row.setSample (imported.path, clip.getName() + " " + juce::String (i + 1));
+        set (row.start, percent (edges[(size_t) i]));
+        set (row.end, percent (edges[(size_t) i + 1]));
+        set (row.noteLength, 1.0f);   // as played: a piece stops where the next starts, however fast the song goes
+        set (row.release, 0.005f);
+        set (row.volume, clip.getGainDB());
+        set (row.tune, (float) std::round (transposeOf (clip)));
+        set (row.fineTune, (float) (100.0 * (transposeOf (clip) - std::round (transposeOf (clip)))));
+    }
+
+    auto* beat = addClip (*track, clip.getEditTimeRange());
+    if (beat == nullptr)
+        return track;
+    beat->setName (clip.getName());
+    const auto startBeat = beatOfPlace (clip, part.getStart());
+    const auto beatOf = [&] (double sound) { return beatOfPlace (clip, placeOfSound (marks, length, sound)) - startBeat; };
+    const auto whole = beatOf (last);
+    beat->setOffset ({});
+    if (loops (clip))
+        setLoopBeats (*beat, { 0.0, whole });
+    else
+        setLooping (*beat, false);
+    // A looped clip that starts part of the way round its loop starts there in the new one too.
+    if (loops (clip))
+        beat->setOffset (clip.getPosition().getOffset());
+    for (int i = 0; i < pieces; ++i)
+    {
+        const auto at = beatOf (edges[(size_t) i]), end = beatOf (edges[(size_t) i + 1]);
+        beat->getSequence().addNote (rows[i]->getRowNote(), te::BeatPosition::fromBeats (at), te::BeatDuration::fromBeats (end - at), 127, 0, &edit.getUndoManager());
+    }
+    clip.setMuted (true);
+    return track;
+}
+} // namespace wwd

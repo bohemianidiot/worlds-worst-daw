@@ -3,6 +3,8 @@
 #include "engine/Editing.h"
 #include "engine/Onsets.h"
 #include "engine/Session.h"
+#include "engine/Slicing.h"
+#include "engine/Beat.h"
 #include "engine/Song.h"
 #include "engine/Tracks.h"
 #include "TestEngine.h"
@@ -233,6 +235,50 @@ public:
             for (size_t i = 0; i < std::min<size_t> (3, found.size()); ++i)
                 expectWithinAbsoluteError (found[i], 0.1 + 0.3 * (double) i, 0.002);
             expectEquals ((int) onsetsOf (tone).size(), 1);
+        }
+
+        beginTest ("Slicing puts each piece on a row and plays the same rhythm at any tempo");
+        {
+            const auto file = t.folder.getChildFile ("Slices.wav");
+            juce::AudioBuffer<float> clicks (1, (int) (2.0 * rate));   // four hits over two seconds: 120 BPM
+            clicks.clear();
+            for (int i = 0; i < 4; ++i)
+                for (int s = 0; s < 480; ++s)
+                    clicks.setSample (0, (int) (i * 0.5 * rate) + s, (i + 1) * 0.2f);
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> (wav.createWriterFor (new juce::FileOutputStream (file), rate, 1, 32, {}, 0))->writeFromAudioSampleBuffer (clicks, 0, clicks.getNumSamples());
+            auto clip = wwd::addAudioTrack (edit)->insertWaveClip ("Clicks", file, { { seconds (1.0), seconds (3.0) }, {} }, false);
+            const auto cuts = wwd::cutsEvery (*clip, 1.0);
+            expectEquals ((int) cuts.size(), 3);
+            for (size_t i = 0; i < cuts.size(); ++i)
+                expectWithinAbsoluteError (cuts[i], 0.5 * (double) (i + 1), 1.0e-6);
+            juce::String problem;
+            edit.getUndoManager().beginNewTransaction();
+            auto* sliced = wwd::sliceToBeat (*clip, cuts, problem);
+            expect (sliced != nullptr && problem.isEmpty(), problem);
+            const auto rows = wwd::rowsOf (*sliced);
+            expectEquals (rows.size(), 4);
+            auto* beat = dynamic_cast<te::MidiClip*> (sliced->getClips().getFirst());
+            const auto notes = beat->getSequence().getNotes();
+            expectEquals (notes.size(), 4);
+            for (int i = 0; i < 4; ++i)
+            {
+                expectWithinAbsoluteError (rows[i]->start->getCurrentValue(), 25.0f * (float) i, 1.0e-3f);
+                expectWithinAbsoluteError (rows[i]->end->getCurrentValue(), 25.0f * (float) (i + 1), 1.0e-3f);
+                expectEquals (notes[i]->getNoteNumber(), rows[i]->getRowNote());
+                expectWithinAbsoluteError (notes[i]->getStartBeat().inBeats(), (double) i, 1.0e-6);
+            }
+            expect (clip->isMuted());
+            expect (beat->getEditTimeRange() == clip->getEditTimeRange());
+
+            // Beats and places in the sound are each other's inverse, at another tempo too.
+            wwd::setFollowsTempo (*clip, true);
+            wwd::setSoundTempo (*clip, 60.0);
+            for (const auto beat2 : { 0.0, 1.5, 4.0 })
+                expectWithinAbsoluteError (wwd::placeOfBeat (*clip, wwd::beatOfPlace (*clip, beat2)), beat2, 1.0e-6);
+            wwd::undo (edit);
+            expect (! te::getAudioTracks (edit).contains (sliced), "one undo takes the beat track away");
+            clip->getTrack()->edit.deleteTrack (clip->getTrack());
         }
 
         beginTest ("A marker pins a hit to a beat: heard there, drawn there, undone and split with its clip");

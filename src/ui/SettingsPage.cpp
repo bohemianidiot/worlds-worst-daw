@@ -86,10 +86,11 @@ private:
     }
 };
 
-class Preferences final : public juce::Component
+class Preferences final : public juce::Component,
+                          private juce::ChangeListener
 {
 public:
-    explicit Preferences (AppPropertyStorage& storage)
+    explicit Preferences (AppPropertyStorage& storage) : settings (storage.getPropertiesFile())
     {
         stopCaption.setText ("Stop", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (stopCaption, TextStyle::label);
@@ -98,8 +99,8 @@ public:
         // Item index = StopBehaviour value.
         stopBehaviour.addItemList ({ "Return to where Play began", "Stay where stopped (Stop again: go to start)", "Return to the start" }, 1);
         stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification);
-        // The Play button's right-click sets it too (actions.md): read again whenever Settings shows.
-        // So does the question about a sound's sample rate ("Don't ask again").
+        // The Play button's right-click sets it too (actions.md), and the question about a sound's sample rate has a
+        // "Don't ask again": read again whenever a setting changes.
         reread = [this, &storage]
         {
             stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification);
@@ -119,8 +120,11 @@ public:
         addAndMakeVisible (stopCaption);
         addAndMakeVisible (stopBehaviour);
         reread();
+        settings.addChangeListener (this);
         lookAndFeelChanged();
     }
+
+    ~Preferences() override { settings.removeChangeListener (this); }
 
     static constexpr int numRows = 2;
 
@@ -139,14 +143,15 @@ public:
         resized();
     }
 
-    void visibilityChanged() override { if (reread != nullptr) reread(); }
-    void parentHierarchyChanged() override { if (reread != nullptr) reread(); }
 
 private:
     juce::Label stopCaption, rateCaption;
     juce::ComboBox stopBehaviour;
     juce::ToggleButton offerRate { "Offer to switch when a sound's is different" };
     std::function<void()> reread;
+    juce::PropertiesFile& settings;
+
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { reread(); }
 };
 
 /** Settings -> Browser: the browser's places, managed in one spot (see docs/systems/browser.md). */

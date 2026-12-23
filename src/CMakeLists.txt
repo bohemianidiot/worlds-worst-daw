@@ -22,6 +22,8 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Automation.cpp
     engine/Beat.cpp
     engine/ClipTime.cpp
+    engine/RowChannels.cpp
+    engine/Slicing.cpp
     engine/Clips.cpp
     engine/ComputerKeys.cpp
     engine/Browser.cpp

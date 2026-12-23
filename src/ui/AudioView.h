@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/ClipTime.h"
+#include "engine/Slicing.h"
 #include "Actions.h"
 #include "DragFeel.h"
 #include "InnerDock.h"
@@ -15,6 +16,8 @@ namespace wwd
 {
 /** The *Time and pitch* submenu of an audio clip's right-click, wherever it's shown. */
 void addTimeAndPitch (juce::PopupMenu&, Actions&, ActionScope*);
+/** The *Slice to a beat track* submenu, for one audio clip (beat.md "Slicing a loop"). */
+void addSlicing (juce::PopupMenu&, const std::function<void (SliceBy)>&, bool hasMarkers);
 /** What its items do, to the audio clips `targets` gives, each as one undo step. */
 void handleTimeAndPitch (ActionScope&, std::function<juce::Array<te::AudioClipBase*>()> targets);
 
@@ -36,6 +39,9 @@ public:
 
     /** The ruler was clicked: the playhead goes there (Main: the transport). */
     std::function<void (te::TimePosition)> onJump;
+
+    /** *Slice to a beat track* was picked for the clip shown (Main). */
+    std::function<void (te::WaveAudioClip&, SliceBy)> onSlice;
 
     void addPanelMenu (juce::PopupMenu&) override;
     bool hasProperties() const override { return true; }
@@ -101,7 +107,7 @@ private:
     double atX (float x) const { return viewStart + (x - (float) contentArea().getX()) / pixelsPerSecond; }
     /** The song's beat a moment of the sound falls on (the first time round, in a loop), and back. */
     double beatOf (double at) const;
-    double placeOfBeat (double beat) const;
+    double placeOf (double beat) const;
     /** What the clip plays of the sound: its loop, or from its offset to its end. */
     juce::Range<double> played() const;
     double gridStep() const;

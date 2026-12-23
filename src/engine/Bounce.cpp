@@ -1,4 +1,5 @@
 #include "Bounce.h"
+#include "RowChannels.h"
 #include "Modulation.h"
 #include "Beat.h"
 #include "Devices.h"
@@ -26,7 +27,8 @@ te::WaveAudioClip::Ptr insert (te::AudioTrack& track, const juce::String& name, 
 bool canBounce (te::Track& track)
 {
     auto* audio = dynamic_cast<te::AudioTrack*> (&track);
-    return audio != nullptr && ! isBus (track) && ! audio->getClips().isEmpty();
+    return audio != nullptr && ! isBus (track) && ! audio->getClips().isEmpty()
+        && ! hasRowChannels (track);   // those rows sound elsewhere: the file would be missing them
 }
 
 bool isFrozen (te::Track& track) { return track.state.getChildWithName (frozenID).isValid(); }

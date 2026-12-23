@@ -371,3 +371,12 @@ Tracktion's launcher counts in beats, and a jam is only useful if the cells stay
 
 ## 2026-12-23 — Live transpose is the Pitch device, not a setting of its own (overnight run)
 The spec had a transpose on the input and then the same one copied to each take. A Pitch device first on the track does both jobs: the recording is dry, and it plays back through what you heard while tracking. It costs one device and no new engine path (time-and-pitch.md 15.4).
+
+## 2026-12-23 — A beat row's own channel is a bus (overnight run)
+Racks were going to hold per-row effects through a second kind of rack. A bus already has the fader, effects, sends, solo, automation and stems a row wants, so a row is sent to one and cut from the beat track (beat.md 17.2). One mechanism fewer, and it looks like what it is in the mixer.
+
+## 2026-12-23 — Beat rows run first at the top, as a setting (overnight run, DRAFT)
+Changes the 2026-12-10 default (lowest note at the bottom). Stephen found + Row at the top odd and rows upside down from how he built them. The piano roll's order is one switch away. His to confirm.
+
+## 2026-12-23 — Variations live in the clip (overnight run, DRAFT)
+Not in a song-wide pattern list: patterns as things of their own went in 9.0b, and a clip that carries its variations copies, saves and moves to another song whole.

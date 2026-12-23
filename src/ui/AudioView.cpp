@@ -25,6 +25,18 @@ void addTimeAndPitch (juce::PopupMenu& menu, Actions& actions, ActionScope* scop
     menu.addSubMenu ("Time and pitch", items);
 }
 
+void addSlicing (juce::PopupMenu& menu, const std::function<void (SliceBy)>& slice, bool hasMarkers)
+{
+    juce::PopupMenu items;
+    items.addItem ("At its hits", [slice] { slice (SliceBy::hits); });
+    items.addItem ("At its warp markers", hasMarkers, false, [slice] { slice (SliceBy::markers); });
+    items.addSeparator();
+    items.addItem ("Every beat", [slice] { slice (SliceBy::quarters); });
+    items.addItem ("Every 1/8", [slice] { slice (SliceBy::eighths); });
+    items.addItem ("Every 1/16", [slice] { slice (SliceBy::sixteenths); });
+    menu.addSubMenu ("Slice to a beat track", items);
+}
+
 void handleTimeAndPitch (ActionScope& scope, std::function<juce::Array<te::AudioClipBase*>()> targets)
 {
     using Clip = te::AudioClipBase;
@@ -210,7 +222,7 @@ void AudioView::frame()
     if (auto* c = clip())
         if (const auto beat = playheadIn (*c))
         {
-            auto at = placeOfBeat (beat->inBeats());
+            auto at = placeOf (beat->inBeats());
             if (const auto part = played(); loops (*c) && part.getLength() > 0.0 && at >= part.getEnd())
                 at = part.getStart() + std::fmod (at - part.getStart(), part.getLength());
             if (played().contains (at))
@@ -307,37 +319,9 @@ void AudioView::setView (double start, double pixels)
 
 void AudioView::scrollBarMoved (juce::ScrollBar*, double start) { setView (start, pixelsPerSecond); }
 
-juce::Range<double> AudioView::played() const
-{
-    const auto* c = clip();
-    if (c == nullptr)
-        return {};
-    const auto speed = playSpeed (*c);
-    if (loops (*c))
-        return { c->getLoopStart().inSeconds() * speed, (c->getLoopStart() + c->getLoopLength()).inSeconds() * speed };
-    const auto from = c->getPosition().getOffset().inSeconds() * speed;
-    return { from, std::max (from, placeOfBeat (c->getEndBeat().inBeats())) };
-}
-
-double AudioView::beatOf (double at) const
-{
-    const auto* c = clip();
-    if (c == nullptr)
-        return 0.0;
-    if (const auto tempo = soundTempo (*c); followsTempo (*c) && tempo > 0.0)
-        return (c->getStartBeat() - c->getOffsetInBeats()).inBeats() + at * tempo / 60.0 - (loops (*c) ? c->getLoopStartBeats().inBeats() : 0.0);
-    return edit.tempoSequence.toBeats (c->getPosition().getStartOfSource() + te::TimeDuration::fromSeconds (at) - (loops (*c) ? toDuration (c->getLoopStart()) : te::TimeDuration())).inBeats();
-}
-
-double AudioView::placeOfBeat (double beat) const
-{
-    const auto* c = clip();
-    if (c == nullptr)
-        return 0.0;
-    if (const auto tempo = soundTempo (*c); followsTempo (*c) && tempo > 0.0)
-        return (beat - beatOf (0.0)) * 60.0 / tempo;
-    return (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)) - c->getPosition().getStartOfSource()).inSeconds() + (loops (*c) ? c->getLoopStart().inSeconds() : 0.0);
-}
+juce::Range<double> AudioView::played() const { const auto* c = clip(); return c != nullptr ? playedPlaces (*c) : juce::Range<double>(); }
+double AudioView::beatOf (double at) const { const auto* c = clip(); return c != nullptr ? beatOfPlace (*c, at) : 0.0; }
+double AudioView::placeOf (double beat) const { const auto* c = clip(); return c != nullptr ? placeOfBeat (*c, beat) : 0.0; }
 
 double AudioView::gridStep() const
 {
@@ -410,7 +394,7 @@ void AudioView::paint (juce::Graphics& g)
     auto& tempo = edit.tempoSequence;
     const auto fromBeat = beatOf (atX (left)), toBeat = beatOf (atX (right));
     const auto gridLines = t.partsOf ("arrangement/grid").gridLines;
-    const auto x = [this] (double beat) { return xOf (placeOfBeat (beat)); };
+    const auto x = [this] (double beat) { return xOf (placeOf (beat)); };
     if (const auto step = gridStep(); gridLines >= 2 && step > 0.0)
     {
         g.setColour (t.roles.grid);
@@ -519,7 +503,7 @@ void AudioView::mouseDrag (const juce::MouseEvent& e)
     const auto snapped = [this, free = e.mods.isAltDown()] (double at)
     {
         const auto step = gridStep();
-        return free || step <= 0.0 ? at : placeOfBeat (snapBeat (edit.tempoSequence, beatOf (at), step));
+        return free || step <= 0.0 ? at : placeOf (snapBeat (edit.tempoSequence, beatOf (at), step));
     };
     if (drag == Drag::ruler)
     {
@@ -629,6 +613,8 @@ void AudioView::showMenu (juce::Point<int> p)
     if (c->canLoop())
         actions.addTo (menu, "clip.loop", this);
     addTimeAndPitch (menu, actions, this);
+    if (! isCell (*c) && onSlice != nullptr)
+        addSlicing (menu, [this, id = c->itemID] (SliceBy by) { if (auto* wave = dynamic_cast<te::WaveAudioClip*> (te::findClipForID (edit, id))) onSlice (*wave, by); }, ! warpMarks (*c).empty());
     menu.addSeparator();
     menu.addItem ("Zoom to the clip", [this] { zoomToFit(); });
     actions.addTo (menu, "view.properties", this);

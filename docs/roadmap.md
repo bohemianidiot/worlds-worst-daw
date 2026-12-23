@@ -27,7 +27,7 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | 15 | [Time and pitch](roadmap/15-time-and-pitch.md) | built 2026-12-23, to playtest | Warping, clip tempo and transpose, live input transpose |
 | 16 | [Effects, deep](roadmap/16-effects.md) | planned | Our delay, reverb, saturator, chorus, vocoder; CLAP |
 | | **Checkpoint 6** | | Reviews 15–16 |
-| 17 | [Beat II](roadmap/17-beat-2.md) | planned | Any pattern length and metre, choke, per-row effects, slicing |
+| 17 | [Beat II](roadmap/17-beat-2.md) | built 2026-12-23, to playtest | Any pattern length and metre, choke, per-row effects, slicing |
 | 18 | [Jam](roadmap/18-jam.md) | built 2026-12-23, to playtest | Clip-launch grid, recording a jam |
 | | **Checkpoint 7** | | Reviews 17–18 |
 | 19 | [Instruments, deep](roadmap/19-instruments.md) | planned | The deep synth, piano and strings, fleshed-out presets |

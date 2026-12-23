@@ -60,8 +60,11 @@ Double-click an audio clip to see it large here, with its tempo and pitch in Pro
 ## Beat: making drums {beat}
 The Beat panel is a step grid. Each row is one sound and each box is a moment in the bar.
 - Click a box to turn a hit on or off; drag to paint several.
-- Drag an audio file onto a row to give it a sound, or onto the strip above the rows to add a row.
-- Length sets how many bars the pattern is. Groove adds swing.
+- Drag an audio file onto a row to give it a sound, or past the last row to add one.
+- Length sets how long the pattern is: bars, a bar of another metre such as 7/8, or any number of steps. The button beside it sets how long one step is, triplets included. Groove adds swing.
+- A, B, C and D are variations: up to four patterns in one clip. Pick an unused letter to start from a copy of the pattern you're on. Copies of the clip in your song can each play a different one.
+- Right-click a row's name and choose "Its own channel" to give it its own fader and effects in the mixer. "Show its channel" opens those effects.
+- The panel's ... menu lists the rows from the first down, or from the top note down as the piano roll does.
 - The Velocity, Pitch and Chance modes change how hard, how high and how often each step plays: drag up or down on a lit box. Switch back to Steps to turn hits on and off.
 - While the Beat panel shows, Play loops the pattern.
 
@@ -100,6 +103,8 @@ Show it with {view.sounds}.
 - "+ Add folder..." adds a folder of audio files from your computer.
 - "Stock sounds" and "My presets" are always at the top: drag a preset onto a track, a device or the empty space below the tracks, or double-click it. A drum kit changes the sounds of a beat track and keeps its pattern.
 - Click a sound to hear it. With Sync on, a loop that says its tempo plays at your song's, starting on the next beat. Drag it onto a beat row, a Sampler or an audio track.
+- If a sound you drop into the song was made at another sample rate than your interface runs at, you're asked once whether to switch. It plays at the right pitch either way. "Sample rate" in {options.settings} turns the question on or off.
+- Right-click an audio clip and choose "Slice to a beat track" to cut a loop at its hits, its warp markers or every so many beats. Each piece gets its own row, and a beat clip plays them back as the loop did.
 - "Songs" holds your other songs. Open one with its arrow to see its tracks, and a track to see its devices and clips. Drag any of them into this song: a clip onto a track, a device onto a track's devices, a whole track anywhere in the Arrangement. Double-click a clip or a device to add it where you're working. Right-click a song to add all its tracks. The other song isn't changed.
 - {view.findSound} searches all your folders.
 

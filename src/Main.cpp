@@ -11,6 +11,7 @@
 #include "engine/Browser.h"
 #include "engine/Preview.h"
 #include "engine/MidiLearn.h"
+#include "engine/Onsets.h"
 #include "engine/PluginScanner.h"
 #include "engine/Song.h"
 #include "engine/Transport.h"
@@ -59,7 +60,7 @@ struct Session
         : song (engine, file), transport (song.getEdit(), storage, song.getRecorder()), transportBar (song.getEdit(), transport, watcher, actions),
           arrangement (song.getEdit(), selection, watcher, actions, clipboard),
           grid (song.getEdit(), storage, selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),
-          beat (song, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions), audio (song.getEdit(), storage, selection, watcher, actions)
+          beat (song, storage, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions), audio (song.getEdit(), storage, selection, watcher, actions)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
         transportPanel.setName ("Transport");   // no header, but drops name it (DRAFT title)
@@ -936,12 +937,60 @@ public:
         {
             if (result == 2)
                 audioEngine.getStorage().setOfferSampleRate (false);
-            if (result != 1)
+            if (result != 1 || session == nullptr)
                 return;
+            if (session->song.getEdit().getTransport().isPlaying())   // started from a controller while this was up
+                return statusBar.showNotice ("Stop first, then change the sample rate in Settings.");
             auto setup = audioEngine.getDeviceManager().getAudioDeviceSetup();
             setup.sampleRate = rate;
             if (const auto error = audioEngine.getDeviceManager().setAudioDeviceSetup (setup, true); error.isNotEmpty())
                 statusBar.showNotice (error);
+        });
+    }
+
+    /** Makes a beat track of an audio clip (beat.md "Slicing a loop"). Its hits are found in the background first. */
+    void slice (wwd::te::WaveAudioClip& clip, wwd::SliceBy by)
+    {
+        const auto file = clip.getOriginalFile();
+        const auto cutAt = [safe = juce::Component::SafePointer (this), song = &session->song, id = clip.itemID, file] (const std::vector<double>& cuts)
+        {
+            if (safe == nullptr || safe->session == nullptr || &safe->session->song != song)
+                return;
+            auto& edit = song->getEdit();
+            auto* found = dynamic_cast<wwd::te::WaveAudioClip*> (wwd::te::findClipForID (edit, id));
+            if (found == nullptr || found->getOriginalFile() != file)
+                return;
+            if (cuts.empty())
+                return safe->statusBar.showNotice ("There's nowhere to cut this clip that way. Try every beat, or 1/8.");
+            juce::String problem;
+            edit.getUndoManager().beginNewTransaction();
+            auto* track = wwd::sliceToBeat (*found, cuts, problem);
+            if (problem.isNotEmpty())
+                safe->statusBar.showNotice (problem);
+            if (track != nullptr && ! track->getClips().isEmpty())
+                safe->openClip (*track, track->getClips().getFirst());
+        };
+        switch (by)
+        {
+            case wwd::SliceBy::quarters:   return cutAt (wwd::cutsEvery (clip, 1.0));
+            case wwd::SliceBy::eighths:    return cutAt (wwd::cutsEvery (clip, 0.5));
+            case wwd::SliceBy::sixteenths: return cutAt (wwd::cutsEvery (clip, 0.25));
+            case wwd::SliceBy::markers:
+            {
+                std::vector<double> cuts;
+                for (const auto& mark : wwd::warpMarks (clip))
+                    cuts.push_back (mark.sound);
+                return cutAt (cuts);
+            }
+            case wwd::SliceBy::hits: break;
+        }
+        wwd::browserThread().addJob ([file, cutAt, &formats = audioEngine.getEngine().getAudioFileFormatManager().readFormatManager]
+        {
+            std::vector<double> cuts;
+            const std::atomic<bool> stop { false };
+            if (const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file)); reader != nullptr)
+                cuts = wwd::findOnsets (*reader, stop);
+            juce::MessageManager::callAsync ([cuts = std::move (cuts), cutAt] { cutAt (cuts); });
         });
     }
 
@@ -1667,6 +1716,8 @@ private:
         session->arrangement.onOpenClip = session->grid.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
         session->arrangement.onSoundsAdded = session->grid.onSoundsAdded = [this] (const juce::Array<juce::File>& files) { offerRate (files); };
         session->audio.onJump = session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
+        session->arrangement.onSlice = session->audio.onSlice = [this] (wwd::te::WaveAudioClip& clip, wwd::SliceBy by) { slice (clip, by); };
+        session->beat.onShowTrack = [this] (wwd::te::Track& track) { session->selection.selectTrack (&track); dockHost.showPanel ("devices"); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)
         {
             session->selection.editClip (&clip);   // the Notes panel shows the clip the Beat view edits

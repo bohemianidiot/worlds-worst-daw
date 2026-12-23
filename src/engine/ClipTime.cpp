@@ -8,8 +8,8 @@ namespace
 {
 const juce::Identifier soundTempoID ("wwdSoundTempo");   // our properties on an audio clip
 /** Lengthening stopped at the next clip: how much of the file it would have played, and how much it does. A later change of
-    tempo starts from the first while the second still holds (nobody has trimmed it since), so nothing is lost for good. */
-const juce::Identifier wantedID ("wwdWantedLength"), gotID ("wwdCutLength");
+    tempo starts from the first while the second still holds (nobody has trimmed or slipped it since), so nothing is lost for good. */
+const juce::Identifier wantedID ("wwdWantedLength"), gotID ("wwdCutLength"), cutAtID ("wwdCutOffset");
 
 /** What a clip plays, in seconds of its file. */
 struct Part
@@ -35,7 +35,7 @@ Part partOf (te::AudioClipBase& clip)
     Part part { pos.getOffset().inSeconds() * speed, pos.getLength().inSeconds(), clip.getLoopStart().inSeconds() * speed, clip.getLoopLength().inSeconds() * speed };
     if (const auto tempo = followedTempo (clip); clip.getAutoTempo() && tempo > 0.0)
         part.length = clip.getLengthInBeats().inBeats() * 60.0 / tempo;   // through any tempo changes
-    if (clip.state.hasProperty (gotID) && std::abs ((double) clip.state[gotID] - part.length) < 0.002)
+    if (clip.state.hasProperty (gotID) && std::abs ((double) clip.state[gotID] - part.length) < 0.002 && std::abs ((double) clip.state[cutAtID] - part.offset) < 0.002)
         part.length = clip.state[wantedID];
     return part;
 }
@@ -63,6 +63,7 @@ void layOut (te::AudioClipBase& clip, const Part& part, double tempo, bool keeps
     auto* um = clip.getUndoManager();
     clip.state.removeProperty (wantedID, um);
     clip.state.removeProperty (gotID, um);
+    clip.state.removeProperty (cutAtID, um);
     const auto whole = end;
     if (keepsEnds)
         end = pos.getEnd();
@@ -74,9 +75,10 @@ void layOut (te::AudioClipBase& clip, const Part& part, double tempo, bool keeps
     clip.setPosition ({ { pos.getStart(), end }, te::TimeDuration::fromSeconds (part.offset / speed) });
     if (! keepsEnds && end < whole)
     {
-        const auto got = partOf (clip).length;
+        const auto got = partOf (clip);
         clip.state.setProperty (wantedID, part.length, um);
-        clip.state.setProperty (gotID, got, um);
+        clip.state.setProperty (gotID, got.length, um);
+        clip.state.setProperty (cutAtID, got.offset, um);
     }
     if (part.loopLength <= 0.0)
         return;
@@ -292,6 +294,30 @@ double playSpeed (const te::AudioClipBase& clip)
 {
     const auto tempo = followedTempo (clip);
     return clip.getAutoTempo() && tempo > 0.0 ? beatsPerSecondAt (clip) * 60.0 / tempo : 1.0;
+}
+
+double beatOfPlace (const te::AudioClipBase& clip, double at)
+{
+    const auto start = clip.getStartBeat() - clip.getOffsetInBeats();
+    if (const auto tempo = followedTempo (clip); clip.getAutoTempo() && tempo > 0.0)
+        return start.inBeats() + at * tempo / 60.0 - (clip.isLooping() ? clip.getLoopStartBeats().inBeats() : 0.0);
+    return clip.edit.tempoSequence.toBeats (clip.getPosition().getStartOfSource() + te::TimeDuration::fromSeconds (at) - (clip.isLooping() ? toDuration (clip.getLoopStart()) : te::TimeDuration())).inBeats();
+}
+
+double placeOfBeat (const te::AudioClipBase& clip, double beat)
+{
+    if (const auto tempo = followedTempo (clip); clip.getAutoTempo() && tempo > 0.0)
+        return (beat - beatOfPlace (clip, 0.0)) * 60.0 / tempo;
+    return (clip.edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)) - clip.getPosition().getStartOfSource()).inSeconds() + (clip.isLooping() ? clip.getLoopStart().inSeconds() : 0.0);
+}
+
+juce::Range<double> playedPlaces (const te::AudioClipBase& clip)
+{
+    const auto speed = playSpeed (clip);
+    if (clip.isLooping())
+        return { clip.getLoopStart().inSeconds() * speed, (clip.getLoopStart() + clip.getLoopLength()).inSeconds() * speed };
+    const auto from = clip.getPosition().getOffset().inSeconds() * speed;
+    return { from, std::max (from, placeOfBeat (clip, clip.getEndBeat().inBeats())) };
 }
 
 std::vector<FilePiece> filePieces (const te::AudioClipBase& clip, te::TimeRange content)

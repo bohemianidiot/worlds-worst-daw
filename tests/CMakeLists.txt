@@ -55,6 +55,8 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Automation.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/ClipTime.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/RowChannels.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Slicing.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Clips.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp

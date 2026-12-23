@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "engine/RowChannels.h"
 #include "engine/Modulation.h"
 #include "ColourMenu.h"
 #include "TrackMenus.h"
@@ -571,7 +572,7 @@ private:
         output.setSelectedItemIndex (outputChoices.indexOf (outputOf (audioTrack())) + 1, juce::dontSendNotification);
         addSend.setEnabled (! unsentBuses().isEmpty());   // outputChoices is fresh: unsentBuses reuses it
 
-        const auto sends = sendsOf (*track);
+        const auto sends = ownSendsOf (*track);
         if (sends.size() != (int) sendRows.size()
             || ! std::equal (sendRows.begin(), sendRows.end(), sends.begin(), [] (auto& r, auto* s) { return &r->getSend() == s; }))
         {

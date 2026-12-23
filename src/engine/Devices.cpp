@@ -1,4 +1,5 @@
 #include "Devices.h"
+#include "RowChannels.h"
 #include "Racks.h"
 #include "LoudnessMeter.h"
 #include "Beat.h"
@@ -96,7 +97,10 @@ te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
                      : chain.isEmpty()                                  ? afterReturns
                                                                         : track.pluginList.indexOf (chain.getLast()) + 1;
     setRole (*plugin, PluginRole::device);
-    track.pluginList.insertPlugin (plugin, index, nullptr);
+    {
+        const KeepRowChannels keep (track);
+        track.pluginList.insertPlugin (plugin, index, nullptr);
+    }
     joinRackAround (*plugin);
     return plugin.get();
 }
@@ -139,7 +143,7 @@ te::Plugin::Ptr createStock (te::Edit& edit, const juce::String& type)
 te::EditLimits editLimits()
 {
     te::EditLimits limits;
-    limits.maxPluginsOnTrack = 64;
+    limits.maxPluginsOnTrack = 96;
     limits.maxNumMasterPlugins = 64;   // Tracktion's default of 4 left Main room for one device after its own three
     return limits;
 }
@@ -152,6 +156,7 @@ void registerStockDevices (te::Engine& engine)
     plugins.createBuiltInType<CompressorPlugin>();
     plugins.createBuiltInType<LimiterPlugin>();
     plugins.createBuiltInType<SamplerPlugin>();
+    plugins.createBuiltInType<RowCutPlugin>();
     plugins.createBuiltInType<SynthPlugin>();
     plugins.createBuiltInType<KeysPlugin>();
     registerEffects (plugins);
@@ -321,6 +326,8 @@ void setDeviceOn (te::Plugin& plugin, bool on)
 void removeDevice (te::Plugin& plugin)
 {
     plugin.edit.getUndoManager().beginNewTransaction();
+    if (auto* row = dynamic_cast<SamplerPlugin*> (&plugin))
+        removeRowChannel (*row);
     plugin.deleteFromParent();
 }
 } // namespace wwd

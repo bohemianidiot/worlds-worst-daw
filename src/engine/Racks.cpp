@@ -1,4 +1,6 @@
 #include "Racks.h"
+#include "RowChannels.h"
+#include "Sampler.h"
 #include "MidiEffects.h"
 #include "Song.h"
 
@@ -285,7 +287,11 @@ void removeRack (te::Track& track, const Rack& rack)
         for (const auto& macro : macrosOf (track, r))
             removeSource (macro);
     for (auto* plugin : devices)
+    {
+        if (auto* row = dynamic_cast<SamplerPlugin*> (plugin))
+            removeRowChannel (*row);
         plugin->deleteFromParent();
+    }
     for (const auto& r : going)
         track.state.getChildWithName (racksID).removeChild (r.state, undoOf (track));
 }
@@ -359,6 +365,7 @@ bool moveDevices (te::Track& track, const juce::Array<te::Plugin*>& moving, te::
     if (whole && std::find (target.begin(), target.end(), whole) != target.end())
         return false;   // into itself
 
+    const KeepRowChannels rowChannels (track);
     const auto wanted = afterMoving (track, moving, before);
     for (int i = wanted.size() - 1; --i >= 0;)   // each before the one after it, from the end
     {

@@ -1,4 +1,5 @@
 #include "Mixer.h"
+#include "RowChannels.h"
 #include "LoudnessMeter.h"
 #include "Devices.h"
 #include "Tracks.h"
@@ -149,7 +150,8 @@ void updateAudibility (te::Edit& edit)
     const auto heard = heardBySolo (edit);
     for (auto* track : mixTracks (edit))
     {
-        const bool silent = isMuted (*track) || ! heard.contains (track);
+        const auto feedsRow = feedsHeardRow (*track, heard);   // always asked: it opens the gate again too
+        const bool silent = isMuted (*track) || (! heard.contains (track) && ! feedsRow) || isRowChannelOfMuted (*track);
         if (track->isMuted (false) != silent)
             track->setMute (silent);
         if (track->isSolo (false))

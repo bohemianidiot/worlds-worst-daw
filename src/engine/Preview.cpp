@@ -22,6 +22,7 @@ struct Preview::Shared
 {
     RealtimeSwap<PreviewSound> sound;
     std::atomic<int> generation { 0 };        // the newest sound asked for; older decodes are stale
+    std::atomic<bool> playWanted { false };   // still to be played once decoded: stop() takes it back
     std::atomic<double> position { -1.0 };
     std::atomic<float> gain { 0.5f };
     std::function<void (PreviewInfo)> onLoaded;   // message thread only; cleared when the player goes, as is:
@@ -128,14 +129,21 @@ void Preview::show (const juce::File& file, bool andPlay)
     load (andPlay, 0.0);
 }
 
+/** Whether a sound plays at the song's tempo: it states its own, and could be stretched that far. */
+static bool inTime (const PreviewInfo& sound, double songTempo)
+{
+    return songTempo > 0.0 && std::abs (sound.tempo * sound.speed - songTempo) < 0.05;
+}
+
 double Preview::tempoWanted() const { return sync && clock.tempo != nullptr ? clock.tempo() : 0.0; }
 
 void Preview::load (bool andPlay, double seconds)
 {
     stop();
+    shared->playWanted = andPlay;
     requestedTempo = tempoWanted();
     const auto generation = ++shared->generation;
-    browserThread().addJob ([s = shared, file = requested, generation, andPlay, seconds, songTempo = requestedTempo, tempoOf = clock.tempoOf]
+    browserThread().addJob ([s = shared, file = requested, generation, seconds, songTempo = requestedTempo, tempoOf = clock.tempoOf]
     {
         auto sound = loadPreview (file);
         if (s->generation != generation)
@@ -153,17 +161,17 @@ void Preview::load (bool andPlay, double seconds)
             sound->info.generation = generation;
         const auto loaded = sound != nullptr ? std::optional<PreviewInfo> (sound->info) : std::nullopt;
         s->sound.set (std::move (sound));
-        const auto waits = songTempo > 0.0 && loaded.has_value() && loaded->tempo > 0.0;   // for a beat, which only the message thread can tell
-        if (loaded.has_value() && andPlay && ! waits)
+        const auto waits = loaded.has_value() && inTime (*loaded, songTempo);   // for a beat, which only the message thread can tell
+        if (loaded.has_value() && s->playWanted && ! waits)
             s->push ({ Command::Type::play, seconds, generation });
 
-        juce::MessageManager::callAsync ([weak = std::weak_ptr<Shared> (s), file, loaded, generation, seconds, plays = andPlay && waits]
+        juce::MessageManager::callAsync ([weak = std::weak_ptr<Shared> (s), file, loaded, generation, seconds, waits]
         {
             auto shared = weak.lock();
             if (shared == nullptr || shared->onLoaded == nullptr || shared->generation != generation)
                 return;
             shared->onLoaded (loaded.value_or (PreviewInfo { file }));
-            if (plays)
+            if (waits && shared->playWanted)
                 shared->start (seconds);
         });
     });
@@ -181,14 +189,19 @@ void Preview::playFrom (double seconds)
 void Preview::start (double seconds)
 {
     auto at = 0.0;
-    if (requestedTempo > 0.0 && info.has_value() && info->tempo > 0.0 && clock.nextBeat != nullptr)
+    if (info.has_value() && inTime (*info, requestedTempo) && clock.nextBeat != nullptr)
         if (at = clock.nextBeat(); at > 0.0)
             seconds = std::floor (seconds * info->tempo / 60.0) * 60.0 / info->tempo;   // a beat of the sound on the song's
     playAt (seconds, at);
 }
 
 void Preview::playAt (double seconds, double at) { shared->push ({ Command::Type::play, std::max (0.0, seconds), shared->generation, at }); }
-void Preview::stop()                    { shared->push ({ Command::Type::stop }); }
+void Preview::stop()
+{
+    shared->playWanted = false;
+    shared->push ({ Command::Type::stop });
+}
+
 void Preview::setGainDb (float db)      { shared->gain = juce::Decibels::decibelsToGain (db, minGainDb); }
 double Preview::getPosition() const     { return shared->position.load(); }
 
@@ -233,7 +246,7 @@ void Preview::render (float* left, float* right, int n, double streamTime)
     if (next.has_value() && (live == nullptr || live->info.generation != next->generation))
         next.reset();
     constexpr auto longestWait = 10.0;   // a beat is never this far off: the device started its clock again
-    const auto startsAt = ! next.has_value() || next->at - streamTime > longestWait ? 0 : (int) std::ceil ((next->at - streamTime) * rate);
+    const auto startsAt = ! next.has_value() || next->at - streamTime > longestWait ? 0 : (int) std::ceil (std::max (0.0, next->at - streamTime) * rate);
     int i = 0;
     for (; i < n && (stage != Stage::off || next.has_value()); ++i)
     {

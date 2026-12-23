@@ -19,7 +19,7 @@ te::AudioTrack* addBeatTrack (te::Edit&);
 
 /** The first row's note: 36 (C2), where drum pads and drum racks start; each row above is one semitone higher. */
 constexpr int firstRowNote = 36;
-constexpr int maxRows = 16;
+constexpr int maxRows = 32;
 
 /** The rows, lowest note first (the Beat view draws them the other way up, as the piano roll does). */
 juce::Array<SamplerPlugin*> rowsOf (te::Track&);
@@ -29,7 +29,7 @@ SamplerPlugin* rowFor (te::Track&, int note);
 /** A row's name wherever it's shown: its sample's name, "Empty", or what's wrong with a missing sample. */
 juce::String rowName (SamplerPlugin&);
 
-/** Adds an empty row on `note`, or with none the next note above the highest row (nullptr at 16 rows, past 127, or
+/** Adds an empty row on `note`, or with none the next note above the highest row (nullptr at `maxRows`, past 127, or
     when the note is taken). */
 SamplerPlugin* addRow (te::Track&, int note = -1);
 /** Removes the row and every note it plays from the track's clips. */
@@ -41,12 +41,12 @@ void moveRow (SamplerPlugin&, int index);
 void setRowNote (SamplerPlugin&, int note);
 
 /** Audio files dropped on a beat track: onto a row, the first replaces its sample and the rest become new rows above
-    it; with no row, one new row per file at the top. Stops at 16 rows. Returns the first problem in plain words, or
+    it; with no row, one new row per file at the top. Stops at `maxRows`. Returns the first problem in plain words, or
     empty. */
 juce::String dropSamples (te::Track&, const juce::Array<juce::File>&, SamplerPlugin* onto);
 
 /** Rows for notes the track's clips play that have none (a MIDI file dropped, a clip pasted or moved onto the track),
-    empty, up to 16 rows. */
+    empty, up to `maxRows`. */
 void addRowsForNotes (te::Track&);
 
 /** The row the device panel shows (its note; not undoable, a view setting). */
@@ -54,11 +54,17 @@ int selectedRow (te::Track&);
 void setSelectedRow (te::Track&, int note);
 
 //==============================================================================
-// Steps: a beat clip's notes seen as 16th-note steps
+// Steps: a beat clip's notes seen as steps, 16ths unless it says otherwise
 
-constexpr double stepBeats = 0.25;
+/** How many steps a beat has: a clip's own choice, so a hat in triplets can sit beside straight 16ths (beat.md 17.1). */
+struct StepSize { int perBeat; const char* name; };
+inline constexpr std::array stepSizes { StepSize { 2, "1/8" }, StepSize { 3, "1/8 triplet" }, StepSize { 4, "1/16" }, StepSize { 6, "1/16 triplet" }, StepSize { 8, "1/32" } };
+int stepsPerBeat (const te::MidiClip&);
+/** Only what the steps show and place: the notes stay where they are. */
+void setStepsPerBeat (te::MidiClip&, int);
+double stepBeats (const te::MidiClip&);
 
-/** How many steps the Beat view shows: the loop's 16ths, or the clip's with Loop off. */
+/** How many steps the Beat view shows: the loop's, or the clip's with Loop off. */
 int stepsOf (const te::MidiClip&);
 /** The content beat of step 0: the loop's start, or where the clip starts showing its content. */
 double firstStepBeat (const te::MidiClip&);
@@ -66,7 +72,7 @@ double firstStepBeat (const te::MidiClip&);
 /** The first note of `note` starting inside step `step` (nullptr: the step is off). */
 te::MidiNote* stepNote (te::MidiClip&, int note, int step);
 bool isStepOn (te::MidiClip&, int note, int step);
-/** On: a note one 16th long, velocity 100. Off: every note of `note` starting in the step goes. */
+/** On: a note one step long, velocity 100. Off: every note of `note` starting in the step goes. */
 void setStepOn (te::MidiClip&, int note, int step, bool on);
 /** Every note of `note` in the clip goes (Delete in the Beat view: the selected row's steps, actions.md). */
 void clearRow (te::MidiClip&, int note);
@@ -77,6 +83,23 @@ int stepAt (te::MidiClip&, te::TimePosition);
 /** The Beat view's Length: the loop's length (or the clip's, with Loop off), in bars. */
 double lengthInBars (te::MidiClip&);
 void setLengthInBars (te::MidiClip&, int bars);
+/** Any number of steps: 14 is a bar of 7/8 against the song's 4/4, 12 one of 3/4. */
+void setLengthInSteps (te::MidiClip&, int steps);
+constexpr int mostSteps = 256;
+
+//==============================================================================
+/** Variations (beat.md 17.1): up to four patterns in one clip, A to D, one of them playing. Each has its own notes,
+    layers, length and step size; copies of the clip in the song can each play a different one. */
+constexpr int maxVariations = 4;
+int variationOf (const te::MidiClip&);
+bool hasVariation (const te::MidiClip&, int);
+bool hasVariations (const te::MidiClip&);
+/** The one playing, after the clip's name ("  B"); empty for a clip with one pattern. */
+juce::String variationName (const te::Clip&);
+/** Plays another. One not made yet starts as a copy of the one playing. */
+void showVariation (te::MidiClip&, int);
+/** Lets go of one that isn't playing. */
+void removeVariation (te::MidiClip&, int);
 
 //==============================================================================
 // Per-note values (any MIDI note carries them; the Beat view and the Notes panel edit them) and chance

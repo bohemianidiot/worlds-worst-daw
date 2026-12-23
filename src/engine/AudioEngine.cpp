@@ -93,6 +93,10 @@ bool AppPropertyStorage::getPreviewOn()                   { return getProperties
 void AppPropertyStorage::setPreviewOn (bool on)           { getPropertiesFile().setValue ("previewOn", on); }
 bool AppPropertyStorage::getOfferSampleRate()             { return getPropertiesFile().getBoolValue ("offerSampleRate", true); }
 void AppPropertyStorage::setOfferSampleRate (bool on)     { getPropertiesFile().setValue ("offerSampleRate", on); }
+bool AppPropertyStorage::getBeatFirstRowAtTop()           { return getPropertiesFile().getBoolValue ("beatFirstRowAtTop", true); }
+void AppPropertyStorage::setBeatFirstRowAtTop (bool on)   { getPropertiesFile().setValue ("beatFirstRowAtTop", on); }
+bool AppPropertyStorage::getBeatShowNotes()               { return getPropertiesFile().getBoolValue ("beatShowNotes", true); }
+void AppPropertyStorage::setBeatShowNotes (bool on)       { getPropertiesFile().setValue ("beatShowNotes", on); }
 bool AppPropertyStorage::getPreviewSync()                 { return getPropertiesFile().getBoolValue ("previewSync", true); }
 void AppPropertyStorage::setPreviewSync (bool on)         { getPropertiesFile().setValue ("previewSync", on); }
 static float clampPreviewGain (double db) { return juce::jlimit (Preview::minGainDb, Preview::maxGainDb, (float) db); }

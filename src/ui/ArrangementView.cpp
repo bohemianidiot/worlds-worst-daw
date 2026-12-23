@@ -1125,7 +1125,7 @@ void ArrangementView::paint (juce::Graphics& g)
             });
 
             g.setColour (textOn (t.roles.clipName, drawn));
-            ThemeText::draw (g, t, TextStyle::small, clip->getName() + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
+            ThemeText::draw (g, t, TextStyle::small, clip->getName() + variationName (*clip) + (std::abs (gain) >= 0.05f ? "  " + formatDb (gain) + " dB" : juce::String()),
                              title.toFloat(), juce::Justification::centredLeft);
             if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
             {
@@ -1842,6 +1842,8 @@ void ArrangementView::showClipMenu (te::Clip& clip)
     if (dynamic_cast<te::AudioClipBase*> (&clip) != nullptr)
     {
         addTimeAndPitch (menu, actions, this);
+        if (auto* wave = dynamic_cast<te::WaveAudioClip*> (&clip); wave != nullptr && onSlice != nullptr)
+            addSlicing (menu, [this, id = clip.itemID] (SliceBy by) { if (auto* w = dynamic_cast<te::WaveAudioClip*> (te::findClipForID (edit, id))) onSlice (*w, by); }, ! warpMarks (*wave).empty());
         actions.addTo (menu, "clip.edit", this);
     }
     if (auto* midi = dynamic_cast<te::MidiClip*> (&clip))
@@ -1972,7 +1974,7 @@ void ArrangementView::addActions()
 
 void ArrangementView::drawBeats (juce::Graphics& g, te::MidiClip& clip, juce::Rectangle<int> area)
 {
-    // A dot per note, one dot row per sound row (the lowest at the bottom, as the Beat view's are), repeats included.
+    // A dot per note, one dot row per sound row (the lowest at the bottom, as in any MIDI clip), repeats included.
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto soundRows = rowsOf (*clip.getTrack());
     if (soundRows.isEmpty() || area.isEmpty())
@@ -1981,7 +1983,7 @@ void ArrangementView::drawBeats (juce::Graphics& g, te::MidiClip& clip, juce::Re
     auto& tempo = edit.tempoSequence;
     const auto xOf = [&] (double beat) { return timeToX (tempo.toTime (te::BeatPosition::fromBeats (beat)).inSeconds()); };
     const auto rowHeight = (float) area.getHeight() / (float) soundRows.size();
-    const auto stepWidth = xOf (clip.getStartBeat().inBeats() + stepBeats) - xOf (clip.getStartBeat().inBeats());
+    const auto stepWidth = xOf (clip.getStartBeat().inBeats() + stepBeats (clip)) - xOf (clip.getStartBeat().inBeats());
     const auto dot = std::min (stepWidth, rowHeight) * 0.6f;   // DRAFT look
     if (dot < (float) t.line)
         return;

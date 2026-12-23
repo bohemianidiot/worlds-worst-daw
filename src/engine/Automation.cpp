@@ -1,4 +1,5 @@
 #include "Automation.h"
+#include "RowChannels.h"
 #include "Devices.h"
 #include "Modulation.h"
 #include "Mixer.h"
@@ -44,7 +45,7 @@ juce::Array<te::AutomatableParameter*> automatableParameters (te::Track& track)
         params.add (fader->volParam.get());
         params.add (fader->panParam.get());
     }
-    for (auto* send : sendsOf (track))
+    for (auto* send : ownSendsOf (track))
         params.add (send->gain.get());
     for (auto* device : deviceChain (track))
     {
