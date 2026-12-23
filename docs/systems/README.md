@@ -17,7 +17,7 @@ The one list that spec *Connections* sections, the reviewer's lenses and the con
 
 | Shared system | Every feature must answer | Spec |
 |---|---|---|
-| Named actions | Is each command an action, in the right focus scope, with a menu or right-click home? | actions.md |
+| Named actions | Is each command an action, in the right focus scope, with a menu or right-click home? (It is then in the palette and Settings ▸ Keys and MIDI by itself.) Does something with a name answer `edit.rename`? Do its keys come from `Actions::shortcutOf`, never written out? | actions.md |
 | Styles | Does everything drawn take a style group (or a new named style) and theme tokens? | theme-engine.md |
 | Undo | Does each edit undo in one step? | editing.md |
 | Saving | Is its state in the right place (song, app settings, workspace, or nowhere), and does it round-trip and open in older songs? | portability.md, docking.md |

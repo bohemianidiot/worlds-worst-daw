@@ -4,21 +4,23 @@
 #include "engine/PluginScanner.h"
 #include "theme/ThemeManager.h"
 #include "AppearancePage.h"
+#include "KeysPage.h"
 #include "StyleMenu.h"
 
 namespace wwd
 {
-/** Settings, two pages (docking.md "Closing and reopening": a panel that opens floating). General: Audio (JUCE's
+/** Settings, three pages (docking.md "Closing and reopening": a panel that opens floating). General: Audio (JUCE's
     stock device selector, including the driver's Control Panel button, plus the latency readout), Preferences,
-    Plugins and Browser (the sample places), stacked in a scrolling view. Appearance: the theme engine's page. Changes
-    apply immediately. */
+    Plugins and Browser (the sample places), stacked in a scrolling view. Appearance: the theme engine's page.
+    Keys and MIDI: every action's keys and buttons. Changes apply immediately. */
 class SettingsPage final : public juce::Component
 {
 public:
-    SettingsPage (juce::AudioDeviceManager&, AppPropertyStorage&, ThemeManager&, PluginScanner&, Places&);
+    SettingsPage (juce::AudioDeviceManager&, AppPropertyStorage&, ThemeManager&, PluginScanner&, Places&, Shortcuts&, MidiMap&);
     ~SettingsPage() override;
 
     void showAppearance();
+    void showKeys();
     /** Opens Appearance › Style at a tier (the right-click menu's Style items). */
     void showStyle (const StyleTarget&);
 
@@ -26,10 +28,11 @@ public:
 
 private:
     class Content;
-    juce::TextButton generalTab { "General" }, appearanceTab { "Appearance" };
+    juce::TextButton generalTab { "General" }, appearanceTab { "Appearance" }, keysTab { "Keys and MIDI" };
     juce::Viewport general;
     std::unique_ptr<Content> content;
     AppearancePage appearance;
+    KeysPage keys;
 
     void showPage (int);
 

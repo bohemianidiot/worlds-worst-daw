@@ -1,5 +1,6 @@
 #pragma once
 
+#include "InlineName.h"
 #include "engine/Session.h"
 #include "Actions.h"
 #include "ClipDrag.h"
@@ -76,7 +77,7 @@ private:
     juce::TextButton jamButton { "Rec jam" }, backButton { "Back to arrangement" };
     juce::ComboBox launch;
     juce::ScrollBar across { false }, down { true };
-    std::unique_ptr<juce::TextEditor> nameEditor;
+    InlineName nameEditor;
 
     juce::Array<te::AudioTrack::Ptr> columns;   // held: a deleted track goes at the next songChanged
     juce::Point<int> cell, scroll;   // a cell's size; how far the grid is scrolled
@@ -126,6 +127,7 @@ private:
     void showEmptyMenu (te::AudioTrack&, int scene);
     void showSceneMenu (int scene);
     void showTrackMenu (te::AudioTrack&);
+    void renameCell (te::Clip&);
     void editName (juce::Rectangle<int> over, const juce::String& now, std::function<void (const juce::String&)>);
     /** Runs an edit that fills cells as one undo step, then selects what it made and says what went wrong. */
     void fill (std::function<juce::Array<te::Clip*> (juce::String& problem)>);

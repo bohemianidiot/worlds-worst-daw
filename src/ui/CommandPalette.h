@@ -31,11 +31,13 @@ private:
     Actions& actions;
     ActionScope* target = nullptr;
     juce::TextEditor search;
-    std::vector<const ActionInfo*> results;   // those that can run first, then the greyed ones
-    int highlighted = 0, first = 0, shown = 0;   // the highlighted result, the first one in view, how many fit
+    struct Row { const ActionInfo* action = nullptr; juce::String heading; };   // a heading has no action
+    std::vector<Row> results;   // while searching: those that can run first, then the greyed ones; else by category
+    int highlighted = 0, first = 0, shown = 0;   // the highlighted result, the first row in view, how many fit
 
     int rowHeight();
     juce::Rectangle<int> rowArea (int row);
+    bool underCategory (int row) const;   // its category is written above it, so its label needn't say it
     void move (int by);
     void runHighlighted();
     bool keyPressed (const juce::KeyPress&, juce::Component*) override;

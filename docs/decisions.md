@@ -380,3 +380,6 @@ Changes the 2026-12-10 default (lowest note at the bottom). Stephen found + Row 
 
 ## 2026-12-23 — Variations live in the clip (overnight run, DRAFT)
 Not in a song-wide pattern list: patterns as things of their own went in 9.0b, and a clip that carries its variations copies, saves and moves to another song whole.
+
+## 2026-12-23 — The keyboard's knobs are mapped by place, once for the app (overnight run, DRAFT)
+A button or knob on your MIDI keyboard is set up in Settings and means the same in every song: "the selected track's volume", "track 3's fader", an action. Mapping it song by song is the standing complaint about Live. A song's own MIDI learn on one knob stays, for a sound you play. Knobs wait until they pass the current value, so nothing jumps; that's a switch (actions.md 10.3).

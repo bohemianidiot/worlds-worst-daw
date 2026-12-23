@@ -33,7 +33,7 @@ From general knowledge of these programs, not looked up tonight; check before le
 - **Modulation:** a rack's macros are the track's, marked with the rack. **Presets:** `links` in the preset file; older files have none and still load. **Automation:** macros have lanes. **Beat rows:** a rack can hold any of a track's devices, rows included. **Guide:** Devices.
 - **Style:** `devices/rack` (*Rack*, a panel material): the surface under a rack. Cards on it are `devices/card`.
 - **Design:** a rack is a label, not a place in the engine. `src/engine/Racks`: the track's state keeps a `WWDRACKS` list (id, name, parent, folded), each device the id of its rack, and each macro too. Tracktion's own racks can't nest and would move the devices out of the track's chain, which everything else reads. `src/ui/RackHead`; the surfaces and dragging are the Devices panel's `Strip`.
-- **For per-row effects (17):** effects on one beat row need the sound split per row, which a label can't do. There a row's rack is played by a Tracktion rack (the row's Sampler, its effects, out, the rest passed through), behind this same head, macros and saving.
+- **Per-row effects aren't a rack:** a beat row with effects of its own has its own channel, a bus (beat.md 17.2). Such a row isn't in a rack.
 
 ## Not covered
 - Chains side by side in one rack, and splitting by key or loudness.

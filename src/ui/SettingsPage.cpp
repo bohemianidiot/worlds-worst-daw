@@ -335,12 +335,12 @@ private:
 };
 
 SettingsPage::SettingsPage (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager,
-                            PluginScanner& scanner, Places& places)
-    : content (std::make_unique<Content> (dm, storage, scanner, places)), appearance (themeManager)
+                            PluginScanner& scanner, Places& places, Shortcuts& shortcuts, MidiMap& midi)
+    : content (std::make_unique<Content> (dm, storage, scanner, places)), appearance (themeManager), keys (shortcuts, midi, storage)
 {
     general.setViewedComponent (content.get(), false);
     general.setScrollBarsShown (true, false);
-    for (auto* b : { &generalTab, &appearanceTab })
+    for (auto* b : { &generalTab, &appearanceTab, &keysTab })
     {
         b->setClickingTogglesState (false);
         addAndMakeVisible (b);
@@ -348,7 +348,9 @@ SettingsPage::SettingsPage (juce::AudioDeviceManager& dm, AppPropertyStorage& st
     generalTab.onClick = [this] { showPage (0); };
     appearanceTab.onClick = [this] { showPage (1); };
     addAndMakeVisible (general);
+    keysTab.onClick = [this] { showPage (2); };
     addChildComponent (appearance);
+    addChildComponent (keys);
     showPage (0);
 }
 
@@ -358,7 +360,9 @@ void SettingsPage::showPage (int page)
 {
     generalTab.setToggleState (page == 0, juce::dontSendNotification);
     appearanceTab.setToggleState (page == 1, juce::dontSendNotification);
+    keysTab.setToggleState (page == 2, juce::dontSendNotification);
     general.setVisible (page == 0);
+    keys.setVisible (page == 2);
     appearance.setVisible (page == 1);
 }
 
@@ -367,10 +371,12 @@ void SettingsPage::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds();
     auto tabs = area.removeFromTop (t.size.row + t.space.m).reduced (t.space.xl, 0).withTrimmedTop (t.space.m);
-    for (auto* b : { &generalTab, &appearanceTab })
-        b->setBounds (tabs.removeFromLeft (t.size.button * 4));
+    const auto width = std::min (t.size.button * 4, tabs.getWidth() / 3);
+    for (auto* b : { &generalTab, &appearanceTab, &keysTab })
+        b->setBounds (tabs.removeFromLeft (width));
     general.setBounds (area);
     appearance.setBounds (area);
+    keys.setBounds (area);
     content->layout (general.getWidth() - general.getScrollBarThickness());
 }
 
@@ -378,6 +384,8 @@ void SettingsPage::showAppearance()
 {
     showPage (1);
 }
+
+void SettingsPage::showKeys() { showPage (2); }
 
 void SettingsPage::showStyle (const StyleTarget& target)
 {

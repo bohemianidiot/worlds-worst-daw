@@ -39,6 +39,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     WorkspaceTest.cpp
     PortabilityTest.cpp
     ActionsTest.cpp
+    MidiMapTest.cpp
     AutomationTest.cpp
     ControllersTest.cpp
     NoteAdjustmentsTest.cpp
@@ -73,6 +74,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Guide.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/LoudnessMeter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiLearn.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/MidiMap.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MixDevices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Controllers.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Groove.cpp
@@ -101,6 +103,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/UtilityPlugin.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/SongWatcher.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Actions.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/Shortcuts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Selection.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Elements.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp

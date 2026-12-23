@@ -192,6 +192,18 @@ public:
         };
         actions.recent = audioEngine.getStorage().getRecentActions();
         commandManager.registerAllCommandsForTarget (this);
+        shortcuts.fromText (audioEngine.getStorage().getShortcuts());
+        applyShortcuts();
+        shortcutsChanged.onChange = [this] { applyShortcuts(); audioEngine.getStorage().setShortcuts (shortcuts.toText()); commandManager.commandStatusChanged(); };
+        midiMap.fromText (audioEngine.getStorage().getMidiMap());
+        midiMap.waits = audioEngine.getStorage().getKnobsWait();
+        midiMapChanged.onChange = [this] { audioEngine.getStorage().setMidiMap (midiMap.toText()); };
+        // As a key would: not under a dialog or an open menu.
+        midiMap.onPress = [this] (const juce::String& id) { if (juce::Component::getCurrentlyModalComponent() == nullptr) actions.run (id); };
+        midiMap.resolve = [this] (const juce::String& id)
+        {
+            return session != nullptr ? wwd::resolveControl (session->song.getEdit(), session->selection.getTrack(), id) : nullptr;
+        };
         commandManager.setFirstCommandTarget (this);
         setApplicationCommandManagerToWatch (&commandManager);
         dockHost.shortcuts = getKeyMappings();
@@ -697,6 +709,8 @@ public:
         group = "settings";
         add ([this] { dockHost.showPanel ("arrangement"); openSettings(); });
         add ([this, shoot] { shoot ("settings", *getTopLevelComponent()); });   // floating over Arrange
+        add ([this] { settings.showKeys(); });
+        add ([this, shoot] { shoot ("keys", *getTopLevelComponent()); });
         add ([this] { settings.showAppearance(); });
         add ([this, shoot] { shoot ("appearance", *getTopLevelComponent()); });
         add ([this, shoot]
@@ -960,8 +974,6 @@ public:
             auto* found = dynamic_cast<wwd::te::WaveAudioClip*> (wwd::te::findClipForID (edit, id));
             if (found == nullptr || found->getOriginalFile() != file)
                 return;
-            if (cuts.empty())
-                return safe->statusBar.showNotice ("There's nowhere to cut this clip that way. Try every beat, or 1/8.");
             juce::String problem;
             edit.getUndoManager().beginNewTransaction();
             auto* track = wwd::sliceToBeat (*found, cuts, problem);
@@ -1027,7 +1039,7 @@ public:
         else if (index == 1)
         {
             add ({ "edit.undo", "edit.redo", "edit.delete", "edit.selectAll", "edit.split", "edit.duplicate", "edit.cut", "edit.copy",
-                   "edit.paste", "edit.quantize", "clip.loop", "clip.edit" });
+                   "edit.paste", "edit.rename", "edit.quantize", "clip.loop", "clip.edit" });
             juce::PopupMenu timeline;   // timeline.md: markers, sections, tempo
             for (const auto* id : { "marker.add", "marker.previous", "marker.next", "timeline.rename", "section.add", "section.loop",
                                     "tempo.addChange", "tempo.addSignatureChange" })
@@ -1055,7 +1067,7 @@ public:
             menu.addSubMenu ("Workspaces", tabs);
         }
         else if (index == 3)
-            add ({ "options.computerKeyboard", "options.settings" });
+            add ({ "options.computerKeyboard", "options.keys", "options.settings" });
         else
             add ({ "help.guide" });
 
@@ -1550,6 +1562,9 @@ private:
         a.handle ("workspace.close", [this] { workspaces.close (workspaces.getCurrent()); showWorkspace(); },
                   [this] { return workspaces.getTabs().size() > 1; });
         a.handle ("options.settings", [this] { openSettings(); });
+        a.handle ("options.keys", [this] { openSettings(); settings.showKeys(); });
+        for (int i = 0; const auto* id : { "menu.file", "menu.edit", "menu.view", "menu.options", "menu.help" })   // getMenuBarNames' order
+            a.handle (id, [this, i = i++] { menuBar.showMenu (i); });
         a.handle ("options.computerKeyboard", [this]
         {
             computerKeyboard.setEnabled (! computerKeyboard.isEnabled());
@@ -1593,6 +1608,26 @@ private:
     wwd::ActionScope appActions;
     wwd::Actions actions { appActions };
     wwd::CommandPalette palette { actions };
+    wwd::Shortcuts shortcuts;
+    wwd::MidiMap midiMap { audioEngine.getEngine() };
+    struct OnChange final : juce::ChangeListener
+    {
+        explicit OnChange (juce::ChangeBroadcaster& b) : broadcaster (b) { broadcaster.addChangeListener (this); }
+        ~OnChange() override { broadcaster.removeChangeListener (this); }
+        void changeListenerCallback (juce::ChangeBroadcaster*) override { onChange(); }
+        juce::ChangeBroadcaster& broadcaster;
+        std::function<void()> onChange;
+    } shortcutsChanged { shortcuts }, midiMapChanged { midiMap };
+
+    void applyShortcuts()
+    {
+        auto& mappings = *commandManager.getKeyMappings();
+        mappings.clearAllKeyPresses();
+        for (const auto& a : wwd::allActions())
+            for (const auto& key : shortcuts.keysOf (a.id))
+                mappings.addKeyPress (commandOf (a.id), key);
+    }
+
     juce::MenuBarComponent menuBar { this };
     wwd::StatusBar statusBar;
     wwd::FrameTimeOverlay frameTime { *this };
@@ -1622,7 +1657,7 @@ private:
     wwd::Panel browserPanel { wwd::Zone::browser, "Sounds", browser };   // DRAFT title
     wwd::GuideView guide { actions, audioEngine.getStorage() };   // survives song changes
     wwd::Panel guidePanel { wwd::Zone::browser, "Guide", guide };
-    wwd::SettingsPage settings { audioEngine.getDeviceManager(), audioEngine.getStorage(), themeManager, pluginScanner, places };
+    wwd::SettingsPage settings { audioEngine.getDeviceManager(), audioEngine.getStorage(), themeManager, pluginScanner, places, shortcuts, midiMap };
     wwd::Panel settingsPanel { wwd::Zone::settings, "Settings", settings };   // opens floating (Options > Settings)
     /** The stock sounds (written out the first time a version runs) and the user's presets. */
     static juce::Array<juce::File> builtInPlaces (wwd::te::Engine& engine)

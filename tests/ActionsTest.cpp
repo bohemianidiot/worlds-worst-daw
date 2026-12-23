@@ -1,4 +1,4 @@
-#include "ui/Actions.h"
+#include "ui/Shortcuts.h"
 #include <regex>
 
 namespace
@@ -29,6 +29,42 @@ public:
                 }
             }
             expect (wwd::findAction ("no.suchAction") == nullptr);
+        }
+
+        beginTest ("A shortcut can be changed, taken from another action, given back and kept in text (the shortcut editor)");
+        {
+            const auto ctrl = juce::ModifierKeys::commandModifier;
+            const juce::KeyPress d ('d', ctrl, 0), k ('k', ctrl, 0), del (juce::KeyPress::deleteKey);
+            wwd::Shortcuts keys;
+            expectEquals (keys.ownerOf (d), juce::String ("edit.duplicate"));
+            expect (keys.toText().isEmpty());
+
+            expect (keys.assign ("edit.split", k, true).isEmpty(), "a free key");
+            expectEquals (keys.keysOf ("edit.split").size(), 2);
+            expectEquals (keys.assign ("clip.newChanceRoll", d, false), juce::String ("edit.duplicate"));
+            expect (keys.keysOf ("edit.duplicate").isEmpty() && keys.ownerOf (d) == "clip.newChanceRoll");
+            keys.removeKey ("edit.delete", del);
+            expectEquals (keys.keysOf ("edit.delete").size(), 1);
+            expect (keys.assign ("edit.split", juce::KeyPress (juce::KeyPress::escapeKey), false).isEmpty());
+            expectEquals (keys.keysOf ("edit.split").size(), 2, "Esc can't be a shortcut");
+
+            wwd::Shortcuts again;
+            again.fromText (keys.toText());
+            for (const auto& a : wwd::allActions())
+                expect (again.keysOf (a.id) == keys.keysOf (a.id), a.id);
+            again.fromText (R"(<SHORTCUTS><ACTION name="no.suchAction"><KEY key="ctrl + D"/></ACTION><ACTION name="edit.split"><KEY key="ctrl + D"/></ACTION></SHORTCUTS>)");
+            expectEquals (again.ownerOf (d), juce::String ("edit.split"));
+            expect (again.keysOf ("edit.duplicate").isEmpty(), "a key runs one action");
+
+            keys.reset ("edit.duplicate");
+            expect (keys.ownerOf (d) == "edit.duplicate" && keys.keysOf ("clip.newChanceRoll").isEmpty());
+            keys.resetAll();
+            expect (! keys.anyChanged() && keys.toText().isEmpty());
+
+            // Every default comes back from text as itself.
+            for (const auto& a : wwd::allActions())
+                for (const auto& key : a.keys)
+                    expect (juce::KeyPress::createFromDescription (key.getTextDescription()) == key, key.getTextDescription());
         }
 
         beginTest ("An action runs the focused scope's handler when it has one, else the app's; with neither it's disabled");

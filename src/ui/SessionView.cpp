@@ -925,14 +925,7 @@ void SessionView::showCellMenu (te::Clip& clip)
     colours.addSeparator();
     colours.addItem ("As its track", true, ownColour (clip) < 0, each ([] (te::Clip& c) { setOwnColour (c, -1); }));
     menu.addSubMenu ("Colour", colours);
-    menu.addItem ("Rename...", [this, ref = te::makeSafeRef (clip)]
-    {
-        auto* c = ref.get();
-        if (c == nullptr)
-            return;
-        const auto bounds = cellBounds (columns.indexOf (dynamic_cast<te::AudioTrack*> (c->getTrack())), sceneOf (*c));
-        editName (bounds, c->getName(), [ref] (const juce::String& name) { if (auto* one = ref.get(); one != nullptr && name.isNotEmpty()) one->setName (name); });
-    });
+    menu.addItem ("Rename...", [this, ref = te::makeSafeRef (clip)] { if (auto* c = ref.get()) renameCell (*c); });
     menu.addSeparator();
     for (auto* id : { "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete" })
         actions.addTo (menu, id, this);
@@ -982,27 +975,17 @@ void SessionView::showTrackMenu (te::AudioTrack& track)
 
 void SessionView::editName (juce::Rectangle<int> over, const juce::String& now, std::function<void (const juce::String&)> done)
 {
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    nameEditor = std::make_unique<juce::TextEditor>();
-    nameEditor->setText (now, false);
-    nameEditor->selectAll();
-    nameEditor->setBounds (over.reduced (t.space.xxs).withHeight (t.size.row));
-    addAndMakeVisible (*nameEditor);
-    const auto finish = [this, done] (bool keep)
+    nameEditor.open (*this, over, now, [this, done = std::move (done)] (const juce::String& name)
     {
-        if (nameEditor == nullptr)
-            return;
-        const auto name = nameEditor->getText().trim();
-        // Later: this runs inside the editor's own callback.
-        juce::MessageManager::callAsync ([editor = std::shared_ptr<juce::TextEditor> (nameEditor.release())] {});
-        if (! keep)
-            return;
         edit.getUndoManager().beginNewTransaction();
         done (name);
-    };
-    nameEditor->onReturnKey = nameEditor->onFocusLost = [finish] { finish (true); };
-    nameEditor->onEscapeKey = [finish] { finish (false); };
-    nameEditor->grabKeyboardFocus();
+    });
+}
+
+void SessionView::renameCell (te::Clip& clip)
+{
+    const auto bounds = cellBounds (columns.indexOf (dynamic_cast<te::AudioTrack*> (clip.getTrack())), sceneOf (clip));
+    editName (bounds, clip.getName(), [ref = te::makeSafeRef (clip)] (const juce::String& name) { if (auto* one = ref.get(); one != nullptr && name.isNotEmpty()) one->setName (name); });
 }
 
 void SessionView::addActions()
@@ -1047,6 +1030,13 @@ void SessionView::addActions()
                     clips.add (clip);
         selection.selectClips (clips);
     });
+    handle ("edit.rename", [this]
+    {
+        if (auto* clip = chosenClip())
+            renameCell (*clip);
+        else
+            actions.run ("session.renameScene", this);
+    }, [this, onScene] { return chosenClip() != nullptr || onScene(); });
     handle ("session.launchCell", [this] { launchCell (*chosenClip()); }, [this] { return chosenClip() != nullptr; });
     handle ("session.launchScene", [this] { launchScene (edit, chosen.scene); }, onScene);
     handle ("session.stopTrack", [this] { stopCells (*chosenTrack()); }, [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track); });

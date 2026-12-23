@@ -85,27 +85,70 @@ juce::Rectangle<int> CommandPalette::rowArea (int row)
 
 void CommandPalette::refresh()
 {
-    // Those that can run first, each part keeping the search's order (actions.md: disabled ones show greyed below).
-    results = searchActions (search.getText(), actions.recent);
-    std::stable_partition (results.begin(), results.end(), [this] (const ActionInfo* a) { return actions.isEnabled (a->id, target); });
+    results.clear();
+    const auto found = searchActions (search.getText(), actions.recent);
+    if (search.getText().trim().isEmpty())   // the recently used, then every action under its category, as menus group them
+    {
+        juce::String heading;
+        const auto add = [&] (const juce::String& under, const ActionInfo* a)
+        {
+            if (under != heading)
+                results.push_back ({ nullptr, under });
+            heading = under;
+            results.push_back ({ a, {} });
+        };
+        juce::StringArray categories;
+        for (const auto& a : allActions())
+            categories.addIfNotAlreadyThere (a.category);
+        for (const auto* a : found)
+            if (actions.recent.contains (a->id))
+                add ("Recently used", a);
+        for (const auto& category : categories)
+            for (const auto& a : allActions())
+                if (a.category == category)
+                    add (category, &a);
+    }
+    else
+    {
+        // Those that can run first, each part keeping the search's order (actions.md: disabled ones show greyed below).
+        for (const auto runs : { true, false })
+            for (const auto* a : found)
+                if (actions.isEnabled (a->id, target) == runs)
+                    results.push_back ({ a, {} });
+    }
     highlighted = juce::jlimit (0, std::max (0, (int) results.size() - 1), highlighted);
+    if (! results.empty() && results[(size_t) highlighted].action == nullptr)
+        ++highlighted;   // a heading always has an action under it
     repaint();
+}
+
+bool CommandPalette::underCategory (int row) const
+{
+    for (; row >= 0; --row)
+        if (results[(size_t) row].action == nullptr)
+            return results[(size_t) row].heading == results[(size_t) row + 1].action->category;
+    return false;
 }
 
 void CommandPalette::move (int by)
 {
     if (results.empty())
         return;
-    highlighted = juce::jlimit (0, (int) results.size() - 1, highlighted + by);
-    first = juce::jlimit (highlighted - shown + 1, highlighted, first);
+    const auto last = (int) results.size() - 1;
+    auto to = juce::jlimit (0, last, highlighted + by);
+    if (results[(size_t) to].action == nullptr)
+        to = by < 0 && to > 0 ? to - 1 : to + 1;
+    highlighted = to;
+    const auto top = highlighted > 0 && results[(size_t) highlighted - 1].action == nullptr ? highlighted - 1 : highlighted;   // its heading too
+    first = juce::jlimit (highlighted - shown + 1, top, first);
     repaint();
 }
 
 void CommandPalette::runHighlighted()
 {
-    if (highlighted >= (int) results.size())
+    if (highlighted >= (int) results.size() || results[(size_t) highlighted].action == nullptr)
         return;
-    const auto id = results[(size_t) highlighted]->id;
+    const auto id = results[(size_t) highlighted].action->id;
     auto* scope = target;
     if (! actions.isEnabled (id, scope))
         return;
@@ -133,17 +176,24 @@ void CommandPalette::paint (juce::Graphics& g)
     }
     for (int row = 0; row < shown && first + row < (int) results.size(); ++row)
     {
-        const auto& a = *results[(size_t) (first + row)];
+        const auto& result = results[(size_t) (first + row)];
+        if (result.action == nullptr)
+        {
+            lf.drawPopupMenuSectionHeader (g, rowArea (row), result.heading);
+            continue;
+        }
+        const auto& a = *result.action;
+        const auto label = underCategory (first + row) ? actions.nameOf (a.id, target) : labelOf (a, actions, target);
         const auto shortcut = actions.shortcutOf != nullptr ? actions.shortcutOf (a.id) : juce::String();
         lf.drawPopupMenuItem (g, rowArea (row), false, actions.isEnabled (a.id, target), first + row == highlighted,
-                              actions.isTicked (a.id, target), false, labelOf (a, actions, target), shortcut, nullptr, nullptr);
+                              actions.isTicked (a.id, target), false, label, shortcut, nullptr, nullptr);
     }
 }
 
 void CommandPalette::mouseMove (const juce::MouseEvent& e)
 {
     for (int row = 0; row < shown && first + row < (int) results.size(); ++row)
-        if (rowArea (row).contains (e.getPosition()) && highlighted != first + row)
+        if (rowArea (row).contains (e.getPosition()) && highlighted != first + row && results[(size_t) (first + row)].action != nullptr)
         {
             highlighted = first + row;
             repaint();
@@ -153,7 +203,7 @@ void CommandPalette::mouseMove (const juce::MouseEvent& e)
 void CommandPalette::mouseDown (const juce::MouseEvent& e)
 {
     for (int row = 0; row < shown && first + row < (int) results.size(); ++row)
-        if (rowArea (row).contains (e.getPosition()))
+        if (rowArea (row).contains (e.getPosition()) && results[(size_t) (first + row)].action != nullptr)
         {
             highlighted = first + row;
             runHighlighted();

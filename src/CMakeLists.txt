@@ -40,6 +40,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Guide.cpp
     engine/LoudnessMeter.cpp
     engine/MidiLearn.cpp
+    engine/MidiMap.cpp
     engine/MixDevices.cpp
     engine/Controllers.cpp
     engine/Groove.cpp
@@ -76,6 +77,8 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/CurveLaneEditor.cpp
     ui/LaneStack.cpp
     ui/InnerDock.cpp
+    ui/KeysPage.cpp
+    ui/Shortcuts.cpp
     ui/NotesLayout.cpp
     ui/ArrangementView.cpp
     ui/AudioView.cpp

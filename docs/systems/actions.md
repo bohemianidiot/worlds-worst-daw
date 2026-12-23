@@ -47,7 +47,7 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the sele
 
 ### The list (ids; names as the menus show them)
 - **File:** `file.new` New, `file.open` Open…, `file.save` Save, `file.saveAs` Save As…, `file.export` Export…, `file.importAudio` Import audio file… (Ctrl+I, DRAFT), `file.importMidi` Import MIDI file…, `file.exportMidi` Export MIDI file…
-- **Edit:** `edit.undo`, `edit.redo`, `edit.delete`, `edit.selectAll`, `edit.cut`, `edit.copy`, `edit.paste`, `edit.duplicate`, `edit.split`, `edit.quantize`
+- **Edit:** `edit.undo`, `edit.redo`, `edit.delete`, `edit.selectAll`, `edit.cut`, `edit.copy`, `edit.paste`, `edit.duplicate`, `edit.rename` Rename (F2), `edit.split`, `edit.quantize`
 - **Clip:** `clip.edit` Edit clip (Enter), `clip.loop` Loop clips, `clip.loopPlayback` Loop playback over the selection (was *Loop playback over this clip*), `clip.newChanceRoll` New chance roll
 - **Track:** `track.newAudio` New audio track, `track.newMidi` New MIDI track (empty), `track.newBeat` New beat track, `track.newBus` New bus, `track.arm` Arm track (adds to the armed set, as right-click ▸ Arm did), `track.rename` Rename track, `track.delete` Delete track, `track.showAutomation` Show automation (the selected track's lanes, a toggle; automation.md, 9.1), `automation.learn` Automate a control (a toggle: the next control moved opens its lane; in the palette and a lane's parameter list; automation.md)
 - **Notes:** `notes.quantizeInput` Quantize while recording, `notes.ghosts` Show other clips' notes (the app runs both wherever focus is; the first is the song's, the second yours, 9.12), `notes.settings` Notes settings... (opens the Settings tab of Properties), `notes.focusProperties` Go to Properties (gives it the keys), `notes.humanizeNow` Humanize now (9.16)
@@ -58,7 +58,7 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the sele
 - **Sections (timeline.md, 9.3):** `section.add` Add section, `section.loop` Loop this section; `edit.duplicate` and `edit.delete` act on a selected section (Delete keeps the music)
 - **View:** `view.arrangement`, `view.mixer`, `view.beat`, `view.notes`, `view.devices`, `view.transport` (show or hide each panel), `view.sounds` (Ctrl+B), `view.findSound` (Ctrl+F), `view.routing`, `view.maximise` (Tab), `view.popOut` (Ctrl+Shift+W), `view.closePanel`, `view.bringOnScreen`, `view.frameTime`, `view.rulerSections` / `view.rulerMarkers` / `view.rulerTempo` Show sections / markers / tempo (the ruler's rows; View ▸ Ruler), `view.palette` Command palette (**Ctrl+Shift+P**, DRAFT)
 - **Workspaces:** `workspace.1` … `workspace.9` (Ctrl+1–9, named after the tab), `workspace.new`, `workspace.reset`, `workspace.savePreset`, `workspace.close`
-- **Options:** `options.settings` Settings… (Ctrl+,), `options.computerKeyboard` Computer keyboard as MIDI keyboard (no key; computer-keyboard.md)
+- **Options:** `options.settings` Settings… (Ctrl+,), `options.keys` Keyboard shortcuts and MIDI buttons..., `options.computerKeyboard` Computer keyboard as MIDI keyboard (no key; computer-keyboard.md)
 
 ### Menus, right-click items and buttons
 - The menu bar lists actions (name, shortcut, tick, greyed when disabled), as before.
@@ -70,22 +70,44 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the sele
 
 ### Command palette
 - **Ctrl+Shift+P** (DRAFT; VS Code's and Godot's key; Cmd+Shift+P on macOS), or *View ▸ Command palette*: a box drops from the top-centre of the window, drawn like a drop-down menu (the `menu` element, so the menu style reaches it), with a search field and a list.
-- Empty, it lists **recently run actions first** (the last 8, DRAFT, kept across restarts), then every action by category. Typing filters by name and category, ranked: name starts with the text, then a word in the name starts with it, then the text appears in the name, then its letters appear in order (fuzzy); ties go to the recently used, then alphabetical. Each row shows `Category: Name` and the shortcut at the right.
+- Empty, it lists **recently run actions first** (the last 8, DRAFT, kept across restarts), then every action under its category's heading. Typing filters by name and category, ranked: name starts with the text, then a word in the name starts with it, then the text appears in the name, then its letters appear in order (fuzzy); ties go to the recently used, then alphabetical. Each row shows `Category: Name` and the shortcut at the right.
 - **Disabled actions show greyed** below the ones that can run (DRAFT; VS Code hides them) and can't be run.
 - Up/Down move, Enter or a click runs the highlighted action **on the panel that had focus when the palette opened**, and closes the palette; Esc or a click anywhere outside closes it, and so does opening another song.
 
+### The shortcut editor (10.3)
+*Prior art: VS Code's keyboard shortcuts page (one searchable list, click a row, press the key, a conflict is named); Logic's Key Commands window (search by name, or by pressing the key; learns a controller button in the same window); Reaper's action list (key or MIDI in one place); Bitwig's (shortcuts and controller buttons side by side). FL Studio has none, a common complaint. The common trouble is a key taken silently from another command, so ours always says whose it was.*
+- **Settings ▸ Keys and MIDI** (Options ▸ *Keyboard shortcuts and MIDI buttons...*, `options.keys`): every action by category, with its keys and its MIDI button in two columns. The search field finds by name, category or key (`ctrl+d`).
+- **Click a key cell, then press the key.** It replaces the action's keys; right-click adds another, takes one off or puts the default back. Esc leaves it (so Esc can't be a shortcut). **A key runs one action:** given to a second, it leaves the first, and the line above the list says so ("Ctrl+D now runs Split. It was Duplicate's, which has no key now.").
+- **Reset keys** puts every default back, after asking.
+- Saved with the app's settings, by action id and only what was changed, so a later version's new defaults reach every action you hadn't changed; a new default never takes a key you gave to something else.
+- Menus, tooltips, the palette and the Guide show the keys as they are now.
+
+### MIDI buttons and knobs (10.3)
+*Prior art: Ableton Live's MIDI Map mode and Bitwig's (click a control, move a knob; one map a song); Live's Takeover Mode (None, Pick-up, Value scaling), Logic's Smart Controls (eight knobs that follow the selected track), Reaper's global MIDI-bound actions. Live users' standing complaint is redoing the map in every set, which is Stephen's too: this map is the app's.*
+- **A button or key for an action:** click its MIDI cell and press it. It runs the action as a shortcut would (the focused panel's), as it's pressed, not let go; not under an open dialog or menu. A key learnt this way still plays its note. A button set to *toggle* in the keyboard's own settings works every second press: set it to *momentary*.
+- **Knobs and faders** (their own group at the end of the list) move a **place**, not a thing, so they mean the same in every song: the main volume; the selected track's volume, pan, macros 1-8 and first device's knobs 1-8 (on a beat track the selected row's); tracks 1-8's volumes. (DRAFT list, sized for a KeyLab.)
+- **Knobs wait until they pass the value** (on; DRAFT): a knob takes hold only where the control stands, so nothing jumps on selecting another track. Off, it goes straight there.
+- One button or knob does one thing in this map; taking it for another says whose it was. A song's own MIDI learn (devices.md) is separate and both work at once.
+- `src/engine/MidiMap.{h,cpp}` listens to every MIDI input that's on, by Tracktion's own listener; messages are queued and acted on by the message thread. Endless (relative) encoders aren't supported yet: set them to absolute.
+
+### Menus from the keyboard (10.3)
+- **Alt+F, E, V, O, H** open the File, Edit, View, Options and Help menus, then the arrow keys and Enter; actions like any other (`menu.file`...), so the keys can change.
+- **F2 renames what's selected** (`edit.rename`): clips (all the selected ones), a marker or section, a cell or scene, a beat row, else the track.
+
 ### Customisation (pillar 9, DRAFT)
-- Shortcuts are JUCE key mappings keyed by the action, so 10.3's editor can rebind them and save them as user data; per-workspace shortcuts: no (DRAFT: one set; Reaper's sections already make keys mean different things per panel).
+- Shortcuts are the user's (`src/ui/Shortcuts`), given to JUCE's key mappings; per-workspace shortcuts: no (DRAFT: one set; Reaper's sections already make keys mean different things per panel).
 - Rename or hide an action from the palette: not now (DRAFT: no one has asked; the id stays stable, so it can come later without breaking anything).
 
 ## Not covered
-- The shortcut editor (10.3), MIDI-mapped buttons, add-on scripting (roadmap 20.4), macros, the 9.4 tool bar.
+- Add-on scripting (roadmap 20.4), macros, the 9.4 tool bar.
 - Actions with arguments (values, the thing under the mouse): the items listed above stay menu items.
 - Panel-specific handlers in the Mixer and Devices (Delete a device, Rename a strip): later, as each gets a selection.
 
 ## Tests
 - **Registry:** every action listed once, ids unique and `category.name`-shaped, every name and category non-empty, every default shortcut used by one action only.
 - **Dispatch:** an action runs the focused scope's handler when it has one, else the app's; with neither it's disabled and running it does nothing; disabled handlers don't run; ticks come from the handler.
+- **Shortcuts (10.3):** given, taken from another action, taken off, reset, kept in text; every default survives the trip; Esc refused.
+- **MIDI map (10.3):** a press runs once, the learning press doesn't, a release never; one source does one thing; the text round trip; a knob waits, passes, holds, and waits again on another track; every target resolves.
 - **Palette ranking:** a start-of-name match beats a word-start match beats a substring beats a fuzzy match; recently used break ties; text that matches nothing returns nothing.
 - Existing tests stay green (`.\build.ps1 -Test`); the source rules test checks no `getFocused() ==` is left in `src/`.
 - **Playtest (Stephen):** open the palette (Ctrl+Shift+P), find and run five commands; Delete in the Arrangement (clips), the Notes panel (notes) and the Beat view (the selected row's steps); double-click a clip, then Delete (it deletes notes in the Notes panel, which now has focus: right?); right-click Play/Stop and switch where Stop leaves the playhead.

@@ -7,6 +7,7 @@ namespace
 juce::KeyPress key (int code, int mods = 0) { return juce::KeyPress (code, juce::ModifierKeys (mods), 0); }
 constexpr int ctrl = juce::ModifierKeys::commandModifier;   // Ctrl on Windows, Cmd on macOS
 constexpr int shift = juce::ModifierKeys::shiftModifier;
+constexpr int alt = juce::ModifierKeys::altModifier;
 
 std::vector<ActionInfo> makeList()
 {
@@ -30,6 +31,7 @@ std::vector<ActionInfo> makeList()
         { "edit.copy", "Copy", "Edit", "Copies what's selected", { key ('c', ctrl) } },
         { "edit.paste", "Paste", "Edit", "Pastes where you last clicked in the arrangement, else at the playhead", { key ('v', ctrl) } },
         { "edit.duplicate", "Duplicate", "Edit", "Copies what's selected to right after it", { key ('d', ctrl) } },
+        { "edit.rename", "Rename", "Edit", "Edits the name of what's selected: a clip, track, marker, section, cell, scene or beat row", { key (juce::KeyPress::F2Key) } },
         { "edit.split", "Split", "Edit", "Splits the selected clips (or the selected track's) at the playhead, or a selected stretch of time at both its ends", { key ('e', ctrl) } },
         { "edit.quantize", "Quantize", "Edit", "Moves note starts to the grid, as the Quantize adjustment in Properties is set: the selected notes, or the selected MIDI clips' notes", { key ('q') } },
 
@@ -197,6 +199,12 @@ std::vector<ActionInfo> makeList()
         { "workspace.savePreset", "Save workspace as preset...", "Workspaces", "Saves the current workspace's layout as a preset", {} },
         { "workspace.close", "Close workspace", "Workspaces", "Closes the current workspace tab", {} },
         { "options.computerKeyboard", "Computer keyboard as MIDI keyboard", "Options", "Plays notes from the letter keys (A to ; with the row above as black keys; Z and X move the octave, C and V the velocity) into the Computer keyboard input, for a machine with no MIDI keyboard", {} },
+        { "menu.file", "Open the File menu", "Menus", "Opens the File menu, to walk with the arrow keys", { key ('f', alt) } },
+        { "menu.edit", "Open the Edit menu", "Menus", "Opens the Edit menu, to walk with the arrow keys", { key ('e', alt) } },
+        { "menu.view", "Open the View menu", "Menus", "Opens the View menu, to walk with the arrow keys", { key ('v', alt) } },
+        { "menu.options", "Open the Options menu", "Menus", "Opens the Options menu, to walk with the arrow keys", { key ('o', alt) } },
+        { "menu.help", "Open the Help menu", "Menus", "Opens the Help menu, to walk with the arrow keys", { key ('h', alt) } },
+        { "options.keys", "Keyboard shortcuts and MIDI buttons...", "Options", "Opens the list of every action, to change its keys or give it a button on your MIDI keyboard", {} },
         { "options.settings", "Settings...", "Options", "Opens Settings, floating over the app", { key (',', ctrl) } },
         { "help.guide", "Guide", "Help", "Shows or hides the guide: what each panel does, and how to make a first song", {} },
     });

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "InlineName.h"
 #include "DragFeel.h"
 #include "engine/Slicing.h"
 #include "engine/Song.h"
@@ -266,6 +267,7 @@ private:
     double xToTime (float x) const;
     int trackTop (int index) const;
     te::AudioTrack* trackAt (int y) const;
+    InlineName nameEditor;
     juce::Rectangle<int> clipBounds (te::Clip&, int trackIndex) const;
     te::Clip* clipAt (juce::Point<int>, Drag& mode) const;
     te::SmartThumbnail* thumbnailFor (te::WaveAudioClip&);

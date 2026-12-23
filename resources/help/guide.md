@@ -6,6 +6,7 @@ The window is made of panels. Drag a panel by its header to move it, drag the li
 The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts.
 Right-click almost anything to see what you can do with it. {view.palette} finds any command by name.
 {edit.undo} undoes and {edit.redo} redoes. {file.save} saves. A song is a folder: copy the folder and you've copied the song.
+{edit.rename} renames whatever you've selected. To change a shortcut, or give a command a button on your MIDI keyboard, choose {options.keys}.
 No sound? Open {options.settings} and pick your speakers or interface under Audio.
 
 ## The transport {transport}
@@ -60,7 +61,7 @@ Double-click an audio clip to see it large here, with its tempo and pitch in Pro
 ## Beat: making drums {beat}
 The Beat panel is a step grid. Each row is one sound and each box is a moment in the bar.
 - Click a box to turn a hit on or off; drag to paint several.
-- Drag an audio file onto a row to give it a sound, or past the last row to add one.
+- Drag an audio file onto a row to give it a sound, or onto the space by "+ Row" to add one.
 - Length sets how long the pattern is: bars, a bar of another metre such as 7/8, or any number of steps. The button beside it sets how long one step is, triplets included. Groove adds swing.
 - A, B, C and D are variations: up to four patterns in one clip. Pick an unused letter to start from a copy of the pattern you're on. Copies of the clip in your song can each play a different one.
 - Right-click a row's name and choose "Its own channel" to give it its own fader and effects in the mixer. "Show its channel" opens those effects.

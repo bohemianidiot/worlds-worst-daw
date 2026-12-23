@@ -91,6 +91,12 @@ public:
     void setBeatFirstRowAtTop (bool);
     bool getBeatShowNotes();       // default on
     void setBeatShowNotes (bool);
+    juce::String getShortcuts();   // Shortcuts::toText: what the user changed
+    void setShortcuts (const juce::String&);
+    juce::String getMidiMap();     // MidiMap::toText
+    void setMidiMap (const juce::String&);
+    bool getKnobsWait();           // default on (MidiMap::waits)
+    void setKnobsWait (bool);
     bool getPreviewSync();      // default on
     void setPreviewSync (bool);
     float getPreviewGainDb();   // within Preview's range, Preview::defaultGainDb until set

@@ -97,6 +97,12 @@ bool AppPropertyStorage::getBeatFirstRowAtTop()           { return getProperties
 void AppPropertyStorage::setBeatFirstRowAtTop (bool on)   { getPropertiesFile().setValue ("beatFirstRowAtTop", on); }
 bool AppPropertyStorage::getBeatShowNotes()               { return getPropertiesFile().getBoolValue ("beatShowNotes", true); }
 void AppPropertyStorage::setBeatShowNotes (bool on)       { getPropertiesFile().setValue ("beatShowNotes", on); }
+juce::String AppPropertyStorage::getShortcuts()           { return getPropertiesFile().getValue ("shortcuts"); }
+void AppPropertyStorage::setShortcuts (const juce::String& s) { getPropertiesFile().setValue ("shortcuts", s); }
+juce::String AppPropertyStorage::getMidiMap()             { return getPropertiesFile().getValue ("midiMap"); }
+void AppPropertyStorage::setMidiMap (const juce::String& s) { getPropertiesFile().setValue ("midiMap", s); }
+bool AppPropertyStorage::getKnobsWait()                   { return getPropertiesFile().getBoolValue ("knobsWait", true); }
+void AppPropertyStorage::setKnobsWait (bool on)           { getPropertiesFile().setValue ("knobsWait", on); }
 bool AppPropertyStorage::getPreviewSync()                 { return getPropertiesFile().getBoolValue ("previewSync", true); }
 void AppPropertyStorage::setPreviewSync (bool on)         { getPropertiesFile().setValue ("previewSync", on); }
 static float clampPreviewGain (double db) { return juce::jlimit (Preview::minGainDb, Preview::maxGainDb, (float) db); }

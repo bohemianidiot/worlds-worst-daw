@@ -2,6 +2,7 @@
 #include "Panel.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
+#include "engine/Bounce.h"
 #include "engine/Clips.h"
 #include "engine/Devices.h"
 #include "engine/NoteLayers.h"
@@ -633,6 +634,7 @@ void BeatView::addActions()
             [this] { return clip() != nullptr && ! grooveOf (*clip()).isOff(); });
     handle ("beat.editInPianoRoll", [this] { if (onEditRow != nullptr) onEditRow (*clip()); }, [this] { return clip() != nullptr; });
     handle ("beat.renameRow", [row] { row()->rename(); }, hasRow);
+    handle ("edit.rename", [row] { row()->rename(); }, hasRow);
     handle ("beat.replaceSample", [row] { row()->chooseSample(); }, hasRow);
     handle ("beat.rowNote", [row] { row()->askNote(); }, hasRow);
     handle ("beat.showNotes", [this]
@@ -649,7 +651,7 @@ void BeatView::addActions()
             removeRowChannel (row()->getSampler());
         else
             addRowChannel (row()->getSampler());
-    }), hasRow, [channel] { return channel() != nullptr; });
+    }), [this, hasRow] { return hasRow() && ! isFrozen (*track); }, [channel] { return channel() != nullptr; });
     handle ("beat.showRowChannel", [this, channel] { if (onShowTrack != nullptr) onShowTrack (*channel()); }, [channel] { return channel() != nullptr; });
     handle ("beat.firstRowAtTop", [this]
     {
@@ -743,9 +745,9 @@ void BeatView::refresh()
         const auto whole = std::abs (bars - std::round (bars)) < 1.0e-6;
         lengthButton.setButtonText ((whole ? juce::String (juce::roundToInt (bars)) + (std::round (bars) == 1.0 ? " bar" : " bars") : juce::String (steps) + " steps")
                                     + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
-        const auto* size = std::find_if (stepSizes.begin(), stepSizes.end(), [&] (auto& s) { return s.perBeat == perBeat; }) != stepSizes.end()
-                               ? &*std::find_if (stepSizes.begin(), stepSizes.end(), [&] (auto& s) { return s.perBeat == perBeat; }) : &stepSizes[2];
-        stepSizeButton.setButtonText (size->name + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
+        for (const auto& size : stepSizes)
+            if (size.perBeat == perBeat)
+                stepSizeButton.setButtonText (size.name + juce::String (juce::CharPointer_UTF8 (" \xe2\x96\xbe")));
         for (int i = 0; i < maxVariations; ++i)
         {
             auto& button = variationButtons[(size_t) i];

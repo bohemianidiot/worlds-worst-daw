@@ -1969,6 +1969,29 @@ void ArrangementView::addActions()
                 return header.get();
         return nullptr;
     };
+    // What's selected, whichever it is (one key for all of them): a marker or section, clips, else the track.
+    handle ("edit.rename", [this, timelineItem, headerOf]
+    {
+        if (timelineItem() != nullptr)
+            return (void) actions.run ("timeline.rename", this);
+        const auto clips = selection.getClips();
+        auto* first = clips.getFirst();
+        auto* track = first != nullptr ? dynamic_cast<te::AudioTrack*> (first->getTrack()) : nullptr;
+        if (track == nullptr)
+            return headerOf()->editName();
+        std::vector<te::SafeSelectable<te::Clip>> refs;
+        for (auto* clip : clips)
+            refs.push_back (te::makeSafeRef (*clip));
+        nameEditor.open (*this, clipBounds (*first, te::getAudioTracks (edit).indexOf (track)).getIntersection (lanesArea()), first->getName(), [this, refs] (const juce::String& name)
+        {
+            if (name.isEmpty())
+                return;
+            edit.getUndoManager().beginNewTransaction();
+            for (const auto& ref : refs)
+                if (auto* clip = ref.get())
+                    clip->setName (name);
+        });
+    }, [this, timelineItem, headerOf] { return timelineItem() != nullptr || ! selection.getClips().isEmpty() || headerOf() != nullptr; });
     handle ("track.rename", [headerOf] { headerOf()->editName(); }, [headerOf] { return headerOf() != nullptr; });
 }
 
