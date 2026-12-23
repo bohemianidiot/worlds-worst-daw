@@ -1,4 +1,5 @@
 #include "Song.h"
+#include "Session.h"
 #include "Modulation.h"
 #include "Racks.h"
 #include "Recorder.h"
@@ -150,6 +151,7 @@ void bringUpToDate (te::Edit& edit)
     ensurePluginRoles (edit);    // songs made before 9.0, and the fader and meter Tracktion gives new tracks
     migrateBeats (edit);         // songs made before 9.0b
     migrateSwing (edit);         // songs made before 9.4b (after migrateBeats, whose clips carry swing)
+    openSession (edit);          // nothing is launched yet, so every track plays its arrangement
 }
 } // namespace
 

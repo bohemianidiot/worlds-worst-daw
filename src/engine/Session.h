@@ -1,0 +1,106 @@
+#pragma once
+
+#include "AudioEngine.h"
+
+namespace wwd
+{
+/** The clip-launch grid (docs/systems/session.md): each track has a cell per scene, a cell holds one clip, and a track
+    plays its cells or its arrangement, never both. Tracktion keeps the cells and times the launches; this is what the
+    grid does with them. No UI here. Message thread only. Edits join the caller's undo step; launching isn't an edit. */
+
+/** Whether a track has cells: audio, MIDI and beat tracks. */
+bool hasCells (te::Track&);
+/** Whether a clip is in a cell rather than on its track's timeline. */
+bool isCell (te::Clip&);
+
+/** Readies a song just opened: its scenes and cells are there before anything can be undone, and every track plays its
+    arrangement (the song may have been saved mid-jam). */
+void openSession (te::Edit&);
+
+//==============================================================================
+/** How many scenes the song has. The grid may show more empty ones; they're made when something is put in them. */
+int numScenes (te::Edit&);
+void ensureScenes (te::Edit&, int count);
+juce::String sceneName (te::Edit&, int scene);   // empty: it hasn't one
+void setSceneName (te::Edit&, int scene, const juce::String&);
+void insertScene (te::Edit&, int scene);
+/** Copies a scene, its clips too, to right after it. */
+void duplicateScene (te::Edit&, int scene);
+void deleteScene (te::Edit&, int scene);
+
+//==============================================================================
+/** The clip in a cell, or nullptr. */
+te::Clip* cellClip (te::AudioTrack&, int scene);
+/** Where a clip in a cell is, or -1. */
+int sceneOf (te::Clip&);
+/** A new empty clip in a cell, one bar long and looping; nullptr on an audio track. */
+te::MidiClip* addCell (te::AudioTrack&, int scene);
+/** Copies a clip, from the timeline or another cell of this song, into a cell, replacing what's there; nullptr if the
+    track doesn't take it. A MIDI clip loops there. */
+te::Clip* copyToCell (te::Clip&, te::AudioTrack&, int scene);
+/** Copies a cell's clip onto a track's timeline, replacing what it covers; nullptr if the track doesn't take it. */
+te::Clip* copyToTimeline (te::Clip& cell, te::AudioTrack&, te::TimePosition);
+
+//==============================================================================
+/** What pressing a cell's button does: starts it; plays it while held; or starts and stops it in turn. */
+enum class LaunchMode { trigger, gate, toggle };
+LaunchMode launchMode (te::Clip&);
+void setLaunchMode (te::Clip&, LaunchMode);
+
+enum class CellState { stopped, waiting, playing, stopping };
+CellState cellState (te::Clip&);
+/** How far round its loop (or through itself) a playing cell is, 0-1. */
+double cellProgress (te::Clip&);
+
+/** A cell's button going down and coming up, as its launch mode has it. */
+void pressCell (te::Clip&);
+void releaseCell (te::Clip&);
+/** Starts a cell at the next launch point, its track's other cell stopping there; starts the song if it's stopped. */
+void launchCell (te::Clip&);
+/** Starts a scene's clips; tracks with none there stop. `group`: only the tracks in it. */
+void launchScene (te::Edit&, int scene, te::AudioTrack* group = nullptr);
+/** Stops a track's cells at the next launch point. It stays silent until something is launched or it goes back. */
+void stopCells (te::AudioTrack&);
+void stopAllCells (te::Edit&);
+
+/** Whether a track is playing its cells instead of its arrangement. */
+bool playsCells (te::AudioTrack&);
+bool anyPlaysCells (te::Edit&);
+/** Stops its cells and plays its arrangement again, at once. */
+void backToArrangement (te::AudioTrack&);
+void backToArrangement (te::Edit&);
+
+//==============================================================================
+/** Records a jam: what cells play is written to the arrangement as clips, where they sounded. */
+class JamRecorder
+{
+public:
+    explicit JamRecorder (te::Edit& e) : edit (e) {}
+
+    void start();
+    bool isRecording() const { return recording; }
+    /** Sees what has started and stopped since the last look. Call it often while recording (a cell that both starts and
+        stops between two looks is still found). */
+    void look();
+    /** Writes the jam, joining the caller's undo step: each track's part from its first launch on is replaced by what it
+        played. The tracks go back to the arrangement. Returns the clips made. */
+    juce::Array<te::Clip*> finish();
+    void cancel();
+
+private:
+    /** One go of one cell, in song beats. */
+    struct Run
+    {
+        te::EditItemID track, clip;
+        juce::ValueTree state;   // the clip as it was launched, in case it's changed or deleted since
+        double start = 0.0, end = 0.0;
+    };
+    te::Edit& edit;
+    bool recording = false;
+    double from = 0.0, now = 0.0;
+    std::vector<Run> runs;
+    std::map<te::EditItemID, std::optional<te::BeatRange>> lastSeen;   // each cell's last finished go, as already known
+
+    void saw (te::AudioTrack&, te::Clip&, te::BeatRange);
+};
+} // namespace wwd

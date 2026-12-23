@@ -1,4 +1,5 @@
 #include "Export.h"
+#include "Session.h"
 #include "Timeline.h"
 #include "Mixer.h"
 
@@ -230,6 +231,8 @@ private:
 
 RenderBatch::RenderBatch (const std::vector<te::Renderer::Parameters>& renders)
 {
+    if (! renders.empty())
+        backToArrangement (*renders.front().edit);   // a render plays the arrangement, and would share the cells' launches
     for (const auto& params : renders)
     {
         const auto dir = params.destFile.getParentDirectory();

@@ -182,6 +182,7 @@ juce::Array<te::AudioTrack*> copyTracks (te::Edit& from, const juce::Array<te::A
             routeTo (*track, nullptr);
         if (auto* group = groupOf (*track); group == nullptr || ! wanted.contains (group))
             track->state.removeProperty (groupID, nullptr);
+        track->state.removeProperty (te::IDs::playSlotClips, nullptr);
         track->state.removeProperty (soloedID, nullptr);   // or it would silence the song it lands in
         for (auto* send : sendsOf (*track))
         {
@@ -381,6 +382,9 @@ te::Clip* bringClip (te::Edit& edit, const SongPart& part, te::AudioTrack* track
             if (other != clip)
                 other->removeFromParent();
         source->state.removeChild (source->state.getChildWithName (takesID), nullptr);
+        for (auto* slot : source->getClipSlotList().getClipSlots())
+            if (auto* cell = slot->getClip())
+                cell->removeFromParent();
         const auto made = copyTracks (*from, { source }, edit, false, problem);
         auto* brought = made.isEmpty() || made[0]->getClips().isEmpty() ? nullptr : made[0]->getClips()[0];
         if (brought != nullptr)

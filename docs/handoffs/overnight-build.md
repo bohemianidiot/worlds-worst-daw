@@ -30,6 +30,7 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 | 13.2 racks with macros, dragging devices along the chain, chains that save their modulation | built, tested by machine; dragging not tried with a real mouse | "Racks" |
 | 13.3 pitch lines on notes, with their own tool; stock instruments, MPE plugins and MIDI export follow them | built, tested by machine; drawing not tried with a real mouse, no MPE plugin tried | "Pitch lines" |
 | 11.7 other songs in the browser: their tracks, clips, devices and sounds | built, tested by machine; dragging not tried with a real mouse | "Songs in the browser" |
+| 18.1, 18.2 Session grid and recording a jam | **engine only**, tested by machine; the panel is next (session.md) | "Session grid's engine" |
 
 ## Calls I made (for Stephen to confirm or change)
 - Synth, Keys and all effects are our own code, not Tracktion's 4OSC or Airwindows (stock-devices.md says why). Every range, default and name is DRAFT.

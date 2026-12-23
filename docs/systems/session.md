@@ -1,6 +1,6 @@
 # The Session grid (roadmap 18.1, 18.2)
 
-Status: **DRAFT by Claude**, 2026-12-23, for the overnight run. Not built yet. Taste choices are marked DRAFT.
+Status: **DRAFT by Claude**, 2026-12-23, for the overnight run. The engine is built and tested; the panel isn't. Taste choices are marked DRAFT.
 
 ## Purpose
 Jam with clips: a grid where each track is a column and each clip starts when you press it, in time. Then record the jam into the arrangement.
@@ -31,6 +31,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 ### Recording a jam (18.2)
 - **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it. One undo step.
 - What's written is what was heard: a cell launched at bar 5 and stopped at bar 9 is a clip from 5 to 9, looping. Tracks you never launched aren't touched.
+- From a track's first launch to the end of the jam, its lane holds only what it played: a stretch with nothing playing is left empty.
 - When it ends, the tracks go back to the arrangement, so pressing Play plays the jam.
 
 ## Under the hood
@@ -38,7 +39,15 @@ Tracktion has the slots (`ClipSlotList`, `SceneList`), the launch timing (`Launc
 
 **The jam recorder** reads each handle's played range on the message thread and notes starts and stops in beats. A launch can begin and end between two looks, so it must use the ranges the handle reports, not the time of the look.
 
-**To check while building:** that audio in a cell keeps to the song's tempo (that's 15's stretching; until then it plays at its own speed or isn't loopable); a cell across a song loop; that code listing a track's clips doesn't miss, or wrongly include, cells: saving, freezing, bouncing, stems, copying a track, `bringTracks`.
+**Tracktion's own ways, worked round in `Session.cpp`:**
+- A launch always has a place on the beat count, never "at once": playback reads the place without checking there is one.
+- Tracktion gives a track to its cells up to 0.1 s after one starts, and both sound until then. We do it 15 ms before.
+- Going back to the arrangement waits for the cells to stop (a block or two), or Tracktion's timer would give the track straight back.
+- Whether a track plays its cells is saved, so opening a song clears it, or a track could open silent. Exporting, freezing and bouncing put every track back first: they'd share the cells' launches.
+
+A track's cells aren't among `track.getClips()`, so what lists a timeline doesn't see them. Audio in a cell plays at its own speed until 15's stretching.
+
+**To check with the panel:** a cell across a song loop; split and duplicate on a selected cell; undo while one plays.
 
 ## Connections
 docking.md (panel, workspace), clips.md and notes.md (editing a cell), beat.md, tracks.md (columns, groups), song-parts.md (drops), actions.md (every button is a named action, so keys and controllers can launch), bounce.md, help.md.
