@@ -134,14 +134,6 @@ std::vector<Note> moved (const std::vector<Note>& notes, double beats, int semit
     return out;
 }
 
-std::vector<Note> withVelocityDelta (const std::vector<Note>& notes, int delta)
-{
-    auto out = notes;
-    for (auto& n : out)
-        n.velocity = juce::jlimit (1, 127, n.velocity + delta);
-    return out;
-}
-
 //==============================================================================
 namespace
 {

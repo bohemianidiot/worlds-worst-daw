@@ -98,9 +98,6 @@ private:
 /** Notes moved by `beats` and `semitones`, kept inside the source's pitches and never before beat 0. */
 std::vector<Note> moved (const std::vector<Note>&, double beats, int semitones, juce::Range<int> pitches);
 
-/** Velocities changed by `delta`, each kept to 1-127. */
-std::vector<Note> withVelocityDelta (const std::vector<Note>&, int delta);
-
 //==============================================================================
 // Tools and ranges (midi-tools.md 9.4a): pure edits, applied as one undo step by the caller.
 

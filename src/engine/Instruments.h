@@ -9,18 +9,7 @@ namespace wwd
 namespace stock
 {
 inline juce::String secs (float v) { return v < 1.0f ? juce::String (juce::roundToInt (v * 1000.0f)) + " ms" : juce::String (v, 2) + " s"; }
-inline juce::String hz (float v)   { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; }
-inline juce::String slow (float v) { return juce::String (v, 2) + " Hz"; }
 inline juce::String cents (float v) { return juce::String (juce::roundToInt (v)) + " ct"; }
-inline juce::String semis (float v) { return (v > 0 ? "+" : "") + juce::String (juce::roundToInt (v)) + " st"; }
-inline juce::String whole (float v) { return juce::String (juce::roundToInt (v)); }
-inline std::function<juce::String (float)> names (juce::StringArray list)
-{
-    return [list] (float v) { return list[juce::jlimit (0, list.size() - 1, juce::roundToInt (v))]; };
-}
-inline juce::NormalisableRange<float> steps (int count) { return { 0.0f, (float) count - 1.0f, 1.0f }; }
-inline bool on (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() >= 0.5f; }
-inline float share (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() / 100.0f; }
 inline double hertz (float note) { return 440.0 * std::exp2 ((note - 69.0) / 12.0); }
 } // namespace stock
 

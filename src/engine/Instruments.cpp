@@ -7,7 +7,6 @@ using namespace stock;
 namespace
 {
 constexpr float pi = juce::MathConstants<float>::pi, twoPi = juce::MathConstants<float>::twoPi;
-const juce::NormalisableRange<float> toggle { 0.0f, 1.0f, 1.0f };
 
 /** Rounds a jump in a wave over the two samples beside it, so it doesn't alias. */
 float blep (float phase, float step)

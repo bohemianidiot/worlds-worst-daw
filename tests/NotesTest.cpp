@@ -122,16 +122,6 @@ public:
             expectEquals (m[1].pitch, 67);
         }
 
-        beginTest ("A velocity change by delta keeps each note to 1-127");
-        {
-            const std::vector<wwd::Note> group { { 1, 0.0, 1.0, 60, 120 }, { 2, 0.0, 1.0, 60, 5 } };
-            auto up = wwd::withVelocityDelta (group, 20);
-            expectEquals (up[0].velocity, 127);
-            expectEquals (up[1].velocity, 25);
-            auto down = wwd::withVelocityDelta (group, -20);
-            expectEquals (down[1].velocity, 1);
-        }
-
         beginTest ("A trimmed clip's notes keep their content beats; the range follows the trim");
         {
             NotesSong s (t.engine);

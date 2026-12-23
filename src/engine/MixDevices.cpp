@@ -9,10 +9,6 @@ namespace
 {
 constexpr int chunk = 32;                   // the EQ recomputes its smoothed filters every 32 samples
 
-juce::String ms (float v)      { return juce::String (v, v < 10.0f ? 1 : 0) + " ms"; }
-juce::String hz (float v)      { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; }
-const juce::NormalisableRange<float> toggle { 0.0f, 1.0f, 1.0f };
-
 /** Output and input in one place: Tracktion always hands a plugin at least two channels. */
 bool stereo (const te::PluginRenderContext& fc) { return fc.destBuffer != nullptr && fc.destBuffer->getNumChannels() >= 2; }
 } // namespace

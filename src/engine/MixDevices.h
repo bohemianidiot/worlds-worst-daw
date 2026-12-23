@@ -15,6 +15,23 @@ inline juce::String onOff (float v)   { return v >= 0.5f ? "On" : "Off"; }
 inline juce::String db (float v)      { return (v > 0.0f ? "+" : "") + juce::String (v, 1) + " dB"; }
 inline juce::String percent (float v) { return juce::String (juce::roundToInt (v)) + "%"; }
 
+inline juce::String ms (float v)      { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " s" : juce::String (v, v < 10.0f ? 1 : 0) + " ms"; }
+inline juce::String hz (float v)      { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; }
+inline juce::String slow (float v)    { return juce::String (v, 2) + " Hz"; }
+inline juce::String whole (float v)   { return juce::String (juce::roundToInt (v)); }
+inline juce::String semis (float v)   { return (v > 0.0f ? "+" : "") + whole (v) + " st"; }
+
+inline const juce::NormalisableRange<float> toggle { 0.0f, 1.0f, 1.0f };
+inline bool on (const te::AutomatableParameter::Ptr& p)     { return p->getCurrentValue() >= 0.5f; }
+inline float share (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() / 100.0f; }
+
+/** A stepped parameter's range, and its choices by name. */
+inline juce::NormalisableRange<float> steps (int count) { return { 0.0f, (float) count - 1.0f, 1.0f }; }
+inline std::function<juce::String (float)> names (juce::StringArray list)
+{
+    return [list] (float v) { return list[juce::jlimit (0, list.size() - 1, juce::roundToInt (v))]; };
+}
+
 inline juce::NormalisableRange<float> skewed (float low, float high, float centre)
 {
     juce::NormalisableRange<float> range (low, high);

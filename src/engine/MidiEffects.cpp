@@ -7,18 +7,7 @@ using namespace stock;
 
 namespace
 {
-const juce::NormalisableRange<float> toggle { 0.0f, 1.0f, 1.0f };
-juce::NormalisableRange<float> steps (int count) { return { 0.0f, (float) count - 1.0f, 1.0f }; }
-juce::String whole (float v) { return juce::String (juce::roundToInt (v)); }
-juce::String semis (float v) { return (v > 0 ? "+" : "") + whole (v) + " st"; }
-juce::String ms (float v)    { return whole (v) + " ms"; }
-std::function<juce::String (float)> names (juce::StringArray list)
-{
-    return [list] (float v) { return list[juce::jlimit (0, list.size() - 1, juce::roundToInt (v))]; };
-}
-bool on (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() >= 0.5f; }
 int stepOf (const te::AutomatableParameter::Ptr& p) { return juce::roundToInt (p->getCurrentValue()); }
-float share (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() / 100.0f; }
 
 /** A MIDI effect switched on or off, or taken out, can't end the notes it had sounding in the instrument, so the track
     is told to stop them all. Later, once the chain has changed. */

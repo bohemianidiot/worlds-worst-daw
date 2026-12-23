@@ -26,21 +26,8 @@ namespace
 {
 constexpr float pi = juce::MathConstants<float>::pi, twoPi = juce::MathConstants<float>::twoPi;
 constexpr double butterworth = 0.70710678;
-const juce::NormalisableRange<float> toggle { 0.0f, 1.0f, 1.0f };
-
-juce::String ms (float v)    { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " s" : juce::String (v, v < 10.0f ? 1 : 0) + " ms"; }
-juce::String hz (float v)    { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; }
-juce::String slow (float v)  { return juce::String (v, 2) + " Hz"; }
 juce::String secs (float v)  { return juce::String (v, 1) + " s"; }
 juce::String synced (float v) { return v >= 0.5f ? "Song" : "Free"; }
-
-/** A stepped parameter that names its choices. */
-std::function<juce::String (float)> names (juce::StringArray list)
-{
-    return [list] (float v) { return list[juce::jlimit (0, list.size() - 1, juce::roundToInt (v))]; };
-}
-juce::NormalisableRange<float> steps (int count) { return { 0.0f, (float) count - 1.0f, 1.0f }; }
-bool on (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() >= 0.5f; }
 
 /** Hz, or Off at the bottom of the range. */
 std::function<juce::String (float)> offBelow (float lowest) { return [lowest] (float v) { return v < lowest ? juce::String ("Off") : hz (v); }; }

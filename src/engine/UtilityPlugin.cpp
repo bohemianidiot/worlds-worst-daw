@@ -8,7 +8,6 @@ const char* UtilityPlugin::xmlTypeName = "utility";
 
 UtilityPlugin::UtilityPlugin (te::PluginCreationInfo info) : StockPlugin (info)
 {
-    const juce::NormalisableRange<float> toggle { 0.0f, 1.0f, 1.0f };
     gain = addFloat ("gain", "Gain", { -60.0f, 24.0f }, 0.0f, db, "Turns the sound up or down.");
     pan = addFloat ("pan", "Pan", { -100.0f, 100.0f }, 0.0f, [] (float v)
     {
