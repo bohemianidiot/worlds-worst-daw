@@ -27,7 +27,8 @@ void stopNotesOn (te::Track* track)
     juce::MessageManager::callAsync ([track = te::makeSafeRef (*track)]
     {
         if (auto* audio = dynamic_cast<te::AudioTrack*> (track.get()))
-            audio->injectLiveMidiMessage (juce::MidiMessage::allNotesOff (1), {});
+            for (int channel = 1; channel <= 16; ++channel)
+                audio->injectLiveMidiMessage (juce::MidiMessage::allNotesOff (channel), {});
     });
 }
 } // namespace
@@ -64,10 +65,8 @@ void MidiEffectPlugin::reset()
 
 void MidiEffectPlugin::silence()
 {
-    count = owed = 0;
-    sounding.fill (0);
-    for (auto& made : madeBy)
-        made.fill (0);
+    count = numHeld = 0;
+    sounding = {};
 }
 
 void MidiEffectPlugin::add (Event e)
@@ -79,7 +78,7 @@ void MidiEffectPlugin::add (Event e)
 
 void MidiEffectPlugin::play (int sample, int channel, int note, float velocity, int from, int length)
 {
-    if (note < 0 || note > 127 || count + owed + 2 > most)   // full: a new note is dropped, never an end
+    if (note < 0 || note > 127 || count + numHeld + 2 > most)   // full: a new note is dropped, never an end
         return;
     Event e { std::max (0, sample), (juce::uint8) channel, (juce::uint8) note, (juce::uint8) from, true, juce::jlimit (0.01f, 1.0f, velocity) };
     e.timed = length > 0;
@@ -92,32 +91,37 @@ void MidiEffectPlugin::play (int sample, int channel, int note, float velocity, 
     }
     else
     {
-        ++madeBy[(size_t) from][(size_t) note];
-        ++owed;
+        held[numHeld++] = { (juce::uint8) channel, (juce::uint8) note, (juce::uint8) from };
     }
 }
 
 void MidiEffectPlugin::stop (int sample, int channel, int from)
 {
-    auto& made = madeBy[(size_t) from];
-    if (std::all_of (made.begin(), made.end(), [] (auto n) { return n == 0; }))
-        return passEnd (sample, channel, from);
-    for (int note = 0; note < 128; ++note)
-        for (; made[(size_t) note] > 0; --made[(size_t) note])
+    const auto before = numHeld;
+    size_t kept = 0;
+    for (size_t h = 0; h < before; ++h)
+    {
+        const auto made = held[h];
+        if (made.from != from || made.channel != channel)
         {
-            // Let go before a strummed or late note has sounded: it still plays, briefly.
-            int start = sample;
-            for (size_t i = 0; i < count; ++i)
-                if (waiting[i].on && ! waiting[i].timed && waiting[i].from == from && waiting[i].note == note)
-                    start = std::max (start, waiting[i].at + (int) (rate * 0.03));
-            add ({ start, (juce::uint8) channel, (juce::uint8) note, (juce::uint8) from });
-            --owed;
+            held[kept++] = made;
+            continue;
         }
+        // Let go before a strummed or late note has sounded: it still plays, briefly.
+        int start = sample;
+        for (size_t i = 0; i < count; ++i)
+            if (const auto& w = waiting[i]; w.on && ! w.timed && w.from == from && w.channel == channel && w.note == made.note)
+                start = std::max (start, w.at + (int) (rate * 0.03));
+        add ({ start, made.channel, made.note, made.from });
+    }
+    numHeld = kept;
+    if (kept == before)
+        passEnd (sample, channel, from);
 }
 
 void MidiEffectPlugin::passEnd (int sample, int channel, int note)
 {
-    if (sounding[(size_t) note] == 0)
+    if (sounding[(size_t) channel - 1][(size_t) note] == 0)
         out.addMidiMessage (juce::MidiMessage::noteOff (channel, note), sample / rate, {});
 }
 
@@ -138,7 +142,7 @@ void MidiEffectPlugin::flush (int samples)
             waiting[i - 1] = waiting[i];
         --count;
 
-        auto& playingNow = sounding[e.note];
+        auto& playingNow = sounding[(size_t) e.channel - 1][e.note];
         if (e.on)
         {
             ++playingNow;
@@ -151,16 +155,6 @@ void MidiEffectPlugin::flush (int samples)
     }
     for (size_t i = 0; i < count; ++i)
         waiting[i].at -= samples;
-}
-
-void MidiEffectPlugin::switched (bool on)
-{
-    StockPlugin::switched (on);
-    // The notes it was holding will never be let go, so the instruments after it start over.
-    if (auto* track = getOwnerTrack(); track != nullptr && ! on)
-        for (auto* plugin : track->pluginList)
-            if (auto* stock = dynamic_cast<StockPlugin*> (plugin); stock != nullptr && stock->isSynth())
-                stock->startOver();
 }
 
 void MidiEffectPlugin::applyToBuffer (const te::PluginRenderContext& fc)
@@ -423,10 +417,15 @@ NoteEchoPlugin::NoteEchoPlugin (te::PluginCreationInfo info) : MidiEffectPlugin 
     either (sync, note, time);
 }
 
+double NoteEchoPlugin::gapSeconds() const
+{
+    return on (sync) ? rhythm::at (note->getCurrentValue()).beats * 60.0 / bpm : time->getCurrentValue() / 1000.0;
+}
+
 void NoteEchoPlugin::keyDown (int sample, int channel, int key, float velocity)
 {
     play (sample, channel, key, velocity, key);
-    const auto gap = (on (sync) ? rhythm::at (note->getCurrentValue()).beats * 60.0 / bpm : time->getCurrentValue() / 1000.0) * rate;
+    const auto gap = gapSeconds() * rate;
     auto level = velocity;
     for (int i = 1; i <= stepOf (repeats); ++i)
         play (sample + (int) (gap * i), channel, key + i * stepOf (pitch), level *= 1.0f - share (fade), key, std::max (1, (int) (gap * share (gate))));

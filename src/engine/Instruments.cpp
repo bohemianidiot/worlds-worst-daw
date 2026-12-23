@@ -434,9 +434,10 @@ void KeysPlugin::startNote (int note, float hit, int channel)
         }
     if (busy >= maxVoices)
         let_go (*oldest, stealSeconds);
-    // An empty one; with none (more keys at once than there are spares), the one that has faded furthest.
+    // An empty one; with none (more keys at once than there are spares), the one that has faded furthest, or was let go
+    // first: never one still sounding, which may be from this same chord.
     Voice* pick = &voices[0];
-    const auto left = [] (const Voice& v) { return v.partials > 0 ? v.fade : -1.0f; };
+    const auto left = [] (const Voice& v) { return v.partials > 0 ? std::tuple (v.fadeStep == 0.0f, v.fade, v.age) : std::tuple (false, -1.0f, v.age); };
     for (auto& v : voices)
         if (left (v) < left (*pick))
             pick = &v;

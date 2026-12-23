@@ -33,18 +33,20 @@ protected:
     void stop (int sample, int channel, int from);
     void passEnd (int sample, int channel, int note);
 
-    double rate = 48000.0, bpm = 120.0, beat = 0.0;
+    double rate = 48000.0, beat = 0.0;
+    std::atomic<double> bpm { 120.0 };   // also read for a tail's length, off the audio thread
     bool playing = false;
     juce::Random random;
 
 private:
-    void switched (bool on) override;
     struct Event { int at = 0; juce::uint8 channel = 1, note = 0, from = 0; bool on = false; float velocity = 0.0f; bool timed = false; };
     static constexpr size_t most = 512;
     std::array<Event, most> waiting;   // notes on and off still to come, unsorted
-    size_t count = 0, owed = 0;    // `owed`: ends still to be queued for held keys, which always have room
-    std::array<juce::uint8, 128> sounding {};                    // how many of each note are on
-    std::array<std::array<juce::uint8, 128>, 128> madeBy {};     // [key][note]: how many it holds
+    size_t count = 0;
+    struct Held { juce::uint8 channel = 1, note = 0, from = 0; };
+    std::array<Held, most> held;   // the notes held keys turned into; the end of each always has room in `waiting`
+    size_t numHeld = 0;
+    std::array<std::array<juce::uint8, 128>, 16> sounding {};   // [channel - 1][note]: how many are on
     std::unique_ptr<te::tempo::Sequence::Position> position;
     te::MidiMessageArray out;
 
@@ -150,6 +152,8 @@ public:
     juce::String getPluginType() override { return xmlTypeName; }
 
     te::AutomatableParameter::Ptr repeats, sync, time, note, fade, pitch, gate;
+    double gapSeconds() const;
+    double getTailLength() const override { return gapSeconds() * (repeats->getCurrentValue() + 1.0); }
 
 private:
     void keyDown (int, int, int, float) override;

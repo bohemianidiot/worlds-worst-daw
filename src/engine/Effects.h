@@ -24,21 +24,27 @@ class DelayLine
 {
 public:
     void prepare (int longestSamples);
-    void clear()              { std::fill (data.begin(), data.end(), 0.0f); }
-    void write (float x)      { data[(size_t) (pos = (pos + 1) & mask)] = x; }
+    /** Costs nothing however long the line is, so it can be done while playing: what hasn't been written since reads as silence. */
+    void clear()              { filled = 0; }
+    void write (float x)
+    {
+        data[(size_t) (pos = (pos + 1) & mask)] = x;
+        filled = std::min (filled + 1, mask + 1);
+    }
     /** The sample written `delay` samples ago (0 is the one just written). */
     float read (float delay) const
     {
         const auto whole = (int) delay;
         const auto fraction = delay - (float) whole;
-        const auto a = data[(size_t) ((pos - whole) & mask)], b = data[(size_t) ((pos - whole - 1) & mask)];
+        const auto a = at (whole), b = at (whole + 1);
         return a + (b - a) * fraction;
     }
     int longest() const       { return mask - 1; }
 
 private:
+    float at (int ago) const { return ago < filled ? data[(size_t) ((pos - ago) & mask)] : 0.0f; }
     std::vector<float> data { 0.0f, 0.0f };
-    int pos = 0, mask = 1;
+    int pos = 0, mask = 1, filled = 0;
 };
 
 /** A gentle split into lows and the rest, which add back up to the untouched sound. */
@@ -129,7 +135,7 @@ private:
     dsp::Biquad low, high;
     dsp::SlowPhase wobblePhase;
     dsp::Ducker ducker;
-    juce::SmoothedValue<float> length, feed, apart, dirty, smeared, ducked, wide, drifting;
+    juce::SmoothedValue<float> length, feed, apart, dirty, smeared, ducked, wide, drifting, holding;
     void aimAll();
 };
 
@@ -162,7 +168,7 @@ private:
     dsp::SlowPhase drift, octave;
     dsp::DelayLine above;   // what shimmer reads an octave up
     dsp::Ducker ducker;
-    juce::SmoothedValue<float> scale, first, ducked, shine, wait, wide, drifting;
+    juce::SmoothedValue<float> scale, first, ducked, shine, wait, wide, drifting, holding;
     void aimAll();
 };
 
@@ -247,6 +253,7 @@ private:
     float fed[2] {};
     dsp::SlowPhase lfo;
     juce::SmoothedValue<float> depthNow, centreNow, back, apart;
+    bool isVibrato() const { return juce::roundToInt (mode->getCurrentValue()) == 2; }
     void aimAll();
 };
 
@@ -265,10 +272,14 @@ public:
 
 private:
     juce::String type() const override { return xmlTypeName; }
-    void prepare() override { reset(); }
+    void prepare() override;
     void process (float*, float*, int) override;
-    float memory[2][12] {}, fed[2] {};
+    static constexpr int mostStages = 12;
+    float memory[2][mostStages] {}, fed[2] {};
+    std::array<juce::SmoothedValue<float>, mostStages> stageLevels;   // a stage fades in or out as Stages moves
+    juce::SmoothedValue<float> middle, far, back, apart;
     dsp::SlowPhase lfo;
+    void aimAll();
 };
 
 /** Tremolo: volume or left-right movement, free or in time with the song. */
@@ -347,7 +358,7 @@ private:
     double taps[2] {};           // per channel: how far the first tap is through its window; the second is half a window on
     float offsets[2][2] {};      // per channel and tap: how much further back it reads, chosen when it starts
     float fed[2] {};
-    juce::SmoothedValue<float> span, still[2];   // the window in samples; and 1 where a side isn't moved at all
+    juce::SmoothedValue<float> span, back, still[2];   // the window in samples; and 1 where a side isn't moved at all
     float shiftOf (int channel) const;            // semitones
     void aimAll();
     float align (float from, float other) const;

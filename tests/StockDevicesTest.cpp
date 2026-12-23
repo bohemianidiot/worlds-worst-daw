@@ -763,13 +763,35 @@ public:
             set (dynamic_cast<wwd::ReverbPlugin&> (*reverb).decay, 8.0f);
             te::Plugin::Array chain;
             chain.add (reverb);
-            expect (wwd::ringOut (chain).most.inSeconds() >= 8.0);
-            expectEquals (wwd::ringOut (chain).gaps.inSeconds(), 0.0);
-            chain.add (create (wwd::DelayPlugin::xmlTypeName));
-            expect (wwd::ringOut (chain).gaps.inSeconds() > 1.0);
+            expect (wwd::ringOut (chain).inSeconds() >= 8.0);
             reverb->setEnabled (false);
-            chain.remove (1);
-            expectWithinAbsoluteError (wwd::ringOut (chain).most.inSeconds(), 4.0, 0.001);
+            expectWithinAbsoluteError (wwd::ringOut (chain).inSeconds(), 4.0, 0.001);
+
+            // A tenth of a second of tone into a 2 s delay at 50%: repeats down to -70 dB, eleven of them, with silence between.
+            wwd::Song song (t.engine, t.folder.getChildFile ("Tail/Tail.wwdsong"));
+            auto& track = *te::getAudioTracks (song.getEdit())[0];
+            const auto file = song.getAssetsFolder().getChildFile ("tone.wav");
+            wwd::test::writeTone (file);
+            te::insertWaveClip (track, "tone", file, { { te::TimePosition(), te::TimeDuration::fromSeconds (0.1) }, {} }, te::DeleteExistingClips::no);
+            auto& delay = dynamic_cast<wwd::DelayPlugin&> (*wwd::insertDevice (track, song.getEdit().getPluginCache().createNewPlugin (wwd::DelayPlugin::xmlTypeName, {})));
+            wwd::setValue (*delay.sync, 0.0f);
+            wwd::setValue (*delay.time, 2000.0f);
+            wwd::setValue (*delay.feedback, 50.0f);
+            const auto renders = wwd::exportRenders (song.getEdit(), t.folder.getChildFile ("tail"), "Tail", wwd::ExportRange::song, false, 24, rate);
+            {
+                const te::Edit::ScopedRenderStatus status (song.getEdit(), true);
+                wwd::RenderBatch batch (renders);
+                std::atomic<float> progress { 0.0f };
+                std::atomic<bool> cancel { false };
+                expectEquals (batch.run (progress, cancel), juce::String());
+            }
+            juce::WavAudioFormat wav;
+            const std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (renders[0].destFile.createInputStream().release(), true));
+            expect (reader != nullptr);
+            const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
+            const auto lasts = std::fmod (seconds, 2.0);
+            expect (seconds > 12.0 && seconds < 24.0, "repeats kept: " + juce::String (seconds, 2) + " s");
+            expect (lasts > 0.0 && lasts < 0.25, "and no silence after the last: " + juce::String (seconds, 2) + " s");
         }
 
         beginTest ("Instruments: the sustain pedal holds a note let go, and lifting it stops it");
@@ -839,6 +861,53 @@ public:
             expectEquals (ons (out).size(), 3);
             expectWithinAbsoluteError (ons (out)[2].getTimeStamp(), 0.16, 0.001);
             expect (balanced (out));
+        }
+
+        beginTest ("MIDI effects: two channels that land on one note each get its end; a key held on two channels stops on its own");
+        {
+            auto plugin = create (wwd::ChordPlugin::xmlTypeName);   // major: C on 2 and E on 3 both play... E
+            const auto on = [] (int channel, int note, double at) { return juce::MidiMessage::noteOn (channel, note, 0.8f).withTimeStamp (at); };
+            const auto off = [] (int channel, int note, double at) { return juce::MidiMessage::noteOff (channel, note).withTimeStamp (at); };
+            const auto hanging = [] (const juce::Array<juce::MidiMessage>& out)
+            {
+                std::map<std::pair<int, int>, bool> down;
+                for (const auto& m : out)
+                    if (m.isNoteOnOrOff())
+                        down[{ m.getChannel(), m.getNoteNumber() }] = m.isNoteOn();
+                return std::count_if (down.begin(), down.end(), [] (auto& d) { return d.second; });
+            };
+            expectEquals ((int) hanging (run (*plugin, quiet, { on (2, 60, 0.1), on (3, 64, 0.2), off (2, 60, 0.5), off (3, 64, 0.6) })), 0);
+            expectEquals ((int) hanging (run (*plugin, quiet, { on (2, 60, 0.1), on (3, 60, 0.2), off (2, 60, 0.5) })), 3, "channel 3's chord goes on");
+            expectEquals ((int) hanging (run (*plugin, quiet, { on (2, 60, 0.1), on (3, 60, 0.2), off (2, 60, 0.5), off (3, 60, 0.6) })), 0);
+        }
+
+        beginTest ("Keys: a six-note chord into a full house is all there");
+        {
+            auto plugin = create (wwd::KeysPlugin::xmlTypeName);
+            juce::AudioBuffer<float> b (2, 48000);
+            b.clear();
+            juce::Array<juce::MidiMessage> events;
+            for (int i = 0; i < 24; ++i)
+                events.add (key (30 + i, 0.01, true, 0.1f));
+            const int chord[] { 72, 76, 79, 83, 86, 90 };
+            for (int note : chord)
+                events.add (key (note, 0.3));
+            run (*plugin, b, events);
+            for (int note : chord)
+                expectGreaterThan (strength (b, 440.0 * std::pow (2.0, (note - 69) / 12.0), 0.4, 0.9), 0.002, juce::String (note));
+        }
+
+        beginTest ("Hold goes on and off without a click, in the Delay and the Reverb");
+        for (const auto* type : { wwd::DelayPlugin::xmlTypeName, wwd::ReverbPlugin::xmlTypeName })
+        {
+            auto plugin = create (type);
+            const auto params = plugin->getAutomatableParameters();
+            const auto named = [&] (const char* id) { return te::AutomatableParameter::Ptr (plugin->getAutomatableParameterByID (id)); };
+            set (named ("mix"), 100.0f);
+            auto b = tone (110.0, 0.4f, 3.0);
+            run (*plugin, b, {}, true, [&] (double at) { set (named ("hold"), at > 1.0 && at < 2.0 ? 1.0f : 0.0f); });
+            for (const auto at : { 1.0, 2.0 })   // against the sound on both sides: held sound and new sound add up
+                expectLessThan (jump (b, at - 0.01, at + 0.06), 1.3f * std::max (jump (b, at - 0.3, at - 0.02), jump (b, at + 0.1, at + 0.4)), type);
         }
 
         beginTest ("Scale: C sharp becomes a note of C major, or is left out; overlapping keys that land together both hold");

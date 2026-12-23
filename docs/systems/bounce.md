@@ -18,7 +18,7 @@ From general knowledge of these programs, not looked up tonight; check before le
 ## Behaviour
 - **Freeze** (header right-click, `track.freeze`; ticked while frozen): each selected track's clips are replaced by one, *<Track> (frozen)*, and its devices switch off. Fader, pan, sends and their automation still work. Freeze again brings the clips and devices back exactly. Until then nothing new goes on the track: it can't be armed, and clips, sounds and takes don't land on it.
 - **Bounce to a new track** (`track.bounce`): the same file on a new audio track under the source, with its colour, level, pan, sends, output, group and solo. The source is muted, not deleted. A fader or pan that moves (automated or modulated) is written into the file, and the new track's starts at 0 dB and centre. With a stretch of time selected in the arrangement, only that stretch is written, and it's cleared from the source instead.
-- Both write from the first clip to the last plus up to 4 s of tail (a stretch: exactly its length), 32-bit, to the song's `assets/`. A progress window with Cancel covers the app meanwhile. A cancelled one leaves nothing.
+- Both write from the first clip to the last plus what the track's devices need to ring out (as an export, export.md) (a stretch: exactly its length), 32-bit, to the song's `assets/`. A progress window with Cancel covers the app meanwhile. A cancelled one leaves nothing.
 - Each is one undo step. Buses and groups can't be bounced: export their stem.
 - Tracks inside a group or keyed by a sidechain sound as they do in the song.
 

@@ -87,19 +87,13 @@ std::vector<std::pair<juce::String, ExportRange>> sectionRanges (te::Edit& edit)
     return list;
 }
 
-RingOut ringOut (const te::Plugin::Array& plugins)
+te::TimeDuration ringOut (const te::Plugin::Array& plugins)
 {
-    double gaps = 0.0, all = 4.0;   // DRAFT: at least 4 s, at most 30
+    double all = 4.0;   // DRAFT: at least 4 s, at most 30
     for (auto* plugin : plugins)
         if (plugin->isEnabled())
-        {
-            const auto rings = juce::jlimit (0.0, 30.0, plugin->getTailLength());   // some hosted plugins say for ever
-            all += rings;
-            if (dynamic_cast<DelayPlugin*> (plugin) != nullptr)
-                gaps = std::max (gaps, rings);
-        }
-    gaps = std::min (gaps, 10.0);
-    return { te::TimeDuration::fromSeconds (gaps), te::TimeDuration::fromSeconds (std::min (all, 30.0) - gaps) };
+            all += juce::jlimit (0.0, 30.0, plugin->getTailLength());   // some hosted plugins say for ever
+    return te::TimeDuration::fromSeconds (std::min (all, 30.0));
 }
 
 std::vector<te::Renderer::Parameters> exportRenders (te::Edit& edit, const juce::File& folder, const juce::String& songName,
@@ -114,11 +108,7 @@ std::vector<te::Renderer::Parameters> exportRenders (te::Edit& edit, const juce:
     base.checkNodesForAudio = false;   // an empty track still gets its (silent) stem
     base.time = range.timeIn (edit).value_or (te::TimeRange());
     if (range.kind == ExportRange::song)   // a loop stays exactly a loop long
-    {
-        const auto rings = ringOut (te::getAllPlugins (edit, true));
-        base.time = base.time.withEnd (base.time.getEnd() + rings.gaps);
-        base.endAllowance = rings.most;
-    }
+        base.endAllowance = ringOut (te::getAllPlugins (edit, true));
     const auto name = range.fileName (edit, songName);
 
     std::vector<te::Renderer::Parameters> renders;
@@ -246,6 +236,47 @@ private:
         return false;
     }
 };
+
+/** Cuts what's below -70 dB off a wav's end, down to `shortest` seconds. If it can't, the file is left as it was. */
+void cutSilence (const juce::File& file, double shortest)
+{
+    juce::WavAudioFormat wav;
+    juce::TemporaryFile cut (file);
+    {
+        const std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (file.createInputStream().release(), true));
+        if (reader == nullptr)
+            return;
+        const auto threshold = juce::Decibels::decibelsToGain (-70.0f);
+        const auto least = std::min (reader->lengthInSamples, (juce::int64) std::ceil (shortest * reader->sampleRate));
+        constexpr int chunk = 32768;
+        juce::AudioBuffer<float> buffer ((int) reader->numChannels, chunk);
+        auto end = reader->lengthInSamples;
+        while (end > least)
+        {
+            const auto n = (int) std::min<juce::int64> (chunk, end - least);
+            if (! reader->read (&buffer, 0, n, end - n, true, true))
+                return;
+            int loud = n;
+            while (loud > 0 && buffer.getMagnitude (loud - 1, 1) <= threshold)
+                --loud;
+            end -= n - loud;
+            if (loud > 0)
+                break;
+        }
+        if (end == reader->lengthInSamples)
+            return;
+        auto stream = cut.getFile().createOutputStream();
+        if (stream == nullptr)
+            return;
+        const std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (stream.get(), reader->sampleRate, reader->numChannels, (int) reader->bitsPerSample, reader->metadataValues, 0));
+        if (writer == nullptr)
+            return;
+        stream.release();   // the writer's now
+        if (! writer->writeFromAudioReader (*reader, 0, end))
+            return;
+    }
+    cut.overwriteTargetFileWithTemporary();
+}
 } // namespace
 
 RenderBatch::RenderBatch (const std::vector<te::Renderer::Parameters>& renders)
@@ -265,6 +296,12 @@ RenderBatch::RenderBatch (const std::vector<te::Renderer::Parameters>& renders)
         Task t;
         t.file = params.destFile;
         auto routed = params;
+        if (params.endAllowance > te::TimeDuration())
+        {
+            t.shortest = params.time.getLength().inSeconds();
+            routed.time = params.time.withEnd (params.time.getEnd() + params.endAllowance);
+            routed.endAllowance = {};
+        }
         RenderRoutes routes (routed);
         if (routes.sink != nullptr)
             sinks.push_back (routes.sink);
@@ -294,6 +331,8 @@ juce::String RenderBatch::run (std::atomic<float>& progress, const std::atomic<b
         if (t.task->errorMessage.isNotEmpty())
             return fail ("Couldn't export " + t.file.getFileName() + ": " + t.task->errorMessage);
         t.task.reset();   // its file closed, its graph gone before the next one's runs
+        if (t.shortest.has_value())
+            cutSilence (t.file, *t.shortest);
     }
     progress = 1.0f;
     return {};

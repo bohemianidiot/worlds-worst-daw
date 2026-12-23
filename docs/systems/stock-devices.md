@@ -65,10 +65,10 @@ Named actions: none new (adding a device picks a value from a list). Styles: the
 
 ## Rules every device keeps (the full review, 2026-12-23)
 - **Nothing jumps:** what a listener would hear step is smoothed, and a device starts at its settings (`settle`), never gliding to them. Drive fades its curve in over the first 3 dB (`dsp::Push`). A cut on the EQ fades in and out as it's switched.
-- **Resonance has a ceiling:** the one filter the Filter, Synth and Wavetable share (`dsp::StateFilter`) rings up to about 12 dB over full scale, no further.
-- **Off means off:** a device switched off hears nothing, so it starts again from silence when it's switched on (`StockPlugin::begin`), and a MIDI effect switched off lets go of our instruments after it (a hosted one may hold its note until Stop). One that looks ahead (Limiter, Saturator) reports no latency while off.
+- **Resonance has a ceiling:** the one filter the Filter, Synth and Wavetable share (`dsp::StateFilter`) rings up to about 12 dB over full scale, no further. Only the filter's own memory past full scale is bent, so ordinary levels go through untouched.
+- **Off means off:** a device switched off hears nothing, so it starts again from silence when it's switched on (`StockPlugin::begin`), and a MIDI effect switched off tells the instrument after it to let every note go, on all 16 channels. One that looks ahead (Limiter, Saturator) reports no latency while off.
 - **Notes belong to their channel**, so letting go of one of two equal notes (MPE) leaves the other.
-- **Exports ring out:** the room after the last note is the devices' tails together, 4 to 30 s (DRAFT), cut at silence; a delay's own tail is always whole.
+- **Exports ring out:** the room after the last note is the devices' tails together, 4 to 30 s (DRAFT). All of it is rendered and the silence at the file's end cut off after, so a delay's or Note echo's later repeats are never lost to the quiet between them.
 - Keys reads Tone, Tune, Ring, Hammer, Width and Velocity as a note starts, so moving them doesn't change one already sounding.
 
 ## Not covered

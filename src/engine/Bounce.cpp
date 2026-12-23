@@ -71,11 +71,7 @@ TrackRender::TrackRender (te::Edit& e, const juce::Array<te::Track*>& wanted, st
             time = time.getUnionWith (clip->getEditTimeRange());
         p.time = part.value_or (time);
         if (! part.has_value())
-        {
-            const auto rings = ringOut (track.pluginList.getPlugins());
-            p.time = p.time.withEnd (p.time.getEnd() + rings.gaps);
-            p.endAllowance = rings.most;
-        }
+            p.endAllowance = ringOut (track.pluginList.getPlugins());
         const auto name = juce::File::createLegalFileName (track.getName() + " bounced");
         auto file = folder.getChildFile (name + ".wav");
         for (int n = 2; file.exists() || taken.contains (file); ++n)

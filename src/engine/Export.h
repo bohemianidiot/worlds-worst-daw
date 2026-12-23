@@ -25,10 +25,8 @@ std::vector<std::pair<juce::String, ExportRange>> sectionRanges (te::Edit&);
 /** From 0 to where the last clip ends (4 beats of silence if there are no clips). */
 te::TimeRange songRange (te::Edit&);
 
-/** How long the devices may go on sounding after the last note. A render stops at the first silence past its end, so
-    `gaps` is the part it has to include whatever it hears (a delay is silent between its repeats), and `most` the rest. */
-struct RingOut { te::TimeDuration gaps, most; };
-RingOut ringOut (const te::Plugin::Array&);
+/** How long the devices may go on sounding after the last note: a render's `endAllowance`. */
+te::TimeDuration ringOut (const te::Plugin::Array&);
 
 /** What to render: one mix of everything through Main, or stems: one file per track that outputs to Main and per bus
     (with everything routed or sent into it), so the stems add up to the mix before Main's devices. Files go in
@@ -38,7 +36,8 @@ std::vector<te::Renderer::Parameters> exportRenders (te::Edit&, const juce::File
                                                      ExportRange, bool stems, int bitDepth, double sampleRate);
 
 /** The renders, ready to run: their folders made and Tracktion's render tasks built (on the message thread, as
-    te::EditRenderer does). run() can then go on any thread. */
+    te::EditRenderer does). run() can then go on any thread. A render with an `endAllowance` goes on for all of it, and
+    the silence at the end of its file is cut off after: stopping at the first silence would lose a delay's later repeats. */
 class RenderBatch
 {
 public:
@@ -55,6 +54,7 @@ private:
     struct Task
     {
         juce::File file;
+        std::optional<double> shortest;   // seconds: cut silence off its end, down to this
         std::unique_ptr<std::atomic<float>> progress = std::make_unique<std::atomic<float>> (0.0f);
         std::unique_ptr<te::Renderer::RenderTask> task;
     };
