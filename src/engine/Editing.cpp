@@ -1,4 +1,5 @@
 #include "Editing.h"
+#include "ClipTime.h"
 #include "Session.h"
 #include "Beat.h"
 #include "Sampler.h"
@@ -159,7 +160,7 @@ void crossfade (te::AudioClipBase& left, te::AudioClipBase& right, te::TimePosit
 {
     // The same half on both sides, so the join stays put: no further than either clip's audio goes (the left clip
     // can't run past its file's end, the right can't start before its file's), and never past each other.
-    const auto leftAudioEnd = left.getPosition().getStart() - left.getPosition().getOffset() + left.getSourceLength();
+    const auto leftAudioEnd = left.getPosition().getStart() - left.getPosition().getOffset() + wholeLength (left);
     const auto rightAudioStart = right.getPosition().getStart() - right.getPosition().getOffset();
     const auto room = std::min ({ leftAudioEnd - join, join - rightAudioStart,
                                   join - left.getPosition().getStart(), right.getPosition().getEnd() - join })
@@ -282,6 +283,8 @@ juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTra
                 if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
                     audio->getSourceFileReference().setToDirectFileReference (songFolder (edit).getChildFile (assetPath), true);
             clip->setStart (time + entry.startOffset, false, true);
+            if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+                settleStretch (*audio);
             pasted.add (clip);
             if (scenes != nullptr)
                 scenes->push_back (entry.scene);

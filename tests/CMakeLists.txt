@@ -47,12 +47,14 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ComputerKeysTest.cpp
     NoteAdjustTest.cpp
     NoteLayersTest.cpp
+    TimeAndPitchTest.cpp
     TimelineTest.cpp
     NotesLayoutTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Automation.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/ClipTime.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Clips.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
@@ -124,6 +126,11 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp)
 
 target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src)
+
+# Tracktion's time stretcher, with Signalsmith Stretch behind it (docs/systems/time-and-pitch.md).
+target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src/engine/stretch)
+target_include_directories(WorldsWorstDAWTests SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/external/signalsmith-stretch)
+target_compile_definitions(WorldsWorstDAWTests PRIVATE TRACKTION_ENABLE_TIMESTRETCH_RUBBERBAND=1)
 
 target_compile_definitions(WorldsWorstDAWTests PRIVATE
     JUCE_WEB_BROWSER=0

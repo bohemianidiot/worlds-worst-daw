@@ -1,0 +1,237 @@
+#include "engine/Clips.h"
+#include "engine/ClipTime.h"
+#include "engine/Editing.h"
+#include "engine/Session.h"
+#include "engine/Song.h"
+#include "engine/Tracks.h"
+#include "TestEngine.h"
+#include <rubberband/rubberband/RubberBandStretcher.h>
+
+namespace
+{
+namespace te = tracktion;
+
+class TimeAndPitchTest final : public juce::UnitTest
+{
+public:
+    TimeAndPitchTest() : UnitTest ("Time and pitch (time-and-pitch.md)", "WorldsWorstDAW") {}
+
+    static constexpr double rate = 48000.0;
+
+    /** Upward zero crossings a second. */
+    static double pitchOf (const std::vector<float>& audio, size_t from, size_t to)
+    {
+        int crossings = 0;
+        for (auto i = from + 1; i < to; ++i)
+            crossings += audio[i - 1] < 0.0f && audio[i] >= 0.0f;
+        return crossings * rate / (double) (to - from);
+    }
+
+    /** Runs `source` through the stretcher as Tracktion does. `speedAt` gives the speed at each output sample. */
+    static std::vector<float> stretched (const std::vector<float>& source, size_t length, double pitch, const std::function<double (size_t)>& speedAt, int options = 0)
+    {
+        RubberBand::RubberBandStretcher stretcher ((size_t) rate, 1, options);
+        std::vector<float> made, in, block (480);
+        size_t read = 0;
+        stretcher.setPitchScale (pitch);
+        while (made.size() < length)
+        {
+            const auto needed = stretcher.getSamplesRequired();
+            stretcher.setTimeRatio (1.0 / speedAt (made.size()));   // after asking, as Tracktion may
+            in.assign (needed, 0.0f);
+            for (auto& s : in)
+                s = read < source.size() ? source[read++] : 0.0f;
+            const float* ins[] = { in.data() };
+            float* outs[] = { block.data() };
+            stretcher.process (ins, needed, false);
+            const auto count = stretcher.retrieve (outs, block.size());
+            made.insert (made.end(), block.begin(), block.begin() + (std::ptrdiff_t) count);
+        }
+        made.resize (length);
+        return made;
+    }
+
+    /** `seconds` of the song's left channel from the start; the first pass loads the files (TestEngine.h). */
+    static std::vector<float> play (te::Edit& edit, double seconds)
+    {
+        std::vector<float> made;
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            te::HostedAudioDeviceInterface::Parameters p;
+            p.sampleRate = rate;
+            p.blockSize = 256;
+            auto player = te::test_utilities::createEnginePlayer (edit, p);
+            player->process ((int) (seconds * rate));
+            const auto out = player->getOutput();
+            const auto* data = out.getChannel (0).data.data;
+            made.assign (data, data + (size_t) (seconds * rate));
+            edit.getTransport().stop (false, false);
+        }
+        return made;
+    }
+
+    void clipTests()
+    {
+        beginTest ("A file's name gives its tempo");
+        for (const auto& [name, tempo] : { std::pair { "Break 92.5 BPM", 92.5 }, { "120bpm_kick", 120.0 }, { "loop_bpm-140", 140.0 }, { "A_174_bpm", 174.0 },
+                                           { "808 kick", 0.0 }, { "take 12", 0.0 }, { "5bpm", 0.0 }, { "1995bpm", 0.0 }, { "bpmx 120", 0.0 } })
+            expectEquals (wwd::tempoInName (name), tempo, name);
+
+        wwd::test::TestEngine t;
+        const auto seconds = [] (double s) { return te::TimePosition::fromSeconds (s); };
+        const auto tone = t.folder.getChildFile ("tone.wav"), loop = t.folder.getChildFile ("loop 60bpm.wav");
+        wwd::test::writeTone (tone);   // 1 s
+        wwd::test::writeTone (loop);
+        const auto pitch = 0.05 * rate / juce::MathConstants<double>::twoPi;
+        wwd::Song song (t.engine, t.folder.getChildFile ("Time").getChildFile ("Time.wwdsong"));
+        auto& edit = song.getEdit();
+        edit.tempoSequence.getTempo (0)->setBpm (120.0);
+        edit.clickTrackEnabled = false;
+        auto* track = wwd::addAudioTrack (edit);
+        const auto length = [] (te::Clip& clip) { return clip.getPosition().getLength().inSeconds(); };
+
+        beginTest ("Following the tempo changes a clip's length, not its pitch; off puts it back sample for sample");
+        {
+            expect (wwd::dropAudioClips (edit, track, seconds (0.0), { tone }).isEmpty());
+            auto* clip = dynamic_cast<te::AudioClipBase*> (track->getClips()[0]);
+            const auto untouched = play (edit, 2.5);
+            expect (! wwd::followsTempo (*clip) && wwd::soundTempo (*clip) == 0.0);
+
+            wwd::setFollowsTempo (*clip, true);   // taken as at the song's tempo
+            expectWithinAbsoluteError (wwd::soundTempo (*clip), 120.0, 0.001);
+            expectWithinAbsoluteError (length (*clip), 1.0, 0.0001);
+            wwd::setSoundTempo (*clip, 240.0);
+            expectWithinAbsoluteError (length (*clip), 2.0, 0.0001);
+            const auto slow = play (edit, 2.5);
+            expectWithinAbsoluteError (pitchOf (slow, 9600, 86400), pitch, 3.0);
+            expect (std::abs (slow[110000]) < 0.001f);
+
+            edit.tempoSequence.getTempo (0)->setBpm (240.0);   // the song catches up with it
+            expectWithinAbsoluteError (length (*clip), 1.0, 0.001);
+            edit.tempoSequence.getTempo (0)->setBpm (120.0);
+
+            wwd::setFollowsTempo (*clip, false);
+            expectWithinAbsoluteError (length (*clip), 1.0, 0.0001);
+            expect (clip->canUseProxy());
+            const auto again = play (edit, 2.5);
+            auto worst = 0.0f;
+            for (size_t i = 0; i < again.size(); ++i)
+                worst = std::max (worst, std::abs (again[i] - untouched[i]));
+            expectEquals (worst, 0.0f);
+        }
+
+        beginTest ("Transpose changes the pitch, not the length; splitting a stretched clip carries on where it was");
+        {
+            auto* clip = dynamic_cast<te::AudioClipBase*> (track->getClips()[0]);
+            wwd::setTranspose (*clip, 7.5);
+            expectWithinAbsoluteError (length (*clip), 1.0, 0.0001);
+            const auto up = play (edit, 1.5);
+            expectWithinAbsoluteError (pitchOf (up, 9600, 43200), pitch * std::pow (2.0, 7.5 / 12.0), 4.0);
+            wwd::setTranspose (*clip, 0.0);
+            expect (clip->canUseProxy());
+
+            wwd::setSoundTempo (*clip, 240.0);
+            wwd::setFollowsTempo (*clip, true);
+            const auto halves = wwd::splitClips ({ clip }, seconds (0.8));
+            expect (halves.size() == 1);
+            auto* right = dynamic_cast<te::AudioClipBase*> (halves.getFirst());
+            const auto from = wwd::fileRange (*right, { te::TimePosition() + right->getPosition().getOffset(), right->getPosition().getLength() });
+            expectWithinAbsoluteError (from.getStart().inSeconds(), 0.4, 0.001);
+            expectWithinAbsoluteError (from.getEnd().inSeconds(), 1.0, 0.001);
+            for (te::Clip::Ptr c : juce::Array<te::Clip*> (track->getClips()))
+                c->removeFromParent();
+            expect (track->getClips().isEmpty());
+        }
+
+        beginTest ("A loop that says its tempo comes in following, stops at the next clip, undoes and reloads");
+        {
+            expect (wwd::dropAudioClips (edit, track, seconds (0.0), { loop, tone }).isEmpty());
+            auto* clip = dynamic_cast<te::AudioClipBase*> (track->getClips()[0]);
+            expect (wwd::followsTempo (*clip) && ! wwd::followsTempo (*track->getClips()[1]));
+            expectWithinAbsoluteError (length (*clip), 0.5, 0.0001);   // a beat of 60 is a beat of 120
+            expectWithinAbsoluteError (track->getClips()[1]->getPosition().getStart().inSeconds(), 0.5, 0.0001);
+            edit.getUndoManager().beginNewTransaction();
+            wwd::setFollowsTempo (*clip, false);
+            expectWithinAbsoluteError (length (*clip), 0.5, 0.0001);   // no further than the next one
+            wwd::undo (edit);
+            clip = dynamic_cast<te::AudioClipBase*> (track->getClips()[0]);
+            expect (wwd::followsTempo (*clip) && ! clip->canUseProxy());
+            wwd::setPercussive (*clip, true);
+            wwd::setTranspose (*clip, -3.0);
+            expect (song.save());
+            wwd::Song again (t.engine, song.getFile());
+            auto* loaded = dynamic_cast<te::AudioClipBase*> (te::getAudioTracks (again.getEdit()).getLast()->getClips()[0]);
+            expect (loaded != nullptr && wwd::followsTempo (*loaded) && wwd::isPercussive (*loaded) && ! loaded->canUseProxy());
+            expectWithinAbsoluteError (wwd::soundTempo (*loaded), 60.0, 0.001);
+            expectEquals (wwd::transposeOf (*loaded), -3.0);
+        }
+
+        beginTest ("A cell follows the tempo: a known one at once, any other from the tempo it was put in at");
+        {
+            auto* known = dynamic_cast<te::AudioClipBase*> (wwd::copyToCell (*track->getClips()[0], *track, 0));
+            auto* other = dynamic_cast<te::AudioClipBase*> (wwd::copyToCell (*track->getClips()[1], *track, 1));
+            expect (known != nullptr && other != nullptr && wwd::loops (*known) && wwd::loops (*other));
+            expectWithinAbsoluteError (known->getLoopLengthBeats().inBeats(), 1.0, 0.001);
+            expectWithinAbsoluteError (other->getLoopLengthBeats().inBeats(), 2.0, 0.001);
+            expectWithinAbsoluteError (wwd::soundTempo (*other), 120.0, 0.001);
+            auto* back = dynamic_cast<te::AudioClipBase*> (wwd::copyToTimeline (*known, *track, seconds (4.0)));
+            expect (back != nullptr && wwd::followsTempo (*back) && ! back->canUseProxy());
+            expectWithinAbsoluteError (length (*back), 0.5, 0.001);
+        }
+    }
+
+    void runTest() override
+    {
+        std::vector<float> tone (240000), clicks (240000, 0.0f);
+        for (size_t i = 0; i < tone.size(); ++i)
+            tone[i] = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 440.0 * (double) i / rate);
+        for (size_t i = 24000; i < clicks.size(); i += 24000)   // a click every half second
+            for (size_t n = 0; n < 48; ++n)
+                clicks[i + n] = 0.8f * (1.0f - (float) n / 48.0f);
+        const auto steady = [] (double speed) { return [speed] (size_t) { return speed; }; };
+
+        beginTest ("At its own speed and pitch, sound passes through untouched");
+        {
+            expect (stretched (tone, 96000, 1.0, steady (1.0)) == std::vector<float> (tone.begin(), tone.begin() + 96000));
+        }
+
+        beginTest ("Speed keeps the pitch, pitch keeps the speed, and it starts at once at full strength");
+        for (const auto [speed, pitch] : { std::pair { 0.5, 1.0 }, { 0.8, 1.0 }, { 1.25, 1.0 }, { 1.6, 1.0 }, { 2.5, 1.0 }, { 1.0, 1.5 }, { 1.0, 0.75 }, { 1.3, 1.2 } })
+        {
+            const auto name = juce::String (speed) + "x, pitch " + juce::String (pitch);
+            const auto out = stretched (tone, 72000, pitch, steady (speed));
+            expectWithinAbsoluteError (pitchOf (out, 9600, 57600), 440.0 * pitch, 4.0, name);
+            const auto loudest = [&out] (size_t from, size_t to) { return *std::max_element (out.begin() + (std::ptrdiff_t) from, out.begin() + (std::ptrdiff_t) to); };
+            expectWithinAbsoluteError (loudest (0, 960), 0.5f, 0.15f, name + ", start");
+            expectWithinAbsoluteError (loudest (24000, 48000), 0.5f, 0.1f, name + ", later");
+        }
+
+        beginTest ("Clicks land where the speed puts them, from the start and after the speed changes");
+        for (const auto options : { 0, (int) RubberBand::RubberBandStretcher::PercussiveOptions })
+        {
+            const auto check = [this] (const std::vector<float>& out, double expected, const juce::String& name)
+            {
+                const auto from = (size_t) std::max (0.0, expected - 4800.0), to = std::min (out.size(), (size_t) expected + 4800);
+                const auto peak = std::max_element (out.begin() + (std::ptrdiff_t) from, out.begin() + (std::ptrdiff_t) to, [] (float a, float b) { return std::abs (a) < std::abs (b); });
+                expectWithinAbsoluteError ((double) (peak - out.begin()), expected, 240.0, name);   // 5 ms
+            };
+            for (const auto speed : { 0.5, 0.8, 1.25, 1.6, 2.0 })
+            {
+                const auto out = stretched (clicks, 96000, 1.0, steady (speed), options);
+                for (int k = 1; k * 24000 / speed < 90000.0; ++k)
+                    check (out, k * 24000 / speed, juce::String (speed) + "x, click " + juce::String (k));
+            }
+            // Own speed for the first second (untouched), then 1.25, then its own again.
+            const auto out = stretched (clicks, 144000, 1.0, [] (size_t at) { return at < 48000 || at >= 96000 ? 1.0 : 1.25; }, options);
+            check (out, 24000.0, "before");
+            check (out, 48128.0 + (72000.0 - 48128.0) / 1.25, "faster");
+            check (out, 48128.0 + (96000.0 - 48128.0) / 1.25, "faster still");
+            check (out, 96000.0 + (120000.0 - (48128.0 + (96000.0 - 48128.0) * 1.25)), "its own again");
+        }
+
+        clipTests();
+    }
+};
+
+static TimeAndPitchTest timeAndPitchTest;
+} // namespace

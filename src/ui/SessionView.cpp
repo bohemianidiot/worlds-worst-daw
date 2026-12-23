@@ -1,4 +1,5 @@
 #include "SessionView.h"
+#include "engine/ClipTime.h"
 #include "DragFeel.h"
 #include "TrackMenus.h"
 #include "engine/Beat.h"
@@ -511,7 +512,7 @@ void SessionView::paintPicture (juce::Graphics& g, te::Clip& clip, juce::Rectang
             thumb = std::make_unique<te::SmartThumbnail> (edit.engine, wave->getAudioFile(), *this, &edit);
         const auto from = te::TimePosition() + (loops (clip) ? toDuration (clip.getLoopStart()) : clip.getPosition().getOffset());
         const auto length = loops (clip) ? clip.getLoopLength() : clip.getPosition().getLength();
-        thumb->drawChannels (g, area, { from, from + length }, juce::Decibels::decibelsToGain (wave->getGainDB()));
+        thumb->drawChannels (g, area, fileRange (*wave, { from, from + length }), juce::Decibels::decibelsToGain (wave->getGainDB()));
         return;
     }
     auto* midi = dynamic_cast<te::MidiClip*> (&clip);

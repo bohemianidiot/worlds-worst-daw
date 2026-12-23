@@ -2,6 +2,7 @@
 #include "TrackMenus.h"
 #include "LevelMeter.h"
 #include "ColourMenu.h"
+#include "engine/ClipTime.h"
 #include "engine/Clips.h"
 #include "engine/MidiFiles.h"
 #include "theme/ThemeText.h"
@@ -1087,7 +1088,7 @@ void ArrangementView::paint (juce::Graphics& g)
                         const auto x1 = timeToX (segmentStart.inSeconds()), x2 = timeToX (end.inSeconds());
                         const auto area = inner.withLeft (std::max (inner.getX(), juce::roundToInt (x1))).withRight (std::min (inner.getRight(), juce::roundToInt (x2)));
                         if (! area.isEmpty())
-                            thumbnailFor (*wave)->drawChannels (art, area, { from, from + (end - segmentStart) }, juce::Decibels::decibelsToGain (gain));
+                            thumbnailFor (*wave)->drawChannels (art, area, fileRange (*wave, { from, from + (end - segmentStart) }), juce::Decibels::decibelsToGain (gain));
                         segmentStart = end;
                         from = te::TimePosition() + toDuration (clip->getLoopStart());
                     }
@@ -2140,7 +2141,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         {
             auto sourceLength = std::numeric_limits<double>::max() / 2;
             if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip); wave != nullptr && ! loops (*clip))   // a loop repeats
-                sourceLength = wave->getSourceLength().inSeconds();
+                sourceLength = wholeLength (*wave).inSeconds();
             clip->setEnd (at (trimmedEnd (snap (at (end + delta)).inSeconds(), dragFrom, sourceLength, minLength)), true);
             break;
         }

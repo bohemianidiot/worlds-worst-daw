@@ -1,4 +1,5 @@
 #include "SongParts.h"
+#include "ClipTime.h"
 #include "Beat.h"
 #include "Bounce.h"
 #include "Devices.h"
@@ -362,7 +363,7 @@ namespace
 void place (te::Clip& clip, const SongPart& part, te::TimePosition time)
 {
     clip.setStart (time, false, true);
-    if (const auto& tempo = clip.edit.tempoSequence; part.isMidi)
+    if (const auto& tempo = clip.edit.tempoSequence; part.isMidi || followsTempo (clip))
         clip.setLength (tempo.toTime (tempo.toBeats (time) + te::BeatDuration::fromBeats (part.beats)) - time, true);
 }
 } // namespace

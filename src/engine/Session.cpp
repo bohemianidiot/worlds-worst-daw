@@ -2,6 +2,7 @@
 #include "Beat.h"
 #include "Bounce.h"
 #include "Clips.h"
+#include "ClipTime.h"
 #include "Editing.h"
 #include "MidiFiles.h"
 #include "Song.h"
@@ -145,10 +146,13 @@ te::Clip* insertInCell (te::AudioTrack& track, int scene, juce::ValueTree state,
     if (auto* old = slot->getClip())
         old->removeFromParent();
     te::EditItemID::remapIDs (state, nullptr, track.edit);
+    const auto before = state.createCopy();
     auto* clip = te::insertClipWithState (*slot, state);
     if (clip == nullptr)
         return nullptr;
     clip->setStart (te::TimePosition(), false, true);
+    if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+        settleInCell (*audio, before);
     setLooping (*clip, looping);   // Tracktion turns it on
     if (isBeatTrack (track))
         addRowsForNotes (track);
@@ -299,8 +303,10 @@ te::Clip* copyToTimeline (te::Clip& cell, te::AudioTrack& track, te::TimePositio
     if (clip == nullptr)
         return nullptr;
     clip->setStart (time, false, true);
-    if (const auto& tempo = track.edit.tempoSequence; dynamic_cast<te::MidiClip*> (clip) != nullptr)
+    if (const auto& tempo = track.edit.tempoSequence; dynamic_cast<te::MidiClip*> (clip) != nullptr || followsTempo (*clip))
         clip->setLength (tempo.toTime (tempo.toBeats (time) + beats) - time, true);
+    if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+        settleStretch (*audio);
     overwriteUnder (*clip);
     if (isBeatTrack (track))
         addRowsForNotes (track);
@@ -566,6 +572,8 @@ juce::Array<te::Clip*> JamRecorder::finish()
             if (clip == nullptr)
                 continue;
             clip->setStart (at (run->start), false, true);
+            if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+                settleStretch (*audio);
             const auto length = at (run->end) - at (run->start);
             clip->setLength (loops (*clip) ? length : std::min (length, clip->getPosition().getLength()), true);
             if (run->start < from)   // it was already going: from where the jam began, still in time

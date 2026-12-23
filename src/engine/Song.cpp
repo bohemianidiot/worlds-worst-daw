@@ -1,4 +1,5 @@
 #include "Song.h"
+#include "ClipTime.h"
 #include "Session.h"
 #include "Modulation.h"
 #include "Racks.h"
@@ -563,8 +564,16 @@ juce::String dropAudioClips (te::Edit& edit, te::AudioTrack* track, te::TimePosi
 
         const te::ClipPosition position { { start, te::TimeDuration::fromSeconds (length) } };
         if (auto clip = te::insertWaveClip (*track, file.getFileNameWithoutExtension(), copy, position, te::DeleteExistingClips::no))
+        {
+            // A loop that says its tempo keeps to the song's (DRAFT, time-and-pitch.md).
+            if (const auto tempo = tempoOfFile (edit.engine, file); tempo > 0.0)
+            {
+                setSoundTempo (*clip, tempo);
+                setFollowsTempo (*clip, true);
+            }
             overwriteUnder (*clip);
-        start = start + te::TimeDuration::fromSeconds (length);
+            start = clip->getPosition().getEnd();
+        }
     }
     return problem;
 }

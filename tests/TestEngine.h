@@ -16,6 +16,7 @@ struct NoDevices final : te::EngineBehaviour
     bool addSystemAudioIODeviceTypes() override { return false; }
     te::EditLimits getEditLimits() override     { return editLimits(); }
     bool enableExperimentalAutomation() override { return true; }   // as the app (automation.md 9.2)
+    bool enableReadAheadForTimeStretchNodes() override { return true; }   // as the app (time-and-pitch.md)
     juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase tb, bool mpe) override
     {
         return playbackSequence (list, clip, tb, mpe);
@@ -30,7 +31,12 @@ struct TestEngine
     AppPropertyStorage* storage = new AppPropertyStorage (folder);   // owned by the engine
     te::Engine engine { std::unique_ptr<te::PropertyStorage> (storage), nullptr, std::make_unique<NoDevices>() };
 
-    TestEngine() { registerStockDevices (engine); }
+    TestEngine()
+    {
+        registerStockDevices (engine);
+        // Tracktion silences a block when the processor is too busy to keep up live. Tests aren't live, only slow.
+        engine.getDeviceManager().setCpuLimitBeforeMuting (std::numeric_limits<double>::max());
+    }
     ~TestEngine() { folder.deleteRecursively(); }
 };
 

@@ -21,6 +21,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/AudioEngine.cpp
     engine/Automation.cpp
     engine/Beat.cpp
+    engine/ClipTime.cpp
     engine/Clips.cpp
     engine/ComputerKeys.cpp
     engine/Browser.cpp
@@ -125,6 +126,11 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/theme/ThemeManager.cpp)
 
 target_include_directories(WorldsWorstDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+# Tracktion's time stretcher, with Signalsmith Stretch behind it (docs/systems/time-and-pitch.md).
+target_include_directories(WorldsWorstDAW PRIVATE ${PROJECT_SOURCE_DIR}/src/engine/stretch)
+target_include_directories(WorldsWorstDAW SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/external/signalsmith-stretch)
+target_compile_definitions(WorldsWorstDAW PRIVATE TRACKTION_ENABLE_TIMESTRETCH_RUBBERBAND=1)
 
 # ASIO (Windows only): Steinberg's SDK headers, used under their GPLv3 option (see docs/decisions.md).
 if(WIN32)
