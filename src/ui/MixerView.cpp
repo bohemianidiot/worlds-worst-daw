@@ -165,8 +165,10 @@ private:
 
     void moveTo (float newPosition)
     {
+        begin();   // with the other selected tracks', as a drag
         position = newPosition;
-        gesture.set (position);
+        setAll();
+        end();
         repaint();
     }
 

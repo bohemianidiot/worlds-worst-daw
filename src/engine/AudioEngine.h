@@ -27,6 +27,10 @@ struct DeviceId
 
 /** App-wide settings in Settings.xml. Tracktion's DeviceManager keeps the device setup here;
     our own preferences sit beside it. */
+/** How often new and unplugged MIDI devices are looked for. Not while recording: finding one makes Tracktion rebuild its
+    inputs, which throws the take away (Recorder). */
+constexpr int midiScanSeconds = 4;
+
 class AppPropertyStorage final : public te::PropertyStorage
 {
 public:

@@ -1,4 +1,5 @@
 #include "Song.h"
+#include "Bounce.h"
 #include "ClipTime.h"
 #include "Session.h"
 #include "Modulation.h"
@@ -320,6 +321,8 @@ private:
 
 void undo (te::Edit& edit)
 {
+    if (edit.getTransport().isRecording())   // it could take the track away with the take on it
+        return;
     ParametersFollowUndo follow (edit);
     edit.getUndoManager().undo();
     restoreOutputs (edit);
@@ -328,6 +331,8 @@ void undo (te::Edit& edit)
 
 void redo (te::Edit& edit)
 {
+    if (edit.getTransport().isRecording())
+        return;
     ParametersFollowUndo follow (edit);
     edit.getUndoManager().redo();
     restoreOutputs (edit);
@@ -408,9 +413,52 @@ bool Song::withOwnLoop (const std::function<bool()>& write)
     return written;
 }
 
+namespace
+{
+/** What a save collects from the devices, written into the song's state outside undo first. Tracktion collects it again
+    through the undo manager, finds nothing changed and so adds no step: a save mustn't take Redo away. */
+void collectForSaving (te::Edit& edit)
+{
+    keepBases (edit);
+    const auto controlsOf = [] (te::AutomatableEditItem& item)   // as AutomatableEditItem::saveChangedParametersToState
+    {
+        juce::MemoryOutputStream stream;
+        for (auto* param : item.getAutomatableParameters())
+            if (! juce::exactlyEqual (param->getCurrentValue(), param->getCurrentExplicitValue()))
+            {
+                stream.writeString (param->paramID);
+                stream.writeFloat (param->getCurrentExplicitValue());
+            }
+        stream.flush();
+        if (stream.getDataSize() > 0)
+            item.elementState.setProperty (te::IDs::parameters, stream.getMemoryBlock(), nullptr);
+        else
+            item.elementState.removeProperty (te::IDs::parameters, nullptr);
+    };
+    for (auto* plugin : te::getAllPlugins (edit, true))
+    {
+        controlsOf (*plugin);
+        if (auto* hosted = dynamic_cast<te::ExternalPlugin*> (plugin); hosted != nullptr && hosted->getAudioPluginInstance() != nullptr)
+        {
+            auto& instance = *hosted->getAudioPluginInstance();
+            if (instance.getNumPrograms() > 0)
+                hosted->state.setProperty (te::IDs::programNum, instance.getCurrentProgram(), nullptr);
+            juce::MemoryBlock chunk;
+            instance.suspendProcessing (true);
+            instance.getStateInformation (chunk);
+            instance.suspendProcessing (false);
+            if (chunk.getSize() > 0)
+                hosted->state.setProperty (te::IDs::state, chunk.toBase64Encoding(), nullptr);
+        }
+    }
+    for (auto* modifier : te::getAllModifiers (edit))
+        controlsOf (*modifier);
+}
+} // namespace
+
 bool Song::save()
 {
-    keepBases (*edit);
+    collectForSaving (*edit);
     const bool saved = withOwnLoop ([this] { return te::EditFileOperations (*edit).save (false, true, false); })
                        && makeFilePortable (file);
     if (saved)
@@ -429,7 +477,7 @@ void Song::autosave()
 
     // Written straight from the state (not EditFileOperations: no wait cursor, no lowered audio priority), with the
     // song's own loop put into the copy rather than into the transport, so nothing is heard.
-    keepBases (*edit);
+    collectForSaving (*edit);
     edit->flushState();
     auto state = edit->state.createCopy();
     if (ownLoop.has_value())
@@ -587,7 +635,7 @@ void overwriteUnder (te::Clip& clip)
 
 bool takesSounds (te::AudioTrack& track)
 {
-    return kindOf (track) == TrackKind::audio;
+    return kindOf (track) == TrackKind::audio && ! isFrozen (track);
 }
 
 juce::String dropAudioClips (te::Edit& edit, te::AudioTrack* track, te::TimePosition start, const juce::Array<juce::File>& files)
@@ -772,6 +820,8 @@ int getTrackInput (te::AudioTrack& track)
 
 void setTrackInput (te::AudioTrack& track, int index)
 {
+    if (isRecordingOn (track))
+        return;
     auto* undo = &track.edit.getUndoManager();
     if (auto* current = inputOf (track))
         [[maybe_unused]] auto removed = current->removeTarget (track.itemID, undo);
@@ -795,7 +845,17 @@ bool isArmed (te::AudioTrack& track)
 void setArmed (te::AudioTrack& track, bool armed)
 {
     if (auto* input = inputOf (track))
-        input->setRecordingEnabled (track.itemID, armed);
+        input->setRecordingEnabled (track.itemID, armed && ! isFrozen (track));
+}
+
+bool isRecordingOn (te::AudioTrack& track)
+{
+    if (! track.edit.getTransport().isRecording())
+        return false;
+    for (auto* input : track.edit.getAllInputDevices())
+        if (input->isRecordingEnabled (track.itemID))
+            return true;
+    return false;
 }
 
 std::vector<bool> armedAfterClick (std::vector<bool> armed, size_t clicked, bool adding)

@@ -92,16 +92,6 @@ void takeOver (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& point)
     });
 }
 
-bool isRecordingOn (te::AudioTrack& track)
-{
-    if (! track.edit.getTransport().isRecording())
-        return false;
-    for (auto* input : track.edit.getAllInputDevices())
-        if (input->isRecordingEnabled (track.itemID))
-            return true;
-    return false;
-}
-
 /** Starts a cell and stops its track's others at the same point. */
 void queue (te::Clip& clip)
 {

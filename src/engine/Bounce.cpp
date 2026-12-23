@@ -1,4 +1,5 @@
 #include "Bounce.h"
+#include "Automation.h"
 #include "RowChannels.h"
 #include "Modulation.h"
 #include "Beat.h"
@@ -22,6 +23,13 @@ te::WaveAudioClip::Ptr insert (te::AudioTrack& track, const juce::String& name, 
         return {};
     return te::insertWaveClip (track, name, file, { { start, length }, {} }, te::DeleteExistingClips::no);
 }
+
+/** Its level or pan is automated or modulated. */
+bool faderMoves (te::Track& track)
+{
+    auto* fader = faderOf (track);
+    return fader != nullptr && (isAutomated (*fader->volParam) || isAutomated (*fader->panParam) || fader->volParam->hasActiveModifierAssignments() || fader->panParam->hasActiveModifierAssignments());
+}
 } // namespace
 
 bool canBounce (te::Track& track)
@@ -33,7 +41,7 @@ bool canBounce (te::Track& track)
 
 bool isFrozen (te::Track& track) { return track.state.getChildWithName (frozenID).isValid(); }
 
-TrackRender::TrackRender (te::Edit& e, const juce::Array<te::Track*>& wanted, std::optional<te::TimeRange> part, double sampleRate) : edit (e)
+TrackRender::TrackRender (te::Edit& e, const juce::Array<te::Track*>& wanted, std::optional<te::TimeRange> part, double sampleRate, bool withMoves) : edit (e)
 {
     static juce::WavAudioFormat wav;
     const auto all = te::getAllTracks (edit);
@@ -71,7 +79,7 @@ TrackRender::TrackRender (te::Edit& e, const juce::Array<te::Track*>& wanted, st
         renders.push_back (p);
 
         for (auto* plugin : track.pluginList)
-            if (roleOf (*plugin) == PluginRole::mixer && plugin->isEnabled())
+            if (roleOf (*plugin) == PluginRole::mixer && plugin->isEnabled() && ! (withMoves && plugin == faderOf (track) && faderMoves (track)))
             {
                 plugin->state.setProperty (te::IDs::enabled, false, nullptr);   // never part of the user's undo
                 silenced.add (plugin);
@@ -99,8 +107,13 @@ te::AudioTrack* placeBounce (te::AudioTrack& from, const juce::File& file, te::T
     copyColour (*track, from);
     moveTracks (edit, { track }, next, groupOf (from));
     routeTo (*track, outputOf (from));
-    faderOf (*track)->setVolumeDb (te::volumeFaderPositionToDB (baseValue (*faderOf (from)->volParam)));   // not where modulation has it now
-    faderOf (*track)->setPan (baseValue (*faderOf (from)->panParam));
+    if (! faderMoves (from))   // else it's in the file
+    {
+        faderOf (*track)->setVolumeDb (te::volumeFaderPositionToDB (baseValue (*faderOf (from)->volParam)));
+        faderOf (*track)->setPan (baseValue (*faderOf (from)->panParam));
+    }
+    if (isSoloed (from))   // or its muted source would be all that's let through
+        toggleSolo (*track);
     for (auto* send : sendsOf (from))   // or its reverb would go with the muted source
     {
         auto state = send->state.createCopy();
@@ -126,6 +139,7 @@ void freeze (te::AudioTrack& track, const juce::File& file, te::TimePosition sta
     juce::ReferenceCountedArray<te::Clip> clips;
     for (auto* clip : track.getClips())
         clips.add (clip);
+    setArmed (track, false);
     auto rendered = insert (track, track.getName() + " (frozen)", file, start);
     if (rendered == nullptr)
         return;

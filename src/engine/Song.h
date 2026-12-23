@@ -182,7 +182,10 @@ int getTrackInput (te::AudioTrack&);
 void setTrackInput (te::AudioTrack&, int index);
 
 bool isArmed (te::AudioTrack&);
+/** A frozen track can't be armed: a take would land on top of its file, with its devices off. */
 void setArmed (te::AudioTrack&, bool);
+/** A take is being recorded on it. Until it ends the track can't go, nor its input change: Tracktion would delete the take. */
+bool isRecordingOn (te::AudioTrack&);
 
 /** A click on a track's arm button (docs/systems/arrangement.md, 8.0): arms this track alone, disarming the others,
     or disarms it if it was the only one armed; `adding` (Ctrl-click, right-click > Arm) toggles it and leaves the rest

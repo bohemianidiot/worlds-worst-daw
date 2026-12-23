@@ -16,8 +16,10 @@ bool isFrozen (te::Track&);
 class TrackRender
 {
 public:
-    /** `part`: only that stretch (a time range); none: from each track's first clip to its last, and its tail. */
-    TrackRender (te::Edit&, const juce::Array<te::Track*>&, std::optional<te::TimeRange> part, double sampleRate);
+    /** `part`: only that stretch (a time range); none: from each track's first clip to its last, and its tail.
+        `withMoves`: a fader or pan that moves (automated or modulated) is written into the file; placeBounce() then sets the
+        new track's to 0 dB and centre. A frozen track keeps its own fader, so not for that. */
+    TrackRender (te::Edit&, const juce::Array<te::Track*>&, std::optional<te::TimeRange> part, double sampleRate, bool withMoves = false);
     ~TrackRender();
 
     std::vector<te::Renderer::Parameters> renders;   // one per track

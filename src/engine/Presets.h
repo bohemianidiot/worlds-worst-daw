@@ -14,6 +14,7 @@ struct PresetInfo
 {
     juce::StringArray types;      // each device's type, in chain order
     bool isKit = false;           // Samplers that each answer one note: a beat track's rows
+    bool isRack = false;          // one rack and all that's in it: added to a track, never swapped with what's there
     bool hasInstrument = false;   // a new track can start from it
     bool isValid() const { return ! types.isEmpty(); }
 };

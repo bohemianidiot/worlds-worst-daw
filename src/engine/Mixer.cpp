@@ -310,6 +310,8 @@ namespace
 {
 void removeTrack (te::Track& track)
 {
+    if (auto* audio = dynamic_cast<te::AudioTrack*> (&track); audio != nullptr && isRecordingOn (*audio))
+        return;
     auto& edit = track.edit;
     for (auto* row : rowsOf (track))   // its rows' channels are part of it
         removeRowChannel (*row);

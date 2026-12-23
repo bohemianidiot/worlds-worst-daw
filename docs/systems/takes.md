@@ -25,6 +25,7 @@ From general knowledge of these programs, not looked up tonight; check before le
 - **Punch** (transport button): Rec records only inside the loop range, from wherever you start; audio under it is silent inside the range only. With no range yet it takes the bar at the playhead. Punch wins over Loop for that recording.
 - **Overdub** (transport button): recorded notes go straight into the clip under the playhead as each key is let go, and play from the next time round; hitting the same note in the same place replaces it. No clip there: one is made, growing a bar at a time. Controllers and pitch bend are added too, so you can record just the mod wheel over a part. Input quantize applies. Audio tracks are unaffected. **Beat tracks always overdub** (DRAFT): their clip is a pattern being built.
 - **Capture what I just played** (`transport.capture`): the last stretch played on an armed MIDI track, though Rec wasn't on, as a clip.
+- While a take is recorded, Undo, Redo and *Delete track* wait, and its track's input can't be changed: any of them could take the recording's track away and the recording with it. A MIDI device plugged in or out meanwhile is noticed once you stop.
 - One recording is one undo step. Punch, Overdub and the takes are saved with the song.
 
 ## Connections

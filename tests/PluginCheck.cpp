@@ -45,6 +45,8 @@ juce::String check (te::Engine& engine, const juce::PluginDescription& descripti
 
     // A few controls moved, saved, and read by a new one.
     auto& processor = *hosted->getAudioPluginInstance();
+    juce::MemoryBlock before, after;
+    processor.getStateInformation (before);
     juce::Array<juce::AudioProcessorParameter*> moved;
     for (auto* p : processor.getParameters())
         if (moved.size() < 5 && p->isAutomatable() && ! p->isDiscrete() && ! p->isMetaParameter())
@@ -74,6 +76,31 @@ juce::String check (te::Engine& engine, const juce::PluginDescription& descripti
     for (auto* p : moved)
         if (auto* q = second->getAudioPluginInstance()->getParameters()[p->getParameterIndex()]; std::abs (q->getValue() - p->getValue()) > 0.02f)
             lost.add (p->getName (30) + " " + p->getText (p->getValue(), 20) + " came back " + q->getText (q->getValue(), 20));
+
+    if (! lost.isEmpty())   // ours or its own? The same settings read by the plugin alone, and whether it saved the move at all
+    {
+        processor.getStateInformation (after);
+        juce::String error;
+        auto alone = engine.getPluginManager().pluginFormatManager.createPluginInstance (description, 48000.0, 512, error);
+        int kept = 0;
+        if (alone != nullptr)
+        {
+            alone->prepareToPlay (48000.0, 512);
+            alone->setStateInformation (after.getData(), (int) after.getSize());
+            juce::AudioBuffer<float> buffer (std::max (2, std::max (alone->getTotalNumInputChannels(), alone->getTotalNumOutputChannels())), 512);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < 50; ++i)
+            {
+                buffer.clear();
+                alone->processBlock (buffer, midi);
+            }
+            pump (300);
+            for (auto* p : moved)
+                kept += std::abs (alone->getParameters()[p->getParameterIndex()]->getValue() - p->getValue()) <= 0.02f ? 1 : 0;
+        }
+        lost.add ("[alone it keeps " + juce::String (kept) + " of " + juce::String (moved.size())
+                  + (before == after ? "; its saved settings don't change when the controls do]" : "]"));
+    }
 
     if (! processor.hasEditor())
         return lost.isEmpty() ? juce::String() : "settings changed: " + lost.joinIntoString (", ");

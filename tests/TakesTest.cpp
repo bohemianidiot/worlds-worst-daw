@@ -274,7 +274,14 @@ private:
         juce::AudioBuffer<float> input (2, 6 * 48000);
         input.clear();
         player.process (input);
+        expectEquals (edit.engine.getDeviceManager().getMidiDeviceScanIntervalSeconds(), 0, "a MIDI device plugged in now would end the take");
+        const auto count = te::getAudioTracks (edit).size();
+        wwd::deleteTrack (track);
+        wwd::undo (edit);
+        expectEquals (te::getAudioTracks (edit).size(), count);
+        expect (edit.getTransport().isRecording());
         edit.getTransport().stop (false, true);
+        expectGreaterThan (edit.engine.getDeviceManager().getMidiDeviceScanIntervalSeconds(), 0);
         int kept = 0;
         for (const auto& lane : takes::lanesOf (track))
             for (const auto& piece : takes::piecesOf (lane))

@@ -229,6 +229,7 @@ void MidiMap::turn (const juce::String& id, float to, std::optional<float> from)
     if (waits && ! holds && ! passes)
         return;
     parameter->midiControllerMoved (to);
+    keepBase (*parameter, &parameter->getEdit().getUndoManager());
     held[id] = { parameter, baseNormalised (*parameter) };
 }
 

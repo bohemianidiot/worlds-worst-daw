@@ -1,6 +1,7 @@
 #include "Clips.h"
 #include <map>
 #include "Beat.h"
+#include "Bounce.h"
 #include "Controllers.h"
 #include "Groove.h"
 #include "Mixer.h"
@@ -194,7 +195,7 @@ te::TimeRange newClipRange (te::Edit& edit, te::TimePosition time)
 
 bool takesNewClips (te::Track& track)
 {
-    return playsMidi (track);
+    return playsMidi (track) && ! isFrozen (track);
 }
 
 te::MidiClip* addClip (te::AudioTrack& track, te::TimeRange range)

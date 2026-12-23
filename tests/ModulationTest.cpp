@@ -1,4 +1,5 @@
 #include "engine/Automation.h"
+#include "engine/MidiLearn.h"
 #include "engine/Mixer.h"
 #include "engine/Modulation.h"
 #include "engine/Song.h"
@@ -126,8 +127,13 @@ public:
             expect (mappings.isParameterMapped (*b.macro));
             expect (! mappings.isParameterMapped (*a.macro));
             wwd::setValue (*a.macro, 0.5f);
+            wwd::MidiLearn learn (*edit);
+            wwd::modulate (a, *b.macro, 0.2f);   // moves it as the controller does
+            b.macro->updateFromAutomationSources ({});
+            b.macro->getCurve().addPoint ({}, 0.1f, 0.0f);
             mappings.sendChange (0x10000 + 21, 0.75f, 1);
-            expectWithinAbsoluteError (b.macro->getCurrentValue(), 0.75f, 0.01f);
+            expectWithinAbsoluteError (wwd::baseValue (*b.macro), 0.75f, 0.01f);
+            expectWithinAbsoluteError (b.macro->getCurve().getPointValue (0), 0.75f, 0.01f, "not with the modulation in it");
             expectWithinAbsoluteError (a.macro->getCurrentValue(), 0.5f, 0.01f);
             wwd::removeSource (a);
             wwd::removeSource (b);

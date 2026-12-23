@@ -1,3 +1,4 @@
+#include "engine/Beat.h"
 #include "engine/Presets.h"
 #include "engine/Racks.h"
 #include "engine/Song.h"
@@ -155,6 +156,23 @@ public:
                 expectWithinAbsoluteError (moved.empty() ? 0.0f : moved[0].amount(), -0.3f, 0.001f);
                 expectEquals ((int) wwd::modulationsOf (*made[0].macro).size(), 1);
             }
+        }
+
+        beginTest ("A rack with a beat row in it, dropped on another beat track, brings its effect and macro");
+        {
+            auto* beat = wwd::addBeatTrack (edit);
+            auto* row = wwd::rowsOf (*beat)[0];
+            add (*beat, "Reverb");
+            const auto rack = wwd::makeRack (*beat, { row, wwd::deviceChain (*beat).getLast() });
+            wwd::addMacro (*beat, rack);
+            juce::String problem;
+            const auto file = wwd::savePreset (wwd::devicesIn (*beat, rack), t.folder.getChildFile ("Racks"), "Beat", problem);
+            auto* other = wwd::addBeatTrack (edit);
+            const auto rows = wwd::rowsOf (*other).size();
+            expectEquals (wwd::dropPreset (*other, file), juce::String());
+            expectEquals (wwd::rowsOf (*other).size(), rows, "the same row, not another");
+            expect (spell (*other).contains ("/Reverb"));
+            expectEquals ((int) wwd::macrosOf (*other, wwd::racksOf (*other)[0]).size(), 1);
         }
 
         beginTest ("A chain dropped where there are effects keeps its rack together; still there after a save");

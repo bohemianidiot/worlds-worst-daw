@@ -149,7 +149,7 @@ MidiImport importMidiFile (te::Edit& edit, te::AudioTrack* first, const juce::Fi
     for (const auto& [notes, trackName, trackEnd] : parts)
     {
         // The first part on `first`, the rest on new tracks right below the last one used.
-        auto* track = result.clips.isEmpty() && first != nullptr && playsMidi (*first) ? first : nullptr;
+        auto* track = result.clips.isEmpty() && first != nullptr && takesNewClips (*first) ? first : nullptr;
         if (track == nullptr)
         {
             track = addMidiTrack (edit, nullptr);

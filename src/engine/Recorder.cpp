@@ -1,4 +1,5 @@
 #include "Recorder.h"
+#include "AudioEngine.h"
 #include "Beat.h"
 #include "Clips.h"
 #include "Controllers.h"
@@ -21,7 +22,7 @@ bool overlapping (te::TimeRange a, te::TimeRange b)
 } // namespace
 
 Recorder::Recorder (te::Edit& e) : edit (e) {}
-Recorder::~Recorder() = default;
+Recorder::~Recorder() { edit.engine.getDeviceManager().setMidiDeviceScanIntervalSeconds (midiScanSeconds); }
 
 bool Recorder::isPunchOn() const { return edit.recordingPunchInOut; }
 void Recorder::setPunch (bool on)
@@ -80,6 +81,7 @@ void Recorder::start()
     for (auto* device : edit.engine.getDeviceManager().getWaveInputDevices())
         device->setMergeMode (device->getMergeModes()[punch ? 1 : 0]);   // 1, replace: the clips under a punch are silent inside its range
 
+    edit.engine.getDeviceManager().setMidiDeviceScanIntervalSeconds (0);   // off until ended()
     edit.getUndoManager().beginNewTransaction();
     const auto from = transport.getPosition();
     applyInputQuantize (edit, from);
@@ -163,6 +165,7 @@ void Recorder::stop()
 void Recorder::ended()
 {
     stopTimer();
+    edit.engine.getDeviceManager().setMidiDeviceScanIntervalSeconds (midiScanSeconds);
     for (const auto& a : adding)
         if (auto* track = te::findAudioTrackForID (edit, a.track))
             for (auto* clip : track->getClips())

@@ -9,7 +9,8 @@ namespace wwd
     <CONTROLLERMAPPINGS><MAP id channel param pluginID/>. Lives as long as the song is open: it ends a learn once a
     controller is mapped, and re-reads the mappings when undo or redo changes them in the song. */
 class MidiLearn final : private te::MidiLearnState::Listener,
-                        private juce::ValueTree::Listener
+                        private juce::ValueTree::Listener,
+                        private te::AutomatableParameter::Listener
 {
 public:
     explicit MidiLearn (te::Edit&);
@@ -35,6 +36,13 @@ public:
 
 private:
     te::Edit& edit;
+    std::vector<te::SafeSelectable<te::AutomatableParameter>> followed;   // the mapped ones
+
+    /** A controller sets a parameter without going through ours (wwd::setValue), so a modulated one's own value is put
+        right after it. */
+    void parameterChanged (te::AutomatableParameter&, float) override;
+    void curveHasChanged (te::AutomatableParameter&) override {}
+    void followMapped();
 
     void midiLearnStatusChanged (bool) override {}
     void midiLearnAssignmentChanged (te::MidiLearnState::ChangeType) override;

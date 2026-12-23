@@ -843,7 +843,7 @@ bool SessionView::soundsOver (const juce::Array<juce::File>& files, juce::Point<
     if (place.kind == Place::Kind::cell && ! isGroup (*place.track))
     {
         const auto anyMidi = std::any_of (files.begin(), files.end(), isMidiFile), anySound = ! std::all_of (files.begin(), files.end(), isMidiFile);
-        if ((! anySound || takesSounds (*place.track)) && (! anyMidi || playsMidi (*place.track)))
+        if ((! anySound || takesSounds (*place.track)) && (! anyMidi || takesNewClips (*place.track)))
             for (int i = 0; i < files.size(); ++i)
                 to.add ({ place.track->itemID, place.scene + i });
     }
@@ -862,7 +862,7 @@ void SessionView::dropSounds (const juce::Array<juce::File>& files, juce::Point<
 bool SessionView::songPartOver (const SongPart& part, juce::Point<int> position)
 {
     const auto place = placeAt (position);
-    const auto fits = place.kind == Place::Kind::cell && ! isGroup (*place.track) && (part.isMidi ? playsMidi (*place.track) : takesSounds (*place.track));
+    const auto fits = place.kind == Place::Kind::cell && ! isGroup (*place.track) && (part.isMidi ? takesNewClips (*place.track) : takesSounds (*place.track));
     setLanding (fits ? juce::Array<Chosen> { Chosen { place.track->itemID, place.scene } } : juce::Array<Chosen>());
     return fits;
 }

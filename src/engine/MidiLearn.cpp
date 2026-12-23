@@ -1,4 +1,5 @@
 #include "MidiLearn.h"
+#include "Modulation.h"
 
 namespace wwd
 {
@@ -19,11 +20,15 @@ void storeMappings (te::Edit& edit)
 MidiLearn::MidiLearn (te::Edit& e) : te::MidiLearnState::Listener (e.engine.getMidiLearnState()), edit (e)
 {
     edit.state.addListener (this);
+    followMapped();
 }
 
 MidiLearn::~MidiLearn()
 {
     edit.state.removeListener (this);
+    for (auto& param : followed)
+        if (param != nullptr)
+            param->removeListener (this);
     ownerState.setActive (false);
 }
 
@@ -31,7 +36,30 @@ void MidiLearn::reloadIfMappings (const juce::ValueTree& changed, const juce::Va
 {
     const auto isMappings = [] (const juce::ValueTree& t) { return t.hasType (te::IDs::CONTROLLERMAPPINGS) || t.hasType (te::IDs::MAP); };
     if (! storing && (isMappings (changed) || isMappings (child)))
+    {
         edit.getParameterControlMappings().loadFromEdit();
+        followMapped();
+    }
+}
+
+void MidiLearn::followMapped()
+{
+    for (auto& param : followed)
+        if (param != nullptr)
+            param->removeListener (this);
+    followed.clear();
+    for (auto* param : allControls (edit))
+        if (edit.getParameterControlMappings().isParameterMapped (*param))
+        {
+            param->addListener (this);
+            followed.emplace_back (param);
+        }
+}
+
+void MidiLearn::parameterChanged (te::AutomatableParameter& param, float)
+{
+    if (auto& undo = edit.getUndoManager(); ! undo.isPerformingUndoRedo())
+        keepBase (param, &undo);
 }
 
 void MidiLearn::learn (te::AutomatableParameter& param)
@@ -82,5 +110,6 @@ void MidiLearn::midiLearnAssignmentChanged (te::MidiLearnState::ChangeType type)
 
     ownerState.setActive (false);   // one controller per Learn
     storeMappings (edit);
+    followMapped();
 }
 } // namespace wwd

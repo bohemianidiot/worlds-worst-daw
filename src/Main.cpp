@@ -1166,8 +1166,9 @@ private:
         a.handle ("file.importMidi", [this] { chooseMidiToImport(); });
         a.handle ("file.exportMidi", [this] { chooseMidiExport (*selectedMidiClip()); }, [this] { return selectedMidiClip() != nullptr; });
 
-        a.handle ("edit.undo", [edit] { wwd::undo (edit()); });
-        a.handle ("edit.redo", [edit] { wwd::redo (edit()); });
+        const auto notMidTake = [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); };
+        a.handle ("edit.undo", [edit] { wwd::undo (edit()); }, notMidTake);
+        a.handle ("edit.redo", [edit] { wwd::redo (edit()); }, notMidTake);
         // A panel renames what's selected in it; anywhere else, the selected track.
         a.handle ("edit.rename", [this]
         {
@@ -1350,7 +1351,7 @@ private:
         const auto anyPicked = [picked] { return ! picked().isEmpty(); };
         const auto onePicked = [this, picked] { return session != nullptr && picked().contains (session->selection.getTrack()) ? session->selection.getTrack() : nullptr; };
         const auto step = [edit] { edit().getUndoManager().beginNewTransaction(); };
-        a.handle ("track.delete", [edit, picked, step] { step(); wwd::deleteTracks (edit(), picked()); }, anyPicked);
+        a.handle ("track.delete", [edit, picked, step] { step(); wwd::deleteTracks (edit(), picked()); }, [anyPicked, notMidTake] { return anyPicked() && notMidTake(); });
         a.handle ("track.group", [this, edit, picked, step]
         {
             step();
@@ -1904,7 +1905,7 @@ private:
         auto wanted = tracks;
         if (freezing)
             wanted.removeIf ([] (auto* track) { return wwd::isFrozen (*track); });
-        trackRender = std::make_unique<wwd::TrackRender> (edit, wanted, part, device->getCurrentSampleRate());
+        trackRender = std::make_unique<wwd::TrackRender> (edit, wanted, part, device->getCurrentSampleRate(), ! freezing);
         const auto renders = trackRender->renders;
         if (renders.empty())
         {

@@ -169,6 +169,16 @@ PresetInfo readPreset (const juce::File& file)
                                              [&] (auto& d) { return type == d.type && d.kind == DeviceKind::instrument; });
     }
     info.isKit = rows > 0;
+    if (const auto* racks = preset["links"]["racks"].getArray())
+    {
+        int outermost = 0, inside = 0;
+        for (const auto& rack : *racks)
+        {
+            outermost += (int) rack.getProperty ("parent", -1) < 0 ? 1 : 0;
+            inside += rack["devices"].size();
+        }
+        info.isRack = outermost == 1 && inside == info.types.size();
+    }
     last = { file, changed, info };
     return info;
 }
@@ -309,6 +319,8 @@ juce::String dropPreset (te::Track& track, const juce::File& file, bool isNewTra
 
     juce::String problem;
     const auto preset = parse (file);
+    const auto info = readPreset (file);
+    const auto soundsOnly = info.isKit && ! info.isRack && ! isNewTrack;   // swapping kits doesn't pile up effects
     juce::Array<te::Plugin*> made;   // one for each device in the preset
     te::Plugin* effectsFrom = nullptr;   // with an instrument, its effects come straight after it, before the track's own
     for (const auto& device : devicesIn (preset))
@@ -327,8 +339,8 @@ juce::String dropPreset (te::Track& track, const juce::File& file, bool isNewTra
             made.set (made.size() - 1, row);
             continue;
         }
-        if (readPreset (file).isKit && ! isNewTrack)
-            continue;   // swapping kits doesn't pile up effects
+        if (soundsOnly)
+            continue;
         auto plugin = create (track.edit, device, file, problem);
         if (plugin == nullptr)
             continue;
@@ -348,7 +360,7 @@ juce::String dropPreset (te::Track& track, const juce::File& file, bool isNewTra
         }
         made.set (made.size() - 1, plugin.get());
     }
-    if (isNewTrack || ! readPreset (file).isKit)
+    if (! soundsOnly)
         applyLinks (track, preset["links"], made);
     return problem;
 }

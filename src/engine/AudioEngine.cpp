@@ -189,6 +189,7 @@ AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s, std::unique_ptr
     : storage (*s), engine (std::move (s), std::move (ui), std::make_unique<AppBehaviour>()), wanted (storage.getWantedDevice())
 {
     auto& adm = getDeviceManager();
+    engine.getDeviceManager().setMidiDeviceScanIntervalSeconds (midiScanSeconds);   // saved as off if the app died mid-take (Recorder)
 
     if (wanted.name.isEmpty())   // first launch
     {

@@ -1,4 +1,5 @@
 #include "Takes.h"
+#include "Bounce.h"
 #include "Editing.h"
 #include "Song.h"
 
@@ -131,7 +132,7 @@ juce::Array<te::Clip*> use (te::Track& track, const Lane& lane, te::TimeRange wa
     juce::ReferenceCountedArray<te::Clip> made;
     juce::Array<te::Clip*> result;
     auto* owner = dynamic_cast<te::ClipTrack*> (&track);
-    if (owner == nullptr)
+    if (owner == nullptr || isFrozen (track))
         return result;
 
     const auto margin = te::TimeDuration::fromSeconds (joinSeconds);

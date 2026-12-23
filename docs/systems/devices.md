@@ -83,5 +83,13 @@ A stock device's card shows a **face** left of its knobs: a screen three knob co
 - **Only controls that do something (2026-12-23):** where a Timing switch picks between Note and Time (or Speed), the card shows the one in use. Both keep their values, and both can still be automated.
 - Not yet: the EQ's analyser (it needs a lock-free tap of the audio), plugin and Sampler faces, the slim collapsed tile.
 
+## Plugins checked (10.4)
+`tools/plugin-check.ps1` on Stephen's PC, 2026-12-23: 37 VST3 files. All load, play and open an editor. 31 come back from saved settings exactly. The rest, none of them ours to fix:
+- **Vital** (its tempo) and **B-3 V2** (controls named "Unassigned"): what's lost isn't a setting.
+- **Mic Mod, AVOX DUO, Auto-Tune Access** (Antares): a control moved by the app isn't in the settings the plugin hands over to save, also in a bare JUCE host without our app or Tracktion. Whether a control moved in the plugin's own window is, wasn't checked; a missing licence may be the reason.
+- **V-Station** (Novation, an old plugin): hands its settings over but doesn't take them back, also in a bare JUCE host.
+
+What isn't checked: AU plugins on the Mac, how they sound, a real session with many of them.
+
 ## Redesign direction (DRAFT, Checkpoint 1; built in roadmap 14.1)
 Try `prototypes/device-panel/index.html` (open it in a browser). Each device is a card with a **face** (EQ curve, compressor gain-reduction and transfer curve, Sampler waveform, a plugin's name and maker) over **up to 8 large, plain-named controls**; an arrow shows the rest. Any card **collapses** to a slim tile (category icon, name, a tiny live visual). A thin **level meter between devices** shows the signal as it passes through the chain; a bypassed device dims its stretch. The track's colour runs along the panel's top, and the panel's top edge drags it taller. The prototype is throwaway; what survives a playtest gets specced with the device UI kit.

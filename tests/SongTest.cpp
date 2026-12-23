@@ -1,4 +1,6 @@
 #include "engine/Song.h"
+#include "engine/Mixer.h"
+#include "engine/Modulation.h"
 #include "engine/Timeline.h"
 #include "engine/Transport.h"
 #include "engine/Devices.h"
@@ -381,6 +383,29 @@ public:
             expect (wwd::deviceChain (*track)[0]->itemID == first);
             wwd::deviceChain (*track)[0]->deleteFromParent();
             expect (wwd::kindOf (*track) == wwd::TrackKind::midi);
+        }
+
+        beginTest ("Saving isn't something to undo: Redo is still there after a save and an autosave");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Redo").getChildFile ("Redo.wwdsong"));
+            auto& edit = song.getEdit();
+            auto& um = edit.getUndoManager();
+            auto* track = wwd::addAudioTrack (edit);
+            auto& volume = *wwd::faderOf (*track)->volParam;
+            const auto macro = wwd::addSource (*track, wwd::SourceKind::macro);
+            wwd::setValue (*macro.macro, 1.0f);
+            wwd::modulate (macro, volume, -0.3f);
+            um.beginNewTransaction();
+            wwd::setValue (volume, 0.6f);
+            wwd::undo (edit);
+            volume.updateFromAutomationSources ({});
+            expect (volume.getCurrentValue() < volume.getCurrentExplicitValue());
+            song.autosave();
+            expect (um.canRedo());
+            expect (song.save());
+            expect (um.canRedo());
+            wwd::redo (edit);
+            expectWithinAbsoluteError (wwd::baseValue (volume), 0.6f, 0.001f);
         }
 
         beginTest ("An autosave left behind (the app didn't close) opens instead, unsaved; a clean close leaves none");

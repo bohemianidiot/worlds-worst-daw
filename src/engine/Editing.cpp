@@ -2,6 +2,7 @@
 #include "ClipTime.h"
 #include "Session.h"
 #include "Beat.h"
+#include "Bounce.h"
 #include "Sampler.h"
 #include "Song.h"
 
@@ -17,6 +18,8 @@ int trackIndex (te::Clip& clip)
 
 bool takesClip (te::Track& track, const juce::ValueTree& clipState)
 {
+    if (isFrozen (track))   // it would play over the clips unfreezing brings back
+        return false;
     if (clipState.hasType (te::IDs::AUDIOCLIP))
         return kindOf (track) == TrackKind::audio;
     auto* audioTrack = dynamic_cast<te::AudioTrack*> (&track);

@@ -1,6 +1,8 @@
 #include "engine/Bounce.h"
 #include "engine/Devices.h"
+#include "engine/Editing.h"
 #include "engine/Mixer.h"
+#include "engine/Modulation.h"
 #include "engine/Song.h"
 #include "engine/UtilityPlugin.h"
 #include "TestEngine.h"
@@ -109,6 +111,21 @@ public:
             expectEquals (track->getClips().size(), 2);
         }
 
+        beginTest ("A fader that moves is in the bounced file, and the new one starts at 0 dB; a soloed track's bounce is heard");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("E").getChildFile ("E.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* track = make (song);
+            const auto still = [&] { wwd::TrackRender bounce (edit, { track }, {}, 48000.0, true); run (bounce, edit); return peakOf (bounce.renders[0].destFile); };
+            expectGreaterThan (still(), 0.1f, "a still fader isn't in it");
+            wwd::modulate (wwd::addSource (*track, wwd::SourceKind::lfo), *wwd::faderOf (*track)->volParam, 0.01f);
+            expect (juce::isPositiveAndBelow (still(), 0.1f), "a moving one is, at -40 dB");
+            wwd::toggleSolo (*track);
+            auto* made = wwd::placeBounce (*track, tone, seconds (1.0), {});
+            expectWithinAbsoluteError (wwd::faderOf (*made)->getVolumeDb(), 0.0f, 0.1f);
+            expect (wwd::heardBySolo (edit).contains (made));
+        }
+
         beginTest ("Freeze puts the file in place of the clips with the devices off; unfreezing brings both back");
         {
             wwd::Song song (t.engine, t.folder.getChildFile ("C").getChildFile ("C.wwdsong"));
@@ -121,6 +138,7 @@ public:
             expectEquals (track->getClips().size(), 1);
             expect (track->getClips()[0]->itemID != clip);
             expect (! wwd::deviceChain (*track)[0]->isEnabled());
+            expect (! wwd::takesSounds (*track) && ! wwd::takesClip (*track, track->getClips()[0]->state));
 
             wwd::undo (edit);
             expect (! wwd::isFrozen (*track) && track->getClips()[0]->itemID == clip && wwd::deviceChain (*track)[0]->isEnabled());

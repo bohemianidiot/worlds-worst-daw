@@ -4,6 +4,7 @@
 #include "ColourMenu.h"
 #include "AudioView.h"
 #include "ClipPicture.h"
+#include "engine/Bounce.h"
 #include "engine/Clips.h"
 #include "engine/MidiFiles.h"
 #include "theme/ThemeText.h"
@@ -155,6 +156,7 @@ public:
             name.setText (track->getName(), juce::dontSendNotification);
 
         arm.setToggleState (isArmed (*track), juce::dontSendNotification);
+        arm.setEnabled (! isFrozen (*track));
         mute.setToggleState (isMuted (*track), juce::dontSendNotification);
         solo.setToggleState (isSoloed (*track), juce::dontSendNotification);
         monitor.setToggleState (isMonitoring (*track), juce::dontSendNotification);
@@ -2583,7 +2585,7 @@ bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Po
     // Sounds go on audio lanes and MIDI files on MIDI and beat lanes; either can start a new track.
     const auto anyMidi = std::any_of (files.begin(), files.end(), isMidiFile);
     const auto anySound = ! std::all_of (files.begin(), files.end(), isMidiFile);
-    const auto fits = [&] (te::AudioTrack& t) { return (! anySound || takesSounds (t)) && (! anyMidi || playsMidi (t)); };
+    const auto fits = [&] (te::AudioTrack& t) { return (! anySound || takesSounds (t)) && (! anyMidi || takesNewClips (t)); };
     const auto tracks = te::getAudioTracks (edit);
     // Under every row (Main's included): a new track. On a lane or Main's rows: nowhere.
     const auto row = position.y >= lanesArea().getY() - scrollY + rowsBottom ? tracks.size() : tracks.indexOf (trackAt (position.y));
@@ -2667,7 +2669,7 @@ bool ArrangementView::songPartOver (const SongPart& part, juce::Point<int> posit
     else if (lanesArea().contains (position))
     {
         const auto row = position.y >= lanesArea().getY() - scrollY + rowsBottom ? tracks.size() : tracks.indexOf (trackAt (position.y));
-        const auto fits = row == tracks.size() || (row >= 0 && (part.isMidi ? playsMidi (*tracks[row]) : takesSounds (*tracks[row])));
+        const auto fits = row == tracks.size() || (row >= 0 && (part.isMidi ? takesNewClips (*tracks[row]) : takesSounds (*tracks[row])));
         to.track = fits ? row : -1;
         to.start = snapped (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) position.x))));
         const auto& tempo = edit.tempoSequence;
@@ -2689,7 +2691,7 @@ void ArrangementView::dropSongPart (const SongPart& part, juce::Point<int>)
 void ArrangementView::loadSongPart (const SongPart& part)
 {
     auto* track = dynamic_cast<te::AudioTrack*> (selection.getTrack());
-    const auto fits = track != nullptr && (part.isMidi ? playsMidi (*track) : takesSounds (*track));
+    const auto fits = track != nullptr && (part.isMidi ? takesNewClips (*track) : takesSounds (*track));
     bring (part, fits ? track : nullptr, edit.getTransport().getPosition());
 }
 
