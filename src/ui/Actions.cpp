@@ -183,6 +183,7 @@ std::vector<ActionInfo> makeList()
         { "view.rulerSections", "Show sections", "View", "Shows or hides the ruler's Sections row", {} },
         { "view.rulerMarkers", "Show markers", "View", "Shows or hides the ruler's Markers row", {} },
         { "view.rulerTempo", "Show tempo", "View", "Shows or hides the ruler's Tempo row: tempo and time-signature changes", {} },
+        { "view.pinMain", "Keep Main at the bottom", "View", "Main's row in the arrangement stays in sight while the tracks scroll", {} },
         { "view.frameTime", "Show frame time", "View", "Shows how long the window takes to paint", {} },
         { "view.palette", "Command palette", "View", "Finds and runs any action by name", { key ('p', ctrl | shift) } },
     };

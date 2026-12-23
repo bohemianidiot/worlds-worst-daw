@@ -148,7 +148,17 @@ private:
     int tracksBottom = 0;         // under the last track and its lanes: where a new track goes
     int rowsBottom = 0;
     void layoutRows();
-    int rowTop (const Row& r) const { return lanesArea().getY() - scrollY + r.y; }
+    /** Main's rows stay along the bottom while the rest scroll, unless the song says not, or they'd take over half the room. */
+    bool isMainPinned() const;
+    bool isPinned (const Row& r) const { return r.track->isMasterTrack() && isMainPinned(); }
+    int rowTop (const Row& r) const { return isPinned (r) ? getHeight() - rowsBottom + r.y : lanesArea().getY() - scrollY + r.y; }
+    /** Where a row can be seen: the tracks' part of the lanes, or Main's strip under it. */
+    juce::Rectangle<int> areaOf (const Row& r) const { return isPinned (r) ? lanesArea().withTop (tracksArea().getBottom()) : tracksArea(); }
+    juce::Rectangle<int> tracksArea() const { return lanesArea().withTrimmedBottom (isMainPinned() ? rowsBottom - tracksBottom : 0); }
+    bool isInRow (const Row& r, int y) const { return y >= std::max (rowTop (r), areaOf (r).getY()) && y < std::min (rowTop (r) + r.height, areaOf (r).getBottom()); }
+    /** Under every row that scrolls: where a new track goes. */
+    int underTracks() const { return isMainPinned() ? tracksBottom : rowsBottom; }
+    bool isUnderTracks (int y) const { return y >= tracksArea().getY() - scrollY + underTracks() && y < tracksArea().getBottom(); }
     const Row* laneAt (int y) const;
     juce::Rectangle<int> laneArea (const Row&) const;   // where a lane's values are drawn
     LaneGeometry geometryOf (const Row&) const;
@@ -183,7 +193,7 @@ private:
     ClipClipboard& clipboard;
     TimelineRuler timeline;         // the rows over the bar numbers, across the top
     void addActions();
-    juce::Component headerColumn;   // clips the headers below the ruler
+    juce::Component headerColumn, mainColumn;   // clip the headers below the ruler: the tracks', and Main's while it's pinned
     std::vector<std::unique_ptr<TrackHeader>> headers;
     std::unique_ptr<MainHeader> mainHeader;
     std::vector<std::unique_ptr<LaneHeader>> laneHeaders;

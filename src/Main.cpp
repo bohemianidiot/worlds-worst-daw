@@ -1111,6 +1111,7 @@ public:
             for (const auto* id : { "view.rulerSections", "view.rulerMarkers", "view.rulerTempo" })
                 ruler.addCommandItem (&commandManager, commandOf (id));
             menu.addSubMenu ("Ruler", ruler);
+            add ({ "view.pinMain" });
             menu.addSeparator();
             juce::PopupMenu tabs;
             for (int i = 1; i <= std::min (9, (int) workspaces.getTabs().size()); ++i)
@@ -1530,6 +1531,9 @@ private:
         rowToggle ("view.rulerSections", wwd::RulerRow::sections);
         rowToggle ("view.rulerMarkers", wwd::RulerRow::markers);
         rowToggle ("view.rulerTempo", wwd::RulerRow::tempo);
+
+        a.handle ("view.pinMain", [edit] { wwd::setPinsMain (edit(), ! wwd::pinsMain (edit())); }, nullptr,
+                  [this, edit] { return session != nullptr && wwd::pinsMain (edit()); });
 
         // The Session grid (session.md), whichever panel has the keys.
         a.handle ("session.stopAll", [edit] { wwd::stopAllCells (edit()); });

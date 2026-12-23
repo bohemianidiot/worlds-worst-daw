@@ -9,6 +9,7 @@
 #include "engine/MidiFiles.h"
 #include "theme/Icons.h"
 #include "theme/ThemeText.h"
+#include "theme/TrackMark.h"
 #include "StyleMenu.h"
 #include "StatusBar.h"
 #include "engine/Beat.h"
@@ -205,22 +206,11 @@ public:
         const auto& header = t.material (t.partsOf ("arrangement/header").header.material, "arrangement/header");
         const auto radius = materialRadius (header, bounds);
 
-        // The track's mark down the left edge: its type or its colour, inside the header's corners. A hidden mark
-        // keeps its space.
-        if (const auto& mark = t.partsOf ("arrangement/track").track.mark; mark.show)
-        {
-            const juce::Graphics::ScopedSaveState clip (g);
-            clipToShape (g, bounds, radius);
-            const auto bar = getLocalBounds().withTrimmedLeft (indent()).withTrimmedBottom (t.line).toFloat().reduced (0, mark.inset).withWidth (mark.width);
-            const auto colour = ! mark.trackColour && ! hasPickedColour (*track) ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
-                                                   : t.trackColour (colourIndex (*track));
-            paintGlow (g, bar, mark.radius, colour, mark.glow);
-            paintArt (g, *this, Post::Kind::lit, bar.withWidth (mark.width + Post::bloomReach (t.post, Post::Kind::lit)), [&] (juce::Graphics& art)
-            {
-                art.setColour (colour);
-                art.fillRoundedRectangle (bar, mark.radius);
-            });
-        }
+        // The track's mark: its type or its colour.
+        const auto& mark = t.partsOf ("arrangement/track").track.mark;
+        const auto colour = ! mark.trackColour && ! hasPickedColour (*track) ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
+                                                                             : t.trackColour (colourIndex (*track));
+        paintTrackMark (g, *this, t, mark, bounds.withTrimmedBottom ((float) t.line), radius, name.getBounds().toFloat(), colour);
 
         if (isBus (*track) && ! isGroup (*track))
         {
@@ -273,7 +263,7 @@ public:
         input.setBounds (area.withTrimmedLeft (t.space.xxs));
         if (fold.isVisible())
             fold.setBounds (top.removeFromLeft (t.size.toggle));
-        name.setBounds (top);
+        name.setBounds (top.withTrimmedLeft (trackMarkRoom (t, t.partsOf ("arrangement/track").track.mark)));
     }
 
     int indent() const { return depth * ThemeLookAndFeel::theme (*this).space.m; }
@@ -381,12 +371,14 @@ public:
         name.setInterceptsMouseClicks (false, false);
         addAndMakeVisible (name);
         addAndMakeVisible (automation);
+        addAndMakeVisible (meter);
         lookAndFeelChanged();
         refresh();
     }
 
     te::Track& getTrack() { return *track; }
     void refresh() { automation.refresh(); }
+    void refreshMeter() { meter.refresh(); }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
@@ -407,7 +399,9 @@ public:
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds().reduced (t.space.m, 0).withSizeKeepingCentre (getWidth() - 2 * t.space.m, t.size.row);
+        auto inside = getLocalBounds().withTrimmedLeft (t.space.m).withTrimmedRight (t.space.s);
+        meter.setBounds (inside.removeFromRight (meter.widthNeeded()).reduced (0, t.space.xs));   // in line with the tracks'
+        auto area = inside.withTrimmedRight (t.space.s).withSizeKeepingCentre (inside.getWidth() - t.space.s, t.size.row);
         automation.setBounds (area.removeFromRight (t.size.toggle));
         name.setBounds (area);
     }
@@ -424,6 +418,7 @@ private:
     Selection& selection;
     juce::Label name { {}, "Main" };
     AutomationToggle automation { *track };
+    LevelMeter meter { *meterOf (*track), "arrangement/header/meter" };
 };
 
 //==============================================================================
@@ -734,6 +729,7 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w, Act
     addAndMakeVisible (timeline);
     addActions();
     addAndMakeVisible (headerColumn);
+    addAndMakeVisible (mainColumn);
     headerColumn.addAndMakeVisible (addTrack);
     addTrack.setWantsKeyboardFocus (false);
     addTrack.onClick = [this]
@@ -814,6 +810,11 @@ juce::Rectangle<int> ArrangementView::lanesArea() const
     return getLocalBounds().withTrimmedLeft (t.size.trackHeader).withTrimmedTop (timeline.getHeight() + t.size.ruler);
 }
 
+bool ArrangementView::isMainPinned() const
+{
+    return pinsMain (edit) && 2 * (rowsBottom - tracksBottom) <= lanesArea().getHeight();
+}
+
 float ArrangementView::timeToX (double seconds) const
 {
     return (float) lanesArea().getX() + (float) ((seconds - viewStart) * pixelsPerSecond);
@@ -833,7 +834,7 @@ int ArrangementView::trackTop (int index) const
 te::AudioTrack* ArrangementView::trackAt (int y) const
 {
     for (const auto& r : rows)
-        if (r.isTrack() && y >= rowTop (r) && y < rowTop (r) + r.height)
+        if (r.isTrack() && isInRow (r, y))
             return dynamic_cast<te::AudioTrack*> (r.track.get());   // Main's row: none
     return nullptr;
 }
@@ -878,7 +879,7 @@ void ArrangementView::layoutRows()
 const ArrangementView::Row* ArrangementView::laneAt (int y) const
 {
     for (const auto& r : rows)
-        if (r.lane != nullptr && y >= rowTop (r) && y < rowTop (r) + r.height)
+        if (r.lane != nullptr && isInRow (r, y))
             return &r;
     return nullptr;
 }
@@ -886,7 +887,7 @@ const ArrangementView::Row* ArrangementView::laneAt (int y) const
 const ArrangementView::Row* ArrangementView::takeAt (int y) const
 {
     for (const auto& r : rows)
-        if (r.take.isValid() && y >= rowTop (r) && y < rowTop (r) + r.height)
+        if (r.take.isValid() && isInRow (r, y))
             return &r;
     return nullptr;
 }
@@ -929,6 +930,8 @@ juce::Rectangle<int> ArrangementView::clipBounds (te::Clip& clip, int trackIndex
 
 te::Clip* ArrangementView::clipAt (juce::Point<int> p, Drag& mode) const
 {
+    if (! tracksArea().contains (p))
+        return nullptr;
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto tracks = te::getAudioTracks (edit);
 
@@ -992,6 +995,8 @@ juce::Rectangle<int> ArrangementView::backArea (int trackIndex) const
 
 te::AudioTrack* ArrangementView::backAt (juce::Point<int> p) const
 {
+    if (! tracksArea().contains (p))
+        return nullptr;
     const auto tracks = te::getAudioTracks (edit);
     for (int i = 0; i < tracks.size(); ++i)
         if (backArea (i).contains (p))
@@ -1010,8 +1015,8 @@ te::SmartThumbnail* ArrangementView::thumbnailFor (te::WaveAudioClip& clip)
 void ArrangementView::clampScroll()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto content = rowsBottom + t.size.row + 2 * t.space.m;
-    scrollY = juce::jlimit (0, std::max (0, content - lanesArea().getHeight()), scrollY);
+    const auto content = underTracks() + t.size.row + 2 * t.space.m;
+    scrollY = juce::jlimit (0, std::max (0, content - tracksArea().getHeight()), scrollY);
     viewStart = std::max (0.0, viewStart);
 }
 
@@ -1026,6 +1031,7 @@ void ArrangementView::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto lanes = lanesArea();
+    const auto trackLanes = tracksArea();   // above Main's strip
     const auto ruler = rulerArea();
     const auto lw = (float) t.line;
 
@@ -1039,7 +1045,11 @@ void ArrangementView::paint (juce::Graphics& g)
     const auto tracks = te::getAudioTracks (edit);
     for (const auto& r : rows)
     {
+        const juce::Graphics::ScopedSaveState keep (g);
+        g.reduceClipRegion (areaOf (r).expanded (0, t.line));
         const juce::Rectangle<int> lane (lanes.getX(), rowTop (r), lanes.getWidth(), r.height);
+        if (isPinned (r) && r.isTrack())   // over the last track, wherever the scroll cut it
+            paintDivider (g, *this, t, lane.toFloat(), Side::top);
         g.setColour (t.roles.trackLane);
         g.fillRect (lane.getIntersection (lanes));
         if (const auto tint = t.partsOf ("arrangement/track").track.lane; tint > 0.0f && ! r.track->isMasterTrack())
@@ -1123,7 +1133,7 @@ void ArrangementView::paint (juce::Graphics& g)
     const auto panel = shownOver (panelMaterial (t), Backdrop::behind (*this, lanes.getCentre().toFloat(), t));
     const auto laneTint = t.partsOf ("arrangement/track").track.lane;
     g.saveState();
-    g.reduceClipRegion (lanes);
+    g.reduceClipRegion (trackLanes);
     for (int i = 0; i < tracks.size(); ++i)
     {
         for (auto* clip : tracks[i]->getClips())
@@ -1252,11 +1262,17 @@ void ArrangementView::paint (juce::Graphics& g)
                     g.fillPath (diamond);
                 }
 
+    g.restoreState();
     for (const auto& r : rows)
-        if (r.lane != nullptr && laneArea (r).intersects (lanes))
-            curves.paint (g, ParameterLane (*r.lane), geometryOf (r));
-        else if (r.take.isValid() && laneArea (r).intersects (lanes))
-            drawTake (g, r);
+    {
+        if (r.isTrack() || ! laneArea (r).intersects (areaOf (r)))
+            continue;
+        const juce::Graphics::ScopedSaveState keep (g);
+        g.reduceClipRegion (areaOf (r));
+        r.lane != nullptr ? curves.paint (g, ParameterLane (*r.lane), geometryOf (r)) : drawTake (g, r);
+    }
+    g.saveState();
+    g.reduceClipRegion (lanes);
 
     if (const auto drawn = drag == Drag::box ? box : curves.boxBeingDrawn(); ! drawn.isEmpty())
     {
@@ -1271,10 +1287,10 @@ void ArrangementView::paint (juce::Graphics& g)
     if (soundsHover.track >= 0)
     {
         g.saveState();
-        g.reduceClipRegion (lanes);
+        g.reduceClipRegion (trackLanes);
         g.setColour (t.roles.accent);
         const auto isNew = soundsHover.track == te::getAudioTracks (edit).size();
-        const auto top = isNew ? std::min (trackTop (soundsHover.track), lanes.getBottom() - 2 * t.line) : trackTop (soundsHover.track);   // scrolled out of sight: along the bottom
+        const auto top = isNew ? std::min (trackTop (soundsHover.track), trackLanes.getBottom() - 2 * t.line) : trackTop (soundsHover.track);   // scrolled out of sight: along the bottom
         if (isNew)
             g.fillRect ((float) lanes.getX(), (float) top - lw, (float) lanes.getWidth(), 2.0f * lw);
         const auto x1 = timeToX (soundsHover.start.inSeconds());
@@ -1289,7 +1305,7 @@ void ArrangementView::paint (juce::Graphics& g)
     if (const auto range = selection.getRange())
     {
         const juce::Graphics::ScopedSaveState keep (g);
-        g.reduceClipRegion (lanes);
+        g.reduceClipRegion (trackLanes);
         const auto x1 = timeToX (range->time.getStart().inSeconds()), x2 = timeToX (range->time.getEnd().inSeconds());
         const auto all = te::getAudioTracks (edit);
         for (auto* track : range->tracks)
@@ -1477,24 +1493,32 @@ void ArrangementView::resized()
     timeline.setBounds (0, 0, getWidth(), timeline.preferredHeight());
     const auto top = timeline.getHeight() + t.size.ruler;   // the rows, then the bar numbers
     gridButton.setBounds (juce::Rectangle<int> (0, timeline.getHeight(), t.size.trackHeader, t.size.ruler).reduced (t.space.xs));
-    headerColumn.setBounds (0, top, t.size.trackHeader, getHeight() - top);
+    headerColumn.setBounds (0, top, t.size.trackHeader, tracksArea().getHeight());
+    mainColumn.setBounds (0, tracksArea().getBottom(), t.size.trackHeader, lanesArea().getBottom() - tracksArea().getBottom());
 
     // Headers follow their rows: a track's, a lane's, Main's.
     size_t track = 0, lane = 0, take = 0;
     for (const auto& r : rows)
     {
-        const juce::Rectangle<int> bounds (0, r.y - scrollY, t.size.trackHeader, r.height);
+        auto& column = isPinned (r) ? mainColumn : headerColumn;
+        const juce::Rectangle<int> bounds (0, rowTop (r) - column.getY(), t.size.trackHeader, r.height);
         if (r.lane != nullptr && lane < laneHeaders.size())
+        {
+            column.addAndMakeVisible (*laneHeaders[lane]);
             laneHeaders[lane++]->setBounds (bounds);
+        }
         else if (r.take.isValid() && take < takeHeaders.size())
             takeHeaders[take++]->setBounds (bounds);
         else if (r.isTrack() && r.track->isMasterTrack() && mainHeader != nullptr)
+        {
+            column.addAndMakeVisible (*mainHeader);
             mainHeader->setBounds (bounds);
+        }
         else if (r.isTrack() && track < headers.size())
             headers[track++]->setBounds (bounds);
     }
 
-    addTrack.setBounds (t.space.m, rowsBottom - scrollY + t.space.m, t.size.trackHeader - 2 * t.space.m, t.size.row);
+    addTrack.setBounds (t.space.m, underTracks() - scrollY + t.space.m, t.size.trackHeader - 2 * t.space.m, t.size.row);
     repaint();
 }
 
@@ -1604,9 +1628,9 @@ void ArrangementView::scrollToShow (te::Track& track)
             top = top < 0 ? r.y : top;
             bottom = r.y + r.height;
         }
-    if (top < 0)
+    if (top < 0 || (track.isMasterTrack() && isMainPinned()))   // Main's in sight already
         return;
-    const auto height = lanesArea().getHeight();
+    const auto height = tracksArea().getHeight();
     if (bottom - scrollY > height)
         scrollY = bottom - height;   // its last row at the bottom...
     if (top < scrollY)
@@ -1619,6 +1643,8 @@ void ArrangementView::updatePlayhead()
 {
     for (auto& header : headers)
         header->refreshMeter();
+    if (mainHeader != nullptr)
+        mainHeader->refreshMeter();
 
     auto& transport = edit.getTransport();
     const auto now = transport.getPosition().inSeconds();
@@ -2616,7 +2642,7 @@ bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Po
     if (isPresetFile (files.getFirst()))   // on a track it fits, or below them all to start one
     {
         const auto tracks = te::getAudioTracks (edit);
-        const auto below = position.y >= lanesArea().getY() - scrollY + rowsBottom;
+        const auto below = isUnderTracks (position.y);
         const auto row = below ? tracks.size() : tracks.indexOf (trackAt (position.y));
         const auto info = readPreset (files.getFirst());
         const auto fits = lanesArea().contains (position) && row >= 0
@@ -2644,7 +2670,7 @@ bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Po
     const auto fits = [&] (te::AudioTrack& t) { return (! anySound || takesSounds (t)) && (! anyMidi || takesNewClips (t)); };
     const auto tracks = te::getAudioTracks (edit);
     // Under every row (Main's included): a new track. On a lane or Main's rows: nowhere.
-    const auto row = position.y >= lanesArea().getY() - scrollY + rowsBottom ? tracks.size() : tracks.indexOf (trackAt (position.y));
+    const auto row = isUnderTracks (position.y) ? tracks.size() : tracks.indexOf (trackAt (position.y));
     auto track = -1;
     if (lanesArea().contains (position) && row >= 0)
         track = row >= tracks.size() || fits (*tracks[row]) ? row : -1;
@@ -2724,7 +2750,7 @@ bool ArrangementView::songPartOver (const SongPart& part, juce::Point<int> posit
     }
     else if (lanesArea().contains (position))
     {
-        const auto row = position.y >= lanesArea().getY() - scrollY + rowsBottom ? tracks.size() : tracks.indexOf (trackAt (position.y));
+        const auto row = isUnderTracks (position.y) ? tracks.size() : tracks.indexOf (trackAt (position.y));
         const auto fits = row == tracks.size() || (row >= 0 && (part.isMidi ? takesNewClips (*tracks[row]) : takesSounds (*tracks[row])));
         to.track = fits ? row : -1;
         to.start = snapped (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) position.x))));

@@ -72,6 +72,7 @@
     },
     "track": {
       "mark": {
+        "shape": "wash",
         "colour": "track"
       }
     }

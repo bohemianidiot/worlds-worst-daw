@@ -141,7 +141,13 @@ struct Parts
 
     struct Track
     {
-        struct Mark { bool show = true, trackColour = true; float width = 3.0f, radius = 0.0f, inset = 0.0f, glow = 0.0f; } mark;
+        /** `wash`: how strong the colour is at the edge it washes in from (a DRAFT default). */
+        struct Mark
+        {
+            enum class Shape { bar, dot, wash } shape = Shape::bar;
+            bool show = true, trackColour = true;
+            float width = 3.0f, radius = 0.0f, inset = 0.0f, glow = 0.0f, wash = 0.35f;
+        } mark;
         float lane = 0.0f;
         bool laneColour = true;   // its automation lanes in its colour; false: all in automation.line
     } track;

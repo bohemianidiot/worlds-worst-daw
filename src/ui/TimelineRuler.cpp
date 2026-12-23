@@ -253,7 +253,12 @@ void TimelineRuler::paint (juce::Graphics& g)
             continue;
         paintRuler (g, *this, t, area.toFloat(), "arrangement/ruler");
         paintDivider (g, *this, t, area.withX (0).withWidth (getWidth()).toFloat(), Side::bottom);
-        g.setColour (t.roles.textFaint);
+        if (t.gap > 0 && area.getBottom() < getHeight())   // floating panels have no dividers: the names keep their rows apart
+        {
+            g.setColour (t.roles.divider);
+            g.fillRect (juce::Rectangle<float> ((float) t.space.m, (float) area.getBottom() - lw, (float) (left() - 2 * t.space.m), lw));
+        }
+        g.setColour (t.roles.textMuted);
         ThemeText::draw (g, t, TextStyle::small, labelOf (row), area.withX (t.space.m).withWidth (left() - 2 * t.space.m).toFloat(),
                          juce::Justification::centredLeft);
     }

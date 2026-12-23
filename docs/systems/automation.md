@@ -34,7 +34,7 @@ Research 2026-12-13 (a handful of searches; behaviour only). Sources: Ableton Li
 - **A lane that appears** (lanes opened, Show automation, Automate a control, +) on a track already in the song scrolls into view.
 - **The chooser** lists Volume, Pan and each send's level (*Send: Reverb*), then a submenu per device in chain order with the parameters its card shows (a stock device's all, a plugin's pinned ones) and any others that already have points; a parameter with points has a tick. Main's lanes list Main's Volume and Pan and its mastering devices.
 - **Show automation** on every control's right-click menu (knobs, faders, the pan knob: `showParameterMenu`) opens that track's lanes with a lane for that parameter, and scrolls it into view (when they open). For a plugin parameter not yet pinned, *Automate a control* and touch it in the plugin's window.
-- **Main** gets a row at the bottom of the arrangement (Live's place), with a header reading *Main* and only the A toggle; its row holds no clips, only its lanes.
+- **Main** gets a row at the bottom of the arrangement (Live's place), with a header reading *Main*, its level meter and the automation toggle; its row holds no clips, only its lanes. **It stays there while the tracks scroll above it** (2026-12-23, as the Main strip keeps to the mixer's edge; *View ▸ Keep Main at the bottom* turns it off, saved with the song), unless its open lanes would take over half the panel: then it scrolls after the tracks. Sounds dropped below the last track, above Main, start a new track.
 - Which lanes are shown, and whether each track's are open, **save with the song** (like the grid: a mix reopens as you left it); they're view choices, so they're **not undo steps**.
 
 ### Drawing and editing points (9.1)

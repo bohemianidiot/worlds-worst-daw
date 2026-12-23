@@ -8,6 +8,7 @@ namespace wwd
 {
 namespace
 {
+const juce::Identifier mainScrollsID ("mainScrolls");
 const juce::Identifier rulerRowsID ("rulerRows");   // our property on the Edit: the rows hidden, e.g. "markers tempo"
 const juce::Identifier paletteColourID ("paletteColour");   // our property on a marker or section clip, as on tracks
 
@@ -260,6 +261,19 @@ void showRow (te::Edit& edit, RulerRow row, bool shown)
         edit.state.setProperty (rulerRowsID, hidden.joinIntoString (" "), nullptr);
     if (edit.state[rulerRowsID] != before)
         edit.markAsChanged();   // not an undo step, but saved (as the loop is)
+}
+
+bool pinsMain (const te::Edit& edit) { return ! edit.state.hasProperty (mainScrollsID); }
+
+void setPinsMain (te::Edit& edit, bool pins)
+{
+    if (pins == pinsMain (edit))
+        return;
+    if (pins)
+        edit.state.removeProperty (mainScrollsID, nullptr);
+    else
+        edit.state.setProperty (mainScrollsID, true, nullptr);
+    edit.markAsChanged();
 }
 
 //==============================================================================

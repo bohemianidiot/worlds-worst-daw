@@ -172,6 +172,10 @@ public:
                 expect (song.hasUnsavedChanges(), "hiding a row marks the song changed");
                 wwd::showRow (edit, wwd::RulerRow::tempo, true);
                 expect (song.save());
+                expect (wwd::pinsMain (edit), "Main's row stays in sight unless turned off");
+                wwd::setPinsMain (edit, false);
+                expect (song.hasUnsavedChanges());
+                expect (song.save());
             }
             wwd::Song reopened (t.engine, file);
             const auto& tempo = reopened.getEdit().tempoSequence;
@@ -202,6 +206,7 @@ public:
             expectWithinAbsoluteError (song.tempoSequence.toBeats (parts[1]->getPosition().getEnd()).inBeats(), 15.0, 1e-6,
                                        "bar 3 (4/4) and bar 4 (3/4 from beat 12)");
             expect (! wwd::showsRow (song, wwd::RulerRow::sections));
+            expect (! wwd::pinsMain (song), "Main scrolling with the tracks is kept");
             expect (wwd::showsRow (song, wwd::RulerRow::markers) && wwd::showsRow (song, wwd::RulerRow::tempo));
         }
 

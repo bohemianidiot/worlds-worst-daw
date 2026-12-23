@@ -10,7 +10,7 @@
 - [ ] 14.0 ★ **Design session before speccing** (Stephen, 2026-12-09): how each device's visualiser looks, which parameters it shows, how stock devices connect through macros, an icon system; panels shouldn't be a flood of dials and labels. Try `prototypes/device-panel/` first.
 - [ ] 14.1 **Device panel redesign and device UI kit** (was 10.1): curves, meters, waveforms, plain names, icons, modulation rings; cards and panels paint through one surface-painting call by role (card, raised, inset, knob, screen) on theme materials; the theme's cable tokens get drawn.
 - [x] 14.2 *(built 2026-12-23, to playtest: faces for every effect but Pitch, and for the Synth and Wavetable; the EQ's analyser; dragging on faces)* **Faces for every stock device** (was 10.2): EQ analyser, compressor defaults that don't pump, and faces for M11's stand-ins. Already built early: the EQ curve with draggable bands, the compressor's transfer curve and gain-reduction bar, the limiter's gain-reduction history (devices.md "Faces").
-- [ ] 14.3 *(built 2026-12-23 but for Main's row and icons beyond the track, mixer and beat buttons)* **Icons and headers:** an icon system for the whole app; track and lane headers redesigned (crowded R M S I A, the lane's parameter drop-down plus "+", Main's row).
+- [ ] 14.3 *(built 2026-12-23 but for icons beyond the track, mixer and beat buttons)* **Icons and headers:** an icon system for the whole app; track and lane headers redesigned (crowded R M S I A, the lane's parameter drop-down plus "+", Main's row).
 - [ ] 14.4 **Graphics revisit** (★ Stephen, 2026-12-09): audit how the theme engine works, rethink its options, go through each preset's details; rounded corners as layout rather than clipping; tabs, menus, selection contrast, fonts; profile what feels slow in real use. Inputs: Backlog below, theme-adoption.md section 7 "What's left". Steps get split when it's planned.
 - [ ] 14.5 **Everything on screen is open:** hide or reduce any element, pick an element to style by clicking it, bind visual properties to live signals (level, MIDI, macro, beat), place visualisers as elements (theme-engine.md "Where this goes").
 - [ ] 14.6 **Style drift cleared:** every visual listed under "Style drift" below becomes a named style in the Style tab.
@@ -37,12 +37,12 @@ Devices and panels:
 
 Headers, lanes and colours:
 - *Redesigned 2026-12-23, to look at: icons, recording controls apart from mute and solo, automation beside the name, a drop-down mark on a lane's parameter.* **Track and lane header design** (automation playtest #12): R M S I A crowded, A unclear; the lane's parameter button doesn't read as a drop-down; a drop-down plus "+" confuses (he likes both switching a lane and many open); letters as icons aren't acceptable. *Change of mind, M.* → 14.3.
-- **Main's row in the arrangement** feels odd and short; maybe a colour, or pinned to the bottom as the Main strip sits at the mixer's edge (#5). *Spec gap, M.* → 14.3.
+- *Built 2026-12-23: pinned to the bottom, with a meter; View menu to let it scroll.* **Main's row in the arrangement** feels odd and short; maybe a colour, or pinned to the bottom as the Main strip sits at the mixer's edge (#5). *Spec gap, M.* → 14.3.
 - *Built 2026-12-23: Style tab, Track, *Automation lines*.* **Lanes take their track's colour** (2026-12-14; overrules the neutral lane tint as default, which he still likes): with a setting to use the highlight colour for monochrome looks. *Taste, S.*
 - *Begun 2026-12-23 (theme-engine.md "Icons"): track, mixer and beat buttons; a theme can redraw them.* **An icon system**, so not everything is spelled out in words. *Spec gap, M.* → 14.3.
 - *There already: Style tab, Section, *Corners* 0.* **Square section corners** as an option. *Taste, S.*
-- **Something more intentional than the track colour side bar**, which clashes with rounded corners in Lava and Porcelain. *Taste, M.*
-- **The Sections, Markers and Tempo rows read as an empty box with stray lines** in most presets; Graphite's row lines are better. *Taste, S–M.*
+- *Built 2026-12-23, to look at: Style tab, Track, *Mark*: a bar, a dot or a wash.* **Something more intentional than the track colour side bar**, which clashes with rounded corners in Lava and Porcelain. *Taste, M.*
+- *Fixed 2026-12-23: their names have a line under each and read in the muted text colour.* **The Sections, Markers and Tempo rows read as an empty box with stray lines** in most presets; Graphite's row lines are better. *Taste, S–M.*
 - *Built: *Colour* in the right-click menu of clips, sections, markers, scenes and cells; tracks.md for tracks.* **Quick right-click recolour** for tracks, sections and anything else with a colour. *Spec gap, S.*
 - **Tempo and metre icons.** *Taste, S.*
 

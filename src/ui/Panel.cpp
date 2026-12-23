@@ -1,4 +1,5 @@
 #include "Panel.h"
+#include "theme/RenderCaches.h"
 #include "theme/ThemeText.h"
 
 namespace wwd
@@ -181,11 +182,12 @@ void paintTabStrip (juce::Graphics& g, const Theme& h, const Theme& fonts, const
         g.fillRoundedRectangle (selected.withHeight (part.focus).reduced (corner / 2, 0), part.focus / 2);
     }
 
+    // What the names are read against: the strip over the panel over the window (a near-clear layer is never read as solid).
+    const auto well = over (back.fill.main(), shownOver (panelMaterial (h), Backdrop::behind (on, tabs.front().toFloat().getCentre(), h)));
     for (size_t i = 0; i < tabs.size(); ++i)
     {
         // On a strip far from the panel's own colour the usual muted text can vanish.
         const auto usual = (int) i == selectedIndex ? h.roles.textPrimary : h.roles.textMuted;
-        const auto well = over (back.fill.main(), h.roles.surface);
         g.setColour ((int) i != selectedIndex && contrastRatio (over (usual, well), well) < 3.0 ? textOn (h.roles.textPrimary, well) : usual);
         ThemeText::draw (g, fonts, style, labels[(int) i], tabs[i].toFloat(), juce::Justification::centred);
     }

@@ -114,6 +114,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Material.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/PostEffect.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/TrackMark.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/RenderCaches.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeLookAndFeel.cpp

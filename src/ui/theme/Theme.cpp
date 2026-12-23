@@ -895,7 +895,7 @@ const Key materialKeys[] = {
 const Key partKeys[] = {
     { "clip/colour", Kind::choice, 0, 0, "track|role" }, { "clip/fill", Kind::number, 0, 1 }, { "clip/wave", Kind::line },
     { "clip/radius", Kind::number, 0, 32 }, { "clip/outline", Kind::number, 0, 4 }, { "clip/start", Kind::number, 0, 4 }, { "clip/glow", Kind::number, 0, 32 },
-    { "track/mark/show", Kind::boolean }, { "track/mark/colour", Kind::choice, 0, 0, "track|type" }, { "track/mark/width", Kind::number, 0, 12 },
+    { "track/mark/show", Kind::boolean }, { "track/mark/shape", Kind::choice, 0, 0, "bar|dot|wash" }, { "track/mark/wash", Kind::number, 0, 1 }, { "track/mark/colour", Kind::choice, 0, 0, "track|type" }, { "track/mark/width", Kind::number, 0, 12 },
     { "track/mark/radius", Kind::number, 0, 8 }, { "track/mark/inset", Kind::number, 0, 24 }, { "track/mark/glow", Kind::number, 0, 24 },
     { "track/lane", Kind::number, 0, 0.4 }, { "track/laneColour", Kind::choice, 0, 0, "track|highlight" },
     { "meter/width", Kind::number, 1, 16 }, { "meter/radius", Kind::number, 0, 8 }, { "meter/glow", Kind::number, 0, 16 },
@@ -2007,6 +2007,9 @@ private:
 
         const auto mark = get (P, "track/mark");
         out.track.mark.show = flag (mark["show"], true);
+        using Shape = Parts::Track::Mark::Shape;
+        out.track.mark.shape = mark["shape"] == "dot" ? Shape::dot : mark["shape"] == "wash" ? Shape::wash : Shape::bar;
+        out.track.mark.wash = number (mark["wash"], out.track.mark.wash);
         out.track.mark.trackColour = mark["colour"] != "type";
         out.track.mark.width = number (mark["width"], out.track.mark.width);
         out.track.mark.radius = number (mark["radius"], 0.0f);

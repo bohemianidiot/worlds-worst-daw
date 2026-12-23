@@ -115,6 +115,11 @@ bool showsRow (const te::Edit&, RulerRow);
 std::optional<RulerRow> rowOf (const te::Clip*);   // a marker's or a section's row; none for anything else
 void showRow (te::Edit&, RulerRow, bool shown);
 
+/** Whether Main's row stays at the bottom of the arrangement while the tracks scroll (automation.md); saved with the song
+    as our property `mainScrolls` (not undoable, like the ruler's rows). It does unless turned off. */
+bool pinsMain (const te::Edit&);
+void setPinsMain (te::Edit&, bool);
+
 /** Rebuilds the tempo map from the song now, rather than on the next message-loop pass, so nothing reads or plays a
     stale one (the flaky click test: a queued rebuild landing mid-render). */
 void applyTempoMap (te::Edit&);

@@ -24,6 +24,7 @@ The strip across the top plays and records.
 
 ## Arrangement: your song on a timeline {arrangement}
 Each row is a track. Time runs left to right, and the blocks on a track are clips.
+- Main sits at the bottom with its level, and stays there while your tracks scroll. To let it scroll with them, turn off {view.pinMain} in the View menu.
 - "+ Track" under the track names adds an audio track (for mics and instruments), a MIDI track (notes that play an instrument), a beat track (drums) or a bus (a group for mixing).
 - On each track: the loudspeaker mutes it and the headphones solo it; the dot arms it for recording, the microphone lets you hear its input, and the list picks that input. Beside its name, the line with points shows its automation, and the pile (once it has takes) shows its takes. Prefer letters? Settings, Appearance, Icons.
 - Ctrl-click headers to select several tracks, Shift-click for everything between. Mute, Solo, colour, delete and the mixer's faders then work on all of them.

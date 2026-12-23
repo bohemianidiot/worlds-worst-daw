@@ -1404,8 +1404,10 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
     {
         num ("Lane tint", "lane", 0, 0, 0.4, 0.01, offOr (percent));
         s.row ("Automation lines", std::make_unique<Choice> (tm, Choice::Options { { "track", "Track colour" }, { "highlight", "Highlight" } }, at (tm, path + "/laneColour", "track"), to (tm, path + "/laneColour")));
-        s.hint ("Colour mark: the strip of track colour beside the name and on mixer strips.");
+        s.hint ("Colour mark: the track's colour on its header, session column and mixer strip.");
         flag ("Show mark", "mark/show");
+        s.row ("Mark", std::make_unique<Choice> (tm, Choice::Options { { "bar", "Bar" }, { "dot", "Dot" }, { "wash", "Wash" } }, at (tm, path + "/mark/shape", "bar"), to (tm, path + "/mark/shape")));
+        num ("Wash strength", "mark/wash", 0.35, 0.05, 1, 0.05, percent);
         num ("Mark width", "mark/width", 3, 1, 12, 1, pixels);
         num ("Rounding", "mark/radius", 0, 0, 6, 0.5, pixels);
         num ("Inset", "mark/inset", 0, 0, 16, 1, pixels);

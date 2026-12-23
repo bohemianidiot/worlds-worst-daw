@@ -73,6 +73,7 @@
     },
     "track": {
       "mark": {
+        "shape": "dot",
         "colour": "track"
       }
     },

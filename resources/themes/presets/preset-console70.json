@@ -259,6 +259,7 @@
         "text.muted": "#A9A39A",
         "text.faint": "#857F76",
         "track.lane": "#FFFFFF05",
+        "divider": "#FFFFFF1F",
         "grid": "#FFFFFF0A",
         "grid.bar": "#FFFFFF17",
         "playhead": "#FF6A2A",

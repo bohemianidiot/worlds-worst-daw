@@ -14,6 +14,7 @@
 #include "theme/PostEffect.h"
 #include "theme/RenderCaches.h"
 #include "theme/ThemeText.h"
+#include "theme/TrackMark.h"
 
 namespace wwd
 {
@@ -361,13 +362,11 @@ void SessionView::paint (juce::Graphics& g)
         {
             const juce::Graphics::ScopedSaveState keep (g);
             g.reduceClipRegion (head);
-            if (const auto& mark = t.partsOf ("arrangement/track").track.mark; mark.show)
-            {
-                g.setColour (t.trackColour (colourIndex (track)));
-                g.fillRoundedRectangle (top.toFloat().withWidth (mark.width).reduced (0.0f, (float) t.space.xs), mark.radius);
-            }
+            const auto& mark = t.partsOf ("arrangement/track").track.mark;
+            const auto name = top.reduced (t.space.m, 0).withTrimmedLeft (trackMarkRoom (t, mark)).toFloat();
+            paintTrackMark (g, *this, t, mark, top.toFloat(), 0.0f, name, t.trackColour (colourIndex (track)));
             g.setColour (t.roles.textPrimary);
-            ThemeText::draw (g, t, TextStyle::title, track.getName(), top.reduced (t.space.m, 0).toFloat(), juce::Justification::centredLeft);
+            ThemeText::draw (g, t, TextStyle::title, track.getName(), name, juce::Justification::centredLeft);
             if (selection.isSelected (track))
                 paintSelection (g, t, top.toFloat(), 0.0f, "arrangement/header");
         }

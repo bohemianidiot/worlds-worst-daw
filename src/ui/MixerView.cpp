@@ -5,6 +5,7 @@
 #include "TrackMenus.h"
 #include "Panel.h"
 #include "theme/ThemeText.h"
+#include "theme/TrackMark.h"
 #include "StyleMenu.h"
 #include "ui/theme/Elements.h"
 #include "ui/theme/Icons.h"
@@ -416,17 +417,8 @@ public:
         paintMaterial (g, bounds, card, { t, this });
         paintDivider (g, *this, t, bounds, Side::right);
 
-        // The track's mark across the top, inside the strip's corners.
-        if (const auto& mark = t.parts.track.mark; mark.show)
-        {
-            const juce::Graphics::ScopedSaveState clip (g);
-            clipToShape (g, bounds, materialRadius (card, bounds));
-            const auto colour = isMain ? t.roles.accent : t.trackColour (colourIndex (*track));
-            const auto bar = getLocalBounds().withHeight (t.space.xs).withTrimmedRight (t.line).toFloat();
-            paintGlow (g, bar, 0.0f, colour, mark.glow);
-            g.setColour (colour);
-            g.fillRect (bar);
-        }
+        paintTrackMark (g, *this, t, t.parts.track.mark, bounds.withTrimmedRight ((float) t.line), materialRadius (card, bounds), name.getBounds().toFloat(),
+                        isMain ? t.roles.accent : t.trackColour (colourIndex (*track)), Side::top);
 
         if (isBus (*track))
         {

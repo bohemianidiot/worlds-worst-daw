@@ -129,6 +129,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/theme/Fonts.cpp
     ui/theme/Material.cpp
     ui/theme/PostEffect.cpp
+    ui/theme/TrackMark.cpp
     ui/theme/RenderCaches.cpp
     ui/theme/Theme.cpp
     ui/theme/ThemedWindow.cpp

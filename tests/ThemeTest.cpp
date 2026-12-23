@@ -4,6 +4,7 @@
 #include "ui/theme/RenderCaches.h"
 #include "ui/theme/PostEffect.h"
 #include "ui/theme/ThemeLookAndFeel.h"
+#include "ui/theme/TrackMark.h"
 #include "BinaryData.h"
 #include <set>
 
@@ -321,6 +322,18 @@ public:
                                                 R"({ "zones": { "mixer": { "post": null } } })");
             expectEquals (restored.zone (Zone::mixer).post.dither, 0.5f);
             expectEquals (restored.zone (Zone::mixer).post.bloom, 0.0f);
+        }
+
+        beginTest ("A track's mark is a bar unless a theme says dot or wash, and only a dot moves the name");
+        {
+            using Shape = wwd::Parts::Track::Mark::Shape;
+            const auto markOf = [&] (const char* json) { const auto r = overGraphite (json); expect (r.problems.isEmpty()); return r.theme.parts.track.mark; };
+            const auto bar = markOf ("{}"), dot = markOf (R"({ "parts": { "track": { "mark": { "shape": "dot" } } } })"),
+                       wash = markOf (R"({ "parts": { "track": { "mark": { "shape": "wash", "wash": 0.5 } } } })");
+            expect (bar.shape == Shape::bar && dot.shape == Shape::dot && wash.shape == Shape::wash);
+            expectEquals (wash.wash, 0.5f);
+            const auto t = overGraphite ("{}").theme;
+            expect (wwd::trackMarkRoom (t, bar) == 0 && wwd::trackMarkRoom (t, wash) == 0 && wwd::trackMarkRoom (t, dot) > 0);
         }
 
         beginTest ("Parts: a hidden mark; a repeatable track range; a clip edit reaches every zone");
