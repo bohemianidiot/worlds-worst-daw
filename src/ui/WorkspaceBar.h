@@ -31,6 +31,9 @@ public:
     /** Asks a name and saves tab `index` as a preset (asking before replacing one of the user's). */
     void saveAsPreset (int index);
 
+    /** The tabs there's room for, in order. The current one always is: it takes the last place if it has to. */
+    std::vector<int> shownTabs() const;
+
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -41,8 +44,6 @@ private:
     Workspaces& workspaces;
     int pressed = -1, dropAt = -1;   // the tab under the press, and where a drag would put it
 
-    /** The tabs there's room for, in order. The current one always is: it takes the last place if it has to. */
-    std::vector<int> shownTabs() const;
     std::vector<juce::Rectangle<int>> tabAreas() const;   // of shownTabs()
     juce::Rectangle<int> moreArea() const;   // the button for the rest; empty when they all fit
     juce::Rectangle<int> plusArea() const;

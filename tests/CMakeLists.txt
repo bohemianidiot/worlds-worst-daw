@@ -53,6 +53,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     TimeAndPitchTest.cpp
     TimelineTest.cpp
     NotesLayoutTest.cpp
+    ViewsTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Automation.cpp
@@ -135,7 +136,16 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/NoteToolOptions.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteTools.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveButton.cpp
-    ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp)
+    ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ArrangementView.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/DeviceFace.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/WorkspaceBar.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/AppearanceControls.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ColourPicker.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/AudioView.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/SoundDrop.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/StatusBar.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/TimelineRuler.cpp)
 
 target_include_directories(WorldsWorstDAWTests PRIVATE ${PROJECT_SOURCE_DIR}/src)
 

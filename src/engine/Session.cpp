@@ -587,6 +587,13 @@ void JamRecorder::look()
     seePlace();
     if (places.empty())
         return;
+    // Where playback says it is runs up to a block ahead of where a cell is heard to stop, so a go that ended at the last
+    // look can seem to have ended just before it.
+    auto& devices = edit.engine.getDeviceManager();
+    const auto slack = devices.getSampleRate() > 0.0
+                         ? std::max (1.0e-3, 2.0 * devices.getBlockSize() / devices.getSampleRate()
+                                                 * edit.tempoSequence.getBeatsPerSecondAt (edit.getTransport().getPosition()))
+                         : 1.0e-3;
     for (auto* track : cellTracks (edit))
     {
         auto sounds = false;
@@ -601,7 +608,7 @@ void JamRecorder::look()
                 const auto origin = last->getStart().inBeats(), length = last->getLength().inBeats();
                 const auto run = std::find_if (runs.rbegin(), runs.rend(), [&] (auto& r)
                 {
-                    return r.clip == clip.itemID && std::abs (r.origin - origin) < 1.0e-3 && r.end <= r.start + length + 1.0e-3 && r.start + length >= before - 1.0e-3;
+                    return r.clip == clip.itemID && std::abs (r.origin - origin) < 1.0e-3 && r.end <= r.start + length + 1.0e-3 && r.start + length >= before - slack;
                 });
                 if (run != runs.rend())
                 {
@@ -639,7 +646,7 @@ void JamRecorder::look()
                 for (auto& run : runs)
                     if (run.track == h.track)
                         heard = std::max (heard, run.end);
-                h.end = heard > before - 1.0e-3 ? std::min (now, heard) : now;
+                h.end = heard > before - slack ? std::min (now, heard) : now;
             }
     }
 }

@@ -996,6 +996,167 @@ public:
                 chain.add (p->getName());
             expectEquals (chain.joinIntoString (" "), juce::String ("Arpeggiator Synth Reverb"));
         }
+
+        beginTest ("Mono: letting go of the newer key goes back to the one still down, in the Synth and the Wavetable");
+        for (const auto* type : { wwd::SynthPlugin::xmlTypeName, wwd::WavetablePlugin::xmlTypeName })
+        {
+            auto plugin = create (type);
+            set (te::AutomatableParameter::Ptr (plugin->getAutomatableParameterByID ("mono")), 1.0f);
+            juce::AudioBuffer<float> b (2, 72000);
+            b.clear();
+            run (*plugin, b, { key (69, 0.0), key (81, 0.4), key (81, 0.8, false), key (69, 1.2, false) });
+            // A saw at 440 has a harmonic at 880, so it's the 440 that says which key is heard.
+            expect (strength (b, 440.0, 0.9, 1.15) > 10.0 * strength (b, 440.0, 0.5, 0.75), juce::String (type) + ": the newer key, then back to the older");
+        }
+
+        beginTest ("Wavetable: Pressure and Slide move what they're linked to, on channel 1 or the note's own channel");
+        for (const auto source : { wwd::WavetablePlugin::pressureSource, wwd::WavetablePlugin::slideSource })
+        {
+            const auto touch = [&] (int channel)
+            {
+                return source == wwd::WavetablePlugin::pressureSource ? juce::MidiMessage::channelPressureChange (channel, 127)
+                                                                      : juce::MidiMessage::controllerEvent (channel, 74, 127);
+            };
+            const auto play = [&] (int noteChannel, int touchChannel)
+            {
+                auto plugin = create (wwd::WavetablePlugin::xmlTypeName);
+                auto& synth = dynamic_cast<wwd::WavetablePlugin&> (*plugin);
+                for (auto& link : synth.links)
+                    set (link.from, 0.0f);
+                set (synth.filterType, 5.0f);
+                set (synth.links[0].from, (float) source);
+                set (synth.links[0].to, (float) wwd::WavetablePlugin::pitch);
+                set (synth.links[0].amount, 100.0f);
+                juce::AudioBuffer<float> b (2, 24000);
+                b.clear();
+                juce::Array<juce::MidiMessage> list;
+                if (touchChannel > 0)
+                    list.add (touch (touchChannel));
+                list.add (juce::MidiMessage::noteOn (noteChannel, 69, 0.8f));
+                run (*plugin, b, list);
+                return strength (b, 880.0, 0.2, 0.45) > strength (b, 440.0, 0.2, 0.45);   // an octave up
+            };
+            expect (! play (1, 0), "nothing touched");
+            expect (play (1, 1), "channel 1");
+            expect (play (2, 2), "the note's own channel");
+            expect (play (2, 1), "channel 1 reaches every note");
+            expect (! play (2, 3), "another note's channel");
+        }
+
+        beginTest ("A parameter with named choices is a menu, one with two states a switch, one that counts or measures a dial");
+        {
+            std::vector<te::Plugin::Ptr> made;   // a parameter lives as long as its device
+            const auto param = [&] (const char* type, const char* id)
+            {
+                made.push_back (create (type));
+                auto found = te::AutomatableParameter::Ptr (made.back()->getAutomatableParameterByID (id));
+                expect (found != nullptr, juce::String (type) + " " + id);
+                return found;
+            };
+            for (const auto& [type, id] : { std::pair (wwd::DelayPlugin::xmlTypeName, "note"), std::pair (wwd::ReverbPlugin::xmlTypeName, "space"),
+                                            std::pair (wwd::SaturatorPlugin::xmlTypeName, "type"), std::pair (wwd::FilterPlugin::xmlTypeName, "mode") })
+                expect (! wwd::choicesOf (*param (type, id)).isEmpty() && ! wwd::hasTwoStates (*param (type, id)), juce::String (type) + " " + id);
+            for (const auto& [type, id] : { std::pair (wwd::DelayPlugin::xmlTypeName, "sync"), std::pair (wwd::DelayPlugin::xmlTypeName, "hold") })
+                expect (wwd::hasTwoStates (*param (type, id)) && wwd::choicesOf (*param (type, id)).isEmpty(), juce::String (type) + " " + id);
+            for (const auto& [type, id] : { std::pair (wwd::DelayPlugin::xmlTypeName, "feedback"), std::pair (wwd::ChorusPlugin::xmlTypeName, "voices"),
+                                            std::pair (wwd::PhaserPlugin::xmlTypeName, "stages") })
+                expect (! wwd::hasTwoStates (*param (type, id)) && wwd::choicesOf (*param (type, id)).isEmpty(), juce::String (type) + " " + id);
+        }
+
+        beginTest ("Every control under More does nothing until turned: it starts at its off value, as a song saved before it opens");
+        {
+            const std::map<juce::String, float> off { { "dirt", 0.0f }, { "smear", 0.0f }, { "duck", 0.0f }, { "width", 100.0f }, { "hold", 0.0f },
+                                                      { "offset", 0.0f }, { "early", 0.0f }, { "lowDecay", 100.0f }, { "highCut", 20000.0f }, { "shimmer", 0.0f },
+                                                      { "space", 0.0f }, { "bias", 0.0f }, { "keepLows", 20.0f }, { "autoLevel", 0.0f }, { "voices", 1.0f } };
+            int under = 0;
+            for (const auto* type : { wwd::DelayPlugin::xmlTypeName, wwd::ReverbPlugin::xmlTypeName, wwd::SaturatorPlugin::xmlTypeName, wwd::ChorusPlugin::xmlTypeName })
+            {
+                auto plugin = create (type);
+                auto& stock = dynamic_cast<wwd::StockPlugin&> (*plugin);
+                for (auto* p : plugin->getAutomatableParameters())
+                {
+                    if (stock.sectionOf (*p) != "More")
+                        continue;
+                    ++under;
+                    const auto found = off.find (p->paramID);
+                    expect (found != off.end(), juce::String (type) + " " + p->paramID + ": say its off value here");
+                    if (found != off.end())
+                        expectWithinAbsoluteError (p->getCurrentValue(), found->second, 0.001f, juce::String (type) + " " + p->paramID);
+                }
+                expect (stock.isSectionFolded ("More"), type);
+            }
+            expectGreaterThan (under, 10);
+
+            // Saved open, a card opens as it was left.
+            juce::ValueTree saved (te::IDs::PLUGIN);
+            saved.setProperty (te::IDs::type, wwd::DelayPlugin::xmlTypeName, nullptr);
+            saved.setProperty ("flippedSections", "More", nullptr);
+            auto plugin = edit->getPluginCache().createNewPlugin (saved);
+            expect (! dynamic_cast<wwd::StockPlugin&> (*plugin).isSectionFolded ("More"));
+        }
+
+        beginTest ("Delay: the longest time, an eight-second note at the furthest Offset, is whole at 192 kHz");
+        {
+            auto plugin = create (wwd::DelayPlugin::xmlTypeName);
+            auto& delay = dynamic_cast<wwd::DelayPlugin&> (*plugin);
+            const auto tempo = edit->tempoSequence.getTempo (0)->getBpm();
+            edit->tempoSequence.getTempo (0)->setBpm (20.0);   // the longest note is capped at 8 s
+            set (delay.mix, 100.0f);
+            set (delay.feedback, 0.0f);
+            set (delay.sync, 1.0f);
+            set (delay.note, delay.note->valueRange.end);
+            set (delay.offset, 50.0f);
+            constexpr double fast = 192000.0;
+            juce::AudioBuffer<float> b (2, (int) (13.0 * fast));
+            b.clear();
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 1000; ++i)
+                    b.setSample (ch, i, 0.8f);
+            plugin->initialise ({ {}, fast, block });
+            for (int start = 0; start < b.getNumSamples(); start += block)
+            {
+                te::MidiMessageArray midi;
+                const auto n = std::min (block, b.getNumSamples() - start);
+                plugin->applyToBuffer ({ &b, juce::AudioChannelSet::stereo(), start, n, &midi, 0.0,
+                                         { te::TimePosition::fromSeconds (start / fast), te::TimePosition::fromSeconds ((start + n) / fast) }, true, false, false, false });
+            }
+            const auto at = [&] (int ch, double seconds) { return b.getRMSLevel (ch, (int) (seconds * fast), 1000); };
+            expect (at (0, 8.0) > 0.2f && at (1, 12.0) > 0.2f, juce::String (at (0, 8.0)) + " " + juce::String (at (1, 12.0)));
+            edit->tempoSequence.getTempo (0)->setBpm (tempo);
+        }
+
+        beginTest ("Delay: Hold with Ping-pong and Offset keeps what's in it, side to side, for as long as it's held");
+        {
+            auto plugin = create (wwd::DelayPlugin::xmlTypeName);
+            auto& delay = dynamic_cast<wwd::DelayPlugin&> (*plugin);
+            set (delay.mix, 100.0f);
+            set (delay.sync, 0.0f);
+            set (delay.time, 150.0f);
+            set (delay.offset, 30.0f);
+            set (delay.pingPong, 1.0f);
+            set (delay.feedback, 60.0f);
+            auto b = tone (330.0, 0.5f, 20.0);
+            b.applyGain (9600, b.getNumSamples() - 9600, 0.0f);
+            run (*plugin, b, {}, true, [&] (double at) { if (at > 0.25) set (delay.hold, 1.0f); });
+            const auto both = [&] (double from) { return b.getRMSLevel (0, (int) (from * rate), 48000) + b.getRMSLevel (1, (int) (from * rate), 48000); };
+            expect (sane (b) && both (2.0) > 0.05f);
+            expectWithinAbsoluteError (both (18.0) / both (2.0), 1.0f, 0.03f);
+        }
+
+        beginTest ("Reverb: Shimmer at the longest Decay dies away rather than building up");
+        {
+            auto plugin = create (wwd::ReverbPlugin::xmlTypeName);
+            auto& reverb = dynamic_cast<wwd::ReverbPlugin&> (*plugin);
+            set (reverb.mix, 100.0f);
+            set (reverb.decay, 20.0f);
+            set (reverb.shimmer, 100.0f);
+            set (reverb.damping, 20000.0f);
+            auto b = tone (440.0, 0.5f, 60.0);
+            b.applyGain (48000, b.getNumSamples() - 48000, 0.0f);
+            run (*plugin, b);
+            expect (sane (b));
+            expectLessThan (rms (b, 50.0, 60.0), 0.5f * rms (b, 1.0, 11.0));
+        }
     }
 };
 

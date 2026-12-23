@@ -1,6 +1,7 @@
 #include "engine/Beat.h"
 #include "engine/Mixer.h"
 #include "engine/Notes.h"
+#include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Timeline.h"
 #include "engine/Transport.h"
@@ -287,6 +288,52 @@ private:
         record (40.0, 4.0, 0.5f);
         edit.setCountInMode (te::Edit::CountIn::none);
         expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getStart().inSeconds(), 40.0, 0.01);
+
+        beginTest ("Rec during a jam: the track goes back to its arrangement, and the take stays there when the jam is written");
+        {
+            test::writeTone (song.getAssetsFolder().getChildFile ("cell.wav"));
+            auto* one = addAudio (track, song.getAssetsFolder().getChildFile ("cell.wav"), range (60.0, 61.0));
+            expect (one != nullptr);
+            auto* cell = copyToCell (*one, track, 0);
+            expect (cell != nullptr);
+            one->removeFromParent();
+            const auto clips = track.getClips().size();
+            JamRecorder jam (edit);
+            edit.getTransport().ensureContextAllocated (true);   // the cell is new: its player has to be built
+            edit.getTransport().setPosition (at (50.0));
+            edit.getTransport().play (false);
+            juce::AudioBuffer<float> quiet (2, 48000);
+            quiet.clear();
+            player.process (quiet);
+            jam.start (false);
+            edit.getLaunchQuantisation().type = te::LaunchQType::none;   // no timer runs here to hand the track over at a bar
+            launchCell (*cell);
+            for (int i = 0; i < 3; ++i)
+                player.process (quiet);
+            jam.look();
+            expect (playsCells (track));
+            transport.toggleRecord();
+            expect (! playsCells (track), "back to the arrangement");
+            jam.look();   // as the panel does every frame
+            launchCell (*cell);
+            expect (! playsCells (track), "cells wait until the recording stops");
+            juce::AudioBuffer<float> input (2, 2 * 48000);
+            for (int i = 0; i < input.getNumSamples(); ++i)
+                for (int c = 0; c < 2; ++c)
+                    input.setSample (c, i, 0.5f);
+            player.process (input);
+            jam.look();
+            transport.stop();
+            edit.getUndoManager().beginNewTransaction();
+            const auto made = jam.finish();
+            expect (! made.isEmpty(), "what the cell played before Rec");
+            bool take = false;
+            for (auto* clip : track.getClips())
+                take = take || (! made.contains (clip) && clip->getPosition().getStart() >= at (52.0) && clip->getPosition().getStart() < at (55.0));
+            expect (take, "the take is still there");
+            expectGreaterThan (track.getClips().size(), clips + 1);
+            edit.getLaunchQuantisation().type = te::LaunchQType::bar;
+        }
 
         beginTest ("Stopped by the engine (a device unplugged): the passes are still takes");
         setLoop (edit, range (30.0, 32.5));

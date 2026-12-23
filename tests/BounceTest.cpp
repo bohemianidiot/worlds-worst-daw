@@ -1,9 +1,11 @@
 #include "engine/Bounce.h"
+#include "engine/ClipTime.h"
 #include "engine/Devices.h"
 #include "engine/Editing.h"
 #include "engine/Mixer.h"
 #include "engine/Modulation.h"
 #include "engine/Song.h"
+#include "engine/Timeline.h"
 #include "engine/UtilityPlugin.h"
 #include "TestEngine.h"
 
@@ -151,6 +153,25 @@ public:
             expectEquals (track->getClips().size(), 1);
             expect (track->getClips()[0]->itemID == clip);
             expect (wwd::deviceChain (*track)[0]->isEnabled());
+        }
+
+        beginTest ("A clip that follows the tempo, unfrozen after a tempo change, is as long as one never frozen");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("D").getChildFile ("D.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* frozen = make (song);
+            auto* left = make (song);
+            for (auto* track : { frozen, left })
+                wwd::setFollowsTempo (*dynamic_cast<te::AudioClipBase*> (track->getClips()[0]), true);
+            edit.getUndoManager().beginNewTransaction();
+            wwd::freeze (*frozen, tone, seconds (1.0));
+            wwd::setTempoAt (edit, te::TimePosition(), 60.0);
+            edit.getUndoManager().beginNewTransaction();
+            wwd::unfreeze (*frozen);
+            const auto a = frozen->getClips()[0]->getPosition(), b = left->getClips()[0]->getPosition();
+            expectWithinAbsoluteError (a.getStart().inSeconds(), b.getStart().inSeconds(), 0.001);
+            expectWithinAbsoluteError (a.getEnd().inSeconds(), b.getEnd().inSeconds(), 0.001);
+            expectWithinAbsoluteError (b.getLength().inSeconds(), 2.0, 0.001);   // the two beats it was, now at 60
         }
     }
 };

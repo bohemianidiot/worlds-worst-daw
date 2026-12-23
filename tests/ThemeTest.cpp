@@ -349,6 +349,14 @@ public:
             expectEquals (r.zone (Zone::arrangement).parts.curve.width, 1.5f);
         }
 
+        beginTest ("Automation lanes take their track's colour unless the theme says highlight");
+        {
+            expect (graphite.theme.partsOf ("arrangement/track").track.laneColour);
+            const auto r = overGraphite (R"({ "parts": { "track": { "laneColour": "highlight" } } })");
+            expect (r.problems.isEmpty(), r.problems.joinIntoString ("; "));
+            expect (! r.zone (Zone::arrangement).partsOf ("arrangement/track").track.laneColour);
+        }
+
         beginTest ("Parts: a hidden mark; a repeatable track range; a clip edit reaches every zone");
         {
             const auto r = overGraphite (R"({ "parts": { "track": { "mark": { "show": false } }, "clip": { "fill": 0.6 } },

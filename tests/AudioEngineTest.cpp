@@ -112,6 +112,23 @@ public:
             expect (reloaded.getWantedDevice() == scarlett);
         }
 
+        beginTest ("Open recent: the last ten songs, newest first, one of each, kept across a restart");
+        {
+            const auto at = [&] (int n) { return folder.getChildFile ("Song " + juce::String (n) + ".wwdsong"); };
+            {
+                wwd::AppPropertyStorage storage (folder);
+                for (int i = 0; i < 12; ++i)
+                    storage.addRecentSong (at (i));
+                storage.addRecentSong (at (5));
+                storage.flushSettingsToDisk();
+            }
+            const auto songs = wwd::AppPropertyStorage (folder).getRecentSongs();
+            expectEquals (songs.size(), 10);
+            expectEquals (songs[0], at (5).getFullPathName());
+            expectEquals (songs[1], at (11).getFullPathName());
+            expectEquals (songs.joinIntoString ("\n").indexOf (at (1).getFullPathName() + "\n"), -1);
+        }
+
         expect (folder.deleteRecursively());
     }
 };

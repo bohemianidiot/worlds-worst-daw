@@ -257,6 +257,26 @@ bool isPinned (te::AutomatableParameter& param)
     return param.getPlugin() != nullptr && pinnedIDs (*param.getPlugin()).contains (param.paramID);
 }
 
+bool hasTwoStates (te::AutomatableParameter& param)
+{
+    const auto& range = param.valueRange;
+    return param.getNumberOfStates() == 2
+           || (range.interval > 0.0f && juce::roundToInt (range.getRange().getLength() / range.interval) == 1);
+}
+
+juce::StringArray choicesOf (te::AutomatableParameter& param)
+{
+    const auto& range = param.valueRange;
+    const auto last = range.interval == 1.0f ? juce::roundToInt (range.getRange().getLength()) : 0;
+    if (last < 2 || last > 31)
+        return {};
+    juce::StringArray all;
+    for (int i = 0; i <= last; ++i)
+        all.add (param.valueToString (range.start + (float) i));
+    const auto named = [] (const juce::String& s) { return juce::CharacterFunctions::isLetter (s[0]) || s.containsChar ('/'); };
+    return named (all[0]) && named (all[all.size() - 1]) ? all : juce::StringArray();
+}
+
 void setPinned (te::AutomatableParameter& param, bool pinned)
 {
     auto* plugin = param.getPlugin();

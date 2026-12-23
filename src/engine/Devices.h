@@ -85,6 +85,10 @@ private:
     JUCE_DECLARE_WEAK_REFERENCEABLE (ControlLearn)
 };
 
+/** On/off, or one of two choices: its control is a button a click flips. */
+bool hasTwoStates (te::AutomatableParameter&);
+/** The names a parameter picks from (Sine, Triangle; 1/8, 1/4), its control a menu; none if it counts or measures something. */
+juce::StringArray choicesOf (te::AutomatableParameter&);
 /** What a parameter does, as its control's tooltip: a stock device's plain-words description, else "<name>." */
 juce::String parameterTooltip (te::AutomatableParameter&);
 void setPinned (te::AutomatableParameter&, bool pinned);

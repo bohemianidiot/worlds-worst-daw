@@ -259,6 +259,28 @@ public:
             expectWithinAbsoluteError (crossings, juce::roundToInt (0.05 * (second / 4) / juce::MathConstants<double>::twoPi), 1);
         }
 
+        beginTest ("A launch just before the bar starts on that bar, not the one after; a playing cell pressed then starts again on it");
+        {
+            auto player = te::test_utilities::createEnginePlayer (edit, params());
+            transport.setPosition (seconds (0.0));
+            transport.play (false);
+            player->process (second * 2 - 200);   // bar 2 (beat 4) is 200 samples off, less than a block
+            const auto startBeat = [] (te::Clip& clip) { const auto played = clip.getLaunchHandle()->getPlayedRange(); return played ? played->getStart().inBeats() : -1000.0; };
+            wwd::launchCell (*a);
+            player->process (second / 2);
+            expect (wwd::cellState (*a) == CellState::playing);
+            const auto intoBar = [&] (te::Clip& clip) { const auto beat = startBeat (clip); return std::abs (beat - 4.0 * std::round (beat / 4.0)); };
+            expectWithinAbsoluteError (intoBar (*a), 0.0, 0.05);
+            expect (wwd::cellProgress (*a) < 0.3, "from that bar, not rounds ago");
+            player->process (second * 2 - second / 2 - 200);   // the next bar, 200 samples off again
+            wwd::launchCell (*a);
+            player->process (second / 2);
+            expect (wwd::cellState (*a) == CellState::playing);
+            expectWithinAbsoluteError (intoBar (*a), 0.0, 0.05);
+            rewind();
+            player->process (second / 10);
+        }
+
         beginTest ("A jam becomes clips where they sounded, even one between two looks, in one undo step");
         {
             auto player = te::test_utilities::createEnginePlayer (edit, params());
