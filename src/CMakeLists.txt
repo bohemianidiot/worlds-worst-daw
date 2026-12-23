@@ -36,6 +36,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Bounce.cpp
     engine/Export.cpp
     engine/Instruments.cpp
+    engine/Wavetable.cpp
     engine/MidiEffects.cpp
     engine/Grid.cpp
     engine/Guide.cpp

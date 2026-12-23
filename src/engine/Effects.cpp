@@ -150,13 +150,13 @@ double DelayPlugin::getTailLength() const
         return 20.0;
     // Until the repeats are 60 dB down, at most 20 s.
     const auto feed_ = juce::jlimit (0.001, 0.98, (double) feedback->getCurrentValue() / 100.0);
-    return std::min (20.0, delaySeconds() * (1.0 + 3.0 / -std::log10 (feed_)));
+    return std::min (20.0, delaySeconds() * std::max (1.0, 1.0 + offset->getCurrentValue() / 100.0) * (1.0 + 3.0 / -std::log10 (feed_)));
 }
 
 void DelayPlugin::prepare()
 {
     for (auto& line : lines)
-        line.prepare ((int) (rate * 8.2));
+        line.prepare ((int) (rate * 12.2));   // the longest delay at the furthest Offset
     length.reset (rate, 0.15);   // a moved time glides, as a tape machine's does
     length.setCurrentAndTargetValue ((float) (delaySeconds() * rate));
     feed.reset (rate, smoothingSeconds);
@@ -197,17 +197,13 @@ void DelayPlugin::process (float* left, float* right, int samples)
     aim (smeared, smear);
     aim (ducked, duck);
     aim (wide, width);
-    // What a repeat goes through on its way round: the cuts, then dirt and smear, each more every time.
+    // What a repeat goes through on its way round: the cuts, after smear and before dirt, each more every time.
     constexpr float smearMs[2][2] { { 23.7f, 41.3f }, { 27.1f, 37.9f } };
-    const auto round = [&] (int ch, float x, float dirtNow, float smearNow)
+    // What the blur is made from is read earlier by the time the blur takes, so blurred repeats stay in time.
+    const auto blurTakes = (smearMs[0][0] + smearMs[0][1]) * 0.001f * (float) rate;
+    const auto round = [&] (int ch, float x, float sooner, float dirtNow, float smearNow)
     {
-        x = high.process (ch, low.process (ch, x));
-        if (dirtNow > 0.0f)
-        {
-            const auto push = 1.0f + 9.0f * dirtNow;
-            x = blend (x, std::tanh (x * push) / std::sqrt (push), dirtNow);
-        }
-        auto y = x;
+        auto y = sooner;
         for (int i = 0; i < 2; ++i)
         {
             auto& line = diffuse[ch][i];
@@ -216,7 +212,15 @@ void DelayPlugin::process (float* left, float* right, int samples)
             line.write (in);
             y = past - in * 0.6f;
         }
-        return blend (x, y, smearNow);
+        x = blend (x, y, smearNow);
+        x = high.process (ch, low.process (ch, x));
+        if (dirtNow > 0.0f)
+        {
+            // As loud as it came while it's quiet, so Dirt never makes repeats build up that Feedback lets fade.
+            const auto push = 1.0f + 4.0f * dirtNow;
+            x = std::tanh (x * push) / push;
+        }
+        return x;
     };
 
     for (int i = 0; i < samples; ++i)
@@ -230,7 +234,9 @@ void DelayPlugin::process (float* left, float* right, int samples)
         };
         auto l = lines[0].read (place (time_) - 1.0f), r = lines[1].read (place (time_ * ratio) - 1.0f);
         const auto f = feed.getNextValue(), amount = wet.getNextValue(), dirtNow = dirty.getNextValue(), smearNow = smeared.getNextValue();
-        const auto toLeft = round (0, bounce ? r : l, dirtNow, smearNow), toRight = round (1, bounce ? l : r, dirtNow, smearNow);
+        const float sooner[2] { lines[0].read (place (time_ - blurTakes) - 1.0f), lines[1].read (place (time_ * ratio - blurTakes) - 1.0f) };
+        const auto toLeft = round (0, bounce ? r : l, sooner[bounce ? 1 : 0], dirtNow, smearNow);
+        const auto toRight = round (1, bounce ? l : r, sooner[bounce ? 0 : 1], dirtNow, smearNow);
         if (held)
         {
             lines[0].write (bounce ? r : l);
@@ -467,7 +473,9 @@ void SaturatorPlugin::reset()
     blocker.reset();
     split.reset();
     before = after = 0.0f;
-    matched = 1.0f;
+    // A first guess for Auto level, from what the curve does to a middling level, until there's sound to go by.
+    const auto bent = std::abs (leaning (0.25f * dsp::dbToGain (drive->getCurrentValue()), curve(), bias->getCurrentValue() / 100.0f));
+    matched = on (autoLevel) ? juce::jlimit (0.01f, 1.0f, 0.25f / std::max (1.0e-3f, bent)) : 1.0f;
 }
 
 void SaturatorPlugin::process (float* left, float* right, int samples)
@@ -510,7 +518,9 @@ void SaturatorPlugin::process (float* left, float* right, int samples)
                     before += (juce::square (x - clean) - before) * slow;
                     after += (juce::square (bent) - after) * slow;
                 }
-                matched += ((matches && after > 1.0e-9f ? juce::jlimit (0.01f, 4.0f, std::sqrt (before / after)) : 1.0f) - matched) * ease;
+                // Through a silence it stays where it was.
+                const auto wanted = ! matches ? 1.0f : after > 1.0e-7f ? juce::jlimit (0.01f, 4.0f, std::sqrt (before / after)) : matched;
+                matched += (wanted - matched) * ease;
                 const auto y = tilt.process (ch, bent * matched + clean) * level * outputGain.getCurrentValue();
                 x = blend (x, y, wet.getCurrentValue());   // inside, so the dry sound is as late as the wet
             }
@@ -557,10 +567,11 @@ ChorusPlugin::ChorusPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     feedback = addFloat ("feedback", "Feedback", { -95.0f, 95.0f }, 0.0f, percent, "Feeds the result back in, for a sharper sweep. Below zero sounds hollow.");
     width = addFloat ("width", "Width", { 0.0f, 100.0f }, 100.0f, percent, "How differently left and right move.");
     addMix (50.0f);
-    more();
-    voices = addFloat ("voices", "Voices", { 1.0f, (float) mostVoices, 1.0f }, 1.0f, [] (float v) { return juce::String (juce::roundToInt (v)); }, "More copies, each at its own point in the movement: a wider, smoother ensemble.");
+    section ("Timing");
     sync = addFloat ("sync", "Timing", toggle, 0.0f, synced, "Song: the movement follows the tempo, set by Note. Free: it's set by Speed.");
     note = addFloat ("note", "Note", rhythm::range(), (float) rhythm::bar, rhythm::name, "One sweep as a note length (when Timing is Song).");
+    more();
+    voices = addFloat ("voices", "Voices", { 1.0f, (float) mostVoices, 1.0f }, 1.0f, [] (float v) { return juce::String (juce::roundToInt (v)); }, "More copies, each at its own point in the movement: a wider, smoother ensemble.");
     keepLows = addFloat ("keepLows", "Keep lows", skewed (20.0f, 500.0f, 120.0f), 20.0f, offBelow (20.5f), "Below this the sound is left alone, so a bass stays solid.");
     either (sync, note, speed);
 }

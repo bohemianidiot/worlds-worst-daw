@@ -1,6 +1,6 @@
 #include "DeviceFace.h"
 #include "engine/Vocoder.h"
-#include "engine/Instruments.h"
+#include "engine/Wavetable.h"
 #include "engine/Modulation.h"
 #include "Panel.h"
 #include "engine/Devices.h"
@@ -319,6 +319,99 @@ private:
     }
 };
 
+/** The Wavetable's two oscillators, A over B: the shapes of each one's table going back into the distance, and in front
+    the one heard now, which moves as a note's links move it. Drag up and down on one for its Position; double-click to
+    put it back. */
+class WavetableFace final : public DeviceFace
+{
+public:
+    explicit WavetableFace (WavetablePlugin& p) : synth (p) { setMouseCursor (juce::MouseCursor::UpDownResizeCursor); }
+
+private:
+    static constexpr int behind = 8, points = 64;
+    WavetablePlugin& synth;
+    std::array<juce::Path, 2> shapes;   // the ones behind, kept while the table, the warp and the size stay
+    std::array<double, 2> drawnFor { -1.0, -1.0 };
+    std::unique_ptr<ParameterGesture> move;
+    float from = 0.0f;
+
+    double state() override { return parametersState (synth) * 3.0 + synth.shownPlace (0) * 97.0 + synth.shownPlace (1) * 31.0; }
+
+    /** Half the screen each. */
+    static juce::Rectangle<float> half (juce::Rectangle<float> a, int o) { return a.withHeight (a.getHeight() / 2.0f).translated (0.0f, (float) o * a.getHeight() / 2.0f); }
+
+    /** One shape, `place` of the way through the table: further on is higher and further right. */
+    ScreenLine line (int o, float place, juce::Rectangle<float> a) const
+    {
+        const auto deep = a.getWidth() * 0.22f, high = a.getHeight() * 0.42f;
+        ScreenLine out;
+        for (int i = 0; i <= points; ++i)
+        {
+            const auto phase = (float) i / (float) points;
+            const auto y = synth.shape (o, place, std::min (phase, 0.9999f));
+            out.add ({ a.getX() + place * deep + phase * (a.getWidth() - deep), a.getBottom() - a.getHeight() * 0.27f - place * high - juce::jlimit (-1.4f, 1.4f, y) * a.getHeight() * 0.16f });
+        }
+        return out;
+    }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour ink, juce::Colour faint) override
+    {
+        const auto& t = themeOf (*this);
+        for (int o = 0; o < 2; ++o)
+        {
+            const auto a = half (area, o);
+            const auto& osc = synth.oscillators[(size_t) o];
+            const auto wanted = osc.table->getCurrentValue() + osc.warp->getCurrentValue() * 10.0 + osc.amount->getCurrentValue() * 100.0 + (double) (a.getWidth() * 1.0e5f) + (double) (a.getHeight() * 1.0e8f);
+            if (std::exchange (drawnFor[(size_t) o], wanted) != wanted)
+            {
+                shapes[(size_t) o].clear();
+                for (int n = 0; n < behind; ++n)
+                    shapes[(size_t) o].addPath (line (o, (float) n / (float) (behind - 1), a).get());
+            }
+            const auto heard = osc.level->getCurrentValue() > 0.0f;
+            g.setColour (faint);
+            g.strokePath (shapes[(size_t) o], juce::PathStrokeType ((float) t.line));
+            g.setColour (heard ? ink : ink.withMultipliedAlpha (0.4f));
+            g.strokePath (line (o, synth.shownPlace (o), a).get(), juce::PathStrokeType (curveWidth (t)));
+            ThemeText::draw (g, t, TextStyle::small, o == 0 ? "A" : "B", a, juce::Justification::topLeft);
+        }
+    }
+
+    te::AutomatableParameter& placeAt (juce::Point<float> p) const { return *synth.oscillators[p.y < screenArea().getCentreY() ? 0 : 1].place; }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            return;
+        auto& place = placeAt (e.position);
+        from = baseValue (place) / 100.0f;
+        move = std::make_unique<ParameterGesture> (place);
+        move->begin();
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (move != nullptr)
+            move->set (juce::jlimit (0.0f, 1.0f, from - (float) e.getDistanceFromDragStartY() / (screenArea().getHeight() / 2.0f)));
+    }
+
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        if (move != nullptr)
+            move->end();
+        move = nullptr;
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        auto& place = placeAt (e.position);
+        ParameterGesture back (place);
+        back.begin();
+        back.set (place.valueRange.convertTo0to1 (place.getDefaultValue().value_or (0.0f)));
+        back.end();
+    }
+};
+
 /** Attack, decay, sustain, release across the width: each time takes more room the longer it is, never all of it. */
 float envelopeAt (float x, float attack, float decay, float sustain, float release)
 {
@@ -600,6 +693,8 @@ std::unique_ptr<DeviceFace> DeviceFace::forPlugin (te::Plugin& plugin)
         return std::make_unique<VocoderFace> (*vocoder);
     if (auto* sampler = dynamic_cast<SamplerPlugin*> (&plugin))
         return std::make_unique<SamplerFace> (*sampler);
+    if (auto* wavetable = dynamic_cast<WavetablePlugin*> (&plugin))
+        return std::make_unique<WavetableFace> (*wavetable);
     if (auto* delay = dynamic_cast<DelayPlugin*> (&plugin))
         return std::make_unique<DelayFace> (*delay);
     return plotFor (plugin);

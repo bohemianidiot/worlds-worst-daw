@@ -37,8 +37,16 @@ From general knowledge of these products, not a web search in this session: chec
 | Vocoder (16.4) | On the voice's track. 4–32 bands from 90 Hz to 9 kHz; each band of the second sound plays as loud as the voice is there, whatever its own tone, so a dull synth still speaks. The second sound is the sidechain track if one is picked (the usual synth), else its own buzz: a note or a chord, or noise for a whisper. Formant ±12 st, attack, release, Consonants (the voice above 5 kHz). Face: the voice's level per band. Live's Vocoder and Logic's EVOC are the references (from general knowledge). |
 
 - **Synth:** two oscillators (sine, triangle, saw, square with pulse width), sub, noise; up to 7 detuned copies; a 12 dB filter with its own envelope, key follow and drive; an amp envelope; an LFO (free or synced) to pitch, cutoff and volume; mono with legato, glide. 16 voices.
+- **Wavetable** (M19, 19.1–19.3; name DRAFT): the deep one, beside the Synth, which stays the quick one. Two oscillators, each moving through a table of 16 shapes (Shapes, Pulse, Sweep, Vowels, Bells, Folds, Steps, Drawbars: all worked out by our own code, nothing sampled), with a warp (Bend, Sync, Mirror, Fold, or Cross: the other oscillator shakes this one's phase, which is FM); up to 7 copies, sub, noise; a filter (Low 12, Low 24, Band, High, Notch, Off) with drive; a volume envelope; mono and glide; 16 voices.
+  - **Every note has its own movement:** Envelope 2, two LFOs (free or on the song, starting with each note or running on, with a Rise) and eight **links**, each from a source (Envelope 2, LFO 1, LFO 2, Velocity, Key, Mod wheel, Pressure, Slide, Chance) to a control (each oscillator's Position, Warp and Level, Pitch, Noise, Cutoff, Resonance, Volume, Pan, LFO 2 speed), by −100 to 100%. Full moves pitch an octave, the cutoff six, a 0–100% control its whole range. This is the "built-in modulation" of 19.2: the track's own sources (13-modulation.md) can't tell one note of a chord from another. Both can move the same control.
+  - Pressure and Slide read each note's own MIDI channel (MPE) as well as channel 1.
+  - **Its face:** the two tables going back into the distance, A over B, with the shape heard now in front, moving with the newest note. Drag up and down on one for its Position; double-click puts it back.
+  - The deep groups (Envelope 2, the LFOs, Links) start folded, so it opens at about the Synth's size.
+  - 14 DRAFT presets.
+  - *Prior art* (general knowledge; no web search this session): Serum, Vital, Pigments and Live's Wavetable share two table oscillators with a position and a warp, a sub and noise, and per-note modulation with a list or matrix of links; Live keeps it on one page. *Borrowed:* that shape, the table drawn in depth, one page. *Not borrowed:* loading your own tables, effects inside the synth (ours are devices).
+- Voices are handed out by one class for both synths (`VoicePool.h`): chords, taking the oldest, and mono with gliding back to a key still down.
 - **Keys:** Piano, Electric, Organ, Clav, Mallets, built from up to 20 ringing partials a note; tone, hammer, ring, release, tremolo, width, velocity. 24 voices.
-- Both follow pitch bend (±2 semitones) and the sustain pedal; the Synth's mod wheel adds vibrato.
+- All three follow pitch bend (±2 semitones) and the sustain pedal; the Synth's mod wheel adds vibrato.
 
 | MIDI effect | What it does |
 |---|---|
@@ -56,7 +64,7 @@ A key let go always stops what it started, even if the device was changed while 
 Named actions: none new (adding a device picks a value from a list). Styles: the card, knobs and `TextStyle::label`; no new drawing. Undo: one step per add, remove or turn, as every device. Saving: parameters in the device's state. Parameters: all of them, so automation and MIDI learn reach every control. Automation: yes. Routing and solo, export: ordinary plugins; Delay and Reverb report their tails. Song timeline: synced devices read the tempo map at each block. Clip playback: MIDI effects act after `playbackSequence`, so MIDI export writes the clip's own notes, not the arpeggio. Guide: Devices section. Mac: no OS code.
 
 ## Not covered
-Faces for the new devices (they use the plain card; 14.1). Presets (11.1). MPE and per-note bend (13.3). Oversampling the Synth. Freezing a MIDI effect's result into notes. Randomiser and Arpeggiator rolls differ between playback and export.
+Faces for the new devices (they use the plain card; 14.1). Presets (11.1). MPE and per-note bend (13.3). Oversampling the synths. A wavetable from your own sound. Dragging a link onto a knob inside the Wavetable (links are set as knobs for now). Freezing a MIDI effect's result into notes. Randomiser and Arpeggiator rolls differ between playback and export.
 
 ## Tests
 `tests/StockDevicesTest.cpp`: every effect dry at Mix 0, finite at extremes and 10 random settings, a tooltip on every control; delay times; reverb decay; pitch; gate; filter; both instruments in tune, stopping, not clipping on one note; the pedal; arpeggio order, timing and note-offs; chord changes under a held key; overlapping keys in Scale; echoes; chain order.

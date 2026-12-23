@@ -1,4 +1,4 @@
-#include "Instruments.h"
+#include "Wavetable.h"
 
 namespace wwd
 {
@@ -8,21 +8,6 @@ namespace
 {
 constexpr float pi = juce::MathConstants<float>::pi, twoPi = juce::MathConstants<float>::twoPi;
 const juce::NormalisableRange<float> toggle { 0.0f, 1.0f, 1.0f };
-
-juce::String secs (float v) { return v < 1.0f ? juce::String (juce::roundToInt (v * 1000.0f)) + " ms" : juce::String (v, 2) + " s"; }
-juce::String hz (float v)   { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; }
-juce::String slow (float v) { return juce::String (v, 2) + " Hz"; }
-juce::String cents (float v) { return juce::String (juce::roundToInt (v)) + " ct"; }
-juce::String semis (float v) { return (v > 0 ? "+" : "") + juce::String (juce::roundToInt (v)) + " st"; }
-juce::String whole (float v) { return juce::String (juce::roundToInt (v)); }
-std::function<juce::String (float)> names (juce::StringArray list)
-{
-    return [list] (float v) { return list[juce::jlimit (0, list.size() - 1, juce::roundToInt (v))]; };
-}
-juce::NormalisableRange<float> steps (int count) { return { 0.0f, (float) count - 1.0f, 1.0f }; }
-bool on (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() >= 0.5f; }
-float share (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() / 100.0f; }
-double hertz (float note) { return 440.0 * std::exp2 ((note - 69.0) / 12.0); }
 
 /** Rounds a jump in a wave over the two samples beside it, so it doesn't alias. */
 float blep (float phase, float step)
@@ -50,6 +35,8 @@ float oscillator (int wave, float phase, float step, float pulse)
 }
 } // namespace
 
+float InstrumentPlugin::simpleWave (int wave, float phase) { return oscillator (wave, phase, 1.0e-6f, 0.5f); }
+
 //==============================================================================
 void InstrumentPlugin::initialise (const te::PluginInitialisationInfo& info)
 {
@@ -65,6 +52,8 @@ void InstrumentPlugin::reset()
     pedalled.fill (false);
     pedal = false;
     modWheel = 0.0f;
+    pressure.fill (0.0f);
+    slideUp.fill (0.0f);
     bends.centre();
     silence();
 }
@@ -108,6 +97,14 @@ void InstrumentPlugin::handle (const juce::MidiMessage& m)
     {
         modWheel = (float) m.getControllerValue() / 127.0f;
     }
+    else if (m.isChannelPressure())
+    {
+        pressure[(size_t) juce::jlimit (1, 16, m.getChannel())] = (float) m.getChannelPressureValue() / 127.0f;
+    }
+    else if (m.isControllerOfType (74))
+    {
+        slideUp[(size_t) juce::jlimit (1, 16, m.getChannel())] = (float) m.getControllerValue() / 127.0f;
+    }
     else
     {
         bends.handle (m);
@@ -138,7 +135,10 @@ void InstrumentPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         {
             const auto at = juce::jlimit (done, std::max (done, fc.bufferNumSamples - 1), juce::roundToInt (event.getTimeStamp() * rate));
             if (at > done)
+            {
                 render (left + done, right + done, at - done);
+                beat += (at - done) / rate * bpm / 60.0;
+            }
             done = at;
             handle (event);
         }
@@ -182,7 +182,16 @@ float Envelope::next()
 }
 
 //==============================================================================
-SynthPlugin::SynthPlugin (te::PluginCreationInfo info) : InstrumentPlugin (info)
+struct SynthPlugin::Voice : SynthVoice
+{
+    float phase1[maxUnison] {}, phase2[maxUnison] {}, subPhase = 0.0f;
+    float s1[2] {}, s2[2] {};
+};
+struct SynthPlugin::Pool { VoicePool<Voice, maxVoices> voices; };
+
+SynthPlugin::~SynthPlugin() { notifyListenersOfDeletion(); }
+
+SynthPlugin::SynthPlugin (te::PluginCreationInfo info) : InstrumentPlugin (info), pool (std::make_unique<Pool>())
 {
     const auto waves = names ({ "Sine", "Triangle", "Saw", "Square" });
     section ("Oscillators");
@@ -229,7 +238,6 @@ SynthPlugin::SynthPlugin (te::PluginCreationInfo info) : InstrumentPlugin (info)
     section ("Playing");
     mono = addFloat ("mono", "Voices", toggle, 0.0f, [] (float v) { return v >= 0.5f ? "Mono" : "Poly"; }, "Poly: chords. Mono: one note at a time, sliding without a new attack while keys overlap.");
     glide = addFloat ("glide", "Glide", skewed (0.0f, 2.0f, 0.2f), 0.0f, secs, "How long the pitch takes to slide from the last note.");
-    heldNotes.reserve (128);
     either (lfoSync, lfoNote, lfoSpeed);
 }
 
@@ -241,99 +249,24 @@ void SynthPlugin::prepare()
     smoothCutoff.setCurrentAndTargetValue (std::log2 (cutoff->getCurrentValue()));
 }
 
-void SynthPlugin::silence()
-{
-    for (auto& v : voices)
-    {
-        v.amp = {};
-        v.filter = {};
-        v.note = -1;
-        v.held = false;
-    }
-    heldNotes.clear();
-}
-
-void SynthPlugin::begin (Voice& v, HeldKey key, float hit, bool retrigger)
-{
-    for (auto& other : voices)
-        other.bend.noteStarts (key.channel, other.held);
-    v.bend.start (key.channel, bends);
-    v.note = key.note;
-    v.held = true;
-    v.target = (float) key.note;
-    if (retrigger)
-    {
-        v.age = ++started;
-        v.velocity = 1.0f - share (velocity) * (1.0f - hit * hit);
-        v.pitch = glide->getCurrentValue() > 0.0f ? lastPitch : v.target;
-        if (v.amp.stage == Envelope::Stage::off)   // a voice still sounding keeps its phase and level: no click
-        {
-            for (int i = 0; i < maxUnison; ++i)
-            {
-                v.phase1[i] = random.nextFloat();
-                v.phase2[i] = random.nextFloat();
-            }
-            v.subPhase = 0.0f;
-            v.s1[0] = v.s1[1] = v.s2[0] = v.s2[1] = 0.0f;
-            v.amp.level = v.filter.level = 0.0f;
-        }
-        v.amp.start();
-        v.filter.start();
-    }
-    lastPitch = v.target;
-}
+void SynthPlugin::silence()    { pool->voices.silence(); }
+void SynthPlugin::releaseAll() { pool->voices.releaseAll(); }
+void SynthPlugin::releaseNote (int note) { pool->voices.release (note, on (mono), bends); }
 
 void SynthPlugin::startNote (int note, float hit, int channel)
 {
-    if (on (mono))
+    pool->voices.start (note, hit, channel, on (mono), glide->getCurrentValue() > 0.0f, bends, [this] (Voice& v, bool silent)
     {
-        std::erase_if (heldNotes, [note] (auto& k) { return k.note == note; });
-        const auto legato = ! heldNotes.empty();
-        if (heldNotes.size() < heldNotes.capacity())
-            heldNotes.push_back ({ note, channel });
-        for (size_t i = 1; i < voices.size(); ++i)
-            voices[i].amp.let_go();
-        return begin (voices[0], { note, channel }, hit, ! legato || voices[0].amp.stage == Envelope::Stage::off);
-    }
-
-    // The same key again, else a free voice, else the oldest one let go, else the oldest.
-    Voice* pick = nullptr;
-    for (auto& v : voices)
-        if (v.amp.stage != Envelope::Stage::off && v.note == note)
-            pick = &v;
-    const auto rank = [] (const Voice& v) { return v.amp.stage == Envelope::Stage::off ? 0 : v.held ? 2 : 1; };
-    if (pick == nullptr)
-        pick = &*std::min_element (voices.begin(), voices.end(), [&] (auto& a, auto& b) { return std::pair (rank (a), a.age) < std::pair (rank (b), b.age); });
-    begin (*pick, { note, channel }, hit, true);
-}
-
-void SynthPlugin::releaseNote (int note)
-{
-    std::erase_if (heldNotes, [note] (auto& k) { return k.note == note; });
-    if (on (mono) && ! heldNotes.empty())
-    {
-        if (voices[0].note == note)   // back to the key still down
-            begin (voices[0], heldNotes.back(), 1.0f, false);
-        return;
-    }
-    for (auto& v : voices)
-        if (v.held && v.note == note)
+        if (! silent)
+            return;
+        for (int i = 0; i < maxUnison; ++i)
         {
-            v.held = false;
-            v.amp.let_go();
-            v.filter.let_go();
+            v.phase1[i] = random.nextFloat();
+            v.phase2[i] = random.nextFloat();
         }
-}
-
-void SynthPlugin::releaseAll()
-{
-    heldNotes.clear();
-    for (auto& v : voices)
-    {
-        v.held = false;
-        v.amp.let_go();
-        v.filter.let_go();
-    }
+        v.subPhase = 0.0f;
+        v.s1[0] = v.s1[1] = v.s2[0] = v.s2[1] = 0.0f;
+    });
 }
 
 void SynthPlugin::render (float* left, float* right, int samples)
@@ -363,10 +296,10 @@ void SynthPlugin::render (float* left, float* right, int samples)
         panLeft[i] = std::cos (angle) * scale * 1.414f;
         panRight[i] = std::sin (angle) * scale * 1.414f;
     }
-    for (auto& v : voices)
+    for (auto& v : pool->voices)
     {
         v.amp.set (rate, attack->getCurrentValue(), decay->getCurrentValue(), share (sustain), release->getCurrentValue());
-        v.filter.set (rate, filterAttack->getCurrentValue(), filterDecay->getCurrentValue(), share (filterSustain), filterRelease->getCurrentValue());
+        v.second.set (rate, filterAttack->getCurrentValue(), filterDecay->getCurrentValue(), share (filterSustain), filterRelease->getCurrentValue());
     }
     gain.setTargetValue (dsp::dbToGain (volume->getCurrentValue()));
     smoothCutoff.setTargetValue (std::log2 (cutoff->getCurrentValue()));
@@ -376,14 +309,15 @@ void SynthPlugin::render (float* left, float* right, int samples)
     {
         const auto n = std::min (16, samples - start);
         lfo.advance (lfoStep * n);
-        const auto wave = oscillator (lfoShape, (float) lfo.phase, 1.0e-6f, 0.5f);
+        const auto wave = simpleWave (lfoShape, (float) lfo.phase);
         const auto centre = smoothCutoff.getNextValue();
         float mixL[16] {}, mixR[16] {};
 
-        for (auto& v : voices)
+        for (auto& v : pool->voices)
         {
-            if (v.amp.stage == Envelope::Stage::off)
+            if (! v.sounding())
                 continue;
+            const auto loud = 1.0f - share (velocity) * (1.0f - v.hit * v.hit);
             v.pitch += (v.target - v.pitch) * slide;
             const auto pitch = v.pitch + v.bend.advance (bends, n, rate) + wave * toPitch;
             const auto base = (float) (hertz (pitch + 12.0f * octave1->getCurrentValue()) / rate);
@@ -395,7 +329,7 @@ void SynthPlugin::render (float* left, float* right, int samples)
                 step1[i] = std::min (0.45f, base * detuneBy[i]);
                 step2[i] = std::min (0.45f, second * detuneBy[i]);
             }
-            const auto octaves = centre + share (filterEnv) * 6.0f * v.filter.level + share (filterKeys) * (v.pitch - 60.0f) / 12.0f + wave * toCutoff;
+            const auto octaves = centre + share (filterEnv) * 6.0f * v.second.level + share (filterKeys) * (v.pitch - 60.0f) / 12.0f + wave * toCutoff;
             const auto g = std::tan (pi * juce::jlimit (20.0f, (float) rate * 0.45f, std::exp2 (octaves)) / (float) rate);
             const auto d = 1.0f / (1.0f + g * (g + k));
 
@@ -413,8 +347,8 @@ void SynthPlugin::render (float* left, float* right, int samples)
                 const auto extra = (low > 0.0f ? std::sin (twoPi * v.subPhase) * low * 0.5f : 0.0f) + (hiss > 0.0f ? (random.nextFloat() - 0.5f) * hiss * 0.6f : 0.0f);
                 v.subPhase += below; if (v.subPhase >= 1.0f) v.subPhase -= 1.0f;
 
-                v.filter.next();
-                const auto level = v.amp.next() * v.velocity * (1.0f - toLevel * 0.5f * (1.0f - wave));
+                v.second.next();
+                const auto level = v.amp.next() * loud * (1.0f - toLevel * 0.5f * (1.0f - wave));
                 float* out[] { mixL, mixR };
                 for (int ch = 0; ch < 2; ++ch)
                 {

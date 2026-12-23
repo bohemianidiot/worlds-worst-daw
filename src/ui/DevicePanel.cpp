@@ -257,7 +257,13 @@ private:
             setTooltip (text.isEmpty() ? juce::String() : "Click to fold or unfold these controls.");
             setInterceptsMouseClicks (text.isNotEmpty(), false);
         }
-        void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::Button::mouseDown (e); }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu())
+                card.showMenu();   // as the rest of the card does
+            else
+                juce::Button::mouseDown (e);
+        }
         void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::Button::mouseUp (e); }
         bool folded() const { return getName().isNotEmpty() && card.stock()->isSectionFolded (getName()); }
         void clicked() override
@@ -483,15 +489,20 @@ private:
     int layoutKnobs (juce::Rectangle<int> area, int rows, bool place) const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto lay = [&] (int x, size_t from, size_t to)
+        // Down each column in turn; `across` of them side by side count as one.
+        const auto lay = [&] (int x, size_t from, size_t to, int across)
         {
             for (auto i = from; place && i < to; ++i)
-                knobs[i]->setBounds (area.getX() + x + (int) (i - from) / rows * t.size.knobCell,
-                                     area.getY() + sectionTitleHeight() + (int) (i - from) % rows * cellHeight(), t.size.knobCell, cellHeight());
-            return ((int) (to - from) + rows - 1) / rows * t.size.knobCell;
+            {
+                const auto item = (int) (i - from) / across, within = (int) (i - from) % across;
+                knobs[i]->setBounds (area.getX() + x + (item / rows * across + within) * t.size.knobCell,
+                                     area.getY() + sectionTitleHeight() + item % rows * cellHeight(), t.size.knobCell, cellHeight());
+            }
+            const auto items = ((int) (to - from) + across - 1) / across;
+            return (items + rows - 1) / rows * across * t.size.knobCell;
         };
         if (sections.empty())
-            return lay (0, 0, knobs.size());
+            return lay (0, 0, knobs.size(), 1);
 
         int x = 0;
         for (size_t s = 0; s < sections.size(); ++s)
@@ -501,7 +512,7 @@ private:
             for (auto i = sections[s].first; place && i < end; ++i)
                 knobs[i]->setVisible (! folded);
             const auto named = sections[s].title->getName().isEmpty() ? 0 : textWidth (sections[s].title->getName(), TextStyle::label) + t.space.l + t.space.m;
-            const auto width = std::max (folded ? 0 : lay (x, sections[s].first, end), named);
+            const auto width = std::max (folded ? 0 : lay (x, sections[s].first, end, stock()->rowLengthOf (sections[s].title->getName())), named);
             if (place)
                 sections[s].title->setBounds (area.getX() + x, area.getY(), width, sectionTitleHeight());
             x += width + (s + 1 < sections.size() ? t.space.m : 0);

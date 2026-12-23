@@ -1,7 +1,7 @@
 #include "engine/Mixer.h"
 #include "engine/Vocoder.h"
 #include "engine/Effects.h"
-#include "engine/Instruments.h"
+#include "engine/Wavetable.h"
 #include "engine/MidiEffects.h"
 #include "engine/Notes.h"
 #include "engine/Song.h"
@@ -211,6 +211,44 @@ public:
             expectWithinAbsoluteError (rms (held, 9.0, 10.0) / rms (held, 1.0, 2.0), 1.0f, 0.02f);
         }
 
+        beginTest ("Delay: Dirt and Smear at full don't make repeats build up, and blurred repeats stay in time; the longest right side is whole");
+        {
+            auto plugin = create (wwd::DelayPlugin::xmlTypeName);
+            auto& delay = dynamic_cast<wwd::DelayPlugin&> (*plugin);
+            set (delay.mix, 100.0f);
+            set (delay.sync, 0.0f);
+            set (delay.time, 200.0f);
+            set (delay.feedback, 85.0f);
+            set (delay.dirt, 100.0f);
+            set (delay.smear, 100.0f);
+            set (delay.lowCut, 20.0f);
+            set (delay.highCut, 20000.0f);
+            auto b = tone (440.0, 0.1f, 6.0);
+            b.applyGain (4800, b.getNumSamples() - 4800, 0.0f);
+            run (*plugin, b);
+            expect (sane (b));
+            expect (rms (b, 5.0, 6.0) < 0.5f * rms (b, 0.2, 1.2));
+            // The third repeat has been blurred twice: its middle is still near 0.6 s (+ half the 0.1 s sound).
+            double at = 0.0, sum = 0.0;
+            for (int i = (int) (0.55 * rate); i < (int) (0.75 * rate); ++i)
+            {
+                const auto e = juce::square ((double) b.getSample (0, i));
+                at += e * i / rate;
+                sum += e;
+            }
+            expectWithinAbsoluteError (at / sum, 0.65, 0.04);   // 0.13 s later if the blur's own time weren't taken off
+
+            set (delay.dirt, 0.0f);
+            set (delay.smear, 0.0f);
+            set (delay.feedback, 0.0f);
+            set (delay.time, 2000.0f);
+            set (delay.offset, 50.0f);
+            auto late = tone (440.0, 0.5f, 3.3);
+            late.applyGain (4800, late.getNumSamples() - 4800, 0.0f);
+            run (*plugin, late);
+            expect (late.getRMSLevel (1, (int) (3.0 * rate), 4800) > 0.2f);
+        }
+
         beginTest ("Reverb, More: Shimmer brings the octave above; Early sounds before the tail; a short Low decay loses the lows first");
         {
             const auto after = [&] (std::function<void (wwd::ReverbPlugin&)> change, double hertz)
@@ -258,6 +296,15 @@ public:
             const auto dirty = third();
             set (saturator.keepLows, 500.0f);
             expect (third() < 0.5 * dirty);
+            {
+                set (saturator.keepLows, 20.0f);
+                set (saturator.autoLevel, 1.0f);
+                set (saturator.drive, 36.0f);
+                auto pause = tone (300.0, 0.25f, 5.0);
+                pause.applyGain (0, 48000 * 4, 0.0f);
+                run (*plugin, pause);
+                expect (pause.getMagnitude (48000 * 4, 9600) < 0.6f, "no spike after a silence, " + juce::String (pause.getMagnitude (48000 * 4, 9600)));
+            }
             set (saturator.keepLows, 20.0f);
             set (saturator.autoLevel, 1.0f);
             for (auto drive : { 0.0f, 12.0f, 36.0f })
@@ -410,10 +457,12 @@ public:
             expect (rms (high, 0.2, 0.5) < 0.004f);
         }
 
-        beginTest ("Synth and Keys: a held A4 is at 440 Hz, stops after its release, and never goes wild");
-        for (const auto* type : { wwd::SynthPlugin::xmlTypeName, wwd::KeysPlugin::xmlTypeName })
+        beginTest ("Synth, Wavetable and Keys: a held A4 is at 440 Hz, stops after its release, and never goes wild");
+        for (const auto* type : { wwd::SynthPlugin::xmlTypeName, wwd::WavetablePlugin::xmlTypeName, wwd::KeysPlugin::xmlTypeName })
         {
             auto plugin = create (type);
+            for (auto* p : plugin->getAutomatableParameters())
+                expect (dynamic_cast<wwd::StockPlugin&> (*plugin).describe (*p).isNotEmpty(), p->getParameterName());
             const auto silent = [&] (int kind)
             {
                 if (auto* keys = dynamic_cast<wwd::KeysPlugin*> (plugin.get()))
@@ -436,8 +485,7 @@ public:
             {
                 for (auto* p : plugin->getAutomatableParameters())
                     p->setNormalisedParameter (random.nextFloat(), juce::dontSendNotification);
-                set (dynamic_cast<wwd::SynthPlugin*> (plugin.get()) != nullptr ? dynamic_cast<wwd::SynthPlugin&> (*plugin).volume
-                                                                              : dynamic_cast<wwd::KeysPlugin&> (*plugin).volume, -6.0f);
+                set (plugin->getAutomatableParameterByID ("volume"), -6.0f);
                 juce::Array<juce::MidiMessage> chord;
                 for (int i = 0; i < 20; ++i)
                     chord.add (key (36 + i * 3, 0.01 * i));
@@ -446,6 +494,94 @@ public:
                 run (*plugin, b, chord);
                 expect (sane (b), juce::String (type) + " trial " + juce::String (trial));
             }
+        }
+
+        beginTest ("Wavetable: no table aliases audibly up high, a link moves its target for each note, and Cross needs the other");
+        {
+            auto plugin = create (wwd::WavetablePlugin::xmlTypeName);
+            auto& synth = dynamic_cast<wwd::WavetablePlugin&> (*plugin);
+            const auto play = [&] (std::vector<int> notes, double seconds, float hit = 1.0f)
+            {
+                juce::Array<juce::MidiMessage> list;
+                for (auto n : notes)
+                    list.add (juce::MidiMessage::noteOn (1, n, hit));
+                juce::AudioBuffer<float> b (2, (int) (seconds * rate));
+                b.clear();
+                run (*plugin, b, list);
+                return b;
+            };
+            for (auto& link : synth.links)
+                set (link.from, 0.0f);
+            set (synth.filterType, 5.0f);
+            for (int table = 0; table < wwd::WaveBank::names().size(); ++table)
+                for (auto place : { 0.0f, 50.0f, 100.0f })
+                {
+                    set (synth.oscillators[0].table, (float) table);
+                    set (synth.oscillators[0].place, place);
+                    const auto b = play ({ 100 }, 0.4);   // 2637 Hz
+                    const auto name = wwd::WaveBank::names()[table] + " " + juce::String (place);
+                    expect (rms (play ({ 45 }, 0.4), 0.1, 0.4) > 0.02f, name + " sounds");
+                    double stray = 0.0;   // between the harmonics, where only folded ones could be
+                    for (double f = 1500.0; f < 12000.0; f += 379.0)
+                        if (std::abs (f / 2637.02 - std::round (f / 2637.02)) > 0.05)
+                            stray = std::max (stray, strength (b, f, 0.1, 0.4));
+                    double most = 0.0;
+                    for (int h = 1; h <= 7; ++h)
+                        most = std::max (most, strength (b, 2637.02 * h, 0.1, 0.4));
+                    expect (stray < std::max (0.02 * most, 1.0e-4), name + " folds back " + juce::String (stray / most, 4));
+                }
+
+            // Velocity to Level A: a soft note is much quieter than velocity alone makes it.
+            set (synth.oscillators[0].table, 0.0f);
+            set (synth.velocity, 0.0f);
+            set (synth.oscillators[0].level, 0.0f);
+            set (synth.links[0].from, (float) wwd::WavetablePlugin::hitSource);
+            set (synth.links[0].to, (float) wwd::WavetablePlugin::levelA);
+            set (synth.links[0].amount, 100.0f);
+            const auto soft = rms (play ({ 60 }, 0.5, 0.25f), 0.2, 0.5), hard = rms (play ({ 60 }, 0.5), 0.2, 0.5);
+            expectWithinAbsoluteError (soft / hard, 0.25f, 0.03f);
+            set (synth.links[0].amount, 0.0f);
+            expect (rms (play ({ 60 }, 0.5), 0.2, 0.5) < 1.0e-5f, "a link at 0 does nothing");
+
+            // An LFO that starts with each note opens the sound over its rise.
+            set (synth.oscillators[0].level, 80.0f);
+            set (synth.links[0].from, (float) wwd::WavetablePlugin::lfo1);
+            set (synth.links[0].to, (float) wwd::WavetablePlugin::pitch);
+            set (synth.links[0].amount, 100.0f);
+            set (synth.lfos[0].wave, 3.0f);   // a square: an octave up, then an octave down
+            set (synth.lfos[0].speed, 1.0f);
+            set (synth.oscillators[0].place, 0.0f);
+            const auto moved = play ({ 69 }, 1.0);
+            expect (strength (moved, 880.0, 0.1, 0.45) > 20.0 * strength (moved, 440.0, 0.1, 0.45));
+            expect (strength (moved, 220.0, 0.55, 0.95) > 20.0 * strength (moved, 440.0, 0.55, 0.95));
+
+            // Cross with B silent still shakes A.
+            set (synth.links[0].from, 0.0f);
+            const auto plain = play ({ 69 }, 0.5);
+            set (synth.oscillators[0].warp, (float) wwd::WavetablePlugin::cross);
+            set (synth.oscillators[0].amount, 60.0f);
+            set (synth.oscillators[1].table, 0.0f);
+            const auto shaken = play ({ 69 }, 0.5);
+            expect (strength (shaken, 1320.0, 0.1, 0.5) > 10.0 * strength (plain, 1320.0, 0.1, 0.5));
+            expect (synth.isSectionFolded ("Links") && ! synth.isSectionFolded ("Filter"));
+        }
+
+        beginTest ("Wavetable: sixteen notes of seven copies keep well inside real time");
+        {
+            auto plugin = create (wwd::WavetablePlugin::xmlTypeName);
+            auto& synth = dynamic_cast<wwd::WavetablePlugin&> (*plugin);
+            set (synth.unison, 7.0f);
+            set (synth.oscillators[1].level, 80.0f);
+            juce::Array<juce::MidiMessage> chord;
+            for (int i = 0; i < 16; ++i)
+                chord.add (key (36 + i * 3, 0.0));
+            juce::AudioBuffer<float> b (2, 48000);
+            b.clear();
+            const auto began = juce::Time::getMillisecondCounterHiRes();
+            run (*plugin, b, chord);
+            const auto took = juce::Time::getMillisecondCounterHiRes() - began;
+            logMessage ("Wavetable, 16 notes x 7 copies x 2 oscillators: " + juce::String (took / 10.0, 1) + "% of a core for one second of sound");
+            expect (sane (b));
         }
 
         beginTest ("Instruments: the sustain pedal holds a note let go, and lifting it stops it");

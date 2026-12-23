@@ -144,7 +144,7 @@ public:
     static const char* getPluginName() { return "Reverb"; }
     juce::String getName() const override { return getPluginName(); }
     void reset() override;
-    double getTailLength() const override { return decay->getCurrentValue(); }
+    double getTailLength() const override { return decay->getCurrentValue() * std::max (1.0f, lowDecay->getCurrentValue() / 100.0f); }
 
     te::AutomatableParameter::Ptr size, decay, preDelay, damping, lowCut, width, movement, hold, space, early, lowDecay, highCut, duck, shimmer;
 

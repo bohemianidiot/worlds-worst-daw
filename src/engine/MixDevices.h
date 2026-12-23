@@ -49,7 +49,10 @@ public:
     /** The group of controls a parameter belongs to ("Filter"), or empty: the card lays groups side by side under
         their names. */
     juce::String sectionOf (const te::AutomatableParameter&) const;
-    /** A group can fold to its name on the card (saved with the device, not an undo step). More starts folded. */
+    /** How many of a group's controls belong side by side, as a table's row does (a link's From, To and Amount): 1 for
+        most groups, which fill their columns from the top. */
+    int rowLengthOf (const juce::String& section) const { const auto found = sideBySide.find (section); return found != sideBySide.end() ? found->second : 1; }
+    /** A group can fold to its name on the card (saved with the device, not an undo step). More and other deep groups start folded. */
     bool isSectionFolded (const juce::String&) const;
     void setSectionFolded (const juce::String&, bool);
 
@@ -61,11 +64,17 @@ protected:
     /** "GR  9.0 dB", fixed width up to 99.9; empty while bypassed (there's nothing to show). */
     Readout gainReductionReadout (float dB) { return { isEnabled() ? "GR " + juce::String (dB, 1).paddedLeft (' ', 4) + " dB" : juce::String() }; }
 
-    /** Parameters added from here on belong to this group. */
-    void section (const juce::String& name) { currentSection = name; }
+    /** Parameters added from here on belong to this group; `together` as rowLengthOf has it. */
+    void section (const juce::String& name, bool startsFolded = false, int together = 1)
+    {
+        currentSection = name;
+        if (together > 1)
+            sideBySide[name] = together;
+        if (startsFolded)
+            foldedAtFirst.addIfNotAlreadyThere (name);
+    }
     /** The deeper controls: they go last, in a group that starts folded, and do nothing until they're turned. */
-    void more() { section (moreSection); }
-    static constexpr const char* moreSection = "More";
+    void more() { section ("More", true); }
 
     /** Of these two only one does anything: `whenOn` while `which` is on, `whenOff` while it's off. */
     void either (const te::AutomatableParameter::Ptr& which, const te::AutomatableParameter::Ptr& whenOn, const te::AutomatableParameter::Ptr& whenOff)
@@ -82,6 +91,8 @@ private:
     std::deque<juce::CachedValue<float>> values;   // a deque: the parameters keep pointers to these
     std::map<juce::String, juce::String> tooltips, sections;  // by parameter ID
     juce::String currentSection;
+    juce::StringArray foldedAtFirst;
+    std::map<juce::String, int> sideBySide;
     struct Choice { te::AutomatableParameter* which; te::AutomatableParameter* whenOn; te::AutomatableParameter* whenOff; };
     std::vector<Choice> choices;
 };

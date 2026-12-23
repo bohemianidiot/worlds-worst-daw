@@ -496,6 +496,20 @@ public:
                         wwd::setValue (*param, param->getParameterName().contains ("2") ? -8.0f : 6.0f);
         });
         add ([shoot, this] { shoot ("faces", *getTopLevelComponent()); });
+        add ([this]   // the Wavetable alone, its links open
+        {
+            auto* track = session->selection.getTrack();
+            for (auto* plugin : wwd::deviceChain (*track))
+                plugin->deleteFromParent();
+            auto synth = wwd::createStock (track->edit, "wwdWavetable");
+            wwd::insertDevice (*track, synth);
+            if (auto* stock = dynamic_cast<wwd::StockPlugin*> (synth.get()))
+                for (const auto* group : { "Oscillator B", "Thickness", "Filter", "Volume" })
+                    stock->setSectionFolded (group, true);
+            if (auto* stock = dynamic_cast<wwd::StockPlugin*> (synth.get()))
+                stock->setSectionFolded ("Links", false);
+        });
+        add ([shoot, this] { shoot ("wavetable", *getTopLevelComponent()); });
         add ([this]   // a rack with macros round the two, another inside it, and one folded
         {
             auto* track = session->selection.getTrack();

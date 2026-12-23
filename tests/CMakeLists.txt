@@ -71,6 +71,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Bounce.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Export.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Instruments.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Wavetable.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiEffects.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/ComputerKeys.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Grid.cpp

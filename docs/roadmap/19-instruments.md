@@ -7,9 +7,9 @@
 **Pillars:** 3, 2.
 
 ## Steps
-- [ ] 19.1 The deep synth: oscillators, filter, amp; plays from the KeyLab (was 16.1). `[F]`
-- [ ] 19.2 Its built-in modulation and its UI on the device kit (was 16.2).
-- [ ] 19.3 DRAFT starting presets and macros (was 16.3).
+- [x] *(built 2026-12-23 as the Wavetable device, to playtest; stock-devices.md)* 19.1 The deep synth: oscillators, filter, amp; plays from the KeyLab (was 16.1). `[F]`
+- [x] *(built 2026-12-23 as the Wavetable device, to playtest; stock-devices.md)* 19.2 Its built-in modulation and its UI on the device kit (was 16.2).
+- [x] *(built 2026-12-23 as the Wavetable device, to playtest; stock-devices.md)* 19.3 DRAFT starting presets and macros (was 16.3).
 - [ ] 19.4 Piano and strings as multisampled instruments on the Sampler engine (from the parking lot; needs licensed samples), and fleshed-out preset packs for the Keys and drum kits.
 
 ## Backlog

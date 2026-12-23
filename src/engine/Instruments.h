@@ -5,6 +5,25 @@
 
 namespace wwd
 {
+/** How the instruments spell and read their parameters. */
+namespace stock
+{
+inline juce::String secs (float v) { return v < 1.0f ? juce::String (juce::roundToInt (v * 1000.0f)) + " ms" : juce::String (v, 2) + " s"; }
+inline juce::String hz (float v)   { return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; }
+inline juce::String slow (float v) { return juce::String (v, 2) + " Hz"; }
+inline juce::String cents (float v) { return juce::String (juce::roundToInt (v)) + " ct"; }
+inline juce::String semis (float v) { return (v > 0 ? "+" : "") + juce::String (juce::roundToInt (v)) + " st"; }
+inline juce::String whole (float v) { return juce::String (juce::roundToInt (v)); }
+inline std::function<juce::String (float)> names (juce::StringArray list)
+{
+    return [list] (float v) { return list[juce::jlimit (0, list.size() - 1, juce::roundToInt (v))]; };
+}
+inline juce::NormalisableRange<float> steps (int count) { return { 0.0f, (float) count - 1.0f, 1.0f }; }
+inline bool on (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() >= 0.5f; }
+inline float share (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() / 100.0f; }
+inline double hertz (float note) { return 440.0 * std::exp2 ((note - 69.0) / 12.0); }
+} // namespace stock
+
 /** What our playable instruments share (docs/systems/stock-devices.md): notes start and stop on their exact sample, the
     sustain pedal holds them, pitch bend and mod wheel are kept, and the output adds to the input as the Sampler's does. */
 class InstrumentPlugin : public StockPlugin
@@ -34,6 +53,12 @@ protected:
     bool playing = false;
     float modWheel = 0.0f;   // 0..1
     ChannelBends bends;
+    /** Per MIDI channel, 0..1: how hard a key is pressed after it's down, and how far a finger slid up it (MPE). */
+    std::array<float, 17> pressure {}, slideUp {};
+    /** A note's own channel's or, as channel 1's reaches every note, that one's if it's more. */
+    static float touchOf (const std::array<float, 17>& of, int channel) { return std::max (of[1], of[(size_t) juce::jlimit (1, 16, channel)]); }
+    /** An LFO's place: sine, triangle, saw, square. */
+    static float simpleWave (int wave, float phase);
 
 private:
     std::unique_ptr<te::tempo::Sequence::Position> position;
@@ -61,7 +86,7 @@ class SynthPlugin final : public InstrumentPlugin
 {
 public:
     explicit SynthPlugin (te::PluginCreationInfo);
-    ~SynthPlugin() override { notifyListenersOfDeletion(); }
+    ~SynthPlugin() override;
     static constexpr const char* xmlTypeName = "wwdSynth";
     static const char* getPluginName() { return "Synth"; }
     juce::String getName() const override       { return getPluginName(); }
@@ -75,22 +100,9 @@ public:
         lfoSync, lfoSpeed, lfoNote, lfoWave, lfoPitch, lfoCutoff, lfoLevel, mono, glide, volume;
 
 private:
-    struct Voice
-    {
-        int note = -1;
-        bool held = false;
-        VoiceBend bend;
-        float velocity = 1.0f, pitch = 60.0f, target = 60.0f;   // glides from one to the other
-        juce::uint64 age = 0;
-        float phase1[maxUnison] {}, phase2[maxUnison] {}, subPhase = 0.0f;
-        float s1[2] {}, s2[2] {};
-        Envelope amp, filter;
-    };
-    std::array<Voice, maxVoices> voices;
-    struct HeldKey { int note, channel; };
-    std::vector<HeldKey> heldNotes;  // mono: the keys down, newest last (reserved, never grows)
-    juce::uint64 started = 0;
-    float lastPitch = 60.0f;
+    struct Voice;
+    struct Pool;   // its voices (VoicePool.h)
+    std::unique_ptr<Pool> pool;
     dsp::SlowPhase lfo;
     juce::Random random;
     juce::SmoothedValue<float> gain, smoothCutoff;
@@ -101,7 +113,6 @@ private:
     void releaseNote (int) override;
     void releaseAll() override;
     void render (float*, float*, int) override;
-    void begin (Voice&, HeldKey, float velocity, bool retrigger);
 };
 
 /** Keys: piano, electric piano, organ, clav and mallets, each built from sine partials that ring and die away as the

@@ -4,7 +4,7 @@
 #include "LoudnessMeter.h"
 #include "Beat.h"
 #include "Effects.h"
-#include "Instruments.h"
+#include "Wavetable.h"
 #include "MidiEffects.h"
 #include "MixDevices.h"
 #include "Sampler.h"
@@ -124,6 +124,7 @@ const std::vector<StockDevice>& stockDevices()
     {
         std::vector<StockDevice> list { { SamplerPlugin::xmlTypeName, SamplerPlugin::getPluginName(), "Instruments", DeviceKind::instrument },
                                         { SynthPlugin::xmlTypeName, SynthPlugin::getPluginName(), "Instruments", DeviceKind::instrument },
+                                        { WavetablePlugin::xmlTypeName, WavetablePlugin::getPluginName(), "Instruments", DeviceKind::instrument },
                                         { KeysPlugin::xmlTypeName, KeysPlugin::getPluginName(), "Instruments", DeviceKind::instrument } };
         for (const auto& kind : midiEffectKinds())
             list.push_back ({ kind.type, kind.name, "MIDI effects", DeviceKind::midiEffect });
@@ -158,6 +159,7 @@ void registerStockDevices (te::Engine& engine)
     plugins.createBuiltInType<SamplerPlugin>();
     plugins.createBuiltInType<RowCutPlugin>();
     plugins.createBuiltInType<SynthPlugin>();
+    plugins.createBuiltInType<WavetablePlugin>();
     plugins.createBuiltInType<KeysPlugin>();
     registerEffects (plugins);
     registerMidiEffects (plugins);

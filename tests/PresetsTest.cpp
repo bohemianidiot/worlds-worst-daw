@@ -48,7 +48,7 @@ public:
 
         beginTest ("Every instrument preset is heard, and one note never clips");
         {
-            for (const auto* type : { "wwdSynth", "wwdKeys" })
+            for (const auto* type : { "wwdSynth", "wwdWavetable", "wwdKeys" })
             {
                 auto plugin = create (type);
                 for (const auto& file : folders.stockFor (*plugin))

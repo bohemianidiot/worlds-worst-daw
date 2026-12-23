@@ -61,19 +61,19 @@ juce::String StockPlugin::sectionOf (const te::AutomatableParameter& param) cons
 
 namespace
 {
-const juce::Identifier flippedSections ("flippedSections");   // the groups that aren't as they start: folded, or for More open
+const juce::Identifier flippedSections ("flippedSections");   // the groups that aren't as they start
 } // namespace
 
 bool StockPlugin::isSectionFolded (const juce::String& name) const
 {
-    return juce::StringArray::fromLines (state[flippedSections].toString()).contains (name) != (name == moreSection);
+    return juce::StringArray::fromLines (state[flippedSections].toString()).contains (name) != foldedAtFirst.contains (name);
 }
 
 void StockPlugin::setSectionFolded (const juce::String& name, bool folded)
 {
     auto flipped = juce::StringArray::fromLines (state[flippedSections].toString());
     flipped.removeEmptyStrings();
-    if (folded != (name == moreSection))
+    if (folded != foldedAtFirst.contains (name))
         flipped.addIfNotAlreadyThere (name);
     else
         flipped.removeString (name);

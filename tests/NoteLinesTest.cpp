@@ -1,5 +1,5 @@
 #include "engine/Clips.h"
-#include "engine/Instruments.h"
+#include "engine/Wavetable.h"
 #include "engine/MidiFiles.h"
 #include "engine/NoteLines.h"
 #include "engine/Song.h"
@@ -243,13 +243,19 @@ public:
         }
 
         beginTest ("Our instruments follow it: up an octave and back is heard on that note only, and channel 1's wheel bends all");
-        for (const auto* type : { wwd::SynthPlugin::xmlTypeName, wwd::KeysPlugin::xmlTypeName })
+        for (const auto* type : { wwd::SynthPlugin::xmlTypeName, wwd::WavetablePlugin::xmlTypeName, wwd::KeysPlugin::xmlTypeName })
         {
             auto plugin = wwd::createStock (edit, type);
             if (auto* synth = dynamic_cast<wwd::SynthPlugin*> (plugin.get()))
             {
                 for (auto& [p, v] : std::initializer_list<std::pair<te::AutomatableParameter::Ptr, float>> { { synth->wave1, 0.0f }, { synth->level2, 0.0f }, { synth->sub, 0.0f }, { synth->noise, 0.0f }, { synth->unison, 1.0f } })
                     p->setParameter (v, juce::dontSendNotification);
+            }
+            else if (auto* table = dynamic_cast<wwd::WavetablePlugin*> (plugin.get()))
+            {
+                table->oscillators[0].place->setParameter (0.0f, juce::dontSendNotification);   // a sine
+                for (auto& link : table->links)
+                    link.from->setParameter (0.0f, juce::dontSendNotification);
             }
             else if (auto* keys = dynamic_cast<wwd::KeysPlugin*> (plugin.get()))
             {

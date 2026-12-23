@@ -1,6 +1,8 @@
 #include "Knob.h"
 #include "ModulationRail.h"
 #include "StyleMenu.h"
+#include "theme/Material.h"
+#include "theme/ThemeText.h"
 #include "engine/MidiLearn.h"
 #include "engine/Automation.h"
 
@@ -105,11 +107,33 @@ bool hasTwoStates (te::AutomatableParameter& param)
     return param.getNumberOfStates() == 2
            || (range.interval > 0.0f && juce::roundToInt (range.getRange().getLength() / range.interval) == 1);
 }
+
+/** The names a parameter picks from (Sine, Triangle; 1/8, 1/4), or none if it counts or measures something. */
+juce::StringArray choicesOf (te::AutomatableParameter& param)
+{
+    const auto& range = param.valueRange;
+    const auto last = range.interval == 1.0f ? juce::roundToInt (range.getRange().getLength()) : 0;
+    if (last < 2 || last > 31)
+        return {};
+    juce::StringArray all;
+    for (int i = 0; i <= last; ++i)
+        all.add (param.valueToString (range.start + (float) i));
+    const auto named = [] (const juce::String& s) { return juce::CharacterFunctions::isLetter (s[0]) || s.containsChar ('/'); };
+    return named (all[0]) && named (all[all.size() - 1]) ? all : juce::StringArray();
+}
 } // namespace
 
-Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p), isSwitch (hasTwoStates (p)), gesture (p)
+Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p), choices (choicesOf (p)), isSwitch (hasTwoStates (p)), gesture (p)
 {
-    if (isSwitch)
+    if (! choices.isEmpty())
+    {
+        toggle.setWantsKeyboardFocus (false);
+        toggle.setTriggeredOnMouseDown (true);   // as every drop-down opens
+        toggle.onClick = [this] { choose(); };
+        toggle.onMenu = [this] { showParameterMenu (*param); };
+        addAndMakeVisible (toggle);
+    }
+    else if (isSwitch)
     {
         toggle.setWantsKeyboardFocus (false);
         toggle.onClick = [this] { gesture.set (baseNormalised (*param) >= 0.5f ? 0.0f : 1.0f); };
@@ -160,11 +184,28 @@ Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p)
     refresh();
 }
 
+void Knob::choose()
+{
+    juce::PopupMenu menu;
+    const auto now = juce::roundToInt (baseNormalised (*param) * (float) (choices.size() - 1));
+    for (int i = 0; i < choices.size(); ++i)
+        menu.addItem (choices[i], true, i == now, [knob = SafePointer (this), i]
+        {
+            if (knob != nullptr)
+                knob->gesture.set ((float) i / (float) (knob->choices.size() - 1));
+        });
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (toggle).withMinimumWidth (toggle.getWidth()).withInitiallySelectedItem (now + 1));
+}
+
 void Knob::refresh()
 {
     const auto text = MidiLearn::isLearning (*param) ? juce::String ("Move a control") : baseText (*param);
     const auto position = baseNormalised (*param);
-    if (isSwitch)
+    if (! choices.isEmpty())
+    {
+        toggle.setButtonText (text);
+    }
+    else if (isSwitch)
     {
         toggle.setToggleState (position >= 0.5f, juce::dontSendNotification);
         toggle.setButtonText (text);
@@ -238,6 +279,13 @@ void Knob::paintOverChildren (juce::Graphics& g)
     const auto& t = ThemeLookAndFeel::theme (*this);
     if (automated)
         paintAutomatedMark (g, t, control().getBounds().toFloat());
+    if (! choices.isEmpty())   // after its name: a button that opens a menu, not a switch
+    {
+        const auto at = name.getBounds().toFloat();
+        const auto text = (float) ThemeText::fitWidth (t, TextStyle::small, name.getText());
+        g.setColour (t.roles.textMuted);
+        paintChevron (g, t, { std::min (at.getRight() - (float) t.space.xs, at.getCentreX() + text / 2.0f + (float) t.space.s), at.getCentreY() }, Chevron::down);
+    }
 
     // How far a source moves it, on a ring just outside the dial's own.
     const auto& part = t.partsOf ("devices/modulation").knobArc;
@@ -246,7 +294,7 @@ void Knob::paintOverChildren (juce::Graphics& g)
         const auto area = control().getBounds().toFloat();
         const auto colour = sourceOver ? t.roles.accent : t.trackColour (ring.colour);
         g.setColour (colour);
-        if (isSwitch)
+        if (usesButton())
             g.drawRoundedRectangle (area, (float) t.radius.s, (float) t.line);
         else
         {

@@ -44,7 +44,8 @@ public:
 };
 
 /** One parameter: its name above a dial and the value as the device spells it, or, for a parameter with two states
-    (on/off, 12/24 dB), above a button that shows the value and flips it with a click. Polled with refresh(). A small
+    (on/off, 12/24 dB), above a button that shows the value and flips it with a click; one that picks from named things (a
+    filter's type, a note length) has a button that opens them as a menu. Polled with refresh(). A small
     accent dot marks a parameter mapped to a MIDI controller, and the automation mark one with automation.
     Right-click for Modulate, MIDI learn and Show automation. A modulation source dropped on it moves it: a ring outside
     the dial shows how far, in the source's colour, with a dot where it is now; Alt-drag changes how far. The dial and
@@ -73,6 +74,7 @@ public:
 
 private:
     te::AutomatableParameter::Ptr param;
+    const juce::StringArray choices;   // what its menu offers; empty for a dial or a switch
     const bool isSwitch;
     Dial dial;
     SwitchButton toggle;
@@ -86,6 +88,8 @@ private:
     std::optional<Modulation> shownModulation() const;
     juce::Label name, value;
 
-    juce::Component& control() { return isSwitch ? static_cast<juce::Component&> (toggle) : dial; }
+    juce::Component& control() { return usesButton() ? static_cast<juce::Component&> (toggle) : dial; }
+    bool usesButton() const { return isSwitch || ! choices.isEmpty(); }
+    void choose();
 };
 } // namespace wwd
