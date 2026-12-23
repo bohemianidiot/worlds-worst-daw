@@ -32,6 +32,7 @@ From general knowledge of these products, not a web search in this session: chec
 | Filter | Low, band, high pass, notch; drive; moved by the sound's level (Follow) and an LFO. |
 | Pitch | ±24 semitones, fine, spread, window, feedback. Runs behind by about half its window, which its header says; not reported as latency, since the first of a sound comes sooner. Each grain is lined up with the last so notes don't cancel. |
 | Gate | Threshold, attack, hold, release, range; shows its reduction. |
+| Vocoder (16.4) | On the voice's track. 4–32 bands from 90 Hz to 9 kHz; each band of the second sound plays as loud as the voice is there, whatever its own tone, so a dull synth still speaks. The second sound is the sidechain track if one is picked (the usual synth), else its own buzz: a note or a chord, or noise for a whisper. Formant ±12 st, attack, release, Consonants (the voice above 5 kHz). Face: the voice's level per band. Live's Vocoder and Logic's EVOC are the references (from general knowledge). |
 
 - **Synth:** two oscillators (sine, triangle, saw, square with pulse width), sub, noise; up to 7 detuned copies; a 12 dB filter with its own envelope, key follow and drive; an amp envelope; an LFO (free or synced) to pitch, cutoff and volume; mono with legato, glide. 16 voices.
 - **Keys:** Piano, Electric, Organ, Clav, Mallets, built from up to 20 ringing partials a note; tone, hammer, ring, release, tremolo, width, velocity. 24 voices.
@@ -53,7 +54,7 @@ A key let go always stops what it started, even if the device was changed while 
 Named actions: none new (adding a device picks a value from a list). Styles: the card, knobs and `TextStyle::label`; no new drawing. Undo: one step per add, remove or turn, as every device. Saving: parameters in the device's state. Parameters: all of them, so automation and MIDI learn reach every control. Automation: yes. Routing and solo, export: ordinary plugins; Delay and Reverb report their tails. Song timeline: synced devices read the tempo map at each block. Clip playback: MIDI effects act after `playbackSequence`, so MIDI export writes the clip's own notes, not the arpeggio. Guide: Devices section. Mac: no OS code.
 
 ## Not covered
-Faces for the new devices (they use the plain card; 14.1). Vocoder (16.4). Presets (11.1). MPE and per-note bend (13.3). Oversampling the Synth. Freezing a MIDI effect's result into notes. Randomiser and Arpeggiator rolls differ between playback and export.
+Faces for the new devices (they use the plain card; 14.1). Presets (11.1). MPE and per-note bend (13.3). Oversampling the Synth. Freezing a MIDI effect's result into notes. Randomiser and Arpeggiator rolls differ between playback and export.
 
 ## Tests
 `tests/StockDevicesTest.cpp`: every effect dry at Mix 0, finite at extremes and 10 random settings, a tooltip on every control; delay times; reverb decay; pitch; gate; filter; both instruments in tune, stopping, not clipping on one note; the pedal; arpeggio order, timing and note-offs; chord changes under a held key; overlapping keys in Scale; echoes; chain order.

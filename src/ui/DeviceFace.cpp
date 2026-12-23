@@ -1,4 +1,5 @@
 #include "DeviceFace.h"
+#include "engine/Vocoder.h"
 #include "engine/Modulation.h"
 #include "Panel.h"
 #include "engine/Devices.h"
@@ -410,6 +411,40 @@ private:
 } // namespace
 
 //==============================================================================
+/** How loud the voice is in each of the vocoder's bands, low to high. */
+class VocoderFace final : public DeviceFace
+{
+public:
+    explicit VocoderFace (VocoderPlugin& p) : vocoder (p) {}
+
+private:
+    VocoderPlugin& vocoder;
+
+    float height (int band) const { return juce::jlimit (0.0f, 1.0f, 1.0f + dsp::gainToDb (vocoder.levelOf (band)) / 60.0f); }
+
+    double state() override
+    {
+        double s = vocoder.bandCount();
+        for (int i = 0; i < vocoder.bandCount(); ++i)
+            s = s * 1.618 + juce::roundToInt (height (i) * 100.0f);
+        return s;
+    }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+    {
+        const auto& t = themeOf (*this);
+        const auto width = a.getWidth() / (float) vocoder.bandCount();
+        for (int i = 0; i < vocoder.bandCount(); ++i)
+        {
+            const auto cell = juce::Rectangle<float> (a.getX() + width * (float) i, a.getY(), width, a.getHeight()).withTrimmedRight ((float) t.line);
+            g.setColour (faint.withMultipliedAlpha (0.5f));
+            g.fillRect (cell);
+            g.setColour (ink);
+            g.fillRect (cell.withTop (cell.getBottom() - cell.getHeight() * height (i)));
+        }
+    }
+};
+
 std::unique_ptr<DeviceFace> DeviceFace::forPlugin (te::Plugin& plugin)
 {
     if (auto* eq = dynamic_cast<EqPlugin*> (&plugin))
@@ -418,6 +453,8 @@ std::unique_ptr<DeviceFace> DeviceFace::forPlugin (te::Plugin& plugin)
         return std::make_unique<CompressorFace> (*compressor);
     if (auto* limiter = dynamic_cast<LimiterPlugin*> (&plugin))
         return std::make_unique<LimiterFace> (*limiter);
+    if (auto* vocoder = dynamic_cast<VocoderPlugin*> (&plugin))
+        return std::make_unique<VocoderFace> (*vocoder);
     if (auto* sampler = dynamic_cast<SamplerPlugin*> (&plugin))
         return std::make_unique<SamplerFace> (*sampler);
     return nullptr;

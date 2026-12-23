@@ -64,6 +64,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Editing.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Effects.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Vocoder.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/DrumSounds.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Presets.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Bounce.cpp

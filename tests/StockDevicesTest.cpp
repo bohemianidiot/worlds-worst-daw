@@ -1,3 +1,5 @@
+#include "engine/Mixer.h"
+#include "engine/Vocoder.h"
 #include "engine/Effects.h"
 #include "engine/Instruments.h"
 #include "engine/MidiEffects.h"
@@ -200,6 +202,45 @@ public:
             auto b = tone (220.0, 0.5f, 1.0);
             run (*pitch, b);
             expectWithinAbsoluteError (rms (b, 0.3, 0.9), 0.3535f, 0.01f);
+        }
+
+        beginTest ("Vocoder: its own note is heard while the voice is, silence when it isn't, and a sidechain takes the note's place");
+        {
+            auto plugin = create (wwd::VocoderPlugin::xmlTypeName);
+            auto& vocoder = dynamic_cast<wwd::VocoderPlugin&> (*plugin);
+            set (vocoder.consonants, 0.0f);
+            // A voice of many harmonics of 150 Hz for half a second, then nothing.
+            const auto voice = [] (int channels)
+            {
+                juce::AudioBuffer<float> b (channels, (int) rate);
+                b.clear();
+                for (int h = 1; h < 30; ++h)
+                    for (int i = 0; i < b.getNumSamples() / 2; ++i)
+                        for (int ch = 0; ch < 2; ++ch)
+                            b.addSample (ch, i, 0.05f * (float) std::sin (juce::MathConstants<double>::twoPi * 150.0 * h * i / rate));
+                return b;
+            };
+            auto spoken = voice (2);
+            const auto before = rms (spoken, 0.2, 0.45);
+            run (*plugin, spoken);
+            expect (sane (spoken));
+            expect (strength (spoken, 220.0, 0.1, 0.45) > 4.0 * strength (spoken, 150.0, 0.1, 0.45), "A2's harmonics, not the voice's");
+            expectWithinAbsoluteError (juce::Decibels::gainToDecibels (rms (spoken, 0.2, 0.45) / before), 0.0f, 6.0f, "about as loud as the voice");
+            expect (rms (spoken, 0.9, 1.0) < 0.002f, "closed again after it");
+
+            expect (plugin->canSidechain());
+            auto keyedEdit = te::createEmptyEdit (t.engine, {});
+            keyedEdit->ensureNumberOfAudioTracks (2);
+            auto& synth = *te::getAudioTracks (*keyedEdit)[0];
+            auto* keyed = wwd::insertDevice (*te::getAudioTracks (*keyedEdit)[1], keyedEdit->getPluginCache().createNewPlugin (wwd::VocoderPlugin::xmlTypeName, {}));
+            wwd::setSidechain (*keyed, &synth);
+            auto both = voice (4);
+            for (int i = 0; i < both.getNumSamples(); ++i)
+                for (int ch = 2; ch < 4; ++ch)
+                    both.setSample (ch, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 700.0 * i / rate));
+            run (*keyed, both);
+            expect (strength (both, 700.0, 0.1, 0.45) > 10.0 * strength (both, 220.0, 0.1, 0.45), "the sidechain's tone, not its own note");
+            expect (rms (both, 0.9, 1.0) < 0.002f);
         }
 
         beginTest ("Gate: shuts out a quiet tone, passes a loud one");

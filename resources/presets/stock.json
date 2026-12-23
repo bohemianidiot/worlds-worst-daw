@@ -84,6 +84,12 @@
     "Fifth above": { "semitones": 7, "mix": 35 },
     "Wide double": { "semitones": 0, "detune": 14, "mix": 50 }
   },
+  "wwdVocoder": {
+    "Robot": { "bands": 12, "note": 45, "attack": 1, "release": 25 },
+    "Choir": { "bands": 28, "note": 48, "chord": 4, "release": 220, "noise": 10 },
+    "Whisper": { "bands": 24, "noise": 100, "release": 40 },
+    "Giant": { "bands": 20, "note": 33, "chord": 1, "formant": -5 }
+  },
   "wwdGate": {
     "Drum clean-up": { "threshold": -32, "attack": 0.2, "hold": 40, "release": 90 },
     "Gentle voice": { "threshold": -48, "attack": 3, "hold": 120, "release": 300, "range": -15 }

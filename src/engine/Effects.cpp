@@ -1,6 +1,7 @@
 #include "Effects.h"
 #include "Devices.h"
 #include "Racks.h"
+#include "Vocoder.h"
 
 namespace wwd
 {
@@ -92,6 +93,8 @@ void EffectPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     bpm = position->getTempo();
     beat = position->getBeats().inBeats();
     playing = fc.isPlaying;
+    for (int ch = 0; ch < 2; ++ch)   // Tracktion puts a sidechain's channels after ours
+        keys[ch] = fc.destBuffer->getNumChannels() >= 4 ? fc.destBuffer->getReadPointer (2 + ch, fc.bufferStartSample) : nullptr;
     wet.setTargetValue (mix->getCurrentValue() / 100.0f);
     process (fc.destBuffer->getWritePointer (0, fc.bufferStartSample), fc.destBuffer->getWritePointer (1, fc.bufferStartSample), fc.bufferNumSamples);
 }
@@ -752,7 +755,8 @@ const std::vector<EffectKind>& effectKinds()
         { ChorusPlugin::xmlTypeName, ChorusPlugin::getPluginName(), "Movement" },
         { PhaserPlugin::xmlTypeName, PhaserPlugin::getPluginName(), "Movement" },
         { TremoloPlugin::xmlTypeName, TremoloPlugin::getPluginName(), "Movement" },
-        { PitchPlugin::xmlTypeName, PitchPlugin::getPluginName(), "Pitch" } };
+        { PitchPlugin::xmlTypeName, PitchPlugin::getPluginName(), "Pitch" },
+        { VocoderPlugin::xmlTypeName, VocoderPlugin::getPluginName(), "Pitch" } };
     return all;
 }
 
@@ -768,5 +772,6 @@ void registerEffects (te::PluginManager& plugins)
     plugins.createBuiltInType<FilterPlugin>();
     plugins.createBuiltInType<PitchPlugin>();
     plugins.createBuiltInType<GatePlugin>();
+    plugins.createBuiltInType<VocoderPlugin>();
 }
 } // namespace wwd

@@ -10,7 +10,7 @@
 - [ ] 16.1 Delay (was 14.1).
 - [ ] 16.2 Reverb (was 14.2).
 - [ ] 16.3 Saturator and chorus (was 14.3).
-- [ ] 16.4 Vocoder (sidechain carrier) (was 14.4).
+- [x] 16.4 *(built 2026-12-23, to playtest; stock-devices.md)* Vocoder (sidechain carrier) (was 14.4).
 - [ ] 16.5 CLAP hosting (needs a new dependency: Stephen's call) (was 14.5).
 
 ## Backlog

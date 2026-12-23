@@ -68,6 +68,8 @@ protected:
     virtual void process (float* left, float* right, int samples) = 0;
 
     void addMix (float defaultPercent);
+    /** The sidechain's channel in the block being processed, or nullptr: for a device that names inputs 3 and 4. */
+    const float* key (int channel) const { return keys[channel]; }
     /** Blends the untouched input with the processed sound, equal at both ends. */
     static float blend (float dry, float effected, float amount) { return dry + (effected - dry) * amount; }
 
@@ -78,6 +80,7 @@ protected:
 
 private:
     std::unique_ptr<te::tempo::Sequence::Position> position;
+    const float* keys[2] {};
 };
 
 /** Delay: time in ms or note values, feedback that darkens, ping-pong, a slow wobble. */
