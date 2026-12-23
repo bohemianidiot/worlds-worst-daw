@@ -13,17 +13,25 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 | D | Properties for Arrangement, Beat and Session | Opus | not started |
 | E | Racks, sources and takes you can select; a jam that survives a crash | Opus | not started |
 | F | Modulation on Main and across tracks; chains side by side in a rack | Opus | not started |
-| G | Simplify, consistency sweep, docs check, playtest list | Opus | not started |
+| H | The timeline's leftovers: sections, tempo tags, grid in odd metres | Sonnet | not started |
+| I | Jam, deeper: legato, follow actions, recording into a cell | Opus | not started |
+| J | Note amounts and lanes as modulation targets | Opus | not started |
+| K | Device looks: drafts for Stephen to react to (no app code) | Opus | not started |
+| G | Simplify, consistency sweep, docs check, playtest list (always last) | Opus | not started |
 
-**Waits for Stephen, so not in this push:** the playtest; 14.0 (how devices look) and 14.1; Auto grid; note amounts as modulation targets (after F, once he has tried modulation); CLAP; sampled piano and strings; M20; M21; merging to `main`.
+**Waits for Stephen, so not in this push:** the playtest; 14.0's decision (how devices look; K prepares it) and 14.1; Auto grid; CLAP; sampled piano and strings; M20; M21; merging to `main`.
+
+## Questions for Stephen
+Each with the session that asks and what was done meanwhile.
+- None yet.
 
 ## Rules for every session
-- Follow CLAUDE.md "Session start", with one change for this push: post the short pitch and **carry on without waiting**. Make taste calls yourself, mark them DRAFT, and list them in your last message. Stop and ask only for a new dependency, a clash with the pitch or `decisions.md`, or anything that could lose work.
+- Follow CLAUDE.md "Session start", with one change for this push: post the short pitch and **carry on without waiting**. Make taste calls yourself, mark them DRAFT, and list them in your last message. **Stephen is away (2026-12-23), so never stop to wait for him.** What would need his yes (a new dependency, a clash with the pitch or `decisions.md`, anything that could lose work or can't be undone) isn't done: leave that piece out, write the question under *Questions for Stephen* below, and carry on with the rest. This changes nothing about what needs his permission.
 - Read this page's rules and your own section, not the others.
 - One roadmap step per commit, pushed to `overnight-build`: tests where possible, guide text, the reviewer once per batch, net lines. Never merge to `main`.
 - Look at screens with a temporary settings folder (`--settings`), and only close the app you started, by its process id. Stephen may have his own copy open.
 - **Save time, not checks.** Run every test and check you normally would, as often. Build once, then run the test app's parts at the same time (`--part=1/6` to `6/6`, each with its own `TMP` and `TEMP` folder); start independent slow commands together in one go. A script you write to check or measure something should finish in about a minute unless a reliable answer needs longer. Never run two builds in the same build folder at once, and don't start more parts than the machine can carry: timing-sensitive tests must stay reliable.
-- Look inside anything you didn't make before deleting it, and ask first if it holds something Stephen didn't mention. `build/` has loose scripts from the overnight run: leave them.
+- Look inside anything you didn't make before deleting it; if it holds something Stephen didn't mention, leave it and write the question down. `build/` has loose scripts from the overnight run: leave them.
 - CI takes about 23 minutes, and a new push cancels the run before it. Push your last commit, then watch that run in the background; fix what it finds before you finish. Say plainly if it isn't green.
 - Stop at about 150k tokens: commit what works, write what's left in your section, say so.
 - **Finish by** setting your row's State above (built, or what's left), removing what you finished from after-overnight.md, adding what Stephen should try to [overnight-playtest.md](overnight-playtest.md), and committing. Your last message: what was built, calls made (DRAFT), what isn't verified, CI's result, net lines.
@@ -52,6 +60,8 @@ Take *May be wrong, not confirmed* in after-overnight.md one by one, those that 
 **Read:** properties-portal.md (all; "Other windows" has first drafts), arrangement.md, beat.md, session.md, `src/ui/Portal`, `src/ui/PortalRows`, `src/ui/NotesPortal.cpp`, and how the Audio panel uses them; settings.md from C. **Backlog:** the portal items in 14-look.md and 10-daily-driver.md; "Every panel and side panel resizes by its edges".
 **Prior art:** in properties-portal.md; add Live's clip view, Bitwig's inspector and Cubase's info line for clips and tracks, only where it lacks them.
 **Steps:** a *Properties* section in each window's spec, then Arrangement, Beat and Session, a commit each. Several things selected show mixed values and change together. Options that move into the panel leave their old menu (properties-portal.md "Panel menu").
+4. **The Notes panel in the shipped workspaces** (Stephen, 2026-12-23: it isn't in them). Some list it as a tab behind Devices (`src/ui/Workspace.cpp`, docking.md "Shipped presets"), so find out why he doesn't see it: tabs saved before it was added, or hidden behind another tab. Then make it easy to find in every shipped workspace where notes are written, Session included, and give tabs opened earlier a way to get it without losing his layout changes.
+
 **Done:** each panel looked at in Graphite, Lava and Porcelain at 150%, in full size; every change is one undo step. **Out of scope:** Mixer and Devices (Devices waits for 14.0); new adjustments beyond the drafts.
 
 ## E. Racks, sources and takes you can select; a jam that survives a crash
@@ -65,9 +75,35 @@ Take *May be wrong, not confirmed* in after-overnight.md one by one, those that 
 **Purpose:** pillar 2 says any source can drive any parameter. Today a source reaches only its own track, Main has none, and a rack is one chain. **Pillars:** 2, 3.
 **Read:** modulation.md and racks.md (with *Not covered*), decisions.md 2026-12-23 checkpoint entries ("A modulation source belongs to its track", "A rack is a label round devices in a row"), mixer.md, bounce.md, song-parts.md. **Backlog:** 13-modulation.md.
 **Prior art to study:** Bitwig's modulators and their reach, Live's Shaper and LFO mapping across tracks, Live's rack chains with key and velocity zones.
-This changes two logged decisions: write the design in the specs, log it in `decisions.md`, and check the engine can do it (Tracktion's own modifier and rack types) before building. If a clean design isn't possible without patching Tracktion, stop and say so rather than work round it.
+This changes two logged decisions: write the design in the specs, log it in `decisions.md`, and check the engine can do it (Tracktion's own modifier and rack types) before building. If a clean design isn't possible without patching Tracktion, leave that step out and write down why, rather than work round it.
 **Steps:** (1) sources on Main; (2) a source reaching another track, and what freeze, bounce, stems, deleting or moving a track do to it; (3) chains side by side, each with level, pan, mute and solo, latency lined up; key and loudness splits if they come cheaply.
 **Done:** export matches playback, older songs open unchanged, delays between chains are compensated, all tested. **Out of scope:** note amounts and lanes as targets; device looks.
+
+## H. The timeline's leftovers
+**Purpose:** sections, markers and tempo tags work, but lag behind clips and automation points in small ways he meets in every song. **Pillars:** 5, 1.
+**Backlog:** in 10-daily-driver.md, "Timeline follow-ups from 9.3" and "Polish from M9's full review", every item still open; leave the ones that are only taste. "A learn mode shows it's on" (14-look.md).
+**Read:** timeline.md, arrangement.md, actions.md, settings.md. **Prior art:** in timeline.md; look up Cubase's arranger track and Live's locators for moving and jumping to several sections.
+**Done:** each item built with a test where possible, or left with a reason; moving several sections is one undo step and carries automation, takes and cells as `moveSection` does. **Out of scope:** Auto grid, new note tools, the shortcut rethink.
+
+## I. Jam, deeper
+**Purpose:** the Session grid launches and records a jam; these make it something to play. **Pillars:** 5, 4.
+**Read:** session.md (*Not covered*), takes.md, beat.md, recovery.md (the jam's journal from E). **Backlog:** 18-jam.md, "Later".
+**Prior art to study:** Live's legato and follow actions (and what changed in 11 and 12), Bitwig's next action, how each records into a slot.
+**Steps:** (1) legato; (2) recording MIDI and audio into a cell, through `Recorder`, with its length set beforehand or on stopping; (3) follow actions: next, previous, random, again, stop, after a length, with a chance. Launching from a grid controller only if it comes free with MIDI buttons.
+**Done:** launches land on the beat and export matches what was heard (tested), a crash keeps a cell's recording, the options sit in Session's Properties (D). **Out of scope:** a tempo or metre per scene.
+
+## J. Note amounts and lanes as modulation targets
+**Purpose:** the last of pillar 2: any value the app has can be driven, and you can see by what. **Pillars:** 2, 9.
+**Read:** modulation.md (after F), properties-portal.md ("Adjustments as layers"), note-lines.md, midi-tools.md, `src/engine/NoteLayers`, `playbackSequence`. **Backlog:** 13-modulation.md "Every amount can be driven", "Per-note settings".
+**Prior art to study:** Bitwig's note effects and operators, Live 12's MIDI transformations, Vital's modulation amounts.
+Notes are worked out before they play, so settle first when a driven amount is read (at each note's start is the likely answer), and what's drawn, exported and saved then. If F was left out, do what works within a track.
+**Done:** a source drives velocity, humanize and the groove's amount; the panel shows it; playback and export agree; no allocation or locks on the audio thread. **Out of scope:** new sources.
+
+## K. Device looks: drafts to react to
+**Purpose:** 14.0 is Stephen's choice, and it goes faster with something to point at. **Pillars:** 1, 3, 9.
+**Read:** 14-look.md (14.0, 14.1 and "Devices and panels"), devices.md "Faces", theme-engine.md, `prototypes/device-panel/`. **Prior art to study:** Live's devices, Bitwig's, Vital, FabFilter's and Arturia's plugins: what each shows first, and what it hides.
+Make one page in `prototypes/device-looks/` with two or three clearly different directions, each drawn for the EQ, Compressor, Delay, Synth and a rack, in Graphite and one other theme, with modulation shown. Plain words on what each is good and bad at, a recommendation, and the few questions he needs to answer. All DRAFT.
+**Done:** the page opens by double-clicking, checked on screen; 14-look.md points to it. **Out of scope:** anything in `src/`.
 
 ## G. Simplify, consistency sweep, docs check, playtest list
 **Purpose:** the overdue tidy-up, so Stephen playtests something coherent. **Pillars:** 8, 1.

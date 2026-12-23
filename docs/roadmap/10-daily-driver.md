@@ -53,6 +53,7 @@ For 10.1:
 - *(built 2026-12-23)* **A new MIDI track picks a MIDI input** (the first controller found; none when there is none), and **a way to rescan** for a keyboard plugged in or switched on later (a Refresh in the input menu, or found on its own) (9.4 playtest, 2026-12-16). *Spec gap, S–M.*
 
 For 10.2:
+- **The Notes panel in the shipped workspaces** (Stephen, 2026-12-23): it isn't there for him; it should be easy to find wherever notes are written. *Spec gap, S.* docking.md. → push-2.md session D.
 - **How Auto grid should feel** (Stephen, 2026-12-17: "our current auto follow the grid subdivision is a little weird, and I want to talk about how that should feel"): talk it through with him before changing it; custom grid divisions come in 9.12. *Change of mind?, S–M.*
 - *(built 2026-12-23)* **One clipboard for clips and points:** copied automation points live in the Arrangement view, lost on a song switch; once a lane was clicked, Paste only looks at points. *Spec gap, S.*
 - *(built 2026-12-23)* **Right-clicks:** Main's header doesn't select Main or offer *Show automation*; lane headers offer only the mode (no Hide, On). (A point's right-click already offers Reset, Cut, Copy, Duplicate, Delete since 9.4c; the order of a lane's right-click is 9.5's, built: point or segment, Paste and Clear lane, the lane's own, Grid.) *Spec gap, S.*
