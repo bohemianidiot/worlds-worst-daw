@@ -1459,6 +1459,16 @@ private:
                 wwd::setShownSource (track, wwd::addSource (track, kind).id());
                 dockHost.showPanel ("devices");
             }, onTrack);
+        const auto onDevices = [this] { return session->devicePanel.canAdd(); };
+        const auto onDevice = [this] { return session->devicePanel.chosen() != nullptr; };
+        a.handle ("device.add", [this] { dockHost.showPanel ("devices"); session->devicePanel.showAddMenu(); }, onDevices);
+        for (const auto& [id, step] : { std::pair ("device.next", 1), std::pair ("device.previous", -1) })
+            a.handle (id, [this, by = step] { dockHost.showPanel ("devices"); session->devicePanel.chooseNext (by); }, onDevices);
+        a.handle ("device.toggle", [this] { auto& device = *session->devicePanel.chosen(); wwd::setDeviceOn (device, ! device.isEnabled()); }, onDevice,
+                  [this] { auto* device = session->devicePanel.chosen(); return device != nullptr && device->isEnabled(); });
+        a.handle ("device.remove", [this] { wwd::removeDevice (*session->devicePanel.chosen()); }, onDevice);
+        for (const auto& [id, step] : { std::pair ("device.nextPreset", 1), std::pair ("device.previousPreset", -1) })
+            a.handle (id, [this, by = step] { session->devicePanel.stepPreset (by); }, onDevice);
         a.handle ("automation.learn", [this]
         {
             auto& learn = session->song.getControlLearn();

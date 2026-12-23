@@ -100,6 +100,7 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - A device's picture can be dragged: hold the mouse over it to see what it turns. The EQ also shows the sound going through it.
 - Click a group's name on a device, like More, to fold or unfold its knobs. More holds the deeper controls, and each does nothing until you turn it.
 - Presets, beside a device's name, sets all its knobs at once to a ready-made sound. "Save as preset..." there keeps your own. To save a whole track's devices, right-click the track and choose "Save devices as preset...".
+- Click a device to pick it (it gets an outline). Then "{device.nextPreset}" and "{device.previousPreset}" step through its sounds while you play, and "{device.toggle}", "{device.next}" and "{device.previous}" work from the keyboard or a button on your controller: give them keys in Settings, Keys, or find them in the command palette.
 - The switch on a device turns it off and on; the x removes it.
 - Edit opens a plugin's own window. Its "+" adds one of the plugin's controls to the card: click it, then move that control.
 - Right-click a knob to link it to a knob on a MIDI controller or to automate it.

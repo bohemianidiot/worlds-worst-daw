@@ -44,6 +44,15 @@ public:
     void highlight (te::Plugin*);
     te::Plugin* getHighlighted() const { return highlighted.get(); }
 
+    /** The device the named actions work on: the outlined one, if it's on the track shown. A click on a card picks it. */
+    te::Plugin* chosen() const;
+    /** Picks the device after (1) or before (-1) it, or an end of the chain with none picked. */
+    void chooseNext (int step);
+    /** Puts the next (1) or previous (-1) of its presets on it: stock ones, then yours, round and round. */
+    void stepPreset (int step);
+    bool canAdd() const { return track != nullptr; }
+    void showAddMenu();
+
     void resized() override;
     void lookAndFeelChanged() override;
 
@@ -88,12 +97,12 @@ private:
     void soundsGone() override { addDevice.setToggleState (false, juce::dontSendNotification); }
     void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) override;
 
-    void showAddMenu();
     /** Sampler, then each instrument plugin. On a MIDI track each one replaces the instrument; on a beat track the
         Sampler is a new row and the plugins are greyed. */
     juce::PopupMenu instrumentMenu();
 
     void setTrack (te::Track*);
+    void pick (te::Plugin*);
     void changeListenerCallback (juce::ChangeBroadcaster*) override { setTrack (selection.getTrack()); }
     /** Reads the song: rows or cards for what's there, and their values. */
     void refresh();

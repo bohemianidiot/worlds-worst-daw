@@ -155,6 +155,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        devicePanel.pick (plugin.get());
         if (e.mods.isPopupMenu())
             showMenu();
     }
@@ -791,11 +792,50 @@ void DevicePanel::setTrack (te::Track* newTrack)
     refresh();
 }
 
-void DevicePanel::highlight (te::Plugin* plugin)
+te::Plugin* DevicePanel::chosen() const
+{
+    return highlighted != nullptr && track != nullptr && deviceChain (*track).contains (highlighted.get()) ? highlighted.get() : nullptr;
+}
+
+void DevicePanel::chooseNext (int step)
+{
+    const auto chain = track != nullptr ? deviceChain (*track) : juce::Array<te::Plugin*>();
+    if (chain.isEmpty())
+        return;
+    const auto now = chain.indexOf (chosen());
+    highlight (chain[now < 0 ? (step > 0 ? 0 : chain.size() - 1) : juce::jlimit (0, chain.size() - 1, now + step)]);
+}
+
+void DevicePanel::stepPreset (int step)
+{
+    auto* device = chosen();
+    if (device == nullptr)
+        return;
+    const PresetFolders folders (device->engine);
+    auto files = folders.stockFor (*device);
+    files.addArray (folders.mineFor (*device));
+    if (files.isEmpty())
+        return notice ("No presets for " + device->getName());
+    auto now = step > 0 ? -1 : files.size();
+    for (int i = 0; i < files.size(); ++i)
+        if (files[i].getFileNameWithoutExtension() == presetName (*device))
+            now = i;
+    const auto& file = files.getReference ((now + step + files.size()) % files.size());
+    device->edit.getUndoManager().beginNewTransaction();
+    const auto error = applyPreset (*device, file);
+    notice (error.isNotEmpty() ? error : device->getName() + ": " + file.getFileNameWithoutExtension());
+}
+
+void DevicePanel::pick (te::Plugin* plugin)
 {
     highlighted = plugin;
     for (auto& card : cards)
         card->repaint();
+}
+
+void DevicePanel::highlight (te::Plugin* plugin)
+{
+    pick (plugin);
     if (plugin != nullptr && track != nullptr)
         if (const auto area = boundsShowing (*plugin); ! area.isEmpty())
             viewport.setViewPosition (std::max (0, area.getX() - ThemeLookAndFeel::theme (*this).space.m), 0);
