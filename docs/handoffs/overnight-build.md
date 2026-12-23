@@ -43,7 +43,7 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 - Three synthesised drum kits and about 95 stock presets, all DRAFT sounds and names.
 - The browser opens with three places that can't be removed: Stock sounds, My presets and Songs.
 - Rec with Loop on now records round the loop (it used to turn Loop off); beat tracks always overdub into their pattern.
-- In the arrangement a plain drag on empty space selects time, and Ctrl-drag boxes whole clips (it was a plain drag). Paste goes to the edit cursor when there is one.
+- In the arrangement a plain drag on empty space selects time, and Shift-drag (or Ctrl-drag) boxes whole clips (it was a plain drag). Paste goes to the edit cursor when there is one.
 - With monitoring (I) on, a track playing back sounds its clips and its input together. Pausing the input while a clip plays is possible if you prefer it.
 - The Devices and Notes panels open slightly taller (260, was 240), so grouped knobs fit two rows.
 
@@ -63,5 +63,5 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 
 ## What's left
 - **Waits for Stephen:** CLAP (a dependency), sampled piano and strings (licences), the 14.0, 20.0 and 21 talks, Auto grid, Lava's and the glass floats' frame cost, merging to `main`.
-- **Can be built any time:** 14.5 (hide any element, bind looks to live signals), the rest of 14.4 and 14.6, rack commands from the keyboard (13-modulation.md), the checkpoints and a simplify session ([../process/simplify.md](../process/simplify.md)).
+- **The next session, and every leftover:** [after-overnight.md](after-overnight.md).
 - **The playtest:** [overnight-playtest.md](overnight-playtest.md).
