@@ -393,8 +393,8 @@ Changes 9.0's Ctrl+L (a clip's own loop, Live's clip view). Stephen expected Ctr
 ## 2026-12-23 — Clips and automation points share one clipboard (overnight run)
 Paste means whatever was copied last, wherever it goes, instead of depending on which lane was clicked. It outlives the song, as clips' did.
 
-## 2026-12-23 — Shift adds, Alt copies: now true in every panel (overnight run)
-Carries out Stephen's 2026-12-17 rule, which only the automation lanes followed. One place says what a held key means (`src/ui/DragFeel.h`). Ctrl still does both, so nobody's habit breaks. Lists keep the usual meaning, where Shift selects everything up to the click.
+## 2026-12-23 — Shift adds, Alt copies: one shared rule (overnight run)
+Carries out Stephen's 2026-12-17 rule, which only the automation lanes followed. One place says what a held key means (`src/ui/DragFeel.h`). Ctrl still does both, so nobody's habit breaks. Lists keep the usual meaning, where Shift selects everything up to the click. Copying by dragging exists for Session cells and song sections; clips in the arrangement and notes don't copy that way yet (10-daily-driver.md).
 
 ## 2026-12-23 — Design checkpoints 3 to 7, held together (overnight run)
 The review of M9 to M19 against the pitch. Breadth is on course; what drifted was held keys (above) and content a track keeps but doesn't play, which ignored the tempo and sections (fixed the same day: `keptClips`). The order it proposes is in roadmap.md, for Stephen to change. Choices made while building that hadn't been written down:

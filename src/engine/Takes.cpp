@@ -23,14 +23,27 @@ void setRange (juce::ValueTree& s, te::TimeRange range, te::TimeDuration offset)
     s.setProperty (te::IDs::offset, offset.inSeconds(), nullptr);
 }
 
-/** Whether a clip on the track shows the same recording, lined up the same way, as a piece of a lane. */
+/** Whether a clip on the track was taken from a piece of a lane. Audio at its own speed: by which part of the recording it
+    plays, as a tempo change moves a clip that starts partway into the take by a different time than the take. */
 bool isFrom (const juce::ValueTree& clipState, const Lane& lane, const Piece& piece)
 {
     if (clipState[fromID].toString() != idOf (lane) || isMidiState (clipState) != piece.isMidi)
         return false;
     const auto played = pieceOf (clipState);
+    if (! piece.isMidi && ! (bool) piece.state[te::IDs::autoTempo])
+    {
+        const auto near = te::TimeDuration::fromSeconds (joinSeconds + nearSeconds);
+        return clipState[te::IDs::source] == piece.state[te::IDs::source]
+               && played.offset > piece.offset - near && played.offset + played.range.getLength() < piece.offset + piece.range.getLength() + near;
+    }
     const auto source = (played.range.getStart() - played.offset).inSeconds();
     return std::abs (source - (piece.range.getStart() - piece.offset).inSeconds()) < nearSeconds;
+}
+/** Whether it also still lies where it did against the rest of the take, so the two can play as one clip. */
+bool linesUp (const juce::ValueTree& clipState, const Piece& piece)
+{
+    const auto played = pieceOf (clipState);
+    return std::abs (((played.range.getStart() - played.offset) - (piece.range.getStart() - piece.offset)).inSeconds()) < nearSeconds;
 }
 /** The clip from join to join: without the halves of its crossfades, so using pieces again and again doesn't creep. */
 te::TimeRange joinedRange (te::ClipTrack& track, te::Clip& clip)
@@ -143,7 +156,7 @@ juce::Array<te::Clip*> use (te::Track& track, const Lane& lane, te::TimeRange wa
         auto range = piece.range.getIntersectionWith (wanted);
         juce::ReferenceCountedArray<te::Clip> joined;   // what already plays from this take beside it becomes part of the new piece
         for (auto* clip : owner->getClips())
-            if (const auto there = joinedRange (*owner, *clip); isFrom (clip->state, lane, piece)
+            if (const auto there = joinedRange (*owner, *clip); isFrom (clip->state, lane, piece) && linesUp (clip->state, piece)
                 && there.getStart() <= range.getEnd() + margin && range.getStart() <= there.getEnd() + margin
                 && piece.range.expanded (margin).contains (there))   // or it's another piece of the same recording
             {
@@ -334,7 +347,7 @@ bool holds (te::Track& track, const juce::ValueTree& clipState)
     for (const auto& lane : lanesOf (track))
         for (const auto& piece : piecesOf (lane))
         {
-            if (! isFrom (clipState, lane, piece) || ! piece.range.expanded (te::TimeDuration::fromSeconds (joinSeconds)).contains (played.range))
+            if (! isFrom (clipState, lane, piece) || (piece.isMidi && ! piece.range.expanded (te::TimeDuration::fromSeconds (joinSeconds)).contains (played.range)))
                 continue;
             const auto same = piece.isMidi ? clipState.getChildWithName (te::IDs::SEQUENCE).isEquivalentTo (piece.state.getChildWithName (te::IDs::SEQUENCE))
                                            : clipState[te::IDs::source] == piece.state[te::IDs::source];

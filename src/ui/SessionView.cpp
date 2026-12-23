@@ -612,7 +612,11 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
     if (clip != nullptr && addsToSelection (e.mods) && ! e.mods.isPopupMenu())
     {
         chosen = { track.itemID, scene };
-        return selection.toggleClip (*clip);
+        if (selection.isSelected (*clip))
+            takesOut = clip->itemID;
+        else
+            selection.toggleClip (*clip);
+        return;
     }
     if (clip == nullptr || ! selection.isSelected (*clip))
         choose (&track, scene);
@@ -663,8 +667,11 @@ void SessionView::mouseUp (const juce::MouseEvent& e)
     if (const auto id = std::exchange (held, {}); id.isValid())
         if (auto* clip = te::findClipForID (edit, id))
             releaseCell (*clip);
+    const auto out = std::exchange (takesOut, {});
     if (! std::exchange (dragging, false))
     {
+        if (auto* clip = out.isValid() ? te::findClipForID (edit, out) : nullptr)
+            return selection.toggleClip (*clip);
         // A plain click on one of several selected: just it.
         if (pressed.kind == Place::Kind::cell && ! pressed.button && ! e.mods.isAnyModifierKeyDown() && ! e.mods.isPopupMenu() && selectedCells().size() > 1)
             choose (pressed.track.get(), pressed.scene);

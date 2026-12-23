@@ -355,6 +355,7 @@ private:
     void openAdjustment (const juce::String& tab);
     /** An operation without amounts: the targets changed at once, as one undo step. */
     void operateNow (const std::function<std::vector<Note> (const std::vector<Note>&)>& op);
+    void pressNote (NoteId, const juce::ModifierKeys&);
     void drawNote (const juce::MouseEvent&);   // a double-click on empty grid
 
     void showSource();

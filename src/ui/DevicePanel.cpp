@@ -27,6 +27,7 @@ public:
     Card (DevicePanel& owner, te::Plugin& p) : devicePanel (owner), plugin (&p), sampler (dynamic_cast<SamplerPlugin*> (&p))
     {
         tagElement (*this, "devices/card");
+        addMouseListener (&picker, true);
         name.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (name, TextStyle::label);
         on.setTooltip ("On / bypass");
@@ -155,7 +156,6 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        devicePanel.pick (plugin.get());
         if (e.mods.isPopupMenu())
             showMenu();
     }
@@ -250,6 +250,15 @@ private:
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
     std::vector<std::unique_ptr<Knob>> knobs;
     /** A group's name over its knobs: a click folds the group to it. */
+    /** A press anywhere on the card, its knobs and buttons too, picks the device. */
+    struct Picker final : juce::MouseListener
+    {
+        explicit Picker (Card& c) : card (c) {}
+        void mouseDown (const juce::MouseEvent&) override { card.devicePanel.pick (card.plugin.get()); }
+        Card& card;
+    };
+    Picker picker { *this };
+
     struct SectionTitle final : juce::Button
     {
         SectionTitle (Card& c, const juce::String& text) : juce::Button (text), card (c)
@@ -802,8 +811,19 @@ void DevicePanel::chooseNext (int step)
     const auto chain = track != nullptr ? deviceChain (*track) : juce::Array<te::Plugin*>();
     if (chain.isEmpty())
         return;
-    const auto now = chain.indexOf (chosen());
-    highlight (chain[now < 0 ? (step > 0 ? 0 : chain.size() - 1) : juce::jlimit (0, chain.size() - 1, now + step)]);
+    auto next = chain.indexOf (chosen());
+    if (next < 0)
+        next = step > 0 ? -1 : chain.size();
+    const auto racks = racksOf (*track);
+    const auto isHidden = [&] (te::Plugin* device)   // in a folded rack: nothing would show which one it is
+    {
+        return std::any_of (racks.begin(), racks.end(), [&] (const auto& rack) { return rack.isFolded() && devicesIn (*track, rack).contains (device); });
+    };
+    do
+        next += step;
+    while (juce::isPositiveAndBelow (next, chain.size()) && isHidden (chain[next]));
+    if (juce::isPositiveAndBelow (next, chain.size()))
+        highlight (chain[next]);
 }
 
 void DevicePanel::stepPreset (int step)
@@ -816,11 +836,15 @@ void DevicePanel::stepPreset (int step)
     files.addArray (folders.mineFor (*device));
     if (files.isEmpty())
         return notice ("No presets for " + device->getName());
-    auto now = step > 0 ? -1 : files.size();
-    for (int i = 0; i < files.size(); ++i)
-        if (files[i].getFileNameWithoutExtension() == presetName (*device))
+    const auto isOn = [&] (const juce::File& f) { return f.getFileNameWithoutExtension() == presetName (*device); };
+    auto now = isOn (lastPreset) ? files.indexOf (lastPreset) : -1;
+    for (int i = 0; i < files.size() && now < 0; ++i)
+        if (isOn (files[i]))
             now = i;
-    const auto& file = files.getReference ((now + step + files.size()) % files.size());
+    if (now < 0)
+        now = step > 0 ? -1 : files.size();
+    const auto file = files[(now + step + files.size()) % files.size()];
+    lastPreset = file;
     device->edit.getUndoManager().beginNewTransaction();
     const auto error = applyPreset (*device, file);
     notice (error.isNotEmpty() ? error : device->getName() + ": " + file.getFileNameWithoutExtension());

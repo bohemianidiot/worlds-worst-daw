@@ -101,7 +101,7 @@ Names and colours of markers and sections; which rows show; marker keys (actions
 | Parameters | Tempo is not a parameter in this step (it's a map of steps, like Pro Tools' tempo ruler); tempo automation and ramps come with 15.x. Nothing else here is a value to turn. |
 | Routing and solo | Nothing added makes sound; the click follows tempo and signature; export follows the tempo map and can render a section. |
 | Automation | Points stay on their bars when the tempo changes (Tracktion's remap; automation.md updated: they're stored in seconds but remapped on every tempo edit). A section move carries its points. |
-| Mac | No OS code; Ctrl is Cmd for Ctrl-drag and the shortcuts, as everywhere. |
+| Mac | No OS code; Ctrl is Cmd for drags and the shortcuts, as everywhere. |
 
 ### Actions (ids; DRAFT keys)
 - **Markers:** `marker.add` Add marker (M), `marker.goTo1` … `marker.goTo9` Go to marker N (1–9), `marker.previous` Previous marker (`,`), `marker.next` Next marker (`.`)
@@ -153,7 +153,7 @@ Playtest (Stephen, on the Scarlett): mark the sections of a song, jump between m
 2. **Section names and length:** Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Outro in order; 8 bars; same name, same colour.
 3. **The ruler's look and order:** Sections, Markers, Tempo over the bar numbers, 18 px rows, row names in the corner.
 4. **A time-signature change keeps the music at its beat** (bars relabel), as the leaders do, rather than moving later music to keep its bar.
-5. **Section drag:** Ctrl-drag copies; Delete removes the label only; tempo changes stay put when a section moves.
+5. **Section drag:** Alt-drag copies (Ctrl does too); Delete removes the label only; tempo changes stay put when a section moves.
 
 ## Sources
 - [Avid: Creating and managing markers](https://www.avid.com/pro-tools/user-guide/create-markers); [Pro Tools First help: recalling memory locations](https://apps.avid.com/proToolsFirstHelp/version12.0/enu/Pro%20Tools%20First%20Help/Arr2.MemoryLocations.32.07.html); [Sound On Sound: Pro Tools markers and memory locations](https://www.soundonsound.com/techniques/pro-tools-markers-memory-locations)

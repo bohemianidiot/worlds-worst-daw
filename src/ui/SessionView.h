@@ -95,6 +95,7 @@ private:
     // The pointer
     Place pressed;
     te::EditItemID held;               // the cell whose button is down
+    te::EditItemID takesOut;           // a selected cell pressed with an adding key: out of the selection unless it's dragged
     juce::Point<int> sizeFrom;
     bool dragging = false;
     ClipDrag outside;                  // over another panel

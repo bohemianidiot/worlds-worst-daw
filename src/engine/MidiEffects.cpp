@@ -29,6 +29,8 @@ void MidiEffectPlugin::initialise (const te::PluginInitialisationInfo& info)
     if (auto* track = getOwnerTrack())
         lastTrack = te::SafeSelectable<te::Track> (*track);
     position = std::make_unique<te::tempo::Sequence::Position> (te::createPosition (edit.tempoSequence));
+    position->set (info.startTime);
+    bpm = position->getTempo();
     reset();
 }
 

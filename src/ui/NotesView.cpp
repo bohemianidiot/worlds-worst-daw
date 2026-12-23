@@ -1911,22 +1911,9 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
                 nearest = &n;
         if (nearest != nullptr)
         {
-            // A press on a stalk selects its note, as a box-drag does (Ctrl adds or takes it off); a selected one drags with the selection.
+            // A press on a stalk selects its note, as a press on the note does; a selected one drags with the selection.
             anchor = *nearest;
-            if (e.mods.isCommandDown())
-            {
-                if (! selected.erase (nearest->id))
-                    selected.insert (nearest->id);
-            }
-            else if (! selected.contains (nearest->id))
-            {
-                selected = { nearest->id };
-            }
-            if (! selected.contains (nearest->id))   // Ctrl took it off: nothing to drag
-            {
-                repaint();
-                return;
-            }
+            pressNote (nearest->id, e.mods);
             dragNotes = selectedNotes();
             drag = Drag::velocity;
             repaint();
@@ -2016,11 +2003,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     }
 
     anchor = *hit;
-    takesOut = addsToSelection (e.mods) && selected.contains (hit->id) ? hit->id : 0;
-    if (addsToSelection (e.mods))
-        selected.insert (hit->id);
-    else if (! selected.contains (hit->id))   // a note outside the selection becomes it
-        selected = { hit->id };
+    pressNote (hit->id, e.mods);
     dragNotes = selectedNotes();
     pinFrom = snapshot();
     drag = mode;
@@ -2028,6 +2011,16 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     if (mode == Drag::move && tools.hearMoves)
         audition (hit->pitch, hit->velocity);
     repaint();
+}
+
+void NotesView::pressNote (NoteId id, const juce::ModifierKeys& mods)
+{
+    const auto adds = addsToSelection (mods);
+    takesOut = adds && selected.contains (id) ? id : 0;
+    if (adds)
+        selected.insert (id);
+    else if (! selected.contains (id))   // a note outside the selection becomes it
+        selected = { id };
 }
 
 void NotesView::drawNote (const juce::MouseEvent& e)

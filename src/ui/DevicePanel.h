@@ -68,6 +68,7 @@ private:
     SongWatcher& watcher;
     te::Track::Ptr track;
     te::Plugin::Ptr highlighted;
+    juce::File lastPreset;   // what stepPreset() put on last: a stock preset and one of yours can share a name
     juce::Viewport viewport;
     std::unique_ptr<Strip> content;   // the cards in a row, on their racks; devices and racks are dragged along it
     std::vector<std::unique_ptr<Card>> cards;

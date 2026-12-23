@@ -9,8 +9,8 @@ constexpr float fineDrag = 0.1f;
 /** How far a press moves, in pixels, before it's a drag and not a click (parts, lane headers, Properties' titles and numbers). */
 constexpr int dragSlop = 4;
 
-/** What a held key means to a click or drag, the same in every panel (decisions.md 2026-12-17): Shift adds to what's
-    selected, Alt copies what's dragged. Ctrl (Cmd on a Mac) does either too, as in other programs. In a list, such as the
+/** What a held key means to a click or drag, the same wherever a panel adds to a selection or copies by dragging
+    (decisions.md 2026-12-17): Shift adds to what's selected, Alt copies what's dragged. Ctrl (Cmd on a Mac) does either too, as in other programs. In a list, such as the
     track headers, Shift selects everything up to the click instead (clickTrack).
     A press that adds something can go straight on to drag it; one on something already selected takes it out again, but
     only if it's let go without a drag. */

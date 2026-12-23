@@ -27,7 +27,7 @@ Recording and saving come first, since a fault there matters most; after that an
 2. **Main** now stays at the bottom while tracks scroll.
 3. Groups: Ctrl+G, fold, drag tracks in and out. Freeze a heavy track; bounce one.
 4. Drop in a loop with a known tempo, *Follow tempo*, change the song's tempo. Then the Audio panel: drag a warp marker, transpose it.
-5. **Shift adds, Alt copies** in every panel now (Ctrl still does both): clips, notes, Session cells, sections.
+5. **Shift adds to a selection** everywhere now, and **Alt-drag copies** Session cells and song sections (Ctrl still does both).
 6. *Open recent*, Save on a new song, closing one you never saved.
 
 ## 4. Session grid (10 min)

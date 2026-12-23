@@ -2,6 +2,7 @@
 #include "engine/Mixer.h"
 #include "engine/Notes.h"
 #include "engine/Song.h"
+#include "engine/Timeline.h"
 #include "engine/Transport.h"
 #include "TestEngine.h"
 
@@ -70,6 +71,15 @@ private:
         const auto plays = takes::playing (track, b);
         expect (plays.size() == 1 && std::abs (plays[0].getLength().inSeconds() - 0.41) < 1e-6);
         expectEquals ((int) takes::playing (track, a).size(), 2);
+
+        beginTest ("A tempo change moves a comped piece of audio with its bar, and its take still knows it's playing");
+        edit.getUndoManager().beginNewTransaction();
+        setTempoAt (edit, at (0), 100.0);
+        expectEquals ((int) takes::playing (track, a).size(), 2);
+        expectEquals ((int) takes::playing (track, b).size(), 1);
+        for (auto* clip : track.getClips())
+            expect (takes::holds (track, clip->state));
+        undo (edit);
 
         beginTest ("Taking the whole of the first back leaves one clip");
         takes::useAll (track, a);
