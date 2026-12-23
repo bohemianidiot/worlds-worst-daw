@@ -27,9 +27,11 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **File menu** (DRAFT shortcuts):
   - **New** (Ctrl+N);
   - **Open…** (Ctrl+O, pick a `.wwdsong` file);
-  - **Save** (Ctrl+S);
+  - **Save** (Ctrl+S; asks a name the first time);
   - **Save As…** (Ctrl+Shift+S, pick a new folder name; it copies `assets/` along).
-- **Every launch starts a new song** in `Documents\WorldsWorstDAW\Untitled\` (then `Untitled 2`, ...). Use File → Open for older songs. A new song you never save is deleted (with its folder) when you open another, start a new one, or quit, so empty Untitled folders don't pile up. *(Changed 2026-11-22: it used to reopen the last song.)*
+- **Every launch starts a new song**, called Untitled. Use File → Open for older songs. *(Changed 2026-11-22: it used to reopen the last song.)*
+- **A new song has no name until you save it** (10.1). It lives in the app's own folder (`Untitled songs`, beside the settings), so nothing appears among your songs; recording, autosave and crash recovery work there as anywhere. **The first Save asks for a name and a place**, and so does *Save* in the unsaved-changes question. Closed without saving, it goes; if it holds any audio its folder goes to the Recycle Bin (Trash on a Mac), so a take is never lost to one click. What an untitled song exports goes to `exports` among your songs. *Prior art: Logic and Live keep an unsaved project in a temporary place and move its recordings on the first save; Live asks to "collect" files, which ours never needs to.*
+- **Save As carries on in the new song**: its sounds are copied along, and the open song simply lives there now, undo steps, selection and playback as they were. The old song stays as it was last saved.
 - **The window title** shows the song name, with `*` while there are unsaved changes.
 - **Unsaved changes:** New, Open or quitting with unsaved changes asks *Save / Don't save / Cancel*. It's the only blocking popup in the app.
 - **Song settings** (BPM, time signature, metronome, click volume) now save with the song.

@@ -226,6 +226,8 @@ public:
         // Every launch starts a new song, unless one wasn't closed properly: that one opens, recovered (export.md).
         if (song != juce::File())
             open (song);
+        else if (const auto untitled = wwd::Song::findUnfinished (wwd::Song::untitledFolder (audioEngine.getEngine())); untitled.existsAsFile())
+            open (untitled);
         else if (const auto unfinished = wwd::Song::findUnfinished (wwd::Song::defaultFolder()); unfinished.existsAsFile())
             open (unfinished);
         else
@@ -916,15 +918,16 @@ public:
 
         const auto options = juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
                                  .withTitle ("Unsaved changes")
-                                 .withMessage ("Save changes to \"" + session->song.getName() + "\"?")
+                                 .withMessage (session->song.isUntitled() ? juce::String ("This song hasn't been saved yet. Save it? Without saving, it goes, with anything recorded in it.")
+                                                                          : "Save changes to \"" + session->song.getName() + "\"?")
                                  .withButton ("Save").withButton ("Don't save").withButton ("Cancel")
                                  .withAssociatedComponent (this);
 
         juce::AlertWindow::showAsync (options, [this, then] (int result)
         {
-            if (result == 1 && ! save())
-                return;
-            if (result != 0)
+            if (result == 1)
+                save (then);
+            else if (result != 0)
                 then();
         });
     }
@@ -1830,7 +1833,8 @@ private:
         if (device == nullptr)
             return statusBar.showNotice ("Export uses the interface's sample rate: connect it first.");
 
-        const auto folder = session->song.getFile().getSiblingFile ("exports");
+        // An untitled song's own folder goes with it: what it exports goes among your songs.
+        const auto folder = session->song.isUntitled() ? wwd::Song::defaultFolder().getChildFile ("exports") : session->song.getFile().getSiblingFile ("exports");
         auto renders = wwd::exportRenders (edit, folder, session->song.getName(), range, stems, bitDepth, device->getCurrentSampleRate());
         if (renders.empty())
             return statusBar.showNotice ("Nothing to export: no track plays into Main.");
@@ -1920,16 +1924,24 @@ private:
     void openNew()
     {
         closeSession();
-        open (wwd::Song::nextUntitled (wwd::Song::defaultFolder()));
+        open (wwd::Song::nextUntitled (wwd::Song::untitledFolder (audioEngine.getEngine())));
     }
 
-    bool save()
+    /** Saves, asking for a name the first time, then runs `then`; never if it wasn't saved. */
+    void save (std::function<void()> then = {})
     {
-        const bool saved = session->song.save();
-        if (! saved)
-            statusBar.showNotice ("Couldn't save " + session->song.getFile().getFullPathName());
+        if (session->song.isUntitled())
+        {
+            if (session->transport.isRecording())
+                return statusBar.showNotice ("This song needs a name to be saved: stop recording first.");
+            return chooseSaveAs (std::move (then));
+        }
+
+        if (! session->song.save())
+            return statusBar.showNotice ("Couldn't save " + session->song.getFile().getFullPathName());
         timerCallback();
-        return saved;
+        if (then != nullptr)
+            then();
     }
 
     /** The first selected MIDI or beat clip (what Export MIDI file writes). */
@@ -2001,15 +2013,16 @@ private:
                               });
     }
 
-    void chooseSaveAs()
+    void chooseSaveAs (std::function<void()> then = {})
     {
+        wwd::Song::defaultFolder().createDirectory();
         chooser = std::make_unique<juce::FileChooser> ("Save song as (name of the new song folder)", wwd::Song::defaultFolder(),
                                                        juce::String ("*") + wwd::Song::extension);
         chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
-                              [this] (const juce::FileChooser& fc)
+                              [this, then, song = juce::WeakReference<wwd::Song> (&session->song)] (const juce::FileChooser& fc)
                               {
                                   const auto picked = fc.getResult();
-                                  if (picked == juce::File())
+                                  if (picked == juce::File() || song == nullptr)
                                       return;
 
                                   const auto name = picked.getFileNameWithoutExtension();
@@ -2027,10 +2040,22 @@ private:
                                       return;
                                   }
 
-                                  if (const auto copy = session->song.saveCopyAs (target); copy != juce::File())
-                                      open (copy);
-                                  else
+                                  if (target.getParentDirectory().exists())
+                                  {
+                                      statusBar.showNotice ("There's already a folder called \"" + name + "\" there. Pick another name.");
+                                      return;
+                                  }
+                                  if (session->transport.isRecording())   // started by a MIDI button while the name was asked
+                                      session->transport.stop();
+                                  if (! song->saveAs (target))
+                                  {
                                       statusBar.showNotice ("Couldn't save to " + target.getFullPathName());
+                                      return;
+                                  }
+                                  browser.refresh();
+                                  timerCallback();
+                                  if (then != nullptr)
+                                      then();
                               });
     }
 

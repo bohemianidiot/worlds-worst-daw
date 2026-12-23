@@ -5,7 +5,7 @@ This guide sits beside your work: click a heading to open or close it. Drag the 
 The window is made of panels. Drag a panel by its header to move it, drag the line between two panels to resize them, and use the View menu to bring back one you closed. {view.maximise} makes the panel you're in fill the window.
 The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts.
 Right-click almost anything to see what you can do with it. {view.palette} finds any command by name.
-{edit.undo} undoes and {edit.redo} redoes. {file.save} saves. A song is a folder: copy the folder and you've copied the song.
+{edit.undo} undoes and {edit.redo} redoes. {file.save} saves, and asks for a name the first time. A song is a folder: copy the folder and you've copied the song.
 {edit.rename} renames whatever you've selected. To change a shortcut, or give a command a button on your MIDI keyboard, choose {options.keys}.
 No sound? Open {options.settings} and pick your speakers or interface under Audio.
 

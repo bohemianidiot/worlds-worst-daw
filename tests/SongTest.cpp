@@ -66,7 +66,16 @@ public:
             const auto copyFile = t.folder.getChildFile ("Songs").getChildFile ("Copy").getChildFile ("Copy.wwdsong");
             {
                 wwd::Song song (t.engine, file);
-                expect (song.saveCopyAs (copyFile) == copyFile);
+                auto* before = dynamic_cast<te::WaveAudioClip*> (te::getAudioTracks (song.getEdit())[1]->getClips()[0]);
+                song.getEdit().getUndoManager().beginNewTransaction();
+                before->setName ("Renamed");
+                expect (song.saveAs (copyFile) && song.getFile() == copyFile && ! song.hasUnsavedChanges());
+                // The same open song goes on from there.
+                expect (before->getCurrentSourceFile() == copyFile.getSiblingFile ("assets").getChildFile ("tone.wav"), "its sounds are the copy's");
+                wwd::undo (song.getEdit());
+                expect (before->getName() != "Renamed", "with its undo steps");
+                expect (! song.saveAs (copyFile), "never over another");
+                expect (song.getFile() == copyFile);
             }
 
             file.getParentDirectory().deleteRecursively();   // the copy mustn't depend on the original
@@ -76,36 +85,49 @@ public:
             expect (clip->getCurrentSourceFile().existsAsFile());
         }
 
-        beginTest ("A new song that's never saved is tidied away; a saved one stays");
+        beginTest ("An untitled song lives in the app's folder until it's named, and goes if it never is");
         {
-            const auto songs = t.folder.getChildFile ("Scratch");
-            const auto scratch = wwd::Song::nextUntitled (songs);
+            const auto untitled = wwd::Song::untitledFolder (t.engine);
+            const auto scratch = wwd::Song::nextUntitled (untitled);
             {
                 wwd::Song song (t.engine, scratch);
-                expect (scratch.existsAsFile());
+                expect (scratch.existsAsFile() && song.isUntitled());
             }
             expect (! scratch.getParentDirectory().exists());
 
-            const auto kept = wwd::Song::nextUntitled (songs);
+            const auto kept = t.folder.getChildFile ("Named").getChildFile ("Named.wwdsong");
             {
-                wwd::Song song (t.engine, kept);
-                expect (song.save());
+                wwd::Song song (t.engine, scratch);
+                auto* track = te::getAudioTracks (song.getEdit())[0];
+                const auto tone = song.getAssetsFolder().getChildFile ("take.wav");
+                tone.getParentDirectory().createDirectory();
+                wwd::test::writeTone (tone);
+                auto clip = track->insertWaveClip ("take", tone, { { te::TimePosition(), te::TimePosition::fromSeconds (0.5) } }, false);
+                expect (clip != nullptr);
+                expect (song.saveAs (kept) && ! song.isUntitled());
+                expect (clip->getCurrentSourceFile() == kept.getSiblingFile ("assets").getChildFile ("take.wav"));
+                expect (! scratch.existsAsFile());
+                expect (wwd::test::renderSecond (song.getEdit()).getMagnitude (0, 0, 20000) > 0.01f, "it plays from its new home");
+                song.getEdit().markAsChanged();
+                song.autosave();
+                expect (kept.getSiblingFile ("Named.wwdsong.autosave").existsAsFile() && ! scratch.getSiblingFile (scratch.getFileName() + ".autosave").existsAsFile());
             }
+            expect (! scratch.getParentDirectory().exists(), "nothing left behind");
             expect (kept.existsAsFile());
             {
                 wwd::Song reopened (t.engine, kept);   // opening an existing song never deletes it
+                auto* clip = dynamic_cast<te::WaveAudioClip*> (te::getAudioTracks (reopened.getEdit())[0]->getClips()[0]);
+                expect (clip != nullptr && clip->getCurrentSourceFile().existsAsFile());
             }
             expect (kept.existsAsFile());
 
-            // A new song made in a folder that already existed is never tidied away, nor is anything else in it.
-            const auto shared = songs.getChildFile ("Shared");
-            shared.createDirectory();
-            shared.getChildFile ("mine.txt").replaceWithText ("keep");
-            {
-                wwd::Song song (t.engine, shared.getChildFile ("Shared.wwdsong"));
-            }
-            expect (shared.getChildFile ("mine.txt").existsAsFile());
-            expect (shared.getChildFile ("Shared.wwdsong").existsAsFile());
+            // Left by a crash: one with audio stays, one with nothing goes.
+            const auto empty = untitled.getChildFile ("Empty"), takes = untitled.getChildFile ("Takes");
+            expect (empty.getChildFile ("Empty.wwdsong").create() && takes.getChildFile ("Takes.wwdsong").create()
+                    && takes.getChildFile ("assets").getChildFile ("take.wav").create());
+            wwd::Song::tidyUntitled (t.engine);
+            expect (! empty.exists() && takes.exists());
+            takes.deleteRecursively();
         }
 
         beginTest ("Untitled names count up");
@@ -286,8 +308,7 @@ public:
                 expect (! song.hasUnsavedChanges(), "a borrowed loop isn't a change to the song");
                 expect (song.save());
                 expect (transport.getLoopRange() == borrowed && transport.looping.get());
-                const auto copy = song.saveCopyAs (t.folder.getChildFile ("Loop copy").getChildFile ("Loop copy.wwdsong"));
-                expect (copy.existsAsFile());
+                expect (song.saveAs (t.folder.getChildFile ("Loop copy").getChildFile ("Loop copy.wwdsong")));
                 expect (transport.getLoopRange() == borrowed && transport.looping.get());
                 song.returnLoop();
                 expect (transport.getLoopRange() == own && ! transport.looping.get());
@@ -401,24 +422,25 @@ public:
             expectEquals (te::getAudioTracks (reopened.getEdit())[0]->getName(), juce::String ("Changed"));
         }
 
-        beginTest ("A recovered song that was never saved is still tidied away when closed without saving");
+        beginTest ("A recovered song that was never named still goes when it's closed without saving");
         {
-            const auto folder = t.folder.getChildFile ("Never");
-            const auto file = folder.getChildFile ("Never.wwdsong");
+            const auto file = wwd::Song::nextUntitled (wwd::Song::untitledFolder (t.engine));
+            const auto autosave = file.getSiblingFile (file.getFileName() + ".autosave");
             const auto kept = t.folder.getChildFile ("never.autosave");
             {
-                wwd::Song song (t.engine, file);   // new: created here, never saved
+                wwd::Song song (t.engine, file);
                 song.getEdit().markAsChanged();
                 song.autosave();
-                expect (file.getSiblingFile ("Never.wwdsong.autosave").copyFileTo (kept));
+                expect (autosave.copyFileTo (kept));
             }
-            expect (! folder.exists());
-            expect (folder.createDirectory() && file.create() && kept.moveFileTo (file.getSiblingFile ("Never.wwdsong.autosave")));
+            expect (! autosave.getParentDirectory().exists());
+            expect (file.create() && kept.moveFileTo (autosave));
+            expect (wwd::Song::findUnfinished (wwd::Song::untitledFolder (t.engine)) == file);
             {
                 wwd::Song recovered (t.engine, file);
-                expect (recovered.getLoadError().startsWith ("Recovered"));
+                expect (recovered.getLoadError().startsWith ("Recovered") && recovered.isUntitled());
             }
-            expect (! folder.exists(), "closed without saving: tidied away");
+            expect (! autosave.getParentDirectory().exists());
         }
     }
 };

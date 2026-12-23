@@ -58,6 +58,9 @@ public:
     /** Clears the search and opens the tree at a sound or song. */
     void showInFolder (const juce::File& sound, const juce::File& place);
 
+    /** Reads the shown place again: a song was saved into it. */
+    void refresh();
+
     /** Right-click menus. */
     void showFolderMenu (const juce::File&);
     void showSoundMenu (const juce::File&);
@@ -93,7 +96,6 @@ private:
 
     void showPlace (const juce::File&);
     void runSearch();
-    void refresh();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;   // the places or the index changed
     void timerCallback() override;                                     // indexing progress; missing places
 

@@ -28,7 +28,8 @@ public:
         getLoadError() says so. A song with a take journal left behind gets those takes back as clips, unsaved. */
     Song (te::Engine&, const juce::File& file);
 
-    /** A song created here and never saved is deleted with its folder (the unsaved-changes prompt has already run). */
+    /** An untitled song goes with its folder (the unsaved-changes prompt has already run): to the bin if it holds
+        any audio, else for good. */
     ~Song();
 
     te::Edit& getEdit()                 { return *edit; }
@@ -40,6 +41,12 @@ public:
     bool hasUnsavedChanges() const;
     juce::String getLoadError() const   { return loadError; }
 
+    /** Where songs without a name yet live, in the app's own folder: nothing reaches your songs until you save. */
+    static juce::File untitledFolder (te::Engine&);
+
+    /** Not named yet: the first save is a saveAs. */
+    bool isUntitled() const             { return file.isAChildOf (untitledFolder (engine)); }
+
     bool save();
 
     /** Writes the autosave now if there are unsaved changes (the timer does this every minute). */
@@ -49,8 +56,13 @@ public:
         {} if none. A song open in another copy of the app isn't one. */
     static juce::File findUnfinished (const juce::File& folder);
 
-    /** The song file inside a new folder `<parent>/<name>/`, copying assets/ there. Returns the new file, or {} on failure. */
-    juce::File saveCopyAs (const juce::File& newFile);
+    /** Saves the song as `<parent>/<name>/<name>.wwdsong` with a copy of its assets/, and it carries on from there: the
+        same open song, its undo steps too. The file it came from stays as last saved. False, with nothing changed, if
+        it couldn't. Not while recording: a take's file is where it started. */
+    bool saveAs (const juce::File& newFile);
+
+    /** Deletes what's left of untitled songs that held nothing: no audio, no autosave, not open anywhere. */
+    static void tidyUntitled (te::Engine&);
 
     /** A view borrows the transport's loop (the Beat view loops the beat clip it edits): the song's own loop is put
         aside (and the loop turned on) the first time, and the loop is set to `range`. Every save writes the song's own
@@ -76,7 +88,6 @@ private:
     std::unique_ptr<Recorder> recorder;                    // takes, punch and adding (takes.md)
     ControlLearn controlLearn;                             // touching a control to automate or pin it
     juce::String loadError;
-    bool neverSaved = false;   // created by this Song and not saved by the user yet
     bool recovered = false;    // opened from an autosave left behind
     juce::String lastAutosave; // what the autosave holds, so an unchanged song isn't rewritten every minute
     std::unique_ptr<juce::InterProcessLock> openLock;   // held while open: its autosave isn't a crash's

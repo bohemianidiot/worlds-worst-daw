@@ -66,8 +66,8 @@ public:
             song.autosave();
             expectPortable (file.getSiblingFile (file.getFileName() + ".autosave").loadFileAsString(), t.folder);
 
-            const auto copy = song.saveCopyAs (t.folder.getChildFile ("Copy").getChildFile ("Copy.wwdsong"));
-            expect (copy.existsAsFile());
+            const auto copy = t.folder.getChildFile ("Copy").getChildFile ("Copy.wwdsong");
+            expect (song.saveAs (copy) && copy.existsAsFile());
             expectPortable (copy.loadFileAsString(), t.folder);
 
             const auto reading = wwd::test::renderSecond (edit);

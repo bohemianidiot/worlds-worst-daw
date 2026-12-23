@@ -153,24 +153,26 @@ public:
             expect (! stray.existsAsFile());
         }
 
-        beginTest ("A never-saved song with recovered takes keeps its folder when closed without saving");
+        beginTest ("A take cut off in a song without a name comes back, and goes along when it's named");
         {
-            const auto folder = t.folder.getChildFile ("Fresh");
-            const auto file = folder.getChildFile ("Fresh.wwdsong");
-            {
-                wwd::Song song (t.engine, file);   // created here, never saved
-                expect (song.getFile().existsAsFile());
-                song.getEdit().ensureNumberOfAudioTracks (1);
-            }
-            expect (! folder.exists());
+            const auto file = wwd::Song::nextUntitled (wwd::Song::untitledFolder (t.engine));
             {
                 wwd::Song song (t.engine, file);
-                expect (song.save());
+                expect (file.copyFileTo (t.folder.getChildFile ("untitled.copy")));
             }
-            const auto wav = writeKilledTake (folder.getChildFile ("assets").getChildFile ("Audio 1_1.wav"), 0.0, 1.0, 2.0);
+            file.getParentDirectory().createDirectory();
+            expect (t.folder.getChildFile ("untitled.copy").copyFileTo (file));   // as the killed app leaves it
+            const auto wav = writeKilledTake (file.getSiblingFile ("assets").getChildFile ("Audio 1_1.wav"), 0.0, 1.0, 2.0);
             wwd::TakeJournal (file).add (wav, te::EditItemID::fromRawID (1));
-            { wwd::Song song (t.engine, file); }
-            expect (wav.existsAsFile());
+            expect (wwd::Song::findUnfinished (wwd::Song::untitledFolder (t.engine)) == file);
+            const auto named = t.folder.getChildFile ("Fresh").getChildFile ("Fresh.wwdsong");
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.isUntitled() && song.getLoadError().contains ("Recovered 1 take"));
+                expect (song.saveAs (named));
+            }
+            expect (named.getSiblingFile ("assets").getChildFile ("Audio 1_1.wav").existsAsFile());
+            expect (! file.getParentDirectory().exists());
         }
     }
 };

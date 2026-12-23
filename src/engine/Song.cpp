@@ -73,7 +73,6 @@ void assignFreeInput (te::AudioTrack& track)
         }
     }
 }
-const juce::Identifier neverSavedID ("wwdNeverSaved");   // in an autosave only
 
 /** What a song file holds that is specific to one machine (11.20), removed or made portable. A hosted plugin is saved by its bundle's file name ("Vital.vst3"), not the folder this machine keeps it in (11.20,
     docs/systems/portability.md): the folder is machine-specific, and the other OS finds the plugin by name and format.
@@ -113,16 +112,11 @@ bool makeFilePortable (const juce::File& written)
 juce::ValueTree read (te::Engine& engine, const juce::File& source) { return te::loadEditFromFile (engine, source, te::ProjectItemID()); }
 
 /** A song's state (from its own file, or its autosave) as an Edit bound to `editFile`; null if it couldn't be read. */
-std::unique_ptr<te::Edit> openEdit (te::Engine& engine, juce::ValueTree state, const juce::File& editFile, bool* neverSavedFlag, te::Edit::EditRole role = te::Edit::forEditing)
+std::unique_ptr<te::Edit> openEdit (te::Engine& engine, juce::ValueTree state, const juce::File& editFile, te::Edit::EditRole role = te::Edit::forEditing)
 {
     if (! state.isValid())
         return nullptr;
 
-    if (neverSavedFlag != nullptr)
-    {
-        *neverSavedFlag = state[neverSavedID];
-        state.removeProperty (neverSavedID, nullptr);
-    }
     makeStatePortable (state);
     setAsideOldPatterns (state);   // songs made before 9.0b: their beats migrate once the song is open
     return te::Edit::createEdit ({ engine, state, te::ProjectItemID::fromProperty (state, te::IDs::projectID),
@@ -141,6 +135,19 @@ bool isOpenElsewhere (const juce::File& file)
 {
     auto lock = lockFor (file);
     return ! lock->enter (0);
+}
+
+bool holdsAudio (const juce::File& folder)
+{
+    return folder.getChildFile ("assets").getNumberOfChildFiles (juce::File::findFiles) > 0
+           || folder.getChildFile ("assets").getNumberOfChildFiles (juce::File::findDirectories) > 0;
+}
+
+/** An untitled song that wasn't wanted. Audio in it may be a take that can't be played again, so that goes to the bin. */
+void dropUntitled (const juce::File& folder)
+{
+    if (! (holdsAudio (folder) && folder.moveToTrash()))
+        folder.deleteRecursively();
 }
 
 /** What songs from earlier versions, and tracks Tracktion just made, need to be as this version has them. */
@@ -170,7 +177,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     if (recovering)
     {
         // Load the autosave's content but keep the song's own file: saving writes there.
-        edit = openEdit (engine, read (engine, recovery), file, &neverSaved);
+        edit = openEdit (engine, read (engine, recovery), file);
         if (edit != nullptr)
         {
             recovered = true;
@@ -181,17 +188,16 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 
     if (edit == nullptr && file.existsAsFile())
     {
-        edit = openEdit (engine, read (engine, file), file, nullptr);
+        edit = openEdit (engine, read (engine, file), file);
         if (edit == nullptr)   // never bind an empty song to this path: saving would overwrite a recoverable file
         {
             loadError = "Couldn't read " + file.getFullPathName() + ". It's untouched; opened a new song instead.";
-            file = nextUntitled (defaultFolder());
+            file = nextUntitled (untitledFolder (engine));
         }
     }
 
     journal = TakeJournal (file);   // the file may have changed above
     const bool isNew = edit == nullptr;
-    const bool ownsFolder = ! file.getParentDirectory().exists();   // only a folder made here may be tidied away
     if (isNew)
     {
         file.getParentDirectory().createDirectory();
@@ -210,7 +216,6 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
             assignFreeInput (*track);
 
         te::EditFileOperations (*edit).save (false, true, false);   // the file must exist so recordings get relative paths
-        neverSaved = ownsFolder;
     }
 
     bringUpToDate (*edit);
@@ -226,7 +231,6 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
             edit->markAsChanged();
             autosave();   // the clips are on disk before the journal that found them goes
             recovered = true;
-            neverSaved = false;   // the folder holds audio now: closing without saving must not delete it
             loadError = (loadError.isEmpty() ? juce::String() : loadError + " ")
                         + "Recovered " + juce::String (takes) + (takes == 1 ? " take" : " takes")
                         + " from a recording that was cut off. Save to keep " + (takes == 1 ? "it." : "them.");
@@ -268,18 +272,10 @@ Song::~Song()
         autosaveFile().deleteFile();   // a clean close: the unsaved-changes prompt has already run
     }
 
-    // Belt and braces: delete only if the folder still holds nothing but this song and its assets/.
-    const auto folder = file.getParentDirectory();
-    const auto onlyOurs = [&]
-    {
-        for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFilesAndDirectories))
-            if (entry.getFile() != file && entry.getFile() != getAssetsFolder())
-                return false;
-        return true;
-    };
-
-    if (neverSaved && onlyOurs())
-        folder.deleteRecursively();
+    if (isUntitled() && ! openElsewhere)
+        dropUntitled (file.getParentDirectory());
+    openLock.reset();
+    tidyUntitled (engine);   // and the one it was before it got its name
 }
 
 namespace
@@ -414,7 +410,6 @@ bool Song::save()
                        && makeFilePortable (file);
     if (saved)
     {
-        neverSaved = false;
         autosaveFile().deleteFile();
         lastAutosave = {};
     }
@@ -441,8 +436,6 @@ void Song::autosave()
         transport.setProperty (te::IDs::looping, ownLoop->on, nullptr);
     }
     makeStatePortable (state);
-    if (neverSaved)
-        state.setProperty (neverSavedID, true, nullptr);   // so a recovered Untitled is still tidied away if not saved
 
     const auto text = state.toXmlString();
     if (text == lastAutosave)   // nothing new since the last one
@@ -476,17 +469,63 @@ juce::File Song::findUnfinished (const juce::File& folder)
     return newest;
 }
 
-juce::File Song::saveCopyAs (const juce::File& newFile)
+bool Song::saveAs (const juce::File& newFile)
 {
-    if (! newFile.getParentDirectory().createDirectory())
-        return {};
+    const auto folder = newFile.getParentDirectory();
+    if (folder.exists() || ! folder.createDirectory())
+        return false;
 
-    if (getAssetsFolder().isDirectory() && ! getAssetsFolder().copyDirectoryTo (newFile.getSiblingFile ("assets")))
-        return {};
+    const auto from = file, oldAutosave = autosaveFile();
+    // Sounds are kept by their place beside the song file, so giving it a new place is all they need.
+    const auto moveTo = [this] (const juce::File& place)
+    {
+        file = place;
+        edit->editFileRetriever = [place] { return place; };
+        edit->sendSourceFileUpdate();
+    };
 
-    // Clip paths are relative to the song file, and the folder layout is the same, so they stay valid.
-    return withOwnLoop ([&] { return te::EditFileOperations (*edit).writeToFile (newFile, false); }) && makeFilePortable (newFile)
-               ? newFile : juce::File();
+    if (getAssetsFolder().isDirectory() && ! getAssetsFolder().copyDirectoryTo (folder.getChildFile ("assets")))
+    {
+        folder.deleteRecursively();
+        return false;
+    }
+    const auto wasUntitled = isUntitled();
+    moveTo (newFile);
+    if (! save())
+    {
+        moveTo (from);
+        folder.deleteRecursively();
+        return false;
+    }
+
+    if (! openElsewhere)
+    {
+        oldAutosave.deleteFile();
+        journal.clear();
+        if (wasUntitled)
+            from.deleteFile();   // what's left of it goes once nothing plays from it (tidyUntitled)
+    }
+    journal = TakeJournal (file);
+    openLock = lockFor (file);
+    openElsewhere = ! openLock->enter (0);
+    return true;
+}
+
+juce::File Song::untitledFolder (te::Engine& engine)
+{
+    return engine.getPropertyStorage().getAppPrefsFolder().getChildFile ("Untitled songs");
+}
+
+void Song::tidyUntitled (te::Engine& engine)
+{
+    for (const auto& dir : untitledFolder (engine).findChildFiles (juce::File::findDirectories, false))
+    {
+        const auto song = dir.getChildFile (dir.getFileName() + extension);
+        const auto named = ! song.existsAsFile();   // it was saved under a name, and its audio went along
+        const auto leftBehind = song.getSiblingFile (song.getFileName() + ".autosave").existsAsFile() || TakeJournal::fileFor (song).existsAsFile();
+        if (! isOpenElsewhere (song) && (named || (! leftBehind && ! holdsAudio (dir))))
+            dir.deleteRecursively();
+    }
 }
 
 juce::File Song::nextUntitled (const juce::File& folder)
@@ -499,7 +538,7 @@ juce::File Song::nextUntitled (const juce::File& folder)
 
 std::unique_ptr<te::Edit> openForCopying (te::Engine& engine, const juce::ValueTree& state, const juce::File& file)
 {
-    auto edit = state.isValid() ? openEdit (engine, state.createCopy(), file, nullptr, te::Edit::forExamining) : nullptr;
+    auto edit = state.isValid() ? openEdit (engine, state.createCopy(), file, te::Edit::forExamining) : nullptr;
     if (edit != nullptr)
         bringUpToDate (*edit);
     return edit;

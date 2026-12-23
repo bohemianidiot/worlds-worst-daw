@@ -383,3 +383,6 @@ Not in a song-wide pattern list: patterns as things of their own went in 9.0b, a
 
 ## 2026-12-23 — The keyboard's knobs are mapped by place, once for the app (overnight run, DRAFT)
 A button or knob on your MIDI keyboard is set up in Settings and means the same in every song: "the selected track's volume", "track 3's fader", an action. Mapping it song by song is the standing complaint about Live. A song's own MIDI learn on one knob stays, for a sound you play. Knobs wait until they pass the current value, so nothing jumps; that's a switch (actions.md 10.3).
+
+## 2026-12-23 — A new song has no name or folder of yours until the first Save (overnight run)
+Asked for in the 9.0c playtest, after 51 Untitled folders piled up. It lives in the app's folder, and naming it moves the open song rather than reopening a copy, so Save As keeps undo too. One left unsaved with audio in it goes to the bin instead of being deleted (arrangement.md).
