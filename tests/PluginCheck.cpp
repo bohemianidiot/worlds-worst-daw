@@ -3,19 +3,9 @@
 #include "TestEngine.h"
 #include <iostream>
 
-namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }   // as JUCE's own modules declare it: its public loop can't be left and entered again
-
 namespace
 {
 namespace te = tracktion;
-
-void pump (int milliseconds)
-{
-    const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) milliseconds;
-    while (juce::Time::getMillisecondCounter() < end)
-        if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
-            juce::Thread::sleep (1);
-}
 
 /** What's wrong with it, or nothing. */
 juce::String check (te::Engine& engine, const juce::PluginDescription& description)
@@ -31,7 +21,7 @@ juce::String check (te::Engine& engine, const juce::PluginDescription& descripti
     else
         wwd::insertDevice (*track, plugin);
     for (int i = 0; i < 100 && hosted->isInitialisingAsync(); ++i)
-        pump (50);
+        pumpMessages (50);
     if (auto* instance = hosted->getAudioPluginInstance(); instance == nullptr)
         return "didn't load: " + hosted->getLoadError();
 
@@ -54,9 +44,9 @@ juce::String check (te::Engine& engine, const juce::PluginDescription& descripti
             p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.25f : 0.75f);
             moved.add (p);
         }
-    pump (300);
+    pumpMessages (300);
     wwd::test::renderSecond (*edit);   // a VST3 takes a moved control in as it plays; in the app it always is
-    pump (100);
+    pumpMessages (100);
     plugin->flushPluginStateToValueTree();
     auto copy = plugin->state.createCopy();
     te::EditItemID::remapIDs (copy, nullptr, *edit);
@@ -66,12 +56,12 @@ juce::String check (te::Engine& engine, const juce::PluginDescription& descripti
         return "didn't open from saved settings";
     wwd::insertDevice (*track, again);
     for (int i = 0; i < 100 && second->isInitialisingAsync(); ++i)
-        pump (50);
+        pumpMessages (50);
     if (second->getAudioPluginInstance() == nullptr)
         return "didn't open from saved settings: " + second->getLoadError();
-    pump (300);
+    pumpMessages (300);
     wwd::test::renderSecond (*edit);   // and some read their settings back only once they play
-    pump (300);
+    pumpMessages (300);
     juce::StringArray lost;
     for (auto* p : moved)
         if (auto* q = second->getAudioPluginInstance()->getParameters()[p->getParameterIndex()]; std::abs (q->getValue() - p->getValue()) > 0.02f)
@@ -94,7 +84,7 @@ juce::String check (te::Engine& engine, const juce::PluginDescription& descripti
                 buffer.clear();
                 alone->processBlock (buffer, midi);
             }
-            pump (300);
+            pumpMessages (300);
             for (auto* p : moved)
                 kept += std::abs (alone->getParameters()[p->getParameterIndex()]->getValue() - p->getValue()) <= 0.02f ? 1 : 0;
         }
@@ -107,7 +97,7 @@ juce::String check (te::Engine& engine, const juce::PluginDescription& descripti
     const std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditorIfNeeded());
     if (editor == nullptr || editor->getWidth() < 10 || editor->getHeight() < 10)
         return "its editor didn't open";
-    pump (300);
+    pumpMessages (300);
     return lost.isEmpty() ? juce::String() : "settings changed: " + lost.joinIntoString (", ");
 }
 } // namespace

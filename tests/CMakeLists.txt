@@ -4,6 +4,7 @@ juce_add_console_app(WorldsWorstDAWTests)
 target_sources(WorldsWorstDAWTests PRIVATE
     TestMain.cpp
     PluginCheck.cpp
+    platform/Pump_$<IF:$<PLATFORM_ID:Darwin>,mac.mm,win.cpp>
     SanityTest.cpp
     AudioEngineTest.cpp
     TransportTest.cpp
