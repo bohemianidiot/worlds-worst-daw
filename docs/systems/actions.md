@@ -77,14 +77,14 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the sele
 ### The shortcut editor (10.3)
 *Prior art: VS Code's keyboard shortcuts page (one searchable list, click a row, press the key, a conflict is named); Logic's Key Commands window (search by name, or by pressing the key; learns a controller button in the same window); Reaper's action list (key or MIDI in one place); Bitwig's (shortcuts and controller buttons side by side). FL Studio has none, a common complaint. The common trouble is a key taken silently from another command, so ours always says whose it was.*
 - **Settings ▸ Keys and MIDI** (Options ▸ *Keyboard shortcuts and MIDI buttons...*, `options.keys`): every action by category, with its keys and its MIDI button in two columns. The search field finds by name, category or key (`ctrl+d`).
-- **Click a key cell, then press the key.** It replaces the action's keys; right-click adds another, takes one off or puts the default back. Esc leaves it (so Esc can't be a shortcut). **A key runs one action:** given to a second, it leaves the first, and the line above the list says so ("Ctrl+D now runs Split. It was Duplicate's, which has no key now.").
+- **Click a key cell, then press the key.** It replaces the action's keys; right-click adds another, takes one off or puts the default back. Esc, a click elsewhere or closing Settings leaves it (so Esc can't be a shortcut). **A key runs one action:** given to a second, it leaves the first, and the line above the list says so ("Ctrl+D now runs Split. It was Duplicate's, which has no key now.").
 - **Reset keys** puts every default back, after asking.
 - Saved with the app's settings, by action id and only what was changed, so a later version's new defaults reach every action you hadn't changed; a new default never takes a key you gave to something else.
 - Menus, tooltips, the palette and the Guide show the keys as they are now.
 
 ### MIDI buttons and knobs (10.3)
 *Prior art: Ableton Live's MIDI Map mode and Bitwig's (click a control, move a knob; one map a song); Live's Takeover Mode (None, Pick-up, Value scaling), Logic's Smart Controls (eight knobs that follow the selected track), Reaper's global MIDI-bound actions. Live users' standing complaint is redoing the map in every set, which is Stephen's too: this map is the app's.*
-- **A button or key for an action:** click its MIDI cell and press it. It runs the action as a shortcut would (the focused panel's), as it's pressed, not let go; not under an open dialog or menu. A key learnt this way still plays its note. A button set to *toggle* in the keyboard's own settings works every second press: set it to *momentary*.
+- **A button or key for an action:** click its MIDI cell and press it. It runs the action as a shortcut would (the focused panel's), as it's pressed, not let go; not under an open dialog or menu. A name being typed is kept first, and the palette closes. A key learnt this way still plays its note. A button set to *toggle* in the keyboard's own settings works every second press: set it to *momentary*.
 - **Knobs and faders** (their own group at the end of the list) move a **place**, not a thing, so they mean the same in every song: the main volume; the selected track's volume, pan, macros 1-8 and first device's knobs 1-8 (on a beat track the selected row's); tracks 1-8's volumes. (DRAFT list, sized for a KeyLab.)
 - **Knobs wait until they pass the value** (on; DRAFT): a knob takes hold only where the control stands, so nothing jumps on selecting another track. Off, it goes straight there.
 - One button or knob does one thing in this map; taking it for another says whose it was. A song's own MIDI learn (devices.md) is separate and both work at once.
@@ -92,7 +92,7 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the sele
 
 ### Menus from the keyboard (10.3)
 - **Alt+F, E, V, O, H** open the File, Edit, View, Options and Help menus, then the arrow keys and Enter; actions like any other (`menu.file`...), so the keys can change.
-- **F2 renames what's selected** (`edit.rename`): clips (all the selected ones), a marker or section, a cell or scene, a beat row, else the track.
+- **F2 renames what's selected** (`edit.rename`): clips (all the selected ones), a marker or section, a cell or scene, a beat row, else the selected track, from any panel. Where it can't be typed in place (out of view, another panel) a small dialog asks.
 
 ### Customisation (pillar 9, DRAFT)
 - Shortcuts are the user's (`src/ui/Shortcuts`), given to JUCE's key mappings; per-workspace shortcuts: no (DRAFT: one set; Reaper's sections already make keys mean different things per panel).

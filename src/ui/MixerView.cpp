@@ -362,6 +362,14 @@ public:
 
     int sendCount() const { return (int) sendRows.size(); }
     /** Room for `n` sends, the most any strip has, so every strip's pan, buttons and fader sit at the same height. */
+    /** Every row above the fader (as resized() stacks them), a fader two rows long, and the two readouts. */
+    int minimumHeight() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto sends = std::max (sendSlots, (int) sendRows.size());
+        return 2 * Panel::insetsFor (t, t.material (MaterialRole::card, "mixer/strip")) + (sends + 8) * t.size.row + knobHeight() + 5 * t.space.s;
+    }
+
     void setSendSlots (int n)
     {
         if (std::exchange (sendSlots, n) != n)
@@ -684,6 +692,21 @@ void MixerView::frame()
     for (auto& strip : strips)
         strip->refresh();
     mainStrip->refresh();
+}
+
+void MixerView::addPanelMenu (juce::PopupMenu& menu)
+{
+    for (const auto* id : { "track.newAudio", "track.newMidi", "track.newBeat", "track.newBus" })
+        actions.addTo (menu, id, nullptr);
+}
+
+juce::Point<int> MixerView::minimumContent() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    int least = 0;
+    for (const auto& strip : strips)
+        least = std::max (least, strip->minimumHeight());
+    return { t.size.stripWidth + t.size.stripWidthMin, least + viewport.getScrollBarThickness() + t.size.row };
 }
 
 void MixerView::resized()

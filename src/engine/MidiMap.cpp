@@ -157,11 +157,14 @@ void MidiMap::remove (const juce::String& id)
 {
     sources.erase (id);
     held.erase (id);
+    loser.clear();
     sendChangeMessage();
 }
 
 void MidiMap::handleIncomingMidiMessage (const juce::MidiMessage& m)
 {
+    if (! m.isMidiClock() && ! m.isActiveSense())
+        heardAt = std::max (1u, juce::Time::getMillisecondCounter());
     Event e;
     if (m.isController())
         e = { { MidiSource::Kind::controller, m.getControllerNumber(), m.getChannel() }, m.getControllerValue() };

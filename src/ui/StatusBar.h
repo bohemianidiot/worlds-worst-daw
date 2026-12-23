@@ -29,6 +29,9 @@ public:
 
     std::function<void()> onClick;
 
+    /** Whether MIDI is coming in now: lights the word MIDI. */
+    std::function<bool()> midiHeard;
+
     /** Text appended to the device readout, e.g. " · PDC 3.0 ms" (empty for none). */
     void setReadoutSuffix (const juce::String&);
 
@@ -41,7 +44,8 @@ public:
 
 private:
     juce::AudioDeviceManager& deviceManager;
-    juce::Label readout, message;
+    juce::Label readout, message, midi;
+    bool midiLit = false;
     juce::String suffix;
     double noticeUntil = 0.0;   // ms; the notice holds the message until then
 

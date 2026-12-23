@@ -15,6 +15,7 @@ std::vector<ActionInfo> makeList()
     std::vector<ActionInfo> list {
         { "file.new", "New", "File", "Starts a new song", { key ('n', ctrl) } },
         { "file.open", "Open...", "File", "Opens a song", { key ('o', ctrl) } },
+        { "file.openRecent", "Open recent", "File", "Lists the songs you opened or saved last", {} },
         { "file.save", "Save", "File", "Saves the song", { key ('s', ctrl) } },
         { "file.saveAs", "Save As...", "File", "Saves a copy in a new song folder", { key ('s', ctrl | shift) } },
         { "file.export", "Export...", "File", "Writes the song or the loop to WAV: a mix or stems", { key ('e', ctrl | shift) } },

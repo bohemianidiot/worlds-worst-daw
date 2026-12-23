@@ -40,6 +40,10 @@ public:
     /** The next button or knob moved is given to `id` (an action or a target). */
     void learn (const juce::String& id);
     void stopLearning();
+    /** Whether there is anything to learn from. */
+    bool hasInputs() const { return ! heard.empty(); }
+    /** Whether a note, a knob or a wheel came in within the last `ms`. */
+    bool heardWithin (int ms) const { const auto at = heardAt.load(); return at != 0 && juce::Time::getMillisecondCounter() - at < (juce::uint32) ms; }
     juce::String learning() const { return learningId; }
     /** What `id` last took a source from, when it was learnt (empty: nothing). */
     juce::String takenFrom() const { return loser; }
@@ -63,6 +67,7 @@ private:
     std::map<juce::String, MidiSource> sources;
     juce::String learningId, loser;
     std::vector<std::weak_ptr<te::MidiInputDevice>> heard;
+    std::atomic<juce::uint32> heardAt { 0 };   // 0: never
     juce::CriticalSection lock;
     std::vector<Event> waiting;
     std::map<MidiSource, int> last;   // each source's last value: a button's press is its rise, a knob's pass is a crossing

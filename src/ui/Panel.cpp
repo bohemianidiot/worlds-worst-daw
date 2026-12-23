@@ -221,7 +221,9 @@ int Panel::widthFor (int contentWidth) const
 juce::Point<int> Panel::minimumSize() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return { widthFor (t.size.field), heightFor (2 * t.size.row) };   // DRAFT content minimum
+    const auto* own = dynamic_cast<const MinimumContent*> (&content);
+    const auto least = own != nullptr ? own->minimumContent() : juce::Point<int> (t.size.field, 2 * t.size.row);
+    return { widthFor (least.x), heightFor (least.y) };
 }
 
 int Panel::collapsedDepth() const

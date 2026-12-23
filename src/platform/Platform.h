@@ -16,4 +16,8 @@ bool otherAppFullscreen();
 
 /** Makes the window's native title bar dark or light, whatever the OS theme is. */
 void setDarkTitleBar (juce::ComponentPeer& peer, bool dark);
+
+/** Keeps a window (a plugin's) above the app's main one when that is clicked, but not above other apps, and minimised
+    with it. */
+void keepAbove (juce::ComponentPeer& window, juce::ComponentPeer& main);
 } // namespace wwd::platform

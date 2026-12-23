@@ -6,12 +6,15 @@
 #include "engine/SongParts.h"
 #include <set>
 
+#include "Panel.h"
+
 namespace wwd
 {
 /** The sample browser (see docs/systems/browser.md): the search box, the places, the selected place's folder tree (or
     the search results), and the preview strip. It belongs to the window, not the song, so it survives song changes. Its width is the
     docking layout's (docking.md), like any panel's. */
 class BrowserPanel final : public juce::Component,
+                           public PanelMenu,
                            private juce::ChangeListener,
                            private juce::Timer
 {
@@ -60,6 +63,8 @@ public:
 
     /** Reads the shown place again: a song was saved into it. */
     void refresh();
+
+    void addPanelMenu (juce::PopupMenu&) override;
 
     /** Right-click menus. */
     void showFolderMenu (const juce::File&);

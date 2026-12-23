@@ -13,6 +13,7 @@
 #include "engine/Devices.h"
 #include "engine/Presets.h"
 #include "engine/Session.h"
+#include "AppearanceControls.h"
 #include "engine/Mixer.h"
 #include "engine/Transport.h"
 #include "engine/Automation.h"
@@ -1970,19 +1971,25 @@ void ArrangementView::addActions()
         return nullptr;
     };
     // What's selected, whichever it is (one key for all of them): a marker or section, clips, else the track.
-    handle ("edit.rename", [this, timelineItem, headerOf]
+    const auto clipsToName = [this]
+    {
+        juce::Array<te::Clip*> clips;
+        for (auto* clip : selection.getClips())
+            if (! isCell (*clip))
+                clips.add (clip);
+        return clips;
+    };
+    handle ("edit.rename", [this, timelineItem, clipsToName]
     {
         if (timelineItem() != nullptr)
             return (void) actions.run ("timeline.rename", this);
-        const auto clips = selection.getClips();
-        auto* first = clips.getFirst();
-        auto* track = first != nullptr ? dynamic_cast<te::AudioTrack*> (first->getTrack()) : nullptr;
-        if (track == nullptr)
-            return headerOf()->editName();
+        const auto clips = clipsToName();
+        if (clips.isEmpty())
+            return (void) (actions.run ("track.rename", this) || actions.run ("edit.rename", nullptr));
         std::vector<te::SafeSelectable<te::Clip>> refs;
         for (auto* clip : clips)
             refs.push_back (te::makeSafeRef (*clip));
-        nameEditor.open (*this, clipBounds (*first, te::getAudioTracks (edit).indexOf (track)).getIntersection (lanesArea()), first->getName(), [this, refs] (const juce::String& name)
+        const auto done = [this, refs] (const juce::String& name)
         {
             if (name.isEmpty())
                 return;
@@ -1990,8 +1997,22 @@ void ArrangementView::addActions()
             for (const auto& ref : refs)
                 if (auto* clip = ref.get())
                     clip->setName (name);
-        });
-    }, [this, timelineItem, headerOf] { return timelineItem() != nullptr || ! selection.getClips().isEmpty() || headerOf() != nullptr; });
+        };
+        auto& first = *clips.getFirst();
+        const auto row = te::getAudioTracks (edit).indexOf (dynamic_cast<te::AudioTrack*> (first.getTrack()));
+        const auto over = row >= 0 ? clipBounds (first, row).getIntersection (lanesArea()) : juce::Rectangle<int>();
+        if (over.getWidth() < ThemeLookAndFeel::theme (*this).size.button)   // out of view, or too narrow to type in
+            appearance::askForName (clips.size() == 1 ? "Rename clip" : "Rename clips", first.getName(), [safe = juce::Component::SafePointer (this), done] (juce::String name)
+            {
+                if (safe != nullptr)
+                    done (name);
+            });
+        else
+            nameEditor.open (*this, over, first.getName(), done);
+    }, [this, timelineItem, clipsToName]
+    {
+        return timelineItem() != nullptr || ! clipsToName().isEmpty() || actions.isEnabled ("track.rename", this) || actions.isEnabled ("edit.rename", nullptr);
+    });
     handle ("track.rename", [headerOf] { headerOf()->editName(); }, [headerOf] { return headerOf() != nullptr; });
 }
 

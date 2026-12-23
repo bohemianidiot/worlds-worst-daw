@@ -22,6 +22,7 @@
 #include "engine/Clips.h"
 #include "engine/Controllers.h"
 #include "ui/AudioView.h"
+#include "ui/AppearanceControls.h"
 #include "ui/BeatView.h"
 #include "ui/BrowserPanel.h"
 #include "ui/GuideView.h"
@@ -113,6 +114,9 @@ public:
           places (e.getStorage(), builtInPlaces (e.getEngine())), preview (&e.getEngine().getDeviceManager()), browser (e.getEngine(), places, preview, e.getStorage()),
           workspaces (e.getStorage().getAppPrefsFolder().getChildFile ("layouts"))
     {
+        if (! e.getStorage().getKeepWorkspaces())
+            for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
+                workspaces.reset (i);
         preview.clock = { [this] { return session != nullptr ? wwd::tempoNow (session->song.getEdit()) : 0.0; },
                           [this] { return session != nullptr ? session->beatClock.nextBeatHeard() : -1.0; },
                           [&engine = e.getEngine()] (const juce::File& file) { return wwd::tempoOfFile (engine, file); } };
@@ -194,12 +198,23 @@ public:
         commandManager.registerAllCommandsForTarget (this);
         shortcuts.fromText (audioEngine.getStorage().getShortcuts());
         applyShortcuts();
-        shortcutsChanged.onChange = [this] { applyShortcuts(); audioEngine.getStorage().setShortcuts (shortcuts.toText()); commandManager.commandStatusChanged(); };
+        shortcutsChanged.onChange = [this] { applyShortcuts(); guide.resized();   // it names keys
+                                                audioEngine.getStorage().setShortcuts (shortcuts.toText()); commandManager.commandStatusChanged(); };
         midiMap.fromText (audioEngine.getStorage().getMidiMap());
         midiMap.waits = audioEngine.getStorage().getKnobsWait();
         midiMapChanged.onChange = [this] { audioEngine.getStorage().setMidiMap (midiMap.toText()); };
-        // As a key would: not under a dialog or an open menu.
-        midiMap.onPress = [this] (const juce::String& id) { if (juce::Component::getCurrentlyModalComponent() == nullptr) actions.run (id); };
+        // As a key would: not under a dialog or an open menu. A name being typed is kept first, as a click elsewhere
+        // keeps it, so a Delete button never deletes what's being renamed.
+        midiMap.onPress = [this] (const juce::String& id)
+        {
+            if (juce::Component::getCurrentlyModalComponent() != nullptr)
+                return;
+            palette.close();
+            if (dynamic_cast<juce::TextInputTarget*> (juce::Component::getCurrentlyFocusedComponent()) != nullptr)
+                juce::Component::unfocusAllComponents();
+            actions.run (id);
+        };
+        statusBar.midiHeard = [this] { return midiMap.heardWithin (200); };
         midiMap.resolve = [this] (const juce::String& id)
         {
             return session != nullptr ? wwd::resolveControl (session->song.getEdit(), session->selection.getTrack(), id) : nullptr;
@@ -243,6 +258,7 @@ public:
         audioEngine.getDeviceManager().removeAudioCallback (&preview);
         pluginScanner.removeChangeListener (this);
         uiBehaviour().keys = nullptr;
+        uiBehaviour().mainWindow = nullptr;
         audioEngine.onNotice = nullptr;
         themeManager.onNotice = nullptr;
         wwd::styleMenu::open = nullptr;
@@ -1038,11 +1054,22 @@ public:
         const auto add = [&] (std::initializer_list<const char*> ids) { for (auto* id : ids) menu.addCommandItem (&commandManager, commandOf (id)); };
 
         if (index == 0)
-            add ({ "file.new", "file.open", "file.save", "file.saveAs", "file.export", "file.importAudio", "file.importMidi", "file.exportMidi" });
+        {
+            add ({ "file.new", "file.open" });
+            const auto recent = recentSongs();
+            menu.addSubMenu ("Open recent", recent, recent.getNumItems() > 0);
+            menu.addSeparator();
+            add ({ "file.save", "file.saveAs" });
+            menu.addSeparator();
+            add ({ "file.export", "file.importAudio", "file.importMidi", "file.exportMidi" });
+        }
         else if (index == 1)
         {
-            add ({ "edit.undo", "edit.redo", "edit.delete", "edit.selectAll", "edit.split", "edit.duplicate", "edit.cut", "edit.copy",
-                   "edit.paste", "edit.rename", "edit.quantize", "clip.loop", "clip.edit" });
+            add ({ "edit.undo", "edit.redo" });
+            menu.addSeparator();
+            add ({ "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete", "edit.selectAll", "edit.rename" });
+            menu.addSeparator();
+            add ({ "edit.split", "edit.quantize", "clip.loop", "clip.edit" });
             juce::PopupMenu timeline;   // timeline.md: markers, sections, tempo
             for (const auto* id : { "marker.add", "marker.previous", "marker.next", "timeline.rename", "section.add", "section.loop",
                                     "tempo.addChange", "tempo.addSignatureChange" })
@@ -1125,6 +1152,7 @@ private:
 
         a.handle ("file.new", [this] { confirmDiscard ([this] { openNew(); }); });
         a.handle ("file.open", [this] { confirmDiscard ([this] { chooseSongToOpen(); }); });
+        a.handle ("file.openRecent", [this] { wwd::styleMenu::show (recentSongs()); }, [this] { return recentSongs().getNumItems() > 0; });
         a.handle ("file.save", [this] { save(); });
         a.handle ("file.saveAs", [this]
         {
@@ -1139,6 +1167,16 @@ private:
 
         a.handle ("edit.undo", [edit] { wwd::undo (edit()); });
         a.handle ("edit.redo", [edit] { wwd::redo (edit()); });
+        // A panel renames what's selected in it; anywhere else, the selected track.
+        a.handle ("edit.rename", [this]
+        {
+            wwd::appearance::askForName ("Rename track", session->selection.getTrack()->getName(),
+                                         [track = wwd::te::makeSafeRef (*session->selection.getTrack())] (juce::String name)
+            {
+                if (track != nullptr)
+                    wwd::rename (*track, name);
+            });
+        }, [this] { return session != nullptr && session->selection.getTrack() != nullptr; });
         a.handle ("edit.split", [this, edit]
         {
             if (const auto range = session->selection.getRange(); range.has_value() && ! range->isCursor())
@@ -1574,6 +1612,7 @@ private:
             audioEngine.getStorage().setComputerKeyboard (computerKeyboard.isEnabled());
         }, nullptr, [this] { return computerKeyboard.isEnabled(); });
         computerKeyboard.setEnabled (audioEngine.getStorage().getComputerKeyboard(), true);   // as it was left
+        uiBehaviour().mainWindow = [this] { return getTopLevelComponent(); };
         uiBehaviour().keys = &computerKeyboard;   // plugin windows pass it the keys too
     }
 
@@ -1762,7 +1801,6 @@ private:
             dockHost.showPanel ("notes");
             focusLater ("notes");
         };
-        session->devicePanel.onEmptyChanged = [this] { dockHost.relayout(); };
         session->devicePanel.onNotice = session->beat.onNotice = session->grid.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         session->selection.addChangeListener (this);   // the browser shows itself for a track with a Sampler
         dockHost.setPanel ("transport", &session->transportPanel, [this]
@@ -1776,15 +1814,12 @@ private:
         dockHost.setPanel ("notes", &session->notesPanel);
         dockHost.setPanel ("audio", &session->audioPanel);
         dockHost.setPanel ("routing", &session->routingPanel);
-        dockHost.setPanel ("devices", &session->devicesPanel, [this]
-        {
-            // Empty, it's one row high; with a track's devices its height is the layout's.
-            const auto& theme = wwd::ThemeLookAndFeel::theme (session->devicesPanel);
-            return juce::Point<int> (0, session->devicePanel.isEmpty() ? session->devicesPanel.heightFor (theme.size.row) : 0);
-        });
+        dockHost.setPanel ("devices", &session->devicesPanel);
         if (dockHost.getFocused().isEmpty())
             dockHost.focus ("arrangement");   // the keys go to the arrangement until another panel is clicked (actions.md)
         updateBrowser();
+        if (! session->song.isUntitled())
+            audioEngine.getStorage().addRecentSong (session->song.getFile());
         if (const auto error = session->song.getLoadError(); error.isNotEmpty())
             statusBar.showNotice (error);
         resized();
@@ -2001,6 +2036,16 @@ private:
                               });
     }
 
+    /** The last songs that are still there, each opening as File > Open does. */
+    juce::PopupMenu recentSongs()
+    {
+        juce::PopupMenu menu;
+        for (const auto& path : audioEngine.getStorage().getRecentSongs())
+            if (const juce::File file (path); file.existsAsFile() && (session == nullptr || file != session->song.getFile()))
+                menu.addItem (file.getFileNameWithoutExtension(), [this, file] { confirmDiscard ([this, file] { open (file); }); });
+        return menu;
+    }
+
     void chooseSongToOpen()
     {
         chooser = std::make_unique<juce::FileChooser> ("Open song", wwd::Song::defaultFolder(),
@@ -2053,6 +2098,7 @@ private:
                                       return;
                                   }
                                   browser.refresh();
+                                  audioEngine.getStorage().addRecentSong (target);
                                   timerCallback();
                                   if (then != nullptr)
                                       then();

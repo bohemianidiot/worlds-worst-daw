@@ -8,6 +8,8 @@
 #include "Selection.h"
 #include "theme/ThemeLookAndFeel.h"
 
+#include "Panel.h"
+
 namespace wwd
 {
 /** The strip along the bottom of the window: the selected track's device chain, one card per device, left to right
@@ -15,6 +17,9 @@ namespace wwd
     (SongWatcher), so it follows every change, whoever made it. */
 class DevicePanel final : public juce::Component,
                           public SoundDropTarget,
+                          public PanelMenu,
+                          public MinimumContent,
+                          public InnerLayoutOwner,
                           private SongWatcher::Listener,
                           private juce::ChangeListener
 {
@@ -26,10 +31,14 @@ public:
     /** Called with a short message for the status strip (a sample that couldn't load). */
     std::function<void (const juce::String&)> onNotice;
 
-    /** No cards: the panel shrinks to one line, "No devices on Bass · + Device" (theme-adoption.md, DRAFT). */
+    /** No cards: one line, "No devices on Bass · + Device" (theme-adoption.md, DRAFT). */
     bool isEmpty() const { return cards.empty() && instrumentSlot == nullptr && rail.isEmpty(); }
-    /** Called when isEmpty() changes, for the window to resize the panel. */
-    std::function<void()> onEmptyChanged;
+
+    void addPanelMenu (juce::PopupMenu&) override;
+    juce::Point<int> minimumContent() const override;
+    /** How wide the modulation sources' column is. */
+    juce::String innerLayout() const override;
+    void setInnerLayout (const juce::String&) override;
 
     /** Scrolls to a device's card and outlines it (a beat row picked in the Beat view); nullptr for none. */
     void highlight (te::Plugin*);
@@ -54,12 +63,23 @@ private:
     std::unique_ptr<Strip> content;   // the cards in a row, on their racks; devices and racks are dragged along it
     std::vector<std::unique_ptr<Card>> cards;
     std::vector<std::unique_ptr<RackHead>> racks;   // as racksOf() lists them
+    /** The column's right edge, to drag. */
+    struct Edge final : juce::Component
+    {
+        std::function<void (int)> onDrag;
+        int from = 0;
+        Edge() { setMouseCursor (juce::MouseCursor::LeftRightResizeCursor); }
+        void mouseDown (const juce::MouseEvent&) override { from = getX(); }
+        void mouseDrag (const juce::MouseEvent& e) override { onDrag (from + e.getEventRelativeTo (getParentComponent()).getDistanceFromDragStartX()); }
+    } railEdge;
+    int railWidth = 0;   // 0: the theme's
+    bool wasEmpty = false;
+    int widthOfRail() const;
     ModulationRail rail;                       // left of the cards, which scroll beside it
     std::unique_ptr<SourceCard> sourceCard;    // the source picked in it, first among the cards
     juce::Label hint;
     juce::TextButton addDevice { "+ Device" };
     std::unique_ptr<InstrumentSlot> instrumentSlot;   // first on a MIDI track with no instrument
-    bool wasEmpty = false;
 
     // Presets dropped anywhere but on a card they fit go on the track.
     bool takesFile (const juce::File& file) const override { return track != nullptr && takesPreset (*track, file); }

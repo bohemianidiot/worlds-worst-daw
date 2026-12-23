@@ -91,6 +91,19 @@ bool AppPropertyStorage::getBrowserShown (bool forSamples) { return getPropertie
 void AppPropertyStorage::setBrowserShown (bool forSamples, bool shown) { getPropertiesFile().setValue (browserShownKey (forSamples), shown); }
 bool AppPropertyStorage::getPreviewOn()                   { return getPropertiesFile().getBoolValue ("previewOn", true); }
 void AppPropertyStorage::setPreviewOn (bool on)           { getPropertiesFile().setValue ("previewOn", on); }
+juce::StringArray AppPropertyStorage::getRecentSongs()    { return juce::StringArray::fromLines (getPropertiesFile().getValue ("recentSongs")); }
+void AppPropertyStorage::addRecentSong (const juce::File& file)
+{
+    constexpr int most = 10;   // DRAFT
+    auto songs = getRecentSongs();
+    songs.removeEmptyStrings();
+    songs.removeString (file.getFullPathName());
+    songs.insert (0, file.getFullPathName());
+    songs.removeRange (most, songs.size());
+    getPropertiesFile().setValue ("recentSongs", songs.joinIntoString ("\n"));
+}
+bool AppPropertyStorage::getKeepWorkspaces()              { return getPropertiesFile().getBoolValue ("keepWorkspaces", true); }
+void AppPropertyStorage::setKeepWorkspaces (bool on)      { getPropertiesFile().setValue ("keepWorkspaces", on); }
 bool AppPropertyStorage::getOfferSampleRate()             { return getPropertiesFile().getBoolValue ("offerSampleRate", true); }
 void AppPropertyStorage::setOfferSampleRate (bool on)     { getPropertiesFile().setValue ("offerSampleRate", on); }
 bool AppPropertyStorage::getBeatFirstRowAtTop()           { return getPropertiesFile().getBoolValue ("beatFirstRowAtTop", true); }

@@ -557,7 +557,7 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
     if (pressed.kind == Place::Kind::head && pressed.track != nullptr)
     {
         clickTrack (selection, *pressed.track, e.mods);
-        chosen.track = pressed.track->itemID;
+        chosen = { pressed.track->itemID, -1 };   // the track is what's chosen now, not a cell of it
         if (e.mods.isPopupMenu())
             showTrackMenu (*pressed.track);
         return;
@@ -963,6 +963,12 @@ void SessionView::showSceneMenu (int scene)
     styleMenu::show (std::move (menu));
 }
 
+void SessionView::addPanelMenu (juce::PopupMenu& menu)
+{
+    for (const auto* id : { "session.addScene", "session.stopAll", "session.backToArrangement", "session.recordJam" })
+        actions.addTo (menu, id, this);
+}
+
 void SessionView::showTrackMenu (te::AudioTrack& track)
 {
     juce::PopupMenu menu;
@@ -1034,9 +1040,9 @@ void SessionView::addActions()
     {
         if (auto* clip = chosenClip())
             renameCell (*clip);
-        else
-            actions.run ("session.renameScene", this);
-    }, [this, onScene] { return chosenClip() != nullptr || onScene(); });
+        else if (! actions.run ("session.renameScene", this))
+            actions.run ("edit.rename", nullptr);
+    }, [this, onScene] { return chosenClip() != nullptr || onScene() || actions.isEnabled ("edit.rename", nullptr); });
     handle ("session.launchCell", [this] { launchCell (*chosenClip()); }, [this] { return chosenClip() != nullptr; });
     handle ("session.launchScene", [this] { launchScene (edit, chosen.scene); }, onScene);
     handle ("session.stopTrack", [this] { stopCells (*chosenTrack()); }, [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track); });

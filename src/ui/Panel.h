@@ -19,6 +19,15 @@ public:
     virtual void showProperties (bool) {}
 };
 
+/** A panel's content that knows the smallest size it still works at (logical px); the docking host never gives it less.
+    Without it: a field wide, two rows high. */
+class MinimumContent
+{
+public:
+    virtual ~MinimumContent() = default;
+    virtual juce::Point<int> minimumContent() const = 0;
+};
+
 /** A panel's content with parts of its own that dock inside it (properties-portal.md "The Notes panel's inner layout").
     Where they are is the workspace's: the docking host hands it over, and hears when the user changes it. */
 class InnerLayoutOwner
@@ -90,7 +99,7 @@ public:
     int heightFor (int contentHeight) const;
     /** The panel's width for content of `contentWidth`. */
     int widthFor (int contentWidth) const;
-    /** Its smallest size: the content's minimum (DRAFT: a field wide, two rows high) plus insets and header. */
+    /** Its smallest size: the content's minimum (MinimumContent) plus insets and header. */
     juce::Point<int> minimumSize() const;
     /** How deep it is collapsed: its header (or grip) and insets. */
     int collapsedDepth() const;

@@ -25,16 +25,19 @@ private:
     SongWatcher& watcher;
     Actions& actions;
 
-    /** A button whose right-click opens a menu instead of clicking it. */
+    /** A button whose right-click opens a menu, if it has one, instead of clicking it, and whose tooltip names its
+        action's key as it is now. */
     struct MenuButton final : juce::TextButton
     {
         using TextButton::TextButton;
         std::function<void()> onMenu;
-        void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) onMenu(); else TextButton::mouseDown (e); }
-        void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) TextButton::mouseUp (e); }
+        std::function<juce::String()> key;
+        juce::String getTooltip() override { return TextButton::getTooltip().replace ("{key}", key != nullptr && key().isNotEmpty() ? " (" + key() + ")" : juce::String()); }
+        void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu() && onMenu != nullptr) onMenu(); else TextButton::mouseDown (e); }
+        void mouseUp (const juce::MouseEvent& e) override { if (! (e.mods.isPopupMenu() && onMenu != nullptr)) TextButton::mouseUp (e); }
     };
-    MenuButton playButton { "Play" };
-    juce::TextButton recordButton { "Rec" }, loopButton { "Loop" }, punchButton { "Punch" }, overdubButton { "Overdub" };
+    MenuButton playButton { "Play" }, recordButton { "Rec" }, loopButton { "Loop" };
+    juce::TextButton punchButton { "Punch" }, overdubButton { "Overdub" };
     juce::TextButton backButton { "Back" };   // to the arrangement; there while any track plays its cells
     juce::Label position;
     juce::Slider bpm, clickVolume;

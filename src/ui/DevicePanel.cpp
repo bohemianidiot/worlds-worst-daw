@@ -693,6 +693,14 @@ DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l) : learn
     viewport.setScrollBarsShown (false, true);
     addAndMakeVisible (viewport);
     addAndMakeVisible (rail);
+    addChildComponent (railEdge);
+    railEdge.onDrag = [this] (int x)
+    {
+        railWidth = std::max (1, x - ThemeLookAndFeel::theme (*this).space.m);
+        resized();
+        if (onInnerLayoutChanged != nullptr)
+            onInnerLayoutChanged();
+    };
     hint.setJustificationType (juce::Justification::centredLeft);
     hint.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (hint);
@@ -793,16 +801,13 @@ void DevicePanel::refresh()
 
     const auto text = track == nullptr ? juce::String ("Select a track to see its devices")
                                        : "No devices on " + displayName (*track) + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7"));
-    const auto emptyChanged = std::exchange (wasEmpty, isEmpty()) != isEmpty();
-    if (text != hint.getText() || emptyChanged)
+    if (std::exchange (wasEmpty, isEmpty()) != isEmpty() || text != hint.getText())
     {
         hint.setText (text, juce::dontSendNotification);
         hint.setVisible (isEmpty());
         resized();   // + Device follows the hint
     }
     addDevice.setEnabled (track != nullptr);
-    if (emptyChanged && onEmptyChanged != nullptr)
-        onEmptyChanged();
 
     bool relayout = sourceCard != nullptr && sourceCard->refresh();
     for (auto& card : cards)
@@ -959,6 +964,32 @@ void DevicePanel::showAddMenu()
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addDevice));
 }
 
+int DevicePanel::widthOfRail() const
+{
+    const auto most = std::max (rail.widthNeeded(), getWidth() / 2);
+    return railWidth > 0 ? juce::jlimit (rail.widthNeeded() * 2 / 3, most, railWidth) : rail.widthNeeded();
+}
+
+juce::String DevicePanel::innerLayout() const { return railWidth > 0 ? "{\"rail\":" + juce::String (railWidth) + "}" : juce::String(); }
+
+void DevicePanel::setInnerLayout (const juce::String& text)
+{
+    if (const auto width = std::max (0, (int) juce::JSON::parse (text)["rail"]); std::exchange (railWidth, width) != width)
+        resized();
+}
+
+void DevicePanel::addPanelMenu (juce::PopupMenu& menu)
+{
+    menu.addItem ("Add device...", track != nullptr, false, [this] { showAddMenu(); });
+}
+
+/** One row of knobs under a card's head. */
+juce::Point<int> DevicePanel::minimumContent() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    return { t.size.fieldWide, 5 * t.size.row };
+}
+
 void DevicePanel::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
@@ -966,7 +997,10 @@ void DevicePanel::resized()
     // Empty, + Modulation sits at the one line's right; otherwise the sources are a column at the left.
     if (rail.isVisible())
         rail.setBounds (isEmpty() ? area.removeFromRight (rail.widthNeeded()).withHeight (t.size.row)
-                                  : area.removeFromLeft (rail.widthNeeded() + t.space.m).withTrimmedLeft (t.space.m));
+                                  : area.removeFromLeft (widthOfRail() + t.space.m).withTrimmedLeft (t.space.m));
+    railEdge.setVisible (rail.isVisible() && ! isEmpty());
+    railEdge.setBounds (juce::Rectangle<int> (rail.getRight(), 0, t.space.s, getHeight()));
+    railEdge.toFront (false);
     viewport.setBounds (area);
     // The hint as wide as its text, leaving room for + Device after it.
     const auto room = area.getWidth() - t.size.button * 3 / 2 - t.space.s;   // + Device's width (layoutCards)

@@ -1031,6 +1031,12 @@ void BrowserPanel::showPlace (const juce::File& folder)
     placeList->repaint();
 }
 
+void BrowserPanel::addPanelMenu (juce::PopupMenu& menu)
+{
+    menu.addItem ("Add folder...", [this] { chooseFolder (chooser, places); });
+    menu.addItem ("Refresh", [this] { refresh(); });
+}
+
 void BrowserPanel::showFolderMenu (const juce::File& folder)
 {
     juce::PopupMenu menu;   // DRAFT wording

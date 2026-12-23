@@ -85,6 +85,12 @@ public:
     bool getPreviewOn();
     void setPreviewOn (bool);
     /** Whether a dropped sound at another sample rate than the interface's offers to switch (default on). */
+    /** The songs opened or saved last, newest first (File > Open recent). */
+    juce::StringArray getRecentSongs();
+    void addRecentSong (const juce::File&);
+    /** Whether the workspace tabs open as they were left, or as their presets have them. */
+    bool getKeepWorkspaces();
+    void setKeepWorkspaces (bool);
     bool getOfferSampleRate();
     void setOfferSampleRate (bool);
     bool getBeatFirstRowAtTop();   // default on: rows run as a channel rack does; off: as the piano roll

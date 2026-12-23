@@ -1,4 +1,5 @@
 #include "PluginWindow.h"
+#include "platform/Platform.h"
 
 namespace wwd
 {
@@ -13,6 +14,8 @@ std::unique_ptr<juce::Component> AppUIBehaviour::createPluginWindow (te::PluginW
     if (keys != nullptr)
         window->addKeyListener (keys);
     window->setVisible (true);
+    if (auto* main = mainWindow != nullptr ? mainWindow() : nullptr; main != nullptr && main->getPeer() != nullptr && window->getPeer() != nullptr)
+        platform::keepAbove (*window->getPeer(), *main->getPeer());
     window->toFront (true);
     return window;
 }

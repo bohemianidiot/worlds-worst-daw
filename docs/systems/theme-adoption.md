@@ -96,7 +96,7 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 - **Colour fields** show a swatch and a plain name: "Theme: Magenta" for a palette entry, "Theme: Control surface" for a role (a table of plain names, one per role, in `Theme.cpp`), and the hex for a literal. Never `n1` or a role key. The Code tab keeps the real keys.
 - **Zone track colours** reach the track marks and the mixer's strips in that panel.
 - **One background in screen space**: the backdrop is computed for the main window's display area, and each window (Settings, view windows, pop-ups) paints the slice under its own screen position. A window over another display gets the field extended past the edge. A moving background stays one field.
-- **Empty states** (DRAFT): the device panel with no devices shrinks to its header plus one line ("No devices on Track 1 · + Device"). The mixer's empty area shows nothing, and strips sit left with Main at the right, as now. The Beat view's "Select a beat track…" sits in a card, not mid-void.
+- **Empty states** (DRAFT): the device panel with no devices shows one line ("No devices on Track 1 · + Device") at its top and keeps the height you gave it (it shrank to that line until 10.1, so it couldn't be made taller). The mixer's empty area shows nothing, and strips sit left with Main at the right, as now. The Beat view's "Select a beat track…" sits in a card, not mid-void.
 
 ### 6. Presets retuned on real content (11.16)
 - Each preset is checked on the demo song at 150% against its prototype shot and retuned **in the app** (theme files, live reload). Values may move; names stay DRAFT.

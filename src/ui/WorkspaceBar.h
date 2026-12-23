@@ -22,6 +22,8 @@ public:
     /** Its width for its tabs and + (logical px). */
     int wantedWidth() const;
 
+    /** The tabs there's no room for, to switch to. */
+    void showHiddenTabs();
     /** The + list: the presets, a copy of this workspace, and the user's presets' management. */
     void showPresetMenu();
     /** Tab `index`'s menu. */
@@ -39,7 +41,10 @@ private:
     Workspaces& workspaces;
     int pressed = -1, dropAt = -1;   // the tab under the press, and where a drag would put it
 
-    std::vector<juce::Rectangle<int>> tabAreas() const;
+    /** The tabs there's room for, in order. The current one always is: it takes the last place if it has to. */
+    std::vector<int> shownTabs() const;
+    std::vector<juce::Rectangle<int>> tabAreas() const;   // of shownTabs()
+    juce::Rectangle<int> moreArea() const;   // the button for the rest; empty when they all fit
     juce::Rectangle<int> plusArea() const;
     int tabAt (juce::Point<int>) const;
     void changed();

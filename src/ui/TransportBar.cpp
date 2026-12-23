@@ -39,14 +39,16 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
         actions.addTo (menu, "transport.goToStart", nullptr);
         styleMenu::show (std::move (menu));
     };
-    playButton.setTooltip ("Play / Stop (Space). Right-click: where Stop leaves the playhead.");
-    recordButton.setTooltip ("Record onto armed tracks (R)");
+    playButton.setTooltip ("Play / Stop{key}. Right-click: where Stop leaves the playhead.");
+    for (const auto& [button, id] : { std::pair (&playButton, "transport.play"), std::pair (&recordButton, "transport.record"), std::pair (&loopButton, "transport.loop") })
+        button->key = [this, id = juce::String (id)] { return actions.shortcutOf != nullptr ? actions.shortcutOf (id) : juce::String(); };
+    recordButton.setTooltip ("Record onto armed tracks{key}");
     bpm.setTooltip ("Tempo. Drag up and down, or type a value.");
     countIn.setTooltip ("Count-in before recording");
     metronome.setTooltip ("Metronome on or off");
     clickVolume.setTooltip ("Metronome volume");
     recordButton.onClick = [this] { actions.run ("transport.record"); };
-    loopButton.setTooltip ("Loop: Play repeats the loop range (L). Shift-drag in the ruler to set it.");
+    loopButton.setTooltip ("Loop: Play repeats the loop range{key}. Shift-drag in the ruler to set it.");
     loopButton.onClick = [this] { actions.run ("transport.loop"); };
     punchButton.setTooltip ("Punch: Rec records only inside the loop range. Start a little before it; the rest plays as it was.");
     punchButton.onClick = [this] { actions.run ("transport.punch"); };

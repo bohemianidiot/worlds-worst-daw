@@ -39,14 +39,13 @@ public:
         }
         midi.setTooltip ("Click, then press a button or move a knob on your MIDI keyboard. Right-click to take it off.");
         keys.setTooltip ("Click, then press the key you want. Right-click for a second key, or its default back.");
-        keys.onClick = [this] { if (! juce::ModifierKeys::currentModifiers.isPopupMenu()) page.waitForKey (row.id, false); };
+        keys.onClick = [this] { page.waitForKey (row.id, false); };
         midi.onClick = [this]
         {
             if (page.midi.learning() == row.id)
-                return page.midi.stopLearning();
-            page.stopWaiting();
-            page.midi.learn (row.id);
-            page.say (row.isControl ? "Move a knob or fader for " + row.name + "." : "Press a button or a key on your MIDI keyboard for " + row.name + ".");
+                page.stopWaiting();
+            else
+                page.waitForMidi (row);
         };
     }
 
@@ -92,7 +91,13 @@ public:
 private:
     KeysPage& page;
     Row row;
-    juce::TextButton keys, midi;
+    /** A right-click is the row's menu, never a click. */
+    struct Cell final : juce::TextButton
+    {
+        void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) TextButton::mouseDown (e); }
+        void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) TextButton::mouseUp (e); }
+    };
+    Cell keys, midi;
 };
 
 KeysPage::KeysPage (Shortcuts& s, MidiMap& m, AppPropertyStorage& store) : shortcuts (s), midi (m), storage (store)
@@ -187,22 +192,36 @@ void KeysPage::waitForKey (const juce::String& id, bool asWell)
     list.updateContent();
 }
 
+void KeysPage::waitForMidi (const Row& row)
+{
+    if (! midi.hasInputs())
+        return say ("No MIDI keyboard found. Plug it in and turn it on.");
+    waitingFor.clear();
+    grabKeyboardFocus();   // so a click elsewhere, or closing Settings, stops the wait
+    midi.learn (row.id);
+    say (row.isControl ? "Move a knob or fader for " + row.name + ". Esc leaves it as it is."
+                       : "Press a button or a key on your MIDI keyboard for " + row.name + ". Esc leaves it as it is.");
+}
+
 void KeysPage::stopWaiting()
 {
-    midi.stopLearning();
-    if (waitingFor.isEmpty())
+    if (waitingFor.isEmpty() && midi.learning().isEmpty())
         return;
     waitingFor.clear();
+    midi.stopLearning();
     say (hint);
     list.updateContent();
 }
 
-void KeysPage::focusLost (FocusChangeType) { if (waitingFor.isNotEmpty()) stopWaiting(); }
-
 bool KeysPage::keyPressed (const juce::KeyPress& key)
 {
     if (waitingFor.isEmpty())
-        return false;
+    {
+        if (midi.learning().isEmpty() || key != juce::KeyPress::escapeKey)
+            return false;
+        stopWaiting();
+        return true;
+    }
     if (! Shortcuts::canUse (key))
     {
         stopWaiting();
@@ -222,7 +241,7 @@ void KeysPage::showMenu (const Row& row, bool forMidi)
     if (forMidi)
     {
         const auto source = midi.sourceOf (row.id);
-        menu.addItem ("Learn", [this, id = row.id] { midi.learn (id); });
+        menu.addItem ("Learn", [this, row] { waitForMidi (row); });
         menu.addItem (source.has_value() ? "Take off " + source->describe() : "Take it off", source.has_value(), false, [this, id = row.id] { midi.remove (id); });
     }
     else

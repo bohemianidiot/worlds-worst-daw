@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Panel.h"
 #include "InlineName.h"
 #include "engine/Session.h"
 #include "Actions.h"
@@ -17,6 +18,7 @@ class ClipClipboard;
     scenes' own buttons down the right and a stop square under each column. Cells are launched, filled, moved and edited
     here. Rec jam's recorder lives here too, and runs whether or not the panel shows. */
 class SessionView final : public juce::Component,
+                          public PanelMenu,
                           public ActionScope,
                           public juce::SettableTooltipClient,
                           public SoundDropTarget,
@@ -49,6 +51,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
+    void addPanelMenu (juce::PopupMenu&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;

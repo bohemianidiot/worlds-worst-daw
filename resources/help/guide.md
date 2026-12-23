@@ -3,10 +3,12 @@
 ## Start here
 This guide sits beside your work: click a heading to open or close it. Drag the Guide by its header to move it or float it, and open it again from Help.
 The window is made of panels. Drag a panel by its header to move it, drag the line between two panels to resize them, and use the View menu to bring back one you closed. {view.maximise} makes the panel you're in fill the window.
-The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts.
+The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts. If they don't all fit, » lists the rest.
+The word MIDI at the bottom left lights when your keyboard is heard.
 Right-click almost anything to see what you can do with it. {view.palette} finds any command by name.
-{edit.undo} undoes and {edit.redo} redoes. {file.save} saves, and asks for a name the first time. A song is a folder: copy the folder and you've copied the song.
-{edit.rename} renames whatever you've selected. To change a shortcut, or give a command a button on your MIDI keyboard, choose {options.keys}.
+{file.openRecent} lists the last songs you worked on. {edit.undo} undoes and {edit.redo} redoes. {file.save} saves, and asks for a name the first time. A song is a folder: copy the folder and you've copied the song.
+{edit.rename} renames whatever you've selected. To change a shortcut, or give a command a button on your MIDI keyboard, choose {options.keys}. Its last group lets knobs and faders move things like the selected track's volume, the same in every song.
+On Windows, {menu.file}, {menu.edit} and the others open the menus from the keyboard.
 No sound? Open {options.settings} and pick your speakers or interface under Audio.
 
 ## The transport {transport}

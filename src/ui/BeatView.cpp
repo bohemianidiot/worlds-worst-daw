@@ -634,7 +634,8 @@ void BeatView::addActions()
             [this] { return clip() != nullptr && ! grooveOf (*clip()).isOff(); });
     handle ("beat.editInPianoRoll", [this] { if (onEditRow != nullptr) onEditRow (*clip()); }, [this] { return clip() != nullptr; });
     handle ("beat.renameRow", [row] { row()->rename(); }, hasRow);
-    handle ("edit.rename", [row] { row()->rename(); }, hasRow);
+    handle ("edit.rename", [this, row, hasRow] { if (hasRow()) row()->rename(); else actions.run ("edit.rename", nullptr); },
+            [this, hasRow] { return hasRow() || actions.isEnabled ("edit.rename", nullptr); });
     handle ("beat.replaceSample", [row] { row()->chooseSample(); }, hasRow);
     handle ("beat.rowNote", [row] { row()->askNote(); }, hasRow);
     handle ("beat.showNotes", [this]

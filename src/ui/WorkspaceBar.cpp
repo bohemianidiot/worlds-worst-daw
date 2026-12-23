@@ -14,14 +14,42 @@ int tabWidth (const Theme& t, const juce::String& name) { return ThemeText::fitW
 
 WorkspaceBar::WorkspaceBar (Workspaces& w) : workspaces (w) {}
 
+std::vector<int> WorkspaceBar::shownTabs() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto& tabs = workspaces.getTabs();
+    std::vector<int> shown;
+    const auto fits = wantedWidth() <= getWidth();
+    auto room = getWidth() - t.size.row * (fits ? 1 : 2);   // + and the button for the rest
+    for (int i = 0; i < (int) tabs.size(); ++i)
+        if ((room -= tabWidth (t, tabs[(size_t) i].name)) >= 0 || fits)
+            shown.push_back (i);
+        else
+            break;
+    if (const auto current = workspaces.getCurrent(); current >= (int) shown.size())
+    {
+        const auto width = [&] (int i) { return tabWidth (t, tabs[(size_t) i].name); };
+        auto used = width (current);
+        for (const auto i : shown)
+            used += width (i);
+        while (! shown.empty() && used > getWidth() - 2 * t.size.row)
+        {
+            used -= width (shown.back());
+            shown.pop_back();
+        }
+        shown.push_back (current);
+    }
+    return shown;
+}
+
 std::vector<juce::Rectangle<int>> WorkspaceBar::tabAreas() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     std::vector<juce::Rectangle<int>> out;
     auto x = 0;
-    for (const auto& tab : workspaces.getTabs())
+    for (const auto index : shownTabs())
     {
-        const auto w = tabWidth (t, tab.name);
+        const auto w = tabWidth (t, workspaces.getTabs()[(size_t) index].name);
         out.emplace_back (x, 0, w, getHeight());
         x += w;
     }
@@ -31,7 +59,15 @@ std::vector<juce::Rectangle<int>> WorkspaceBar::tabAreas() const
 juce::Rectangle<int> WorkspaceBar::plusArea() const
 {
     const auto tabs = tabAreas();
-    return { tabs.empty() ? 0 : tabs.back().getRight(), 0, ThemeLookAndFeel::theme (*this).size.row, getHeight() };
+    return { std::max (moreArea().getRight(), tabs.empty() ? 0 : tabs.back().getRight()), 0, ThemeLookAndFeel::theme (*this).size.row, getHeight() };
+}
+
+juce::Rectangle<int> WorkspaceBar::moreArea() const
+{
+    const auto tabs = tabAreas();
+    if (tabs.empty() || tabs.size() == workspaces.getTabs().size())
+        return {};
+    return { tabs.back().getRight(), 0, ThemeLookAndFeel::theme (*this).size.row, getHeight() };
 }
 
 int WorkspaceBar::wantedWidth() const
@@ -48,7 +84,7 @@ int WorkspaceBar::tabAt (juce::Point<int> p) const
     const auto tabs = tabAreas();
     for (size_t i = 0; i < tabs.size(); ++i)
         if (tabs[i].contains (p))
-            return (int) i;
+            return shownTabs()[i];
     return -1;
 }
 
@@ -56,10 +92,16 @@ void WorkspaceBar::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto tabs = tabAreas();
+    const auto shown = shownTabs();
     juce::StringArray names;
-    for (const auto& tab : workspaces.getTabs())
-        names.add (tab.name);
-    paintTabStrip (g, t, *this, tabs, names, workspaces.getCurrent(), false, tabText);
+    for (const auto index : shown)
+        names.add (workspaces.getTabs()[(size_t) index].name);
+    paintTabStrip (g, t, *this, tabs, names, (int) (std::find (shown.begin(), shown.end(), workspaces.getCurrent()) - shown.begin()), false, tabText);
+    if (const auto more = moreArea(); ! more.isEmpty())
+    {
+        g.setColour (t.roles.textMuted);
+        ThemeText::draw (g, t, tabText, juce::String (juce::CharPointer_UTF8 ("\xc2\xbb")), more.toFloat(), juce::Justification::centred);
+    }
     // + as two strokes, a line wide (DRAFT icon).
     const auto plus = plusArea().toFloat().withSizeKeepingCentre ((float) t.space.m, (float) t.space.m);
     const auto line = (float) std::max (1, t.line);
@@ -69,7 +111,8 @@ void WorkspaceBar::paint (juce::Graphics& g)
     // While a tab is dragged: where it would go, as an accent line (DRAFT).
     if (dropAt >= 0 && ! tabs.empty())
     {
-        const auto x = dropAt < (int) tabs.size() ? tabs[(size_t) dropAt].getX() : tabs.back().getRight();
+        const auto at = (size_t) (std::find (shown.begin(), shown.end(), dropAt) - shown.begin());
+        const auto x = at < tabs.size() ? tabs[at].getX() : tabs.back().getRight();
         g.setColour (t.roles.accent);
         g.fillRect (juce::Rectangle<float> ((float) x - line, 0.0f, 2.0f * line, (float) getHeight()));
     }
@@ -87,11 +130,12 @@ void WorkspaceBar::mouseDrag (const juce::MouseEvent& e)
         return;
     // The gap nearest the pointer.
     const auto tabs = tabAreas();
-    dropAt = (int) tabs.size();
+    const auto shown = shownTabs();
+    dropAt = tabs.size() == workspaces.getTabs().size() ? (int) tabs.size() : shown.back() + 1;
     for (size_t i = 0; i < tabs.size(); ++i)
         if (e.x < tabs[i].getCentreX())
         {
-            dropAt = (int) i;
+            dropAt = shown[i];
             break;
         }
     repaint();
@@ -111,6 +155,8 @@ void WorkspaceBar::mouseUp (const juce::MouseEvent& e)
         return;
     if (plusArea().contains (e.getPosition()))
         return showPresetMenu();
+    if (moreArea().contains (e.getPosition()))
+        return showHiddenTabs();
     const auto tab = tabAt (e.getPosition());
     if (tab < 0)
         return;
@@ -133,6 +179,20 @@ void WorkspaceBar::changed()
         if (safe != nullptr && safe->onChanged != nullptr)
             safe->onChanged();
     });
+}
+
+void WorkspaceBar::showHiddenTabs()
+{
+    juce::PopupMenu menu;
+    const auto shown = shownTabs();
+    for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
+        if (std::find (shown.begin(), shown.end(), i) == shown.end())
+            menu.addItem (workspaces.getTabs()[(size_t) i].name, [this, i]
+            {
+                workspaces.switchTo (i);
+                changed();
+            });
+    styleMenu::show (std::move (menu));
 }
 
 void WorkspaceBar::showTabMenu (int index)

@@ -29,4 +29,10 @@ void setDarkTitleBar (juce::ComponentPeer& peer, bool dark)
     const BOOL value = dark;
     DwmSetWindowAttribute ((HWND) peer.getNativeHandle(), DWMWA_USE_IMMERSIVE_DARK_MODE, &value, sizeof (value));
 }
+
+void keepAbove (juce::ComponentPeer& window, juce::ComponentPeer& main)
+{
+    // Windows' "owned" window. Its owner destroys it, so the main window's native window must outlive it.
+    SetWindowLongPtrW ((HWND) window.getNativeHandle(), GWLP_HWNDPARENT, (LONG_PTR) main.getNativeHandle());
+}
 } // namespace wwd::platform

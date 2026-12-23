@@ -17,10 +17,8 @@ public:
 
     void resized() override;
     void lookAndFeelChanged() override;
-    void visibilityChanged() override { stopWaiting(); }
-    void parentHierarchyChanged() override { stopWaiting(); }   // Settings closed
     bool keyPressed (const juce::KeyPress&) override;
-    void focusLost (FocusChangeType) override;
+    void focusLost (FocusChangeType) override { stopWaiting(); }   // a click elsewhere, or Settings closed
 
 private:
     class RowComponent;
@@ -40,6 +38,7 @@ private:
 
     void rebuild();
     void waitForKey (const juce::String& id, bool asWell);
+    void waitForMidi (const Row&);
     void stopWaiting();
     void showMenu (const Row&, bool forMidi);
     void say (const juce::String&);

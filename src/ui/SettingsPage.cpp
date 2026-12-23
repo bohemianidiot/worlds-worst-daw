@@ -105,7 +105,15 @@ public:
         {
             stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification);
             offerRate.setToggleState (storage.getOfferSampleRate(), juce::dontSendNotification);
+            keepWorkspaces.setToggleState (storage.getKeepWorkspaces(), juce::dontSendNotification);
         };
+        workspacesCaption.setText ("Workspaces", juce::dontSendNotification);
+        ThemeLookAndFeel::setTextStyle (workspacesCaption, TextStyle::label);
+        workspacesCaption.setJustificationType (juce::Justification::centredRight);
+        keepWorkspaces.setTooltip ("Off: every launch puts the workspace tabs back to the presets they were made from.");
+        keepWorkspaces.onClick = [this, &storage] { storage.setKeepWorkspaces (keepWorkspaces.getToggleState()); };
+        addAndMakeVisible (workspacesCaption);
+        addAndMakeVisible (keepWorkspaces);
         rateCaption.setText ("Sample rate", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (rateCaption, TextStyle::label);
         rateCaption.setJustificationType (juce::Justification::centredRight);
@@ -126,7 +134,7 @@ public:
 
     ~Preferences() override { settings.removeChangeListener (this); }
 
-    static constexpr int numRows = 2;
+    static constexpr int numRows = 3;
 
     void resized() override
     {
@@ -134,20 +142,21 @@ public:
         const auto rowHeight = ThemeLookAndFeel::theme (*this).size.row;
         placeRow (stopCaption, stopBehaviour, area.removeFromTop (rowHeight));
         placeRow (rateCaption, offerRate, area.removeFromTop (rowHeight));
+        placeRow (workspacesCaption, keepWorkspaces, area.removeFromTop (rowHeight));
     }
 
     void lookAndFeelChanged() override
     {
-        for (auto* caption : { &stopCaption, &rateCaption })
+        for (auto* caption : { &stopCaption, &rateCaption, &workspacesCaption })
             caption->setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
         resized();
     }
 
 
 private:
-    juce::Label stopCaption, rateCaption;
+    juce::Label stopCaption, rateCaption, workspacesCaption;
     juce::ComboBox stopBehaviour;
-    juce::ToggleButton offerRate { "Offer to switch when a sound's is different" };
+    juce::ToggleButton offerRate { "Offer to switch when a sound's is different" }, keepWorkspaces { "Open as I left them" };
     std::function<void()> reread;
     juce::PropertiesFile& settings;
 

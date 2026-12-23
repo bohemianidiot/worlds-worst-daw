@@ -1766,7 +1766,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
                     + ": drag a note's stalk up or down, or drag across to draw a line. Right-click to reset it.");
     }
     else if (rulerArea().contains (e.getPosition()))
-        setTooltip ("Click to move the playhead; drag to select bars, with notes played a little early (its edges stretch, Ctrl+D repeats it).");
+        setTooltip ("Click to move the playhead; drag to select bars, with notes played a little early (its edges stretch, Duplicate repeats it).");
     else
         setTooltip ({});
 }
