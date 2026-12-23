@@ -409,3 +409,6 @@ The review of M9 to M19 against the pitch. Breadth is on course; what drifted wa
 
 ## 2026-12-23 — PROPOSED: VCAs wait (Stephen's call)
 Pillar 6 names VCAs (a fader that moves other faders, with no sound through it). Groups and moving several selected faders together cover most of it. Proposed: leave them out for now and say so in the pitch.
+
+## 2026-12-23 — Building goes on before the playtest, one session per piece
+Stephen's call, over the brief and roadmap's DRAFT "no new features until the playtest is triaged". One conductor chat starts a fresh session for each piece in turn ([handoffs/push-2.md](handoffs/push-2.md)), so no chat grows huge. During this push a session posts its research pitch and carries on without waiting. The cost, known: faults only ears and hands can find are built on for longer. What needs his taste still waits.

@@ -37,7 +37,7 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | — | [Parking lot](roadmap/parking-lot.md) | | Unscheduled until needed |
 
 ## Next, proposed by checkpoints 3 to 7 (2026-12-23, DRAFT: Stephen's to reorder)
-No new features until the playtest is triaged. M20 and M21 stay last: a way to write devices would fix the song's shape before anyone has used it.
+**Changed the same day by Stephen:** items 2 to 7 go ahead before the playtest, one session each, except what needs him ([handoffs/push-2.md](handoffs/push-2.md)). M20 and M21 stay last: a way to write devices would fix the song's shape before anyone has used it.
 1. Playtest, recording and saving first, on a copy of a song ([the list](handoffs/overnight-playtest.md)); fix what it finds; then the Mac.
 2. A simplify session and docs check, then merge to `main` once recording, saving and the Mac hold up.
 3. Settings as data: each setting declared once, with its group and where it's saved, so the page, its search and the defaults come from that; then triage the settings candidates (10-daily-driver.md).
