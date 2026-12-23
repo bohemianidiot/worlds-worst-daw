@@ -104,6 +104,9 @@ A colour value is any of:
 
 **Lines never vanish.** Wherever a fixed line colour meets its surface (a clip's `wave`, a screen's drawing colour, which is its `text` or else `accent`), it's drawn as you set it, unless it falls under 1.3:1 against that surface (orange waves on an orange clip), where it's drawn as `ink` instead.
 
+### Icons
+The app's icons have names (`src/ui/theme/Icons.cpp`: record, mute, solo, input, automation, takes, bus, loop; DRAFT shapes) and are drawn as vectors in their button's text colour. A theme can draw any of them its own way: `"icons": { "mute": "M3 3 L13 13 M13 3 L3 13" }`, SVG path data in a 16-unit box, stroked; `fill:` before it fills it instead. The `icon` part (element `window/icon`, *Icons*; Settings ▸ Appearance ▸ Icons) has the lines' weight, letters instead of icons on track buttons, and the mark on folds and drop-downs: a triangle (the default) or a chevron, and its size.
+
 ### Merging
 The same rules hold for `extends`, variants, zones, looks and your overrides:
 - Objects merge key by key. Anything else replaces: numbers, strings, arrays (`tracks`, `lights`, `colors`).
@@ -179,8 +182,8 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 
   | Part | Keys | What |
   | --- | --- | --- |
-  | `clip` | `colour` (`track`, or `role`: Graphite's `clip.fill` roles), `fill` (alpha of the track colour, drawn translucent over the lane, so grid lines show through; effects aimed at clips work on that translucent colour), `wave` (colour, default `ink`; in Settings and the style editor: Contrast / Light lines / Dark lines / a colour), `radius`, `outline` (px, in the track colour), `glow` (px, in the track colour) | arrangement clips |
-  | `track` | `mark: { show, width, radius, inset, glow, colour }` (`colour`: `track`, every preset's, or `type`, Graphite's audio/MIDI roles), `lane` (0–0.4: the lane tinted with the track colour) | a track: its colour mark on the header and mixer strip, and its lane. A hidden mark keeps its space, so names don't shift. |
+  | `clip` | `colour` (`track`, or `role`: Graphite's `clip.fill` roles), `fill` (alpha of the track colour, drawn translucent over the lane, so grid lines show through; effects aimed at clips work on that translucent colour), `start` 0–4 px (notes: a line down where each note begins, in the `wave` colour; Graphite 2, DRAFT), `wave` (colour, default `ink`; in Settings and the style editor: Contrast / Light lines / Dark lines / a colour), `radius`, `outline` (px, in the track colour), `glow` (px, in the track colour) | arrangement clips |
+  | `track` | `mark: { show, width, radius, inset, glow, colour }` (`colour`: `track`, every preset's, or `type`, Graphite's audio/MIDI roles), `laneColour` (`track`, the default, or `highlight`: automation lines in their track's colour, or all in `automation.line`; a track colour under 2:1 on the lane gives way to that), `lane` (0–0.4: the lane tinted with the track colour) | a track: its colour mark on the header and mixer strip, and its lane. A hidden mark keeps its space, so names don't shift. |
   | `meter` | `width`, `radius`, `glow` | level meters |
   | `playhead` | `width`, `glow` | the playhead line |
   | `knobArc` | `show`, `width` | the value ring around knobs |
@@ -471,6 +474,7 @@ One per board direction, plus Graphite. All DRAFT: names, palettes and effects a
 | **Lava** | 3 Vibrant colour | Animated lava-lamp background in magenta, violet, orange and blue with light grain. Glass panels with a touch of grain, whose edge light and shadows take the colour under them. Each zone has its own accent pair. Device faces are lava-filled screens. |
 | **Signal** | 3 Vibrant colour (flat) | Black, big round cards, each zone one saturated colour (lime, yellow, orange, pink, violet) with black text on its screens, which glow in their colour, as do lit buttons. Wide glowing track marks and rounded glowing meters. Bahnschrift numbers. |
 | **Console 70** | 4 Mid-century hardware | Warm light body, rubber buttons with shadows, round dark knobs with shape-aware shadows, screws in panel corners, orange highlight, and the track area as a glossy dark screen with orange waveforms (a zone). Helvetica-style type. Behaviour reference only: no product names or art. |
+| **Calm** | none (easy reading) | Slate greys, strong text contrast, Atkinson Hyperlegible a size up, pale blue highlight, heavier icons and playhead, Detail Bare, no glow, no motion. |
 | **Terminal** | 4 Pixel / sci-fi | Light grey panels with hard two-sided bevels, square boxes, stepped pixel-circle knobs, uppercase mono. The track area is a green CRT zone with soft scanlines and bloom, readable by default; pixels and dither are one slider away. |
 
 ## Where this goes: everything on screen is open (direction, DRAFT)

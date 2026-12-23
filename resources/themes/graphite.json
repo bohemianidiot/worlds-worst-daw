@@ -224,6 +224,9 @@
     }
   },
   "elements": {
+    "arrangement/notes/note": {
+      "start": 2
+    },
     "arrangement/notes/ghost": {
       "fill": 0.09
     },

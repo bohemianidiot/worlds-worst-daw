@@ -1,5 +1,6 @@
 #include "ThemeLookAndFeel.h"
 #include "Elements.h"
+#include "Icons.h"
 #include "ThemeText.h"
 
 namespace wwd
@@ -256,8 +257,7 @@ void ThemeLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& butt
         const auto side = (float) current.size.portalIcon;
         const auto text = (float) ThemeText::fitWidth (current, styleOf (button), button.getButtonText()) - (float) (2 * current.space.s);
         const auto x = std::max ((float) leftIndent, ((float) button.getWidth() - side - (float) current.space.xs - text) / 2.0f);
-        g.strokePath (drawn->icon, juce::PathStrokeType ((float) current.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
-                      juce::AffineTransform::scale (side).translated (x, ((float) button.getHeight() - side) / 2.0f));
+        paintIcon (g, current, iconNamed (current, drawn->icon), { x, ((float) button.getHeight() - side) / 2.0f, side, side });
         leftIndent = juce::roundToInt (x + side) + current.space.xs;
     }
     const int textWidth = button.getWidth() - leftIndent - rightIndent;

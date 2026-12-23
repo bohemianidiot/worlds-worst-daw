@@ -40,6 +40,7 @@ std::vector<ElementInfo> build()
     // Things with names of their own (DRAFT list; each system adds its own).
     const ElementInfo named[] = {
         { "window/tab", "Panel tab", Zone::window, std::nullopt, "tab", "strip, outline, focus line" },
+        { "window/icon", "Icons", Zone::window, std::nullopt, "icon", "lines, letters, fold marks" },
         { "transport/position", "Position display", Zone::transport, MaterialRole::screen, nullptr, "fill, outline, text" },
         { "browser/guide", "Guide", Zone::browser, MaterialRole::card, nullptr, "fill, outline" },
         { "browser/list", "Sound list", Zone::browser, std::nullopt, "list", "rows, dividers" },
@@ -50,7 +51,7 @@ std::vector<ElementInfo> build()
         { "arrangement/clip", "Clip", Zone::arrangement, std::nullopt, "clip", "fill, lines, outline" },
         { "arrangement/grid", "Grid", Zone::arrangement, std::nullopt, "grid", "lines" },
         { "arrangement/playhead", "Playhead", Zone::arrangement, std::nullopt, "playhead", "line" },
-        { "arrangement/notes/note", "Note", Zone::arrangement, std::nullopt, "clip", "fill, outline" },
+        { "arrangement/notes/note", "Note", Zone::arrangement, std::nullopt, "clip", "fill, outline, start" },
         { "arrangement/notes/pitchLine", "Pitch line on a note", Zone::arrangement, std::nullopt, "selection", "colour" },
         { "arrangement/notes/ghost", "Ghost note", Zone::arrangement, std::nullopt, "clip", "fill, outline" },
         { "arrangement/notes/keys", "Keyboard", Zone::arrangement, std::nullopt, "header", "fill, divider" },

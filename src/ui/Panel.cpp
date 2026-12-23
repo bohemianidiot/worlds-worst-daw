@@ -142,7 +142,7 @@ juce::Rectangle<int> Panel::tabArea (int index) const
     return index >= 0 && index < (int) tabs.size() ? tabs[(size_t) index] : juce::Rectangle<int>();
 }
 
-void paintTabStrip (juce::Graphics& g, const Theme& h, const juce::Component& on, const std::vector<juce::Rectangle<int>>& tabs,
+void paintTabStrip (juce::Graphics& g, const Theme& h, const Theme& fonts, const juce::Component& on, const std::vector<juce::Rectangle<int>>& tabs,
                     const juce::StringArray& labels, int selectedIndex, bool focused, TextStyle style)
 {
     if (tabs.empty())
@@ -183,14 +183,17 @@ void paintTabStrip (juce::Graphics& g, const Theme& h, const juce::Component& on
 
     for (size_t i = 0; i < tabs.size(); ++i)
     {
-        g.setColour ((int) i == selectedIndex ? h.roles.textPrimary : h.roles.textMuted);
-        ThemeText::draw (g, h, style, labels[(int) i], tabs[i].toFloat(), juce::Justification::centred);
+        // On a strip far from the panel's own colour the usual muted text can vanish.
+        const auto usual = (int) i == selectedIndex ? h.roles.textPrimary : h.roles.textMuted;
+        const auto well = over (back.fill.main(), h.roles.surface);
+        g.setColour ((int) i != selectedIndex && contrastRatio (over (usual, well), well) < 3.0 ? textOn (h.roles.textPrimary, well) : usual);
+        ThemeText::draw (g, fonts, style, labels[(int) i], tabs[i].toFloat(), juce::Justification::centred);
     }
 }
 
 void Panel::paintTabs (juce::Graphics& g, const std::vector<juce::Rectangle<int>>& tabs) const
 {
-    paintTabStrip (g, headerTheme(), *this, tabs, header.tabs, header.selected, header.focused, TextStyle::button);
+    paintTabStrip (g, ThemeLookAndFeel::theme (*this), headerTheme(), *this, tabs, header.tabs, header.selected, header.focused, TextStyle::button);
 }
 
 const char* Panel::elementAt (juce::Point<int> p) const

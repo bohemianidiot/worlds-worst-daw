@@ -62,14 +62,14 @@
       "fill": 0.92,
       "wave": "ink",
       "radius": 8,
-      "glow": 10,
+      "glow": 4,
       "colour": "track"
     },
     "track": {
       "mark": {
         "width": 4,
         "radius": 4,
-        "glow": 8,
+        "glow": 3,
         "colour": "track"
       }
     },
@@ -113,9 +113,9 @@
       "text": "ink.dark",
       "stroke": null,
       "glow": {
-        "size": 14,
+        "size": 9,
         "color": "accent",
-        "strength": 0.45
+        "strength": 0.25
       },
       "radius": 999
     },
@@ -143,9 +143,9 @@
       "text": "ink.dark",
       "stroke": null,
       "glow": {
-        "size": 22,
+        "size": 12,
         "color": "accent",
-        "strength": 0.4
+        "strength": 0.2
       },
       "radius": 14
     }

@@ -1,4 +1,5 @@
 #include "AppearancePage.h"
+#include "theme/Icons.h"
 #include "theme/ThemeText.h"
 #include "ColourPicker.h"
 
@@ -1387,14 +1388,14 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
             return v.isVoid() ? juce::var (def) : v;
         }, to (tm, path + "/" + k)));
     };
-    const auto flag = [&] (const juce::String& caption, const juce::String& k)
+    const auto flag = [&] (const juce::String& caption, const juce::String& k, bool def = true)
     {
-        s.row (caption, std::make_unique<Switch> (tm, [&tm, path, fallback, k]
+        s.row (caption, std::make_unique<Switch> (tm, [&tm, path, fallback, k, def]
         {
             auto v = tm.valueAt (path + "/" + k);
             if (v.isVoid())
                 v = tm.valueAt (fallback + "/" + k);
-            return v.isVoid() ? juce::var (true) : v;
+            return v.isVoid() ? juce::var (def) : v;
         }, to (tm, path + "/" + k)));
     };
     const auto glow = offOr (pixels);
@@ -1402,6 +1403,7 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
     if (key == "track")
     {
         num ("Lane tint", "lane", 0, 0, 0.4, 0.01, offOr (percent));
+        s.row ("Automation lines", std::make_unique<Choice> (tm, Choice::Options { { "track", "Track colour" }, { "highlight", "Highlight" } }, at (tm, path + "/laneColour", "track"), to (tm, path + "/laneColour")));
         s.hint ("Colour mark: the strip of track colour beside the name and on mixer strips.");
         flag ("Show mark", "mark/show");
         num ("Mark width", "mark/width", 3, 1, 12, 1, pixels);
@@ -1414,6 +1416,8 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
         num ("Fill", "fill", 0.38, 0, 1, 0.02, percent);
         num ("Corners", "radius", 3, 0, 16, 1, pixels);
         num ("Outline", "outline", 0, 0, 3, 0.5, offOr (pixels));
+        if (path.contains ("notes"))
+            num ("Start line", "start", 0, 0, 4, 0.5, offOr (pixels));
         num ("Glow", "glow", 0, 0, 24, 1, glow);
         s.row ("Wave", std::make_unique<ColourField> (tm, Choice::Options { { "ink", "Contrast" }, { "ink.light", "Light" }, { "ink.dark", "Dark" } },
                                                      at (tm, path + "/wave", "ink"), to (tm, path + "/wave")));
@@ -1446,6 +1450,13 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
     {
         flag ("Show", "show");
         num ("Width", "width", 3, 1, 6, 0.5, pixels);
+    }
+    else if (key == "icon")
+    {
+        flag ("Letters on track buttons", "letters", false);
+        num ("Line weight", "weight", 1.5, 0.5, 4, 0.25, [] (double v) { return juce::String (v, 2); });
+        s.row ("Fold mark", std::make_unique<Choice> (tm, Choice::Options { { "triangle", "Triangle" }, { "chevron", "Chevron" } }, at (tm, path + "/fold", "triangle"), to (tm, path + "/fold")));
+        num ("Fold mark size", "foldSize", 1, 0.5, 2, 0.1, percent);
     }
     else if (key == "grid")
     {
@@ -1970,6 +1981,13 @@ void AppearancePage::buildSettings()
                                                     at (tm, "parts/screen/grid"), to (tm, "parts/screen/grid")));
     s.row ("List dividers", std::make_unique<Choice> (tm, Options { { {}, "Follow" }, { false, "Off" }, { true, "On" } },
                                                       at (tm, "parts/list/dividers"), to (tm, "parts/list/dividers")));
+
+    s.section ("Icons");
+    s.row ("Track buttons", std::make_unique<Choice> (tm, Options { { false, "Icons" }, { true, "Letters" } }, at (tm, "parts/icon/letters", false), to (tm, "parts/icon/letters")));
+    s.row ("Line weight", std::make_unique<Number> (tm, 0.5, 4, 0.25, [] (double v) { return juce::String (v, 2); }, at (tm, "parts/icon/weight", 1.5), to (tm, "parts/icon/weight")));
+    s.row ("Fold mark", std::make_unique<Choice> (tm, Options { { "triangle", "Triangle" }, { "chevron", "Chevron" } }, at (tm, "parts/icon/fold", "triangle"), to (tm, "parts/icon/fold")));
+    s.row ("Fold mark size", std::make_unique<Number> (tm, 0.5, 2, 0.1, percent, at (tm, "parts/icon/foldSize", 1.0), to (tm, "parts/icon/foldSize")));
+    s.hint ("A theme file can draw any icon its own way, under \"icons\": " + iconNames().joinIntoString (", ") + ".");
 
     s.section ("Type & density");
     s.row ("Text size", std::make_unique<Number> (tm, 0.6, 1.8, 0.05, percent, at (tm, "adjust/text", 1.0), to (tm, "adjust/text")));

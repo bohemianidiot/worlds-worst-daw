@@ -119,6 +119,15 @@ struct Material
 };
 
 /** Things that aren't surfaces but carry style (theme-engine.md "parts"), with the Detail level already applied. */
+/** A small drawing in a unit square: lines, stroked, and solid parts, filled, in one ink. */
+struct Icon
+{
+    Icon() = default;
+    Icon (juce::Path lines) : line (std::move (lines)) {}
+    juce::Path line, solid;
+    float weight = 1.0f;   // the lines' thickness, against the other icons'
+};
+
 struct Parts
 {
     struct Clip
@@ -127,12 +136,14 @@ struct Parts
         float fill = 0.38f;        // alpha of the track colour
         LineColour wave;
         float radius = 3.0f, outline = 0.0f, glow = 0.0f;
+        float start = 0.0f;        // notes: a line down where each begins, in the wave's colour
     } clip;
 
     struct Track
     {
         struct Mark { bool show = true, trackColour = true; float width = 3.0f, radius = 0.0f, inset = 0.0f, glow = 0.0f; } mark;
         float lane = 0.0f;
+        bool laneColour = true;   // its automation lanes in its colour; false: all in automation.line
     } track;
 
     struct Meter { float width = 6.0f, radius = 0.0f, glow = 0.0f; int ticks = 0; } meter;
@@ -141,6 +152,9 @@ struct Parts
         size.fadeHandle), with a glow. */
     struct Handle { float size = 0.0f, glow = 0.0f; } handle;
     struct KnobArc { bool show = true; float width = 3.0f; } knobArc;
+    /** Icons: how heavy their lines are (in `line`s), whether track buttons show their letters instead, and the mark on
+        folds and drop-downs: a chevron or a solid triangle, how big against its usual size (DRAFT defaults). */
+    struct Icons { float weight = 1.5f; bool letters = false, triangles = true; float foldSize = 1.0f; } icon;
     /** A panel's slim header strip, track headers and the corner above them (DRAFT defaults: today's Graphite). */
     struct Header { MaterialRole material = MaterialRole::card; bool divider = true; } header;
     struct Ruler { MaterialRole material = MaterialRole::inset; bool ticks = true; } ruler;
@@ -251,6 +265,7 @@ struct Theme
     std::array<Material, materialRoles.size()> materials;
     std::map<juce::String, Material> elementMaterials;   // `elements.<name>` on a role, merged over the role's
     Parts parts;
+    std::map<juce::String, Icon> icons;                  // the theme's own drawings (Icons.h)
     std::map<juce::String, Parts> elementParts;          // `elements.<name>` on a part
 
     /** The material for a role, or the one an element of that role has of its own. */
@@ -374,6 +389,12 @@ juce::Colour over (juce::Colour top, juce::Colour under);
 /** The colour lines take on `surface` (theme-engine.md "ink"): `light` picks light or dark ink (for a set of clips,
     decided once); unset, it's picked for this surface. A fixed colour is kept unless it falls under 1.3:1. */
 juce::Colour lineColour (const LineColour&, juce::Colour surface, std::optional<bool> light = {});
+
+/** `colour`, moved towards white or black only as far as it takes to stand out from `surface` at `ratio`:1. */
+juce::Colour standOut (juce::Colour colour, juce::Colour surface, double ratio = 3.0);
+
+/** The colour a selection's outline takes where its style names none: the accent, standing out on the theme's surface. */
+juce::Colour selectionColour (const Theme&);
 
 /** Text on a surface that changes under it (a clip in any track colour): `text` where it reads at 4.5:1, else white or
     black, whichever reads better. */

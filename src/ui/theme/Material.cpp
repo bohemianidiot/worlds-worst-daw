@@ -665,7 +665,8 @@ void paintGlow (juce::Graphics& g, juce::Rectangle<float> shape, float radius, j
 
 void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chevron direction, std::optional<juce::Colour> colour)
 {
-    const auto a = (float) t.space.xs;
+    const auto& mark = t.partsOf ("window/icon").icon;
+    const auto a = (float) t.space.xs * mark.foldSize;
     juce::Path p;
     if (direction == Chevron::down)
     {
@@ -680,7 +681,12 @@ void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chev
         p.lineTo (c.x - a / 2, c.y + a);
     }
     g.setColour (colour.value_or (t.roles.textFaint));
-    g.strokePath (p, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    if (mark.triangles)
+    {
+        p.closeSubPath();
+        return g.fillPath (p);
+    }
+    g.strokePath (p, juce::PathStrokeType ((float) t.line * mark.weight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> area, float radius, const juce::String& element, std::optional<juce::Colour> usual)
@@ -688,7 +694,7 @@ void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> a
     const auto& part = t.partsOf (element).selection;
     if (part.width <= 0.0f)
         return;
-    const auto colour = part.colour.value_or (usual.value_or (t.roles.accent));
+    const auto colour = part.colour.value_or (usual.value_or (selectionColour (t)));
     const auto box = area.reduced (part.width / 2);
     paintGlow (g, box, std::max (0.0f, radius - part.width / 2), colour, part.glow);
     juce::Path outline;

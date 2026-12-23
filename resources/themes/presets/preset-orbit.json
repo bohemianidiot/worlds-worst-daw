@@ -157,9 +157,9 @@
         "style": "full"
       },
       "glow": {
-        "size": 14,
+        "size": 9,
         "color": "accent",
-        "strength": 0.45
+        "strength": 0.25
       },
       "radius": 0
     },
@@ -179,7 +179,7 @@
       "glow": {
         "size": 8,
         "color": "accent",
-        "strength": 0.18
+        "strength": 0.1
       },
       "radius": 999
     },

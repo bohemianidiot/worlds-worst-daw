@@ -1,4 +1,5 @@
 #include "Theme.h"
+#include "Icons.h"
 #include "Elements.h"
 #include "BinaryData.h"
 
@@ -408,6 +409,21 @@ juce::Colour lineColour (const LineColour& lc, juce::Colour surface, std::option
     return contrastRatio (over (lc.colour, surface), surface.withAlpha (1.0f)) < 1.3
                ? ink (std::max (lc.colour.getFloatAlpha(), 0.6f), lightHere)
                : lc.colour;
+}
+
+juce::Colour standOut (juce::Colour colour, juce::Colour surface, double ratio)
+{
+    const auto opaque = surface.withAlpha (1.0f);
+    const auto to = relativeLuminance (opaque) < 0.18 ? juce::Colours::white : juce::Colours::black;
+    auto c = colour;
+    for (float k = 0.1f; contrastRatio (over (c, opaque), opaque) < ratio && k <= 1.0f; k += 0.1f)
+        c = mixColours (colour, to, k);
+    return c;
+}
+
+juce::Colour selectionColour (const Theme& t)
+{
+    return standOut (t.roles.accent, over (t.roles.surface, t.background.base));
 }
 
 juce::Colour textOn (juce::Colour text, juce::Colour surface)
@@ -878,14 +894,16 @@ const Key materialKeys[] = {
 
 const Key partKeys[] = {
     { "clip/colour", Kind::choice, 0, 0, "track|role" }, { "clip/fill", Kind::number, 0, 1 }, { "clip/wave", Kind::line },
-    { "clip/radius", Kind::number, 0, 32 }, { "clip/outline", Kind::number, 0, 4 }, { "clip/glow", Kind::number, 0, 32 },
+    { "clip/radius", Kind::number, 0, 32 }, { "clip/outline", Kind::number, 0, 4 }, { "clip/start", Kind::number, 0, 4 }, { "clip/glow", Kind::number, 0, 32 },
     { "track/mark/show", Kind::boolean }, { "track/mark/colour", Kind::choice, 0, 0, "track|type" }, { "track/mark/width", Kind::number, 0, 12 },
     { "track/mark/radius", Kind::number, 0, 8 }, { "track/mark/inset", Kind::number, 0, 24 }, { "track/mark/glow", Kind::number, 0, 24 },
-    { "track/lane", Kind::number, 0, 0.4 },
+    { "track/lane", Kind::number, 0, 0.4 }, { "track/laneColour", Kind::choice, 0, 0, "track|highlight" },
     { "meter/width", Kind::number, 1, 16 }, { "meter/radius", Kind::number, 0, 8 }, { "meter/glow", Kind::number, 0, 16 },
     { "meter/ticks", Kind::integer, 0, 24 },
     { "playhead/width", Kind::number, 1, 6 }, { "playhead/glow", Kind::number, 0, 24 },
     { "handle/size", Kind::number, 0, 24 }, { "handle/glow", Kind::number, 0, 24 },
+    { "icon/weight", Kind::number, 0.5, 4 }, { "icon/letters", Kind::boolean }, { "icon/fold", Kind::choice, 0, 0, "triangle|chevron" },
+    { "icon/foldSize", Kind::number, 0.5, 2 },
     { "knobArc/show", Kind::boolean }, { "knobArc/width", Kind::number, 1, 8 },
     { "grid/lines", Kind::integer, 0, 4 }, { "screen/grid", Kind::integer, 0, 12 }, { "screen/guides", Kind::boolean },
     { "list/dividers", Kind::boolean },
@@ -916,6 +934,7 @@ const Key themeKeys[] = {
     { "background/gradient/angle", Kind::number, -360, 360 }, { "background/gradient/stops", Kind::stops }, { "background/lights", Kind::lights },
     { "post/pixel", Kind::pixel, 0, 8 }, { "post/dither", Kind::number, 0, 1 }, { "post/ditherMono", Kind::boolean },
     { "post/scanlines", Kind::number, 0, 1 }, { "post/bloom", Kind::number, 0, 1 }, { "post/bloomColor", Kind::colour }, { "post/tint", Kind::colour },
+    { "icons/*", Kind::text },
     { "post/on/*", Kind::effectKinds },
     { "cables/style", Kind::choice, 0, 0, "none|curve|straight" }, { "cables/width", Kind::number, 0, 8 }, { "cables/colors", Kind::colourList },
     { "cables/glow", Kind::number, 0, 1 }, { "cables/sag", Kind::number, 0, 120 },
@@ -1524,6 +1543,7 @@ public:
             t.materials[(size_t) role] = material (materialVar (role, T["materials"][roleKey (role)]), juce::String ("materials/") + roleKey (role));
         t.parts = parts (T["parts"]);
         readElements (t);
+        readIcons (t);
         readPost (t);
         readCables (t);
         t.gap = juce::roundToInt (number (get (T, "layout/gap"), 0.0f));
@@ -1982,6 +2002,7 @@ private:
         }
         out.clip.radius = number (clip["radius"], out.clip.radius) * A.num ("radius", 1.0f);
         out.clip.outline = number (clip["outline"], 0.0f);
+        out.clip.start = number (clip["start"], 0.0f);
         out.clip.glow = number (clip["glow"], 0.0f);
 
         const auto mark = get (P, "track/mark");
@@ -1992,6 +2013,7 @@ private:
         out.track.mark.inset = number (mark["inset"], 0.0f);
         out.track.mark.glow = number (mark["glow"], 0.0f);
         out.track.lane = number (get (P, "track/lane"), 0.0f);
+        out.track.laneColour = get (P, "track/laneColour") != "highlight";
 
         out.meter.width = number (get (P, "meter/width"), out.meter.width);
         out.meter.radius = number (get (P, "meter/radius"), 0.0f);
@@ -2000,6 +2022,8 @@ private:
         out.playhead.glow = number (get (P, "playhead/glow"), 0.0f);
         out.handle.size = number (get (P, "handle/size"), 0.0f);
         out.handle.glow = number (get (P, "handle/glow"), 0.0f);
+        out.icon = { number (get (P, "icon/weight"), out.icon.weight), flag (get (P, "icon/letters"), false), get (P, "icon/fold") != "chevron",
+                     number (get (P, "icon/foldSize"), 1.0f) };
         out.knobArc.show = flag (get (P, "knobArc/show"), true);
         out.knobArc.width = number (get (P, "knobArc/width"), out.knobArc.width);
 
@@ -2078,6 +2102,36 @@ private:
                 partVar.getDynamicObject()->setProperty (element->part, merge (partVar[element->part], e.value));
                 t.elementParts[e.name.toString()] = parts (partVar);
             }
+        }
+    }
+
+    /** `icons`: a theme's own drawings, SVG path data in a 16-unit box. */
+    void readIcons (Theme& t)
+    {
+        const auto own = T["icons"];
+        if (! isObj (own))
+            return;
+        for (const auto& i : own.getDynamicObject()->getProperties())
+        {
+            const auto text = i.value.toString();
+            const auto filled = text.startsWith ("fill:");
+            auto path = juce::Drawable::parseSVGPath (filled ? text.substring (5) : text);
+            path.applyTransform (juce::AffineTransform::scale (1.0f / 16.0f));
+            if (path.isEmpty())
+            {
+                if (zone == Zone::window)   // the same drawings in every panel: said once
+                    problem ("icons/" + i.name.toString(), i.value, "isn't an SVG path");
+                continue;
+            }
+            if (! iconNames().contains (i.name.toString()))
+            {
+                if (zone == Zone::window)   // the same drawings in every panel: said once
+                    problem ("icons/" + i.name.toString(), i.value, "isn't for an icon there is");
+                continue;
+            }
+            Icon icon;
+            (filled ? icon.solid : icon.line) = path;
+            t.icons[i.name.toString()] = icon;
         }
     }
 

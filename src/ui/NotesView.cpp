@@ -1372,6 +1372,11 @@ void NotesView::paint (juce::Graphics& g)
             paintGlow (g, r, part.radius, noteColour, part.glow);
             g.setColour (noteColour.withMultipliedAlpha (strength (n.velocity)));
             g.fillRoundedRectangle (r, part.radius);
+            if (part.start > 0.0f && r.getWidth() > 3.0f * part.start)   // where it begins: two halves of a cut note are two notes
+            {
+                g.setColour (lineColour (part.wave, over (noteColour.withMultipliedAlpha (strength (n.velocity)), t.roles.trackLane)));
+                g.fillRect (r.withWidth (part.start).reduced (0.0f, std::min (part.radius / 2.0f, r.getHeight() / 4.0f)));
+            }
             if (part.outline > 0.0f)
             {
                 g.setColour (noteColour);

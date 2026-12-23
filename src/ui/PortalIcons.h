@@ -1,19 +1,10 @@
 #pragma once
 
 #include "engine/Controllers.h"
-#include <juce_graphics/juce_graphics.h>
+#include "theme/Icons.h"
 
 namespace wwd
 {
-/** A small drawing in a unit square: lines, stroked, and solid parts, filled, in one ink. */
-struct Icon
-{
-    Icon() = default;
-    Icon (juce::Path lines) : line (std::move (lines)) {}
-    juce::Path line, solid;
-    float weight = 1.0f;   // the lines' thickness, against the other icons'
-};
-
 /** Properties' small drawings (properties-portal.md "Rows").
     DRAFT, until the app's icon pass (M14). */
 namespace portalIcons
@@ -31,7 +22,5 @@ juce::Path newLines (int);      // Straight, Stepped
 Icon reset();
 /** An eye, open or with a line through it. */
 Icon eye (bool open);
-/** Two arrows chasing round: the song's loop, on the transport and Loop it. */
-Icon loop();
 }
 } // namespace wwd

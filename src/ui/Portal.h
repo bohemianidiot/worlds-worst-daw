@@ -44,7 +44,7 @@ struct PortalRow
     juce::StringArray iconTips;                                         // and what each does, for its tooltip (empty: the row's tip)
     std::function<bool()> mixed;                                        // a number's: what it shows differs from thing to thing (reads "mixed")
     juce::String unset;                                                 // what a chooser reads when `get` is -1 (selected notes that differ: "mixed")
-    struct Button { juce::String name, tip; std::function<void()> click; std::function<bool()> enabled, shown, on = {}; juce::Path icon = {}; };   // `on`: a toggle's, lit
+    struct Button { juce::String name, tip; std::function<void()> click; std::function<bool()> enabled, shown, on = {}; juce::String icon = {}; };   // `on`: a toggle's, lit
     std::vector<Button> buttons;                                        // `buttons`: the ones that show, side by side, three to a line
     std::function<std::unique_ptr<juce::Component>()> make;             // `custom`: the control (under its label, if any)
     std::function<void (juce::Component&)> update;                      // `custom`: on every refresh

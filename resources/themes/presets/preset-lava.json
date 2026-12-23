@@ -106,8 +106,8 @@
         "x": 0.55,
         "y": 0.75,
         "r": 0.55,
-        "color": "orange",
-        "a": 0.65
+        "color": "mix(magenta, orange, 0.35)",
+        "a": 0.45
       },
       {
         "x": 0.9,
@@ -120,8 +120,8 @@
         "x": 0.35,
         "y": 0.55,
         "r": 0.3,
-        "color": "sun",
-        "a": 0.35
+        "color": "orange",
+        "a": 0.12
       }
     ]
   },
@@ -133,7 +133,7 @@
       "fill": "glass",
       "glass": {
         "blur": 36,
-        "tint": "#0C0A12@0.6",
+        "tint": "#0C0A12@0.68",
         "reflection": 0.25,
         "saturate": 1.3
       },
@@ -182,9 +182,9 @@
       "text": "ink.light",
       "stroke": null,
       "glow": {
-        "size": 18,
+        "size": 10,
         "color": "accent",
-        "strength": 0.6
+        "strength": 0.3
       },
       "radius": 999
     },
@@ -210,9 +210,9 @@
         "bottom": null
       },
       "glow": {
-        "size": 10,
+        "size": 6,
         "color": "accent",
-        "strength": 0.25
+        "strength": 0.12
       },
       "radius": 999
     },
@@ -224,14 +224,14 @@
             "y": 0.3,
             "r": 0.9,
             "color": "accent",
-            "a": 0.9
+            "a": 0.55
           },
           {
             "x": 0.95,
             "y": 0.9,
             "r": 0.8,
-            "color": "accent2",
-            "a": 0.85
+            "color": "mix(accent, accent2, 0.35)",
+            "a": 0.45
           }
         ],
         "base": "#140F1C"
@@ -295,16 +295,26 @@
     },
     "arrangement": {
       "palette": {
-        "accent": "#7B3DFF",
+        "accent": "#B79BFF",
         "accent2": "#2E6BFF"
+      },
+      "materials": {
+        "active": {
+          "fill": "accent",
+          "text": "ink.dark"
+        }
       }
     },
     "mixer": {
       "palette": {
-        "accent": "#2E6BFF",
+        "accent": "#7FA6FF",
         "accent2": "#5B3DFF"
       },
       "materials": {
+        "active": {
+          "fill": "accent",
+          "text": "ink.dark"
+        },
         "card": {
           "fill": "#FFFFFF0A",
           "stroke": {

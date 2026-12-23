@@ -73,7 +73,7 @@ void paintRuler (juce::Graphics&, const juce::Component&, const Theme&, juce::Re
 /** A soft glow of `colour` around a rounded rectangle, `glow` px wide (a part's `glow` key: marks, clips, selection). */
 void paintGlow (juce::Graphics&, juce::Rectangle<float> shape, float radius, juce::Colour, float glow);
 
-/** A small chevron (down: open, right: folded) in `text.faint`, centred on `centre`; the combo boxes', drop-downs',
+/** The fold mark, a small triangle or chevron as the theme's `icon` part has it (down: open, right: folded) in `text.faint`, centred on `centre`; the combo boxes', drop-downs',
     folds' and section headers' mark (the one painter). */
 enum class Chevron { down, right };
 void paintChevron (juce::Graphics&, const Theme&, juce::Point<float> centre, Chevron, std::optional<juce::Colour> = {});   // textFaint by default

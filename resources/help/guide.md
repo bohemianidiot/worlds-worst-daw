@@ -25,7 +25,7 @@ The strip across the top plays and records.
 ## Arrangement: your song on a timeline {arrangement}
 Each row is a track. Time runs left to right, and the blocks on a track are clips.
 - "+ Track" under the track names adds an audio track (for mics and instruments), a MIDI track (notes that play an instrument), a beat track (drums) or a bus (a group for mixing).
-- On each track: R arms it for recording, M mutes it, S solos it, I lets you hear its input, A shows its automation, T (once it has takes) shows its takes, and the list picks its input.
+- On each track: the loudspeaker mutes it and the headphones solo it; the dot arms it for recording, the microphone lets you hear its input, and the list picks that input. Beside its name, the line with points shows its automation, and the pile (once it has takes) shows its takes. Prefer letters? Settings, Appearance, Icons.
 - Ctrl-click headers to select several tracks, Shift-click for everything between. Mute, Solo, colour, delete and the mixer's faders then work on all of them.
 - {track.group} puts the selected tracks in a group with its own fader and devices. - on its header folds it; {track.ungroup} takes it apart.
 - Right-click a header, then Colour, to colour a track and its clips. A clip can have its own colour too.
@@ -116,7 +116,7 @@ Show it with {view.sounds}.
 
 ## Mixer: balancing the song {mixer}
 One strip per track, and Main (everything together) on the right.
-- The fader sets how loud the track is, the knob sets left or right, M mutes and S solos.
+- The fader sets how loud the track is, the knob sets left or right, the loudspeaker mutes and the headphones solo.
 - The meter shows the level, here and at the end of each track's header. Keep Main out of the red.
 - "CPU" at the bottom of the window is how hard the computer is working. If it gets near 100%, freeze a track or two.
 - "+ Send" copies some of a track to a bus, for example to share one effect between tracks. Make the bus first ("+ Track", then "Bus" in the Arrangement).
@@ -153,7 +153,7 @@ One strip per track, and Main (everything together) on the right.
 6. Double-click the new clip. In the Notes panel, select all the notes and use {edit.quantize} if the timing wobbles. Add or fix notes by hand.
 
 ## 4. Record a sound (optional)
-1. Choose "+ Track", then "Audio track". Pick your microphone from its input list and click R.
+1. Choose "+ Track", then "Audio track". Pick your microphone from its input list and click the dot to arm it.
 2. To sing or play in another key than the song's, right-click the track and choose {track.transposeInput}, then turn Pitch. You hear it moved; the recording stays as you played it.
 3. Wear headphones, press {transport.record}, and sing, clap or play.
 4. Press {transport.play} to stop. Your take appears as a clip.
@@ -175,7 +175,7 @@ One strip per track, and Main (everything together) on the right.
 
 ## 8. Automate a change
 1. Go back to the Arrange tab at the top.
-2. Click A on a track to show its Volume lane.
+2. Click the line with points beside a track's name to show its Volume lane.
 3. Double-click on the line to add points, then drag them to make a fade in or out.
 
 ## 9. Export

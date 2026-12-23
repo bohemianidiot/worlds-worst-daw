@@ -1,0 +1,27 @@
+#pragma once
+
+#include "Theme.h"
+
+namespace wwd
+{
+/** The app's icons by name (theme-engine.md "Icons"): record, mute, solo, input, automation, takes, bus, loop. A theme
+    can draw any of them its own way (`icons.<name>`, SVG path data in a 16-unit box; "fill:" before it fills it instead
+    of stroking it). DRAFT shapes. */
+const juce::StringArray& iconNames();
+Icon iconNamed (const Theme&, const juce::String& name);
+
+/** An icon drawn into `area`'s middle in the current colour, its lines as heavy as the theme's `icon` part says. */
+void paintIcon (juce::Graphics&, const Theme&, const Icon&, juce::Rectangle<float> area);
+
+/** A small square button with a named icon, or its letter where the theme's `icon` part asks for letters. */
+class IconButton : public juce::TextButton
+{
+public:
+    IconButton (const char* iconName, const juce::String& letter);
+    void setIcon (const char* iconName);
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+
+private:
+    juce::String icon;
+};
+} // namespace wwd

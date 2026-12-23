@@ -49,6 +49,8 @@ public:
     /** The style element whose colour the curves take (null: the automation line's), and what its lanes are called in menus. */
     const char* element = nullptr;
     juce::String laneWord = "lane";
+    /** A lane's own colour (its track's), where it has one; empty: the element's, or the automation line's. */
+    std::function<std::optional<juce::Colour> (const CurveLane&)> colourOf;
     /** Whether the flat parts before the first point and after the last can be pressed: they move that point up and down. */
     bool flatEnds = false;
 

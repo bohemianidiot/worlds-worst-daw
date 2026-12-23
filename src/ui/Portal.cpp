@@ -34,16 +34,6 @@ std::optional<double> plainNumber (const juce::String& typed)
     return t.getDoubleValue();
 }
 
-/** An icon from PortalIcons drawn into `area`'s middle, in the current colour. */
-void paintIcon (juce::Graphics& g, const Theme& t, Icon icon, juce::Rectangle<float> area)
-{
-    const auto side = std::min (area.getWidth(), area.getHeight());
-    const auto place = juce::AffineTransform::scale (side).translated (area.getCentreX() - side / 2, area.getCentreY() - side / 2);
-    g.fillPath (icon.solid, place);
-    icon.line.applyTransform (place);
-    g.strokePath (icon.line, juce::PathStrokeType ((float) t.line * 1.5f * icon.weight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-}
-
 /** The menu mark: three dots. */
 void paintDots (juce::Graphics& g, juce::Rectangle<float> r)
 {
@@ -137,7 +127,7 @@ public:
                 const auto names = row.options();
                 for (int i = 0; i < names.size(); ++i)
                 {
-                    auto* b = addButton (new IconButton (row.icon (i)), names[i] + ": " + (i < row.iconTips.size() ? row.iconTips[i] : row.tip));
+                    auto* b = addButton (new DrawingButton (row.icon (i)), names[i] + ": " + (i < row.iconTips.size() ? row.iconTips[i] : row.tip));
                     b->onClick = [this, i] { change ([&] { row.set (i); }); };
                     portal.tag (*b, "icon");
                 }
@@ -587,9 +577,9 @@ public:
 
 private:
     /** A drawing on a button, the chosen one lit. */
-    struct IconButton final : juce::TextButton
+    struct DrawingButton final : juce::TextButton
     {
-        explicit IconButton (Icon p) : icon (std::move (p)) {}
+        explicit DrawingButton (Icon p) : icon (std::move (p)) {}
         void paintButton (juce::Graphics& g, bool highlighted, bool down) override
         {
             const auto& t = ThemeLookAndFeel::theme (*this);

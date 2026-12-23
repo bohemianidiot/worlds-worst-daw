@@ -1,3 +1,4 @@
+#include "ui/theme/Icons.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/theme/Material.h"
 #include "ui/theme/RenderCaches.h"
@@ -157,6 +158,34 @@ public:
             expectEquals (r.problems.joinIntoString ("|"), juce::String ("roles.accent \"#3FC1C\" isn't a colour"));
             expect (r.theme.roles.accent == graphite.roles.accent);
             expect (r.theme.roles.edge == juce::Colour (0xff112233));
+        }
+
+        beginTest ("A theme draws icons its own way: stroked, or filled; a wrong path or name is a problem");
+        {
+            const auto r = overGraphite (R"({ "icons": { "mute": "M0 0 L16 16", "solo": "fill:M0 0 L16 0 L16 16 Z", "takes": "zzz", "mutt": "M0 0 L16 16" } })");
+            expectEquals (r.problems.size(), 2);
+            expect (r.problems.joinIntoString ("|").contains ("icons.takes") && r.problems.joinIntoString ("|").contains ("icons.mutt"));
+            expect (wwd::iconNamed (r.theme, "mute").line.getBounds() == juce::Rectangle<float> (1.0f, 1.0f));
+            expect (wwd::iconNamed (r.theme, "solo").line.isEmpty() && ! wwd::iconNamed (r.theme, "solo").solid.isEmpty());
+            for (const auto& name : wwd::iconNames())
+            {
+                const auto icon = wwd::iconNamed (graphite, name);
+                const auto box = icon.line.getBounds().getUnion (icon.solid.getBounds());
+                expect (! box.isEmpty() && juce::Rectangle<float> (1.0f, 1.0f).contains (box), name);
+            }
+        }
+
+        beginTest ("A selection stands out in every zone of every preset");
+        for (const auto& preset : wwd::ThemeManager::presets())
+        {
+            const auto r = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), preset });
+            for (auto zone : wwd::themedZones)
+            {
+                const auto& t = r.zone (zone);
+                const auto under = wwd::over (t.roles.surface, t.background.base);
+                const auto ratio = wwd::contrastRatio (wwd::selectionColour (t), under);
+                expect (ratio >= 3.0, preset.name + ", " + wwd::zoneKey (zone) + ": " + juce::String (ratio, 2));
+            }
         }
 
         beginTest ("An out-of-range number is a problem");
@@ -629,7 +658,7 @@ public:
             s.write ("b.json", R"({ "name": "Mine" })");
             s.write ("c.json", R"({ "name": "Graphite" })");
             wwd::ThemeManager manager (s.storage);
-            expectEquals (manager.themeNames().joinIntoString ("|"), juce::String ("Graphite|Console 70|Lava|Orbit|Porcelain|Signal|Terminal|Mine|Mine (2)|Graphite (2)"));
+            expectEquals (manager.themeNames().joinIntoString ("|"), juce::String ("Graphite|Calm|Console 70|Lava|Orbit|Porcelain|Signal|Terminal|Mine|Mine (2)|Graphite (2)"));
         }
     }
 
@@ -641,7 +670,7 @@ private:
             std::vector<std::pair<juce::String, std::vector<wwd::ThemeFile>>> chains { { "Graphite", { wwd::ThemeManager::graphiteFile() } } };
             for (const auto& preset : wwd::ThemeManager::presets())
                 chains.push_back ({ preset.name, { wwd::ThemeManager::graphiteFile(), preset } });
-            expectEquals ((int) chains.size(), 7);
+            expectEquals ((int) chains.size(), 8);
             for (const auto& [name, chain] : chains)
                 for (const juce::String mode : { "dark", "light" })
                 {

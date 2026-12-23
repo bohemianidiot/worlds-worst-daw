@@ -108,6 +108,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/Shortcuts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Selection.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Elements.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/Icons.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Material.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/PostEffect.cpp

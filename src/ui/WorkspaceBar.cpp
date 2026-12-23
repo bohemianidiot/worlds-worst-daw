@@ -96,7 +96,7 @@ void WorkspaceBar::paint (juce::Graphics& g)
     juce::StringArray names;
     for (const auto index : shown)
         names.add (workspaces.getTabs()[(size_t) index].name);
-    paintTabStrip (g, t, *this, tabs, names, (int) (std::find (shown.begin(), shown.end(), workspaces.getCurrent()) - shown.begin()), false, tabText);
+    paintTabStrip (g, t, t, *this, tabs, names, (int) (std::find (shown.begin(), shown.end(), workspaces.getCurrent()) - shown.begin()), false, tabText);
     if (const auto more = moreArea(); ! more.isEmpty())
     {
         g.setColour (t.roles.textMuted);

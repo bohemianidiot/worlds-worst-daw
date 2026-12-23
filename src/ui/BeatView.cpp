@@ -1,6 +1,7 @@
 #include "BeatView.h"
 #include "GrooveShape.h"
 #include "Panel.h"
+#include "theme/Icons.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "engine/Bounce.h"
@@ -366,7 +367,7 @@ private:
 
     BeatView& view;
     juce::ReferenceCountedObjectPtr<SamplerPlugin> sampler;
-    juce::TextButton mute { "M" };
+    IconButton mute { "mute", "M" };
     std::optional<bool> painting;           // during a Steps drag that began on a step: what it paints (on or off)
     int hoverStep = -1;
     std::optional<ValueDrag> valueDrag;     // during a value drag that began on an on step
@@ -629,6 +630,8 @@ void BeatView::rollChance()
 
 void BeatView::updateLoop()
 {
+    if (! isVisible())
+        return;
     if (auto* c = clip(); c != nullptr && isCell (*c))   // it loops by itself, off the timeline
         song.returnLoop();
     else if (c != nullptr)

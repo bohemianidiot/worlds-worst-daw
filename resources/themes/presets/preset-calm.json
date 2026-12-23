@@ -1,0 +1,65 @@
+{
+  "name": "Calm",
+  "format": 2,
+  "extends": "Graphite",
+  "palette": {
+    "n0": "#101216",
+    "n1": "#15181D",
+    "n2": "#1B1F25",
+    "n4": "#22272E",
+    "n9": "#39404A",
+    "field": "#14171C",
+    "accent": "#8FC7F2",
+    "green": "#7FD6A4",
+    "red": "#FF8A80",
+    "amber": "#F2CC6B"
+  },
+  "roles": {
+    "text.primary": "#F7F8FA",
+    "text.muted": "#D0D5DC",
+    "text.faint": "#A3ABB6",
+    "text.disabled": "#7A828D",
+    "surface.control": "#303741",
+    "track.lane": "#181B20",
+    "grid": "#23272E",
+    "grid.bar": "#353C46",
+    "clip.name": "#F7F8FA",
+    "beat.clipDot": "#F7F8FA"
+  },
+  "tracks": [
+    "#7FB2D9",
+    "#D9B679",
+    "#85C2A1",
+    "#C39BD3",
+    "#E0968D",
+    "#7CC4C4",
+    "#CDBF77",
+    "#A7ACE0"
+  ],
+  "parts": {
+    "knobArc": {
+      "width": 4
+    },
+    "playhead": {
+      "width": 2
+    },
+    "icon": {
+      "weight": 2
+    }
+  },
+  "type": {
+    "fonts": {
+      "ui": "Atkinson Hyperlegible",
+      "readout": "Atkinson Hyperlegible"
+    },
+    "sizes": {
+      "small": 12,
+      "body": 13,
+      "label": 14,
+      "title": 17
+    }
+  },
+  "adjust": {
+    "detail": 0
+  }
+}

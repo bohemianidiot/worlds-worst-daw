@@ -213,7 +213,7 @@ PortalBlock NotesView::describeQuickActions()
     const auto hasSpan = [this] { return ! span().isEmpty() || laneStack->hasSelection(); };
     auto loopIt = button ("Loop it", "clip.loopPlayback", [this] { return ! span().isEmpty(); }, "Plays just this stretch over and over; again to stop");
     loopIt.on = [this] { return actions.isTicked ("clip.loopPlayback", this); };
-    loopIt.icon = portalIcons::loop().line;
+    loopIt.icon = "loop";
     auto row = rowOf (PortalRow::Kind::buttons, "notes.quick", {}, {});
     row.buttons = {
         button ("Quantize...", "notes.adjustQuantize", hasNotes),

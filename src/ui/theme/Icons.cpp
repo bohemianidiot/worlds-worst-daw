@@ -1,0 +1,162 @@
+#include "Icons.h"
+#include "ThemeLookAndFeel.h"
+
+namespace wwd
+{
+namespace
+{
+using Points = std::initializer_list<juce::Point<float>>;
+
+void line (juce::Path& p, Points points)
+{
+    auto first = true;
+    for (const auto& at : points)
+        if (std::exchange (first, false))
+            p.startNewSubPath (at);
+        else
+            p.lineTo (at);
+}
+
+/** A loudspeaker, silenced: a cross where its sound would be. */
+Icon mute()
+{
+    Icon icon;
+    line (icon.solid, { { 0.04f, 0.36f }, { 0.22f, 0.36f }, { 0.48f, 0.12f }, { 0.48f, 0.88f }, { 0.22f, 0.64f }, { 0.04f, 0.64f } });
+    icon.solid.closeSubPath();
+    line (icon.line, { { 0.66f, 0.36f }, { 0.94f, 0.64f } });
+    line (icon.line, { { 0.94f, 0.36f }, { 0.66f, 0.64f } });
+    return icon;
+}
+
+/** Headphones: hear this one alone. */
+Icon solo()
+{
+    Icon icon;
+    icon.line.startNewSubPath (0.12f, 0.66f);
+    icon.line.lineTo (0.12f, 0.5f);
+    icon.line.cubicTo ({ 0.12f, 0.0f }, { 0.88f, 0.0f }, { 0.88f, 0.5f });
+    icon.line.lineTo (0.88f, 0.66f);
+    icon.solid.addRoundedRectangle (0.05f, 0.54f, 0.23f, 0.38f, 0.08f);
+    icon.solid.addRoundedRectangle (0.72f, 0.54f, 0.23f, 0.38f, 0.08f);
+    return icon;
+}
+
+Icon record()
+{
+    Icon icon;
+    icon.solid.addEllipse (0.16f, 0.16f, 0.68f, 0.68f);
+    return icon;
+}
+
+/** A microphone: its input, heard. */
+Icon input()
+{
+    Icon icon;
+    icon.solid.addRoundedRectangle (0.36f, 0.03f, 0.28f, 0.54f, 0.14f);
+    icon.line.startNewSubPath (0.18f, 0.42f);
+    icon.line.cubicTo ({ 0.18f, 0.86f }, { 0.82f, 0.86f }, { 0.82f, 0.42f });
+    line (icon.line, { { 0.5f, 0.76f }, { 0.5f, 0.95f } });
+    line (icon.line, { { 0.32f, 0.95f }, { 0.68f, 0.95f } });
+    return icon;
+}
+
+/** A line between points, as its lanes draw it. */
+Icon automation()
+{
+    Icon icon;
+    line (icon.line, { { 0.1f, 0.76f }, { 0.38f, 0.26f }, { 0.64f, 0.6f }, { 0.9f, 0.18f } });
+    for (const auto& at : Points { { 0.1f, 0.76f }, { 0.38f, 0.26f }, { 0.64f, 0.6f }, { 0.9f, 0.18f } })
+        icon.solid.addEllipse (juce::Rectangle<float> (0.2f, 0.2f).withCentre (at));
+    return icon;
+}
+
+/** Sheets in a pile. */
+Icon takes()
+{
+    Icon icon;
+    line (icon.line, { { 0.5f, 0.08f }, { 0.94f, 0.32f }, { 0.5f, 0.56f }, { 0.06f, 0.32f } });
+    icon.line.closeSubPath();
+    line (icon.line, { { 0.06f, 0.52f }, { 0.5f, 0.76f }, { 0.94f, 0.52f } });
+    line (icon.line, { { 0.06f, 0.72f }, { 0.5f, 0.96f }, { 0.94f, 0.72f } });
+    return icon;
+}
+
+/** Several lines run into one. */
+Icon bus()
+{
+    Icon icon;
+    line (icon.line, { { 0.06f, 0.18f }, { 0.28f, 0.18f }, { 0.54f, 0.5f }, { 0.94f, 0.5f } });
+    line (icon.line, { { 0.06f, 0.82f }, { 0.28f, 0.82f }, { 0.54f, 0.5f } });
+    line (icon.line, { { 0.06f, 0.5f }, { 0.54f, 0.5f } });
+    line (icon.line, { { 0.76f, 0.32f }, { 0.94f, 0.5f }, { 0.76f, 0.68f } });
+    return icon;
+}
+
+/** A long track with rounded ends, broken at the top right and the bottom left by arrowheads. */
+Icon loop()
+{
+    Icon icon;
+    auto& p = icon.line;
+    p.startNewSubPath (0.04f, 0.52f);
+    p.quadraticTo (0.04f, 0.26f, 0.3f, 0.26f);
+    p.lineTo (0.86f, 0.26f);
+    line (p, { { 0.7f, 0.1f }, { 0.86f, 0.26f }, { 0.7f, 0.42f } });
+    p.startNewSubPath (0.96f, 0.48f);
+    p.quadraticTo (0.96f, 0.74f, 0.7f, 0.74f);
+    p.lineTo (0.14f, 0.74f);
+    line (p, { { 0.3f, 0.58f }, { 0.14f, 0.74f }, { 0.3f, 0.9f } });
+    return icon;
+}
+
+const std::pair<const char*, Icon (*)()> stock[] = { { "record", record }, { "mute", mute }, { "solo", solo }, { "input", input },
+                                                     { "automation", automation }, { "takes", takes }, { "bus", bus }, { "loop", loop } };
+} // namespace
+
+const juce::StringArray& iconNames()
+{
+    static const auto names = [] { juce::StringArray all; for (const auto& [name, draw] : stock) all.add (name); return all; }();
+    return names;
+}
+
+Icon iconNamed (const Theme& t, const juce::String& name)
+{
+    if (const auto own = t.icons.find (name); own != t.icons.end())
+        return own->second;
+    for (const auto& [key, draw] : stock)
+        if (name == key)
+            return draw();
+    jassertfalse;
+    return {};
+}
+
+void paintIcon (juce::Graphics& g, const Theme& t, const Icon& icon, juce::Rectangle<float> area)
+{
+    const auto side = std::min (area.getWidth(), area.getHeight());
+    const auto place = juce::AffineTransform::scale (side).translated (area.getCentreX() - side / 2, area.getCentreY() - side / 2);
+    g.fillPath (icon.solid, place);
+    auto lines = icon.line;
+    lines.applyTransform (place);
+    g.strokePath (lines, juce::PathStrokeType ((float) t.line * t.partsOf ("window/icon").icon.weight * icon.weight,
+                                               juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
+IconButton::IconButton (const char* iconName, const juce::String& letter) : juce::TextButton (letter), icon (iconName) {}
+
+void IconButton::setIcon (const char* iconName)
+{
+    if (icon == iconName)
+        return;
+    icon = iconName;
+    repaint();
+}
+
+void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    if (t.partsOf ("window/icon").icon.letters)
+        return juce::TextButton::paintButton (g, highlighted, down);
+    getLookAndFeel().drawButtonBackground (g, *this, findColour (getToggleState() ? buttonOnColourId : buttonColourId), highlighted, down);
+    g.setColour (ThemeLookAndFeel::buttonInk (*this, down).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
+    paintIcon (g, t, iconNamed (t, icon), getLocalBounds().toFloat().withSizeKeepingCentre ((float) t.size.portalIcon, (float) t.size.portalIcon));
+}
+} // namespace wwd

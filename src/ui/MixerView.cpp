@@ -7,6 +7,7 @@
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "ui/theme/Elements.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/PostEffect.h"
 #include "Knob.h"
 #include "LevelMeter.h"
@@ -554,7 +555,7 @@ private:
     std::array<LoudnessRow, 4> loudness;   // Main only: momentary, short-term, integrated, RMS
     juce::TextButton resetLoudness { "Reset" };
     std::unique_ptr<Knob> pan;
-    juce::TextButton mute { "M" }, solo { "S" };
+    IconButton mute { "mute", "M" }, solo { "solo", "S" };
     Fader fader;
     LevelMeter meter;
 

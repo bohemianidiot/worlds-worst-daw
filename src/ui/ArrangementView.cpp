@@ -7,6 +7,7 @@
 #include "engine/Bounce.h"
 #include "engine/Clips.h"
 #include "engine/MidiFiles.h"
+#include "theme/Icons.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "StatusBar.h"
@@ -48,10 +49,10 @@ juce::PopupMenu modeMenu (te::Track& track)
 
 /** A header's A toggle (automation.md, DRAFT): click shows or hides the track's lanes, right-click picks its mode. While
     the mode writes, a dot in the record colour sits at its top right (the automated mark's size), open or not. */
-class AutomationToggle final : public juce::TextButton
+class AutomationToggle final : public IconButton
 {
 public:
-    explicit AutomationToggle (te::Track& t) : juce::TextButton ("A"), track (&t)
+    explicit AutomationToggle (te::Track& t) : IconButton ("automation", "A"), track (&t)
     {
         setWantsKeyboardFocus (false);
         onClick = [this] { setLanesOpen (*track, ! lanesOpen (*track)); refresh(); };
@@ -67,12 +68,12 @@ public:
     void lookAndFeelChanged() override
     {
         setColour (textColourOnId, ThemeLookAndFeel::theme (*this).roles.automationLine);
-        juce::TextButton::lookAndFeelChanged();
+        IconButton::lookAndFeelChanged();
     }
 
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
-        juce::TextButton::paintButton (g, over, down);
+        IconButton::paintButton (g, over, down);
         if (! writes (modeOf (*track)))
             return;
         const auto& t = ThemeLookAndFeel::theme (*this);
@@ -93,8 +94,9 @@ private:
 };
 } // namespace
 
-/** One track's header: name, R (arm), M, S, I (monitor), A (automation lanes) and the input picker. Click to select, right-click for
-    Rename / Delete. */
+/** One track's header. On top its name, then takes and automation lanes; under them mute and solo, then recording: arm,
+    monitor and the input. A row too low for both keeps mute and solo beside the name. Click to select, right-click for
+    its menu. */
 class ArrangementView::TrackHeader final : public juce::Component
 {
 public:
@@ -132,12 +134,9 @@ public:
         }
 
         input.setWantsKeyboardFocus (false);
-        badge.setInterceptsMouseClicks (false, false);
-        badge.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (name);
         addAndMakeVisible (input);
         addAndMakeVisible (meter);
-        addChildComponent (badge);
         lookAndFeelChanged();
         refresh();
     }
@@ -171,15 +170,18 @@ public:
         arm.setEnabled (canArm (*track));
         monitor.setEnabled (getTrackInput (*track) > 0);
 
-        // A bus has no input: a B badge stands where its record controls would be. (A beat track records from the keys
-        // like any MIDI track, beat.md 9.0b.)
+        // A bus has no input: its mark stands where the record controls would be (paint). (A beat track records from the
+        // keys like any MIDI track, beat.md 9.0b.)
         const auto bus = isBus (*track);
         for (auto* c : std::initializer_list<juce::Component*> { &arm, &monitor, &input })
             c->setVisible (! bus);
-        const auto group = isGroup (*track);
-        badge.setVisible (bus && ! group);
-        fold.setVisible (group);
-        fold.setButtonText (isFolded (*track) ? "+" : "-");
+        if (const auto group = isGroup (*track); group != fold.isVisible())
+        {
+            fold.setVisible (group);
+            resized();
+        }
+        fold.folded = isFolded (*track);
+        fold.repaint();
         solo.setColour (juce::TextButton::textColourOffId, isSoloSafe (*track) ? ThemeLookAndFeel::theme (*this).roles.accent : ThemeLookAndFeel::theme (*this).roles.textPrimary);
         solo.setTooltip (isSoloSafe (*track) ? "Solo. This track is solo-safe: soloing others never silences it." : "Solo: hear only soloed tracks.");
         if (const auto d = groupDepth (*track); d != depth)
@@ -193,7 +195,6 @@ public:
             takesButton.setVisible (any);
             resized();
         }
-        badge.setText ("B", juce::dontSendNotification);
     }
 
     void paint (juce::Graphics& g) override
@@ -221,6 +222,11 @@ public:
             });
         }
 
+        if (isBus (*track) && ! isGroup (*track))
+        {
+            g.setColour (t.roles.textFaint);
+            paintIcon (g, t, iconNamed (t, "bus"), arm.getBounds().toFloat().withSizeKeepingCentre ((float) t.size.portalIcon, (float) t.size.portalIcon));
+        }
         if (view.selection.isSelected (*track))
             paintSelection (g, t, bounds, radius, "arrangement/header");
     }
@@ -233,26 +239,38 @@ public:
         meter.setBounds (inside.removeFromRight (meter.widthNeeded()).reduced (0, t.space.xs));
         const auto small = getHeight() < 2 * t.size.row + t.space.xs;   // only the name fits: the rest is drawn out of the way
         auto area = inside.reduced (t.space.m, std::max (0, small ? (getHeight() - t.size.row) / 2 : (getHeight() - 2 * t.size.row - t.space.xs) / 2));
-        name.setBounds (area.removeFromTop (t.size.row));
-        if (small)
-            area = area.withY (getHeight()).withHeight (t.size.row);
-        area.removeFromTop (t.space.xs);
-
-        for (auto* b : std::initializer_list<juce::Component*> { &arm, &mute, &solo, &monitor, &automation })
+        auto top = area.removeFromTop (t.size.row);
+        const auto atRight = [&] (juce::Component& c)
         {
-            b->setBounds (area.removeFromLeft (t.size.toggle));
+            c.setBounds (top.removeFromRight (t.size.toggle));
+            top.removeFromRight (t.space.xxs);
+        };
+        const auto atLeft = [&] (juce::Component& c)
+        {
+            c.setBounds (area.removeFromLeft (t.size.toggle));
             area.removeFromLeft (t.space.xxs);
-        }
+        };
+        atRight (automation);
         if (takesButton.isVisible())
+            atRight (takesButton);
+        area = small ? area.withY (getHeight()).withHeight (t.size.row) : area.withTrimmedTop (t.space.xs);
+        if (small)
         {
-            takesButton.setBounds (area.removeFromLeft (t.size.toggle));
-            area.removeFromLeft (t.space.xxs);
+            atRight (solo);
+            atRight (mute);
         }
-
-        area.removeFromLeft (t.space.xs);
-        input.setBounds (area);
-        badge.setBounds (arm.getBounds());
-        fold.setBounds (arm.getBounds());
+        else
+        {
+            atLeft (mute);
+            atLeft (solo);
+            area.removeFromLeft (t.space.xs);
+        }
+        atLeft (arm);
+        atLeft (monitor);
+        input.setBounds (area.withTrimmedLeft (t.space.xxs));
+        if (fold.isVisible())
+            fold.setBounds (top.removeFromLeft (t.size.toggle));
+        name.setBounds (top);
     }
 
     int indent() const { return depth * ThemeLookAndFeel::theme (*this).space.m; }
@@ -265,7 +283,6 @@ public:
         solo.setColour (juce::TextButton::textColourOnId, r.accent);
         monitor.setColour (juce::TextButton::textColourOnId, r.accent);
         takesButton.setColour (juce::TextButton::textColourOnId, r.accent);
-        badge.setColour (juce::Label::textColourId, r.textMuted);
         resized();
     }
 
@@ -329,12 +346,23 @@ private:
     /** Arming one track can disarm the others. */
     void refreshAll() { view.refreshHeaders(); }
     juce::Label name;
-    juce::TextButton arm { "R" }, mute { "M" }, solo { "S" }, monitor { "I" }, takesButton { "T" }, fold { "-" };
+    /** A group's fold mark, before its name. */
+    struct FoldButton final : juce::TextButton
+    {
+        bool folded = false;
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            if (over || down)
+                getLookAndFeel().drawButtonBackground (g, *this, findColour (buttonColourId), over, down);
+            paintChevron (g, ThemeLookAndFeel::theme (*this), getLocalBounds().toFloat().getCentre(), folded ? Chevron::right : Chevron::down);
+        }
+    };
+    IconButton arm { "record", "R" }, mute { "mute", "M" }, solo { "solo", "S" }, monitor { "input", "I" }, takesButton { "takes", "T" };
+    FoldButton fold;
     int depth = 0;                     // groups it's inside: how far in it sits
     bool pressedInSelection = false;   // the press kept several selected, in case it's a drag
     AutomationToggle automation { *track };
     LevelMeter meter { *meterOf (*track), "arrangement/header/meter" };
-    juce::Label badge { {}, "B" };
     juce::ComboBox input;
     juce::StringArray inputList;
 };
@@ -428,7 +456,7 @@ public:
             if (lanes.isEmpty())
                 setLanesOpen (*track, false);
         };
-        for (auto* b : { &name, &on, &add, &hide })
+        for (auto* b : std::initializer_list<juce::Button*> { &name, &on, &add, &hide })
         {
             b->setWantsKeyboardFocus (false);
             b->addMouseListener (this, false);   // a right-click anywhere on the header is the mode menu
@@ -497,7 +525,7 @@ public:
     }
 
     /** Buttons ignore right-clicks here: the header's mouseDown (listening to them) shows the mode menu instead. */
-    struct LeftClickButton final : juce::TextButton
+    struct LeftClickButton : juce::TextButton
     {
         using juce::TextButton::TextButton;
         void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::TextButton::mouseDown (e); }
@@ -508,7 +536,18 @@ private:
     ArrangementView& view;
     te::Track::Ptr track;
     te::AutomatableParameter::Ptr param;
-    LeftClickButton name, on { "On" }, add { "+" }, hide { "x" };
+    /** The parameter: a drop-down's mark says there are others to choose. */
+    struct ParameterButton final : LeftClickButton
+    {
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            LeftClickButton::paintButton (g, over, down);
+            const auto& t = ThemeLookAndFeel::theme (*this);
+            paintChevron (g, t, { (float) (getWidth() - t.space.m), (float) getHeight() / 2.0f }, Chevron::down);
+        }
+    };
+    ParameterButton name;
+    LeftClickButton on { "On" }, add { "+" }, hide { "x" };
 
     /** Volume, Pan and sends, then a submenu per device; a tick marks a parameter with points. */
     juce::PopupMenu chooser (std::function<void (te::AutomatableParameter&)> picked)
@@ -651,6 +690,18 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w, Act
         return selection.getLane() == parameterOf (lane) ? selection.getPoints() : juce::Array<int>();
     };
     curves.select = [this, parameterOf] (const CurveLane& lane, const juce::Array<int>& points) { selection.selectPoints (parameterOf (lane), points); };
+    curves.colourOf = [this, parameterOf] (const CurveLane& lane) -> std::optional<juce::Colour>
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto* parameter = parameterOf (lane);
+        const auto row = std::find_if (rows.begin(), rows.end(), [&] (const Row& r) { return r.lane.get() == parameter; });
+        if (row == rows.end() || row->track->isMasterTrack() || ! t.partsOf ("arrangement/track").track.laneColour)
+            return {};
+        // A track colour too near the lane's to follow gives way to the usual line.
+        const auto colour = t.trackColour (colourIndex (*row->track));
+        const auto under = over (t.roles.trackLane, shownOver (panelMaterial (t), Backdrop::behind (*this, lanesArea().getCentre().toFloat(), t)));
+        return contrastRatio (colour, under) >= 2.0 ? std::optional (colour) : std::nullopt;
+    };
     curves.snap = [this] (double seconds, const juce::ModifierKeys&) { return snapped (te::TimePosition::fromSeconds (seconds)).inSeconds(); };
     curves.movePlayhead = [this] (double seconds)
     {
@@ -1102,7 +1153,7 @@ void ArrangementView::paint (juce::Graphics& g)
 
                 if (beats != nullptr)
                 {
-                    drawBeats (art, *beats, inner);
+                    drawBeats (art, *beats, inner, drawn);
                 }
                 else if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
                 {
@@ -2079,7 +2130,7 @@ void ArrangementView::addActions()
     handle ("track.rename", [headerOf] { headerOf()->editName(); }, [headerOf] { return headerOf() != nullptr; });
 }
 
-void ArrangementView::drawBeats (juce::Graphics& g, te::MidiClip& clip, juce::Rectangle<int> area)
+void ArrangementView::drawBeats (juce::Graphics& g, te::MidiClip& clip, juce::Rectangle<int> area, juce::Colour on)
 {
     // A dot per note, one dot row per sound row (the lowest at the bottom, as in any MIDI clip), repeats included.
     const auto& t = ThemeLookAndFeel::theme (*this);
@@ -2096,7 +2147,8 @@ void ArrangementView::drawBeats (juce::Graphics& g, te::MidiClip& clip, juce::Re
         return;
     const juce::Graphics::ScopedSaveState keep (g);
     g.reduceClipRegion (area);
-    g.setColour (t.roles.beatClipDot);
+    // The theme's dot, unless it would vanish into this clip's colour.
+    g.setColour (contrastRatio (over (t.roles.beatClipDot, on), on) >= 2.5 ? t.roles.beatClipDot : lineColour ({}, on));
     std::array<int, 128> rowOfNote;
     rowOfNote.fill (-1);
     for (int r = 0; r < soundRows.size(); ++r)

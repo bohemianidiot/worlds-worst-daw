@@ -5,11 +5,11 @@
 
 namespace wwd
 {
-/** A text button with a line drawing (in a unit square) before its text, in the text's colour. */
+/** A text button with a named icon (Icons.h) before its text, in the text's colour. */
 struct IconTextButton : juce::TextButton
 {
     using TextButton::TextButton;
-    juce::Path icon;
+    juce::String icon;
 };
 
 /** JUCE's default LookAndFeel for the whole app, and one per zone (theme-engine.md "Per-zone themes in code"): every

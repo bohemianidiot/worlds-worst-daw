@@ -1,5 +1,4 @@
 #include "TransportBar.h"
-#include "PortalIcons.h"
 #include "engine/Session.h"
 #include "engine/Timeline.h"
 #include "StyleMenu.h"
@@ -50,7 +49,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     clickVolume.setTooltip ("Metronome volume");
     recordButton.onClick = [this] { actions.run ("transport.record"); };
     loopButton.setTooltip ("Loop: Play repeats the loop range{key}. Shift-drag in the ruler to set it.");
-    loopButton.icon = portalIcons::loop().line;
+    loopButton.icon = "loop";
     loopButton.onClick = [this] { actions.run ("transport.loop"); };
     punchButton.setTooltip ("Punch: Rec records only inside the loop range. Start a little before it; the rest plays as it was.");
     punchButton.onClick = [this] { actions.run ("transport.punch"); };

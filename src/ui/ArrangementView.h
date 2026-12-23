@@ -163,7 +163,7 @@ private:
     void showClipMenu (te::Clip&);
 
     /** A beat clip's notes as a dot per note, one dot row per sound row (repeats included). */
-    void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area);
+    void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area, juce::Colour on);
     /** A click or drag puts the playhead at `seconds`: on the grid, if clicks snap. */
     void placePlayhead (double seconds);
     /** A track's header was the last thing clicked, so Delete means the track. */

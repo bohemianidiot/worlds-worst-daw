@@ -45,7 +45,8 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
     const auto points = lane.points();
     const auto on = lane.isOn();
     const auto count = (int) points.size();
-    const auto lineColour = element != nullptr ? t.partsOf (element).selection.colour.value_or (t.roles.automationLine) : t.roles.automationLine;
+    const auto usual = element != nullptr ? t.partsOf (element).selection.colour.value_or (t.roles.automationLine) : t.roles.automationLine;
+    const auto lineColour = colourOf != nullptr ? colourOf (lane).value_or (usual) : usual;
     juce::Path line;
     if (count == 0)
     {
