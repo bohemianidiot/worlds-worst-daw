@@ -64,8 +64,8 @@ private:
         std::array<std::array<float, maxUnison>, 2> phase {}, last {};
         float subPhase = 0.0f, random = 0.0f, seconds = 0.0f;
         std::array<float, 2> lfoPhase {}, lfoHeld {};
-        float low[2][2] {}, band[2][2] {};   // [filter stage][side]
-        float gain[2] {};                    // left, right: eased across each 16 samples
+        dsp::StateFilter filter, second12;   // the second: 24 dB an octave's other half
+        float gain[2] {};                    // left, right: eased (swell)
         bool settled = false;                // false until its gain is set for the first time
     };
     VoicePool<Voice, maxVoices> voices;
@@ -85,7 +85,7 @@ private:
             place.store (-1.0f, std::memory_order_relaxed);
     }
     void startNote (int, float, int) override;
-    void releaseNote (int) override;
+    void releaseNote (int, int) override;
     void releaseAll() override { voices.releaseAll(); }
     void render (float*, float*, int) override;
 };

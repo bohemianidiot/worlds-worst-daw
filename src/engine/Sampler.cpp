@@ -506,6 +506,7 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         return;
 
     SCOPED_REALTIME_CHECK
+    begin();
     const auto* sample = shared->sample.acquire();
     if (sample != lastSample)   // a new sample: the old one's voices can't continue
     {

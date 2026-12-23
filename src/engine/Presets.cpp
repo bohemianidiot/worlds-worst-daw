@@ -11,7 +11,7 @@ namespace wwd
 namespace
 {
 const juce::Identifier presetID ("preset");   // our property on a PLUGIN: the name of the preset last put on it
-constexpr int stockVersion = 1;               // raise it when the stock sounds change
+constexpr int kitsVersion = 1;                // raise it when the drum kits' sounds change
 
 juce::var parse (const juce::File& file) { return juce::JSON::parse (file.loadFileAsString()); }
 
@@ -203,12 +203,15 @@ juce::Array<juce::File> PresetFolders::mineFor (te::Plugin& plugin) const
 
 void writeStockSounds (const juce::File& folder)
 {
+    // Written again whenever the app brings other presets than the ones on disk.
+    const auto text = juce::String::fromUTF8 (BinaryData::stock_json, BinaryData::stock_jsonSize);
+    const auto brought = juce::String (kitsVersion) + " " + juce::String::toHexString (text.hashCode64());
     const auto version = folder.getChildFile ("version.txt");
-    if (version.loadFileAsString().getIntValue() == stockVersion)
+    if (version.loadFileAsString().trim() == brought)
         return;
 
     bool ok = true;
-    const auto stock = juce::JSON::parse (juce::String::fromUTF8 (BinaryData::stock_json, BinaryData::stock_jsonSize));
+    const auto stock = juce::JSON::parse (text);
     for (const auto& device : stockDevices())
         if (auto* presets = stock[juce::Identifier (device.type)].getDynamicObject())
             for (const auto& preset : presets->getProperties())
@@ -244,7 +247,7 @@ void writeStockSounds (const juce::File& folder)
         ok = write (place.getChildFile (juce::String (kit.name) + presetExtension), rows).isEmpty() && ok;
     }
     if (ok)   // else it tries again next time
-        version.replaceWithText (juce::String (stockVersion));
+        version.replaceWithText (brought);
 }
 
 //==============================================================================

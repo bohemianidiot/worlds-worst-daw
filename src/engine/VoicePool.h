@@ -17,6 +17,10 @@ struct SynthVoice
     bool sounding() const { return amp.stage != Envelope::Stage::off; }
 };
 
+/** How much of the way a voice's loudness goes in `samples`: all but there in 10 ms, so a key struck again harder swells
+    up instead of clicking. */
+inline float swell (int samples, double rate) { return 1.0f - (float) std::exp (-samples / (rate * 0.003)); }
+
 /** Which voice plays which key, for every synth of ours: chords over the free voices, taking the oldest when there are
     none; or one voice sliding between overlapping keys (mono), going back to the key still down. Audio thread. */
 template <typename Voice, size_t count>
@@ -43,7 +47,7 @@ public:
         auto retrigger = true;
         if (mono)
         {
-            std::erase_if (keys, [note] (auto& k) { return k.note == note; });
+            std::erase_if (keys, [&] (auto& k) { return k.note == note && k.channel == channel; });
             retrigger = keys.empty() || ! pick->sounding();
             if (keys.size() < keys.capacity())
                 keys.push_back ({ note, channel });
@@ -52,7 +56,7 @@ public:
         }
         else   // the same key again, else a free voice, else the oldest one let go, else the oldest
         {
-            const auto rank = [note] (const Voice& v) { return v.sounding() && v.note == note ? -1 : ! v.sounding() ? 0 : v.held ? 2 : 1; };
+            const auto rank = [&] (const Voice& v) { return v.sounding() && v.note == note && v.channel == channel ? -1 : ! v.sounding() ? 0 : v.held ? 2 : 1; };
             pick = &*std::min_element (voices.begin(), voices.end(), [&] (auto& a, auto& b) { return std::pair (rank (a), a.age) < std::pair (rank (b), b.age); });
         }
         move (*pick, { note, channel }, bends);
@@ -71,12 +75,13 @@ public:
         lastPitch = pick->target;
     }
 
-    void release (int note, bool mono, const ChannelBends& bends)
+    void release (int note, int channel, bool mono, const ChannelBends& bends)
     {
-        std::erase_if (keys, [note] (auto& k) { return k.note == note; });
+        const auto isIt = [&] (const auto& k) { return k.note == note && k.channel == channel; };
+        std::erase_if (keys, isIt);
         if (mono && ! keys.empty())
         {
-            if (voices[0].note == note)   // back to the key still down
+            if (isIt (voices[0]))   // back to the key still down
             {
                 move (voices[0], keys.back(), bends);
                 lastPitch = voices[0].target;
@@ -84,7 +89,7 @@ public:
             return;
         }
         for (auto& v : voices)
-            if (v.held && v.note == note)
+            if (v.held && isIt (v))
                 letGo (v);
     }
 

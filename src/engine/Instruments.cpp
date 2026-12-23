@@ -48,8 +48,8 @@ void InstrumentPlugin::initialise (const te::PluginInitialisationInfo& info)
 
 void InstrumentPlugin::reset()
 {
-    down.fill (false);
-    pedalled.fill (false);
+    down = {};
+    pedalled = {};
     pedal = false;
     modWheel = 0.0f;
     pressure.fill (0.0f);
@@ -61,19 +61,20 @@ void InstrumentPlugin::reset()
 void InstrumentPlugin::handle (const juce::MidiMessage& m)
 {
     const auto note = m.getNoteNumber();
+    const auto channel = (size_t) juce::jlimit (1, 16, m.getChannel()) - 1;
     if (m.isNoteOn())
     {
-        down[(size_t) note] = true;
-        pedalled[(size_t) note] = false;
+        down[channel][(size_t) note] = true;
+        pedalled[channel][(size_t) note] = false;
         startNote (note, m.getFloatVelocity(), m.getChannel());
     }
     else if (m.isNoteOff())
     {
-        down[(size_t) note] = false;
+        down[channel][(size_t) note] = false;
         if (pedal)
-            pedalled[(size_t) note] = true;
+            pedalled[channel][(size_t) note] = true;
         else
-            releaseNote (note);
+            releaseNote (note, m.getChannel());
     }
     else if (m.isSustainPedalOn())
     {
@@ -82,14 +83,15 @@ void InstrumentPlugin::handle (const juce::MidiMessage& m)
     else if (m.isSustainPedalOff())
     {
         pedal = false;
-        for (int n = 0; n < 128; ++n)
-            if (std::exchange (pedalled[(size_t) n], false) && ! down[(size_t) n])
-                releaseNote (n);
+        for (size_t c = 0; c < pedalled.size(); ++c)
+            for (size_t n = 0; n < 128; ++n)
+                if (std::exchange (pedalled[c][n], false) && ! down[c][n])
+                    releaseNote ((int) n, (int) c + 1);
     }
     else if (m.isAllNotesOff() || m.isAllSoundOff())
     {
-        down.fill (false);
-        pedalled.fill (false);
+        down = {};
+        pedalled = {};
         pedal = false;
         releaseAll();
     }
@@ -117,6 +119,7 @@ void InstrumentPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         return;
 
     SCOPED_REALTIME_CHECK
+    begin();
     position->set (fc.editTime.getStart());
     bpm = position->getTempo();
     beat = position->getBeats().inBeats();
@@ -185,7 +188,9 @@ float Envelope::next()
 struct SynthPlugin::Voice : SynthVoice
 {
     float phase1[maxUnison] {}, phase2[maxUnison] {}, subPhase = 0.0f;
-    float s1[2] {}, s2[2] {};
+    dsp::StateFilter filter;
+    float loud = 0.0f;       // eased (swell), so a key struck again harder doesn't click
+    bool settled = false;    // false until it's set for the first time
 };
 struct SynthPlugin::Pool { VoicePool<Voice, maxVoices> voices; };
 
@@ -247,11 +252,17 @@ void SynthPlugin::prepare()
     gain.setCurrentAndTargetValue (dsp::dbToGain (volume->getCurrentValue()));
     smoothCutoff.reset (rate / 16.0, smoothingSeconds);
     smoothCutoff.setCurrentAndTargetValue (std::log2 (cutoff->getCurrentValue()));
+    const auto targets = easedTargets();
+    for (size_t i = 0; i < eased.size(); ++i)
+    {
+        eased[i].reset (rate / 16.0, smoothingSeconds);
+        eased[i].setCurrentAndTargetValue (targets[i]);
+    }
 }
 
 void SynthPlugin::silence()    { pool->voices.silence(); }
 void SynthPlugin::releaseAll() { pool->voices.releaseAll(); }
-void SynthPlugin::releaseNote (int note) { pool->voices.release (note, on (mono), bends); }
+void SynthPlugin::releaseNote (int note, int channel) { pool->voices.release (note, channel, on (mono), bends); }
 
 void SynthPlugin::startNote (int note, float hit, int channel)
 {
@@ -265,7 +276,8 @@ void SynthPlugin::startNote (int note, float hit, int channel)
             v.phase2[i] = random.nextFloat();
         }
         v.subPhase = 0.0f;
-        v.s1[0] = v.s1[1] = v.s2[0] = v.s2[1] = 0.0f;
+        v.filter.reset();
+        v.settled = false;
     });
 }
 
@@ -273,11 +285,9 @@ void SynthPlugin::render (float* left, float* right, int samples)
 {
     const auto copies = juce::jlimit (1, maxUnison, juce::roundToInt (unison->getCurrentValue()));
     const auto shape1 = juce::roundToInt (wave1->getCurrentValue()), shape2 = juce::roundToInt (wave2->getCurrentValue());
-    const auto width = share (pulse), wide = share (spread);
-    const auto one = share (level1), two = share (level2), low = share (sub), hiss = share (noise);
+    const auto wide = share (spread);
     const auto scale = 0.35f / std::sqrt ((float) copies);
-    const auto push = dsp::dbToGain (drive->getCurrentValue());
-    const auto k = 2.0f - 1.94f * share (resonance);
+    const dsp::Push push (drive->getCurrentValue());
     const auto which = juce::roundToInt (filterType->getCurrentValue());
     const auto toPitch = (lfoPitch->getCurrentValue() + modWheel * 50.0f) / 100.0f, toCutoff = share (lfoCutoff) * 3.0f, toLevel = share (lfoLevel);
     const auto lfoShape = juce::roundToInt (lfoWave->getCurrentValue());
@@ -303,6 +313,9 @@ void SynthPlugin::render (float* left, float* right, int samples)
     }
     gain.setTargetValue (dsp::dbToGain (volume->getCurrentValue()));
     smoothCutoff.setTargetValue (std::log2 (cutoff->getCurrentValue()));
+    const auto targets = easedTargets();
+    for (size_t i = 0; i < eased.size(); ++i)
+        eased[i].setTargetValue (targets[i]);
 
     // Pitch and filter are worked out every 16 samples, the sound every sample.
     for (int start = 0; start < samples; start += 16)
@@ -311,13 +324,18 @@ void SynthPlugin::render (float* left, float* right, int samples)
         lfo.advance (lfoStep * n);
         const auto wave = simpleWave (lfoShape, (float) lfo.phase);
         const auto centre = smoothCutoff.getNextValue();
+        const auto one = eased[0].getNextValue(), two = eased[1].getNextValue(), low = eased[2].getNextValue(), hiss = eased[3].getNextValue(),
+                   width = eased[4].getNextValue(), k = 2.0f - 1.94f * eased[5].getNextValue();
         float mixL[16] {}, mixR[16] {};
 
         for (auto& v : pool->voices)
         {
             if (! v.sounding())
                 continue;
-            const auto loud = 1.0f - share (velocity) * (1.0f - v.hit * v.hit);
+            const auto loud = (1.0f - share (velocity) * (1.0f - v.hit * v.hit)) * (1.0f - toLevel * 0.5f * (1.0f - wave));
+            if (! std::exchange (v.settled, true))
+                v.loud = loud;
+            const auto ease = (loud - v.loud) * swell (n, rate) / (float) n;
             v.pitch += (v.target - v.pitch) * slide;
             const auto pitch = v.pitch + v.bend.advance (bends, n, rate) + wave * toPitch;
             const auto base = (float) (hertz (pitch + 12.0f * octave1->getCurrentValue()) / rate);
@@ -330,8 +348,7 @@ void SynthPlugin::render (float* left, float* right, int samples)
                 step2[i] = std::min (0.45f, second * detuneBy[i]);
             }
             const auto octaves = centre + share (filterEnv) * 6.0f * v.second.level + share (filterKeys) * (v.pitch - 60.0f) / 12.0f + wave * toCutoff;
-            const auto g = std::tan (pi * juce::jlimit (20.0f, (float) rate * 0.45f, std::exp2 (octaves)) / (float) rate);
-            const auto d = 1.0f / (1.0f + g * (g + k));
+            v.filter.set (std::tan (pi * juce::jlimit (20.0f, (float) rate * 0.45f, std::exp2 (octaves)) / (float) rate), k);
 
             for (int s = 0; s < n; ++s)
             {
@@ -348,16 +365,11 @@ void SynthPlugin::render (float* left, float* right, int samples)
                 v.subPhase += below; if (v.subPhase >= 1.0f) v.subPhase -= 1.0f;
 
                 v.second.next();
-                const auto level = v.amp.next() * loud * (1.0f - toLevel * 0.5f * (1.0f - wave));
+                const auto level = v.amp.next() * (v.loud += ease);
                 float* out[] { mixL, mixR };
                 for (int ch = 0; ch < 2; ++ch)
                 {
-                    const auto x = push > 1.001f ? std::tanh ((in[ch] + extra) * push) : in[ch] + extra;
-                    const auto high = (x - (g + k) * v.s1[ch] - v.s2[ch]) * d;
-                    const auto band = high * g + v.s1[ch];
-                    const auto lowPass = band * g + v.s2[ch];
-                    v.s1[ch] = high * g + band;
-                    v.s2[ch] = band * g + lowPass;
+                    const auto [lowPass, band, high] = v.filter.process (ch, push (in[ch] + extra));
                     out[ch][s] += (which == 0 ? lowPass : which == 1 ? band * k : high) * level;
                 }
             }
@@ -404,13 +416,29 @@ void KeysPlugin::silence()
 
 void KeysPlugin::startNote (int note, float hit, int channel)
 {
-    // The same key fades quickly under the new note; a full house loses its oldest.
-    Voice* pick = nullptr;
+    // The same key fades quickly under the new note. A full house loses its oldest, one let go first: it fades in place
+    // while the new note takes a spare.
     for (auto& v : voices)
-        if (v.partials > 0 && v.note == note)
+        if (v.partials > 0 && v.note == note && v.channel == channel)
             let_go (v, 0.03f);
+    const auto stealSeconds = 0.01f;
+    const auto stolen = (float) (1.0 / (rate * stealSeconds)) * 0.99f;
+    int busy = 0;
+    Voice* oldest = nullptr;
     for (auto& v : voices)
-        if (pick == nullptr || std::pair (v.partials > 0, v.age) < std::pair (pick->partials > 0, pick->age))
+        if (v.partials > 0 && v.fadeStep < stolen)
+        {
+            ++busy;
+            if (oldest == nullptr || std::pair (v.held, v.age) < std::pair (oldest->held, oldest->age))
+                oldest = &v;
+        }
+    if (busy >= maxVoices)
+        let_go (*oldest, stealSeconds);
+    // An empty one; with none (more keys at once than there are spares), the one that has faded furthest.
+    Voice* pick = &voices[0];
+    const auto left = [] (const Voice& v) { return v.partials > 0 ? v.fade : -1.0f; };
+    for (auto& v : voices)
+        if (left (v) < left (*pick))
             pick = &v;
 
     auto& v = *pick;
@@ -425,6 +453,7 @@ void KeysPlugin::startNote (int note, float hit, int channel)
         other.bend.noteStarts (channel, other.held);
     v.bend.start (channel, bends);
     v.note = note;
+    v.channel = channel;
     v.held = true;
     v.age = ++started;
     v.sustains = type == organ;
@@ -521,11 +550,11 @@ void KeysPlugin::let_go (Voice& v, float seconds)
     v.fadeStep = std::max (v.fadeStep, (float) (1.0 / (rate * std::max (0.005f, seconds))));
 }
 
-void KeysPlugin::releaseNote (int note)
+void KeysPlugin::releaseNote (int note, int channel)
 {
     for (auto& v : voices)
-        if (v.partials > 0 && v.held && v.note == note)
-            let_go (v, v.sustains ? std::min (0.05f, release->getCurrentValue()) : release->getCurrentValue());
+        if (v.partials > 0 && v.held && v.note == note && v.channel == channel)
+            let_go (v, release->getCurrentValue());
 }
 
 void KeysPlugin::releaseAll()

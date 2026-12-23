@@ -1,6 +1,8 @@
 #include "engine/Mixer.h"
 #include "engine/Vocoder.h"
 #include "engine/Effects.h"
+#include "engine/Export.h"
+#include "engine/Presets.h"
 #include "engine/Wavetable.h"
 #include "engine/MidiEffects.h"
 #include "engine/Notes.h"
@@ -16,8 +18,10 @@ constexpr int block = 512;
 
 void set (const te::AutomatableParameter::Ptr& p, float value) { p->setParameter (value, juce::dontSendNotification); }
 
-/** Runs `buffer` through the device in blocks, with `events` (time in seconds) as its MIDI. Returns the MIDI that came out. */
-juce::Array<juce::MidiMessage> run (te::Plugin& plugin, juce::AudioBuffer<float>& buffer, const juce::Array<juce::MidiMessage>& events = {}, bool playing = true)
+/** Runs `buffer` through the device in blocks, with `events` (time in seconds) as its MIDI; `before` is called with the
+    time as each block starts, to turn things on the way. Returns the MIDI that came out. */
+juce::Array<juce::MidiMessage> run (te::Plugin& plugin, juce::AudioBuffer<float>& buffer, const juce::Array<juce::MidiMessage>& events = {}, bool playing = true,
+                                    const std::function<void (double)>& before = {})
 {
     juce::Array<juce::MidiMessage> out;
     plugin.initialise ({ {}, rate, block });
@@ -25,6 +29,8 @@ juce::Array<juce::MidiMessage> run (te::Plugin& plugin, juce::AudioBuffer<float>
     {
         const auto n = std::min (block, buffer.getNumSamples() - start);
         const auto from = start / rate, to = (start + n) / rate;
+        if (before != nullptr)
+            before (from);
         te::MidiMessageArray midi;
         for (const auto& e : events)
             if (e.getTimeStamp() >= from && e.getTimeStamp() < to)
@@ -49,6 +55,15 @@ juce::AudioBuffer<float> tone (double frequency, float level, double seconds)
         for (int ch = 0; ch < 2; ++ch)
             b.setSample (ch, i, level * (float) std::sin (juce::MathConstants<double>::twoPi * frequency * i / rate));
     return b;
+}
+
+/** The biggest step from one sample to the next in the left channel: a click stands out from the sound round it. */
+float jump (const juce::AudioBuffer<float>& b, double from, double to)
+{
+    float most = 0.0f;
+    for (int i = (int) (from * rate) + 1; i < (int) (to * rate); ++i)
+        most = std::max (most, std::abs (b.getSample (0, i) - b.getSample (0, i - 1)));
+    return most;
 }
 
 float rms (const juce::AudioBuffer<float>& b, double from, double to) { return b.getRMSLevel (0, (int) (from * rate), (int) ((to - from) * rate)); }
@@ -606,6 +621,155 @@ public:
             const auto took = juce::Time::getMillisecondCounterHiRes() - began;
             logMessage ("Wavetable, 16 notes x 7 copies x 2 oscillators: " + juce::String (took / 10.0, 1) + "% of a core for one second of sound");
             expect (sane (b));
+        }
+
+        const auto silence = [] (double seconds) { juce::AudioBuffer<float> b (2, (int) (seconds * rate)); b.clear(); return b; };
+
+        beginTest ("Every device stays finite at 44.1, 96 and 192 kHz, and in time to play");
+        for (const auto& device : wwd::stockDevices())
+            for (const auto at : { 44100.0, 96000.0, 192000.0 })
+            {
+                auto plugin = create (device.type);
+                if (dynamic_cast<wwd::MidiEffectPlugin*> (plugin.get()) != nullptr)
+                    continue;
+                plugin->initialise ({ {}, at, block });
+                juce::AudioBuffer<float> b (2, block);
+                auto good = true;
+                for (int i = 0; i < 100; ++i)
+                {
+                    for (int s = 0; s < block; ++s)
+                        for (int ch = 0; ch < 2; ++ch)
+                            b.setSample (ch, s, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (i * block + s) / at));
+                    te::MidiMessageArray midi;
+                    if (i == 0)
+                        midi.addMidiMessage (key (60, 0.0), 0.0, {});
+                    plugin->applyToBuffer ({ &b, juce::AudioChannelSet::stereo(), 0, block, &midi, 0.0,
+                                             { te::TimePosition::fromSeconds (i * block / at), te::TimePosition::fromSeconds ((i + 1) * block / at) }, true, false, false, false });
+                    good = good && sane (b);
+                }
+                expect (good, juce::String (device.name) + " at " + juce::String (at));
+            }
+
+        beginTest ("Effects: a chorus starts at its settings, Drive comes in smoothly, resonance has a ceiling, the EQ's cuts switch without a click");
+        {
+            auto plugin = create (wwd::ChorusPlugin::xmlTypeName);
+            auto& chorus = dynamic_cast<wwd::ChorusPlugin&> (*plugin);
+            set (chorus.mix, 100.0f);
+            set (chorus.depth, 0.0f);
+            const auto in = tone (440.0, 0.5f, 0.1);
+            auto b = in;
+            run (*plugin, b);
+            for (const auto i : { 1000, 1500, 2000 })
+                expectWithinAbsoluteError (b.getSample (0, i), in.getSample (0, i - 672), 0.01f);   // 14 ms, from the start
+
+            auto f = create (wwd::FilterPlugin::xmlTypeName);
+            auto& filter = dynamic_cast<wwd::FilterPlugin&> (*f);
+            set (filter.cutoff, 20000.0f);
+            b = tone (440.0, 1.0f, 0.3);
+            run (*f, b, {}, true, [&] (double at) { if (at > 0.15) set (filter.drive, 0.1f); });
+            expectWithinAbsoluteError (rms (b, 0.2, 0.3), rms (b, 0.05, 0.15), 0.02f);
+
+            set (filter.drive, 0.0f);
+            set (filter.cutoff, 1000.0f);
+            set (filter.resonance, 100.0f);
+            b = tone (1000.0, 0.7f, 1.0);
+            run (*f, b);
+            expect (b.getMagnitude (0, b.getNumSamples()) < 5.0f, "rings no louder than about 12 dB over full scale");
+
+            auto e = create (wwd::EqPlugin::xmlTypeName);
+            auto& cut = dynamic_cast<wwd::EqPlugin&> (*e).bands[0];
+            set (cut.frequency, 300.0f);
+            set (cut.on, 0.0f);
+            b = tone (100.0, 0.5f, 0.6);
+            run (*e, b, {}, true, [&] (double at) { set (cut.on, at > 0.1 && at < 0.3 ? 1.0f : 0.0f); set (cut.q, at > 0.2 ? 1.0f : 0.0f); });
+            expect (jump (b, 0.0, 0.6) < 1.6f * jump (tone (100.0, 0.5f, 0.1), 0.0, 0.1), "no click: " + juce::String (jump (b, 0.0, 0.6)));
+            expect (rms (b, 0.25, 0.3) < 0.1f);
+        }
+
+        beginTest ("Pitch: back at 0 it plays the sound as it came, a half window late");
+        {
+            auto plugin = create (wwd::PitchPlugin::xmlTypeName);
+            auto& pitch = dynamic_cast<wwd::PitchPlugin&> (*plugin);
+            set (pitch.window, 30.0f);
+            set (pitch.semitones, 3.0f);
+            const auto in = tone (313.0, 0.5f, 1.0);
+            auto b = in;
+            run (*plugin, b, {}, true, [&] (double at) { if (at > 0.4) set (pitch.semitones, 0.0f); });
+            for (int i = 30000; i < 30200; i += 10)
+                expectWithinAbsoluteError (b.getSample (0, i), in.getSample (0, i - 721), 0.002f);
+        }
+
+        beginTest ("Instruments: no click when a voice is stolen or a key is struck again harder; a note-off stops its own channel's note");
+        {
+            auto keys = create (wwd::KeysPlugin::xmlTypeName);
+            juce::Array<juce::MidiMessage> events;
+            for (int i = 0; i < 24; ++i)
+                events.add (key (30 + i, 0.001 * i, true, 1.0f));
+            events.add (key (90, 0.5, true, 0.01f));   // the 25th: barely audible itself
+            auto b = silence (0.7);
+            run (*keys, b, events);
+            expect (jump (b, 0.499, 0.52) < 1.5f * jump (b, 0.4, 0.499), "steals quietly");
+
+            auto plugin = create (wwd::SynthPlugin::xmlTypeName);
+            auto& synth = dynamic_cast<wwd::SynthPlugin&> (*plugin);
+            set (synth.wave1, 0.0f);
+            set (synth.level2, 0.0f);
+            set (synth.velocity, 100.0f);
+            b = silence (0.6);
+            run (*plugin, b, { key (48, 0.0, true, 0.3f), key (48, 0.3, true, 1.0f) });
+            expect (rms (b, 0.4, 0.6) > 2.0f * rms (b, 0.2, 0.3));
+            expect (jump (b, 0.299, 0.31) < 1.8f * jump (b, 0.45, 0.6), "struck again without a click");
+
+            for (const auto* type : { wwd::SynthPlugin::xmlTypeName, wwd::WavetablePlugin::xmlTypeName, wwd::KeysPlugin::xmlTypeName })
+            {
+                auto any = create (type);
+                b = silence (1.5);
+                run (*any, b, { juce::MidiMessage::noteOn (2, 60, 0.8f).withTimeStamp (0.0), juce::MidiMessage::noteOn (3, 60, 0.8f).withTimeStamp (0.0),
+                                juce::MidiMessage::noteOff (2, 60).withTimeStamp (0.1) });
+                expect (rms (b, 1.2, 1.5) > 0.002f, juce::String (type) + ": the other channel's still sounds");
+            }
+        }
+
+        beginTest ("Turned off and on: a held note doesn't hang and a delay's old repeats don't come back; no latency while off");
+        {
+            for (const auto* type : { wwd::SynthPlugin::xmlTypeName, wwd::WavetablePlugin::xmlTypeName, wwd::KeysPlugin::xmlTypeName })
+            {
+                auto plugin = create (type);
+                auto b = silence (1.0);
+                run (*plugin, b, { key (60, 0.0) }, true, [&, done = false] (double at) mutable
+                {
+                    if (at > 0.5 && ! std::exchange (done, true))
+                    {
+                        plugin->setEnabled (false);   // the key is let go meanwhile, unheard
+                        plugin->setEnabled (true);
+                    }
+                });
+                expect (rms (b, 0.3, 0.5) > 0.005f);
+                expect (rms (b, 0.6, 1.0) < 0.0001f, type);
+            }
+            for (const auto* type : { wwd::LimiterPlugin::xmlTypeName, wwd::SaturatorPlugin::xmlTypeName })
+            {
+                auto plugin = create (type);
+                plugin->initialise ({ {}, rate, block });
+                expect (plugin->getLatencySeconds() > 0.0);
+                plugin->setEnabled (false);
+                expectEquals (plugin->getLatencySeconds(), 0.0);
+            }
+        }
+
+        beginTest ("An export has room for long tails, and doesn't stop between a delay's repeats");
+        {
+            auto reverb = create (wwd::ReverbPlugin::xmlTypeName);
+            set (dynamic_cast<wwd::ReverbPlugin&> (*reverb).decay, 8.0f);
+            te::Plugin::Array chain;
+            chain.add (reverb);
+            expect (wwd::ringOut (chain).most.inSeconds() >= 8.0);
+            expectEquals (wwd::ringOut (chain).gaps.inSeconds(), 0.0);
+            chain.add (create (wwd::DelayPlugin::xmlTypeName));
+            expect (wwd::ringOut (chain).gaps.inSeconds() > 1.0);
+            reverb->setEnabled (false);
+            chain.remove (1);
+            expectWithinAbsoluteError (wwd::ringOut (chain).most.inSeconds(), 4.0, 0.001);
         }
 
         beginTest ("Instruments: the sustain pedal holds a note let go, and lifting it stops it");

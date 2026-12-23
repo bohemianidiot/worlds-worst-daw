@@ -26,6 +26,12 @@ public:
         beginTest ("Every stock preset names real controls, in range, and every device but a few has one");
         {
             wwd::writeStockSounds (folders.stock);
+            // An install with an older app's sounds gets the new ones.
+            const auto one = folders.stock.getChildFile ("Presets/Wavetable").findChildFiles (juce::File::findFiles, false)[0];
+            one.deleteFile();
+            folders.stock.getChildFile ("version.txt").replaceWithText ("1");
+            wwd::writeStockSounds (folders.stock);
+            expect (one.existsAsFile());
             for (const auto& device : wwd::stockDevices())
             {
                 auto plugin = create (device.type);

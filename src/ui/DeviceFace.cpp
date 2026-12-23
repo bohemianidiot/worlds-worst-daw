@@ -148,9 +148,9 @@ private:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        dragged = handleAt (e.position);
+        dragged = e.mods.isPopupMenu() ? -1 : handleAt (e.position);
         if (dragged < 0)
-            return;
+            return DeviceFace::mouseDown (e);
         auto& band = eq.bands[(size_t) dragged];
         frequencyMove = std::make_unique<ParameterGesture> (*band.frequency);
         frequencyMove->begin();
@@ -589,6 +589,10 @@ private:
             move = std::make_unique<ParameterGesture> (*dragged);
             move->begin();
         }
+        else
+        {
+            DeviceFace::mouseDown (e);
+        }
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
@@ -714,7 +718,7 @@ std::unique_ptr<DeviceFace> plotFor (te::Plugin& plugin)
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (chorus->depth, chorus->width, 0.0f), sweep (chorus->depth, chorus->width, 0.25f) },
                                            PlotFace::both (PlotFace::along (chorus->width), PlotFace::along (chorus->depth)));
     if (auto* phaser = dynamic_cast<PhaserPlugin*> (&plugin))
-        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (phaser->depth, phaser->width, 0.0f), sweep (phaser->depth, phaser->width, 0.25f) },
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (phaser->depth, phaser->width, 0.0f), sweep (phaser->depth, phaser->width, 0.5f) },
                                            PlotFace::both (PlotFace::along (phaser->centre), PlotFace::along (phaser->depth)));
     if (auto* gate = dynamic_cast<GatePlugin*> (&plugin))   // level in across, out up, -80 to 0 dB
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
@@ -812,7 +816,9 @@ juce::String DeviceFace::getTooltip()
 void DeviceFace::mouseDown (const juce::MouseEvent& e)
 {
     turning.clear();
-    if (e.mods.isPopupMenu() || e.getNumberOfClicks() > 1)   // a second click puts it back
+    if (auto* card = getParentComponent(); card != nullptr && e.mods.isPopupMenu())   // its menu, as anywhere else on the card
+        return card->mouseDown (e.getEventRelativeTo (card));
+    if (e.getNumberOfClicks() > 1)   // a second click puts it back
         return;
     const auto drag = dragFor (placeOf (e.position));
     for (const auto* axis : { &drag.across, &drag.up })

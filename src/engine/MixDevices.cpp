@@ -49,8 +49,18 @@ bool StockPlugin::isInUse (const te::AutomatableParameter& param) const
 {
     return std::none_of (choices.begin(), choices.end(), [&] (const Choice& c)
     {
-        return &param == (c.which->getCurrentBaseValue() >= 0.5f ? c.whenOff : c.whenOn);
+        return &param == c.param && (juce::roundToInt (c.which->getCurrentBaseValue()) == c.choice) != c.shown;
     });
+}
+
+void StockPlugin::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& i)
+{
+    te::Plugin::valueTreePropertyChanged (tree, i);
+    if (tree != state || i != te::IDs::enabled)
+        return;
+    switched (tree.getProperty (i, true));
+    if (looksAhead())
+        edit.restartPlayback();
 }
 
 juce::String StockPlugin::labelOf (const te::AutomatableParameter& param) const
@@ -124,18 +134,18 @@ EqPlugin::EqPlugin (te::PluginCreationInfo info) : StockPlugin (info)
         auto& band = bands[i];
         const juce::String id (spec.id), label (spec.label);
         section (label);
-        band.on = addFloat (id + "On", label + " on", toggle, spec.on ? 1.0f : 0.0f, onOff);
-        band.frequency = addFloat (id + "Freq", label + " freq", skewed (20.0f, 20000.0f, 632.0f), spec.frequency, hz);
+        band.on = addFloat (id + "On", label + " on", toggle, spec.on ? 1.0f : 0.0f, onOff, "Turns this band on or off.");
+        band.frequency = addFloat (id + "Freq", label + " freq", skewed (20.0f, 20000.0f, 632.0f), spec.frequency, hz, "Where in the sound this band works.");
         if (spec.isCut)
         {
             band.q = addFloat (id + "Slope", label + " slope", toggle, 0.0f,
-                               [] (float v) { return juce::String (v >= 0.5f ? "24" : "12") + " dB/oct"; });
+                               [] (float v) { return juce::String (v >= 0.5f ? "24" : "12") + " dB/oct"; }, "How steeply it cuts.");
         }
         else
         {
-            band.gain = addFloat (id + "Gain", label + " gain", { -18.0f, 18.0f }, 0.0f, db);
+            band.gain = addFloat (id + "Gain", label + " gain", { -18.0f, 18.0f }, 0.0f, db, "How much it turns that part up or down.");
             band.q = addFloat (id + "Q", label + " Q", skewed (0.1f, 10.0f, 1.0f), spec.q,
-                               [] (float v) { return juce::String (v, 2); });
+                               [] (float v) { return juce::String (v, 2); }, "How narrow the band is: higher touches less around it.");
         }
     }
 }
@@ -157,6 +167,8 @@ void EqPlugin::initialise (const te::PluginInitialisationInfo& info)
         band.logFrequency.setCurrentAndTargetValue (logFrequency);
         band.smoothedGain.setCurrentAndTargetValue (gain);
         band.smoothedQ.setCurrentAndTargetValue (q);
+        band.engaged.reset (rate / chunk, smoothingSeconds);
+        band.engaged.setCurrentAndTargetValue (! isCut (i) || isOn (i) ? 1.0f : 0.0f);
     }
     reset();
     updateFilters (0);
@@ -203,14 +215,10 @@ int EqPlugin::setStages (size_t i, dsp::Biquad (&stages)[2], double atRate, doub
         stages[0].set (spec.shape, atRate, frequency, q, gain);
         return 1;
     }
-    if (! steep (bands[i]))   // a cut's slope is a switch: read as it is, never smoothed
-    {
-        stages[0].set (spec.shape, atRate, frequency, juce::MathConstants<double>::sqrt2 / 2.0, 0.0);   // Butterworth, 12 dB/oct
-        return 1;
-    }
-    stages[0].set (spec.shape, atRate, frequency, 0.5412, 0.0);   // 4th-order Butterworth, 24 dB/oct
+    // A cut's slope, 0 to 1: Butterworth at 12 dB/oct, 4th-order Butterworth at 24. Between them only while it's switched.
+    stages[0].set (spec.shape, atRate, frequency, 0.7071 + (0.5412 - 0.7071) * q, 0.0);
     stages[1].set (spec.shape, atRate, frequency, 1.3066, 0.0);
-    return 2;
+    return q > 0.0 ? 2 : 1;
 }
 
 double EqPlugin::responseDb (double frequency) const
@@ -244,6 +252,7 @@ void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         return;
 
     SCOPED_REALTIME_CHECK
+    begin();
     for (int start = 0; start < fc.bufferNumSamples; start += chunk)
     {
         const auto n = std::min (chunk, fc.bufferNumSamples - start);
@@ -252,17 +261,28 @@ void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         for (size_t i = 0; i < bands.size(); ++i)
         {
             auto& band = bands[i];
-            const auto& spec = bandSpecs[i];
-            if (spec.isCut && ! isOn (i))
+            const auto cut = isCut (i);
+            band.engaged.setTargetValue (! cut || isOn (i) ? 1.0f : 0.0f);
+            const auto was = band.engaged.getCurrentValue(), now = band.engaged.skip (1);
+            if (was <= 0.0f && now <= 0.0f)   // off: it starts from silence when it's next switched on
+            {
+                for (auto& stage : band.stages)
+                    stage.reset();
                 continue;
-
-            const auto stages = spec.isCut && steep (band) ? 2 : 1;
+            }
+            const auto steepness = cut ? band.smoothedQ.getCurrentValue() : 0.0f;
+            if (steepness <= 0.0f)
+                band.stages[1].reset();
             for (int ch = 0; ch < 2; ++ch)
             {
                 auto* data = fc.destBuffer->getWritePointer (ch, fc.bufferStartSample + start);
-                for (int s = 0; s < stages; ++s)
-                    for (int j = 0; j < n; ++j)
-                        data[j] = band.stages[s].process (ch, data[j]);
+                for (int j = 0; j < n; ++j)
+                {
+                    auto y = band.stages[0].process (ch, data[j]);
+                    if (steepness > 0.0f)
+                        y += (band.stages[1].process (ch, y) - y) * steepness;
+                    data[j] += (y - data[j]) * (was + (now - was) * (float) (j + 1) / (float) n);
+                }
             }
         }
     }
@@ -284,13 +304,13 @@ float CompressorPlugin::outputDb (float inputDb) const
 CompressorPlugin::CompressorPlugin (te::PluginCreationInfo info) : StockPlugin (info)
 {
     // DRAFT defaults.
-    threshold = addFloat ("threshold", "Threshold", { -60.0f, 0.0f }, -18.0f, db);
-    ratio = addFloat ("ratio", "Ratio", skewed (1.0f, 20.0f, 4.0f), 4.0f, [] (float v) { return juce::String (v, 1) + ":1"; });
-    attack = addFloat ("attack", "Attack", skewed (0.1f, 100.0f, 10.0f), 10.0f, ms);
-    release = addFloat ("release", "Release", skewed (10.0f, 1000.0f, 100.0f), 100.0f, ms);
-    knee = addFloat ("knee", "Knee", { 0.0f, 12.0f }, 6.0f, db);
-    makeup = addFloat ("makeup", "Makeup", { 0.0f, 24.0f }, 0.0f, db);
-    mix = addFloat ("mix", "Mix", { 0.0f, 100.0f }, 100.0f, percent);
+    threshold = addFloat ("threshold", "Threshold", { -60.0f, 0.0f }, -18.0f, db, "Sounds louder than this are turned down.");
+    ratio = addFloat ("ratio", "Ratio", skewed (1.0f, 20.0f, 4.0f), 4.0f, [] (float v) { return juce::String (v, 1) + ":1"; }, "How firmly: at 4:1, four dB over the threshold comes out as one.");
+    attack = addFloat ("attack", "Attack", skewed (0.1f, 100.0f, 10.0f), 10.0f, ms, "How fast it turns down. Slower lets the front of a hit through.");
+    release = addFloat ("release", "Release", skewed (10.0f, 1000.0f, 100.0f), 100.0f, ms, "How fast it lets go again.");
+    knee = addFloat ("knee", "Knee", { 0.0f, 12.0f }, 6.0f, db, "How gradually it starts working around the threshold.");
+    makeup = addFloat ("makeup", "Makeup", { 0.0f, 24.0f }, 0.0f, db, "Turns the result back up.");
+    mix = addFloat ("mix", "Mix", { 0.0f, 100.0f }, 100.0f, percent, "How much of the effect you hear against the untouched sound.");
 }
 
 CompressorPlugin::~CompressorPlugin()
@@ -336,6 +356,7 @@ void CompressorPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         return;
 
     SCOPED_REALTIME_CHECK
+    begin();
     auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
     auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
 
@@ -377,9 +398,9 @@ const char* LimiterPlugin::xmlTypeName = "wwdLimiter";
 
 LimiterPlugin::LimiterPlugin (te::PluginCreationInfo info) : StockPlugin (info)
 {
-    boost = addFloat ("boost", "Boost", { 0.0f, 24.0f }, 0.0f, db);   // turns it up before limiting: louder, never over the ceiling
-    ceiling = addFloat ("ceiling", "Ceiling", { -12.0f, 0.0f }, -1.0f, db);   // DRAFT default
-    release = addFloat ("release", "Release", skewed (1.0f, 500.0f, 50.0f), 50.0f, ms);
+    boost = addFloat ("boost", "Boost", { 0.0f, 24.0f }, 0.0f, db, "Turns the sound up before the limit: louder, never over the ceiling.");
+    ceiling = addFloat ("ceiling", "Ceiling", { -12.0f, 0.0f }, -1.0f, db, "The loudest it ever gets.");   // DRAFT default
+    release = addFloat ("release", "Release", skewed (1.0f, 500.0f, 50.0f), 50.0f, ms, "How fast it lets go after a peak.");
 }
 
 LimiterPlugin::~LimiterPlugin()
@@ -389,7 +410,7 @@ LimiterPlugin::~LimiterPlugin()
 
 double LimiterPlugin::getLatencySeconds()
 {
-    return lookahead / rate;
+    return isEnabled() ? lookahead / rate : 0.0;
 }
 
 void LimiterPlugin::initialise (const te::PluginInitialisationInfo& info)
@@ -421,6 +442,7 @@ void LimiterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         return;
 
     SCOPED_REALTIME_CHECK
+    begin();
     auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
     auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
     auto* delayedL = delayLine.getWritePointer (0);

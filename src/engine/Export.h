@@ -25,6 +25,11 @@ std::vector<std::pair<juce::String, ExportRange>> sectionRanges (te::Edit&);
 /** From 0 to where the last clip ends (4 beats of silence if there are no clips). */
 te::TimeRange songRange (te::Edit&);
 
+/** How long the devices may go on sounding after the last note. A render stops at the first silence past its end, so
+    `gaps` is the part it has to include whatever it hears (a delay is silent between its repeats), and `most` the rest. */
+struct RingOut { te::TimeDuration gaps, most; };
+RingOut ringOut (const te::Plugin::Array&);
+
 /** What to render: one mix of everything through Main, or stems: one file per track that outputs to Main and per bus
     (with everything routed or sent into it), so the stems add up to the mix before Main's devices. Files go in
     `folder` (stems in "<name> stems"), named after `name` (the song) or numbered tracks ("02 Vox"); a name already

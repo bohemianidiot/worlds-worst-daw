@@ -43,7 +43,7 @@ public:
     /** What a parameter does, in plain words (empty if the device gave none). */
     juce::String describe (const te::AutomatableParameter&) const;
 
-    /** False for a control its device's Timing switch leaves out: Time while it follows the song, Note while it doesn't.
+    /** False for a control another one leaves out: Time while a device follows the song, Note while it doesn't, Mix on Vibrato.
         The card shows the one in use. */
     bool isInUse (const te::AutomatableParameter&) const;
 
@@ -63,7 +63,28 @@ public:
     int getNumOutputChannelsGivenInputs (int) override { return 2; }
     void deinitialise() override {}
 
+    /** It begins again from silence at its next block. */
+    void startOver() { fresh = true; }
+
 protected:
+    /** First thing in applyToBuffer: a device that was off heard nothing meanwhile, not even keys let go, so what it was
+        in the middle of is dropped. */
+    void begin()
+    {
+        if (fresh.exchange (false))
+            reset();
+    }
+    /** It was turned on or off (message thread). */
+    virtual void switched (bool on)
+    {
+        if (on)
+            startOver();
+    }
+    /** For a device that looks ahead: it reports its latency only while it's on, as off it lets the sound straight through,
+        and the song's timing is worked out again when it's switched. */
+    virtual bool looksAhead() const { return false; }
+    void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+
     /** "GR  9.0 dB", fixed width up to 99.9; empty while bypassed (there's nothing to show). */
     Readout gainReductionReadout (float dB) { return { isEnabled() ? "GR " + juce::String (dB, 1).paddedLeft (' ', 4) + " dB" : juce::String() }; }
 
@@ -82,7 +103,13 @@ protected:
     /** Of these two only one does anything: `whenOn` while `which` is on, `whenOff` while it's off. */
     void either (const te::AutomatableParameter::Ptr& which, const te::AutomatableParameter::Ptr& whenOn, const te::AutomatableParameter::Ptr& whenOff)
     {
-        choices.push_back ({ which.get(), whenOn.get(), whenOff.get() });
+        choices.push_back ({ whenOn.get(), which.get(), 1, true });
+        choices.push_back ({ whenOff.get(), which.get(), 0, true });
+    }
+    /** This one does nothing while `which` is at its choice number `choice`. */
+    void unless (const te::AutomatableParameter::Ptr& param, const te::AutomatableParameter::Ptr& which, int choice)
+    {
+        choices.push_back ({ param.get(), which.get(), choice, false });
     }
 
     /** A parameter saved as `id` in the device's state, shown as `name`, spelt by `text` and explained by `tooltip`. */
@@ -96,7 +123,8 @@ private:
     juce::String currentSection;
     juce::StringArray foldedAtFirst;
     std::map<juce::String, int> sideBySide;
-    struct Choice { te::AutomatableParameter* which; te::AutomatableParameter* whenOn; te::AutomatableParameter* whenOff; };
+    std::atomic<bool> fresh { false };
+    struct Choice { te::AutomatableParameter* param; te::AutomatableParameter* which; int choice; bool shown; };
     std::vector<Choice> choices;
 };
 
@@ -120,6 +148,7 @@ public:
     {
         te::AutomatableParameter::Ptr on, frequency, gain, q;   // a cut's `gain` is null and its `q` is the slope (0 = 12 dB/oct, 1 = 24)
         juce::SmoothedValue<float> logFrequency, smoothedGain, smoothedQ;
+        juce::SmoothedValue<float> engaged;   // a cut fades in and out as it's switched
         dsp::Biquad stages[2];
     };
     std::array<Band, 6> bands;
@@ -138,7 +167,6 @@ private:
     /** The band's filter sections at these values: one, or two for a 24 dB/oct cut. Returns how many. */
     int setStages (size_t band, dsp::Biquad (&stages)[2], double atRate, double frequency, double q, double gain) const;
     void updateFilters (int steps);
-    static bool steep (const Band& band) { return band.q->getCurrentValue() >= 0.5f; }   // a cut at 24 dB/oct
 };
 
 /** Threshold, ratio, attack, release, knee, makeup and mix, with its gain reduction readable while it plays. */
@@ -202,6 +230,7 @@ public:
     te::AutomatableParameter::Ptr boost, ceiling, release;
 
 private:
+    bool looksAhead() const override { return true; }
     double rate = 48000.0;
     juce::SmoothedValue<float> boostGain;
     int lookahead = 72, writePos = 0, targetPos = 0;   // writePos walks the delay line and the minima

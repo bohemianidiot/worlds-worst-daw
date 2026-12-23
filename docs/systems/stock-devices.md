@@ -63,8 +63,16 @@ A key let go always stops what it started, even if the device was changed while 
 ## Connections
 Named actions: none new (adding a device picks a value from a list). Styles: the card, knobs and `TextStyle::label`; faces are the `devices/screen` element; menu buttons are the zone's button with the shared chevron. Undo: one step per add, remove or turn, as every device. Saving: parameters in the device's state. Parameters: all of them, so automation and MIDI learn reach every control. Automation: yes. Routing and solo, export: ordinary plugins; Delay and Reverb report their tails. Song timeline: synced devices read the tempo map at each block. Clip playback: MIDI effects act after `playbackSequence`, so MIDI export writes the clip's own notes, not the arpeggio. Guide: Devices section. Mac: no OS code.
 
+## Rules every device keeps (the full review, 2026-12-23)
+- **Nothing jumps:** what a listener would hear step is smoothed, and a device starts at its settings (`settle`), never gliding to them. Drive fades its curve in over the first 3 dB (`dsp::Push`). A cut on the EQ fades in and out as it's switched.
+- **Resonance has a ceiling:** the one filter the Filter, Synth and Wavetable share (`dsp::StateFilter`) rings up to about 12 dB over full scale, no further.
+- **Off means off:** a device switched off hears nothing, so it starts again from silence when it's switched on (`StockPlugin::begin`), and a MIDI effect switched off lets go of our instruments after it (a hosted one may hold its note until Stop). One that looks ahead (Limiter, Saturator) reports no latency while off.
+- **Notes belong to their channel**, so letting go of one of two equal notes (MPE) leaves the other.
+- **Exports ring out:** the room after the last note is the devices' tails together, 4 to 30 s (DRAFT), cut at silence; a delay's own tail is always whole.
+- Keys reads Tone, Tune, Ring, Hammer, Width and Velocity as a note starts, so moving them doesn't change one already sounding.
+
 ## Not covered
-Faces for the new devices (they use the plain card; 14.1). Presets (11.1). MPE and per-note bend (13.3). Oversampling the synths. A wavetable from your own sound. Dragging a link onto a knob inside the Wavetable (links are set as knobs for now). Freezing a MIDI effect's result into notes. Randomiser and Arpeggiator rolls differ between playback and export.
+Oversampling the synths. A wavetable from your own sound. Dragging a link onto a knob inside the Wavetable (links are set as knobs for now). Freezing a MIDI effect's result into notes. Randomiser and Arpeggiator rolls differ between playback and export.
 
 ## Tests
 `tests/StockDevicesTest.cpp`: every effect dry at Mix 0, finite at extremes and 10 random settings, a tooltip on every control; delay times; reverb decay; pitch; gate; filter; both instruments in tune, stopping, not clipping on one note; the pedal; arpeggio order, timing and note-offs; chord changes under a held key; overlapping keys in Scale; echoes; chain order.

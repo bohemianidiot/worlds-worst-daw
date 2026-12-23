@@ -47,4 +47,41 @@ inline float coefficient (double sampleRate, double milliseconds)
 {
     return milliseconds <= 0.0 ? 0.0f : (float) std::exp (-1.0 / (sampleRate * milliseconds / 1000.0));
 }
+/** How hard a sound is pushed into a soft curve, from `dB`. The curve comes in over the first 3 dB, so turning Drive up
+    from 0 doesn't jump. */
+struct Push
+{
+    explicit Push (float dB) : gain (dbToGain (dB)), amount (std::min (1.0f, dB / 3.0f)) {}
+    float operator() (float x) const { return amount <= 0.0f ? x : x + (std::tanh (x * gain) - x) * amount; }
+    float gain, amount;
+};
+
+/** A zero-delay state variable filter, 12 dB an octave, two sides. Resonance can ring up to about 12 dB over full scale
+    and no further, however far it's turned up. */
+struct StateFilter
+{
+    struct Out { float low, band, high; };
+
+    /** `g` is tan (pi * cutoff / rate); `k` falls from 2 (no resonance) towards 0. */
+    void set (float newG, float newK)
+    {
+        g = newG;
+        k = newK;
+        d = 1.0f / (1.0f + g * (g + k));
+    }
+    Out process (int side, float x)
+    {
+        const auto high = (x - (g + k) * band[side] - low[side]) * d;
+        const auto middle = high * g + band[side];
+        const auto bottom = middle * g + low[side];
+        band[side] = bounded (high * g + middle);
+        low[side] = middle * g + bottom;
+        return { bottom, middle, high };
+    }
+    void reset() { band[0] = band[1] = low[0] = low[1] = 0.0f; }
+
+private:
+    float g = 0.1f, k = 2.0f, d = 1.0f, band[2] {}, low[2] {};
+    static float bounded (float x) { return std::abs (x) <= 2.0f ? x : std::copysign (2.0f + 2.0f * std::tanh (std::abs (x) * 0.5f - 1.0f), x); }
+};
 } // namespace wwd::dsp

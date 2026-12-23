@@ -129,7 +129,8 @@ private:
     dsp::Biquad low, high;
     dsp::SlowPhase wobblePhase;
     dsp::Ducker ducker;
-    juce::SmoothedValue<float> length, feed, apart, dirty, smeared, ducked, wide;
+    juce::SmoothedValue<float> length, feed, apart, dirty, smeared, ducked, wide, drifting;
+    void aimAll();
 };
 
 /** Reverb: a feedback network of eight delays behind four diffusers. Size, decay, damping, and Hold, which keeps
@@ -144,7 +145,7 @@ public:
     static const char* getPluginName() { return "Reverb"; }
     juce::String getName() const override { return getPluginName(); }
     void reset() override;
-    double getTailLength() const override { return decay->getCurrentValue() * std::max (1.0f, lowDecay->getCurrentValue() / 100.0f); }
+    double getTailLength() const override { return hold->getCurrentValue() >= 0.5f ? 20.0 : decay->getCurrentValue() * std::max (1.0f, lowDecay->getCurrentValue() / 100.0f); }
 
     te::AutomatableParameter::Ptr size, decay, preDelay, damping, lowCut, width, movement, hold, space, early, lowDecay, highCut, duck, shimmer;
 
@@ -161,7 +162,8 @@ private:
     dsp::SlowPhase drift, octave;
     dsp::DelayLine above;   // what shimmer reads an octave up
     dsp::Ducker ducker;
-    juce::SmoothedValue<float> scale, first, ducked, shine;
+    juce::SmoothedValue<float> scale, first, ducked, shine, wait, wide, drifting;
+    void aimAll();
 };
 
 /** Saturator: six curves from gentle to broken, a tilt of tone, run at twice the rate so the added
@@ -191,7 +193,8 @@ private:
     /** The curve entered off its middle by `bias`, so top and bottom bend differently; silence stays silent. */
     static float leaning (float x, int curve, float bias) { return bias == 0.0f ? shaped (x, curve) : shaped (x + bias * 0.6f, curve) - shaped (bias * 0.6f, curve); }
     juce::dsp::Oversampling<float> oversampling { 2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
-    juce::SmoothedValue<float> driveGain, outputGain, lean;
+    juce::SmoothedValue<float> driveGain, outputGain, lean, toneDb;
+    bool looksAhead() const override { return true; }
     dsp::Biquad tilt, blocker;
     dsp::Split split;
     float before = 0.0f, after = 0.0f, matched = 1.0f;   // levels squared into and out of the curve, and the gain between them
@@ -243,7 +246,8 @@ private:
     std::array<juce::SmoothedValue<float>, mostVoices> voiceLevels;
     float fed[2] {};
     dsp::SlowPhase lfo;
-    juce::SmoothedValue<float> depthNow, centreNow;
+    juce::SmoothedValue<float> depthNow, centreNow, back, apart;
+    void aimAll();
 };
 
 /** Phaser: 2 to 12 all-pass stages swept by an LFO, free or in time with the song. */
@@ -311,9 +315,11 @@ private:
     juce::String type() const override { return xmlTypeName; }
     void prepare() override;
     void process (float*, float*, int) override;
-    float s1[2] {}, s2[2] {}, envelope = 0.0f;
+    dsp::StateFilter filter;
+    float envelope = 0.0f;
     dsp::SlowPhase lfo;
-    juce::SmoothedValue<float> logCutoff;
+    juce::SmoothedValue<float> logCutoff, peak, driveDb;
+    void aimAll();
 };
 
 /** Pitch: moves the sound up or down in semitones by crossfading two moving taps, each lined up with
@@ -341,6 +347,9 @@ private:
     double taps[2] {};           // per channel: how far the first tap is through its window; the second is half a window on
     float offsets[2][2] {};      // per channel and tap: how much further back it reads, chosen when it starts
     float fed[2] {};
+    juce::SmoothedValue<float> span, still[2];   // the window in samples; and 1 where a side isn't moved at all
+    float shiftOf (int channel) const;            // semitones
+    void aimAll();
     float align (float from, float other) const;
 };
 

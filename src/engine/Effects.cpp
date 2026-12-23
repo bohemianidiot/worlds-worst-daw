@@ -53,6 +53,13 @@ void start (juce::SmoothedValue<float>& v, const te::AutomatableParameter::Ptr& 
 }
 void aim (juce::SmoothedValue<float>& v, const te::AutomatableParameter::Ptr& p) { v.setTargetValue (p->getCurrentValue() / 100.0f); }
 
+/** Puts a smoothed value where it's aimed, in prepare: a device starts at its settings, never gliding to them. */
+void settle (std::initializer_list<juce::SmoothedValue<float>*> values)
+{
+    for (auto* v : values)
+        v->setCurrentAndTargetValue (v->getTargetValue());
+}
+
 /** A feedback loop can't blow up past this. */
 float tame (float x) { return std::tanh (x); }
 
@@ -107,6 +114,7 @@ void EffectPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         return;
 
     SCOPED_REALTIME_CHECK
+    begin();
     position->set (fc.editTime.getStart());
     bpm = position->getTempo();
     beat = position->getBeats().inBeats();
@@ -162,7 +170,9 @@ void DelayPlugin::prepare()
     feed.reset (rate, smoothingSeconds);
     feed.setCurrentAndTargetValue (feedback->getCurrentValue() / 100.0f);
     apart.reset (rate, 0.15);
-    apart.setCurrentAndTargetValue (1.0f + offset->getCurrentValue() / 100.0f);
+    drifting.reset (rate, 0.15);
+    aimAll();
+    settle ({ &apart, &drifting });
     for (const auto& [value, param] : { std::pair (&dirty, &dirt), std::pair (&smeared, &smear), std::pair (&ducked, &duck), std::pair (&wide, &width) })
         start (*value, *param, rate);
     for (auto& channel : diffuse)
@@ -183,6 +193,12 @@ void DelayPlugin::reset()
     high.reset();
 }
 
+void DelayPlugin::aimAll()
+{
+    apart.setTargetValue (1.0f + offset->getCurrentValue() / 100.0f);
+    drifting.setTargetValue (on (hold) ? 0.0f : wobble->getCurrentValue() / 100.0f * (float) rate * 0.0025f);
+}
+
 void DelayPlugin::process (float* left, float* right, int samples)
 {
     length.setTargetValue ((float) (delaySeconds() * rate));
@@ -191,8 +207,7 @@ void DelayPlugin::process (float* left, float* right, int samples)
     high.set (dsp::Biquad::Shape::lowPass, rate, highCut->getCurrentValue(), butterworth, 0.0);
     const auto bounce = on (pingPong);
     const auto held = on (hold);
-    const auto drift = held ? 0.0f : wobble->getCurrentValue() / 100.0f * (float) rate * 0.0025f;
-    apart.setTargetValue (1.0f + offset->getCurrentValue() / 100.0f);
+    aimAll();
     aim (dirty, dirt);
     aim (smeared, smear);
     aim (ducked, duck);
@@ -225,12 +240,13 @@ void DelayPlugin::process (float* left, float* right, int samples)
 
     for (int i = 0; i < samples; ++i)
     {
-        const auto move = drift * (1.0f + std::sin (twoPi * (float) wobblePhase.advance (0.7 / rate)));
+        const auto still = held && ! drifting.isSmoothing();
+        const auto move = drifting.getNextValue() * (1.0f + std::sin (twoPi * (float) wobblePhase.advance (0.7 / rate)));
         const auto time_ = length.getNextValue(), ratio = apart.getNextValue();
         const auto place = [&] (float samples_)   // held: on whole samples, so going round for ever loses nothing
         {
             const auto at = juce::jlimit (1.0f, (float) lines[0].longest() - 1.0f, samples_ + move);
-            return held ? std::round (at) : at;
+            return still ? std::round (at) : at;
         };
         auto l = lines[0].read (place (time_) - 1.0f), r = lines[1].read (place (time_ * ratio) - 1.0f);
         const auto f = feed.getNextValue(), amount = wet.getNextValue(), dirtNow = dirty.getNextValue(), smearNow = smeared.getNextValue();
@@ -310,6 +326,11 @@ void ReverbPlugin::prepare()
     for (const auto& [value, param] : { std::pair (&first, &early), std::pair (&ducked, &duck), std::pair (&shine, &shimmer) })
         start (*value, *param, rate);
     above.prepare ((int) (rate * shimmerSeconds * 1.1));
+    wait.reset (rate, 0.1);
+    wide.reset (rate, smoothingSeconds);
+    drifting.reset (rate, 0.2);
+    aimAll();
+    settle ({ &wait, &wide, &drifting });
     ducker.prepare (rate);
     reset();
 }
@@ -331,6 +352,13 @@ void ReverbPlugin::reset()
     dull.reset();
 }
 
+void ReverbPlugin::aimAll()
+{
+    wait.setTargetValue (preDelay->getCurrentValue() * 0.001f * (float) rate);
+    aim (wide, width);
+    drifting.setTargetValue (on (hold) ? 0.0f : movement->getCurrentValue() / 100.0f * (float) rate * 0.0004f);
+}
+
 void ReverbPlugin::process (float* left, float* right, int samples)
 {
     const auto held = on (hold);
@@ -347,9 +375,7 @@ void ReverbPlugin::process (float* left, float* right, int samples)
     const auto lowStep = 1.0f - (float) std::exp (-juce::MathConstants<double>::twoPi * 250.0 / rate);
     cut.set (dsp::Biquad::Shape::highPass, rate, lowCut->getCurrentValue(), butterworth, 0.0);
     const auto soften = held ? 0.0f : (float) std::exp (-juce::MathConstants<double>::twoPi * std::min (0.45, damping->getCurrentValue() / rate));
-    const auto drifting = movement->getCurrentValue() / 100.0f * (float) rate * 0.0004f;
-    const auto wide = width->getCurrentValue() / 100.0f;
-    const auto wait = preDelay->getCurrentValue() * 0.001f * (float) rate;
+    aimAll();
 
     // Each line's loss per trip, so that all of them are 60 dB down after `decay`. Per block: a Size glide is slow.
     std::array<float, lines> loss, lowLoss;
@@ -367,17 +393,19 @@ void ReverbPlugin::process (float* left, float* right, int samples)
     for (int n = 0; n < samples; ++n)
     {
         const auto amount = wet.getNextValue();
-        const auto s = scale.getNextValue();
+        // Held and at rest, it reads whole samples: going round for ever loses nothing.
+        const auto still = held && ! drifting.isSmoothing() && ! scale.isSmoothing();
+        const auto s = scale.getNextValue(), waitNow = wait.getNextValue(), driftNow = drifting.getNextValue();
         float in[2] { left[n], right[n] }, echoes[2] {};
         const auto quiet = ducker.gain (std::max (std::abs (left[n]), std::abs (right[n])), ducked.getNextValue());
         const auto earlyNow = first.getNextValue(), shineNow = shine.getNextValue() * shimmerLevel;
         for (int ch = 0; ch < 2; ++ch)
         {
             before[ch].write (cut.process (ch, in[ch]));
-            auto x = held ? 0.0f : before[ch].read (wait);
+            auto x = held ? 0.0f : before[ch].read (waitNow);
             if (earlyNow > 0.0f && ! held)
                 for (int e = 0; e < 6; ++e)
-                    echoes[ch] += earlyLevel[e] * earlyNow * before[ch].read (wait + earlyMs[ch][e] * 0.001f * (float) rate * s);
+                    echoes[ch] += earlyLevel[e] * earlyNow * before[ch].read (waitNow + earlyMs[ch][e] * 0.001f * (float) rate * s);
             for (int i = 0; i < diffusers; ++i)
             {
                 auto& line = diffuse[ch][i];
@@ -404,8 +432,8 @@ void ReverbPlugin::process (float* left, float* right, int samples)
         float sum = 0.0f;
         for (int i = 0; i < lines; ++i)
         {
-            const auto move = drifting * (1.0f + std::sin (phase + (float) i * pi / 4.0f));
-            const auto x = network[i].read (networkMs[i] * 0.001f * (float) rate * s + move);
+            const auto at = networkMs[i] * 0.001f * (float) rate * s + driftNow * (1.0f + std::sin (phase + (float) i * pi / 4.0f));
+            const auto x = network[i].read (still ? std::round (at) : at);
             auto& memory = damped[(size_t) i];
             memory = x + (memory - x) * soften;
             auto& deep = lows[(size_t) i];
@@ -423,7 +451,7 @@ void ReverbPlugin::process (float* left, float* right, int samples)
         if (cutsHighs)
             for (int ch = 0; ch < 2; ++ch)
                 wet_[ch] = dull.process (ch, wet_[ch]);
-        const auto mid = (wet_[0] + wet_[1]) * 0.5f * quiet, side = (wet_[0] - wet_[1]) * 0.5f * wide * quiet;
+        const auto mid = (wet_[0] + wet_[1]) * 0.5f * quiet, side = (wet_[0] - wet_[1]) * 0.5f * wide.getNextValue() * quiet;
         left[n] = blend (left[n], mid + side, amount);
         right[n] = blend (right[n], mid - side, amount);
     }
@@ -458,7 +486,7 @@ float SaturatorPlugin::shaped (float x, int curve)
     }
 }
 
-double SaturatorPlugin::getLatencySeconds() { return oversampling.getLatencyInSamples() / rate; }
+double SaturatorPlugin::getLatencySeconds() { return isEnabled() ? oversampling.getLatencyInSamples() / rate : 0.0; }
 
 void SaturatorPlugin::prepare()
 {
@@ -466,6 +494,8 @@ void SaturatorPlugin::prepare()
     for (auto* gain : { &driveGain, &outputGain })
         gain->reset (rate, smoothingSeconds);
     start (lean, bias, rate);
+    toneDb.reset (rate, smoothingSeconds);
+    toneDb.setCurrentAndTargetValue (tone->getCurrentValue());
     driveGain.setCurrentAndTargetValue (dsp::dbToGain (drive->getCurrentValue()));
     outputGain.setCurrentAndTargetValue (dsp::dbToGain (output->getCurrentValue()));
     reset();
@@ -488,11 +518,8 @@ void SaturatorPlugin::process (float* left, float* right, int samples)
     driveGain.setTargetValue (dsp::dbToGain (drive->getCurrentValue()));
     outputGain.setTargetValue (dsp::dbToGain (output->getCurrentValue()));
     const auto which = curve();
-    // A high shelf up and the whole down by half of it: a tilt round 800 Hz.
-    const auto toneDb = tone->getCurrentValue();
-    tilt.set (dsp::Biquad::Shape::highShelf, rate * 2.0, 800.0, butterworth, toneDb);
+    toneDb.setTargetValue (tone->getCurrentValue());
     blocker.set (dsp::Biquad::Shape::highPass, rate * 2.0, 10.0, butterworth, 0.0);   // Tube's lopsided curve adds DC
-    const auto level = dsp::dbToGain (-toneDb / 2.0f);
     aim (lean, bias);
     const auto splits = keepLows->getCurrentValue() > 20.5f, matches = on (autoLevel);
     split.set (rate * 2.0, keepLows->getCurrentValue());
@@ -501,6 +528,10 @@ void SaturatorPlugin::process (float* left, float* right, int samples)
     for (int start = 0; start < samples; start += 32)
     {
         const auto n = std::min (32, samples - start);
+        // A high shelf up and the whole down by half of it: a tilt round 800 Hz.
+        const auto leans = toneDb.skip (n);
+        tilt.set (dsp::Biquad::Shape::highShelf, rate * 2.0, 800.0, butterworth, leans);
+        const auto level = dsp::dbToGain (-leans / 2.0f);
         float* channels[] { left + start, right + start };
         juce::dsp::AudioBlock<float> block (channels, 2, (size_t) n);
         auto up = oversampling.processSamplesUp (block);
@@ -579,14 +610,27 @@ ChorusPlugin::ChorusPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     voices = addFloat ("voices", "Voices", { 1.0f, (float) mostVoices, 1.0f }, 1.0f, [] (float v) { return juce::String (juce::roundToInt (v)); }, "More copies, each at its own point in the movement: a wider, smoother ensemble.");
     keepLows = addFloat ("keepLows", "Keep lows", skewed (20.0f, 500.0f, 120.0f), 20.0f, offBelow (20.5f), "Below this the sound is left alone, so a bass stays solid.");
     either (sync, note, speed);
+    unless (mix, mode, 2);   // Vibrato is all wet
+}
+
+void ChorusPlugin::aimAll()
+{
+    const auto which = juce::roundToInt (mode->getCurrentValue());
+    const auto centreMs = which == 1 ? 2.6f : which == 2 ? 6.0f : 14.0f, sweepMs = which == 1 ? 2.4f : which == 2 ? 5.0f : 7.0f;
+    centreNow.setTargetValue (centreMs * 0.001f * (float) rate);
+    depthNow.setTargetValue (sweepMs * 0.001f * (float) rate * depth->getCurrentValue() / 100.0f);
+    aim (back, feedback);
+    apart.setTargetValue (width->getCurrentValue() / 100.0f * pi / 2.0f);
 }
 
 void ChorusPlugin::prepare()
 {
     for (auto& line : lines)
         line.prepare ((int) (rate * 0.05));
-    for (auto* v : { &depthNow, &centreNow })
+    for (auto* v : { &depthNow, &centreNow, &back, &apart })
         v->reset (rate, 0.05);
+    aimAll();
+    settle ({ &depthNow, &centreNow, &back, &apart });
     for (int v = 0; v < mostVoices; ++v)
     {
         voiceLevels[(size_t) v].reset (rate, 0.05);
@@ -607,11 +651,7 @@ void ChorusPlugin::reset()
 void ChorusPlugin::process (float* left, float* right, int samples)
 {
     const auto which = juce::roundToInt (mode->getCurrentValue());
-    const auto centreMs = which == 1 ? 2.6f : which == 2 ? 6.0f : 14.0f, sweepMs = which == 1 ? 2.4f : which == 2 ? 5.0f : 7.0f;
-    centreNow.setTargetValue (centreMs * 0.001f * (float) rate);
-    depthNow.setTargetValue (sweepMs * 0.001f * (float) rate * depth->getCurrentValue() / 100.0f);
-    const auto back = feedback->getCurrentValue() / 100.0f;
-    const auto apart = width->getCurrentValue() / 100.0f * pi / 2.0f;
+    aimAll();
     const auto step = lfoStep (lfo, on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
     const auto count = juce::roundToInt (voices->getCurrentValue());
     for (int v = 0; v < mostVoices; ++v)
@@ -623,7 +663,7 @@ void ChorusPlugin::process (float* left, float* right, int samples)
     for (int i = 0; i < samples; ++i)
     {
         const auto phase = twoPi * (float) lfo.advance (step);
-        const auto centre = centreNow.getNextValue(), sweep = depthNow.getNextValue();
+        const auto centre = centreNow.getNextValue(), sweep = depthNow.getNextValue(), backNow = back.getNextValue(), apartNow = apart.getNextValue();
         const auto amount = which == 2 ? 1.0f : wet.getNextValue();
         std::array<float, mostVoices> levels;
         float sum = 0.0f;
@@ -634,11 +674,11 @@ void ChorusPlugin::process (float* left, float* right, int samples)
         for (int ch = 0; ch < 2; ++ch)
         {
             auto& x = *channels[ch];
-            lines[ch].write (x + tame (fed[ch] * back));
+            lines[ch].write (x + tame (fed[ch] * backNow));
             float y = 0.0f;
             for (int v = 0; v < mostVoices; ++v)   // each a little further back than the last, at its own point in the sweep
                 if (levels[(size_t) v] > 0.0f)
-                    y += levels[(size_t) v] * lines[ch].read (std::max (1.0f, centre * (1.0f + 0.17f * (float) v) + sweep * std::sin (phase + (float) ch * apart + twoPi * (float) v / (float) mostVoices)));
+                    y += levels[(size_t) v] * lines[ch].read (std::max (1.0f, centre * (1.0f + 0.17f * (float) v) + sweep * std::sin (phase + (float) ch * apartNow + twoPi * (float) v / (float) mostVoices)));
             y *= each;
             fed[ch] = y;
             const auto dryLow = dryLows.low (ch, x), wetLow = wetLows.low (ch, y);
@@ -759,17 +799,25 @@ FilterPlugin::FilterPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     either (sync, note, speed);
 }
 
+void FilterPlugin::aimAll()
+{
+    logCutoff.setTargetValue (std::log2 (cutoff->getCurrentValue()));
+    aim (peak, resonance);
+    driveDb.setTargetValue (drive->getCurrentValue());
+}
+
 void FilterPlugin::prepare()
 {
-    logCutoff.reset (rate / 16.0, smoothingSeconds);
-    logCutoff.setCurrentAndTargetValue (std::log2 (cutoff->getCurrentValue()));
+    for (auto* v : { &logCutoff, &peak, &driveDb })
+        v->reset (rate / 16.0, smoothingSeconds);
+    aimAll();
+    settle ({ &logCutoff, &peak, &driveDb });
     reset();
 }
 
 void FilterPlugin::reset()
 {
-    for (auto* s : { s1, s2 })
-        s[0] = s[1] = 0.0f;
+    filter.reset();
     envelope = 0.0f;
 }
 
@@ -785,14 +833,12 @@ float FilterPlugin::responseDb (float frequency) const
 void FilterPlugin::process (float* left, float* right, int samples)
 {
     const auto step = lfoStep (lfo, on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
-    logCutoff.setTargetValue (std::log2 (cutoff->getCurrentValue()));
+    aimAll();
     const auto which = juce::roundToInt (mode->getCurrentValue());
-    const auto k = 2.0f - 1.96f * resonance->getCurrentValue() / 100.0f;
-    const auto push = dsp::dbToGain (drive->getCurrentValue());
-    const auto pushed = push > 1.001f;
     const auto rise = 1.0f - dsp::coefficient (rate, 5.0), fall = 1.0f - dsp::coefficient (rate, 120.0);
     const auto byLevel = follow->getCurrentValue() / 100.0f * 6.0f, byLfo = amount->getCurrentValue() / 100.0f * 4.0f;   // octaves
-    float g = 0.0f;
+    float k = 2.0f;
+    dsp::Push push (0.0f);
     float* channels[] { left, right };
 
     for (int i = 0; i < samples; ++i)
@@ -803,19 +849,15 @@ void FilterPlugin::process (float* left, float* right, int samples)
         if ((i & 15) == 0)
         {
             const auto octave = logCutoff.getNextValue() + byLevel * std::min (1.0f, envelope * 1.5f) + byLfo * std::sin (twoPi * phase);
-            g = std::tan (pi * juce::jlimit (20.0f, (float) rate * 0.45f, std::exp2 (octave)) / (float) rate);
+            k = 2.0f - 1.96f * peak.getNextValue();
+            filter.set (std::tan (pi * juce::jlimit (20.0f, (float) rate * 0.45f, std::exp2 (octave)) / (float) rate), k);
+            push = dsp::Push (driveDb.getNextValue());
         }
         const auto wetNow = wet.getNextValue();
-        const auto d = 1.0f / (1.0f + g * (g + k));
-        for (int ch = 0; ch < 2; ++ch)   // a zero-delay state variable filter
+        for (int ch = 0; ch < 2; ++ch)
         {
             auto& x = channels[ch][i];
-            const auto in = pushed ? std::tanh (x * push) : x;
-            const auto high = (in - (g + k) * s1[ch] - s2[ch]) * d;
-            const auto band = high * g + s1[ch];
-            const auto low = band * g + s2[ch];
-            s1[ch] = high * g + band;
-            s2[ch] = band * g + low;
+            const auto [low, band, high] = filter.process (ch, push (x));
             const auto y = which == 0 ? low : which == 1 ? band * k : which == 2 ? high : high + low;
             x = blend (x, y, wetNow);
         }
@@ -838,7 +880,24 @@ void PitchPlugin::prepare()
 {
     for (auto& line : lines)
         line.prepare ((int) (rate * 0.32));
+    span.reset (rate, 0.1);
+    for (auto& s : still)
+        s.reset (rate, smoothingSeconds);
+    aimAll();
+    settle ({ &span, &still[0], &still[1] });
     reset();
+}
+
+float PitchPlugin::shiftOf (int channel) const
+{
+    return semitones->getCurrentValue() + (cents->getCurrentValue() + detune->getCurrentValue() * (channel == 0 ? -1.0f : 1.0f)) / 100.0f;
+}
+
+void PitchPlugin::aimAll()
+{
+    span.setTargetValue (window->getCurrentValue() * 0.001f * (float) rate);
+    for (int ch = 0; ch < 2; ++ch)
+        still[ch].setTargetValue (std::abs (shiftOf (ch)) < 0.001f ? 1.0f : 0.0f);
 }
 
 void PitchPlugin::reset()
@@ -855,13 +914,15 @@ StockPlugin::Readout PitchPlugin::getReadout() { return { juce::String (juce::ro
 float PitchPlugin::align (float from, float other) const
 {
     // The extra delay, up to 12 ms, where the last 10 ms read there look most like the tap still sounding.
+    // It looks as finely at any sample rate, so a high one doesn't cost more.
     const auto most = (int) (rate * 0.012), length = (int) (rate * 0.010);
+    const auto fine = std::max (1, juce::roundToInt (rate / 16000.0)), coarse = std::max (1, juce::roundToInt (rate / 4000.0));
     const auto mid = [this] (float delay) { return lines[0].read (delay) + lines[1].read (delay); };
     float best = -1.0f, offset = 0.0f;
-    for (int lag = 0; lag < most; lag += 3)
+    for (int lag = 0; lag < most; lag += fine)
     {
         float match = 0.0f, energy = 1.0e-9f;
-        for (int k = 0; k < length; k += 12)
+        for (int k = 0; k < length; k += coarse)
         {
             const auto a = mid (from + (float) (lag + k)), b = mid (other + (float) k);
             match += a * b;
@@ -878,34 +939,34 @@ float PitchPlugin::align (float from, float other) const
 
 void PitchPlugin::process (float* left, float* right, int samples)
 {
-    const auto span = window->getCurrentValue() * 0.001f * (float) rate;
+    aimAll();
     const auto back = feedback->getCurrentValue() / 100.0f;
     double step[2];
     for (int ch = 0; ch < 2; ++ch)
-    {
-        const auto shift = semitones->getCurrentValue() + (cents->getCurrentValue() + detune->getCurrentValue() * (ch == 0 ? -1.0f : 1.0f)) / 100.0f;
-        step[ch] = (1.0 - std::pow (2.0, shift / 12.0)) / span;
-    }
+        step[ch] = 1.0 - std::pow (2.0, shiftOf (ch) / 12.0);   // samples it falls behind (or gains) a sample
     float* channels[] { left, right };
     for (int i = 0; i < samples; ++i)
     {
-        const auto amount = wet.getNextValue();
+        const auto amount = wet.getNextValue(), spanNow = span.getNextValue();
         for (int ch = 0; ch < 2; ++ch)
         {
             auto& x = channels[ch][i];
             lines[ch].write (x + tame (fed[ch] * back));
             const auto second = [] (double p) { return (float) (p < 0.5 ? p + 0.5 : p - 0.5); };
             const auto before = taps[ch];
-            taps[ch] += step[ch];
+            taps[ch] += step[ch] / spanNow;
             const auto wrapped = taps[ch] < 0.0 || taps[ch] >= 1.0;
             taps[ch] -= std::floor (taps[ch]);
             const auto a = (float) taps[ch], b = second (taps[ch]);
             if (wrapped)   // each tap is silent as it jumps back, and picks its place then
-                offsets[ch][0] = align (1.0f + a * span, 1.0f + b * span + offsets[ch][1]);
+                offsets[ch][0] = align (1.0f + a * spanNow, 1.0f + b * spanNow + offsets[ch][1]);
             else if ((before < 0.5) != (taps[ch] < 0.5))
-                offsets[ch][1] = align (1.0f + b * span, 1.0f + a * span + offsets[ch][0]);
+                offsets[ch][1] = align (1.0f + b * spanNow, 1.0f + a * spanNow + offsets[ch][0]);
             const auto fade = 0.5f - 0.5f * std::cos (twoPi * a);
-            fed[ch] = lines[ch].read (1.0f + a * span + offsets[ch][0]) * fade + lines[ch].read (1.0f + b * span + offsets[ch][1]) * (1.0f - fade);
+            fed[ch] = lines[ch].read (1.0f + a * spanNow + offsets[ch][0]) * fade + lines[ch].read (1.0f + b * spanNow + offsets[ch][1]) * (1.0f - fade);
+            // Not moved: one steady reader, as late as the two are on average. They would stop where they were and comb.
+            if (const auto rest = still[ch].getNextValue(); rest > 0.0f)
+                fed[ch] = blend (fed[ch], lines[ch].read (1.0f + spanNow * 0.5f), rest);
             x = blend (x, fed[ch], amount);
         }
     }

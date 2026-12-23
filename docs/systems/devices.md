@@ -86,7 +86,7 @@ A stock device's card shows a **face** left of its knobs: a screen three knob co
 - **Limiter:** the gain reduction over the last three seconds, hanging from the top (0–12 dB; guides at 3, 6, 9 dB).
 - **The rest of the effects and the Synth (14.2, 2026-12-23, DRAFT):** Filter its response, Saturator and Gate level in against level out, Crusher a wave in the steps it's left with, Delay its repeats over two seconds (ping-pong above and below), Reverb its tail over six seconds, Tremolo two pulses, Chorus and Phaser a sweep for each side, Synth its two envelopes, Vocoder the voice per band. All drawn by one line-plotting face from the same formula the sound uses. Pictures only: dragging on them waits for 14.1. Keys, Pitch and the MIDI effects have none.
 - **Only controls that do something (2026-12-23):** where a Timing switch picks between Note and Time (or Speed), the card shows the one in use. Both keep their values, and both can still be automated.
-- Not yet: the EQ's analyser (it needs a lock-free tap of the audio), plugin and Sampler faces, the slim collapsed tile.
+- Not yet: plugin faces, the slim collapsed tile.
 
 ## Plugins checked (10.4)
 `tools/plugin-check.ps1` on Stephen's PC, 2026-12-23: 37 VST3 files. All load, play and open an editor. 31 come back from saved settings exactly. The rest, none of them ours to fix:

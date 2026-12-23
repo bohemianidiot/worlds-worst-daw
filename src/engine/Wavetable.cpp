@@ -347,13 +347,13 @@ void WavetablePlugin::startNote (int note, float hit, int channel)
                 p = random.nextFloat();
         v.phase[0][0] = v.phase[1][0] = v.subPhase = 0.0f;   // one copy: every note starts the same
         v.last = {};
-        std::memset (v.low, 0, sizeof (v.low));
-        std::memset (v.band, 0, sizeof (v.band));
+        v.filter.reset();
+        v.second12.reset();
         v.settled = false;
     });
 }
 
-void WavetablePlugin::releaseNote (int note) { voices.release (note, on (mono), bends); }
+void WavetablePlugin::releaseNote (int note, int channel) { voices.release (note, channel, on (mono), bends); }
 
 float WavetablePlugin::shownPlace (int o) const
 {
@@ -378,7 +378,7 @@ void WavetablePlugin::render (float* left, float* right, int samples)
     for (size_t o = 0; o < 2; ++o)
         tuned[o] = oscillators[o].semitones->getCurrentValue() + oscillators[o].fine->getCurrentValue() / 100.0f;
     const auto scale = 0.5f / std::sqrt ((float) copies);
-    const auto push = dsp::dbToGain (drive->getCurrentValue());
+    const dsp::Push push (drive->getCurrentValue());
     const auto type = juce::roundToInt (filterType->getCurrentValue());
     const auto subLevel = share (sub), hiss = share (noise), wide = share (spread);
     const auto slide = glide->getCurrentValue() > 0.0f ? 1.0f - (float) std::exp (-step16 * 5.0 / (rate * glide->getCurrentValue())) : 1.0f;
@@ -507,14 +507,16 @@ void WavetablePlugin::render (float* left, float* right, int samples)
             const auto octaves = set[easedCutoff] + 6.0f * by[cutoffTarget] + share (filterKeys) * (v.pitch - 60.0f) / 12.0f;
             const auto g = std::tan (pi * juce::jlimit (20.0f, (float) rate * 0.45f, std::exp2 (octaves)) / (float) rate);
             const auto k = 2.0f - 1.94f * juce::jlimit (0.0f, 1.0f, share (resonance) + by[resonanceTarget]);
-            const auto d = 1.0f / (1.0f + g * (g + k)), d2 = 1.0f / (1.0f + g * (g + 1.414f));
+            v.filter.set (g, k);
+            v.second12.set (g, 1.414f);
 
             const auto loud = (1.0f - share (velocity) * (1.0f - v.hit * v.hit)) * juce::jlimit (0.0f, 2.0f, 1.0f + by[volumeTarget]);
             const auto side = juce::jlimit (-1.0f, 1.0f, by[pan]);
             const float target[2] { loud * std::min (1.0f, 1.0f - side), loud * std::min (1.0f, 1.0f + side) };
             if (! std::exchange (v.settled, true))
                 std::copy_n (target, 2, v.gain);
-            const float ease[2] { (target[0] - v.gain[0]) / (float) n, (target[1] - v.gain[1]) / (float) n };
+            const auto part = swell (n, rate) / (float) n;
+            const float ease[2] { (target[0] - v.gain[0]) * part, (target[1] - v.gain[1]) * part };
 
             for (int s = 0; s < n; ++s)
             {
@@ -543,23 +545,13 @@ void WavetablePlugin::render (float* left, float* right, int samples)
                 for (int ch = 0; ch < 2; ++ch)
                 {
                     v.gain[ch] += ease[ch];
-                    auto x = push > 1.001f ? std::tanh ((in[ch] + extra) * push) : in[ch] + extra;
+                    auto x = push (in[ch] + extra);
                     if (type != 5)
                     {
-                        const auto high = (x - (g + k) * v.band[0][ch] - v.low[0][ch]) * d;
-                        const auto band = high * g + v.band[0][ch];
-                        const auto low = band * g + v.low[0][ch];
-                        v.band[0][ch] = high * g + band;
-                        v.low[0][ch] = band * g + low;
+                        const auto [low, band, high] = v.filter.process (ch, x);
                         x = type <= 1 ? low : type == 2 ? band * k : type == 3 ? high : high + low;
                         if (type == 1)
-                        {
-                            const auto high2 = (x - (g + 1.414f) * v.band[1][ch] - v.low[1][ch]) * d2;
-                            const auto band2 = high2 * g + v.band[1][ch];
-                            x = band2 * g + v.low[1][ch];
-                            v.band[1][ch] = high2 * g + band2;
-                            v.low[1][ch] = band2 * g + x;
-                        }
+                            x = v.second12.process (ch, x).low;
                     }
                     out[ch][s] += x * level_ * v.gain[ch];
                 }

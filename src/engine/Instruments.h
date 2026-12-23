@@ -44,7 +44,7 @@ protected:
     virtual void prepare() = 0;
     virtual void silence() = 0;                                  // every voice stops at once (playback starts, a rate change)
     virtual void startNote (int note, float velocity, int channel) = 0;   // velocity 0..1
-    virtual void releaseNote (int note) = 0;                     // let go, pedal up
+    virtual void releaseNote (int note, int channel) = 0;        // let go, pedal up
     virtual void releaseAll() = 0;
     /** Adds `samples` of sound. */
     virtual void render (float* left, float* right, int samples) = 0;
@@ -62,7 +62,7 @@ protected:
 
 private:
     std::unique_ptr<te::tempo::Sequence::Position> position;
-    std::array<bool, 128> down {}, pedalled {};
+    std::array<std::array<bool, 128>, 16> down {}, pedalled {};   // by channel, as two may play the same note (MPE)
     bool pedal = false;
     void handle (const juce::MidiMessage&);
 };
@@ -106,11 +106,14 @@ private:
     dsp::SlowPhase lfo;
     juce::Random random;
     juce::SmoothedValue<float> gain, smoothCutoff;
+    static constexpr int easedCount = 6;
+    std::array<juce::SmoothedValue<float>, easedCount> eased;
+    std::array<float, easedCount> easedTargets() const { return { stock::share (level1), stock::share (level2), stock::share (sub), stock::share (noise), stock::share (pulse), stock::share (resonance) }; }
 
     void prepare() override;
     void silence() override;
     void startNote (int, float, int) override;
-    void releaseNote (int) override;
+    void releaseNote (int, int) override;
     void releaseAll() override;
     void render (float*, float*, int) override;
 };
@@ -127,7 +130,7 @@ public:
     juce::String getName() const override       { return getPluginName(); }
     juce::String getPluginType() override       { return xmlTypeName; }
     double getTailLength() const override       { return 1.0; }
-    static constexpr int maxVoices = 24, maxPartials = 20;
+    static constexpr int maxVoices = 24, spares = 4, maxPartials = 20;   // spares: where stolen voices fade out
     enum Kind { piano, electric, organ, clav, mallets };
 
     te::AutomatableParameter::Ptr kind, tone, hammer, length, release, tremolo, tremoloSpeed, width, velocity, tune, volume;
@@ -136,7 +139,7 @@ private:
     struct Partial { float re = 0.0f, im = 0.0f, cosine = 1.0f, sine = 0.0f, pan = 0.5f; };   // a sine kept turning by a rotation
     struct Voice
     {
-        int note = -1, partials = 0;
+        int note = -1, channel = 1, partials = 0;
         bool held = false, sustains = false;
         VoiceBend bend;
         juce::uint64 age = 0;
@@ -144,7 +147,7 @@ private:
         float knock = 0.0f, knockFall = 0.0f, knockTone = 0.0f, knockMemory = 0.0f;
         std::array<Partial, maxPartials> sines;
     };
-    std::array<Voice, maxVoices> voices;
+    std::array<Voice, maxVoices + spares> voices;
     juce::uint64 started = 0;
     dsp::SlowPhase wobble;
     juce::Random random;
@@ -153,7 +156,7 @@ private:
     void prepare() override;
     void silence() override;
     void startNote (int, float, int) override;
-    void releaseNote (int) override;
+    void releaseNote (int, int) override;
     void releaseAll() override;
     void render (float*, float*, int) override;
     void let_go (Voice&, float seconds);

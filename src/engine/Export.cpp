@@ -1,4 +1,5 @@
 #include "Export.h"
+#include "Effects.h"
 #include "Session.h"
 #include "Timeline.h"
 #include "Mixer.h"
@@ -7,8 +8,6 @@ namespace wwd
 {
 namespace
 {
-const auto tail = te::TimeDuration::fromSeconds (4.0);   // DRAFT: room for reverbs and delays to ring out, cut at silence
-
 juce::File freeFile (const juce::File& folder, const juce::String& name)
 {
     const auto legal = juce::File::createLegalFileName (name);
@@ -88,6 +87,21 @@ std::vector<std::pair<juce::String, ExportRange>> sectionRanges (te::Edit& edit)
     return list;
 }
 
+RingOut ringOut (const te::Plugin::Array& plugins)
+{
+    double gaps = 0.0, all = 4.0;   // DRAFT: at least 4 s, at most 30
+    for (auto* plugin : plugins)
+        if (plugin->isEnabled())
+        {
+            const auto rings = juce::jlimit (0.0, 30.0, plugin->getTailLength());   // some hosted plugins say for ever
+            all += rings;
+            if (dynamic_cast<DelayPlugin*> (plugin) != nullptr)
+                gaps = std::max (gaps, rings);
+        }
+    gaps = std::min (gaps, 10.0);
+    return { te::TimeDuration::fromSeconds (gaps), te::TimeDuration::fromSeconds (std::min (all, 30.0) - gaps) };
+}
+
 std::vector<te::Renderer::Parameters> exportRenders (te::Edit& edit, const juce::File& folder, const juce::String& songName,
                                                      ExportRange range, bool stems, int bitDepth, double sampleRate)
 {
@@ -99,7 +113,12 @@ std::vector<te::Renderer::Parameters> exportRenders (te::Edit& edit, const juce:
     base.canRenderInMono = false;   // always stereo: what a mix and stems are delivered as
     base.checkNodesForAudio = false;   // an empty track still gets its (silent) stem
     base.time = range.timeIn (edit).value_or (te::TimeRange());
-    base.endAllowance = range.kind == ExportRange::song ? tail : te::TimeDuration();   // a loop stays exactly a loop long
+    if (range.kind == ExportRange::song)   // a loop stays exactly a loop long
+    {
+        const auto rings = ringOut (te::getAllPlugins (edit, true));
+        base.time = base.time.withEnd (base.time.getEnd() + rings.gaps);
+        base.endAllowance = rings.most;
+    }
     const auto name = range.fileName (edit, songName);
 
     std::vector<te::Renderer::Parameters> renders;

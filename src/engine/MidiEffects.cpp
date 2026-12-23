@@ -153,11 +153,22 @@ void MidiEffectPlugin::flush (int samples)
         waiting[i].at -= samples;
 }
 
+void MidiEffectPlugin::switched (bool on)
+{
+    StockPlugin::switched (on);
+    // The notes it was holding will never be let go, so the instruments after it start over.
+    if (auto* track = getOwnerTrack(); track != nullptr && ! on)
+        for (auto* plugin : track->pluginList)
+            if (auto* stock = dynamic_cast<StockPlugin*> (plugin); stock != nullptr && stock->isSynth())
+                stock->startOver();
+}
+
 void MidiEffectPlugin::applyToBuffer (const te::PluginRenderContext& fc)
 {
     if (fc.bufferForMidiMessages == nullptr)
         return;
 
+    begin();
     position->set (fc.editTime.getStart());
     bpm = position->getTempo();
     beat = position->getBeats().inBeats();

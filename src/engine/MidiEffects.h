@@ -38,6 +38,7 @@ protected:
     juce::Random random;
 
 private:
+    void switched (bool on) override;
     struct Event { int at = 0; juce::uint8 channel = 1, note = 0, from = 0; bool on = false; float velocity = 0.0f; bool timed = false; };
     static constexpr size_t most = 512;
     std::array<Event, most> waiting;   // notes on and off still to come, unsorted
