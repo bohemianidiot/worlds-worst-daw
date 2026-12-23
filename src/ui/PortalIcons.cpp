@@ -16,11 +16,12 @@ void line (juce::Path& p, Points points)
             p.lineTo (at);
 }
 
-/** An arrowhead at `tip`, pointing along `direction` (a unit vector). */
-void head (juce::Path& p, juce::Point<float> tip, juce::Point<float> direction, float size = 0.2f)
+/** A solid arrowhead at `tip`, pointing along `direction` (a unit vector). */
+void head (Icon& icon, juce::Point<float> tip, juce::Point<float> direction, float size)
 {
-    const juce::Point<float> across { -direction.y, direction.x };
-    line (p, { tip - direction * size + across * size, tip, tip - direction * size - across * size });
+    const juce::Point<float> across { -direction.y * 0.75f, direction.x * 0.75f };
+    line (icon.solid, { tip - direction * size + across * size, tip, tip - direction * size - across * size });
+    icon.solid.closeSubPath();
 }
 
 juce::Path straight()
@@ -77,14 +78,21 @@ juce::Path pen (PenShape shape)
     return p;
 }
 
-juce::Path align (int i)
+Icon align (int i)
 {
-    juce::Path p;
-    p.addRectangle (0.3f, 0.35f, 0.4f, 0.3f);   // a note
-    const auto edge = i == 0 ? 0.08f : 0.3f;    // the box's sides: out on the grid's lines, or at the note's own edges
-    for (const auto x : { edge, 1.0f - edge })
-        line (p, { { x, 0.08f }, { x, 0.92f } });
-    return p;
+    Icon icon;
+    if (i == 0)   // the grid
+        for (const auto at : { 0.32f, 0.68f })
+        {
+            line (icon.line, { { at, 0.05f }, { at, 0.95f } });
+            line (icon.line, { { 0.05f, at }, { 0.95f, at } });
+        }
+    else          // two notes, one after the other
+    {
+        icon.solid.addRoundedRectangle (0.0f, 0.2f, 0.68f, 0.26f, 0.06f);
+        icon.solid.addRoundedRectangle (0.32f, 0.56f, 0.68f, 0.26f, 0.06f);
+    }
+    return icon;
 }
 
 juce::Path spread (int i)
@@ -112,28 +120,30 @@ juce::Path curve (int i)
     }
 }
 
-juce::Path outside (int i)
+Icon outside (int i)
 {
-    juce::Path p;
+    Icon icon;
+    auto& p = icon.line;
     for (const auto y : { 0.12f, 0.88f })   // two of the scale's rows, and a note between them
         line (p, { { 0.05f, y }, { 0.95f, y } });
-    const auto up = [&p] (float x) { line (p, { { x, 0.72f }, { x, 0.28f } }); head (p, { x, 0.28f }, { 0.0f, -1.0f }, 0.16f); };
-    const auto down = [&p] (float x) { line (p, { { x, 0.28f }, { x, 0.72f } }); head (p, { x, 0.72f }, { 0.0f, 1.0f }, 0.16f); };
+    const auto up = [&] (float x) { line (p, { { x, 0.72f }, { x, 0.45f } }); head (icon, { x, 0.22f }, { 0.0f, -1.0f }, 0.26f); };
+    const auto down = [&] (float x) { line (p, { { x, 0.28f }, { x, 0.55f } }); head (icon, { x, 0.78f }, { 0.0f, 1.0f }, 0.26f); };
     switch (i)
     {
         case 1:  up (0.28f); down (0.72f); break;
         case 2:  up (0.5f); break;
         case 3:  down (0.5f); break;
-        default: p.addRectangle (0.3f, 0.4f, 0.4f, 0.2f); break;
+        default: icon.solid.addRectangle (0.3f, 0.4f, 0.4f, 0.2f); break;
     }
-    return p;
+    return icon;
 }
 
-juce::Path backwards (int i)
+Icon backwards (int i)
 {
-    juce::Path p;
-    line (p, { { 0.95f, 0.15f }, { 0.1f, 0.15f } });   // right to left, over what goes backwards
-    head (p, { 0.08f, 0.15f }, { -1.0f, 0.0f }, 0.13f);
+    Icon icon;
+    auto& p = icon.line;
+    line (p, { { 0.95f, 0.15f }, { 0.22f, 0.15f } });   // right to left, over what goes backwards
+    head (icon, { 0.0f, 0.15f }, { -1.0f, 0.0f }, 0.24f);
     switch (i)
     {
         case 1:    // a melody: notes going down
@@ -150,11 +160,11 @@ juce::Path backwards (int i)
             line (p, { { 0.05f, 0.9f }, { 0.3f, 0.9f } });
             break;
         default:   // whole notes
-            p.addRectangle (0.05f, 0.42f, 0.4f, 0.2f);
-            p.addRectangle (0.6f, 0.74f, 0.32f, 0.2f);
+            icon.solid.addRectangle (0.05f, 0.42f, 0.4f, 0.2f);
+            icon.solid.addRectangle (0.6f, 0.74f, 0.32f, 0.2f);
             break;
     }
-    return p;
+    return icon;
 }
 
 juce::Path lineShape (int i)
@@ -170,14 +180,16 @@ juce::Path lineShape (int i)
 
 juce::Path newLines (int i) { return i == 0 ? straight() : stepped(); }
 
-juce::Path reset()
+Icon reset()
 {
-    // From the upper left round by the bottom and the right, up to the top, where the head points on round.
+    // From the upper left round by the left and the bottom to the upper right, where the head points back at the top.
     constexpr auto pi = juce::MathConstants<float>::pi;
-    constexpr auto x = 0.5f, y = 0.55f, radius = 0.38f;
-    juce::Path p;
-    p.addCentredArc (x, y, radius, radius, 0.0f, 1.7f * pi, 0.0f, true);
-    head (p, { x - 0.04f, y - radius }, { -1.0f, 0.0f }, 0.19f);
-    return p;
+    constexpr auto centre = 0.5f, radius = 0.38f, end = 0.42f * pi;
+    Icon icon;
+    icon.line.addCentredArc (centre, centre, radius, radius, 0.0f, end, 1.86f * pi, true);
+    const juce::Point<float> at { centre + radius * std::sin (end), centre - radius * std::cos (end) }, back { -std::cos (end), -std::sin (end) };
+    head (icon, at + back * 0.34f, back, 0.38f);
+    icon.weight = 1.5f;
+    return icon;
 }
 } // namespace wwd::portalIcons

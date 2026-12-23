@@ -90,7 +90,7 @@ private:
     std::function<te::MidiClip*()> clip;
 };
 
-/** The grids Quantize recorded notes offers besides the song's. */
+/** The grids Quantize while recording offers besides the song's. */
 constexpr const char* recordGrids[] { "1/4", "1/4t", "1/8", "1/8t", "1/16", "1/16t", "1/32", "1/32t", "1/64" };
 
 } // namespace
@@ -111,8 +111,9 @@ std::vector<PortalBlock> NotesView::describeNow()
 
     auto pointer = block (Tool::pointer, "pointer", "Pointer tool");
     pointer.rows = {
-        iconRow ("notes.tool.align", "Align selection to", "Where the box round several selected notes goes: out to the grid's lines, or hugging the notes' own edges (Duplicate then follows the notes)",
+        withTips (iconRow ("notes.tool.align", "Align selection to", "Where the box round several selected notes goes: out to the grid's lines, or hugging the notes' own edges (Duplicate then follows the notes)",
                    { "Grid", "Notes' own edges" }, portalIcons::align, [this] { return alignToNotes() ? 1 : 0; }, [this] (int i) { setAlignToNotes (i == 1); }),
+                  { "The box goes out to the grid's lines", "The box hugs the notes, and Duplicate follows them" }),
         toggleRow ("notes.tool.hearMoves", "Hear notes as you move them", "A note sounds when you click it and as you drag or nudge it to a new pitch",
                    [this] { return tools.hearMoves; }, [this, changed] (bool on) { tools.hearMoves = on; changed(); }),
     };
@@ -198,17 +199,15 @@ PortalBlock NotesView::describeQuickActions()
     };
     const auto hasNotes = [this] { return ! notes.empty(); };
     const auto hasSpan = [this] { return ! span().isEmpty() || laneStack->hasSelection(); };
-    const auto hasSelected = [this] { return ! selected.empty(); };
     auto row = rowOf (PortalRow::Kind::buttons, "notes.quick", {}, {});
     row.buttons = {
         button ("Quantize", "edit.quantize", hasNotes),
-        button ("Humanize", "notes.humanizeNow", hasNotes),
+        button ("Humanize...", "notes.adjustHumanize", hasNotes),
         button ("Select all", "edit.selectAll", [hasNotes, hasSpan] { return hasNotes() && ! hasSpan(); }, "Selects every note in the clip, or every point in the lane you clicked last"),
         button ("Duplicate", "edit.duplicate", hasSpan, "Copies what's selected to right after itself"),
         button ("Delete", "edit.delete", hasSpan, "Deletes what's selected"),
         button ("Loop it", "clip.loopPlayback", [this] { return ! span().isEmpty(); }, "Plays just this stretch over and over"),
-        button ("Same pitch", "notes.selectSamePitch", hasSelected),
-        button ("Invert", "notes.invertSelection", hasSelected),
+        button ("Invert", "notes.invertSelection", [this] { return ! selected.empty(); }),
     };
     b.rows = { row };
     return b;
@@ -554,7 +553,7 @@ PortalBlock NotesView::describeBeatRows()
 
 PortalBlock NotesView::describeRecording()
 {
-    // While recording into the clip: the song's Quantize recorded notes, here where the eye is.
+    // While recording into the clip: the song's Quantize while recording, here where the eye is.
     PortalBlock b;
     b.id = "recording";
     b.heading = [] { return juce::String ("Recording"); };
@@ -653,8 +652,9 @@ PortalBlock NotesView::describeLane()
                              [options] { return options().resetAtEnd; }, [change] (bool on) { change ([on] (LaneOptions& o) { o.resetAtEnd = on; }); });
     auto values = choiceRow ("notes.lane.values", "Value shown as", "How this lane's values read: as MIDI sends them, as a percentage, or On and Off for a switch such as a pedal; saved with this clip", { "0-127", "%", "On / Off" },
                              [options] { return (int) options().values; }, [change] (int i) { change ([i] (LaneOptions& o) { o.values = (LaneOptions::Values) i; }); });
-    auto lines = iconRow ("notes.lane.lines", "New lines are", "What a point you add or draw does until the next one: run to it in a straight line, or hold its value and step; saved with this clip", { "Straight", "Stepped" }, portalIcons::newLines,
-                            [options] { return options().newLinesStep ? 1 : 0; }, [change] (int i) { change ([i] (LaneOptions& o) { o.newLinesStep = i == 1; }); });
+    auto lines = withTips (iconRow ("notes.lane.lines", "New lines are", "What a point you add or draw does until the next one: run to it in a straight line, or hold its value and step; saved with this clip", { "Straight", "Stepped" }, portalIcons::newLines,
+                            [options] { return options().newLinesStep ? 1 : 0; }, [change] (int i) { change ([i] (LaneOptions& o) { o.newLinesStep = i == 1; }); }),
+                           { "Points you add join up in straight lines", "Each point holds its value until the next" });
 
     // The selected points. A value set here goes to each of them.
     const auto eachPoint = [this] (const std::function<void (CurvePoint&)>& edit)
@@ -733,7 +733,7 @@ PortalBlock NotesView::describeLane()
     bend.pairWith = value.id;
     value.mixed = differ ([] (const CurvePoint& p) { return (double) p.value; });
     bend.mixed = differ (bendOf);
-    auto shape = iconRow ("notes.lane.shape", "Shape", "The line after each selected point: straight, bent, an S (a new point at its middle), or holding until the next point", { "Straight", "Bend", "S-curve", "Step" }, portalIcons::lineShape,
+    auto shape = withTips (iconRow ("notes.lane.shape", "Shape", "The line after each selected point: straight, bent, an S (a new point at its middle), or holding until the next point", { "Straight", "Bend", "S-curve", "Step" }, portalIcons::lineShape,
                             [first, shapeOf, mixedShapes = differ (shapeOf)] { return mixedShapes() ? -1 : (int) shapeOf (first()); },
                             [this] (int i)
                             {
@@ -748,7 +748,8 @@ PortalBlock NotesView::describeLane()
                                 if ((Shape) i == Shape::sCurve && indices.size() > 1)
                                     laneStack->selectLane (lane->kind());   // the new points renumbered the others
                                 repaint();
-                            });
+                            }),
+                           { "A straight line to the next point", "A curve to the next point; Bend says how much", "An S to the next point, with a new point in its middle", "Holds its value until the next point" });
 
     range.pairWith = height.id;
     b.rows = { shows, height, when (oneStep (range), isBend, 0), when (snapCentre, isBend, 0), when (resets, isCurve, 0), when (values, isController, 0), when (lines, isCurve, 0),
@@ -760,7 +761,7 @@ PortalBlock NotesView::describeLane()
 
 std::vector<PortalRow> NotesView::recordRows (const juce::String& prefix)
 {
-    // Quantize recorded notes: in Settings, and again in Tool while recording (the same values, on purpose).
+    // Quantize while recording: in Settings, and again in Tool while recording (the same values, on purpose).
     const auto song = [this] { return notesSettingsOf (edit); };
     const auto setSong = [this] (std::function<void (NotesSettings&)> change)
     {
@@ -791,7 +792,7 @@ std::vector<PortalRow> NotesView::recordRows (const juce::String& prefix)
     };
     const auto recording = [song] { return song().quantizeInput; };
     return {
-        toggleRow (prefix + ".recordQuantize", "Quantize recorded notes", "Notes you record land on the grid",
+        toggleRow (prefix + ".recordQuantize", "Quantize while recording", "Notes you record land on the grid",
                    [song] { return song().quantizeInput; }, [setSong] (bool on) { setSong ([on] (NotesSettings& s) { s.quantizeInput = on; }); }),
         when (recordGrid, recording),
         when (beside (asNumber (percentRow (prefix + ".recordStrength", "Strength", "How far recorded notes move toward the grid", 100.0, 100.0,
@@ -934,7 +935,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
         when (songToggle ("notes.song.scaleDraw", "Draw in the scale", "Each note you draw, or move up or down, lands on the scale's nearest note (so a chord's shape can change)", &NotesSettings::drawInScale), hasScale),
         songToggle ("notes.song.noteNames", "Note names on notes", "Each note shows its name, where there's room", &NotesSettings::noteNames),
     };
-    for (auto& row : recordRows ("notes.song"))   // Quantize recorded notes, with its grid and strength
+    for (auto& row : recordRows ("notes.song"))   // Quantize while recording, with its grid and strength
         songRows.push_back (std::move (row));
     songRows.push_back (asNumber (percentRow ("notes.song.quantizeStrength", "Quantize strength for Q", "How far the Q key moves notes toward the grid", 100.0, 100.0,
                                     [song] { return song().quantizeAmount * 100.0; }, [setSong] (double v) { setSong ([v] (NotesSettings& s) { s.quantizeAmount = v / 100.0; }); })));
@@ -978,12 +979,12 @@ std::vector<PortalBlock> NotesView::describeSettings()
         when (choiceRow ("notes.view.otherFrom", "From", "Whose clips show: every MIDI track's, only this track's other clips, or tracks you pick", { "Every track", "This track", "Tracks I pick" },
                          [this] { return (int) viewOptions.from; }, [this, changed] (int i) { viewOptions.from = (View::From) i; changed(); }), others),
         when (tracks, [this] { return viewOptions.otherClips && viewOptions.from == View::From::picked; }),
-        choiceRow ("notes.view.follow", "Follow the playhead", "While the song plays through this clip: the view stays put, turns a page when the playhead leaves it, or moves with it. Scrolling or zooming by hand stops it until the next Play",
-                   { "Off", "Page", "Smooth" }, [this] { return (int) viewOptions.follow; }, [this, changed] (int i) { viewOptions.follow = (View::Follow) i; followHeld = false; changed(); }),
+        choiceRow ("notes.view.follow", "Follow the playhead", "While the song plays through this clip. Off: the view stays put. Jump: it jumps ahead each time the playhead reaches the edge. Scroll: it moves along with the playhead. Scrolling or zooming by hand stops it until the next Play",
+                   { "Off", "Jump", "Scroll" }, [this] { return (int) viewOptions.follow; }, [this, changed] (int i) { viewOptions.follow = (View::Follow) i; followHeld = false; changed(); }),
         viewToggle ("notes.view.velocityStrength", "Velocity as note strength", "Soft notes are drawn fainter than loud ones", &View::velocityAsStrength),
         viewToggle ("notes.view.hearKeys", "Hear keys when clicked", "A click on the keyboard at the left plays that note", &View::hearKeys),
-        rare (viewToggle ("notes.view.velocityLane", "Open the velocity lane", "A clip opens with the velocity lane showing, at the top of its lanes, until you choose its lanes yourself", &View::velocityLane)),
-        rare (viewToggle ("notes.view.dataLanes", "Open lanes holding data", "A clip with pitch bend, mod wheel or other controller data opens with those lanes showing, until you choose its lanes yourself", &View::dataLanes)),
+        rare (viewToggle ("notes.view.velocityLane", "Show the velocity lane", "A clip opens with the velocity lane showing, at the top of its lanes, until you choose its lanes yourself", &View::velocityLane)),
+        rare (viewToggle ("notes.view.dataLanes", "Show lanes that hold data", "A clip with pitch bend, mod wheel or other controller data opens with those lanes showing, until you choose its lanes yourself", &View::dataLanes)),
         tallest,
     });
     return { std::move (clip), std::move (thisSong), std::move (view) };

@@ -82,14 +82,15 @@ public:
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         double value = 0.0;
 
-        beginTest ("Only the required adjustment is there at first, folded; added ones start folded; several open; Ctrl-click (alone) leaves one");
+        beginTest ("Only the required adjustment is there at first, open; added ones arrive open; several open; Ctrl-click (alone) leaves one");
         {
             wwd::Portal p (threeTabs ("portalTest1", value), nullptr);
             p.setSize (260, 600);
             expect (! p.isTabHidden ("a") && p.isTabHidden ("b") && p.isTabHidden ("c"), "the required one is the only one");
-            expect (! p.isTabOpen ("a"), "folded at first");
+            expect (p.isTabOpen ("a"), "open at first");
+            p.foldTab ("a");
             p.addTab ("b");
-            expect (! p.isTabHidden ("b") && ! p.isTabOpen ("b"), "an added one starts folded");
+            expect (! p.isTabHidden ("b") && p.isTabOpen ("b"), "an added one arrives open");
             p.openTab ("a");
             p.openTab ("b");
             expect (p.isTabOpen ("a") && p.isTabOpen ("b"), "several open at once");
@@ -98,7 +99,7 @@ public:
             expect (! p.isTabHidden ("c"));
         }
 
-        beginTest ("A required adjustment can't be removed; a removed one comes back from the menu (added again, folded)");
+        beginTest ("A required adjustment can't be removed; a removed one comes back from the menu (added again, open)");
         {
             wwd::Portal p (threeTabs ("portalTest1b", value), nullptr);
             p.removeTab ("a");
@@ -108,7 +109,7 @@ public:
             p.removeTab ("b");
             expect (p.isTabHidden ("b") && ! p.isTabOpen ("b"));
             p.addTab ("b");
-            expect (! p.isTabHidden ("b") && ! p.isTabOpen ("b"), "back, folded");
+            expect (! p.isTabHidden ("b") && p.isTabOpen ("b"), "back, open");
             expectEquals (p.tabOrder().joinIntoString (" "), juce::String ("a b"));
         }
 
@@ -118,6 +119,7 @@ public:
                 wwd::Portal p (threeTabs ("portalTest2", value), nullptr);
                 expect (p.side() == wwd::Portal::Pane::tool);
                 p.setSide (wwd::Portal::Pane::settings);
+                p.foldTab ("a");
                 p.addTab ("b");
                 p.addTab ("c");
                 p.moveTab ("c", 0);
@@ -242,7 +244,7 @@ public:
             row.icon = [] (int) { return juce::Path(); };
             auto& chooser = d.tabs[1].rows[0];
             chooser.kind = wwd::PortalRow::Kind::choice;
-            chooser.options = [] { return juce::StringArray { "One", "--Heading", "Two" }; };
+            chooser.options = [] { return juce::StringArray { "One", "--Heading", "Two", ">>Inner", "Three" }; };
             wwd::Portal p (std::move (d), nullptr);
             p.setSize (300, 600);
             p.setRowValue ("test.a", 1.0);
@@ -250,6 +252,16 @@ public:
             p.openTab ("b");
             p.setRowValue ("test.b", 1.0);
             expectEquals (value, 1.0, "a heading isn't counted as a choice, and showing the choice changes nothing");
+            p.setRowValue ("test.b", 2.0);
+            expectEquals (value, 2.0, "one in an inner list is a choice like the rest");
+        }
+
+        beginTest ("A swipe scrolls one way: a trackpad's drift to the side doesn't count, a sideways swipe does, a pause starts again");
+        {
+            wwd::ScrollDirection d;
+            expect (! d.isSideways (1000, 0.02f, 0.1f) && ! d.isSideways (1010, 0.06f, 0.05f) && ! d.isSideways (1020, 0.01f, 0.2f));
+            expect (d.isSideways (2000, 0.1f, 0.02f) && d.isSideways (2010, 0.1f, 0.05f), "sideways after a pause");
+            expect (! d.isSideways (3000, 0.0f, 0.1f), "a wheel");
         }
 
         beginTest ("The keys: Down and Tab go on, Up goes back, Left and Right change a value, Esc gives them back; none are taken until asked");

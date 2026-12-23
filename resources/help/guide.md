@@ -42,7 +42,7 @@ Double-click a MIDI clip to edit its notes. Higher notes are higher up.
 - {edit.quantize} moves notes onto the grid, to tighten up timing.
 - The Properties side panel has two tabs. Tool holds the options for the tool in your hand and what's selected, with Quick actions at the end; Settings holds the clip's, the song's and the panel's own. {view.properties} shows or hides it.
 - To change a number in Properties, click it and type, or drag it up or down (hold Ctrl, or Cmd on a Mac, for small steps). "More" opens the options you'll need less often.
-- Adjustments, under both tabs, are bigger changes such as Quantize and Humanize. "+ Add adjustment" adds one; click its name to open it. You see and can undo each change as you make it: Apply keeps it, Discard puts the notes back.
+- Adjustments, under both tabs, are bigger changes such as Quantize and Humanize. "+ Add adjustment" adds one; click its name to fold or open it. You see and can undo each change as you make it: Apply keeps it, Discard puts the notes back.
 - To use Properties without the mouse, choose "Go to Properties" in the Notes panel's ... menu (you can give it a key): Up and Down move between rows, Left and Right change a value, Enter types or opens, Esc goes back to the notes.
 
 ## Devices: instruments and effects {devices}

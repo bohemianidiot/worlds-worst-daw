@@ -1734,19 +1734,22 @@ void ArrangementView::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto delta = wheel.deltaY != 0.0f ? wheel.deltaY : wheel.deltaX;
 
+    const auto sideways = scrollDirection.isSideways (e.eventTime.toMilliseconds(), wheel.deltaX, wheel.deltaY) || e.mods.isShiftDown();
+
     if (e.mods.isCommandDown())   // zoom time around the mouse
     {
         const auto anchor = xToTime ((float) e.x);
         pixelsPerSecond = juce::jlimit (1.0, 4000.0, pixelsPerSecond * std::pow (2.0, delta * 2.0));
         viewStart = anchor - (e.x - lanesArea().getX()) / pixelsPerSecond;
     }
-    else if (e.mods.isShiftDown() || wheel.deltaY == 0.0f)
+    else if (sideways)
     {
-        viewStart -= delta * 4.0 * t.size.track / pixelsPerSecond;
+        const auto along = std::abs (wheel.deltaX) > std::abs (wheel.deltaY) ? wheel.deltaX : wheel.deltaY;   // Shift turns some wheels sideways
+        viewStart -= along * 4.0 * t.size.track / pixelsPerSecond;
     }
     else
     {
-        scrollY -= juce::roundToInt (delta * 4.0f * (float) t.size.track);
+        scrollY -= juce::roundToInt (wheel.deltaY * 4.0f * (float) t.size.track);
     }
 
     clampScroll();

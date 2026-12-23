@@ -1,9 +1,31 @@
 #pragma once
 
+#include <juce_gui_basics/juce_gui_basics.h>
+
 namespace wwd
 {
 /** Ctrl while dragging a value (lane points, velocity stalks, Properties' numbers): a tenth of the move. */
 constexpr float fineDrag = 0.1f;
 /** How far a press moves, in pixels, before it's a drag and not a click (parts, lane headers, Properties' titles and numbers). */
 constexpr int dragSlop = 4;
+
+/** Which way a wheel or two-finger swipe scrolls: one way for a whole swipe, the way most of it goes, so a trackpad's small
+    drift to the side doesn't pull the view off a straight scroll. A pause starts a new swipe. */
+class ScrollDirection
+{
+public:
+    bool isSideways (juce::int64 milliseconds, float deltaX, float deltaY)
+    {
+        if (milliseconds - last > 150)
+            across = along = 0.0f;
+        last = milliseconds;
+        across += std::abs (deltaX);
+        along += std::abs (deltaY);
+        return across > 1.5f * along;
+    }
+
+private:
+    juce::int64 last = 0;
+    float across = 0.0f, along = 0.0f;   // so far in this swipe
+};
 } // namespace wwd

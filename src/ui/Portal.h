@@ -1,5 +1,6 @@
 #pragma once
 
+#include "PortalIcons.h"
 #include "theme/ThemeLookAndFeel.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -39,7 +40,8 @@ struct PortalRow
     int nudgeSteps = 50;                                                // and how many a drag of a number's whole travel makes
     std::function<void (double)> shift;                                 // a number's, for several things at once: each moved by this much from where it was at dragStarted
     std::function<juce::StringArray()> options;                         // a chooser's items ("--Name": a heading among them); an icon row's names
-    std::function<juce::Path (int)> icon;                               // an icon row's drawings, in a unit square
+    std::function<Icon (int)> icon;                                     // an icon row's drawings
+    juce::StringArray iconTips;                                         // and what each does, for its tooltip (empty: the row's tip)
     std::function<bool()> mixed;                                        // a number's: what it shows differs from thing to thing (reads "mixed")
     juce::String unset;                                                 // what a chooser reads when `get` is -1 (selected notes that differ: "mixed")
     struct Button { juce::String name, tip; std::function<void()> click; std::function<bool()> enabled, shown; };
@@ -211,7 +213,7 @@ private:
     juce::Component* keysAt = nullptr;   // the row, title or button with the keys, when they were taken
     int adjContent = 0;       // the height the adjustments' list needs
     bool adjFolded = false;
-    int adjHeight = 0;        // the adjustments' height when the user dragged it (0: as much as they need, up to 55% of the panel)
+    int adjHeight = 0;        // the adjustments' height when the user dragged it (0: as much as they need, from a third to 55% of the panel)
     enum class Press { none, edge, grip, splitter, adjustments };
     Press pressed = Press::none;
     int dragFrom = -1;        // the width (edge) or the adjustments' height (splitter) when a drag began

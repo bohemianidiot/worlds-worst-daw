@@ -1,6 +1,5 @@
 #include "Portal.h"
 #include "DragFeel.h"
-#include "PortalIcons.h"
 #include "StyleMenu.h"
 #include "engine/AudioEngine.h"
 #include "theme/Elements.h"
@@ -35,12 +34,14 @@ std::optional<double> plainNumber (const juce::String& typed)
     return t.getDoubleValue();
 }
 
-/** An icon from PortalIcons (a unit square) stroked into `area`'s middle, in the current colour. */
-void strokeIcon (juce::Graphics& g, const Theme& t, juce::Path icon, juce::Rectangle<float> area)
+/** An icon from PortalIcons drawn into `area`'s middle, in the current colour. */
+void paintIcon (juce::Graphics& g, const Theme& t, Icon icon, juce::Rectangle<float> area)
 {
     const auto side = std::min (area.getWidth(), area.getHeight());
-    icon.applyTransform (juce::AffineTransform::scale (side).translated (area.getCentreX() - side / 2, area.getCentreY() - side / 2));
-    g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    const auto place = juce::AffineTransform::scale (side).translated (area.getCentreX() - side / 2, area.getCentreY() - side / 2);
+    g.fillPath (icon.solid, place);
+    icon.line.applyTransform (place);
+    g.strokePath (icon.line, juce::PathStrokeType ((float) t.line * 1.5f * icon.weight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 /** The menu mark: three dots. */
@@ -51,12 +52,14 @@ void paintDots (juce::Graphics& g, juce::Rectangle<float> r)
         g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ r.getCentreX() + (float) i * d * 1.9f, r.getCentreY() }));
 }
 
-bool isHeading (const juce::String& item) { return item.startsWith ("--"); }
+/** In a chooser's items: "--Name" is a heading, ">>Name" a list of its own holding the items after it. */
+bool isHeading (const juce::String& item) { return item.startsWith ("--") || item.startsWith (">>"); }
 
 // How it feels (DRAFT).
 constexpr double dragTravel = 200.0;    // pixels to drag a number across its whole travel
 constexpr int buttonsPerLine = 3;
 constexpr float adjustmentsShare = 0.55f;   // the most of the panel its adjustments take by themselves
+constexpr float adjustmentsLeast = 0.33f;   // and the least
 
 constexpr const char* sideNames[] { "Tool", "Settings" };
 constexpr const char* hiddenPane[] { "part:now", "part:settings" };   // in the ... menu's Show
@@ -134,7 +137,7 @@ public:
                 const auto names = row.options();
                 for (int i = 0; i < names.size(); ++i)
                 {
-                    auto* b = addButton (new IconButton (row.icon (i)), names[i] + ": " + row.tip);
+                    auto* b = addButton (new IconButton (row.icon (i)), names[i] + ": " + (i < row.iconTips.size() ? row.iconTips[i] : row.tip));
                     b->onClick = [this, i] { change ([&] { row.set (i); }); };
                     portal.tag (*b, "icon");
                 }
@@ -207,11 +210,19 @@ public:
             {
                 c->clear (juce::dontSendNotification);
                 int id = 1;
+                juce::PopupMenu inner;
+                juce::String innerName;
                 for (const auto& item : items)
-                    if (isHeading (item))
+                    if (item.startsWith (">>"))
+                        innerName = item.substring (2);
+                    else if (isHeading (item))
                         c->addSectionHeading (item.substring (2));
+                    else if (innerName.isNotEmpty())
+                        inner.addItem (id++, item);
                     else
                         c->addItem (item, id++);
+                if (innerName.isNotEmpty())
+                    c->getRootMenu()->addSubMenu (innerName, inner);
                 shownItems = items;
             }
             c->setSelectedItemIndex (juce::roundToInt (row.get()), juce::dontSendNotification);
@@ -549,15 +560,15 @@ private:
     /** A drawing on a button, the chosen one lit. */
     struct IconButton final : juce::TextButton
     {
-        explicit IconButton (juce::Path p) : icon (std::move (p)) {}
+        explicit IconButton (Icon p) : icon (std::move (p)) {}
         void paintButton (juce::Graphics& g, bool highlighted, bool down) override
         {
             const auto& t = ThemeLookAndFeel::theme (*this);
             getLookAndFeel().drawButtonBackground (g, *this, findColour (getToggleState() ? buttonOnColourId : buttonColourId), highlighted, down);
             g.setColour (ThemeLookAndFeel::buttonInk (*this, down).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
-            strokeIcon (g, t, icon, getLocalBounds().toFloat().withSizeKeepingCentre ((float) t.size.portalIcon, (float) t.size.portalIcon));
+            paintIcon (g, t, icon, getLocalBounds().toFloat().withSizeKeepingCentre ((float) t.size.portalIcon, (float) t.size.portalIcon));
         }
-        const juce::Path icon;
+        const Icon icon;
     };
 
     Portal& portal;
@@ -824,7 +835,7 @@ public:
             return box.toFloat().withSizeKeepingCentre ((float) t.size.portalIcon, (float) t.size.portalIcon);
         };
         const auto reset = glyph (resetArea());
-        strokeIcon (g, t, portalIcons::reset(), reset);
+        paintIcon (g, t, portalIcons::reset(), reset);
         const auto dots = glyph (dotsArea());
         paintDots (g, dots);
         if (hasKeyboardFocus (false))
@@ -1121,7 +1132,9 @@ void Portal::load()
         if (! defaults.contains (added[i]))
             added.remove (i);
     hiddenRows = juce::StringArray::fromTokens (Saved::get (*this, "hiddenRows"), " ", "");
-    open = juce::StringArray::fromTokens (Saved::get (*this, "openBlocks"), " ", "");   // none at first: they start folded
+    open = description.required;   // at first
+    if (Saved::get (*this, "blocks").isNotEmpty())
+        open = juce::StringArray::fromTokens (Saved::get (*this, "openBlocks"), " ", "");
     moreOpen = juce::StringArray::fromTokens (Saved::get (*this, "moreOpen"), " ", "");
     sideTab = Saved::get (*this, "side") == "settings" ? Pane::settings : Pane::tool;
     adjFolded = Saved::get (*this, "adjFolded") == "1";
@@ -1379,7 +1392,8 @@ Portal::Areas Portal::areas() const
         return a;
     }
     const auto most = std::max (0, body.getHeight() - t.size.portalHeader - (hasTop ? 3 * t.size.portalRow : 0));   // the tab above keeps a few rows
-    const auto usual = std::min (adjContent, juce::roundToInt ((float) body.getHeight() * adjustmentsShare) - t.size.portalHeader);
+    const auto share = [&] (float of) { return juce::roundToInt ((float) body.getHeight() * of) - t.size.portalHeader; };
+    const auto usual = juce::jlimit (share (adjustmentsLeast), share (adjustmentsShare), adjContent);
     const auto height = adjFolded ? 0 : ! hasTop ? most : juce::jlimit (0, most, adjHeight > 0 ? adjHeight : usual);
     a.adjBody = body.removeFromBottom (height);
     a.adjHeader = body.removeFromBottom (t.size.portalHeader);
@@ -1750,7 +1764,7 @@ void Portal::addTab (const juce::String& id)
     added.add (id);
     order.removeString (id);
     order.add (id);   // at the end of the list
-    open.removeString (id);   // folded
+    open.addIfNotAlreadyThere (id);
     adjFolded = false;
     save();
     refresh();

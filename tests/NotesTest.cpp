@@ -267,7 +267,7 @@ public:
             const auto list = wwd::scaleList();
             expectEquals (list.order.size(), wwd::scales().size());
             expectEquals (std::set<int> (list.order.begin(), list.order.end()).size(), wwd::scales().size(), "each once");
-            expect (list.names.contains ("--Modal"));
+            expect (list.names.contains (">>Modal scales"));
             // A mode is its parent scale started on another of its notes: the seven of major, melodic minor and harmonic minor.
             const auto rotated = [] (const std::array<bool, 12>& in, int by)
             {

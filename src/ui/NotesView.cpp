@@ -2320,7 +2320,8 @@ void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     // Over a lane's header while something is dragged: nothing (a lane resizing under a drag would move what's dragged).
     if (laneStack->headerArea().contains (e.getPosition()) && (drag != Drag::none || laneStack->isDragging()))
         return;
-    if (laneStack->mouseWheelMove (e, wheel))
+    const auto sideways = scrollDirection.isSideways (e.eventTime.toMilliseconds(), wheel.deltaX, wheel.deltaY) || e.mods.isShiftDown();
+    if ((! sideways || e.mods.isAltDown()) && laneStack->mouseWheelMove (e, wheel))
         return;
     if ((e.mods.isCommandDown() && e.mods.isShiftDown()) || e.mods.isAltDown())
     {
@@ -2338,14 +2339,15 @@ void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
         viewStart = beat - (e.x - gridArea().getX()) / pixelsPerBeat;
         followHeld = true;
     }
-    else if (e.mods.isShiftDown() || wheel.deltaX != 0.0f)
+    else if (sideways)
     {
-        viewStart = std::max (source->range().getStart() - 4.0, viewStart - delta * 200.0 / pixelsPerBeat);
+        const auto along = std::abs (wheel.deltaX) > std::abs (wheel.deltaY) ? wheel.deltaX : wheel.deltaY;   // Shift turns some wheels sideways
+        viewStart = std::max (source->range().getStart() - 4.0, viewStart - along * 200.0 / pixelsPerBeat);
         followHeld = true;
     }
     else
     {
-        scrollY -= juce::roundToInt (delta * 10.0f * (float) rowHeight());
+        scrollY -= juce::roundToInt (wheel.deltaY * 10.0f * (float) rowHeight());
     }
     clampScroll();
     repaint();

@@ -12,8 +12,10 @@ PortalRow toggleRow (const juce::String& id, const juce::String& label, const ju
 PortalRow choiceRow (const juce::String& id, const juce::String& label, const juce::String& tip, juce::StringArray options,
                      std::function<int()> get, std::function<void (int)> set);
 /** A chooser drawn as a row of icon buttons (2 to 6 choices a drawing can tell apart); `names` are their tooltips. */
-PortalRow iconRow (const juce::String& id, const juce::String& label, const juce::String& tip, juce::StringArray names, std::function<juce::Path (int)> icon,
+PortalRow iconRow (const juce::String& id, const juce::String& label, const juce::String& tip, juce::StringArray names, std::function<Icon (int)> icon,
                    std::function<int()> get, std::function<void (int)> set);
+/** An icon row with what each icon does, for its tooltip. */
+PortalRow withTips (PortalRow, juce::StringArray tips);
 /** A slider row without its track: for a value whose number is the point. */
 PortalRow asNumber (PortalRow);
 PortalRow percentRow (const juce::String& id, const juce::String& label, const juce::String& tip, double highest, double neutral,

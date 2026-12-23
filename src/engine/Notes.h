@@ -220,7 +220,7 @@ struct NotesSettings
     bool foldToScale = false;      // only its rows show (and any row holding a note)
     bool drawInScale = false;      // a drawn or moved note lands on it
     bool noteNames = false;        // each note's name on it, scale or not
-    // Quantize recorded notes:
+    // Quantize while recording:
     double recordAmount = 1.0;
     std::optional<Grid> recordGrid;                  // none: follow the song's grid
     std::vector<te::EditItemID> otherClipsFrom;      // the tracks picked for other clips' notes (a View setting; the tracks are this song's)

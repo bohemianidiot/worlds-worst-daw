@@ -143,11 +143,13 @@ public:
         return choice (role, name, label, tip, std::function<juce::StringArray()> ([items] { return items; }));
     }
     /** The last row added, drawn as icons. */
-    PortalRow& asIcons (juce::Path (*icon) (int))
+    /** The last chooser as icons, with what each one does. */
+    PortalRow& asIcons (std::function<Icon (int)> icon, juce::StringArray tips)
     {
         auto& row = get().rows.back();
         row.kind = PortalRow::Kind::icons;
-        row.icon = icon;
+        row.icon = std::move (icon);
+        row.iconTips = std::move (tips);
         return row;
     }
     PortalRow& pitch (const juce::String& name, const juce::String& label, const juce::String& tip, int start)
@@ -307,7 +309,7 @@ void NoteAdjustments::describeHumanize()
     b.time (Builder::amount, "length", "Length", "How much longer or shorter each note may get, at random", { 0.0, TimeUnit::percentOfNote },
             { { TimeUnit::percentOfNote, 0.0, 100.0 }, { TimeUnit::noteValue, 0.0, 0.5 }, { TimeUnit::milliseconds, 0.0, 200.0 } }, "Off", eitherSide);
     b.choice (Builder::option, "spread", "Spread", "Even: any amount as likely as another. Natural: most notes move a little and a few a lot, as a player's do", juce::StringArray { "Even", "Natural" });
-    b.asIcons (portalIcons::spread);
+    b.asIcons (portalIcons::spread, { "Any amount is as likely as another", "Most notes move a little and a few a lot, as a player's do" });
     b.slider (Builder::option, "lean", "Lean", "Which way the timing leans: early pushes, late drags", -100.0, 100.0, 0.0,
               [] (double v) { return std::abs (v) < 0.5 ? juce::String ("Neither") : percentText (std::abs (v)) + (v < 0.0 ? " early" : " late"); });
     b.toggle (Builder::option, "chords", "Keep chords together", "Notes starting together move together", true);
@@ -349,7 +351,7 @@ void NoteAdjustments::describeVelocity()
     Builder::under (b.slider (Builder::option, "toBy", "To", "How much is added to the last note", -127.0, 127.0, 30.0, signedText), ramp (2));
     Builder::under (b.choice (Builder::option, "curve", "Curve", "How the ramp gets there: evenly, slow at first, slow at the end, or slow at both", juce::StringArray { "Straight", "Ease in", "Ease out", "S" }),
                     [this] { return on ("velocity.ramp"); });
-    b.asIcons (portalIcons::curve);
+    b.asIcons (portalIcons::curve, { "The ramp climbs evenly", "Slow at first, then faster", "Fast at first, then slower", "Slow at both ends" });
 
     b.grid (Builder::amount, "accent", "Accent", "The notes on these steps get louder or softer", "Off", accentGrids, { "Every beat", "Every 1/8", "Every 1/16" });
     auto& by = b.slider (Builder::option, "accentBy", "By", "How much louder or softer the accented notes are", -64.0, 64.0, 20.0, signedText);
@@ -454,9 +456,9 @@ void NoteAdjustments::describeTranspose()
     kind.get = [list, get = kind.get] { return (double) list.itemOf (juce::roundToInt (get())); };   // the value is the scale's own index
     kind.set = [list, set = kind.set] (double item) { set (list.order[(size_t) juce::roundToInt (item)]); };
     Builder::under (kind, chosen);
-    b.choice (Builder::amount, "outside", "Outside the scale", "What happens to a note that isn't in the scale; by itself, this fits a part to the scale",
+    b.choice (Builder::amount, "outside", "Outside the scale", "What to do with notes that aren't in the scale. With Move by at 0, only those notes change",
               juce::StringArray { "Leave it", "To the nearest", "Move up", "Move down" });
-    b.asIcons (portalIcons::outside);
+    b.asIcons (portalIcons::outside, { "Notes outside the scale stay where they are", "Each goes to the closest note in the scale, up or down", "Each goes up to the next note in the scale", "Each goes down to the next note in the scale" });
     b.within (Builder::amount);
     b.op ([this] (const std::vector<Note>& some)
     {
@@ -479,7 +481,7 @@ void NoteAdjustments::describeReverse()
     b.toggle (Builder::amount, "on", "Reverse", "Runs the notes backwards, as the rows below say", false);
     b.choice (Builder::option, "what", "What", "Play the notes backwards, or keep the rhythm and run only the melody, the velocities or the lengths backwards",
               juce::StringArray { "Timing and pitch", "Pitch only", "Velocity only", "Lengths only" });
-    b.asIcons (portalIcons::backwards);
+    b.asIcons (portalIcons::backwards, { "The notes play backwards, rhythm and all", "The rhythm stays; the melody runs backwards", "Only the velocities run backwards", "Only the lengths run backwards" });
     b.choice (Builder::option, "within", "Within", "Backwards from end to end, or piece by piece, each bar or beat in its own place",
               juce::StringArray { "The selection", "Each bar", "Each beat", "Each length" });
     Builder::under (b.time (Builder::option, "each", "Each", "How long each piece is, counted from its bar's start", { 2.0 },

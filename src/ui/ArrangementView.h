@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DragFeel.h"
 #include "engine/Song.h"
 #include "Actions.h"
 #include "Panel.h"
@@ -144,6 +145,7 @@ private:
     double viewStart = 0.0;         // seconds at the left edge of the lanes
     double pixelsPerSecond = 0.0;   // set from the theme on first layout
     int scrollY = 0;
+    ScrollDirection scrollDirection;
     float playheadX = -1.0f;
     te::EditItemID dragClip;        // the clip being moved or trimmed
 

@@ -31,12 +31,18 @@ PortalRow choiceRow (const juce::String& id, const juce::String& label, const ju
     return row;
 }
 
-PortalRow iconRow (const juce::String& id, const juce::String& label, const juce::String& tip, juce::StringArray names, std::function<juce::Path (int)> icon,
+PortalRow iconRow (const juce::String& id, const juce::String& label, const juce::String& tip, juce::StringArray names, std::function<Icon (int)> icon,
                    std::function<int()> get, std::function<void (int)> set)
 {
     auto row = choiceRow (id, label, tip, std::move (names), std::move (get), std::move (set));
     row.kind = PortalRow::Kind::icons;
     row.icon = std::move (icon);
+    return row;
+}
+
+PortalRow withTips (PortalRow row, juce::StringArray tips)
+{
+    row.iconTips = std::move (tips);
     return row;
 }
 
@@ -188,10 +194,10 @@ int ScaleList::itemOf (int scale) const
 ScaleList scaleList()
 {
     ScaleList list;
-    for (const auto modal : { false, true })
+    for (const auto modal : { false, true })   // the modes in a list of their own
     {
         if (modal)
-            list.names.add ("--Modal");
+            list.names.add (">>Modal scales");
         for (int i = 0; i < (int) scales().size(); ++i)
             if (scales()[(size_t) i].modal == modal)
             {

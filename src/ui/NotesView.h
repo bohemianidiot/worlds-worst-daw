@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DragFeel.h"
 #include "engine/Notes.h"
 #include "InnerDock.h"
 #include "LaneStack.h"
@@ -319,7 +320,7 @@ private:
     PortalBlock describeRecording();
     PortalBlock describeLane();
     PortalBlock describeQuickActions();
-    /** Quantize recorded notes with its grid and strength, as rows under ids starting `prefix` (in Settings and in Tool). */
+    /** Quantize while recording with its grid and strength, as rows under ids starting `prefix` (in Settings and in Tool). */
     std::vector<PortalRow> recordRows (const juce::String& prefix);
     int stretchAround = 0;   // Properties' Stretch holds the time selection's start (0), middle (1) or end (2); the session's
     bool wasRecording = false;
@@ -345,6 +346,7 @@ private:
     /** Scrolls with playback by the option, inside the clip, until a scroll by hand (then until the next Play). */
     void followPlayhead (double beat);
     bool wasPlaying = false, followHeld = false;
+    ScrollDirection scrollDirection;
 
     void songChanged() override
     {
