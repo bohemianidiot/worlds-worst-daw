@@ -1,5 +1,6 @@
 #pragma once
 
+#include "theme/ThemeLookAndFeel.h"
 #include "engine/Transport.h"
 #include "Actions.h"
 #include "SongWatcher.h"
@@ -27,9 +28,9 @@ private:
 
     /** A button whose right-click opens a menu, if it has one, instead of clicking it, and whose tooltip names its
         action's key as it is now. */
-    struct MenuButton final : juce::TextButton
+    struct MenuButton final : IconTextButton
     {
-        using TextButton::TextButton;
+        using IconTextButton::IconTextButton;
         std::function<void()> onMenu;
         std::function<juce::String()> key;
         juce::String getTooltip() override { return TextButton::getTooltip().replace ("{key}", key != nullptr && key().isNotEmpty() ? " (" + key() + ")" : juce::String()); }

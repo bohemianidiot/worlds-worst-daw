@@ -386,3 +386,9 @@ A button or knob on your MIDI keyboard is set up in Settings and means the same 
 
 ## 2026-12-23 — A new song has no name or folder of yours until the first Save (overnight run)
 Asked for in the 9.0c playtest, after 51 Untitled folders piled up. It lives in the app's folder, and naming it moves the open song rather than reopening a copy, so Save As keeps undo too. One left unsaved with audio in it goes to the bin instead of being deleted (arrangement.md).
+
+## 2026-12-23 — "Loop" means playback; a clip "repeats" (overnight run, DRAFT)
+Changes 9.0's Ctrl+L (a clip's own loop, Live's clip view). Stephen expected Ctrl+L to loop playback, and one word stood for two things. Ctrl+L is now *Loop it*, a toggle round the selection; a clip's own is *Repeat*, Ctrl+Shift+L. The names and keys are his to confirm.
+
+## 2026-12-23 — Clips and automation points share one clipboard (overnight run)
+Paste means whatever was copied last, wherever it goes, instead of depending on which lane was clicked. It outlives the song, as clips' did.

@@ -111,7 +111,7 @@ void WorkspaceBar::paint (juce::Graphics& g)
     // While a tab is dragged: where it would go, as an accent line (DRAFT).
     if (dropAt >= 0 && ! tabs.empty())
     {
-        const auto at = (size_t) (std::find (shown.begin(), shown.end(), dropAt) - shown.begin());
+        const auto at = (size_t) (std::lower_bound (shown.begin(), shown.end(), dropAt) - shown.begin());
         const auto x = at < tabs.size() ? tabs[at].getX() : tabs.back().getRight();
         g.setColour (t.roles.accent);
         g.fillRect (juce::Rectangle<float> ((float) x - line, 0.0f, 2.0f * line, (float) getHeight()));
@@ -135,7 +135,7 @@ void WorkspaceBar::mouseDrag (const juce::MouseEvent& e)
     for (size_t i = 0; i < tabs.size(); ++i)
         if (e.x < tabs[i].getCentreX())
         {
-            dropAt = shown[i];
+            dropAt = i == 0 ? shown[i] : shown[i - 1] + 1;   // beside the tab you see, not after the hidden ones
             break;
         }
     repaint();

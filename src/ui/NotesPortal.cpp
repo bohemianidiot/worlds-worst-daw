@@ -207,14 +207,17 @@ PortalBlock NotesView::describeQuickActions()
     };
     const auto hasNotes = [this] { return ! notes.empty(); };
     const auto hasSpan = [this] { return ! span().isEmpty() || laneStack->hasSelection(); };
+    auto loopIt = button ("Loop it", "clip.loopPlayback", [this] { return ! span().isEmpty(); }, "Plays just this stretch over and over; again to stop");
+    loopIt.on = [this] { return actions.isTicked ("clip.loopPlayback", this); };
+    loopIt.icon = portalIcons::loop().line;
     auto row = rowOf (PortalRow::Kind::buttons, "notes.quick", {}, {});
     row.buttons = {
-        button ("Quantize", "edit.quantize", hasNotes),
+        button ("Quantize...", "notes.adjustQuantize", hasNotes),
         button ("Humanize...", "notes.adjustHumanize", hasNotes),
         button ("Select all", "edit.selectAll", [hasNotes, hasSpan] { return hasNotes() && ! hasSpan(); }, "Selects every note in the clip, or every point in the lane you clicked last"),
         button ("Duplicate", "edit.duplicate", hasSpan, "Copies what's selected to right after itself"),
         button ("Delete", "edit.delete", hasSpan, "Deletes what's selected"),
-        button ("Loop it", "clip.loopPlayback", [this] { return ! span().isEmpty(); }, "Plays just this stretch over and over"),
+        loopIt,
         button ("Glide", "notes.glide", [this] { return tool == Tool::line && ! notes.empty(); }),
         button ("Clear lines", "notes.clearLines", [this] { return tool == Tool::line && hasLines(); }),
         button ("Invert", "notes.invertSelection", [this] { return ! selected.empty(); }),
@@ -493,6 +496,20 @@ PortalBlock NotesView::describeTimeSelection()
                              if (const auto place = parsePosition (edit, typed); place && *place - offset() > span().start)
                                  reselect (span().start, *place - offset());
                          });
+    // Dragged, the selection slides as a whole by its Start; End and Length move its end.
+    const auto spanFrom = std::make_shared<std::pair<double, double>>();
+    const auto sliding = [this, reselect, spanFrom] (PortalRow& field, bool whole)
+    {
+        field.tip += ". Type it, or drag it up or down";
+        field.dragStarted = [this, spanFrom] { *spanFrom = { span().start, span().end }; };
+        field.nudge = [this, reselect, spanFrom, whole] (int steps)
+        {
+            const auto by = std::max (steps * std::max (gridStep(), minLength()), whole ? -spanFrom->first : spanFrom->first + minLength() - spanFrom->second);
+            reselect (spanFrom->first + (whole ? by : 0.0), spanFrom->second + by);
+        };
+    };
+    sliding (start, true);
+    sliding (end, false);
     auto length = fieldRow ("notes.span.length", "Length", "How long the time selection is, in bars.beats.ticks or a note value like 1/4; its start stays",
                             [this, offset] { return lengthText (edit, offset() + span().start, span().length()); },
                             [this, offset, reselect] (const juce::String& typed)
@@ -500,6 +517,7 @@ PortalBlock NotesView::describeTimeSelection()
                                 if (const auto beats = parseLength (edit, offset() + span().start, typed))
                                     reselect (span().start, span().start + *beats);
                             });
+    sliding (length, false);
     auto around = choiceRow ("notes.span.around", "Stretch around", "Which part of the time selection stays put when Stretch changes its length", { "Its start", "Its middle", "Its end" },
                              [this] { return stretchAround; }, [this] (int i) { stretchAround = i; });
     auto stretch = fieldRow ("notes.span.stretch", "Stretch", "Scales the notes (and the lanes' points) in time to a new length: a length like 2 (bars) or 1/2, or a percentage like 150%, around the part chosen below",
@@ -836,7 +854,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
     };
     const auto isLooping = [this] { auto* clip = shownClip(); return clip != nullptr && loops (*clip); };
     const auto timeOf = [this] (double songBeat) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (songBeat)); };
-    auto loop = toggleRow ("notes.clip.loop", "Loop", "The clip repeats its loop to its end", isLooping,
+    auto loop = toggleRow ("notes.clip.loop", "Repeat", "The clip plays its content again and again to its end", isLooping,
                            [onClip] (bool on) { onClip ([on] (te::MidiClip& c) { setLooping (c, on); }); });
     loop.enabled = [this] { auto* clip = shownClip(); return clip != nullptr && clip->canLoop(); };
     auto colour = rowOf (PortalRow::Kind::custom, "notes.clip.colour", "Colour", "The clip's colour here and in the arrangement: its track's (or the theme's clip colour, in a theme that colours clips alike), or one of its own");
@@ -855,12 +873,40 @@ std::vector<PortalBlock> NotesView::describeSettings()
     groove.beside = true;
     auto crop = rowOf (PortalRow::Kind::buttons, "notes.clip.crop", "Crop to clip", "Deletes the notes outside what the clip plays and cuts those across its edges");
     crop.buttons = { { "Crop to clip", crop.tip, [this] { cropToClip(); }, [this] { return source != nullptr && ! notes.empty(); } } };
+    // Start and End also slide, a grid step at a time from where they were: one undo step a drag.
+    const auto sliding = [this] (PortalRow field, bool isStart)
+    {
+        const auto from = std::make_shared<te::TimeRange>();
+        field.tip += ". Type it, or drag it up or down";
+        field.dragStarted = [this, from]
+        {
+            if (auto* c = shownClip())
+            {
+                begin();
+                *from = c->getEditTimeRange();
+            }
+        };
+        field.nudge = [this, from, isStart] (int steps)
+        {
+            auto* c = shownClip();
+            if (c == nullptr)
+                return;
+            auto& tempo = edit.tempoSequence;
+            const auto beats = steps * std::max (gridStep(), minLength());
+            const auto moved = [&] (te::TimePosition time) { return tempo.toTime (te::BeatPosition::fromBeats (std::max (0.0, tempo.toBeats (time).inBeats() + beats))); };
+            if (const auto at = moved (isStart ? from->getStart() : from->getEnd()); isStart && at < from->getEnd())
+                c->setStart (at, true, false);
+            else if (! isStart && at > from->getStart())
+                c->setEnd (at, true);
+        };
+        return field;
+    };
     auto clip = group ("clip", "Clip", "Saved with this clip", {
         fieldRow ("notes.clip.name", "Name", "The clip's name", [this] { auto* c = shownClip(); return c != nullptr ? c->getName() : juce::String(); },
                   [onClip] (const juce::String& name) { onClip ([name] (te::MidiClip& c) { c.setName (name.trim()); }); }),
         colour,
         loop,
-        when (beside (fieldRow ("notes.clip.loopLength", "Length", "How long the loop is, in bars.beats.ticks: 2 is two bars, 0.3 three beats, 1/4 a note value",
+        when (beside (fieldRow ("notes.clip.loopLength", "Length", "How long the part that repeats is, in bars.beats.ticks: 2 is two bars, 0.3 three beats, 1/4 a note value",
                         [this] { return source != nullptr ? lengthText (edit, source->songOffset() + source->loop().getStart(), source->loop().getLength()) : juce::String(); },
                         [this, onClip] (const juce::String& typed)
                         {
@@ -868,20 +914,20 @@ std::vector<PortalBlock> NotesView::describeSettings()
                             if (const auto beats = parseLength (edit, source != nullptr ? source->songOffset() + now.getStart() : 0.0, typed))
                                 onClip ([now, b = *beats] (te::MidiClip& c) { setLoopBeats (c, now.withLength (b)); });
                         }), "notes.clip.loop"), isLooping),
-        fieldRow ("notes.clip.start", "Start", "Where the clip starts in the song, in bars.beats.ticks; its notes stay where they are",
+        sliding (fieldRow ("notes.clip.start", "Start", "Where the clip starts in the song, in bars.beats.ticks; its notes stay where they are",
                   [this] { auto* c = shownClip(); return c != nullptr ? positionText (edit, c->getStartBeat().inBeats()) : juce::String(); },
                   [this, onClip, timeOf] (const juce::String& typed)
                   {
                       if (const auto beat = parsePosition (edit, typed))
                           onClip ([at = timeOf (*beat)] (te::MidiClip& c) { if (at < c.getPosition().getEnd()) c.setStart (at, true, false); });
-                  }),
-        beside (fieldRow ("notes.clip.end", "End", "Where the clip ends in the song, in bars.beats.ticks",
+                  }), true),
+        beside (sliding (fieldRow ("notes.clip.end", "End", "Where the clip ends in the song, in bars.beats.ticks",
                           [this] { auto* c = shownClip(); return c != nullptr ? positionText (edit, c->getEndBeat().inBeats()) : juce::String(); },
                           [this, onClip, timeOf] (const juce::String& typed)
                           {
                               if (const auto beat = parsePosition (edit, typed))
                                   onClip ([at = timeOf (*beat)] (te::MidiClip& c) { if (at > c.getPosition().getStart()) c.setEnd (at, true); });
-                          }), "notes.clip.start"),
+                          }), false), "notes.clip.start"),
         toggleRow ("notes.clip.early", "Play early notes", "A note that starts before the clip's start but runs into it plays from the start; off, only notes starting inside play",
                    [this] { auto* c = shownClip(); return c != nullptr && playsEarlyNotes (*c); },
                    [onClip] (bool on) { onClip ([on] (te::MidiClip& c) { setPlaysEarlyNotes (c, on); }); }),

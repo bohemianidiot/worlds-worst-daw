@@ -5,6 +5,13 @@
 
 namespace wwd
 {
+/** A text button with a line drawing (in a unit square) before its text, in the text's colour. */
+struct IconTextButton : juce::TextButton
+{
+    using TextButton::TextButton;
+    juce::Path icon;
+};
+
 /** JUCE's default LookAndFeel for the whole app, and one per zone (theme-engine.md "Per-zone themes in code"): every
     colour ID, font and draw call comes from that zone's Theme, and every surface is painted by paintMaterial, so stock
     widgets (including the audio device selector) need no per-component code. */

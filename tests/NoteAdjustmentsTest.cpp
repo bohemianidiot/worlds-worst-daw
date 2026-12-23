@@ -372,7 +372,7 @@ public:
                 const auto listing = tabs.tabs();
                 expectEquals ((int) listing.size(), 8);
                 expectEquals (listing[2].kind, juce::String ("groove"));
-                expectEquals (listing[2].rows.back().buttons[0].name, juce::String ("Commit"));
+                expectEquals (listing[2].rows.back().buttons[1].name, juce::String ("Commit"));
                 expect (listing[0].rows.back().buttons.empty());
                 tabs.onTabsChanged = nullptr;
                 tabs.setValue ("quantize", "swing", 50.0);
@@ -523,6 +523,39 @@ public:
             wwd::setGroove (*s.clip, { "From another song", 80.0f });   // a clip pasted from a song with that groove
             expect (wwd::grooveOf (*s.clip).isOff(), "a groove this song lacks reads as None");
             expect (! wwd::GroovePlay (*s.clip).isActive(), "and plays straight");
+        }
+
+        beginTest ("Shape groove: a built-in is copied and sounds the same; swing as a ratio; one undo step; kept for other songs");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            auto* track = wwd::addMidiTrack (*edit, nullptr);
+            auto clip = track->insertMIDIClip ("Hats", te::TimeRange (te::TimePosition(), te::TimeDuration::fromSeconds (2.0)), nullptr);
+            wwd::setGroove (*clip, { "Swing 16ths", 60.0f });
+            const auto before = wwd::GroovePlay (*clip).start (0.25, 42);
+            edit->getUndoManager().beginNewTransaction();
+            wwd::shapeGroove (*clip, [] (wwd::Groove&) {});
+            const auto mine = wwd::grooveOf (*clip);
+            expectEquals (mine.name, juce::String ("My groove"));
+            expectWithinAbsoluteError (wwd::GroovePlay (*clip).start (0.25, 42), before, 1.0e-6);
+            wwd::shapeGroove (*clip, [] (wwd::Groove& g) { wwd::setSwing (g, 0.6); g.velocity[4] = -20.0; });
+            expectWithinAbsoluteError (wwd::GroovePlay (*clip).start (0.25, 42), 0.3, 1.0e-6);   // 60% of a 1/8
+            expectEquals (wwd::GroovePlay (*clip).velocity (1.0, 42, 100), 80);
+            const auto shaped = *wwd::findGroove (*edit, mine.name);
+            expectWithinAbsoluteError (wwd::swingOf (shaped).value_or (0.0), 0.6, 1.0e-6);
+            expect (wwd::saveGroove (t.engine, shaped));
+
+            edit->getUndoManager().undo();
+            expect (wwd::grooveOf (*clip) == wwd::GrooveSettings { "Swing 16ths", 60.0f }, "one undo step, copy and all");
+            expect (wwd::songGrooves (*edit).empty());
+
+            auto other = te::createEmptyEdit (t.engine, {});
+            auto theirs = wwd::addMidiTrack (*other, nullptr)->insertMIDIClip ("Hats", te::TimeRange (te::TimePosition(), te::TimeDuration::fromSeconds (2.0)), nullptr);
+            const auto saved = wwd::savedGrooves (t.engine);
+            expectEquals ((int) saved.size(), 1);
+            wwd::useSavedGroove (*theirs, saved[0], { {}, 100.0f, 100.0f });
+            wwd::useSavedGroove (*theirs, saved[0], { {}, 100.0f, 100.0f });
+            expectEquals ((int) wwd::songGrooves (*other).size(), 1, "the same one isn't added twice");
+            expectWithinAbsoluteError (wwd::GroovePlay (*theirs).start (0.25, 42), 0.3, 1.0e-6);
         }
 
         beginTest ("The song's grooves: extracted, renamed, used by a clip, deleted; they and the clip's groove survive save and open");

@@ -120,10 +120,12 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
     const auto readout = [&] (juce::String text, juce::Point<float> at)
     {
         g.setColour (t.roles.textPrimary);
+        const auto width = (float) ThemeText::fitWidth (t, TextStyle::readout, text);
+        const auto x = at.x + size + width > geo.right ? std::max (0.0f, at.x - size - width) : at.x + size;   // before the point, at the edge
         ThemeText::draw (g, t, TextStyle::readout, text,
-                         juce::Rectangle<float> (at.x + size, juce::jlimit (geo.area.getY(), std::max (geo.area.getY(), geo.area.getBottom() - (float) t.size.row),
+                         juce::Rectangle<float> (x, juce::jlimit (geo.area.getY(), std::max (geo.area.getY(), geo.area.getBottom() - (float) t.size.row),
                                                                             at.y - (float) t.size.row),
-                                             (float) t.size.rulerStep * 2, (float) t.size.row),
+                                             width, (float) t.size.row),
                          juce::Justification::centredLeft);
     };
     if (active == nullptr || lane.id() != active->id())
@@ -481,15 +483,15 @@ void CurveLaneEditor::deleteSelected (const CurveLane& on)
 void CurveLaneEditor::copySelected (const CurveLane& on)
 {
     if (const auto chosen = selectedIn (on); ! chosen.isEmpty())
-        clipboard = copyPoints (on, chosen);
+        shared != nullptr ? shared->copyPoints (copyPoints (on, chosen)) : (void) (clipboard = copyPoints (on, chosen));
 }
 
 void CurveLaneEditor::paste (const CurveLane& on, double time)
 {
-    if (clipboard.isEmpty())
+    if (! canPaste())
         return;
     on.undo().beginNewTransaction();
-    select (on, pastePoints (on, clipboard, time));
+    select (on, pastePoints (on, copied(), time));
     changed();
 }
 
@@ -498,7 +500,7 @@ void CurveLaneEditor::duplicateSelected (const CurveLane& on)
     const auto chosen = selectedIn (on);
     if (chosen.isEmpty())
         return;
-    const auto copied = copyPoints (on, chosen);
+    const auto chosenPoints = copyPoints (on, chosen);
     const auto points = on.points();
     auto after = 0.0;
     for (auto i : chosen)
@@ -506,7 +508,7 @@ void CurveLaneEditor::duplicateSelected (const CurveLane& on)
             after = std::max (after, points[(size_t) i].time);
     const auto gap = std::max (snap (after + laneHair, {}) - after, laneHair);   // right after the last, on the grid
     on.undo().beginNewTransaction();
-    select (on, pastePoints (on, copied, after + gap));
+    select (on, pastePoints (on, chosenPoints, after + gap));
     changed();
 }
 

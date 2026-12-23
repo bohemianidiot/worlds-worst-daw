@@ -1,4 +1,5 @@
 #include "BeatView.h"
+#include "GrooveShape.h"
 #include "Panel.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
@@ -118,6 +119,7 @@ public:
                     onSteps[(size_t) step] = n;
             }
         }
+        te::MidiNote* valued = nullptr;
         for (int step = 0; step < view.stepCount; ++step)
         {
             const auto r = stepArea (step).toFloat();
@@ -134,17 +136,32 @@ public:
                 g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max ((float) t.line * 2.0f, amount * r.getHeight())), (float) t.radius.s);
             }
 
+            if (n != nullptr && view.mode.has_value() && step == (valueDrag.has_value() ? valueDrag->step : hoverStep))
+                valued = n;
             if (step == view.playingStep)
             {
                 g.setColour (t.roles.beatStepPlaying);
                 g.drawRoundedRectangle (r.reduced ((float) t.line / 2.0f), (float) t.radius.s, (float) t.line);
             }
         }
+        if (valued != nullptr)   // the number of the step under the mouse, over its neighbours if it's wider
+        {
+            const auto text = valueText (*view.mode, getValue (*valued, *view.mode)).fromFirstOccurrenceOf (" ", false, false);
+            const auto step = stepArea (valueDrag.has_value() ? valueDrag->step : hoverStep).toFloat();
+            const auto width = std::max (step.getWidth(), (float) ThemeText::fitWidth (t, TextStyle::readout, text));
+            const auto tag = step.withSizeKeepingCentre (width, std::min (step.getHeight(), (float) t.size.row)).constrainedWithin (getLocalBounds().toFloat());
+            g.setColour (t.roles.beatStepOff);
+            g.fillRoundedRectangle (tag, (float) t.radius.s);
+            g.setColour (t.roles.textPrimary);
+            ThemeText::draw (g, t, TextStyle::readout, text, tag, juce::Justification::centred);
+        }
     }
 
     void mouseMove (const juce::MouseEvent& e) override
     {
         const auto step = stepAt (e.x);
+        if (std::exchange (hoverStep, step) != step && view.mode.has_value())
+            repaint();
         auto* clip = view.clip();
         auto* n = clip != nullptr && step >= 0 ? stepNote (*clip, note(), step) : nullptr;
         juce::String tip;
@@ -176,6 +193,12 @@ public:
 
         auto* clip = view.clip();
         const auto step = stepAt (e.x);
+        if (step >= 0 && e.mods.isPopupMenu() && view.mode == StepValue::chance)
+        {
+            juce::PopupMenu menu;
+            menu.addItem ("New chance roll", clip != nullptr && usesChance (*clip), false, [safe = juce::Component::SafePointer (&view)] { if (safe != nullptr) safe->rollChance(); });
+            return styleMenu::show (std::move (menu));
+        }
         if (step < 0 || ! e.mods.isLeftButtonDown())
             return;
 
@@ -247,6 +270,8 @@ public:
             mouseMove (e);   // the tooltip and info line show the new value
         }
     }
+
+    void mouseExit (const juce::MouseEvent&) override { hoverStep = -1; repaint(); }
 
     void mouseUp (const juce::MouseEvent&) override
     {
@@ -343,6 +368,7 @@ private:
     juce::ReferenceCountedObjectPtr<SamplerPlugin> sampler;
     juce::TextButton mute { "M" };
     std::optional<bool> painting;           // during a Steps drag that began on a step: what it paints (on or off)
+    int hoverStep = -1;
     std::optional<ValueDrag> valueDrag;     // during a value drag that began on an on step
     std::unique_ptr<juce::FileChooser> chooser;
 
@@ -580,6 +606,8 @@ void BeatView::addPanelMenu (juce::PopupMenu& menu)
 {
     actions.addTo (menu, "beat.firstRowAtTop", this);
     actions.addTo (menu, "beat.showNotes", this);
+    if (auto* c = clip(); c != nullptr && usesChance (*c))
+        menu.addItem ("New chance roll", [this] { rollChance(); });
     if (auto* c = clip(); c != nullptr && hasVariations (*c))
     {
         menu.addSeparator();
@@ -587,6 +615,15 @@ void BeatView::addPanelMenu (juce::PopupMenu& menu)
         for (int i = 0; i < maxVariations; ++i)
             if (i != variationOf (*c) && hasVariation (*c, i))
                 menu.addItem ("Remove variation " + variationButtons[(size_t) i].getButtonText(), [this, i] { change ([i] (te::MidiClip& m) { removeVariation (m, i); }); });
+    }
+}
+
+void BeatView::rollChance()
+{
+    if (auto* c = clip())
+    {
+        edit.getUndoManager().beginNewTransaction();
+        newChanceRoll (*c);
     }
 }
 
@@ -628,6 +665,8 @@ void BeatView::addActions()
     handle ("edit.delete", undoable ([this, row] { clearRow (*clip(), row()->getSampler().getRowNote()); }),
             [this, row] { return clip() != nullptr && row() != nullptr; });
     // The groove is this clip's (as in the Notes panel; the app's handlers take selected clips).
+    handle ("notes.shapeGroove", [this] { showGrooveShape ([this] { return clip(); }, groove.getScreenBounds()); },
+            [this] { return clip() != nullptr && ! grooveOf (*clip()).isOff(); });
     handle ("notes.extractGroove", undoable ([this] { extractGroove (*clip()); }),
             [this] { return clip() != nullptr && ! clip()->getSequence().getNotes().isEmpty(); });   // as the Notes panel: a groove needs notes
     handle ("notes.commitGroove", undoable ([this] { commitGroove (*clip()); groove.refresh(); }),

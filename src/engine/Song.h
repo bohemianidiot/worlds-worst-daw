@@ -61,7 +61,8 @@ public:
         it couldn't. Not while recording: a take's file is where it started. */
     bool saveAs (const juce::File& newFile);
 
-    /** Deletes what's left of untitled songs that held nothing: no audio, no autosave, not open anywhere. */
+    /** At launch: clears what's left of untitled songs. Ones since saved under a name go, and ones that held nothing;
+        ones closed unsaved with audio in them go to the bin. Not one with an autosave, or open anywhere. */
     static void tidyUntitled (te::Engine&);
 
     /** A view borrows the transport's loop (the Beat view loops the beat clip it edits): the song's own loop is put

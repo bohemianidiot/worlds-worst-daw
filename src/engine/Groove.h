@@ -42,6 +42,8 @@ void setGroove (te::Clip&, const GrooveSettings&);
 juce::String grooveLabel (const GrooveSettings&);
 /** Whether a property of a clip is one of the groove's (playback restarts when one changes). */
 bool isGrooveProperty (const juce::Identifier&);
+/** Whether a tree is one of the song's grooves (shaping one restarts playback too). */
+bool isGrooveTree (const juce::ValueTree&);
 
 /** The built-in templates (DRAFT): Swing 8ths and Swing 16ths, the off step late by a third of a step at 100%. */
 const std::vector<Groove>& builtInGrooves();
@@ -53,6 +55,23 @@ std::optional<Groove> findGroove (const te::Edit&, const juce::String& name);
 juce::String addGroove (te::Edit&, Groove);
 /** Renames a song groove, and every clip playing it follows. False if the name is taken or isn't a song groove. */
 bool renameGroove (te::Edit&, const juce::String& from, const juce::String& to);
+/** Changes the groove a clip plays, and so every clip on it. A built-in stays as it is: the clip gets a copy of its own
+    first, with the amount written into it (and set to 100%), so it sounds the same. Joins the caller's undo step. */
+void shapeGroove (te::Clip&, const std::function<void (Groove&)>& change);
+/** Swing as a ratio: where the off step sits in its pair (0.5 straight, 2/3 the triplet). Setting it replaces the timing. */
+void setSwing (Groove&, double ratio);
+/** A groove's swing, or nothing if its timing is another shape. */
+std::optional<double> swingOf (const Groove&);
+
+/** Grooves kept for every song: a small file each in the app's settings folder. */
+std::vector<Groove> savedGrooves (te::Engine&);
+/** Replaces one of that name. False if it couldn't be written. */
+bool saveGroove (te::Engine&, const Groove&);
+/** Puts its file in the bin. */
+void forgetGroove (te::Engine&, const juce::String& name);
+/** Puts the clip on a saved groove, adding it to the song unless it's there already. Joins the caller's undo step. */
+void useSavedGroove (te::Clip&, const Groove&, GrooveSettings);
+
 /** Removes a song groove; clips playing it go to none. */
 void deleteGroove (te::Edit&, const juce::String& name);
 

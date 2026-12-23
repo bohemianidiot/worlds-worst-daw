@@ -112,7 +112,9 @@ public:
                 song.autosave();
                 expect (kept.getSiblingFile ("Named.wwdsong.autosave").existsAsFile() && ! scratch.getSiblingFile (scratch.getFileName() + ".autosave").existsAsFile());
             }
-            expect (! scratch.getParentDirectory().exists(), "nothing left behind");
+            expect (scratch.getSiblingFile ("assets").exists(), "clips copied before it was named still paste");
+            wwd::Song::tidyUntitled (t.engine);
+            expect (! scratch.getParentDirectory().exists(), "nothing left behind at the next launch");
             expect (kept.existsAsFile());
             {
                 wwd::Song reopened (t.engine, kept);   // opening an existing song never deletes it

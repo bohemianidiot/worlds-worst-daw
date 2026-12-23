@@ -684,7 +684,7 @@ PortalDescription AudioView::describe()
     auto sound = choiceRow ("audio.sound", "Sound", "How it's stretched. Melodic keeps notes and voices smooth; Percussive keeps the snap of drums", { "Melodic", "Percussive" },
                             [this] { auto* c = clip(); return c != nullptr && isPercussive (*c) ? 1 : 0; },
                             [each] (int i) { each ([i] (te::AudioClipBase& c) { setPercussive (c, i == 1); }); });
-    auto loop = toggleRow ("audio.loop", "Loop", "The clip repeats to its end", [this] { auto* c = clip(); return c != nullptr && loops (*c); },
+    auto loop = toggleRow ("audio.loop", "Repeat", "The clip plays again and again to its end", [this] { auto* c = clip(); return c != nullptr && loops (*c); },
                            [each] (bool on) { each ([on] (te::AudioClipBase& c) { setLooping (c, on); }); });
     loop.enabled = [this] { auto* c = clip(); return c != nullptr && c->canLoop(); };
     auto gain = number ("audio.gain", "Gain", "The clip's level, as its handle in the arrangement sets it", { -48.0, 12.0 }, 0.1, 0.0,

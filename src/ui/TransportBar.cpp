@@ -1,4 +1,5 @@
 #include "TransportBar.h"
+#include "PortalIcons.h"
 #include "engine/Session.h"
 #include "engine/Timeline.h"
 #include "StyleMenu.h"
@@ -49,6 +50,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     clickVolume.setTooltip ("Metronome volume");
     recordButton.onClick = [this] { actions.run ("transport.record"); };
     loopButton.setTooltip ("Loop: Play repeats the loop range{key}. Shift-drag in the ruler to set it.");
+    loopButton.icon = portalIcons::loop().line;
     loopButton.onClick = [this] { actions.run ("transport.loop"); };
     punchButton.setTooltip ("Punch: Rec records only inside the loop range. Start a little before it; the rest plays as it was.");
     punchButton.onClick = [this] { actions.run ("transport.punch"); };
@@ -151,7 +153,7 @@ void TransportBar::resized()
     };
     add (playButton, fit (TextStyle::strong, { "Play", "Stop" }, t.size.button), 0);
     add (recordButton, fit (TextStyle::body, { recordButton.getButtonText() }, t.size.button), t.space.m);
-    add (loopButton, fit (TextStyle::body, { loopButton.getButtonText() }, t.size.button), t.space.m);
+    add (loopButton, fit (TextStyle::body, { loopButton.getButtonText() }, t.size.button) + (float) (t.size.portalIcon + t.space.xs), t.space.m);
     add (punchButton, fit (TextStyle::body, { punchButton.getButtonText() }, t.size.button), t.space.m);
     add (overdubButton, fit (TextStyle::body, { overdubButton.getButtonText() }, t.size.button), t.space.m);
     if (backButton.isVisible())

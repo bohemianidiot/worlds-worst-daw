@@ -6,6 +6,8 @@ namespace wwd
 {
 namespace te = tracktion;
 
+enum class PlayFrom { playhead, beat, bar };   // exactly at it, or on the beat or bar line before it
+
 enum class StopBehaviour
 {
     returnToPlayStart,   // DRAFT default
@@ -91,6 +93,11 @@ public:
     /** Whether the workspace tabs open as they were left, or as their presets have them. */
     bool getKeepWorkspaces();
     void setKeepWorkspaces (bool);
+    /** Whether a click that places the playhead puts it on the grid (Alt: anywhere), and where Play starts from. */
+    bool getPlayheadSnaps();
+    void setPlayheadSnaps (bool);
+    PlayFrom getPlayFrom();
+    void setPlayFrom (PlayFrom);
     bool getOfferSampleRate();
     void setOfferSampleRate (bool);
     bool getBeatFirstRowAtTop();   // default on: rows run as a channel rack does; off: as the piano roll

@@ -29,6 +29,7 @@ public:
     void addPanelMenu (juce::PopupMenu&) override;
     /** Main and one strip, with a fader short but usable. */
     juce::Point<int> minimumContent() const override;
+    std::function<void()> onMinimumChanged;   // a strip gained or lost a send
 
 private:
     class Fader;
@@ -51,6 +52,7 @@ private:
     void frame() override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
+    int mostSends = 0;   // the most sends on a strip, at the last layout
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MixerView)
 };
 } // namespace wwd

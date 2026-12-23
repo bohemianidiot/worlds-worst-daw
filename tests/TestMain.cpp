@@ -1,5 +1,6 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <iostream>
+#include "PluginCheck.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/RenderCaches.h"
 
@@ -18,6 +19,8 @@ int main (int argc, char* argv[])
 {
     const juce::ScopedJuceInitialiser_GUI juceInit;  // message thread for timers and the Tracktion Engine
     wwd::fonts::registerBundled();                   // as the app at launch, so no test relies on another having done it
+    if (const auto plugin = juce::ArgumentList (argc, argv).getValueForOption ("--plugin"); plugin.isNotEmpty())
+        return checkPluginFile (juce::File (plugin));
     ConsoleRunner runner;
     runner.setAssertOnFailure (false);
     const auto part = juce::ArgumentList (argc, argv).getValueForOption ("--part");

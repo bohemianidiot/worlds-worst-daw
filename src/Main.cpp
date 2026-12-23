@@ -238,6 +238,7 @@ public:
         if (const auto notice = themeManager.takeNotice(); notice.isNotEmpty())   // a theme problem at startup
             statusBar.showNotice (notice);
 
+        wwd::Song::tidyUntitled (audioEngine.getEngine());
         // Every launch starts a new song, unless one wasn't closed properly: that one opens, recovered (export.md).
         if (song != juce::File())
             open (song);
@@ -1069,7 +1070,7 @@ public:
             menu.addSeparator();
             add ({ "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete", "edit.selectAll", "edit.rename" });
             menu.addSeparator();
-            add ({ "edit.split", "edit.quantize", "clip.loop", "clip.edit" });
+            add ({ "edit.split", "edit.quantize", "clip.loopPlayback", "clip.loop", "clip.edit" });
             juce::PopupMenu timeline;   // timeline.md: markers, sections, tempo
             for (const auto* id : { "marker.add", "marker.previous", "marker.next", "timeline.rename", "section.add", "section.loop",
                                     "tempo.addChange", "tempo.addSignatureChange" })
@@ -1176,7 +1177,7 @@ private:
                 if (track != nullptr)
                     wwd::rename (*track, name);
             });
-        }, [this] { return session != nullptr && session->selection.getTrack() != nullptr; });
+        }, [this] { return session != nullptr && dynamic_cast<wwd::te::AudioTrack*> (session->selection.getTrack()) != nullptr; });   // not Main
         a.handle ("edit.split", [this, edit]
         {
             if (const auto range = session->selection.getRange(); range.has_value() && ! range->isCursor())
@@ -1219,19 +1220,25 @@ private:
             for (auto* clip : clips())
                 wwd::setLooping (*clip, on);
         }, hasClips, allLoop);
-        a.handle ("clip.loopPlayback", [this, edit, clips]
+        const auto toLoop = [this, clips]() -> wwd::te::TimeRange   // the selected time, else what the clips cover
         {
+            if (session == nullptr)
+                return {};
             if (const auto picked = session->selection.getRange(); picked.has_value() && ! picked->isCursor())
-                return wwd::setLoop (edit(), picked->time);
-            auto range = clips().getFirst()->getEditTimeRange();
-            for (auto* clip : clips())
+                return picked->time;
+            const auto chosen = clips();
+            if (chosen.isEmpty())
+                return {};
+            auto range = chosen.getFirst()->getEditTimeRange();
+            for (auto* clip : chosen)
                 range = range.getUnionWith (clip->getEditTimeRange());
-            wwd::setLoop (edit(), range);
-        }, [this, clips, hasClips]
+            return range;
+        };
+        a.handle ("clip.loopPlayback", [edit, toLoop] { wwd::toggleLoopOver (edit(), toLoop()); }, [this, clips, hasClips]
         {
             const auto picked = session != nullptr ? session->selection.getRange() : std::nullopt;
             return (hasClips() && ! wwd::isCell (*clips().getFirst())) || (picked.has_value() && ! picked->isCursor());
-        });
+        }, [this, edit, toLoop] { return session != nullptr && wwd::loopsOver (edit(), toLoop()); });
         const auto chanceClips = [this, clips]
         {
             juce::Array<wwd::te::Clip*> found;
@@ -1792,6 +1799,7 @@ private:
         uiBehaviour().setOpenEdit (&session->song.getEdit());
         session->arrangement.onOpenClip = session->grid.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
         session->arrangement.onSoundsAdded = session->grid.onSoundsAdded = [this] (const juce::Array<juce::File>& files) { offerRate (files); };
+        session->arrangement.clicksSnap = [this] { return audioEngine.getStorage().getPlayheadSnaps(); };
         session->audio.onJump = session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
         session->arrangement.onSlice = session->audio.onSlice = [this] (wwd::te::WaveAudioClip& clip, wwd::SliceBy by) { slice (clip, by); };
         session->beat.onShowTrack = [this] (wwd::te::Track& track) { session->selection.selectTrack (&track); dockHost.showPanel ("devices"); };
@@ -1810,6 +1818,7 @@ private:
         dockHost.setPanel ("arrangement", &session->arrangementPanel);
         dockHost.setPanel ("session", &session->gridPanel);
         dockHost.setPanel ("mixer", &session->mixerPanel);
+        session->mixer.onMinimumChanged = [this] { dockHost.relayout(); };
         dockHost.setPanel ("beat", &session->beatPanel);
         dockHost.setPanel ("notes", &session->notesPanel);
         dockHost.setPanel ("audio", &session->audioPanel);

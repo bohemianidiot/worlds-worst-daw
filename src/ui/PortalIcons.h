@@ -31,5 +31,7 @@ juce::Path newLines (int);      // Straight, Stepped
 Icon reset();
 /** An eye, open or with a line through it. */
 Icon eye (bool open);
+/** Two arrows chasing round: the song's loop, on the transport and Loop it. */
+Icon loop();
 }
 } // namespace wwd

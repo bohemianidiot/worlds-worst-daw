@@ -1,4 +1,5 @@
 #include "NotesView.h"
+#include "GrooveShape.h"
 #include "ColourMenu.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
@@ -255,6 +256,10 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
             [this] { return shownClip() != nullptr && ! layersOf (*shownClip()).empty(); });
     // The groove is the clip's (the app's handlers take selected clips).
     const auto editedClip = [this] { return shownClip(); };
+    handle ("notes.shapeGroove", [this, editedClip]
+    {
+        showGrooveShape (editedClip, { juce::Desktop::getMousePosition(), juce::Desktop::getMousePosition().translated (1, 1) });
+    }, [editedClip] { return editedClip() != nullptr && ! grooveOf (*editedClip()).isOff(); });
     handle ("notes.extractGroove", [this, editedClip] { begin(); extractGroove (*editedClip(), adjustments->grooveTake()); }, hasAnyNotes);
     handle ("notes.commitGroove", [this, editedClip] { begin(); commitGroove (*editedClip()); refresh(); },
             [editedClip] { return editedClip() != nullptr && ! grooveOf (*editedClip()).isOff(); });
@@ -284,18 +289,20 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         setPlaysEarlyNotes (*clip, ! playsEarlyNotes (*clip));
     }, [editedClip] { return editedClip() != nullptr; }, [editedClip] { return editedClip() != nullptr && playsEarlyNotes (*editedClip()); });
     // Loop playback over the selection's span, else what the clip shows (the app's handler takes selected clips).
-    handle ("clip.loopPlayback", [this]
+    const auto toLoop = [this]() -> te::TimeRange
     {
+        if (source == nullptr)
+            return {};
         const auto s = span();
         const auto bounds = s.isEmpty() ? source->range() : juce::Range<double> (s.start, s.end);
-        auto& tempo = edit.tempoSequence;
-        const auto at = [&] (double beat) { return tempo.toTime (te::BeatPosition::fromBeats (beat + source->songOffset())); };
-        setLoop (edit, { at (bounds.getStart()), at (bounds.getEnd()) });
-    }, [this, hasSource]
+        const auto at = [this] (double beat) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat + source->songOffset())); };
+        return { at (bounds.getStart()), at (bounds.getEnd()) };
+    };
+    handle ("clip.loopPlayback", [this, toLoop] { toggleLoopOver (edit, toLoop()); repaint(); }, [this, hasSource]
     {
         auto* edited = dynamic_cast<ClipNotes*> (source.get());
         return hasSource() && (edited == nullptr || ! isCell (edited->getClip()));   // a cell isn't on the timeline
-    });
+    }, [this, toLoop] { return loopsOver (edit, toLoop()); });
     // Loop clips here is the clip being edited's (clips.md).
     const auto looping = [this] { auto* clip = selection.getEditedClip(); return clip != nullptr && clip->canLoop() ? clip : nullptr; };
     handle ("clip.loop", [this, looping]
@@ -1271,6 +1278,16 @@ void NotesView::paint (juce::Graphics& g)
                                  juce::Justification::centredLeft);
             }
         }
+    }
+
+    // The song's loop: a thin line along the ruler's top, brighter while Loop is on; the clip's own repeat is the brace.
+    auto* editedNotes = dynamic_cast<ClipNotes*> (source.get());
+    if (const auto loop = edit.getTransport().getLoopRange(); ! loop.isEmpty() && (editedNotes == nullptr || ! isCell (editedNotes->getClip())))
+    {
+        const auto xOf = [this] (te::TimePosition time) { return beatToX (edit.tempoSequence.toBeats (time).inBeats() - source->songOffset()); };
+        const auto band = juce::Rectangle<float>::leftTopRightBottom (xOf (loop.getStart()), (float) ruler.getY(), xOf (loop.getEnd()), (float) (ruler.getY() + t.space.xs));
+        g.setColour (edit.getTransport().looping.get() ? t.roles.rulerLoop : t.roles.rulerLoopOff);
+        g.fillRect (band.getIntersection (ruler.toFloat()));
     }
 
     // The clip's loop brace: the ruler's loop band, in its lower half (the upper half moves the playhead).

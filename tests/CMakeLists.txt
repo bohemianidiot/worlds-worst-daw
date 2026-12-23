@@ -3,6 +3,7 @@ juce_add_console_app(WorldsWorstDAWTests)
 # The engine and theme sources under test are compiled straight into the test app. Tests never open a real device.
 target_sources(WorldsWorstDAWTests PRIVATE
     TestMain.cpp
+    PluginCheck.cpp
     SanityTest.cpp
     AudioEngineTest.cpp
     TransportTest.cpp

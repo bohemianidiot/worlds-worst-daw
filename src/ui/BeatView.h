@@ -88,6 +88,8 @@ private:
     te::MidiClip* clip() const;
     bool showsBeatTrack() const { return track != nullptr && isBeatTrack (*track); }
     void updateLoop();
+    /** The clip's notes under 100% are drawn again. */
+    void rollChance();
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
     void selectRow (int index);
     /** The selected row's place in `rows` (-1: none shows). */

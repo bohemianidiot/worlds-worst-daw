@@ -139,12 +139,12 @@ public:
             expect (found.indexOf ("track.delete") > 0);             // so does "Delete track", after it by name
 
             // "pa", all four tiers: Paste starts with it; Command palette has a word that does; "workspace" holds it;
-            // Loop playback has its letters in order.
+            // Repeat clips has its letters in order.
             found = ids (wwd::searchActions ("pa", {}));
             expect (found.indexOf ("edit.paste") < found.indexOf ("view.palette"), "name start before word start");
             expect (found.indexOf ("view.palette") < found.indexOf ("workspace.savePreset"), "word start before text inside");
-            expect (found.indexOf ("workspace.savePreset") < found.indexOf ("clip.loopPlayback"), "text inside before letters in order");
-            expect (found.indexOf ("clip.loopPlayback") >= 0);
+            expect (found.indexOf ("workspace.savePreset") < found.indexOf ("clip.loop"), "text inside before letters in order");
+            expect (found.indexOf ("clip.loop") >= 0);
 
             found = ids (wwd::searchActions ("qrn", {}));   // Quantize Recorded Notes, by its letters
             expect (found.contains ("notes.quantizeInput"));

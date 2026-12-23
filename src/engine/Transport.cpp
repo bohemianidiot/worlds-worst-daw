@@ -11,6 +11,13 @@ void Transport::play()
         return;
     auto& transport = edit.getTransport();
     playStart = transport.getPosition();
+    if (const auto from = storage.getPlayFrom(); from != PlayFrom::playhead && ! transport.isPlaying())
+    {
+        auto line = edit.tempoSequence.toBarsAndBeats (playStart + te::TimeDuration::fromSeconds (1.0e-6));   // on a line already: that one
+        line.beats = te::BeatDuration::fromBeats (from == PlayFrom::bar ? 0.0 : std::floor (line.beats.inBeats()));
+        playStart = std::max (te::TimePosition(), edit.tempoSequence.toTime (line));
+        transport.setPosition (playStart);
+    }
     transport.play (false);
 }
 
@@ -85,6 +92,18 @@ void setLoop (te::Edit& edit, te::TimeRange range)
     edit.getTransport().setLoopRange (range);
     edit.getTransport().looping = true;
     edit.markAsChanged();
+}
+
+bool loopsOver (te::Edit& edit, te::TimeRange range)
+{
+    const auto now = edit.getTransport().getLoopRange();
+    return edit.getTransport().looping.get() && ! range.isEmpty() && std::abs ((now.getStart() - range.getStart()).inSeconds()) < 0.001
+           && std::abs ((now.getEnd() - range.getEnd()).inSeconds()) < 0.001;
+}
+
+void toggleLoopOver (te::Edit& edit, te::TimeRange range)
+{
+    loopsOver (edit, range) ? toggleLoop (edit) : setLoop (edit, range);
 }
 
 double tempoNow (te::Edit& edit) { return edit.tempoSequence.getBeatsPerSecondAt (edit.getTransport().getPosition()) * 60.0; }

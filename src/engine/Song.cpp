@@ -143,10 +143,16 @@ bool holdsAudio (const juce::File& folder)
            || folder.getChildFile ("assets").getNumberOfChildFiles (juce::File::findDirectories) > 0;
 }
 
-/** An untitled song that wasn't wanted. Audio in it may be a take that can't be played again, so that goes to the bin. */
+/** Marks an untitled song that was closed unsaved but holds audio. */
+constexpr const char* unwanted = "unwanted";
+
+/** An untitled song that wasn't wanted. One with audio waits for the next launch (tidyUntitled): clips copied from it
+    still paste until then. */
 void dropUntitled (const juce::File& folder)
 {
-    if (! (holdsAudio (folder) && folder.moveToTrash()))
+    if (holdsAudio (folder))
+        folder.getChildFile (unwanted).create();
+    else
         folder.deleteRecursively();
 }
 
@@ -275,7 +281,6 @@ Song::~Song()
     if (isUntitled() && ! openElsewhere)
         dropUntitled (file.getParentDirectory());
     openLock.reset();
-    tidyUntitled (engine);   // and the one it was before it got its name
 }
 
 namespace
@@ -523,7 +528,11 @@ void Song::tidyUntitled (te::Engine& engine)
         const auto song = dir.getChildFile (dir.getFileName() + extension);
         const auto named = ! song.existsAsFile();   // it was saved under a name, and its audio went along
         const auto leftBehind = song.getSiblingFile (song.getFileName() + ".autosave").existsAsFile() || TakeJournal::fileFor (song).existsAsFile();
-        if (! isOpenElsewhere (song) && (named || (! leftBehind && ! holdsAudio (dir))))
+        if (isOpenElsewhere (song))
+            continue;
+        if (dir.getChildFile (unwanted).existsAsFile())
+            dir.moveToTrash();   // it may hold a take that can't be played again: if the bin won't have it, it stays
+        else if (named || (! leftBehind && ! holdsAudio (dir)))
             dir.deleteRecursively();
     }
 }

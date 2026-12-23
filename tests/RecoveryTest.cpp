@@ -172,6 +172,7 @@ public:
                 expect (song.saveAs (named));
             }
             expect (named.getSiblingFile ("assets").getChildFile ("Audio 1_1.wav").existsAsFile());
+            wwd::Song::tidyUntitled (t.engine);   // the next launch
             expect (! file.getParentDirectory().exists());
         }
     }

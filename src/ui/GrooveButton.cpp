@@ -123,7 +123,27 @@ void GrooveButton::showMenu()
         for (const auto& g : own)
             menu.addItem (g.name, true, now.name == g.name, choose (g.name));
     }
+    // Kept for every song, those this song hasn't taken yet.
+    const auto saved = savedGrooves (clip->edit.engine);
+    juce::PopupMenu mine;
+    for (const auto& g : saved)
+        if (! findGroove (clip->edit, g.name).has_value())
+            mine.addItem (g.name, [safe, g]
+            {
+                auto* c = safe != nullptr ? safe->clipOf() : nullptr;
+                if (c == nullptr)
+                    return;
+                auto settings = grooveOf (*c);
+                settings.amount = 100.0f;   // it was shaped to be heard whole
+                settings.velocity = 100.0f;
+                c->edit.getUndoManager().beginNewTransaction();
+                useSavedGroove (*c, g, settings);
+                safe->refresh();
+            });
+    if (mine.getNumItems() > 0)
+        menu.addSubMenu ("My grooves", mine);
     menu.addSeparator();
+    actions.addTo (menu, "notes.shapeGroove", &scope);
     if (listsAmounts)
         menu.addItem ("Amounts...", ! now.isOff(), false, [safe] { if (safe != nullptr) safe->showAmounts(); });
     const auto isOwn = findGroove (clip->edit, now.name).has_value()
@@ -131,7 +151,21 @@ void GrooveButton::showMenu()
     if (isOwn)
     {
         menu.addItem ("Rename " + now.name + "...", [safe, name = now.name] { if (safe != nullptr) safe->rename (name); });
-        menu.addItem ("Delete " + now.name, [safe, name = now.name]
+        const auto kept = std::find_if (saved.begin(), saved.end(), [&] (auto& g) { return g.name == now.name; });
+        const auto groove = *findGroove (clip->edit, now.name);
+        if (kept == saved.end() || ! (*kept == groove))
+            menu.addItem (kept == saved.end() ? "Keep in my grooves" : "Update my grooves", [safe, groove]
+            {
+                if (auto* c = safe != nullptr ? safe->clipOf() : nullptr; c != nullptr && ! saveGroove (c->edit.engine, groove))
+                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't keep the groove", "Its file couldn't be written in the app's settings folder.");
+            });
+        else
+            menu.addItem ("Remove from my grooves", [safe, name = now.name]
+            {
+                if (auto* c = safe != nullptr ? safe->clipOf() : nullptr)
+                    forgetGroove (c->edit.engine, name);
+            });
+        menu.addItem ("Delete " + now.name + " from this song", [safe, name = now.name]
         {
             if (auto* c = safe != nullptr ? safe->clipOf() : nullptr)
             {

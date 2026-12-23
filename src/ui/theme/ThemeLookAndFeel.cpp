@@ -249,8 +249,17 @@ void ThemeLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& butt
     const int yIndent = std::min (4, button.proportionOfHeight (0.3f));
     const int cornerSize = std::min (button.getHeight(), button.getWidth()) / 2;
     const int fontHeight = juce::roundToInt (font.getHeight() * 0.6f);
-    const int leftIndent = std::min (fontHeight, 2 + cornerSize / (button.isConnectedOnLeft() ? 4 : 2));
+    int leftIndent = std::min (fontHeight, 2 + cornerSize / (button.isConnectedOnLeft() ? 4 : 2));
     const int rightIndent = std::min (fontHeight, 2 + cornerSize / (button.isConnectedOnRight() ? 4 : 2));
+    if (const auto* drawn = dynamic_cast<const IconTextButton*> (&button); drawn != nullptr && ! drawn->icon.isEmpty())
+    {
+        const auto side = (float) current.size.portalIcon;
+        const auto text = (float) ThemeText::fitWidth (current, styleOf (button), button.getButtonText()) - (float) (2 * current.space.s);
+        const auto x = std::max ((float) leftIndent, ((float) button.getWidth() - side - (float) current.space.xs - text) / 2.0f);
+        g.strokePath (drawn->icon, juce::PathStrokeType ((float) current.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+                      juce::AffineTransform::scale (side).translated (x, ((float) button.getHeight() - side) / 2.0f));
+        leftIndent = juce::roundToInt (x + side) + current.space.xs;
+    }
     const int textWidth = button.getWidth() - leftIndent - rightIndent;
     if (textWidth > 0)
         g.drawFittedText (ThemeText::spelled (current, styleOf (button), button.getButtonText()), leftIndent, yIndent, textWidth,

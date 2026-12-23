@@ -61,6 +61,36 @@ void forEachClip (te::Edit& edit, Fn&& fn)
             fn (*clip);
 }
 
+Groove grooveFrom (const juce::ValueTree& tree)
+{
+    Groove g;
+    g.name = tree[nameID].toString();
+    g.stepsPerBeat = juce::jlimit (1, 4, (int) tree.getProperty (stepsPerBeatID, 4));
+    g.late = valuesOf (tree[lateID].toString(), g.steps());
+    g.velocity = valuesOf (tree[velocitiesID].toString(), g.steps());
+    return g;
+}
+
+void write (juce::ValueTree& tree, const Groove& g, juce::UndoManager* um)
+{
+    tree.setProperty (nameID, g.name, um);
+    tree.setProperty (stepsPerBeatID, g.stepsPerBeat, um);
+    tree.setProperty (lateID, listOf (g.late), um);
+    tree.setProperty (velocitiesID, listOf (g.velocity), um);
+}
+
+bool isBuiltIn (const juce::String& name)
+{
+    const auto& list = builtInGrooves();
+    return std::any_of (list.begin(), list.end(), [&] (auto& g) { return g.name == name; });
+}
+
+juce::File savedFolder (te::Engine& engine) { return engine.getPropertyStorage().getAppPrefsFolder().getChildFile ("Grooves"); }
+juce::File savedFile (te::Engine& engine, const juce::String& name)
+{
+    return savedFolder (engine).getChildFile (juce::File::createLegalFileName (name) + ".groove");
+}
+
 /** -1..1, the same for the same seed, note and beat (chance's roll). */
 double roll (juce::int64 seed, double beat, int pitch)
 {
@@ -123,6 +153,8 @@ bool isGrooveProperty (const juce::Identifier& id)
     return id == grooveID || id == amountID || id == velocityID || id == randomID || id == oldRandomID || id == baseID;
 }
 
+bool isGrooveTree (const juce::ValueTree& tree) { return tree.hasType (grooveTreeID); }
+
 const std::vector<Groove>& builtInGrooves()
 {
     static const std::vector<Groove> list { swing ("Swing 8ths", 2), swing ("Swing 16ths", 4) };
@@ -133,14 +165,7 @@ std::vector<Groove> songGrooves (const te::Edit& edit)
 {
     std::vector<Groove> list;
     for (auto tree : groovesOf (edit))
-    {
-        Groove g;
-        g.name = tree[nameID].toString();
-        g.stepsPerBeat = juce::jlimit (1, 4, (int) tree.getProperty (stepsPerBeatID, 4));
-        g.late = valuesOf (tree[lateID].toString(), g.steps());
-        g.velocity = valuesOf (tree[velocitiesID].toString(), g.steps());
-        list.push_back (g);
-    }
+        list.push_back (grooveFrom (tree));
     return list;
 }
 
@@ -169,12 +194,87 @@ juce::String addGroove (te::Edit& edit, Groove g)
         edit.state.appendChild (list, um);
     }
     juce::ValueTree tree (grooveTreeID);
-    tree.setProperty (nameID, name, nullptr);
-    tree.setProperty (stepsPerBeatID, g.stepsPerBeat, nullptr);
-    tree.setProperty (lateID, listOf (g.late), nullptr);
-    tree.setProperty (velocitiesID, listOf (g.velocity), nullptr);
+    g.name = name;
+    write (tree, g, nullptr);
     list.appendChild (tree, um);
     return name;
+}
+
+void shapeGroove (te::Clip& clip, const std::function<void (Groove&)>& change)
+{
+    auto settings = grooveOf (clip);
+    auto groove = findGroove (clip.edit, settings.name);
+    if (! groove.has_value())
+        return;
+    if (isBuiltIn (settings.name))
+    {
+        for (auto& late : groove->late)
+            late *= settings.amount / 100.0;
+        for (auto& velocity : groove->velocity)
+            velocity *= settings.velocity / 100.0;
+        groove->name = "My groove";   // DRAFT
+        settings.name = addGroove (clip.edit, *groove);
+        settings.amount = settings.velocity = 100.0f;
+        setGroove (clip, settings);
+        groove = findGroove (clip.edit, settings.name);
+    }
+    change (*groove);
+    auto tree = grooveTree (clip.edit, settings.name);
+    write (tree, *groove, &clip.edit.getUndoManager());
+    forEachClip (clip.edit, [&] (te::Clip& c)
+    {
+        if (c.state[grooveID] == settings.name)
+            c.changed();
+    });
+}
+
+void setSwing (Groove& g, double ratio)
+{
+    const auto late = (2.0 * juce::jlimit (0.5, 0.75, ratio) - 1.0) / g.stepsPerBeat;
+    for (size_t k = 0; k < g.late.size(); ++k)
+        g.late[k] = k % 2 != 0 ? late : 0.0;
+}
+
+std::optional<double> swingOf (const Groove& g)
+{
+    if (g.late.size() < 2)
+        return std::nullopt;
+    for (size_t k = 0; k < g.late.size(); ++k)
+        if (std::abs (g.late[k] - (k % 2 != 0 ? g.late[1] : 0.0)) > 1.0e-4)
+            return std::nullopt;
+    const auto ratio = (1.0 + g.late[1] * g.stepsPerBeat) / 2.0;
+    return ratio >= 0.4999 && ratio <= 0.7501 ? std::optional<double> (ratio) : std::nullopt;
+}
+
+std::vector<Groove> savedGrooves (te::Engine& engine)
+{
+    auto files = savedFolder (engine).findChildFiles (juce::File::findFiles, false, "*.groove");
+    files.sort();
+    std::vector<Groove> list;
+    for (const auto& file : files)
+        if (const auto tree = juce::ValueTree::fromXml (file.loadFileAsString()); tree.hasType (grooveTreeID) && tree[nameID].toString().isNotEmpty())
+            list.push_back (grooveFrom (tree));
+    return list;
+}
+
+bool saveGroove (te::Engine& engine, const Groove& g)
+{
+    juce::ValueTree tree (grooveTreeID);
+    write (tree, g, nullptr);
+    const auto file = savedFile (engine, g.name);
+    return file.getParentDirectory().createDirectory().wasOk() && file.replaceWithText (tree.toXmlString());
+}
+
+void forgetGroove (te::Engine& engine, const juce::String& name)
+{
+    savedFile (engine, name).moveToTrash();
+}
+
+void useSavedGroove (te::Clip& clip, const Groove& saved, GrooveSettings settings)
+{
+    const auto there = findGroove (clip.edit, saved.name);
+    settings.name = there.has_value() && *there == saved ? saved.name : addGroove (clip.edit, saved);
+    setGroove (clip, settings);
 }
 
 bool renameGroove (te::Edit& edit, const juce::String& from, const juce::String& to)

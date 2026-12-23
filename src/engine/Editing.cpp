@@ -122,13 +122,15 @@ juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>& chosen)
 
 void setFadeIn (te::AudioClipBase& clip, te::TimeDuration length)
 {
-    clip.setFadeInType (te::AudioFadeCurve::convex);
+    if (clip.getFadeIn() <= te::TimeDuration())
+        clip.setFadeInType (te::AudioFadeCurve::convex);
     clip.setFadeIn (std::max (te::TimeDuration(), length));
 }
 
 void setFadeOut (te::AudioClipBase& clip, te::TimeDuration length)
 {
-    clip.setFadeOutType (te::AudioFadeCurve::convex);
+    if (clip.getFadeOut() <= te::TimeDuration())
+        clip.setFadeOutType (te::AudioFadeCurve::convex);
     clip.setFadeOut (std::max (te::TimeDuration(), length));
 }
 
@@ -179,6 +181,7 @@ void crossfade (te::AudioClipBase& left, te::AudioClipBase& right, te::TimePosit
 void ClipClipboard::copy (const juce::Array<te::Clip*>& clips)
 {
     entries.clear();
+    points = {};
     if (clips.isEmpty())
         return;
 
@@ -218,6 +221,7 @@ void ClipClipboard::copy (const juce::Array<te::Clip*>& clips)
 void ClipClipboard::copy (const juce::Array<te::Track*>& tracks, te::TimeRange range)
 {
     entries.clear();
+    points = {};
     length = range.getLength();
     const auto all = te::getAudioTracks (tracks.getFirst()->edit);
     int top = all.size();
@@ -249,6 +253,18 @@ void ClipClipboard::add (te::Clip& clip, int trackOffset, te::TimeRange part, te
     }
     if (auto* audio = dynamic_cast<te::AudioClipBase*> (&clip))
         entry.audio = audio->getSourceFileReference().getFile();
+    if (auto* midi = dynamic_cast<te::MidiClip*> (&clip); midi != nullptr && isBeatTrack (*clip.getTrack()))
+        for (auto* row : rowsOf (*clip.getTrack()))
+            if (midi->getSequence().getNotes().end() != std::find_if (midi->getSequence().getNotes().begin(), midi->getSequence().getNotes().end(),
+                                                                      [row] (auto* n) { return n->getNoteNumber() == row->getRowNote(); }))
+            {
+                RowSound sound { row->getRowNote(), {}, {}, row->getSampleName() };
+                for (auto* param : row->getAutomatableParameters())
+                    sound.values[param->paramID] = param->getCurrentBaseValue();
+                if (const auto path = row->getSamplePath(); path.isNotEmpty())
+                    sound.sample = songFolder (clip.edit).getChildFile (path);
+                entry.rows.push_back (sound);
+            }
     entries.push_back (entry);
 }
 
@@ -285,6 +301,17 @@ juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTra
             clip->setStart (time + entry.startOffset, false, true);
             if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
                 settleStretch (*audio);
+            for (const auto& sound : entry.rows)   // a note with no row here brings its own
+                if (isBeatTrack (*track) && rowFor (*track, sound.note) == nullptr)
+                    if (auto* row = addRow (*track, sound.note))
+                    {
+                        for (const auto& [id, value] : sound.values)
+                            if (auto param = row->getAutomatableParameterByID (id))
+                                setValue (*param, value);
+                        if (sound.sample.existsAsFile())
+                            if (const auto imported = importSample (edit, sound.sample); imported.error.isEmpty())
+                                row->setSample (imported.path, sound.name);
+                    }
             pasted.add (clip);
             if (scenes != nullptr)
                 scenes->push_back (entry.scene);
@@ -295,7 +322,7 @@ juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTra
     {
         overwriteUnder (*clip);
         if (isBeatTrack (*clip->getTrack()))
-            addRowsForNotes (*clip->getTrack());   // a row for each note it plays: none is silent and hidden
+            addRowsForNotes (*clip->getTrack());   // any still missing: a row for each note it plays: none is silent and hidden
     }
     return pasted;
 }

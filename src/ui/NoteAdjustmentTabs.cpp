@@ -243,6 +243,7 @@ void NoteAdjustments::describeGroove (Builder& b)
     keep.kind = PortalRow::Kind::buttons;
     keep.footer = true;
     const auto hasNotes = [this] { auto* clip = host.clip(); return clip != nullptr && clip->getSequence().getNumNotes() > 0; };
+    keep.buttons.push_back ({ "Shape...", findAction ("notes.shapeGroove")->description, [this] { actions.run ("notes.shapeGroove", &scope); }, hasGroove });
     keep.buttons.push_back ({ "Commit", findAction ("notes.commitGroove")->description, [this] { actions.run ("notes.commitGroove", &scope); }, hasGroove });
     keep.buttons.push_back ({ "From this clip", findAction ("notes.extractGroove")->description, [this] { actions.run ("notes.extractGroove", &scope); }, hasNotes });
     b.add (std::move (keep));

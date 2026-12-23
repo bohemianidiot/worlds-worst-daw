@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Automation.h"
 #include "AudioEngine.h"
 
 namespace wwd
@@ -37,7 +38,7 @@ void clearRange (const juce::Array<te::Track*>&, te::TimeRange);
 void splitAtRange (const juce::Array<te::Track*>&, te::TimeRange);
 
 /** Fades on audio clips (docs/systems/editing.md, 7.4): equal-power curves; zero length removes one. */
-void setFadeIn (te::AudioClipBase&, te::TimeDuration);
+void setFadeIn (te::AudioClipBase&, te::TimeDuration);   // a new one is equal-power; a changed one keeps its shape
 void setFadeOut (te::AudioClipBase&, te::TimeDuration);
 
 /** The clip on the same track that ends where `right` starts (within 1 ms), or overlaps its start in a crossfade. */
@@ -55,6 +56,15 @@ void crossfade (te::AudioClipBase& left, te::AudioClipBase& right, te::TimePosit
 class ClipClipboard
 {
 public:
+    /** A beat row a copied clip plays: its settings and its sample, so the clip sounds the same on another beat track. */
+    struct RowSound
+    {
+        int note = 0;
+        std::map<juce::String, float> values;
+        juce::File sample;
+        juce::String name;
+    };
+
     void copy (const juce::Array<te::Clip*>&);
     /** What the tracks play inside a range: clips are cut at its ends. Pasted, it takes the range's length, silence
         included. */
@@ -62,6 +72,10 @@ public:
     /** How long what's copied is: where the next paste would follow on. */
     te::TimeDuration getLength() const { return length; }
     bool isEmpty() const { return entries.empty(); }
+
+    /** Copied automation points share it, so Paste means whatever was copied last (editing.md). */
+    void copyPoints (const CurveClipboard& copied) { points = copied; entries.clear(); }
+    const CurveClipboard& getPoints() const { return points; }
 
     /** Adds the copied clips with their first one on `firstTrack` at `time`, the rest in the same layout on the tracks
         below, replacing what they cover; a clip with no track that takes it is left out. Audio is copied into the
@@ -77,7 +91,9 @@ private:
         te::TimeDuration startOffset;
         int scene = -1;     // a cell's, counted from the first copied
         juce::File audio;   // an audio clip's source file
+        std::vector<RowSound> rows;   // a beat clip's
     };
+    CurveClipboard points;
     std::vector<Entry> entries;
     te::TimeDuration length;
     void add (te::Clip&, int trackOffset, te::TimeRange part, te::TimePosition from);

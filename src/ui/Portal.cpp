@@ -145,7 +145,11 @@ public:
             }
             case PortalRow::Kind::buttons:
                 for (const auto& spec : row.buttons)
-                    addButton (new juce::TextButton (spec.name), spec.tip)->onClick = [this, click = spec.click] { click(); portal.refresh(); };
+                {
+                    auto* made = new IconTextButton (spec.name);
+                    made->icon = spec.icon;
+                    addButton (made, spec.tip)->onClick = [this, click = spec.click] { click(); portal.refresh(); };
+                }
                 break;
             case PortalRow::Kind::custom:
                 control = row.make();
@@ -254,6 +258,7 @@ public:
             const auto& spec = row.buttons[(size_t) i];
             buttons[i]->setVisible (spec.shown == nullptr || spec.shown());
             buttons[i]->setEnabled (spec.enabled == nullptr || spec.enabled());
+            buttons[i]->setToggleState (spec.on != nullptr && spec.on(), juce::dontSendNotification);
         }
         repaint();
     }

@@ -42,13 +42,13 @@ Research 2026-12-11 (a handful of searches; behaviour only).
 | Cut / Copy / Paste (Ctrl+X/C/V) | points (paste at the playhead, in the lane last clicked), else clips (paste at the playhead, on the selected track) | notes | disabled | disabled |
 | Duplicate (Ctrl+D) | clips | notes | disabled | disabled |
 | Quantize (Q) | the selected MIDI clips (app) | the selected notes, or all | the selected MIDI clips (app) | the selected MIDI clips (app) |
-| Loop clips (Ctrl+L) | the selected clips (app) | the clip being edited | the selected clips (app) | the selected clips (app) |
-Split, Edit clip, Export MIDI file, New chance roll, Loop playback over the selection, Arm track and Delete track act on the selection (`Selection`), whichever panel has focus. Rename track belongs to the Arrangement (it opens the header's name field).
+| Repeat clips (Ctrl+Shift+L) | the selected clips (app) | the clip being edited | the selected clips (app) | the selected clips (app) |
+Split, Edit clip, Export MIDI file, New chance roll, Loop it (Ctrl+L), Arm track and Delete track act on the selection (`Selection`), whichever panel has focus. Rename track belongs to the Arrangement (it opens the header's name field).
 
 ### The list (ids; names as the menus show them)
 - **File:** `file.new` New, `file.open` Open…, `file.save` Save, `file.saveAs` Save As…, `file.export` Export…, `file.importAudio` Import audio file… (Ctrl+I, DRAFT), `file.importMidi` Import MIDI file…, `file.exportMidi` Export MIDI file…
 - **Edit:** `edit.undo`, `edit.redo`, `edit.delete`, `edit.selectAll`, `edit.cut`, `edit.copy`, `edit.paste`, `edit.duplicate`, `edit.rename` Rename (F2), `edit.split`, `edit.quantize`
-- **Clip:** `clip.edit` Edit clip (Enter), `clip.loop` Loop clips, `clip.loopPlayback` Loop playback over the selection (was *Loop playback over this clip*), `clip.newChanceRoll` New chance roll
+- **Clip:** `clip.edit` Edit clip (Enter), `clip.loop` Repeat clips (*Loop clips* until 9.18), `clip.loopPlayback` Loop it (*Loop playback over the selection* until 9.18), `clip.newChanceRoll` New chance roll
 - **Track:** `track.newAudio` New audio track, `track.newMidi` New MIDI track (empty), `track.newBeat` New beat track, `track.newBus` New bus, `track.arm` Arm track (adds to the armed set, as right-click ▸ Arm did), `track.rename` Rename track, `track.delete` Delete track, `track.showAutomation` Show automation (the selected track's lanes, a toggle; automation.md, 9.1), `automation.learn` Automate a control (a toggle: the next control moved opens its lane; in the palette and a lane's parameter list; automation.md)
 - **Notes:** `notes.quantizeInput` Quantize while recording, `notes.ghosts` Show other clips' notes (the app runs both wherever focus is; the first is the song's, the second yours, 9.12), `notes.settings` Notes settings... (opens the Settings tab of Properties), `notes.focusProperties` Go to Properties (gives it the keys), `notes.humanizeNow` Humanize now (9.16)
 - **Beat:** `beat.editInPianoRoll`, `beat.renameRow`, `beat.replaceSample` Replace sample…, `beat.rowNote` Row note…, `beat.showNotes` Show notes, `beat.moveRowUp`, `beat.moveRowDown`, `beat.removeRow` (all on the selected row; the Beat view's handlers)

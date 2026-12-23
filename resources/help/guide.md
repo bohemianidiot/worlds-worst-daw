@@ -18,7 +18,7 @@ The strip across the top plays and records.
 - {transport.punch} records only inside the loop range: press Record a little before it and play along.
 - {transport.recordAdds} puts the notes you record into the clip that's there, and you hear them the next time round. Beat tracks always do this.
 - {transport.capture} makes a clip of what you just played on the keys, even though you weren't recording.
-- {transport.loop} repeats a stretch of the song. Shift-drag on the ruler to choose the stretch.
+- {transport.loop} turns the loop on or off. Shift-drag on the ruler to choose the stretch, or select clips, time or notes and press {clip.loopPlayback}.
 - {transport.metronome} turns the click on and off. The count-in list gives you bars of click before recording starts.
 - Type in the tempo (BPM) box to change the speed, and pick the time signature from the two lists beside it.
 
@@ -32,11 +32,12 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - {track.soloSafe} keeps a track playing when you solo others: use it on a reverb.
 - Under a track with takes shown, drag across a take to play that part of it, or press Use for all of it. The parts you hear are bright.
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click any clip to open it.
-- Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead.
+- Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead: it lands on the grid, or exactly there with Alt.
+- Point at an audio clip and drag a square at its top corner to fade it in or out. Drag up or down as well to change the fade's shape.
 - {ctrl}-drag on empty space draws a box around whole clips.
 - {track.freeze} turns a track into plain audio to save the computer work; choose it again to get everything back. {track.bounce} makes an audio copy on a new track.
 - Drag a clip to move it, or drag its edges to trim it. {alt}-drag ignores the grid.
-- {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. {clip.loop} makes a clip repeat.
+- {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. {clip.loop} makes a clip repeat its content to its end.
 - The mouse wheel scrolls the tracks, Shift+wheel scrolls in time, and {ctrl}+wheel zooms.
 - The ruler's top rows hold song sections, markers and tempo changes. Right-click them to add one.
 
@@ -64,7 +65,7 @@ Double-click an audio clip to see it large here, with its tempo and pitch in Pro
 The Beat panel is a step grid. Each row is one sound and each box is a moment in the bar.
 - Click a box to turn a hit on or off; drag to paint several.
 - Drag an audio file onto a row to give it a sound, or onto the space by "+ Row" to add one.
-- Length sets how long the pattern is: bars, a bar of another metre such as 7/8, or any number of steps. The button beside it sets how long one step is, triplets included. Groove adds swing.
+- Length sets how long the pattern is: bars, a bar of another metre such as 7/8, or any number of steps. The button beside it sets how long one step is, triplets included. Groove adds swing: "Shape groove..." in its list lets you set the swing yourself or draw how late and how loud each step plays, and keep it for other songs.
 - A, B, C and D are variations: up to four patterns in one clip. Pick an unused letter to start from a copy of the pattern you're on. Copies of the clip in your song can each play a different one.
 - Right-click a row's name and choose "Its own channel" to give it its own fader and effects in the mixer. "Show its channel" opens those effects.
 - The panel's ... menu lists the rows from the first down, or from the top note down as the piano roll does.

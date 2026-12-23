@@ -107,6 +107,22 @@ public:
             offerRate.setToggleState (storage.getOfferSampleRate(), juce::dontSendNotification);
             keepWorkspaces.setToggleState (storage.getKeepWorkspaces(), juce::dontSendNotification);
         };
+        playheadCaption.setText ("Playhead", juce::dontSendNotification);
+        playFromCaption.setText ("Play from", juce::dontSendNotification);
+        for (auto* caption : { &playheadCaption, &playFromCaption })
+        {
+            ThemeLookAndFeel::setTextStyle (*caption, TextStyle::label);
+            caption->setJustificationType (juce::Justification::centredRight);
+            addAndMakeVisible (caption);
+        }
+        playheadSnaps.setTooltip ("Where a click in the bar numbers puts it. Alt-click always puts it exactly where you click.");
+        playheadSnaps.setToggleState (storage.getPlayheadSnaps(), juce::dontSendNotification);
+        playheadSnaps.onClick = [this, &storage] { storage.setPlayheadSnaps (playheadSnaps.getToggleState()); };
+        playFrom.addItemList ({ "Exactly where the playhead is", "The beat line before it", "The bar line before it" }, 1);   // item index = PlayFrom value
+        playFrom.setSelectedItemIndex ((int) storage.getPlayFrom(), juce::dontSendNotification);
+        playFrom.onChange = [this, &storage] { storage.setPlayFrom ((PlayFrom) playFrom.getSelectedItemIndex()); };
+        addAndMakeVisible (playheadSnaps);
+        addAndMakeVisible (playFrom);
         workspacesCaption.setText ("Workspaces", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (workspacesCaption, TextStyle::label);
         workspacesCaption.setJustificationType (juce::Justification::centredRight);
@@ -134,29 +150,32 @@ public:
 
     ~Preferences() override { settings.removeChangeListener (this); }
 
-    static constexpr int numRows = 3;
+    static constexpr int numRows = 5;
 
     void resized() override
     {
         auto area = getLocalBounds();
         const auto rowHeight = ThemeLookAndFeel::theme (*this).size.row;
         placeRow (stopCaption, stopBehaviour, area.removeFromTop (rowHeight));
+        placeRow (playFromCaption, playFrom, area.removeFromTop (rowHeight));
+        placeRow (playheadCaption, playheadSnaps, area.removeFromTop (rowHeight));
         placeRow (rateCaption, offerRate, area.removeFromTop (rowHeight));
         placeRow (workspacesCaption, keepWorkspaces, area.removeFromTop (rowHeight));
     }
 
     void lookAndFeelChanged() override
     {
-        for (auto* caption : { &stopCaption, &rateCaption, &workspacesCaption })
+        for (auto* caption : { &stopCaption, &rateCaption, &workspacesCaption, &playheadCaption, &playFromCaption })
             caption->setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
         resized();
     }
 
 
 private:
-    juce::Label stopCaption, rateCaption, workspacesCaption;
+    juce::Label stopCaption, rateCaption, workspacesCaption, playheadCaption, playFromCaption;
+    juce::ComboBox playFrom;
     juce::ComboBox stopBehaviour;
-    juce::ToggleButton offerRate { "Offer to switch when a sound's is different" }, keepWorkspaces { "Open as I left them" };
+    juce::ToggleButton offerRate { "Offer to switch when a sound's is different" }, keepWorkspaces { "Open as I left them" }, playheadSnaps { "Clicks put it on the grid" };
     std::function<void()> reread;
     juce::PropertiesFile& settings;
 

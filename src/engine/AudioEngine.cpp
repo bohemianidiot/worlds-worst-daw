@@ -104,6 +104,10 @@ void AppPropertyStorage::addRecentSong (const juce::File& file)
 }
 bool AppPropertyStorage::getKeepWorkspaces()              { return getPropertiesFile().getBoolValue ("keepWorkspaces", true); }
 void AppPropertyStorage::setKeepWorkspaces (bool on)      { getPropertiesFile().setValue ("keepWorkspaces", on); }
+bool AppPropertyStorage::getPlayheadSnaps()               { return getPropertiesFile().getBoolValue ("playheadSnaps", true); }
+void AppPropertyStorage::setPlayheadSnaps (bool on)       { getPropertiesFile().setValue ("playheadSnaps", on); }
+PlayFrom AppPropertyStorage::getPlayFrom()                { return (PlayFrom) juce::jlimit (0, 2, getPropertiesFile().getIntValue ("playFrom", 0)); }
+void AppPropertyStorage::setPlayFrom (PlayFrom from)      { getPropertiesFile().setValue ("playFrom", (int) from); }
 bool AppPropertyStorage::getOfferSampleRate()             { return getPropertiesFile().getBoolValue ("offerSampleRate", true); }
 void AppPropertyStorage::setOfferSampleRate (bool on)     { getPropertiesFile().setValue ("offerSampleRate", on); }
 bool AppPropertyStorage::getBeatFirstRowAtTop()           { return getPropertiesFile().getBoolValue ("beatFirstRowAtTop", true); }

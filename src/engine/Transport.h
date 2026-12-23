@@ -67,4 +67,7 @@ void toggleLoop (te::Edit&);
 
 /** Sets the loop range and turns Loop on. */
 void setLoop (te::Edit&, te::TimeRange);
+/** "Loop it" (timeline.md "The loop"): the loop goes round `range` and turns on; when it's there already, it turns off. */
+void toggleLoopOver (te::Edit&, te::TimeRange);
+bool loopsOver (te::Edit&, te::TimeRange);
 } // namespace wwd

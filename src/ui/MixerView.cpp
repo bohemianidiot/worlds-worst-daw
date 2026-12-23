@@ -737,6 +737,8 @@ void MixerView::resized()
         x += width;
     }
     content.setSize (x, height);
+    if (std::exchange (mostSends, sends) != sends && onMinimumChanged != nullptr)
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer (this)] { if (safe != nullptr) safe->onMinimumChanged(); });
 }
 
 void MixerView::lookAndFeelChanged()

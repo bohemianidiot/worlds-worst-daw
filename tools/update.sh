@@ -2,10 +2,10 @@
 # The macOS half of tools/update.ps1: brings this folder up to date from GitHub, forward only, saying in one line what
 # stopped it. Always succeeds: the launch goes on with what's here.
 cd "${1:-$(dirname "$0")/..}" || exit 0
-export GIT_TERMINAL_PROMPT=0
+export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never
 say() { echo "Update: $1"; exit 0; }
 
-upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || say "this branch isn't on GitHub. Opening what's here."
+upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || say "this folder isn't on a branch that's on GitHub. Opening what's here."
 git -c http.connectTimeout=5 -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10 fetch --quiet "${upstream%%/*}" 2>/dev/null || say "couldn't reach GitHub. Opening what's here."
 read -r ahead behind < <(git rev-list --left-right --count 'HEAD...@{u}')
 [ "$behind" -eq 0 ] && say "already the latest."

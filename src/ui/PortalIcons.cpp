@@ -193,6 +193,26 @@ Icon reset()
     return icon;
 }
 
+Icon loop()
+{
+    // A long track with rounded ends, broken at the top right and the bottom left by arrowheads.
+    Icon icon;
+    auto& p = icon.line;
+    p.startNewSubPath (0.04f, 0.52f);
+    p.quadraticTo (0.04f, 0.26f, 0.3f, 0.26f);
+    p.lineTo (0.86f, 0.26f);
+    p.startNewSubPath (0.7f, 0.1f);
+    p.lineTo (0.86f, 0.26f);
+    p.lineTo (0.7f, 0.42f);
+    p.startNewSubPath (0.96f, 0.48f);
+    p.quadraticTo (0.96f, 0.74f, 0.7f, 0.74f);
+    p.lineTo (0.14f, 0.74f);
+    p.startNewSubPath (0.3f, 0.58f);
+    p.lineTo (0.14f, 0.74f);
+    p.lineTo (0.3f, 0.9f);
+    return icon;
+}
+
 Icon eye (bool open)
 {
     Icon icon;

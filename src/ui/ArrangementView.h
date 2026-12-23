@@ -57,6 +57,8 @@ public:
 
     /** `time` on the song's grid at the current zoom (docs/systems/editing.md, 7.5); unchanged while Alt is held. */
     te::TimePosition snapped (te::TimePosition time) const;
+    /** Whether a click that places the playhead snaps to the grid (a setting). */
+    std::function<bool()> clicksSnap;
 
     /** A MIDI clip is to be edited (a double-click, a new clip, Enter): a beat clip in the Beat view, any other in the
         Notes panel. A new beat track comes with no clip: then it's the track, and the clip is null. */
@@ -162,6 +164,10 @@ private:
 
     /** A beat clip's notes as a dot per note, one dot row per sound row (repeats included). */
     void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area);
+    /** A click or drag puts the playhead at `seconds`: on the grid, if clicks snap. */
+    void placePlayhead (double seconds);
+    /** A track's header was the last thing clicked, so Delete means the track. */
+    bool headerPicked = false;
     enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, range, fadeIn, fadeOut, crossfade, newClip, take };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */
@@ -232,6 +238,7 @@ private:
     std::vector<ClipFrom> movedFrom;    // every selected clip, as a move began
     int dragTrackFrom = 0;
     float gainFrom = 0.0f;
+    te::AudioFadeCurve::Type fadeFrom = te::AudioFadeCurve::convex;   // the dragged fade's shape when the drag began
     te::EditItemID crossfadeLeft;       // the clip before the join whose crossfade is dragged
     double joinFrom = 0.0;              // where that join was, in seconds
     double dragMouseFrom = 0.0;

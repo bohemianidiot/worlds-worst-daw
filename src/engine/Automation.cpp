@@ -123,7 +123,7 @@ void setShownLanes (te::Track& track, const juce::Array<te::AutomatableParameter
     track.state.setProperty (lanesID, ids.joinIntoString ("|"), nullptr);
 }
 
-bool lanesOpen (te::Track& track)            { return track.state[lanesOpenID]; }
+bool lanesOpen (te::Track& track)            { return track.state[lanesOpenID] && ! shownLanes (track).isEmpty(); }   // its lanes may have gone with their devices
 void setLanesOpen (te::Track& track, bool open)
 {
     if (open && shownLanes (track).isEmpty())

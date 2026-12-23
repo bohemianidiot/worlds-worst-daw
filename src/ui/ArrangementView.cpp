@@ -27,6 +27,15 @@ namespace
 const char* const backText = "Back to arrangement";
 
 /** Read, Touch, Latch and Write for a track, its own ticked (automation.md "Recording automation"). */
+/** A fade's shapes, from the quickest to rise to the slowest: the order a drag goes through them. */
+struct FadeShape { te::AudioFadeCurve::Type type; const char* name; };
+const std::array<FadeShape, 4>& fadeShapes()
+{
+    static const std::array<FadeShape, 4> shapes { { { te::AudioFadeCurve::convex, "Even power" }, { te::AudioFadeCurve::linear, "Straight" },
+                                                     { te::AudioFadeCurve::sCurve, "S curve" }, { te::AudioFadeCurve::concave, "Slow start" } } };
+    return shapes;
+}
+
 juce::PopupMenu modeMenu (te::Track& track)
 {
     juce::PopupMenu menu;
@@ -334,7 +343,7 @@ private:
 class ArrangementView::MainHeader final : public juce::Component
 {
 public:
-    explicit MainHeader (te::Track& t) : track (&t)
+    MainHeader (te::Track& t, Selection& s) : track (&t), selection (s)
     {
         tagElement (*this, "arrangement/track");
         name.setInterceptsMouseClicks (false, false);
@@ -349,8 +358,13 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (e.mods.isPopupMenu())
-            styleMenu::show (modeMenu (*track));
+        selection.selectTrack (track.get());
+        if (! e.mods.isPopupMenu())
+            return;
+        juce::PopupMenu menu;
+        menu.addItem ("Show automation", true, lanesOpen (*track), [t = track] { setLanesOpen (*t, ! lanesOpen (*t)); });
+        menu.addSubMenu ("Automation mode", modeMenu (*track));
+        styleMenu::show (std::move (menu));
     }
 
     void paint (juce::Graphics& g) override
@@ -375,6 +389,7 @@ public:
 
 private:
     te::Track::Ptr track;
+    Selection& selection;
     juce::Label name { {}, "Main" };
     AutomationToggle automation { *track };
 };
@@ -461,7 +476,14 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         if (e.mods.isPopupMenu())
-            styleMenu::show (modeMenu (*track));   // the mode is the track's, so every lane offers it
+        {
+            juce::PopupMenu menu;
+            menu.addItem ("On", on.isEnabled(), on.getToggleState(), [safe = juce::Component::SafePointer (this)] { if (safe != nullptr) safe->on.onClick(); });
+            menu.addItem ("Hide lane", [safe = juce::Component::SafePointer (this)] { if (safe != nullptr) safe->hide.onClick(); });
+            menu.addSeparator();
+            menu.addSubMenu ("Automation mode", modeMenu (*track));   // the track's, so every lane offers it
+            styleMenu::show (std::move (menu));
+        }
         else if (e.eventComponent == this || e.eventComponent == &name)
             view.headerDown (*track, param.get(), e.getEventRelativeTo (&view));
     }
@@ -632,8 +654,9 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w, Act
     curves.movePlayhead = [this] (double seconds)
     {
         if (! edit.getTransport().isRecording())
-            edit.getTransport().setPosition (te::TimePosition::fromSeconds (seconds));
+            placePlayhead (seconds);
     };
+    curves.shared = &clipboard;
     curves.geometryOf = [this] (const CurveLane& lane)
     {
         const auto* row = rowFor (lane);
@@ -701,6 +724,12 @@ te::TimePosition ArrangementView::snapped (te::TimePosition time) const
     if (juce::ModifierKeys::getCurrentModifiersRealtime().isAltDown())
         return time;
     return snapToGrid (time, gridOf (edit), edit.tempoSequence, pixelsPerSecond, ThemeLookAndFeel::theme (*this).size.gridStep);
+}
+
+void ArrangementView::placePlayhead (double seconds)
+{
+    const auto time = te::TimePosition::fromSeconds (std::max (0.0, seconds));
+    edit.getTransport().setPosition (clicksSnap == nullptr || clicksSnap() ? snapped (time) : time);
 }
 
 ArrangementView::~ArrangementView()
@@ -1259,6 +1288,7 @@ bool ArrangementView::onRowEdge (te::Track& track, te::AutomatableParameter* lan
 
 void ArrangementView::headerDown (te::Track& track, te::AutomatableParameter* lane, const juce::MouseEvent& e)
 {
+    headerPicked = lane == nullptr;
     headerDrag = {};
     headerDrag.kind = onRowEdge (track, lane, e.getPosition()) ? HeaderDrag::Kind::height : HeaderDrag::Kind::pressed;
     headerDrag.track = &track;
@@ -1438,7 +1468,7 @@ void ArrangementView::rebuildHeaders()
 
     // Main's header, and a header per open lane (rebuilt only when the lanes change, so an open menu survives).
     if (auto* main = edit.getMasterTrack(); main != nullptr && (mainHeader == nullptr || &mainHeader->getTrack() != main))
-        headerColumn.addAndMakeVisible (*(mainHeader = std::make_unique<MainHeader> (*main)));
+        headerColumn.addAndMakeVisible (*(mainHeader = std::make_unique<MainHeader> (*main, selection)));
     if (mainHeader != nullptr)
         mainHeader->refresh();
 
@@ -1585,6 +1615,7 @@ const char* ArrangementView::elementAt (juce::Point<int> p) const
 void ArrangementView::mouseDown (const juce::MouseEvent& e)
 {
     drag = Drag::none;
+    headerPicked = false;
     auto& transport = edit.getTransport();
 
     // Right-click on the ruler or empty lane space: the grid menu, where the grid is (editing.md, 9.0).
@@ -1597,7 +1628,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
         drag = e.mods.isShiftDown() ? Drag::loopNew : rulerDragAt (e.x);
         dragMouseFrom = xToTime ((float) e.x);
         if (drag == Drag::ruler)
-            transport.setPosition (te::TimePosition::fromSeconds (std::max (0.0, dragMouseFrom)));
+            placePlayhead (dragMouseFrom);
         return;
     }
 
@@ -1651,6 +1682,9 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
         if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
         {
             gainFrom = audio->getGainDB();
+            fadeFrom = mode == Drag::fadeOut ? audio->getFadeOutType() : audio->getFadeInType();
+            if ((mode == Drag::fadeOut ? audio->getFadeOut() : audio->getFadeIn()) <= te::TimeDuration())
+                fadeFrom = te::AudioFadeCurve::convex;   // a new one
             if (auto* left = mode == Drag::crossfade ? clipBefore (*audio) : nullptr)
             {
                 crossfadeLeft = left->itemID;
@@ -1775,13 +1809,13 @@ void ArrangementView::drawFades (juce::Graphics& g, te::AudioClipBase& clip, juc
     const auto area = r.toFloat();
     const auto shade = [&] (float x0, float x1, bool in)
     {
-        // An equal-power curve: silence at the clip's edge, full level where the fade ends; shaded above it.
+        // Its shape: silence at the clip's edge, full level where the fade ends; shaded above it.
         juce::Path p;
         p.startNewSubPath (in ? x0 : x1, area.getY());
         for (int i = 0; i <= 16; ++i)
         {
             const auto f = (float) i / 16.0f;
-            const auto level = std::sin (f * juce::MathConstants<float>::halfPi);
+            const auto level = te::AudioFadeCurve::alphaToGainForType (in ? clip.getFadeInType() : clip.getFadeOutType(), f);
             const auto x = in ? x0 + f * (x1 - x0) : x1 - f * (x1 - x0);
             p.lineTo (x, area.getBottom() - level * area.getHeight());
         }
@@ -1837,12 +1871,27 @@ void ArrangementView::showClipMenu (te::Clip& clip)
 {
     // Actions on the selection, which the right-click put this clip in.
     juce::PopupMenu menu;
+    actions.addTo (menu, "clip.loopPlayback", this);
     if (clip.canLoop())   // the clip repeats (clips.md)
         actions.addTo (menu, "clip.loop", this);
-    actions.addTo (menu, "clip.loopPlayback", this);
     if (dynamic_cast<te::AudioClipBase*> (&clip) != nullptr)
     {
         addTimeAndPitch (menu, actions, this);
+        auto& audio = dynamic_cast<te::AudioClipBase&> (clip);
+        for (const auto in : { true, false })
+            if ((in ? audio.getFadeIn() : audio.getFadeOut()) > te::TimeDuration())
+            {
+                juce::PopupMenu shapes;
+                for (const auto& shape : fadeShapes())
+                    shapes.addItem (shape.name, true, (in ? audio.getFadeInType() : audio.getFadeOutType()) == shape.type, [this, in, type = shape.type]
+                    {
+                        edit.getUndoManager().beginNewTransaction();
+                        for (auto* c : selection.getClips())
+                            if (auto* a = dynamic_cast<te::AudioClipBase*> (c))
+                                in ? a->setFadeInType (type) : a->setFadeOutType (type);
+                    });
+                menu.addSubMenu (in ? "Fade in shape" : "Fade out shape", shapes);
+            }
         if (auto* wave = dynamic_cast<te::WaveAudioClip*> (&clip); wave != nullptr && onSlice != nullptr)
             addSlicing (menu, [this, id = clip.itemID] (SliceBy by) { if (auto* w = dynamic_cast<te::WaveAudioClip*> (te::findClipForID (edit, id))) onSlice (*w, by); }, ! warpMarks (*wave).empty());
         actions.addTo (menu, "clip.edit", this);
@@ -1887,7 +1936,7 @@ void ArrangementView::addActions()
     };
     // A selected marker or section comes first (timeline.md "Focus and selection"): picking one clears clips and points.
     const auto timelineItem = [this] { return selection.getTimelineItem(); };
-    handle ("edit.delete", [this, hasPoints, timelineItem]
+    handle ("edit.delete", [this, hasPoints, anySelected, timelineItem]
     {
         if (te::Clip::Ptr item = timelineItem())
         {
@@ -1895,8 +1944,19 @@ void ArrangementView::addActions()
             item->removeFromParent();
         }
         else
-            hasPoints() ? curves.deleteSelected (*selectedLane()) : deleteSelection();
-    }, [anySelected, timelineItem] { return timelineItem() != nullptr || anySelected(); });
+        {
+            if (hasPoints())
+                curves.deleteSelected (*selectedLane());
+            else if (anySelected())
+                deleteSelection();
+            else
+                actions.run ("track.delete", nullptr);
+        }
+        headerPicked = false;   // pressed again, it doesn't go on to the next track
+    }, [this, anySelected, timelineItem]
+    {
+        return timelineItem() != nullptr || anySelected() || (headerPicked && actions.isEnabled ("track.delete", nullptr));
+    });
     handle ("timeline.rename", [this, timelineItem]
     {
         auto* item = timelineItem();
@@ -1929,15 +1989,17 @@ void ArrangementView::addActions()
     }, anySelected);
     handle ("edit.paste", [this]
     {
-        if (const auto lane = selectedLane(); lane != nullptr && curves.canPaste())
-        {
-            curves.paste (*lane, snapped (edit.getTransport().getPosition()).inSeconds());
-            return;
-        }
+        if (curves.canPaste())   // points were copied last
+            return curves.paste (*selectedLane(), snapped (edit.getTransport().getPosition()).inSeconds());
         pasteClips();
     }, [this, timelineItem]
     {
-        return timelineItem() == nullptr && (selection.getLane() != nullptr ? curves.canPaste() : ! clipboard.isEmpty());
+        if (timelineItem() != nullptr)
+            return false;
+        if (curves.canPaste())
+            return selection.getLane() != nullptr;
+        auto* track = selection.getTrack();   // Main takes no clips
+        return ! clipboard.isEmpty() && (track == nullptr || dynamic_cast<te::AudioTrack*> (track) != nullptr);
     });
     handle ("edit.duplicate", [this, hasPoints, stretch]
     {
@@ -2102,7 +2164,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
 
     if (drag == Drag::ruler && ! edit.getTransport().isRecording())
     {
-        edit.getTransport().setPosition (at (xToTime ((float) e.x)));
+        placePlayhead (xToTime ((float) e.x));
         return;
     }
 
@@ -2204,6 +2266,11 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
                 const auto here = xToTime ((float) e.x);
                 const auto length = te::TimeDuration::fromSeconds (juce::jlimit (0.0, end - start, drag == Drag::fadeIn ? here - start : end - here));
                 drag == Drag::fadeIn ? setFadeIn (*audio, length) : setFadeOut (*audio, length);
+                // Down and up go through the shapes, a row's height each, from the one it had.
+                const auto& shapes = fadeShapes();
+                const auto from = (int) (std::find_if (shapes.begin(), shapes.end(), [this] (auto& shape) { return shape.type == fadeFrom; }) - shapes.begin());
+                const auto shape = shapes[(size_t) juce::jlimit (0, (int) shapes.size() - 1, from + e.getDistanceFromDragStartY() / t.size.row)].type;
+                drag == Drag::fadeIn ? audio->setFadeInType (shape) : audio->setFadeOutType (shape);
             }
             break;
         case Drag::crossfade:
@@ -2302,7 +2369,7 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
                         : mode == Drag::gain ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
     setTooltip (inRuler ? "Click or drag to move the playhead. Shift-drag to set the loop; drag its ends to change it. Snaps to the grid; hold Alt for free."
               : mode == Drag::gain ? "Clip gain: drag up or down (Ctrl for fine), double-click for 0 dB."
-              : mode == Drag::fadeIn || mode == Drag::fadeOut ? "Fade: drag in or out. Double-click to remove it."
+              : mode == Drag::fadeIn || mode == Drag::fadeOut ? "Fade: drag in or out for its length, up or down for its shape. Double-click to remove it."
               : mode == Drag::crossfade ? "Crossfade: drag sideways to set its length. Double-click to remove it."
               : mode == Drag::move ? "Click to select, Ctrl-click to add or remove, drag to move every selected clip. Drag on empty space to select a stretch of time, Ctrl-drag to box whole clips."
                                    : juce::String());

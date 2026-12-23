@@ -5,13 +5,14 @@
 #>
 param([string] $Folder = (Split-Path $PSScriptRoot))
 $ErrorActionPreference = 'Continue'
-$env:GIT_TERMINAL_PROMPT = '0'   # never wait for a password
+$env:GIT_TERMINAL_PROMPT = '0'   # never wait for a password,
+$env:GCM_INTERACTIVE = 'never'   # nor open a sign-in window
 function Say([string] $text) { Write-Host "Update: $text" }
 function Git { $out = & git.exe -C $Folder @args 2>$null; $script:ok = $LASTEXITCODE -eq 0; $out }
 
 if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { Say "Git isn't installed, so this can't update itself. Opening what's here."; exit 0 }
 $upstream = Git rev-parse --abbrev-ref --symbolic-full-name '@{u}'
-if (-not $ok) { Say "this branch isn't on GitHub. Opening what's here."; exit 0 }
+if (-not $ok) { Say "this folder isn't on a branch that's on GitHub. Opening what's here."; exit 0 }
 $remote = ($upstream -split '/')[0]
 $null = Git -c http.connectTimeout=5 -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10 fetch --quiet $remote
 if (-not $ok) { Say "couldn't reach GitHub. Opening what's here."; exit 0 }

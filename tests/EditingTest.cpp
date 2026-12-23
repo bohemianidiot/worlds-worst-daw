@@ -78,12 +78,19 @@ public:
             auto* clip = wwd::addClip (*first, { te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
             wwd::addRow (*first);   // a fifth row, on 40: the second track has rows 36-39 only
             wwd::setStepOn (*clip, 40, 0, true);
+            wwd::setValue (*wwd::rowFor (*first, 40)->tune, 5.0f);
             wwd::ClipClipboard clipboard;
+            wwd::CurveClipboard points;
+            points.points.push_back ({});
+            clipboard.copyPoints (points);
+            clipboard.copy ({ clip });
+            expect (clipboard.getPoints().isEmpty(), "one clipboard: the last copy is what pastes");
             clipboard.copy ({ clip });
             const auto pasted = clipboard.paste (*edit, *second, te::TimePosition::fromSeconds (8.0));
             expectEquals (pasted.size(), 1);
             expect (pasted.size() == 1 && pasted[0]->getTrack() == second);
-            expect (wwd::rowFor (*second, 40) != nullptr, "the pasted clip's fifth row comes too, empty");
+            expect (wwd::rowFor (*second, 40) != nullptr, "the pasted clip's fifth row comes too");
+            expectEquals (wwd::rowFor (*second, 40)->tune->getCurrentBaseValue(), 5.0f, "with its settings");
             expectEquals (wwd::rowsOf (*second).size(), 5);
             wwd::moveClips (wwd::clipsFrom ({ clip }), {}, 1);
             expect (clip->getTrack() == second);

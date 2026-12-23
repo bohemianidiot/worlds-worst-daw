@@ -261,6 +261,12 @@ private:
         expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getEnd().inSeconds(), 22.0, 0.01);
         song.getRecorder().setPunch (false);
 
+        beginTest ("A count-in doesn't move the take: it starts at the playhead");
+        edit.setCountInMode (te::Edit::CountIn::oneBar);
+        record (40.0, 4.0, 0.5f);
+        edit.setCountInMode (te::Edit::CountIn::none);
+        expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getStart().inSeconds(), 40.0, 0.01);
+
         beginTest ("Stopped by the engine (a device unplugged): the passes are still takes");
         setLoop (edit, range (30.0, 32.5));
         edit.getTransport().setPosition (at (30.0));

@@ -8,7 +8,7 @@
 
 ## Steps
 - [x] 10.1 *(built 2026-12-23, to playtest)* **Polish: windows, saving, workspaces** (was 10.0): plugin and device windows stay above the main window (not above other apps); floating panels remembered across restarts, and whether workspace tabs reset at launch (a setting); a new song writes nothing until its first Save, which asks for a name (recordings before then go to a temporary place, recovery still works; saving.md); a MIDI input indicator in the status bar; an empty Devices panel stays resizable; workspace tabs that don't fit the bar get an overflow menu; each view reports a real minimum size.
-- [ ] 10.2 **Polish: editing leftovers** from the automation review and playtests (Backlog below, "For 10.2").
+- [x] 10.2 *(built 2026-12-23, to playtest; Auto grid waits for the talk, the loop items for 9.18)* **Polish: editing leftovers** from the automation review and playtests (Backlog below, "For 10.2").
 - [x] 10.3 *(built 2026-12-23, to playtest; the shortcut language as a whole still waits, Backlog)* **Shortcut editor and MIDI buttons** (was 11.2): every action with its keys, searchable, rebindable, saved as user data; map any action to a MIDI button; a global controller map so KeyLab knobs mean the same in every song; the palette grouped by category; keyboard access to the menu bar.
 - [ ] 10.4 **Plugin check:** load every plugin in your folders, open its editor, save and reopen its state; fix what's ours, list what isn't (pillar 9: a common plugin that won't load is a bug).
 - [x] 10.5 *(built 2026-12-23, to playtest)* **Update check at launch:** Launch.cmd / Launch.command pull the latest before building, fast-forward only, never losing local changes (and saying why when it can't).
@@ -21,7 +21,7 @@ For 10.1:
 - **Settings is a layer above everything, not a dock container** (Stephen, 2026-12-17): it and any pop-up window or menu open above every panel, even a maximised one (9.11 b patches it). Also group Settings by what a setting controls and say where it applies: a Notes tab (Selection box becomes a tool option, Tallest lane lives here and shouldn't also limit the Arrangement), an Arrangement tab; no catch-all "Preferences". [handoffs/m9-playtest-2-feedback.md](../handoffs/m9-playtest-2-feedback.md) items 1, 14, 17. *Change of mind, L.*
 - **Apply the modifier-key guides everywhere** (decisions.md 2026-12-17: Alt free and copy, Shift add and axis lock, Ctrl utility; mouse and wheel gestures): sweep every panel and change what differs (Notes: Shift adds to a selection, Ctrl no longer). *Change of mind, M.*
 - **Each panel's ... menu holds container things; options move to its properties portal** (decisions.md 2026-12-17 "The properties portal"; supersedes the item below for every panel that gets a portal). Each window's portal comes when that window is next worked on; its spec gets a *Properties* section (first drafts in properties-portal.md "Other windows"). *Change of mind, M each.*
-- *(built 2026-12-23)* **A menu on every panel's header** (9.10 g built it for the Notes panel and the Arrangement; `PanelMenu::addPanelMenu`): the Mixer, Beat, Devices, Routing and Browser panels still hold their options only in right-clicks. *Spec gap, S.*
+- *(built 2026-12-23)* **A menu on every panel's header** (9.10 g built it for the Notes panel and the Arrangement; `PanelMenu::addPanelMenu`): the Mixer, Beat, Devices, Routing and Browser panels still hold their options only in right-clicks. Routing has nothing to put in one. *Spec gap, S.*
 - **Settings candidates from M9's finish (the full review):** the playhead's pull distance in the Notes panel, whether a click on empty grid moves the playhead, whether ruler clicks snap (Notes and Arrangement disagree today), ghosts on or off as an app default rather than per song, the 400 ms variants hold. *Note.*
 - Stock instruments: pitch bend range (fixed at 2 semitones) and the number of voices. Per device, in the song (stock-devices.md, 2026-12-23).
 - **Settings candidates from M12:** take crossfade length, which take plays after looping, whether Rec with Loop on records takes, the edit cursor (or Paste always at the playhead), what a plain drag on empty space selects (time or whole clips), header meters on or off, CPU readout on or off, bounce tail length, what a bounce does to its source (mute, keep, delete). *Note.*
@@ -41,7 +41,7 @@ For 10.1:
 - *(built 2026-12-23)* **A MIDI input indicator** showing incoming MIDI (#17). *Spec gap, S.*
 - *(built 2026-12-23)* **An empty Devices panel at the bottom can't be made taller** (sizes to its content; maximising it is odd). *Spec gap, S.*
 - *(built 2026-12-23)* **More workspace tabs than fit the bar** are reachable only by Ctrl+N or the View menu: overflow menu or scrolling (11.3d review). *Spec gap, S.*
-- *(built 2026-12-23)* **A docked Mixer below the Arrangement starts short**; Essentials at 1920×1080 on Porcelain squeezes the mixer until + Send overlaps M and S. Each view should report a real minimum. *Spec gap, S.*
+- *(built 2026-12-23)* **A docked Mixer below the Arrangement starts short**; Essentials at 1920×1080 on Porcelain squeezes the mixer until + Send overlaps M and S. Each view should report a real minimum (the Mixer and Devices do; the others keep a field wide and two rows high). *Spec gap, S.*
 - *(built 2026-12-23)* **Review the File, Edit and View menus as a whole.** *Spec gap, M.*
 - *(built 2026-12-23)* **Open Recent** in the File menu. *Spec gap, S.*
 - **Every panel and side panel resizes by its edges** (Stephen, 2026-12-17, now a CLAUDE.md UI rule): go through every view for panels, side panels, lanes and tracks that can't be dragged wider or taller at their edge (the Notes panel's operations panel is 9.10's; the Devices panel, the Beat view's rows, the Mixer's strips, the Browser), and fix each. *Spec gap, M.*
@@ -49,23 +49,23 @@ For 10.1:
 
 For 10.2:
 - **How Auto grid should feel** (Stephen, 2026-12-17: "our current auto follow the grid subdivision is a little weird, and I want to talk about how that should feel"): talk it through with him before changing it; custom grid divisions come in 9.12. *Change of mind?, S–M.*
-- **One clipboard for clips and points:** copied automation points live in the Arrangement view, lost on a song switch; once a lane was clicked, Paste only looks at points. *Spec gap, S.*
-- **Right-clicks:** Main's header doesn't select Main or offer *Show automation*; lane headers offer only the mode (no Hide, On). (A point's right-click already offers Reset, Cut, Copy, Duplicate, Delete since 9.4c; the order of a lane's right-click is 9.5's, built: point or segment, Paste and Clear lane, the lane's own, Grid.) *Spec gap, S.*
-- **The drag readout's width** is `size.rulerStep × 2`, cutting off long plugin values: measure the text. *Style drift, S.*
-- **A track whose shown lanes' devices are all deleted stays open** (A lit, no rows). *Bug, S.*
-- **Clicking a lane on Main selects Main**; clip Paste is then enabled but pastes nothing. *Bug, S.*
+- *(built 2026-12-23)* **One clipboard for clips and points:** copied automation points live in the Arrangement view, lost on a song switch; once a lane was clicked, Paste only looks at points. *Spec gap, S.*
+- *(built 2026-12-23)* **Right-clicks:** Main's header doesn't select Main or offer *Show automation*; lane headers offer only the mode (no Hide, On). (A point's right-click already offers Reset, Cut, Copy, Duplicate, Delete since 9.4c; the order of a lane's right-click is 9.5's, built: point or segment, Paste and Clear lane, the lane's own, Grid.) *Spec gap, S.*
+- *(built 2026-12-23)* **The drag readout's width** is `size.rulerStep × 2`, cutting off long plugin values: measure the text. *Style drift, S.*
+- *(built 2026-12-23)* **A track whose shown lanes' devices are all deleted stays open** (A lit, no rows). *Bug, S.*
+- *(built 2026-12-23)* **Clicking a lane on Main selects Main**; clip Paste is then enabled but pastes nothing. *Bug, S.*
 - *(built 2026-12-23, in the Mixer's … menu)* **Add tracks and buses from the mixer**, not only the arrangement (9.0 playtest). *Spec gap, S.* mixer.md.
-- **Pitch and Chance show no numbers** while dragging a step: show semitones and percent while dragging and on hover. *Spec gap, S.* beat.md.
-- **New chance roll in the Beat view's Chance mode too**, not only the arrangement's clip menu. *Spec gap, S.* beat.md.
-- **A pasted beat clip brings its rows' samples** when the target has no row on that note (bookmarked). *Spec gap, S.* beat.md.
-- **Fade slope:** a drag sets the fade curve's shape, not only the fixed equal-power curve (a friend's look). *Spec gap, S.* editing.md.
-- **Clicking to set the playhead snaps to the grid**; Alt goes off-grid. *Spec gap, S.* editing.md.
-- **Play starts at a grid line, or exactly where it stopped** (an option). *Spec gap, S.*
-- **A click in the bar numbers snaps the playhead** (an option). *Spec gap, S.*
-- **Delete removes the selected track** when a track (not a clip) is selected (9.4 playtest, 2026-12-16). *Spec gap, S.*
+- *(built 2026-12-23)* **Pitch and Chance show no numbers** while dragging a step: show semitones and percent while dragging and on hover. *Spec gap, S.* beat.md.
+- *(built 2026-12-23)* **New chance roll in the Beat view's Chance mode too**, not only the arrangement's clip menu. *Spec gap, S.* beat.md.
+- *(built 2026-12-23)* **A pasted beat clip brings its rows' samples** when the target has no row on that note (bookmarked). *Spec gap, S.* beat.md.
+- *(built 2026-12-23)* **Fade slope:** a drag sets the fade curve's shape, not only the fixed equal-power curve (a friend's look). *Spec gap, S.* editing.md.
+- *(built 2026-12-23)* **Clicking to set the playhead snaps to the grid**; Alt goes off-grid. *Spec gap, S.* editing.md.
+- *(built 2026-12-23)* **Play starts at a grid line, or exactly where it stopped** (an option). *Spec gap, S.*
+- *(built 2026-12-23)* **A click in the bar numbers snaps the playhead** (an option). *Spec gap, S.*
+- *(built 2026-12-23)* **Delete removes the selected track** when a track (not a clip) is selected (9.4 playtest, 2026-12-16). *Spec gap, S.*
 - **Loop a clip's length:** → 9.18. one action sets the song's loop to the selected clip, from the arrangement, and from the Notes panel for the clip it shows (9.4 playtest). *Spec gap, S.*
 - **Loop, rethought as one clean design** → 9.18. (Stephen, 2026-12-17): Ctrl+L turning a clip's own Loop on (Live's clip-view habit, clips.md) confuses him: he expects Ctrl+L to loop playback in the arrangement. Two things share the word "loop" today (the song's playback loop and a clip repeating its content), reached by different menus, keys and the Notes panel's brace. Rethink them together: what Ctrl+L does (likely the playback loop over the selection, as Live's arrangement and Pro Tools do), how a clip's repeat is switched and named so it doesn't read as the same thing, and fold in the item above and 14-look.md's "Repeat lines on looped clips". *Change of mind, M.* clips.md, timeline.md; with 10.3's shortcut rethink.
-- **Recording starts where the mouse clicked, off the grid, and its clip starts a bar early with a count-in** (9.4 playtest: a take began a hair after the old clip's start, leaving a sliver of it, and a bar before the playhead). Check against arrangement.md: the count-in shouldn't move the take, and the start should follow the playhead's snap (the item above). *Bug, S.*
+- *(built 2026-12-23)* **Recording starts where the mouse clicked, off the grid, and its clip starts a bar early with a count-in** (9.4 playtest: a take began a hair after the old clip's start, leaving a sliver of it, and a bar before the playhead). Check against arrangement.md: the count-in shouldn't move the take, and the start should follow the playhead's snap (the item above). *Bug, S.*
 
 For 10.3:
 - **Rethink the shortcut language as a whole, once the core windows are built** (Stephen, 2026-12-15): consolidate the defaults into one consistent logic across every panel (the same key meaning the same kind of thing everywhere), choose carefully which keys are universal, and decide whether and how keys can differ per window. 10.3 builds the editor (the mechanism); this design pass waits until most core windows exist, so Checkpoint 3 places it (likely after [14](14-look.md)). Until then, keys stay as each spec drafts them. *Change of mind, M.*

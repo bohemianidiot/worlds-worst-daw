@@ -562,7 +562,7 @@ void BeatPropertyWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const
 {
     if ((isGrooveProperty (id) || isEarlyNotesProperty (id) || isLaneOptionsProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
         edit.restartPlayback();
-    else if (isNoteLinesProperty (id) && tree.hasType (te::IDs::PLUGIN))
+    else if (isGrooveTree (tree) || (isNoteLinesProperty (id) && tree.hasType (te::IDs::PLUGIN)))
         edit.restartPlayback();
 }
 
