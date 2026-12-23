@@ -25,6 +25,9 @@ struct Note
     bool operator== (const Note&) const = default;
 };
 
+NoteId idOf (const te::MidiNote&);
+Note noteOf (const te::MidiNote&);
+
 /** Something the piano roll edits. Each edit joins the caller's undo step. */
 class NoteSource
 {
@@ -61,7 +64,8 @@ public:
 
 /** A MIDI clip's notes, in content beats, so a trimmed clip's notes stay where they are. On a beat track its rows are
     named lanes (lowest at the bottom), from the lowest to the highest of the rows and the clip's notes; a note with no
-    row is a lane named by its note. */
+    row is a lane named by its note. Notes under adjustment layers (NoteLayers.h) are changed under them: what a note is
+    afterwards is what they make of it. */
 class ClipNotes final : public NoteSource
 {
 public:

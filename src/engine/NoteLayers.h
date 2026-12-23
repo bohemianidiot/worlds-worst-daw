@@ -1,0 +1,86 @@
+#pragma once
+
+#include "Groove.h"
+#include "NoteAdjust.h"
+
+namespace wwd
+{
+/** Adjustments as layers on a MIDI clip's notes (properties-portal.md "Adjustments as layers"): each is on some of the
+    clip's notes, stays tweakable, and gives them back when it goes. The notes in the clip are the result, so what's drawn is
+    what plays, exports and shows in the other panels; each keeps what it was under the layers on its own state. No UI here.
+    Every edit joins the caller's undo step, and one undo brings notes and layers back together. */
+
+/** An adjustment's controls by name ("timing", "timing.unit"). A switch is 0 or 1, a chooser its index, a length its
+    amount with its unit beside it under `<name>.unit`. */
+using LayerValues = std::map<juce::String, double>;
+
+struct NoteLayer
+{
+    int id = 0;                             // in its clip
+    juce::String kind;                      // "quantize", "humanize", "velocity", "length", "transpose", "reverse", "mirror"
+    LayerValues values;                     // every control's
+    juce::int64 seed = 0;                   // Humanize's roll
+    double gridStep = 0.25;                 // beats: the grid in use when it was last tweaked, so a zoom never moves notes
+    bool on = true;
+    std::optional<GrooveSettings> groove;   // the clip's, that Quantize with *Groove on top* off took off
+
+    bool operator== (const NoteLayer&) const = default;
+};
+
+/** The clip's layers, in the order they work: each on what the ones before it made. */
+std::vector<NoteLayer> layersOf (const te::MidiClip&);
+/** The notes a layer is on. */
+std::set<NoteId> notesIn (te::MidiClip&, int layer);
+
+/** Puts a layer last, on these notes; returns its id. */
+int addLayer (te::MidiClip&, NoteLayer, const std::set<NoteId>&);
+/** The layer with its id becomes this one. */
+void changeLayer (te::MidiClip&, const NoteLayer&);
+/** Takes a layer off: its notes are as they'd be without it. */
+void removeLayer (te::MidiClip&, int layer);
+/** Moves a layer to just before another (0: last). */
+void moveLayer (te::MidiClip&, int layer, int before);
+/** Puts a layer on these notes instead of the ones it was on. */
+void setLayerNotes (te::MidiClip&, int layer, const std::set<NoteId>&);
+/** The layers `makePermanent` takes: the layer and those before it that it stands on (which share notes with it). */
+std::set<int> standsOn (te::MidiClip&, int layer);
+/** The notes stay as they are, and the layer goes, with those it stands on. */
+void makePermanent (te::MidiClip&, int layer);
+/** The same for every layer of the clip. */
+void makeAllPermanent (te::MidiClip&);
+
+/** Runs the layers over their notes again. A note changed since they last did (by hand, in any panel) is moved under them by
+    as much. ClipNotes calls it after each of its edits. A layer whose notes are all gone goes too. */
+void updateNotes (te::MidiClip&);
+
+/** What the notes' own records of themselves under the layers are now. A drag that writes the notes again and again, each
+    time from where they began, puts them back first, so its moves don't add up. */
+using LayerRecords = std::map<NoteId, std::pair<juce::var, juce::var>>;
+LayerRecords layerRecords (te::MidiClip&);
+void restoreRecords (te::MidiClip&, const LayerRecords&, const std::vector<Note>& changing);
+
+//==============================================================================
+// Each kind's options from its controls.
+
+double valueOf (const LayerValues&, const juce::String& name, double otherwise = 0.0);
+TimeValue timeOf (const LayerValues&, const juce::String& name);
+
+/** The grids a chooser lists between its first choice (none of its own) and Custom. Presets and songs keep the index: add at
+    the end only. */
+using GridList = std::vector<const char*>;
+extern const GridList quantizeGrids, accentGrids;
+/** What a grid chooser named `name` has, with its typed division under `<name>.division`. */
+std::optional<Grid> gridChosen (const LayerValues&, const juce::String& name, const GridList&);
+
+QuantizeOptions quantizeFrom (const LayerValues&);
+HumanizeOptions humanizeFrom (const LayerValues&);
+VelocityOptions velocityFrom (const LayerValues&);
+LengthOptions lengthFrom (const LayerValues&);
+/** `song`: the song's scale. */
+TransposeOptions transposeFrom (const LayerValues&, ScaleChoice song);
+ReverseOptions reverseFrom (const LayerValues&);
+MirrorOptions mirrorFrom (const LayerValues&, ScaleChoice song);
+
+/** What a layer makes of some notes, on or off. `keys`: a number for each, for Humanize's rolls. */
+std::vector<Note> adjusted (const NoteLayer&, const std::vector<Note>&, const NotePlace&, ScaleChoice song, const std::vector<int>& keys);
+} // namespace wwd

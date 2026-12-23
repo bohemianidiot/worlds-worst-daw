@@ -6,8 +6,8 @@
 namespace wwd
 {
 /** The adjustment tabs' note transforms (properties-portal.md "Adjustment tabs"): pure, each from a set of notes and its
-    tab's options to the notes changed, so a preview always starts from the same notes. Options at their defaults change
-    nothing. What's random is the same for the same seed, and a note's roll doesn't depend on the amounts. */
+    adjustment's options to the notes changed; NoteLayers.h keeps them on a clip. Options at their defaults change nothing.
+    Only Humanize is random: the same for the same seed, and a note's roll depends on neither the amounts nor the other notes. */
 
 /** Where the notes sit in the song: their beat 0 there, and the grid's step, so lengths in milliseconds and grid lines are
     worked out at each note. */
@@ -37,32 +37,35 @@ struct QuantizeOptions
     double swing = 0.0;                          // 0-1
     TimeValue catchRange { 0.0 };                // only what's this close to a line moves (0: all)
     TimeValue leaveAlone { 0.0 };                // what's already this close stays
-    TimeValue random { 0.0 };                    // lands up to this much off the line, by `starts`
     bool grooveOnTop = true;                     // off: the caller takes the clip's groove off (it isn't in the notes)
 
     bool takesGrooveOff() const { return ! grooveOnTop && starts > 0.0; }   // only when starts go to the grid: ends alone leave the feel
     bool operator== (const QuantizeOptions&) const = default;
 };
-std::vector<Note> quantized (const std::vector<Note>&, const NotePlace&, const QuantizeOptions&, juce::int64 seed = 0);
+std::vector<Note> quantized (const std::vector<Note>&, const NotePlace&, const QuantizeOptions&);
+
+/** Which way a random amount goes: less and more, or one of them (earlier or later, softer or louder, shorter or longer). */
+enum class Ways { both, less, more };
 
 struct HumanizeOptions
 {
-    TimeValue timing { 0.0 };                                // each way
-    int velocity = 0;                                        // each way
-    TimeValue length { 0.0, TimeUnit::percentOfNote };       // each way
+    TimeValue timing { 0.0 };                                // the most each may move
+    int velocity = 0;
+    TimeValue length { 0.0, TimeUnit::percentOfNote };
+    Ways timingWays = Ways::both, velocityWays = Ways::both, lengthWays = Ways::both;
     bool natural = false;                                    // most notes move a little, few a lot
-    double lean = 0.0;                                       // -1: only early, 1: only late
     bool keepChords = true;                                  // notes starting together move together
     bool leaveOnBeat = false;                                // notes on a beat keep their timing
 };
-std::vector<Note> humanized (const std::vector<Note>&, const NotePlace&, const HumanizeOptions&, juce::int64 seed);
+/** `keys`: a number for each note that its roll is drawn from, so it stays put as others come and go (none: its place in the list).
+    Chords that keep together take their first note's timing. */
+std::vector<Note> humanized (const std::vector<Note>&, const NotePlace&, const HumanizeOptions&, juce::int64 seed, const std::vector<int>& keys = {});
 
 struct VelocityOptions
 {
     int add = 0;
     int uniformity = 0;                          // percent toward the average; negative spreads them apart
     std::optional<int> setAll;
-    int random = 0;                              // each way
     enum class Ramp { off, values, amounts } ramp = Ramp::off;   // across the notes in time: to these velocities, or by them
     int from = 40, to = 100;
     enum class Curve { straight, easeIn, easeOut, s } curve = Curve::straight;
@@ -70,7 +73,7 @@ struct VelocityOptions
     int accentBy = 0;
     int lowest = 1, highest = 127;               // last
 };
-std::vector<Note> withVelocities (const std::vector<Note>&, const NotePlace&, const VelocityOptions&, juce::int64 seed = 0);
+std::vector<Note> withVelocities (const std::vector<Note>&, const NotePlace&, const VelocityOptions&);
 
 struct LengthOptions
 {
@@ -80,8 +83,7 @@ struct LengthOptions
     TimeValue gap { 0.0 };                       // legato goes this much past it (negative: stops short); alone, full legato with it
     TimeValue shortest { 0.0 }, longest { 0.0 }; // 0: no limit
     enum class Overlaps { leave, samePitch, anyPitch } overlaps = Overlaps::leave;
-    double endsToGrid = 0.0;                     // Quantize's Ends, with `grid`'s lines
-    QuantizeOptions grid;
+    double endsToGrid = 0.0;                     // 0-1: how far each end moves to the grid in use
 };
 std::vector<Note> withLengths (const std::vector<Note>&, const NotePlace&, const LengthOptions&);
 

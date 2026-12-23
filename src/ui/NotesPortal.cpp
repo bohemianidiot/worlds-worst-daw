@@ -1019,11 +1019,8 @@ PortalDescription NotesView::describePortal()
     d.now = describeNow();
     d.settings = describeSettings();
     d.tabs = adjustments->tabs();
-    const auto previewing = [this] { return adjustments->isPreviewing(); };
-    d.keep = {
-        { "Apply", "Keeps the preview as one undo step (Enter)", [this] { adjustments->applyNow(); }, {}, previewing },
-        { "Discard", "Puts the notes back (Esc, or Ctrl+Z)", [this] { adjustments->discard(); }, {}, previewing },
-    };
+    d.moveTab = [this] (const juce::String& tab, const juce::String& before) { adjustments->move (tab, before); };
+    d.addToMenu = [this] (juce::PopupMenu& menu) { actions.addTo (menu, "notes.flattenAdjustments", this); };
     d.required = { "quantize" };   // always there (folded); the rest are added from the + Add adjustment menu
     return d;
 }

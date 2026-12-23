@@ -192,4 +192,21 @@ Icon reset()
     icon.weight = 1.5f;
     return icon;
 }
+
+Icon eye (bool open)
+{
+    Icon icon;
+    icon.line.startNewSubPath (0.04f, 0.5f);
+    icon.line.quadraticTo (0.5f, 0.02f, 0.96f, 0.5f);
+    icon.line.quadraticTo (0.5f, 0.98f, 0.04f, 0.5f);
+    icon.line.closeSubPath();
+    if (open)
+        icon.solid.addEllipse (0.36f, 0.36f, 0.28f, 0.28f);
+    else
+    {
+        icon.line.startNewSubPath (0.14f, 0.9f);
+        icon.line.lineTo (0.86f, 0.1f);
+    }
+    return icon;
+}
 } // namespace wwd::portalIcons

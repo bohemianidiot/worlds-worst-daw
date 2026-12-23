@@ -52,10 +52,13 @@ struct PortalRow
     bool beside = false;                                                // `custom`: beside its label, as a chooser is
     std::function<bool()> shown;                                        // empty: always
     std::function<bool()> enabled;                                      // empty: always
+    /** Small toggles after a number's or slider's value: Humanize's less and more. The key of its name turns one while the row has the keys. */
+    struct Mark { juce::String name, tip; juce::juce_wchar key = 0; std::function<bool()> get; std::function<void (bool)> set; };
+    std::vector<Mark> marks;
     int indent = 0;                                                     // a row's options, under it while it's on
     juce::String pairWith;                                              // the id of the row before it: the two share a line, half a width each (when both show)
     bool more = false;                                                  // rarely changed: under its block's *More*, folded away at first
-    bool footer = false;                                                // after the block's *More* (Apply and Discard)
+    bool footer = false;                                                // after the block's *More* (New roll)
 };
 
 /** A slider's travel as the user set it (properties-portal.md "Slider ranges"): lowest, highest, step and feel. */
@@ -75,13 +78,22 @@ struct PortalBlock
     juce::String tip;                           // its heading's: where a settings group is saved
 };
 
-/** An adjustment tab (properties-portal.md "Adjustment tabs"): its controls and what it acts on. */
+/** An adjustment tab (properties-portal.md "Adjustment tabs"): its controls and what it acts on. A window has one resting tab
+    of each kind, listed once it's been added, and lists those at work on something (`placed`) itself. */
 struct PortalTab
 {
     juce::String id, name;
+    juce::String kind;                          // presets, slider ranges, *More* and folds go by it (empty: its id)
+    bool placed = false;                        // at work on something: always listed, before the resting ones
+    bool covered = false;                       // a resting one that a placed one of its kind stands in for: not listed
     std::vector<PortalRow> rows;                // the controls; the buttons rows sit after them
     std::function<juce::String()> actsOn;       // "12 notes", "whole clip"
-    std::function<bool()> previewing;           // a preview shows (a dot on a folded title)
+    std::function<bool()> isOn;                 // a placed one's eye: whether its effect shows (empty: no eye)
+    std::function<void (bool)> setOn;
+    std::function<void (bool)> pointedAt;       // the mouse comes onto its title, and leaves it
+    std::function<void()> remove;               // a placed one's Remove (empty: it goes from the list, if its kind isn't required)
+    std::function<void()> another;              // a covered one's: added again, beside the placed one
+    std::vector<PortalRow::Button> menu;        // its own items in its ... menu
     std::function<void()> reset;                // every control back to neutral (after the rows' own neutral is set)
     /** The values a preset keeps, by name, and how they're put back (empty: each row's, in order). */
     std::function<std::map<juce::String, double>()> presetValues;
@@ -94,20 +106,22 @@ struct PortalDescription
     juce::String key;                           // "notes": where its layout is saved (ids here and in rows have no spaces)
     const char* element = nullptr;              // its style, e.g. "arrangement/notes/portal"
     std::vector<PortalBlock> now, settings;     // the Tool tab's blocks and the Settings tab's groups
-    std::vector<PortalTab> tabs;                // every adjustment there is, in the order the Add menu lists them
-    juce::StringArray required;                 // the adjustments always present (they can't be removed); the others are added
-    std::vector<PortalRow::Button> keep;        // in the adjustments' header while they show: Apply and Discard, in reach however far its list is scrolled
+    std::vector<PortalTab> tabs;                // the placed ones in order, and a resting one of every kind in the order the Add menu lists them
+    juce::StringArray required;                 // the kinds always present (they can't be removed); the others are added
+    std::function<void (const juce::String& id, const juce::String& before)> moveTab;   // a placed one dragged to before another (empty: last)
+    std::function<void (juce::PopupMenu&)> addToMenu;                                     // the adjustments' header's right-click
 };
 
 /** The Properties panel (properties-portal.md "Redesign", the shell every window repeats): a header with its name, its ...
     menu and a fold mark; two tabs, Tool (Now) and Settings, each scrolling on its own; and the window's adjustments locked
     beneath them, in a block of their own that never scrolls away. Adjustments are added from a menu (the required ones are
-    always there), start folded, fold by their title (several open; Ctrl-click opens one alone), reorder by dragging their
+    always there), arrive open, fold by their title (several open; Ctrl-click opens one alone), reorder by dragging their
     titles, and keep presets and slider ranges. Which are added, their order, which are open, the chosen tab, the presets
     and ranges are the user's (app settings); the window keeps the values, and where the panel sits. Its width drags at its
     inner edge, and the height of the adjustments at their top edge. */
 class Portal final : public juce::Component,
-                     public juce::SettableTooltipClient
+                     public juce::SettableTooltipClient,
+                     private juce::AsyncUpdater
 {
 public:
     Portal (PortalDescription, AppPropertyStorage*);
@@ -115,19 +129,21 @@ public:
 
     /** Reads every value again and shows the blocks and rows that apply now. Cheap enough to call on every change. */
     void refresh();
-    /** Adds an adjustment if it isn't there (folded), opens it and scrolls to it; `alone` folds the others. */
+    /** The adjustments changed: one that stays (by its id) keeps its controls as they are, a drag or typing in them included. */
+    void setTabs (std::vector<PortalTab>);
+    /** Opens an adjustment (adding it if none of its kind is listed) and scrolls to it; `alone` folds the others. By its id or its kind. */
     void openTab (const juce::String& id, bool alone = false);
     void foldTab (const juce::String& id);
     bool isTabOpen (const juce::String& id) const;
     /** Whether an adjustment is absent from the list (not added yet, or removed). */
     bool isTabHidden (const juce::String& id) const;
-    /** Adds an adjustment at the end of the list, folded. */
+    /** Adds an adjustment at the end of the list, open; beside the one at work, if there is one. */
     void addTab (const juce::String& id);
     /** Takes an adjustment off the list (a required one stays). */
     void removeTab (const juce::String& id);
-    /** The added adjustments' ids, in the user's order. */
+    /** The listed adjustments' ids: those at work in their order, then the added ones in the user's. */
     juce::StringArray tabOrder() const;
-    void moveTab (const juce::String& id, int toIndex);
+    void moveTab (const juce::String& kind, int toIndex);
     /** The side tab showing: Tool or Settings. */
     enum class Pane { tool, settings };
     Pane side() const;
@@ -204,9 +220,9 @@ private:
     juce::OwnedArray<RowView> rows;
     juce::OwnedArray<TabTitle> titles;
     juce::OwnedArray<MoreToggle> mores;
-    juce::OwnedArray<juce::TextButton> keepButtons;
+    std::vector<std::unique_ptr<juce::Component>> gone;   // of adjustments that went: deleted once the click that did it is over
     std::unique_ptr<FoldKey> foldKey;               // over the adjustments' header, so the keys can reach it
-    juce::StringArray order, added, open, hiddenRows, moreOpen;
+    juce::StringArray order, added, open, hiddenRows, moreOpen;   // adjustments by kind
     Place place;
     Pane sideTab = Pane::tool;
     std::map<Pane, int> scrolled;   // where each side tab was left
@@ -223,6 +239,15 @@ private:
     Areas areas() const;
     juce::Rectangle<int> bodyArea() const;
     void build();
+    void buildRows (const std::vector<PortalRow>&, const juce::String& owner, Column& to);
+    void buildTab (const PortalTab&);
+    void handleAsyncUpdate() override { gone.clear(); }
+    RowView* viewOf (const juce::String& rowId) const;   // the one showing, when several adjustments have it
+    juce::StringArray kinds() const;
+    juce::String kindOf (const juce::String& id) const;  // a kind is its own
+    bool isListed (const PortalTab&) const;
+    /** What an owner's *More* is remembered under: an adjustment's by kind. */
+    juce::String moreKey (const juce::String& owner) const;
     int layOutTop (int columnWidth);   // the side tab's column; its height
     int layOutAdjustments (int columnWidth);
     void placeRows (const juce::String& owner, bool hideable, int width, int& y);

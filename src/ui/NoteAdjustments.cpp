@@ -5,133 +5,410 @@ namespace wwd
 {
 namespace
 {
-const juce::String prefix = "notes.adjust.";
 constexpr const char* storedAs = "notes.adjust";      // the options, in app settings
+
+/** Humanize as it was saved before 9.17: *Lean* is now which way its timing goes. */
+LayerValues withoutLean (LayerValues v)
+{
+    if (const auto it = v.find ("lean"); it != v.end())
+    {
+        v["timing.less"] = it->second > 0.0 ? 0.0 : 1.0;
+        v["timing.more"] = it->second < 0.0 ? 0.0 : 1.0;
+        v.erase (it);
+    }
+    return v;
+}
+
+/** A kind's values out of ones under full names. */
+LayerValues valuesOf (const juce::String& kind, const std::map<juce::String, double>& all)
+{
+    LayerValues out;
+    const auto start = adjustPrefix + kind + ".";
+    for (const auto& [name, v] : all)
+        if (name.startsWith (start))
+            out[name.substring (start.length())] = v;
+    return kind == "humanize" ? withoutLean (std::move (out)) : out;
+}
 } // namespace
 
 NoteAdjustments::NoteAdjustments (te::Edit& e, Actions& a, ActionScope& s, Host h, AppPropertyStorage* app)
-    : edit (e), actions (a), scope (s), host (std::move (h)), storage (app)
+    : edit (e), actions (a), scope (s), host (std::move (h)), storage (app), lastUsed (stored (app))
 {
-    describe();
-    for (const auto& [id, v] : stored (storage))
-        if (values.count (id) > 0)
-            values[id] = v;
+    for (const auto& [id, name] : std::initializer_list<std::pair<const char*, const char*>> {
+             { "quantize", "Quantize" }, { "velocity", "Velocity" }, { "groove", "Groove" }, { "humanize", "Humanize" },
+             { "length", "Length" }, { "transpose", "Transpose" }, { "reverse", "Reverse" }, { "mirror", "Mirror" } })
+    {
+        kinds.push_back ({ id, name, {}, {}, {} });
+        rowsOf (id, id);   // names its controls
+        resting.push_back ({ newTabId (id), id });
+        rest (resting.back());
+    }
+    listed = listing();
 }
 
 NoteAdjustments::~NoteAdjustments() = default;
 
+//======================================================================================================================
+// The tabs
+
 std::vector<PortalTab> NoteAdjustments::tabs()
 {
     std::vector<PortalTab> out;
-    for (const auto& adj : adjustments)
-    {
-        PortalTab tab;
-        tab.id = adj.id;
-        tab.name = adj.name;
-        tab.rows = adj.rows;
-        const auto groove = adj.op == nullptr;
-        tab.actsOn = groove ? std::function<juce::String()> ([] { return juce::String ("the clip"); }) : host.actsOn;
-        tab.previewing = [this, id = adj.id] { return previewing && active == id; };
-        tab.reset = [this, id = adj.id] { reset (id); };
-        tab.presetValues = [this, &adj]
-        {
-            Values kept;
-            for (const auto* names : { &adj.amounts, &adj.options })
-                for (const auto& name : *names)
-                    kept[name] = values.at (name);
-            return kept;
-        };
-        tab.applyPreset = [this, &adj, groove] (const Values& preset)
-        {
-            // Only what this tab has; a length saved without its unit (a preset from before 9.13) meant something else.
-            Values to;
-            for (const auto* names : { &adj.amounts, &adj.options })
-                for (const auto& name : *names)
-                    if (preset.count (name) > 0 && (values.count (name + ".unit") == 0 || preset.count (name + ".unit") > 0))
-                        to[name] = preset.at (name);
-            if (groove)
-                edit.getUndoManager().beginNewTransaction();
-            set (adj.id, to);
-        };
-        if (groove)   // live, so it's kept by its own button; the others' Apply and Discard are in the panel's Adjustments header
-        {
-            PortalRow keep;
-            keep.kind = PortalRow::Kind::buttons;
-            keep.footer = true;
-            const auto hasGroove = [this] { auto* clip = host.clip(); return clip != nullptr && ! grooveOf (*clip).isOff(); };
-            const auto hasNotes = [this] { auto* clip = host.clip(); return clip != nullptr && clip->getSequence().getNumNotes() > 0; };
-            keep.buttons.push_back ({ "Commit", findAction ("notes.commitGroove")->description, [this] { actions.run ("notes.commitGroove", &scope); }, hasGroove });
-            keep.buttons.push_back ({ "From this clip", findAction ("notes.extractGroove")->description, [this] { actions.run ("notes.extractGroove", &scope); }, hasNotes });
-            tab.rows.push_back (std::move (keep));
-        }
-        out.push_back (std::move (tab));
-    }
+    for (const auto* list : { &placed, &resting })
+        for (const auto& tab : *list)
+            out.push_back (describe (tab));
     return out;
 }
 
-const NoteAdjustments::Adjustment* NoteAdjustments::find (const juce::String& id) const
+PortalTab NoteAdjustments::describe (const Tab& t)
 {
-    for (const auto& adj : adjustments)
-        if (adj.id == id)
-            return &adj;
+    const auto& kind = kindOf (t.kind);
+    const auto id = t.id;
+    PortalTab tab;
+    tab.id = id;
+    tab.kind = t.kind;
+    tab.name = kind.name;
+    tab.rows = rowsOf (t.kind, id);
+    tab.actsOn = kind.isGroove() ? std::function<juce::String()> ([] { return juce::String ("the clip"); }) : host.actsOn;
+    tab.reset = [this, id] { reset (id); };
+    tab.presetValues = [this, id]
+    {
+        std::map<juce::String, double> kept;
+        if (const auto* now = find (id))
+            for (const auto& [name, v] : now->values)
+                kept[adjustPrefix + now->kind + "." + name] = v;
+        return kept;
+    };
+    tab.applyPreset = [this, id, &kind] (const std::map<juce::String, double>& preset)
+    {
+        // Only what this kind has; a length saved without its unit (a preset from before 9.13) meant something else.
+        LayerValues to;
+        for (const auto& [name, v] : valuesOf (kind.id, preset))
+            if (kind.defaults.count (name) > 0 && (kind.defaults.count (name + ".unit") == 0 || preset.count (adjustPrefix + kind.id + "." + name + ".unit") > 0))
+                to[name] = v;
+        startStep();
+        set (id, to);
+        dragEnds();
+    };
+    if (t.layer == 0)
+    {
+        tab.covered = isCovered (t.kind);
+        tab.another = [this, k = t.kind] { again.addIfNotAlreadyThere (k); listAnew(); };
+        if (again.contains (t.kind))
+            tab.remove = [this, k = t.kind] { again.removeString (k); listAnew(); };
+        return tab;
+    }
+    tab.placed = true;
+    tab.actsOn = [this, id]
+    {
+        const auto n = (int) notesOf (id).size();
+        auto* clip = host.clip();
+        return clip != nullptr && n == clip->getSequence().getNumNotes() ? juce::String ("whole clip") : n == 1 ? juce::String ("1 note") : juce::String (n) + " notes";
+    };
+    tab.isOn = [this, id] { const auto* now = find (id); return now == nullptr || now->on; };
+    tab.setOn = [this, id] (bool on) { startStep(); changeLayerOf (id, [on] (NoteLayer& l) { l.on = on; }); dragEnds(); };
+    tab.pointedAt = [this, id] (bool at) { host.light (at ? notesOf (id) : std::set<NoteId>()); };
+    tab.remove = [this, id]
+    {
+        auto* now = find (id);
+        if (auto* clip = host.clip(); clip != nullptr && now != nullptr)
+        {
+            startStep();
+            removeLayer (*clip, now->layer);
+            host.notesChanged();
+            dragEnds();
+        }
+    };
+    const auto permanent = [this, id]
+    {
+        const auto* now = find (id);
+        if (auto* clip = host.clip(); clip != nullptr && now != nullptr)
+        {
+            startStep();
+            makePermanent (*clip, now->layer);
+            host.notesChanged();
+            dragEnds();
+        }
+    };
+    const auto alone = [this, id]
+    {
+        const auto* now = find (id);
+        auto* clip = host.clip();
+        return clip == nullptr || now == nullptr || standsOn (*clip, now->layer).size() < 2;
+    };
+    tab.menu.push_back ({ "Act on the selected notes", {}, [this, id]
+    {
+        const auto* now = find (id);
+        if (auto* clip = host.clip(); clip != nullptr && now != nullptr)
+        {
+            std::set<NoteId> notes;
+            for (const auto& n : host.targets())
+                notes.insert (n.id);
+            startStep();
+            setLayerNotes (*clip, now->layer, notes);
+            host.notesChanged();
+            dragEnds();
+        }
+    } });
+    tab.menu.push_back ({ "Make permanent", {}, permanent, {}, alone });
+    tab.menu.push_back ({ "Make this and those above permanent", {}, permanent, {}, [alone] { return ! alone(); } });   // it stands on them
+    return tab;
+}
+
+const NoteAdjustments::Kind& NoteAdjustments::kindOf (const juce::String& id) const
+{
+    return *std::find_if (kinds.begin(), kinds.end(), [&id] (auto& k) { return k.id == id; });
+}
+
+const NoteAdjustments::Tab* NoteAdjustments::find (const juce::String& tab) const
+{
+    for (const auto* list : { &placed, &resting })
+        for (const auto& t : *list)
+            if (t.id == tab || t.kind == tab)
+                return &t;
     return nullptr;
 }
 
-void NoteAdjustments::setValue (const juce::String& tab, const juce::String& name, double v) { set (tab, { { prefix + tab + "." + name, v } }); }
-double NoteAdjustments::value (const juce::String& tab, const juce::String& name) const     { return values.at (prefix + tab + "." + name); }
-
-void NoteAdjustments::set (const juce::String& tab, const Values& to)
+NoteAdjustments::Tab& NoteAdjustments::restingOf (const juce::String& kind)
 {
-    const auto* adj = find (tab);
-    if (adj == nullptr)
+    return *std::find_if (resting.begin(), resting.end(), [&kind] (auto& t) { return t.kind == kind; });
+}
+
+juce::String NoteAdjustments::placedTab (const juce::String& kind) const
+{
+    const auto it = std::find_if (placed.begin(), placed.end(), [&kind] (auto& t) { return t.kind == kind; });
+    return it != placed.end() ? it->id : juce::String();
+}
+
+bool NoteAdjustments::isCovered (const juce::String& kind) const { return placedTab (kind).isNotEmpty() && ! again.contains (kind); }
+
+bool NoteAdjustments::isNeutral (const Tab& t) const
+{
+    const auto& kind = kindOf (t.kind);
+    return std::all_of (kind.amounts.begin(), kind.amounts.end(), [&] (auto& name) { return juce::exactlyEqual (t.values.at (name), kind.defaults.at (name)); });
+}
+
+std::set<NoteId> NoteAdjustments::notesOf (const juce::String& tab) const
+{
+    const auto* t = find (tab);
+    auto* clip = host.clip();
+    return clip != nullptr && t != nullptr && t->layer != 0 ? notesIn (*clip, t->layer) : std::set<NoteId>();
+}
+
+juce::StringArray NoteAdjustments::listing() const
+{
+    juce::StringArray out;
+    for (const auto& t : placed)
+        out.add (t.id);
+    for (const auto& t : resting)
+        out.add (t.id + (isCovered (t.kind) ? " covered" : again.contains (t.kind) ? " again" : ""));
+    return out;
+}
+
+void NoteAdjustments::listAnew()
+{
+    if (dragging)   // the one being dragged keeps its place until the drag ends
         return;
-    if (previewing && active != tab)   // another tab's preview: kept, as anything else done here keeps it
-        applyNow();
-    auto optionsChanged = false;
-    for (const auto& [id, v] : to)
+    auto now = listing();
+    if (now == listed)
+        return;
+    listed = std::move (now);
+    host.light ({});
+    if (onTabsChanged)
+        onTabsChanged();
+}
+
+void NoteAdjustments::refresh()
+{
+    readGroove();
+    auto* clip = host.clip();
+    if (const auto id = clip != nullptr ? clip->itemID : te::EditItemID(); id != clipShown)
     {
-        values[id] = v;
-        optionsChanged = optionsChanged || adj->options.contains (id);
+        clipShown = id;
+        tabOfLayer.clear();
+        again.clear();
+    }
+    placed.clear();
+    const auto chosen = host.selection();
+    for (const auto& l : clip != nullptr ? layersOf (*clip) : std::vector<NoteLayer>())
+    {
+        if (std::none_of (kinds.begin(), kinds.end(), [&l] (auto& k) { return k.id == l.kind; }))   // a newer version's
+            continue;
+        if (! chosen.empty())
+            if (const auto its = notesIn (*clip, l.id); std::none_of (chosen.begin(), chosen.end(), [&its] (NoteId n) { return its.contains (n); }))
+                continue;
+        auto& name = tabOfLayer[l.id];
+        if (name.isEmpty())
+            name = newTabId (l.kind);
+        Tab t { name, l.kind, l.id, l.on, l.values };
+        for (const auto& [control, v] : kindOf (l.kind).defaults)   // a control newer than the song
+            t.values.emplace (control, v);
+        placed.push_back (std::move (t));
+    }
+    listAnew();
+}
+
+//======================================================================================================================
+// Changing one
+
+void NoteAdjustments::startStep()
+{
+    dragging = true;
+    edit.getUndoManager().beginNewTransaction();
+}
+
+void NoteAdjustments::dragEnds()
+{
+    dragging = false;
+    listAnew();
+}
+
+void NoteAdjustments::setValue (const juce::String& tab, const juce::String& name, double v)
+{
+    startStep();
+    set (tab, { { name, v } });
+    dragEnds();
+}
+
+double NoteAdjustments::value (const juce::String& tab, const juce::String& name) const { return valueOf (valuesOfTab (tab), name); }
+
+const LayerValues& NoteAdjustments::valuesOfTab (const juce::String& tab) const
+{
+    static const LayerValues none;
+    const auto* t = find (tab);
+    return t != nullptr ? t->values : none;
+}
+
+void NoteAdjustments::rest (Tab& t)
+{
+    t.values = kindOf (t.kind).defaults;
+    for (const auto& [name, v] : lastUsed[t.kind])
+        if (t.values.count (name) > 0)
+            t.values[name] = v;
+}
+
+void NoteAdjustments::set (const juce::String& id, const LayerValues& to)
+{
+    auto* tab = find (id);
+    if (tab == nullptr)
+        return;
+    const auto& kind = kindOf (tab->kind);
+    auto optionsChanged = false;
+    for (const auto& [name, v] : to)
+    {
+        tab->values[name] = v;
+        if (kind.options.contains (name))
+        {
+            lastUsed[kind.id][name] = v;
+            optionsChanged = true;
+        }
     }
     if (optionsChanged)
+    {
         store();
-    moved (*adj);
+        if (tab->layer != 0)
+            rest (restingOf (kind.id));
+    }
+    if (kind.isGroove())
+        writeGroove();
+    else if (tab->layer != 0)
+        changeLayerOf (id, [this, values = tab->values] (NoteLayer& l) { l.values = values; l.gridStep = host.place().gridStep; });
+    else if (auto* clip = host.clip(); clip != nullptr && ! isNeutral (*tab))   // its first tweak: onto the notes
+    {
+        std::set<NoteId> notes;
+        for (const auto& n : host.targets())
+            notes.insert (n.id);
+        if (! notes.empty())
+        {
+            NoteLayer l;
+            l.kind = kind.id;
+            l.values = tab->values;
+            l.seed = juce::Random::getSystemRandom().nextInt64();
+            l.gridStep = host.place().gridStep;
+            tabOfLayer[addLayer (*clip, l, notes)] = tab->id;   // the tab goes on as the layer's, and another rests
+            again.removeString (kind.id);
+            tab->id = newTabId (kind.id);
+            host.notesChanged();
+        }
+        rest (restingOf (kind.id));   // also with no notes to go on: it never holds an amount it isn't giving
+    }
     changed();
 }
 
-void NoteAdjustments::store() const
+void NoteAdjustments::changeLayerOf (const juce::String& id, const std::function<void (NoteLayer&)>& change)
 {
-    if (storage == nullptr)
+    const auto* tab = find (id);
+    auto* clip = host.clip();
+    if (clip == nullptr || tab == nullptr)
         return;
-    const juce::var all (new juce::DynamicObject());
-    for (const auto& adj : adjustments)
-        for (const auto& id : adj.options)
-            if (! juce::exactlyEqual (values.at (id), defaults.at (id)))
-                all.getDynamicObject()->setProperty (id, values.at (id));
-    storage->setPortalState (storedAs, juce::JSON::toString (all, true));
+    for (auto l : layersOf (*clip))
+        if (l.id == tab->layer)
+        {
+            change (l);
+            changeLayer (*clip, l);
+            return host.notesChanged();
+        }
 }
 
-NoteAdjustments::Values NoteAdjustments::stored (AppPropertyStorage* storage)
+void NoteAdjustments::newRoll (const juce::String& tab)
 {
-    Values v;
-    if (storage != nullptr)
-        if (const auto all = juce::JSON::parse (storage->getPortalState (storedAs)); auto* o = all.getDynamicObject())
-            for (const auto& p : o->getProperties())
-                if (p.value.isDouble() || p.value.isInt() || p.value.isInt64())
-                    v[p.name.toString()] = (double) p.value;
-    return v;
+    startStep();
+    changeLayerOf (tab, [] (NoteLayer& l) { l.seed = juce::Random::getSystemRandom().nextInt64(); });
+    dragEnds();
 }
+
+void NoteAdjustments::reset (const juce::String& id)
+{
+    const auto* found = find (id);
+    if (found == nullptr)
+        return;
+    const auto tab = *found;
+    startStep();
+    lastUsed.erase (tab.kind);
+    store();
+    auto& next = restingOf (tab.kind);
+    rest (next);
+    if (tab.kind == "groove")
+        writeGroove();
+    if (auto* clip = host.clip(); clip != nullptr && tab.layer != 0)
+    {
+        next.id = tab.id;
+        tabOfLayer.erase (tab.layer);
+        removeLayer (*clip, tab.layer);
+        host.notesChanged();
+        if (placedTab (tab.kind).isNotEmpty())   // beside another of its kind it still shows
+            again.addIfNotAlreadyThere (tab.kind);
+    }
+    dragEnds();
+    changed();
+}
+
+void NoteAdjustments::move (const juce::String& id, const juce::String& before)
+{
+    const auto *tab = find (id), *next = before.isNotEmpty() ? find (before) : nullptr;
+    auto* clip = host.clip();
+    if (clip == nullptr || tab == nullptr || tab->layer == 0)
+        return;
+    startStep();
+    moveLayer (*clip, tab->layer, next != nullptr ? next->layer : 0);
+    host.notesChanged();
+    dragEnds();
+}
+
+//======================================================================================================================
+// Groove, and what's saved for you
 
 void NoteAdjustments::readGroove()
 {
     auto* clip = host.clip();
     const auto g = clip != nullptr ? grooveOf (*clip) : GrooveSettings();
-    values[prefix + "groove.amount"] = g.amount;
-    values[prefix + "groove.velocity"] = g.velocity;
-    values[prefix + "groove.random"] = g.random.amount;
+    auto& values = restingOf ("groove").values;
+    values["amount"] = g.amount;
+    values["velocity"] = g.velocity;
+    values["random"] = g.random.amount;
     if (! g.isOff())
-        values[prefix + "groove.random.unit"] = (double) g.random.unit;
-    values[prefix + "groove.base"] = (double) (std::find (grooveBases.begin(), grooveBases.end(), g.base) - grooveBases.begin());
+        values["random.unit"] = (double) g.random.unit;
+    values["base"] = (double) (std::find (grooveBases.begin(), grooveBases.end(), g.base) - grooveBases.begin());
 }
 
 void NoteAdjustments::writeGroove()
@@ -139,104 +416,58 @@ void NoteAdjustments::writeGroove()
     auto* clip = host.clip();
     if (clip == nullptr || grooveOf (*clip).isOff())
         return;
+    const auto& values = restingOf ("groove").values;
     auto g = grooveOf (*clip);
-    g.amount = (float) num ("groove.amount");
-    g.velocity = (float) num ("groove.velocity");
-    g.random = time ("groove.random");
-    g.base = grooveBases[(size_t) juce::jlimit (0, (int) grooveBases.size() - 1, whole ("groove.base"))];
+    g.amount = (float) valueOf (values, "amount");
+    g.velocity = (float) valueOf (values, "velocity");
+    g.random = timeOf (values, "random");
+    g.base = grooveBases[(size_t) juce::jlimit (0, (int) grooveBases.size() - 1, juce::roundToInt (valueOf (values, "base")))];
     if (! (g == grooveOf (*clip)))
         setGroove (*clip, g);
 }
 
-void NoteAdjustments::moved (const Adjustment& adj)
+void NoteAdjustments::store() const
 {
-    if (adj.op == nullptr)   // the groove: the clip's setting, live
-        return writeGroove();
-    if (! previewing)
+    if (storage == nullptr)
+        return;
+    const juce::var all (new juce::DynamicObject());
+    for (const auto& kind : kinds)
+        if (const auto used = lastUsed.find (kind.id); used != lastUsed.end())
+            for (const auto& name : kind.options)
+                if (const auto v = used->second.find (name); v != used->second.end() && ! juce::exactlyEqual (v->second, kind.defaults.at (name)))
+                    all.getDynamicObject()->setProperty (adjustPrefix + kind.id + "." + name, v->second);
+    storage->setPortalState (storedAs, juce::JSON::toString (all, true));
+}
+
+std::map<juce::String, LayerValues> NoteAdjustments::stored (AppPropertyStorage* storage)
+{
+    std::map<juce::String, double> all;
+    if (storage != nullptr)
+        if (const auto saved = juce::JSON::parse (storage->getPortalState (storedAs)); auto* o = saved.getDynamicObject())
+            for (const auto& p : o->getProperties())
+                if (p.value.isDouble() || p.value.isInt() || p.value.isInt64())
+                    all[p.name.toString()] = (double) p.value;
+    std::map<juce::String, LayerValues> out;
+    for (const auto& [name, v] : all)
     {
-        // Options alone change nothing yet (Q and the next preview use them).
-        if (std::all_of (adj.amounts.begin(), adj.amounts.end(), [this] (auto& id) { return juce::exactlyEqual (values.at (id), defaults.at (id)); }))
-            return;
-        base = host.targets();
-        if (base.empty())
-            return;
-        previewing = true;
-        active = adj.id;
-        auto* clip = host.clip();
-        baseGroove = clip != nullptr ? grooveOf (*clip) : GrooveSettings();
-        seed = juce::Random::getSystemRandom().nextInt64();   // each preview rolls fresh randomness
-        host.begin();
+        const auto kind = name.fromFirstOccurrenceOf (adjustPrefix, false, false).upToFirstOccurrenceOf (".", false, false);
+        if (out.count (kind) == 0)
+            out[kind] = valuesOf (kind, all);
     }
-    written = adj.op (base);   // before the write: the panel is refreshed by it and must know what it wrote
-    host.preview (base, written);
-    if (auto* clip = host.clip(); clip != nullptr && adj.id == "quantize")   // Groove on top, off: the clip's groove goes too
-        if (const auto to = quantizeOptions().takesGrooveOff() ? GrooveSettings() : baseGroove; ! (grooveOf (*clip) == to))
-            setGroove (*clip, to);
+    return out;
 }
 
-void NoteAdjustments::applyNow()
+namespace
 {
-    if (! previewing)
-        return;
-    previewing = false;
-    host.keep();
-    neutral (active);
-    changed();
+LayerValues usedOf (const std::map<juce::String, LayerValues>& all, const juce::String& kind)
+{
+    const auto it = all.find (kind);
+    return it != all.end() ? it->second : LayerValues();
 }
+} // namespace
 
-void NoteAdjustments::leave()
-{
-    if (previewing)   // leaving keeps it (Stephen, 2026-12-17: the notes really change; Ctrl+Z puts them back)
-        applyNow();
-}
-
-void NoteAdjustments::discard()
-{
-    if (! previewing)
-        return;
-    previewing = false;
-    host.revert();
-    neutral (active);
-    changed();
-}
-
-void NoteAdjustments::neutral (const juce::String& tab)
-{
-    base.clear();
-    written.clear();
-    if (const auto* adj = find (tab))
-        for (const auto& id : adj->amounts)
-            values[id] = defaults.at (id);
-}
-
-void NoteAdjustments::reset (const juce::String& tab)
-{
-    const auto* adj = find (tab);
-    if (adj == nullptr)
-        return;
-    if (previewing && active == tab)
-        discard();
-    if (adj->op == nullptr)
-        edit.getUndoManager().beginNewTransaction();
-    Values to;
-    for (const auto* names : { &adj->amounts, &adj->options })
-        for (const auto& id : *names)
-            to[id] = defaults.at (id);
-    set (tab, to);
-}
-
-void NoteAdjustments::refresh (const std::vector<Note>& notesNow)
-{
-    readGroove();
-    // A preview's notes changed from outside (a recording, an undo, another clip): the preview ends where it is.
-    const auto unchanged = std::all_of (written.begin(), written.end(), [&] (const Note& w)
-    {
-        return std::find (notesNow.begin(), notesNow.end(), w) != notesNow.end();
-    });
-    if (previewing && ! unchanged)
-    {
-        previewing = false;
-        neutral (active);
-    }
-}
+QuantizeOptions NoteAdjustments::quantizeOptions() const                         { return quantizeFrom (usedOf (lastUsed, "quantize")); }
+QuantizeOptions NoteAdjustments::quantizeOptions (AppPropertyStorage* storage)  { return quantizeFrom (usedOf (stored (storage), "quantize")); }
+HumanizeOptions NoteAdjustments::humanizeOptions() const                         { return humanizeFrom (usedOf (lastUsed, "humanize")); }
+GrooveTake NoteAdjustments::grooveTake() const { return (GrooveTake) juce::jlimit (0, 2, juce::roundToInt (valueOf (usedOf (lastUsed, "groove"), "take"))); }
 } // namespace wwd

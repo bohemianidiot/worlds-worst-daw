@@ -36,6 +36,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Groove.cpp
     engine/Notes.cpp
     engine/NoteAdjust.cpp
+    engine/NoteLayers.cpp
     engine/TimeValue.cpp
     engine/MidiFiles.cpp
     engine/Mixer.cpp

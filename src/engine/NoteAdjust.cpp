@@ -37,11 +37,22 @@ std::vector<std::vector<size_t>> chordsOf (const std::vector<Note>& notes, const
     return chords;
 }
 
-/** -1 to 1, even, or a bell round 0 (`natural`). Always as many draws, so one option leaves the others' rolls alone. */
-double roll (juce::Random& random, bool natural = false)
+/** -1 to 1, even, or a bell round 0 (`natural`), kept to one side by `ways`. Always as many draws, so one option leaves the
+    others' rolls alone. */
+double roll (juce::Random& random, bool natural, Ways ways)
 {
     const auto a = random.nextDouble() * 2.0 - 1.0, b = random.nextDouble() * 2.0 - 1.0, c = random.nextDouble() * 2.0 - 1.0;
-    return natural ? (a + b + c) / 3.0 : a;
+    const auto by = natural ? (a + b + c) / 3.0 : a;
+    return ways == Ways::both ? by : ways == Ways::more ? std::abs (by) : -std::abs (by);
+}
+
+/** A seed for one note: neighbouring keys give unrelated ones (splitmix64's finish; juce::Random alone rolls alike for them). */
+juce::int64 seedFor (juce::int64 seed, int key)
+{
+    auto z = (juce::uint64) seed + ((juce::uint64) (juce::uint32) key + 1) * 0x9e3779b97f4a7c15ull;
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
+    return (juce::int64) (z ^ (z >> 31));
 }
 
 int wrappedInto (int pitch, int lowest, int highest)
@@ -154,19 +165,17 @@ void moveEnds (std::vector<Note>& notes, const NotePlace& place, const QuantizeO
 }
 } // namespace
 
-std::vector<Note> quantized (const std::vector<Note>& notes, const NotePlace& place, const QuantizeOptions& o, juce::int64 seed)
+std::vector<Note> quantized (const std::vector<Note>& notes, const NotePlace& place, const QuantizeOptions& o)
 {
-    juce::Random random (seed);
     auto out = notes;
     if (o.starts > 0.0)
         for (auto& n : out)
         {
-            const auto off = roll (random);
             const auto end = endOf (n);
             const auto to = towardLine (n.start, n, place, o, o.starts);
-            if (! to)   // it isn't loosened either
+            if (! to)
                 continue;
-            n.start = std::max (0.0, *to + off * place.beats (o.random, n) * o.starts);
+            n.start = std::max (0.0, *to);
             if (! o.keepLengths)
                 n.length = std::max (shortestNote, end - n.start);
         }
@@ -174,24 +183,22 @@ std::vector<Note> quantized (const std::vector<Note>& notes, const NotePlace& pl
     return out;
 }
 
-std::vector<Note> humanized (const std::vector<Note>& notes, const NotePlace& place, const HumanizeOptions& o, juce::int64 seed)
+std::vector<Note> humanized (const std::vector<Note>& notes, const NotePlace& place, const HumanizeOptions& o, juce::int64 seed, const std::vector<int>& keys)
 {
-    juce::Random random (seed);
     auto out = notes;
-    const auto early = 1.0 - std::max (0.0, o.lean), late = 1.0 + std::min (0.0, o.lean);   // how much of the range each way
     for (const auto& chord : chordsOf (notes, inTimeOrder (notes)))
     {
         auto together = 0.0;
         for (const auto i : chord)
         {
             auto& n = out[i];
-            const auto timing = roll (random, o.natural), velocity = roll (random, o.natural), length = roll (random, o.natural);
+            juce::Random random (seedFor (seed, i < keys.size() ? keys[i] : (int) i));
+            const auto timing = roll (random, o.natural, o.timingWays), velocity = roll (random, o.natural, o.velocityWays), length = roll (random, o.natural, o.lengthWays);
             if (i == chord.front())
                 together = timing;
             const auto onBeat = std::abs (place.nearestLine (n.start, 1.0) - n.start) <= onTheLine;
-            const auto by = ((late - early) + (o.keepChords ? together : timing) * (late + early)) / 2.0;
             if (! (o.leaveOnBeat && onBeat))
-                n.start = std::max (0.0, n.start + by * place.beats (o.timing, notes[i]));
+                n.start = std::max (0.0, n.start + (o.keepChords ? together : timing) * place.beats (o.timing, notes[i]));
             n.velocity = toVelocity (n.velocity + velocity * o.velocity);
             if (o.length.amount > 0.0)
                 n.length = std::max (shortestNote, n.length + length * place.beats (o.length, notes[i]));
@@ -201,7 +208,7 @@ std::vector<Note> humanized (const std::vector<Note>& notes, const NotePlace& pl
 }
 
 //==============================================================================
-std::vector<Note> withVelocities (const std::vector<Note>& notes, const NotePlace& place, const VelocityOptions& o, juce::int64 seed)
+std::vector<Note> withVelocities (const std::vector<Note>& notes, const NotePlace& place, const VelocityOptions& o)
 {
     if (notes.empty())
         return notes;
@@ -231,7 +238,6 @@ std::vector<Note> withVelocities (const std::vector<Note>& notes, const NotePlac
         v.push_back (to);
         average += to / (double) notes.size();
     }
-    juce::Random random (seed);
     auto out = notes;
     for (size_t i = 0; i < out.size(); ++i)
     {
@@ -243,7 +249,6 @@ std::vector<Note> withVelocities (const std::vector<Note>& notes, const NotePlac
             if (std::abs (place.nearestLine (n.start, step) - n.start) <= std::min (onTheLine, step / 4.0))
                 to += o.accentBy;
         }
-        to += roll (random) * o.random;
         n.velocity = juce::jlimit (std::min (o.lowest, o.highest), std::max (o.lowest, o.highest), toVelocity (to));
     }
     return out;
@@ -272,7 +277,7 @@ std::vector<Note> withLengths (const std::vector<Note>& notes, const NotePlace& 
     }
     if (o.overlaps != LengthOptions::Overlaps::leave)
         out = removeOverlaps (out, o.overlaps == LengthOptions::Overlaps::anyPitch);
-    moveEnds (out, place, o.grid, o.endsToGrid);
+    moveEnds (out, place, {}, o.endsToGrid);
     return out;
 }
 
@@ -408,7 +413,7 @@ void quantizeClips (te::Edit& edit, const juce::Array<te::Clip*>& clips, Quantiz
         {
             ClipNotes source (*midi);
             const NotePlace place { edit.tempoSequence, source.songOffset(), quantizeBeats (edit, midi->getPosition().getStart()) };
-            source.change (quantized (source.notes(), place, options, juce::Random::getSystemRandom().nextInt64()));
+            source.change (quantized (source.notes(), place, options));
             if (options.takesGrooveOff() && ! source.notes().empty())
                 setGroove (*midi, {});
         }

@@ -393,14 +393,17 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-quantize", *getTopLevelComponent());
-            session->notes.getAdjustments().setValue ("humanize", "timing", 0.125);
+            auto& tabs = session->notes.getAdjustments();
+            tabs.setValue ("humanize", "timing", 0.125);
+            tabs.tabs().front().pointedAt (true);           // its notes lit
             actions.run ("notes.adjustHumanize", &session->notes);
         });
         add ([this, shoot]
         {
             shoot ("notes-humanize", *getTopLevelComponent());
             auto& tabs = session->notes.getAdjustments();
-            tabs.discard();
+            tabs.reset ("humanize");
+            tabs.reset ("quantize");
             tabs.setValue ("velocity", "ramp", 1.0);
             tabs.setValue ("velocity", "accent", 4.0);      // Custom
             actions.run ("notes.adjustVelocity", &session->notes);
@@ -409,7 +412,7 @@ public:
         {
             shoot ("notes-velocity", *getTopLevelComponent());
             auto& tabs = session->notes.getAdjustments();
-            tabs.discard();
+            tabs.reset ("velocity");
             tabs.setValue ("length", "gap", -0.0625);
             tabs.setValue ("length", "setAll", 1.0);
             actions.run ("notes.adjustLength", &session->notes);
@@ -418,7 +421,7 @@ public:
         {
             shoot ("notes-length", *getTopLevelComponent());
             auto& tabs = session->notes.getAdjustments();
-            tabs.discard();
+            tabs.reset ("length");
             tabs.setValue ("transpose", "scale", 1.0);      // Choose
             tabs.setValue ("transpose", "keepWithin", 1.0);
             actions.run ("notes.adjustTranspose", &session->notes);
@@ -427,7 +430,7 @@ public:
         {
             shoot ("notes-transpose", *getTopLevelComponent());
             auto& tabs = session->notes.getAdjustments();
-            tabs.discard();
+            tabs.reset ("transpose");
             tabs.setValue ("reverse", "within", 3.0);       // Each length
             tabs.setValue ("mirror", "around", 4.0);        // A note
             tabs.setValue ("mirror", "on", 1.0);
@@ -437,7 +440,8 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-mirror", *getTopLevelComponent());
-            session->notes.getAdjustments().discard();
+            session->notes.getAdjustments().reset ("mirror");
+            session->notes.getAdjustments().reset ("reverse");
             actions.run ("notes.drawTool", &session->notes);   // Now: each tool's options
         });
         add ([this, shoot]
@@ -475,7 +479,7 @@ public:
         {
             shoot ("notes-folded", *getTopLevelComponent());
             session->notes.setInnerLayout ({});
-            dockHost.toggleMaximised ("notes");   // docked in the layout: short, so Apply and Discard must still show (9.5)
+            dockHost.toggleMaximised ("notes");   // docked in the layout: short, so Adjustments must still show (9.5)
         });
         add ([this, shoot]
         {

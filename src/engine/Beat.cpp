@@ -4,6 +4,7 @@
 #include "Devices.h"
 #include "Groove.h"
 #include "Mixer.h"
+#include "NoteLayers.h"
 #include "Song.h"
 #include <functional>
 #include <map>
@@ -43,9 +44,12 @@ void renumber (te::Track& track, const std::map<int, int>& moves)
 {
     auto* um = &undoOf (track.edit);
     for (auto* clip : midiClipsOf (track))
+    {
         for (auto* note : clip->getSequence().getNotes())
             if (const auto to = moves.find (note->getNoteNumber()); to != moves.end())
                 note->setNoteNumber (to->second, um);
+        updateNotes (*clip);
+    }
 
     const auto rows = rowsOf (track);   // read before any row changes note
     for (auto* row : rows)
@@ -167,6 +171,7 @@ void removeRow (SamplerPlugin& sampler)
         for (int i = sequence.getNotes().size(); --i >= 0;)
             if (auto* n = sequence.getNotes()[i]; n->getNoteNumber() == note)
                 sequence.removeNote (*n, &undoOf (track->edit));
+        updateNotes (*clip);
     }
 
     sampler.deleteFromParent();   // the selected row falls back to the lowest by itself (selectedRow)
@@ -303,6 +308,7 @@ void setStepOn (te::MidiClip& clip, int note, int step, bool on)
     }
     while (auto* n = stepNote (clip, note, step))
         clip.getSequence().removeNote (*n, um);
+    updateNotes (clip);
 }
 
 void clearRow (te::MidiClip& clip, int note)
@@ -311,6 +317,7 @@ void clearRow (te::MidiClip& clip, int note)
     for (auto* n : juce::Array<te::MidiNote*> (sequence.getNotes()))
         if (n->getNoteNumber() == note)
             sequence.removeNote (*n, &undoOf (clip.edit));
+    updateNotes (clip);
 }
 
 int stepAt (te::MidiClip& clip, te::TimePosition time)

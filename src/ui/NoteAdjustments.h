@@ -1,79 +1,83 @@
 #pragma once
 
-#include "engine/Groove.h"
-#include "engine/NoteAdjust.h"
+#include "engine/NoteLayers.h"
 #include "Actions.h"
 #include "Portal.h"
 
 namespace wwd
 {
-/** The Notes panel's adjustment tabs (properties-portal.md "Adjustment tabs"): Groove, Quantize, Humanize, Velocity,
-    Length, Transpose, Reverse and Mirror, as tabs of its Properties panel (described in NoteAdjustmentTabs.cpp). Each tab
-    has **amounts**, which change the notes, and **options**, which say how. An amount moved from neutral changes the notes
-    for real, at once, from the notes as they were when the preview began (so they play as heard); Apply, Enter or touching
-    another tab keeps it as one undo step, Discard, Esc or Ctrl+Z (in the Notes panel) puts the notes back, and each sets
-    the tab's amounts back to neutral. Options stay as set until the tab's reset, and are saved for you. Groove is the
-    clip's live setting: its controls change the clip as they move, each drag one undo step, with Commit where the others
-    have Apply. */
+/** Before a control's full name: "notes.adjust.humanize.timing" (what M13 drives and a preset keeps). */
+inline const juce::String adjustPrefix { "notes.adjust." };
+
+/** The Notes panel's adjustments (properties-portal.md "Adjustments as layers"): Quantize, Velocity, Groove, Humanize, Length,
+    Transpose, Reverse and Mirror, as tabs of its Properties panel (described in NoteAdjustmentTabs.cpp). Each kind has a
+    **resting** one, at neutral, that does nothing until one of its **amounts** is moved; that puts it on the selected notes (or
+    all of them) as a layer of the clip (NoteLayers.h), and from then on it's a tab of its own that reads and writes that
+    layer. **Options** say how; the last ones used are where the next one starts, and are saved for you. Groove is the clip's
+    live setting, not a layer: its controls change the clip as they move. Every drag, typed value or choice is one undo step. */
 class NoteAdjustments final
 {
 public:
     /** What the tabs need from the Notes panel. */
     struct Host
     {
-        std::function<std::vector<Note>()> targets;                                   // the selected notes, or all
-        std::function<void (const std::vector<Note>& from, const std::vector<Note>& to)> preview;   // writes `to` into the clip, live
-        std::function<void()> begin;                                                  // the first preview: opens the undo step
-        std::function<void()> keep;                                                   // closes the undo step: what was written stays
-        std::function<void()> revert;                                                 // undoes everything since begin
-        std::function<NotePlace()> place;                                             // where the notes sit, and the grid in use
-        std::function<te::MidiClip*()> clip;                                          // the groove's; may be null
-        std::function<juce::String()> actsOn;                                         // "12 notes", "whole clip"
+        std::function<std::vector<Note>()> targets;                  // the selected notes, or all
+        std::function<std::set<NoteId>()> selection;                 // the selected notes, or none
+        std::function<void()> notesChanged;                          // a layer changed the clip's notes
+        std::function<NotePlace()> place;                            // where the notes sit, and the grid in use
+        std::function<te::MidiClip*()> clip;                         // the one shown; may be null
+        std::function<juce::String()> actsOn;                        // what a resting one would act on: "12 notes", "whole clip"
+        std::function<void (const std::set<NoteId>&)> light;         // the notes of the one the mouse is on (none: no more)
     };
 
     /** `storage`: where the options are kept (none: for the session). */
     NoteAdjustments (te::Edit&, Actions&, ActionScope&, Host, AppPropertyStorage* storage);
     ~NoteAdjustments();
 
-    /** The tabs, for the Properties panel: their rows read and write this object, which outlives the panel. */
+    /** The tabs, for the Properties panel: the layers on the selected notes (nothing selected: all of the clip's) in the order
+        they work, then the resting one of each kind. Their rows read and write this object, which outlives the panel. */
     std::vector<PortalTab> tabs();
-    /** Called after anything here changes (the panel shows it). */
-    std::function<void()> onChanged;
+    /** Called when `tabs` has others to list (after a drag, if one is going on), and after anything here changes. */
+    std::function<void()> onTabsChanged, onChanged;
 
-    /** Sets a tab's value by name ("velocity", "add"), as a drag on its control would; a length by its amount, in its unit. */
+    /** One change to a tab's value by name ("velocity", "add"), as a control would make it, in its own undo step; a length by its
+        amount, in its unit. `tab`: a tab's id, or a kind: the first one showing, else the resting one. */
     void setValue (const juce::String& tab, const juce::String& name, double value);
     double value (const juce::String& tab, const juce::String& name) const;
-    /** Keeps the preview as one undo step (Apply, Enter) and sets that tab's amounts back to neutral. */
-    void applyNow();
-    /** Keeps a preview, if one is showing (anything else done in the Notes panel does this). */
-    void leave();
-    /** Puts the notes back and the tab's amounts to neutral. */
-    void discard();
-    bool isPreviewing() const { return previewing; }
-    /** The tab whose preview shows (empty: none). */
-    juce::String previewTab() const { return previewing ? active : juce::String(); }
-    /** Reads the clip's groove again; a preview whose notes changed from outside is dropped. */
-    void refresh (const std::vector<Note>& notesNow);
+    /** Every control to where it starts and the notes back as they were under it; it rests again. One undo step. */
+    void reset (const juce::String& tab);
+    /** The id of a kind's first layer showing (empty: none). */
+    juce::String placedTab (const juce::String& kind) const;
+    /** One at work, dragged to before another (empty: last). One undo step. */
+    void move (const juce::String& tab, const juce::String& before);
+    /** Reads the clip's layers and groove, and what's selected, again. */
+    void refresh();
 
-    /** The Quantize tab's options, for Q (its amounts at 0: Q has its own strength). */
+    /** Quantize's options as last used, for Q (its amounts at 0: Q has its own strength). */
     QuantizeOptions quantizeOptions() const;
     /** The same as saved, for Q where there's no Notes panel (the arrangement). */
     static QuantizeOptions quantizeOptions (AppPropertyStorage*);
-    /** The Humanize tab's options, for Humanize now (its amounts at 0: that has its own). */
+    /** Humanize's options as last used, for Humanize now (its amounts at 0: that has its own). */
     HumanizeOptions humanizeOptions() const;
     /** What *From this clip* takes. */
     GrooveTake grooveTake() const;
 
 private:
-    /** Every control's value by its full name ("notes.adjust.humanize.timing": what M13 drives and a preset keeps). A
-        switch is 0 or 1, a chooser its index, a length its amount, with its unit beside it under `<name>.unit`. */
-    using Values = std::map<juce::String, double>;
-    struct Adjustment
+    /** What a kind's controls are: their names, which are amounts and which options, and where each starts. */
+    struct Kind
     {
         juce::String id, name;
-        std::vector<PortalRow> rows;
-        juce::StringArray amounts, options;                                           // full names
-        std::function<std::vector<Note> (const std::vector<Note>&)> op;               // null: Groove
+        juce::StringArray amounts, options;
+        LayerValues defaults;
+        bool isGroove() const { return id == "groove"; }
+    };
+    /** One tab: a layer of the clip, or a resting one (`layer` 0). */
+    struct Tab
+    {
+        juce::String id, kind;
+        int layer = 0;
+        bool on = true;
+        LayerValues values;
     };
 
     te::Edit& edit;
@@ -81,45 +85,57 @@ private:
     ActionScope& scope;
     Host host;
     AppPropertyStorage* storage;
-    std::vector<Adjustment> adjustments;
-    Values values, defaults;
-
-    bool previewing = false;
-    juce::String active;                             // the tab the preview is in
-    std::vector<Note> base;                          // the notes when the preview began
-    std::vector<Note> written;                       // what the preview last wrote into the clip
-    GrooveSettings baseGroove;                       // the clip's groove then (Quantize can take it off)
-    juce::int64 seed = 0;
+    std::vector<Kind> kinds;                         // in the order the Add menu lists them
+    std::map<juce::String, LayerValues> lastUsed;    // each kind's options, only those that were ever changed
+    std::vector<Tab> resting, placed;                // one of each kind; the clip's layers that show
+    std::map<int, juce::String> tabOfLayer;          // a tab stays itself when its first tweak makes it a layer, and when it's reset
+    te::EditItemID clipShown;                        // whose layers `tabOfLayer` names
+    juce::StringArray again;                         // kinds added once more beside one at work
+    juce::StringArray listed;                        // the tabs the panel was last told of
+    int tabsMade = 0;
+    juce::String newTabId (const juce::String& kind) { return kind + "~" + juce::String (++tabsMade); }   // never one another tab had
+    bool dragging = false;
 
     class Builder;
-    void describe();
-    void describeGroove();
-    void describeQuantize();
-    void describeHumanize();
-    void describeVelocity();
-    void describeLength();
-    void describeTranspose();
-    void describeReverse();
-    void describeMirror();
+    std::vector<PortalRow> rowsOf (const juce::String& kind, const juce::String& tab);   // NoteAdjustmentTabs.cpp
+    void describeGroove (Builder&);
+    void describeQuantize (Builder&);
+    void describeHumanize (Builder&);
+    void describeVelocity (Builder&);
+    void describeLength (Builder&);
+    void describeTranspose (Builder&);
+    void describeReverse (Builder&);
+    void describeMirror (Builder&);
 
-    double num (const char* name) const;             // "humanize.lean"
-    int whole (const char* name) const { return juce::roundToInt (num (name)); }
-    bool on (const char* name) const   { return num (name) > 0.5; }
-    TimeValue time (const char* name) const;
     ScaleChoice songScale() const;
     juce::String songScaleName() const;
     TimeScale scaleHere() const;                     // for switching a length's unit: at the first of the notes
 
-    const Adjustment* find (const juce::String& id) const;
+    const Kind& kindOf (const juce::String& id) const;
+    const Tab* find (const juce::String& tab) const;
+    /** A tab's values; one that has gone (its controls go a moment later) has none. */
+    const LayerValues& valuesOfTab (const juce::String& tab) const;
+    Tab* find (const juce::String& tab) { return const_cast<Tab*> (std::as_const (*this).find (tab)); }
+    Tab& restingOf (const juce::String& kind);
+    bool isCovered (const juce::String& kind) const;
+    bool isNeutral (const Tab&) const;
+    std::set<NoteId> notesOf (const juce::String& tab) const;
+
     /** One change, of one or more values, as a control makes it. */
-    void set (const juce::String& tab, const Values&);
-    void moved (const Adjustment&);
+    void set (const juce::String& tab, const LayerValues&);
+    /** Changes a tab's layer in the clip. */
+    void changeLayerOf (const juce::String& tab, const std::function<void (NoteLayer&)>&);
+    void rest (Tab&);                                // its amounts at neutral, its options as last used
+    void newRoll (const juce::String& tab);
+    void startStep();
+    void dragEnds();
     void readGroove();
     void writeGroove();
-    void neutral (const juce::String& tab);
-    void reset (const juce::String& tab);
+    PortalTab describe (const Tab&);
+    juce::StringArray listing() const;
+    void listAnew();
     void store() const;
-    static Values stored (AppPropertyStorage*);
+    static std::map<juce::String, LayerValues> stored (AppPropertyStorage*);
     void changed() { if (onChanged) onChanged(); }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NoteAdjustments)

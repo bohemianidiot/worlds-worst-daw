@@ -95,7 +95,7 @@ public:
             expectStarts (wwd::quantized (loose, place, o), { 0.0, 1.0, 1.5 + 1.0 / 12.0 });
         }
 
-        beginTest ("Quantize: catch range, leave alone, random, and ends staying put");
+        beginTest ("Quantize: catch range, leave alone, and ends staying put");
         {
             const std::vector<Note> off { { 1, 1.0 + 0.125, 0.5, 60, 100 }, { 2, 2.0 + 0.0625, 0.5, 60, 100 }, { 3, 3.02, 0.5, 60, 100 } };   // a 1/32, a 1/64 and a hair late
             wwd::QuantizeOptions o;
@@ -110,18 +110,6 @@ public:
             expectStarts (wwd::quantized (off, place, o), { 1.0, 2.0, 3.02 }, "already close: left");
 
             o.leaveAlone = { 0.0 };
-            o.random = { 10.0, TimeUnit::milliseconds };   // 0.02 beats
-            const auto a = wwd::quantized (off, place, o, 5), b = wwd::quantized (off, place, o, 5);
-            expect (a == b, "the same for the same seed");
-            auto moved = 0;
-            for (size_t i = 0; i < a.size(); ++i)
-            {
-                expect (std::abs (a[i].start - (double) (i + 1)) <= 0.02 + 1.0e-9);
-                moved += std::abs (a[i].start - (double) (i + 1)) > 1.0e-6 ? 1 : 0;
-            }
-            expect (moved > 0);
-
-            o.random = { 0.0 };
             expectLengths (wwd::quantized (off, place, o), { 0.5, 0.5, 0.5 }, "lengths kept");
             o.keepLengths = false;
             expectLengths (wwd::quantized (off, place, o), { 0.625, 0.5625, 0.52 }, "ends stay: the notes stretch");
@@ -139,7 +127,7 @@ public:
             expectWithinAbsoluteError (wwd::quantized (notes, place, o)[0].length, 0.275, 1.0e-9);
         }
 
-        beginTest ("Humanize: within its range, steady rolls, chords together, lean, and milliseconds at two tempos");
+        beginTest ("Humanize: within its range, steady rolls, chords together, one way only, and milliseconds at two tempos");
         {
             std::vector<Note> notes;
             for (int i = 0; i < 64; ++i)
@@ -163,11 +151,33 @@ public:
             softer.velocity = 0;
             expect (wwd::humanized (notes, place, softer, 42)[5].start == a[5].start, "one amount doesn't reroll another");
 
-            o.lean = -1.0;
-            const auto leaning = wwd::humanized (notes, place, o, 42);
-            for (size_t i = 0; i < notes.size(); ++i)
-                expect (leaning[i].start <= notes[i].start + 1.0e-9 && leaning[i].start >= notes[i].start - 0.1 - 1.0e-9, "leaning early: never late");
-            o.lean = 0.0;
+            auto oneWay = o;
+            oneWay.length = { 50.0, TimeUnit::percentOfNote };
+            oneWay.timingWays = oneWay.lengthWays = wwd::Ways::less;
+            oneWay.velocityWays = wwd::Ways::more;
+            for (const auto natural : { false, true })
+            {
+                oneWay.natural = natural;
+                const auto to = wwd::humanized (notes, place, oneWay, 42);
+                auto went = 0;
+                for (size_t i = 0; i < notes.size(); ++i)
+                {
+                    expect (to[i].start <= notes[i].start && to[i].start >= notes[i].start - 0.1 - 1.0e-9, "only earlier");
+                    expect (to[i].velocity >= 100 && to[i].velocity <= 108, "only louder");
+                    expect (to[i].length <= 0.25 && to[i].length >= 0.125 - 1.0e-9, "only shorter");
+                    went += to[i].start < notes[i].start && to[i].length < 0.25 ? 1 : 0;
+                }
+                expect (went > 32);
+            }
+            // Each note rolls from its own key, whatever the others do.
+            std::vector<int> keys;
+            for (int i = 0; i < 64; ++i)
+                keys.push_back (1000 + i);
+            auto loose = o;
+            loose.keepChords = false;
+            const auto all = wwd::humanized (notes, place, loose, 42, keys);
+            const auto without = wwd::humanized ({ notes.begin() + 7, notes.end() }, place, loose, 42, { keys.begin() + 7, keys.end() });
+            expect (std::equal (without.begin(), without.end(), all.begin() + 7), "the first seven gone: the rest roll as before");
             o.leaveOnBeat = true;
             expectEquals (wwd::humanized (notes, place, o, 42)[0].start, 1.0, "on a beat: left");
             o.leaveOnBeat = false;

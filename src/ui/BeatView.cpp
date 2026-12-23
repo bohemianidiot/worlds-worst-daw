@@ -4,6 +4,7 @@
 #include "StyleMenu.h"
 #include "engine/Clips.h"
 #include "engine/Devices.h"
+#include "engine/NoteLayers.h"
 #include "engine/Notes.h"
 
 namespace wwd
@@ -247,6 +248,8 @@ public:
     void mouseUp (const juce::MouseEvent&) override
     {
         painting.reset();
+        if (auto* clip = view.clip(); valueDrag.has_value() && clip != nullptr)
+            updateNotes (*clip);   // once, at the end: the values are the ones drawn until then
         valueDrag.reset();
         if (view.moveTo < 0)
             return;
@@ -271,6 +274,7 @@ public:
             return;
         sampler->edit.getUndoManager().beginNewTransaction();
         setValue (*n, *view.mode, rangeOf (*view.mode).defaultValue, &sampler->edit.getUndoManager());
+        updateNotes (*clip);
         repaint();
     }
 

@@ -113,6 +113,49 @@ public:
             expectEquals (p.tabOrder().joinIntoString (" "), juce::String ("a b"));
         }
 
+        beginTest ("Adjustments at work are listed first, by id; one that stays keeps its controls; Remove and the Add menu go by kind");
+        {
+            auto d = threeTabs ("portalTest1c", value);
+            const auto resting = d.tabs;
+            wwd::Portal p (std::move (d), nullptr);
+            p.setSize (260, 600);
+            auto removed = 0, again = 0;
+            // The first tweak: the tab "a" goes on as the one at work, and another of its kind rests behind it.
+            auto tabs = resting;
+            tabs[0].placed = true;
+            tabs[0].kind = "a";
+            tabs[0].remove = [&] { ++removed; };
+            auto behind = resting[0];
+            behind.id = "a~1";
+            behind.kind = "a";
+            behind.covered = true;
+            behind.another = [&] { ++again; };
+            tabs.insert (tabs.begin() + 1, behind);
+            juce::Component* view = nullptr;
+            for (auto* c : p.getChildren())
+                if (auto* v = dynamic_cast<juce::Viewport*> (c))
+                    view = v->getViewedComponent();
+            const auto* control = view->getComponentAt (p.rowBounds ("test.a").getCentre());
+            p.setTabs (tabs);
+            expect (view->getComponentAt (p.rowBounds ("test.a").getCentre()) == control, "its controls stay, so a drag goes on");
+            expectEquals (p.tabOrder().joinIntoString (" "), juce::String ("a"), "the resting one waits behind it");
+            p.removeTab ("a");
+            expectEquals (removed, 1, "a required kind's can go too: another rests");
+            p.addTab ("a");
+            expectEquals (again, 1, "added beside the one at work");
+            auto other = resting[1];   // one another song brought: listed though it was never added
+            other.id = "b#4";
+            other.kind = "b";
+            other.placed = true;
+            tabs[1].covered = false;
+            tabs.insert (tabs.begin() + 1, other);
+            p.setTabs (tabs);
+            expectEquals (p.tabOrder().joinIntoString (" "), juce::String ("a b#4 a~1"));
+            p.setTabs (resting);
+            expectEquals (p.tabOrder().joinIntoString (" "), juce::String ("a"));
+            expect (p.isTabOpen ("a"));
+        }
+
         beginTest ("The chosen side tab, the added adjustments, their order and open state are remembered; where it sits is the window's");
         {
             {

@@ -1,6 +1,7 @@
 #include "Groove.h"
 #include "Beat.h"
 #include "Clips.h"
+#include "NoteLayers.h"
 
 namespace wwd
 {
@@ -306,6 +307,7 @@ juce::String extractGroove (te::MidiClip& clip, GrooveTake take)
 
 void commitGroove (te::MidiClip& clip)
 {
+    makeAllPermanent (clip);   // the notes become what plays, so nothing is left to work on them
     ClipNotes source (clip);
     source.change (committed (source.notes(), GroovePlay (clip)));
     setGroove (clip, {});

@@ -253,8 +253,6 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || laneStack->canPaste()); });
     handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
     handle ("edit.quantize", [this] { quantize(); }, hasSource);
-    // Ctrl+Z during a preview is Discard (9.9 b2); otherwise the app's undo (a scope's handler replaces it, so it runs it here).
-    handle ("edit.undo", [this] { if (adjustments->isPreviewing()) adjustments->discard(); else wwd::undo (edit); });
     handle ("notes.glue", [this] { glue(); }, [this] { return selected.size() > 1; });
     handle ("notes.selectSamePitch", [this] { selectSamePitch(); }, [this] { return ! selected.empty(); });
     handle ("notes.invertSelection", [this] { invertSelection(); }, [this] { return source != nullptr && ! notes.empty(); });
@@ -273,6 +271,8 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("notes.quantizeEnds", [this] { quantizeEnds(); }, hasAnyNotes);
     handle ("notes.humanizeNow", [this] { humanizeNow(); }, hasAnyNotes);
     handle ("notes.mute", [this] { muteNotes(); }, hasAnyNotes);
+    handle ("notes.flattenAdjustments", [this] { begin(); makeAllPermanent (*shownClip()); refresh(); },
+            [this] { return shownClip() != nullptr && ! layersOf (*shownClip()).empty(); });
     // The groove is the clip's (the app's handlers take selected clips).
     const auto editedClip = [this] { return shownClip(); };
     handle ("notes.extractGroove", [this, editedClip] { begin(); extractGroove (*editedClip(), adjustments->grooveTake()); }, hasAnyNotes);
@@ -340,7 +340,13 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         selected.clear();
         clearSpan();
     };
-    host.selectionChanged = [this] { if (portal != nullptr) portal->refresh(); };
+    host.selectionChanged = [this]
+    {
+        if (portal == nullptr)
+            return;
+        adjustments->refresh();   // the notes' selection gave way to the points'
+        portal->refresh();
+    };
     host.relayout = [this] { resized(); repaint(); };
     host.setFolded = [this] (bool folded) { changeLayout ([folded] (NotesLayout& l) { l.lanesFolded = folded; }); };
     host.setHeaderWidth = [this] (int width)
@@ -371,20 +377,16 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     laneStack = std::make_unique<LaneStack> (*this, actions, *this, std::move (host));
     NoteAdjustments::Host panelHost;
     panelHost.targets = [this] { return targets(); };
-    // A slider's preview writes the notes for real (9.11 a), so they play as heard: one undo step from the first move,
-    // closed by keep, rolled back by revert.
-    panelHost.begin = [this] { edit.getUndoManager().beginNewTransaction(); };
-    panelHost.preview = [this] (const std::vector<Note>&, const std::vector<Note>& to)
+    panelHost.selection = [this] { return selected; };
+    panelHost.notesChanged = [this]
     {
         drag = Drag::none;
-        commit (to);
         refresh();
     };
-    panelHost.keep = [this] { edit.getUndoManager().beginNewTransaction(); };
-    panelHost.revert = [this]
+    panelHost.light = [this] (const std::set<NoteId>& some)
     {
-        edit.getUndoManager().undoCurrentTransactionOnly();
-        refresh();
+        if (std::exchange (litNotes, some) != some)
+            repaint();
     };
     panelHost.place = [this] { return notePlace(); };
     panelHost.clip = [this] { return shownClip(); };
@@ -408,6 +410,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     portal->onGripDrag = [this] (const juce::MouseEvent& e) { dragPart (NotesLayout::Part::properties, e); };
     portal->onGripDrop = [this] { dropPart (NotesLayout::Part::properties); };
     adjustments->onChanged = [this] { portal->refresh(); };
+    adjustments->onTabsChanged = [this] { portal->setTabs (adjustments->tabs()); };
     addChildComponent (*portal);
     toolRow = std::make_unique<ToolRow> (*this);
     addChildComponent (*toolRow);
@@ -444,7 +447,6 @@ void NotesView::showSource()
 
     if (key == shownKey)
         return;
-    adjustments->leave();   // a preview belongs to the clip it was made on
     shownKey = key;
     source = std::move (next);
     selected.clear();
@@ -473,7 +475,7 @@ void NotesView::refresh()
     toolRow->setVisible (source != nullptr);
     toolRow->refresh();
     laneStack->refresh();
-    adjustments->refresh (notes);
+    adjustments->refresh();
     if (portal != nullptr)
     {
         portal->setVisible (source != nullptr && layout.propertiesShown);
@@ -581,8 +583,6 @@ void NotesView::setInnerLayout (const juce::String& text)
     const auto next = NotesLayout::fromString (text);
     if (next == layout)
         return;
-    if (! next.propertiesShown)
-        adjustments->leave();
     layout = next;
     applyLayout();
 }
@@ -643,8 +643,6 @@ void NotesView::dropPart (NotesLayout::Part part)
 
 void NotesView::showProperties (bool show)
 {
-    if (! show)
-        adjustments->leave();
     changeLayout ([show] (NotesLayout& l) { l.propertiesShown = show; });
     actions.onRun();   // menus' ticks
     refresh();
@@ -661,8 +659,9 @@ void NotesView::openAdjustment (const juce::String& tab)
 
 void NotesView::begin()
 {
-    adjustments->leave();
     edit.getUndoManager().beginNewTransaction();
+    if (auto* clip = shownClip())
+        records = layerRecords (*clip);
 }
 
 juce::Rectangle<float> NotesView::braceArea() const
@@ -942,6 +941,9 @@ void NotesView::commit (const std::vector<Note>& changed)
 {
     if (source == nullptr || changed.empty())
         return;
+    // A drag in Properties commits again and again, each time from where the notes began: so do their records under the layers.
+    if (auto* clip = shownClip())
+        restoreRecords (*clip, records, changed);
     const auto ids = source->change (changed);
     for (size_t i = 0; i < ids.size(); ++i)
         if (selected.erase (changed[i].id) > 0)
@@ -1007,7 +1009,6 @@ void NotesView::applyEdit (const NoteEdit& e)
 
 void NotesView::deleteSelection()
 {
-    adjustments->leave();
     if (laneStack->hasSelection() || laneStack->isLaneSelected())   // points, or a lane by its header: hidden
     {
         laneStack->deleteSelected();
@@ -1079,7 +1080,6 @@ void NotesView::paste()
     const auto at = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
     if (points)   // the copied points into the lane last clicked, at the playhead
     {
-        adjustments->leave();
         laneStack->pasteAt (std::max (0.0, snap (at)));
         return;
     }
@@ -1103,7 +1103,6 @@ void NotesView::paste()
 
 void NotesView::duplicate()
 {
-    adjustments->leave();
     if (laneStack->hasSelection())
     {
         laneStack->duplicateSelected();
@@ -1310,6 +1309,13 @@ void NotesView::paint (juce::Graphics& g)
         // A name is capitals and digits, so a row needs the letters' height only, not the whole line's.
         constexpr auto capitals = 0.75f;   // of the em, in any font
         const auto names = settings.noteNames && ! lanes && (float) rowH - 2.0f * lw >= t.font (TextStyle::small).getHeightInPoints() * capitals;
+        const auto outlineNote = [&] (const Note& n, juce::Rectangle<float> r)
+        {
+            if (isSelected (n))
+                paintSelection (g, t, r, part.radius, "arrangement/notes/note");
+            if (litNotes.contains (n.id))   // the notes of the adjustment the mouse is on, over the selection's
+                paintSelection (g, t, r, part.radius, "arrangement/notes/adjusted", t.roles.textPrimary);
+        };
         for (const auto& n : shown)
         {
             const auto r = noteBounds (n).reduced (0.0f, lw);
@@ -1321,8 +1327,7 @@ void NotesView::paint (juce::Graphics& g)
                 const auto outline = std::max (part.outline, lw);
                 g.setColour (noteColour);
                 g.drawRoundedRectangle (r.reduced (outline / 2), part.radius, outline);
-                if (isSelected (n))
-                    paintSelection (g, t, r, part.radius, "arrangement/notes/note");
+                outlineNote (n, r);
                 continue;
             }
             paintGlow (g, r, part.radius, noteColour, part.glow);
@@ -1339,8 +1344,7 @@ void NotesView::paint (juce::Graphics& g)
                 g.setColour (textOn (t.roles.clipName, over (noteColour.withMultipliedAlpha (strength (n.velocity)), t.roles.trackLane)));
                 ThemeText::draw (g, t, TextStyle::small, name, r.reduced ((float) t.space.xs, 0.0f), juce::Justification::centredLeft);
             }
-            if (isSelected (n))
-                paintSelection (g, t, r, part.radius, "arrangement/notes/note");
+            outlineNote (n, r);
         }
     }
 
@@ -1726,7 +1730,6 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
 void NotesView::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
-    adjustments->leave();   // anything done here keeps an adjustment tab's preview
     drag = Drag::none;
     preview.clear();
     adding.clear();
@@ -2364,15 +2367,6 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
     {
         return true;
     }
-    if (adjustments->isPreviewing() && (key == juce::KeyPress::escapeKey || key == juce::KeyPress::returnKey))
-    {
-        // An adjustment tab's preview: Esc puts the notes back, Enter keeps them.
-        if (key == juce::KeyPress::escapeKey)
-            adjustments->discard();
-        else
-            adjustments->leave();
-        return true;
-    }
     if (key == juce::KeyPress::escapeKey && source != nullptr)
     {
         // Esc: clears the selection, else goes back to the Pointer.
@@ -2446,10 +2440,10 @@ void NotesView::quantize()
 {
     if (source == nullptr)
         return;
-    begin();   // keeps a preview: the notes may change here
+    begin();
     auto options = adjustments->quantizeOptions();
     options.starts = notesSettingsOf (edit).quantizeAmount;
-    commit (quantized (targets(), notePlace(), options, juce::Random::getSystemRandom().nextInt64()));
+    commit (quantized (targets(), notePlace(), options));
     if (auto* clip = shownClip(); clip != nullptr && options.takesGrooveOff() && ! notes.empty())
         setGroove (*clip, {});
     refresh();
@@ -2521,7 +2515,6 @@ void NotesView::muteNotes()
 
 void NotesView::setTool (Tool t)
 {
-    adjustments->leave();   // anything done here keeps an adjustment tab's preview
     tool = t;
     toolRow->refresh();
     portal->refresh();   // Now shows this tool's options
@@ -2741,6 +2734,14 @@ void NotesView::cropToClip()
     if (source == nullptr)
         return;
     const auto played = source->loop().isEmpty() ? source->range() : source->loop();
-    applyEdit (cropTo (notes, played));
+    const auto cropped = cropTo (notes, played);
+    if (cropped.empty())
+        return;
+    // What it cuts away can't come back from under an adjustment, so they become permanent first.
+    begin();
+    if (auto* clip = shownClip())
+        makeAllPermanent (*clip);
+    wwd::apply (*source, cropped);
+    refresh();
 }
 } // namespace wwd

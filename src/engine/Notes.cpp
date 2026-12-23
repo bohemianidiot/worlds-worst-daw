@@ -1,10 +1,9 @@
 #include "Notes.h"
 #include "Beat.h"
 #include "Grid.h"
+#include "NoteLayers.h"
 
 namespace wwd
-{
-namespace
 {
 NoteId idOf (const te::MidiNote& n) { return (NoteId) reinterpret_cast<std::intptr_t> (&n); }
 
@@ -13,7 +12,6 @@ Note noteOf (const te::MidiNote& n)
     return { idOf (n), n.getStartBeat().inBeats(), n.getLengthBeats().inBeats(), n.getNoteNumber(), n.getVelocity(),
              getValue (n, StepValue::release), n.isMute(), getValue (n, StepValue::chance) };
 }
-} // namespace
 
 ClipNotes::ClipNotes (te::MidiClip& c) : clip (&c) {}
 
@@ -63,6 +61,7 @@ std::vector<NoteId> ClipNotes::change (const std::vector<Note>& changes)
             n->setMute (c.muted, undo);
         }
     }
+    updateNotes (*clip);
     return ids;
 }
 
@@ -71,6 +70,7 @@ void ClipNotes::remove (const std::vector<NoteId>& ids)
     for (auto id : ids)
         if (auto* n = find (id))
             clip->getSequence().removeNote (*n, &clip->edit.getUndoManager());
+    updateNotes (*clip);
 }
 
 juce::Range<double> ClipNotes::range() const             { return extentBeats (*clip); }
@@ -148,10 +148,10 @@ double endOf (const Note& n) { return n.start + n.length; }
 
 std::vector<NoteId> apply (NoteSource& source, const NoteEdit& edit)
 {
+    if (! edit.changed.empty())   // first: they were worked out from the notes as they are now
+        source.change (edit.changed);
     if (! edit.removed.empty())
         source.remove (edit.removed);
-    if (! edit.changed.empty())
-        source.change (edit.changed);
     std::vector<NoteId> ids;
     for (const auto& n : edit.added)
         ids.push_back (source.add (n));

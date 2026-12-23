@@ -78,7 +78,7 @@ void paintGlow (juce::Graphics&, juce::Rectangle<float> shape, float radius, juc
 enum class Chevron { down, right };
 void paintChevron (juce::Graphics&, const Theme&, juce::Point<float> centre, Chevron, std::optional<juce::Colour> = {});   // textFaint by default
 /** The `selection` part: an outline just inside `area`, on the selected thing's own shape (`radius`). */
-void paintSelection (juce::Graphics&, const Theme&, juce::Rectangle<float> area, float radius, const juce::String& element = {});
+void paintSelection (juce::Graphics&, const Theme&, juce::Rectangle<float> area, float radius, const juce::String& element = {}, std::optional<juce::Colour> usual = {});
 
 /** A highlighted list row (the browser, folder lists, font menus). */
 void paintRowHighlight (juce::Graphics&, const Theme&, juce::Rectangle<float> area);

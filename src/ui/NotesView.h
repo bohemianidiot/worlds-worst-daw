@@ -52,7 +52,7 @@ public:
     void invertSelection();
 
     /** Note operations (midi-tools.md 9.4b), on the selected notes or all of them, each one undo step. Those with
-        amounts live in the adjustment tabs (properties-portal.md), which preview them; these act at once. */
+        amounts live in the adjustment tabs (properties-portal.md), where each stays on its notes; these act at once. */
     void fixedLengthOperation();
     void removeOverlapsOperation();
     void quantizeEnds();
@@ -301,8 +301,10 @@ private:
     const Note* noteAt (juce::Point<int>, Drag& mode) const;
     std::vector<Note> selectedNotes() const;
     void commit (const std::vector<Note>& changed);
-    /** Starts an undo step; an adjustment tab's preview is kept first (anything else done here keeps it). */
+    /** Starts an undo step. */
     void begin();
+    LayerRecords records;               // the notes' under their adjustments, when it began
+    std::set<NoteId> litNotes;             // the notes of the adjustment the mouse is on in Properties
     void audition (int pitch, int velocity = 100);
     void moveSelection (double beats, int semitones);
     void applyEdit (const NoteEdit&);

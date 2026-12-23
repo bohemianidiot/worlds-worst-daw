@@ -683,12 +683,12 @@ void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chev
     g.strokePath (p, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
-void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> area, float radius, const juce::String& element)
+void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> area, float radius, const juce::String& element, std::optional<juce::Colour> usual)
 {
     const auto& part = t.partsOf (element).selection;
     if (part.width <= 0.0f)
         return;
-    const auto colour = part.colour.value_or (t.roles.accent);
+    const auto colour = part.colour.value_or (usual.value_or (t.roles.accent));
     const auto box = area.reduced (part.width / 2);
     paintGlow (g, box, std::max (0.0f, radius - part.width / 2), colour, part.glow);
     juce::Path outline;

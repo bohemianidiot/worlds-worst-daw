@@ -36,6 +36,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     NoteToolsTest.cpp
     ComputerKeysTest.cpp
     NoteAdjustTest.cpp
+    NoteLayersTest.cpp
     TimelineTest.cpp
     NotesLayoutTest.cpp
     ${WWD_PLATFORM_SOURCES}
@@ -57,6 +58,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Groove.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Notes.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/NoteAdjust.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/NoteLayers.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/TimeValue.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiFiles.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Preview.cpp

@@ -64,6 +64,7 @@ std::vector<ActionInfo> makeList()
         { "notes.penSquare", "Pen: Square", "Notes", "The Draw tool draws a value that jumps between the two ends' every step", {} },
         { "notes.penRandom", "Pen: Random", "Notes", "The Draw tool draws a random value every step", {} },
         { "notes.nextPen", "Next pen shape", "Notes", "Switches the Draw tool to its next shape for lanes", { key ('p', shift) } },
+        { "notes.flattenAdjustments", "Make every adjustment permanent", "Notes", "The clip's notes stay as they are, and the adjustments on them go", {} },
         { "notes.humanizeNow", "Humanize now", "Notes", "Loosens the notes a little at random, each up to 10 ms early or late and 8 softer or louder, the way the Humanize adjustment is set", {} },
         { "notes.glue", "Glue", "Notes", "Joins the selected notes that touch on the same pitch into one", { key ('j', ctrl) } },
         { "notes.selectSamePitch", "Select the same pitch", "Notes", "Also selects every note on the pitches of the selected notes", {} },

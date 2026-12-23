@@ -54,6 +54,7 @@ std::vector<ElementInfo> build()
         { "arrangement/notes/keys", "Keyboard", Zone::arrangement, std::nullopt, "header", "fill, divider" },
         { "arrangement/notes/velocity", "Velocity lane", Zone::arrangement, std::nullopt, "ruler", "fill" },
         { "arrangement/notes/laneData", "Lane data dot", Zone::arrangement, std::nullopt, "selection", "colour" },
+        { "arrangement/notes/adjusted", "Notes of an adjustment", Zone::arrangement, std::nullopt, "selection", "outline" },
         { "arrangement/notes/tools", "Notes tools", Zone::arrangement, std::nullopt, "header", "fill, divider, buttons" },
         { "arrangement/notes/portal", "Properties", Zone::arrangement, MaterialRole::card, nullptr, "fill, outline, text" },
         { "arrangement/notes/portal/tab", "Properties tab", Zone::arrangement, std::nullopt, "tab", "text, line under the chosen one" },

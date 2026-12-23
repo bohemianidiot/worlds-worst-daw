@@ -29,5 +29,7 @@ juce::Path lineShape (int);     // Straight, Bend, S-curve, Step
 juce::Path newLines (int);      // Straight, Stepped
 /** A circle run anticlockwise, open at the top right where its arrowhead is. */
 Icon reset();
+/** An eye, open or with a line through it. */
+Icon eye (bool open);
 }
 } // namespace wwd

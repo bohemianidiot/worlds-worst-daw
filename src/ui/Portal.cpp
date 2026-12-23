@@ -154,6 +154,15 @@ public:
             case PortalRow::Kind::field:
                 break;
         }
+        for (const auto& m : row.marks)
+        {
+            auto* b = marks.add (new juce::TextButton (m.name));
+            b->setWantsKeyboardFocus (false);
+            b->setTooltip (m.tip);
+            b->onClick = [this, &m] { change ([&] { m.set (! m.get()); }); };
+            portal.tag (*b, "icon");
+            addAndMakeVisible (b);
+        }
         if (hasField())
             portal.tag (*this, "field");
         if (control != nullptr)
@@ -168,7 +177,7 @@ public:
         addChildComponent (editor);
     }
 
-    const PortalRow& row;
+    const PortalRow row;
     const juce::String owner;   // "now:<block>", "settings:<group>" or "tab:<id>"
     bool second = false;        // the right half of a shared line
     bool half = false;
@@ -229,6 +238,11 @@ public:
         }
         else if (row.kind == PortalRow::Kind::custom && row.update != nullptr && control != nullptr)
             row.update (*control);
+        for (int i = 0; i < marks.size(); ++i)
+        {
+            marks[i]->setToggleState (row.marks[(size_t) i].get(), juce::dontSendNotification);
+            marks[i]->setEnabled (on);
+        }
         for (int i = 0; i < buttons.size(); ++i)
         {
             if (row.kind == PortalRow::Kind::icons)
@@ -274,6 +288,10 @@ public:
             return area.removeFromLeft (juce::roundToInt (juce::jlimit (w * share - (float) indent, w * 0.64f - (float) indent, (float) words)));
         };
         const auto share = half ? 0.32f : 0.5f;   // half a line has just room for a place in bars.beats.ticks
+        for (int i = marks.size(); --i >= 0;)
+        {
+            marks[i]->setBounds (area.removeFromRight (h).reduced (0, t.space.xxs).withTrimmedLeft (t.space.xxs));
+        }
         switch (row.kind)
         {
             case PortalRow::Kind::slider:
@@ -480,6 +498,12 @@ public:
             portal.keysAt = this;   // and on to the next row
             return false;
         }
+        for (int i = 0; i < marks.size(); ++i)
+            if (const auto k = row.marks[(size_t) i].key; k != 0 && key.getTextCharacter() == k && isOn())
+            {
+                change ([&] { row.marks[(size_t) i].set (! row.marks[(size_t) i].get()); });
+                return true;
+            }
         const auto way = key.isKeyCode (juce::KeyPress::rightKey) ? 1 : key.isKeyCode (juce::KeyPress::leftKey) ? -1 : 0;
         if (way != 0 && isOn())
             step (way * (key.getModifiers().isShiftDown() && row.kind != PortalRow::Kind::choice ? 10 : 1));
@@ -528,7 +552,7 @@ public:
         editor.setVisible (false);
         if (keep)
             type (editor.getText());
-        if (byKey && typedByKey)   // back on the row it was opened from
+        if (byKey && typedByKey && isVisible())   // back on the row it was opened from, unless the value took it away
             portal.giveKeys (this);
         repaint();
     }
@@ -573,7 +597,7 @@ private:
 
     Portal& portal;
     std::unique_ptr<juce::Component> control;
-    juce::OwnedArray<juce::TextButton> buttons;
+    juce::OwnedArray<juce::TextButton> buttons, marks;
     juce::TextEditor editor;
     juce::StringArray shownItems;
     juce::Rectangle<int> labelArea, valueArea;
@@ -800,11 +824,15 @@ public:
 
     juce::Rectangle<int> dotsArea() const  { return getLocalBounds().removeFromRight (getHeight()); }
     juce::Rectangle<int> resetArea() const { return getLocalBounds().withTrimmedRight (getHeight()).removeFromRight (getHeight()); }
+    juce::Rectangle<int> eyeArea() const   { return hasEye() ? getLocalBounds().withTrimmedRight (2 * getHeight()).removeFromRight (getHeight()) : juce::Rectangle<int>(); }
 
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto* tab = portal.tab (id);
+        if (tab == nullptr)
+            return;
+        const auto off = hasEye() && ! tab->isOn();
         const auto under = isMouseOver() ? getMouseXYRelative() : juce::Point<int> (-1, -1);
         if (getY() > t.size.portalRow / 2 && t.partsOf (portal.style ("block")).header.divider)   // flat: a line over it (not the first), no card
         {
@@ -814,16 +842,10 @@ public:
         const auto pad = t.size.portalPad;
         paintChevron (g, t, { (float) pad + (float) t.space.xs, (float) getHeight() / 2.0f }, portal.isTabOpen (id) ? Chevron::down : Chevron::right,
                       isMouseOver() ? std::optional (t.roles.textPrimary) : std::nullopt);
-        auto text = getLocalBounds().withTrimmedLeft (pad + t.space.m + t.space.xs).withTrimmedRight (2 * getHeight());
-        g.setColour (t.roles.textPrimary);
+        auto text = getLocalBounds().withTrimmedLeft (pad + t.space.m + t.space.xs).withTrimmedRight ((hasEye() ? 3 : 2) * getHeight());
+        g.setColour (off ? t.roles.textMuted : t.roles.textPrimary);
         ThemeText::draw (g, t, TextStyle::button, tab->name, text.toFloat(), juce::Justification::centredLeft);
         text.removeFromLeft (juce::roundToInt (ThemeText::width (t, TextStyle::button, tab->name)) + t.space.s);
-        if (tab->previewing != nullptr && tab->previewing())   // a preview showing, folded or not
-        {
-            const auto dot = text.removeFromLeft (t.space.s).toFloat();
-            g.setColour (t.roles.accent);
-            g.fillEllipse (dot.withSizeKeepingCentre ((float) t.space.xs * 1.5f, (float) t.space.xs * 1.5f));
-        }
         if (tab->actsOn != nullptr)
         {
             g.setColour (t.roles.textMuted);
@@ -834,6 +856,11 @@ public:
             g.setColour (box.contains (under) ? t.roles.textPrimary : t.roles.textMuted);
             return box.toFloat().withSizeKeepingCentre ((float) t.size.portalIcon, (float) t.size.portalIcon);
         };
+        if (hasEye())
+        {
+            const auto eye = glyph (eyeArea());
+            paintIcon (g, t, portalIcons::eye (! off), eye);
+        }
         const auto reset = glyph (resetArea());
         paintIcon (g, t, portalIcons::reset(), reset);
         const auto dots = glyph (dotsArea());
@@ -848,13 +875,14 @@ public:
     juce::String getTooltip() override
     {
         const auto p = getMouseXYRelative();
-        return resetArea().contains (p) ? "Reset: every control in this block back to where it starts"
+        return eyeArea().contains (p)   ? "Shows the notes with or without this adjustment, which stays as it's set"
+             : resetArea().contains (p) ? "Reset: every control here back to where it starts, and what it changed back as it was"
              : dotsArea().contains (p)  ? "Presets, slider ranges, and removing this adjustment"
                                         : "Click to fold or open; Ctrl-click to open only this one; drag to move it; right-click for its menu";
     }
 
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override  { repaint(); }
+    void mouseEnter (const juce::MouseEvent&) override { pointed (true); }
+    void mouseExit (const juce::MouseEvent&) override  { pointed (false); }
     void mouseMove (const juce::MouseEvent&) override  { repaint(); }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -885,6 +913,18 @@ public:
 private:
     Portal& portal;
     bool dragging = false;
+
+    bool hasEye() const
+    {
+        const auto* tab = portal.tab (id);
+        return tab != nullptr && tab->isOn != nullptr;
+    }
+    void pointed (bool at)
+    {
+        repaint();
+        if (const auto* tab = portal.tab (id); tab != nullptr && tab->pointedAt != nullptr)
+            tab->pointedAt (at);
+    }
 };
 
 //======================================================================================================================
@@ -901,7 +941,7 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto lit = isMouseOver() || hasKeyboardFocus (false);
-        paintChevron (g, t, { (float) t.space.xs, (float) getHeight() / 2.0f }, portal.moreOpen.contains (owner) ? Chevron::down : Chevron::right);
+        paintChevron (g, t, { (float) t.space.xs, (float) getHeight() / 2.0f }, portal.moreOpen.contains (portal.moreKey (owner)) ? Chevron::down : Chevron::right);
         g.setColour (lit ? t.roles.textPrimary : t.roles.textMuted);
         ThemeText::draw (g, t, TextStyle::small, "More", getLocalBounds().withTrimmedLeft (t.space.m + t.space.xs).toFloat(), juce::Justification::centredLeft);
         if (hasKeyboardFocus (false))
@@ -913,14 +953,14 @@ public:
 
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override  { repaint(); }
-    void mouseUp (const juce::MouseEvent& e) override  { if (e.mouseWasClicked() && ! e.mods.isPopupMenu()) portal.toggle (portal.moreOpen, owner); }
+    void mouseUp (const juce::MouseEvent& e) override  { if (e.mouseWasClicked() && ! e.mods.isPopupMenu()) portal.toggle (portal.moreOpen, portal.moreKey (owner)); }
     void focusGained (FocusChangeType) override { repaint(); }
     void focusLost (FocusChangeType) override   { repaint(); }
     bool keyPressed (const juce::KeyPress& key) override
     {
         if (! key.isKeyCode (juce::KeyPress::returnKey))
             return false;
-        portal.toggle (portal.moreOpen, owner);
+        portal.toggle (portal.moreOpen, portal.moreKey (owner));
         return true;
     }
 
@@ -940,7 +980,7 @@ public:
     std::vector<Heading> headings;
     std::vector<int> dividers;          // y of the lines between blocks
     std::optional<int> dropLine;        // y where a dragged title would land
-    int dropIndex = -1;
+    juce::String dropBefore;            // the adjustment it would land before (empty: last)
 
     juce::String getTooltip() override
     {
@@ -966,46 +1006,53 @@ public:
         }
     }
 
-    /** A title dragged to `y`: the line between the visible titles nearest it. */
-    void dragTitle (int y)
+    /** A title dragged to `y`: the line between the titles nearest it, among those it can go between (at work, or resting). */
+    void dragTitle (const TabTitle& dragged, int y)
     {
-        dropIndex = 0;
         dropLine.reset();
-        int index = 0;
+        dropBefore = {};
+        const auto placed = isPlaced (dragged.id);
         for (const auto& id : portal.tabOrder())
-        {
             for (auto* title : portal.titles)
-                if (title->id == id)
+                if (title->id == id && isPlaced (id) == placed)
                 {
-                    const auto past = y > title->getBounds().getCentreY();
-                    if (past)
-                        dropIndex = index + 1;
-                    if (index == 0 || past)
-                        dropLine = past ? bottomOfTab (*title) : title->getY();
+                    if (y > title->getBounds().getCentreY())
+                        dropLine = bottomOfTab (*title);
+                    else if (dropBefore.isEmpty())
+                    {
+                        dropBefore = id;
+                        dropLine = dropLine.value_or (title->getY());
+                    }
                 }
-            ++index;
-        }
         repaint();
     }
 
     void dropTitle (const TabTitle& title)
     {
-        if (dropIndex >= 0)
+        const auto to = dropBefore;
+        if (std::exchange (dropLine, std::nullopt) && to != title.id)
         {
-            // From an index among the visible tabs to one in the whole order.
-            const auto visible = portal.tabOrder();
-            const auto at = dropIndex < visible.size() ? portal.order.indexOf (visible[dropIndex]) : portal.order.size();
-            const auto from = portal.order.indexOf (title.id);
-            portal.moveTab (title.id, from < at ? at - 1 : at);
+            if (! isPlaced (title.id))
+            {
+                // From a place among those listed to one in the whole order.
+                const auto kind = portal.kindOf (title.id);
+                const auto at = to.isNotEmpty() ? portal.order.indexOf (portal.kindOf (to)) : portal.order.size();
+                portal.moveTab (kind, portal.order.indexOf (kind) < at ? at - 1 : at);
+            }
+            else if (portal.description.moveTab != nullptr)
+                portal.description.moveTab (title.id, to);
         }
-        dropLine.reset();
-        dropIndex = -1;
         repaint();
     }
 
 private:
     Portal& portal;
 
+    bool isPlaced (const juce::String& id) const
+    {
+        const auto* tab = portal.tab (id);
+        return tab != nullptr && tab->placed;
+    }
     int bottomOfTab (const TabTitle& title) const
     {
         auto bottom = title.getBottom();
@@ -1021,7 +1068,7 @@ void Portal::TabTitle::mouseDrag (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu() || (! dragging && e.getDistanceFromDragStart() < dragSlop))
         return;
     dragging = true;
-    portal.adjColumn->dragTitle (e.getEventRelativeTo (portal.adjColumn.get()).y);
+    portal.adjColumn->dragTitle (*this, e.getEventRelativeTo (portal.adjColumn.get()).y);
 }
 
 void Portal::TabTitle::mouseUp (const juce::MouseEvent& e)
@@ -1030,6 +1077,12 @@ void Portal::TabTitle::mouseUp (const juce::MouseEvent& e)
         return;
     if (std::exchange (dragging, false))
         return portal.adjColumn->dropTitle (*this);
+    if (eyeArea().contains (e.getPosition()))
+    {
+        const auto tab = *portal.tab (id);   // a copy: turning it may list the adjustments anew
+        tab.setOn (! tab.isOn());
+        return portal.refresh();
+    }
     if (resetArea().contains (e.getPosition()))
         return portal.resetTab (id);
     if (dotsArea().contains (e.getPosition()))
@@ -1064,16 +1117,9 @@ Portal::Portal (PortalDescription d, AppPropertyStorage* s)
     menuButton.onClick = [this] { showMenu(); };
     addAndMakeVisible (menuButton);
     addButton.setWantsKeyboardFocus (false);
-    addButton.setTooltip ("Adds another adjustment to the list, folded");
+    addButton.setTooltip ("Adds an adjustment to the list. One that's already at work can be added again, for other notes or on top");
     addButton.onClick = [this] { showAddMenu(); };
     adjColumn->addAndMakeVisible (addButton);
-    for (const auto& spec : description.keep)
-    {
-        auto* b = keepButtons.add (new juce::TextButton (spec.name, spec.tip));
-        b->setWantsKeyboardFocus (false);
-        b->onClick = [this, click = spec.click] { click(); refresh(); };
-        addChildComponent (b);
-    }
     addMouseListener (clicks.get(), true);
     load();
     build();
@@ -1113,11 +1159,28 @@ PortalTab* Portal::tab (const juce::String& id)
 }
 const PortalTab* Portal::tab (const juce::String& id) const { return const_cast<Portal*> (this)->tab (id); }
 
+juce::StringArray Portal::kinds() const
+{
+    juce::StringArray out;
+    for (const auto& t : description.tabs)
+        if (! t.placed)
+            out.add (kindOf (t.id));
+    return out;
+}
+
+juce::String Portal::kindOf (const juce::String& id) const
+{
+    const auto* t = tab (id);
+    return t != nullptr && t->kind.isNotEmpty() ? t->kind : id;
+}
+
+juce::String Portal::moreKey (const juce::String& owner) const { return owner.startsWith ("tab:") ? "tab:" + kindOf (owner.substring (4)) : owner; }
+
+bool Portal::isListed (const PortalTab& t) const { return t.placed || (! t.covered && added.contains (kindOf (t.id))); }
+
 void Portal::load()
 {
-    juce::StringArray defaults;
-    for (const auto& t : description.tabs)
-        defaults.add (t.id);
+    const auto defaults = kinds();
     order = juce::StringArray::fromTokens (Saved::get (*this, "blocks"), " ", "");
     for (int i = order.size(); --i >= 0;)
         if (! defaults.contains (order[i]))
@@ -1153,25 +1216,58 @@ void Portal::save() const
     Saved::set (*this, "adjHeight", juce::String (adjHeight));
 }
 
+void Portal::buildRows (const std::vector<PortalRow>& list, const juce::String& owner, Column& to)
+{
+    for (const auto& r : list)
+        to.addChildComponent (rows.add (new RowView (*this, r, owner)));
+    if (std::any_of (list.begin(), list.end(), [] (const PortalRow& r) { return r.more; }))
+        to.addChildComponent (mores.add (new MoreToggle (*this, owner)));
+}
+
+void Portal::buildTab (const PortalTab& t)
+{
+    adjColumn->addChildComponent (titles.add (new TabTitle (*this, t.id)));
+    buildRows (t.rows, "tab:" + t.id, *adjColumn);
+}
+
 void Portal::build()
 {
-    const auto add = [this] (const std::vector<PortalRow>& list, const juce::String& owner, Column& to)
-    {
-        for (const auto& r : list)
-            to.addChildComponent (rows.add (new RowView (*this, r, owner)));
-        if (std::any_of (list.begin(), list.end(), [] (const PortalRow& r) { return r.more; }))
-            to.addChildComponent (mores.add (new MoreToggle (*this, owner)));
-    };
     for (const auto& b : description.now)
-        add (b.rows, "now:" + b.id, *column);
+        buildRows (b.rows, "now:" + b.id, *column);
     for (const auto& b : description.settings)
-        add (b.rows, "settings:" + b.id, *column);
+        buildRows (b.rows, "settings:" + b.id, *column);
     for (const auto& t : description.tabs)
-    {
-        adjColumn->addChildComponent (titles.add (new TabTitle (*this, t.id)));
-        add (t.rows, "tab:" + t.id, *adjColumn);
-    }
+        buildTab (t);
     refresh();
+}
+
+void Portal::setTabs (std::vector<PortalTab> tabs)
+{
+    const auto stops = keysAt != nullptr ? keyStops() : std::vector<juce::Component*>();
+    const auto at = (int) (std::find (stops.begin(), stops.end(), keysAt) - stops.begin());
+    const auto hadFocus = keysAt != nullptr && keysAt->hasKeyboardFocus (true);
+    description.tabs = std::move (tabs);
+    const auto retire = [this] (auto& list, auto&& went)
+    {
+        for (int i = list.size(); --i >= 0;)
+            if (went (*list[i]))
+            {
+                std::unique_ptr<juce::Component> c (list.removeAndReturn (i));
+                c->setVisible (false);
+                gone.push_back (std::move (c));
+            }
+    };
+    const auto ownerWent = [this] (const juce::String& owner) { return owner.startsWith ("tab:") && tab (owner.substring (4)) == nullptr; };
+    retire (titles, [this] (const TabTitle& t) { return tab (t.id) == nullptr; });
+    retire (rows, [&] (const RowView& r) { return ownerWent (r.owner); });
+    retire (mores, [&] (const MoreToggle& m) { return ownerWent (m.owner); });
+    if (! gone.empty())
+        triggerAsyncUpdate();
+    for (const auto& t : description.tabs)
+        if (std::none_of (titles.begin(), titles.end(), [&t] (auto* title) { return title->id == t.id; }))
+            buildTab (t);
+    refresh();
+    keepKeys (at, hadFocus);
 }
 
 std::vector<Portal::RowView*> Portal::rowsOf (const juce::String& owner) const
@@ -1198,10 +1294,17 @@ juce::String Portal::rangeKey (const PortalRow& row)
 
 const PortalRow* Portal::row (const juce::String& id) const
 {
+    const auto* r = viewOf (id);
+    return r != nullptr ? &r->row : nullptr;
+}
+
+Portal::RowView* Portal::viewOf (const juce::String& id) const
+{
+    RowView* found = nullptr;
     for (auto* r : rows)
-        if (r->row.id == id)
-            return &r->row;
-    return nullptr;
+        if (r->row.id == id && (found == nullptr || (r->isVisible() && ! found->isVisible())))
+            found = r;
+    return found;
 }
 
 void Portal::setRange (const juce::String& rowId, std::optional<Range> r)
@@ -1240,7 +1343,7 @@ void Portal::placeRows (const juce::String& owner, bool hideable, int w, int& y)
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto pad = t.size.portalPad, gap = t.space.s;
     const auto inner = w - 2 * pad;
-    const auto moreOn = moreOpen.contains (owner);
+    const auto moreOn = moreOpen.contains (moreKey (owner));
     auto parentHidden = false;   // a row's options go with it when it's hidden
     RowView* before = nullptr;                    // the row a `pairWith` row can still join
     enum class Pass { usual, more, footer };
@@ -1330,15 +1433,17 @@ int Portal::layOutAdjustments (int w)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto y = 0;
+    const auto listed = tabOrder();
     for (auto* title : titles)
-        title->setVisible (added.contains (title->id));
+        title->setVisible (listed.contains (title->id));
+    const auto shows = [&] (const juce::String& id) { return listed.contains (id) && isTabOpen (id); };
     for (auto* r : rows)
-        if (r->owner.startsWith ("tab:") && ! isTabOpen (r->owner.substring (4)))
+        if (r->owner.startsWith ("tab:") && ! shows (r->owner.substring (4)))
             r->setVisible (false);
     for (auto* m : mores)
-        if (m->owner.startsWith ("tab:") && ! isTabOpen (m->owner.substring (4)))
+        if (m->owner.startsWith ("tab:") && ! shows (m->owner.substring (4)))
             m->setVisible (false);
-    for (const auto& id : tabOrder())
+    for (const auto& id : listed)
         for (auto* title : titles)
             if (title->id == id)
             {
@@ -1436,8 +1541,6 @@ void Portal::layOut()
     sideTabs->setVisible (shown && ! panes().empty());
     adjViewport.setVisible (adjShown && ! adjFolded);
     foldKey->setVisible (adjShown);
-    for (int i = 0; i < keepButtons.size(); ++i)
-        keepButtons[i]->setVisible (adjShown && description.keep[(size_t) i].shown());
     if (place.folded)
         return;
     menuButton.setBounds (header.removeFromRight (header.getHeight() + t.space.s).reduced (t.space.xxs));
@@ -1450,13 +1553,6 @@ void Portal::layOut()
     viewport.setBounds (a.top.withTrimmedBottom (a.splitter.isEmpty() ? 0 : a.top.getBottom() - a.splitter.getY()));
     column->setSize (w, layOutTop (w));
     foldKey->setBounds (a.adjHeader);
-    auto keepArea = a.adjHeader.withTrimmedRight (t.space.xs).reduced (0, t.space.xxs);
-    for (int i = keepButtons.size(); --i >= 0;)
-    {
-        auto* b = keepButtons[i];
-        b->setBounds (keepArea.removeFromRight (juce::roundToInt (ThemeText::width (t, TextStyle::button, b->getButtonText())) + 2 * t.space.s));
-        keepArea.removeFromRight (t.space.xs);
-    }
     adjViewport.setBounds (a.adjBody);
     adjColumn->setSize (w, adjContent);
     column->repaint();
@@ -1470,10 +1566,7 @@ void Portal::paintOverChildren (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     g.setColour (t.roles.focus);
-    std::vector<juce::Component*> ringed (keepButtons.begin(), keepButtons.end());
-    ringed.push_back (&menuButton);
-    ringed.push_back (foldKey.get());
-    for (auto* b : ringed)
+    for (auto* b : std::initializer_list<juce::Component*> { &menuButton, foldKey.get() })
         if (b->isVisible() && b->hasKeyboardFocus (false))
             g.drawRoundedRectangle (b->getBounds().toFloat().reduced ((float) t.line / 2.0f), (float) t.radius.s, (float) t.line);
 }
@@ -1520,7 +1613,7 @@ void Portal::mouseMove (const juce::MouseEvent& e)
                 : onSplitter ? "Drag to give the adjustments more or less room; double-click for as much as they need"
                 : place.folded ? "Click to open Properties; drag it to the other side of the panel"
                 : headerArea().contains (e.getPosition()) ? "Click to fold Properties to a strip; drag it to the other side of the panel"
-                : a.adjHeader.contains (e.getPosition()) ? "Click to fold or open the adjustments" : "");
+                : a.adjHeader.contains (e.getPosition()) ? "Click to fold or open the adjustments; right-click for all of them at once" : "");
 }
 
 void Portal::mouseDown (const juce::MouseEvent& e)
@@ -1529,6 +1622,12 @@ void Portal::mouseDown (const juce::MouseEvent& e)
     const auto at = e.getPosition();
     dragFrom = -1;
     pressed = Press::none;
+    if (e.mods.isPopupMenu() && ! place.folded && a.adjHeader.contains (at) && description.addToMenu != nullptr)
+    {
+        juce::PopupMenu m;
+        description.addToMenu (m);
+        return styleMenu::show (std::move (m));
+    }
     if (! place.folded && edgeArea().contains (at))
     {
         pressed = Press::edge;
@@ -1629,14 +1728,21 @@ void Portal::changePlace (Place p)
         onPlaceChanged();
 }
 
-bool Portal::isTabOpen (const juce::String& id) const   { return open.contains (id); }
-bool Portal::isTabHidden (const juce::String& id) const { return ! added.contains (id); }
+bool Portal::isTabOpen (const juce::String& id) const   { return open.contains (kindOf (id)); }
+bool Portal::isTabHidden (const juce::String& id) const
+{
+    return std::none_of (description.tabs.begin(), description.tabs.end(), [&] (const PortalTab& t) { return (t.id == id || kindOf (t.id) == id) && isListed (t); });
+}
 juce::StringArray Portal::tabOrder() const
 {
     juce::StringArray out;
-    for (const auto& id : order)
-        if (added.contains (id))
-            out.add (id);
+    for (const auto& t : description.tabs)
+        if (t.placed)
+            out.add (t.id);
+    for (const auto& kind : order)
+        for (const auto& t : description.tabs)
+            if (! t.placed && kindOf (t.id) == kind && isListed (t))
+                out.add (t.id);
     return out;
 }
 
@@ -1680,8 +1786,6 @@ std::vector<juce::Component*> Portal::keyStops() const
     {
         if (view == &adjViewport && foldKey->isVisible())
             out.push_back (foldKey.get());
-        if (view == &adjViewport)
-            std::copy_if (keepButtons.begin(), keepButtons.end(), std::back_inserter (out), [] (auto* b) { return b->isVisible(); });
         if (! view->isVisible())
             continue;
         std::vector<juce::Component*> here;
@@ -1716,8 +1820,8 @@ void Portal::keepKeys (int was, bool hadFocus)
         giveKeys (stops[(size_t) juce::jlimit (0, (int) stops.size() - 1, was)]);
     else if (hadFocus)
         leaveKeys();
-    else   // the keys had gone elsewhere already
-        std::exchange (keysAt, nullptr)->setWantsKeyboardFocus (false);
+    else if (auto* c = std::exchange (keysAt, nullptr))   // the keys had gone elsewhere already
+        c->setWantsKeyboardFocus (false);
 }
 
 void Portal::leaveKeys()
@@ -1759,55 +1863,73 @@ bool Portal::keyPressed (const juce::KeyPress& key)
 
 void Portal::addTab (const juce::String& id)
 {
-    if (tab (id) == nullptr || added.contains (id))
+    const auto kind = kindOf (id);
+    const auto resting = std::find_if (description.tabs.begin(), description.tabs.end(), [&] (const PortalTab& t) { return ! t.placed && kindOf (t.id) == kind; });
+    if (resting == description.tabs.end() || isListed (*resting))
         return;
-    added.add (id);
-    order.removeString (id);
-    order.add (id);   // at the end of the list
-    open.addIfNotAlreadyThere (id);
+    const auto another = resting->covered ? resting->another : nullptr;   // a copy: it lists the adjustments anew
+    if (! added.contains (kind))
+    {
+        added.add (kind);
+        order.removeString (kind);
+        order.add (kind);   // at the end of the list
+    }
+    open.addIfNotAlreadyThere (kind);
     adjFolded = false;
+    if (another != nullptr)
+        another();
     save();
     refresh();
 }
 
 void Portal::removeTab (const juce::String& id)
 {
-    if (description.required.contains (id))
+    const auto* t = tab (id);
+    const auto kind = kindOf (id);
+    if (t != nullptr && t->remove != nullptr)
+    {
+        const auto remove = t->remove;   // a copy: it lists the adjustments anew
+        remove();
+        if (std::any_of (description.tabs.begin(), description.tabs.end(), [&] (const PortalTab& other) { return other.placed && kindOf (other.id) == kind; }))
+            return;   // others of its kind are at work: it stays among the added
+    }
+    if (description.required.contains (kind))
         return;
-    added.removeString (id);
-    open.removeString (id);
+    added.removeString (kind);
+    open.removeString (kind);
     save();
     refresh();
 }
 
 void Portal::openTab (const juce::String& id, bool alone)
 {
-    if (tab (id) == nullptr)
+    if (isTabHidden (id))
+        addTab (id);
+    if (isTabHidden (id))   // there's no such adjustment
         return;
-    addTab (id);
     if (alone)
         open.clear();
-    open.addIfNotAlreadyThere (id);
+    open.addIfNotAlreadyThere (kindOf (id));
     hiddenRows.removeString (hiddenAdjustments);
     adjFolded = false;
     save();
     changePlace ({ place.left, false, place.width });   // unfolded
     refresh();
     for (auto* title : titles)
-        if (title->id == id)
-            adjViewport.setViewPosition (0, title->getY() - ThemeLookAndFeel::theme (*this).space.xs);
+        if (title->isVisible() && (title->id == id || kindOf (title->id) == id))
+            return adjViewport.setViewPosition (0, title->getY() - ThemeLookAndFeel::theme (*this).space.xs);
 }
 
 void Portal::foldTab (const juce::String& id)
 {
-    open.removeString (id);
+    open.removeString (kindOf (id));
     save();
     refresh();
 }
 
-void Portal::moveTab (const juce::String& id, int toIndex)
+void Portal::moveTab (const juce::String& kind, int toIndex)
 {
-    const auto from = order.indexOf (id);
+    const auto from = order.indexOf (kind);
     if (from < 0)
         return;
     order.move (from, juce::jlimit (0, order.size() - 1, toIndex));
@@ -1825,44 +1947,42 @@ void Portal::showSettings()
 
 void Portal::setRowValue (const juce::String& id, double v)
 {
-    for (auto* r : rows)
-        if (r->row.id == id && r->row.set != nullptr)
-        {
-            r->row.set (v);
-            refresh();
-            return;
-        }
+    if (auto* r = viewOf (id); r != nullptr && r->row.set != nullptr)
+    {
+        r->row.set (v);
+        refresh();
+    }
 }
 
 void Portal::typeInRow (const juce::String& id, const juce::String& text)
 {
-    for (auto* r : rows)
-        if (r->row.id == id)
-            return r->type (text);
+    if (auto* r = viewOf (id))
+        r->type (text);
 }
 
 juce::Rectangle<int> Portal::rowBounds (const juce::String& id) const
 {
-    for (auto* r : rows)
-        if (r->row.id == id && r->isVisible())
-            return r->getBounds();
-    return {};
+    const auto* r = viewOf (id);
+    return r != nullptr && r->isVisible() ? r->getBounds() : juce::Rectangle<int>();
 }
 
 void Portal::openMore (const juce::String& owner, bool shouldOpen)
 {
-    if (moreOpen.contains (owner) != shouldOpen)
-        toggle (moreOpen, owner);
+    if (moreOpen.contains (moreKey (owner)) != shouldOpen)
+        toggle (moreOpen, moreKey (owner));
 }
 
 void Portal::resetTab (const juce::String& id)
 {
-    if (auto* t = tab (id))
+    if (const auto* found = tab (id))
     {
-        if (t->reset != nullptr)
-            t->reset();
+        const auto t = *found;   // a copy: it may list the adjustments anew
+        if (t.placed && ! description.required.contains (kindOf (id)))
+            added.addIfNotAlreadyThere (kindOf (id));   // it rests in the list, also one another song brought
+        if (t.reset != nullptr)
+            t.reset();
         else
-            for (const auto& r : t->rows)
+            for (const auto& r : t.rows)
                 if (r.isNumeric() && r.set != nullptr)
                     r.set (r.neutral);
         refresh();
@@ -1897,8 +2017,8 @@ void Portal::showMenu()
     m.addSubMenu ("Show", show);
     m.addItem ("Open every adjustment", [this]
     {
-        for (const auto& id : added)
-            open.addIfNotAlreadyThere (id);
+        for (const auto& id : tabOrder())
+            open.addIfNotAlreadyThere (kindOf (id));
         adjFolded = false;
         save();
         refresh();
@@ -1907,9 +2027,7 @@ void Portal::showMenu()
     m.addSeparator();
     m.addItem ("Reset the layout of Properties", [this]
     {
-        order.clear();
-        for (const auto& t : description.tabs)
-            order.add (t.id);
+        order = kinds();
         added = description.required;
         hiddenRows.clear();
         moreOpen.clear();
@@ -1928,7 +2046,8 @@ void Portal::showAddMenu()
 {
     juce::PopupMenu m;
     for (const auto& t : description.tabs)   // in the order the window listed them
-        m.addItem (t.name, ! added.contains (t.id), added.contains (t.id), [this, id = t.id] { addTab (id); });
+        if (! t.placed)
+            m.addItem (t.name, ! isListed (t), isListed (t), [this, id = t.id] { addTab (id); });
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addButton));
 }
 
@@ -1948,12 +2067,18 @@ void Portal::showRowMenu (RowView& r)
 
 void Portal::showTabMenu (const juce::String& id, juce::Component& near, bool rightClick)
 {
+    const auto* t = tab (id);
+    if (t == nullptr)
+        return;
     juce::PopupMenu m;
     m.addSubMenu ("Presets", presetMenu (id));
     m.addItem ("Slider ranges...", [this, id] { showRanges (id); });
     m.addItem ("Reset", [this, id] { resetTab (id); });
     m.addSeparator();
-    m.addItem ("Remove", ! description.required.contains (id), false, [this, id] { removeTab (id); });
+    for (const auto& b : t->menu)
+        if (b.shown == nullptr || b.shown())
+            m.addItem (b.name, b.enabled == nullptr || b.enabled(), false, [this, click = b.click] { click(); refresh(); });
+    m.addItem ("Remove", t->remove != nullptr || ! description.required.contains (kindOf (id)), false, [this, id] { removeTab (id); });
     if (rightClick)   // the Style item too
         return styleMenu::show (std::move (m));
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (near));
@@ -1974,7 +2099,7 @@ juce::var presetsOf (const juce::String& text)
 juce::StringArray Portal::presetNames (const juce::String& tabId) const
 {
     juce::StringArray names;
-    const auto all = presetsOf (Saved::get (*this, "presets." + tabId));
+    const auto all = presetsOf (Saved::get (*this, "presets." + kindOf (tabId)));
     for (const auto& p : all.getDynamicObject()->getProperties())
         names.add (p.name.toString());
     return names;
@@ -1993,26 +2118,27 @@ void Portal::savePreset (const juce::String& tabId, const juce::String& name)
         for (const auto& r : t->rows)
             if (r.id.isNotEmpty() && r.get != nullptr)
                 values.getDynamicObject()->setProperty (r.id, r.get());
-    auto presets = presetsOf (Saved::get (*this, "presets." + tabId));
+    auto presets = presetsOf (Saved::get (*this, "presets." + kindOf (tabId)));
     presets.getDynamicObject()->setProperty (name, values);
-    Saved::set (*this, "presets." + tabId, juce::JSON::toString (presets, true));
+    Saved::set (*this, "presets." + kindOf (tabId), juce::JSON::toString (presets, true));
 }
 
 void Portal::applyPreset (const juce::String& tabId, const juce::String& name)
 {
-    auto* t = tab (tabId);
-    const auto presets = presetsOf (Saved::get (*this, "presets." + tabId));
-    if (t == nullptr || ! presets.hasProperty (name))
+    const auto* found = tab (tabId);
+    const auto presets = presetsOf (Saved::get (*this, "presets." + kindOf (tabId)));
+    if (found == nullptr || ! presets.hasProperty (name))
         return;
+    const auto t = *found;   // a copy: it may list the adjustments anew
     const auto values = presets[juce::Identifier (name)];
     std::map<juce::String, double> map;
     if (auto* o = values.getDynamicObject())
         for (const auto& p : o->getProperties())
             map[p.name.toString()] = (double) p.value;
-    if (t->applyPreset != nullptr)
-        t->applyPreset (map);
+    if (t.applyPreset != nullptr)
+        t.applyPreset (map);
     else
-        for (const auto& r : t->rows)
+        for (const auto& r : t.rows)
             if (auto it = map.find (r.id); it != map.end() && r.set != nullptr)
                 r.set (it->second);
     refresh();
@@ -2024,7 +2150,7 @@ juce::PopupMenu Portal::presetMenu (const juce::String& tabId)
     auto* t = tab (tabId);
     if (t == nullptr)
         return m;
-    const auto key = "presets." + tabId;
+    const auto key = "presets." + kindOf (tabId);
     const auto names = presetNames (tabId);
     juce::PopupMenu rename, remove;
     m.addItem ("Default", [this, tabId] { resetTab (tabId); });

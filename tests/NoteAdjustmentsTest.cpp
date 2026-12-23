@@ -3,6 +3,7 @@
 #include "engine/Clips.h"
 #include "engine/Groove.h"
 #include "engine/MidiFiles.h"
+#include "engine/NoteLayers.h"
 #include "engine/Song.h"
 #include "ui/NoteAdjustments.h"
 #include "ui/theme/ThemeLookAndFeel.h"
@@ -59,21 +60,55 @@ public:
     {
         wwd::test::TestEngine t;
 
-        beginTest ("Adjustment tabs: a preview writes the notes live from where they began, Discard puts them back, Apply and leaving keep them");
+        beginTest ("Adjustment tabs: the first tweak puts one on the notes; it stays tweakable, and reset gives the notes back");
         {
             OpsSong song (t.engine);
-            std::vector<wwd::Note> notes { { 1, 0.0, 0.5, 60, 60 }, { 2, 1.0, 0.5, 62, 80 } };
-            std::vector<wwd::Note> before;   // what Discard puts back
-            int kept = 0, begun = 0;
+            wwd::ClipNotes source (*song.clip);
+            const auto fill = [&] (const std::vector<wwd::Note>& some)
+            {
+                wwd::makeAllPermanent (*song.clip);
+                std::vector<wwd::NoteId> old;
+                for (const auto& n : source.notes())
+                    old.push_back (n.id);
+                source.remove (old);
+                for (const auto& n : some)
+                    source.add (n);
+            };
+            fill ({ { 0, 0.0, 0.5, 60, 60 }, { 0, 1.0, 0.5, 62, 80 } });
+            const auto notes = [&] { return source.notes(); };
+            std::set<wwd::NoteId> selected, lit;
+            wwd::NoteAdjustments* made = nullptr;
             wwd::NoteAdjustments::Host host;
-            host.targets = [&] { return notes; };
-            host.begin = [&] { before = notes; ++begun; };
-            host.preview = [&] (const std::vector<wwd::Note>&, const std::vector<wwd::Note>& to) { notes = to; };
-            host.keep = [&] { ++kept; };
-            host.revert = [&] { notes = before; };
+            host.targets = [&]
+            {
+                auto some = source.notes();
+                std::erase_if (some, [&] (auto& n) { return ! selected.empty() && ! selected.contains (n.id); });
+                return some;
+            };
+            host.selection = [&] { return selected; };
+            host.notesChanged = [&] { made->refresh(); };
+            host.light = [&] (const std::set<wwd::NoteId>& some) { lit = some; };
             host.place = [&] { return wwd::NotePlace { song.edit->tempoSequence, 0.0, 0.25 }; };
             host.clip = [&] { return song.clip.get(); };
             host.actsOn = [] { return juce::String ("whole clip"); };
+            const auto undo = [&] { song.edit->getUndoManager().undo(); made->refresh(); };
+            const auto redo = [&] { song.edit->getUndoManager().redo(); made->refresh(); };
+            const auto layers = [&] { return (int) wwd::layersOf (*song.clip).size(); };
+            const auto listed = [&] (wwd::NoteAdjustments& tabs)
+            {
+                juce::StringArray out;
+                for (const auto& tab : tabs.tabs())
+                    if (tab.placed)
+                        out.add (tab.kind + ": " + tab.actsOn());
+                return out.joinIntoString (", ");
+            };
+            const auto tabCalled = [&] (wwd::NoteAdjustments& tabs, const juce::String& id)
+            {
+                for (auto& tab : tabs.tabs())
+                    if (tab.id == id || tab.kind == id)
+                        return tab;
+                return wwd::PortalTab();
+            };
             wwd::ActionScope app;
             wwd::Actions actions (app);
             wwd::ThemeLookAndFeel lookAndFeel;   // as the app sets before any window exists
@@ -83,53 +118,167 @@ public:
             {
                 wwd::AppPropertyStorage storage (settings);
                 wwd::NoteAdjustments tabs (*song.edit, actions, app, host, &storage);
+                made = &tabs;
+                tabs.refresh();
 
+                const auto resting = tabs.tabs()[1].id;
                 tabs.setValue ("velocity", "add", 10.0);
-                tabs.setValue ("velocity", "add", 20.0);   // from the same notes: +20, not +30
-                expect (tabs.isPreviewing());
-                expectEquals (tabs.previewTab(), juce::String ("velocity"));
-                expectEquals (notes[0].velocity, 80, "the notes change as the slider moves");
-                expectEquals (begun, 1, "one undo step for the whole drag");
-                tabs.discard();
-                expect (! tabs.isPreviewing() && kept == 0);
-                expectEquals (notes[0].velocity, 60);
-                expectEquals (tabs.value ("velocity", "add"), 0.0, "Discard sets the amounts back to neutral");
-
-                tabs.setValue ("velocity", "add", 10.0);
-                tabs.applyNow();
-                expectEquals (kept, 1);
-                expectEquals (notes[0].velocity, 70);
-                expectEquals (tabs.value ("velocity", "add"), 0.0, "Apply sets the amounts back to neutral");
-                tabs.applyNow();            // nothing moved since: nothing applied twice
-                expectEquals (kept, 1);
-
-                tabs.setValue ("velocity", "add", 5.0);
-                tabs.setValue ("quantize", "swing", 50.0);   // another tab's control keeps the first tab's preview (several tabs open at once)
-                expectEquals (kept, 2);
-                expectEquals (notes[0].velocity, 75);
+                tabs.setValue ("velocity", "add", 20.0);   // the same one tweaked: +20, not +30
+                expectEquals (notes()[0].velocity, 80, "the notes change as the control does");
+                expectEquals (layers(), 1);
+                expectEquals (listed (tabs), juce::String ("velocity: whole clip"));
+                expectEquals (tabs.placedTab ("velocity"), resting, "the tab goes on as the one on the notes");
+                undo();
+                expectEquals (notes()[0].velocity, 70, "each change is one undo step");
+                undo();
+                expectEquals (notes()[0].velocity, 60);
+                expectEquals (layers(), 0, "undoing the first tweak takes it off again");
                 expectEquals (tabs.value ("velocity", "add"), 0.0);
-                expect (! tabs.isPreviewing(), "an option alone changes nothing");
+                redo();
+                expectEquals (tabs.value ("velocity", "add"), 10.0);
+                tabs.reset ("velocity");
+                expectEquals (notes()[0].velocity, 60, "reset puts the notes back");
+                expectEquals (layers(), 0);
+                expectEquals (tabs.value ("velocity", "add"), 0.0);
+                undo();
+                expectEquals (notes()[0].velocity, 70, "and undo brings it back");
+                tabs.reset ("velocity");
 
-                beginTest ("Adjustment tabs: options stay after Apply, reach Q, and are saved; a length keeps its unit");
-                notes[1].start = 1.3;
-                tabs.setValue ("quantize", "starts", 100.0);
-                expectWithinAbsoluteError (notes[1].start, 1.25 + 0.5 * 0.25 / 3.0, 1.0e-9, "the swung line");
-                tabs.setValue ("quantize", "swing", 0.0);   // an option moved during a preview: previewed again
-                expectWithinAbsoluteError (notes[1].start, 1.25, 1.0e-9);
+                beginTest ("Adjustment tabs: a drag is one undo step, its controls stay the same ones, and the list changes when it ends");
+                {
+                    auto told = 0;
+                    tabs.onTabsChanged = [&] { ++told; };
+                    const auto add = tabCalled (tabs, "velocity").rows.front();
+                    add.dragStarted();
+                    for (const auto v : { 5.0, 9.0, 0.0, 12.0 })
+                        add.set (v);
+                    expectEquals (told, 0);
+                    expectEquals (add.get(), 12.0);
+                    expectEquals (notes()[0].velocity, 72);
+                    add.dragEnded();
+                    expectEquals (told, 1);
+                    undo();
+                    expectEquals (notes()[0].velocity, 60);
+                    tabs.onTabsChanged = nullptr;
+                }
+
+                beginTest ("Adjustment tabs: the ones on the selected notes show, a second one goes on some of them, and each acts on its own");
+                {
+                    const auto first = notes()[0].id, second = notes()[1].id;
+                    selected = { first };
+                    tabs.refresh();
+                    tabs.setValue ("velocity", "add", 10.0);
+                    expectEquals (listed (tabs), juce::String ("velocity: 1 note"));
+                    selected = { second };
+                    tabs.refresh();
+                    expectEquals (listed (tabs), juce::String(), "none on the other note");
+                    tabs.setValue ("velocity", "add", -10.0);
+                    expect (notes()[0].velocity == 70 && notes()[1].velocity == 70);
+                    selected.clear();
+                    tabs.refresh();
+                    expectEquals (listed (tabs), juce::String ("velocity: 1 note, velocity: 1 note"), "nothing selected: every one on the clip");
+                    for (const auto& tab : tabs.tabs())
+                        if (! tab.placed && tab.kind == "velocity")
+                        {
+                            expect (tab.covered, "the resting one waits behind them");
+                            tab.another();
+                        }
+                    auto other = juce::String();
+                    for (const auto& tab : tabs.tabs())
+                        if (! tab.placed && tab.kind == "velocity" && ! tab.covered)
+                            other = tab.id;
+                    expect (other.isNotEmpty(), "added again: listed beside them");
+                    tabs.setValue (other, "add", 1.0);
+                    expect (notes()[0].velocity == 71 && notes()[1].velocity == 71);
+
+                    auto all = tabs.tabs();
+                    all[0].pointedAt (true);
+                    expect (lit == std::set<wwd::NoteId> { first }, "pointing at a title lights its notes");
+                    all[0].pointedAt (false);
+                    expect (lit.empty());
+                    all[0].setOn (false);
+                    expectEquals (notes()[0].velocity, 61);
+                    expect (! all[0].isOn());
+                    all[0].setOn (true);
+                    all[0].menu[0].click();   // Act on the selected notes: all of them with none selected
+                    expect (notes()[0].velocity == 71 && notes()[1].velocity == 81);
+                    if (all.size() < 3 || all[2].menu.size() < 3)
+                        return expect (false, "three at work");
+                    expect (all[2].menu[2].shown() && ! all[2].menu[1].shown(), "it stands on the two before it");
+                    expect (all[0].menu[1].shown() && ! all[0].menu[2].shown());
+                    all[1].remove();
+                    expect (notes()[0].velocity == 71 && notes()[1].velocity == 91);
+                    tabs.tabs()[1].menu[2].click();   // make permanent, with the one above
+                    expect (notes()[0].velocity == 71 && notes()[1].velocity == 91);
+                    expectEquals (layers(), 0);
+                }
+
+                beginTest ("Adjustment tabs: with no notes a control goes back; a tab handed back by reset never shares its id");
+                fill ({});
+                tabs.refresh();
+                tabs.setValue ("transpose", "steps", 5.0);
+                expectEquals (tabs.value ("transpose", "steps"), 0.0);
+                fill ({ { 0, 0.0, 0.5, 60, 60 } });
+                tabs.refresh();
+                tabs.setValue ("transpose", "steps", 5.0);
+                tabs.reset ("transpose");
+                undo();
+                {
+                    std::set<juce::String> tabIds;
+                    const auto all = tabs.tabs();
+                    for (const auto& tab : all)
+                        tabIds.insert (tab.id);
+                    expectEquals ((int) tabIds.size(), (int) all.size());
+                }
+                tabs.reset ("transpose");
+
+                beginTest ("Adjustment tabs: dragged to another place, they work in the new order");
+                fill ({ { 0, 0.0, 0.5, 60, 60 } });
+                tabs.refresh();
+                tabs.setValue ("velocity", "setAll", 1.0);   // 100
+                tabs.setValue ("velocity", "add", 0.0);
+                for (const auto& tab : tabs.tabs())
+                    if (tab.covered && tab.kind == "velocity")
+                        tab.another();
+                {
+                    const auto all = tabs.tabs();
+                    const auto next = std::find_if (all.begin(), all.end(), [] (auto& tab) { return ! tab.placed && tab.kind == "velocity"; })->id;
+                    tabs.setValue (next, "add", 10.0);
+                    expectEquals (notes()[0].velocity, 110);
+                    tabs.move (next, tabs.placedTab ("velocity"));
+                    expectEquals (notes()[0].velocity, 100, "Set all to, last, wins");
+                    undo();
+                    expectEquals (notes()[0].velocity, 110);
+                }
+
+                beginTest ("Adjustment tabs: options start the next one, reach Q, and are saved; a length keeps its unit");
+                fill ({ { 0, 0.0, 0.5, 60, 60 }, { 0, 1.3, 0.5, 62, 80 } });
+                tabs.refresh();
                 tabs.setValue ("quantize", "swing", 50.0);
-                tabs.applyNow();
-                expectEquals (tabs.value ("quantize", "swing"), 50.0);
-                expectEquals (tabs.value ("quantize", "starts"), 0.0);
+                expectEquals (layers(), 0, "an option alone changes nothing");
+                tabs.setValue ("quantize", "starts", 100.0);
+                expectWithinAbsoluteError (notes()[1].start, 1.25 + 0.5 * 0.25 / 3.0, 1.0e-9, "the swung line");
+                tabs.setValue ("quantize", "swing", 0.0);
+                expectWithinAbsoluteError (notes()[1].start, 1.25, 1.0e-9);
+                tabs.setValue ("quantize", "swing", 50.0);
                 expectEquals (tabs.quantizeOptions().swing, 0.5);
                 expectEquals (tabs.quantizeOptions().starts, 0.0, "Q has its own strength");
                 expectEquals (wwd::NoteAdjustments::quantizeOptions (&storage).swing, 0.5, "the arrangement's Q reads the same");
+                tabCalled (tabs, "quantize").remove();
+                expectWithinAbsoluteError (notes()[1].start, 1.3, 1.0e-9);
+                expectEquals (tabs.value ("quantize", "swing"), 50.0, "the next one starts from it");
 
-                wwd::Portal portal ({ "adjustTest", nullptr, {}, {}, tabs.tabs(), { "quantize" } }, nullptr);
+                wwd::PortalDescription described;
+                described.key = "adjustTest";
+                described.tabs = tabs.tabs();
+                described.required = { "quantize" };
+                wwd::Portal portal (std::move (described), nullptr);
+                tabs.onTabsChanged = [&] { portal.setTabs (tabs.tabs()); };
                 portal.typeInRow ("notes.adjust.humanize.timing", "20 ms");
-                expect (tabs.isPreviewing());
+                expectEquals (layers(), 1);
                 expectEquals (tabs.value ("humanize", "timing"), 20.0, "typed in ms over a note value: the row switches");
                 expectEquals (tabs.value ("humanize", "timing.unit"), (double) wwd::TimeUnit::milliseconds);
-                tabs.discard();
+                tabCalled (tabs, tabs.placedTab ("humanize")).remove();
                 expectEquals (tabs.value ("humanize", "timing"), 0.0);
                 expectEquals (tabs.value ("humanize", "timing.unit"), (double) wwd::TimeUnit::milliseconds, "the unit stays");
                 portal.typeInRow ("notes.adjust.quantize.catch", "1/32");
@@ -143,66 +292,91 @@ public:
 
                 beginTest ("Adjustment tabs: a preset keeps amounts, options and units; reset puts back the first values");
                 tabs.setValue ("quantize", "starts", 80.0);
-                portal.savePreset ("quantize", "Tight");
-                for (const auto& tab : tabs.tabs())
-                    if (tab.id == "quantize")
-                        tab.reset();
-                expect (! tabs.isPreviewing());
+                portal.savePreset (tabs.placedTab ("quantize"), "Tight");
+                tabs.reset ("quantize");
+                expectEquals (layers(), 0);
                 expect (tabs.quantizeOptions() == wwd::QuantizeOptions(), "reset: as at first");
-                portal.applyPreset ("quantize", "Tight");
+                portal.applyPreset (tabCalled (tabs, "quantize").id, "Tight");
+                expectEquals (layers(), 1);
                 expectEquals (tabs.value ("quantize", "starts"), 80.0);
                 expectEquals (tabs.quantizeOptions().swing, 0.5);
                 expectEquals (tabs.quantizeOptions().catchRange.amount, 0.125);
-                expect (tabs.isPreviewing());
-                tabs.discard();
+                undo();
+                expectEquals (layers(), 0, "one undo step");
 
-                beginTest ("Adjustment tabs: Length's Ends to the grid is Quantize's Ends; Groove on top off takes the groove with it");
-                tabs.setValue ("quantize", "ends", 40.0);
-                for (const auto& tab : tabs.tabs())
-                    if (tab.id == "length")
-                        for (const auto& row : tab.rows)
-                            if (row.id == "notes.adjust.quantize.ends")
-                            {
-                                expectEquals (row.get(), 40.0, "one value in two tabs");
-                                row.set (60.0);   // from the Length tab: Quantize's preview is kept, its amount back at 0 first
-                            }
-                expectEquals (tabs.previewTab(), juce::String ("length"));
-                tabs.discard();
+                beginTest ("Adjustment tabs: Humanize's ways, a preset from when it had Lean, and New roll");
+                fill ({ { 0, 1.0, 0.5, 60, 60 }, { 0, 2.0, 0.5, 62, 80 }, { 0, 3.0, 0.5, 62, 80 } });
+                tabs.refresh();
+                tabs.reset ("humanize");
+                {
+                    const auto timing = tabCalled (tabs, "humanize").rows.front();
+                    expectEquals ((int) timing.marks.size(), 2);
+                    timing.marks[0].set (false);
+                    expect (! timing.marks[0].get() && timing.marks[1].get());
+                    timing.marks[1].set (false);
+                    expect (timing.marks[0].get() && ! timing.marks[1].get(), "turning the last one off turns the other on");
+                    tabs.setValue ("humanize", "timing", 0.5);
+                    const auto was = notes();
+                    expect (was[0].start <= 1.0 && was[1].start <= 2.0 && was[2].start <= 3.0, "only earlier");
+                    expect (was[0].start < 1.0);
+                    const auto rows = tabCalled (tabs, tabs.placedTab ("humanize")).rows;
+                    expect (rows.back().buttons[0].enabled());
+                    rows.back().buttons[0].click();
+                    expect (! juce::exactlyEqual (notes()[0].start, was[0].start), "New roll");
+                    undo();
+                    expect (notes() == was);
+                    tabs.reset ("humanize");
+                    tabCalled (tabs, "humanize").applyPreset ({ { "notes.adjust.humanize.lean", 40.0 }, { "notes.adjust.humanize.velocity", 10.0 } });
+                    expect (tabs.value ("humanize", "timing.less") < 0.5 && tabs.value ("humanize", "timing.more") > 0.5, "it leaned late");
+                    tabCalled (tabs, "humanize").applyPreset ({ { "notes.adjust.humanize.lean", 0.0 } });
+                    expect (tabs.value ("humanize", "timing.less") > 0.5 && tabs.value ("humanize", "timing.more") > 0.5, "it leaned neither way: both");
+                    tabs.reset ("humanize");
+                }
+
+                beginTest ("Adjustment tabs: Length has its own Ends to the grid; Groove on top off takes the groove with it");
+                fill ({ { 0, 0.0, 0.6, 60, 60 } });
+                tabs.refresh();
+                tabs.setValue ("length", "ends", 100.0);
+                expectWithinAbsoluteError (notes()[0].length, 0.5, 1.0e-9);
+                expectEquals (tabs.value ("quantize", "ends"), 0.0);
+                tabs.reset ("length");
                 wwd::setGroove (*song.clip, { "Swing 16ths", 50.0f });
                 tabs.setValue ("quantize", "grooveOnTop", 0.0);
                 expect (! wwd::grooveOf (*song.clip).isOff());
                 tabs.setValue ("quantize", "starts", 100.0);
                 expect (wwd::grooveOf (*song.clip).isOff());
-                tabs.setValue ("quantize", "grooveOnTop", 1.0);
+                tabs.reset ("quantize");
                 expectEquals (wwd::grooveOf (*song.clip).amount, 50.0f, "back on");
-                tabs.discard();
 
-                beginTest ("Adjustment tabs: Transpose, Reverse and Mirror preview from their amounts");
-                notes = { { 1, 0.0, 0.5, 60, 60 }, { 2, 1.0, 0.5, 64, 80 } };
+                beginTest ("Adjustment tabs: Transpose, Reverse and Mirror work from their amounts");
+                fill ({ { 0, 0.0, 0.5, 60, 60 }, { 0, 1.0, 0.5, 64, 80 } });
+                tabs.refresh();
                 auto scale = wwd::notesSettingsOf (*song.edit);
                 scale.scale = 0;   // C major
                 wwd::setNotesSettings (*song.edit, scale);
                 tabs.setValue ("transpose", "countIn", 1.0);
-                expect (! tabs.isPreviewing());
+                expectEquals (layers(), 0);
                 tabs.setValue ("transpose", "steps", 2.0);
-                expectEquals (notes[1].pitch, 67, "two of the song's scale up from E: G");
-                tabs.discard();
+                expect (at (notes(), 1.0, 67) != nullptr, "two of the song's scale up from E: G");
+                tabs.reset ("transpose");
                 tabs.setValue ("reverse", "on", 1.0);
-                expectEquals (notes[0].start, 1.0);
+                expect (at (notes(), 1.0, 60) != nullptr);
                 tabs.setValue ("reverse", "on", 0.0);
-                expectEquals (notes[0].start, 0.0, "switched off again: as they were");
+                expect (at (notes(), 0.0, 60) != nullptr, "switched off again: as they were");
+                tabs.reset ("reverse");
                 tabs.setValue ("mirror", "on", 1.0);
-                expectEquals (notes[0].pitch, 64);
-                expectEquals (tabs.previewTab(), juce::String ("mirror"));
-                tabs.refresh ({});          // the notes changed from outside: the preview ends where it is
-                expect (! tabs.isPreviewing());
+                expect (at (notes(), 0.0, 64) != nullptr);
+                tabs.reset ("mirror");
 
-                // The tabs as the Properties panel lists them: eight, Quantize first (Groove with Commit and From this clip; the others' Apply and Discard are in the panel's header).
-                const auto described = tabs.tabs();
-                expectEquals ((int) described.size(), 8);
-                expectEquals (described[2].id, juce::String ("groove"));
-                expectEquals (described[2].rows.back().buttons[0].name, juce::String ("Commit"));
-                expect (described[0].rows.back().buttons.empty());
+                // The tabs as the Properties panel lists them: eight, Quantize first (Groove with Commit and From this clip).
+                const auto listing = tabs.tabs();
+                expectEquals ((int) listing.size(), 8);
+                expectEquals (listing[2].kind, juce::String ("groove"));
+                expectEquals (listing[2].rows.back().buttons[0].name, juce::String ("Commit"));
+                expect (listing[0].rows.back().buttons.empty());
+                tabs.onTabsChanged = nullptr;
+                tabs.setValue ("quantize", "swing", 50.0);
+                tabs.setValue ("humanize", "timing.unit", (double) wwd::TimeUnit::milliseconds);
                 storage.flushSettingsToDisk();
             }
             {
