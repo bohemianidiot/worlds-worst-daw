@@ -41,12 +41,18 @@ struct LaunchPoint
     te::BeatDuration wait;
     std::optional<te::BeatPosition> place;   // the song's beat there
 };
-/** "At once" is a moment on: a start already past when playback gets to it would lose its first block. */
-LaunchPoint atOnce (te::Edit& edit, const te::SyncPoint& sync)
+/** How soon a start can still be on time: one already past when playback gets to it would lose its first block. */
+te::BeatDuration soonest (te::Edit& edit, const te::SyncPoint& sync)
 {
     auto wait = te::BeatDuration::fromBeats (1.0e-4);
     if (auto& devices = edit.engine.getDeviceManager(); edit.getTransport().isPlaying() && devices.getSampleRate() > 0.0)
         wait = te::BeatDuration::fromBeats (2.0 * devices.getBlockSize() / devices.getSampleRate() * edit.tempoSequence.getBeatsPerSecondAt (sync.time));
+    return wait;
+}
+
+LaunchPoint atOnce (te::Edit& edit, const te::SyncPoint& sync)
+{
+    const auto wait = soonest (edit, sync);
     const auto place = edit.getTransport().isPlaying() ? sync.beat : edit.tempoSequence.toBeats (edit.getTransport().getPosition());
     return { te::MonotonicBeat { sync.monotonicBeat.v + wait }, wait, place + wait };
 }
@@ -79,7 +85,8 @@ LaunchPoint launchPoint (te::Clip& clip)
             place = next;
         }
     }
-    return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait, place };
+    // Too close to be sure of: no place, so Tracktion's own launch, which catches up when it's late.
+    return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait, wait < soonest (edit, *sync) ? std::nullopt : std::optional (place) };
 }
 
 /** Gives a track to its cells as one starts. Tracktion sees to it itself, but up to 0.1 s late, and until then both sound:
@@ -336,7 +343,13 @@ juce::Array<te::Clip*> moveCells (const juce::Array<te::Clip*>& clips, const std
 
 te::Clip* copyToTimeline (te::Clip& cell, te::AudioTrack& track, te::TimePosition time)
 {
-    return takesClip (track, cell.state) ? insertOnTimeline (track, cell.state, time) : nullptr;
+    auto* clip = takesClip (track, cell.state) ? insertOnTimeline (track, cell.state, time) : nullptr;
+    if (clip == nullptr)
+        return nullptr;
+    overwriteUnder (*clip);
+    if (isBeatTrack (track))
+        addRowsForNotes (track);
+    return clip;
 }
 
 te::TimePosition spareTime (te::Edit& edit)
@@ -577,7 +590,9 @@ void JamRecorder::look()
         forEachCell (*track, [&] (te::Clip& clip)
         {
             const auto handle = clip.getLaunchHandle();
-            if (const auto last = handle->getLastPlayedRange(); last && last != lastSeen[clip.itemID])   // it has stopped, or started again
+            const auto last = handle->getLastPlayedRange();
+            const auto ended = last && last != lastSeen[clip.itemID];
+            if (ended)   // it has stopped, or started again
             {
                 lastSeen[clip.itemID] = last;
                 const auto origin = last->getStart().inBeats(), length = last->getLength().inBeats();
@@ -604,6 +619,10 @@ void JamRecorder::look()
                 sounds = true;
                 const auto range = handle->getPlayedRange();
                 const auto count = handle->getPlayedMonotonicRange();
+                if (range && count && ! ended)   // launched again while it played: its last time ends where this one starts, and nothing says so
+                    for (auto& run : runs)
+                        if (run.clip == clip.itemID && run.end >= before - 1.0e-3 && run.start < count->v.getStart().inBeats() - 1.0e-3)
+                            run.end = count->v.getStart().inBeats();
                 if (range && count)
                     saw (*track, clip, range->getStart().inBeats(), count->v.getStart().inBeats(), count->v.getEnd().inBeats());
             }
@@ -613,10 +632,11 @@ void JamRecorder::look()
         for (auto& h : held)   // it went back to its arrangement: from there on that's what was heard
             if (h.track == track->itemID && ! h.end)
             {
-                h.end = now;
+                auto heard = 0.0;   // to where its last cell stopped, if that was since the last look
                 for (auto& run : runs)
-                    if (run.track == h.track && run.end > before - 1.0e-3)
-                        h.end = std::min (*h.end, run.end);
+                    if (run.track == h.track)
+                        heard = std::max (heard, run.end);
+                h.end = heard > before - 1.0e-3 ? std::min (now, heard) : now;
             }
     }
 }
@@ -683,11 +703,16 @@ te::Clip* JamRecorder::write (te::AudioTrack& track, const Run& run, double star
         if (begins > start)
         {
             clip->setStart (at (start), false, true);
-            clip->setOffset (at (start + round - (begins - start)) - at (start));
+            clip->setOffset (clip->getPosition().getOffset() + (at (start + round - (begins - start)) - at (start)));
         }
         else
             clip->setStart (at (begins), false, true);
         clip->setLength (at (end) - clip->getPosition().getStart(), true);
+    }
+    else if (clip->getPosition().getStart() >= at (end))   // a one-shot from later in the song, before a jump back
+    {
+        clip->removeFromParent();
+        return nullptr;
     }
     else if (clip->getPosition().getEnd() > at (end))
         clip->setLength (at (end) - clip->getPosition().getStart(), true);

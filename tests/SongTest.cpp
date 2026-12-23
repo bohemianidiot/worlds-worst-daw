@@ -322,8 +322,10 @@ public:
                 expect (! transport.looping.get() && transport.getLoopRange() == own, "nothing borrows it meanwhile");
                 expect (song.save());
                 expect (juce::ValueTree::fromXml (song.getFile().loadFileAsString()).getChildWithName (te::IDs::TRANSPORT)[te::IDs::looping], "saved as it was");
+                transport.setLoopRange (borrowed);
                 song.holdLoopOff (false);
-                expect (transport.looping.get());
+                expect (transport.looping.get() && transport.getLoopRange() == borrowed, "a range set meanwhile is kept");
+                transport.setLoopRange (own);
                 transport.looping = false;
                 expect (song.save());
             }

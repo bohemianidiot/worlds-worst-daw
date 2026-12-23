@@ -53,6 +53,9 @@ public:
     /** Enter or double-click in the browser: the sound replaces the selected row's (or makes the first row). */
     void loadSound (const juce::File&);
 
+    /** While it shows, the song's loop is borrowed for the edited clip. */
+    void updateLoop();
+
 private:
     class Row;
 
@@ -87,7 +90,6 @@ private:
     /** The beat clip being edited, or none. */
     te::MidiClip* clip() const;
     bool showsBeatTrack() const { return track != nullptr && isBeatTrack (*track); }
-    void updateLoop();
     /** The clip's notes under 100% are drawn again. */
     void rollChance();
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }

@@ -74,6 +74,8 @@ public:
 
                 auto* out = wwd::copyToTimeline (*wwd::cellClip (*keys, 0), *keys, seconds (4.0));
                 expect (out != nullptr && ! wwd::isCell (*out) && keys->getClips().size() == 1);
+                wwd::copyToTimeline (*wwd::cellClip (*keys, 0), *keys, seconds (4.0));
+                expectEquals (keys->getClips().size(), 1, "it replaces what it covers");
                 expect (wwd::dropAudioClips (edit, audio, seconds (0.0), { tone }).isEmpty());
                 expect (wwd::copyToCell (*audio->getClips()[0], *audio, 0) != nullptr);
                 keys->playSlotClips = true;   // saved mid-jam

@@ -380,9 +380,9 @@ bool Song::hasUnsavedChanges() const
 void Song::borrowLoop (te::TimeRange range)
 {
     auto& transport = edit->getTransport();
-    loopOwed = false;
     if (loopHeldOff || transport.isRecording())
         return;
+    loopOwed = false;
     if (! ownLoop.has_value())
     {
         const auto own = transport.getLoopRange();
@@ -396,6 +396,8 @@ void Song::borrowLoop (te::TimeRange range)
 
 te::TimeRange Song::ownLoopRange() const
 {
+    if (loopHeldOff)   // it's in the transport, only off
+        return edit->getTransport().getLoopRange();
     const auto& tempo = edit->tempoSequence;
     return { tempo.toTime (ownLoop->beats.getStart()), tempo.toTime (ownLoop->beats.getEnd()) };
 }
@@ -404,13 +406,19 @@ void Song::holdLoopOff (bool off)
 {
     if (off == loopHeldOff)
         return;
+    auto& transport = edit->getTransport();
     if (off)
-        borrowLoop (edit->getTransport().getLoopRange());
-    loopHeldOff = off;
-    if (off)
-        edit->getTransport().looping = false;
-    else
-        returnLoop();
+    {
+        borrowLoop (transport.getLoopRange());
+        transport.setLoopRange (ownLoopRange());
+        transport.looping = false;
+        loopHeldOff = true;
+        return;
+    }
+    // What was set meanwhile is the song's.
+    ownLoop = Loop { edit->tempoSequence.toBeats (transport.getLoopRange()), ownLoop->on || transport.looping.get() };
+    loopHeldOff = false;
+    returnLoop();
 }
 
 void Song::returnLoop()
