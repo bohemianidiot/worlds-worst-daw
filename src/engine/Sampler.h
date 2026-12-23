@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MixDevices.h"
+#include "NoteBends.h"
 #include "RealtimeSwap.h"
 
 namespace wwd
@@ -126,11 +127,15 @@ private:
         float gain = 1.0f, level = 0.0f, sustainLevel = 1.0f, step = 0.0f;   // `step`: the level change per sample
         float fade = 1.0f;          // 1 unless the voice was stolen or stopped: then falls to 0 over 5 ms
         bool held = false;          // As played: until note-off
+        bool isDown = false;        // its key is
+        VoiceBend bend;
+        double bentBy = 1.0;        // its speed for that bend
         juce::uint64 age = 0;
     };
 
     std::array<Voice, 2 * maxVoices> voices;   // room for 16 playing while stolen ones fade out
     juce::uint64 notesStarted = 0;
+    ChannelBends bends;
     std::atomic<int> rowNote { -1 };
     std::array<std::atomic<juce::uint64>, 2> chokers {};   // a bit per note that stops this row
     std::atomic<float> playPosition { -1.0f };

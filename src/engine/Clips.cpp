@@ -4,6 +4,7 @@
 #include "Controllers.h"
 #include "Groove.h"
 #include "Mixer.h"
+#include "NoteLines.h"
 #include "Song.h"
 
 namespace wwd
@@ -217,7 +218,8 @@ te::MidiClip* addClip (te::AudioTrack& track, te::TimeRange range)
     return clip.get();
 }
 
-juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase timeBase, bool generateMPE)
+juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase timeBase, bool generateMPE,
+                                            std::optional<NoteChannels> channels)
 {
     // The groove, chance, release velocity, controller ramps and (on a beat track) each note's Pitch, applied to a copy
     // of what plays (beat.md "Playback", midi-tools.md "Playback"). Mute is Tracktion's own: a muted note isn't sent.
@@ -247,6 +249,36 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
     for (auto* note : dropped)
         played.removeNote (*note, nullptr);
 
+    // A note that began before the loop starts part-way in on each pass: Tracktion's copy of it doesn't say how far.
+    std::map<const te::MidiNote*, double> gone;
+    if (clip.isLooping())
+    {
+        const auto loopStart = clip.getLoopStartBeats().inBeats(), loopLength = clip.getLoopLengthBeats().inBeats();
+        for (auto* note : kept)
+        {
+            const auto passes = note->getStartBeat().inBeats() / loopLength;
+            if (std::abs (passes - std::round (passes)) * loopLength > 1.0e-6 || lineOf (*note).empty())
+                continue;
+            const auto line = lineOf (*note);
+            const te::MidiNote* cut = nullptr;
+            for (auto* original : clip.getSequence().getNotes())
+            {
+                if (original->getNoteNumber() != note->getNoteNumber() || lineOf (*original) != line)
+                    continue;
+                const auto start = original->getStartBeat().inBeats();
+                if (std::abs (start - loopStart) < 1.0e-6)   // one that starts right there: whole
+                {
+                    cut = nullptr;
+                    break;
+                }
+                if (start < loopStart && original->getEndBeat().inBeats() > loopStart)
+                    cut = original;
+            }
+            if (cut != nullptr)
+                gone[note] = loopStart - cut->getStartBeat().inBeats();
+        }
+    }
+
     for (auto* note : kept)
     {
         const auto beat = note->getStartBeat().inBeats();
@@ -268,21 +300,32 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
 
     // Release velocity: Tracktion sends note-offs at 0, so each takes its note's release, found by when and what the
     // note-on is (the same times Tracktion gives it).
-    std::map<std::pair<int, juce::int64>, int> releases;   // (pitch, note-on time in microbeats/microseconds) -> release
+    std::map<std::pair<int, juce::int64>, SoundingNote> byStart;   // (pitch, note-on time in microbeats/microseconds)
     const auto key = [] (double time) { return (juce::int64) std::llround (time * 1.0e6); };
     for (auto* note : played.getNotes())
     {
         const auto at = timeBase == te::MidiList::TimeBase::beatsRaw ? note->getStartBeat().inBeats()
                       : timeBase == te::MidiList::TimeBase::beats    ? note->getPlaybackBeats (te::MidiNote::startEdge, clip, nullptr).inBeats()
                                                                      : note->getPlaybackTime (te::MidiNote::startEdge, clip, nullptr).inSeconds();
-        releases.emplace (std::pair { note->getNoteNumber(), key (std::max (0.0, at)) }, getValue (*note, StepValue::release));
+        SoundingNote sounding { note, 0.0, 1.0 };
+        if (timeBase == te::MidiList::TimeBase::seconds)
+            sounding.beatsPerUnit = note->getLengthBeats().inBeats() / std::max (1.0e-6, (note->getEditEndTime (clip) - note->getEditStartTime (clip)).inSeconds());
+        if (const auto g = gone.find (note); g != gone.end())
+            sounding.into = g->second;
+        sounding.into += std::max (0.0, -at) * sounding.beatsPerUnit;   // cut by the clip's start
+        byStart.emplace (std::pair { note->getNoteNumber(), key (std::max (0.0, at)) }, sounding);
     }
+    const auto noteFor = [&] (const juce::MidiMessage& on) -> SoundingNote
+    {
+        const auto found = byStart.find ({ on.getNoteNumber(), key (on.getTimeStamp()) });
+        return found != byStart.end() ? found->second : SoundingNote();
+    };
     sequence.updateMatchedPairs();
     for (auto* e : sequence)
         if (e->message.isNoteOn() && e->noteOffObject != nullptr)
-            if (const auto r = releases.find ({ e->message.getNoteNumber(), key (e->message.getTimeStamp()) }); r != releases.end())
-                e->noteOffObject->message = juce::MidiMessage::noteOff (e->noteOffObject->message.getChannel(), e->message.getNoteNumber(), (juce::uint8) r->second)
+            if (const auto* note = noteFor (e->message).note)
+                e->noteOffObject->message = juce::MidiMessage::noteOff (e->noteOffObject->message.getChannel(), e->message.getNoteNumber(), (juce::uint8) getValue (*note, StepValue::release))
                                                 .withTimeStamp (e->noteOffObject->message.getTimeStamp());
-    return sequence;
+    return withLines (std::move (sequence), channels.value_or (track != nullptr ? noteChannelsOf (*track) : NoteChannels::none), noteFor);
 }
 } // namespace wwd

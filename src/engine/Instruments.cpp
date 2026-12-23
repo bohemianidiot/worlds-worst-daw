@@ -64,7 +64,8 @@ void InstrumentPlugin::reset()
     down.fill (false);
     pedalled.fill (false);
     pedal = false;
-    bend = modWheel = 0.0f;
+    modWheel = 0.0f;
+    bends.centre();
     silence();
 }
 
@@ -75,7 +76,7 @@ void InstrumentPlugin::handle (const juce::MidiMessage& m)
     {
         down[(size_t) note] = true;
         pedalled[(size_t) note] = false;
-        startNote (note, m.getFloatVelocity());
+        startNote (note, m.getFloatVelocity(), m.getChannel());
     }
     else if (m.isNoteOff())
     {
@@ -103,13 +104,13 @@ void InstrumentPlugin::handle (const juce::MidiMessage& m)
         pedal = false;
         releaseAll();
     }
-    else if (m.isPitchWheel())
-    {
-        bend = ((float) m.getPitchWheelValue() - 8192.0f) / 8192.0f * bendRange;
-    }
     else if (m.isControllerOfType (1))
     {
         modWheel = (float) m.getControllerValue() / 127.0f;
+    }
+    else
+    {
+        bends.handle (m);
     }
 }
 
@@ -251,11 +252,14 @@ void SynthPlugin::silence()
     heldNotes.clear();
 }
 
-void SynthPlugin::begin (Voice& v, int note, float hit, bool retrigger)
+void SynthPlugin::begin (Voice& v, HeldKey key, float hit, bool retrigger)
 {
-    v.note = note;
+    for (auto& other : voices)
+        other.bend.noteStarts (key.channel, other.held);
+    v.bend.start (key.channel, bends);
+    v.note = key.note;
     v.held = true;
-    v.target = (float) note;
+    v.target = (float) key.note;
     if (retrigger)
     {
         v.age = ++started;
@@ -278,17 +282,17 @@ void SynthPlugin::begin (Voice& v, int note, float hit, bool retrigger)
     lastPitch = v.target;
 }
 
-void SynthPlugin::startNote (int note, float hit)
+void SynthPlugin::startNote (int note, float hit, int channel)
 {
     if (on (mono))
     {
-        std::erase (heldNotes, note);
+        std::erase_if (heldNotes, [note] (auto& k) { return k.note == note; });
         const auto legato = ! heldNotes.empty();
         if (heldNotes.size() < heldNotes.capacity())
-            heldNotes.push_back (note);
+            heldNotes.push_back ({ note, channel });
         for (size_t i = 1; i < voices.size(); ++i)
             voices[i].amp.let_go();
-        return begin (voices[0], note, hit, ! legato || voices[0].amp.stage == Envelope::Stage::off);
+        return begin (voices[0], { note, channel }, hit, ! legato || voices[0].amp.stage == Envelope::Stage::off);
     }
 
     // The same key again, else a free voice, else the oldest one let go, else the oldest.
@@ -299,12 +303,12 @@ void SynthPlugin::startNote (int note, float hit)
     const auto rank = [] (const Voice& v) { return v.amp.stage == Envelope::Stage::off ? 0 : v.held ? 2 : 1; };
     if (pick == nullptr)
         pick = &*std::min_element (voices.begin(), voices.end(), [&] (auto& a, auto& b) { return std::pair (rank (a), a.age) < std::pair (rank (b), b.age); });
-    begin (*pick, note, hit, true);
+    begin (*pick, { note, channel }, hit, true);
 }
 
 void SynthPlugin::releaseNote (int note)
 {
-    std::erase (heldNotes, note);
+    std::erase_if (heldNotes, [note] (auto& k) { return k.note == note; });
     if (on (mono) && ! heldNotes.empty())
     {
         if (voices[0].note == note)   // back to the key still down
@@ -380,7 +384,7 @@ void SynthPlugin::render (float* left, float* right, int samples)
             if (v.amp.stage == Envelope::Stage::off)
                 continue;
             v.pitch += (v.target - v.pitch) * slide;
-            const auto pitch = v.pitch + bend + wave * toPitch;
+            const auto pitch = v.pitch + v.bend.advance (bends, n, rate) + wave * toPitch;
             const auto base = (float) (hertz (pitch + 12.0f * octave1->getCurrentValue()) / rate);
             const auto second = (float) (hertz (pitch + pitch2->getCurrentValue() + fine2->getCurrentValue() / 100.0f) / rate);
             const auto below = (float) (hertz (pitch - 12.0f) / rate);
@@ -463,7 +467,7 @@ void KeysPlugin::silence()
         v.partials = 0;
 }
 
-void KeysPlugin::startNote (int note, float hit)
+void KeysPlugin::startNote (int note, float hit, int channel)
 {
     // The same key fades quickly under the new note; a full house loses its oldest.
     Voice* pick = nullptr;
@@ -482,6 +486,9 @@ void KeysPlugin::startNote (int note, float hit)
     const auto bright = share (tone) - soft * 0.9f;
     const auto ring = share (length);
 
+    for (auto& other : voices)
+        other.bend.noteStarts (channel, other.held);
+    v.bend.start (channel, bends);
     v.note = note;
     v.held = true;
     v.age = ++started;
@@ -597,7 +604,6 @@ void KeysPlugin::render (float* left, float* right, int samples)
 {
     gain.setTargetValue (dsp::dbToGain (volume->getCurrentValue()));
     const auto swing = share (tremolo), step = tremoloSpeed->getCurrentValue() / (float) rate;
-    const auto bent = twoPi * (std::exp2 (bend / 12.0f) - 1.0f);
 
     for (int start = 0; start < samples; start += 32)
     {
@@ -607,6 +613,8 @@ void KeysPlugin::render (float* left, float* right, int samples)
         {
             if (v.partials == 0)
                 continue;
+            const auto bend = v.bend.advance (bends, n, rate);
+            const auto bent = bend != 0.0f ? twoPi * (std::exp2 (bend / 12.0f) - 1.0f) : 0.0f;
             float l[32] {}, r[32] {}, loudest = 0.0f;
             for (int i = 0; i < v.partials; ++i)
             {

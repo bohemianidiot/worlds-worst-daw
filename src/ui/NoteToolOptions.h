@@ -35,6 +35,10 @@ struct NoteToolOptions
     enum class Erases { both, notes, points } erases = Erases::both;
     bool onePitch = false;               // a drag erases only notes on the pitch it started on
 
+    // Pitch line
+    bool lineSnaps = true;               // points land on whole semitones; Alt frees them
+    TimeValue glide { 1.0, TimeUnit::gridSteps };   // how long *Glide into the next note* takes (DRAFT)
+
     static constexpr double penStepsMin = 0.25, penStepsMax = 8.0;   // grid steps
     static constexpr double penNoteMin = 1.0 / 16.0, penNoteMax = 4.0;   // beats: a 1/64 to a whole note
     static constexpr double shortest = 1.0 / 32.0;   // beats, a 1/128: no typed length makes notes or steps finer than this

@@ -45,6 +45,7 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
     const auto points = lane.points();
     const auto on = lane.isOn();
     const auto count = (int) points.size();
+    const auto lineColour = element != nullptr ? t.partsOf (element).selection.colour.value_or (t.roles.automationLine) : t.roles.automationLine;
     juce::Path line;
     if (count == 0)
     {
@@ -77,9 +78,13 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
             }
         }
     }
-    line.lineTo (geo.right, geo.y (points.back().value));
-    g.setColour (on ? t.roles.automationLine : t.roles.automationOff);
-    g.strokePath (line, juce::PathStrokeType (lw * 1.5f));
+    line.lineTo (std::max (geo.right, geo.toX (points.back().time)), geo.y (points.back().value));
+    {
+        const juce::Graphics::ScopedSaveState saved (g);   // points past the end wait there, unseen
+        g.reduceClipRegion (juce::Rectangle<float>::leftTopRightBottom (geo.left, geo.area.getY(), geo.right, geo.area.getBottom()).expanded (lw, lw * 2.0f).getSmallestIntegerContainer());
+        g.setColour (on ? lineColour : t.roles.automationOff);
+        g.strokePath (line, juce::PathStrokeType (lw * 1.5f));
+    }
 
     const auto size = (float) t.size.fadeHandle;
     const auto selected = selectedIn != nullptr ? selectedIn (lane) : juce::Array<int>();
@@ -88,7 +93,7 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
         const auto x = geo.toX (points[(size_t) i].time);
         if (x < geo.left - size || x > geo.right + size)
             continue;
-        g.setColour (selected.contains (i) ? t.roles.automationPoint : on ? t.roles.automationLine : t.roles.automationOff);
+        g.setColour (selected.contains (i) ? t.roles.automationPoint : on ? lineColour : t.roles.automationOff);
         g.fillRect (juce::Rectangle<float> (size, size).withCentre ({ x, geo.y (points[(size_t) i].value) }));
     }
 
@@ -103,6 +108,8 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
             continue;
         const auto h = handleOf (lane, points, i);
         const auto c = juce::Point<float> (geo.toX (h.time), geo.y (h.value));
+        if (c.x > geo.right)
+            continue;
         if (part.glow > 0.0f)
             paintGlow (g, juce::Rectangle<float> (handleSize, handleSize).withCentre (c), handleSize / 2.0f, t.roles.automationPoint, part.glow);
         g.setColour (t.roles.automationPoint);
@@ -139,7 +146,7 @@ juce::String CurveLaneEditor::bendText (float curve)
 int CurveLaneEditor::pointAt (const CurvePoints& points, const LaneGeometry& geo, juce::Point<int> p) const
 {
     for (int i = (int) points.size(); --i >= 0;)
-        if (juce::Point<float> (geo.toX (points[(size_t) i].time), geo.y (points[(size_t) i].value)).getDistanceFrom (p.toFloat()) <= reach())
+        if (geo.toX (points[(size_t) i].time) <= geo.right + 1.0f && juce::Point<float> (geo.toX (points[(size_t) i].time), geo.y (points[(size_t) i].value)).getDistanceFrom (p.toFloat()) <= reach())
             return i;
     return -1;
 }
@@ -148,13 +155,15 @@ int CurveLaneEditor::handleAt (const CurveLane& lane, const CurvePoints& points,
 {
     for (int i = 0; i + 1 < (int) points.size(); ++i)
         if (hasHandle (points, i))
-            if (const auto h = handleOf (lane, points, i); juce::Point<float> (geo.toX (h.time), geo.y (h.value)).getDistanceFrom (p.toFloat()) <= reach())
+            if (const auto h = handleOf (lane, points, i); geo.toX (h.time) <= geo.right && juce::Point<float> (geo.toX (h.time), geo.y (h.value)).getDistanceFrom (p.toFloat()) <= reach())
                 return i;
     return -1;
 }
 
 int CurveLaneEditor::segmentAt (const CurveLane& lane, const CurvePoints& points, const LaneGeometry& geo, juce::Point<int> p) const
 {
+    if ((float) p.x > geo.right + 1.0f)
+        return -1;
     const auto time = geo.toTime ((float) p.x);
     const auto next = std::upper_bound (points.begin(), points.end(), time, [] (double t, const CurvePoint& q) { return t < q.time; });
     if (next == points.begin() || next == points.end())
@@ -164,12 +173,21 @@ int CurveLaneEditor::segmentAt (const CurveLane& lane, const CurvePoints& points
     return std::abs (y - (float) p.y) <= (float) ThemeLookAndFeel::theme (owner).size.edgeGrab ? index : -1;
 }
 
+int CurveLaneEditor::flatEndAt (const CurvePoints& points, const LaneGeometry& geo, juce::Point<int> p) const
+{
+    const auto x = (float) p.x;
+    if (! flatEnds || points.empty() || x < geo.left || x > geo.right)
+        return -1;
+    const auto end = x < geo.toX (points.front().time) ? 0 : x > geo.toX (points.back().time) ? (int) points.size() - 1 : -1;
+    return end >= 0 && std::abs (geo.y (points[(size_t) end].value) - (float) p.y) <= (float) ThemeLookAndFeel::theme (owner).size.edgeGrab ? end : -1;
+}
+
 const char* CurveLaneEditor::elementAt (const CurveLane& lane, const LaneGeometry& geo, juce::Point<int> p) const
 {
     const auto points = lane.points();
     if (pointAt (points, geo, p) < 0 && handleAt (lane, points, geo, p) >= 0)
         return handleElement;
-    return pointAt (points, geo, p) >= 0 || segmentAt (lane, points, geo, p) >= 0 ? "arrangement/automation" : nullptr;
+    return pointAt (points, geo, p) >= 0 || segmentAt (lane, points, geo, p) >= 0 || flatEndAt (points, geo, p) >= 0 ? "arrangement/automation" : nullptr;
 }
 
 juce::MouseCursor CurveLaneEditor::cursorAt (const CurveLane& lane, const LaneGeometry& geo, juce::Point<int> p) const
@@ -177,7 +195,8 @@ juce::MouseCursor CurveLaneEditor::cursorAt (const CurveLane& lane, const LaneGe
     const auto points = lane.points();
     if (pointAt (points, geo, p) >= 0)
         return juce::MouseCursor::DraggingHandCursor;
-    return handleAt (lane, points, geo, p) >= 0 || segmentAt (lane, points, geo, p) >= 0 ? juce::MouseCursor::UpDownResizeCursor
+    return handleAt (lane, points, geo, p) >= 0 || segmentAt (lane, points, geo, p) >= 0 || flatEndAt (points, geo, p) >= 0
+                                                                                       ? juce::MouseCursor::UpDownResizeCursor
                                                                                        : juce::MouseCursor::NormalCursor;
 }
 
@@ -206,6 +225,8 @@ juce::String CurveLaneEditor::mouseMove (const juce::MouseEvent& e, const CurveL
              + (canBend (points, segment) ? ". Drag up or down to bend this segment (Alt: move it)" : ". Drag up or down to move this segment")
              + "; double-click to add a point; right-click for its shape.";
     }
+    if (const auto end = flatEndAt (points, geo, e.getPosition()); end >= 0)
+        return lane.text (points[(size_t) end].value) + where (geo.toTime ((float) e.x)) + ". Drag up or down to move this end; double-click to add a point.";
     return "Double-click to add a point. Click to select, drag to select points with a box.";
 }
 
@@ -248,25 +269,13 @@ void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<cons
     const auto here = selectedIn (*active);
     if (e.getNumberOfClicks() == 2)
     {
+        if (point < 0)   // anywhere else, a segment or its handle included, adds one; keep dragging to move it
+            return drawPoint (e, active, geo);
         undo.beginNewTransaction();
-        if (point >= 0)   // a point: delete it
-        {
-            active->remove ({ point });
-            select (*active, {});
-        }
-        else   // anywhere else, a segment or its handle included: a new point, on the line at its value (an empty lane: the mouse's); keep dragging to move it
-        {
-            const auto time = snap (std::max (0.0, geo.toTime ((float) e.x)), e.mods);
-            auto value = points.empty() ? geo.value ((float) e.y) : active->valueAt (time);
-            if (snapValue != nullptr)
-                value = snapValue (*active, value, e.mods);
-            const auto index = active->add ({ time, value, 0.0f, newPointsStep != nullptr && newPointsStep (*active) });
-            select (*active, { index });
-            startDrag (Drag::points, e, { index }, index);
-        }
+        active->remove ({ point });
+        select (*active, {});
         changed();
-        if (drag == Drag::none)
-            active = nullptr;
+        active = nullptr;
         return;
     }
 
@@ -301,11 +310,33 @@ void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<cons
         return;
     }
 
+    if (const auto end = flatEndAt (points, geo, e.getPosition()); end >= 0)
+    {
+        select (*active, { end });
+        undo.beginNewTransaction();
+        startDrag (Drag::segment, e, { end }, end);
+        return;
+    }
+
     // Empty lane space: a press moves the playhead; a drag draws a box over points (Ctrl or Shift keeps what's selected).
     boxKeeps = e.mods.isCommandDown() || e.mods.isShiftDown() ? here : juce::Array<int>();
     select (*active, boxKeeps);
     startDrag (Drag::box, e, {}, -1);
     box = { e.x, e.y, 0, 0 };
+}
+
+void CurveLaneEditor::drawPoint (const juce::MouseEvent& e, std::shared_ptr<const CurveLane> on, const LaneGeometry& geo)
+{
+    active = std::move (on);
+    active->undo().beginNewTransaction();
+    const auto time = snap (std::max (0.0, geo.toTime ((float) e.x)), e.mods);
+    auto value = active->points().empty() ? geo.value ((float) e.y) : active->valueAt (time);
+    if (snapValue != nullptr)
+        value = snapValue (*active, value, e.mods);
+    const auto index = active->add ({ time, value, 0.0f, newPointsStep != nullptr && newPointsStep (*active) });
+    select (*active, { index });
+    startDrag (Drag::points, e, { index }, index);
+    changed();
 }
 
 bool CurveLaneEditor::mouseDrag (const juce::MouseEvent& e)
@@ -423,7 +454,7 @@ void CurveLaneEditor::showMenu (std::shared_ptr<const CurveLane> on, int point, 
             resetPoints (*on, all);
         }));
     actions.addTo (menu, "edit.paste", &scope);
-    menu.addItem ("Clear lane", count > 0, false, edit ([this, on, count]
+    menu.addItem ("Clear " + laneWord, count > 0, false, edit ([this, on, count]
     {
         juce::Array<int> all;
         for (int i = 0; i < count; ++i)

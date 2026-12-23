@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DragFeel.h"
+#include "engine/NoteLines.h"
 #include "engine/Notes.h"
 #include "InnerDock.h"
 #include "LaneStack.h"
@@ -102,7 +103,7 @@ public:
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
-                      paint, split, erase, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead };
+                      paint, split, erase, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, line };
     class ToolRow;
 
     te::Edit& edit;
@@ -228,6 +229,23 @@ private:
     bool erasesLanes() const { return tools.erases != NoteToolOptions::Erases::notes; }
     /** What a press in a controller lane does with this tool. */
     LaneStack::Press lanePress() const;
+    // Pitch lines (note-lines.md): drawn on every note that has one, edited with the Pitch line tool as any curve lane is.
+    CurveLaneEditor lines;
+    NoteId lineNote = 0;                // the note whose line was last pressed (0: none), and its selected points
+    juce::Array<int> linePoints;
+    static inline bool lineCopied = false;   // whether the last copy here was of a line's points
+    std::shared_ptr<const NoteLane> laneOf (NoteId) const;
+    LaneGeometry lineGeometry (const Note&) const;
+    const Note* findNote (NoteId) const;
+    bool hasLines() const;
+    /** With the Pitch line tool, the note a press at `p` is about: one whose line is there (`onLine`), else the one there. */
+    const Note* lineTarget (juce::Point<int> p, bool& onLine) const;
+    /** The Pitch line tool's press in the grid; false: the press is another's (a menu, a box over notes). */
+    bool pressLine (const juce::MouseEvent&);
+    void clearLine() { lineNote = 0; linePoints.clear(); }
+    void paintLines (juce::Graphics&) const;
+    void glide();
+
     double movedBeats = 0.0;            // how far a move drag has moved its notes, for a pinned span to follow
 
     static inline std::vector<Note> clipboard;   // copied notes, from the span's start; app-wide

@@ -9,7 +9,7 @@
 ## Steps
 - [x] 13.1 LFO and envelope sources; drag onto any parameter with amount and polarity; a modulation ring on the knob. Any source (LFO, pedal, knob, the mouse, a drawn lane) can drive any target (was 15.1). `[F]`
 - [x] 13.2 **Racks with macros:** saved and nested device chains, macros on the rack, modulating third-party plugin parameters (was 10.5 + 15.2). Racks are designed to hold beat rows, so per-row effects ([17](17-beat-2.md)) don't need a second design.
-- [ ] 13.3 **Notes that move:** per-note expressions (attack, release, decay; what Bitwig and Cubase call note expressions, and MPE) and pitch modulation of MIDI, on 9.1's lane design and 13.1's sources (moved from 9.4).
+- [x] 13.3 **Notes that move** (pitch lines, note-lines.md; per-note attack, release, decay, pressure and timbre, and sources driving them, are left, see its Not covered): per-note expressions (attack, release, decay; what Bitwig and Cubase call note expressions, and MPE) and pitch modulation of MIDI, on 9.1's lane design and 13.1's sources (moved from 9.4).
 - [x] 13.4 The MIDI controller as a modulation source (was 15.3).
 
 ## Backlog

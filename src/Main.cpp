@@ -574,6 +574,14 @@ public:
         add ([this, shoot]
         {
             shoot ("notes-split", *getTopLevelComponent());
+            actions.run ("edit.selectAll", &session->notes);
+            actions.run ("notes.lineTool", &session->notes);
+            actions.run ("notes.glide", &session->notes);
+        });
+        add ([this, shoot]
+        {
+            shoot ("notes-lines", *getTopLevelComponent());
+            actions.run ("notes.clearLines", &session->notes);
             actions.run ("notes.pointerTool", &session->notes);
             session->notes.getLanes().setShown ({ wwd::lanes::velocity, wwd::lanes::pitchBend, wwd::lanes::pressure });   // mod wheel hidden: its dot
             session->notes.getLanes().selectLane (wwd::lanes::pitchBend);   // Tool: a lane's options (9.14)

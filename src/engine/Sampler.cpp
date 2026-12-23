@@ -281,6 +281,7 @@ void SamplerPlugin::reset()
 {
     for (auto& voice : voices)
         voice.stage = Voice::Stage::off;
+    bends.centre();
 }
 
 void SamplerPlugin::setGainTargets()
@@ -348,6 +349,11 @@ void SamplerPlugin::noteOn (const SampleData& sample, const Region& region, int 
     const auto amount = velocity->getCurrentValue() / 100.0f;
     const auto hit = (float) velocityValue / 127.0f;
 
+    for (auto& other : voices)
+        other.bend.noteStarts (midiChannel, other.isDown);
+    v.bend.start (midiChannel, bends);
+    v.bentBy = std::exp2 (v.bend.advance (bends, 0, rate) / 12.0);
+    v.isDown = true;
     v.channel = midiChannel;
     v.note = note;
     v.position = region.backwards ? region.last - 1.0 : region.first;
@@ -377,6 +383,8 @@ void SamplerPlugin::noteOff (int midiChannel, int note)
 {
     for (auto& v : voices)
     {
+        if (v.channel == midiChannel && v.note == note)
+            v.isDown = false;
         if (v.stage == Voice::Stage::off || v.stage == Voice::Stage::release || ! v.held || v.channel != midiChannel || v.note != note)
             continue;
 
@@ -420,13 +428,13 @@ void SamplerPlugin::renderVoice (Voice& v, const SampleData& sample, const Regio
             r += (readCubic (sample, 1, i, (float) (other - i)) - r) * blend;
         }
     }
-    else if (! region.looping && (region.backwards ? region.cutStart : region.cutEnd) && toEdge < v.increment / fadeStep)
+    else if (! region.looping && (region.backwards ? region.cutStart : region.cutEnd) && toEdge < v.increment * v.bentBy / fadeStep)
     {
         fadeOut (v);   // End is inside the sound: a quick fade, not a click
     }
     left += l * g;
     right += r * g;
-    v.position += region.backwards ? -v.increment : v.increment;
+    v.position += (region.backwards ? -v.increment : v.increment) * v.bentBy;
     if (region.looping && (region.backwards ? v.position < region.loopFrom : v.position >= region.last))
         v.position = region.backwards ? region.last - std::fmod (region.loopFrom - v.position, loopLength)
                                       : region.loopFrom + std::fmod (v.position - region.last, loopLength);
@@ -505,6 +513,12 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         for (; event != end && juce::jlimit (0, fc.bufferNumSamples - 1, juce::roundToInt (event->getTimeStamp() * rate)) <= i; ++event)
         {
             const auto& m = *event;
+            if (m.isPitchWheel() || (m.isController() && ! m.isAllNotesOff() && ! m.isAllSoundOff()))
+            {
+                if (row < 0 || m.getChannel() > 1)   // a row bends by its notes' own lines only
+                    bends.handle (m);
+                continue;
+            }
             const auto mine = row < 0 || ((m.isNoteOnOrOff() || m.isAftertouch()) && m.getNoteNumber() == row);
             if (m.isAllNotesOff() || m.isAllSoundOff())
             {
@@ -533,6 +547,14 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
                 noteOff (m.getChannel(), m.getNoteNumber());
             }
         }
+
+        if (i % 16 == 0)
+            for (auto& voice : voices)
+                if (voice.stage != Voice::Stage::off)
+                {
+                    const auto bend = voice.bend.advance (bends, 16, rate);
+                    voice.bentBy = bend != 0.0f ? std::exp2 (bend / 12.0) : 1.0;
+                }
 
         float l = 0.0f, r = 0.0f;
         if (sample != nullptr)

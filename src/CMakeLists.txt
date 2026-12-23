@@ -43,6 +43,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Notes.cpp
     engine/Modulation.cpp
     engine/Racks.cpp
+    engine/NoteLines.cpp
     engine/NoteAdjust.cpp
     engine/NoteLayers.cpp
     engine/TimeValue.cpp

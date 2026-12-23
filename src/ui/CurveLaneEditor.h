@@ -45,11 +45,19 @@ public:
     /** A lane time as the tooltip says where it is ("3.2": bar 3, beat 2). */
     std::function<juce::String (double)> timeText;
 
+    /** The style element whose colour the curves take (null: the automation line's), and what its lanes are called in menus. */
+    const char* element = nullptr;
+    juce::String laneWord = "lane";
+    /** Whether the flat parts before the first point and after the last can be pressed: they move that point up and down. */
+    bool flatEnds = false;
+
     /** The lane's curve, points (the selected in `automation.point`), bend handles on the hovered segment and the
         segments touching a selected point, and while a point moves its value beside it. */
     void paint (juce::Graphics&, const CurveLane&, const LaneGeometry&) const;
 
     void mouseDown (const juce::MouseEvent&, std::shared_ptr<const CurveLane>, const LaneGeometry&);
+    /** Adds a point where the mouse is (on the line, or with no points at the mouse's value), dragged from there: a double-click's. */
+    void drawPoint (const juce::MouseEvent&, std::shared_ptr<const CurveLane>, const LaneGeometry&);
     /** False when no lane drag is going on (the host handles the event). */
     bool mouseDrag (const juce::MouseEvent&);
     bool mouseUp (const juce::MouseEvent&);
@@ -105,6 +113,8 @@ private:
     float reach() const;
     int pointAt (const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;
     int segmentAt (const CurveLane&, const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;
+    /** The first or last point, if `p` is on the flat part beyond it (flatEnds). */
+    int flatEndAt (const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;
     int handleAt (const CurveLane&, const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;
     bool hasHandle (const CurvePoints&, int segment) const;
     bool canBend (const CurvePoints&, int segment) const;   // has a handle and isn't a step

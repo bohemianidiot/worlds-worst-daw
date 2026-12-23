@@ -28,6 +28,8 @@ void visit (Options& o, Visit&& v)
     v ("secondVelocity", o.secondVelocity, 1, 127);
     v ("erases", o.erases);
     v ("onePitch", o.onePitch);
+    v ("lineSnaps", o.lineSnaps);
+    v ("glide", o.glide);
 }
 
 template <typename Options, typename Visit>

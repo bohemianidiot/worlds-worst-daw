@@ -64,7 +64,10 @@ bool takesNewClips (te::Track&);
     MIDI tracks' clips start with Loop off, beat tracks' with Loop on over one bar (DRAFT, clips.md). */
 te::MidiClip* addClip (te::AudioTrack&, te::TimeRange);
 
+enum class NoteChannels;
 /** Every MIDI clip's playback, through our EngineBehaviour (Tracktion's default, plus what clips.md and beat.md add on
-    top). Message thread, when the playback graph is built. */
-juce::MidiMessageSequence playbackSequence (const te::MidiList&, te::MidiClip&, te::MidiList::TimeBase, bool generateMPE);
+    top). `NoteChannels`: which notes play on
+    channels of their own (NoteLines.h), else by the track's instrument. Message thread, when the playback graph is built. */
+juce::MidiMessageSequence playbackSequence (const te::MidiList&, te::MidiClip&, te::MidiList::TimeBase, bool generateMPE,
+                                            std::optional<NoteChannels> = {});
 } // namespace wwd

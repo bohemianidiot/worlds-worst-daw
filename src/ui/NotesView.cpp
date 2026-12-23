@@ -19,6 +19,7 @@ struct ToolInfo { NotesView::Tool tool; const char* action; };
 const ToolInfo toolList[] = {
     { NotesView::Tool::pointer, "notes.pointerTool" }, { NotesView::Tool::draw, "notes.drawTool" },
     { NotesView::Tool::split, "notes.splitTool" },     { NotesView::Tool::erase, "notes.eraseTool" },
+    { NotesView::Tool::line, "notes.lineTool" },
 };
 
 /** A tool's button. A tool with variants opens them on a press held 400 ms (Adobe's tool groups; DRAFT time) and shows
@@ -188,15 +189,41 @@ private:
     bool isColumn() const { return view.layout.tools != DockSide::top; }
 };
 
-NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : edit (e), selection (s), watcher (w), actions (a)
+NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : edit (e), selection (s), watcher (w), actions (a), lines (*this, a, *this)
 {
-    const auto hasNotes = [this] { return ! span().isEmpty() || laneStack->hasSelection(); };
+    lines.element = "arrangement/notes/pitchLine";
+    lines.laneWord = "line";
+    lines.flatEnds = true;
+    lines.selectedIn = [this] (const CurveLane& l) { return lineNote != 0 && static_cast<const NoteLane&> (l).noteId() == lineNote ? linePoints : juce::Array<int>(); };
+    lines.select = [this] (const CurveLane& l, const juce::Array<int>& points)
+    {
+        lineNote = static_cast<const NoteLane&> (l).noteId();
+        linePoints = points;
+        repaint();
+    };
+    lines.snap = [this] (double beat, const juce::ModifierKeys&) { return snap (beat); };
+    lines.snapValue = [this] (const CurveLane&, float value, const juce::ModifierKeys& mods)
+    {
+        return tools.lineSnaps && ! mods.isAltDown() ? NoteLane::toLane (std::round (NoteLane::semitones (value))) : value;
+    };
+    lines.geometryOf = [this] (const CurveLane& l)
+    {
+        const auto* n = findNote (static_cast<const NoteLane&> (l).noteId());
+        return n != nullptr ? lineGeometry (*n) : LaneGeometry();
+    };
+    lines.laneMenuItems = [this] (juce::PopupMenu& menu, std::shared_ptr<const CurveLane>)
+    {
+        menu.addSeparator();
+        actions.addTo (menu, "notes.glide", this);
+    };
+
+    const auto hasNotes = [this] { return ! span().isEmpty() || laneStack->hasSelection() || ! linePoints.isEmpty(); };
     const auto hasSource = [this] { return source != nullptr; };
     handle ("edit.delete", [this] { deleteSelection(); }, [this, hasNotes] { return hasNotes() || laneStack->isLaneSelected(); });
     handle ("edit.selectAll", [this] { selectAll(); }, hasSource);
     handle ("edit.copy", [this] { copy(); }, hasNotes);
     handle ("edit.cut", [this] { cut(); }, hasNotes);
-    handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || laneStack->canPaste()); });
+    handle ("edit.paste", [this] { paste(); }, [this] { return source != nullptr && (! clipboard.empty() || ! controllerClipboard.empty() || laneStack->canPaste() || (lineCopied && lineNote != 0)); });
     handle ("edit.duplicate", [this] { duplicate(); }, hasNotes);
     handle ("edit.quantize", [this] { quantize(); }, hasSource);
     handle ("notes.glue", [this] { glue(); }, [this] { return selected.size() > 1; });
@@ -216,6 +243,12 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("notes.removeOverlaps", [this] { removeOverlapsOperation(); }, hasAnyNotes);
     handle ("notes.quantizeEnds", [this] { quantizeEnds(); }, hasAnyNotes);
     handle ("notes.humanizeNow", [this] { humanizeNow(); }, hasAnyNotes);
+    handle ("notes.glide", [this] { glide(); }, [this, hasAnyNotes] { return hasAnyNotes() && ! namedLanes(); });   // a drum row's next note is another sound
+    handle ("notes.clearLines", [this]
+    {
+        clearLine();
+        operateNow ([] (std::vector<Note> some) { for (auto& n : some) n.line.clear(); return some; });
+    }, [this] { return hasLines(); });
     handle ("notes.mute", [this] { muteNotes(); }, hasAnyNotes);
     handle ("notes.flattenAdjustments", [this] { begin(); makeAllPermanent (*shownClip()); refresh(); },
             [this] { return shownClip() != nullptr && ! layersOf (*shownClip()).empty(); });
@@ -413,6 +446,10 @@ void NotesView::refresh()
     {
         return std::none_of (notes.begin(), notes.end(), [id] (const Note& n) { return n.id == id; });
     });
+    if (const auto* n = findNote (lineNote))
+        linePoints.removeIf ([count = (int) n->line.size()] (int i) { return i >= count; });
+    else
+        clearLine();
     findRows();
     findGhosts();
     gridButton.setButtonText (gridName (gridOf (edit)));
@@ -955,6 +992,12 @@ void NotesView::applyEdit (const NoteEdit& e)
 
 void NotesView::deleteSelection()
 {
+    if (! linePoints.isEmpty())
+    {
+        lines.deleteSelected (*laneOf (lineNote));
+        refresh();
+        return;
+    }
     if (laneStack->hasSelection() || laneStack->isLaneSelected())   // points, or a lane by its header: hidden
     {
         laneStack->deleteSelected();
@@ -978,6 +1021,11 @@ void NotesView::selectAll()
     if (laneStack->selectedCurve() != nullptr)   // the lane last clicked: all its points
     {
         laneStack->selectAll();
+        return;
+    }
+    if (const auto* n = findNote (lineNote); n != nullptr && ! n->line.empty())   // the line last pressed: all its points
+    {
+        lines.selectAll (*laneOf (lineNote));
         return;
     }
     for (const auto& n : notes)
@@ -1006,11 +1054,19 @@ void NotesView::copy()
     if (laneStack->hasSelection())
     {
         laneStack->copySelected();
+        lineCopied = false;
+        return;
+    }
+    if (! linePoints.isEmpty())
+    {
+        lines.copySelected (*laneOf (lineNote));
+        lineCopied = lines.canPaste();
         return;
     }
     const auto s = span();
     if (s.isEmpty())
         return;
+    lineCopied = false;
     clipboard = copySpan (selectedNotes(), s);
     clipboardLength = s.length();
     controllerClipboard.clear();
@@ -1020,6 +1076,13 @@ void NotesView::copy()
 
 void NotesView::paste()
 {
+    if (const auto* n = findNote (lineNote); n != nullptr && lineCopied && lines.canPaste())   // points into the line last pressed: at the playhead, or the note's start
+    {
+        const auto at = snap (edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset());
+        lines.paste (*laneOf (lineNote), at >= n->start && at < n->start + n->length ? at : n->start);
+        refresh();
+        return;
+    }
     const auto points = laneStack->canPaste();
     if (source == nullptr || (clipboard.empty() && controllerClipboard.empty() && ! points))
         return;
@@ -1052,6 +1115,12 @@ void NotesView::duplicate()
     if (laneStack->hasSelection())
     {
         laneStack->duplicateSelected();
+        return;
+    }
+    if (! linePoints.isEmpty())
+    {
+        lines.duplicateSelected (*laneOf (lineNote));
+        refresh();
         return;
     }
     // The span again right after itself, and the selection moves onto the copy (Live), so pressing again keeps building.
@@ -1106,6 +1175,8 @@ const char* NotesView::elementAt (juce::Point<int> p) const
     if (spanEdgeAt (p) != Drag::none)   // the selection box's outline and stretch tabs
         return "arrangement/notes/range";
     Drag mode = Drag::none;
+    if (auto onLine = false; tool == Tool::line && gridArea().contains (p) && lineTarget (p, onLine) != nullptr && onLine)
+        return "arrangement/notes/pitchLine";
     if (gridArea().contains (p))
         return noteAt (p, mode) != nullptr ? "arrangement/notes/note" : "arrangement/grid";
     return nullptr;
@@ -1292,6 +1363,7 @@ void NotesView::paint (juce::Graphics& g)
             }
             outlineNote (n, r);
         }
+        paintLines (g);
     }
 
     // The controller lanes' curves and points, under the dimming, the selection's span and the playhead as the notes are.
@@ -1354,12 +1426,13 @@ void NotesView::paint (juce::Graphics& g)
         g.fillRect (beatToX (line.beat), line.top, lw, line.bottom - line.top);
 
     // The selection box.
-    if (drag == Drag::box && ! box.isEmpty())
+    if (const auto points = lines.boxBeingDrawn(); ! points.isEmpty() || (drag == Drag::box && ! box.isEmpty()))
     {
+        const auto shownBox = points.isEmpty() ? box : points.getIntersection (grid);
         g.setColour (t.roles.selectionBox);
-        g.fillRect (box);
+        g.fillRect (shownBox);
         g.setColour (t.roles.accent);
-        g.drawRect (box.toFloat(), lw);
+        g.drawRect (shownBox.toFloat(), lw);
     }
 
     // The keyboard strip: white and black keys, each C named; or, for a beat clip, its rows' names.
@@ -1626,6 +1699,19 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
         setTooltip ("Drag to stretch the selected notes in time; the other side holds still. Snaps to the grid; hold Alt for free.");
         return;
     }
+    if (auto onLine = false; tool == Tool::line && gridArea().contains (e.getPosition()))
+    {
+        if (const auto* n = lineTarget (e.getPosition(), onLine); n != nullptr && (onLine || ! n->line.empty()))
+        {
+            const auto lane = laneOf (n->id);
+            const auto geo = lineGeometry (*n);
+            const auto tip = lines.mouseMove (e, *lane, geo);
+            setMouseCursor (onLine ? lines.cursorAt (*lane, geo, e.getPosition()) : pointerFor (tool));
+            setTooltip (onLine ? tip : "Press and drag to add a point to this note's line.");
+            return;
+        }
+        lines.mouseExit();
+    }
     if (gridArea().contains (e.getPosition()) && tool != Tool::pointer && ! (tool == Tool::draw && noteAt (e.getPosition(), mode) != nullptr))
     {
         // Each tool's own pointer, drawn from the theme (9.10 f).
@@ -1687,6 +1773,8 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     const auto p = e.getPosition();
     if (! e.mods.isPopupMenu() && laneStack->pressEdge (e))
         return;
+    if (! gridArea().contains (p))   // a line's points are one selection, anything outside the notes another
+        clearLine();
     const auto stalks = laneStack->stalkLaneAt (p);
     if (e.mods.isPopupMenu() && rulerArea().contains (p))
     {
@@ -1818,6 +1906,8 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     }
     if (! gridArea().contains (p))
         return;
+    if (tool == Tool::line && pressLine (e))
+        return;
 
     if (e.mods.isPopupMenu())
     {
@@ -1861,6 +1951,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
                 return;
             }
             break;
+        case Tool::line:   // empty grid: a box over notes
         case Tool::pointer:
             break;
     }
@@ -1932,7 +2023,7 @@ void NotesView::drawNote (const juce::MouseEvent& e)
 
 void NotesView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (source == nullptr || laneStack->mouseDrag (e))
+    if (source == nullptr || laneStack->mouseDrag (e) || lines.mouseDrag (e))
         return;
     const auto dx = xToBeat ((float) e.x) - xToBeat ((float) dragFrom.x);
 
@@ -2028,6 +2119,16 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
                 audition (adding.front().pitch);
             break;
         }
+
+        case Drag::line:   // the note's line gets a point where it was pressed, which goes with the mouse
+            if (const auto* n = findNote (lineNote); n != nullptr && e.getDistanceFromDragStart() > clickSlop)
+            {
+                drag = Drag::none;
+                lines.drawPoint (e.withNewPosition (dragFrom), laneOf (lineNote), lineGeometry (*n));
+                refresh();
+                lines.mouseDrag (e);
+            }
+            return;
 
         case Drag::split:   // one way to cut: a click (9.11 f, playtest 3)
             break;
@@ -2160,6 +2261,11 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
 
 void NotesView::mouseUp (const juce::MouseEvent& e)
 {
+    if (lines.mouseUp (e))
+    {
+        refresh();
+        return;
+    }
     if (laneStack->mouseUp (e))
     {
         repaint();
@@ -2318,6 +2424,12 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
     {
         // Esc: clears the selection, else goes back to the Pointer.
         borrow = {};
+        if (! linePoints.isEmpty())
+        {
+            clearLine();
+            repaint();
+            return true;
+        }
         if (! span().isEmpty())
         {
             clearSpan();
@@ -2350,7 +2462,7 @@ void NotesView::showMenu()
     for (const auto* id : { "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete" })
         actions.addTo (menu, id, this);
     menu.addSeparator();
-    for (const auto* id : { "edit.quantize", "notes.mute", "notes.glue" })
+    for (const auto* id : { "edit.quantize", "notes.mute", "notes.glue", "notes.glide", "notes.clearLines" })
         actions.addTo (menu, id, this);
     juce::PopupMenu adjust;
     for (const auto* id : { "notes.adjustGroove", "notes.adjustQuantize", "notes.adjustHumanize", "notes.adjustVelocity", "notes.adjustLength",
@@ -2458,11 +2570,132 @@ void NotesView::muteNotes()
 }
 
 //==============================================================================
+// Pitch lines (note-lines.md)
+
+const Note* NotesView::findNote (NoteId id) const
+{
+    const auto found = std::find_if (notes.begin(), notes.end(), [id] (auto& n) { return n.id == id; });
+    return id != 0 && found != notes.end() ? &*found : nullptr;
+}
+
+bool NotesView::hasLines() const
+{
+    const auto some = targets();
+    return std::any_of (some.begin(), some.end(), [] (auto& n) { return ! n.line.empty(); });
+}
+
+std::shared_ptr<const NoteLane> NotesView::laneOf (NoteId id) const
+{
+    return std::make_shared<NoteLane> (*shownClip(), id, ! namedLanes());
+}
+
+LaneGeometry NotesView::lineGeometry (const Note& n) const
+{
+    // A semitone is a row, so a line reaches the row of the pitch it plays; its middle is the note's own.
+    const auto r = noteBounds (n);
+    const auto height = 2.0f * lineRange * (float) rowHeight();
+    return { r.withSizeKeepingCentre (r.getWidth(), height), r.getX(), r.getRight(),
+             [this] (double beat) { return beatToX (beat); }, [this] (float x) { return xToBeat (x); } };
+}
+
+const Note* NotesView::lineTarget (juce::Point<int> p, bool& onLine) const
+{
+    onLine = false;
+    if (shownClip() == nullptr)
+        return nullptr;
+    const auto isOn = [&] (const Note& n) { return ! n.line.empty() && lines.elementAt (*laneOf (n.id), lineGeometry (n), p) != nullptr; };
+    onLine = true;
+    if (const auto* n = findNote (lineNote); n != nullptr && isOn (*n))   // the one being worked on first
+        return n;
+    for (auto n = notes.rbegin(); n != notes.rend(); ++n)
+        if (isOn (*n))
+            return &*n;
+    onLine = false;
+    Drag mode = Drag::none;
+    return noteAt (p, mode);
+}
+
+bool NotesView::pressLine (const juce::MouseEvent& e)
+{
+    auto onLine = false;
+    const auto* n = lineTarget (e.getPosition(), onLine);
+    if (e.mods.isPopupMenu() && ! onLine)
+        return false;
+    if (n == nullptr)
+    {
+        const auto* last = findNote (lineNote);
+        if (last == nullptr || last->line.empty())
+            return false;
+        if (e.getNumberOfClicks() == 2)   // off every note, there's no line to add a point to
+            return true;
+        lines.mouseDown (e, laneOf (lineNote), lineGeometry (*last));   // empty grid: a box over the points of the line last pressed
+        return true;
+    }
+    if (lineNote != n->id)
+        linePoints.clear();
+    lineNote = n->id;
+    if (! selected.contains (n->id))
+    {
+        selected = { n->id };
+        clearSpan();
+    }
+    if (onLine || e.getNumberOfClicks() == 2)
+    {
+        lines.mouseDown (e, laneOf (n->id), lineGeometry (*n));
+    }
+    else   // on the note, off its line: a drag draws a point
+    {
+        linePoints.clear();
+        drag = Drag::line;
+    }
+    repaint();
+    return true;
+}
+
+void NotesView::paintLines (juce::Graphics& g) const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto editing = tool == Tool::line && shownClip() != nullptr;
+    const auto colour = t.partsOf (lines.element).selection.colour.value_or (t.roles.automationLine);
+    for (const auto& n : shownNotes())
+    {
+        if (n.line.empty())
+            continue;
+        const auto geo = lineGeometry (n);
+        if (geo.right < (float) gridArea().getX() || geo.left > (float) gridArea().getRight())
+            continue;
+        if (editing && findNote (n.id) != nullptr)
+        {
+            lines.paint (g, *laneOf (n.id), geo);
+            continue;
+        }
+        juce::Path path;
+        const auto steps = juce::jlimit (1, 512, juce::roundToInt ((geo.right - geo.left) / 2.0f));
+        for (int i = 0; i <= steps; ++i)
+        {
+            const auto at = n.length * i / steps;
+            const juce::Point<float> p (beatToX (n.start + at), geo.y (NoteLane::toLane (wwd::valueAt (n.line, at))));
+            i == 0 ? path.startNewSubPath (p) : path.lineTo (p);
+        }
+        g.setColour (n.muted ? t.roles.automationOff : colour);
+        g.strokePath (path, juce::PathStrokeType ((float) t.line * 1.5f));
+    }
+}
+
+void NotesView::glide()
+{
+    const auto beats = std::max (NoteToolOptions::shortest, tools.glide.toBeats (timeScaleAt (viewStart)));
+    operateNow ([this, beats] (const std::vector<Note>& some) { return glideToNext (notes, some, beats); });
+}
+
+//==============================================================================
 // Tools and ranges
 
 void NotesView::setTool (Tool t)
 {
     tool = t;
+    if (tool != Tool::line)
+        clearLine();
     toolRow->refresh();
     portal->refresh();   // Now shows this tool's options
     actions.onRun();     // menus' ticks

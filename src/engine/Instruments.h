@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Effects.h"
+#include "NoteBends.h"
 
 namespace wwd
 {
@@ -20,12 +21,10 @@ public:
     void applyToBuffer (const te::PluginRenderContext&) final;
     void reset() final;
 
-    static constexpr float bendRange = 2.0f;   // semitones, as the Notes panel's pitch bend lane assumes
-
 protected:
     virtual void prepare() = 0;
     virtual void silence() = 0;                                  // every voice stops at once (playback starts, a rate change)
-    virtual void startNote (int note, float velocity) = 0;       // velocity 0..1
+    virtual void startNote (int note, float velocity, int channel) = 0;   // velocity 0..1
     virtual void releaseNote (int note) = 0;                     // let go, pedal up
     virtual void releaseAll() = 0;
     /** Adds `samples` of sound. */
@@ -33,7 +32,8 @@ protected:
 
     double rate = 48000.0, bpm = 120.0, beat = 0.0;
     bool playing = false;
-    float bend = 0.0f, modWheel = 0.0f;   // semitones; 0..1
+    float modWheel = 0.0f;   // 0..1
+    ChannelBends bends;
 
 private:
     std::unique_ptr<te::tempo::Sequence::Position> position;
@@ -79,6 +79,7 @@ private:
     {
         int note = -1;
         bool held = false;
+        VoiceBend bend;
         float velocity = 1.0f, pitch = 60.0f, target = 60.0f;   // glides from one to the other
         juce::uint64 age = 0;
         float phase1[maxUnison] {}, phase2[maxUnison] {}, subPhase = 0.0f;
@@ -86,7 +87,8 @@ private:
         Envelope amp, filter;
     };
     std::array<Voice, maxVoices> voices;
-    std::vector<int> heldNotes;      // mono: the keys down, newest last (reserved, never grows)
+    struct HeldKey { int note, channel; };
+    std::vector<HeldKey> heldNotes;  // mono: the keys down, newest last (reserved, never grows)
     juce::uint64 started = 0;
     float lastPitch = 60.0f;
     dsp::SlowPhase lfo;
@@ -95,11 +97,11 @@ private:
 
     void prepare() override;
     void silence() override;
-    void startNote (int, float) override;
+    void startNote (int, float, int) override;
     void releaseNote (int) override;
     void releaseAll() override;
     void render (float*, float*, int) override;
-    void begin (Voice&, int note, float velocity, bool retrigger);
+    void begin (Voice&, HeldKey, float velocity, bool retrigger);
 };
 
 /** Keys: piano, electric piano, organ, clav and mallets, each built from sine partials that ring and die away as the
@@ -125,6 +127,7 @@ private:
     {
         int note = -1, partials = 0;
         bool held = false, sustains = false;
+        VoiceBend bend;
         juce::uint64 age = 0;
         float level = 0.0f, fade = 1.0f, fadeStep = 0.0f, attack = 0.0f, attackStep = 1.0f;
         float knock = 0.0f, knockFall = 0.0f, knockTone = 0.0f, knockMemory = 0.0f;
@@ -138,7 +141,7 @@ private:
 
     void prepare() override;
     void silence() override;
-    void startNote (int, float) override;
+    void startNote (int, float, int) override;
     void releaseNote (int) override;
     void releaseAll() override;
     void render (float*, float*, int) override;

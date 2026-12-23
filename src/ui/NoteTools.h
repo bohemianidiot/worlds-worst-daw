@@ -7,7 +7,7 @@ namespace wwd
 struct Theme;
 
 /** The Notes panel's tools, with their icons and pointers. */
-enum class NoteTool { pointer, draw, split, erase };
+enum class NoteTool { pointer, draw, split, erase, line };
 
 /** A tool's icon in a unit square (DRAFT shapes, until M14's icon pass): stroked in the button's text colour. */
 juce::Path toolIcon (NoteTool);

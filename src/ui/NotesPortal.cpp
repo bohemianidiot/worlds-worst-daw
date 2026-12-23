@@ -177,7 +177,15 @@ std::vector<PortalBlock> NotesView::describeNow()
                    [this] { return tools.onePitch; }, [this, changed] (bool on) { tools.onePitch = on; changed(); }),
     };
 
-    std::vector<PortalBlock> blocks { std::move (pointer), std::move (draw), std::move (cut), std::move (erase) };
+    auto line = block (Tool::line, "line", "Pitch line tool");
+    line.rows = {
+        toggleRow ("notes.tool.lineSnaps", "Whole semitones", "A line's points land on whole semitones; off, anywhere between. Alt does that for one drag",
+                   [this] { return tools.lineSnaps; }, [this, changed] (bool on) { tools.lineSnaps = on; changed(); }),
+        lengthRow ("notes.tool.glide", "Glide length", "How long Glide into the next note takes, up to half of the note", tools.glide,
+                   { TimeUnit::gridSteps, TimeUnit::noteValue, TimeUnit::milliseconds }, scale, changed),
+    };
+
+    std::vector<PortalBlock> blocks { std::move (pointer), std::move (draw), std::move (cut), std::move (erase), std::move (line) };
     for (auto& b : blocks)
         for (auto& row : b.rows)
             row.tip += ". Saved for you, the same in every song";
@@ -207,6 +215,8 @@ PortalBlock NotesView::describeQuickActions()
         button ("Duplicate", "edit.duplicate", hasSpan, "Copies what's selected to right after itself"),
         button ("Delete", "edit.delete", hasSpan, "Deletes what's selected"),
         button ("Loop it", "clip.loopPlayback", [this] { return ! span().isEmpty(); }, "Plays just this stretch over and over"),
+        button ("Glide", "notes.glide", [this] { return tool == Tool::line && ! notes.empty(); }),
+        button ("Clear lines", "notes.clearLines", [this] { return tool == Tool::line && hasLines(); }),
         button ("Invert", "notes.invertSelection", [this] { return ! selected.empty(); }),
     };
     b.rows = { row };

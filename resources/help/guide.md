@@ -48,7 +48,8 @@ The Beat panel is a step grid. Each row is one sound and each box is a moment in
 ## Notes: the piano roll {notes}
 Double-click a MIDI clip to edit its notes. Higher notes are higher up.
 - Double-click empty grid to add a note. Drag a note to move it, or drag its ends to change its length.
-- Tools: {notes.pointerTool}, {notes.drawTool}, {notes.splitTool} and {notes.eraseTool}.
+- Tools: {notes.pointerTool}, {notes.drawTool}, {notes.splitTool}, {notes.eraseTool} and {notes.lineTool}.
+- To make one note slide or wobble, take the {notes.lineTool}, press on the note and drag up or down. Drag the line between two points to curve it; double-click it to add a point. {notes.glide}, in the right-click, slides each selected note into the one after it; {notes.clearLines} takes the lines off again. Built-in instruments follow these lines. For a plugin that can (its maker calls it MPE), right-click its card and tick Send pitch lines.
 - The stalks under the grid are velocity (how hard each note is played). Drag them up or down.
 - {edit.quantize} moves notes onto the grid, to tighten up timing.
 - The Properties side panel has two tabs. Tool holds the options for the tool in your hand and what's selected, with Quick actions at the end; Settings holds the clip's, the song's and the panel's own. {view.properties} shows or hides it.

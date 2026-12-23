@@ -7,6 +7,7 @@
 #include "Groove.h"
 #include "Mixer.h"
 #include "NoteLayers.h"
+#include "NoteLines.h"
 #include "Song.h"
 #include <functional>
 #include <map>
@@ -427,6 +428,8 @@ BeatPropertyWatcher::~BeatPropertyWatcher()
 void BeatPropertyWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
 {
     if ((isGrooveProperty (id) || isEarlyNotesProperty (id) || isLaneOptionsProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
+        edit.restartPlayback();
+    else if (isNoteLinesProperty (id) && tree.hasType (te::IDs::PLUGIN))
         edit.restartPlayback();
 }
 

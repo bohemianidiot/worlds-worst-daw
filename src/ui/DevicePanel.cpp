@@ -4,6 +4,7 @@
 #include "theme/ThemeText.h"
 #include "ui/theme/Elements.h"
 #include "Knob.h"
+#include "engine/NoteLines.h"
 #include "engine/MixDevices.h"
 #include "engine/Beat.h"
 #include "engine/Mixer.h"
@@ -360,6 +361,8 @@ private:
                       step ([] (te::Track& t, te::Plugin& p) { makeRack (t, { &p }); }));
         if (rack)
             menu.addItem ("Take out of " + rack.name(), canTakeOut (*plugin->getOwnerTrack(), *plugin), false, step ([] (te::Track& t, te::Plugin& p) { takeOut (t, p); }));
+        if (isInstrument (*plugin) && dynamic_cast<te::ExternalPlugin*> (plugin.get()) != nullptr)
+            menu.addItem ("Send pitch lines (MPE)", true, takesNoteLines (*plugin), step ([] (te::Track&, te::Plugin& p) { setTakesNoteLines (p, ! takesNoteLines (p)); }));
         menu.addSeparator();
         menu.addItem ("Remove", [p = plugin] { if (p->getOwnerTrack() != nullptr) removeDevice (*p); });
         styleMenu::show (std::move (menu));

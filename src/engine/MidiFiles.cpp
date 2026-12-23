@@ -2,6 +2,7 @@
 #include "Clips.h"
 #include "Beat.h"
 #include "Notes.h"
+#include "NoteLines.h"
 #include "Song.h"
 
 namespace wwd
@@ -49,10 +50,12 @@ juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
 
     // What the clip plays: its playback sequence (a loop's repeats, the groove, this clip's chance roll, mute, release
     // velocity and controller ramps, as playback has them), from where it starts, cut at its end. A beat clip's notes
-    // go on the drum channel; a row's Pitch can't travel (the note says which row it is).
+    // go on the drum channel; a row's Pitch can't travel (the note says which row it is). A melodic note with a pitch line
+    // has a channel of its own, bends and all, as MPE does.
     auto* track = clip.getTrack();
     const auto channel = track != nullptr && isBeatTrack (*track) ? drumChannel : 1;
-    auto played = playbackSequence (clip.getSequenceLooped(), clip, te::MidiList::TimeBase::beats, false);
+    auto played = playbackSequence (clip.getSequenceLooped(), clip, te::MidiList::TimeBase::beats, false,
+                                    channel == drumChannel ? NoteChannels::none : NoteChannels::lined);
     played.updateMatchedPairs();
     std::vector<FileNote> notes;
     std::vector<juce::MidiMessage> controllers;   // pitch bend, CCs and channel pressure, on the file's channel
@@ -62,13 +65,13 @@ juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
         if ((m.isController() || m.isPitchWheel() || m.isChannelPressure()) && m.getTimeStamp() > -1.0e-9 && m.getTimeStamp() < length - 1.0e-9)
         {
             auto onChannel = m;
-            onChannel.setChannel (channel);
+            onChannel.setChannel (m.getChannel() > 1 ? m.getChannel() : channel);
             controllers.push_back (onChannel);
             continue;
         }
         if (! m.isNoteOn() || e->noteOffObject == nullptr || m.getTimeStamp() < -1.0e-9 || m.getTimeStamp() >= length - 1.0e-9)
             continue;
-        notes.push_back ({ m.getTimeStamp(), std::min (length, e->noteOffObject->message.getTimeStamp()), channel, m.getNoteNumber(),
+        notes.push_back ({ m.getTimeStamp(), std::min (length, e->noteOffObject->message.getTimeStamp()), m.getChannel() > 1 ? m.getChannel() : channel, m.getNoteNumber(),
                            (int) m.getVelocity(), (int) e->noteOffObject->message.getVelocity() });
     }
     addTrack (clip.getName(), notes, controllers);

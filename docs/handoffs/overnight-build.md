@@ -28,6 +28,7 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 | 12.4 edit cursor and time ranges, 12.5 header meters, 12.6 freeze, bounce, sends in stems, CPU readout | built, tested by machine | "Time ranges, meters, freeze" |
 | 13.1 modulation sources, rings, macros; 13.4 a controller as a source | built, tested by machine | "Modulation" |
 | 13.2 racks with macros, dragging devices along the chain, chains that save their modulation | built, tested by machine; dragging not tried with a real mouse | "Racks" |
+| 13.3 pitch lines on notes, with their own tool; stock instruments, MPE plugins and MIDI export follow them | built, tested by machine; drawing not tried with a real mouse, no MPE plugin tried | "Pitch lines" |
 
 ## Calls I made (for Stephen to confirm or change)
 - Synth, Keys and all effects are our own code, not Tracktion's 4OSC or Airwindows (stock-devices.md says why). Every range, default and name is DRAFT.
@@ -40,6 +41,7 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 
 - A rack is devices in a row under one name, with macros. Chains side by side in one rack aren't built.
 - Modulation sources belong to the track, not to a device. A note-by-note envelope source isn't possible in the engine; the LFO can restart on each note instead.
+- Pitch lines are edited with a tool of their own (B), and a plugin gets them only when you tick Send pitch lines (MPE) on its card.
 - Fixed on the way: the EQ's and Compressor's curves were never drawn (only their dots and guides).
 
 ## Not verified (needs ears, hardware or a Mac)

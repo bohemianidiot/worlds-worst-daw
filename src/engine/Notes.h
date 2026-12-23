@@ -2,6 +2,7 @@
 
 #include "AudioEngine.h"
 #include <set>
+#include "Automation.h"
 #include "Grid.h"
 #include "Clips.h"
 #include "Sampler.h"
@@ -21,6 +22,7 @@ struct Note
     int release = 64;        // the note-off's velocity (midi-tools.md; DRAFT 64, MIDI's "none")
     bool muted = false;      // kept but silent (Tracktion's note mute)
     int chance = 100;        // the percent of plays it sounds (beat.md; any note carries it)
+    CurvePoints line;        // its pitch line: beats from its start, semitones (NoteLines.h); empty: none
 
     bool operator== (const Note&) const = default;
 };

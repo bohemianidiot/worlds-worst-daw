@@ -27,6 +27,11 @@ juce::Path toolIcon (NoteTool tool)
             p.lineTo (0.35f, 0.85f); p.closeSubPath();
             p.startNewSubPath (0.3f, 0.4f); p.lineTo (0.7f, 0.8f);
             break;
+        case NoteTool::line:      // a line rising between two points
+            p.addRectangle (0.08f, 0.68f, 0.18f, 0.18f);
+            p.startNewSubPath (0.26f, 0.77f); p.cubicTo (0.65f, 0.77f, 0.35f, 0.23f, 0.74f, 0.23f);
+            p.addRectangle (0.74f, 0.14f, 0.18f, 0.18f);
+            break;
     }
     return p;
 }

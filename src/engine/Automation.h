@@ -152,6 +152,8 @@ public:
     /** A segment's value at `time`: segmentValue's maths, or the parameter's own curve. */
     virtual float segmentAt (const CurvePoint& from, const CurvePoint& to, double time) const;
     virtual bool isOn() const { return true; }
+    /** Where the lane stops: moved points stop there and pasted ones past it are left out (a note's line ends with its note). */
+    virtual double endTime() const { return std::numeric_limits<double>::max(); }
     virtual juce::UndoManager& undo() const = 0;
     /** Names the lane (the same for every handle to it), so a view can tell which lane it last worked in. */
     virtual juce::String id() const = 0;

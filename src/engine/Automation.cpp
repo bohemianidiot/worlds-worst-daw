@@ -565,10 +565,16 @@ void movePoints (const CurveLane& lane, const CurvePoints& from, const juce::Arr
             low = std::max (low, from[(size_t) i - 1].time - t);
         if (i + 1 < (int) from.size() && ! indices.contains (i + 1))
             high = std::min (high, from[(size_t) i + 1].time - t);
+        high = std::min (high, lane.endTime() - t);
     }
     const auto dt = juce::jlimit (std::min (low, 0.0), std::max (high, 0.0), time);
 
-    for (auto i : indices)
+    // The one in front goes first, so none passes another on the way and every index stays its point's.
+    auto order = indices;
+    order.sort();
+    if (from[(size_t) order.getFirst()].time + dt > lane.points()[(size_t) order.getFirst()].time)
+        std::reverse (order.begin(), order.end());
+    for (auto i : order)
     {
         auto p = from[(size_t) i];
         p.time += dt;
@@ -662,10 +668,12 @@ juce::Array<int> pastePoints (const CurveLane& lane, const CurveClipboard& clip,
     return replacePoints (lane, placed);
 }
 
-juce::Array<int> replacePoints (const CurveLane& lane, const CurvePoints& placed)
+juce::Array<int> replacePoints (const CurveLane& lane, const CurvePoints& wanted)
 {
     juce::Array<int> added;
-    if (placed.empty())
+    auto placed = wanted;
+    placed.erase (std::remove_if (placed.begin(), placed.end(), [&lane] (auto& p) { return p.time > lane.endTime() + 1.0e-9; }), placed.end());
+    if (placed.empty() || (placed.size() < wanted.size() && placed.front().time > lane.endTime() - 1.0e-9))   // no room: only its first would land, on the end
         return added;
 
     const auto start = placed.front().time, end = placed.back().time;

@@ -2,6 +2,7 @@
 #include "Beat.h"
 #include "Grid.h"
 #include "NoteLayers.h"
+#include "NoteLines.h"
 
 namespace wwd
 {
@@ -10,7 +11,7 @@ NoteId idOf (const te::MidiNote& n) { return (NoteId) reinterpret_cast<std::intp
 Note noteOf (const te::MidiNote& n)
 {
     return { idOf (n), n.getStartBeat().inBeats(), n.getLengthBeats().inBeats(), n.getNoteNumber(), n.getVelocity(),
-             getValue (n, StepValue::release), n.isMute(), getValue (n, StepValue::chance) };
+             getValue (n, StepValue::release), n.isMute(), getValue (n, StepValue::chance), lineOf (n) };
 }
 
 ClipNotes::ClipNotes (te::MidiClip& c) : clip (&c) {}
@@ -39,6 +40,7 @@ NoteId ClipNotes::add (Note note)
         return 0;
     setValue (*n, StepValue::release, note.release, &clip->edit.getUndoManager());
     setValue (*n, StepValue::chance, note.chance, &clip->edit.getUndoManager());
+    setLine (*n, note.line, &clip->edit.getUndoManager());
     if (note.muted)
         n->setMute (true, &clip->edit.getUndoManager());
     return idOf (*n);
@@ -58,6 +60,7 @@ std::vector<NoteId> ClipNotes::change (const std::vector<Note>& changes)
             n->setVelocity (c.velocity, undo);
             setValue (*n, StepValue::release, c.release, undo);
             setValue (*n, StepValue::chance, c.chance, undo);
+            setLine (*n, c.line, undo);
             n->setMute (c.muted, undo);
         }
     }
@@ -179,6 +182,7 @@ NoteEdit split (const std::vector<Note>& notes, double beat)
         second.id = 0;
         second.start = beat;
         second.length = endOf (n) - beat;
+        second.line = lineFrom (n.line, beat - n.start);
         out.changed.push_back (first);
         out.added.push_back (second);
     }
@@ -202,6 +206,7 @@ NoteEdit chop (const std::vector<Note>& notes, double length)
             piece.id = 0;
             piece.start = n.start + k * step;
             piece.length = std::min (step, endOf (n) - piece.start);
+            piece.line = lineFrom (n.line, k * step);
             out.added.push_back (piece);
         }
     }
@@ -224,6 +229,7 @@ NoteEdit cropTo (const std::vector<Note>& notes, juce::Range<double> shown)
         auto cut = n;
         cut.start = std::max (n.start, shown.getStart());
         cut.length = std::min (endOf (n), shown.getEnd()) - cut.start;
+        cut.line = lineFrom (n.line, cut.start - n.start);
         out.changed.push_back (cut);
     }
     return out;
@@ -241,6 +247,16 @@ NoteEdit glue (const std::vector<Note>& notes)
         size_t j = i + 1;
         for (; j < sorted.size() && sorted[j].pitch == joined.pitch && sorted[j].start <= end + eps; ++j)
         {
+            if (! joined.line.empty() || ! sorted[j].line.empty())   // each note's line where the note was
+            {
+                const auto at = sorted[j].start - joined.start;
+                std::erase_if (joined.line, [at] (auto& p) { return p.time >= at - eps; });
+                joined.line.push_back ({ at, joined.line.empty() ? 0.0f : valueAt (sorted[j - 1].line, sorted[j].start - sorted[j - 1].start), 0.0f, false });
+                if (sorted[j].line.empty() || sorted[j].line.front().time > eps)
+                    joined.line.push_back ({ at, sorted[j].line.empty() ? 0.0f : sorted[j].line.front().value, 0.0f, false });
+                for (const auto& p : sorted[j].line)
+                    joined.line.push_back ({ at + p.time, p.value, p.curve, p.step });
+            }
             end = std::max (end, endOf (sorted[j]));
             out.removed.push_back (sorted[j].id);
         }
@@ -322,6 +338,7 @@ NoteEdit stretchSpan (const std::vector<Note>& selected, const NoteSpan& from, c
     {
         n.start = std::max (0.0, to.start + (n.start - from.start) * k);
         n.length *= k;
+        n.line = lineStretched (n.line, k);
         out.changed.push_back (n);
     }
     return out;
