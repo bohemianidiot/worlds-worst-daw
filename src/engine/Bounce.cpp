@@ -15,7 +15,7 @@ namespace wwd
 {
 namespace
 {
-const juce::Identifier frozenID ("WWDFROZEN"), deviceID ("DEVICE"), wasOnID ("on"), frozenClipID ("frozenClip"), startBeatID ("startBeat"), endBeatID ("endBeat");
+const juce::Identifier frozenID ("WWDFROZEN"), deviceID ("DEVICE"), wasOnID ("on"), frozenClipID ("frozenClip");
 
 te::WaveAudioClip::Ptr insert (te::AudioTrack& track, const juce::String& name, const juce::File& file, te::TimePosition start)
 {
@@ -152,11 +152,7 @@ void freeze (te::AudioTrack& track, const juce::File& file, te::TimePosition sta
     rendered->state.setProperty (frozenClipID, true, um);
     for (auto* clip : clips)
     {
-        auto state = clip->state.createCopy();
-        const auto& tempo = track.edit.tempoSequence;   // in beats, so a tempo change meanwhile doesn't leave it behind
-        state.setProperty (startBeatID, tempo.toBeats (clip->getPosition().getStart()).inBeats(), nullptr);
-        state.setProperty (endBeatID, tempo.toBeats (clip->getPosition().getEnd()).inBeats(), nullptr);
-        kept.appendChild (state, nullptr);
+        kept.appendChild (clip->state.createCopy(), nullptr);
         clip->removeFromParent();
     }
     for (auto* plugin : deviceChain (track))
@@ -168,6 +164,15 @@ void freeze (te::AudioTrack& track, const juce::File& file, te::TimePosition sta
         plugin->setEnabled (false);
     }
     track.state.appendChild (kept, um);
+}
+
+std::vector<juce::ValueTree> clipsUnderFreeze (te::Track& track)
+{
+    std::vector<juce::ValueTree> clips;
+    for (const auto& child : track.state.getChildWithName (frozenID))
+        if (! child.hasType (deviceID))
+            clips.push_back (child);
+    return clips;
 }
 
 void unfreeze (te::AudioTrack& track)
@@ -186,15 +191,7 @@ void unfreeze (te::AudioTrack& track)
     {
         if (! child.hasType (deviceID))
         {
-            auto state = child.createCopy();
-            const auto from = track.edit.tempoSequence.toTime (te::BeatPosition::fromBeats ((double) child[startBeatID]));
-            if (std::abs ((from - te::TimePosition::fromSeconds ((double) child[te::IDs::start])).inSeconds()) > 1.0e-6)
-                state.setProperty (te::IDs::start, from.inSeconds(), nullptr);
-            state.removeProperty (startBeatID, nullptr);
-            state.removeProperty (endBeatID, nullptr);
-            auto* clip = te::insertClipWithState (track, state);
-            if (clip != nullptr)
-                keepBeats (*clip, te::BeatDuration::fromBeats ((double) child[endBeatID] - (double) child[startBeatID]));
+            te::insertClipWithState (track, child.createCopy());
             continue;
         }
         for (auto* plugin : deviceChain (track))

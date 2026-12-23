@@ -38,4 +38,6 @@ te::AudioTrack* placeBounce (te::AudioTrack& from, const juce::File&, te::TimePo
     back as they were; anything added to the track meanwhile stays. Each joins the caller's undo step. */
 void freeze (te::AudioTrack&, const juce::File&, te::TimePosition start);
 void unfreeze (te::AudioTrack&);
+/** The clips a frozen track had, as states: they follow the song (Timeline.cpp) until it's unfrozen. */
+std::vector<juce::ValueTree> clipsUnderFreeze (te::Track&);
 } // namespace wwd

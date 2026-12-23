@@ -1,4 +1,6 @@
 #include "engine/Song.h"
+#include "engine/Bounce.h"
+#include "engine/Takes.h"
 #include "engine/Timeline.h"
 #include "engine/Transport.h"
 #include "TestEngine.h"
@@ -368,6 +370,63 @@ public:
 
             expect (wwd::moveSection (*b, at (5.0), false) == b, "onto itself: nothing moves");
             expectWithinAbsoluteError (b->getPosition().getStart().inSeconds(), 4.0, 1e-6);
+        }
+
+        beginTest ("Takes and a frozen track's clips follow the tempo, and move, split and copy with sections");
+        {
+            // At 120 BPM: a 2-bar section at 0 s and one at 4 s. A MIDI clip across the edge, kept as a take; the same under a freeze.
+            auto edit = newSong (t.engine);
+            auto* a = wwd::addSection (*edit, te::TimeRange (at (0.0), at (3.9)));
+            wwd::addSection (*edit, te::TimeRange (at (4.0), at (7.9)));
+            auto* track = wwd::addAudioTrack (*edit);
+            auto* frozen = wwd::addAudioTrack (*edit);
+            auto clip = track->insertMIDIClip ({ at (3.0), at (5.0) }, nullptr);
+            const auto lane = wwd::takes::keep (*track, clip->state);
+            frozen->insertMIDIClip ({ at (3.0), at (5.0) }, nullptr);
+            const auto file = t.folder.getChildFile ("frozen.wav");
+            wwd::test::writeTone (file);
+            wwd::freeze (*frozen, file, at (3.0));
+            using Places = std::vector<std::pair<double, double>>;
+            const auto placesOf = [] (const std::vector<juce::ValueTree>& states)
+            {
+                Places places;   // start and length
+                for (const auto& s : states)
+                    places.push_back ({ std::round ((double) s[te::IDs::start] * 1000.0) / 1000.0, std::round ((double) s[te::IDs::length] * 1000.0) / 1000.0 });
+                std::sort (places.begin(), places.end());
+                return places;
+            };
+            const auto expectBoth = [&] (const Places& wanted, const juce::String& what)
+            {
+                std::vector<juce::ValueTree> kept;
+                for (const auto& piece : wwd::takes::piecesOf (lane))
+                    kept.push_back (piece.state);
+                expect (placesOf (kept) == wanted, "takes: " + what);
+                expect (placesOf (wwd::clipsUnderFreeze (*frozen)) == wanted, "frozen: " + what);
+            };
+
+            edit->getUndoManager().beginNewTransaction();
+            wwd::setTempoAt (*edit, at (0.0), 60.0);
+            expectBoth ({ { 6.0, 4.0 } }, "half the tempo");
+            wwd::undo (*edit);
+            expectBoth ({ { 3.0, 2.0 } }, "undone");
+
+            edit->getUndoManager().beginNewTransaction();
+            wwd::moveSection (*a, at (8.1), false);
+            expectBoth ({ { 0.0, 1.0 }, { 7.0, 1.0 } }, "cut at the edge, each part with its section");
+            wwd::takes::useAll (*track, lane);
+            expectEquals ((int) wwd::takes::playing (*track, lane).size(), 2, "and the parts still line up with what plays");
+            wwd::undo (*edit);
+            expectBoth ({ { 3.0, 2.0 } }, "undone");
+
+            edit->getUndoManager().beginNewTransaction();
+            wwd::moveSection (*a, at (4.0), true);
+            expectBoth ({ { 3.0, 1.0 }, { 7.0, 1.0 }, { 8.0, 1.0 } }, "copied with a copied section");
+            wwd::unfreeze (*frozen);
+            expectEquals (frozen->getClips().size(), 3);
+            std::set<te::EditItemID> ids;
+            for (auto* c : frozen->getClips())
+                ids.insert (c->itemID);
+            expectEquals ((int) ids.size(), 3, "each its own clip");
         }
 
         beginTest ("A section moved across a tempo change keeps its bars, and its clips their bars and notes");

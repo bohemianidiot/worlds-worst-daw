@@ -1,7 +1,9 @@
 #include "Timeline.h"
 #include "TimeValue.h"
 #include <array>
+#include "Bounce.h"
 #include "Editing.h"
+#include "Takes.h"
 #include "Transport.h"
 
 namespace wwd
@@ -30,14 +32,74 @@ te::BeatPosition wholeBeat (const te::Edit& edit, te::TimePosition time)
     return te::BeatPosition::fromBeats (std::round (edit.tempoSequence.toBeats (time).inBeats()));
 }
 
+double beatOf (const te::Edit& edit, te::TimePosition time)   { return edit.tempoSequence.toBeats (time).inBeats(); }
+te::TimePosition timeOf (const te::Edit& edit, double beat)   { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)); }
+
+constexpr double near = 1.0e-6;   // beats: closer than this is the same place
+
+/** A clip a track keeps but doesn't play (a take, or what a frozen track had), and its place in beats. Tracktion only
+    knows the clips on the track, so everything here that moves those moves these too. */
+struct KeptClip { juce::ValueTree state; double start, end, content; };
+
+std::vector<KeptClip> keptClips (te::Edit& edit)
+{
+    std::vector<KeptClip> kept;
+    const auto add = [&] (const juce::ValueTree& state)
+    {
+        const auto piece = takes::pieceOf (state);
+        kept.push_back ({ state, beatOf (edit, piece.range.getStart()), beatOf (edit, piece.range.getEnd()), beatOf (edit, piece.range.getStart() - piece.offset) });
+    };
+    for (auto* track : te::getAudioTracks (edit))
+    {
+        for (const auto& lane : takes::lanesOf (*track))
+            for (const auto& clip : lane)
+                add (clip);
+        for (const auto& clip : clipsUnderFreeze (*track))
+            add (clip);
+    }
+    return kept;
+}
+
+/** Whether a clip's state is audio at its own speed: it keeps its length in seconds, where everything else keeps its beats. */
+bool keepsSeconds (const juce::ValueTree& state) { return state.hasType (te::IDs::AUDIOCLIP) && ! (bool) state[te::IDs::autoTempo]; }
+
+/** As place() below, for a clip that's only a state. */
+void place (te::Edit& edit, juce::ValueTree state, const KeptClip& from, double by)
+{
+    auto* um = &edit.getUndoManager();
+    const auto set = [&] (const juce::Identifier& id, double seconds)
+    {
+        if (std::abs ((double) state[id] - seconds) > 1.0e-9)
+            state.setProperty (id, seconds, um);
+    };
+    const auto start = timeOf (edit, from.start + by);
+    set (te::IDs::start, start.inSeconds());
+    if (keepsSeconds (state))
+        return;
+    set (te::IDs::length, (timeOf (edit, from.end + by) - start).inSeconds());
+    set (te::IDs::offset, (start - timeOf (edit, from.content + by)).inSeconds());
+}
+
+/** Changes the tempo, and puts the kept clips back on their beats. */
+void keepingKept (te::Edit& edit, const std::function<void()>& change)
+{
+    const auto kept = keptClips (edit);
+    change();
+    applyTempoMap (edit);
+    for (const auto& k : kept)
+        place (edit, k.state, k, 0.0);
+}
+
 /** Runs `change` so that every clip, automation point, marker, section and the loop keep their beats. */
 void keepingBars (te::Edit& edit, const std::function<void()>& change)
 {
-    te::EditTimecodeRemapperSnapshot snapshot;
-    snapshot.savePreChangeState (edit);
-    change();
-    snapshot.remapEdit (edit);
-    applyTempoMap (edit);
+    keepingKept (edit, [&]
+    {
+        te::EditTimecodeRemapperSnapshot snapshot;
+        snapshot.savePreChangeState (edit);
+        change();
+        snapshot.remapEdit (edit);
+    });
 }
 
 /** The beat a change at `index` may sit on: after the one before it, before the one after it. */
@@ -70,8 +132,7 @@ te::TempoSetting& tempoChangeAt (const te::Edit& edit, te::TimePosition time)
 
 void setTempoAt (te::Edit& edit, te::TimePosition time, double bpm)
 {
-    tempoChangeAt (edit, time).setBpm (bpm);   // Tracktion keeps content on its bars here
-    applyTempoMap (edit);
+    keepingKept (edit, [&] { tempoChangeAt (edit, time).setBpm (bpm); });   // Tracktion keeps the rest on its bars here
 }
 
 te::TempoSetting& addTempoChange (te::Edit& edit, te::TimePosition time)
@@ -108,8 +169,7 @@ void removeTempoChange (te::TempoSetting& change)
     const auto index = edit.tempoSequence.indexOfTempo (&change);
     if (index <= 0)
         return;
-    edit.tempoSequence.removeTempo (index, true);   // true: content stays on its bars
-    applyTempoMap (edit);
+    keepingKept (edit, [&] { edit.tempoSequence.removeTempo (index, true); });   // true: content stays on its bars
 }
 
 //==============================================================================
@@ -324,9 +384,6 @@ void moveMarker (te::MarkerClip& marker, te::TimePosition time)
 //==============================================================================
 namespace
 {
-double beatOf (const te::Edit& edit, te::TimePosition time)   { return edit.tempoSequence.toBeats (time).inBeats(); }
-te::TimePosition timeOf (const te::Edit& edit, double beat)   { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat)); }
-
 /** The bar line `bars` bars after the start of the bar `time` is in. */
 te::TimePosition barsAfter (const te::Edit& edit, te::TimePosition time, int bars)
 {
@@ -335,8 +392,6 @@ te::TimePosition barsAfter (const te::Edit& edit, te::TimePosition time, int bar
     bar.bars += bars;
     return edit.tempoSequence.toTime (bar);
 }
-
-constexpr double near = 1.0e-6;   // beats: closer than this is the same place
 
 /** Where the song has room for a section starting at `start`: up to the next section's start; none inside one. */
 std::optional<te::TimePosition> roomAfter (te::Edit& edit, te::TimePosition start)
@@ -372,7 +427,14 @@ double mapped (double beat, const std::vector<Piece>& pieces)
     return beat;
 }
 
-/** Cuts the song at `beat`: clips on every track split there, and every automation curve keeps its value just before
+juce::ValueTree copyOf (te::Edit& edit, const juce::ValueTree& clipState)
+{
+    auto copy = clipState.createCopy();
+    te::EditItemID::remapIDs (copy, nullptr, edit);
+    return copy;
+}
+
+/** Cuts the song at `beat`: clips on every track, and the ones they keep, split there, and every automation curve keeps its value just before
     and at it with a point each, so each side's shape survives being moved apart. */
 void cutAt (te::Edit& edit, double beat)
 {
@@ -381,6 +443,21 @@ void cutAt (te::Edit& edit, double beat)
     for (auto* track : te::getAudioTracks (edit))
         clips.addArray (track->getClips());
     splitClips (clips, time);
+    for (const auto& k : keptClips (edit))
+    {
+        if (beat <= k.start + near || beat >= k.end - near)
+            continue;
+        auto* um = &edit.getUndoManager();
+        auto left = k.state, right = copyOf (edit, k.state);
+        const auto from = takes::pieceOf (k.state);
+        left.setProperty (te::IDs::length, (time - from.range.getStart()).inSeconds(), um);
+        left.removeProperty (te::IDs::fadeOut, um);
+        right.setProperty (te::IDs::start, time.inSeconds(), nullptr);
+        right.setProperty (te::IDs::length, (from.range.getEnd() - time).inSeconds(), nullptr);
+        right.setProperty (te::IDs::offset, (from.offset + (time - from.range.getStart())).inSeconds(), nullptr);
+        right.removeProperty (te::IDs::fadeIn, nullptr);
+        left.getParent().addChild (right, left.getParent().indexOf (left) + 1, um);
+    }
 
     const auto before = timeOf (edit, beat - 1.0e-3);   // a thousandth of a beat: a jump you can't hear
     for (auto* param : edit.getAllAutomatableParams (true))
@@ -447,6 +524,9 @@ void movePieces (te::Edit& edit, const std::vector<Piece>& pieces)
     for (const auto& c : clips)
         if (const auto by = mapped (c.start, pieces) - c.start; std::abs (by) > near)
             place (*c.clip, c, by);
+    for (const auto& k : keptClips (edit))
+        if (const auto by = mapped (k.start, pieces) - k.start; std::abs (by) > near)
+            place (edit, k.state, k, by);
 
     for (auto* param : edit.getAllAutomatableParams (true))
     {
@@ -483,6 +563,13 @@ te::ArrangerClip* copyPiece (te::Edit& edit, te::ArrangerClip& section, double f
             if (const auto c = beatsOf (*clip); inside (c.start))
                 if (auto copy = te::duplicateClip (*clip))
                     place (*copy, c, at - from);
+    for (const auto& k : keptClips (edit))
+        if (inside (k.start))
+        {
+            auto copy = copyOf (edit, k.state);
+            k.state.getParent().appendChild (copy, &edit.getUndoManager());
+            place (edit, copy, k, at - from);
+        }
 
     for (auto* param : edit.getAllAutomatableParams (true))
     {

@@ -28,7 +28,7 @@ From general knowledge of these programs, not looked up tonight; check before le
 
 ## Not covered
 - Automated and modulated sends keep their set amount on a bounced track. Freezing up to a chosen device. Freezing a bus.
-- While a track is frozen: a tempo change moves its kept clips but the frozen file plays at the old speed until you freeze again; moving a song section moves the frozen file, not the kept clips; trims and gain on the frozen clip are dropped on unfreezing.
+- While a track is frozen: a tempo change or a moved section moves its kept clips too, but the frozen file plays at the old speed until you freeze again; trims and gain on the frozen clip are dropped on unfreezing.
 - A Follower on a frozen or bounced track hears it before the fader, where it otherwise hears it after: with the fader away from 0 dB it moves by a different amount in the file. A Keys source stops moving a frozen track's fader, pan and sends, as there are no notes left to follow.
 - A device switched on by hand on a frozen track works on the frozen file; unfreezing sets it as it was before.
 

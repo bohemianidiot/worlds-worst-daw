@@ -29,11 +29,10 @@ From general knowledge of these programs, not looked up tonight; check before le
 - One recording is one undo step. Punch, Overdub and the takes are saved with the song.
 
 ## Connections
-- **Actions:** `transport.punch`, `transport.recordAdds`, `transport.capture`, `track.showTakes`, `take.next` and `take.previous` (2026-12-23: the selected track plays all of the take after, or before, the one that plays most now, round the end; for hearing them one after another from the keys). **Styles:** element `arrangement/take` ("Take"), a clip part; headers use `arrangement/header`. **Undo, saving:** lanes are part of the track's state (`WWDTAKES`); older songs have none. **Timeline:** see Not covered. **Solo, routing, export:** lanes never play, so nothing to do. **Recovery:** a take cut off by a crash comes back as one long clip.
+- **Actions:** `transport.punch`, `transport.recordAdds`, `transport.capture`, `track.showTakes`, `take.next` and `take.previous` (2026-12-23: the selected track plays all of the take after, or before, the one that plays most now, round the end; for hearing them one after another from the keys). **Styles:** element `arrangement/take` ("Take"), a clip part; headers use `arrangement/header`. **Undo, saving:** lanes are part of the track's state (`WWDTAKES`); older songs have none. **Timeline:** takes stay on their bars when the tempo changes, and are cut, moved and copied with a section, as the clips on the track are (2026-12-23: `keptClips` in Timeline.cpp, one list with a frozen track's clips). **Solo, routing, export:** lanes never play, so nothing to do. **Recovery:** a take cut off by a crash comes back as one long clip.
 - **Design:** `src/engine/Takes` (lanes, using parts, cutting a recording into passes) and `src/engine/Recorder` (starting, stopping, punch, adding). Round a loop Tracktion records one long file; the passes are offsets into it, so no copies are written.
 
 ## Not covered
-- Takes don't move when the tempo changes or a section is moved; the clips on the track do.
 - Punching MIDI: the notes already there are heard through the punch.
 - Capturing audio you didn't record. Loop and punch at once. Auditioning a take without using it.
 
