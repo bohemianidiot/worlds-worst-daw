@@ -1,6 +1,6 @@
 #pragma once
 
-#include "AudioEngine.h"
+#include "Recorder.h"
 
 namespace wwd
 {
@@ -12,7 +12,7 @@ namespace wwd
 class Transport
 {
 public:
-    Transport (te::Edit&, AppPropertyStorage&);
+    Transport (te::Edit&, AppPropertyStorage&, Recorder&);
 
     void play();
     void stop();
@@ -23,20 +23,22 @@ public:
         Return-to-play-start mode. Does nothing while recording. */
     void jumpTo (te::TimePosition);
 
-    /** Records onto armed tracks from the playhead (beat tracks too); while recording, stops (keeping the takes). */
+    /** Records onto armed tracks from the playhead (beat tracks too), as the Recorder does it; while recording, stops
+        (keeping the takes). */
     void toggleRecord();
     bool isRecording() const        { return edit.getTransport().isRecording(); }
 
 private:
     te::Edit& edit;
     AppPropertyStorage& storage;
+    Recorder& recorder;
     te::TimePosition playStart;
 };
 
 /** The song's loop (docs/systems/arrangement.md, "Loop"): on or off. Turning it on with no range yet sets 4 bars from
     the bar the playhead is in. Not undoable: it's a playback setting, like the playhead; but it marks the song changed,
     so it's saved (timeline.md "The loop"). Neither this nor setLoop does
-    anything while recording (Rec turns Loop off). */
+    anything while recording. */
 void toggleLoop (te::Edit&);
 
 /** Sets the loop range and turns Loop on. */

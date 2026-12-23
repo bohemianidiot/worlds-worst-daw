@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "TrackMenus.h"
 #include "ColourMenu.h"
 #include "engine/Clips.h"
 #include "engine/MidiFiles.h"
@@ -97,12 +98,17 @@ public:
         solo.setTooltip ("Solo: hear only soloed tracks.");
         monitor.setTooltip ("Input monitoring: hear the input through the track.");
         input.setTooltip ("Input: what this track records from.");
-        mute.onClick    = [this] { toggleMute (*track); };
-        solo.onClick    = [this] { toggleSolo (*track); };
+        mute.onClick    = [this] { toggleTogether (view.selection.tracksFor (*track), *track, isMuted, toggleMute); };
+        solo.onClick    = [this] { toggleTogether (view.selection.tracksFor (*track), *track, isSoloed, toggleSolo); };
+        fold.setTooltip ("Fold: hide or show the tracks in this group. They play either way.");
+        fold.onClick    = [this] { setFolded (*track, ! isFolded (*track)); };
         monitor.onClick = [this] { setMonitoring (*track, ! isMonitoring (*track)); refresh(); };
         input.onChange  = [this] { setTrackInput (*track, input.getSelectedItemIndex()); refresh(); };
 
-        for (auto* b : std::initializer_list<juce::Button*> { &arm, &mute, &solo, &monitor, &automation })
+        takesButton.setTooltip ("Takes: click to show or hide what you've recorded over this track, and pick the parts that play.");
+        takesButton.onClick = [this] { takes::setShown (*track, ! takes::isShown (*track)); };
+
+        for (auto* b : std::initializer_list<juce::Button*> { &arm, &mute, &solo, &monitor, &automation, &takesButton, &fold })
         {
             b->setWantsKeyboardFocus (false);   // Space and R stay transport shortcuts
             addAndMakeVisible (b);
@@ -146,14 +152,30 @@ public:
         const auto bus = isBus (*track);
         for (auto* c : std::initializer_list<juce::Component*> { &arm, &monitor, &input })
             c->setVisible (! bus);
-        badge.setVisible (bus);
+        const auto group = isGroup (*track);
+        badge.setVisible (bus && ! group);
+        fold.setVisible (group);
+        fold.setButtonText (isFolded (*track) ? "+" : "-");
+        solo.setColour (juce::TextButton::textColourOffId, isSoloSafe (*track) ? ThemeLookAndFeel::theme (*this).roles.accent : ThemeLookAndFeel::theme (*this).roles.textPrimary);
+        solo.setTooltip (isSoloSafe (*track) ? "Solo. This track is solo-safe: soloing others never silences it." : "Solo: hear only soloed tracks.");
+        if (const auto d = groupDepth (*track); d != depth)
+        {
+            depth = d;
+            resized();
+        }
+        takesButton.setToggleState (takes::isShown (*track), juce::dontSendNotification);
+        if (const auto any = ! takes::lanesOf (*track).empty(); any != takesButton.isVisible())
+        {
+            takesButton.setVisible (any);
+            resized();
+        }
         badge.setText ("B", juce::dontSendNotification);
     }
 
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto bounds = getLocalBounds().toFloat();
+        const auto bounds = getLocalBounds().withTrimmedLeft (indent()).toFloat();
         paintHeader (g, *this, t, bounds, "arrangement/header");
         const auto& header = t.material (t.partsOf ("arrangement/header").header.material, "arrangement/header");
         const auto radius = materialRadius (header, bounds);
@@ -164,7 +186,7 @@ public:
         {
             const juce::Graphics::ScopedSaveState clip (g);
             clipToShape (g, bounds, radius);
-            const auto bar = getLocalBounds().withTrimmedBottom (t.line).toFloat().reduced (0, mark.inset).withWidth (mark.width);
+            const auto bar = getLocalBounds().withTrimmedLeft (indent()).withTrimmedBottom (t.line).toFloat().reduced (0, mark.inset).withWidth (mark.width);
             const auto colour = ! mark.trackColour ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
                                                    : t.trackColour (colourIndex (*track));
             paintGlow (g, bar, mark.radius, colour, mark.glow);
@@ -175,15 +197,18 @@ public:
             });
         }
 
-        if (view.selection.getTrack() == track.get())
+        if (view.selection.isSelected (*track))
             paintSelection (g, t, bounds, radius, "arrangement/header");
     }
 
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds().reduced (t.space.m, (getHeight() - 2 * t.size.row - t.space.xs) / 2);
+        const auto small = getHeight() < 2 * t.size.row + t.space.xs;   // only the name fits: the rest is drawn out of the way
+        auto area = getLocalBounds().withTrimmedLeft (indent()).reduced (t.space.m, std::max (0, small ? (getHeight() - t.size.row) / 2 : (getHeight() - 2 * t.size.row - t.space.xs) / 2));
         name.setBounds (area.removeFromTop (t.size.row));
+        if (small)
+            area = area.withY (getHeight()).withHeight (t.size.row);
         area.removeFromTop (t.space.xs);
 
         for (auto* b : std::initializer_list<juce::Component*> { &arm, &mute, &solo, &monitor, &automation })
@@ -191,11 +216,19 @@ public:
             b->setBounds (area.removeFromLeft (t.size.toggle));
             area.removeFromLeft (t.space.xxs);
         }
+        if (takesButton.isVisible())
+        {
+            takesButton.setBounds (area.removeFromLeft (t.size.toggle));
+            area.removeFromLeft (t.space.xxs);
+        }
 
         area.removeFromLeft (t.space.xs);
         input.setBounds (area);
         badge.setBounds (arm.getBounds());
+        fold.setBounds (arm.getBounds());
     }
+
+    int indent() const { return depth * ThemeLookAndFeel::theme (*this).space.m; }
 
     void lookAndFeelChanged() override
     {
@@ -204,6 +237,7 @@ public:
         mute.setColour (juce::TextButton::textColourOnId, r.stateWarning);
         solo.setColour (juce::TextButton::textColourOnId, r.accent);
         monitor.setColour (juce::TextButton::textColourOnId, r.accent);
+        takesButton.setColour (juce::TextButton::textColourOnId, r.accent);
         badge.setColour (juce::Label::textColourId, r.textMuted);
         resized();
     }
@@ -212,20 +246,48 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        view.selection.selectTrack (track.get());
         if (! e.mods.isPopupMenu())
+        {
+            pressedInSelection = ! clickTrack (view.selection, *track, e.mods);
+            view.headerDown (*track, nullptr, e.getEventRelativeTo (&view));
             return;
+        }
+        if (! view.selection.isSelected (*track))
+            view.selection.selectTrack (track.get());
 
-        // Actions on the selected track, which this click just made this one.
+        // Actions on the selected tracks, this one among them.
         juce::PopupMenu menu;
         if (arm.isVisible())
             view.actions.addTo (menu, "track.arm", &view);
         view.actions.addTo (menu, "track.showAutomation", &view);
+        if (takesButton.isVisible())
+            view.actions.addTo (menu, "track.showTakes", &view);
         menu.addSubMenu ("Automation mode", modeMenu (*track));
+        addOrganiseItems (menu, view.actions, &view, view.selection, *track, ThemeLookAndFeel::theme (*this));
         view.actions.addTo (menu, "track.rename", &view);
         view.actions.addTo (menu, "track.savePreset", &view);
         view.actions.addTo (menu, "track.delete", &view);   // destroys this header via the edit change
         styleMenu::show (std::move (menu));
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            view.headerDragged (e.getEventRelativeTo (&view));
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            return;
+        if (pressedInSelection && ! e.mouseWasDraggedSinceMouseDown())   // a plain click on one of several: just it
+            view.selection.selectTrack (track.get());
+        view.headerUp();   // may rebuild the headers, later
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (view.onRowEdge (*track, nullptr, e.getEventRelativeTo (&view).getPosition()) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
     }
 
     void editName() { name.showEditor(); }
@@ -237,7 +299,9 @@ private:
     /** Arming one track can disarm the others. */
     void refreshAll() { view.refreshHeaders(); }
     juce::Label name;
-    juce::TextButton arm { "R" }, mute { "M" }, solo { "S" }, monitor { "I" };
+    juce::TextButton arm { "R" }, mute { "M" }, solo { "S" }, monitor { "I" }, takesButton { "T" }, fold { "-" };
+    int depth = 0;                     // groups it's inside: how far in it sits
+    bool pressedInSelection = false;   // the press kept several selected, in case it's a drag
     AutomationToggle automation { *track };
     juce::Label badge { {}, "B" };
     juce::ComboBox input;
@@ -303,8 +367,12 @@ public:
     LaneHeader (ArrangementView& v, te::Track& t, te::AutomatableParameter& p) : view (v), track (&t), param (&p)
     {
         tagElement (*this, "arrangement/header");
-        name.setTooltip ("The parameter this lane shows: click to choose another.");
-        name.onClick = [this] { choose(); };
+        name.setTooltip ("The parameter this lane shows: click to choose another. Drag it to move the lane.");
+        name.onClick = [this]
+        {
+            if (view.headerDrag.kind <= HeaderDrag::Kind::pressed)   // not the end of dragging the lane
+                choose();
+        };
         on.setClickingTogglesState (false);
         on.setTooltip ("On: the lane plays. Off: it's kept but doesn't move the parameter.");
         on.onClick = [this]
@@ -373,6 +441,15 @@ public:
     {
         if (e.mods.isPopupMenu())
             styleMenu::show (modeMenu (*track));   // the mode is the track's, so every lane offers it
+        else if (e.eventComponent == this || e.eventComponent == &name)
+            view.headerDown (*track, param.get(), e.getEventRelativeTo (&view));
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) view.headerDragged (e.getEventRelativeTo (&view)); }
+    void mouseUp (const juce::MouseEvent& e) override   { if (! e.mods.isPopupMenu()) view.headerUp(); }
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (view.onRowEdge (*track, param.get(), e.getEventRelativeTo (&view).getPosition()) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
     }
 
     /** Buttons ignore right-clicks here: the header's mouseDown (listening to them) shows the mode menu instead. */
@@ -443,6 +520,77 @@ private:
                 return;
             }
     }
+};
+
+//==============================================================================
+/** One take lane's header: its name (double-click to rename), Use (all of it) and x (delete it). */
+class ArrangementView::TakeHeader final : public juce::Component
+{
+public:
+    TakeHeader (ArrangementView& v, te::Track& t, takes::Lane l) : view (v), track (&t), take (l)
+    {
+        tagElement (*this, "arrangement/header");
+        name.setEditable (false, true);
+        name.onTextChange = [this]
+        {
+            track->edit.getUndoManager().beginNewTransaction();
+            takes::rename (take, name.getText(), &track->edit.getUndoManager());
+        };
+        name.addMouseListener (this, false);
+        useAll.setTooltip ("Play all of this take. Drag across the take itself to play only a part of it.");
+        useAll.onClick = [this] { view.useTake ({ track, {}, 0, 0, take }, std::nullopt); };
+        remove.setTooltip ("Delete this take. What the track plays from it stays.");
+        remove.onClick = [this]
+        {
+            if (track->edit.getTransport().isRecording())
+                return;
+            track->edit.getUndoManager().beginNewTransaction();
+            takes::remove (*track, take);
+        };
+        for (auto* b : { &useAll, &remove })
+        {
+            b->setWantsKeyboardFocus (false);
+            addAndMakeVisible (b);
+        }
+        addAndMakeVisible (name);
+        refresh();
+    }
+
+    te::Track& getTrack()          { return *track; }
+    const takes::Lane& getTake()   { return take; }
+    void refresh()                 { if (! name.isBeingEdited()) name.setText (takes::nameOf (take), juce::dontSendNotification); }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        paintHeader (g, *this, t, getLocalBounds().withTrimmedLeft (t.space.m).toFloat(), "arrangement/header");
+    }
+
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds().withTrimmedLeft (t.space.m).reduced (t.space.m, 0).withSizeKeepingCentre (getWidth() - 3 * t.space.m, t.size.row);
+        remove.setBounds (area.removeFromRight (t.size.toggle));
+        area.removeFromRight (t.space.xxs);
+        useAll.setBounds (area.removeFromRight (t.size.toggle * 3 / 2));
+        area.removeFromRight (t.space.xs);
+        name.setBounds (area);
+    }
+
+    void lookAndFeelChanged() override { resized(); }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            view.showTakeMenu (*track, take);
+    }
+
+private:
+    ArrangementView& view;
+    te::Track::Ptr track;
+    takes::Lane take;
+    juce::Label name;
+    juce::TextButton useAll { "Use" }, remove { "x" };
 };
 
 //==============================================================================
@@ -578,7 +726,7 @@ int ArrangementView::trackTop (int index) const
 te::AudioTrack* ArrangementView::trackAt (int y) const
 {
     for (const auto& r : rows)
-        if (r.lane == nullptr && y >= rowTop (r) && y < rowTop (r) + r.height)
+        if (r.isTrack() && y >= rowTop (r) && y < rowTop (r) + r.height)
             return dynamic_cast<te::AudioTrack*> (r.track.get());   // Main's row: none
     return nullptr;
 }
@@ -588,22 +736,31 @@ void ArrangementView::layoutRows()
     const auto& t = ThemeLookAndFeel::theme (*this);
     rows.clear();
     trackTops.clear();
+    trackHeights.clear();
     int y = 0;
     const auto addRows = [&] (te::Track& track, int height)
     {
         rows.push_back ({ &track, {}, y, height });
         y += height;
+        if (takes::isShown (track))
+            for (const auto& take : takes::lanesOf (track))
+            {
+                rows.push_back ({ &track, {}, y, laneHeightOf (track), take });
+                y += laneHeightOf (track);
+            }
         if (lanesOpen (track))
             for (auto* lane : shownLanes (track))
             {
-                rows.push_back ({ &track, lane, y, t.size.automationLane });
-                y += t.size.automationLane;
+                rows.push_back ({ &track, lane, y, laneHeightOf (track) });
+                y += laneHeightOf (track);
             }
     };
     for (auto* track : te::getAudioTracks (edit))
     {
         trackTops.push_back (y);
-        addRows (*track, t.size.track);
+        trackHeights.push_back (isHiddenByFold (*track) ? 0 : heightOf (*track));
+        if (trackHeights.back() > 0)
+            addRows (*track, trackHeights.back());
     }
     tracksBottom = y;
     if (auto* main = edit.getMasterTrack())
@@ -615,6 +772,14 @@ const ArrangementView::Row* ArrangementView::laneAt (int y) const
 {
     for (const auto& r : rows)
         if (r.lane != nullptr && y >= rowTop (r) && y < rowTop (r) + r.height)
+            return &r;
+    return nullptr;
+}
+
+const ArrangementView::Row* ArrangementView::takeAt (int y) const
+{
+    for (const auto& r : rows)
+        if (r.take.isValid() && y >= rowTop (r) && y < rowTop (r) + r.height)
             return &r;
     return nullptr;
 }
@@ -650,7 +815,9 @@ juce::Rectangle<int> ArrangementView::clipBounds (te::Clip& clip, int trackIndex
     const auto pos = clip.getPosition();
     const auto x1 = juce::roundToInt (timeToX (pos.getStart().inSeconds()));
     const auto x2 = juce::roundToInt (timeToX (pos.getEnd().inSeconds()));
-    return { x1, trackTop (trackIndex) + t.space.xxs, std::max (1, x2 - x1), t.size.track - 2 * t.space.xxs };   // the track's own row
+    if (trackPixels (trackIndex) == 0)
+        return {};   // in a folded group
+    return { x1, trackTop (trackIndex) + t.space.xxs, std::max (1, x2 - x1), trackPixels (trackIndex) - 2 * t.space.xxs };   // the track's own row
 }
 
 te::Clip* ArrangementView::clipAt (juce::Point<int> p, Drag& mode) const
@@ -950,6 +1117,8 @@ void ArrangementView::paint (juce::Graphics& g)
     for (const auto& r : rows)
         if (r.lane != nullptr && laneArea (r).intersects (lanes))
             curves.paint (g, ParameterLane (*r.lane), geometryOf (r));
+        else if (r.take.isValid() && laneArea (r).intersects (lanes))
+            drawTake (g, r);
 
     if (const auto drawn = drag == Drag::box ? box : curves.boxBeingDrawn(); ! drawn.isEmpty())
     {
@@ -972,7 +1141,7 @@ void ArrangementView::paint (juce::Graphics& g)
         const auto x1 = timeToX (soundsHover.start.inSeconds());
         const auto x2 = timeToX (soundsHover.start.inSeconds() + soundsHover.length);
         g.drawRoundedRectangle (juce::Rectangle<float> (x1, (float) (top + t.space.xxs), std::max (lw, x2 - x1),
-                                                        (float) (t.size.track - 2 * t.space.xxs)).reduced (lw / 2),
+                                                        (float) ((trackPixels (soundsHover.track) > 0 ? trackPixels (soundsHover.track) : t.size.track) - 2 * t.space.xxs)).reduced (lw / 2),
                                 (float) t.radius.s, 2.0f * lw);
         g.restoreState();
     }
@@ -989,6 +1158,150 @@ void ArrangementView::paint (juce::Graphics& g)
     }
 }
 
+int ArrangementView::heightOf (te::Track& track) const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto own = trackHeight (track);
+    return own > 0 ? juce::jlimit (t.size.row + 2 * t.space.xs, 5 * t.size.track, own) : t.size.track;
+}
+
+int ArrangementView::laneHeightOf (te::Track& track) const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto own = laneHeight (track);
+    return own > 0 ? juce::jlimit (t.size.row + 2 * t.space.xs, 5 * t.size.track, own) : t.size.automationLane;
+}
+
+bool ArrangementView::onRowEdge (te::Track& track, te::AutomatableParameter* lane, juce::Point<int> p) const
+{
+    for (const auto& r : rows)
+        if (r.track.get() == &track && r.lane.get() == lane && ! r.take.isValid())
+            return std::abs (p.y - (rowTop (r) + r.height)) <= ThemeLookAndFeel::theme (*this).size.edgeGrab;
+    return false;
+}
+
+void ArrangementView::headerDown (te::Track& track, te::AutomatableParameter* lane, const juce::MouseEvent& e)
+{
+    headerDrag = {};
+    headerDrag.kind = onRowEdge (track, lane, e.getPosition()) ? HeaderDrag::Kind::height : HeaderDrag::Kind::pressed;
+    headerDrag.track = &track;
+    headerDrag.lane = lane;
+    headerDrag.fromY = e.y;
+    headerDrag.heightFrom = lane != nullptr ? laneHeightOf (track) : heightOf (track);
+}
+
+void ArrangementView::headerDragged (const juce::MouseEvent& e)
+{
+    auto& d = headerDrag;
+    if (d.kind == HeaderDrag::Kind::height)
+    {
+        const auto height = std::max (1, d.heightFrom + e.y - d.fromY);
+        if (d.lane != nullptr)
+            return setLaneHeight (*d.track, height);
+        for (auto* track : selection.tracksFor (*d.track))
+            setTrackHeight (*track, height);
+        return;
+    }
+    if (d.kind == HeaderDrag::Kind::pressed && std::abs (e.y - d.fromY) > ThemeLookAndFeel::theme (*this).size.edgeGrab)
+        d.kind = HeaderDrag::Kind::move;
+    if (d.kind != HeaderDrag::Kind::move)
+        return;
+    d.lane != nullptr ? findLaneDrop (e.y) : findTrackDrop (e.y);
+    repaint();
+}
+
+void ArrangementView::findTrackDrop (int y)
+{
+    auto& d = headerDrag;
+    d.before = d.group = nullptr;
+    d.lineY = trackTop ((int) trackTops.size());   // under every track, in no group
+    d.indent = 0;
+    const auto all = te::getAudioTracks (edit);
+    for (int i = 0; i < all.size(); ++i)
+    {
+        const auto top = trackTop (i), height = trackPixels (i);
+        if (height == 0)
+            continue;
+        int bottom = top;   // with its lanes
+        for (const auto& r : rows)
+            if (r.track.get() == all[i])
+                bottom = rowTop (r) + r.height;
+        if (y >= bottom)
+            continue;
+        auto* track = all[i];
+        if (y < top + height / 3 || (! isGroup (*track) && y < (top + bottom) / 2))   // before it
+        {
+            d.before = track;
+            d.group = groupOf (*track);
+            d.lineY = top;
+        }
+        else
+        {
+            // After it: on a group, that's into it.
+            d.group = isGroup (*track) ? track : groupOf (*track);
+            d.lineY = bottom;
+            auto next = i + 1;
+            if (isGroup (*track) && isFolded (*track))
+                next += everythingIn (*track).size();
+            d.before = next < all.size() ? all[next] : nullptr;
+        }
+        d.indent = groupDepth (*track) + (d.group.get() == track ? 1 : 0);
+        return;
+    }
+}
+
+void ArrangementView::findLaneDrop (int y)
+{
+    auto& d = headerDrag;
+    int index = 0;
+    for (const auto& r : rows)
+        if (r.track == d.track && r.lane != nullptr)
+        {
+            d.laneIndex = index;
+            d.lineY = rowTop (r);
+            if (y < rowTop (r) + r.height / 2)
+                return;
+            d.laneIndex = ++index;
+            d.lineY = rowTop (r) + r.height;
+        }
+}
+
+void ArrangementView::headerUp()
+{
+    const auto d = std::exchange (headerDrag, {});
+    repaint();
+    if (d.kind != HeaderDrag::Kind::move || d.track == nullptr)
+        return;
+    // Later: moving rebuilds the header this came from.
+    juce::MessageManager::callAsync ([view = juce::Component::SafePointer<ArrangementView> (this), d]
+    {
+        if (view == nullptr)
+            return;
+        if (d.lane != nullptr)
+        {
+            auto lanes = shownLanes (*d.track);
+            const auto from = lanes.indexOf (d.lane.get());
+            if (from >= 0 && d.laneIndex >= 0)
+            {
+                lanes.move (from, juce::jlimit (0, lanes.size() - 1, d.laneIndex > from ? d.laneIndex - 1 : d.laneIndex));
+                setShownLanes (*d.track, lanes);
+            }
+            return;
+        }
+        view->edit.getUndoManager().beginNewTransaction();
+        moveTracks (view->edit, view->selection.tracksFor (*d.track), d.before.get(), d.group.get());
+    });
+}
+
+void ArrangementView::paintOverChildren (juce::Graphics& g)
+{
+    if (headerDrag.kind != HeaderDrag::Kind::move || headerDrag.lineY < 0)
+        return;
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    g.setColour (t.roles.accent);
+    g.fillRect (getLocalBounds().withTrimmedLeft (headerDrag.indent * t.space.m).withY (headerDrag.lineY - t.line).withHeight (2 * t.line));
+}
+
 void ArrangementView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
@@ -1003,15 +1316,17 @@ void ArrangementView::resized()
     headerColumn.setBounds (0, top, t.size.trackHeader, getHeight() - top);
 
     // Headers follow their rows: a track's, a lane's, Main's.
-    size_t track = 0, lane = 0;
+    size_t track = 0, lane = 0, take = 0;
     for (const auto& r : rows)
     {
         const juce::Rectangle<int> bounds (0, r.y - scrollY, t.size.trackHeader, r.height);
         if (r.lane != nullptr && lane < laneHeaders.size())
             laneHeaders[lane++]->setBounds (bounds);
-        else if (r.lane == nullptr && r.track->isMasterTrack() && mainHeader != nullptr)
+        else if (r.take.isValid() && take < takeHeaders.size())
+            takeHeaders[take++]->setBounds (bounds);
+        else if (r.isTrack() && r.track->isMasterTrack() && mainHeader != nullptr)
             mainHeader->setBounds (bounds);
-        else if (r.lane == nullptr && track < headers.size())
+        else if (r.isTrack() && track < headers.size())
             headers[track++]->setBounds (bounds);
     }
 
@@ -1026,7 +1341,8 @@ void ArrangementView::lookAndFeelChanged()
 
 void ArrangementView::rebuildHeaders()
 {
-    const auto tracks = te::getAudioTracks (edit);
+    auto tracks = te::getAudioTracks (edit);
+    tracks.removeIf ([] (te::AudioTrack* track) { return isHiddenByFold (*track); });
     const bool same = (int) headers.size() == tracks.size()
                       && std::equal (headers.begin(), headers.end(), tracks.begin(),
                                      [] (auto& h, auto* track) { return &h->getTrack() == track; });
@@ -1066,6 +1382,22 @@ void ArrangementView::rebuildHeaders()
     for (auto& header : laneHeaders)
         header->refresh();
 
+    std::vector<std::pair<te::Track*, takes::Lane>> takeRows;
+    for (const auto& r : rows)
+        if (r.take.isValid())
+            takeRows.emplace_back (r.track.get(), r.take);
+    if (takeRows.size() != takeHeaders.size()
+        || ! std::equal (takeRows.begin(), takeRows.end(), takeHeaders.begin(), [] (auto& a, auto& h) { return a.first == &h->getTrack() && a.second == h->getTake(); }))
+    {
+        takeHeaders.clear();
+        for (auto& [track, take] : takeRows)
+            headerColumn.addAndMakeVisible (*takeHeaders.emplace_back (std::make_unique<TakeHeader> (*this, *track, take)));
+    }
+    for (auto& header : takeHeaders)
+        header->refresh();
+    if (takeRows.empty())
+        takeThumbnails.clear();
+
     // Drop thumbnails of clips that are gone.
     std::erase_if (thumbnails, [this] (auto& entry) { return te::findClipForID (edit, entry.first) == nullptr; });
     resized();
@@ -1083,12 +1415,12 @@ void ArrangementView::songChanged()
     te::Track* opened = nullptr;
     for (const auto& r : rows)
     {
-        if (r.lane == nullptr)
+        if (r.isTrack())
         {
             known.add (r.track->itemID);
             continue;
         }
-        lanes.add (laneIdOf (*r.lane));
+        lanes.add (r.take.isValid() ? takes::idOf (r.take) : laneIdOf (*r.lane));
         if (knownTracks.contains (r.track->itemID) && ! laneRows.contains (lanes[lanes.size() - 1]))
             opened = r.track.get();
     }
@@ -1157,6 +1489,8 @@ const char* ArrangementView::elementAt (juce::Point<int> p) const
         const auto* under = curves.elementAt (ParameterLane (*lane->lane), geometryOf (*lane), p);
         return under != nullptr ? under : "arrangement/automation";
     }
+    if (takeAt (p.y) != nullptr)
+        return "arrangement/take";
     Drag mode = Drag::none;
     if (clipAt (p, mode) != nullptr)
         return "arrangement/clip";
@@ -1192,6 +1526,19 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     {
         selection.selectTrack (lane->track.get());
         curves.mouseDown (e, std::make_shared<ParameterLane> (*lane->lane), geometryOf (*lane));
+        return;
+    }
+    if (const auto* row = takeAt (e.y))
+    {
+        selection.selectTrack (row->track.get());
+        if (e.mods.isPopupMenu())
+            return showTakeMenu (*row->track, row->take);
+        if (e.getNumberOfClicks() == 2)
+            return useTake (Row (*row), std::nullopt);
+        drag = Drag::take;
+        swipedTake = takes::idOf (row->take);
+        dragMouseFrom = xToTime ((float) e.x);
+        swiped = {};
         return;
     }
 
@@ -1365,6 +1712,16 @@ void ArrangementView::showClipMenu (te::Clip& clip)
         if (usesChance (*midi))
             actions.addTo (menu, "clip.newChanceRoll", this);
     }
+    const auto choose = [this] (int index)
+    {
+        edit.getUndoManager().beginNewTransaction();
+        for (auto* c : selection.getClips())
+            setOwnColour (*c, index);
+    };
+    auto colours = colourMenu (ThemeLookAndFeel::theme (*this), ownColour (clip), choose);
+    colours.addSeparator();
+    colours.addItem ("As its track", true, ownColour (clip) < 0, [choose] { choose (-1); });
+    menu.addSubMenu ("Colour", colours);
     styleMenu::show (std::move (menu));
 }
 
@@ -1571,6 +1928,14 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         return;
     }
 
+    if (drag == Drag::take)
+    {
+        const auto from = snap (at (dragMouseFrom)), here = snap (at (xToTime ((float) e.x)));
+        swiped = { std::min (from, here), std::max (from, here) };
+        repaint();
+        return;
+    }
+
     if (drag == Drag::box)
     {
         box = juce::Rectangle<int> (e.getMouseDownPosition(), e.getPosition());
@@ -1646,6 +2011,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
                     crossfade (*left, *right, te::TimePosition::fromSeconds (joinFrom),
                                te::TimeDuration::fromSeconds (2.0 * std::abs (xToTime ((float) e.x) - joinFrom)));
             break;
+        case Drag::take:
         case Drag::box:
         case Drag::ruler:
         case Drag::loopNew:
@@ -1674,6 +2040,20 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
         if (auto* clip = te::findClipForID (edit, dragClip))
             overwriteUnder (*clip);
 
+    if (drag == Drag::take)
+    {
+        drag = Drag::none;
+        for (const auto& r : rows)
+            if (r.take.isValid() && takes::idOf (r.take) == swipedTake && swiped.getLength() > te::TimeDuration())
+            {
+                useTake (Row (r), swiped);   // a copy: the change rebuilds the rows
+                break;
+            }
+        swipedTake = {};
+        repaint();
+        return;
+    }
+
     if (drag == Drag::box)
     {
         if (! e.mouseWasDraggedSinceMouseDown() && ! edit.getTransport().isRecording())   // a click: the playhead goes there
@@ -1696,6 +2076,12 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
         return;
     }
     curves.mouseExit();
+    if (! rulerArea().contains (e.getPosition()) && takeAt (e.y) != nullptr)
+    {
+        setMouseCursor (juce::MouseCursor::IBeamCursor);
+        setTooltip ("Drag across the part to play from this take; double-click for all of it. Snaps to the grid; hold Alt for free.");
+        return;
+    }
 
     Drag mode = Drag::none;
     const auto inRuler = rulerArea().contains (e.getPosition());
@@ -1754,6 +2140,123 @@ void ArrangementView::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
 
     clampScroll();
     resized();
+}
+
+void ArrangementView::useTake (const Row& row, std::optional<te::TimeRange> part)
+{
+    if (edit.getTransport().isRecording())
+        return;
+    edit.getUndoManager().beginNewTransaction();
+    part.has_value() ? takes::use (*row.track, row.take, *part) : takes::useAll (*row.track, row.take);
+}
+
+void ArrangementView::showTakeMenu (te::Track& track, const takes::Lane& take)
+{
+    juce::PopupMenu menu;
+    const auto onTake = [this, id = track.itemID, takeID = takes::idOf (take)] (auto change)
+    {
+        return [this, id, takeID, change]
+        {
+            auto* t = te::findTrackForID (edit, id);
+            const auto lane = t != nullptr ? takes::laneWithID (*t, takeID) : takes::Lane();
+            if (! lane.isValid() || edit.getTransport().isRecording())
+                return;
+            edit.getUndoManager().beginNewTransaction();
+            change (*t, lane);
+        };
+    };
+    menu.addItem ("Use all of " + takes::nameOf (take), onTake ([] (te::Track& t, const takes::Lane& lane) { takes::useAll (t, lane); }));
+    menu.addSeparator();
+    menu.addItem ("Delete this take", onTake ([] (te::Track& t, const takes::Lane& lane) { takes::remove (t, lane); }));
+    menu.addItem ("Delete all takes (keep what plays)", onTake ([] (te::Track& t, const takes::Lane&)
+    {
+        for (const auto& lane : takes::lanesOf (t))
+            takes::remove (t, lane);
+    }));
+    menu.addSeparator();
+    actions.addTo (menu, "track.showTakes", this);
+    styleMenu::show (std::move (menu));
+}
+
+void ArrangementView::drawTake (juce::Graphics& g, const Row& r)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto& part = t.partsOf ("arrangement/take").clip;
+    const auto colour = t.trackColour (colourIndex (*r.track));
+    const auto area = laneArea (r);
+    const auto plays = takes::playing (*r.track, r.take);
+    const auto under = shownOver (panelMaterial (t), Backdrop::behind (*this, lanesArea().getCentre().toFloat(), t));
+    const auto xOf = [this] (te::TimePosition time) { return timeToX (time.inSeconds()); };
+
+    for (const auto& piece : takes::piecesOf (r.take))
+    {
+        const auto bounds = juce::Rectangle<float>::leftTopRightBottom (xOf (piece.range.getStart()), (float) area.getY(), xOf (piece.range.getEnd()), (float) area.getBottom());
+        if (! bounds.intersects (lanesArea().toFloat()))
+            continue;
+        const auto body = [&] (juce::Graphics& art, float strength)
+        {
+            const auto base = part.trackColour ? colour.withAlpha (part.fill) : piece.isMidi ? t.roles.clipMidiFill : t.roles.clipFill;   // as its clip
+            const auto fill = base.withMultipliedAlpha (strength);
+            art.setColour (fill);
+            art.fillRoundedRectangle (bounds, part.radius);
+            art.setColour (lineColour (part.wave, over (fill, over (t.roles.trackLane, under))).withMultipliedAlpha (strength));
+            const auto inner = bounds.reduced (0.0f, (float) t.space.xxs);
+            if (! piece.isMidi)
+            {
+                const auto file = takes::fileOf (edit, piece);
+                auto& thumb = takeThumbnails[file.getFullPathName()];
+                if (thumb == nullptr)
+                    thumb = std::make_unique<te::SmartThumbnail> (edit.engine, te::AudioFile (edit.engine, file), *this, &edit);
+                const auto from = te::TimePosition() + piece.offset;
+                thumb->drawChannels (art, inner.toNearestInt(), { from, from + piece.range.getLength() }, 1.0f);
+                return;
+            }
+            int low = 127, high = 0;
+            juce::Array<juce::ValueTree> notes;
+            for (const auto& e : piece.state.getChildWithName (te::IDs::SEQUENCE))
+                if (e.hasType (te::IDs::NOTE))
+                {
+                    notes.add (e);
+                    low = std::min (low, (int) e[te::IDs::p]);
+                    high = std::max (high, (int) e[te::IDs::p]);
+                }
+            const auto& tempo = edit.tempoSequence;
+            const auto start = tempo.toBeats (piece.range.getStart() - piece.offset).inBeats();
+            const auto height = inner.getHeight() / (float) std::max (1, high - low + 1);
+            for (const auto& note : notes)
+            {
+                const auto beat = start + (double) note[te::IDs::b];
+                const auto x1 = xOf (tempo.toTime (te::BeatPosition::fromBeats (beat))), x2 = xOf (tempo.toTime (te::BeatPosition::fromBeats (beat + (double) note[te::IDs::l])));
+                art.fillRect (juce::Rectangle<float> (x1, inner.getBottom() - (float) ((int) note[te::IDs::p] - low + 1) * height,
+                                                      std::max ((float) t.line, x2 - x1), std::max ((float) t.line, height - (float) t.line)).getIntersection (inner));
+            }
+        };
+        paintArt (g, *this, Post::Kind::clips, bounds.getIntersection (lanesArea().toFloat()), [&] (juce::Graphics& art)
+        {
+            body (art, 0.4f);   // what doesn't play is faint (DRAFT); what plays is drawn as its clip is
+            for (const auto& playing : plays)
+            {
+                const auto lit = bounds.getIntersection (bounds.withLeft (xOf (playing.getStart())).withRight (xOf (playing.getEnd())));
+                juce::Graphics::ScopedSaveState state (art);
+                if (art.reduceClipRegion (lit.toNearestInt()))
+                    body (art, 1.0f);
+            }
+            if (part.outline > 0.0f)
+            {
+                art.setColour (colour);
+                art.drawRoundedRectangle (bounds.reduced (part.outline / 2), part.radius, part.outline);
+            }
+        });
+    }
+
+    if (takes::idOf (r.take) == swipedTake && swiped.getLength() > te::TimeDuration())
+    {
+        const auto band = juce::Rectangle<float>::leftTopRightBottom (xOf (swiped.getStart()), (float) area.getY(), xOf (swiped.getEnd()), (float) area.getBottom());
+        g.setColour (t.roles.selectionBox);
+        g.fillRect (band);
+        g.setColour (t.roles.accent);
+        g.drawRect (band, (float) t.line);
+    }
 }
 
 void ArrangementView::refreshHeaders()

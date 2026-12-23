@@ -11,7 +11,10 @@ No sound? Open {options.settings} and pick your speakers or interface under Audi
 ## The transport {transport}
 The strip across the top plays and records.
 - {transport.play} starts and stops.
-- {transport.record} records onto armed tracks.
+- {transport.record} records onto armed tracks. With Loop on it goes round and keeps every pass as a take. Recording over a clip keeps the old one as a take too.
+- {transport.punch} records only inside the loop range: press Record a little before it and play along.
+- {transport.recordAdds} puts the notes you record into the clip that's there, and you hear them the next time round. Beat tracks always do this.
+- {transport.capture} makes a clip of what you just played on the keys, even though you weren't recording.
 - {transport.loop} repeats a stretch of the song. Shift-drag on the ruler to choose the stretch.
 - {transport.metronome} turns the click on and off. The count-in list gives you bars of click before recording starts.
 - Type in the tempo (BPM) box to change the speed, and pick the time signature from the two lists beside it.
@@ -19,7 +22,12 @@ The strip across the top plays and records.
 ## Arrangement: your song on a timeline {arrangement}
 Each row is a track. Time runs left to right, and the blocks on a track are clips.
 - "+ Track" under the track names adds an audio track (for mics and instruments), a MIDI track (notes that play an instrument), a beat track (drums) or a bus (a group for mixing).
-- On each track: R arms it for recording, M mutes it, S solos it, I lets you hear its input, A shows its automation, and the list picks its input.
+- On each track: R arms it for recording, M mutes it, S solos it, I lets you hear its input, A shows its automation, T (once it has takes) shows its takes, and the list picks its input.
+- Ctrl-click headers to select several tracks, Shift-click for everything between. Mute, Solo, colour, delete and the mixer's faders then work on all of them.
+- {track.group} puts the selected tracks in a group with its own fader and devices. - on its header folds it; {track.ungroup} takes it apart.
+- Drag a header to move tracks, or into and out of a group. Drag its bottom edge to make the row taller or lower.
+- {track.soloSafe} keeps a track playing when you solo others: use it on a reverb.
+- Under a track with takes shown, drag across a take to play that part of it, or press Use for all of it. The parts you hear are bright.
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click a MIDI or beat clip to open it.
 - Drag a clip to move it, or drag its edges to trim it. {alt}-drag ignores the grid.
 - {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. {clip.loop} makes a clip repeat.

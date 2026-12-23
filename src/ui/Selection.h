@@ -17,7 +17,16 @@ public:
     ~Selection() override;
 
     te::Track* getTrack() const;
+    /** This track alone. */
     void selectTrack (te::Track*);
+    /** Every selected track, in the song's order: getTrack() is one of them, the last clicked. */
+    juce::Array<te::Track*> getTracks() const;
+    bool isSelected (const te::Track&) const;
+    /** Ctrl-click: adds or removes one (never the last one). Shift-click: every track from the last clicked to this. */
+    void toggleTrack (te::Track&);
+    void extendTracksTo (te::Track&);
+    /** What a button on a track acts on: every selected track if it's one of several, else it alone. */
+    juce::Array<te::Track*> tracksFor (te::Track&) const;
 
     juce::Array<te::Clip*> getClips() const;
     bool isSelected (const te::Clip&) const;
@@ -47,6 +56,7 @@ private:
     te::Edit& edit;
     SongWatcher& watcher;
     te::EditItemID track;
+    juce::Array<te::EditItemID> others;   // selected besides it
     juce::Array<te::EditItemID> clips;
     te::EditItemID edited;
     te::EditItemID timelineItem;

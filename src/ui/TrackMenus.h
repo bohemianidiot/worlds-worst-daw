@@ -1,0 +1,50 @@
+#pragma once
+
+#include "Actions.h"
+#include "ColourMenu.h"
+#include "Selection.h"
+#include "engine/Tracks.h"
+
+namespace wwd
+{
+/** What a track's header and its mixer strip share (tracks.md): how a click selects, what a button does to several
+    selected tracks, and the menu's organising items. */
+
+/** A press on a track: Ctrl (Cmd) adds or takes it away, Shift selects up to it, otherwise it alone. On one of several
+    already selected, a plain press keeps them (it may be the start of a drag): returns false then. */
+inline bool clickTrack (Selection& selection, te::Track& track, const juce::ModifierKeys& mods)
+{
+    if (mods.isCommandDown())
+        selection.toggleTrack (track);
+    else if (mods.isShiftDown())
+        selection.extendTracksTo (track);
+    else if (selection.isSelected (track) && selection.getTracks().size() > 1)
+        return false;
+    else
+        selection.selectTrack (&track);
+    return true;
+}
+
+/** Switches the clicked track's state, and gives the others the same. */
+inline void toggleTogether (const juce::Array<te::Track*>& tracks, te::Track& clicked, bool (*is) (te::Track&), void (*toggle) (te::Track&))
+{
+    const auto to = ! is (clicked);
+    for (auto* track : tracks)
+        if (is (*track) != to)
+            toggle (*track);
+}
+
+inline void addOrganiseItems (juce::PopupMenu& menu, Actions& actions, ActionScope* scope, Selection& selection, te::Track& track, const Theme& theme)
+{
+    menu.addSubMenu ("Colour", colourMenu (theme, colourIndex (track), [ref = te::makeSafeRef (track), &selection] (int index)
+    {
+        if (auto* t = ref.get())
+        {
+            t->edit.getUndoManager().beginNewTransaction();
+            setColours (selection.tracksFor (*t), index);
+        }
+    }));
+    for (auto* id : { "track.group", "track.ungroup", "track.soloSafe" })
+        actions.addTo (menu, id, scope);
+}
+} // namespace wwd

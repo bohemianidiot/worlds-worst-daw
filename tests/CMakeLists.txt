@@ -22,6 +22,8 @@ target_sources(WorldsWorstDAWTests PRIVATE
     PresetsTest.cpp
     LoudnessTest.cpp
     SamplerTest.cpp
+    TakesTest.cpp
+    TracksTest.cpp
     BeatTest.cpp
     ClipsTest.cpp
     NotesTest.cpp
@@ -70,9 +72,12 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/MidiFiles.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Preview.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Mixer.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Recorder.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Sampler.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/TakeJournal.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Takes.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Tracks.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Timeline.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/StockDsp.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Transport.cpp

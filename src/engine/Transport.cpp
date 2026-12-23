@@ -1,10 +1,9 @@
 #include "Transport.h"
 #include "Beat.h"
-#include "Notes.h"
 
 namespace wwd
 {
-Transport::Transport (te::Edit& e, AppPropertyStorage& s) : edit (e), storage (s) {}
+Transport::Transport (te::Edit& e, AppPropertyStorage& s, Recorder& r) : edit (e), storage (s), recorder (r) {}
 
 void Transport::play()
 {
@@ -34,21 +33,15 @@ void Transport::toggleRecord()
     if (edit.isRendering())
         return;
 
-    auto& transport = edit.getTransport();
-    playStart = transport.getPosition();
-    if (transport.looping.get())
-    {
-        transport.looping = false;   // recording doesn't go into a loop (Loop turns off), and that's saved
-        edit.markAsChanged();
-    }
-    applyInputQuantize (edit, playStart);
-    transport.record (false);
+    playStart = edit.getTransport().getPosition();
+    recorder.start();
 }
 
 void Transport::stop()
 {
     auto& transport = edit.getTransport();
     const bool wasPlaying = transport.isPlaying();
+    recorder.stop();   // first, so a loop's passes are cut into takes
     transport.stop (false, false);
 
     switch (storage.getStopBehaviour())
@@ -70,7 +63,7 @@ void Transport::stop()
 void toggleLoop (te::Edit& edit)
 {
     auto& transport = edit.getTransport();
-    if (transport.isRecording())   // recording into a loop isn't designed yet
+    if (transport.isRecording())   // the passes are being counted round it
         return;
     if (! transport.looping.get() && transport.getLoopRange().getLength() <= te::TimeDuration())
     {

@@ -51,8 +51,8 @@ struct Session
 {
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file, wwd::Actions& actions,
              wwd::ClipClipboard& clipboard)
-        : song (engine, file), transport (song.getEdit(), storage), transportBar (song.getEdit(), transport, watcher, actions),
-          arrangement (song.getEdit(), selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher),
+        : song (engine, file), transport (song.getEdit(), storage, song.getRecorder()), transportBar (song.getEdit(), transport, watcher, actions),
+          arrangement (song.getEdit(), selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),
           beat (song, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
@@ -332,6 +332,43 @@ public:
             }
         });
         add ([shoot, this] { shoot ("devices-sampler", *getTopLevelComponent()); });
+        group = "tracks";
+        add ([this, editFirst]   // takes under a MIDI track, a part of the second in use
+        {
+            editFirst (false);
+            dockHost.showPanel ("arrangement");
+            auto* track = dynamic_cast<wwd::te::ClipTrack*> (session->selection.getTrack());
+            if (track == nullptr || track->getClips().isEmpty())
+                return;
+            const auto state = track->getClips()[0]->state.createCopy();
+            const auto whole = track->getClips()[0]->getEditTimeRange();
+            wwd::takes::keep (*track, state);
+            const auto second = wwd::takes::keep (*track, state);
+            wwd::takes::useAll (*track, wwd::takes::lanesOf (*track)[0]);
+            wwd::takes::use (*track, second, { whole.getStart() + whole.getLength() * 0.25, whole.getStart() + whole.getLength() * 0.5 });
+            wwd::takes::setShown (*track, true);
+        });
+        add ([shoot, this] { shoot ("takes", *getTopLevelComponent()); });
+        add ([this]   // two groups, one inside the other, and two tracks selected
+        {
+            auto& edit = session->song.getEdit();
+            const auto all = wwd::te::getAudioTracks (edit);
+            wwd::takes::setShown (*all[0], false);
+            edit.getUndoManager().beginNewTransaction();
+            auto* outer = wwd::groupTracks (edit, { all[0], all[1], all[2] });
+            wwd::groupTracks (edit, { all[1], all[2] });
+            wwd::setTrackHeight (*all[1], 44);
+            wwd::setSoloSafe (*all[0], true);
+            session->selection.selectTrack (outer);
+            session->selection.toggleTrack (*all[0]);
+        });
+        add ([this] { session->arrangement.scrollToShow (*wwd::te::getAudioTracks (session->song.getEdit()).getFirst()); });
+        add ([shoot, this] { shoot ("groups", *getTopLevelComponent()); });
+        add ([shoot, this]
+        {
+            dockHost.showPanel ("mixer");
+            shoot ("groups-mixer", *getTopLevelComponent());
+        });
         for (const auto* view : { "Arrangement", "Mixer", "Beat", "Notes" })
         {
             group = juce::String (view).toLowerCase();
@@ -934,11 +971,6 @@ private:
             openClip (*track, clip);
         });
         a.handle ("track.newBus", [addTrack] { addTrack (wwd::addBus); });
-        const auto deletable = [this, edit]
-        {
-            auto* track = session != nullptr ? session->selection.getTrack() : nullptr;
-            return track != nullptr && track != &wwd::mainTrack (edit());
-        };
         // As the arm button's Ctrl-click: added to the armed ones.
         const auto armable = [this]() -> wwd::te::AudioTrack*
         {
@@ -964,11 +996,41 @@ private:
                 statusBar.showNotice (problem.isEmpty() ? "Saved " + file.getFileNameWithoutExtension() + " in My presets" : problem);
             });
         }, [this] { return session != nullptr && session->selection.getTrack() != nullptr && ! wwd::deviceChain (*session->selection.getTrack()).isEmpty(); });
-        a.handle ("track.delete", [this] { wwd::deleteTrack (*session->selection.getTrack()); }, deletable);
+        const auto picked = [this, edit]
+        {
+            auto tracks = session != nullptr ? session->selection.getTracks() : juce::Array<wwd::te::Track*>();
+            tracks.removeAllInstancesOf (session != nullptr ? &wwd::mainTrack (edit()) : nullptr);
+            return tracks;
+        };
+        const auto anyPicked = [picked] { return ! picked().isEmpty(); };
+        const auto onePicked = [this, picked] { return session != nullptr && picked().contains (session->selection.getTrack()) ? session->selection.getTrack() : nullptr; };
+        const auto step = [edit] { edit().getUndoManager().beginNewTransaction(); };
+        a.handle ("track.delete", [edit, picked, step] { step(); wwd::deleteTracks (edit(), picked()); }, anyPicked);
+        a.handle ("track.group", [this, edit, picked, step]
+        {
+            step();
+            if (auto* group = wwd::groupTracks (edit(), picked()))
+                session->selection.selectTrack (group);
+        }, anyPicked);
+        a.handle ("track.ungroup", [onePicked, step] { step(); wwd::ungroup (*onePicked()); }, [onePicked] { return onePicked() != nullptr && wwd::isGroup (*onePicked()); });
+        a.handle ("track.fold", [onePicked] { wwd::setFolded (*onePicked(), ! wwd::isFolded (*onePicked())); },
+                  [onePicked] { return onePicked() != nullptr && wwd::isGroup (*onePicked()); },
+                  [onePicked] { return onePicked() != nullptr && wwd::isFolded (*onePicked()); });
+        a.handle ("track.moveUp", [edit, picked, step] { step(); wwd::nudgeTracks (edit(), picked(), -1); }, anyPicked);
+        a.handle ("track.moveDown", [edit, picked, step] { step(); wwd::nudgeTracks (edit(), picked(), 1); }, anyPicked);
+        a.handle ("track.soloSafe", [onePicked, picked]
+        {
+            const auto safe = ! wwd::isSoloSafe (*onePicked());
+            for (auto* track : picked())
+                wwd::setSoloSafe (*track, safe);
+        }, [onePicked] { return onePicked() != nullptr; }, [onePicked] { return onePicked() != nullptr && wwd::isSoloSafe (*onePicked()); });
         const auto selectedTrack = [this] { return session != nullptr ? session->selection.getTrack() : nullptr; };
         a.handle ("track.showAutomation", [selectedTrack] { wwd::setLanesOpen (*selectedTrack(), ! wwd::lanesOpen (*selectedTrack())); },
                   [selectedTrack] { return selectedTrack() != nullptr; },
                   [selectedTrack] { return selectedTrack() != nullptr && wwd::lanesOpen (*selectedTrack()); });
+        a.handle ("track.showTakes", [selectedTrack] { wwd::takes::setShown (*selectedTrack(), ! wwd::takes::isShown (*selectedTrack())); },
+                  [selectedTrack] { return selectedTrack() != nullptr && ! wwd::takes::lanesOf (*selectedTrack()).empty(); },
+                  [selectedTrack] { return selectedTrack() != nullptr && wwd::takes::isShown (*selectedTrack()); });
         a.handle ("automation.learn", [this]
         {
             auto& learn = session->song.getControlLearn();
@@ -1070,6 +1132,18 @@ private:
         a.handle ("transport.record", [this] { session->transport.toggleRecord(); });
         a.handle ("transport.loop", [edit] { wwd::toggleLoop (edit()); }, nullptr,
                   [this, edit] { return session != nullptr && edit().getTransport().looping.get(); });
+        const auto recorder = [this]() -> wwd::Recorder& { return session->song.getRecorder(); };
+        const auto notRecording = [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); };
+        a.handle ("transport.punch", [recorder] { recorder().setPunch (! recorder().isPunchOn()); }, notRecording,
+                  [this, recorder] { return session != nullptr && recorder().isPunchOn(); });
+        a.handle ("transport.recordAdds", [recorder] { recorder().setAdding (! recorder().isAdding()); }, notRecording,
+                  [this, recorder] { return session != nullptr && recorder().isAdding(); });
+        a.handle ("transport.capture", [this, recorder]
+        {
+            const auto clips = recorder().capture();
+            clips.isEmpty() ? statusBar.showNotice ("Nothing to capture: play some notes on an armed MIDI track first")
+                            : session->selection.selectClips (clips);
+        }, notRecording);
         a.handle ("transport.metronome", [edit] { edit().clickTrackEnabled = ! edit().clickTrackEnabled.get(); }, nullptr,
                   [this, edit] { return session != nullptr && edit().clickTrackEnabled.get(); });
         auto& storage = audioEngine.getStorage();

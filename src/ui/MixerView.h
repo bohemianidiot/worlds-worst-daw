@@ -6,6 +6,8 @@
 
 namespace wwd
 {
+class Actions;
+
 /** The mixer (see docs/systems/mixer.md): one channel strip per track, left to right in track order, scrolling
     sideways, with the Main strip fixed at the right edge and a zoom bar for the strip width below. Strips follow the
     song's tracks on songChanged() and read their values and meters every frame(), so they follow every change whoever
@@ -16,7 +18,7 @@ class MixerView final : public juce::Component,
 {
 public:
     /** The selected track's strip is outlined; clicking a strip selects its track. */
-    MixerView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&);
+    MixerView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&, Actions&);
     ~MixerView() override;
 
     void resized() override;
@@ -37,8 +39,9 @@ private:
     std::unique_ptr<Strip> mainStrip;
     Selection& selection;
     SongWatcher& watcher;
+    Actions& actions;
 
-    bool isSelected (const te::Track& track) const { return selection.getTrack() == &track; }
+    bool isSelected (const te::Track& track) const { return selection.isSelected (track); }
     void songChanged() override;
     void frame() override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

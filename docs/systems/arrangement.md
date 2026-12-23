@@ -45,7 +45,7 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **In the ruler** the range shows as a band (`roles.ruler.loop` when on, `roles.ruler.loopOff` when off, DRAFT colours). **Shift-drag** in the ruler sets a new range and turns Loop on; **drag either end** of the band to move that end (the cursor changes near it). Both snap to beats; Alt turns snapping off. A plain click or drag in the ruler still moves the playhead. The ruler's tooltip says all this.
 - **Right-click any clip → Loop this clip**: the range becomes the clip's, and Loop turns on.
 - **Not undoable** (DRAFT): the loop is a playback setting, like the playhead. But changing it marks the song changed, so it's saved and comes back when the song reopens (9.3, timeline.md "The loop"; before, changing only the loop was lost on close).
-- **Recording** turns Loop off, and Loop can't be turned on while recording (DRAFT; loop recording comes later).
+- **Recording** goes round the loop, a take per pass (takes.md, 2026-12-23; it used to turn Loop off). Loop can't be turned on or off while recording.
 - **The Beat view borrows it**: while the Beat view shows, the loop covers the beat clip being edited and starts on; leaving the Beat view puts the song's range and on/off back as they were (see beat.md). Saving while the Beat view shows saves the song's own loop.
 
 ### Fixes from the first playtest (2026-11-22)

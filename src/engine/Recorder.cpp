@@ -1,0 +1,411 @@
+#include "Recorder.h"
+#include "Beat.h"
+#include "Clips.h"
+#include "Controllers.h"
+#include "Notes.h"
+#include "Song.h"
+
+namespace wwd
+{
+namespace
+{
+const juce::Identifier addingID ("wwdRecordAdds");
+constexpr double earlySeconds = 0.15;   // a note played this much before recording starts still counts, at its start
+constexpr double overlapSeconds = 0.01;
+
+bool overlapping (te::TimeRange a, te::TimeRange b)
+{
+    return a.getIntersectionWith (b).getLength().inSeconds() > overlapSeconds;
+}
+} // namespace
+
+Recorder::Recorder (te::Edit& e) : edit (e) {}
+Recorder::~Recorder() = default;
+
+bool Recorder::isPunchOn() const { return edit.recordingPunchInOut; }
+void Recorder::setPunch (bool on)
+{
+    if (edit.getTransport().isRecording())
+        return;
+    if (on && edit.getTransport().getLoopRange().getLength() <= te::TimeDuration())   // a range to punch: the bar on from the playhead
+        edit.getTransport().setLoopRange (newClipRange (edit, edit.getTransport().getPosition()));
+    edit.recordingPunchInOut = on;
+    edit.markAsChanged();
+}
+
+bool Recorder::isAdding() const { return edit.getTransport().state[addingID]; }
+void Recorder::setAdding (bool on)
+{
+    if (edit.getTransport().isRecording())
+        return;
+    edit.getTransport().state.setProperty (addingID, on, nullptr);
+    edit.markAsChanged();
+}
+
+bool Recorder::isAddingTo (te::EditItemID track) const
+{
+    return std::any_of (adding.begin(), adding.end(), [track] (const Adding& a) { return a.track == track; });
+}
+
+/** Tracktion silences a track's clips the whole time MIDI records onto it. With this on they play: while adding, and
+    while punching, up to the range and through it. */
+void Recorder::setHearClipsUnder (bool hear)
+{
+    for (auto& device : edit.engine.getDeviceManager().getMidiInDevices())
+        device->mergeRecordings = hear;
+}
+
+void Recorder::start()
+{
+    auto& transport = edit.getTransport();
+    ended();
+
+    const auto range = transport.getLoopRange();
+    const auto punch = isPunchOn() && range.getLength() > te::TimeDuration();
+    if (transport.looping.get() && ! punch)
+        loop = range;
+
+    // Which tracks take notes straight into their clips. Decided before starting, as it decides whether they're heard.
+    bool addsAny = false;
+    for (auto* input : edit.getAllInputDevices())
+        if (input->getInputDevice().isMidi())
+            for (const auto id : input->getTargets())
+                if (auto* track = te::findAudioTrackForID (edit, id); track != nullptr && input->isRecordingEnabled (id) && (isAdding() || isBeatTrack (*track)))
+                {
+                    adding.push_back ({ input, id, {} });
+                    addsAny = true;
+                }
+    setHearClipsUnder (addsAny || punch);
+    for (auto* device : edit.engine.getDeviceManager().getWaveInputDevices())
+        device->setMergeMode (device->getMergeModes()[punch ? 1 : 0]);   // 1, replace: the clips under a punch are silent inside its range
+
+    edit.getUndoManager().beginNewTransaction();
+    const auto from = transport.getPosition();
+    applyInputQuantize (edit, from);
+    if (punch && transport.looping.get())
+    {
+        transport.looping = false;   // the range is the punch's this time
+        loopWasOn = true;
+    }
+    const auto playing = transport.isPlaying();
+    if (loop.has_value() && (transport.isPlaying() || range.getLength() < te::TimeDuration::fromSeconds (2.0)))
+    {
+        // Tracktion won't start a recording round a loop under 2 s, but it will join one that plays; and it counts the
+        // passes from where playing began, so that has to be now.
+        transport.stop (false, false);
+        transport.setPosition (range.contains (from) ? from : range.getStart());
+        transport.play (false);
+    }
+    transport.record (false);
+    if (! transport.isRecording())
+    {
+        ended();
+        if (! playing)
+            transport.stop (false, false);
+        return;
+    }
+    oneUndoStep = std::make_unique<te::Edit::UndoTransactionInhibitor> (edit);
+    if (addsAny)
+        startTimerHz (50);
+}
+
+void Recorder::stop()
+{
+    auto& transport = edit.getTransport();
+    if (! transport.isRecording())
+        return;
+    if (isTimerRunning())
+        timerCallback();   // the last notes
+
+    auto* context = transport.getCurrentPlaybackContext();
+    if (context != nullptr)
+    {
+        // Keys still down end here.
+        const auto now = transport.getPosition();
+        for (auto& a : adding)
+            if (auto* track = te::findAudioTrackForID (edit, a.track))
+                for (const auto& [note, from] : a.held)
+                    addNote (*track, note, from.second, from.first, now);
+
+        // One long recording per input, whatever the loop did: cutting it into passes is ours (Tracktion would write
+        // every pass out as a file of its own).
+        te::InputDeviceInstance::StopRecordingParameters all;
+        all.unloopedTimeToEndRecording = context->getUnloopedPosition();
+        all.markedRange = isPunchOn() ? transport.getLoopRange() : te::TimeRange (te::TimePosition(), te::Edit::getMaximumEditEnd());
+        for (auto* input : edit.getAllInputDevices())
+            input->prepareToStopRecording ({});
+        for (const auto& a : adding)   // its notes are in the clips already
+        {
+            auto params = all;
+            params.targetsToStop = { a.track };
+            params.discardRecordings = true;
+            [[maybe_unused]] const auto none = a.input->stopRecording (params);
+        }
+        for (auto* input : edit.getAllInputDevices())
+            input->stopRecording (all).map_error ([this] (const auto& problem)
+            {
+                edit.engine.getUIBehaviour().showWarningAlert (TRANS ("Recording"), problem);
+            });
+    }
+    ended();
+}
+
+void Recorder::ended()
+{
+    stopTimer();
+    for (const auto& a : adding)
+        if (auto* track = te::findAudioTrackForID (edit, a.track))
+            for (auto* clip : track->getClips())
+                if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
+                    thinControllers (*midi);
+    adding.clear();
+    loop.reset();
+    before.clear();
+    setHearClipsUnder (false);
+    for (auto* device : edit.engine.getDeviceManager().getWaveInputDevices())
+        device->setMergeMode (device->getMergeModes()[0]);
+    if (std::exchange (loopWasOn, false))
+        edit.getTransport().looping = true;
+    oneUndoStep.reset();
+}
+
+void Recorder::aboutToFinish (te::EditItemID id)
+{
+    setHearClipsUnder (false);   // from here it would mean "merge into the clip"
+    auto& states = before[id];
+    states.clear();
+    if (auto* track = te::findAudioTrackForID (edit, id))
+        for (auto* clip : track->getClips())
+            states.push_back (clip->state.createCopy());
+}
+
+juce::Array<te::Clip*> Recorder::finished (te::EditItemID id, const juce::ReferenceCountedArray<te::Clip>& clips)
+{
+    juce::Array<te::Clip*> result;
+    auto* track = te::findAudioTrackForID (edit, id);
+    juce::ReferenceCountedArray<te::Clip> done;   // Tracktion lists a clip once for each time round
+    for (auto* clip : clips)
+    {
+        if (track == nullptr)
+            break;
+        if (done.contains (clip))
+            continue;
+        done.add (clip);
+        if (isAddingTo (id))   // its notes are in the clips already
+        {
+            clip->removeFromParent();
+            continue;
+        }
+        if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
+            thinControllers (*midi);   // dense recorded bends and CCs, as automation passes are (midi-tools.md)
+
+        auto passes = loop.has_value() ? takes::passesInside (*clip, *loop) : std::vector { clip->state.createCopy() };
+        if (passes.empty())
+            passes = takes::splitIntoPasses (*clip, *loop);
+        auto range = takes::pieceOf (passes.front()).range;
+        for (const auto& state : passes)
+            range = range.getUnionWith (takes::pieceOf (state).range);
+
+        // What was there and no take holds, which this would replace.
+        std::vector<juce::ValueTree> under;
+        for (const auto& state : before[id])
+            if (overlapping (takes::pieceOf (state).range, range) && ! takes::holds (*track, state))
+                under.push_back (state);
+        bool besideTakes = false;
+        for (const auto& lane : takes::lanesOf (*track))
+            for (const auto& piece : takes::piecesOf (lane))
+                besideTakes = besideTakes || overlapping (piece.range, range);
+
+        if (passes.size() == 1 && under.empty() && ! besideTakes)   // just a clip
+        {
+            if (loop.has_value())   // cut at the loop's end
+                clip->setEnd (range.getEnd(), true);
+            overwriteUnder (*clip);
+            result.add (clip);
+            continue;
+        }
+
+        clip->removeFromParent();
+        for (const auto& state : under)
+            takes::keep (*track, state);
+        // The one you hear: the last pass that got (nearly) all the way round, else the last.
+        std::vector<takes::Lane> lanes;
+        for (const auto& state : passes)
+            lanes.push_back (takes::keep (*track, state));
+        auto best = passes.size() - 1;
+        for (size_t i = passes.size(); i-- > 0;)
+            if (takes::pieceOf (passes[i]).range.getLength().inSeconds() >= 0.9 * range.getLength().inSeconds())
+            {
+                best = i;
+                break;
+            }
+        result.addArray (takes::use (*track, lanes[best], takes::pieceOf (passes[best]).range));
+        if (passes.size() > 1)
+            takes::setShown (*track, true);
+    }
+    return result;
+}
+
+//==============================================================================
+te::MidiClip* Recorder::clipFor (te::AudioTrack& track, te::TimePosition time)
+{
+    te::MidiClip* touching = nullptr;
+    auto bar = newClipRange (edit, time);
+    for (auto* clip : track.getClips())   // only the gap it's in, so nothing beside it is cut
+    {
+        const auto there = clip->getEditTimeRange();
+        if (there.getEnd() <= time)
+            bar = bar.withStart (std::max (bar.getStart(), there.getEnd()));
+        else if (there.getStart() > time)
+            bar = bar.withEnd (std::min (bar.getEnd(), there.getStart()));
+    }
+    for (auto* clip : track.getClips())
+        if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
+        {
+            if (midi->getEditTimeRange().contains (time))
+                return midi;
+            if (std::abs ((midi->getEditTimeRange().getEnd() - bar.getStart()).inSeconds()) < 0.001 && ! loops (*midi))
+                touching = midi;
+        }
+    if (touching == nullptr)
+        return addClip (track, bar);
+    touching->setEnd (bar.getEnd(), true);   // the clip grows bar by bar as you play on
+    return touching;
+}
+
+double Recorder::contentBeat (te::MidiClip& clip, te::TimePosition time)
+{
+    const auto beat = clip.edit.tempoSequence.toBeats (time).inBeats() - contentOffsetBeats (clip);
+    const auto range = loopBeats (clip);
+    if (range.isEmpty())
+        return beat;
+    const auto into = std::fmod (beat - range.getStart(), range.getLength());
+    return range.getStart() + (into < 0.0 ? into + range.getLength() : into);
+}
+
+void Recorder::addNote (te::AudioTrack& track, int pitch, int velocity, te::TimePosition from, te::TimePosition to)
+{
+    const auto& tempo = edit.tempoSequence;
+    auto length = (tempo.toBeats (to) - tempo.toBeats (from)).inBeats();
+    if (loop.has_value() && to < from)   // held over the loop's end: up to it
+    {
+        const auto end = edit.getTransport().getLoopRange().getEnd();
+        length = end > from ? (tempo.toBeats (end) - tempo.toBeats (from)).inBeats() : 0.0;
+    }
+
+    auto start = tempo.toBeats (from).inBeats();
+    if (const auto settings = notesSettingsOf (edit); settings.quantizeInput)
+        if (const auto step = recordQuantizeBeats (edit, from); step > 0.0)
+            start += (std::round (start / step) * step - start) * settings.recordAmount;
+    // Quantized past the loop's end is its first beat.
+    auto time = tempo.toTime (te::BeatPosition::fromBeats (std::max (0.0, start)));
+    if (const auto round = edit.getTransport().getLoopRange(); loop.has_value() && time >= round.getEnd())
+        time = round.getStart();
+
+    auto* clip = clipFor (track, time);
+    if (clip == nullptr)
+        return;
+    ClipNotes notes (*clip);
+    Note note;
+    note.start = contentBeat (*clip, time);
+    note.length = std::max (1.0 / 64.0, length);
+    if (const auto range = loopBeats (*clip); ! range.isEmpty())
+        note.length = std::min (note.length, std::max (1.0 / 64.0, range.getEnd() - note.start));
+    note.pitch = pitch;
+    note.velocity = juce::jlimit (1, 127, velocity);
+
+    std::vector<NoteId> same;   // the same hit again replaces the last
+    for (const auto& other : notes.notes())
+        if (other.pitch == pitch && std::abs (other.start - note.start) < 1.0 / 64.0)
+            same.push_back (other.id);
+    if (! same.empty())
+        notes.remove (same);
+    notes.add (note);
+    if (isBeatTrack (track))
+        addRowsForNotes (track);
+}
+
+void Recorder::add (te::AudioTrack& track, const juce::MidiMessage& m, te::TimePosition time)
+{
+    auto found = std::find_if (adding.begin(), adding.end(), [&track] (const Adding& a) { return a.track == track.itemID; });
+    if (found == adding.end())
+        found = adding.insert (adding.end(), Adding { nullptr, track.itemID, {} });
+    auto& held = found->held;
+
+    if (m.isNoteOn())
+    {
+        held[m.getNoteNumber()] = { time, m.getVelocity() };
+    }
+    else if (m.isNoteOff())
+    {
+        if (const auto it = held.find (m.getNoteNumber()); it != held.end())
+        {
+            const auto [from, velocity] = it->second;
+            held.erase (it);
+            addNote (track, m.getNoteNumber(), velocity, from, time);
+        }
+    }
+    else if (m.isController() || m.isPitchWheel())
+    {
+        if (auto* clip = clipFor (track, time))
+            clip->getSequence().addControllerEvent (te::BeatPosition::fromBeats (contentBeat (*clip, time)),
+                                                    m.isPitchWheel() ? (int) te::MidiControllerEvent::pitchWheelType : m.getControllerNumber(),
+                                                    m.isPitchWheel() ? m.getPitchWheelValue() : m.getControllerValue() << 7,
+                                                    &edit.getUndoManager());
+    }
+}
+
+void Recorder::timerCallback()
+{
+    auto* context = edit.getTransport().getCurrentPlaybackContext();
+    if (context == nullptr)
+        return;
+    const auto range = edit.getTransport().getLoopRange();
+    const auto latency = te::TimeDuration::fromSamples (context->getLatencySamples(), edit.engine.getDeviceManager().getSampleRate());
+    const auto start = isPunchOn() || loop.has_value() ? range.getStart() : edit.getTransport().getTimeWhenStarted();
+    for (size_t i = 0; i < adding.size(); ++i)   // by index: add() looks the track up in the same list
+    {
+        auto* track = te::findAudioTrackForID (edit, adding[i].track);
+        // The input may have gone with its device.
+        const auto played = adding[i].input != nullptr && edit.getAllInputDevices().contains (adding[i].input) ? adding[i].input->getRecordingNotes (adding[i].track) : nullptr;
+        juce::MidiMessage m;
+        while (played != nullptr && played->pop (m))
+        {
+            auto time = te::TimePosition::fromSeconds (m.getTimeStamp()) - latency;
+            const auto early = (start - time).inSeconds();
+            if (track == nullptr || early > earlySeconds)   // in the count-in, or before the punch
+                continue;
+            time = std::max (time, start);
+            if (isPunchOn() && ! m.isNoteOff() && time >= range.getEnd())
+                continue;
+            add (*track, m, isPunchOn() ? std::min (time, range.getEnd()) : time);
+        }
+    }
+}
+
+//==============================================================================
+juce::Array<te::Clip*> Recorder::capture()
+{
+    juce::Array<te::Clip*> made;
+    if (edit.getTransport().isRecording())
+        return made;
+    edit.getUndoManager().beginNewTransaction();
+    loop.reset();
+    for (auto* input : edit.getAllInputDevices())
+    {
+        if (! input->getInputDevice().isMidi())   // Tracktion keeps played audio too, but can't place it without its own project files
+            continue;
+        for (const auto id : input->getTargets())
+            aboutToFinish (id);
+        for (auto* clip : input->applyRetrospectiveRecord (true))
+            if (auto* track = clip != nullptr ? clip->getTrack() : nullptr)
+            {
+                juce::ReferenceCountedArray<te::Clip> one;
+                one.add (clip);
+                made.addArray (finished (track->itemID, one));
+            }
+    }
+    before.clear();
+    return made;
+}
+} // namespace wwd

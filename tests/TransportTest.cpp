@@ -174,7 +174,8 @@ public:
         auto player = te::test_utilities::createEnginePlayer (*edit, playerParams());
         auto& tc = edit->getTransport();
         tc.stop (false, false);   // createEnginePlayer starts playback; start from stopped
-        wwd::Transport transport (*edit, *t.storage);
+        wwd::Recorder recorder (*edit);
+        wwd::Transport transport (*edit, *t.storage, recorder);
 
         const auto playFrom2sAndMoveTo5s = [&]
         {

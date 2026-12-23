@@ -1,4 +1,5 @@
 #include "Song.h"
+#include "Recorder.h"
 #include "Groove.h"
 #include "Timeline.h"
 #include "Automation.h"
@@ -196,6 +197,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     ensureTrackKinds (*edit);     // songs made before 7.1, and a new song's first tracks
     ensureTrackColours (*edit);   // songs made before 4.4, and a new song's first tracks
     adoptMuteAndSolo (*edit);     // songs made before 9.0
+    adoptOutputs (*edit);         // and before 2026-12-23
     ensurePluginRoles (*edit);    // songs made before 9.0, and the fader and meter Tracktion gives new tracks
     migrateBeats (*edit);         // songs made before 9.0b
     migrateSwing (*edit);         // songs made before 9.4b (after migrateBeats, whose clips carry swing)
@@ -218,6 +220,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         }
         journal.clear();
     }
+    recorder = std::make_unique<Recorder> (*edit);
     edit->getTransport().addListener (this);
 
     // Opening isn't a change (a recovery is: it's unsaved). The undo manager reports setup edits asynchronously, so
@@ -239,6 +242,7 @@ Song::~Song()
 {
     stopTimer();
     edit->getTransport().removeListener (this);
+    recorder.reset();
     edit->getTransport().stop (false, true);
     audibility.reset();
     beatProperties.reset();
@@ -304,6 +308,7 @@ void undo (te::Edit& edit)
 {
     ParametersFollowUndo follow (edit);
     edit.getUndoManager().undo();
+    restoreOutputs (edit);
     applyTempoMap (edit);   // a tempo edit undone plays the old map at once (timeline.md)
 }
 
@@ -311,6 +316,7 @@ void redo (te::Edit& edit)
 {
     ParametersFollowUndo follow (edit);
     edit.getUndoManager().redo();
+    restoreOutputs (edit);
     applyTempoMap (edit);
 }
 
@@ -323,14 +329,12 @@ void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID
     autosave();   // so the tracks the take belongs to are on disk too
 }
 
+void Song::recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID target) { recorder->aboutToFinish (target); }
+void Song::recordingStopped (te::SyncPoint, bool) { recorder->ended(); }
+
 void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, const juce::ReferenceCountedArray<te::Clip>& clips)
 {
-    for (auto* clip : clips)
-    {
-        overwriteUnder (*clip);
-        if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
-            thinControllers (*midi);   // dense recorded bends and CCs, as automation passes are (midi-tools.md)
-    }
+    recorder->finished (target, clips);
     if (! clips.isEmpty())
     {
         edit->markAsChanged();   // Tracktion flags it later; the autosave below must see the clip now

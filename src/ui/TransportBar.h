@@ -34,7 +34,7 @@ private:
         void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) TextButton::mouseUp (e); }
     };
     MenuButton playButton { "Play" };
-    juce::TextButton recordButton { "Rec" }, loopButton { "Loop" };
+    juce::TextButton recordButton { "Rec" }, loopButton { "Loop" }, punchButton { "Punch" }, overdubButton { "Overdub" };
     juce::Label position;
     juce::Slider bpm, clickVolume;
     juce::ComboBox numerator, denominator, countIn;

@@ -23,11 +23,14 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 |---|---|---|
 | 11.2, 11.3, 11.5, 11.6 synth, keys, effects, MIDI effects | built, tested by machine | "Stock devices" |
 | 11.1 presets, 11.4 kits, Sampler waveform, choke (17.2) | built, tested by machine | "Presets" |
+| 12.1, 12.2 loop takes, punch, overdub, capture, comping | built, tested by machine | "Takes" |
+| 12.3 groups, several tracks at once, moving, folding, row heights, solo-safe, colours | built, tested by machine | "Takes" |
 
 ## Calls I made (for Stephen to confirm or change)
 - Synth, Keys and all effects are our own code, not Tracktion's 4OSC or Airwindows (stock-devices.md says why). Every range, default and name is DRAFT.
 - Three synthesised drum kits and about 95 stock presets, all DRAFT sounds and names.
 - The browser opens with two places that can't be removed: Stock sounds and My presets.
+- Rec with Loop on now records round the loop (it used to turn Loop off); beat tracks always overdub into their pattern.
 - The Devices and Notes panels open slightly taller (260, was 240), so grouped knobs fit two rows.
 
 ## Not verified (needs ears, hardware or a Mac)

@@ -1,6 +1,7 @@
 #include "Mixer.h"
 #include "LoudnessMeter.h"
 #include "Devices.h"
+#include "Tracks.h"
 #include "Song.h"
 
 namespace wwd
@@ -72,7 +73,7 @@ double compensatedLatency (te::Edit& edit)
 
 namespace
 {
-const juce::Identifier mutedID ("muted"), soloedID ("soloed");   // the user's, on a TRACK
+const juce::Identifier mutedID ("muted"), soloedID ("soloed"), soloSafeID ("soloSafe");   // the user's, on a TRACK
 const juce::Identifier ownMuteSoloID ("ownMuteSolo");            // on the EDIT: mute and solo are ours (9.0)
 
 juce::Array<te::Track*> mixTracks (te::Edit& edit)
@@ -86,6 +87,13 @@ juce::Array<te::Track*> mixTracks (te::Edit& edit)
 
 bool isMuted (te::Track& track)   { return track.state[mutedID]; }
 bool isSoloed (te::Track& track)  { return track.state[soloedID]; }
+bool isSoloSafe (te::Track& track) { return track.state[soloSafeID]; }
+
+void setSoloSafe (te::Track& track, bool safe)
+{
+    track.state.setProperty (soloSafeID, safe, nullptr);
+    updateAudibility (track.edit);
+}
 
 void toggleMute (te::Track& track)
 {
@@ -114,6 +122,10 @@ juce::Array<te::Track*> heardBySolo (te::Edit& edit)
         for (auto* track : te::getAudioTracks (edit))
             if (outputOf (*track) == heard[i])
                 heard.addIfNotAlreadyThere (track);
+
+    for (auto* track : tracks)   // solo-safe: always heard. After the upstream pass, so its own tracks aren't brought along
+        if (isSoloSafe (*track))
+            heard.addIfNotAlreadyThere (track);
 
     // Downstream: outputs and sends, through any number of buses.
     for (int i = 0; i < heard.size(); ++i)
@@ -187,7 +199,9 @@ void rename (te::Track& track, const juce::String& name)
 //==============================================================================
 namespace
 {
+const juce::Identifier outputID ("outputBus");
 const juce::Identifier colourID ("paletteColour");   // our properties on a TRACK
+void removeTrack (te::Track&);
 
 te::AuxReturnPlugin* returnOf (te::Track& bus)
 {
@@ -271,8 +285,23 @@ te::AudioTrack* addBus (te::Edit& edit)
 
 void deleteTrack (te::Track& track)
 {
+    track.edit.getUndoManager().beginNewTransaction();
+    deleteTracks (track.edit, { &track });
+}
+
+void deleteTracks (te::Edit& edit, const juce::Array<te::Track*>& tracks)
+{
+    for (auto* track : tracks)
+        removeTrack (*track);
+}
+
+namespace
+{
+void removeTrack (te::Track& track)
+{
     auto& edit = track.edit;
-    edit.getUndoManager().beginNewTransaction();
+    for (auto* member : membersOf (track))   // a group's own tracks stay, playing on into Main (below)
+        member->state.removeProperty ("group", &edit.getUndoManager());
     for (auto* plugin : te::getAllPlugins (edit, false))
         if (plugin->getSidechainSourceID() == track.itemID)
             plugin->setSidechainSourceID ({});
@@ -281,7 +310,7 @@ void deleteTrack (te::Track& track)
         for (auto* other : te::getAudioTracks (edit))
         {
             if (outputOf (*other) == &track)
-                other->getOutput().setOutputToDefaultDevice (false);
+                routeTo (*other, nullptr);
             for (auto* send : sendsOf (*other))
                 if (busOf (*send) == &track)
                     send->deleteFromParent();
@@ -289,6 +318,7 @@ void deleteTrack (te::Track& track)
     }
     edit.deleteTrack (&track);
 }
+} // namespace
 
 bool feeds (te::Track& from, te::Track& to)
 {
@@ -313,10 +343,44 @@ te::AudioTrack* outputOf (te::AudioTrack& track)
 void setOutput (te::AudioTrack& track, te::AudioTrack* bus)
 {
     track.edit.getUndoManager().beginNewTransaction();
+    routeTo (track, bus);
+}
+
+void routeTo (te::AudioTrack& track, te::AudioTrack* bus)
+{
+    auto* um = &track.edit.getUndoManager();
+    track.getOutput().flushStateToValueTree();   // its number now, or setting the same number again would change nothing
     if (bus != nullptr)
+    {
         track.getOutput().setOutputToTrack (bus);
+        bus->itemID.setProperty (track.state, outputID, um);
+    }
     else
+    {
         track.getOutput().setOutputToDefaultDevice (false);
+        track.state.removeProperty (outputID, um);
+    }
+}
+
+void restoreOutputs (te::Edit& edit)
+{
+    for (auto* track : te::getAudioTracks (edit))
+    {
+        auto* wanted = track->state.hasProperty (outputID) ? te::findAudioTrackForID (edit, te::EditItemID::fromProperty (track->state, outputID)) : nullptr;
+        if (outputOf (*track) == wanted)
+            continue;
+        auto device = track->state.getChildWithName (te::IDs::OUTPUTDEVICES).getChildWithName (te::IDs::DEVICE);
+        device.setProperty (te::IDs::name, juce::String(), nullptr);   // so the same number is read again
+        device.setProperty (te::IDs::name, wanted != nullptr ? "track " + juce::String (wanted->getAudioTrackNumber())
+                                                             : te::DeviceManager::getDefaultAudioOutDeviceName (false), nullptr);
+    }
+}
+
+void adoptOutputs (te::Edit& edit)
+{
+    for (auto* track : te::getAudioTracks (edit))
+        if (auto* bus = outputOf (*track); bus != nullptr && ! track->state.hasProperty (outputID))
+            bus->itemID.setProperty (track->state, outputID, nullptr);
 }
 
 juce::Array<te::AuxSendPlugin*> sendsOf (te::Track& track)

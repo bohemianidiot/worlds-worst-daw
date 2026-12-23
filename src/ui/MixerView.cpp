@@ -1,5 +1,6 @@
 #include "MixerView.h"
 #include "ColourMenu.h"
+#include "TrackMenus.h"
 #include "Panel.h"
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
@@ -94,7 +95,7 @@ public:
             showParameterMenu (*param);
             return;
         }
-        gesture.begin();
+        begin();
         lastY = (float) e.position.y;
         repaint();
     }
@@ -107,7 +108,7 @@ public:
         const auto y = (float) e.position.y;
         position = juce::jlimit (0.0f, 1.0f, position + (lastY - y) / travelArea().getHeight() * scale);
         lastY = y;
-        gesture.set (position);
+        setAll();
         repaint();
     }
 
@@ -115,9 +116,12 @@ public:
     {
         if (e.mods.isPopupMenu())
             return;
-        gesture.end();
+        end();
         repaint();
     }
+
+    /** The other selected tracks' faders, which move by as many dB as this one. */
+    std::function<juce::Array<te::AutomatableParameter*>()> others;
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
@@ -135,6 +139,39 @@ private:
     ParameterGesture gesture;
     float position = 0.0f, lastY = 0.0f;
     bool automated = false;   // shows the automation mark
+
+    struct Follower { std::unique_ptr<ParameterGesture> gesture; float fromDb; };
+    std::vector<Follower> followers;
+    float fromDb = 0.0f;
+
+    void begin()
+    {
+        gesture.begin();
+        fromDb = te::volumeFaderPositionToDB (position);
+        followers.clear();
+        if (others != nullptr)
+            for (auto* other : others())
+            {
+                followers.push_back ({ std::make_unique<ParameterGesture> (*other), te::volumeFaderPositionToDB (other->getCurrentNormalisedValue()) });
+                followers.back().gesture->begin();
+            }
+    }
+
+    void setAll()
+    {
+        gesture.set (position);
+        const auto by = te::volumeFaderPositionToDB (position) - fromDb;
+        for (auto& f : followers)
+            f.gesture->set (juce::jlimit (0.0f, 1.0f, te::decibelsToVolumeFaderPosition (f.fromDb + by)));
+    }
+
+    void end()
+    {
+        gesture.end();
+        for (auto& f : followers)
+            f.gesture->end();
+        followers.clear();
+    }
 
     static float unity() { return te::decibelsToVolumeFaderPosition (0.0f); }
 
@@ -416,8 +453,8 @@ public:
             addAndMakeVisible (addSend);
             pan = std::make_unique<Knob> (*faderOf (t)->panParam);
             addAndMakeVisible (*pan);
-            mute.onClick = [this] { toggleMute (*track); };
-            solo.onClick = [this] { toggleSolo (*track); };
+            mute.onClick = [this] { toggleTogether (view.selection.tracksFor (*track), *track, isMuted, toggleMute); };
+            solo.onClick = [this] { toggleTogether (view.selection.tracksFor (*track), *track, isSoloed, toggleSolo); };
             for (auto* b : { &mute, &solo })
             {
                 b->setWantsKeyboardFocus (false);   // Space and R stay transport shortcuts
@@ -449,6 +486,15 @@ public:
             resetLoudness.onClick = [this] { loudnessOf (track->edit)->resetReadings(); };
             addAndMakeVisible (resetLoudness);
         }
+        fader.others = [this]
+        {
+            juce::Array<te::AutomatableParameter*> params;
+            if (! isMain)
+                for (auto* other : view.selection.tracksFor (*track))
+                    if (other != track.get() && ! other->isMasterTrack() && faderOf (*other) != nullptr)
+                        params.add (faderOf (*other)->volParam.get());
+            return params;
+        };
         addMouseListener (this, true);   // a click anywhere on the strip, controls included, selects its track
         lookAndFeelChanged();
         refresh();   // MixerView::songChanged, which builds strips, reads their routing next
@@ -480,6 +526,7 @@ public:
             name.setText (displayName (*track), juce::dontSendNotification);
         mute.setToggleState (isMuted (*track), juce::dontSendNotification);
         solo.setToggleState (isSoloed (*track), juce::dontSendNotification);
+        solo.setColour (juce::TextButton::textColourOffId, isSoloSafe (*track) ? ThemeLookAndFeel::theme (*this).roles.accent : ThemeLookAndFeel::theme (*this).roles.textPrimary);
         level.setText (formatDb (faderOf (*track)->getVolumeDb()), juce::dontSendNotification);
         const auto seconds = trackLatency (*track);   // what this track's devices add; delay compensation evens it out
         latency.setText (seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(), juce::dontSendNotification);
@@ -517,7 +564,7 @@ public:
         if (isBus (*track))
         {
             g.setColour (t.roles.textMuted);
-            ThemeText::draw (g, t, TextStyle::small, "B", name.getBounds().withX (name.getX() - t.size.toggle).withWidth (t.size.toggle).toFloat(), juce::Justification::centred);
+            ThemeText::draw (g, t, TextStyle::small, isGroup (*track) ? (isFolded (*track) ? "G+" : "G") : "B", name.getBounds().withX (name.getX() - t.size.toggle).withWidth (t.size.toggle).toFloat(), juce::Justification::centred);
         }
 
         // The output picker shows where it goes in that bus's colour.
@@ -606,9 +653,18 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        view.selection.selectTrack (track.get());
+        // A press on a control keeps several selected, as it's for all of them.
+        if (e.eventComponent != this || e.mods.isPopupMenu() || isMain)
+        {
+            if (! view.isSelected (*track))
+                view.selection.selectTrack (track.get());
+        }
+        else if (! clickTrack (view.selection, *track, e.mods))
+        {
+            view.selection.selectTrack (track.get());
+        }
         if (! isMain && e.mods.isPopupMenu() && e.eventComponent == this && name.getBounds().contains (e.getPosition()))
-            showColourMenu();
+            showTrackMenu();
     }
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
@@ -700,18 +756,20 @@ private:
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addSend));
     }
 
-    void showColourMenu()
+    void showTrackMenu()
     {
-        const auto& t = ThemeLookAndFeel::theme (*this);
         juce::PopupMenu menu;
-        menu.addSubMenu ("Colour", colourMenu (t, colourIndex (*track), [tr = track] (int i) { setColourIndex (*tr, i); }));
+        addOrganiseItems (menu, view.actions, nullptr, view.selection, *track, ThemeLookAndFeel::theme (*this));
+        if (isGroup (*track))
+            view.actions.addTo (menu, "track.fold", nullptr);
+        view.actions.addTo (menu, "track.delete", nullptr);
         styleMenu::show (std::move (menu));
     }
 };
 
 //==============================================================================
-MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel, SongWatcher& w)
-    : edit (e), storage (s), selection (sel), watcher (w)
+MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel, SongWatcher& w, Actions& a)
+    : edit (e), storage (s), selection (sel), watcher (w), actions (a)
 {
     zoom.setSliderStyle (juce::Slider::LinearHorizontal);
     zoom.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
@@ -748,7 +806,8 @@ void MixerView::changeListenerCallback (juce::ChangeBroadcaster*)
 
 void MixerView::songChanged()
 {
-    const auto tracks = te::getAudioTracks (edit);
+    auto tracks = te::getAudioTracks (edit);
+    tracks.removeIf ([] (te::AudioTrack* track) { return isHiddenByFold (*track); });
     if ((int) strips.size() != tracks.size()
         || ! std::equal (strips.begin(), strips.end(), tracks.begin(), [] (auto& s, auto* t) { return &s->getTrack() == t; }))
     {

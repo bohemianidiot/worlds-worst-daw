@@ -21,15 +21,68 @@ te::Track* Selection::getTrack() const
 void Selection::selectTrack (te::Track* newTrack)
 {
     const auto id = newTrack != nullptr ? newTrack->itemID : te::EditItemID();
-    if (id == track)
+    if (id == track && others.isEmpty())
         return;
     track = id;
+    others.clear();
     if (auto* parameter = getLane(); parameter != nullptr && parameter->getTrack() != newTrack)   // the points go with their track
     {
         lane = {};
         points.clear();
     }
     changed();
+}
+
+juce::Array<te::Track*> Selection::getTracks() const
+{
+    juce::Array<te::Track*> found;
+    for (auto* t : te::getAudioTracks (edit))
+        if (isSelected (*t))
+            found.add (t);
+    if (auto* one = getTrack(); one != nullptr && ! found.contains (one))   // Main
+        found.add (one);
+    return found;
+}
+
+bool Selection::isSelected (const te::Track& t) const { return t.itemID == track || others.contains (t.itemID); }
+
+void Selection::toggleTrack (te::Track& t)
+{
+    if (t.itemID == track)
+    {
+        if (others.isEmpty())
+            return;
+        track = others.getLast();
+        others.removeLast();
+    }
+    else if (others.contains (t.itemID))
+    {
+        others.removeFirstMatchingValue (t.itemID);
+    }
+    else
+    {
+        others.add (track);
+        track = t.itemID;
+    }
+    changed();
+}
+
+void Selection::extendTracksTo (te::Track& t)
+{
+    const auto all = te::getAudioTracks (edit);
+    const auto from = all.indexOf (dynamic_cast<te::AudioTrack*> (getTrack())), to = all.indexOf (dynamic_cast<te::AudioTrack*> (&t));
+    if (from < 0 || to < 0)
+        return selectTrack (&t);
+    others.clear();
+    for (int i = std::min (from, to); i <= std::max (from, to); ++i)
+        if (all[i]->itemID != track)
+            others.add (all[i]->itemID);
+    changed();
+}
+
+juce::Array<te::Track*> Selection::tracksFor (te::Track& t) const
+{
+    return isSelected (t) ? getTracks() : juce::Array<te::Track*> { &t };
 }
 
 juce::Array<te::Clip*> Selection::getClips() const
@@ -134,8 +187,13 @@ void Selection::songChanged()
     const auto before = clips.size();
     clips.removeIf ([this] (const auto& id) { return te::findClipForID (edit, id) == nullptr; });
     const auto trackGone = track.isValid() && getTrack() == nullptr;
+    const auto othersBefore = others.size();
+    others.removeIf ([this] (const auto& id) { return te::findTrackForID (edit, id) == nullptr; });
     if (trackGone)
-        track = {};
+    {
+        track = others.isEmpty() ? te::EditItemID() : others.getLast();
+        others.removeAllInstancesOf (track);
+    }
     const auto editedGone = edited.isValid() && getEditedClip() == nullptr;
     if (editedGone)
         edited = {};
@@ -153,7 +211,7 @@ void Selection::songChanged()
     if (count != pointCount)
         points.clear();
     pointCount = count;
-    if (trackGone || editedGone || itemGone || laneGone || clips.size() != before || points.size() != pointsBefore)
+    if (trackGone || others.size() != othersBefore || editedGone || itemGone || laneGone || clips.size() != before || points.size() != pointsBefore)
         changed();
 }
 } // namespace wwd

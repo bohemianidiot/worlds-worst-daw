@@ -8,6 +8,8 @@
 #include "Selection.h"
 #include "engine/Editing.h"
 #include "engine/Automation.h"
+#include "engine/Takes.h"
+#include "engine/Tracks.h"
 #include "CurveLaneEditor.h"
 #include "GridMenu.h"
 #include "TimelineRuler.h"
@@ -86,18 +88,51 @@ private:
     class TrackHeader;
     class MainHeader;
     class LaneHeader;
+    class TakeHeader;
 
-    /** The rows under the ruler, top to bottom: each track's clips and then its open lanes, then Main's row and its
-        lanes. `y` is from the top of the rows, before scrolling. */
+    /** The rows under the ruler, top to bottom: each track's clips, then its take lanes and open automation lanes,
+        then Main's row and its lanes. `y` is from the top of the rows, before scrolling. */
     struct Row
     {
         te::Track::Ptr track;
-        te::AutomatableParameter::Ptr lane;   // null: the track's own row
+        te::AutomatableParameter::Ptr lane;   // an automation lane's
         int y = 0, height = 0;
+        takes::Lane take;                     // a take lane's
+        bool isTrack() const { return lane == nullptr && ! take.isValid(); }   // the track's own row
     };
     std::vector<Row> rows;
+    const Row* takeAt (int y) const;
+    /** Take lanes (takes.md): the swipe that picks a part of one, and drawing them. */
+    juce::String swipedTake;                   // its id, while swiping
+    te::TimeRange swiped;
+    void drawTake (juce::Graphics&, const Row&);
+    void useTake (const Row&, std::optional<te::TimeRange> part);   // none: all of it
+    void showTakeMenu (te::Track&, const takes::Lane&);
     juce::StringArray laneRows;                // the lanes shown at the last change: a new one is scrolled to
     juce::Array<te::EditItemID> knownTracks;   // tracks with a row at the last change (new ones don't scroll)
+    /** Dragging a header (tracks.md): its bottom edge sets the row's height, anywhere else moves the selected tracks (or
+        the lane). Kept here, as the headers are rebuilt when tracks move. Points are in this view. */
+    struct HeaderDrag
+    {
+        enum class Kind { none, pressed, height, move } kind = Kind::none;
+        te::Track::Ptr track;
+        te::AutomatableParameter::Ptr lane;   // none: the track itself
+        int fromY = 0, heightFrom = 0;
+        int lineY = -1, indent = 0;           // where it would land, while moving
+        te::AudioTrack::Ptr before, group;    // a track's: before this one, in this group
+        int laneIndex = -1;                   // a lane's: its place among its track's
+    } headerDrag;
+    void headerDown (te::Track&, te::AutomatableParameter* lane, const juce::MouseEvent&);
+    void headerDragged (const juce::MouseEvent&);
+    void headerUp();
+    bool onRowEdge (te::Track&, te::AutomatableParameter* lane, juce::Point<int>) const;
+    void findTrackDrop (int y);
+    void findLaneDrop (int y);
+    void paintOverChildren (juce::Graphics&) override;
+    int heightOf (te::Track&) const;
+    int laneHeightOf (te::Track&) const;
+    int trackPixels (int index) const { return index >= 0 && index < (int) trackHeights.size() ? trackHeights[(size_t) index] : 0; }
+    std::vector<int> trackHeights;   // each audio track's own row; 0: hidden in a folded group
     std::vector<int> trackTops;   // each audio track's row (unscrolled y), by its index in te::getAudioTracks
     int tracksBottom = 0;         // under the last track and its lanes: where a new track goes
     int rowsBottom = 0;
@@ -118,7 +153,7 @@ private:
 
     /** A beat clip's notes as a dot per note, one dot row per sound row (repeats included). */
     void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area);
-    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade, newClip };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade, newClip, take };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */
     te::Clip* makeClip (te::AudioTrack&, int x);
@@ -137,10 +172,12 @@ private:
     std::vector<std::unique_ptr<TrackHeader>> headers;
     std::unique_ptr<MainHeader> mainHeader;
     std::vector<std::unique_ptr<LaneHeader>> laneHeaders;
+    std::vector<std::unique_ptr<TakeHeader>> takeHeaders;
     juce::TextButton addTrack { "+ Track" };
     juce::TextButton gridButton;   // over the headers, beside the ruler: shows and sets the grid
     void showGridMenu();
     std::map<te::EditItemID, std::unique_ptr<te::SmartThumbnail>> thumbnails;
+    std::map<juce::String, std::unique_ptr<te::SmartThumbnail>> takeThumbnails;   // by file: passes of one recording share it
 
     double viewStart = 0.0;         // seconds at the left edge of the lanes
     double pixelsPerSecond = 0.0;   // set from the theme on first layout

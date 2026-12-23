@@ -37,6 +37,9 @@ double compensatedLatency (te::Edit&);
 
 bool isMuted (te::Track&);
 bool isSoloed (te::Track&);
+/** Solo-safe: soloing other tracks never silences this one (a reverb return, a click). */
+bool isSoloSafe (te::Track&);
+void setSoloSafe (te::Track&, bool);
 void toggleMute (te::Track&);
 void toggleSolo (te::Track&);
 
@@ -100,6 +103,13 @@ juce::Array<te::AudioTrack*> busesFor (te::Track& source);
 /** Where a track's output goes: a bus, or nullptr for Main. */
 te::AudioTrack* outputOf (te::AudioTrack&);
 void setOutput (te::AudioTrack&, te::AudioTrack* bus);
+/** The same, joining the caller's undo step. Every output change goes through this: Tracktion saves an output as a track
+    number, which goes stale when tracks move, so the track's id is kept beside it. */
+void routeTo (te::AudioTrack&, te::AudioTrack* bus);
+/** Points outputs back at the tracks their ids name, after an undo or redo brought back an old number. Not undoable. */
+void restoreOutputs (te::Edit&);
+/** Songs from before the ids: takes them from where the outputs go. Run on every song open. */
+void adoptOutputs (te::Edit&);
 
 /** A track's sends, in chain order, and the bus each one feeds. */
 juce::Array<te::AuxSendPlugin*> sendsOf (te::Track&);

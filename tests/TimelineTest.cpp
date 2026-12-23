@@ -436,7 +436,8 @@ public:
             auto edit = newSong (t.engine);
             auto* marker = wwd::addMarker (*edit, at (6.0));
             t.storage->setStopBehaviour (wwd::StopBehaviour::returnToPlayStart);
-            wwd::Transport transport (*edit, *t.storage);
+            wwd::Recorder recorder (*edit);
+        wwd::Transport transport (*edit, *t.storage, recorder);
             te::HostedAudioDeviceInterface::Parameters params;
             params.sampleRate = 48000.0;
             params.blockSize = 256;

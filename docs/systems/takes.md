@@ -1,0 +1,41 @@
+# Takes, punch and overdub (roadmap 12.1, 12.2)
+
+Status: **DRAFT by Claude**, built 2026-12-23 in the overnight run. Taste choices are marked DRAFT.
+
+## Purpose
+You rarely sing or play a part right the first time. Without takes you record over the last try and lose it, or stop, rewind and re-arm between tries. Here the song goes round, every try is kept, and you pick the best bits.
+
+## Pillars served
+6 (records like Pro Tools), 5 (nothing you played is lost), 8, 10. Strains none.
+
+## Prior art
+From general knowledge of these programs, not looked up tonight; check before leaning on a detail.
+- **Pro Tools:** loop record makes a take per pass; playlists hold them under the track; select a part of a playlist and send it to the main one. QuickPunch drops in and out while playing.
+- **Ableton Live 11+:** take lanes under a track, silent; a selection in a lane is copied up to the track as an ordinary clip. MIDI and audio alike. Overdub adds notes to the playing clip; Capture MIDI makes a clip of what was just played.
+- **Logic:** Quick Swipe: drag across a take to use that part, with crossfades made for you.
+- **FL Studio:** notes recorded round a pattern are added to it.
+- **Borrowed:** Live's model (lanes hold clips, the track holds copies), Logic's swipe and automatic crossfades, FL's adding for beat tracks, Pro Tools' punch range. **Not borrowed:** a separate comp object that must be flattened (Tracktion's own comps are one, and need its project files): here the result is always plain clips you can move and trim.
+
+## Behaviour
+- **Recording round the loop:** with Loop on, Rec starts at the loop's start and goes round until you stop. Each pass is a take. The last pass that got (nearly) all the way round plays (DRAFT); a scrap under half a second or a tenth of the loop is left out. The take lanes open. (Changed: Rec used to turn Loop off.)
+- **Recording over a clip** keeps the old one: it becomes a take, the new one another, and the new one plays. Nothing there before: just a clip, no lanes.
+- **Take lanes** sit under their track. The header's **T** (there once a track has takes) or *Show takes* shows and hides them. A lane's parts that play are bright, the rest faint.
+  - **Drag across a take** to play that part (snaps to the grid, Alt for free); **double-click**, or **Use**, for all of it. Audio pieces from different takes get a 10 ms crossfade (DRAFT); a piece beside one from the same take joins it.
+  - Double-click the name to rename. Right-click or **x**: delete the take, or all of them; what plays stays.
+- **Punch** (transport button): Rec records only inside the loop range, from wherever you start; audio under it is silent inside the range only. With no range yet it takes the bar at the playhead. Punch wins over Loop for that recording.
+- **Overdub** (transport button): recorded notes go straight into the clip under the playhead as each key is let go, and play from the next time round; hitting the same note in the same place replaces it. No clip there: one is made, growing a bar at a time. Controllers and pitch bend are added too, so you can record just the mod wheel over a part. Input quantize applies. Audio tracks are unaffected. **Beat tracks always overdub** (DRAFT): their clip is a pattern being built.
+- **Capture what I just played** (`transport.capture`): the last stretch played on an armed MIDI track, though Rec wasn't on, as a clip.
+- One recording is one undo step. Punch, Overdub and the takes are saved with the song.
+
+## Connections
+- **Actions:** `transport.punch`, `transport.recordAdds`, `transport.capture`, `track.showTakes`. **Styles:** element `arrangement/take` ("Take"), a clip part; headers use `arrangement/header`. **Undo, saving:** lanes are part of the track's state (`WWDTAKES`); older songs have none. **Timeline:** see Not covered. **Solo, routing, export:** lanes never play, so nothing to do. **Recovery:** a take cut off by a crash comes back as one long clip.
+- **Design:** `src/engine/Takes` (lanes, using parts, cutting a recording into passes) and `src/engine/Recorder` (starting, stopping, punch, adding). Round a loop Tracktion records one long file; the passes are offsets into it, so no copies are written.
+
+## Not covered
+- Takes don't move when the tempo changes or a section is moved; the clips on the track do.
+- Punching MIDI: the notes already there are heard through the punch.
+- Capturing audio you didn't record. Loop and punch at once. Auditioning a take without using it.
+
+## Tests
+- `TakesTest`: lanes, swiping, joining and crossfades, saving, cutting MIDI passes, adding notes; and the app's own Rec and Stop with audio coming in: over a clip, round a loop, a loop under 2 s, punch.
+- **Playtest:** a real loop recording on the Scarlett; overdubbing from the KeyLab (live MIDI is not covered by a test); capture; whether a join is ever audible.

@@ -9,6 +9,7 @@ namespace wwd
 class AudibilityWatcher;
 class BeatPropertyWatcher;
 class AutomationPasses;
+class Recorder;
 
 /** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
     Owns the Edit for that file. The file always exists on disk, so clip paths are stored relative to it.
@@ -32,6 +33,7 @@ public:
 
     te::Edit& getEdit()                 { return *edit; }
     ControlLearn& getControlLearn()     { return controlLearn; }
+    Recorder& getRecorder()             { return *recorder; }
     juce::File getFile() const          { return file; }
     juce::String getName() const        { return file.getFileNameWithoutExtension(); }
     juce::File getAssetsFolder() const  { return file.getSiblingFile ("assets"); }
@@ -71,6 +73,7 @@ private:
     std::unique_ptr<AudibilityWatcher> audibility;   // after the edit: it listens to it
     std::unique_ptr<BeatPropertyWatcher> beatProperties;   // so does this
     std::unique_ptr<AutomationPasses> passes;              // and this (automation.md: a pass is its own undo step)
+    std::unique_ptr<Recorder> recorder;                    // takes, punch and adding (takes.md)
     ControlLearn controlLearn;                             // touching a control to automate or pin it
     juce::String loadError;
     bool neverSaved = false;   // created by this Song and not saved by the user yet
@@ -89,6 +92,8 @@ private:
     bool withOwnLoop (const std::function<bool()>& write);
 
     void recordingAboutToStart (te::InputDeviceInstance&, te::EditItemID) override;
+    void recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID) override;
+    void recordingStopped (te::SyncPoint, bool) override;
     void recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>&) override;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Song)

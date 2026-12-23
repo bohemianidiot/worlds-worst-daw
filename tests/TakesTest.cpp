@@ -1,0 +1,286 @@
+#include "engine/Beat.h"
+#include "engine/Mixer.h"
+#include "engine/Notes.h"
+#include "engine/Song.h"
+#include "engine/Transport.h"
+#include "TestEngine.h"
+
+namespace
+{
+namespace te = tracktion;
+using namespace wwd;
+
+te::TimePosition at (double s) { return te::TimePosition::fromSeconds (s); }
+te::TimeRange range (double from, double to) { return { at (from), at (to) }; }
+
+te::WaveAudioClip* addAudio (te::AudioTrack& track, const juce::File& file, te::TimeRange r)
+{
+    return te::insertWaveClip (track, file.getFileNameWithoutExtension(), file, { r, {} }, te::DeleteExistingClips::no).get();
+}
+
+class TakesTest final : public juce::UnitTest
+{
+public:
+    TakesTest() : UnitTest ("Takes: loop recording, punch, comping, adding notes", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        test::TestEngine t;
+        comping (t);
+        midiPasses (t);
+        addingNotes (t);
+        recording (t);
+    }
+
+private:
+    void comping (test::TestEngine& t)
+    {
+        Song song (t.engine, t.folder.getChildFile ("Songs/Comp/Comp.wwdsong"));
+        auto& edit = song.getEdit();
+        auto& track = *te::getAudioTracks (edit)[0];
+        test::writeTone (song.getAssetsFolder().getChildFile ("one.wav"));
+        test::writeTone (song.getAssetsFolder().getChildFile ("two.wav"));
+        auto* one = addAudio (track, song.getAssetsFolder().getChildFile ("one.wav"), range (0, 1));
+        const auto a = takes::keep (track, one->state);
+        one->removeFromParent();
+        auto* two = addAudio (track, song.getAssetsFolder().getChildFile ("two.wav"), range (0, 1));
+        const auto b = takes::keep (track, two->state);
+        two->removeFromParent();
+
+        beginTest ("Takes over the same stretch stack in lanes; one beside them goes in the first free lane");
+        expectEquals ((int) takes::lanesOf (track).size(), 2);
+        expectEquals (takes::nameOf (a) + ", " + takes::nameOf (b), juce::String ("Take 1, Take 2"));
+        expect (takes::fileOf (edit, takes::piecesOf (b)[0]).getFileName() == "two.wav");
+
+        beginTest ("Using part of another take cuts it in, lined up, with a crossfade each side");
+        takes::useAll (track, a);
+        takes::use (track, b, range (0.4, 0.6));
+        expectEquals (track.getClips().size(), 3);
+        auto* middle = dynamic_cast<te::WaveAudioClip*> (track.getClips()[1]);
+        expect (middle != nullptr && middle->getOriginalFile().getFileName() == "two.wav");
+        const auto place = middle->getPosition();
+        expectWithinAbsoluteError (place.getStart().inSeconds(), 0.395, 1e-6);
+        expectWithinAbsoluteError (place.getEnd().inSeconds(), 0.605, 1e-6);
+        expectWithinAbsoluteError (place.getOffset().inSeconds(), 0.395, 1e-6);   // the same moment of its recording
+        expect (middle->getAutoCrossfade());
+
+        beginTest ("A piece beside one from the same take joins it");
+        takes::use (track, b, range (0.6, 0.8));
+        expectEquals (track.getClips().size(), 3);
+        const auto plays = takes::playing (track, b);
+        expect (plays.size() == 1 && std::abs (plays[0].getLength().inSeconds() - 0.41) < 1e-6);
+        expectEquals ((int) takes::playing (track, a).size(), 2);
+
+        beginTest ("Taking the whole of the first back leaves one clip");
+        takes::useAll (track, a);
+        expectEquals (track.getClips().size(), 1);
+
+        beginTest ("Two pieces of one recording in a lane both play");
+        {
+            auto& other = *addAudioTrack (edit);
+            auto* whole = addAudio (other, song.getAssetsFolder().getChildFile ("one.wav"), range (0, 1));
+            auto* second = other.splitClip (*whole, at (0.5));
+            const auto lane = takes::keep (other, whole->state);
+            takes::keep (other, second->state);
+            expectEquals (lane.getNumChildren(), 2);
+            whole->removeFromParent();
+            second->removeFromParent();
+            expectEquals (takes::useAll (other, lane).size(), 2);
+            expectEquals (other.getClips().size(), 2);
+            deleteTrack (other);
+        }
+
+        beginTest ("Takes are saved with the song, and a deleted one comes back with undo");
+        edit.getUndoManager().beginNewTransaction();
+        takes::remove (track, b);
+        expectEquals ((int) takes::lanesOf (track).size(), 1);
+        wwd::undo (edit);
+        expectEquals ((int) takes::lanesOf (track).size(), 2);
+        song.save();
+        auto reopened = te::loadEditFromFile (t.engine, song.getFile());
+        expectEquals ((int) takes::lanesOf (*te::getAudioTracks (*reopened)[0]).size(), 2);
+    }
+
+    void midiPasses (test::TestEngine& t)
+    {
+        beginTest ("A MIDI recording round a loop is cut into passes, each note in the pass it starts in");
+        auto edit = te::createEmptyEdit (t.engine, {});
+        auto* track = addMidiTrack (*edit, {});
+        // 120 BPM, the loop beats 4 to 8 (2 to 4 s); three passes recorded as one long clip.
+        auto* clip = track->insertMIDIClip ("r", range (2.0, 7.0), nullptr).get();
+        auto& notes = clip->getSequence();
+        const auto note = [&] (int pitch, double beat, double length)
+        {
+            notes.addNote (pitch, te::BeatPosition::fromBeats (beat), te::BeatDuration::fromBeats (length), 100, 0, nullptr);
+        };
+        note (60, 0.0, 1.0);
+        note (61, 3.5, 1.0);   // over the loop's end: cut there
+        note (62, 5.0, 1.0);   // pass 2, beat 1
+        note (63, 8.5, 0.5);   // pass 3
+        const auto passes = takes::splitIntoPasses (*clip, range (2.0, 4.0));
+        expectEquals ((int) passes.size(), 3);
+        const auto notesIn = [] (const juce::ValueTree& s)
+        {
+            juce::StringArray found;
+            for (const auto& e : s.getChildWithName (te::IDs::SEQUENCE))
+                if (e.hasType (te::IDs::NOTE))
+                    found.add (e[te::IDs::p].toString() + "@" + juce::String ((double) e[te::IDs::b], 2) + "+" + juce::String ((double) e[te::IDs::l], 2));
+            return found.joinIntoString (" ");
+        };
+        expectEquals (notesIn (passes[0]), juce::String ("60@0.00+1.00 61@3.50+0.50"));
+        expectEquals (notesIn (passes[1]), juce::String ("62@1.00+1.00"));
+        expectEquals (notesIn (passes[2]), juce::String ("63@0.50+0.50"));
+        for (const auto& p : passes)
+            expectWithinAbsoluteError ((double) p[te::IDs::start], 2.0, 1e-6);
+        expectWithinAbsoluteError ((double) passes[2][te::IDs::length], 1.0, 1e-6);
+    }
+
+    void addingNotes (test::TestEngine& t)
+    {
+        beginTest ("Adding: notes go into the clip that's there, a looping one's pattern, or a new clip");
+        auto edit = te::createEmptyEdit (t.engine, {});
+        auto* track = addMidiTrack (*edit, {});
+        auto* clip = addClip (*track, range (0.0, 4.0));
+        setLooping (*clip, true);
+        setLoopBeats (*clip, { 0.0, 4.0 });
+        Recorder recorder (*edit);
+        const auto play = [&] (int pitch, double from, double to)
+        {
+            recorder.add (*track, juce::MidiMessage::noteOn (1, pitch, (juce::uint8) 90), at (from));
+            recorder.add (*track, juce::MidiMessage::noteOff (1, pitch), at (to));
+        };
+        play (60, 2.5, 3.0);   // song beat 5: beat 1 of the pattern
+        play (60, 0.5, 1.0);   // the same place again: replaces it
+        auto notes = ClipNotes (*clip).notes();
+        expectEquals ((int) notes.size(), 1);
+        expectWithinAbsoluteError (notes[0].start, 1.0, 1e-6);
+        expectWithinAbsoluteError (notes[0].length, 1.0, 1e-6);
+
+        play (64, 4.5, 5.0);   // after it: a new clip, a bar long
+        expectEquals (track->getClips().size(), 2);
+        play (65, 6.5, 7.0);   // and that grows
+        expectEquals (track->getClips().size(), 2);
+        expectWithinAbsoluteError (track->getClips()[1]->getPosition().getEnd().inSeconds(), 8.0, 1e-6);
+
+        addClip (*track, range (13.0, 14.0));
+        play (67, 12.5, 12.8);   // in the gap before a clip: neither is cut
+        expectEquals (track->getClips().size(), 4);
+        for (auto* c : track->getClips())
+            if (c->getPosition().getStart() > at (12.5))
+                expectWithinAbsoluteError (c->getPosition().getLength().inSeconds(), 1.0, 1e-6);
+
+        recorder.add (*track, juce::MidiMessage::controllerEvent (1, 1, 64), at (4.0));   // only a controller
+        expectEquals (dynamic_cast<te::MidiClip*> (track->getClips()[1])->getSequence().getNumControllerEvents(), 1);
+    }
+
+    /** The app's own path, with audio coming in: Rec, some seconds played, Stop. */
+    void recording (test::TestEngine& t)
+    {
+        Song song (t.engine, t.folder.getChildFile ("Songs/Rec/Rec.wwdsong"));
+        auto& edit = song.getEdit();
+        te::HostedAudioDeviceInterface::Parameters params;
+        params.sampleRate = 48000.0;
+        params.blockSize = 256;
+        te::test_utilities::EnginePlayer player (t.engine, params);
+        for (auto* device : t.engine.getDeviceManager().getWaveInputDevices())
+            device->setFilenameMask ("%projectdir%/assets/%track%");
+        edit.getTransport().ensureContextAllocated();
+        auto& track = *te::getAudioTracks (edit)[0];
+        setTrackInput (track, 1);
+        setArmed (track, true);
+        Transport transport (edit, *t.storage, song.getRecorder());
+
+        const auto record = [&] (double from, double seconds, float level)
+        {
+            edit.getTransport().setPosition (at (from));
+            transport.toggleRecord();
+            juce::AudioBuffer<float> input (2, (int) (seconds * 48000.0));
+            for (int i = 0; i < input.getNumSamples(); ++i)
+                for (int c = 0; c < 2; ++c)
+                    input.setSample (c, i, level);
+            player.process (input);
+            transport.stop();
+        };
+
+        beginTest ("Rec with nothing there makes a clip and no takes");
+        expect (isArmed (track), "the input is armed");
+        record (0.0, 1.0, 0.5f);
+        expectEquals (track.getClips().size(), 1);
+        expectEquals ((int) takes::lanesOf (track).size(), 0);
+        if (track.getClips().isEmpty())
+            return;
+
+        beginTest ("Rec over it keeps both as takes and plays the new one");
+        record (0.0, 1.0, 0.25f);
+        expectEquals ((int) takes::lanesOf (track).size(), 2);
+        expectEquals (track.getClips().size(), 1);
+        expectEquals ((int) takes::playing (track, takes::lanesOf (track)[1]).size(), 1);
+
+        beginTest ("With the takes deleted, Rec over what plays still keeps it");
+        for (const auto& lane : takes::lanesOf (track))
+            takes::remove (track, lane);
+        record (0.0, 1.0, 0.5f);
+        expectEquals ((int) takes::lanesOf (track).size(), 2);
+
+        beginTest ("Rec round a loop makes a take per pass; the last whole one plays, and Loop stays on");
+        setLoop (edit, range (4.0, 6.5));
+        record (4.0, 6.0, 0.5f);   // two whole passes and a second
+        auto lanes = takes::lanesOf (track);
+        expectEquals ((int) lanes.size(), 3);
+        expect (edit.getTransport().looping.get());
+        double pass = 0.0;
+        for (const auto& lane : lanes)
+            for (const auto& piece : takes::piecesOf (lane))
+                if (piece.range.getStart() >= at (3.9))
+                {
+                    expectWithinAbsoluteError (piece.range.getStart().inSeconds(), 4.0, 0.01);
+                    expectWithinAbsoluteError (piece.offset.inSeconds(), 2.5 * pass, 0.02);
+                    pass += 1.0;
+                }
+        expectEquals (pass, 3.0);
+        expectEquals (track.getClips().size(), 2);
+        expectWithinAbsoluteError (track.getClips()[1]->getPosition().getOffset().inSeconds(), 2.5, 0.02);
+
+        beginTest ("A loop under 2 s records too");
+        setLoop (edit, range (10.0, 11.0));
+        record (10.0, 2.2, 0.5f);
+        int shortPasses = 0;
+        for (const auto& lane : takes::lanesOf (track))
+            for (const auto& piece : takes::piecesOf (lane))
+                shortPasses += piece.range.getStart() >= at (9.9) ? 1 : 0;
+        expect (shortPasses >= 2, juce::String (shortPasses));
+
+        beginTest ("Punch records only the range, from a playhead before it");
+        toggleLoop (edit);
+        edit.getTransport().setLoopRange (range (21.0, 22.0));
+        song.getRecorder().setPunch (true);
+        const auto clipsBefore = track.getClips().size();
+        record (20.0, 3.0, 0.5f);
+        expectEquals (track.getClips().size(), clipsBefore + 1);
+        expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getStart().inSeconds(), 21.0, 0.01);
+        expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getEnd().inSeconds(), 22.0, 0.01);
+        song.getRecorder().setPunch (false);
+
+        beginTest ("Stopped by the engine (a device unplugged): the passes are still takes");
+        setLoop (edit, range (30.0, 32.5));
+        edit.getTransport().setPosition (at (30.0));
+        transport.toggleRecord();
+        juce::AudioBuffer<float> input (2, 6 * 48000);
+        input.clear();
+        player.process (input);
+        edit.getTransport().stop (false, true);
+        int kept = 0;
+        for (const auto& lane : takes::lanesOf (track))
+            for (const auto& piece : takes::piecesOf (lane))
+                if (piece.range.getStart() >= at (29.9))
+                {
+                    ++kept;
+                    expect (takes::fileOf (edit, piece).existsAsFile());
+                }
+        expectEquals (kept, 3);
+        expect (edit.getTransport().looping.get());
+    }
+};
+
+TakesTest takesTest;
+} // namespace
