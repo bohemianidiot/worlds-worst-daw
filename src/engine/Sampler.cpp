@@ -30,13 +30,34 @@ juce::AudioFormatManager& formats()
     return manager;
 }
 
-/** Decodes a file into stereo audio; nullptr if it's missing, unreadable or too long. */
-std::unique_ptr<SampleData> decode (const juce::File& file)
+std::shared_ptr<SampleData> decodeWhole (const juce::File& file)
 {
     const auto reader = openSample (file);
     if (reader == nullptr || (double) reader->lengthInSamples / reader->sampleRate > longestSample)
         return nullptr;
     return readSample (*reader, reader->lengthInSamples);
+}
+
+/** Decodes a file into stereo audio; nullptr if it's missing, unreadable or too long. Samplers on the same file (a
+    sliced loop's rows) share one copy of it. On the loader's one thread only. */
+std::unique_ptr<SampleData> decode (const juce::File& file)
+{
+    static std::map<juce::String, std::weak_ptr<SampleData>> inUse;
+    std::erase_if (inUse, [] (const auto& entry) { return entry.second.expired(); });
+    const auto key = file.getFullPathName() + "|" + juce::String (file.getLastModificationTime().toMilliseconds()) + "|" + juce::String (file.getSize());
+    auto whole = inUse[key].lock();
+    if (whole == nullptr)
+    {
+        whole = decodeWhole (file);
+        if (whole == nullptr)
+            return nullptr;
+        inUse[key] = whole;
+    }
+    auto data = std::make_unique<SampleData>();
+    data->audio.setDataToReferTo (whole->audio.getArrayOfWritePointers(), whole->audio.getNumChannels(), whole->audio.getNumSamples());
+    data->rate = whole->rate;
+    data->whole = std::move (whole);
+    return data;
 }
 
 /** One background thread for every Sampler's loads, so neither the audio nor the UI waits on the disk. Loads run in

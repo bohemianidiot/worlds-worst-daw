@@ -478,6 +478,47 @@ public:
             wwd::deleteTracks (edit, { channel });   // the row plays in the beat track again
             now = levels();
             expect (now[1] > 0.1f && wwd::rowChannel (*rows[1]) == nullptr);
+            wwd::faderOf (*second)->setVolumeDb (-100.0f);
+            now = levels();
+            expect (now[1] > 0.1f && now[2] < 0.001f, "and not in the next row's channel");
+            wwd::addRowChannel (*rows[1]);
+            wwd::removeRowChannel (*rows[1]);
+            now = levels();
+            expect (now[1] > 0.1f && now[2] < 0.001f, "nor when its own is taken away by hand");
+            wwd::faderOf (*second)->setVolumeDb (0.0f);
+
+            // The channels go where the beat track goes, and go with it.
+            auto* bus = wwd::addBus (edit);
+            wwd::routeTo (*track, bus);
+            expect (wwd::outputOf (*second) == bus);
+            wwd::routeTo (*track, nullptr);
+            expect (wwd::outputOf (*second) == nullptr);
+            edit.getUndoManager().beginNewTransaction();
+            wwd::deleteTracks (edit, { track, second });
+            expect (! te::getAudioTracks (edit).contains (track) && ! te::getAudioTracks (edit).contains (second) && te::getAudioTracks (edit).contains (bus));
+            wwd::undo (edit);
+            for (auto* back : te::getAudioTracks (edit))
+                if (wwd::isBeatTrack (*back))
+                    track = back;
+            rows = wwd::rowsOf (*track);
+            second = wwd::rowChannel (*rows[2]);
+            expect (second != nullptr);
+            wwd::deleteTracks (edit, { bus });
+
+            // As many rows as there can be, all with channels, still fit.
+            while (wwd::rowsOf (*track).size() < wwd::maxRows)
+                wwd::addRow (*track);
+            for (auto* row : wwd::rowsOf (*track))
+                expect (wwd::addRowChannel (*row) != nullptr);
+            expectEquals (track->pluginList.getPluginsOfType<wwd::RowCutPlugin>().size(), wwd::maxRows + 1);
+            wwd::faderOf (*track)->setVolumeDb (-100.0f);
+            expect (levels()[0] > 0.1f, "each in its own");
+            wwd::faderOf (*track)->setVolumeDb (0.0f);
+            for (auto* row : wwd::rowsOf (*track))
+                if (row != rows[2])
+                    wwd::removeRowChannel (*row);
+            while (wwd::rowsOf (*track).size() > 4)
+                wwd::removeRow (*wwd::rowsOf (*track).getLast());
             wwd::removeRowChannel (*rows[2]);
             expect (! wwd::hasRowChannels (*track) && ! te::getAudioTracks (edit).contains (second));
             expectWithinAbsoluteError (levels()[2], whole[2], 0.001f);

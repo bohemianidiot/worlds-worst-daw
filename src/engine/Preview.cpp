@@ -164,6 +164,8 @@ void Preview::load (bool andPlay, double seconds)
         const auto waits = loaded.has_value() && inTime (*loaded, songTempo);   // for a beat, which only the message thread can tell
         if (loaded.has_value() && s->playWanted && ! waits)
             s->push ({ Command::Type::play, seconds, generation });
+        if (! s->playWanted)
+            s->push ({ Command::Type::stop });   // stopped between the two lines above
 
         juce::MessageManager::callAsync ([weak = std::weak_ptr<Shared> (s), file, loaded, generation, seconds, waits]
         {

@@ -687,8 +687,8 @@ te::Plugin* transposeInput (te::AudioTrack& track)
         return first;
     auto plugin = track.edit.getPluginCache().createNewPlugin (PitchPlugin::xmlTypeName, {});
     auto& pitch = dynamic_cast<PitchPlugin&> (*plugin);
-    pitch.semitones->setParameter (0.0f, juce::dontSendNotification);
-    pitch.window->setParameter (30.0f, juce::dontSendNotification);   // DRAFT: 15 ms behind, still clean on a low guitar string
+    setValue (*pitch.semitones, 0.0f);   // not setParameter without a notification, which never reaches the song
+    setValue (*pitch.window, 30.0f);   // DRAFT: 15 ms behind, still clean on a low guitar string
     auto* added = insertDevice (track, plugin);
     if (! chain.isEmpty())
         moveDevices (track, { added }, chain.getFirst(), {});

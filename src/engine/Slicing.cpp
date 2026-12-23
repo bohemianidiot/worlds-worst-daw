@@ -1,6 +1,7 @@
 #include "Slicing.h"
 #include "Beat.h"
 #include "Clips.h"
+#include "Devices.h"
 #include "Mixer.h"
 #include "Session.h"
 #include "Tracks.h"
@@ -41,12 +42,6 @@ te::AudioTrack* sliceToBeat (te::WaveAudioClip& clip, const std::vector<double>&
     if (from == nullptr || isCell (clip) || part.isEmpty())
         return nullptr;
     auto& edit = clip.edit;
-    const auto imported = importSample (edit, clip.getOriginalFile());
-    if (imported.error.isNotEmpty())
-    {
-        problem = imported.error;
-        return nullptr;
-    }
 
     // Where each piece starts in the sound, and its end.
     const auto marks = warpMarks (clip);
@@ -66,6 +61,17 @@ te::AudioTrack* sliceToBeat (te::WaveAudioClip& clip, const std::vector<double>&
         edges.erase (edges.begin() + (int) least);
     }
     const auto pieces = (int) edges.size() - 1;
+    if (pieces < 2)
+    {
+        problem = "There's nowhere to cut this clip that way. Try every beat, or 1/8.";
+        return nullptr;
+    }
+    const auto imported = importSample (edit, clip.getOriginalFile());
+    if (imported.error.isNotEmpty())
+    {
+        problem = imported.error;
+        return nullptr;
+    }
 
     auto* track = addBeatTrack (edit);
     track->setName (clip.getName());
@@ -82,18 +88,17 @@ te::AudioTrack* sliceToBeat (te::WaveAudioClip& clip, const std::vector<double>&
         addRow (*track);
     const auto rows = rowsOf (*track);
     const auto percent = [length] (double seconds) { return (float) (100.0 * seconds / length); };
-    const auto set = [] (te::AutomatableParameter::Ptr p, float v) { p->setParameter (v, juce::dontSendNotification); };
     for (int i = 0; i < pieces; ++i)
     {
         auto& row = *rows[i];
         row.setSample (imported.path, clip.getName() + " " + juce::String (i + 1));
-        set (row.start, percent (edges[(size_t) i]));
-        set (row.end, percent (edges[(size_t) i + 1]));
-        set (row.noteLength, 1.0f);   // as played: a piece stops where the next starts, however fast the song goes
-        set (row.release, 0.005f);
-        set (row.volume, clip.getGainDB());
-        set (row.tune, (float) std::round (transposeOf (clip)));
-        set (row.fineTune, (float) (100.0 * (transposeOf (clip) - std::round (transposeOf (clip)))));
+        setValue (*row.start, percent (edges[(size_t) i]));
+        setValue (*row.end, percent (edges[(size_t) i + 1]));
+        setValue (*row.noteLength, 1.0f);   // as played: a piece stops where the next starts, however fast the song goes
+        setValue (*row.release, 0.005f);
+        setValue (*row.volume, clip.getGainDB());
+        setValue (*row.tune, (float) std::round (transposeOf (clip)));
+        setValue (*row.fineTune, (float) (100.0 * (transposeOf (clip) - std::round (transposeOf (clip)))));
     }
 
     auto* beat = addClip (*track, clip.getEditTimeRange());

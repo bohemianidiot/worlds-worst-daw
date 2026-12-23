@@ -28,6 +28,10 @@ juce::Array<te::AuxSendPlugin*> ownSendsOf (te::Track&);
 bool isRowChannelOfMuted (te::Track& bus);
 /** Solo, for a beat track that isn't let through itself (`heard`: what is): if one of its rows' channels is, it has to keep
     running to feed it. Closes a gate on what the track plays itself, and says so. */
+/** After a bus a row was sent to went: what's left of its channel goes, and the row back among those without. */
+void tidyRowChannels (te::Track&);
+/** The beat track plays into `to` now: its rows' channels that played where it did go along. */
+void routeRowChannels (te::AudioTrack&, te::AudioTrack* from, te::AudioTrack* to);
 bool feedsHeardRow (te::Track&, const juce::Array<te::Track*>& heard);
 
 /** Around any change to the order of a track's plugins: puts rows with channels back in front, each with its send and cut

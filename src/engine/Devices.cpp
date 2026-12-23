@@ -143,7 +143,7 @@ te::Plugin::Ptr createStock (te::Edit& edit, const juce::String& type)
 te::EditLimits editLimits()
 {
     te::EditLimits limits;
-    limits.maxPluginsOnTrack = 96;
+    limits.maxPluginsOnTrack = 192;   // 32 beat rows, each with its channel's send and cut, and effects
     limits.maxNumMasterPlugins = 64;   // Tracktion's default of 4 left Main room for one device after its own three
     return limits;
 }

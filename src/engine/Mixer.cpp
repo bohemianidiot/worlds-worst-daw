@@ -1,5 +1,6 @@
 #include "Mixer.h"
 #include "RowChannels.h"
+#include "Beat.h"
 #include "LoudnessMeter.h"
 #include "Devices.h"
 #include "Tracks.h"
@@ -297,8 +298,12 @@ void deleteTrack (te::Track& track)
 
 void deleteTracks (te::Edit& edit, const juce::Array<te::Track*>& tracks)
 {
+    juce::ReferenceCountedArray<te::Track> kept;   // one may take another with it (a beat track, its rows' channels)
     for (auto* track : tracks)
-        removeTrack (*track);
+        kept.add (track);
+    for (auto* track : kept)
+        if (track->state.getParent().isValid())
+            removeTrack (*track);
 }
 
 namespace
@@ -306,6 +311,8 @@ namespace
 void removeTrack (te::Track& track)
 {
     auto& edit = track.edit;
+    for (auto* row : rowsOf (track))   // its rows' channels are part of it
+        removeRowChannel (*row);
     // A group's own tracks stay, in the group it was in, and what played into it plays into whatever it did. A plain
     // bus's tracks go to Main.
     auto* parent = groupOf (track);
@@ -326,9 +333,15 @@ void removeTrack (te::Track& track)
         {
             if (outputOf (*other) == &track)
                 routeTo (*other, onward);
+            auto rowsWere = false;
             for (auto* send : sendsOf (*other))
                 if (busOf (*send) == &track)
+                {
+                    rowsWere = rowsWere || isRowSend (*send);
                     send->deleteFromParent();
+                }
+            if (rowsWere)
+                tidyRowChannels (*other);
         }
     }
     edit.deleteTrack (&track);
@@ -363,6 +376,8 @@ void setOutput (te::AudioTrack& track, te::AudioTrack* bus)
 
 void routeTo (te::AudioTrack& track, te::AudioTrack* bus)
 {
+    if (hasRowChannels (track))
+        routeRowChannels (track, outputOf (track), bus);
     auto* um = &track.edit.getUndoManager();
     track.getOutput().flushStateToValueTree();   // its number now, or setting the same number again would change nothing
     if (bus != nullptr)

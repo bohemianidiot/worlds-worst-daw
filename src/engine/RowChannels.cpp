@@ -2,6 +2,7 @@
 #include "Beat.h"
 #include "Devices.h"
 #include "MidiEffects.h"
+#include "Racks.h"
 #include "Tracks.h"
 
 namespace wwd
@@ -124,6 +125,9 @@ te::AudioTrack* addRowChannel (SamplerPlugin& row)
         return has;
 
     auto& edit = row.edit;
+    tidyRowChannels (*track);
+    if (rackOf (row))   // its sound leaves before the rack's devices, so it isn't in it any more
+        putInRack (row, {});
     const auto all = te::getAudioTracks (edit);
     // Under the beat track, and under the channels its other rows have.
     const auto sends = sendsOf (*track);
@@ -141,9 +145,6 @@ te::AudioTrack* addRowChannel (SamplerPlugin& row)
 
     {
         const KeepRowChannels keep (*track);
-        for (auto* type : { te::AuxSendPlugin::xmlTypeName, RowCutPlugin::xmlTypeName })
-            if (auto* old = type == RowCutPlugin::xmlTypeName ? rowCut (row) : rowSend (row))
-                old->deleteFromParent();   // left from a bus that was deleted
         const auto at = track->pluginList.indexOf (&row) + 1;
         auto plugin = edit.getPluginCache().createNewPlugin (te::AuxSendPlugin::xmlTypeName, {});
         auto& send = dynamic_cast<te::AuxSendPlugin&> (*plugin);
@@ -156,11 +157,31 @@ te::AudioTrack* addRowChannel (SamplerPlugin& row)
         track->pluginList.insertPlugin (plugin, at, nullptr);
         track->pluginList.insertPlugin (cut, at + 1, nullptr);
     }
-    {
-        const KeepRowChannels order (*track);   // now that it has one, to the front
-    }
-    keepGate (*track);
+    tidyRowChannels (*track);   // now that it has one, to the front
     return bus;
+}
+
+void tidyRowChannels (te::Track& track)
+{
+    juce::ReferenceCountedArray<te::Plugin> dead;
+    for (auto* row : rowsOf (track))
+        if (rowChannel (*row) == nullptr)
+            for (auto* plugin : std::initializer_list<te::Plugin*> { rowSend (*row), rowCut (*row) })
+                if (plugin != nullptr)
+                    dead.add (plugin);
+    for (auto* plugin : dead)
+        plugin->deleteFromParent();
+    {
+        const KeepRowChannels order (track);
+    }
+    keepGate (track);
+}
+
+void routeRowChannels (te::AudioTrack& track, te::AudioTrack* from, te::AudioTrack* to)
+{
+    for (auto* row : rowsOf (track))
+        if (auto* bus = rowChannel (*row); bus != nullptr && bus != to && outputOf (*bus) == from && (to == nullptr || ! feeds (*to, *bus)))
+            routeTo (*bus, to);
 }
 
 void removeRowChannel (SamplerPlugin& row)
@@ -171,7 +192,7 @@ void removeRowChannel (SamplerPlugin& row)
         if (plugin != nullptr)
             plugin->deleteFromParent();
     if (auto* track = row.getOwnerTrack())
-        keepGate (*track);
+        tidyRowChannels (*track);   // back among those without, or the next row's send would carry it too
     if (bus == nullptr)
         return;
     for (auto* track : te::getAudioTracks (row.edit))
@@ -189,14 +210,17 @@ void removeRowChannel (SamplerPlugin& row)
 KeepRowChannels::KeepRowChannels (te::Track& t) : track (t)
 {
     for (auto* row : rowsOf (track))
-        if (auto* cut = rowCut (*row))
-            routed.push_back ({ row, rowSend (*row), cut });
+        if (rowChannel (*row) != nullptr)
+            routed.push_back ({ row, rowSend (*row), rowCut (*row) });
     std::sort (routed.begin(), routed.end(), [this] (auto& a, auto& b) { return track.pluginList.indexOf (a.row.get()) < track.pluginList.indexOf (b.row.get()); });
 }
 
 KeepRowChannels::~KeepRowChannels()
 {
     auto& list = track.pluginList;
+    for (auto& r : routed)   // dropped into a rack: its own channel holds its effects instead
+        if (list.indexOf (r.row.get()) >= 0 && rackOf (*r.row))
+            putInRack (*r.row, {});
     int at = 0;
     while (at < list.size() && (isMidiEffect (*list[at]) || dynamic_cast<te::AuxReturnPlugin*> (list[at]) != nullptr))
         ++at;

@@ -287,6 +287,12 @@ void addRowsForNotes (te::Track& track)
         for (auto* note : clip->getSequence().getNotes())
             if (rowFor (track, note->getNoteNumber()) == nullptr)
                 missing.insert (note->getNoteNumber());
+    for (auto* clip : midiClipsOf (track))
+        forEachStoredNote (*clip, [&] (juce::ValueTree, juce::ValueTree note)
+        {
+            if (rowFor (track, (int) note[te::IDs::p]) == nullptr)
+                missing.insert ((int) note[te::IDs::p]);
+        });
     for (auto note : missing)
         addRow (track, note);
 }

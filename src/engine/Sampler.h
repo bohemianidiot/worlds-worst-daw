@@ -11,6 +11,7 @@ struct SampleData
 {
     juce::AudioBuffer<float> audio;
     double rate = 44100.0;
+    std::shared_ptr<const SampleData> whole;   // the decoded file, when `audio` only refers to it (Samplers playing one file share it)
 };
 
 /** A sample's shape for drawing: min/max per slice, left to right. */

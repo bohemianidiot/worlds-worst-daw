@@ -1,6 +1,7 @@
 #include "RoutingMatrix.h"
 #include "theme/ThemeText.h"
 #include "engine/Devices.h"
+#include "engine/RowChannels.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -120,7 +121,7 @@ private:
 
     static bool hasSend (te::Track& row, te::AudioTrack* bus)
     {
-        for (auto* send : sendsOf (row))
+        for (auto* send : ownSendsOf (row))
             if (busOf (*send) == bus)
                 return true;
         return false;
@@ -150,7 +151,7 @@ private:
 
         if (bus == nullptr)
             return;   // Main takes outputs only
-        for (auto* send : sendsOf (row))
+        for (auto* send : ownSendsOf (row))
             if (busOf (*send) == bus)
                 return removeDevice (*send);
         addSend (row, *bus);

@@ -194,6 +194,8 @@ public:
             wwd::insertDevice (*track, create ("wwdChorus"));
             auto* pitch = wwd::transposeInput (*track);
             expect (wwd::deviceChain (*track).getFirst() == pitch && wwd::deviceChain (*track).size() == 2);
+            for (const auto& [id, value] : { std::pair<const char*, float> { "semitones", 0.0f }, { "window", 30.0f } })
+                expectWithinAbsoluteError ((float) pitch->state.getProperty (id, -1.0f), value, 1.0e-4f, "in the song, not only heard");
             expect (wwd::transposeInput (*track) == pitch && wwd::deviceChain (*track).size() == 2);
             auto b = tone (220.0, 0.5f, 1.0);
             run (*pitch, b);

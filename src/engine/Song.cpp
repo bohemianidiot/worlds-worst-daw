@@ -3,6 +3,7 @@
 #include "Session.h"
 #include "Modulation.h"
 #include "Racks.h"
+#include "RowChannels.h"
 #include "Recorder.h"
 #include "Groove.h"
 #include "Timeline.h"
@@ -670,6 +671,8 @@ te::Plugin* setInstrument (te::Track& track, te::Plugin::Ptr instrument)
         if (isInstrument (*plugin))
         {
             rack = rackOf (*plugin).id();
+            if (auto* row = dynamic_cast<SamplerPlugin*> (plugin))
+                removeRowChannel (*row);   // a beat row's own, if it has one
             plugin->deleteFromParent();
         }
     auto* made = insertDevice (track, instrument);

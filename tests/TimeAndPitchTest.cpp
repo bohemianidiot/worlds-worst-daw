@@ -268,6 +268,20 @@ public:
                 expectEquals (notes[i]->getNoteNumber(), rows[i]->getRowNote());
                 expectWithinAbsoluteError (notes[i]->getStartBeat().inBeats(), (double) i, 1.0e-6);
             }
+            // The pieces are the song's: a copy read from its state plays the same ones.
+            edit.flushState();
+            auto again = te::loadEditFromState (t.engine, edit.state.createCopy(), {});
+            for (auto* other : te::getAudioTracks (*again))
+                if (other->itemID == sliced->itemID)
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        expectWithinAbsoluteError (wwd::rowsOf (*other)[i]->start->getCurrentValue(), 25.0f * (float) i, 1.0e-3f, "saved");
+                        expectWithinAbsoluteError (wwd::rowsOf (*other)[i]->noteLength->getCurrentValue(), 1.0f, 1.0e-3f, "saved");
+                    }
+            {
+                juce::String none;
+                expect (wwd::sliceToBeat (*clip, {}, none) == nullptr && none.isNotEmpty(), "nowhere to cut: says so and makes nothing");
+            }
             expect (clip->isMuted());
             expect (beat->getEditTimeRange() == clip->getEditTimeRange());
 
