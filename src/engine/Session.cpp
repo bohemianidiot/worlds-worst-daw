@@ -260,7 +260,7 @@ te::MidiClip* addCell (te::AudioTrack& track, int scene)
 
 te::Clip* copyToCell (te::Clip& clip, te::AudioTrack& track, int scene)
 {
-    return hasCells (track) && takesClip (track, clip.state) ? insertInCell (track, scene, clip.state.createCopy(), loopsAsCell (clip)) : nullptr;
+    return hasCells (track) && fitsTrack (track, clip.state) ? insertInCell (track, scene, clip.state.createCopy(), loopsAsCell (clip)) : nullptr;
 }
 
 juce::Array<te::Clip*> moveCells (const juce::Array<te::Clip*>& clips, const std::vector<CellPlace>& places, bool copy)
@@ -277,7 +277,7 @@ juce::Array<te::Clip*> moveCells (const juce::Array<te::Clip*>& clips, const std
             clip->removeFromParent();
     juce::Array<te::Clip*> made;
     for (size_t i = 0; i < std::min (states.size(), places.size()); ++i)
-        if (auto* track = places[i].track; track != nullptr && hasCells (*track) && takesClip (*track, states[i]))
+        if (auto* track = places[i].track; track != nullptr && hasCells (*track) && fitsTrack (*track, states[i]))
             if (auto* clip = insertInCell (*track, places[i].scene, states[i], looping[i]))
                 made.add (clip);
     return made;

@@ -809,7 +809,7 @@ juce::Array<SessionView::Chosen> SessionView::landingFor (const juce::Array<te::
         const auto column = here + columns.indexOf (dynamic_cast<te::AudioTrack*> (clip->getTrack())) - first;
         const auto track = columns[column];
         const auto scene = isCell (*clip) ? place.scene + sceneOf (*clip) - sceneOf (*clips.getFirst()) : place.scene + next[column]++;
-        if (track == nullptr || isGroup (*track) || scene < 0 || ! takesClip (*track, clip->state))
+        if (track == nullptr || isGroup (*track) || scene < 0 || ! fitsTrack (*track, clip->state))
             return {};
         to.add ({ track->itemID, scene });
     }

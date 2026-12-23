@@ -16,14 +16,17 @@ int trackIndex (te::Clip& clip)
 }
 } // namespace
 
-bool takesClip (te::Track& track, const juce::ValueTree& clipState)
+bool fitsTrack (te::Track& track, const juce::ValueTree& clipState)
 {
-    if (isFrozen (track))   // it would play over the clips unfreezing brings back
-        return false;
     if (clipState.hasType (te::IDs::AUDIOCLIP))
         return kindOf (track) == TrackKind::audio;
     auto* audioTrack = dynamic_cast<te::AudioTrack*> (&track);
     return clipState.hasType (te::IDs::MIDICLIP) && audioTrack != nullptr && playsMidi (*audioTrack);
+}
+
+bool takesClip (te::Track& track, const juce::ValueTree& clipState)
+{
+    return ! isFrozen (track) && fitsTrack (track, clipState);   // it would play over the clips unfreezing brings back
 }
 
 std::vector<ClipFrom> clipsFrom (const juce::Array<te::Clip*>& clips)
@@ -98,7 +101,7 @@ void splitAtRange (const juce::Array<te::Track*>& tracks, te::TimeRange range)
 juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>& chosen)
 {
     auto clips = chosen;
-    clips.removeIf ([] (auto* clip) { return isCell (*clip); });   // the grid copies its own
+    clips.removeIf ([] (auto* clip) { return isCell (*clip) || ! takesClip (*clip->getTrack(), clip->state); });   // the grid copies its own
     juce::Array<te::Clip*> copies;
     if (clips.isEmpty())
         return copies;

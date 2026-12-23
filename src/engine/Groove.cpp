@@ -212,7 +212,12 @@ void shapeGroove (te::Clip& clip, const std::function<void (Groove&)>& change)
             late *= settings.amount / 100.0;
         for (auto& velocity : groove->velocity)
             velocity *= settings.velocity / 100.0;
-        groove->name = "My groove";   // DRAFT
+        // A name no kept groove has either: keeping this one mustn't replace one shaped in another song.
+        const auto kept = savedGrooves (clip.edit.engine);
+        const juce::String base ("My groove");   // DRAFT
+        groove->name = base;
+        for (int n = 2; std::any_of (kept.begin(), kept.end(), [&] (auto& k) { return k.name == groove->name; }); ++n)
+            groove->name = base + " " + juce::String (n);
         settings.name = addGroove (clip.edit, *groove);
         settings.amount = settings.velocity = 100.0f;
         setGroove (clip, settings);
@@ -262,6 +267,8 @@ bool saveGroove (te::Engine& engine, const Groove& g)
     juce::ValueTree tree (grooveTreeID);
     write (tree, g, nullptr);
     const auto file = savedFile (engine, g.name);
+    if (file.existsAsFile())   // the one it replaces can be had back from the bin
+        file.moveToTrash();
     return file.getParentDirectory().createDirectory().wasOk() && file.replaceWithText (tree.toXmlString());
 }
 

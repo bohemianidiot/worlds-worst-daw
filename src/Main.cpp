@@ -1306,7 +1306,7 @@ private:
         const auto armable = [this]() -> wwd::te::AudioTrack*
         {
             auto* track = session != nullptr ? dynamic_cast<wwd::te::AudioTrack*> (session->selection.getTrack()) : nullptr;
-            return track != nullptr && ! wwd::isBus (*track) && wwd::getTrackInput (*track) > 0 ? track : nullptr;
+            return track != nullptr && wwd::canArm (*track) ? track : nullptr;
         };
         a.handle ("track.arm", [this, armable]
         {

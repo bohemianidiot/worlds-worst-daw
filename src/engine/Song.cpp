@@ -176,6 +176,8 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 {
     openLock = lockFor (file);
     openElsewhere = ! openLock->enter (0);
+    if (! openElsewhere)
+        file.getSiblingFile (unwanted).deleteFile();   // opened again: it's wanted
     const auto recovery = autosaveFile();
     if (! openElsewhere)   // a kill in the middle of an autosave write leaves its temporary file behind
         for (const auto& stray : file.getParentDirectory().findChildFiles (juce::File::findFiles, false, "." + file.getFileName() + "_temp*"))
@@ -337,6 +339,9 @@ void redo (te::Edit& edit)
     edit.getUndoManager().redo();
     restoreOutputs (edit);
     applyTempoMap (edit);
+    for (auto* track : te::getAudioTracks (edit))   // arming isn't in the undo: a freeze done again disarms again
+        if (isFrozen (*track) && isArmed (*track))
+            setArmed (*track, false);
 }
 
 void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID target)
@@ -453,6 +458,9 @@ void collectForSaving (te::Edit& edit)
     }
     for (auto* modifier : te::getAllModifiers (edit))
         controlsOf (*modifier);
+    for (auto* track : te::getAudioTracks (edit))
+        for (auto* clip : track->getClips())
+            clip->flushStateToValueTree();
 }
 } // namespace
 
@@ -477,8 +485,7 @@ void Song::autosave()
 
     // Written straight from the state (not EditFileOperations: no wait cursor, no lowered audio priority), with the
     // song's own loop put into the copy rather than into the transport, so nothing is heard.
-    collectForSaving (*edit);
-    edit->flushState();
+    collectForSaving (*edit);   // not Edit::flushState too: it would hold every plugin up again to ask it the same
     auto state = edit->state.createCopy();
     if (ownLoop.has_value())
     {
@@ -578,7 +585,7 @@ void Song::tidyUntitled (te::Engine& engine)
         const auto leftBehind = song.getSiblingFile (song.getFileName() + ".autosave").existsAsFile() || TakeJournal::fileFor (song).existsAsFile();
         if (isOpenElsewhere (song))
             continue;
-        if (dir.getChildFile (unwanted).existsAsFile())
+        if (dir.getChildFile (unwanted).existsAsFile() && ! leftBehind)
             dir.moveToTrash();   // it may hold a take that can't be played again: if the bin won't have it, it stays
         else if (named || (! leftBehind && ! holdsAudio (dir)))
             dir.deleteRecursively();
@@ -842,6 +849,8 @@ bool isArmed (te::AudioTrack& track)
     return input != nullptr && input->isRecordingEnabled (track.itemID);
 }
 
+bool canArm (te::AudioTrack& track) { return ! isBus (track) && getTrackInput (track) > 0 && ! isFrozen (track); }
+
 void setArmed (te::AudioTrack& track, bool armed)
 {
     if (auto* input = inputOf (track))
@@ -874,6 +883,8 @@ std::vector<bool> armedAfterClick (std::vector<bool> armed, size_t clicked, bool
 
 void armAlone (te::AudioTrack& track)
 {
+    if (! canArm (track))
+        return;
     // One armed track (8.0); mid-take the others keep recording, so this one joins them.
     if (! track.edit.getTransport().isRecording())
         for (auto* other : te::getAudioTracks (track.edit))
@@ -884,7 +895,7 @@ void armAlone (te::AudioTrack& track)
 
 void clickArm (te::AudioTrack& track, bool adding)
 {
-    if (track.edit.getTransport().isRecording())   // a click mid-take mustn't stop other tracks recording
+    if (track.edit.getTransport().isRecording() || ! canArm (track))   // a click mid-take mustn't stop other tracks recording
         return;
     juce::Array<te::AudioTrack*> tracks;
     std::vector<bool> armed;

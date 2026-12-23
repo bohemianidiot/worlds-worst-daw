@@ -123,11 +123,11 @@ void GrooveButton::showMenu()
         for (const auto& g : own)
             menu.addItem (g.name, true, now.name == g.name, choose (g.name));
     }
-    // Kept for every song, those this song hasn't taken yet.
+    // Kept for every song, those this song hasn't taken yet (one of its own may have the same name).
     const auto saved = savedGrooves (clip->edit.engine);
     juce::PopupMenu mine;
     for (const auto& g : saved)
-        if (! findGroove (clip->edit, g.name).has_value())
+        if (const auto here = findGroove (clip->edit, g.name); ! here.has_value() || ! (*here == g))
             mine.addItem (g.name, [safe, g]
             {
                 auto* c = safe != nullptr ? safe->clipOf() : nullptr;

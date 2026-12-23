@@ -62,7 +62,7 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop it (Ctrl+L), Arm track
 
 ### Menus, right-click items and buttons
 - The menu bar lists actions (name, shortcut, tick, greyed when disabled), as before.
-- **Right-click menus are built from actions** where the item acts on what the click selected: a clip (the right-click selects it first: Loop clips, Loop playback over the selection, Export MIDI file…, New chance roll), a track header (Arm track, Rename track, Delete track), the Notes panel (Cut, Copy, Paste, Duplicate, Delete, Quantize, Mute, Glue, *Adjust*, Loop playback, Align, Notes settings...; its settings are in Properties, 9.12), a Beat row's name (the Beat actions). Each shows its shortcut.
+- **Right-click menus are built from actions** where the item acts on what the click selected: a clip (the right-click selects it first: Repeat clips, Loop it, Export MIDI file…, New chance roll), a track header (Arm track, Rename track, Delete track), the Notes panel (Cut, Copy, Paste, Duplicate, Delete, Quantize, Mute, Glue, *Adjust*, Loop playback, Align, Notes settings...; its settings are in Properties, 9.12), a Beat row's name (the Beat actions). Each shows its shortcut.
 - **+ Track:** New audio track, New beat track, New bus are actions; *MIDI track ▸* lists Empty (`track.newMidi`) and then each instrument (a value).
 - **Transport buttons** run `transport.play`, `transport.record`, `transport.loop`, `transport.metronome`.
 - **Right-click on Play/Stop** (roadmap 9.0c): *Stop returns to where Play began*, *Stop stays where stopped* (ticked as the setting is; the same setting as Settings ▸ Audio's Stop behaviour), and *Go to start*.

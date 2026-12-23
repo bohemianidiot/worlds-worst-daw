@@ -258,7 +258,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     const auto editedClip = [this] { return shownClip(); };
     handle ("notes.shapeGroove", [this, editedClip]
     {
-        showGrooveShape (editedClip, { juce::Desktop::getMousePosition(), juce::Desktop::getMousePosition().translated (1, 1) });
+        showGrooveShape ([editedClip, view = juce::Component::SafePointer<NotesView> (this)] { return view != nullptr ? editedClip() : nullptr; }, { juce::Desktop::getMousePosition(), juce::Desktop::getMousePosition().translated (1, 1) });
     }, [editedClip] { return editedClip() != nullptr && ! grooveOf (*editedClip()).isOff(); });
     handle ("notes.extractGroove", [this, editedClip] { begin(); extractGroove (*editedClip(), adjustments->grooveTake()); }, hasAnyNotes);
     handle ("notes.commitGroove", [this, editedClip] { begin(); commitGroove (*editedClip()); refresh(); },

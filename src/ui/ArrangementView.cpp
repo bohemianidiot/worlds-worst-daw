@@ -156,7 +156,6 @@ public:
             name.setText (track->getName(), juce::dontSendNotification);
 
         arm.setToggleState (isArmed (*track), juce::dontSendNotification);
-        arm.setEnabled (! isFrozen (*track));
         mute.setToggleState (isMuted (*track), juce::dontSendNotification);
         solo.setToggleState (isSoloed (*track), juce::dontSendNotification);
         monitor.setToggleState (isMonitoring (*track), juce::dontSendNotification);
@@ -169,7 +168,7 @@ public:
             input.addItemList (names, 1);
         }
         input.setSelectedItemIndex (getTrackInput (*track), juce::dontSendNotification);
-        arm.setEnabled (getTrackInput (*track) > 0);
+        arm.setEnabled (canArm (*track));
         monitor.setEnabled (getTrackInput (*track) > 0);
 
         // A bus has no input: a B badge stands where its record controls would be. (A beat track records from the keys

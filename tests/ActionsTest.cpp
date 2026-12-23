@@ -52,7 +52,8 @@ public:
             again.fromText (keys.toText());
             for (const auto& a : wwd::allActions())
                 expect (again.keysOf (a.id) == keys.keysOf (a.id), a.id);
-            again.fromText (R"(<SHORTCUTS><ACTION name="no.suchAction"><KEY key="ctrl + D"/></ACTION><ACTION name="edit.split"><KEY key="ctrl + D"/></ACTION></SHORTCUTS>)");
+            const auto key = "<KEY key=\"" + d.getTextDescription() + "\"/></ACTION>";   // "command + D" on the Mac
+            again.fromText ("<SHORTCUTS><ACTION name=\"no.suchAction\">" + key + "<ACTION name=\"edit.split\">" + key + "</SHORTCUTS>");
             expectEquals (again.ownerOf (d), juce::String ("edit.split"));
             expect (again.keysOf ("edit.duplicate").isEmpty(), "a key runs one action");
 

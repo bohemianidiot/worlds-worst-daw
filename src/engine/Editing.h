@@ -10,6 +10,8 @@ namespace wwd
 
 /** Whether a clip with this state can live on `track`: audio clips on audio tracks, MIDI clips (beat clips too) on MIDI
     and beat tracks. */
+bool fitsTrack (te::Track& track, const juce::ValueTree& clipState);
+/** The same, for its timeline: a frozen track takes nothing new there (bounce.md). */
 bool takesClip (te::Track& track, const juce::ValueTree& clipState);
 
 /** A clip as it was when a drag began. */
