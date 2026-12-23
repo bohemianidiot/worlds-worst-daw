@@ -1,0 +1,52 @@
+# Playtest: the overnight build-out (2026-12-23)
+
+Everything here passed the automated tests on Windows and was looked at in screenshots. Nothing was heard, played on a real keyboard, recorded through the Scarlett, or dragged with a real mouse. That's what this list is for.
+
+**To open it:** close the app, then `git switch overnight-build` in the project folder and double-click `Launch.cmd`. To go back to how it was: `git switch main`. Work on a copy of any song you care about: songs saved by the new version may not open fully in the old one.
+
+Do them in any order; stop whenever. For each: does it do what you'd expect, and does it feel right?
+
+## 1. Sounds (20 min)
+1. + Track, MIDI track, **Wavetable**. Go through its presets from the KeyLab. Drag its picture up and down. Try the pitch and mod wheels.
+2. The same with **Synth** and **Keys**. Which presets are worth keeping?
+3. A beat track with each of the three **kits** (Presets on its Sampler or the browser's My presets and Stock sounds).
+4. On a vocal or guitar: **EQ** (the live picture), Compressor, Delay, Reverb (try Shimmer and Duck), Saturator's modes, Chorus, **Vocoder** (pick a synth track as its Voice or Sidechain source).
+5. Drag on the devices' **pictures**: the tooltip says what they turn.
+
+## 2. Recording (15 min, Scarlett)
+1. Loop four bars, arm, Rec, and go round three times. The takes appear under the track: drag across parts to build the best one. Try *Next take* from the command palette.
+2. **Punch**: only the marked stretch records.
+3. Play without recording, then *Capture what I just played*.
+4. **Unplug the Scarlett in the middle of a throwaway recording.** What you'd recorded should still be there. This is the one I'm least sure of.
+5. *Transpose what I play* while monitoring: is the delay bearable?
+
+## 3. Arranging (15 min)
+1. Drag across empty space (a stretch of time), then Delete, Ctrl+D, Ctrl+X. Ctrl-drag still boxes whole clips. **Is this the right way round?**
+2. **Main** now stays at the bottom while tracks scroll.
+3. Groups: Ctrl+G, fold, drag tracks in and out. Freeze a heavy track; bounce one.
+4. Drop in a loop with a known tempo, *Follow tempo*, change the song's tempo. Then the Audio panel: drag a warp marker, transpose it.
+5. *Open recent*, Save on a new song, closing one you never saved.
+
+## 4. Session grid (10 min)
+1. The Session workspace tab. Double-click cells to make clips, launch them, launch a scene.
+2. **Rec jam**, Play, launch things, Stop: the arrangement should hold what you heard.
+
+## 5. Moving things (10 min)
+1. Devices panel, + Modulation, LFO. Drag it onto a knob, on one of our devices and on Vital. Alt-drag a ring.
+2. Put effects in a rack, + Macro, turn it with a KeyLab knob.
+3. Notes panel, B: bend a note's pitch line.
+
+## 6. Beats (10 min)
+1. A pattern longer than a bar, 7 steps, triplets; variations A, B, C.
+2. Give the snare its own channel. Slice a drum loop into rows.
+
+## 7. Keys and look (10 min)
+1. Settings, Keys: change a shortcut; teach a KeyLab button and a fader.
+2. Settings, Appearance: **Calm** (new), then Lava, Porcelain and Orbit. Icons in place of R M S I A: clearer or not? Track colours: a bar, a wash (Lava) or a dot (Porcelain)?
+
+## Questions only you can answer
+- Which plugin gave you trouble before the plugin check (10.4)?
+- CLAP plugins need a new library. Yes or no?
+- Piano and strings need recordings with a licence. Is there a budget, or free ones only?
+- Glass on floating panels and Lava's background cost more time per frame than we allow. Keep the look, or make it lighter?
+- The talks still to have: Auto grid, the look of device panels (14.0), writing your own devices (20.0), sharing songs (21).

@@ -288,7 +288,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         begin();
         setPlaysEarlyNotes (*clip, ! playsEarlyNotes (*clip));
     }, [editedClip] { return editedClip() != nullptr; }, [editedClip] { return editedClip() != nullptr && playsEarlyNotes (*editedClip()); });
-    // Loop playback over the selection's span, else what the clip shows (the app's handler takes selected clips).
+    // Loop it: play goes round the selection's span, else what the clip shows (the app's handler takes selected clips).
     const auto toLoop = [this]() -> te::TimeRange
     {
         if (source == nullptr)

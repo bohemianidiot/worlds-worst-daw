@@ -1,6 +1,6 @@
 # M14 — The look
 
-**Status:** planned · **Needs:** [M11](11-every-piece.md) (every device kind exists to design for), [M12](12-tracking.md) (headers carry groups, colours and meters), [M13](13-modulation.md) (knobs carry modulation) · **Feeds:** every device built after it uses the kit · **Checkpoint 5** after this milestone.
+**Status:** in progress (14.2 and parts of 14.3, 14.4 and 14.6 built 2026-12-23) · **Needs:** [M11](11-every-piece.md) (every device kind exists to design for), [M12](12-tracking.md) (headers carry groups, colours and meters), [M13](13-modulation.md) (knobs carry modulation) · **Feeds:** every device built after it uses the kit · **Checkpoint 5** after this milestone.
 
 **Goal, in plain words:** one visual pass instead of four. Device panels, the device UI kit, an icon system, the track and lane headers and the Graphics revisit (the theme engine was built fast, ahead of most of the app) happen together, once the app has most of its parts, so they share one visual language and nothing gets redesigned twice. Was old Milestone 10 plus the Graphics revisit.
 

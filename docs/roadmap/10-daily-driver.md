@@ -1,6 +1,6 @@
 # M10 — Daily driver
 
-**Status:** next · **Needs:** [M9](09-automate.md) · **Feeds:** everything after it (less friction in every playtest) · **Checkpoint 3** after this milestone.
+**Status:** built 2026-12-23 (overnight), waiting for its playtest · **Needs:** [M9](09-automate.md) · **Feeds:** everything after it (less friction in every playtest) · **Checkpoint 3** after this milestone.
 
 **Goal, in plain words:** the small things that make the app annoying to live in get fixed in one sweep, your shortcuts and KeyLab buttons become yours, and your real plugin folder is checked. Each item is small; together they decide whether you reach for the app or for Pro Tools.
 

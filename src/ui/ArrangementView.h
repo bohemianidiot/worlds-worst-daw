@@ -169,7 +169,7 @@ private:
     /** The selected lane, as the editor takes it (null: none). */
     std::unique_ptr<ParameterLane> selectedLane() const;
 
-    /** Right-click on a clip (selected first): Loop clips, Loop playback over the selection, Export MIDI file (MIDI
+    /** Right-click on a clip (selected first): Repeat clips, Loop it, Export MIDI file (MIDI
         clips), New chance roll (a MIDI clip with a note under 100%), all actions. */
     void showClipMenu (te::Clip&);
 

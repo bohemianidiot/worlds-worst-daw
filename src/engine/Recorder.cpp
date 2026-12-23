@@ -151,7 +151,8 @@ void Recorder::stop()
             auto params = all;
             params.targetsToStop = { a.track };
             params.discardRecordings = true;
-            [[maybe_unused]] const auto none = a.input->stopRecording (params);
+            if (edit.getAllInputDevices().contains (a.input))   // it may have gone with its device
+                [[maybe_unused]] const auto none = a.input->stopRecording (params);
         }
         for (auto* input : edit.getAllInputDevices())
             input->stopRecording (all).map_error ([this] (const auto& problem)

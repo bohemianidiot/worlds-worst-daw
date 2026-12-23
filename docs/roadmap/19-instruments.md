@@ -1,6 +1,6 @@
 # M19 — Instruments, deep
 
-**Status:** planned · **Needs:** [M13](13-modulation.md), [M14](14-look.md), M11's stand-ins in use · **Feeds:** nothing yet.
+**Status:** 19.1-19.3 built 2026-12-23 (overnight), waiting for their playtest · **Needs:** [M13](13-modulation.md), [M14](14-look.md), M11's stand-ins in use · **Feeds:** nothing yet.
 
 **Goal, in plain words:** the nice-to-haves at the end (Stephen, 2026-12-14): the deep synth, and really fleshed-out preset instruments (piano, strings and the rest), replacing or growing M11's simple ones. Their presets are taste: DRAFT until Stephen says.
 

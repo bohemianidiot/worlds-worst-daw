@@ -30,7 +30,13 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 | 13.2 racks with macros, dragging devices along the chain, chains that save their modulation | built, tested by machine; dragging not tried with a real mouse | "Racks" |
 | 13.3 pitch lines on notes, with their own tool; stock instruments, MPE plugins and MIDI export follow them | built, tested by machine; drawing not tried with a real mouse, no MPE plugin tried | "Pitch lines" |
 | 11.7 other songs in the browser: their tracks, clips, devices and sounds | built, tested by machine; dragging not tried with a real mouse | "Songs in the browser" |
-| 18.1, 18.2 Session grid and recording a jam | **done**, tested by machine and looked at in Graphite; not tried by hand (session.md) | "Session grid's engine" |
+| 18.1, 18.2 Session grid and recording a jam | built, tested by machine; not tried by hand | "The Session panel" |
+| 15.1-15.4 following the tempo, warp markers, transpose, synced preview, sample-rate offer, live transpose | built, tested by machine | "The Audio panel", "Loops play in time" |
+| 17.1-17.4 step sizes, lengths, variations, row channels, slicing | built, tested by machine | "Beat II" |
+| 10.1-10.5, 9.18 windows, saving, shortcut editor, MIDI buttons, plugin check, updating launchers, one loop | built, tested by machine | "Daily-driver polish" and after |
+| 16.1-16.4 deeper Delay, Reverb, Saturator, Chorus; Vocoder | built, tested by machine | "Deeper delay", "Vocoder" |
+| 19.1-19.3 Wavetable, its links and presets | built, tested by machine | "Wavetable" |
+| 14.2, parts of 14.3, 14.4, 14.6 device pictures, icons, Main's row, track marks, Calm, contrast | built, looked at in every preset | "Pictures you can drag" and after |
 
 ## Calls I made (for Stephen to confirm or change)
 - Synth, Keys and all effects are our own code, not Tracktion's 4OSC or Airwindows (stock-devices.md says why). Every range, default and name is DRAFT.
@@ -46,13 +52,16 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 - Pitch lines are edited with a tool of their own (B), and a plugin gets them only when you tick Send pitch lines (MPE) on its card.
 - A track from another song comes without what it played into, unless you bring that too (drag its group, or the whole song). It lands at the end.
 - Fixed on the way: the EQ's and Compressor's curves were never drawn (only their dots and guides).
+- Wavetable's tables are drawn by our own code (six families), and its links are its own, beside the track's modulation sources.
+- Choices on a device (a wave, a filter's type) are menus, not dials.
+- Main stays at the bottom of the arrangement. Lava's tracks have a colour wash and Porcelain's a dot in place of the bar.
+- Effects stay a chain of cards in the Devices panel, as in Live. Lanes under a track hold automation and takes, never effects.
+- A new song lives in a temporary place until its first Save.
 
 ## Not verified (needs ears, hardware or a Mac)
 - How any stock device sounds: tests check tuning, levels, timing and stability only.
 
-## Where it stopped (2026-12-23, usage limit)
-- **18.1 and 18.2 are built** and their quick review's nine findings fixed; tests pass. Not re-reviewed, nor tried by hand or ear.
-- **15.1 is started, not working yet:** the spec (time-and-pitch.md, DRAFT), Signalsmith Stretch 1.1.0 as a submodule, and the adapter in `src/engine/stretch/`. The adapter has never been compiled.
-- **Next for 15.1:** in both CMake files add `src/engine/stretch` and `external/signalsmith-stretch` to the include path and define `TRACKTION_ENABLE_TIMESTRETCH_RUBBERBAND=1`; turn on `enableReadAheadForTimeStretchNodes` in `AppBehaviour`; test the adapter alone (a tone's pitch, length and start).
-- **Watch out:** Tracktion's cell insert turns Follow tempo on for audio (`setAutoTempo (true)`), harmless only while there is no stretcher. Once there is one, `insertInCell` and `copyToTimeline` must put the clip's own setting back. Use `setUsesProxy (false)` only on clips that stretch, so others play exactly as now.
-- **Then:** the full Opus review of M12 and M13, the rest of M15, M17, M10, 9.18, M14, M16, M19.
+## What's left
+- **Waits for Stephen:** CLAP (a dependency), sampled piano and strings (licences), the 14.0, 20.0 and 21 talks, Auto grid, Lava's and the glass floats' frame cost, merging to `main`.
+- **Can be built any time:** 14.5 (hide any element, bind looks to live signals), the rest of 14.4 and 14.6, rack commands from the keyboard (13-modulation.md), the checkpoints and a simplify session ([../process/simplify.md](../process/simplify.md)).
+- **The playtest:** [overnight-playtest.md](overnight-playtest.md).

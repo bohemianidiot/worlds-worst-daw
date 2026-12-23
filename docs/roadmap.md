@@ -15,22 +15,22 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | # | Milestone | Status | In one line |
 |---|---|---|---|
 | 0–8 | [Built](roadmap/done.md) | done | Build, sound, recording, plugins, mixer, beats, browser, finishing a song, notes; plus the theme engine, docking and the floor (old 11.x) |
-| 9 | [Automate](roadmap/09-automate.md) | **in progress** | Automation, the timeline and the MIDI editor's tools (built, simplified in 9.R); adjustments as layers (9.17) built 2026-12-22; next: 9.18 (one loop), then the Mac playtest |
-| 10 | [Daily driver](roadmap/10-daily-driver.md) | next | Polish sweep, shortcut editor, plugin check, update check |
+| 9 | [Automate](roadmap/09-automate.md) | built, to playtest | Automation, the timeline and the MIDI editor's tools (built, simplified in 9.R); adjustments as layers (9.17) built 2026-12-22; 9.18 (one loop) built 2026-12-23; next: the Mac playtest |
+| 10 | [Daily driver](roadmap/10-daily-driver.md) | built 2026-12-23, to playtest | Polish sweep, shortcut editor, plugin check, update check |
 | | **Checkpoint 3** | | Reviews 9–10; extra agenda: tools worth borrowing from Premiere, Illustrator, Blender; where the shortcut-language rethink goes (10-daily-driver.md, For 10.3) |
 | 11 | [Every piece in play](roadmap/11-every-piece.md) | built 2026-12-23, to playtest | Presets; a simple synth, keys, drum kits, effects in every category, MIDI effects |
 | 12 | [Track like Pro Tools](roadmap/12-tracking.md) | built 2026-12-23, to playtest | Punch, takes, comping, organising tracks, monitoring, freeze |
 | | **Checkpoint 4** | | Reviews 11–12 |
 | 13 | [Modulation and racks](roadmap/13-modulation.md) | built 2026-12-23, to playtest | LFOs, envelopes, macros, racks, note expressions |
-| 14 | [The look](roadmap/14-look.md) | planned | Device panels and kit, icons, headers, the Graphics revisit |
+| 14 | [The look](roadmap/14-look.md) | **in progress**: 14.2 and parts of 14.3, 14.4, 14.6 built 2026-12-23; 14.0 is a talk with Stephen | Device panels and kit, icons, headers, the Graphics revisit |
 | | **Checkpoint 5** | | Reviews 13–14 |
 | 15 | [Time and pitch](roadmap/15-time-and-pitch.md) | built 2026-12-23, to playtest | Warping, clip tempo and transpose, live input transpose |
-| 16 | [Effects, deep](roadmap/16-effects.md) | planned | Our delay, reverb, saturator, chorus, vocoder; CLAP |
+| 16 | [Effects, deep](roadmap/16-effects.md) | built 2026-12-23, to playtest; CLAP waits for Stephen | Our delay, reverb, saturator, chorus, vocoder; CLAP |
 | | **Checkpoint 6** | | Reviews 15–16 |
 | 17 | [Beat II](roadmap/17-beat-2.md) | built 2026-12-23, to playtest | Any pattern length and metre, choke, per-row effects, slicing |
 | 18 | [Jam](roadmap/18-jam.md) | built 2026-12-23, to playtest | Clip-launch grid, recording a jam |
 | | **Checkpoint 7** | | Reviews 17–18 |
-| 19 | [Instruments, deep](roadmap/19-instruments.md) | planned | The deep synth, piano and strings, fleshed-out presets |
+| 19 | [Instruments, deep](roadmap/19-instruments.md) | 19.1-19.3 built 2026-12-23, to playtest; 19.4 waits for samples | The deep synth, piano and strings, fleshed-out presets |
 | 20 | [Extend with code](roadmap/20-extend.md) | planned | Device format and add-ons, one language |
 | | **Checkpoint 8** | | Reviews 19–20 |
 | 21 | [Collaborate](roadmap/21-collaborate.md) | planned | Sharing a song, freeze cache, change notes |
