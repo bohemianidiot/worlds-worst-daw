@@ -70,7 +70,7 @@ Theme engine and graphics:
 - **Notes panel proportions (9.6, 9.5):** the selection box's stretch tabs are 3 × `edgeGrab` with a corner of one line width (NoteSelection.cpp); the pen readout is `rulerStep` × 3 wide where a point's readout is × 2.
 - **Notes panel lanes (8.3):** a beat clip's lane names and dividers use `text.muted` and `divider` directly.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip (`notes.root`, `space.xs` wide) isn't a Style element.
-- **The EQ analyser** (2026-12-23): its shade (30% of the ink), fall, tilt and range are constants in DeviceFace.cpp and Spectrum.h; a dot mark is three times the mark's width.
+- **The EQ picture** (2026-12-23): the analyser's shade (30% of the ink), fall, 3 dB/octave tilt and −80 to 0 dB range, and the response's fill (18% of the ink), ±18 dB range, curve width (two thirds of a knob arc) and handle size (`space.m`) are constants in DeviceFace.cpp and Spectrum.h. A dot mark on a track is three times the mark's width.
 - **Pop-out window border** (4 px): not a style.
 - **The Notes tool icons'** stroke (1.5 lines) in NotesView.
 - **Beat view (9.0b):** a row's note name in `text.muted`, the drag line in `accent`: roles, not elements.

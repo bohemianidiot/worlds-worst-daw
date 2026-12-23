@@ -3,10 +3,10 @@
 ## Start here
 This guide sits beside your work: click a heading to open or close it. Drag the Guide by its header to move it or float it, and open it again from Help.
 The window is made of panels. Drag a panel by its header to move it, drag the line between two panels to resize them, and use the View menu to bring back one you closed. {view.maximise} makes the panel you're in fill the window.
-The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts. If they don't all fit, » lists the rest.
+The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts. If they don't all fit, » lists the rest. A tab opens the way you left it; to start each one fresh every time, untick "Open as I left them" beside Workspaces in {options.settings}.
 The word MIDI at the bottom left lights when your keyboard is heard.
 Right-click almost anything to see what you can do with it. {view.palette} finds any command by name.
-{file.openRecent} lists the last songs you worked on. {edit.undo} undoes and {edit.redo} redoes. {file.save} saves, and asks for a name the first time. A song is a folder: copy the folder and you've copied the song.
+{file.openRecent} lists the last songs you worked on. {edit.undo} undoes and {edit.redo} redoes. {file.save} saves, and asks for a name the first time. A song is a folder: copy the folder and you've copied the song. If you close a song you never named and choose not to save it, it goes; one with sounds or recordings in it waits and goes to the bin the next time the app starts.
 {edit.rename} renames whatever you've selected. To change a shortcut, or give a command a button on your MIDI keyboard, choose {options.keys}. Its last group lets knobs and faders move things like the selected track's volume, the same in every song.
 On Windows, {menu.file}, {menu.edit} and the others open the menus from the keyboard.
 No sound? Open {options.settings} and pick your speakers or interface under Audio.
@@ -74,7 +74,7 @@ The Beat panel is a step grid. Each row is one sound and each box is a moment in
 - A, B, C and D are variations: up to four patterns in one clip. Pick an unused letter to start from a copy of the pattern you're on. Copies of the clip in your song can each play a different one.
 - Right-click a row's name and choose "Its own channel" to give it its own fader and effects in the mixer. "Show its channel" opens those effects.
 - The panel's ... menu lists the rows from the first down, or from the top note down as the piano roll does.
-- The Velocity, Pitch and Chance modes change how hard, how high and how often each step plays: drag up or down on a lit box. Switch back to Steps to turn hits on and off.
+- The Velocity, Pitch and Chance modes change how hard, how high and how often each step plays: drag up or down on a lit box. The step under the mouse shows its number. Switch back to Steps to turn hits on and off.
 - While the Beat panel shows, Play loops the pattern.
 
 ## Notes: the piano roll {notes}
@@ -107,8 +107,8 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - Right-click a knob to link it to a knob on a MIDI controller or to automate it.
 - Drag a device by its card to change the order the sound passes through.
 - To hold several devices together, right-click one and choose Put in a rack, then drag others onto it by their cards. A rack folds, switches off, moves and saves as one. "+ Macro" on it adds a knob that can turn any of the knobs inside. To put all a track's effects in one, right-click the track.
-- "+ Modulation", at the left, adds something that moves knobs for you. LFO is a wave that goes round and round, Steps is a pattern you draw, Random changes by chance, Follower follows how loud the track is, Keys follows what you play. A Macro is one knob that turns several others. Drag it onto any knob, or right-click any control, faders and sends too, and choose Modulate. Right-click it to rename or remove it.
-- Drag one from the left onto any knob. The coloured ring shows how far it moves the knob, and the dot shows where it is now. Alt-drag the knob to change how far. Click its name at the left for its settings and a list of what it moves.
+- "+ Modulation", at the left, adds something that moves knobs for you. LFO is a wave that goes round and round, Steps is a pattern you draw, Random changes by chance, Follower follows how loud the track is, Keys follows what you play. A Macro is one knob that turns several others. Right-click one to rename or remove it.
+- Drag one from the left onto any knob, or right-click any control, faders and sends too, and choose Modulate. The coloured ring shows how far it moves the knob, and the dot shows where it is now. Alt-drag the knob to change how far. Click its name at the left for its settings and a list of what it moves.
 - To turn several knobs from one on your MIDI controller, add a Macro, drag it onto each of them, then right-click the Macro's own knob and choose Learn MIDI.
 
 ## Sounds: your samples {sounds}
