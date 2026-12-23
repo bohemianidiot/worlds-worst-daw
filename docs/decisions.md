@@ -353,3 +353,12 @@ First playtest notes (Stephen): the panel has the right controls but is too long
 
 ## 2026-12-22 — Adjustments are layers on the clip's notes
 Change of mind from playtest 5, agreed the same day (Stephen: "lets go"). An adjustment used to change the notes and go back to neutral once kept, so getting back to the start meant undoing every tweak. **Now it stays on the notes and stays tweakable:** the clip saves the notes as they were with the adjustments' settings; the notes shown are the result, so what's drawn is what plays and exports. Ctrl+Z undoes the last tweak; Reset or Remove takes its effect off entirely; **Apply and Discard go**; *Make permanent* is in each one's •••. **A note edited by hand keeps its adjustments** (at 100% Quantize it snaps again). **Randomness lives only in Humanize:** Quantize's and Velocity's *Random* go (the Groove's stays: it's the groove's own feel). Reverses the preview rules of 2026-12-16 and 2026-12-17 for the Notes panel (the Beat view's `OperationCard` keeps them). Live MIDI effects on a track (11.6) stay a separate thing. Spec: properties-portal.md "Adjustments as layers"; the rules there marked DRAFT are Claude's, for his playtest.
+
+## 2026-12-23 — Rec with Loop on records takes (DRAFT, overnight run)
+Rec used to turn Loop off. Now it goes round and keeps each pass as a take (takes.md). Beat tracks overdub into their pattern instead.
+
+## 2026-12-23 — In the arrangement a click selects and only the bar numbers move the playhead (overnight run)
+From the 9.0 playtest. Empty space gets an edit cursor for Paste, and dragging it selects time, as in the Notes panel and Live (editing.md).
+
+## 2026-12-23 — Our own freeze, not Tracktion's (overnight run)
+Tracktion's refuses tracks that go to another track, so nothing in a group could be frozen. Ours is the bounce with the file put in the track's place (bounce.md).

@@ -30,6 +30,11 @@ juce::Array<te::Clip*> splitClips (const juce::Array<te::Clip*>&, te::TimePositi
     copies. */
 juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>&);
 
+/** Removes what the tracks play inside a range, cutting clips at its ends. */
+void clearRange (const juce::Array<te::Track*>&, te::TimeRange);
+/** Splits every clip on the tracks at both ends of a range. */
+void splitAtRange (const juce::Array<te::Track*>&, te::TimeRange);
+
 /** Fades on audio clips (docs/systems/editing.md, 7.4): equal-power curves; zero length removes one. */
 void setFadeIn (te::AudioClipBase&, te::TimeDuration);
 void setFadeOut (te::AudioClipBase&, te::TimeDuration);
@@ -50,6 +55,11 @@ class ClipClipboard
 {
 public:
     void copy (const juce::Array<te::Clip*>&);
+    /** What the tracks play inside a range: clips are cut at its ends. Pasted, it takes the range's length, silence
+        included. */
+    void copy (const juce::Array<te::Track*>&, te::TimeRange);
+    /** How long what's copied is: where the next paste would follow on. */
+    te::TimeDuration getLength() const { return length; }
     bool isEmpty() const { return entries.empty(); }
 
     /** Adds the copied clips with their first one on `firstTrack` at `time`, the rest in the same layout on the tracks
@@ -66,5 +76,7 @@ private:
         juce::File audio;   // an audio clip's source file
     };
     std::vector<Entry> entries;
+    te::TimeDuration length;
+    void add (te::Clip&, int trackOffset, te::TimeRange part, te::TimePosition from);
 };
 } // namespace wwd

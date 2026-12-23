@@ -12,6 +12,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     EditingTest.cpp
     GridTest.cpp
     GuideTest.cpp
+    BounceTest.cpp
     ExportTest.cpp
     SongWatcherTest.cpp
     DevicesTest.cpp
@@ -54,6 +55,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Effects.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/DrumSounds.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Presets.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Bounce.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Export.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Instruments.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiEffects.cpp

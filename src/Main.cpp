@@ -1,6 +1,7 @@
 #include "DemoSong.h"
 #include "engine/AudioEngine.h"
 #include "engine/Automation.h"
+#include "engine/Bounce.h"
 #include "engine/Devices.h"
 #include "engine/Editing.h"
 #include "engine/Export.h"
@@ -349,6 +350,15 @@ public:
             wwd::takes::setShown (*track, true);
         });
         add ([shoot, this] { shoot ("takes", *getTopLevelComponent()); });
+        add ([this]   // a stretch of time over two tracks
+        {
+            const auto all = wwd::te::getAudioTracks (session->song.getEdit());
+            const auto first = all.indexOf (dynamic_cast<wwd::te::AudioTrack*> (session->selection.getTrack()));
+            const auto& bars = session->song.getEdit().tempoSequence;
+            session->selection.selectRange ({ bars.toTime (wwd::te::BeatPosition::fromBeats (4.0)), bars.toTime (wwd::te::BeatPosition::fromBeats (10.0)) },
+                                            { all[first], all[first + 1] }, {});
+        });
+        add ([shoot, this] { shoot ("range", *getTopLevelComponent()); });
         add ([this]   // two groups, one inside the other, and two tracks selected
         {
             auto& edit = session->song.getEdit();
@@ -718,6 +728,7 @@ public:
     /** Runs `then` once the song's unsaved changes are saved or discarded; never if the user cancels. */
     void confirmDiscard (std::function<void()> then)
     {
+        stopRender();   // quitting from outside gets past its window: never save what it set aside
         // A take in progress isn't in the song until recording stops, so stop first (keeping it) and count it.
         const bool wasRecording = session->transport.isRecording();
         if (wasRecording)
@@ -876,6 +887,11 @@ private:
         a.handle ("edit.redo", [edit] { wwd::redo (edit()); });
         a.handle ("edit.split", [this, edit]
         {
+            if (const auto range = session->selection.getRange(); range.has_value() && ! range->isCursor())
+            {
+                edit().getUndoManager().beginNewTransaction();
+                return wwd::splitAtRange (range->tracks, range->time);
+            }
             auto split = session->selection.getClips();
             if (auto* track = dynamic_cast<wwd::te::ClipTrack*> (session->selection.getTrack()); split.isEmpty() && track != nullptr)
                 split.addArray (track->getClips());
@@ -902,13 +918,19 @@ private:
             for (auto* clip : clips())
                 wwd::setLooping (*clip, on);
         }, hasClips, allLoop);
-        a.handle ("clip.loopPlayback", [edit, clips]
+        a.handle ("clip.loopPlayback", [this, edit, clips]
         {
+            if (const auto picked = session->selection.getRange(); picked.has_value() && ! picked->isCursor())
+                return wwd::setLoop (edit(), picked->time);
             auto range = clips().getFirst()->getEditTimeRange();
             for (auto* clip : clips())
                 range = range.getUnionWith (clip->getEditTimeRange());
             wwd::setLoop (edit(), range);
-        }, hasClips);
+        }, [this, hasClips]
+        {
+            const auto picked = session != nullptr ? session->selection.getRange() : std::nullopt;
+            return hasClips() || (picked.has_value() && ! picked->isCursor());
+        });
         const auto chanceClips = [this, clips]
         {
             juce::Array<wwd::te::Clip*> found;
@@ -1024,6 +1046,29 @@ private:
             for (auto* track : picked())
                 wwd::setSoloSafe (*track, safe);
         }, [onePicked] { return onePicked() != nullptr; }, [onePicked] { return onePicked() != nullptr && wwd::isSoloSafe (*onePicked()); });
+        const auto bounceable = [this, picked]
+        {
+            const auto range = session != nullptr ? session->selection.getRange() : std::nullopt;
+            const auto tracks = range.has_value() && ! range->isCursor() ? range->tracks : picked();
+            return std::any_of (tracks.begin(), tracks.end(), [] (auto* t) { return wwd::canBounce (*t); });
+        };
+        const auto frozen = [onePicked] { return onePicked() != nullptr && wwd::isFrozen (*onePicked()); };
+        a.handle ("track.freeze", [this, picked, step, frozen]
+        {
+            if (! frozen())
+                return bounceTracks (picked(), {}, true);
+            step();
+            for (auto* track : picked())
+                if (auto* audio = dynamic_cast<wwd::te::AudioTrack*> (track))
+                    wwd::unfreeze (*audio);
+        }, [bounceable, frozen] { return bounceable() || frozen(); }, frozen);
+        a.handle ("track.bounce", [this, picked]
+        {
+            const auto range = session->selection.getRange();
+            if (range.has_value() && ! range->isCursor())
+                return bounceTracks (range->tracks, range->time, false);
+            bounceTracks (picked(), {}, false);
+        }, bounceable);
         const auto selectedTrack = [this] { return session != nullptr ? session->selection.getTrack() : nullptr; };
         a.handle ("track.showAutomation", [selectedTrack] { wwd::setLanesOpen (*selectedTrack(), ! wwd::lanesOpen (*selectedTrack())); },
                   [selectedTrack] { return selectedTrack() != nullptr; },
@@ -1306,6 +1351,7 @@ private:
     juce::TimedCallback saveWorkspaces { [this] { saveWorkspaces.stopTimer(); workspaces.save(); } };
     wwd::DockHost dockHost;   // after the panels it shows, so it goes first
     std::unique_ptr<Session> session;
+    std::unique_ptr<wwd::TrackRender> trackRender;   // while a bounce or freeze renders
     wwd::Exporter exporter;   // after the session, so it stops before the song it renders goes
     std::unique_ptr<juce::AlertWindow> exportWindow;   // modal while the exporter runs
     double exportProgress = 0.0;                       // its bar
@@ -1356,10 +1402,17 @@ private:
     }
 
     /** Tracktion stops reaching the song (MIDI controllers, learn) before it goes. */
+    /** Drops a render in progress, its files with it, and puts back what it had set aside in the song. */
+    void stopRender()
+    {
+        exporter.cancel();
+        exportWindow = nullptr;
+        trackRender.reset();
+    }
+
     void closeSession()
     {
-        exporter.cancel();   // it renders the song
-        exportWindow = nullptr;
+        stopRender();   // it renders the song
         palette.close();   // its actions would run on the views that go
         juce::PopupMenu::dismissAllActiveMenus();   // so would a right-click menu's
         for (const auto* id : songPanels)   // the session's panels go with it
@@ -1456,34 +1509,85 @@ private:
         if (renders.empty())
             return statusBar.showNotice ("Nothing to export: no track plays into Main.");
 
-        session->transport.stop();
         const auto first = renders.front().destFile;
+        render ("Exporting", first.getParentDirectory().getFullPathName(), std::move (renders), [this, first] (const juce::String& error)
+        {
+            if (error.isNotEmpty())
+                return statusBar.showNotice (error);
+            statusBar.showNotice ("Exported to " + first.getParentDirectory().getFullPathName());
+            first.revealToUser();
+        });
+    }
+
+    /** Freeze, or bounce to new tracks (bounce.md): the same render, then the files take their places. */
+    void bounceTracks (const juce::Array<wwd::te::Track*>& tracks, std::optional<wwd::te::TimeRange> part, bool freezing)
+    {
+        auto* device = audioEngine.getDeviceManager().getCurrentAudioDevice();
+        if (device == nullptr)
+            return statusBar.showNotice ("Bouncing uses the interface's sample rate: connect it first.");
+        session->transport.stop();   // first: a take in progress becomes a clip, and nothing plays without its fader
+        auto& edit = session->song.getEdit();
+        auto wanted = tracks;
+        if (freezing)
+            wanted.removeIf ([] (auto* track) { return wwd::isFrozen (*track); });
+        trackRender = std::make_unique<wwd::TrackRender> (edit, wanted, part, device->getCurrentSampleRate());
+        const auto renders = trackRender->renders;
+        if (renders.empty())
+        {
+            trackRender.reset();
+            return statusBar.showNotice ("Nothing to bounce: no clips there.");
+        }
+        juce::StringArray names;
+        for (auto* track : trackRender->tracks)
+            names.add (track->getName());
+        render (freezing ? "Freezing" : "Bouncing", names.joinIntoString (", "), renders, [this, renders, part, freezing] (const juce::String& error)
+        {
+            const auto done = trackRender->tracks;
+            trackRender.reset();   // faders and sends back
+            if (error.isNotEmpty())
+                return statusBar.showNotice (error);
+            session->song.getEdit().getUndoManager().beginNewTransaction();
+            for (int i = 0; i < done.size(); ++i)
+            {
+                const auto& file = renders[(size_t) i];
+                if (freezing)
+                    wwd::freeze (*done[i], file.destFile, file.time.getStart());
+                else if (auto* track = wwd::placeBounce (*done[i], file.destFile, file.time.getStart(), part))
+                    session->selection.selectTrack (track);
+            }
+        });
+    }
+
+    /** Runs renders behind the modal progress window, then `onDone` with "" or the problem. */
+    void render (const juce::String& title, const juce::String& what, std::vector<wwd::te::Renderer::Parameters> renders,
+                 std::function<void (const juce::String& error)> onDone)
+    {
+        session->transport.stop();
         exportProgress = 0.0;
-        exportWindow = std::make_unique<juce::AlertWindow> ("Exporting", first.getParentDirectory().getFullPathName(),
+        exportWindow = std::make_unique<juce::AlertWindow> (title, what,
                                                            juce::MessageBoxIconType::NoIcon, this);
         exportWindow->addProgressBarComponent (exportProgress);
         exportWindow->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        exportWindow->enterModalState (true, juce::ModalCallbackFunction::create ([this] (int)
+        exportWindow->enterModalState (true, juce::ModalCallbackFunction::create ([this, onDone] (int)
         {
             if (exporter.isRunning())   // Cancel (not the window closing because the export finished)
             {
                 exporter.cancel();
-                finishExport ("Export cancelled.", {});
+                finishRender ("Cancelled.", onDone);
             }
         }), false);
 
-        exporter.start (std::move (renders), [this, first] (const juce::String& error) { finishExport (error, first); });
+        exporter.start (std::move (renders), [this, onDone] (const juce::String& error) { finishRender (error, onDone); });
     }
 
-    void finishExport (const juce::String& error, const juce::File& first)
+    void finishRender (const juce::String& error, const std::function<void (const juce::String&)>& onDone)
     {
         exportWindow = nullptr;
         if (session != nullptr)
             session->song.getEdit().getTransport().ensureContextAllocated();   // the render had playback's devices
-        if (error.isNotEmpty())
-            return statusBar.showNotice (error);
-        statusBar.showNotice ("Exported to " + first.getParentDirectory().getFullPathName());
-        first.revealToUser();
+        onDone (error);
+        if (session != nullptr)
+            wwd::updateAudibility (session->song.getEdit());   // a mute or solo pressed on a controller meanwhile
     }
 
     /** A new song, named after the old one has gone (a never-saved Untitled frees its name when it closes). */
@@ -1661,7 +1765,9 @@ private:
         exportProgress = exporter.getProgress();
         updateBrowser();   // a Sampler added to or removed from the selected track
         const auto pdc = wwd::compensatedLatency (session->song.getEdit());
-        statusBar.setReadoutSuffix (pdc > 0.0 ? juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 PDC ")) + wwd::formatMs (pdc) : juce::String());
+        const juce::String dot (juce::CharPointer_UTF8 (" \xc2\xb7 "));
+        const auto cpu = audioEngine.getEngine().getDeviceManager().getCpuUsage();   // how much of each buffer's time the song takes
+        statusBar.setReadoutSuffix ((pdc > 0.0 ? dot + "PDC " + wwd::formatMs (pdc) : juce::String()) + dot + "CPU " + juce::String (juce::roundToInt (cpu * 100.0f)) + "%");
 
         if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
             window->setName (session->song.getName() + (session->song.hasUnsavedChanges() ? "*" : "") + " - " + appName);

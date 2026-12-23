@@ -129,6 +129,105 @@ std::vector<te::Renderer::Parameters> exportRenders (te::Edit& edit, const juce:
     return renders;
 }
 
+namespace
+{
+/** What a render of a few tracks also needs, for as long as its graph is being built (then all is as it was; the
+    graph keeps what it was built with).
+    Tracktion renders a send or a sidechain key only along with its source track, and a source's own output would then be
+    heard too. So sources outside the render go to a bus made for the moment, its fader all the way down: their sends and
+    keys arrive and they don't. A rendered track that goes to a bus outside the render goes straight to Main, or it
+    would be silent. */
+class RenderRoutes
+{
+public:
+    explicit RenderRoutes (te::Renderer::Parameters& p) : edit (*p.edit)
+    {
+        const auto all = te::getAllTracks (edit);
+        juce::Array<te::AudioTrack*> wanted;
+        for (int i = 0; i < all.size(); ++i)
+            if (auto* track = p.tracksToDo[i] ? dynamic_cast<te::AudioTrack*> (all[i]) : nullptr)
+                wanted.add (track);
+        for (auto* track : wanted)
+            if (auto* bus = outputOf (*track); bus != nullptr && ! reachesAny (*track, wanted))
+                pointAt (*track, te::DeviceManager::getDefaultAudioOutDeviceName (false));
+
+        juce::Array<te::AudioTrack*> feeders;
+        for (bool found = true; found;)   // a feeder can have feeders
+        {
+            found = false;
+            auto heard = wanted;
+            heard.addArray (feeders);
+            for (auto* track : te::getAudioTracks (edit))
+                if (! heard.contains (track) && ! reachesAny (*track, heard) && feedsAny (*track, heard))
+                {
+                    feeders.add (track);
+                    found = true;
+                    break;
+                }
+        }
+        if (feeders.isEmpty())
+            return;
+
+        juce::ValueTree fader (te::IDs::PLUGIN), track (te::IDs::TRACK);
+        fader.setProperty (te::IDs::type, te::VolumeAndPanPlugin::xmlTypeName, nullptr);
+        fader.setProperty (te::IDs::volume, 0.0, nullptr);
+        track.appendChild (fader, nullptr);
+        edit.state.appendChild (track, nullptr);   // last, so no other track's number changes
+        sink = te::getAudioTracks (edit).getLast();
+        for (auto* feeder : feeders)
+            if (! reachesAny (*feeder, feeders))   // one inside another feeder arrives through it
+                pointAt (*feeder, "track " + juce::String (sink->getAudioTrackNumber()));
+        p.tracksToDo.setBit (te::getAllTracks (edit).indexOf (sink.get()));
+    }
+
+    ~RenderRoutes()
+    {
+        for (auto& [device, name] : before)
+            device.setProperty (te::IDs::name, name, nullptr);
+        if (sink != nullptr)
+            edit.state.removeChild (sink->state, nullptr);
+    }
+
+    te::AudioTrack::Ptr sink;
+
+private:
+    te::Edit& edit;
+    std::vector<std::pair<juce::ValueTree, juce::var>> before;   // where each output is kept, and what it said
+
+    void pointAt (te::AudioTrack& track, const juce::String& name)
+    {
+        track.getOutput().flushStateToValueTree();
+        auto device = track.state.getChildWithName (te::IDs::OUTPUTDEVICES).getChildWithName (te::IDs::DEVICE);
+        before.emplace_back (device, device[te::IDs::name]);
+        device.setProperty (te::IDs::name, name, nullptr);
+    }
+
+    /** Whether the track's output goes into one of these, directly or through other buses. */
+    static bool reachesAny (te::AudioTrack& track, const juce::Array<te::AudioTrack*>& these)
+    {
+        for (auto* bus = outputOf (track); bus != nullptr; bus = outputOf (*bus))
+            if (these.contains (bus))
+                return true;
+        return false;
+    }
+
+    /** Whether it sends to, or keys a device on, one of these or a track heard through them. */
+    bool feedsAny (te::AudioTrack& source, const juce::Array<te::AudioTrack*>& these) const
+    {
+        const auto heard = [&these] (te::AudioTrack* track) { return track != nullptr && (these.contains (track) || reachesAny (*track, these)); };
+        for (auto* send : sendsOf (source))
+            if (heard (busOf (*send)))
+                return true;
+        for (auto* track : te::getAudioTracks (edit))
+            if (heard (track))
+                for (auto* plugin : track->pluginList)
+                    if (sidechainOf (*plugin) == &source)
+                        return true;
+        return false;
+    }
+};
+} // namespace
+
 RenderBatch::RenderBatch (const std::vector<te::Renderer::Parameters>& renders)
 {
     for (const auto& params : renders)
@@ -143,7 +242,11 @@ RenderBatch::RenderBatch (const std::vector<te::Renderer::Parameters>& renders)
         }
         Task t;
         t.file = params.destFile;
-        t.task = te::render_utils::createRenderTask (params, {}, t.progress.get(), nullptr);
+        auto routed = params;
+        RenderRoutes routes (routed);
+        if (routes.sink != nullptr)
+            sinks.push_back (routes.sink);
+        t.task = te::render_utils::createRenderTask (routed, {}, t.progress.get(), nullptr);
         if (t.task == nullptr)
         {
             error = "Couldn't export " + t.file.getFileName() + ": nothing to render.";
@@ -199,6 +302,7 @@ void Exporter::start (std::vector<te::Renderer::Parameters> renders, std::functi
     // the result is posted (as te::EditRenderer does), so playback can come back as soon as onDone runs.
     auto status = std::make_unique<te::Edit::ScopedRenderStatus> (*renders.front().edit, false);
     auto batch = std::make_unique<RenderBatch> (renders);
+    sinks = batch->getSinks();   // let go of on this thread, not the render's
     thread = std::thread ([this, batch = std::move (batch), status = std::move (status), weak = std::weak_ptr<bool> (token),
                            onDone = std::move (onDone)]() mutable
     {
@@ -220,5 +324,6 @@ void Exporter::cancel()
     token.reset();
     if (thread.joinable())
         thread.join();
+    sinks.clear();
 }
 } // namespace wwd

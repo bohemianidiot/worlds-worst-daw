@@ -1,5 +1,6 @@
 #include "ArrangementView.h"
 #include "TrackMenus.h"
+#include "LevelMeter.h"
 #include "ColourMenu.h"
 #include "engine/Clips.h"
 #include "engine/MidiFiles.h"
@@ -119,12 +120,19 @@ public:
         badge.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (name);
         addAndMakeVisible (input);
+        addAndMakeVisible (meter);
         addChildComponent (badge);
         lookAndFeelChanged();
         refresh();
     }
 
     te::AudioTrack& getTrack() { return *track; }
+
+    void refreshMeter()
+    {
+        meter.showInput (unmonitoredInputLevel (*track));
+        meter.refresh();
+    }
 
     void refresh()
     {
@@ -204,8 +212,11 @@ public:
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
+        auto inside = getLocalBounds().withTrimmedLeft (indent()).withTrimmedBottom (t.line);
+        inside.removeFromRight (t.space.s);
+        meter.setBounds (inside.removeFromRight (meter.widthNeeded()).reduced (0, t.space.xs));
         const auto small = getHeight() < 2 * t.size.row + t.space.xs;   // only the name fits: the rest is drawn out of the way
-        auto area = getLocalBounds().withTrimmedLeft (indent()).reduced (t.space.m, std::max (0, small ? (getHeight() - t.size.row) / 2 : (getHeight() - 2 * t.size.row - t.space.xs) / 2));
+        auto area = inside.reduced (t.space.m, std::max (0, small ? (getHeight() - t.size.row) / 2 : (getHeight() - 2 * t.size.row - t.space.xs) / 2));
         name.setBounds (area.removeFromTop (t.size.row));
         if (small)
             area = area.withY (getHeight()).withHeight (t.size.row);
@@ -262,6 +273,8 @@ public:
         view.actions.addTo (menu, "track.showAutomation", &view);
         if (takesButton.isVisible())
             view.actions.addTo (menu, "track.showTakes", &view);
+        for (auto* id : { "track.freeze", "track.bounce" })
+            view.actions.addTo (menu, id, &view);
         menu.addSubMenu ("Automation mode", modeMenu (*track));
         addOrganiseItems (menu, view.actions, &view, view.selection, *track, ThemeLookAndFeel::theme (*this));
         view.actions.addTo (menu, "track.rename", &view);
@@ -303,6 +316,7 @@ private:
     int depth = 0;                     // groups it's inside: how far in it sits
     bool pressedInSelection = false;   // the press kept several selected, in case it's a drag
     AutomationToggle automation { *track };
+    LevelMeter meter { *meterOf (*track), "arrangement/header/meter" };
     juce::Label badge { {}, "B" };
     juce::ComboBox input;
     juce::StringArray inputList;
@@ -1146,6 +1160,30 @@ void ArrangementView::paint (juce::Graphics& g)
         g.restoreState();
     }
 
+    // The time range, or the edit cursor.
+    if (const auto range = selection.getRange())
+    {
+        const juce::Graphics::ScopedSaveState keep (g);
+        g.reduceClipRegion (lanes);
+        const auto x1 = timeToX (range->time.getStart().inSeconds()), x2 = timeToX (range->time.getEnd().inSeconds());
+        const auto all = te::getAudioTracks (edit);
+        for (auto* track : range->tracks)
+        {
+            const auto i = all.indexOf (dynamic_cast<te::AudioTrack*> (track));
+            const auto area = juce::Rectangle<float>::leftTopRightBottom (x1, (float) trackTop (i), x2, (float) (trackTop (i) + trackPixels (i)));
+            g.setColour (t.roles.selectionBox);
+            g.fillRect (area);
+            const auto& look = t.partsOf ("arrangement/range").selection;
+            const auto colour = look.colour.value_or (t.roles.accent);
+            const auto edge = std::max (lw, look.width);
+            paintGlow (g, area, 0.0f, colour, look.glow);
+            g.setColour (colour);
+            g.fillRect (area.withWidth (edge));
+            if (! range->isCursor())
+                g.fillRect (area.withLeft (x2 - edge));
+        }
+    }
+
     // Playhead.
     if (playheadX >= (float) lanes.getX())
     {
@@ -1453,6 +1491,9 @@ void ArrangementView::scrollToShow (te::Track& track)
 //==============================================================================
 void ArrangementView::updatePlayhead()
 {
+    for (auto& header : headers)
+        header->refreshMeter();
+
     auto& transport = edit.getTransport();
     const auto now = transport.getPosition().inSeconds();
     const auto lanes = lanesArea();
@@ -1550,7 +1591,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
             selection.toggleClip (*clip);   // Ctrl-click adds or removes; no drag
             return;
         }
-        if (! selection.isSelected (*clip))
+        if (! selection.isSelected (*clip) || (selection.getRange().has_value() && ! e.mods.isPopupMenu()))   // the clip, not the stretch of time over it
             selection.selectClips ({ clip });
         dragClip = clip->itemID;
         edit.getUndoManager().beginNewTransaction();
@@ -1603,13 +1644,62 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     }
     else
     {
-        // Empty lane space: a press moves the playhead; a drag draws a selection box (Ctrl keeps what's selected).
+        // Empty lane space: a click puts the edit cursor there, on that track; a drag selects a stretch of time on the
+        // tracks it crosses. Ctrl-drag draws a box that adds whole clips. (The bar numbers move the playhead.)
         boxKeeps = e.mods.isCommandDown() ? selection.getClips() : juce::Array<te::Clip*>();
         selection.selectClips (boxKeeps);
         dragClip = {};
-        drag = Drag::box;
-        box = { e.x, e.y, 0, 0 };
+        drag = e.mods.isCommandDown() ? Drag::box : Drag::range;
+        box = {};
+        dragMouseFrom = xToTime ((float) e.x);
+        rangeFromY = e.y;
+        if (drag == Drag::range)
+        {
+            if (auto* clicked = trackAt (e.y))
+                selection.selectTrack (clicked);
+            selectRangeTo (e.getPosition());
+        }
     }
+}
+
+void ArrangementView::selectRangeTo (juce::Point<int> to)
+{
+    const auto at = [this] (double s) { return snapped (te::TimePosition::fromSeconds (std::max (0.0, s))); };
+    const auto from = at (dragMouseFrom), here = at (xToTime ((float) to.x));
+    const te::TimeRange time (std::min (from, here), std::max (from, here));
+    const auto fromY = rangeFromY;
+    const auto top = std::min (fromY, to.y), bottom = std::max (fromY, to.y);
+
+    juce::Array<te::Track*> tracks;
+    juce::Array<te::Clip*> touched;
+    const auto all = te::getAudioTracks (edit);
+    for (int i = 0; i < all.size(); ++i)
+        if (trackPixels (i) > 0 && trackTop (i) <= bottom && trackTop (i) + trackPixels (i) > top)
+        {
+            tracks.add (all[i]);
+            for (auto* clip : all[i]->getClips())
+                if (! time.isEmpty() && clip->getEditTimeRange().overlaps (time))
+                    touched.add (clip);
+        }
+    if (! tracks.isEmpty())
+        selection.selectRange (time, tracks, touched);
+}
+
+void ArrangementView::pasteClips()
+{
+    const auto range = selection.getRange();
+    auto* track = range.has_value() ? range->tracks.getFirst() : selection.getTrack();
+    if (track == nullptr)
+        track = te::getAudioTracks (edit).getFirst();
+    if (track == nullptr)
+        return;
+    const auto time = range.has_value() ? range->time.getStart() : snapped (edit.getTransport().getPosition());
+    edit.getUndoManager().beginNewTransaction();
+    const auto pasted = clipboard.paste (edit, *track, time);
+    if (range.has_value())   // the cursor goes to its end, so pasting again follows on
+        selection.selectRange (te::TimeRange::emptyRange (time + clipboard.getLength()), { track }, pasted);
+    else
+        selection.selectClips (pasted);
 }
 
 void ArrangementView::selectInBox()
@@ -1729,11 +1819,18 @@ void ArrangementView::addActions()
 {
     // Selected points first, else clips (automation.md): the arrangement has one selection at a time.
     const auto hasPoints = [this] { return selection.getLane() != nullptr && ! selection.getPoints().isEmpty(); };
-    const auto anySelected = [this, hasPoints] { return hasPoints() || ! selection.getClips().isEmpty(); };
-    const auto copy = [this, hasPoints]
+    const auto stretch = [this]   // a time range, not just the cursor
+    {
+        auto range = selection.getRange();
+        return range.has_value() && ! range->isCursor() ? range : std::nullopt;
+    };
+    const auto anySelected = [this, hasPoints, stretch] { return hasPoints() || stretch().has_value() || ! selection.getClips().isEmpty(); };
+    const auto copy = [this, hasPoints, stretch]
     {
         if (hasPoints())
             curves.copySelected (*selectedLane());
+        else if (const auto range = stretch())
+            clipboard.copy (range->tracks, range->time);
         else
             clipboard.copy (selection.getClips());
     };
@@ -1786,18 +1883,12 @@ void ArrangementView::addActions()
             curves.paste (*lane, snapped (edit.getTransport().getPosition()).inSeconds());
             return;
         }
-        auto* track = selection.getTrack();
-        if (track == nullptr)
-            track = te::getAudioTracks (edit).getFirst();
-        if (track == nullptr)
-            return;
-        edit.getUndoManager().beginNewTransaction();
-        selection.selectClips (clipboard.paste (edit, *track, snapped (edit.getTransport().getPosition())));
+        pasteClips();
     }, [this, timelineItem]
     {
         return timelineItem() == nullptr && (selection.getLane() != nullptr ? curves.canPaste() : ! clipboard.isEmpty());
     });
-    handle ("edit.duplicate", [this, hasPoints]
+    handle ("edit.duplicate", [this, hasPoints, stretch]
     {
         edit.getUndoManager().beginNewTransaction();
         if (auto* section = dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()))   // right after it, with its music
@@ -1807,6 +1898,13 @@ void ArrangementView::addActions()
         }
         if (hasPoints())   // right after the last selected point
             return curves.duplicateSelected (*selectedLane());
+        if (const auto range = stretch())   // right after it, silence included; the copy is the range now
+        {
+            ClipClipboard once;
+            once.copy (range->tracks, range->time);
+            const auto pasted = once.paste (edit, *range->tracks.getFirst(), range->time.getEnd());
+            return selection.selectRange ({ range->time.getEnd(), range->time.getLength() }, range->tracks, pasted);
+        }
         selection.selectClips (duplicateClips (selection.getClips()));
     }, [this, anySelected]
     {
@@ -1936,6 +2034,9 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         return;
     }
 
+    if (drag == Drag::range)
+        return selectRangeTo (e.getPosition());
+
     if (drag == Drag::box)
     {
         box = juce::Rectangle<int> (e.getMouseDownPosition(), e.getPosition());
@@ -2013,6 +2114,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
             break;
         case Drag::take:
         case Drag::box:
+        case Drag::range:
         case Drag::ruler:
         case Drag::loopNew:
         case Drag::loopStart:
@@ -2056,8 +2158,7 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
 
     if (drag == Drag::box)
     {
-        if (! e.mouseWasDraggedSinceMouseDown() && ! edit.getTransport().isRecording())   // a click: the playhead goes there
-            edit.getTransport().setPosition (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) e.x))));
+        box = {};
         repaint();
     }
     drag = Drag::none;
@@ -2101,7 +2202,7 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
               : mode == Drag::gain ? "Clip gain: drag up or down (Ctrl for fine), double-click for 0 dB."
               : mode == Drag::fadeIn || mode == Drag::fadeOut ? "Fade: drag in or out. Double-click to remove it."
               : mode == Drag::crossfade ? "Crossfade: drag sideways to set its length. Double-click to remove it."
-              : mode == Drag::move ? "Click to select, Ctrl-click to add or remove, drag to move every selected clip. Drag on empty space to select with a box."
+              : mode == Drag::move ? "Click to select, Ctrl-click to add or remove, drag to move every selected clip. Drag on empty space to select a stretch of time, Ctrl-drag to box whole clips."
                                    : juce::String());
 }
 
@@ -2267,6 +2368,12 @@ void ArrangementView::refreshHeaders()
 
 void ArrangementView::deleteSelection()
 {
+    if (const auto range = selection.getRange(); range.has_value() && ! range->isCursor())
+    {
+        edit.getUndoManager().beginNewTransaction();
+        clearRange (range->tracks, range->time);
+        return selection.selectRange (te::TimeRange::emptyRange (range->time.getStart()), range->tracks, {});
+    }
     const auto clips = selection.getClips();
     if (clips.isEmpty())
         return;

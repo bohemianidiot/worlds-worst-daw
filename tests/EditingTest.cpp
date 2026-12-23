@@ -103,6 +103,31 @@ public:
             expectWithinAbsoluteError (right[0]->getPosition().getOffset().inSeconds(), 0.5, 1e-6);
         }
 
+        beginTest ("A time range copies exactly its part, clears it, and splits at both ends");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Range").getChildFile ("Range.wwdsong"));
+            auto* edit = &song.getEdit();
+            const auto tracks = threeTracks (*edit);
+            te::insertWaveClip (*tracks[0], "a", tone, at (1.0, 1.0), te::DeleteExistingClips::no);
+            const juce::Array<te::Track*> both { tracks[0], tracks[1] };
+            const te::TimeRange range (te::TimePosition::fromSeconds (1.25), te::TimePosition::fromSeconds (1.75));
+            wwd::ClipClipboard clipboard;
+            clipboard.copy (both, range);
+            expectWithinAbsoluteError (clipboard.getLength().inSeconds(), 0.5, 1e-9);
+            const auto pasted = clipboard.paste (*edit, *tracks[1], te::TimePosition::fromSeconds (5.0));
+            expectEquals (pasted.size(), 1);
+            expectWithinAbsoluteError (pasted[0]->getPosition().getStart().inSeconds(), 5.0, 1e-6);
+            expectWithinAbsoluteError (pasted[0]->getPosition().getLength().inSeconds(), 0.5, 1e-6);
+            expectWithinAbsoluteError (pasted[0]->getPosition().getOffset().inSeconds(), 0.25, 1e-6);
+
+            wwd::splitAtRange (both, range);
+            expectEquals (tracks[0]->getClips().size(), 3);
+            wwd::clearRange (both, range);
+            expectEquals (tracks[0]->getClips().size(), 2);
+            for (auto* clip : tracks[0]->getClips())
+                expect (! clip->getEditTimeRange().overlaps (range));
+        }
+
         beginTest ("Duplicate copies the clips after the last one ends, keeping their layout");
         {
             auto edit = te::createEmptyEdit (t.engine, {});

@@ -34,6 +34,8 @@ The one list that spec *Connections* sections, the reviewer's lenses and the con
 | Parts inside a panel | Does a part of a panel that can move, fold or resize (a tool row, a lane stack, Properties) use `InnerLayoutOwner` (Panel.h, saved with the workspace) and `InnerDock` (the drag), so it docks and is remembered as the Notes panel's are? | properties-portal.md, docking.md |
 | Several selected tracks | Does a command or button on a track act on `Selection::tracksFor` (all the selected ones), and does an output change go through `routeTo`? | tracks.md |
 | Takes and recording | Does anything that starts or stops recording go through `Recorder` (src/engine/Recorder.h), so passes, punch and overdub work; and does a new kind of clip work in a take lane? | takes.md |
+| Rendering to a file | Does anything that writes audio from the song (export, freeze, bounce, later resampling) use `RenderBatch` / `Exporter` (src/engine/Export.h) and `render` in Main.cpp, so sends, keys, cancelling and the progress window work? | export.md, bounce.md |
+| Time ranges | Does a command in the arrangement act on `Selection::getRange` when there is one? | editing.md |
 | In-app guide | Does the guide (`resources/help/guide.md`) say what this adds or changes, in plain words, naming commands as `{action.id}`? A new panel needs a section (tested). | help.md |
 | Mac | Does it work on both OSes, with OS code only in `src/platform/`? | build.md |
 

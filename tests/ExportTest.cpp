@@ -117,7 +117,7 @@ public:
             expectGreaterThan (readBack (renders[2].destFile).second, 0.1f);    // the bus, with Vox in it
         }
 
-        beginTest ("Known limit: a send's signal isn't in a bus's stem (Tracktion renders a send only with its source track)");
+        beginTest ("What a send feeds a bus is in the bus's stem, without its source's own output, and the song is as it was");
         {
             auto sends = te::createEmptyEdit (t.engine, {});
             wwd::applySongDefaults (*sends);
@@ -135,7 +135,11 @@ public:
             }
             expectEquals ((int) renders.size(), 2);
             expectGreaterThan (readBack (renders[0].destFile).second, 0.1f);   // Keys, dry
-            expectLessThan (readBack (renders[1].destFile).second, 0.001f);    // the bus: the send isn't in it (yet)
+            const auto wet = readBack (renders[1].destFile).second;
+            expectGreaterThan (wet, 0.1f);   // what the send feeds it...
+            expectWithinAbsoluteError (wet, readBack (renders[0].destFile).second, 0.05f);   // ...and Keys only once
+            expectEquals (te::getAudioTracks (*sends).size(), 2);
+            expect (wwd::outputOf (*keys) == nullptr);
         }
 
         beginTest ("A cancelled export leaves no files behind");

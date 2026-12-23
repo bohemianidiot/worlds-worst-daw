@@ -42,6 +42,13 @@ public:
     juce::Array<int> getPoints() const { return points; }
     void selectPoints (te::AutomatableParameter* lane, const juce::Array<int>& indices);
 
+    /** A stretch of time on some tracks (arrangement: dragged over empty space, or the Notes panel's rule for notes), or
+        with no length the edit cursor, where Paste goes. The clips it touches are selected with it, but Delete, Cut,
+        Copy, Duplicate, Split and Loop act on the stretch itself. Selecting anything else drops it. */
+    struct Range { te::TimeRange time; juce::Array<te::Track*> tracks; bool isCursor() const { return time.isEmpty(); } };
+    std::optional<Range> getRange() const;
+    void selectRange (te::TimeRange, const juce::Array<te::Track*>&, const juce::Array<te::Clip*>& touched);
+
     /** The marker or section last clicked (timeline.md "Focus and selection"), or null: one at a time. Picking one
         clears the clips and points, and picking clips or points clears it. */
     te::Clip* getTimelineItem() const;
@@ -59,6 +66,8 @@ private:
     juce::Array<te::EditItemID> others;   // selected besides it
     juce::Array<te::EditItemID> clips;
     te::EditItemID edited;
+    std::optional<te::TimeRange> range;
+    juce::Array<te::EditItemID> rangeTracks;
     te::EditItemID timelineItem;
     juce::String lane;          // laneIdOf
     juce::Array<int> points;

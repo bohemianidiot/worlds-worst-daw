@@ -62,6 +62,33 @@ juce::Array<te::Clip*> splitClips (const juce::Array<te::Clip*>& clips, te::Time
     return right;
 }
 
+void clearRange (const juce::Array<te::Track*>& tracks, te::TimeRange range)
+{
+    for (auto* track : tracks)
+        if (auto* owner = dynamic_cast<te::ClipTrack*> (track))
+        {
+            juce::ReferenceCountedArray<te::Clip> under;
+            for (auto* clip : owner->getClips())
+                if (clip->getEditTimeRange().getIntersectionWith (range).getLength().inSeconds() > 0.001)
+                    under.add (clip);
+            for (auto* clip : under)
+                te::deleteRegion (*clip, range);
+        }
+}
+
+void splitAtRange (const juce::Array<te::Track*>& tracks, te::TimeRange range)
+{
+    for (const auto time : { range.getStart(), range.getEnd() })
+        for (auto* track : tracks)
+            if (auto* owner = dynamic_cast<te::ClipTrack*> (track))
+            {
+                juce::Array<te::Clip*> clips;
+                for (auto* clip : owner->getClips())
+                    clips.add (clip);
+                splitClips (clips, time);
+            }
+}
+
 juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>& clips)
 {
     juce::Array<te::Clip*> copies;
@@ -158,16 +185,50 @@ void ClipClipboard::copy (const juce::Array<te::Clip*>& clips)
         topTrack = std::min (topTrack, trackIndex (*clip));
     }
 
+    auto end = start;
     for (auto* clip : clips)
     {
-        Entry entry;
-        entry.state = clip->state.createCopy();
-        entry.trackOffset = trackIndex (*clip) - topTrack;
-        entry.startOffset = clip->getPosition().getStart() - start;
-        if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
-            entry.audio = audio->getSourceFileReference().getFile();
-        entries.push_back (entry);
+        add (*clip, trackIndex (*clip) - topTrack, clip->getEditTimeRange(), start);
+        end = std::max (end, clip->getPosition().getEnd());
     }
+    length = end - start;
+}
+
+void ClipClipboard::copy (const juce::Array<te::Track*>& tracks, te::TimeRange range)
+{
+    entries.clear();
+    length = range.getLength();
+    const auto all = te::getAudioTracks (tracks.getFirst()->edit);
+    int top = all.size();
+    for (auto* track : tracks)
+        top = std::min (top, all.indexOf (dynamic_cast<te::AudioTrack*> (track)));
+    for (auto* track : tracks)
+        if (auto* owner = dynamic_cast<te::ClipTrack*> (track))
+            for (auto* clip : owner->getClips())
+                if (const auto part = clip->getEditTimeRange().getIntersectionWith (range); part.getLength().inSeconds() > 0.001)
+                    add (*clip, trackIndex (*clip) - top, part, range.getStart());
+}
+
+void ClipClipboard::add (te::Clip& clip, int trackOffset, te::TimeRange part, te::TimePosition from)
+{
+    Entry entry;
+    entry.state = clip.state.createCopy();
+    entry.trackOffset = trackOffset;
+    entry.startOffset = part.getStart() - from;
+    const auto position = clip.getPosition();
+    if (part != position.time)
+    {
+        entry.state.setProperty (te::IDs::start, part.getStart().inSeconds(), nullptr);
+        entry.state.setProperty (te::IDs::length, part.getLength().inSeconds(), nullptr);
+        entry.state.setProperty (te::IDs::offset, (position.getOffset() + (part.getStart() - position.getStart())).inSeconds(), nullptr);
+        if (part.getStart() > position.getStart())
+            entry.state.removeProperty (te::IDs::fadeIn, nullptr);   // cut there, not faded
+        if (part.getEnd() < position.getEnd())
+            entry.state.removeProperty (te::IDs::fadeOut, nullptr);
+    }
+    if (auto* audio = dynamic_cast<te::AudioClipBase*> (&clip))
+        entry.audio = audio->getSourceFileReference().getFile();
+    entries.push_back (entry);
 }
 
 juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTrack, te::TimePosition time) const

@@ -17,7 +17,7 @@ From general knowledge of these programs, not looked up tonight.
 
 ## Behaviour
 - **Selecting several:** Ctrl-click (Cmd) a header or strip adds or takes away, Shift-click takes everything up to it. Mute, Solo, Colour, Delete, Group, dragging, row height and the mixer's fader then act on all of them. Faders keep their differences (each moves by the same dB). The Devices and Properties panels show the last one clicked.
-- **Group** (Ctrl+G): a new bus named *Group N* where the first track was, in its colour, with the tracks under it, set in, playing into it. A track already playing into another bus keeps doing so. Groups go in groups. **Ungroup** (Ctrl+Shift+G) or deleting the group keeps its tracks; they play into whatever the group did (deleted: Main).
+- **Group** (Ctrl+G): a new bus named *Group N* where the first track was, in its colour, with the tracks under it, set in, playing into it. A track already playing into another bus keeps doing so. Groups go in groups. **Ungroup** (Ctrl+Shift+G) or deleting the group keeps its tracks; they stay in the group it was in, if any, and play into whatever it did.
 - **- / +** on the group's header (*Fold group*) hides its tracks in the arrangement and the mixer. They still play.
 - **Dragging a header** moves the selected tracks; a line shows where they land and how far in. Over a group's lower part: into it. A track moved in or out plays into its new group, or Main, unless it was going somewhere else. *Move track up / down* do the same without the mouse.
 - **Automation lanes** move by their header too, within their track.

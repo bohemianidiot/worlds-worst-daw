@@ -43,6 +43,9 @@ public:
         "" when every file was written, else the problem in plain words; then none of the files are left behind. */
     juce::String run (std::atomic<float>& progress, const std::atomic<bool>& cancel);
 
+    /** The silent buses its renders use (stems with sends): hold them past the batch if that ends on another thread. */
+    const std::vector<te::AudioTrack::Ptr>& getSinks() const { return sinks; }
+
 private:
     struct Task
     {
@@ -50,6 +53,7 @@ private:
         std::unique_ptr<std::atomic<float>> progress = std::make_unique<std::atomic<float>> (0.0f);
         std::unique_ptr<te::Renderer::RenderTask> task;
     };
+    std::vector<te::AudioTrack::Ptr> sinks;
     std::vector<Task> tasks;
     juce::String error;   // from building the tasks
     juce::Array<juce::File> made;   // folders it made, removed again if it fails
@@ -72,6 +76,7 @@ public:
 
 private:
     std::thread thread;
+    std::vector<te::AudioTrack::Ptr> sinks;
     std::atomic<float> progress { 0.0f };
     std::atomic<bool> cancelled { false }, finished { false };
     std::shared_ptr<bool> token;   // a fresh one per export: a cancelled export's result never arrives

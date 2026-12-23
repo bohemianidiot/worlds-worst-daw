@@ -125,20 +125,18 @@ te::AudioTrack* groupTracks (te::Edit& edit, const juce::Array<te::Track*>& trac
 
 void ungroup (te::Track& group)
 {
-    auto* parent = groupOf (group);
-    for (auto* member : membersOf (group))
-        changeGroup (*member, parent);
-    group.state.removeProperty (folderID, &group.edit.getUndoManager());
-    deleteTracks (group.edit, { &group });
+    deleteTracks (group.edit, { &group });   // what was in it takes its place (removeTrack, Mixer.cpp)
 }
 
 void moveTracks (te::Edit& edit, const juce::Array<te::Track*>& tracks, te::AudioTrack* before, te::AudioTrack* group)
 {
     juce::Array<te::AudioTrack*> moving;
-    for (auto* track : topOnes (edit, tracks))
-    {
+    const auto top = topOnes (edit, tracks);
+    for (auto* track : top)
         if (track == group || (group != nullptr && everythingIn (*track).contains (group)))
             return;   // into itself
+    for (auto* track : top)
+    {
         changeGroup (*track, group);
         moving.add (track);
         moving.addArray (everythingIn (*track));

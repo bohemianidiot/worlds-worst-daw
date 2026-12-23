@@ -41,6 +41,8 @@ bool isSoloed (te::Track&);
 bool isSoloSafe (te::Track&);
 void setSoloSafe (te::Track&, bool);
 void toggleMute (te::Track&);
+/** For a change that mutes a track along with something undoable (a bounce): undo unmutes it too. */
+void setMuted (te::Track&, bool, juce::UndoManager*);
 void toggleSolo (te::Track&);
 
 /** The tracks solo lets through, or every track when nothing is soloed: each soloed track; everything downstream of

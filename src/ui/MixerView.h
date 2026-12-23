@@ -26,7 +26,6 @@ public:
 
 private:
     class Fader;
-    class Meter;
     class SendRow;
     class Strip;
 

@@ -95,9 +95,11 @@ void setSoloSafe (te::Track& track, bool safe)
     updateAudibility (track.edit);
 }
 
-void toggleMute (te::Track& track)
+void toggleMute (te::Track& track) { setMuted (track, ! isMuted (track), nullptr); }
+
+void setMuted (te::Track& track, bool muted, juce::UndoManager* undo)
 {
-    track.state.setProperty (mutedID, ! isMuted (track), nullptr);
+    track.state.setProperty (mutedID, muted, undo);
     updateAudibility (track.edit);
 }
 
@@ -142,6 +144,8 @@ juce::Array<te::Track*> heardBySolo (te::Edit& edit)
 
 void updateAudibility (te::Edit& edit)
 {
+    if (edit.isRendering())   // a render unmutes what it bounces (Bounce.h)
+        return;
     const auto heard = heardBySolo (edit);
     for (auto* track : mixTracks (edit))
     {
@@ -300,8 +304,17 @@ namespace
 void removeTrack (te::Track& track)
 {
     auto& edit = track.edit;
-    for (auto* member : membersOf (track))   // a group's own tracks stay, playing on into Main (below)
-        member->state.removeProperty ("group", &edit.getUndoManager());
+    // A group's own tracks stay, in the group it was in, and what played into it plays into whatever it did. A plain
+    // bus's tracks go to Main.
+    auto* parent = groupOf (track);
+    auto* onward = isGroup (track) ? outputOf (static_cast<te::AudioTrack&> (track)) : nullptr;
+    for (auto* member : membersOf (track))
+    {
+        if (parent != nullptr)
+            parent->itemID.setProperty (member->state, "group", &edit.getUndoManager());
+        else
+            member->state.removeProperty ("group", &edit.getUndoManager());
+    }
     for (auto* plugin : te::getAllPlugins (edit, false))
         if (plugin->getSidechainSourceID() == track.itemID)
             plugin->setSidechainSourceID ({});
@@ -310,7 +323,7 @@ void removeTrack (te::Track& track)
         for (auto* other : te::getAudioTracks (edit))
         {
             if (outputOf (*other) == &track)
-                routeTo (*other, nullptr);
+                routeTo (*other, onward);
             for (auto* send : sendsOf (*other))
                 if (busOf (*send) == &track)
                     send->deleteFromParent();

@@ -29,6 +29,9 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - {track.soloSafe} keeps a track playing when you solo others: use it on a reverb.
 - Under a track with takes shown, drag across a take to play that part of it, or press Use for all of it. The parts you hear are bright.
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click a MIDI or beat clip to open it.
+- Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead.
+- {ctrl}-drag on empty space draws a box around whole clips.
+- {track.freeze} turns a track into plain audio to save the computer work; choose it again to get everything back. {track.bounce} makes an audio copy on a new track.
 - Drag a clip to move it, or drag its edges to trim it. {alt}-drag ignores the grid.
 - {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. {clip.loop} makes a clip repeat.
 - The mouse wheel scrolls the tracks, Shift+wheel scrolls in time, and {ctrl}+wheel zooms.
@@ -76,7 +79,8 @@ Show it with {view.sounds}.
 ## Mixer: balancing the song {mixer}
 One strip per track, and Main (everything together) on the right.
 - The fader sets how loud the track is, the knob sets left or right, M mutes and S solos.
-- The meter shows the level. Keep Main out of the red.
+- The meter shows the level, here and at the end of each track's header. Keep Main out of the red.
+- "CPU" at the bottom of the window is how hard the computer is working. If it gets near 100%, freeze a track or two.
 - "+ Send" copies some of a track to a bus, for example to share one effect between tracks. Make the bus first ("+ Track", then "Bus" in the Arrangement).
 - Click Main to see and add the effects on the whole song.
 - {view.routing} shows where every track goes.
@@ -137,4 +141,5 @@ One strip per track, and Main (everything together) on the right.
 
 ## 9. Export
 1. Choose {file.export}, pick "Mix" and "Whole song", and click Export.
-2. The finished WAV file is in the exports folder inside your song's folder.
+2. "Stems" writes a file per track and bus instead, each bus with the effects your sends feed it.
+3. The finished WAV file is in the exports folder inside your song's folder.

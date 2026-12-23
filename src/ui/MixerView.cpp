@@ -7,6 +7,7 @@
 #include "ui/theme/Elements.h"
 #include "ui/theme/PostEffect.h"
 #include "Knob.h"
+#include "LevelMeter.h"
 #include "engine/Automation.h"
 #include "StatusBar.h"
 #include "engine/LoudnessMeter.h"
@@ -14,21 +15,6 @@
 
 namespace wwd
 {
-namespace
-{
-// Meter ballistics (DRAFT).
-constexpr float meterFloorDb = -60.0f;     // the bottom of the scale
-constexpr float meterHotDb = -12.0f;       // green below, amber above
-constexpr float meterFallDbPerSecond = 24.0f;
-constexpr double peakHoldSeconds = 1.5;
-
-
-float meterProportion (float dB)
-{
-    return juce::jlimit (0.0f, 1.0f, (dB - meterFloorDb) / -meterFloorDb);
-}
-} // namespace
-
 //==============================================================================
 /** The track's Volume & Pan level as a vertical fader: −∞ … +6 dB with unity marked. Drag (Ctrl for fine moves),
     wheel, double-click for 0 dB; right-click for MIDI learn. Each move is one undo step. */
@@ -199,138 +185,6 @@ private:
 };
 
 //==============================================================================
-/** A stereo peak meter after the fader (or, while an armed track isn't monitored, its input): green, amber above
-    −12 dBFS, red at 0 dBFS, a peak-hold line, and a clip light on top that stays lit until the meter is clicked. */
-class MixerView::Meter final : public juce::Component,
-                               public juce::SettableTooltipClient
-{
-public:
-    explicit Meter (te::LevelMeterPlugin& p) : plugin (&p)
-    {
-        tagElement (*this, "mixer/strip/meter");
-        setTooltip ("Level. Click to clear the red clip light.");
-        listen (&plugin->measurer);
-    }
-    ~Meter() override { listen (nullptr); }
-
-    /** Reads `input` instead of the track's own level, or the track again for nullptr. */
-    void showInput (te::LevelMeasurer* input)
-    {
-        if (auto* wanted = input != nullptr ? input : &plugin->measurer; wanted != source.get())
-            listen (wanted);
-    }
-
-    void refresh()
-    {
-        const auto now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
-        const auto elapsed = (float) std::min (0.1, now - lastRefresh);
-        lastRefresh = now;
-
-        const auto mono = client.getNumChannelsUsed() < 2;
-        const auto before = std::tuple (channels, clipped);
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            auto& c = channels[(size_t) ch];
-            const auto peak = client.getAndClearAudioLevel (mono ? 0 : ch).dB;
-            c.level = std::max (peak, c.level - meterFallDbPerSecond * elapsed);
-            if (peak >= c.hold || now - c.holdSince > peakHoldSeconds)
-            {
-                c.hold = c.level;
-                c.holdSince = now;
-            }
-            clipped = clipped || peak >= 0.0f;
-        }
-        if (std::tuple (channels, clipped) != before)
-            repaint();
-    }
-
-    void paint (juce::Graphics& g) override
-    {
-        paintArt (g, *this, Post::Kind::meters, getLocalBounds().toFloat(), [this] (juce::Graphics& art) { paintMeter (art); });
-    }
-
-    void paintMeter (juce::Graphics& g) const
-    {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds().toFloat();
-        // The wells are inset surfaces in the meter's shape; the clip light fills its well red.
-        const auto& part = t.partsOf ("mixer/strip/meter").meter;
-        PaintContext well { t, this };
-        well.outline = juce::Colours::transparentBlack;
-        if (clipped)
-            well.fill = ThemeColour (t.roles.meterClip);
-        paintMaterial (g, area.removeFromTop ((float) t.space.s), t.material (MaterialRole::inset), well, part.radius);
-        well.fill.reset();
-        area.removeFromTop ((float) t.space.xxs);
-
-        for (const auto& c : channels)
-        {
-            auto bar = area.removeFromLeft (part.width);
-            area.removeFromLeft ((float) t.space.xxs);
-            paintMaterial (g, bar, t.material (MaterialRole::inset), well, part.radius);
-
-            const auto heightAt = [&] (float dB) { return bar.getHeight() * meterProportion (dB); };
-            const auto level = heightAt (c.level);
-            const auto bottom = bar.getBottom();
-            const auto fill = [&] (juce::Colour colour, float from, float to)
-            {
-                if (level > from)
-                {
-                    g.setColour (colour);
-                    g.fillRect (bar.getX(), bottom - std::min (level, to), bar.getWidth(), std::min (level, to) - from);
-                }
-            };
-            fill (t.roles.meterOk, 0.0f, heightAt (meterHotDb));
-            fill (t.roles.meterHot, heightAt (meterHotDb), heightAt (0.0f) - (float) t.line);
-            fill (t.roles.meterClip, heightAt (0.0f) - (float) t.line, bar.getHeight());
-
-            if (c.hold > meterFloorDb)
-            {
-                g.setColour (t.roles.meterPeakHold);
-                g.fillRect (bar.getX(), bottom - heightAt (c.hold), bar.getWidth(), (float) t.line);
-            }
-        }
-    }
-
-    void mouseDown (const juce::MouseEvent&) override
-    {
-        clipped = false;
-        repaint();
-    }
-
-    int widthNeeded() const
-    {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        return 2 * (int) std::ceil (t.partsOf ("mixer/strip/meter").meter.width) + t.space.xxs;
-    }
-
-private:
-    struct Channel
-    {
-        float level = silenceDb, hold = silenceDb;
-        double holdSince = 0.0;
-        bool operator== (const Channel&) const = default;
-    };
-
-    juce::ReferenceCountedObjectPtr<te::LevelMeterPlugin> plugin;
-    juce::WeakReference<te::LevelMeasurer> source;   // an input's measurer can go with its device
-    te::LevelMeasurer::Client client;
-
-    void listen (te::LevelMeasurer* measurer)
-    {
-        if (source != nullptr)
-            source->removeClient (client);
-        source = measurer;
-        if (measurer != nullptr)
-            measurer->addClient (client);
-        client.reset();
-    }
-    std::array<Channel, 2> channels;
-    bool clipped = false;
-    double lastRefresh = juce::Time::getMillisecondCounterHiRes() / 1000.0;
-};
-
-//==============================================================================
 /** One send on a strip: the bus it feeds, its level, and Pre (lit) / post. Right-click: the level's parameter menu, and Remove send. */
 class MixerView::SendRow final : public juce::Component
 {
@@ -415,7 +269,7 @@ class MixerView::Strip final : public juce::Component
 {
 public:
     Strip (MixerView& v, te::Track& t)
-        : view (v), track (&t), isMain (t.isMasterTrack()), fader (*faderOf (t)->volParam), meter (*meterOf (t))
+        : view (v), track (&t), isMain (t.isMasterTrack()), fader (*faderOf (t)->volParam), meter (*meterOf (t), "mixer/strip/meter")
     {
         tagElement (*this, "mixer/strip");
         name.setJustificationType (juce::Justification::centred);
@@ -690,7 +544,7 @@ private:
     std::unique_ptr<Knob> pan;
     juce::TextButton mute { "M" }, solo { "S" };
     Fader fader;
-    Meter meter;
+    LevelMeter meter;
 
     int knobHeight() const
     {

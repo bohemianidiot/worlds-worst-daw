@@ -754,6 +754,8 @@ te::LevelMeasurer* unmonitoredInputLevel (te::AudioTrack& track)
     auto* input = inputOf (track);
     if (input == nullptr || isMidi (*input) || ! isArmed (track) || isMonitoring (track))
         return nullptr;
+    if (const auto& transport = track.edit.getTransport(); transport.isPlaying() && ! transport.isRecording())
+        return nullptr;   // playing back: its clips are what's heard
     return &input->getInputDevice().levelMeasurer;
 }
 

@@ -153,7 +153,7 @@ private:
 
     /** A beat clip's notes as a dot per note, one dot row per sound row (repeats included). */
     void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area);
-    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, fadeIn, fadeOut, crossfade, newClip, take };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, range, fadeIn, fadeOut, crossfade, newClip, take };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */
     te::Clip* makeClip (te::AudioTrack&, int x);
@@ -213,6 +213,7 @@ private:
     te::EditItemID crossfadeLeft;       // the clip before the join whose crossfade is dragged
     double joinFrom = 0.0;              // where that join was, in seconds
     double dragMouseFrom = 0.0;
+    int rangeFromY = 0;
     juce::Rectangle<int> box;           // the selection box being drawn
     juce::Array<te::Clip*> boxKeeps;    // clips selected before a Ctrl box began
     te::EditItemID hovered;             // the clip under the mouse: only it shows its fade handles
@@ -222,6 +223,10 @@ private:
     static float gainY (juce::Rectangle<int> clipArea, float db);
     static float gainAt (juce::Rectangle<int> clipArea, float y);
     void selectInBox();
+    /** The time and tracks from where a drag over empty space began to here (selection.md: a time range), snapped. */
+    void selectRangeTo (juce::Point<int>);
+    /** Paste, and what follows it: at the edit cursor or range if there is one, else at the playhead. */
+    void pasteClips();
     /** Where an audio clip's handles sit (x): its fade-in and fade-out squares' centres, and the join with the clip
         before it, if it has one. Hit-testing and drawing both use this. */
     struct Handles

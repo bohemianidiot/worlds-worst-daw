@@ -1,0 +1,35 @@
+# Freeze and bounce in place (roadmap 12.6)
+
+Status: **DRAFT by Claude**, built 2026-12-23 in the overnight run. Taste choices are marked DRAFT.
+
+## Purpose
+Big instruments and long effect chains use up the computer. Freeze plays a file instead until you want to change something. Bounce commits a track, or a stretch of it, to audio you can cut and drag.
+
+## Pillars served
+6 (mixes like Pro Tools), 3 (stays light on the computer), 8. Strains none.
+
+## Prior art
+From general knowledge of these programs, not looked up tonight; check before leaning on a detail.
+- **Ableton Live:** Freeze Track greys the devices and plays a file, sends and fader still live; Flatten makes it permanent.
+- **Logic:** Bounce in Place writes to a new track and mutes or deletes the source; Freeze has "source only" and "with plug-ins".
+- **Pro Tools:** Track Freeze and Track Commit, up to a chosen insert, with or without sends.
+- **Borrowed:** Live's line (before the fader and sends, so you can still mix), Logic's new track with the source muted. **Not borrowed:** choosing an insert to freeze up to; tail and source options (settings candidates).
+
+## Behaviour
+- **Freeze** (header right-click, `track.freeze`; ticked while frozen): each selected track's clips are replaced by one, *<Track> (frozen)*, and its devices switch off. Fader, pan, sends and their automation still work. Freeze again brings the clips and devices back exactly.
+- **Bounce to a new track** (`track.bounce`): the same file on a new audio track under the source, with its colour, level, pan, sends, output and group. The source is muted, not deleted. With a stretch of time selected in the arrangement, only that stretch is written, and it's cleared from the source instead.
+- Both write from the first clip to the last plus up to 4 s of tail (a stretch: exactly its length), 32-bit, to the song's `assets/`. A progress window with Cancel covers the app meanwhile. A cancelled one leaves nothing.
+- Each is one undo step. Buses and groups can't be bounced: export their stem.
+- Tracks inside a group or keyed by a sidechain sound as they do in the song.
+
+## Connections
+- **Actions:** `track.freeze`, `track.bounce`. **Saving:** what a frozen track had is in its state (`WWDFROZEN`). **Export:** shares `RenderBatch`, `Exporter` and `RenderRoutes` (export.md). **Selection:** acts on all selected tracks. **Styles:** none new.
+- **Design:** `src/engine/Bounce`. Tracktion's own freeze isn't used: it refuses a track that goes to another track, so nothing in a group could freeze. `TrackRender` switches off the strip's own plugins while the render's graph is built and until it's done; `updateAudibility` waits while a song renders.
+
+## Not covered
+- Volume and pan automation isn't copied to a bounced track. Freezing up to a chosen device. Freezing a bus.
+- While a track is frozen: a tempo change moves its kept clips but the frozen file plays at the old speed until you freeze again; moving a song section moves the frozen file, not the kept clips; trims and gain on the frozen clip are dropped on unfreezing.
+- A device switched on by hand on a frozen track works on the frozen file; unfreezing sets it as it was before.
+
+## Tests
+- `BounceTest`: what's in the file and what isn't, the new track's place, level, sends and output, a stretch of time, freezing, unfreezing, undo and redo.

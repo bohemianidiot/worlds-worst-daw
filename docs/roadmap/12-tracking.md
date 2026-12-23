@@ -10,9 +10,9 @@
 - [x] 12.1 Punch in/out; loop recording into takes (was 13.1).
 - [x] 12.2 Take lanes and comping (was 13.2).
 - [x] 12.3 (VCAs left out: see tracks.md) **Tracks you can organise:** select several tracks; drag to reorder tracks and automation lanes; folder tracks and groups with their own effects; VCAs; solo-safe; colour labels on tracks and clips from a right-click (song data), with a group's colour tinting its children (was 13.3).
-- [ ] 12.4 **Selecting and pasting in the arrangement:** a plain click selects (an empty click deselects) and the ruler moves the playhead; range selection on 9.4's design; where Paste lands.
-- [ ] 12.5 **Seeing the input:** input monitoring in the arrangement; a strip shows the input while recording and the clips while playing; meters in the track headers.
-- [ ] 12.6 Freeze and bounce in place; stems that include sends; CPU meter (was 13.4).
+- [x] 12.4 **Selecting and pasting in the arrangement:** a plain click selects (an empty click deselects) and the ruler moves the playhead; range selection on 9.4's design; where Paste lands.
+- [x] 12.5 **Seeing the input:** input monitoring in the arrangement; a strip shows the input while recording and the clips while playing; meters in the track headers.
+- [x] 12.6 Freeze and bounce in place; stems that include sends; CPU meter (was 13.4).
 
 ## Backlog
 - **Built 2026-12-23** (takes.md): **Recording into a clip that's there** (9.4 playtest, 2026-12-16): record only controllers (mod wheel, a parameter) or more notes over an existing MIDI clip instead of a new clip over it; with the loop on, stack MIDI takes and stop at the loop's end. *Spec gap, L.* → 12.1.

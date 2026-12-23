@@ -1,5 +1,6 @@
 #include "Selection.h"
 #include "engine/Automation.h"
+#include "engine/Tracks.h"
 
 namespace wwd
 {
@@ -21,10 +22,11 @@ te::Track* Selection::getTrack() const
 void Selection::selectTrack (te::Track* newTrack)
 {
     const auto id = newTrack != nullptr ? newTrack->itemID : te::EditItemID();
-    if (id == track && others.isEmpty())
+    if (id == track && others.isEmpty() && ! range.has_value())
         return;
     track = id;
     others.clear();
+    range.reset();
     if (auto* parameter = getLane(); parameter != nullptr && parameter->getTrack() != newTrack)   // the points go with their track
     {
         lane = {};
@@ -48,6 +50,7 @@ bool Selection::isSelected (const te::Track& t) const { return t.itemID == track
 
 void Selection::toggleTrack (te::Track& t)
 {
+    range.reset();
     if (t.itemID == track)
     {
         if (others.isEmpty())
@@ -69,6 +72,7 @@ void Selection::toggleTrack (te::Track& t)
 
 void Selection::extendTracksTo (te::Track& t)
 {
+    range.reset();
     const auto all = te::getAudioTracks (edit);
     const auto from = all.indexOf (dynamic_cast<te::AudioTrack*> (getTrack())), to = all.indexOf (dynamic_cast<te::AudioTrack*> (&t));
     if (from < 0 || to < 0)
@@ -104,8 +108,9 @@ void Selection::selectClips (const juce::Array<te::Clip*>& newClips)
     juce::Array<te::EditItemID> ids;
     for (auto* clip : newClips)
         ids.addIfNotAlreadyThere (clip->itemID);
-    if (ids == clips && lane.isEmpty() && ! timelineItem.isValid())
+    if (ids == clips && lane.isEmpty() && ! timelineItem.isValid() && ! range.has_value())
         return;
+    range.reset();
     clips = ids;
     timelineItem = {};
     lane = {};   // clips are what Delete, Copy and Paste reach now
@@ -113,8 +118,35 @@ void Selection::selectClips (const juce::Array<te::Clip*>& newClips)
     changed();
 }
 
+std::optional<Selection::Range> Selection::getRange() const
+{
+    if (! range.has_value())
+        return {};
+    Range found { *range, {} };
+    for (const auto& id : rangeTracks)
+        if (auto* t = te::findTrackForID (edit, id); t != nullptr && ! isHiddenByFold (*t))   // never act on what can't be seen
+            found.tracks.add (t);
+    return found.tracks.isEmpty() ? std::nullopt : std::make_optional (found);
+}
+
+void Selection::selectRange (te::TimeRange time, const juce::Array<te::Track*>& tracks, const juce::Array<te::Clip*>& touched)
+{
+    clips.clear();
+    for (auto* clip : touched)
+        clips.addIfNotAlreadyThere (clip->itemID);
+    rangeTracks.clear();
+    for (auto* t : tracks)
+        rangeTracks.add (t->itemID);
+    range = time;
+    timelineItem = {};
+    lane = {};
+    points.clear();
+    changed();
+}
+
 void Selection::toggleClip (te::Clip& clip)
 {
+    range.reset();
     if (clips.contains (clip.itemID))
         clips.removeFirstMatchingValue (clip.itemID);
     else
@@ -142,6 +174,7 @@ void Selection::selectPoints (te::AutomatableParameter* newLane, const juce::Arr
     pointCount = newLane != nullptr ? newLane->getCurve().getNumPoints() : 0;
     if (newLane != nullptr)
     {
+        range.reset();
         clips.clear();
         timelineItem = {};
     }
@@ -161,6 +194,7 @@ void Selection::selectTimelineItem (te::Clip* item)
     timelineItem = id;
     if (item != nullptr)
     {
+        range.reset();
         clips.clear();
         lane = {};
         points.clear();
