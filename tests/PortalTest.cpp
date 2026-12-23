@@ -306,8 +306,8 @@ public:
             drag (*field, from, from.translated (0.0f, -40.0f));
             expectEquals (value, 70.0, "up is more: 200 pixels for all of 0 to 100");
             expect (started == 1 && ended == 1, "one undo step");
-            drag (*field, from, from.translated (0.0f, -40.0f), juce::ModifierKeys::ctrlModifier);
-            expectEquals (value, juce::ModifierKeys (juce::ModifierKeys::ctrlModifier).isCommandDown() ? 72.0 : 90.0);
+            drag (*field, from, from.translated (0.0f, -40.0f), juce::ModifierKeys::commandModifier);   // Ctrl, or Cmd on a Mac
+            expectEquals (value, 72.0);
             drag (*field, from, from.translated (0.0f, 900.0f));
             expectEquals (value, 0.0);
             drag (*field, { 5.0f, 10.0f }, { 5.0f, -90.0f });
