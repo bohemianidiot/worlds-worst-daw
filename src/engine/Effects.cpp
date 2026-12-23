@@ -111,6 +111,7 @@ DelayPlugin::DelayPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     highCut = addFloat ("highCut", "High cut", skewed (500.0f, 20000.0f, 5000.0f), 6000.0f, hz, "Takes brightness out of each repeat, as tape does.");
     wobble = addFloat ("wobble", "Wobble", { 0.0f, 100.0f }, 0.0f, percent, "A slow drift in the repeats' pitch, like worn tape.");
     addMix (30.0f);
+    either (sync, note, time);
 }
 
 double DelayPlugin::delaySeconds() const
@@ -448,6 +449,7 @@ PhaserPlugin::PhaserPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     feedback = addFloat ("feedback", "Feedback", { 0.0f, 95.0f }, 35.0f, percent, "Sharpens the notches.");
     width = addFloat ("width", "Width", { 0.0f, 100.0f }, 50.0f, percent, "How differently left and right sweep.");
     addMix (50.0f);
+    either (sync, note, speed);
 }
 
 void PhaserPlugin::reset()
@@ -502,27 +504,31 @@ TremoloPlugin::TremoloPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     shape = addFloat ("shape", "Shape", { 0.0f, 100.0f }, 0.0f, percent, "From a smooth wave to a hard on-and-off chop.");
     stereo = addFloat ("stereo", "Stereo", { 0.0f, 100.0f }, 0.0f, percent, "At 100% left and right take turns: an auto-pan.");
     addMix (100.0f);
+    either (sync, note, speed);
 }
 
 void TremoloPlugin::process (float* left, float* right, int samples)
 {
     const auto step = lfoStep (lfo, on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
-    const auto deep = depth->getCurrentValue() / 100.0f, hard = 1.0f + 40.0f * juce::square (shape->getCurrentValue() / 100.0f);
-    const auto apart = stereo->getCurrentValue() / 100.0f * pi;
     const auto glide = 1.0f - dsp::coefficient (rate, 0.8);   // even a hard chop doesn't click
-    const auto top = std::tanh (hard);
     for (int i = 0; i < samples; ++i)
     {
-        const auto phase = twoPi * (float) lfo.advance (step);
+        const auto phase = (float) lfo.advance (step);
         const auto amount = wet.getNextValue();
         float* channels[] { left + i, right + i };
         for (int ch = 0; ch < 2; ++ch)
         {
-            const auto wave = std::tanh (std::cos (phase + (float) ch * apart) * hard) / top;   // loudest on the beat
-            gains[ch] += (1.0f - deep * 0.5f * (1.0f - wave) - gains[ch]) * glide;
+            gains[ch] += (level (phase, ch) - gains[ch]) * glide;
             *channels[ch] *= blend (1.0f, gains[ch], amount);
         }
     }
+}
+
+float TremoloPlugin::level (float phase, int channel) const
+{
+    const auto deep = depth->getCurrentValue() / 100.0f, hard = 1.0f + 40.0f * juce::square (shape->getCurrentValue() / 100.0f);
+    const auto wave = std::tanh (std::cos (twoPi * phase + (float) channel * stereo->getCurrentValue() / 100.0f * pi) * hard) / std::tanh (hard);   // loudest on the beat
+    return 1.0f - deep * 0.5f * (1.0f - wave);
 }
 
 //==============================================================================
@@ -538,6 +544,7 @@ FilterPlugin::FilterPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     note = addFloat ("note", "LFO note", rhythm::range(), (float) rhythm::quarter, rhythm::name, "One LFO cycle as a note length (when its timing is Song).");
     speed = addFloat ("speed", "LFO speed", skewed (0.02f, 20.0f, 1.5f), 1.0f, slow, "How fast the LFO moves (when its timing is Free).");
     addMix (100.0f);
+    either (sync, note, speed);
 }
 
 void FilterPlugin::prepare()
@@ -552,6 +559,15 @@ void FilterPlugin::reset()
     for (auto* s : { s1, s2 })
         s[0] = s[1] = 0.0f;
     envelope = 0.0f;
+}
+
+float FilterPlugin::responseDb (float frequency) const
+{
+    // The state variable filter's transfer function, s = j·frequency / cutoff.
+    const auto x = frequency / cutoff->getCurrentValue(), k = 2.0f - 1.96f * resonance->getCurrentValue() / 100.0f;
+    const auto below = std::sqrt (juce::square (1.0f - x * x) + juce::square (k * x));
+    const float above[] { 1.0f, k * x, x * x, std::abs (1.0f - x * x) };
+    return dsp::gainToDb (above[juce::jlimit (0, 3, juce::roundToInt (mode->getCurrentValue()))] / std::max (1.0e-6f, below));
 }
 
 void FilterPlugin::process (float* left, float* right, int samples)

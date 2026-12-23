@@ -230,6 +230,7 @@ SynthPlugin::SynthPlugin (te::PluginCreationInfo info) : InstrumentPlugin (info)
     mono = addFloat ("mono", "Voices", toggle, 0.0f, [] (float v) { return v >= 0.5f ? "Mono" : "Poly"; }, "Poly: chords. Mono: one note at a time, sliding without a new attack while keys overlap.");
     glide = addFloat ("glide", "Glide", skewed (0.0f, 2.0f, 0.2f), 0.0f, secs, "How long the pitch takes to slide from the last note.");
     heldNotes.reserve (128);
+    either (lfoSync, lfoNote, lfoSpeed);
 }
 
 void SynthPlugin::prepare()

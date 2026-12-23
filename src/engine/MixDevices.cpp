@@ -45,6 +45,14 @@ juce::String StockPlugin::describe (const te::AutomatableParameter& param) const
     return found != tooltips.end() ? found->second : juce::String();
 }
 
+bool StockPlugin::isInUse (const te::AutomatableParameter& param) const
+{
+    return std::none_of (choices.begin(), choices.end(), [&] (const Choice& c)
+    {
+        return &param == (c.which->getCurrentBaseValue() >= 0.5f ? c.whenOff : c.whenOn);
+    });
+}
+
 juce::String StockPlugin::sectionOf (const te::AutomatableParameter& param) const
 {
     const auto found = sections.find (param.paramID);

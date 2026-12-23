@@ -42,6 +42,10 @@ public:
     /** What a parameter does, in plain words (empty if the device gave none). */
     juce::String describe (const te::AutomatableParameter&) const;
 
+    /** False for a control its device's Timing switch leaves out: Time while it follows the song, Note while it doesn't.
+        The card shows the one in use. */
+    bool isInUse (const te::AutomatableParameter&) const;
+
     /** The group of controls a parameter belongs to ("Filter"), or empty: the card lays groups side by side under
         their names. */
     juce::String sectionOf (const te::AutomatableParameter&) const;
@@ -57,6 +61,12 @@ protected:
     /** Parameters added from here on belong to this group. */
     void section (const juce::String& name) { currentSection = name; }
 
+    /** Of these two only one does anything: `whenOn` while `which` is on, `whenOff` while it's off. */
+    void either (const te::AutomatableParameter::Ptr& which, const te::AutomatableParameter::Ptr& whenOn, const te::AutomatableParameter::Ptr& whenOff)
+    {
+        choices.push_back ({ which.get(), whenOn.get(), whenOff.get() });
+    }
+
     /** A parameter saved as `id` in the device's state, shown as `name`, spelt by `text` and explained by `tooltip`. */
     te::AutomatableParameter::Ptr addFloat (const juce::String& id, const juce::String& name, juce::NormalisableRange<float>,
                                             float defaultValue, std::function<juce::String (float)> text,
@@ -66,6 +76,8 @@ private:
     std::deque<juce::CachedValue<float>> values;   // a deque: the parameters keep pointers to these
     std::map<juce::String, juce::String> tooltips, sections;  // by parameter ID
     juce::String currentSection;
+    struct Choice { te::AutomatableParameter* which; te::AutomatableParameter* whenOn; te::AutomatableParameter* whenOff; };
+    std::vector<Choice> choices;
 };
 
 /** Six bands (DRAFT): low cut (12/24 dB/oct), low shelf, two bells, high shelf, high cut (see docs/systems/mixer.md). */

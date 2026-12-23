@@ -1,5 +1,6 @@
 #include "DeviceFace.h"
 #include "engine/Vocoder.h"
+#include "engine/Instruments.h"
 #include "engine/Modulation.h"
 #include "Panel.h"
 #include "engine/Devices.h"
@@ -234,6 +235,90 @@ private:
 };
 
 //==============================================================================
+/** One line across the screen, or more, each a function of how far across it is (0-1) giving how far up (0-1): what a
+    device's knobs make of it. Later lines are fainter. */
+class PlotFace final : public DeviceFace
+{
+public:
+    using Line = std::function<float (float)>;
+    PlotFace (te::Plugin& p, std::vector<Line> l, bool straight = false) : plugin (p), lines (std::move (l)), diagonal (straight) {}
+
+private:
+    te::Plugin& plugin;
+    std::vector<Line> lines;
+    bool diagonal;   // with a guide where out is in
+
+    double state() override { return parametersState (plugin); }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+    {
+        const auto& t = themeOf (*this);
+        if (diagonal && t.parts.screenGuides)
+        {
+            g.setColour (faint);
+            g.drawLine ({ a.getBottomLeft(), a.getTopRight() }, (float) t.line);
+        }
+        const auto inside = a.reduced (0.0f, curveWidth (t));   // a line along the top or bottom isn't cut
+        for (size_t i = lines.size(); i-- > 0;)   // the first on top
+        {
+            ScreenLine curve;
+            for (float x = 0.0f; x <= a.getWidth(); x += 1.0f)
+                curve.add ({ a.getX() + x, inside.getBottom() - inside.getHeight() * juce::jlimit (0.0f, 1.0f, lines[i] (x / a.getWidth())) });
+            g.setColour (i == 0 ? ink : ink.withMultipliedAlpha (0.45f));
+            g.strokePath (curve.get(), juce::PathStrokeType (curveWidth (t), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+    }
+};
+
+/** A delay's repeats over two seconds, each as loud as it comes back; with Ping-pong the right's hang below the middle. */
+class DelayFace final : public DeviceFace
+{
+public:
+    explicit DelayFace (DelayPlugin& p) : delay (p) {}
+
+private:
+    static constexpr double seconds = 2.0;
+    DelayPlugin& delay;
+
+    double state() override { return parametersState (delay) + delay.delaySeconds() * 100.0; }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+    {
+        const auto& t = themeOf (*this);
+        const auto pingPong = delay.pingPong->getCurrentValue() >= 0.5f;
+        const auto width = curveWidth (t) * 2.0f, base = pingPong ? a.getCentreY() : a.getBottom(), most = pingPong ? a.getHeight() / 2.0f : a.getHeight();
+        g.setColour (faint);
+        g.fillRect (a.withY (base - (float) t.line).withHeight ((float) t.line));
+        const auto bar = [&] (double at, float level, bool down)
+        {
+            const auto x = a.getX() + (a.getWidth() - width) * (float) (at / seconds);
+            g.fillRect (juce::Rectangle<float> (x, down ? base : base - most * level, width, most * level));
+        };
+        bar (0.0, 1.0f, false);   // the sound itself
+        if (pingPong)
+            bar (0.0, 1.0f, true);
+        const auto apart = std::max (0.004, delay.delaySeconds());
+        const auto fed = delay.feedback->getCurrentValue() / 100.0f;
+        auto level = std::sqrt (delay.mix->getCurrentValue() / 100.0f);
+        g.setColour (ink);
+        for (int n = 1; n < 500 && n * apart <= seconds && level > 0.01f; ++n, level = std::min (1.0f, level * fed))
+            bar (n * apart, level, pingPong && n % 2 == 0);
+    }
+};
+
+/** Attack, decay, sustain, release across the width: each time takes more room the longer it is, never all of it. */
+float envelopeAt (float x, float attack, float decay, float sustain, float release)
+{
+    const auto room = [] (float s) { return 0.01f + 0.28f * std::sqrt (std::min (1.0f, s / 10.0f)); };
+    const auto a = room (attack), d = room (decay), r = room (release), held = 1.0f - r;
+    if (x < a)
+        return x / a;
+    if (x < a + d)
+        return 1.0f + (sustain - 1.0f) * (1.0f - juce::square (1.0f - (x - a) / d));
+    return x < held ? sustain : sustain * juce::square (1.0f - (x - held) / r);
+}
+
+//==============================================================================
 /** The gain reduction over the last three seconds, hanging from the top (0–12 dB), newest at the right. */
 class LimiterFace final : public DeviceFace
 {
@@ -408,8 +493,6 @@ private:
         setMouseCursor (handleAt (e.position) != nullptr ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
     }
 };
-} // namespace
-
 //==============================================================================
 /** How loud the voice is in each of the vocoder's bands, low to high. */
 class VocoderFace final : public DeviceFace
@@ -445,6 +528,53 @@ private:
     }
 };
 
+/** Lines for the devices whose knobs shape a level, a wave or a tone. */
+std::unique_ptr<DeviceFace> plotFor (te::Plugin& plugin)
+{
+    const auto value = [] (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue(); };
+    const auto percent = [] (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() / 100.0f; };
+    const auto hertz = [] (float x) { return 20.0f * std::pow (1000.0f, x); };
+    if (auto* filter = dynamic_cast<FilterPlugin*> (&plugin))   // 20 Hz to 20 kHz, -36 to +24 dB
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return (filter->responseDb (hertz (x)) + 36.0f) / 60.0f; } });
+    if (auto* saturator = dynamic_cast<SaturatorPlugin*> (&plugin))   // level in across, out up
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return 0.5f + 0.5f * saturator->shape (2.0f * x - 1.0f); } }, true);
+    if (auto* crusher = dynamic_cast<CrusherPlugin*> (&plugin))   // one wave, as many steps across and up as it's left with (across: of 32 kHz)
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
+        {
+            const auto across = std::max (2.0f, 128.0f * value (crusher->sampleRate) / 48000.0f), up = std::pow (2.0f, value (crusher->bits) - 1.0f);
+            return 0.5f + 0.45f * std::round (std::sin (juce::MathConstants<float>::twoPi * std::floor (x * across) / across) * up) / up;
+        }, [] (float x) { return 0.5f + 0.45f * std::sin (juce::MathConstants<float>::twoPi * x); } });
+    if (auto* reverb = dynamic_cast<ReverbPlugin*> (&plugin))   // six seconds, 0 to -60 dB
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
+        {
+            const auto after = x * 6.0f - value (reverb->preDelay) / 1000.0f;
+            return after < 0.0f ? 0.0f : value (reverb->hold) >= 0.5f ? 1.0f : 1.0f - after / value (reverb->decay);
+        } });
+    if (auto* tremolo = dynamic_cast<TremoloPlugin*> (&plugin))   // two pulses, left over right
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return tremolo->level (std::fmod (x * 2.0f, 1.0f), 0); },
+                                                                               [=] (float x) { return tremolo->level (std::fmod (x * 2.0f, 1.0f), 1); } });
+    const auto sweep = [=] (te::AutomatableParameter::Ptr depth, te::AutomatableParameter::Ptr width, float apart)
+    {
+        return [=] (float x) { return 0.5f + 0.45f * percent (depth) * std::sin (juce::MathConstants<float>::twoPi * (x + apart * percent (width))); };
+    };
+    if (auto* chorus = dynamic_cast<ChorusPlugin*> (&plugin))   // one cycle, left over right
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (chorus->depth, chorus->width, 0.0f), sweep (chorus->depth, chorus->width, 0.25f) });
+    if (auto* phaser = dynamic_cast<PhaserPlugin*> (&plugin))
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (phaser->depth, phaser->width, 0.0f), sweep (phaser->depth, phaser->width, 0.25f) });
+    if (auto* gate = dynamic_cast<GatePlugin*> (&plugin))   // level in across, out up, -80 to 0 dB
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
+        {
+            const auto in = -80.0f + 80.0f * x;
+            return x + (in < value (gate->threshold) ? value (gate->range) / 80.0f : 0.0f);
+        } }, true);
+    if (auto* synth = dynamic_cast<SynthPlugin*> (&plugin))   // the volume's envelope over the filter's
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> {
+            [=] (float x) { return envelopeAt (x, value (synth->attack), value (synth->decay), percent (synth->sustain), value (synth->release)); },
+            [=] (float x) { return envelopeAt (x, value (synth->filterAttack), value (synth->filterDecay), percent (synth->filterSustain), value (synth->filterRelease)); } });
+    return nullptr;
+}
+} // namespace
+
 std::unique_ptr<DeviceFace> DeviceFace::forPlugin (te::Plugin& plugin)
 {
     if (auto* eq = dynamic_cast<EqPlugin*> (&plugin))
@@ -457,7 +587,9 @@ std::unique_ptr<DeviceFace> DeviceFace::forPlugin (te::Plugin& plugin)
         return std::make_unique<VocoderFace> (*vocoder);
     if (auto* sampler = dynamic_cast<SamplerPlugin*> (&plugin))
         return std::make_unique<SamplerFace> (*sampler);
-    return nullptr;
+    if (auto* delay = dynamic_cast<DelayPlugin*> (&plugin))
+        return std::make_unique<DelayFace> (*delay);
+    return plotFor (plugin);
 }
 
 DeviceFace::DeviceFace()

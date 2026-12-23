@@ -241,6 +241,9 @@ public:
     juce::String getName() const override { return getPluginName(); }
     void reset() override { lfo.phase = 0.0; gains[0] = gains[1] = 1.0f; }
 
+    /** How loud it is at a point of its cycle (0-1), left or right: what it plays and what its face draws. */
+    float level (float phase, int channel) const;
+
     te::AutomatableParameter::Ptr sync, speed, note, depth, shape, stereo;
 
 private:
@@ -261,6 +264,9 @@ public:
     static const char* getPluginName() { return "Filter"; }
     juce::String getName() const override { return getPluginName(); }
     void reset() override;
+
+    /** What it does at a frequency, in dB, where its knobs put it: for the face. */
+    float responseDb (float frequency) const;
 
     te::AutomatableParameter::Ptr mode, cutoff, resonance, drive, follow, sync, speed, note, amount;
 

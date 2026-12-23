@@ -409,6 +409,7 @@ NoteEchoPlugin::NoteEchoPlugin (te::PluginCreationInfo info) : MidiEffectPlugin 
     fade = addFloat ("fade", "Fade", { 0.0f, 100.0f }, 30.0f, percent, "How much softer each repeat is than the last.");
     pitch = addFloat ("pitch", "Pitch", { -24.0f, 24.0f, 1.0f }, 0.0f, semis, "Moves each repeat this far from the last.");
     gate = addFloat ("gate", "Gate", { 5.0f, 100.0f }, 50.0f, percent, "How much of the gap each repeat is held for.");
+    either (sync, note, time);
 }
 
 void NoteEchoPlugin::keyDown (int sample, int channel, int key, float velocity)

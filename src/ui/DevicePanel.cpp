@@ -79,7 +79,7 @@ public:
     bool refresh()
     {
         bool rebuilt = false;
-        const auto params = shownParameters (*plugin);
+        const auto params = cardParameters();
         if (params.size() != (int) knobs.size()
             || ! std::equal (knobs.begin(), knobs.end(), params.begin(),
                              [] (auto& k, auto* p) { return &k->getParameter() == p; }))
@@ -482,12 +482,21 @@ private:
         return height - 2 * inset() - t.size.row - t.space.xs;
     }
 
+    /** The parameters with a knob: of a pair where only one does anything (a delay's Note and Time), that one. */
+    juce::Array<te::AutomatableParameter*> cardParameters() const
+    {
+        auto params = shownParameters (*plugin);
+        if (auto* stock = dynamic_cast<StockPlugin*> (plugin.get()))
+            params.removeIf ([stock] (te::AutomatableParameter* p) { return ! stock->isInUse (*p); });
+        return params;
+    }
+
     void rebuildKnobs()
     {
         knobs.clear();
         sections.clear();
         auto* stock = dynamic_cast<StockPlugin*> (plugin.get());
-        for (auto* param : shownParameters (*plugin))
+        for (auto* param : cardParameters())
         {
             const auto title = stock != nullptr ? stock->sectionOf (*param) : juce::String();
             if (title.isNotEmpty() && (sections.empty() || sections.back().title->getText() != title))

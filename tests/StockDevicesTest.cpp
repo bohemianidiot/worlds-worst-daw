@@ -253,6 +253,31 @@ public:
             expectWithinAbsoluteError (rms (loud, 0.5, 1.0), 0.3535f, 0.005f);
         }
 
+        beginTest ("A control its Timing switch leaves out isn't in use; the filter's drawn curve is what it does");
+        {
+            auto delay = create (wwd::DelayPlugin::xmlTypeName);
+            auto& d = dynamic_cast<wwd::DelayPlugin&> (*delay);
+            set (d.sync, 1.0f);
+            expect (d.isInUse (*d.note) && ! d.isInUse (*d.time) && d.isInUse (*d.feedback));
+            set (d.sync, 0.0f);
+            expect (! d.isInUse (*d.note) && d.isInUse (*d.time));
+
+            for (int mode = 0; mode < 4; ++mode)
+            {
+                auto plugin = create (wwd::FilterPlugin::xmlTypeName);
+                auto& f = dynamic_cast<wwd::FilterPlugin&> (*plugin);
+                set (f.mode, (float) mode);
+                set (f.cutoff, 1000.0f);
+                for (const auto hz : { 300.0, 900.0, 3000.0 })
+                {
+                    auto sound = tone (hz, 0.25f, 0.5);
+                    const auto before = rms (sound, 0.2, 0.5);
+                    run (*plugin, sound);
+                    expectWithinAbsoluteError (juce::Decibels::gainToDecibels (rms (sound, 0.2, 0.5) / before), f.responseDb ((float) hz), 0.6f, juce::String (mode) + " at " + juce::String (hz));
+                }
+            }
+        }
+
         beginTest ("Filter: a low pass at 500 Hz takes out 8 kHz and keeps 100 Hz");
         {
             auto plugin = create (wwd::FilterPlugin::xmlTypeName);
