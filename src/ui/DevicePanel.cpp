@@ -550,7 +550,7 @@ private:
                 sections.push_back ({ knobs.size(), std::make_unique<SectionTitle> (*this, title) });
                 addAndMakeVisible (*sections.back().title);
             }
-            addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*param)));
+            addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*param, stock() != nullptr ? stock()->labelOf (*param) : juce::String())));
         }
         lookAndFeelChanged();
     }

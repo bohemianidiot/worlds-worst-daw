@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "Spectrum.h"
 #include "StockDsp.h"
 
 namespace wwd
@@ -49,6 +50,8 @@ public:
     /** The group of controls a parameter belongs to ("Filter"), or empty: the card lays groups side by side under
         their names. */
     juce::String sectionOf (const te::AutomatableParameter&) const;
+    /** A parameter's name on its card, where its group's name is already above it: "Freq" for *Low shelf freq*. */
+    juce::String labelOf (const te::AutomatableParameter&) const;
     /** How many of a group's controls belong side by side, as a table's row does (a link's From, To and Amount): 1 for
         most groups, which fill their columns from the top. */
     int rowLengthOf (const juce::String& section) const { const auto found = sideBySide.find (section); return found != sideBySide.end() ? found->second : 1; }
@@ -126,6 +129,8 @@ public:
     double responseDb (double frequency) const;
     bool isOn (size_t band) const;
     static bool isCut (size_t band);   // the low and high cuts: no gain, a slope for Q
+    SoundTap heard;   // what comes out, for the analyser
+    double sampleRate() const { return rate; }
 
 private:
     double rate = 48000.0;

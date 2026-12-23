@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/AudioEngine.h"
+#include "engine/Devices.h"
 
 namespace wwd
 {
@@ -28,6 +28,7 @@ private:
     reduction over the last few seconds. Drawn in the theme's `screen` material and through the effects aimed at
     screens; it repaints only when what it shows changes. Message thread only. */
 class DeviceFace : public juce::Component,
+                   public juce::TooltipClient,
                    private juce::Timer
 {
 public:
@@ -36,6 +37,17 @@ public:
     ~DeviceFace() override;
 
     void paint (juce::Graphics&) final;
+    juce::String getTooltip() override;
+
+    /** What a drag across and up the picture turns, where it started: the control under that part of the picture. */
+    struct Axis
+    {
+        te::AutomatableParameter* param = nullptr;
+        /** Where a value is on the picture (0..1) and back; none: along the control's own range. */
+        std::function<float (float value)> toPlace;
+        std::function<float (float place)> toValue;
+    };
+    struct Drag { Axis across, up; };
 
 protected:
     DeviceFace();
@@ -47,7 +59,20 @@ protected:
     /** The screen's drawing area in this component, clear of its corners and outline. */
     juce::Rectangle<float> screenArea() const;
 
+    /** `at`: 0..1 across and up. A face with handles of its own takes the mouse itself instead. */
+    virtual Drag dragFor (juce::Point<float> /*at*/) { return {}; }
+
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;   // puts back what a drag there turns
+    void mouseMove (const juce::MouseEvent&) override;
+
 private:
+    struct Turning { Axis axis; std::unique_ptr<ParameterGesture> gesture; float from = 0.0f; };
+    std::vector<Turning> turning;   // while dragging: across, up
+    bool turns[2] {};
+    juce::Point<float> placeOf (juce::Point<float>) const;
     double lastState = 0.0;
     void timerCallback() override;
 };

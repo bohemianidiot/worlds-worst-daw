@@ -358,7 +358,7 @@ void WavetablePlugin::releaseNote (int note) { voices.release (note, on (mono), 
 float WavetablePlugin::shownPlace (int o) const
 {
     const auto heard = heardPlace[(size_t) o].load (std::memory_order_relaxed);
-    return heard >= 0.0f ? heard : share (oscillators[(size_t) o].place);
+    return heard >= 0.0f && isEnabled() ? heard : share (oscillators[(size_t) o].place);
 }
 
 float WavetablePlugin::shape (int o, float place, float phase) const
@@ -440,9 +440,21 @@ void WavetablePlugin::render (float* left, float* right, int samples)
         float set[easedCount];
         for (int e = 0; e < easedCount; ++e)
             set[e] = eased[(size_t) e].getNextValue();
-        float together[2];
-        for (size_t i = 0; i < 2; ++i)
-            together[i] = turn (turns[i], sharedPhase[i], sharedHeld[i], n, 1.0f);
+        // How much faster links make LFO 2 go. One that runs on is every note's, so only what every note shares counts.
+        const auto speedUp = [&] (const float* from, bool shared)
+        {
+            auto by = 0.0f;
+            for (size_t i = 0; i < wired; ++i)
+                if (const auto f = wires[i].from; wires[i].to == speed2 && f != lfo2 && (! shared || f == wheel || f == pressureSource || f == slideSource || (f == lfo1 && turns[0].shared)))
+                    by += from[f] * wires[i].amount;
+            return by != 0.0f ? std::exp2 (by * 3.0f) : 1.0f;
+        };
+        float common[sources] {};
+        common[wheel] = modWheel;
+        common[pressureSource] = pressure[1];
+        common[slideSource] = slideUp[1];
+        common[lfo1] = turn (turns[0], sharedPhase[0], sharedHeld[0], n, 1.0f);
+        common[lfo2] = turn (turns[1], sharedPhase[1], sharedHeld[1], n, speedUp (common, true));
         float mixL[step16] {}, mixR[step16] {};
 
         for (auto& v : voices)
@@ -462,12 +474,8 @@ void WavetablePlugin::render (float* left, float* right, int samples)
             from[slideSource] = touchOf (slideUp, v.channel);
             from[chance] = v.random;
             const auto risen = [&] (const Turn& t) { return t.rise > 0.0f ? std::min (1.0f, v.seconds / t.rise) : 1.0f; };
-            from[lfo1] = (turns[0].shared ? together[0] : turn (turns[0], v.lfoPhase[0], v.lfoHeld[0], n, 1.0f)) * risen (turns[0]);
-            auto faster = 0.0f;
-            for (size_t i = 0; i < wired; ++i)
-                if (wires[i].to == speed2 && wires[i].from != lfo2)
-                    faster += from[wires[i].from] * wires[i].amount;
-            from[lfo2] = (turns[1].shared ? together[1] : turn (turns[1], v.lfoPhase[1], v.lfoHeld[1], n, faster != 0.0f ? std::exp2 (faster * 3.0f) : 1.0f)) * risen (turns[1]);
+            from[lfo1] = (turns[0].shared ? common[lfo1] : turn (turns[0], v.lfoPhase[0], v.lfoHeld[0], n, 1.0f)) * risen (turns[0]);
+            from[lfo2] = (turns[1].shared ? common[lfo2] : turn (turns[1], v.lfoPhase[1], v.lfoHeld[1], n, speedUp (from, false))) * risen (turns[1]);
             for (size_t i = 0; i < wired; ++i)
                 by[wires[i].to] += from[wires[i].from] * wires[i].amount;
 

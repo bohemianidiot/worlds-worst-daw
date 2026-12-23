@@ -78,7 +78,12 @@ private:
     float valueOf (Eased) const;
 
     void prepare() override;
-    void silence() override { voices.silence(); }
+    void silence() override
+    {
+        voices.silence();
+        for (auto& place : heardPlace)
+            place.store (-1.0f, std::memory_order_relaxed);
+    }
     void startNote (int, float, int) override;
     void releaseNote (int) override;
     void releaseAll() override { voices.releaseAll(); }

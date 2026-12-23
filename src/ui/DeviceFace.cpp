@@ -36,17 +36,42 @@ double parametersState (te::Plugin& plugin)
 class EqFace final : public DeviceFace
 {
 public:
-    explicit EqFace (EqPlugin& p) : eq (p) {}
+    explicit EqFace (EqPlugin& p) : eq (p), spectrum (p.heard) {}
 
 private:
     static constexpr double lowest = 20.0, highest = 20000.0;
     static constexpr float range = 18.0f;
     EqPlugin& eq;
+    Spectrum spectrum;
+    double frames = 0.0;   // counts the pictures while there's sound
     int dragged = -1, wheeled = -1;
     juce::uint32 lastWheel = 0;
     std::unique_ptr<ParameterGesture> frequencyMove, gainMove;
 
-    double state() override { return parametersState (eq); }
+    double state() override
+    {
+        if (spectrum.update())
+            frames += 1.0;
+        return parametersState (eq) + frames;
+    }
+
+    /** What's playing, behind the curve: -80 to 0 dB up the screen, leaning 3 dB an octave so a full mix looks level. */
+    void paintSpectrum (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink) const
+    {
+        const auto step = (float) themeOf (*this).space.xxs;
+        juce::Path shape;
+        shape.startNewSubPath (a.getBottomLeft());
+        for (float x = a.getX(); x <= a.getRight(); x += step)
+        {
+            const auto low = hzAt (x, a), high = hzAt (x + step, a);
+            const auto dB = spectrum.between (low, high, eq.sampleRate()) + 3.0f * (float) std::log2 (low / 1000.0);
+            shape.lineTo (x, a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (dB + 80.0f) / 80.0f));
+        }
+        shape.lineTo (a.getBottomRight());
+        shape.closeSubPath();
+        g.setColour (ink);
+        g.fillPath (shape);
+    }
 
     float xOf (double hz, juce::Rectangle<float> a) const   { return a.getX() + a.getWidth() * (float) (std::log (hz / lowest) / std::log (highest / lowest)); }
     double hzAt (float x, juce::Rectangle<float> a) const   { return lowest * std::pow (highest / lowest, juce::jlimit (0.0, 1.0, (double) ((x - a.getX()) / a.getWidth()))); }
@@ -74,6 +99,8 @@ private:
             for (const auto hz : { 100.0, 1000.0, 10000.0 })
                 g.fillRect (xOf (hz, a), a.getY(), (float) t.line, a.getHeight());
         }
+
+        paintSpectrum (g, a, ink.withMultipliedAlpha (0.3f));
 
         // The response, sampled every couple of pixels: the same filters the EQ plays.
         ScreenLine curve;
@@ -201,6 +228,13 @@ private:
     CompressorPlugin& compressor;
 
     double state() override { return parametersState (compressor) * 7.0 + compressor.getGainReduction(); }
+    /** Across: Threshold. Down, as the curve bends: more Ratio. */
+    Drag dragFor (juce::Point<float>) override
+    {
+        const auto& range = compressor.ratio->valueRange;
+        return { { compressor.threshold.get(), [] (float v) { return (v - floor) / -floor; }, [] (float place) { return floor - floor * place; } },
+                 { compressor.ratio.get(), [&range] (float v) { return 1.0f - range.convertTo0to1 (v); }, [&range] (float place) { return range.convertFrom0to1 (1.0f - juce::jlimit (0.0f, 1.0f, place)); } } };
+    }
 
     void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
     {
@@ -241,14 +275,31 @@ class PlotFace final : public DeviceFace
 {
 public:
     using Line = std::function<float (float)>;
-    PlotFace (te::Plugin& p, std::vector<Line> l, bool straight = false) : plugin (p), lines (std::move (l)), diagonal (straight) {}
+    using Turns = std::function<Drag (juce::Point<float>)>;
+    PlotFace (te::Plugin& p, std::vector<Line> l, Turns t = {}, bool straight = false) : plugin (p), lines (std::move (l)), drags (std::move (t)), diagonal (straight) {}
+
+    /** The same controls wherever the drag starts. */
+    static Turns both (Axis across, Axis up) { return [=] (juce::Point<float>) { return Drag { across, up }; }; }
+    static Axis along (const te::AutomatableParameter::Ptr& p) { return { p.get(), {}, {} }; }
+    /** From `low` at one end to `high` at the other, evenly. */
+    static Axis scale (const te::AutomatableParameter::Ptr& p, float low, float high)
+    {
+        return { p.get(), [=] (float v) { return (v - low) / (high - low); }, [=] (float place) { return low + place * (high - low); } };
+    }
+    /** 20 Hz to 20 kHz. */
+    static Axis hertz (const te::AutomatableParameter::Ptr& p)
+    {
+        return { p.get(), [] (float v) { return std::log (std::max (1.0f, v) / 20.0f) / std::log (1000.0f); }, [] (float place) { return 20.0f * std::pow (1000.0f, place); } };
+    }
 
 private:
     te::Plugin& plugin;
     std::vector<Line> lines;
+    Turns drags;
     bool diagonal;   // with a guide where out is in
 
     double state() override { return parametersState (plugin); }
+    Drag dragFor (juce::Point<float> at) override { return drags != nullptr ? drags (at) : Drag(); }
 
     void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
     {
@@ -281,6 +332,11 @@ private:
     DelayPlugin& delay;
 
     double state() override { return parametersState (delay) + delay.delaySeconds() * 100.0; }
+    Drag dragFor (juce::Point<float>) override
+    {
+        const auto synced = delay.sync->getCurrentValue() >= 0.5f;
+        return { { synced ? delay.note.get() : delay.time.get(), {}, {} }, { delay.feedback.get(), {}, {} } };
+    }
 
     void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
     {
@@ -325,15 +381,13 @@ private:
 class WavetableFace final : public DeviceFace
 {
 public:
-    explicit WavetableFace (WavetablePlugin& p) : synth (p) { setMouseCursor (juce::MouseCursor::UpDownResizeCursor); }
+    explicit WavetableFace (WavetablePlugin& p) : synth (p) {}
 
 private:
     static constexpr int behind = 8, points = 64;
     WavetablePlugin& synth;
     std::array<juce::Path, 2> shapes;   // the ones behind, kept while the table, the warp and the size stay
     std::array<double, 2> drawnFor { -1.0, -1.0 };
-    std::unique_ptr<ParameterGesture> move;
-    float from = 0.0f;
 
     double state() override { return parametersState (synth) * 3.0 + synth.shownPlace (0) * 97.0 + synth.shownPlace (1) * 31.0; }
 
@@ -377,38 +431,9 @@ private:
         }
     }
 
-    te::AutomatableParameter& placeAt (juce::Point<float> p) const { return *synth.oscillators[p.y < screenArea().getCentreY() ? 0 : 1].place; }
-
-    void mouseDown (const juce::MouseEvent& e) override
+    Drag dragFor (juce::Point<float> at) override
     {
-        if (e.mods.isPopupMenu())
-            return;
-        auto& place = placeAt (e.position);
-        from = baseValue (place) / 100.0f;
-        move = std::make_unique<ParameterGesture> (place);
-        move->begin();
-    }
-
-    void mouseDrag (const juce::MouseEvent& e) override
-    {
-        if (move != nullptr)
-            move->set (juce::jlimit (0.0f, 1.0f, from - (float) e.getDistanceFromDragStartY() / (screenArea().getHeight() / 2.0f)));
-    }
-
-    void mouseUp (const juce::MouseEvent&) override
-    {
-        if (move != nullptr)
-            move->end();
-        move = nullptr;
-    }
-
-    void mouseDoubleClick (const juce::MouseEvent& e) override
-    {
-        auto& place = placeAt (e.position);
-        ParameterGesture back (place);
-        back.begin();
-        back.set (place.valueRange.convertTo0to1 (place.getDefaultValue().value_or (0.0f)));
-        back.end();
+        return { {}, { synth.oscillators[at.y > 0.5f ? 0 : 1].place.get(), [] (float v) { return v / 200.0f; }, [] (float place) { return place * 200.0f; } } };   // half the screen is the whole table
     }
 };
 
@@ -635,48 +660,73 @@ private:
 };
 
 /** Lines for the devices whose knobs shape a level, a wave or a tone. */
+/** Dragging an envelope as envelopeAt draws it: its attack, its decay with Sustain, Sustain, or its release, by where. */
+DeviceFace::Drag envelopeDrag (float x, const te::AutomatableParameter::Ptr& attack, const te::AutomatableParameter::Ptr& decay,
+                               const te::AutomatableParameter::Ptr& sustain, const te::AutomatableParameter::Ptr& release)
+{
+    const auto time = [] (const te::AutomatableParameter::Ptr& p, float way) -> DeviceFace::Axis
+    {
+        return { p.get(), [way] (float s) { return way * 0.28f * std::sqrt (std::min (1.0f, s / 10.0f)); },
+                 [way] (float place) { return 10.0f * juce::square (std::max (0.0f, way * place) / 0.28f); } };
+    };
+    const auto room = [] (const te::AutomatableParameter::Ptr& p) { return 0.01f + 0.28f * std::sqrt (std::min (1.0f, baseValue (*p) / 10.0f)); };
+    const DeviceFace::Axis level { sustain.get(), {}, {} };
+    const auto a = std::max (0.05f, room (attack)), d = std::max (0.08f, room (decay));   // wide enough to catch
+    if (x < a)
+        return { time (attack, 1.0f), {} };
+    if (x < a + d)
+        return { time (decay, 1.0f), level };
+    return x < 1.0f - std::max (0.08f, room (release)) ? DeviceFace::Drag { {}, level } : DeviceFace::Drag { time (release, -1.0f), {} };
+}
+
 std::unique_ptr<DeviceFace> plotFor (te::Plugin& plugin)
 {
     const auto value = [] (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue(); };
     const auto percent = [] (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() / 100.0f; };
     const auto hertz = [] (float x) { return 20.0f * std::pow (1000.0f, x); };
     if (auto* filter = dynamic_cast<FilterPlugin*> (&plugin))   // 20 Hz to 20 kHz, -36 to +24 dB
-        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return (filter->responseDb (hertz (x)) + 36.0f) / 60.0f; } });
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return (filter->responseDb (hertz (x)) + 36.0f) / 60.0f; } },
+                                           PlotFace::both (PlotFace::hertz (filter->cutoff), PlotFace::along (filter->resonance)));
     if (auto* saturator = dynamic_cast<SaturatorPlugin*> (&plugin))   // level in across, out up
-        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return 0.5f + 0.5f * saturator->shape (2.0f * x - 1.0f); } }, true);
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return 0.5f + 0.5f * saturator->shape (2.0f * x - 1.0f); } },
+                                           PlotFace::both (PlotFace::along (saturator->tone), PlotFace::along (saturator->drive)), true);
     if (auto* crusher = dynamic_cast<CrusherPlugin*> (&plugin))   // one wave, as many steps across and up as it's left with (across: of 32 kHz)
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
         {
             const auto across = std::max (2.0f, 128.0f * value (crusher->sampleRate) / 48000.0f), up = std::pow (2.0f, value (crusher->bits) - 1.0f);
             return 0.5f + 0.45f * std::round (std::sin (juce::MathConstants<float>::twoPi * std::floor (x * across) / across) * up) / up;
-        }, [] (float x) { return 0.5f + 0.45f * std::sin (juce::MathConstants<float>::twoPi * x); } });
+        }, [] (float x) { return 0.5f + 0.45f * std::sin (juce::MathConstants<float>::twoPi * x); } }, PlotFace::both (PlotFace::along (crusher->sampleRate), PlotFace::along (crusher->bits)));
     if (auto* reverb = dynamic_cast<ReverbPlugin*> (&plugin))   // six seconds, 0 to -60 dB
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
         {
             const auto after = x * 6.0f - value (reverb->preDelay) / 1000.0f;
             return after < 0.0f ? 0.0f : value (reverb->hold) >= 0.5f ? 1.0f : 1.0f - after / value (reverb->decay);
-        } });
+        } }, PlotFace::both (PlotFace::scale (reverb->decay, 0.0f, 6.0f), PlotFace::along (reverb->size)));
     if (auto* tremolo = dynamic_cast<TremoloPlugin*> (&plugin))   // two pulses, left over right
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return tremolo->level (std::fmod (x * 2.0f, 1.0f), 0); },
-                                                                               [=] (float x) { return tremolo->level (std::fmod (x * 2.0f, 1.0f), 1); } });
+                                                                               [=] (float x) { return tremolo->level (std::fmod (x * 2.0f, 1.0f), 1); } },
+                                           PlotFace::both (PlotFace::along (tremolo->shape), PlotFace::along (tremolo->depth)));
     const auto sweep = [=] (te::AutomatableParameter::Ptr depth, te::AutomatableParameter::Ptr width, float apart)
     {
         return [=] (float x) { return 0.5f + 0.45f * percent (depth) * std::sin (juce::MathConstants<float>::twoPi * (x + apart * percent (width))); };
     };
     if (auto* chorus = dynamic_cast<ChorusPlugin*> (&plugin))   // one cycle, left over right
-        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (chorus->depth, chorus->width, 0.0f), sweep (chorus->depth, chorus->width, 0.25f) });
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (chorus->depth, chorus->width, 0.0f), sweep (chorus->depth, chorus->width, 0.25f) },
+                                           PlotFace::both (PlotFace::along (chorus->width), PlotFace::along (chorus->depth)));
     if (auto* phaser = dynamic_cast<PhaserPlugin*> (&plugin))
-        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (phaser->depth, phaser->width, 0.0f), sweep (phaser->depth, phaser->width, 0.25f) });
+        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (phaser->depth, phaser->width, 0.0f), sweep (phaser->depth, phaser->width, 0.25f) },
+                                           PlotFace::both (PlotFace::along (phaser->centre), PlotFace::along (phaser->depth)));
     if (auto* gate = dynamic_cast<GatePlugin*> (&plugin))   // level in across, out up, -80 to 0 dB
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
         {
             const auto in = -80.0f + 80.0f * x;
             return x + (in < value (gate->threshold) ? value (gate->range) / 80.0f : 0.0f);
-        } }, true);
+        } }, PlotFace::both (PlotFace::scale (gate->threshold, -80.0f, 0.0f), PlotFace::scale (gate->range, -80.0f, 0.0f)), true);
     if (auto* synth = dynamic_cast<SynthPlugin*> (&plugin))   // the volume's envelope over the filter's
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> {
             [=] (float x) { return envelopeAt (x, value (synth->attack), value (synth->decay), percent (synth->sustain), value (synth->release)); },
-            [=] (float x) { return envelopeAt (x, value (synth->filterAttack), value (synth->filterDecay), percent (synth->filterSustain), value (synth->filterRelease)); } });
+            [=] (float x) { return envelopeAt (x, value (synth->filterAttack), value (synth->filterDecay), percent (synth->filterSustain), value (synth->filterRelease)); } },
+            [=] (juce::Point<float> at) { return envelopeDrag (at.x, synth->attack, synth->decay, synth->sustain, synth->release); });
     return nullptr;
 }
 } // namespace
@@ -740,6 +790,83 @@ void DeviceFace::paint (juce::Graphics& g)
         art.reduceClipRegion (area.toNearestInt());
         paintScreen (art, area, ink, faint);
     });
+}
+
+juce::Point<float> DeviceFace::placeOf (juce::Point<float> p) const
+{
+    const auto a = screenArea();
+    return { juce::jlimit (0.0f, 1.0f, (p.x - a.getX()) / a.getWidth()), juce::jlimit (0.0f, 1.0f, (a.getBottom() - p.y) / a.getHeight()) };
+}
+
+juce::String DeviceFace::getTooltip()
+{
+    const auto drag = dragFor (placeOf (getMouseXYRelative().toFloat()));
+    juce::StringArray ways;
+    if (drag.across.param != nullptr)
+        ways.add ("across for " + drag.across.param->getParameterName());
+    if (drag.up.param != nullptr)
+        ways.add ("up and down for " + drag.up.param->getParameterName());
+    return ways.isEmpty() ? juce::String() : "Drag " + ways.joinIntoString (", ") + ". Double-click to put it back.";
+}
+
+void DeviceFace::mouseDown (const juce::MouseEvent& e)
+{
+    turning.clear();
+    if (e.mods.isPopupMenu() || e.getNumberOfClicks() > 1)   // a second click puts it back
+        return;
+    const auto drag = dragFor (placeOf (e.position));
+    for (const auto* axis : { &drag.across, &drag.up })
+        if (axis->param != nullptr)
+        {
+            const auto value = baseValue (*axis->param);
+            auto& t = turning.emplace_back (Turning { *axis, std::make_unique<ParameterGesture> (*axis->param),
+                                                      axis->toPlace != nullptr ? axis->toPlace (value) : axis->param->valueRange.convertTo0to1 (value) });
+            turns[turning.size() - 1] = axis == &drag.across;
+            t.gesture->begin (turning.size() == 1);   // both are one undo step
+        }
+}
+
+void DeviceFace::mouseDrag (const juce::MouseEvent& e)
+{
+    const auto a = screenArea();
+    for (size_t i = 0; i < turning.size(); ++i)
+    {
+        auto& t = turning[i];
+        const auto& range = t.axis.param->valueRange;
+        const auto place = t.from + (turns[i] ? (float) e.getDistanceFromDragStartX() / a.getWidth() : (float) -e.getDistanceFromDragStartY() / a.getHeight());
+        const auto value = t.axis.toValue != nullptr ? juce::jlimit (range.start, range.end, t.axis.toValue (place)) : range.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, place));
+        t.gesture->set (range.convertTo0to1 (range.snapToLegalValue (value)));
+    }
+}
+
+void DeviceFace::mouseUp (const juce::MouseEvent&)
+{
+    for (auto& t : turning)
+        t.gesture->end();
+    turning.clear();
+}
+
+void DeviceFace::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    const auto drag = dragFor (placeOf (e.position));
+    auto first = true;
+    for (const auto* axis : { &drag.across, &drag.up })
+        if (axis->param != nullptr)
+            if (const auto usual = axis->param->getDefaultValue())
+            {
+                ParameterGesture back (*axis->param);
+                back.begin (std::exchange (first, false));
+                back.set (axis->param->valueRange.convertTo0to1 (*usual));
+                back.end();
+            }
+}
+
+void DeviceFace::mouseMove (const juce::MouseEvent& e)
+{
+    const auto drag = dragFor (placeOf (e.position));
+    const auto across = drag.across.param != nullptr, up = drag.up.param != nullptr;
+    setMouseCursor (across && up ? juce::MouseCursor::DraggingHandCursor : across ? juce::MouseCursor::LeftRightResizeCursor
+                    : up         ? juce::MouseCursor::UpDownResizeCursor   : juce::MouseCursor::NormalCursor);
 }
 
 void DeviceFace::timerCallback()

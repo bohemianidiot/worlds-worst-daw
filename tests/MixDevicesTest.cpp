@@ -40,6 +40,39 @@ float gainAt (te::Plugin& plugin, double frequency)
     return tailPeakDb (buffer, 9600) + 20.0f;
 }
 
+class SpectrumTest final : public juce::UnitTest
+{
+public:
+    SpectrumTest() : UnitTest ("Spectrum (the EQ's analyser)", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        beginTest ("A full 1 kHz sine reads 0 dB at 1 kHz and far less elsewhere; it falls away after; nothing is kept while no one looks");
+        wwd::SoundTap tap;
+        const auto play = [&] (double hz)
+        {
+            const auto b = sine (hz, 1.0f, 8192);
+            tap.write (b.getReadPointer (0), b.getReadPointer (1), 8192);
+        };
+        play (1000.0);
+        expect (tap.count() == 0);
+        {
+            wwd::Spectrum spectrum (tap);
+            expect (! spectrum.update());
+            play (1000.0);
+            expect (spectrum.update());
+            expectWithinAbsoluteError (spectrum.between (900.0, 1100.0, rate), 0.0f, 1.5f);
+            expect (spectrum.between (3000.0, 4000.0, rate) < -60.0f);
+            for (int i = 0; i < 100; ++i)
+                spectrum.update();
+            expect (! spectrum.update());
+        }
+        play (1000.0);
+        expect (tap.count() == 8192);
+    }
+};
+const SpectrumTest spectrumTest;
+
 class MixDevicesTest final : public juce::UnitTest
 {
 public:

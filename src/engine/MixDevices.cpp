@@ -53,6 +53,15 @@ bool StockPlugin::isInUse (const te::AutomatableParameter& param) const
     });
 }
 
+juce::String StockPlugin::labelOf (const te::AutomatableParameter& param) const
+{
+    const auto name = param.getParameterName(), group = sectionOf (param) + " ";
+    if (! name.startsWith (group))
+        return name;
+    const auto rest = name.substring (group.length());
+    return rest.substring (0, 1).toUpperCase() + rest.substring (1);
+}
+
 juce::String StockPlugin::sectionOf (const te::AutomatableParameter& param) const
 {
     const auto found = sections.find (param.paramID);
@@ -90,7 +99,7 @@ using Shape = dsp::Biquad::Shape;
 struct BandSpec
 {
     const char* id;
-    const char* label;   // knob-name prefix, short enough for a knob cell (DRAFT)
+    const char* label;   // its group on the card, and what its controls' names start with (DRAFT)
     Shape shape;
     float frequency, q;
     bool isCut, on;
@@ -98,12 +107,12 @@ struct BandSpec
 
 // DRAFT defaults: cuts off at the edges of hearing, the rest on and flat.
 const BandSpec bandSpecs[] = {
-    { "lowCut",    "LC", Shape::highPass,  30.0f,    0.0f, true,  false },
-    { "lowShelf",  "LS", Shape::lowShelf,  100.0f,   0.71f, false, true },
-    { "bell1",     "B1", Shape::bell,      400.0f,   1.0f, false, true },
-    { "bell2",     "B2", Shape::bell,      2500.0f,  1.0f, false, true },
-    { "highShelf", "HS", Shape::highShelf, 8000.0f,  0.71f, false, true },
-    { "highCut",   "HC", Shape::lowPass,   18000.0f, 0.0f, true,  false },
+    { "lowCut",    "Low cut", Shape::highPass,  30.0f,    0.0f, true,  false },
+    { "lowShelf",  "Low shelf", Shape::lowShelf,  100.0f,   0.71f, false, true },
+    { "bell1",     "Bell 1", Shape::bell,      400.0f,   1.0f, false, true },
+    { "bell2",     "Bell 2", Shape::bell,      2500.0f,  1.0f, false, true },
+    { "highShelf", "High shelf", Shape::highShelf, 8000.0f,  0.71f, false, true },
+    { "highCut",   "High cut", Shape::lowPass,   18000.0f, 0.0f, true,  false },
 };
 } // namespace
 
@@ -114,6 +123,7 @@ EqPlugin::EqPlugin (te::PluginCreationInfo info) : StockPlugin (info)
         const auto& spec = bandSpecs[i];
         auto& band = bands[i];
         const juce::String id (spec.id), label (spec.label);
+        section (label);
         band.on = addFloat (id + "On", label + " on", toggle, spec.on ? 1.0f : 0.0f, onOff);
         band.frequency = addFloat (id + "Freq", label + " freq", skewed (20.0f, 20000.0f, 632.0f), spec.frequency, hz);
         if (spec.isCut)
@@ -256,6 +266,7 @@ void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
             }
         }
     }
+    heard.write (fc.destBuffer->getReadPointer (0, fc.bufferStartSample), fc.destBuffer->getReadPointer (1, fc.bufferStartSample), fc.bufferNumSamples);
 }
 
 //==============================================================================

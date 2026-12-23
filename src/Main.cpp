@@ -494,8 +494,17 @@ public:
                 for (auto* param : plugin->getAutomatableParameters())
                     if (param->getParameterName().containsIgnoreCase ("gain"))
                         wwd::setValue (*param, param->getParameterName().contains ("2") ? -8.0f : 6.0f);
+            auto synth = wwd::createStock (track->edit, "wwdWavetable");   // folded away, so the EQ has something to show
+            wwd::insertDevice (*track, synth);
+            wwd::setFolded (wwd::makeRack (*track, { synth.get() }), true);
         });
-        add ([shoot, this] { shoot ("faces", *getTopLevelComponent()); });
+        add ([this, playSilently] { session->transport.jumpTo ({}); playSilently(); });
+        add ([shoot, this, restorePlayback]
+        {
+            shoot ("faces", *getTopLevelComponent());
+            session->transport.stop();
+            (*restorePlayback)();
+        });
         add ([this]   // the Wavetable alone, its links open
         {
             auto* track = session->selection.getTrack();

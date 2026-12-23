@@ -234,7 +234,12 @@ void DelayPlugin::process (float* left, float* right, int samples)
         };
         auto l = lines[0].read (place (time_) - 1.0f), r = lines[1].read (place (time_ * ratio) - 1.0f);
         const auto f = feed.getNextValue(), amount = wet.getNextValue(), dirtNow = dirty.getNextValue(), smearNow = smeared.getNextValue();
-        const float sooner[2] { lines[0].read (place (time_ - blurTakes) - 1.0f), lines[1].read (place (time_ * ratio - blurTakes) - 1.0f) };
+        const auto ahead = [&] (float every)   // a repeat shorter than the blur: as many repeats back as it takes to stay in time
+        {
+            const auto early = every - blurTakes;
+            return place (early >= 1.0f ? early : early + std::ceil ((1.0f - early) / every) * every) - 1.0f;
+        };
+        const float sooner[2] { lines[0].read (ahead (time_)), lines[1].read (ahead (time_ * ratio)) };
         const auto toLeft = round (0, bounce ? r : l, sooner[bounce ? 1 : 0], dirtNow, smearNow);
         const auto toRight = round (1, bounce ? l : r, sooner[bounce ? 0 : 1], dirtNow, smearNow);
         if (held)

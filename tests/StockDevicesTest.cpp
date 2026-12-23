@@ -555,6 +555,30 @@ public:
             expect (strength (moved, 880.0, 0.1, 0.45) > 20.0 * strength (moved, 440.0, 0.1, 0.45));
             expect (strength (moved, 220.0, 0.55, 0.95) > 20.0 * strength (moved, 440.0, 0.55, 0.95));
 
+            // The mod wheel makes LFO 2 faster, whether each note has its own or they share it.
+            set (synth.links[0].from, (float) wwd::WavetablePlugin::lfo2);
+            set (synth.links[0].to, (float) wwd::WavetablePlugin::volumeTarget);
+            set (synth.links[1].from, (float) wwd::WavetablePlugin::wheel);
+            set (synth.links[1].to, (float) wwd::WavetablePlugin::speed2);
+            set (synth.links[1].amount, 100.0f);
+            set (synth.lfos[1].speed, 1.0f);
+            for (auto each : { 1.0f, 0.0f })
+            {
+                set (synth.lfos[1].restart, each);
+                juce::AudioBuffer<float> b (2, 48000);
+                b.clear();
+                run (*plugin, b, { juce::MidiMessage::controllerEvent (1, 1, 127), key (69, 0.0) });
+                int turnings = 0;   // at 8 Hz the level rises and falls 16 times a second, at 1 Hz twice
+                for (int i = 1; i < 49; ++i)
+                {
+                    const auto level = [&] (int n) { return rms (b, n * 0.02, (n + 1) * 0.02); };
+                    if ((level (i) - level (i - 1)) * (level (std::min (49, i + 1)) - level (i)) < 0.0f)
+                        ++turnings;
+                }
+                expect (turnings >= 12 && turnings <= 20, "turnings " + juce::String (turnings));
+            }
+            set (synth.links[1].from, 0.0f);
+
             // Cross with B silent still shakes A.
             set (synth.links[0].from, 0.0f);
             const auto plain = play ({ 69 }, 0.5);

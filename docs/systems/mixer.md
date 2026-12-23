@@ -94,7 +94,7 @@ knob being turned"); better defaults and a few named starting presets belong the
 
 ## From the 4.1–4.6 playtest (2026-12-02)
 Built (Stephen approved):
-- **A parameter that picks from named things** (a filter's type, a note length; 2026-12-23) is a button too: it opens them as a menu, the one in use ticked, and has the shared chevron after its name. It can be automated, learnt and modulated as a knob can.
+- **A parameter that picks from named things** (a filter's type, a note length; 2026-12-23) is a button too: it opens them as a menu, the one in use ticked, and has the shared chevron after its name. It can be automated, learnt and modulated (right-click) as a knob can; double-click, the wheel and Alt-drag are the dial's alone.
 - **Two-state parameters are buttons, not knobs:** any parameter with exactly two states (EQ band *on*, cut *slope*,
   Utility *invert*) shows as a button that reads its value (`On`, `12 dB/oct`) and flips with a click; lit (accent) when
   on. Right-click still opens MIDI learn.
