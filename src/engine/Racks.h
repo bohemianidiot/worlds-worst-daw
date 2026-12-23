@@ -32,7 +32,11 @@ std::vector<Rack> racksAround (te::Plugin&);
 
 /** Holds these devices, and any between them, in a new rack ("Rack 2"), inside whichever rack held the first. */
 Rack makeRack (te::Track&, const juce::Array<te::Plugin*>&);
-/** Out of its rack, into the one around that, to stand just after the rack it left (or before, if it was first). */
+/** Holds a rack in a new one, where it stands. */
+Rack wrapRack (te::Track&, const Rack&);
+/** Out of its rack, into the one around that, to stand just after the rack it left (before it, for one that was first or
+    can't go after). Not possible for an instrument between a rack's MIDI effects and effects. */
+bool canTakeOut (te::Track&, te::Plugin&);
 void takeOut (te::Track&, te::Plugin&);
 void renameRack (te::Track&, const Rack&, const juce::String&);
 void setFolded (const Rack&, bool);
@@ -51,7 +55,8 @@ juce::String rackOf (const ModSource&);
 
 /** Moves devices (a rack's, together) to just before `before` (nullptr: last) and into `into` ("" for none). MIDI
     effects stay first, then instruments, then effects: false, and nothing moved, if that would break. `whole`: the
-    rack being moved, which keeps its devices. */
+    rack being moved, which keeps its devices. A rack stays devices in a row: what ends up between two of its devices
+    joins it. */
 bool canMoveDevices (te::Track&, const juce::Array<te::Plugin*>&, te::Plugin* before);
 bool moveDevices (te::Track&, const juce::Array<te::Plugin*>&, te::Plugin* before, const juce::String& into, const Rack& whole = {});
 /** Says which rack a device is in, where it already stands ("" for none). */

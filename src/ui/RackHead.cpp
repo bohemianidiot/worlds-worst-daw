@@ -71,7 +71,7 @@ RackHead::RackHead (te::Track& t, const Rack& r) : track (&t), rack (r), fold (s
     };
     ThemeLookAndFeel::setTextStyle (name, TextStyle::label);
     ThemeLookAndFeel::setTextStyle (count, TextStyle::small);
-    count.setJustificationType (juce::Justification::topLeft);
+    count.setJustificationType (juce::Justification::centredLeft);
     for (auto* label : { &name, &count })
         label->setInterceptsMouseClicks (false, false);
     for (auto* c : std::initializer_list<juce::Component*> { fold.get(), &on, &name, &add, &count })
@@ -79,6 +79,7 @@ RackHead::RackHead (te::Track& t, const Rack& r) : track (&t), rack (r), fold (s
         c->setWantsKeyboardFocus (false);
         addAndMakeVisible (c);
     }
+    add.setVisible (dynamic_cast<te::AudioTrack*> (track.get()) != nullptr);   // Main has no macros
     refresh();
     lookAndFeelChanged();
 }
@@ -137,7 +138,9 @@ int RackHead::widthFor (int height) const
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto header = t.size.toggle + t.size.switchWidth + t.space.s + juce::roundToInt (ThemeText::width (t, TextStyle::label, rack.name())) + t.space.m;
     const auto rows = rowsIn (height);
-    return 2 * t.space.m + std::max ({ header, t.size.button, ((int) knobs.size() + rows - 1) / rows * t.size.knobCell });
+    const auto counted = count.getText().isEmpty() ? 0 : juce::roundToInt (ThemeText::width (t, TextStyle::small, count.getText())) + t.space.m;
+    const auto foot = add.isVisible() ? t.size.button * 5 / 4 + t.space.s + counted : counted;
+    return 2 * t.space.m + std::max ({ header, foot, ((int) knobs.size() + rows - 1) / rows * t.size.knobCell });
 }
 
 void RackHead::resized()
@@ -151,9 +154,9 @@ void RackHead::resized()
     name.setBounds (header);
     area.removeFromTop (t.space.xs);
     auto foot = area.removeFromBottom (t.size.row);
-    add.setBounds (foot.removeFromLeft (std::min (foot.getWidth(), t.size.button * 5 / 4)));
-    count.setVisible (knobs.empty());
-    count.setBounds (area);
+    if (add.isVisible())
+        add.setBounds (foot.removeFromLeft (std::min (foot.getWidth(), t.size.button * 5 / 4)).withTrimmedRight (t.space.s));
+    count.setBounds (foot);
     const auto rows = rowsIn (getHeight());
     for (int i = 0; i < (int) knobs.size(); ++i)
         knobs[(size_t) i]->setBounds (area.getX() + i / rows * t.size.knobCell, area.getY() + i % rows * cellHeight(), t.size.knobCell, cellHeight());
@@ -200,7 +203,7 @@ void RackHead::showMenu()
     menu.addItem (ellipsis ("Save as preset"), [safe] { if (safe != nullptr) safe->save(); });
     menu.addItem (rack.isFolded() ? "Unfold" : "Fold", [r = rack] { setFolded (r, ! r.isFolded()); });
     menu.addSeparator();
-    menu.addItem ("Put in another rack", step ([] (te::Track& t, const Rack& r) { makeRack (t, devicesIn (t, r)); }));
+    menu.addItem ("Put in another rack", step ([] (te::Track& t, const Rack& r) { wrapRack (t, r); }));
     menu.addItem ("Unpack (keep the devices)", step (&unpackRack));
     menu.addItem ("Remove with its devices", step (&removeRack));
     styleMenu::show (std::move (menu));

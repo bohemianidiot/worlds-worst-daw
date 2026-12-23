@@ -342,7 +342,7 @@ juce::String dropPreset (te::Track& track, const juce::File& file, bool isNewTra
             if (effectsFrom != nullptr)
             {
                 const auto chain = deviceChain (track);
-                moveDevices (track, { plugin.get() }, chain[chain.indexOf (effectsFrom) + 1], {});
+                moveDevices (track, { plugin.get() }, chain[chain.indexOf (effectsFrom) + 1], rackOf (*effectsFrom).id());
                 effectsFrom = plugin.get();
             }
         }

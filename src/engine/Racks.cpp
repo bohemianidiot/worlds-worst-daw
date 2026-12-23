@@ -73,6 +73,74 @@ Rack newRack (te::Track& track, const juce::String& name, const juce::String& pa
     track.state.getOrCreateChildWithName (racksID, undoOf (track)).appendChild (state, undoOf (track));
     return { state };
 }
+
+juce::String freeName (te::Track& track)
+{
+    juce::StringArray names;
+    for (const auto& rack : racksOf (track))
+        names.add (rack.name());
+    int n = 1;
+    while (names.contains ("Rack " + juce::String (n)))
+        ++n;
+    return "Rack " + juce::String (n);
+}
+
+/** A rack is devices in a row: whatever stands between two of its devices is in it too, on its own or as the outermost
+    of its racks that doesn't hold them. */
+void keepTogether (te::Track& track)
+{
+    const auto chain = deviceChain (track);
+    for (int pass = 0; pass < 64; ++pass)   // each pass nests one thing deeper; the limit is for a hand-edited song
+    {
+        bool changed = false;
+        for (const auto& rack : racksOf (track))
+        {
+            const auto held = devicesIn (track, rack);
+            auto within = outwards (track, rack);
+            std::reverse (within.begin(), within.end());
+            for (int i = chain.indexOf (held.getFirst()) + 1; ! changed && i < chain.indexOf (held.getLast()); ++i)
+            {
+                if (held.contains (chain[i]))
+                    continue;
+                const auto around = racksAround (*chain[i]);
+                size_t shared = 0;
+                while (shared < std::min (around.size(), within.size()) && around[shared] == within[shared])
+                    ++shared;
+                if (shared == around.size())
+                    putInRack (*chain[i], rack.id());
+                else
+                    setParent (track, around[shared], rack.id());
+                changed = true;
+            }
+            if (changed)
+                break;
+        }
+        if (! changed)
+            return;
+    }
+}
+
+/** Where a device taken out of its rack goes: just after the rack, else just before it; false: nowhere in the order the
+    chain keeps. */
+bool placeOutside (te::Track& track, te::Plugin& plugin, te::Plugin*& before)
+{
+    const auto held = devicesIn (track, rackOf (plugin));
+    const auto chain = deviceChain (track);
+    if (held.isEmpty())
+        return false;
+    if (held.getLast() == &plugin || held.getFirst() == &plugin)   // where it is
+    {
+        before = chain[chain.indexOf (&plugin) + 1];
+        return true;
+    }
+    for (auto* place : { chain[chain.indexOf (held.getLast()) + 1], held.getFirst() })
+        if (canMoveDevices (track, { &plugin }, place))
+        {
+            before = place;
+            return true;
+        }
+    return false;
+}
 } // namespace
 
 void putInRack (te::Plugin& plugin, const juce::String& id)
@@ -155,13 +223,7 @@ Rack makeRack (te::Track& track, const juce::Array<te::Plugin*>& plugins)
     }
     const auto parent = shared.empty() ? juce::String() : shared.back().id();
 
-    juce::StringArray names;
-    for (const auto& rack : racksOf (track))
-        names.add (rack.name());
-    int n = 1;
-    while (names.contains ("Rack " + juce::String (n)))
-        ++n;
-    const auto made = newRack (track, "Rack " + juce::String (n), parent);
+    const auto made = newRack (track, freeName (track), parent);
 
     for (int i = first; i <= last; ++i)
     {
@@ -174,18 +236,25 @@ Rack makeRack (te::Track& track, const juce::Array<te::Plugin*>& plugins)
     return made;
 }
 
+Rack wrapRack (te::Track& track, const Rack& rack)
+{
+    const auto made = newRack (track, freeName (track), rack.parent());
+    setParent (track, rack, made.id());
+    return made;
+}
+
+bool canTakeOut (te::Track& track, te::Plugin& plugin)
+{
+    te::Plugin* before = nullptr;
+    return placeOutside (track, plugin, before);
+}
+
 void takeOut (te::Track& track, te::Plugin& plugin)
 {
     const auto rack = rackOf (plugin);
-    if (! rack)
-        return;
-    const auto held = devicesIn (track, rack);
-    const auto chain = deviceChain (track);
-    auto* after = chain[chain.indexOf (held.getLast()) + 1];
-    if (held.getFirst() != &plugin && held.getLast() != &plugin && canMoveDevices (track, { &plugin }, after))
-        moveDevices (track, { &plugin }, after, rack.parent());
-    else
-        putInRack (plugin, rack.parent());
+    te::Plugin* before = nullptr;
+    if (rack && placeOutside (track, plugin, before))
+        moveDevices (track, { &plugin }, before, rack.parent());
 }
 
 void renameRack (te::Track& track, const Rack& rack, const juce::String& name) { juce::ValueTree (rack.state).setProperty (nameID, name, undoOf (track)); }
@@ -240,7 +309,9 @@ void setRackOn (te::Track& track, const Rack& rack, bool on)
         }
         else
         {
-            if (! plugin->isEnabled())
+            if (plugin->isEnabled())
+                plugin->state.removeProperty (wasOffID, undoOf (track));
+            else
                 plugin->state.setProperty (wasOffID, true, undoOf (track));
             plugin->setEnabled (false);
         }
@@ -310,6 +381,7 @@ bool moveDevices (te::Track& track, const juce::Array<te::Plugin*>& moving, te::
     else
         for (auto* plugin : moving)
             putInRack (*plugin, into);
+    keepTogether (track);
     return true;
 }
 
@@ -427,8 +499,13 @@ void applyLinks (te::Track& track, const juce::var& links, const juce::Array<te:
     std::vector<Rack> racks;
     for (const auto& rack : listOf (rackList))
     {
-        const auto parent = (int) rack["parent"];
-        racks.push_back (newRack (track, rack["name"].toString(), parent >= 0 && parent < (int) racks.size() ? racks[(size_t) parent].id() : juce::String()));
+        // An outermost one goes in the rack its devices were put in (an instrument takes the old one's place).
+        juce::String around;
+        for (const auto& i : listOf (rack["devices"]))
+            if (auto* plugin = devices[(int) i]; plugin != nullptr && around.isEmpty())
+                around = rackOf (*plugin).id();
+        const auto parent = (int) rack.getProperty ("parent", -1);
+        racks.push_back (newRack (track, rack["name"].toString(), parent >= 0 && parent < (int) racks.size() ? racks[(size_t) parent].id() : around));
         setFolded (racks.back(), rack["folded"]);
         for (const auto& i : listOf (rack["devices"]))
             if (auto* plugin = devices[(int) i])
@@ -451,7 +528,7 @@ void applyLinks (te::Track& track, const juce::var& links, const juce::Array<te:
                 names.add (other.name());
         if (const auto name = described["name"].toString(); name.isNotEmpty() && ! names.contains (name))
             source.setName (name);
-        if (const auto rack = (int) described["rack"]; rack >= 0 && rack < (int) racks.size())
+        if (const auto rack = (int) described.getProperty ("rack", -1); rack >= 0 && rack < (int) racks.size())
             stateOf (source).setProperty (inRackID, racks[(size_t) rack].id(), undoOf (track));
         for (const auto& control : source.controls())
             if (const auto value = described["values"][juce::Identifier (source.macro != nullptr ? juce::String ("amount") : control.param->paramID)]; ! value.isVoid())

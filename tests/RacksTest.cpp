@@ -77,6 +77,37 @@ public:
             expect (track->pluginList.indexOf (delay) < track->pluginList.indexOf (track->getVolumePlugin()));
         }
 
+        beginTest ("A rack stays devices in a row: taking out, wrapping, a preset with an instrument");
+        {
+            auto* other = wwd::addMidiTrack (edit, {});
+            auto *arp1 = add (*other, "Arpeggiator"), *chord = add (*other, "Chord"), *synth = add (*other, "Synth"), *echo = add (*other, "Delay");
+            const auto outer = wwd::makeRack (*other, wwd::deviceChain (*other));
+            expect (! wwd::canTakeOut (*other, *synth));   // between its MIDI effects and its effects
+            wwd::takeOut (*other, *synth);
+            expectEquals (spell (*other), juce::String ("Rack 1/Arpeggiator Rack 1/Chord Rack 1/Synth Rack 1/Delay"));
+            expect (wwd::canTakeOut (*other, *chord));   // can't go after the synth: before the rack
+            wwd::takeOut (*other, *chord);
+            expectEquals (spell (*other), juce::String ("Chord Rack 1/Arpeggiator Rack 1/Synth Rack 1/Delay"));
+            wwd::wrapRack (*other, outer);
+            expectEquals (spell (*other), juce::String ("Chord Rack 2/Rack 1/Arpeggiator Rack 2/Rack 1/Synth Rack 2/Rack 1/Delay"));
+            expect (wwd::moveDevices (*other, { chord }, synth, {}));   // between two of its devices: it joins
+            expectEquals (spell (*other), juce::String ("Rack 2/Rack 1/Arpeggiator Rack 2/Rack 1/Chord Rack 2/Rack 1/Synth Rack 2/Rack 1/Delay"));
+            wwd::unpackRack (*other, wwd::racksOf (*other)[0]);
+
+            // An instrument with an effect, in a rack of its own, takes the synth's place inside the rack.
+            auto* from = wwd::addMidiTrack (edit, {});
+            auto *keys = add (*from, "Keys"), *chorus = add (*from, "Chorus");
+            juce::String problem;
+            const auto plain = wwd::savePreset ({ keys, chorus }, t.folder.getChildFile ("Racks"), "Plain", problem);
+            wwd::renameRack (*from, wwd::makeRack (*from, { keys, chorus }), "Mine");
+            const auto racked = wwd::savePreset ({ keys, chorus }, t.folder.getChildFile ("Racks"), "Racked", problem);
+            expectEquals (wwd::dropPreset (*other, plain), juce::String());
+            expectEquals (spell (*other), juce::String ("Rack 1/Arpeggiator Rack 1/Chord Rack 1/Keys Rack 1/Chorus Rack 1/Delay"));
+            expectEquals (wwd::dropPreset (*other, racked), juce::String());
+            expectEquals (spell (*other), juce::String ("Rack 1/Arpeggiator Rack 1/Chord Rack 1/Mine/Keys Rack 1/Mine/Chorus Rack 1/Chorus Rack 1/Delay"));
+            juce::ignoreUnused (arp1, echo);
+        }
+
         beginTest ("On and off as one, remembering what was off");
         {
             const auto rack = wwd::racksOf (*track)[0];
@@ -86,6 +117,9 @@ public:
             wwd::setRackOn (*track, rack, true);
             expect (reverb->isEnabled() && ! delay->isEnabled());
             delay->setEnabled (true);
+            wwd::setRackOn (*track, rack, false);   // the mark from last time is gone
+            wwd::setRackOn (*track, rack, true);
+            expect (reverb->isEnabled() && delay->isEnabled());
         }
 
         beginTest ("Saved and dropped on another track: devices, rack, macros, sources and amounts");

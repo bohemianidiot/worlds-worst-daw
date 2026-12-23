@@ -228,8 +228,8 @@ void AutomationPasses::recordingStatusChanged (te::AutomatableParameter& param)
         if (auto* track = param.getTrack())
         {
             auto& pass = passes[&param] = { param.getCurve().state.createCopy(), track->automationMode.get(), false, {}, 0.0, 0.0f };
-            if (const auto was = settings.find (&param); was != settings.end())
-                pass.rest = was->second;
+            const auto was = settings.find (&param);   // none: modulated since playing began
+            pass.rest = was != settings.end() ? was->second : param.getCurrentExplicitValue();
         }
         return;
     }
@@ -333,7 +333,10 @@ void AutomationPasses::playStopped()
             if (const auto time = curve.getPointTime (i); old.count ({ time.inSeconds(), curve.getPointValue (i) }) == 0)
             {
                 const auto back = time + te::TimeDuration::fromSeconds (1.0e-3);
-                curve.addPoint (back, valueBefore (*param, pass, back), 0.0f);
+                auto bend = 0.0f;   // the lane's own from here on, if it was bent
+                for (int k = 0; k < was.getNumPoints() && was.getPointTime (k) <= back; ++k)
+                    bend = was.getPoint (k).curve;
+                curve.addPoint (back, valueBefore (*param, pass, back), bend);
                 break;
             }
     }

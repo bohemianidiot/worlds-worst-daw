@@ -359,7 +359,7 @@ private:
         menu.addItem (rack ? "Put in a rack inside " + rack.name() : juce::String ("Put in a rack"),
                       step ([] (te::Track& t, te::Plugin& p) { makeRack (t, { &p }); }));
         if (rack)
-            menu.addItem ("Take out of " + rack.name(), step ([] (te::Track& t, te::Plugin& p) { takeOut (t, p); }));
+            menu.addItem ("Take out of " + rack.name(), canTakeOut (*plugin->getOwnerTrack(), *plugin), false, step ([] (te::Track& t, te::Plugin& p) { takeOut (t, p); }));
         menu.addSeparator();
         menu.addItem ("Remove", [p = plugin] { if (p->getOwnerTrack() != nullptr) removeDevice (*p); });
         styleMenu::show (std::move (menu));
@@ -733,11 +733,10 @@ void DevicePanel::highlight (te::Plugin* plugin)
 {
     highlighted = plugin;
     for (auto& card : cards)
-    {
         card->repaint();
-        if (&card->getPlugin() == plugin)
-            viewport.setViewPosition (std::max (0, card->getX() - ThemeLookAndFeel::theme (*this).space.m), 0);
-    }
+    if (plugin != nullptr && track != nullptr)
+        if (const auto area = boundsShowing (*plugin); ! area.isEmpty())
+            viewport.setViewPosition (std::max (0, area.getX() - ThemeLookAndFeel::theme (*this).space.m), 0);
 }
 
 void DevicePanel::songChanged()
@@ -757,6 +756,9 @@ void DevicePanel::refresh()
         for (auto* plugin : chain)
             content->addAndMakeVisible (*cards.emplace_back (std::make_unique<Card> (*this, *plugin)));
         rackShape.clear();   // the racks' heads go with them
+        racks.clear();
+        content->surfaces.clear();
+        content->repaint();
     }
     if (refreshRacks())
         layoutCards();

@@ -24,7 +24,8 @@ From general knowledge of these programs, not looked up tonight; check before le
 - **Fold** it to its macros and a count of its devices. Folding isn't an undo step.
 - **Off** switches all its devices off; on again leaves off the ones that already were.
 - **+ Macro** adds a macro (modulation.md) that shows on the rack's head as well as at the left, and opens its card. Drag it onto any knob of the track. As many as you like.
-- **Right-click its head:** *Rename...*, *Save as preset...* (My presets ▸ Racks), *Fold*, *Put in another rack*, *Unpack (keep the devices)*, *Remove with its devices*. Unpacking keeps its macros on the track.
+- **Right-click its head:** *Rename...*, *Save as preset...* (My presets ▸ Racks), *Fold*, *Put in another rack*, *Unpack (keep the devices)*, *Remove with its devices*. Unpacking keeps its macros on the track. *Put in another rack* wraps the rack; its macros stay on it.
+- **A rack stays devices in a row.** Whatever ends up between two of its devices joins it. *Take out* puts a device just after the rack, or just before it when it can't go after; it's greyed out for an instrument between the rack's MIDI effects and its effects. A preset with an instrument takes the old instrument's place inside its rack, effects included. Main's racks have no macros.
 - **Saving a rack or a whole chain** keeps its racks, macros, the sources that move its controls, their settings and every amount. Dropped on a track, they come with it. A preset's effects follow its instrument, before effects the track already had. A kit dropped over a kit changes only the sounds.
 - Everything but folding is one undo step.
 
