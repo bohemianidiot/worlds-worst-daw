@@ -45,6 +45,7 @@ std::vector<ActionInfo> makeList()
         { "track.newBus", "New bus", "Track", "Adds a bus", {} },
         { "track.arm", "Arm track", "Track", "Arms the selected track for recording, keeping the others armed", {} },
         { "track.rename", "Rename track", "Track", "Edits the selected track's name", {} },
+        { "track.savePreset", "Save devices as preset...", "Track", "Saves all the selected track's devices, or a beat track's kit, as one preset", {} },
         { "track.delete", "Delete track", "Track", "Deletes the selected track", {} },
         { "track.showAutomation", "Show automation", "Track", "Shows or hides the selected track's automation lanes", {} },
         { "automation.learn", "Automate a control", "Automation", "Switch on, then move any control (a knob, a fader, or one in a plugin's own window): its automation lane opens", {} },

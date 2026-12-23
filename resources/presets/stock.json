@@ -1,0 +1,131 @@
+{
+  "wwdSynth": {
+    "Warm pad": { "unison": 5, "detune": 22, "spread": 90, "cutoff": 900, "resonance": 8, "filterEnv": 15, "filterAttack": 1.2, "filterDecay": 2.5, "filterSustain": 60, "filterRelease": 1.5, "attack": 0.9, "decay": 1.5, "sustain": 85, "release": 1.6, "velocity": 25, "volume": -9 },
+    "Glass pad": { "wave1": 1, "wave2": 0, "pitch2": 12, "level2": 45, "unison": 4, "detune": 14, "spread": 100, "cutoff": 3500, "filterEnv": 0, "attack": 0.6, "sustain": 90, "release": 2.2, "lfoSpeed": 0.3, "lfoCutoff": 20, "volume": -8 },
+    "Wide lead": { "unison": 7, "detune": 26, "spread": 80, "cutoff": 7000, "resonance": 12, "filterEnv": 15, "attack": 0.004, "sustain": 85, "release": 0.3, "volume": -10 },
+    "Mono lead": { "wave1": 3, "wave2": 2, "pulse": 35, "level2": 55, "cutoff": 2600, "resonance": 30, "drive": 6, "filterEnv": 30, "filterDecay": 0.4, "mono": 1, "glide": 0.06, "sustain": 90, "release": 0.12, "volume": -9 },
+    "Soft lead": { "wave1": 1, "wave2": 0, "fine2": 0, "level2": 40, "cutoff": 5000, "filterEnv": 0, "attack": 0.02, "sustain": 90, "release": 0.25, "lfoSpeed": 5.2, "lfoPitch": 9, "mono": 1, "glide": 0.05, "volume": -5 },
+    "Round bass": { "wave1": 1, "octave1": -1, "level2": 0, "sub": 50, "cutoff": 700, "resonance": 5, "filterEnv": 20, "filterDecay": 0.25, "filterSustain": 20, "mono": 1, "decay": 0.6, "sustain": 75, "release": 0.08, "volume": -5 },
+    "Growl bass": { "octave1": -1, "pitch2": -12, "fine2": 9, "level2": 80, "sub": 35, "cutoff": 450, "resonance": 35, "drive": 12, "filterEnv": 45, "filterDecay": 0.35, "filterSustain": 25, "mono": 1, "sustain": 85, "release": 0.1, "volume": -11 },
+    "Sub bass": { "wave1": 0, "octave1": -1, "level2": 0, "sub": 30, "cutoff": 2000, "filterEnv": 0, "mono": 1, "glide": 0.04, "sustain": 100, "release": 0.1, "velocity": 15, "volume": -5 },
+    "Acid bass": { "octave1": -1, "level2": 0, "cutoff": 320, "resonance": 72, "drive": 9, "filterEnv": 55, "filterDecay": 0.22, "filterSustain": 0, "decay": 0.5, "sustain": 60, "release": 0.05, "mono": 1, "glide": 0.05, "volume": -9 },
+    "Pluck": { "unison": 3, "detune": 12, "cutoff": 700, "resonance": 18, "filterEnv": 55, "filterDecay": 0.18, "filterSustain": 0, "decay": 0.5, "sustain": 0, "release": 0.35, "volume": -5 },
+    "Bell pluck": { "wave1": 0, "wave2": 0, "pitch2": 19, "fine2": 0, "level2": 45, "cutoff": 9000, "filterEnv": 0, "decay": 1.6, "sustain": 0, "release": 1.4, "volume": -4 },
+    "Brass": { "unison": 3, "detune": 10, "spread": 50, "cutoff": 700, "resonance": 8, "filterEnv": 45, "filterAttack": 0.07, "filterDecay": 0.5, "filterSustain": 55, "attack": 0.03, "sustain": 90, "release": 0.18, "volume": -8 },
+    "Strings": { "unison": 6, "detune": 18, "spread": 100, "cutoff": 3200, "resonance": 5, "filterEnv": 5, "attack": 0.28, "sustain": 95, "release": 0.7, "lfoSpeed": 5, "lfoPitch": 4, "velocity": 30, "volume": -10 },
+    "Chip": { "wave1": 3, "pulse": 25, "level2": 0, "cutoff": 18000, "resonance": 0, "filterEnv": 0, "attack": 0, "decay": 0.3, "sustain": 60, "release": 0.03, "volume": -9 },
+    "Pulse chords": { "wave1": 3, "wave2": 2, "level2": 50, "unison": 3, "cutoff": 2400, "filterEnv": 10, "lfoSync": 1, "lfoNote": 7, "lfoLevel": 85, "lfoWave": 1, "attack": 0.02, "sustain": 95, "release": 0.3, "volume": -8 },
+    "Noise sweep": { "level1": 0, "level2": 0, "noise": 100, "filterType": 1, "cutoff": 300, "resonance": 45, "filterEnv": 80, "filterAttack": 3.5, "filterDecay": 2.0, "filterSustain": 40, "attack": 1.0, "sustain": 90, "release": 1.0, "volume": -4 }
+  },
+  "wwdKeys": {
+    "Grand piano": { "kind": 0 },
+    "Soft piano": { "kind": 0, "tone": -45, "hammer": 10, "release": 0.4, "velocity": 60 },
+    "Bright piano": { "kind": 0, "tone": 45, "hammer": 55, "volume": -7 },
+    "Electric piano": { "kind": 1, "tremolo": 35, "tremoloSpeed": 4.2 },
+    "Dark electric": { "kind": 1, "tone": -40, "hammer": 15, "length": 140, "release": 0.35 },
+    "Full organ": { "kind": 2, "tone": 15, "hammer": 30, "release": 0.05, "tremolo": 40, "tremoloSpeed": 6.4, "volume": -9 },
+    "Soft organ": { "kind": 2, "tone": -50, "hammer": 5, "release": 0.12, "tremolo": 15, "tremoloSpeed": 0.9, "volume": -8 },
+    "Funk clav": { "kind": 3, "tone": 25, "hammer": 60, "length": 70, "release": 0.04 },
+    "Wood mallets": { "kind": 4, "tone": -25, "hammer": 55, "length": 60 },
+    "Glass mallets": { "kind": 4, "tone": 40, "hammer": 25, "length": 200, "release": 1.2, "tremolo": 25, "tremoloSpeed": 5 }
+  },
+  "wwdDelay": {
+    "Eighths": { "note": 7, "feedback": 35, "mix": 25 },
+    "Dotted ping-pong": { "note": 8, "feedback": 45, "pingPong": 1, "mix": 28 },
+    "Slapback": { "sync": 0, "time": 110, "feedback": 5, "lowCut": 150, "highCut": 7000, "mix": 25 },
+    "Worn tape": { "note": 10, "feedback": 60, "lowCut": 250, "highCut": 2600, "wobble": 45, "mix": 30 },
+    "Doubler": { "sync": 0, "time": 24, "feedback": 0, "lowCut": 20, "highCut": 14000, "wobble": 25, "mix": 40 }
+  },
+  "wwdReverb": {
+    "Small room": { "size": 40, "decay": 0.5, "preDelay": 3, "damping": 7000, "mix": 18 },
+    "Studio plate": { "size": 70, "decay": 1.6, "preDelay": 20, "damping": 11000, "lowCut": 250, "mix": 22 },
+    "Concert hall": { "size": 150, "decay": 3.2, "preDelay": 35, "damping": 5500, "mix": 28 },
+    "Cathedral": { "size": 200, "decay": 8, "preDelay": 50, "damping": 4000, "movement": 35, "mix": 35 },
+    "For a bus": { "size": 110, "decay": 2.4, "preDelay": 25, "lowCut": 200, "mix": 100 }
+  },
+  "wwdSaturator": {
+    "Tape warmth": { "type": 0, "drive": 5, "tone": -1.5, "output": -2 },
+    "Tube glow": { "type": 1, "drive": 9, "output": -4 },
+    "Hard clip": { "type": 2, "drive": 14, "output": -8 },
+    "Folded": { "type": 3, "drive": 16, "tone": -3, "output": -8 },
+    "Parallel grit": { "type": 1, "drive": 24, "tone": 3, "output": -12, "mix": 35 }
+  },
+  "wwdCrusher": {
+    "Old sampler": { "bits": 12, "rate": 26000 },
+    "Eight bit": { "bits": 8, "rate": 11000 },
+    "Broken radio": { "bits": 5, "rate": 5000, "jitter": 45, "mix": 80 }
+  },
+  "wwdChorus": {
+    "Gentle width": { "speed": 0.4, "depth": 30, "mix": 40 },
+    "Deep chorus": { "speed": 0.8, "depth": 75, "mix": 50 },
+    "Jet flanger": { "mode": 1, "speed": 0.12, "depth": 80, "feedback": 75, "mix": 50 },
+    "Seasick": { "mode": 2, "speed": 1.4, "depth": 70, "mix": 100 }
+  },
+  "wwdPhaser": {
+    "Slow sweep": { "speed": 0.12, "stages": 6, "depth": 70, "feedback": 30 },
+    "Fast swirl": { "speed": 2.2, "stages": 4, "depth": 50, "feedback": 45 },
+    "One-bar rise": { "sync": 1, "note": 14, "stages": 10, "depth": 85, "feedback": 60 }
+  },
+  "wwdTremolo": {
+    "Gentle": { "sync": 0, "speed": 4.5, "depth": 35 },
+    "Auto-pan": { "note": 10, "depth": 80, "stereo": 100 },
+    "Chop": { "note": 4, "depth": 100, "shape": 90 }
+  },
+  "wwdFilter": {
+    "Muffled": { "cutoff": 450, "resonance": 10 },
+    "Telephone": { "mode": 1, "cutoff": 1500, "resonance": 35, "drive": 6 },
+    "Auto-wah": { "cutoff": 350, "resonance": 55, "follow": 65 },
+    "Wobble": { "cutoff": 500, "resonance": 45, "lfo": 60, "note": 7, "drive": 6 },
+    "Thin out": { "mode": 2, "cutoff": 350, "resonance": 10 }
+  },
+  "wwdPitch": {
+    "Octave up": { "semitones": 12, "mix": 40 },
+    "Octave down": { "semitones": -12, "mix": 50 },
+    "Fifth above": { "semitones": 7, "mix": 35 },
+    "Wide double": { "semitones": 0, "detune": 14, "mix": 50 }
+  },
+  "wwdGate": {
+    "Drum clean-up": { "threshold": -32, "attack": 0.2, "hold": 40, "release": 90 },
+    "Gentle voice": { "threshold": -48, "attack": 3, "hold": 120, "release": 300, "range": -15 }
+  },
+  "wwdEq": {
+    "Clear out mud": { "lowCutOn": 1, "lowCutFreq": 70, "bell1On": 1, "bell1Freq": 300, "bell1Gain": -4, "bell1Q": 1.1 },
+    "Voice forward": { "lowCutOn": 1, "lowCutFreq": 90, "bell1On": 1, "bell1Freq": 350, "bell1Gain": -2.5, "bell2On": 1, "bell2Freq": 3500, "bell2Gain": 3, "bell2Q": 0.8, "highShelfOn": 1, "highShelfFreq": 10000, "highShelfGain": 2 },
+    "Warm low end": { "lowShelfOn": 1, "lowShelfFreq": 110, "lowShelfGain": 3, "highShelfOn": 1, "highShelfFreq": 9000, "highShelfGain": -2 },
+    "Air": { "highShelfOn": 1, "highShelfFreq": 12000, "highShelfGain": 4 }
+  },
+  "wwdCompressor": {
+    "Gentle glue": { "threshold": -14, "ratio": 2, "attack": 30, "release": 150, "makeup": 1.5 },
+    "Voice": { "threshold": -22, "ratio": 3.5, "attack": 6, "release": 90, "makeup": 5 },
+    "Punchy drums": { "threshold": -18, "ratio": 5, "attack": 25, "release": 60, "knee": 3, "makeup": 4 },
+    "Parallel crush": { "threshold": -40, "ratio": 12, "attack": 1, "release": 60, "makeup": 14, "mix": 30 },
+    "Pump (sidechain)": { "threshold": -32, "ratio": 8, "attack": 1, "release": 180, "knee": 3 }
+  },
+  "wwdLimiter": {
+    "Safety": { "boost": 0, "ceiling": -1 },
+    "Loud": { "boost": 6, "ceiling": -1, "release": 80 }
+  },
+  "wwdArp": {
+    "Sixteenths up": {},
+    "Up and down, two octaves": { "style": 2, "octaves": 2 },
+    "Swung eighths": { "step": 7, "swing": 45, "gate": 75, "accent": 40 },
+    "Chord stabs": { "style": 5, "step": 7, "gate": 35, "accent": 50 },
+    "Scatter": { "style": 4, "octaves": 3, "chance": 75, "gate": 45 }
+  },
+  "wwdChord": {
+    "Major": { "chord": 3 },
+    "Minor": { "chord": 4 },
+    "Minor 9, strummed": { "chord": 13, "strum": 28, "softer": 80 },
+    "Fifths": { "chord": 2 }
+  },
+  "wwdRandomiser": {
+    "Human touch": { "velocity": 25, "late": 8 },
+    "Octave jumps": { "velocity": 30, "pitchChance": 25, "pitchRange": 12, "pitchStep": 12 },
+    "Half missing": { "chance": 50, "velocity": 40 }
+  },
+  "wwdNoteEcho": {
+    "Three echoes": {},
+    "Climbing fifths": { "repeats": 4, "pitch": 7, "fade": 25 },
+    "Roll": { "repeats": 6, "note": 2, "fade": 18 }
+  }
+}

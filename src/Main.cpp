@@ -97,7 +97,7 @@ public:
     /** Opens `song` if it's given, else the unfinished song or a new one. */
     MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm, wwd::PluginScanner& ps, const juce::File& song)
         : audioEngine (e), themeManager (tm), pluginScanner (ps), statusBar (e.getDeviceManager()),
-          places (e.getStorage()), preview (&e.getEngine().getDeviceManager()), browser (places, preview, e.getStorage()),
+          places (e.getStorage(), builtInPlaces (e.getEngine())), preview (&e.getEngine().getDeviceManager()), browser (places, preview, e.getStorage()),
           workspaces (e.getStorage().getAppPrefsFolder().getChildFile ("layouts"))
     {
         audioEngine.getDeviceManager().addAudioCallback (&preview);
@@ -143,9 +143,9 @@ public:
         {
             if (session == nullptr)
                 return;
-            if (dockHost.isShowing ("beat"))
+            if (dockHost.isShowing ("beat") && ! wwd::isPresetFile (file) && ! wwd::isMidiFile (file))
                 session->beat.loadSound (file);
-            else if (dockHost.isShowing ("arrangement"))
+            else if (dockHost.isShowing ("arrangement") || wwd::isPresetFile (file))
                 session->arrangement.loadSound (file);
         };
 
@@ -319,6 +319,19 @@ public:
         add ([shoot, this] { shoot ("devices", *getTopLevelComponent()); });
         add ([this] { dockHost.toggleMaximised ("devices"); });
         add ([shoot, this] { shoot ("devices-maximised", *getTopLevelComponent()); dockHost.toggleMaximised ("devices"); });
+        add ([this, editFirst]   // a drum row's Sampler, looped, and the browser with the stock sounds
+        {
+            editFirst (true);
+            dockHost.showPanel ("sounds");
+            if (const auto rows = wwd::rowsOf (*session->selection.getTrack()); ! rows.isEmpty())
+            {
+                wwd::setValue (*rows.getLast()->end, 80.0f);
+                wwd::setValue (*rows.getLast()->loop, 1.0f);
+                wwd::setValue (*rows.getLast()->loopStart, 45.0f);
+                session->devicePanel.highlight (rows.getLast());
+            }
+        });
+        add ([shoot, this] { shoot ("devices-sampler", *getTopLevelComponent()); });
         for (const auto* view : { "Arrangement", "Mixer", "Beat", "Notes" })
         {
             group = juce::String (view).toLowerCase();
@@ -937,6 +950,20 @@ private:
             wwd::clickArm (*armable(), true);
             session->arrangement.refreshHeaders();
         }, [armable] { return armable() != nullptr; }, [armable] { return armable() != nullptr && wwd::isArmed (*armable()); });
+        a.handle ("track.savePreset", [this]
+        {
+            auto* selected = session->selection.getTrack();
+            wwd::appearance::askForName ("Name the preset", wwd::displayName (*selected), [this, ref = wwd::te::makeSafeRef (*selected)] (const juce::String& name)
+            {
+                auto* track = ref.get();
+                if (track == nullptr)   // deleted, or its song closed
+                    return;
+                juce::String problem;
+                const auto folder = wwd::PresetFolders (track->edit.engine).mine.getChildFile (wwd::isBeatTrack (*track) ? "Drum kits" : "Chains");
+                const auto file = wwd::savePreset (wwd::deviceChain (*track), folder, name, problem);
+                statusBar.showNotice (problem.isEmpty() ? "Saved " + file.getFileNameWithoutExtension() + " in My presets" : problem);
+            });
+        }, [this] { return session != nullptr && session->selection.getTrack() != nullptr && ! wwd::deviceChain (*session->selection.getTrack()).isEmpty(); });
         a.handle ("track.delete", [this] { wwd::deleteTrack (*session->selection.getTrack()); }, deletable);
         const auto selectedTrack = [this] { return session != nullptr ? session->selection.getTrack() : nullptr; };
         a.handle ("track.showAutomation", [selectedTrack] { wwd::setLanesOpen (*selectedTrack(), ! wwd::lanesOpen (*selectedTrack())); },
@@ -1192,6 +1219,15 @@ private:
     wwd::Panel guidePanel { wwd::Zone::browser, "Guide", guide };
     wwd::SettingsPage settings { audioEngine.getDeviceManager(), audioEngine.getStorage(), themeManager, pluginScanner, places };
     wwd::Panel settingsPanel { wwd::Zone::settings, "Settings", settings };   // opens floating (Options > Settings)
+    /** The stock sounds (written out the first time a version runs) and the user's presets. */
+    static juce::Array<juce::File> builtInPlaces (wwd::te::Engine& engine)
+    {
+        const wwd::PresetFolders folders (engine);
+        wwd::writeStockSounds (folders.stock);
+        folders.mine.createDirectory();
+        return { folders.stock, folders.mine };
+    }
+
     bool updatingBrowser = false;
     juce::TimedCallback saveWorkspaces { [this] { saveWorkspaces.stopTimer(); workspaces.save(); } };
     wwd::DockHost dockHost;   // after the panels it shows, so it goes first

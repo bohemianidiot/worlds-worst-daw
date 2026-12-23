@@ -725,7 +725,8 @@ void BeatView::loadSound (const juce::File& file)
 void BeatView::dropOnRow (const juce::Array<juce::File>& files, int row)
 {
     edit.getUndoManager().beginNewTransaction();
-    const auto problem = dropSamples (*track, files, row < (int) rows.size() ? &rows[(size_t) row]->getSampler() : nullptr);
+    const auto problem = isPresetFile (files.getFirst()) ? dropPreset (*track, files.getFirst())
+                                                         : dropSamples (*track, files, row < (int) rows.size() ? &rows[(size_t) row]->getSampler() : nullptr);
     if (problem.isNotEmpty() && onNotice != nullptr)
         onNotice (problem);
     refresh();

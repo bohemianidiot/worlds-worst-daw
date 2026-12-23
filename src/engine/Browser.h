@@ -11,7 +11,12 @@ namespace wwd
 class Places final : public juce::ChangeBroadcaster
 {
 public:
-    explicit Places (AppPropertyStorage&);
+    /** `builtIn` folders (the stock sounds, the user's presets) come first and can't be moved or removed. */
+    explicit Places (AppPropertyStorage&, const juce::Array<juce::File>& builtIn = {});
+
+    bool isBuiltIn (int index) const { return index < numBuiltIn; }
+    /** The one to show first: the user's own first folder, or the stock sounds. */
+    juce::File first() const { return folders[numBuiltIn < folders.size() ? numBuiltIn : 0]; }
 
     const juce::Array<juce::File>& getFolders() const { return folders; }
 
@@ -29,11 +34,15 @@ public:
 private:
     AppPropertyStorage& storage;
     juce::Array<juce::File> folders;
+    int numBuiltIn = 0;
     std::set<juce::File> missing;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // checks that land after the list has gone do nothing
 
     void save();
 };
+
+/** What the browser lists: sounds a Sampler can load, presets and MIDI files. */
+bool isBrowserFile (const juce::File&);
 
 /** One entry in a listed folder. */
 struct BrowserEntry
@@ -42,7 +51,7 @@ struct BrowserEntry
     bool isFolder = false;
 };
 
-/** A folder's subfolders, then the sounds a Sampler can load, each A-Z ignoring case. Hidden and system files and
+/** A folder's subfolders, then its sounds, presets and MIDI files, each A-Z ignoring case. Hidden and system files and
     folders are skipped. Reads the disk: call it on browserThread(). */
 std::vector<BrowserEntry> listFolder (const juce::File&);
 
@@ -66,7 +75,7 @@ struct PlaceIndex
     bool missing = false;    // the folder wasn't there
 };
 
-/** Walks a place for the sounds a Sampler can load, skipping hidden and system files and folders, up to `cap` sounds.
+/** Walks a place for its sounds, presets and MIDI files, skipping hidden and system files and folders, up to `cap` sounds.
     Adds to `counted` as it goes (for "Indexing... 12,400 sounds"), and gives up between folders once `stop` is set.
     Reads the disk. */
 PlaceIndex indexPlace (const juce::File& place, std::atomic<int>* counted = nullptr, int cap = 200000,

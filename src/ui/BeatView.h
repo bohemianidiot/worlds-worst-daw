@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Beat.h"
+#include "engine/Presets.h"
 #include "Actions.h"
 #include "GrooveButton.h"
 #include "SoundDrop.h"
@@ -92,6 +93,7 @@ private:
     void frame() override { if (isShowing()) refresh(); }
 
     bool wantsSounds (const juce::Array<juce::File>&) override { return showsBeatTrack(); }
+    bool takesFile (const juce::File& file) const override { return isSampleFile (file) || (showsBeatTrack() && takesPreset (*track, file)); }
     bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override;
     void soundsGone() override;
     void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) override;

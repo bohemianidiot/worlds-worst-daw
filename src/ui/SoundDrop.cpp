@@ -1,4 +1,5 @@
 #include "SoundDrop.h"
+#include "engine/Presets.h"
 
 namespace wwd
 {
@@ -8,6 +9,12 @@ juce::Array<juce::File> SoundDropTarget::soundsIn (const juce::StringArray& path
     for (const auto& path : paths)
         if (juce::File::isAbsolutePath (path) && takesFile (juce::File (path)))
             files.add (juce::File (path));
+
+    // One kind at a time: with sounds or MIDI files among them the presets stay behind, and presets go one by one.
+    if (std::all_of (files.begin(), files.end(), isPresetFile))
+        files.removeRange (1, files.size());
+    else
+        files.removeIf (isPresetFile);
     return files;
 }
 
@@ -33,22 +40,28 @@ bool SoundDropTarget::take (const juce::Array<juce::File>& files)
     return ! files.isEmpty() && wantsSounds (files);
 }
 
+void SoundDropTarget::hoverSounds (const juce::Array<juce::File>& files, juce::Point<int> position)
+{
+    if (! files.isEmpty())
+        soundsOver (files, position);
+}
+
 void SoundDropTarget::drop (const juce::Array<juce::File>& files, juce::Point<int> position)
 {
-    if (soundsOver (files, position))
+    if (! files.isEmpty() && soundsOver (files, position))   // empty: what's under it changed mid-drag
         dropSounds (files, position);
     soundsGone();
 }
 
 bool SoundDropTarget::isInterestedInFileDrag (const juce::StringArray& paths)            { return take (soundsIn (paths)); }
-void SoundDropTarget::fileDragEnter (const juce::StringArray& paths, int x, int y)       { soundsOver (soundsIn (paths), { x, y }); }
-void SoundDropTarget::fileDragMove (const juce::StringArray& paths, int x, int y)        { soundsOver (soundsIn (paths), { x, y }); }
+void SoundDropTarget::fileDragEnter (const juce::StringArray& paths, int x, int y)       { hoverSounds (soundsIn (paths), { x, y }); }
+void SoundDropTarget::fileDragMove (const juce::StringArray& paths, int x, int y)        { hoverSounds (soundsIn (paths), { x, y }); }
 void SoundDropTarget::fileDragExit (const juce::StringArray&)                            { soundsGone(); }
 void SoundDropTarget::filesDropped (const juce::StringArray& paths, int x, int y)        { drop (soundsIn (paths), { x, y }); }
 
 bool SoundDropTarget::isInterestedInDragSource (const SourceDetails& d) { return take (soundsIn (d.description)); }
-void SoundDropTarget::itemDragEnter (const SourceDetails& d)            { soundsOver (soundsIn (d.description), d.localPosition); }
-void SoundDropTarget::itemDragMove (const SourceDetails& d)             { soundsOver (soundsIn (d.description), d.localPosition); }
+void SoundDropTarget::itemDragEnter (const SourceDetails& d)            { hoverSounds (soundsIn (d.description), d.localPosition); }
+void SoundDropTarget::itemDragMove (const SourceDetails& d)             { hoverSounds (soundsIn (d.description), d.localPosition); }
 void SoundDropTarget::itemDragExit (const SourceDetails&)               { soundsGone(); }
 void SoundDropTarget::itemDropped (const SourceDetails& d)              { drop (soundsIn (d.description), d.localPosition); }
 } // namespace wwd

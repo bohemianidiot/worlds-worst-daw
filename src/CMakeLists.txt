@@ -25,6 +25,8 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/ComputerKeys.cpp
     engine/Browser.cpp
     engine/Devices.cpp
+    engine/DrumSounds.cpp
+    engine/Presets.cpp
     engine/Editing.cpp
     engine/Effects.cpp
     engine/Export.cpp

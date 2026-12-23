@@ -7,6 +7,7 @@
 #include "StatusBar.h"
 #include "engine/Beat.h"
 #include "engine/Devices.h"
+#include "engine/Presets.h"
 #include "engine/Mixer.h"
 #include "engine/Transport.h"
 #include "engine/Automation.h"
@@ -222,6 +223,7 @@ public:
         view.actions.addTo (menu, "track.showAutomation", &view);
         menu.addSubMenu ("Automation mode", modeMenu (*track));
         view.actions.addTo (menu, "track.rename", &view);
+        view.actions.addTo (menu, "track.savePreset", &view);
         view.actions.addTo (menu, "track.delete", &view);   // destroys this header via the edit change
         styleMenu::show (std::move (menu));
     }
@@ -1774,6 +1776,22 @@ void ArrangementView::deleteSelection()
 
 bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Point<int> position)
 {
+    if (isPresetFile (files.getFirst()))   // on a track it fits, or below them all to start one
+    {
+        const auto tracks = te::getAudioTracks (edit);
+        const auto below = position.y >= lanesArea().getY() - scrollY + rowsBottom;
+        const auto row = below ? tracks.size() : tracks.indexOf (trackAt (position.y));
+        const auto info = readPreset (files.getFirst());
+        const auto fits = lanesArea().contains (position) && row >= 0
+                          && (below ? info.isKit || info.hasInstrument : takesPreset (*tracks[row], files.getFirst()));
+        soundsHover.files = files;
+        soundsHover.length = xToTime ((float) lanesArea().getRight()) - viewStart;   // the whole lane: it isn't placed in time
+        soundsHover.start = te::TimePosition::fromSeconds (std::max (0.0, viewStart));
+        if (std::exchange (soundsHover.track, fits ? row : -1) != soundsHover.track)
+            repaint();
+        return fits;
+    }
+
     if (files != soundsHover.files)   // read their lengths once per drag
     {
         soundsHover.files = files;
@@ -1814,16 +1832,42 @@ void ArrangementView::soundsGone()
 void ArrangementView::dropSounds (const juce::Array<juce::File>& files, juce::Point<int>)
 {
     const auto tracks = te::getAudioTracks (edit);
+    if (isPresetFile (files.getFirst()))
+    {
+        loadPreset (soundsHover.track < tracks.size() ? tracks[soundsHover.track] : nullptr, files.getFirst());
+        return;
+    }
     drop (soundsHover.track < tracks.size() ? tracks[soundsHover.track] : nullptr, soundsHover.start, files);
 }
 
 bool ArrangementView::takesFile (const juce::File& file) const
 {
-    return isSampleFile (file) || isMidiFile (file);
+    return isSampleFile (file) || isMidiFile (file) || isPresetFile (file);
+}
+
+void ArrangementView::loadPreset (te::Track* track, const juce::File& file)
+{
+    edit.getUndoManager().beginNewTransaction();
+    juce::String problem;
+    if (track != nullptr)
+        problem = dropPreset (*track, file);
+    else
+        track = addTrackFromPreset (edit, file, problem);
+    if (track != nullptr)
+        selection.selectTrack (track);
+    if (problem.isNotEmpty() && onNotice != nullptr)
+        onNotice (problem);
 }
 
 void ArrangementView::loadSound (const juce::File& file)
 {
+    if (isPresetFile (file))
+    {
+        auto* track = selection.getTrack();
+        return loadPreset (track != nullptr && takesPreset (*track, file) ? track : nullptr, file);
+    }
+    if (isMidiFile (file))
+        return importSounds ({ file });
     if (auto* track = dynamic_cast<te::AudioTrack*> (selection.getTrack()); track != nullptr && takesSounds (*track))
         drop (track, edit.getTransport().getPosition(), { file });
 }

@@ -1,3 +1,4 @@
+#include "engine/Beat.h"
 #include "engine/Sampler.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
@@ -149,6 +150,41 @@ public:
             expectWithinAbsoluteError (played.getSample (0, 2399), 0.5f, 1.0e-4f);
             expectWithinAbsoluteError (played.getSample (0, 2400 + 480), 0.25f, 0.01f);
             expectWithinAbsoluteError (lastSound (played), 2400 + 960, 1, "silent once the 960-sample release ends");
+        }
+
+        beginTest ("End stops it with a short fade; Reverse starts from the end; Loop goes on until the key is let go");
+        {
+            auto plugin = sampler ("dc.wav");
+            auto& s = dynamic_cast<wwd::SamplerPlugin&> (*plugin);
+            s.end->setParameter (10.0f, juce::dontSendNotification);   // 4800 samples
+            expectWithinAbsoluteError (lastSound (render (s, 12000, { { 0, on (60) } })), 4800, 3);
+
+            s.loop->setParameter (1.0f, juce::dontSendNotification);
+            s.loopStart->setParameter (5.0f, juce::dontSendNotification);
+            const auto looped = render (s, 24000, { { 0, on (60) }, { 20000, off (60) } });
+            for (int i = 100; i < 19900; i += 37)
+                expectWithinAbsoluteError (looped.getSample (0, i), 0.5f, 0.001f);   // no dip where it goes round
+            expect (lastSound (looped) < 21000);
+
+            auto other = sampler ("noise.wav");
+            auto& n = dynamic_cast<wwd::SamplerPlugin&> (*other);
+            n.reverse->setParameter (1.0f, juce::dontSendNotification);
+            const auto back = render (n, 4800, { { 0, on (60) } });
+            for (int i = 0; i < 4800; i += 111)
+                expectWithinAbsoluteError (back.getSample (0, i), noise (4799 - i), 0.001f);
+        }
+
+        beginTest ("Choke: a hit on another row of the same group stops this one, and only then");
+        {
+            auto* track = wwd::addBeatTrack (edit);
+            auto *closed = wwd::rowFor (*track, 36), *open = wwd::rowFor (*track, 37);
+            wwd::loadSample (*open, sources.getChildFile ("dc.wav"));
+            wwd::test::waitForLoad (*open);
+            expect (lastSound (render (*open, 9000, { { 0, on (37) }, { 2400, on (36) } })) > 8000);
+            wwd::setValue (*open->choke, 1.0f);
+            wwd::setValue (*closed->choke, 1.0f);
+            const auto end = lastSound (render (*open, 9000, { { 0, on (37) }, { 2400, on (36) } }));
+            expect (end > 2400 && end < 2700, juce::String (end));
         }
 
         beginTest ("Importing copies into assets/samples, reuses an identical file, and numbers a different one");

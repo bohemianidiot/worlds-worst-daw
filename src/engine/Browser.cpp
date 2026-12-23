@@ -1,5 +1,6 @@
 #include "Browser.h"
-#include "Sampler.h"
+#include "MidiFiles.h"
+#include "Presets.h"
 
 namespace wwd
 {
@@ -8,7 +9,7 @@ namespace
 const char* placesKey = "browserPlaces";
 } // namespace
 
-Places::Places (AppPropertyStorage& s) : storage (s)
+Places::Places (AppPropertyStorage& s, const juce::Array<juce::File>& builtIn) : storage (s), folders (builtIn), numBuiltIn (builtIn.size())
 {
     for (const auto& line : juce::StringArray::fromLines (storage.getPropertiesFile().getValue (placesKey)))
         if (line.trim().isNotEmpty())
@@ -24,7 +25,7 @@ void Places::add (const juce::File& folder)
 
 void Places::remove (int index)
 {
-    if (juce::isPositiveAndBelow (index, folders.size()))
+    if (juce::isPositiveAndBelow (index, folders.size()) && ! isBuiltIn (index))
     {
         folders.remove (index);
         save();
@@ -34,7 +35,7 @@ void Places::remove (int index)
 void Places::move (int index, int delta)
 {
     const auto to = index + delta;
-    if (juce::isPositiveAndBelow (index, folders.size()) && juce::isPositiveAndBelow (to, folders.size()))
+    if (juce::isPositiveAndBelow (index, folders.size()) && juce::isPositiveAndBelow (to, folders.size()) && ! isBuiltIn (index) && ! isBuiltIn (to))
     {
         folders.swap (index, to);
         save();
@@ -63,12 +64,14 @@ void Places::checkMissing()
 void Places::save()
 {
     juce::StringArray lines;
-    for (const auto& folder : folders)
-        lines.add (folder.getFullPathName());
+    for (int i = numBuiltIn; i < folders.size(); ++i)
+        lines.add (folders[i].getFullPathName());
     storage.getPropertiesFile().setValue (placesKey, lines.joinIntoString ("\n"));
     sendChangeMessage();
     checkMissing();
 }
+
+bool isBrowserFile (const juce::File& file) { return isSampleFile (file) || isPresetFile (file) || isMidiFile (file); }
 
 std::vector<BrowserEntry> listFolder (const juce::File& folder)
 {
@@ -80,7 +83,7 @@ std::vector<BrowserEntry> listFolder (const juce::File& folder)
             continue;
         if (entry.isDirectory())
             folders.push_back ({ file, true });
-        else if (isSampleFile (file))
+        else if (isBrowserFile (file))
             sounds.push_back ({ file, false });
     }
 
@@ -116,7 +119,7 @@ PlaceIndex indexPlace (const juce::File& place, std::atomic<int>* counted, int c
                 continue;
             if (entry.isDirectory())
                 folders.push_back (file);
-            else if (isSampleFile (file))
+            else if (isBrowserFile (file))
             {
                 if ((int) index.sounds.size() >= cap)
                 {

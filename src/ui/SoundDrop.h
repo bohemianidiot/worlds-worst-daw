@@ -30,6 +30,7 @@ private:
     juce::Array<juce::File> soundsIn (const juce::StringArray& paths) const;
     juce::Array<juce::File> soundsIn (const juce::var& drag) const;
     bool take (const juce::Array<juce::File>&);
+    void hoverSounds (const juce::Array<juce::File>&, juce::Point<int>);
     void drop (const juce::Array<juce::File>&, juce::Point<int>);
 
     bool isInterestedInFileDrag (const juce::StringArray&) final;

@@ -52,6 +52,8 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - Built-in effects are grouped by what they do. Tone: EQ and Filter. Dynamics (loud and quiet): Compressor, Limiter and Gate. Space and time: Reverb and Delay. Colour (grit): Saturator and Crusher. Movement: Chorus, Phaser and Tremolo. Pitch moves a sound up or down. Mix sets how much of an effect you hear.
 - MIDI effects change the notes before the instrument plays them: Arpeggiator plays held keys one at a time, Chord adds notes to each key, Scale keeps you in key, Randomiser varies them and Note echo repeats them.
 - Where a device has Timing, Song follows the tempo and Free uses the time you set by hand.
+- The Sampler shows its sound's waveform: drag the dots to set where it starts and ends, and with Loop on, where it loops from. Choke, on a beat track, makes one row stop another with the same number, as a closed hat stops an open one.
+- Presets, beside a device's name, sets all its knobs at once to a ready-made sound. "Save as preset..." there keeps your own. To save a whole track's devices, right-click the track and choose "Save devices as preset...".
 - The switch on a device turns it off and on; the x removes it.
 - Edit opens a plugin's own window. Its "+" adds one of the plugin's controls to the card: click it, then move that control.
 - Right-click a knob to link it to a knob on a MIDI controller or to automate it.
@@ -59,6 +61,7 @@ This panel shows what's on the selected track, in the order the sound passes thr
 ## Sounds: your samples {sounds}
 Show it with {view.sounds}.
 - "+ Add folder..." adds a folder of audio files from your computer.
+- "Stock sounds" and "My presets" are always at the top: drag a preset onto a track, a device or the empty space below the tracks, or double-click it. A drum kit changes the sounds of a beat track and keeps its pattern.
 - Click a sound to hear it. Drag it onto a beat row, a Sampler or an audio track.
 - {view.findSound} searches all your folders.
 

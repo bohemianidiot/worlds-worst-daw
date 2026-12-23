@@ -161,6 +161,8 @@ private:
 
     bool takesFile (const juce::File&) const override;   // sounds, and MIDI files for MIDI lanes (8.3)
     bool wantsSounds (const juce::Array<juce::File>&) override { return true; }
+    /** Puts a preset on a track (nullptr: a new one), as one undo step. */
+    void loadPreset (te::Track*, const juce::File&);
     bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override;
     void soundsGone() override;
     void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) override;

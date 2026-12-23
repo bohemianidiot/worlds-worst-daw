@@ -158,6 +158,12 @@ SamplerPlugin::SamplerPlugin (te::PluginCreationInfo info) : StockPlugin (info),
                         [] (float v) { return juce::MidiMessage::getMidiNoteName (juce::roundToInt (v), true, true, 4); },
                         "The key that plays the sample at its own pitch.");
     start = addFloat ("start", "Start", { 0.0f, 100.0f }, 0.0f, percent, "Skips the start of the sample.");
+    end = addFloat ("end", "End", { 0.0f, 100.0f }, 100.0f, percent, "Where the sample stops, or goes back to Loop start.");
+    loop = addFloat ("loop", "Loop", { 0.0f, 1.0f, 1.0f }, 0.0f, onOff, "Repeats from Loop start to End until you let go of the key.");
+    loopStart = addFloat ("loopStart", "Loop start", { 0.0f, 100.0f }, 0.0f, percent, "Where the loop goes back to.");
+    reverse = addFloat ("reverse", "Reverse", { 0.0f, 1.0f, 1.0f }, 0.0f, onOff, "Plays the sample backwards, from End to Start.");
+    choke = addFloat ("choke", "Choke", { 0.0f, 8.0f, 1.0f }, 0.0f, [] (float v) { return v < 0.5f ? juce::String ("Off") : juce::String (juce::roundToInt (v)); },
+                      "On a beat track: a hit on another row with the same number stops this one, as a closed hat stops the open one.");
     attack = addFloat ("attack", "Attack", skewed (0.0f, 5.0f, 0.3f), 0.0f, seconds, "How long the sound takes to fade in.");
     decay = addFloat ("decay", "Decay", skewed (0.0f, 5.0f, 0.3f), 0.5f, seconds,
                       "How long it takes to fall from full to the Sustain level.");
@@ -214,7 +220,23 @@ void SamplerPlugin::valueTreePropertyChanged (juce::ValueTree& tree, const juce:
         startLoad();
     else if (tree == state && id == rowNoteID)
         rowNote = (int) state.getProperty (rowNoteID, -1);
+    if (tree == state && (id == rowNoteID || id == juce::Identifier (choke->paramID)))
+        if (auto* track = getOwnerTrack())
+            for (auto* row : track->pluginList.getPluginsOfType<SamplerPlugin>())
+                row->findChokers();
     StockPlugin::valueTreePropertyChanged (tree, id);
+}
+
+void SamplerPlugin::findChokers()
+{
+    std::array<juce::uint64, 2> notes {};
+    const auto groupOf = [] (const SamplerPlugin& s) { return (int) s.state.getProperty (s.choke->paramID, 0); };
+    if (auto* track = getOwnerTrack(); track != nullptr && groupOf (*this) > 0 && getRowNote() >= 0)
+        for (auto* other : track->pluginList.getPluginsOfType<SamplerPlugin>())
+            if (const auto note = other->getRowNote(); other != this && note >= 0 && groupOf (*other) == groupOf (*this))
+                notes[(size_t) note / 64] |= (juce::uint64) 1 << (note % 64);
+    for (size_t i = 0; i < notes.size(); ++i)
+        chokers[i] = notes[i];
 }
 
 void SamplerPlugin::startLoad()
@@ -242,6 +264,7 @@ void SamplerPlugin::startLoad()
 //==============================================================================
 void SamplerPlugin::initialise (const te::PluginInitialisationInfo& info)
 {
+    findChokers();
     rate = info.sampleRate;
     fadeStep = (float) (1.0 / (fadeSeconds * rate));
     for (auto* smoothed : { &leftGain, &rightGain })
@@ -273,7 +296,24 @@ void SamplerPlugin::fadeOut (Voice& voice)
         voice.fade = 1.0f - fadeStep;
 }
 
-void SamplerPlugin::noteOn (const SampleData& sample, int midiChannel, int note, int velocityValue, float pitchedAs)
+SamplerPlugin::Region SamplerPlugin::regionOf (const SampleData& sample) const
+{
+    const auto length = (double) sample.audio.getNumSamples();
+    const auto at = [length] (const te::AutomatableParameter::Ptr& p) { return (double) p->getCurrentValue() / 100.0 * length; };
+    Region r;
+    r.first = at (start);
+    r.last = at (end);
+    r.backwards = reverse->getCurrentValue() >= 0.5f;
+    r.loopFrom = juce::jlimit (r.first, std::max (r.first, r.last), at (loopStart));
+    r.looping = loop->getCurrentValue() >= 0.5f && r.last - r.loopFrom >= 16.0;
+    if (r.looping)   // the repeat blends into what came just before it, so it doesn't click
+        r.crossfade = std::min ({ 0.01 * sample.rate, (r.last - r.loopFrom) / 2.0, r.backwards ? length - r.last : r.loopFrom });
+    r.cutStart = r.first > 0.0;
+    r.cutEnd = r.last < length;
+    return r;
+}
+
+void SamplerPlugin::noteOn (const SampleData& sample, const Region& region, int midiChannel, int note, int velocityValue, float pitchedAs)
 {
     // A 17th note steals the oldest, which fades out in a spare slot.
     int playing = 0;
@@ -298,9 +338,7 @@ void SamplerPlugin::noteOn (const SampleData& sample, int midiChannel, int note,
         if (slot == nullptr || (slot->stage != Voice::Stage::off && voice.fade < slot->fade))
             slot = &voice;
 
-    const auto length = sample.audio.getNumSamples();
-    const auto first = (double) start->getCurrentValue() / 100.0 * length;
-    if (slot == nullptr || first >= length)
+    if (slot == nullptr || region.first >= region.last)
         return;
 
     auto& v = *slot;
@@ -310,12 +348,12 @@ void SamplerPlugin::noteOn (const SampleData& sample, int midiChannel, int note,
 
     v.channel = midiChannel;
     v.note = note;
-    v.position = first;
+    v.position = region.backwards ? region.last - 1.0 : region.first;
     v.increment = std::pow (2.0, semitones / 12.0) * sample.rate / rate;
     v.gain = (1.0f - amount) + amount * hit * hit;   // DRAFT curve: velocity 64 at 100% is about -12 dB
     v.sustainLevel = sustain->getCurrentValue() / 100.0f;
     v.fade = 1.0f;
-    v.held = noteLength->getCurrentValue() >= 0.5f;
+    v.held = noteLength->getCurrentValue() >= 0.5f || region.looping;   // a loop has no end of its own
     v.age = ++notesStarted;
 
     const auto attackSamples = attack->getCurrentValue() * (float) rate;
@@ -354,11 +392,11 @@ void SamplerPlugin::noteOff (int midiChannel, int note)
     }
 }
 
-void SamplerPlugin::renderVoice (Voice& v, const SampleData& sample, float& left, float& right)
+void SamplerPlugin::renderVoice (Voice& v, const SampleData& sample, const Region& region, float& left, float& right)
 {
     const auto length = sample.audio.getNumSamples();
-    const auto index = (int) v.position;
-    if (index >= length)
+    const auto index = (int) std::floor (v.position);
+    if (index < 0 || index >= length)
     {
         v.stage = Voice::Stage::off;
         return;
@@ -366,9 +404,32 @@ void SamplerPlugin::renderVoice (Voice& v, const SampleData& sample, float& left
 
     const auto f = (float) (v.position - index);
     const auto g = v.gain * v.level * v.fade;
-    left += readCubic (sample, 0, index, f) * g;
-    right += readCubic (sample, 1, index, f) * g;
-    v.position += v.increment;
+    auto l = readCubic (sample, 0, index, f), r = readCubic (sample, 1, index, f);
+    const auto loopLength = region.last - region.loopFrom;
+    const auto toEdge = region.backwards ? v.position - (region.looping ? region.loopFrom : region.first) : region.last - v.position;   // to its edge
+    if (region.looping && toEdge < region.crossfade)
+    {
+        const auto other = v.position + (region.backwards ? loopLength : -loopLength);
+        const auto i = (int) std::floor (other);
+        if (i >= 0 && i < length)
+        {
+            const auto blend = (float) juce::jlimit (0.0, 1.0, 1.0 - toEdge / region.crossfade);
+            l += (readCubic (sample, 0, i, (float) (other - i)) - l) * blend;
+            r += (readCubic (sample, 1, i, (float) (other - i)) - r) * blend;
+        }
+    }
+    else if (! region.looping && (region.backwards ? region.cutStart : region.cutEnd) && toEdge < v.increment / fadeStep)
+    {
+        fadeOut (v);   // End is inside the sound: a quick fade, not a click
+    }
+    left += l * g;
+    right += r * g;
+    v.position += region.backwards ? -v.increment : v.increment;
+    if (region.looping && (region.backwards ? v.position < region.loopFrom : v.position >= region.last))
+        v.position = region.backwards ? region.last - std::fmod (region.loopFrom - v.position, loopLength)
+                                      : region.loopFrom + std::fmod (v.position - region.last, loopLength);
+    else if (! region.looping && (region.backwards ? v.position < region.first : v.position >= region.last))
+        v.stage = Voice::Stage::off;
 
     // The envelope, in straight-line segments.
     switch (v.stage)
@@ -425,6 +486,7 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
     auto* midi = fc.bufferForMidiMessages;
     const auto row = rowNote.load();
+    const auto region = sample != nullptr ? regionOf (*sample) : Region();
     setGainTargets();
 
     if (midi != nullptr && midi->isAllNotesOff)
@@ -449,6 +511,9 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
             }
             else if (! mine)
             {
+                if (m.isNoteOn() && (chokers[(size_t) m.getNoteNumber() / 64].load() >> (m.getNoteNumber() % 64) & 1) != 0)
+                    for (auto& voice : voices)
+                        fadeOut (voice);
                 continue;
             }
             else if (m.isAftertouch() && row >= 0)   // a row's Pitch, for its note-on next on this sample
@@ -458,7 +523,7 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
             else if (m.isNoteOn() && sample != nullptr)
             {
                 const auto pitchedAs = row < 0 ? (float) m.getNoteNumber() : (float) (60 + pendingPitch);
-                noteOn (*sample, m.getChannel(), m.getNoteNumber(), m.getVelocity(), pitchedAs);
+                noteOn (*sample, region, m.getChannel(), m.getNoteNumber(), m.getVelocity(), pitchedAs);
                 pendingPitch = 0;
             }
             else if (m.isNoteOff())
@@ -471,11 +536,17 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         if (sample != nullptr)
             for (auto& voice : voices)
                 if (voice.stage != Voice::Stage::off)
-                    renderVoice (voice, *sample, l, r);
+                    renderVoice (voice, *sample, region, l, r);
 
         left[i] += l * leftGain.getNextValue();
         right[i] += r * rightGain.getNextValue();
     }
+
+    const Voice* newest = nullptr;
+    for (const auto& voice : voices)
+        if (voice.stage != Voice::Stage::off && (newest == nullptr || voice.age > newest->age))
+            newest = &voice;
+    playPosition = newest != nullptr && sample != nullptr ? (float) (newest->position / sample->audio.getNumSamples()) : -1.0f;
 
     shared->sample.release();
 }

@@ -89,6 +89,10 @@ private:
 juce::String parameterTooltip (te::AutomatableParameter&);
 void setPinned (te::AutomatableParameter&, bool pinned);
 
+/** Gives a parameter a value in the caller's undo step (a preset); undoing it brings the old value back, even one never
+    touched before. */
+void setValue (te::AutomatableParameter&, float value);
+
 /** One move of a parameter from the UI, as one undo step: a drag (begin, set..., end), or a set on its own (a wheel
     move, a double-click reset). Values are normalised 0..1. */
 class ParameterGesture

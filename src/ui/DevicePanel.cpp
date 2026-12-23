@@ -10,13 +10,14 @@
 #include "engine/Sampler.h"
 #include "engine/Song.h"
 #include "StatusBar.h"
-#include "SoundDrop.h"
+#include "AppearanceControls.h"
+#include "StyleMenu.h"
 
 namespace wwd
 {
 //==============================================================================
 /** A device: a header (on/off, name, its readout and added latency, the sidechain picker for devices that take one,
-    Edit and + for plugins, Sample... for a Sampler, remove) over a grid of knobs. A Sampler's card also takes a sound
+    Edit and + for plugins, Sample... for a Sampler, its presets, remove) over a grid of knobs. A Sampler's card also takes a sound
     dropped on it (from the browser or Explorer), outlined while one is over it. */
 class DevicePanel::Card final : public juce::Component,
                                 public SoundDropTarget
@@ -46,7 +47,9 @@ public:
             setSidechain (*plugin, index > 0 ? sidechainChoices[index - 1] : nullptr);
         };
 
-        for (auto* c : std::initializer_list<juce::Component*> { &name, &readout, &sidechain, &on, &edit, &pin, &sample, &remove })
+        preset.setTooltip ("Presets: pick one for this device, or save its settings as one");
+        preset.onClick = [this] { showPresets(); };
+        for (auto* c : std::initializer_list<juce::Component*> { &preset, &name, &readout, &sidechain, &on, &edit, &pin, &sample, &remove })
         {
             c->setWantsKeyboardFocus (false);
             addAndMakeVisible (c);
@@ -84,8 +87,20 @@ public:
             rebuilt = true;
         }
 
-        name.setText (displayName(), juce::dontSendNotification);
+        if (name.getText() != displayName())
+        {
+            name.setText (displayName(), juce::dontSendNotification);
+            resized();   // the Presets button follows it
+        }
         on.setToggleState (plugin->isEnabled(), juce::dontSendNotification);
+        preset.setEnabled (! plugin->isMissing());
+        const auto last = presetName (*plugin);
+        if (const auto wanted = last.isEmpty() ? juce::String ("Presets") : last; wanted != preset.getButtonText())
+        {
+            preset.setButtonText (wanted);
+            rebuilt = true;
+            resized();
+        }
         edit.setEnabled (! plugin->isMissing());
         pin.setEnabled (! plugin->isMissing());
         pin.setToggleState (devicePanel.learn.getPurpose() == pinPurpose(), juce::dontSendNotification);
@@ -121,7 +136,7 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto rows = std::max (1, (bodyHeight (height) - sectionTitleHeight()) / cellHeight());
-        const auto header = t.size.switchWidth + textWidth (displayName(), TextStyle::label) + readoutWidth()
+        const auto header = t.size.switchWidth + textWidth (displayName(), TextStyle::label) + t.space.m + readoutWidth() + presetWidth() + t.space.s
                             + (takesSidechain() ? t.size.field + t.space.s : 0)
                             + t.size.toggle + 2 * t.space.s + (isHosted (*plugin) ? t.size.button + t.size.toggle + 2 * t.space.s : 0)
                             + (sampler != nullptr ? t.size.button + t.space.s : 0);
@@ -164,7 +179,10 @@ public:
             header.removeFromRight (t.space.s);
         }
         readout.setBounds (header.removeFromRight (readoutWidth()));
-        name.setBounds (header);
+        // Beside the name, so a wide card's presets are in sight without scrolling to its far end.
+        name.setBounds (header.removeFromLeft (std::min (textWidth (name.getText(), TextStyle::label) + t.space.m, header.getWidth() - presetWidth() - t.space.s)));
+        header.removeFromLeft (t.space.s);
+        preset.setBounds (header.removeFromLeft (presetWidth()));
 
         area.removeFromTop (t.space.xs);
         if (face != nullptr)
@@ -213,6 +231,7 @@ private:
     }
     juce::ToggleButton on;
     juce::TextButton edit { "Edit" }, pin { "+" }, sample { juce::String (juce::CharPointer_UTF8 ("Sample\xe2\x80\xa6")) };
+    juce::TextButton preset { "Presets" };
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
     std::vector<std::unique_ptr<Knob>> knobs;
     struct Section { size_t first; std::unique_ptr<juce::Label> title; };   // `first`: its first knob
@@ -283,7 +302,11 @@ private:
 
     bool soundOver = false;
 
-    bool wantsSounds (const juce::Array<juce::File>&) override { return sampler != nullptr; }
+    bool takesFile (const juce::File& file) const override
+    {
+        return isPresetFile (file) ? presetFits (*plugin, file) : isSampleFile (file);
+    }
+    bool wantsSounds (const juce::Array<juce::File>& files) override { return isPresetFile (files[0]) || sampler != nullptr; }
     bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override { setSoundOver (true); return true; }
     void soundsGone() override                                                  { setSoundOver (false); }
     void dropSounds (const juce::Array<juce::File>& files, juce::Point<int>) override { load (files.getFirst()); }
@@ -297,8 +320,61 @@ private:
         }
     }
 
+    int presetWidth() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return juce::jlimit (t.size.button, t.size.field, textWidth (preset.getButtonText(), TextStyle::body) + 2 * t.space.m);
+    }
+
+    /** The device's presets, stock then yours, the last one used ticked; and saving one. */
+    void showPresets()
+    {
+        const PresetFolders folders (plugin->engine);
+        juce::PopupMenu menu;
+        const auto add = [&] (const juce::Array<juce::File>& files, const juce::String& heading)
+        {
+            if (! files.isEmpty())
+                menu.addSectionHeader (heading);
+            for (const auto& file : files)
+                menu.addItem (file.getFileNameWithoutExtension(), true, file.getFileNameWithoutExtension() == presetName (*plugin),
+                              [card = juce::Component::SafePointer<Card> (this), file] { if (card != nullptr) card->load (file); });
+        };
+        add (folders.stockFor (*plugin), "Stock");
+        add (folders.mineFor (*plugin), "Mine");
+        menu.addSeparator();
+        menu.addItem (juce::String (juce::CharPointer_UTF8 ("Save as preset\xe2\x80\xa6")), [card = juce::Component::SafePointer<Card> (this)]
+        {
+            if (card != nullptr)
+                card->savePreset();
+        });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (preset));
+    }
+
+    void savePreset()
+    {
+        appearance::askForName ("Name the preset", presetName (*plugin).isEmpty() ? plugin->getName() : presetName (*plugin),
+                                [device = te::makeSafeRef (*plugin), panel = juce::Component::SafePointer<DevicePanel> (&devicePanel)] (const juce::String& wanted)
+        {
+            auto* p = device.get();
+            if (p == nullptr)   // gone, or its song closed
+                return;
+            p->edit.getUndoManager().beginNewTransaction();
+            juce::String problem;
+            const auto file = saveDevicePreset (*p, wanted, problem);
+            if (panel != nullptr)
+                panel->notice (problem.isEmpty() ? "Saved " + file.getFileNameWithoutExtension() + " in My presets" : problem);
+        });
+    }
+
     void load (const juce::File& file)
     {
+        if (isPresetFile (file))
+        {
+            plugin->edit.getUndoManager().beginNewTransaction();
+            if (const auto error = applyPreset (*plugin, file); error.isNotEmpty())
+                devicePanel.notice (error);
+            return;
+        }
         plugin->edit.getUndoManager().beginNewTransaction();
         if (const auto error = loadSample (*sampler, file); error.isNotEmpty() && devicePanel.onNotice != nullptr)
             devicePanel.onNotice (error);
@@ -403,12 +479,15 @@ public:
 private:
     DevicePanel& panel;
 
+    bool takesFile (const juce::File& file) const override { return isSampleFile (file) || (readPreset (file).hasInstrument && takesPreset (*panel.track, file)); }
     bool wantsSounds (const juce::Array<juce::File>&) override { return true; }
     bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override { setToggleState (true, juce::dontSendNotification); return true; }
     void soundsGone() override { setToggleState (false, juce::dontSendNotification); }
     void dropSounds (const juce::Array<juce::File>& files, juce::Point<int>) override
     {
         auto& target = *panel.track;
+        if (isPresetFile (files[0]))
+            return panel.dropSounds (files, {});
         target.edit.getUndoManager().beginNewTransaction();
         if (auto* sampler = dynamic_cast<SamplerPlugin*> (setInstrument (target, target.edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}))))
             if (const auto error = loadSample (*sampler, files[0]); error.isNotEmpty() && panel.onNotice != nullptr)
@@ -438,6 +517,13 @@ DevicePanel::~DevicePanel()
 {
     watcher.remove (*this);
     selection.removeChangeListener (this);
+}
+
+void DevicePanel::dropSounds (const juce::Array<juce::File>& files, juce::Point<int>)
+{
+    track->edit.getUndoManager().beginNewTransaction();
+    if (const auto problem = dropPreset (*track, files.getFirst()); problem.isNotEmpty())
+        notice (problem);
 }
 
 void DevicePanel::setTrack (te::Track* newTrack)

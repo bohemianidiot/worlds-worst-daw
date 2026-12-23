@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SoundDrop.h"
+#include "engine/Presets.h"
 #include "engine/Devices.h"
 #include "Selection.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -10,6 +12,7 @@ namespace wwd
     (see docs/systems/devices.md). It reads the chain and the parameters on every song change and every frame
     (SongWatcher), so it follows every change, whoever made it. */
 class DevicePanel final : public juce::Component,
+                          public SoundDropTarget,
                           private SongWatcher::Listener,
                           private juce::ChangeListener
 {
@@ -51,6 +54,13 @@ private:
     juce::TextButton addDevice { "+ Device" };
     std::unique_ptr<InstrumentSlot> instrumentSlot;   // first on a MIDI track with no instrument
     bool wasEmpty = false;
+
+    // Presets dropped anywhere but on a card they fit go on the track.
+    bool takesFile (const juce::File& file) const override { return track != nullptr && takesPreset (*track, file); }
+    bool wantsSounds (const juce::Array<juce::File>& files) override { return files.size() == 1; }
+    bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override { addDevice.setToggleState (true, juce::dontSendNotification); return true; }
+    void soundsGone() override { addDevice.setToggleState (false, juce::dontSendNotification); }
+    void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) override;
 
     void showAddMenu();
     /** Sampler, then each instrument plugin. On a MIDI track each one replaces the instrument; on a beat track the

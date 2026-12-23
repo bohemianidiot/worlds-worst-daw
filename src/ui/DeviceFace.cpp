@@ -2,6 +2,8 @@
 #include "Panel.h"
 #include "engine/Devices.h"
 #include "engine/MixDevices.h"
+#include "engine/Sampler.h"
+#include "theme/ThemeText.h"
 #include "theme/Elements.h"
 #include "theme/Material.h"
 #include "theme/PostEffect.h"
@@ -277,6 +279,133 @@ private:
         g.strokePath (reduction, juce::PathStrokeType (curveWidth (t)));
     }
 };
+
+//==============================================================================
+/** The sample's waveform: drag Start, End and, with Loop on, Loop start; what won't play is dim, and a line follows
+    the newest note. Double-click a handle to put it back. */
+class SamplerFace final : public DeviceFace
+{
+public:
+    explicit SamplerFace (SamplerPlugin& p) : sampler (p) {}
+
+private:
+    SamplerPlugin& sampler;
+    std::unique_ptr<ParameterGesture> move;
+    te::AutomatableParameter* dragged = nullptr;
+
+    double state() override
+    {
+        return parametersState (sampler) * 3.0 + sampler.getPlayPosition() + (double) ((juce::pointer_sized_uint) sampler.getWaveform().get() % 1000003);
+    }
+
+    bool looping() const { return sampler.loop->getCurrentValue() >= 0.5f; }
+    float xOf (const te::AutomatableParameter::Ptr& p, juce::Rectangle<float> a) const { return a.getX() + a.getWidth() * p->getCurrentValue() / 100.0f; }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+    {
+        const auto& t = themeOf (*this);
+        const auto wave = sampler.getWaveform();
+        if (wave == nullptr || wave->empty())
+        {
+            g.setColour (ink);
+            ThemeText::draw (g, t, TextStyle::small, "Drop a sound here", a, juce::Justification::centred);   // DRAFT wording
+            return;
+        }
+
+        const auto from = xOf (sampler.start, a), to = xOf (sampler.end, a), loopFrom = xOf (sampler.loopStart, a);
+        if (looping())
+        {
+            g.setColour (ink.withMultipliedAlpha (0.18f));
+            g.fillRect (juce::Rectangle<float>::leftTopRightBottom (loopFrom, a.getY(), std::max (loopFrom, to), a.getBottom()));
+        }
+        const auto step = a.getWidth() / (float) wave->size();
+        for (size_t i = 0; i < wave->size(); ++i)
+        {
+            const auto x = a.getX() + step * (float) i;
+            const auto top = a.getCentreY() - juce::jlimit (0.0f, 1.0f, (*wave)[i].getEnd()) * a.getHeight() / 2.0f;
+            const auto bottom = a.getCentreY() - juce::jlimit (-1.0f, 0.0f, (*wave)[i].getStart()) * a.getHeight() / 2.0f;
+            g.setColour (x >= from && x < to ? ink : faint);
+            g.fillRect (x, top, std::max (step, 1.0f), std::max ((float) t.line, bottom - top));
+        }
+
+        // Start and End hold their line at the top, Loop start at the bottom, so two on one spot can both be reached.
+        const auto d = (float) t.space.m;
+        const auto handle = [&] (float x, float y)
+        {
+            g.setColour (ink);
+            g.fillRect (x - (float) t.line / 2.0f, a.getY(), (float) t.line, a.getHeight());
+            g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ juce::jlimit (a.getX() + d / 2.0f, a.getRight() - d / 2.0f, x), y }));
+        };
+        handle (from, a.getY() + d / 2.0f);
+        handle (to, a.getY() + d / 2.0f);
+        if (looping())
+            handle (loopFrom, a.getBottom() - d / 2.0f);
+
+        if (const auto at = sampler.getPlayPosition(); at >= 0.0f)
+        {
+            g.setColour (t.roles.playhead);
+            g.fillRect (a.getX() + a.getWidth() * at, a.getY(), (float) t.line, a.getHeight());
+        }
+    }
+
+    te::AutomatableParameter* handleAt (juce::Point<float> p) const
+    {
+        const auto a = screenArea();
+        const auto reach = (float) themeOf (*this).size.toggle / 2.0f;
+        if (sampler.getWaveform() == nullptr || ! a.expanded (reach).contains (p))
+            return nullptr;
+        const auto fromStart = std::abs (p.x - xOf (sampler.start, a)), fromEnd = std::abs (p.x - xOf (sampler.end, a));
+        const auto fromLoop = std::abs (p.x - xOf (sampler.loopStart, a));
+        if (looping() && fromLoop <= reach && (p.y > a.getCentreY() || std::min (fromStart, fromEnd) > reach))
+            return sampler.loopStart.get();
+        if (std::min (fromStart, fromEnd) > reach)
+            return nullptr;
+        return fromStart < fromEnd ? sampler.start.get() : sampler.end.get();
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        dragged = e.mods.isPopupMenu() ? nullptr : handleAt (e.position);
+        if (dragged != nullptr)
+        {
+            move = std::make_unique<ParameterGesture> (*dragged);
+            move->begin();
+        }
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (dragged == nullptr)
+            return;
+        const auto a = screenArea();
+        auto value = juce::jlimit (0.0f, 1.0f, (e.position.x - a.getX()) / a.getWidth());
+        constexpr auto least = 0.002f;   // Start stays before End
+        if (dragged == sampler.start.get())
+            value = std::min (value, sampler.end->getCurrentValue() / 100.0f - least);
+        else
+            value = std::max (value, sampler.start->getCurrentValue() / 100.0f + (dragged == sampler.end.get() ? least : 0.0f));
+        move->set (juce::jlimit (0.0f, 1.0f, value));
+    }
+
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        if (move != nullptr)
+            move->end();
+        move.reset();
+        dragged = nullptr;
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (auto* p = handleAt (e.position))
+            ParameterGesture (*p).set (p == sampler.end.get() ? 1.0f : 0.0f);
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (handleAt (e.position) != nullptr ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    }
+};
 } // namespace
 
 //==============================================================================
@@ -288,6 +417,8 @@ std::unique_ptr<DeviceFace> DeviceFace::forPlugin (te::Plugin& plugin)
         return std::make_unique<CompressorFace> (*compressor);
     if (auto* limiter = dynamic_cast<LimiterPlugin*> (&plugin))
         return std::make_unique<LimiterFace> (*limiter);
+    if (auto* sampler = dynamic_cast<SamplerPlugin*> (&plugin))
+        return std::make_unique<SamplerFace> (*sampler);
     return nullptr;
 }
 

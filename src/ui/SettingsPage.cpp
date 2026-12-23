@@ -210,9 +210,10 @@ private:
         list.updateContent();
         list.repaint();
         const auto row = list.getSelectedRow();
-        remove.setEnabled (row >= 0);
-        up.setEnabled (row > 0);
-        down.setEnabled (row >= 0 && row < places.getFolders().size() - 1);
+        const auto own = row >= 0 && ! places.isBuiltIn (row);   // the stock sounds and presets stay at the top
+        remove.setEnabled (own);
+        up.setEnabled (own && ! places.isBuiltIn (row - 1));
+        down.setEnabled (own && row < places.getFolders().size() - 1);
     }
 };
 

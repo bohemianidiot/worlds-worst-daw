@@ -276,6 +276,12 @@ void writeOutsideUndo (te::AutomatableParameter& param)
 }
 } // namespace
 
+void setValue (te::AutomatableParameter& param, float value)
+{
+    writeOutsideUndo (param);
+    param.setParameter (value, juce::sendNotification);
+}
+
 void ParameterGesture::begin (bool newStep)
 {
     dragging = true;

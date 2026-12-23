@@ -19,6 +19,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     MixerTest.cpp
     MixDevicesTest.cpp
     StockDevicesTest.cpp
+    PresetsTest.cpp
     LoudnessTest.cpp
     SamplerTest.cpp
     BeatTest.cpp
@@ -49,6 +50,8 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Editing.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Effects.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/DrumSounds.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Presets.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Export.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Instruments.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/MidiEffects.cpp

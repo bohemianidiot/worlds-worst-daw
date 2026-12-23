@@ -69,6 +69,11 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
   | Fine tune | −100…+100 cents | 0 | Small pitch adjustment, in hundredths of a semitone. |
   | Root key | C-1…G9 | C4 (MIDI 60) | The key that plays the sample at its own pitch. Shows as a note name. |
   | Start | 0…100% | 0% | Skips the start of the sample. |
+  | End | 0…100% | 100% | Where the sample stops (with a 5 ms fade), or goes back to Loop start. |
+  | Loop | Off / On | Off | Repeats from Loop start to End until the key is let go, whatever Note length says; up to 10 ms of crossfade at the join. |
+  | Loop start | 0…100% | 0% | Where the loop goes back to. |
+  | Reverse | Off / On | Off | Plays it backwards, from End to Start. |
+  | Choke | Off, 1…8 | Off | A hit on another row of the track with the same number stops this one. Not automatable in effect: the groups are read from the song. |
   | Attack | 0…5 s | 0 ms | How long the sound takes to fade in. |
   | Decay | 0…5 s | 0.5 s | How long it takes to fall from full to the Sustain level. |
   | Sustain | 0…100% | 100% | The level held while a key is down (As played) or until the sample ends (Whole sample). |
@@ -140,7 +145,7 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 - **9.0b** Beats are MIDI: row notes, steps over clip notes, per-note Pitch and Chance, clip swing, the playback hook, the Beat view and Notes panel on the edit target, row drag and Note…, MIDI files onto beat tracks, migration, the pattern player deleted. (Builds on 9.0a's clip model.)
 
 ## Out of scope (later)
-Per-row effects and mixer channels, choke groups (closed hat stops open hat), steps finer than a 16th (17.1), linked clips (clips.md), a sample browser, slicing, stock drum samples (a licensing and taste decision), a piano-roll for samplers, and the Sampler's waveform editor (it goes with the stock-device UI spec).
+Per-row effects and mixer channels, steps finer than a 16th (17.1), linked clips (clips.md), a sample browser, slicing, stock drum samples (a licensing and taste decision), a piano-roll for samplers, and the Sampler's waveform editor (it goes with the stock-device UI spec).
 
 ## Taste items for the playtest (9.0b, DRAFT)
 1. **A beat track stays a kind of its own** (a marked MIDI track with its own view; its header now shows record controls where the Beat badge was) rather than becoming any MIDI track with a "beat rack" device on it. Underneath it already is a MIDI track whose rows are Samplers answering one note each, so making it a device later is a small step.

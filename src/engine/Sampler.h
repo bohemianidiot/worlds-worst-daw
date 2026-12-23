@@ -77,8 +77,12 @@ public:
     Readout getReadout() override;
 
     void initialise (const te::PluginInitialisationInfo&) override;
+    void initialiseWithoutStopping (const te::PluginInitialisationInfo&) override { findChokers(); }
     void reset() override;
     void applyToBuffer (const te::PluginRenderContext&) override;
+
+    /** Where the newest note is in the sample, 0..1, or -1 with none playing: for the card's waveform. */
+    float getPlayPosition() const { return playPosition.load(); }
 
     /** Points at a sample already in the song folder and names it (joins the caller's undo step). */
     void setSample (const juce::String& relativePath, const juce::String& name);
@@ -99,11 +103,15 @@ public:
     void setRowNote (int);
     int getRowNote() const;
 
+    /** Choke groups, for beat rows: a hit on another row of the track in the same group stops this one (a closed hat
+        stops the open one). Reads the other rows, on the message thread, into a set of notes the audio thread checks. */
+    void findChokers();
+
     /** How a note's Pitch reaches a row: a polyphonic aftertouch for the row's note, value 64 + Pitch, just before its
         note-on on the same sample. A controller's pressure comes after its note-on, so keys and pads play at Pitch 0. */
     static constexpr int pitchCentre = 64;
 
-    te::AutomatableParameter::Ptr noteLength, volume, pan, tune, fineTune, rootKey, start, attack, decay, sustain, release, velocity;
+    te::AutomatableParameter::Ptr noteLength, volume, pan, tune, fineTune, rootKey, start, end, loop, loopStart, reverse, choke, attack, decay, sustain, release, velocity;
 
 private:
     struct Shared;
@@ -124,6 +132,17 @@ private:
     std::array<Voice, 2 * maxVoices> voices;   // room for 16 playing while stolen ones fade out
     juce::uint64 notesStarted = 0;
     std::atomic<int> rowNote { -1 };
+    std::array<std::atomic<juce::uint64>, 2> chokers {};   // a bit per note that stops this row
+    std::atomic<float> playPosition { -1.0f };
+
+    /** The part that plays, in samples, worked out once a block so a loop can be tuned by ear while it sounds. */
+    struct Region
+    {
+        double first = 0.0, last = 0.0, loopFrom = 0.0, crossfade = 0.0;
+        bool looping = false, backwards = false, cutStart = false, cutEnd = false;   // cut: the edge is inside the sound
+    };
+    Region regionOf (const SampleData&) const;
+
     double rate = 48000.0;
     float fadeStep = 1.0f;
     const SampleData* lastSample = nullptr;
@@ -131,10 +150,10 @@ private:
 
     void startLoad();
     void setGainTargets();
-    void noteOn (const SampleData&, int midiChannel, int note, int velocityValue, float pitchedAs);
+    void noteOn (const SampleData&, const Region&, int midiChannel, int note, int velocityValue, float pitchedAs);
     void noteOff (int midiChannel, int note);
     void fadeOut (Voice&);
-    void renderVoice (Voice&, const SampleData&, float& left, float& right);
+    void renderVoice (Voice&, const SampleData&, const Region&, float& left, float& right);
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
 };
 

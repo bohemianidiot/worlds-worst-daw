@@ -2,6 +2,7 @@
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "SoundDrop.h"
+#include "engine/Presets.h"
 
 namespace wwd
 {
@@ -71,6 +72,8 @@ void paintRowName (juce::Graphics& g, const Theme& t, const juce::String& name, 
     g.setColour (colour);
     ThemeText::draw (g, t, TextStyle::list, name, { (float) (width - t.space.xs), (float) height }, juce::Justification::centredLeft);
 }
+/** A preset goes by its name alone; a sound shows its kind of file too. */
+juce::String shownName (const juce::File& file) { return isPresetFile (file) ? file.getFileNameWithoutExtension() : file.getFileName(); }
 } // namespace
 
 //==============================================================================
@@ -89,7 +92,7 @@ public:
     void paintItem (juce::Graphics& g, int width, int height) override
     {
         const auto& t = ThemeLookAndFeel::theme (panel);
-        paintRowName (g, t, file.getFileName(), t.roles.browserSound, isSelected(), width, height);
+        paintRowName (g, t, shownName (file), t.roles.browserSound, isSelected(), width, height);
     }
 
     void itemClicked (const juce::MouseEvent& e) override
@@ -322,9 +325,9 @@ public:
 
         auto& list = panel.places;
         juce::PopupMenu menu;   // DRAFT wording
-        menu.addItem ("Move up", index > 0, false, [&list, index] { list.move (index, -1); });
-        menu.addItem ("Move down", index < list.getFolders().size() - 1, false, [&list, index] { list.move (index, 1); });
-        menu.addItem ("Remove from places", [&list, index] { list.remove (index); });
+        menu.addItem ("Move up", ! list.isBuiltIn (index - 1) && ! list.isBuiltIn (index), false, [&list, index] { list.move (index, -1); });
+        menu.addItem ("Move down", ! list.isBuiltIn (index) && index < list.getFolders().size() - 1, false, [&list, index] { list.move (index, 1); });
+        menu.addItem ("Remove from places", ! list.isBuiltIn (index), false, [&list, index] { list.remove (index); });
         menu.addItem ("Refresh", [p = &panel] { p->refresh(); });
         menu.addSeparator();
         menu.addItem ("Show in Explorer", [folder] { folder.startAsProcess(); });
@@ -559,7 +562,7 @@ private:
             paintRowHighlight (g, t, juce::Rectangle<int> (w, h).toFloat());
         auto area = juce::Rectangle<int> (w, h).reduced (t.space.s, 0);
         g.setColour (t.roles.browserSound);
-        ThemeText::draw (g, t, TextStyle::list, r.file.getFileName(), area.removeFromTop (t.size.browserRow).toFloat(), juce::Justification::centredLeft);
+        ThemeText::draw (g, t, TextStyle::list, shownName (r.file), area.removeFromTop (t.size.browserRow).toFloat(), juce::Justification::centredLeft);
         g.setColour (t.roles.browserPath);
         ThemeText::draw (g, t, TextStyle::small, r.place.getFileName() + (r.folder.isEmpty() ? juce::String() : dot + r.folder.replace ("/", dot)),
                          area.toFloat(), juce::Justification::topLeft);
@@ -616,7 +619,7 @@ BrowserPanel::BrowserPanel (Places& p, Preview& pr, AppPropertyStorage& s)
     places.addChangeListener (this);
     soundIndex.addChangeListener (this);
     soundIndex.update (places);
-    showPlace (places.getFolders()[0]);
+    showPlace (places.first());
     timerCallback();
     startTimer (500);
 }
@@ -697,6 +700,8 @@ void BrowserPanel::showInFolder (const juce::File& sound, const juce::File& plac
 
 void BrowserPanel::soundSelected (const juce::File& file)
 {
+    if (! isSampleFile (file))   // a preset or a MIDI file has nothing to play by itself yet
+        return preview.stop();
     preview.show (file, storage.getPreviewOn());
 }
 
@@ -768,7 +773,7 @@ void BrowserPanel::changeListenerCallback (juce::ChangeBroadcaster* source)
 
     soundIndex.update (places);
     const auto& folders = places.getFolders();
-    showPlace (folders.contains (shownPlace) ? shownPlace : folders[0]);
+    showPlace (folders.contains (shownPlace) ? shownPlace : places.first());
 
     // A place whose drive was unplugged reads Missing, and lists again when it's back.
     const bool missing = places.isMissing (shownPlace);
