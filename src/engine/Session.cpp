@@ -39,7 +39,8 @@ struct LaunchPoint
 {
     te::MonotonicBeat beat;
     te::BeatDuration wait;
-    std::optional<te::BeatPosition> place;   // the song's beat there
+    te::BeatPosition place;   // the song's beat there
+    bool close = false;       // too soon to be sure playback hasn't passed it already
 };
 /** How soon a start can still be on time: one already past when playback gets to it would lose its first block. */
 te::BeatDuration soonest (te::Edit& edit, const te::SyncPoint& sync)
@@ -85,8 +86,7 @@ LaunchPoint launchPoint (te::Clip& clip)
             place = next;
         }
     }
-    // Too close to be sure of: no place, so Tracktion's own launch, which catches up when it's late.
-    return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait, wait < soonest (edit, *sync) ? std::nullopt : std::optional (place) };
+    return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait, place, wait < soonest (edit, *sync) };
 }
 
 /** Gives a track to its cells as one starts. Tracktion sees to it itself, but up to 0.1 s late, and until then both sound:
@@ -120,9 +120,12 @@ void takeOver (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& point)
 void playFrom (te::Clip& clip, const LaunchPoint& point)
 {
     const auto round = clip.getLoopLengthBeats().inBeats();
-    if (! point.place || ! loops (clip) || round <= 0.0)
+    // Too close to be on time for sure: a cell that's playing already would have the start ignored, so it takes
+    // Tracktion's plain launch, which catches up.
+    const auto unsure = point.close && clip.getLaunchHandle()->getPlayingStatus() == te::LaunchHandle::PlayState::playing;
+    if (unsure || ! loops (clip) || round <= 0.0)
         return clip.getLaunchHandle()->play (point.beat);
-    const auto at = point.place->inBeats();
+    const auto at = point.place.inBeats();
     te::LaunchHandle earlier;
     auto start = te::BeatPosition::fromBeats (at - std::ceil (at / round) * round);
     const auto taken = [&] (const std::optional<te::BeatRange>& other) { return other && std::abs ((other->getStart() - start).inBeats()) < 1.0e-3; };

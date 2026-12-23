@@ -225,7 +225,10 @@ public:
         if (isBus (*track) && ! isGroup (*track))
         {
             g.setColour (t.roles.textFaint);
-            paintIcon (g, t, iconNamed (t, "bus"), arm.getBounds().toFloat().withSizeKeepingCentre ((float) t.size.portalIcon, (float) t.size.portalIcon));
+            if (t.partsOf ("window/icon").icon.letters)
+                ThemeText::draw (g, t, TextStyle::button, "B", arm.getBounds().toFloat(), juce::Justification::centred);
+            else
+                paintIcon (g, t, iconNamed (t, "bus"), arm.getBounds().toFloat().withSizeKeepingCentre ((float) t.size.portalIcon, (float) t.size.portalIcon));
         }
         if (view.selection.isSelected (*track))
             paintSelection (g, t, bounds, radius, "arrangement/header");
@@ -541,8 +544,10 @@ private:
     {
         void paintButton (juce::Graphics& g, bool over, bool down) override
         {
-            LeftClickButton::paintButton (g, over, down);
             const auto& t = ThemeLookAndFeel::theme (*this);
+            getLookAndFeel().drawButtonBackground (g, *this, findColour (buttonColourId), over, down);
+            g.setColour (ThemeLookAndFeel::buttonInk (*this, down));
+            ThemeText::draw (g, t, TextStyle::button, getButtonText(), getLocalBounds().withTrimmedLeft (t.space.s).withTrimmedRight (2 * t.space.m).toFloat(), juce::Justification::centredLeft);
             paintChevron (g, t, { (float) (getWidth() - t.space.m), (float) getHeight() / 2.0f }, Chevron::down);
         }
     };

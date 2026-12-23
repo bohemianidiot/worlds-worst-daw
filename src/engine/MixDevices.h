@@ -49,6 +49,9 @@ public:
     /** The group of controls a parameter belongs to ("Filter"), or empty: the card lays groups side by side under
         their names. */
     juce::String sectionOf (const te::AutomatableParameter&) const;
+    /** A group can fold to its name on the card (saved with the device, not an undo step). More starts folded. */
+    bool isSectionFolded (const juce::String&) const;
+    void setSectionFolded (const juce::String&, bool);
 
     juce::String getSelectableDescription() override   { return getName(); }
     int getNumOutputChannelsGivenInputs (int) override { return 2; }
@@ -60,6 +63,9 @@ protected:
 
     /** Parameters added from here on belong to this group. */
     void section (const juce::String& name) { currentSection = name; }
+    /** The deeper controls: they go last, in a group that starts folded, and do nothing until they're turned. */
+    void more() { section (moreSection); }
+    static constexpr const char* moreSection = "More";
 
     /** Of these two only one does anything: `whenOn` while `which` is on, `whenOff` while it's off. */
     void either (const te::AutomatableParameter::Ptr& which, const te::AutomatableParameter::Ptr& whenOn, const te::AutomatableParameter::Ptr& whenOff)

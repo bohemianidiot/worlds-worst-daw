@@ -7,9 +7,9 @@
 **Pillars:** 3, 2.
 
 ## Steps
-- [ ] 16.1 Delay (was 14.1).
-- [ ] 16.2 Reverb (was 14.2).
-- [ ] 16.3 Saturator and chorus (was 14.3).
+- [x] *(built 2026-12-23, to playtest)* 16.1 Delay (was 14.1).
+- [x] *(built 2026-12-23, to playtest)* 16.2 Reverb (was 14.2).
+- [x] *(built 2026-12-23, to playtest)* 16.3 Saturator and chorus (was 14.3).
 - [x] 16.4 *(built 2026-12-23, to playtest; stock-devices.md)* Vocoder (sidechain carrier) (was 14.4).
 - [ ] 16.5 CLAP hosting (needs a new dependency: Stephen's call) (was 14.5).
 

@@ -42,6 +42,17 @@ std::function<juce::String (float)> names (juce::StringArray list)
 juce::NormalisableRange<float> steps (int count) { return { 0.0f, (float) count - 1.0f, 1.0f }; }
 bool on (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() >= 0.5f; }
 
+/** Hz, or Off at the bottom of the range. */
+std::function<juce::String (float)> offBelow (float lowest) { return [lowest] (float v) { return v < lowest ? juce::String ("Off") : hz (v); }; }
+
+/** Percentages, smoothed. */
+void start (juce::SmoothedValue<float>& v, const te::AutomatableParameter::Ptr& p, double rate)
+{
+    v.reset (rate, smoothingSeconds);
+    v.setCurrentAndTargetValue (p->getCurrentValue() / 100.0f);
+}
+void aim (juce::SmoothedValue<float>& v, const te::AutomatableParameter::Ptr& p) { v.setTargetValue (p->getCurrentValue() / 100.0f); }
+
 /** A feedback loop can't blow up past this. */
 float tame (float x) { return std::tanh (x); }
 
@@ -64,6 +75,13 @@ void dsp::DelayLine::prepare (int longestSamples)
     data.assign ((size_t) size, 0.0f);
     mask = size - 1;
     pos = 0;
+}
+
+void dsp::Ducker::prepare (double rate)
+{
+    envelope = 0.0f;
+    rise = 1.0f - coefficient (rate, 5.0);
+    fall = 1.0f - coefficient (rate, 250.0);
 }
 
 //==============================================================================
@@ -112,6 +130,13 @@ DelayPlugin::DelayPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     wobble = addFloat ("wobble", "Wobble", { 0.0f, 100.0f }, 0.0f, percent, "A slow drift in the repeats' pitch, like worn tape.");
     addMix (30.0f);
     either (sync, note, time);
+    more();
+    offset = addFloat ("offset", "Offset", { -50.0f, 50.0f }, 0.0f, percent, "Makes the right side's repeats come sooner or later than the left's.");
+    dirt = addFloat ("dirt", "Dirt", { 0.0f, 100.0f }, 0.0f, percent, "Each repeat is a little more distorted than the last.");
+    smear = addFloat ("smear", "Smear", { 0.0f, 100.0f }, 0.0f, percent, "Blurs the repeats, more each time, until they turn into a reverb.");
+    duck = addFloat ("duck", "Duck", { 0.0f, 100.0f }, 0.0f, percent, "Turns the repeats down while you're playing, so they fill the gaps.");
+    width = addFloat ("width", "Width", { 0.0f, 150.0f }, 100.0f, percent, "How wide the repeats spread. At 0% they're in the middle.");
+    hold = addFloat ("hold", "Hold", toggle, 0.0f, onOff, "Keeps what's in the delay going round and lets nothing new in.");
 }
 
 double DelayPlugin::delaySeconds() const
@@ -121,6 +146,8 @@ double DelayPlugin::delaySeconds() const
 
 double DelayPlugin::getTailLength() const
 {
+    if (on (hold))
+        return 20.0;
     // Until the repeats are 60 dB down, at most 20 s.
     const auto feed_ = juce::jlimit (0.001, 0.98, (double) feedback->getCurrentValue() / 100.0);
     return std::min (20.0, delaySeconds() * (1.0 + 3.0 / -std::log10 (feed_)));
@@ -134,6 +161,14 @@ void DelayPlugin::prepare()
     length.setCurrentAndTargetValue ((float) (delaySeconds() * rate));
     feed.reset (rate, smoothingSeconds);
     feed.setCurrentAndTargetValue (feedback->getCurrentValue() / 100.0f);
+    apart.reset (rate, 0.15);
+    apart.setCurrentAndTargetValue (1.0f + offset->getCurrentValue() / 100.0f);
+    for (const auto& [value, param] : { std::pair (&dirty, &dirt), std::pair (&smeared, &smear), std::pair (&ducked, &duck), std::pair (&wide, &width) })
+        start (*value, *param, rate);
+    for (auto& channel : diffuse)
+        for (auto& line : channel)
+            line.prepare ((int) (rate * 0.06));
+    ducker.prepare (rate);
     reset();
 }
 
@@ -141,6 +176,9 @@ void DelayPlugin::reset()
 {
     for (auto& line : lines)
         line.clear();
+    for (auto& channel : diffuse)
+        for (auto& line : channel)
+            line.clear();
     low.reset();
     high.reset();
 }
@@ -152,17 +190,61 @@ void DelayPlugin::process (float* left, float* right, int samples)
     low.set (dsp::Biquad::Shape::highPass, rate, lowCut->getCurrentValue(), butterworth, 0.0);
     high.set (dsp::Biquad::Shape::lowPass, rate, highCut->getCurrentValue(), butterworth, 0.0);
     const auto bounce = on (pingPong);
-    const auto drift = wobble->getCurrentValue() / 100.0f * (float) rate * 0.0025f;
+    const auto held = on (hold);
+    const auto drift = held ? 0.0f : wobble->getCurrentValue() / 100.0f * (float) rate * 0.0025f;
+    apart.setTargetValue (1.0f + offset->getCurrentValue() / 100.0f);
+    aim (dirty, dirt);
+    aim (smeared, smear);
+    aim (ducked, duck);
+    aim (wide, width);
+    // What a repeat goes through on its way round: the cuts, then dirt and smear, each more every time.
+    constexpr float smearMs[2][2] { { 23.7f, 41.3f }, { 27.1f, 37.9f } };
+    const auto round = [&] (int ch, float x, float dirtNow, float smearNow)
+    {
+        x = high.process (ch, low.process (ch, x));
+        if (dirtNow > 0.0f)
+        {
+            const auto push = 1.0f + 9.0f * dirtNow;
+            x = blend (x, std::tanh (x * push) / std::sqrt (push), dirtNow);
+        }
+        auto y = x;
+        for (int i = 0; i < 2; ++i)
+        {
+            auto& line = diffuse[ch][i];
+            const auto past = line.read (smearMs[ch][i] * 0.001f * (float) rate - 1.0f);
+            const auto in = y + past * 0.6f;
+            line.write (in);
+            y = past - in * 0.6f;
+        }
+        return blend (x, y, smearNow);
+    };
 
     for (int i = 0; i < samples; ++i)
     {
         const auto move = drift * (1.0f + std::sin (twoPi * (float) wobblePhase.advance (0.7 / rate)));
-        const auto at = juce::jlimit (1.0f, (float) lines[0].longest() - 1.0f, length.getNextValue() + move);
-        const auto l = lines[0].read (at - 1.0f), r = lines[1].read (at - 1.0f);
-        const auto f = feed.getNextValue(), amount = wet.getNextValue();
-        const auto toLeft = high.process (0, low.process (0, bounce ? r : l)), toRight = high.process (1, low.process (1, bounce ? l : r));
-        lines[0].write (bounce ? (left[i] + right[i]) * 0.5f + tame (toLeft * f) : left[i] + tame (toLeft * f));
-        lines[1].write (bounce ? tame (toRight * f) : right[i] + tame (toRight * f));
+        const auto time_ = length.getNextValue(), ratio = apart.getNextValue();
+        const auto place = [&] (float samples_)   // held: on whole samples, so going round for ever loses nothing
+        {
+            const auto at = juce::jlimit (1.0f, (float) lines[0].longest() - 1.0f, samples_ + move);
+            return held ? std::round (at) : at;
+        };
+        auto l = lines[0].read (place (time_) - 1.0f), r = lines[1].read (place (time_ * ratio) - 1.0f);
+        const auto f = feed.getNextValue(), amount = wet.getNextValue(), dirtNow = dirty.getNextValue(), smearNow = smeared.getNextValue();
+        const auto toLeft = round (0, bounce ? r : l, dirtNow, smearNow), toRight = round (1, bounce ? l : r, dirtNow, smearNow);
+        if (held)
+        {
+            lines[0].write (bounce ? r : l);
+            lines[1].write (bounce ? l : r);
+        }
+        else
+        {
+            lines[0].write (bounce ? (left[i] + right[i]) * 0.5f + tame (toLeft * f) : left[i] + tame (toLeft * f));
+            lines[1].write (bounce ? tame (toRight * f) : right[i] + tame (toRight * f));
+        }
+        const auto quiet = ducker.gain (std::max (std::abs (left[i]), std::abs (right[i])), ducked.getNextValue());
+        const auto mid = (l + r) * 0.5f, side = (l - r) * 0.5f * wide.getNextValue();
+        l = (mid + side) * quiet;
+        r = (mid - side) * quiet;
         left[i] = blend (left[i], l, amount);
         right[i] = blend (right[i], r, amount);
     }
@@ -173,6 +255,12 @@ namespace
 {
 // Lengths in ms with no common multiples, so echoes don't pile up on one pitch.
 constexpr float networkMs[] { 31.7f, 37.9f, 43.3f, 47.1f, 53.9f, 61.3f, 69.7f, 79.9f };
+// Early echoes: ms and level, left then right.
+constexpr float earlyMs[2][6] { { 7.1f, 13.7f, 21.9f, 33.1f, 47.3f, 63.7f }, { 8.9f, 16.3f, 24.7f, 36.7f, 51.1f, 67.9f } };
+constexpr float earlyLevel[] { 0.8f, -0.65f, 0.55f, 0.45f, -0.35f, 0.25f };
+// Hall, Room, Plate: how long the network's lines are, and how thickly what goes in is blurred.
+constexpr float spaceScale[] { 1.0f, 0.45f, 0.6f }, spaceBlur[] { 0.62f, 0.5f, 0.74f };
+constexpr float shimmerSeconds = 0.08f;
 constexpr float diffuserMs[2][4] { { 4.77f, 3.59f, 12.73f, 9.31f }, { 5.03f, 3.41f, 13.11f, 8.87f } };
 } // namespace
 
@@ -187,6 +275,13 @@ ReverbPlugin::ReverbPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     movement = addFloat ("movement", "Movement", { 0.0f, 100.0f }, 25.0f, percent, "A slow drift inside the reverb that keeps long tails from ringing.");
     hold = addFloat ("hold", "Hold", toggle, 0.0f, onOff, "Keeps what's in the reverb ringing and lets nothing new in.");
     addMix (25.0f);
+    more();
+    space = addFloat ("space", "Space", steps (3), 0.0f, names ({ "Hall", "Room", "Plate" }), "Hall: open and slow to build. Room: small and close. Plate: dense from the start, good on voices and drums.");
+    early = addFloat ("early", "Early", { 0.0f, 100.0f }, 0.0f, percent, "The first echoes off the walls, which say how big the room is.");
+    lowDecay = addFloat ("lowDecay", "Low decay", { 25.0f, 200.0f }, 100.0f, percent, "How long the low end rings against the rest. Lower keeps a mix clear; higher is warmer.");
+    highCut = addFloat ("highCut", "High cut", skewed (1000.0f, 20000.0f, 6000.0f), 20000.0f, hz, "Takes brightness out of the whole reverb.");
+    duck = addFloat ("duck", "Duck", { 0.0f, 100.0f }, 0.0f, percent, "Turns the reverb down while you're playing, so it blooms in the gaps.");
+    shimmer = addFloat ("shimmer", "Shimmer", { 0.0f, 100.0f }, 0.0f, percent, "Feeds the reverb back in an octave higher, for a rising glow.");
 }
 
 void ReverbPlugin::prepare()
@@ -195,12 +290,16 @@ void ReverbPlugin::prepare()
         network[i].prepare ((int) (networkMs[i] * 0.002f * rate * 1.1));
     for (int ch = 0; ch < 2; ++ch)
     {
-        before[ch].prepare ((int) (rate * 0.26));
+        before[ch].prepare ((int) (rate * (0.26 + 0.07 * 2.0)));   // the longest pre-delay, then the last early echo at the largest size
         for (int i = 0; i < diffusers; ++i)
             diffuse[ch][i].prepare ((int) (diffuserMs[ch][i] * 0.001f * rate * 1.1));
     }
     scale.reset (rate, 0.2);
-    scale.setCurrentAndTargetValue (size->getCurrentValue() / 100.0f);
+    scale.setCurrentAndTargetValue (size->getCurrentValue() / 100.0f * spaceScale[spaceIndex()]);
+    for (const auto& [value, param] : { std::pair (&first, &early), std::pair (&ducked, &duck), std::pair (&shine, &shimmer) })
+        start (*value, *param, rate);
+    above.prepare ((int) (rate * shimmerSeconds * 1.1));
+    ducker.prepare (rate);
     reset();
 }
 
@@ -215,14 +314,26 @@ void ReverbPlugin::reset()
             line.clear();
     }
     damped.fill (0.0f);
+    lows.fill (0.0f);
+    above.clear();
     cut.reset();
+    dull.reset();
 }
 
 void ReverbPlugin::process (float* left, float* right, int samples)
 {
     const auto held = on (hold);
     const auto seconds = decay->getCurrentValue();
-    scale.setTargetValue (size->getCurrentValue() / 100.0f);
+    scale.setTargetValue (size->getCurrentValue() / 100.0f * spaceScale[spaceIndex()]);
+    const auto blur = spaceBlur[spaceIndex()];
+    aim (first, early);
+    aim (ducked, duck);
+    aim (shine, shimmer);
+    const auto cutsHighs = highCut->getCurrentValue() < 19999.0f;
+    if (cutsHighs)
+        dull.set (dsp::Biquad::Shape::lowPass, rate, highCut->getCurrentValue(), butterworth, 0.0);
+    const auto lowLasts = lowDecay->getCurrentValue() / 100.0f;
+    const auto lowStep = 1.0f - (float) std::exp (-juce::MathConstants<double>::twoPi * 250.0 / rate);
     cut.set (dsp::Biquad::Shape::highPass, rate, lowCut->getCurrentValue(), butterworth, 0.0);
     const auto soften = held ? 0.0f : (float) std::exp (-juce::MathConstants<double>::twoPi * std::min (0.45, damping->getCurrentValue() / rate));
     const auto drifting = movement->getCurrentValue() / 100.0f * (float) rate * 0.0004f;
@@ -230,28 +341,51 @@ void ReverbPlugin::process (float* left, float* right, int samples)
     const auto wait = preDelay->getCurrentValue() * 0.001f * (float) rate;
 
     // Each line's loss per trip, so that all of them are 60 dB down after `decay`. Per block: a Size glide is slow.
-    std::array<float, lines> loss;
+    std::array<float, lines> loss, lowLoss;
+    float kept = 0.0f;
     for (int i = 0; i < lines; ++i)
+    {
         loss[(size_t) i] = held ? 1.0f : std::pow (10.0f, -3.0f * networkMs[i] * 0.001f * scale.getCurrentValue() / seconds);
+        lowLoss[(size_t) i] = held ? 1.0f : std::pow (10.0f, -3.0f * networkMs[i] * 0.001f * scale.getCurrentValue() / (seconds * lowLasts));
+        kept = std::max ({ kept, loss[(size_t) i], lowLoss[(size_t) i] });
+    }
+    // A long decay piles up what's fed into it, so shimmer feeds in less the longer it is.
+    const auto shimmerLevel = held ? 0.0f : 0.9f * std::sqrt (std::max (0.0f, 1.0f - kept * kept));
+    const auto window = shimmerSeconds * (float) rate;
 
     for (int n = 0; n < samples; ++n)
     {
         const auto amount = wet.getNextValue();
         const auto s = scale.getNextValue();
-        float in[2] { left[n], right[n] };
+        float in[2] { left[n], right[n] }, echoes[2] {};
+        const auto quiet = ducker.gain (std::max (std::abs (left[n]), std::abs (right[n])), ducked.getNextValue());
+        const auto earlyNow = first.getNextValue(), shineNow = shine.getNextValue() * shimmerLevel;
         for (int ch = 0; ch < 2; ++ch)
         {
             before[ch].write (cut.process (ch, in[ch]));
             auto x = held ? 0.0f : before[ch].read (wait);
+            if (earlyNow > 0.0f && ! held)
+                for (int e = 0; e < 6; ++e)
+                    echoes[ch] += earlyLevel[e] * earlyNow * before[ch].read (wait + earlyMs[ch][e] * 0.001f * (float) rate * s);
             for (int i = 0; i < diffusers; ++i)
             {
                 auto& line = diffuse[ch][i];
                 const auto past = line.read (diffuserMs[ch][i] * 0.001f * (float) rate - 1.0f);
-                const auto fed = x + past * 0.62f;
+                const auto fed = x + past * blur;
                 line.write (fed);
-                x = past - fed * 0.62f;
+                x = past - fed * blur;
             }
             in[ch] = x;
+        }
+        if (shineNow > 0.0f)   // two readers a half window apart, each running at twice the speed and fading in and out
+        {
+            const auto turn = (float) octave.advance (1.0 / window);
+            float up = 0.0f;
+            for (auto p : { turn, turn + 0.5f - std::floor (turn + 0.5f) })
+                up += above.read (window * (1.0f - p)) * juce::square (std::sin (pi * p));
+            up = tame (up) * shineNow;
+            in[0] += up;
+            in[1] += up;
         }
 
         const auto phase = twoPi * (float) drift.advance (0.45 / rate);
@@ -263,7 +397,9 @@ void ReverbPlugin::process (float* left, float* right, int samples)
             const auto x = network[i].read (networkMs[i] * 0.001f * (float) rate * s + move);
             auto& memory = damped[(size_t) i];
             memory = x + (memory - x) * soften;
-            out[(size_t) i] = memory * loss[(size_t) i];
+            auto& deep = lows[(size_t) i];
+            deep += (memory - deep) * lowStep;
+            out[(size_t) i] = memory * loss[(size_t) i] + deep * (lowLoss[(size_t) i] - loss[(size_t) i]);
             sum += out[(size_t) i];
         }
         // A Householder mix: every line feeds every other, and none of the energy is lost or made.
@@ -271,7 +407,12 @@ void ReverbPlugin::process (float* left, float* right, int samples)
             network[i].write (in[i & 1] * 0.5f + out[(size_t) i] - sum * (2.0f / lines));
 
         const auto a = (out[0] - out[2] + out[4] - out[6]) * 0.6f, b = (out[1] - out[3] + out[5] - out[7]) * 0.6f;
-        const auto mid = (a + b) * 0.5f, side = (a - b) * 0.5f * wide;
+        above.write ((a + b) * 0.5f);
+        float wet_[2] { a + echoes[0], b + echoes[1] };
+        if (cutsHighs)
+            for (int ch = 0; ch < 2; ++ch)
+                wet_[ch] = dull.process (ch, wet_[ch]);
+        const auto mid = (wet_[0] + wet_[1]) * 0.5f * quiet, side = (wet_[0] - wet_[1]) * 0.5f * wide * quiet;
         left[n] = blend (left[n], mid + side, amount);
         right[n] = blend (right[n], mid - side, amount);
     }
@@ -280,12 +421,17 @@ void ReverbPlugin::process (float* left, float* right, int samples)
 //==============================================================================
 SaturatorPlugin::SaturatorPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
 {
-    kind = addFloat ("type", "Type", steps (4), 0.0f, names ({ "Tape", "Tube", "Clip", "Fold" }),
-                      "Tape: soft and round. Tube: warmer, uneven top and bottom. Clip: hard edges. Fold: bends loud parts back over themselves.");
+    kind = addFloat ("type", "Type", steps (6), 0.0f, names ({ "Tape", "Tube", "Clip", "Fold", "Fuzz", "Octave" }),
+                      "Tape: soft and round. Tube: warmer, uneven top and bottom. Clip: hard edges. Fold: bends loud parts back over themselves. "
+                      "Fuzz: thick and squashed flat. Octave: adds the note above.");
     drive = addFloat ("drive", "Drive", { 0.0f, 36.0f }, 6.0f, db, "How hard the sound is pushed into the curve.");
     tone = addFloat ("tone", "Tone", { -12.0f, 12.0f }, 0.0f, db, "Tilts the result darker or brighter.");
     output = addFloat ("output", "Output", { -24.0f, 12.0f }, 0.0f, db, "Level after the curve.");
     addMix (100.0f);
+    more();
+    bias = addFloat ("bias", "Bias", { 0.0f, 100.0f }, 0.0f, percent, "Pushes the sound off centre, so its top and bottom bend differently: richer, and spluttery when high.");
+    keepLows = addFloat ("keepLows", "Keep lows", skewed (20.0f, 500.0f, 120.0f), 20.0f, offBelow (20.5f), "Below this the sound stays clean, so a bass keeps its weight.");
+    autoLevel = addFloat ("autoLevel", "Auto level", toggle, 0.0f, onOff, "Keeps the result as loud as what went in, so Drive changes the tone and not the level.");
 }
 
 float SaturatorPlugin::shaped (float x, int curve)
@@ -295,6 +441,8 @@ float SaturatorPlugin::shaped (float x, int curve)
         case 1:  return x >= 0.0f ? std::tanh (x) : std::tanh (x * 0.7f) / 0.7f * 0.85f;
         case 2:  return juce::jlimit (-1.0f, 1.0f, x);
         case 3:  return std::sin (x * pi / 2.0f);
+        case 4:  return std::copysign (1.0f - std::exp (-2.5f * std::abs (x)), x);
+        case 5:  return std::tanh (0.5f * x + 1.2f * std::abs (x));
         default: return x / std::pow (1.0f + std::pow (std::abs (x), 2.5f), 0.4f);
     }
 }
@@ -306,6 +454,7 @@ void SaturatorPlugin::prepare()
     oversampling.initProcessing (32);
     for (auto* gain : { &driveGain, &outputGain })
         gain->reset (rate, smoothingSeconds);
+    start (lean, bias, rate);
     driveGain.setCurrentAndTargetValue (dsp::dbToGain (drive->getCurrentValue()));
     outputGain.setCurrentAndTargetValue (dsp::dbToGain (output->getCurrentValue()));
     reset();
@@ -316,6 +465,9 @@ void SaturatorPlugin::reset()
     oversampling.reset();
     tilt.reset();
     blocker.reset();
+    split.reset();
+    before = after = 0.0f;
+    matched = 1.0f;
 }
 
 void SaturatorPlugin::process (float* left, float* right, int samples)
@@ -324,10 +476,14 @@ void SaturatorPlugin::process (float* left, float* right, int samples)
     outputGain.setTargetValue (dsp::dbToGain (output->getCurrentValue()));
     const auto which = curve();
     // A high shelf up and the whole down by half of it: a tilt round 800 Hz.
-    const auto lean = tone->getCurrentValue();
-    tilt.set (dsp::Biquad::Shape::highShelf, rate * 2.0, 800.0, butterworth, lean);
+    const auto toneDb = tone->getCurrentValue();
+    tilt.set (dsp::Biquad::Shape::highShelf, rate * 2.0, 800.0, butterworth, toneDb);
     blocker.set (dsp::Biquad::Shape::highPass, rate * 2.0, 10.0, butterworth, 0.0);   // Tube's lopsided curve adds DC
-    const auto level = dsp::dbToGain (-lean / 2.0f);
+    const auto level = dsp::dbToGain (-toneDb / 2.0f);
+    aim (lean, bias);
+    const auto splits = keepLows->getCurrentValue() > 20.5f, matches = on (autoLevel);
+    split.set (rate * 2.0, keepLows->getCurrentValue());
+    const auto slow = 1.0f - dsp::coefficient (rate * 2.0, 200.0), ease = 1.0f - dsp::coefficient (rate * 2.0, 50.0);
 
     for (int start = 0; start < samples; start += 32)
     {
@@ -340,13 +496,22 @@ void SaturatorPlugin::process (float* left, float* right, int samples)
             if ((i & 1) == 0)
             {
                 driveGain.getNextValue();
+                lean.getNextValue();
                 outputGain.getNextValue();
                 wet.getNextValue();
             }
             for (int ch = 0; ch < 2; ++ch)
             {
                 auto& x = up.getChannelPointer ((size_t) ch)[i];
-                const auto y = tilt.process (ch, blocker.process (ch, shaped (x * driveGain.getCurrentValue(), which))) * level * outputGain.getCurrentValue();
+                const auto low = split.low (ch, x), clean = splits ? low : 0.0f;
+                const auto bent = blocker.process (ch, leaning ((x - clean) * driveGain.getCurrentValue(), which, lean.getCurrentValue()));
+                if (matches)
+                {
+                    before += (juce::square (x - clean) - before) * slow;
+                    after += (juce::square (bent) - after) * slow;
+                }
+                matched += ((matches && after > 1.0e-9f ? juce::jlimit (0.01f, 4.0f, std::sqrt (before / after)) : 1.0f) - matched) * ease;
+                const auto y = tilt.process (ch, bent * matched + clean) * level * outputGain.getCurrentValue();
                 x = blend (x, y, wet.getCurrentValue());   // inside, so the dry sound is as late as the wet
             }
         }
@@ -392,6 +557,12 @@ ChorusPlugin::ChorusPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
     feedback = addFloat ("feedback", "Feedback", { -95.0f, 95.0f }, 0.0f, percent, "Feeds the result back in, for a sharper sweep. Below zero sounds hollow.");
     width = addFloat ("width", "Width", { 0.0f, 100.0f }, 100.0f, percent, "How differently left and right move.");
     addMix (50.0f);
+    more();
+    voices = addFloat ("voices", "Voices", { 1.0f, (float) mostVoices, 1.0f }, 1.0f, [] (float v) { return juce::String (juce::roundToInt (v)); }, "More copies, each at its own point in the movement: a wider, smoother ensemble.");
+    sync = addFloat ("sync", "Timing", toggle, 0.0f, synced, "Song: the movement follows the tempo, set by Note. Free: it's set by Speed.");
+    note = addFloat ("note", "Note", rhythm::range(), (float) rhythm::bar, rhythm::name, "One sweep as a note length (when Timing is Song).");
+    keepLows = addFloat ("keepLows", "Keep lows", skewed (20.0f, 500.0f, 120.0f), 20.0f, offBelow (20.5f), "Below this the sound is left alone, so a bass stays solid.");
+    either (sync, note, speed);
 }
 
 void ChorusPlugin::prepare()
@@ -400,6 +571,11 @@ void ChorusPlugin::prepare()
         line.prepare ((int) (rate * 0.05));
     for (auto* v : { &depthNow, &centreNow })
         v->reset (rate, 0.05);
+    for (int v = 0; v < mostVoices; ++v)
+    {
+        voiceLevels[(size_t) v].reset (rate, 0.05);
+        voiceLevels[(size_t) v].setCurrentAndTargetValue (v < juce::roundToInt (voices->getCurrentValue()) ? 1.0f : 0.0f);
+    }
     reset();
 }
 
@@ -408,6 +584,8 @@ void ChorusPlugin::reset()
     for (auto& line : lines)
         line.clear();
     fed[0] = fed[1] = 0.0f;
+    dryLows.reset();
+    wetLows.reset();
 }
 
 void ChorusPlugin::process (float* left, float* right, int samples)
@@ -418,20 +596,38 @@ void ChorusPlugin::process (float* left, float* right, int samples)
     depthNow.setTargetValue (sweepMs * 0.001f * (float) rate * depth->getCurrentValue() / 100.0f);
     const auto back = feedback->getCurrentValue() / 100.0f;
     const auto apart = width->getCurrentValue() / 100.0f * pi / 2.0f;
-    const auto step = speed->getCurrentValue() / rate;
+    const auto step = lfoStep (lfo, on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
+    const auto count = juce::roundToInt (voices->getCurrentValue());
+    for (int v = 0; v < mostVoices; ++v)
+        voiceLevels[(size_t) v].setTargetValue (v < count ? 1.0f : 0.0f);
+    const auto splits = keepLows->getCurrentValue() > 20.5f;
+    dryLows.set (rate, keepLows->getCurrentValue());
+    wetLows.set (rate, keepLows->getCurrentValue());
 
     for (int i = 0; i < samples; ++i)
     {
         const auto phase = twoPi * (float) lfo.advance (step);
         const auto centre = centreNow.getNextValue(), sweep = depthNow.getNextValue();
         const auto amount = which == 2 ? 1.0f : wet.getNextValue();
+        std::array<float, mostVoices> levels;
+        float sum = 0.0f;
+        for (int v = 0; v < mostVoices; ++v)
+            sum += levels[(size_t) v] = voiceLevels[(size_t) v].getNextValue();
+        const auto each = 1.0f / std::sqrt (std::max (1.0f, sum));   // copies out of step add up as noise does
         float* channels[] { left + i, right + i };
         for (int ch = 0; ch < 2; ++ch)
         {
             auto& x = *channels[ch];
             lines[ch].write (x + tame (fed[ch] * back));
-            const auto y = lines[ch].read (std::max (1.0f, centre + sweep * std::sin (phase + (float) ch * apart)));
+            float y = 0.0f;
+            for (int v = 0; v < mostVoices; ++v)   // each a little further back than the last, at its own point in the sweep
+                if (levels[(size_t) v] > 0.0f)
+                    y += levels[(size_t) v] * lines[ch].read (std::max (1.0f, centre * (1.0f + 0.17f * (float) v) + sweep * std::sin (phase + (float) ch * apart + twoPi * (float) v / (float) mostVoices)));
+            y *= each;
             fed[ch] = y;
+            const auto dryLow = dryLows.low (ch, x), wetLow = wetLows.low (ch, y);
+            if (splits)
+                y += dryLow - wetLow;
             x = blend (x, y, amount);
         }
     }

@@ -286,7 +286,9 @@ private:
     {
         const auto& t = themeOf (*this);
         const auto pingPong = delay.pingPong->getCurrentValue() >= 0.5f;
-        const auto width = curveWidth (t) * 2.0f, base = pingPong ? a.getCentreY() : a.getBottom(), most = pingPong ? a.getHeight() / 2.0f : a.getHeight();
+        const auto offset = 1.0 + delay.offset->getCurrentValue() / 100.0;
+        const auto twoSided = pingPong || std::abs (offset - 1.0) > 0.001;   // left above the line, right below
+        const auto width = curveWidth (t) * 2.0f, base = twoSided ? a.getCentreY() : a.getBottom(), most = twoSided ? a.getHeight() / 2.0f : a.getHeight();
         g.setColour (faint);
         g.fillRect (a.withY (base - (float) t.line).withHeight ((float) t.line));
         const auto bar = [&] (double at, float level, bool down)
@@ -295,14 +297,25 @@ private:
             g.fillRect (juce::Rectangle<float> (x, down ? base : base - most * level, width, most * level));
         };
         bar (0.0, 1.0f, false);   // the sound itself
-        if (pingPong)
+        if (twoSided)
             bar (0.0, 1.0f, true);
         const auto apart = std::max (0.004, delay.delaySeconds());
         const auto fed = delay.feedback->getCurrentValue() / 100.0f;
         auto level = std::sqrt (delay.mix->getCurrentValue() / 100.0f);
         g.setColour (ink);
-        for (int n = 1; n < 500 && n * apart <= seconds && level > 0.01f; ++n, level = std::min (1.0f, level * fed))
-            bar (n * apart, level, pingPong && n % 2 == 0);
+        const auto held = delay.hold->getCurrentValue() >= 0.5f;
+        double left = 0.0, right = 0.0;
+        for (int n = 1; n < 500 && std::min (left, right) <= seconds && level > 0.01f; ++n, level = held ? level : std::min (1.0f, level * fed))
+        {
+            // A repeat that crosses over takes the time of the side it plays on.
+            left += pingPong && n % 2 == 0 ? apart * offset : apart;
+            right += apart * offset;
+            const auto down = pingPong && n % 2 == 0;
+            if (left <= seconds)
+                bar (left, level, down);
+            if (! pingPong && twoSided && right <= seconds)
+                bar (right, level, true);
+        }
     }
 };
 

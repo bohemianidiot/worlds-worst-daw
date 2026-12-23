@@ -183,7 +183,7 @@ public:
             {
                 const auto& t = r.zone (zone);
                 const auto under = wwd::over (t.roles.surface, t.background.base);
-                const auto ratio = wwd::contrastRatio (wwd::selectionColour (t), under);
+                const auto ratio = wwd::contrastRatio (wwd::over (t.parts.selection.colour.value_or (wwd::selectionColour (t)), under), under);
                 expect (ratio >= 3.0, preset.name + ", " + wwd::zoneKey (zone) + ": " + juce::String (ratio, 2));
             }
         }

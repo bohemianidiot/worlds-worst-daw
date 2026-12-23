@@ -1416,8 +1416,7 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
         num ("Fill", "fill", 0.38, 0, 1, 0.02, percent);
         num ("Corners", "radius", 3, 0, 16, 1, pixels);
         num ("Outline", "outline", 0, 0, 3, 0.5, offOr (pixels));
-        if (path.contains ("notes"))
-            num ("Start line", "start", 0, 0, 4, 0.5, offOr (pixels));
+        num ("Start line on notes", "start", 0, 0, 4, 0.5, offOr (pixels));
         num ("Glow", "glow", 0, 0, 24, 1, glow);
         s.row ("Wave", std::make_unique<ColourField> (tm, Choice::Options { { "ink", "Contrast" }, { "ink.light", "Light" }, { "ink.dark", "Dark" } },
                                                      at (tm, path + "/wave", "ink"), to (tm, path + "/wave")));

@@ -211,8 +211,6 @@ public:
         const auto& r = ThemeLookAndFeel::theme (*this).roles;
         name.setColour (juce::Label::textColourId, plugin->isMissing() ? r.stateWarning : r.textPrimary);
         readout.setColour (juce::Label::textColourId, readoutWarning ? r.stateWarning : r.textMuted);
-        for (auto& s : sections)
-            s.title->setColour (juce::Label::textColourId, r.textMuted);
         resized();
     }
 
@@ -250,7 +248,38 @@ private:
     juce::TextButton preset { "Presets" };
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
     std::vector<std::unique_ptr<Knob>> knobs;
-    struct Section { size_t first; std::unique_ptr<juce::Label> title; };   // `first`: its first knob
+    /** A group's name over its knobs: a click folds the group to it. */
+    struct SectionTitle final : juce::Button
+    {
+        SectionTitle (Card& c, const juce::String& text) : juce::Button (text), card (c)
+        {
+            setWantsKeyboardFocus (false);
+            setTooltip (text.isEmpty() ? juce::String() : "Click to fold or unfold these controls.");
+            setInterceptsMouseClicks (text.isNotEmpty(), false);
+        }
+        void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::Button::mouseDown (e); }
+        void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::Button::mouseUp (e); }
+        bool folded() const { return getName().isNotEmpty() && card.stock()->isSectionFolded (getName()); }
+        void clicked() override
+        {
+            card.stock()->setSectionFolded (getName(), ! folded());
+            card.devicePanel.layoutCards();
+            card.resized();
+        }
+        void paintButton (juce::Graphics& g, bool over, bool) override
+        {
+            if (getName().isEmpty())
+                return;
+            const auto& t = ThemeLookAndFeel::theme (*this);
+            g.setColour (over ? t.roles.textPrimary : t.roles.textMuted);
+            auto area = getLocalBounds().toFloat();
+            paintChevron (g, t, area.removeFromLeft ((float) t.space.l).getCentre(), folded() ? Chevron::right : Chevron::down);
+            ThemeText::draw (g, t, TextStyle::label, getName(), area, juce::Justification::centredLeft);
+        }
+        Card& card;
+    };
+    struct Section { size_t first; std::unique_ptr<SectionTitle> title; };   // `first`: its first knob
+    StockPlugin* stock() const { return dynamic_cast<StockPlugin*> (plugin.get()); }
     std::vector<Section> sections;
     std::unique_ptr<DeviceFace> face;   // a stock device's screen, left of the knobs
 
@@ -468,7 +497,11 @@ private:
         for (size_t s = 0; s < sections.size(); ++s)
         {
             const auto end = s + 1 < sections.size() ? sections[s + 1].first : knobs.size();
-            const auto width = std::max (lay (x, sections[s].first, end), textWidth (sections[s].title->getText(), TextStyle::label) + 2 * t.space.m);
+            const auto folded = sections[s].title->folded();
+            for (auto i = sections[s].first; place && i < end; ++i)
+                knobs[i]->setVisible (! folded);
+            const auto named = sections[s].title->getName().isEmpty() ? 0 : textWidth (sections[s].title->getName(), TextStyle::label) + t.space.l + t.space.m;
+            const auto width = std::max (folded ? 0 : lay (x, sections[s].first, end), named);
             if (place)
                 sections[s].title->setBounds (area.getX() + x, area.getY(), width, sectionTitleHeight());
             x += width + (s + 1 < sections.size() ? t.space.m : 0);
@@ -495,18 +528,16 @@ private:
     {
         knobs.clear();
         sections.clear();
-        auto* stock = dynamic_cast<StockPlugin*> (plugin.get());
-        for (auto* param : cardParameters())
+        const auto params = cardParameters();
+        const auto titleOf = [this] (const te::AutomatableParameter& p) { return stock() != nullptr ? stock()->sectionOf (p) : juce::String(); };
+        const auto grouped = std::any_of (params.begin(), params.end(), [&] (auto* p) { return titleOf (*p).isNotEmpty(); });
+        for (auto* param : params)
         {
-            const auto title = stock != nullptr ? stock->sectionOf (*param) : juce::String();
-            if (title.isNotEmpty() && (sections.empty() || sections.back().title->getText() != title))
+            // The first controls may have no group of their own: they stand under an empty name.
+            if (const auto title = titleOf (*param); grouped && (sections.empty() || sections.back().title->getName() != title))
             {
-                sections.push_back ({ knobs.size(), std::make_unique<juce::Label> (juce::String(), title) });
-                auto& label = *sections.back().title;
-                label.setInterceptsMouseClicks (false, false);
-                label.setJustificationType (juce::Justification::centredLeft);
-                ThemeLookAndFeel::setTextStyle (label, TextStyle::label);
-                addAndMakeVisible (label);
+                sections.push_back ({ knobs.size(), std::make_unique<SectionTitle> (*this, title) });
+                addAndMakeVisible (*sections.back().title);
             }
             addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*param)));
         }

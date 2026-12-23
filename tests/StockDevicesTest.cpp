@@ -164,6 +164,125 @@ public:
             expect (drop < -48.0f && drop > -75.0f, "dropped " + juce::String (drop) + " dB");
         }
 
+        beginTest ("Delay, More: Offset moves the right side, Hold keeps going, Duck and Smear do their part");
+        {
+            const auto clicked = [] (double seconds)
+            {
+                juce::AudioBuffer<float> b (2, (int) (seconds * rate));
+                b.clear();
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < 64; ++i)
+                        b.setSample (ch, i, 0.8f);
+                return b;
+            };
+            auto plugin = create (wwd::DelayPlugin::xmlTypeName);
+            auto& delay = dynamic_cast<wwd::DelayPlugin&> (*plugin);
+            set (delay.mix, 100.0f);
+            set (delay.sync, 0.0f);
+            set (delay.time, 100.0f);
+            set (delay.offset, 50.0f);
+            auto b = clicked (0.3);
+            run (*plugin, b);
+            const auto peak = [&] (int ch) { int at = 0; for (int i = 64; i < b.getNumSamples(); ++i) if (std::abs (b.getSample (ch, i)) > std::abs (b.getSample (ch, at))) at = i; return at / rate; };
+            b.clear (0, 64);
+            expectWithinAbsoluteError (peak (0), 0.1, 0.002);
+            expectWithinAbsoluteError (peak (1), 0.15, 0.002);
+
+            set (delay.offset, 0.0f);
+            set (delay.duck, 100.0f);
+            auto loud = tone (330.0, 0.8f, 0.6);
+            run (*plugin, loud);
+            expect (rms (loud, 0.3, 0.6) < 0.02f, "silent under a loud sound");
+            set (delay.duck, 0.0f);
+
+            // Hold: turned on after the sound's in, it's as loud ten seconds on.
+            set (delay.feedback, 0.0f);
+            auto held = clicked (10.0);
+            plugin->initialise ({ {}, rate, block });
+            for (int start = 0; start < held.getNumSamples(); start += block)
+            {
+                if (start == block * 4)
+                    set (delay.hold, 1.0f);
+                const auto n = std::min (block, held.getNumSamples() - start);
+                te::MidiMessageArray midi;
+                plugin->applyToBuffer ({ &held, juce::AudioChannelSet::stereo(), start, n, &midi, 0.0,
+                                         { te::TimePosition::fromSeconds (start / rate), te::TimePosition::fromSeconds ((start + n) / rate) }, true, false, false, false });
+            }
+            expectWithinAbsoluteError (rms (held, 9.0, 10.0) / rms (held, 1.0, 2.0), 1.0f, 0.02f);
+        }
+
+        beginTest ("Reverb, More: Shimmer brings the octave above; Early sounds before the tail; a short Low decay loses the lows first");
+        {
+            const auto after = [&] (std::function<void (wwd::ReverbPlugin&)> change, double hertz)
+            {
+                auto plugin = create (wwd::ReverbPlugin::xmlTypeName);
+                auto& reverb = dynamic_cast<wwd::ReverbPlugin&> (*plugin);
+                set (reverb.mix, 100.0f);
+                set (reverb.lowCut, 20.0f);
+                change (reverb);
+                auto b = tone (hertz, 0.5f, 3.0);
+                b.applyGain (48000, 96000, 0.0f);
+                run (*plugin, b);
+                return b;
+            };
+            const auto plain = after ([] (auto&) {}, 440.0), shining = after ([] (auto& r) { set (r.shimmer, 100.0f); }, 440.0);
+            // A band, not a line: the shift joins short pieces, which spreads a pure tone a little either side.
+            const auto octave = [] (const auto& b) { double sum = 0; for (double f = 850.0; f <= 910.0; f += 1.0) sum += strength (b, f, 0.2, 1.0); return sum; };
+            const auto up = octave (shining), flat = octave (plain);
+            expect (up > 10.0 * flat, "octave up " + juce::String (up, 5) + " against " + juce::String (flat, 5));
+            expect (sane (shining));
+            const auto level = [] (const auto& b) { return rms (b, 1.8, 2.2); };
+            expect (level (after ([] (auto& r) { set (r.lowDecay, 25.0f); }, 80.0)) < 0.3f * level (after ([] (auto&) {}, 80.0)));
+
+            const auto start = [&] (float early)
+            {
+                auto plugin = create (wwd::ReverbPlugin::xmlTypeName);
+                auto& reverb = dynamic_cast<wwd::ReverbPlugin&> (*plugin);
+                set (reverb.mix, 100.0f);
+                set (reverb.preDelay, 0.0f);
+                set (reverb.early, early);
+                auto b = tone (1000.0, 0.5f, 0.2);
+                b.applyGain (240, b.getNumSamples() - 240, 0.0f);
+                run (*plugin, b);
+                return rms (b, 0.006, 0.03);
+            };
+            expect (start (100.0f) > 2.0f * start (0.0f));
+        }
+
+        beginTest ("Saturator, More: lows kept stay clean, Auto level holds the level as Drive turns");
+        {
+            auto plugin = create (wwd::SaturatorPlugin::xmlTypeName);
+            auto& saturator = dynamic_cast<wwd::SaturatorPlugin&> (*plugin);
+            set (saturator.drive, 24.0f);
+            const auto third = [&] { auto b = tone (60.0, 0.5f, 1.0); run (*plugin, b); return strength (b, 180.0, 0.3, 0.9); };
+            const auto dirty = third();
+            set (saturator.keepLows, 500.0f);
+            expect (third() < 0.5 * dirty);
+            set (saturator.keepLows, 20.0f);
+            set (saturator.autoLevel, 1.0f);
+            for (auto drive : { 0.0f, 12.0f, 36.0f })
+            {
+                set (saturator.drive, drive);
+                auto b = tone (300.0, 0.25f, 2.0);
+                run (*plugin, b);
+                expectWithinAbsoluteError (juce::Decibels::gainToDecibels (rms (b, 1.0, 2.0) / (0.25f / std::sqrt (2.0f))), 0.0f, 1.5f, "drive " + juce::String (drive));
+            }
+        }
+
+        beginTest ("The deeper controls start folded under More, and the fold is saved with the device, not as an undo step");
+        {
+            auto plugin = create (wwd::ChorusPlugin::xmlTypeName);
+            auto& chorus = dynamic_cast<wwd::ChorusPlugin&> (*plugin);
+            expectEquals (chorus.sectionOf (*chorus.voices), juce::String ("More"));
+            expect (chorus.sectionOf (*chorus.mix).isEmpty());
+            expect (chorus.isSectionFolded ("More") && ! chorus.isSectionFolded ("Filter"));
+            chorus.setSectionFolded ("More", false);
+            chorus.setSectionFolded ("Filter", true);
+            expect (! chorus.isSectionFolded ("More") && chorus.isSectionFolded ("Filter"));
+            chorus.setSectionFolded ("More", true);
+            expect (chorus.isSectionFolded ("More"));
+        }
+
         beginTest ("Pitch: +12 st turns 220 Hz into 440 Hz");
         {
             auto plugin = create (wwd::PitchPlugin::xmlTypeName);

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Theme.h"
+#include "Elements.h"
 
 namespace wwd
 {
@@ -14,12 +14,14 @@ Icon iconNamed (const Theme&, const juce::String& name);
 void paintIcon (juce::Graphics&, const Theme&, const Icon&, juce::Rectangle<float> area);
 
 /** A small square button with a named icon, or its letter where the theme's `icon` part asks for letters. */
-class IconButton : public juce::TextButton
+class IconButton : public juce::TextButton,
+                   public DrawsElements
 {
 public:
     IconButton (const char* iconName, const juce::String& letter);
     void setIcon (const char* iconName);
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+    const char* elementAt (juce::Point<int>) const override { return "window/icon"; }
 
 private:
     juce::String icon;

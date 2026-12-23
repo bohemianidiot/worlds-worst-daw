@@ -59,6 +59,27 @@ juce::String StockPlugin::sectionOf (const te::AutomatableParameter& param) cons
     return found != sections.end() ? found->second : juce::String();
 }
 
+namespace
+{
+const juce::Identifier flippedSections ("flippedSections");   // the groups that aren't as they start: folded, or for More open
+} // namespace
+
+bool StockPlugin::isSectionFolded (const juce::String& name) const
+{
+    return juce::StringArray::fromLines (state[flippedSections].toString()).contains (name) != (name == moreSection);
+}
+
+void StockPlugin::setSectionFolded (const juce::String& name, bool folded)
+{
+    auto flipped = juce::StringArray::fromLines (state[flippedSections].toString());
+    flipped.removeEmptyStrings();
+    if (folded != (name == moreSection))
+        flipped.addIfNotAlreadyThere (name);
+    else
+        flipped.removeString (name);
+    state.setProperty (flippedSections, flipped.joinIntoString ("\n"), nullptr);
+}
+
 //==============================================================================
 const char* EqPlugin::xmlTypeName = "wwdEq";   // prefixed: Tracktion's built-ins use plain names ("compressor")
 

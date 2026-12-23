@@ -118,7 +118,6 @@ struct Material
     bool pixel = false;               // shape: pixel
 };
 
-/** Things that aren't surfaces but carry style (theme-engine.md "parts"), with the Detail level already applied. */
 /** A small drawing in a unit square: lines, stroked, and solid parts, filled, in one ink. */
 struct Icon
 {
@@ -128,6 +127,7 @@ struct Icon
     float weight = 1.0f;   // the lines' thickness, against the other icons'
 };
 
+/** Things that aren't surfaces but carry style (theme-engine.md "parts"), with the Detail level already applied. */
 struct Parts
 {
     struct Clip

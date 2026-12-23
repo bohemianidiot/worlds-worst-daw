@@ -34,7 +34,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - Buses, groups and Main have no cells; a group's button launches its tracks' cells in that scene.
 
 ### Recording a jam (18.2)
-- **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it (exporting, freezing and bouncing stop the song, so they end it too). One undo step. The song's loop is off meanwhile (DRAFT), for the views that borrow it too; saving writes it as it was.
+- **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it (exporting, freezing and bouncing stop the song, so they end it too). One undo step. The song's loop is off meanwhile (DRAFT), for the views that borrow it too; saving writes the song's own. A range set, or the loop turned on, during a jam stays once it ends.
 - What's written is what was heard: a cell launched at bar 5 and stopped at bar 9 is a clip from 5 to 9, looping. Tracks you never launched aren't touched.
 - From a track's first launch to the end of the jam, or until the track goes back to the arrangement (its button, or recording on it), its lane holds only what its cells played: a stretch with nothing playing is left empty. After that its arrangement was heard, so it stays, takes recorded meanwhile too.
 - Jumping the playhead during a jam writes each part where the song was; the last time through a place wins.

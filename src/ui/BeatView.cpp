@@ -630,8 +630,6 @@ void BeatView::rollChance()
 
 void BeatView::updateLoop()
 {
-    if (! isVisible())
-        return;
     if (auto* c = clip(); c != nullptr && isCell (*c))   // it loops by itself, off the timeline
         song.returnLoop();
     else if (c != nullptr)

@@ -35,4 +35,13 @@ std::optional<Zone> zoneRootOf (const juce::Component&);
 
 /** Marks a component as the root of a zone (ThemeLookAndFeel::setZone does this and sets the zone's LookAndFeel). */
 void markZone (juce::Component&, Zone);
+
+/** For a component that draws several elements itself (the arrangement draws clips, tracks and the playhead): the
+    element under a point of it, by registry name, or nullptr. */
+class DrawsElements
+{
+public:
+    virtual ~DrawsElements() = default;
+    virtual const char* elementAt (juce::Point<int>) const = 0;
+};
 } // namespace wwd

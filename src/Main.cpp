@@ -1801,7 +1801,7 @@ private:
         session->grid.onJam = [this] (bool on)
         {
             session->song.holdLoopOff (on);
-            if (! on)
+            if (! on && session->beat.isShowing())
                 session->beat.updateLoop();
         };
         session->transport.onStopped = [this] { session->grid.songStopped(); };

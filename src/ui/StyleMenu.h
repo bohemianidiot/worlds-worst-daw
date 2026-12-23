@@ -23,15 +23,6 @@ struct StyleTarget
     size_t selected = 0;
 };
 
-/** For a component that draws several elements itself (the arrangement draws clips, tracks and the playhead): the
-    element under a point of it, by registry name, or nullptr. */
-class DrawsElements
-{
-public:
-    virtual ~DrawsElements() = default;
-    virtual const char* elementAt (juce::Point<int>) const = 0;
-};
-
 namespace styleMenu
 {
     /** The tiers under `where` in `clicked`, widest first, with the innermost picked. */

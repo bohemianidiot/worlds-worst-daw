@@ -41,6 +41,27 @@ private:
     int pos = 0, mask = 1;
 };
 
+/** A gentle split into lows and the rest, which add back up to the untouched sound. */
+struct Split
+{
+    float memory[2] {}, k = 0.0f;
+    void set (double rate, float hertz)   { k = 1.0f - (float) std::exp (-juce::MathConstants<double>::twoPi * hertz / rate); }
+    float low (int channel, float x)      { return memory[channel] += (x - memory[channel]) * k; }
+    void reset()                          { memory[0] = memory[1] = 0.0f; }
+};
+
+/** Turns an effect down while the sound going into it is loud, and lets it back up after. */
+struct Ducker
+{
+    float envelope = 0.0f, rise = 0.0f, fall = 0.0f;
+    void prepare (double rate);
+    float gain (float level, float amount)
+    {
+        envelope += (level - envelope) * (level > envelope ? rise : fall);
+        return 1.0f - amount * std::min (1.0f, envelope * 3.0f);
+    }
+};
+
 /** A low-frequency sine that can follow the song: its phase comes from the song's position while synced and playing. */
 struct SlowPhase
 {
@@ -83,7 +104,8 @@ private:
     const float* keys[2] {};
 };
 
-/** Delay: time in ms or note values, feedback that darkens, ping-pong, a slow wobble. */
+/** Delay: time in ms or note values, feedback that darkens, ping-pong, a slow wobble. Under More: the right side's own
+    time, dirt and smear that build with each repeat, ducking, width and Hold. */
 class DelayPlugin final : public EffectPlugin
 {
 public:
@@ -96,20 +118,23 @@ public:
     double getTailLength() const override;
     double delaySeconds() const;
 
-    te::AutomatableParameter::Ptr sync, time, note, feedback, pingPong, lowCut, highCut, wobble;
+    te::AutomatableParameter::Ptr sync, time, note, feedback, pingPong, lowCut, highCut, wobble, offset, dirt, smear, duck, width, hold;
 
 private:
     juce::String type() const override { return xmlTypeName; }
     void prepare() override;
     void process (float*, float*, int) override;
     dsp::DelayLine lines[2];
+    dsp::DelayLine diffuse[2][2];
     dsp::Biquad low, high;
     dsp::SlowPhase wobblePhase;
-    juce::SmoothedValue<float> length, feed;
+    dsp::Ducker ducker;
+    juce::SmoothedValue<float> length, feed, apart, dirty, smeared, ducked, wide;
 };
 
 /** Reverb: a feedback network of eight delays behind four diffusers. Size, decay, damping, and Hold, which keeps
-    what's in it ringing. */
+    what's in it ringing. Under More: the kind of space, early echoes, the lows' own decay, a high cut, ducking and
+    shimmer, which feeds an octave up back in. */
 class ReverbPlugin final : public EffectPlugin
 {
 public:
@@ -121,22 +146,26 @@ public:
     void reset() override;
     double getTailLength() const override { return decay->getCurrentValue(); }
 
-    te::AutomatableParameter::Ptr size, decay, preDelay, damping, lowCut, width, movement, hold;
+    te::AutomatableParameter::Ptr size, decay, preDelay, damping, lowCut, width, movement, hold, space, early, lowDecay, highCut, duck, shimmer;
 
 private:
     juce::String type() const override { return xmlTypeName; }
     void prepare() override;
     void process (float*, float*, int) override;
     static constexpr int lines = 8, diffusers = 4;
+    int spaceIndex() const { return juce::jlimit (0, 2, juce::roundToInt (space->getCurrentValue())); }
     dsp::DelayLine network[lines], diffuse[2][diffusers], before[2];
     std::array<float, lines> damped {};
-    dsp::Biquad cut;
-    dsp::SlowPhase drift;
-    juce::SmoothedValue<float> scale;
+    std::array<float, lines> lows {};
+    dsp::Biquad cut, dull;
+    dsp::SlowPhase drift, octave;
+    dsp::DelayLine above;   // what shimmer reads an octave up
+    dsp::Ducker ducker;
+    juce::SmoothedValue<float> scale, first, ducked, shine;
 };
 
-/** Saturator: four curves from gentle to broken, a tilt of tone, run at twice the rate so the added
-    harmonics don't fold back. */
+/** Saturator: six curves from gentle to broken, a tilt of tone, run at twice the rate so the added
+    harmonics don't fold back. Under More: lopsidedness, lows left clean, and a level that stays put as Drive turns. */
 class SaturatorPlugin final : public EffectPlugin
 {
 public:
@@ -149,9 +178,9 @@ public:
     double getLatencySeconds() override;
 
     /** What a level in comes out as, for the face's curve. */
-    float shape (float in) const { return shaped (in * dsp::dbToGain (drive->getCurrentValue()), curve()); }
+    float shape (float in) const { return leaning (in * dsp::dbToGain (drive->getCurrentValue()), curve(), bias->getCurrentValue() / 100.0f); }
 
-    te::AutomatableParameter::Ptr kind, drive, tone, output;
+    te::AutomatableParameter::Ptr kind, drive, tone, output, bias, keepLows, autoLevel;
 
 private:
     juce::String type() const override { return xmlTypeName; }
@@ -159,9 +188,13 @@ private:
     void process (float*, float*, int) override;
     int curve() const { return juce::roundToInt (kind->getCurrentValue()); }
     static float shaped (float x, int curve);
+    /** The curve entered off its middle by `bias`, so top and bottom bend differently; silence stays silent. */
+    static float leaning (float x, int curve, float bias) { return bias == 0.0f ? shaped (x, curve) : shaped (x + bias * 0.6f, curve) - shaped (bias * 0.6f, curve); }
     juce::dsp::Oversampling<float> oversampling { 2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
-    juce::SmoothedValue<float> driveGain, outputGain;
+    juce::SmoothedValue<float> driveGain, outputGain, lean;
     dsp::Biquad tilt, blocker;
+    dsp::Split split;
+    float before = 0.0f, after = 0.0f, matched = 1.0f;   // levels squared into and out of the curve, and the gain between them
 };
 
 /** Crusher: fewer bits and a lower sample rate, on purpose. */
@@ -186,7 +219,8 @@ private:
     juce::Random random;
 };
 
-/** Chorus: one device for chorus, flanger and vibrato, which differ only in how long the moving delay is. */
+/** Chorus: one device for chorus, flanger and vibrato, which differ only in how long the moving delay is. Under More:
+    more voices, the song's tempo, and lows left alone. */
 class ChorusPlugin final : public EffectPlugin
 {
 public:
@@ -197,13 +231,16 @@ public:
     juce::String getName() const override { return getPluginName(); }
     void reset() override;
 
-    te::AutomatableParameter::Ptr mode, speed, depth, feedback, width;
+    te::AutomatableParameter::Ptr mode, speed, depth, feedback, width, voices, sync, note, keepLows;
 
 private:
     juce::String type() const override { return xmlTypeName; }
     void prepare() override;
     void process (float*, float*, int) override;
+    static constexpr int mostVoices = 4;
     dsp::DelayLine lines[2];
+    dsp::Split dryLows, wetLows;
+    std::array<juce::SmoothedValue<float>, mostVoices> voiceLevels;
     float fed[2] {};
     dsp::SlowPhase lfo;
     juce::SmoothedValue<float> depthNow, centreNow;

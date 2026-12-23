@@ -34,21 +34,32 @@
     "Dotted ping-pong": { "note": 8, "feedback": 45, "pingPong": 1, "mix": 28 },
     "Slapback": { "sync": 0, "time": 110, "feedback": 5, "lowCut": 150, "highCut": 7000, "mix": 25 },
     "Worn tape": { "note": 10, "feedback": 60, "lowCut": 250, "highCut": 2600, "wobble": 45, "mix": 30 },
-    "Doubler": { "sync": 0, "time": 24, "feedback": 0, "lowCut": 20, "highCut": 14000, "wobble": 25, "mix": 40 }
+    "Doubler": { "sync": 0, "time": 24, "feedback": 0, "lowCut": 20, "highCut": 14000, "wobble": 25, "mix": 40 },
+    "Out of the way": { "note": 8, "feedback": 40, "duck": 75, "highCut": 4500, "mix": 40 },
+    "Dub siren": { "note": 8, "feedback": 85, "dirt": 45, "lowCut": 300, "highCut": 2200, "wobble": 30, "mix": 35 },
+    "Cloud": { "note": 10, "feedback": 65, "smear": 85, "offset": 8, "width": 130, "highCut": 5000, "mix": 35 },
+    "Two walls": { "note": 7, "feedback": 40, "offset": 50, "mix": 28 }
   },
   "wwdReverb": {
     "Small room": { "size": 40, "decay": 0.5, "preDelay": 3, "damping": 7000, "mix": 18 },
     "Studio plate": { "size": 70, "decay": 1.6, "preDelay": 20, "damping": 11000, "lowCut": 250, "mix": 22 },
     "Concert hall": { "size": 150, "decay": 3.2, "preDelay": 35, "damping": 5500, "mix": 28 },
     "Cathedral": { "size": 200, "decay": 8, "preDelay": 50, "damping": 4000, "movement": 35, "mix": 35 },
-    "For a bus": { "size": 110, "decay": 2.4, "preDelay": 25, "lowCut": 200, "mix": 100 }
+    "For a bus": { "size": 110, "decay": 2.4, "preDelay": 25, "lowCut": 200, "mix": 100 },
+    "Wooden room": { "space": 1, "size": 90, "decay": 0.7, "preDelay": 0, "early": 70, "damping": 5000, "mix": 22 },
+    "Drum plate": { "space": 2, "size": 90, "decay": 1.1, "preDelay": 8, "lowDecay": 50, "lowCut": 250, "mix": 24 },
+    "Voice, tucked in": { "space": 2, "decay": 2, "preDelay": 40, "duck": 65, "highCut": 8000, "mix": 32 },
+    "Shimmer": { "size": 160, "decay": 6, "shimmer": 60, "lowDecay": 60, "movement": 40, "mix": 40 }
   },
   "wwdSaturator": {
     "Tape warmth": { "type": 0, "drive": 5, "tone": -1.5, "output": -2 },
     "Tube glow": { "type": 1, "drive": 9, "output": -4 },
     "Hard clip": { "type": 2, "drive": 14, "output": -8 },
     "Folded": { "type": 3, "drive": 16, "tone": -3, "output": -8 },
-    "Parallel grit": { "type": 1, "drive": 24, "tone": 3, "output": -12, "mix": 35 }
+    "Parallel grit": { "type": 1, "drive": 24, "tone": 3, "output": -12, "mix": 35 },
+    "Bass, lows kept": { "type": 1, "drive": 18, "keepLows": 140, "autoLevel": 1 },
+    "Fuzz box": { "type": 4, "drive": 24, "bias": 35, "tone": -4, "autoLevel": 1 },
+    "Octave up": { "type": 5, "drive": 15, "tone": -3, "autoLevel": 1, "mix": 70 }
   },
   "wwdCrusher": {
     "Old sampler": { "bits": 12, "rate": 26000 },
@@ -57,6 +68,8 @@
   },
   "wwdChorus": {
     "Gentle width": { "speed": 0.4, "depth": 30, "mix": 40 },
+    "Ensemble": { "speed": 0.5, "depth": 55, "voices": 4, "mix": 55 },
+    "Bass chorus": { "speed": 0.5, "depth": 50, "voices": 2, "keepLows": 180, "mix": 50 },
     "Deep chorus": { "speed": 0.8, "depth": 75, "mix": 50 },
     "Jet flanger": { "mode": 1, "speed": 0.12, "depth": 80, "feedback": 75, "mix": 50 },
     "Seasick": { "mode": 2, "speed": 1.4, "depth": 70, "mix": 100 }

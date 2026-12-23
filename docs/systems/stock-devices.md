@@ -18,15 +18,17 @@ From general knowledge of these products, not a web search in this session: chec
 **Our own code rather than Tracktion's 4OSC and built-in effects, or Airwindows:** ours take note values, tooltips and sections, smooth every control, and don't tie saved songs to an engine's parameter list. The roadmap allowed either.
 
 ## Behaviour
+**More** (16.1–16.3, 2026-12-23). A device's deeper controls go last, in a group called More that starts folded, so a card shows about nine knobs. Each does nothing until it's turned, so an older song sounds as it did. A click on any group's name folds it; the fold is saved with the device and isn't an undo step. Folded controls still work, and are still listed for automation, MIDI and modulation. From general knowledge: ducking and per-side offsets as in EchoBoy, H-Delay and Live's Delay; decay per band and shimmer as in Valhalla's and Live's Hybrid Reverb; lows kept clean as in bass saturators.
+
 **+ Device** lists Instruments, MIDI effects, Tone, Dynamics, Space and time, Colour, Movement, Pitch, Utility, then Plugins. A MIDI effect goes first in the chain, then the instrument, then effects.
 
 | Effect | What it does |
 |---|---|
-| Delay | Note values or ms, feedback to 110% (limited, so it can't run away), ping-pong, cuts on the repeats, wobble. A moved time glides like tape. |
-| Reverb | Eight-line feedback network: size, decay, pre-delay, damping, low cut, width, movement, Hold (freeze). |
-| Saturator | Tape, Tube, Clip, Fold; drive, tone tilt, output. Runs at twice the rate; its small latency is reported and the dry part of Mix is delayed to match. |
+| Delay | Note values or ms, feedback to 110% (limited, so it can't run away), ping-pong, cuts on the repeats, wobble. A moved time glides like tape. More: Offset (the right side's time), Dirt and Smear (more each repeat), Duck, Width, Hold. |
+| Reverb | Eight-line feedback network: size, decay, pre-delay, damping, low cut, width, movement, Hold (freeze). More: Space (Hall, Room, Plate), Early echoes, Low decay, High cut, Duck, Shimmer (an octave up, fed back; less the longer the decay, so it can't run away). |
+| Saturator | Tape, Tube, Clip, Fold, Fuzz, Octave; drive, tone tilt, output. More: Bias, Keep lows, Auto level. Runs at twice the rate; its small latency is reported and the dry part of Mix is delayed to match. |
 | Crusher | Bits, rate, jitter. |
-| Chorus | Chorus, Flanger, Vibrato; speed, depth, feedback, width. |
+| Chorus | Chorus, Flanger, Vibrato; speed, depth, feedback, width. More: Voices (1–4), Timing (Song or Free), Keep lows. |
 | Phaser | 2–12 stages, free or synced sweep. |
 | Tremolo | Free or synced, wave to chop, auto-pan. |
 | Filter | Low, band, high pass, notch; drive; moved by the sound's level (Follow) and an LFO. |
