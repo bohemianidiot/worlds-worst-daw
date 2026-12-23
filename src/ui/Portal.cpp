@@ -1483,6 +1483,8 @@ juce::Rectangle<int> Portal::bodyArea() const
     return place.left ? body.withTrimmedRight (edgeArea().getWidth()) : body.withTrimmedLeft (edgeArea().getWidth());
 }
 
+bool Portal::hasAdjustments() const { return ! description.tabs.empty() && ! hiddenRows.contains (hiddenAdjustments); }
+
 Portal::Areas Portal::areas() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
@@ -1491,7 +1493,7 @@ Portal::Areas Portal::areas() const
     const auto hasTop = ! panes().empty();
     if (hasTop)
         a.tabs = body.removeFromTop (t.size.portalHeader);
-    if (hiddenRows.contains (hiddenAdjustments))
+    if (! hasAdjustments())
     {
         a.top = body;
         return a;
@@ -1535,7 +1537,7 @@ void Portal::layOut()
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto header = headerArea();
     const auto shown = ! place.folded;
-    const auto adjShown = shown && ! hiddenRows.contains (hiddenAdjustments);
+    const auto adjShown = shown && hasAdjustments();
     menuButton.setVisible (shown);
     viewport.setVisible (shown);
     sideTabs->setVisible (shown && ! panes().empty());
@@ -1999,7 +2001,8 @@ void Portal::showMenu()
     show.addSectionHeader ("Parts");
     for (const auto pane : { Pane::tool, Pane::settings })
         item (sideNames[(int) pane], hiddenPane[(int) pane]);
-    item ("Adjustments", hiddenAdjustments);
+    if (! description.tabs.empty())
+        item ("Adjustments", hiddenAdjustments);
     for (const auto& b : description.settings)
     {
         show.addSectionHeader (b.heading());

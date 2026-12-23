@@ -1,5 +1,6 @@
 #include "SessionView.h"
-#include "engine/ClipTime.h"
+#include "AudioView.h"
+#include "ClipPicture.h"
 #include "DragFeel.h"
 #include "TrackMenus.h"
 #include "engine/Beat.h"
@@ -512,7 +513,7 @@ void SessionView::paintPicture (juce::Graphics& g, te::Clip& clip, juce::Rectang
             thumb = std::make_unique<te::SmartThumbnail> (edit.engine, wave->getAudioFile(), *this, &edit);
         const auto from = te::TimePosition() + (loops (clip) ? toDuration (clip.getLoopStart()) : clip.getPosition().getOffset());
         const auto length = loops (clip) ? clip.getLoopLength() : clip.getPosition().getLength();
-        thumb->drawChannels (g, area, fileRange (*wave, { from, from + length }), juce::Decibels::decibelsToGain (wave->getGainDB()));
+        drawSound (g, *thumb, *wave, area, { from, from + length });
         return;
     }
     auto* midi = dynamic_cast<te::MidiClip*> (&clip);
@@ -697,7 +698,7 @@ void SessionView::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     if (auto* clip = cellClip (*place.track, place.scene))
     {
-        if (dynamic_cast<te::MidiClip*> (clip) != nullptr && onOpenClip != nullptr)
+        if (onOpenClip != nullptr)
             onOpenClip (*place.track, clip);
     }
     else if (takesNewClips (*place.track))
@@ -885,6 +886,8 @@ void SessionView::showCellMenu (te::Clip& clip)
         actions.addTo (menu, "clip.edit", this);
     if (clip.canLoop())
         actions.addTo (menu, "clip.loop", this);
+    if (dynamic_cast<te::AudioClipBase*> (&clip) != nullptr)
+        addTimeAndPitch (menu, actions, this);
     menu.addSeparator();
 
     const auto each = [this] (std::function<void (te::Clip&)> change)

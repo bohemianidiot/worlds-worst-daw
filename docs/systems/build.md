@@ -37,7 +37,9 @@ Build output goes to `build/<preset>/`, which is git-ignored.
 - `external/JUCE`: pinned to **exactly** the JUCE commit that this Tracktion release references in its own `modules/juce` submodule. Tracktion's nested JUCE copy is never initialized (clone with `git submodule update --init`, *not* `--recursive`), so the repo holds one copy of JUCE.
 - Both commits are recorded in `decisions.md`. To upgrade, bump Tracktion first, then move JUCE to Tracktion's new reference. Both go in one commit.
 
-Signalsmith Stretch and the CLAP SDK aren't added yet. Each one arrives with the first step that uses it.
+- `external/signalsmith-stretch`: pinned to 1.1.0, the last version that needs no second library (time-and-pitch.md).
+
+The CLAP SDK isn't added yet; it arrives with the first step that uses it.
 
 **Done when:** a fresh clone plus `git submodule update --init` plus `.\build.ps1` gets CMake to configure successfully, with JUCE and Tracktion Engine both found.
 
@@ -77,7 +79,7 @@ Signalsmith Stretch and the CLAP SDK aren't added yet. Each one arrives with the
 
 ## Out of scope
 
-Audio device and sound (1.1), theme tokens (1.3), Signalsmith and CLAP, installer and packaging. (CI on GitHub and macOS came with 11.18, below.)
+Audio device and sound (1.1), theme tokens (1.3), CLAP, installer and packaging. (CI on GitHub and macOS came with 11.18, below.)
 
 ## Two operating systems (roadmap 11.18)
 

@@ -45,6 +45,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Modulation.cpp
     engine/Racks.cpp
     engine/NoteLines.cpp
+    engine/Onsets.cpp
     engine/NoteAdjust.cpp
     engine/NoteLayers.cpp
     engine/TimeValue.cpp
@@ -75,6 +76,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/InnerDock.cpp
     ui/NotesLayout.cpp
     ui/ArrangementView.cpp
+    ui/AudioView.cpp
     ui/BeatView.cpp
     ui/BrowserPanel.cpp
     ui/FrameTimeOverlay.cpp

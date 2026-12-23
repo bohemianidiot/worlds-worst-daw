@@ -2,7 +2,8 @@
 #include "TrackMenus.h"
 #include "LevelMeter.h"
 #include "ColourMenu.h"
-#include "engine/ClipTime.h"
+#include "AudioView.h"
+#include "ClipPicture.h"
 #include "engine/Clips.h"
 #include "engine/MidiFiles.h"
 #include "theme/ThemeText.h"
@@ -1088,7 +1089,7 @@ void ArrangementView::paint (juce::Graphics& g)
                         const auto x1 = timeToX (segmentStart.inSeconds()), x2 = timeToX (end.inSeconds());
                         const auto area = inner.withLeft (std::max (inner.getX(), juce::roundToInt (x1))).withRight (std::min (inner.getRight(), juce::roundToInt (x2)));
                         if (! area.isEmpty())
-                            thumbnailFor (*wave)->drawChannels (art, area, fileRange (*wave, { from, from + (end - segmentStart) }), juce::Decibels::decibelsToGain (gain));
+                            drawSound (art, *thumbnailFor (*wave), *wave, area, { from, from + (end - segmentStart) });
                         segmentStart = end;
                         from = te::TimePosition() + toDuration (clip->getLoopStart());
                     }
@@ -1838,6 +1839,8 @@ void ArrangementView::showClipMenu (te::Clip& clip)
     if (clip.canLoop())   // the clip repeats (clips.md)
         actions.addTo (menu, "clip.loop", this);
     actions.addTo (menu, "clip.loopPlayback", this);
+    if (dynamic_cast<te::AudioClipBase*> (&clip) != nullptr)
+        addTimeAndPitch (menu, actions, this);
     if (auto* midi = dynamic_cast<te::MidiClip*> (&clip))
     {
         actions.addTo (menu, "file.exportMidi", this);
@@ -2032,7 +2035,7 @@ void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
             else if (auto* left = clipBefore (*audio))
                 crossfade (*left, *audio, joinOf (*left, *audio), {});
         }
-        else if (dynamic_cast<te::MidiClip*> (clip) != nullptr && onOpenClip != nullptr)
+        else if (onOpenClip != nullptr)
         {
             onOpenClip (*clip->getTrack(), clip);
         }

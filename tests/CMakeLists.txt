@@ -78,6 +78,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Modulation.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Racks.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/NoteLines.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Onsets.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/NoteAdjust.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/NoteLayers.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/TimeValue.cpp

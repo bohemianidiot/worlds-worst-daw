@@ -50,7 +50,7 @@ Tracktion has the slots (`ClipSlotList`, `SceneList`), the launch timing (`Launc
 - Going back to the arrangement waits for the cells to stop (a block or two), or Tracktion's timer would give the track straight back.
 - Whether a track plays its cells is saved, so opening a song clears it, or a track could open silent. Exporting, freezing and bouncing put every track back first: they'd share the cells' launches.
 
-A track's cells aren't among `track.getClips()`, so what lists a timeline doesn't see them. Audio in a cell plays at its own speed until 15's stretching.
+A track's cells aren't among `track.getClips()`, so what lists a timeline doesn't see them. Audio in a cell always follows the tempo (time-and-pitch.md).
 
 **An editor's playhead** (Notes, Beat) follows the cell while it plays, and isn't there otherwise (`playheadIn`). Dragging it does nothing for a cell.
 

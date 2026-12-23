@@ -362,3 +362,9 @@ From the 9.0 playtest. Empty space gets an edit cursor for Paste, and dragging i
 
 ## 2026-12-23 — Our own freeze, not Tracktion's (overnight run)
 Tracktion's refuses tracks that go to another track, so nothing in a group could be frozen. Ours is the bounce with the file put in the track's place (bounce.md).
+
+## 2026-12-23 — Signalsmith Stretch stays at 1.1.0, behind Tracktion's own stretcher slot (overnight run)
+Versions after 1.1.0 need a second library, which would be a new dependency. An adapter in `src/engine/stretch/` gives it the interface Tracktion already compiles for, so Tracktion isn't patched and stretching is live, with no stretched copies on disk (time-and-pitch.md).
+
+## 2026-12-23 — Audio in the Session grid always follows the tempo (overnight run)
+Tracktion's launcher counts in beats, and a jam is only useful if the cells stay together. In the arrangement, following stays a switch: off for recordings, on for files that state their tempo (DRAFT).

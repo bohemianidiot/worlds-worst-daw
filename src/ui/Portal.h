@@ -106,7 +106,7 @@ struct PortalDescription
     juce::String key;                           // "notes": where its layout is saved (ids here and in rows have no spaces)
     const char* element = nullptr;              // its style, e.g. "arrangement/notes/portal"
     std::vector<PortalBlock> now, settings;     // the Tool tab's blocks and the Settings tab's groups
-    std::vector<PortalTab> tabs;                // the placed ones in order, and a resting one of every kind in the order the Add menu lists them
+    std::vector<PortalTab> tabs;                // (none: no Adjustments block) the placed ones in order, and a resting one of every kind in the order the Add menu lists them
     juce::StringArray required;                 // the kinds always present (they can't be removed); the others are added
     std::function<void (const juce::String& id, const juce::String& before)> moveTab;   // a placed one dragged to before another (empty: last)
     std::function<void (juce::PopupMenu&)> addToMenu;                                     // the adjustments' header's right-click
@@ -236,6 +236,7 @@ private:
     void changePlace (Place);
 
     struct Areas { juce::Rectangle<int> tabs, top, splitter, adjHeader, adjBody; };
+    bool hasAdjustments() const;   // the window has some, and they aren't hidden
     Areas areas() const;
     juce::Rectangle<int> bodyArea() const;
     void build();

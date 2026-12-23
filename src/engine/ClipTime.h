@@ -33,14 +33,34 @@ void setTranspose (te::AudioClipBase&, double semitones);
 bool isPercussive (const te::AudioClipBase&);
 void setPercussive (te::AudioClipBase&, bool);
 
-/** After an audio clip has come or been moved between a cell and the timeline: played the way its settings need. In a
+/** After an audio clip has come in, or been moved between a cell and the timeline: played the way its settings need. In a
     cell it's made to follow, from the state it had before (`before`: Tracktion's cells rewrite it). */
 void settleStretch (te::AudioClipBase&);
 void settleInCell (te::AudioClipBase&, const juce::ValueTree& before);
 
-/** Which part of its file a clip plays from `time` for `length` on the song's timeline, unlooped, for drawing it. In a
-    looped clip `time` is counted from where the loop's round starts. */
-te::TimeRange fileRange (te::AudioClipBase&, te::TimeRange content);
+/** Warp markers: each pins a moment of the sound (`sound`) to where it plays (`at`), both in seconds from the file's start
+    at the sound's own tempo, so an unmoved marker has them equal. The sound between two markers, or a marker and an end of
+    the file, stretches evenly. They only work while the clip follows the tempo, and come back when it does again. */
+struct WarpMark { double sound = 0.0, at = 0.0; };
+std::vector<WarpMark> warpMarks (const te::AudioClipBase&);
+/** Pins a moment of the sound where it plays now, so nothing changes until it's moved. Turns Follow tempo on. Returns its
+    index, or an existing one's within 10 ms; -1 outside the sound. */
+int addWarpMark (te::AudioClipBase&, double sound);
+/** Moves where one plays: not past its neighbours, nor so far that either side is stretched or squeezed over 4 times. */
+void moveWarpMark (te::AudioClipBase&, int index, double at);
+void removeWarpMark (te::AudioClipBase&, int index);
+void clearWarpMarks (te::AudioClipBase&);
+/** Where a moment of the sound plays, and the other way about, by these markers. */
+double placeOfSound (const std::vector<WarpMark>&, double fileLength, double sound);
+double soundAtPlace (const std::vector<WarpMark>&, double fileLength, double at);
+
+/** File seconds per song second where the clip starts, markers aside (1 at its own speed). */
+double playSpeed (const te::AudioClipBase&);
+
+/** Which parts of its file a clip plays over a stretch of its content, for drawing it: one piece, or one between each two
+    markers. `content` is in song seconds from the file's start, as the clip's offset and loop are. */
+struct FilePiece { te::TimeRange content, file; };
+std::vector<FilePiece> filePieces (const te::AudioClipBase&, te::TimeRange content);
 /** How long the clip would be on the timeline if it played its whole file. */
 te::TimeDuration wholeLength (te::AudioClipBase&);
 } // namespace wwd

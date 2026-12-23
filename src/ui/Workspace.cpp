@@ -1081,7 +1081,7 @@ const std::vector<LayoutPreset>& shippedPresets()
         const auto sounds = [&] { return tabs ({ "sounds" }, 260, false); };
         const auto devices = [&] { return tabs ({ "devices" }, 200, false); };
         // The piano roll is a tab beside Devices, where Live's clip view sits (DRAFT, notes.md).
-        const auto devicesAndNotes = [&] { return tabs ({ "devices", "notes" }, 260, false); };
+        const auto devicesAndNotes = [&] { return tabs ({ "devices", "notes", "audio" }, 260, false); };
         const auto layout = [] (LayoutNode docked, std::set<juce::String> collapsed = {}, std::map<juce::String, LastPlace> places = {})
         {
             Layout l;

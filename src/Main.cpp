@@ -20,6 +20,7 @@
 #include "ui/ComputerKeyboard.h"
 #include "engine/Clips.h"
 #include "engine/Controllers.h"
+#include "ui/AudioView.h"
 #include "ui/BeatView.h"
 #include "ui/BrowserPanel.h"
 #include "ui/GuideView.h"
@@ -47,8 +48,8 @@ const juce::String appName { "The World's Worst DAW" };
 
 /** The docking panels (docs/systems/docking.md) that View shows or hides, in the menu's order; each has the action
     `view.<id>`. Sounds is the browser, shown and hidden by its own action (Ctrl+B). */
-constexpr const char* viewPanels[] { "arrangement", "session", "mixer", "beat", "notes", "devices", "transport" };
-constexpr const char* songPanels[] { "transport", "arrangement", "session", "mixer", "beat", "notes", "devices", "routing" };
+constexpr const char* viewPanels[] { "arrangement", "session", "mixer", "beat", "notes", "audio", "devices", "transport" };
+constexpr const char* songPanels[] { "transport", "arrangement", "session", "mixer", "beat", "notes", "audio", "devices", "routing" };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
 struct Session
@@ -58,7 +59,7 @@ struct Session
         : song (engine, file), transport (song.getEdit(), storage, song.getRecorder()), transportBar (song.getEdit(), transport, watcher, actions),
           arrangement (song.getEdit(), selection, watcher, actions, clipboard),
           grid (song.getEdit(), storage, selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),
-          beat (song, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions)
+          beat (song, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions), audio (song.getEdit(), storage, selection, watcher, actions)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
         transportPanel.setName ("Transport");   // no header, but drops name it (DRAFT title)
@@ -76,6 +77,7 @@ struct Session
     wwd::MixerView mixer;
     wwd::BeatView beat;
     wwd::NotesView notes;
+    wwd::AudioView audio;
     wwd::DevicePanel devicePanel { selection, watcher, song.getControlLearn() };
     // Each in its zone's panel (DRAFT titles; the transport has none).
     wwd::Panel transportPanel { wwd::Zone::transport, {}, transportBar };
@@ -83,6 +85,7 @@ struct Session
     wwd::Panel gridPanel { wwd::Zone::arrangement, "Session", grid };
     wwd::Panel mixerPanel { wwd::Zone::mixer, "Mixer", mixer };
     wwd::Panel beatPanel { wwd::Zone::beat, "Beat", beat };
+    wwd::Panel audioPanel { wwd::Zone::arrangement, "Audio", audio };
     wwd::Panel notesPanel { wwd::Zone::arrangement, "Notes", notes };   // the piano roll draws in the arrangement's zone
     wwd::Panel devicesPanel { wwd::Zone::devices, "Devices", devicePanel };
     wwd::RoutingMatrix routing { song.getEdit(), watcher };
@@ -725,6 +728,32 @@ public:
             shoot ("routing", *getTopLevelComponent());
             dockHost.closePanel ("routing");
         });
+        group = "audio";   // the demo's first audio clip, following the tempo, two hits pinned and one moved
+        add ([this]
+        {
+            auto& edit = session->song.getEdit();
+            for (auto* track : wwd::te::getAudioTracks (edit))
+                for (auto* clip : track->getClips())
+                    if (auto* sound = dynamic_cast<wwd::te::WaveAudioClip*> (clip))
+                    {
+                        edit.getUndoManager().beginNewTransaction();
+                        const auto length = sound->getSourceLength().inSeconds();
+                        wwd::addWarpMark (*sound, length * 0.3);
+                        wwd::moveWarpMark (*sound, wwd::addWarpMark (*sound, length * 0.6), length * 0.68);
+                        session->selection.selectClips ({ sound });
+                        dockHost.showPanel ("audio");
+                        dockHost.toggleMaximised ("audio");
+                        return;
+                    }
+        });
+        for (int i = 0; i < 4; ++i)   // its hits are looked for in the background
+            add ([] {});
+        add ([this, shoot]
+        {
+            shoot ("audio", *getTopLevelComponent());
+            dockHost.toggleMaximised ("audio");
+        });
+        add ([this, shoot] { shoot ("audio-docked", *getTopLevelComponent()); });
         group = "guide";
         add ([this] { dockHost.showPanel ("guide", wwd::DockSide::right); });
         add ([this, shoot]
@@ -1027,7 +1056,16 @@ private:
         a.handle ("edit.quantize", [this, edit, clips] { wwd::quantizeClips (edit(), clips(), wwd::NoteAdjustments::quantizeOptions (&audioEngine.getStorage())); }, hasClips);
 
         a.handle ("clip.edit", [this, clips] { openClip (*clips().getFirst()->getTrack(), clips().getFirst()); },
-                  [this, hasClips] { return hasClips() && dynamic_cast<wwd::te::MidiClip*> (session->selection.getClips().getFirst()) != nullptr; });
+                  hasClips);
+        wwd::handleTimeAndPitch (a, [this]
+        {
+            juce::Array<wwd::te::AudioClipBase*> found;
+            if (session != nullptr)
+                for (auto* clip : session->selection.getClips())
+                    if (auto* audio = dynamic_cast<wwd::te::AudioClipBase*> (clip))
+                        found.add (audio);
+            return found;
+        });
         // All on, unless every one already loops (Live's Ctrl+L on several clips).
         const auto allLoop = [clips, hasClips]
         {
@@ -1428,9 +1466,11 @@ private:
         view, which takes focus so the keys go to it. */
     void openClip (wwd::te::Track& track, wwd::te::Clip* clip)
     {
+        const auto isAudio = dynamic_cast<wwd::te::AudioClipBase*> (clip) != nullptr;   // it shows the selected one (time-and-pitch.md)
         session->selection.selectTrack (&track);
-        session->selection.editClip (clip);
-        const auto id = wwd::isBeatTrack (track) ? "beat" : "notes";
+        if (! isAudio)
+            session->selection.editClip (clip);
+        const auto id = isAudio ? "audio" : wwd::isBeatTrack (track) ? "beat" : "notes";
         dockHost.showPanel (id);
         focusLater (id);
     }
@@ -1577,7 +1617,7 @@ private:
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file, actions, clipboard);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
         session->arrangement.onOpenClip = session->grid.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
-        session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
+        session->audio.onJump = session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)
         {
             session->selection.editClip (&clip);   // the Notes panel shows the clip the Beat view edits
@@ -1596,6 +1636,7 @@ private:
         dockHost.setPanel ("mixer", &session->mixerPanel);
         dockHost.setPanel ("beat", &session->beatPanel);
         dockHost.setPanel ("notes", &session->notesPanel);
+        dockHost.setPanel ("audio", &session->audioPanel);
         dockHost.setPanel ("routing", &session->routingPanel);
         dockHost.setPanel ("devices", &session->devicesPanel, [this]
         {

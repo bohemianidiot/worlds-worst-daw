@@ -28,7 +28,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Drag a header to move tracks, or into and out of a group. Drag its bottom edge to make the row taller or lower.
 - {track.soloSafe} keeps a track playing when you solo others: use it on a reverb.
 - Under a track with takes shown, drag across a take to play that part of it, or press Use for all of it. The parts you hear are bright.
-- Double-click empty space on a MIDI or beat track to make a clip. Double-click a MIDI or beat clip to open it.
+- Double-click empty space on a MIDI or beat track to make a clip. Double-click any clip to open it.
 - Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead.
 - {ctrl}-drag on empty space draws a box around whole clips.
 - {track.freeze} turns a track into plain audio to save the computer work; choose it again to get everything back. {track.bounce} makes an audio copy on a new track.
@@ -47,6 +47,15 @@ The Session panel is a grid for trying things out: a column for each track, a ro
 - Rec jam writes what you play into the arrangement: turn it on, press Play and launch cells. Press Stop and the clips are there, where you heard them. One undo takes the whole jam back.
 - Right-click a cell to choose whether it starts on a press, plays only while held, or starts and stops in turn.
 - Drag the right edge of a track's name to set the columns' width, or the bottom edge of a scene to set the rows' height.
+
+## Audio: a sound up close {audio}
+Double-click an audio clip to see it large here, with its tempo and pitch in Properties at the side.
+- {clip.followTempo} makes a clip keep to the song's tempo without changing its pitch. A file with its tempo in its name, like "120bpm", comes in following already. Clips in the Session panel always follow.
+- If a loop plays at half or double speed, its tempo was read wrong: press Half its tempo or Double its tempo, or type the right one.
+- Transpose moves the pitch in semitones and Fine in hundredths of one. The length stays the same.
+- Percussive keeps the snap of drums; Melodic is smoother on notes and voices.
+- To pull a hit onto the beat, double-click it to pin it with a warp marker, then drag the marker. The sound on each side stretches to fit. Double-click a marker to remove it. The small ticks show where hits start.
+- The same settings are in the clip's right-click, under Time and pitch, and change every selected audio clip.
 
 ## Beat: making drums {beat}
 The Beat panel is a step grid. Each row is one sound and each box is a moment in the bar.

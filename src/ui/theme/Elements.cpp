@@ -65,6 +65,8 @@ std::vector<ElementInfo> build()
         { "arrangement/notes/portal/check", "Properties check box", Zone::arrangement, MaterialRole::inset, nullptr, "fill, outline" },
         { "arrangement/notes/portal/icon", "Properties icon button", Zone::arrangement, MaterialRole::raised, nullptr, "fill, outline, icon" },
         { "arrangement/notes/range", "Selection span", Zone::arrangement, std::nullopt, "selection", "zone, outline, stretch handles" },
+        { "arrangement/audio/sound", "Sound up close", Zone::arrangement, std::nullopt, "clip", "lines" },
+        { "arrangement/audio/marker", "Warp marker", Zone::arrangement, std::nullopt, "handle", "diamond, line, glow" },
         { "arrangement/automation", "Automation lane", Zone::arrangement, std::nullopt, "clip", "line, points" },
         { "arrangement/range", "Time range", Zone::arrangement, std::nullopt, "selection", "edges, glow" },
         { "arrangement/take", "Take", Zone::arrangement, std::nullopt, "clip", "fill, lines, outline" },

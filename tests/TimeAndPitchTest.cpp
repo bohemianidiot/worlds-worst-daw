@@ -1,6 +1,7 @@
 #include "engine/Clips.h"
 #include "engine/ClipTime.h"
 #include "engine/Editing.h"
+#include "engine/Onsets.h"
 #include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Tracks.h"
@@ -135,9 +136,10 @@ public:
             const auto halves = wwd::splitClips ({ clip }, seconds (0.8));
             expect (halves.size() == 1);
             auto* right = dynamic_cast<te::AudioClipBase*> (halves.getFirst());
-            const auto from = wwd::fileRange (*right, { te::TimePosition() + right->getPosition().getOffset(), right->getPosition().getLength() });
-            expectWithinAbsoluteError (from.getStart().inSeconds(), 0.4, 0.001);
-            expectWithinAbsoluteError (from.getEnd().inSeconds(), 1.0, 0.001);
+            const auto pieces = wwd::filePieces (*right, { te::TimePosition() + right->getPosition().getOffset(), right->getPosition().getLength() });
+            expectEquals ((int) pieces.size(), 1);
+            expectWithinAbsoluteError (pieces[0].file.getStart().inSeconds(), 0.4, 0.001);
+            expectWithinAbsoluteError (pieces[0].file.getEnd().inSeconds(), 1.0, 0.001);
             for (te::Clip::Ptr c : juce::Array<te::Clip*> (track->getClips()))
                 c->removeFromParent();
             expect (track->getClips().isEmpty());
@@ -177,6 +179,82 @@ public:
             auto* back = dynamic_cast<te::AudioClipBase*> (wwd::copyToTimeline (*known, *track, seconds (4.0)));
             expect (back != nullptr && wwd::followsTempo (*back) && ! back->canUseProxy());
             expectWithinAbsoluteError (length (*back), 0.5, 0.001);
+        }
+
+        // Three hits, 0.1, 0.4 and 0.7 s in: short bursts dying away over a quiet hum.
+        const auto hits = t.folder.getChildFile ("hits.wav");
+        {
+            juce::AudioBuffer<float> buffer (1, 48000);
+            for (int i = 0; i < 48000; ++i)
+                buffer.setSample (0, i, 0.01f * std::sin ((float) i * 0.01f));
+            for (const auto at : { 4800, 19200, 33600 })
+                for (int i = 0; i < 4800; ++i)
+                    buffer.addSample (0, at + i, 0.8f * std::exp ((float) -i / 600.0f) * std::sin ((float) i * 0.2f));
+            std::unique_ptr<juce::AudioFormatWriter> writer (juce::WavAudioFormat().createWriterFor (new juce::FileOutputStream (hits), 48000.0, 1, 24, {}, 0));
+            writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+        }
+
+        beginTest ("Hits are found where they start; a steady tone has only its start");
+        {
+            const auto onsetsOf = [] (const juce::File& file)
+            {
+                std::unique_ptr<juce::AudioFormatReader> reader (juce::WavAudioFormat().createReaderFor (file.createInputStream().release(), true));
+                return wwd::findOnsets (*reader, false);
+            };
+            const auto found = onsetsOf (hits);
+            expectEquals ((int) found.size(), 3);
+            for (size_t i = 0; i < std::min<size_t> (3, found.size()); ++i)
+                expectWithinAbsoluteError (found[i], 0.1 + 0.3 * (double) i, 0.002);
+            expectEquals ((int) onsetsOf (tone).size(), 1);
+        }
+
+        beginTest ("A marker pins a hit to a beat: heard there, drawn there, undone and split with its clip");
+        {
+            for (te::Clip::Ptr c : juce::Array<te::Clip*> (track->getClips()))
+                c->removeFromParent();
+            expect (wwd::dropAudioClips (edit, track, seconds (0.0), { hits }).isEmpty());
+            auto* clip = dynamic_cast<te::AudioClipBase*> (track->getClips()[0]);
+            const auto heardAt = [&] (double from)
+            {
+                const auto out = play (edit, 1.2);
+                for (auto i = (size_t) (from * rate); i < out.size(); ++i)
+                    if (std::abs (out[i]) > 0.1f)
+                        return (double) i / rate;
+                return 0.0;
+            };
+            expectWithinAbsoluteError (heardAt (0.25), 0.4, 0.002);
+
+            edit.getUndoManager().beginNewTransaction();
+            const auto mark = wwd::addWarpMark (*clip, 0.4);
+            expectEquals (mark, 0);
+            expect (wwd::followsTempo (*clip) && wwd::addWarpMark (*clip, 0.405) == 0 && wwd::warpMarks (*clip).size() == 1);
+            expectWithinAbsoluteError (heardAt (0.25), 0.4, 0.005);   // nothing moves until it's moved
+            edit.getUndoManager().beginNewTransaction();
+            wwd::moveWarpMark (*clip, mark, 0.5);
+            expectWithinAbsoluteError (heardAt (0.25), 0.5, 0.006);
+            const auto pieces = wwd::filePieces (*clip, { seconds (0.0), seconds (1.0) });
+            expectEquals ((int) pieces.size(), 2);
+            expectWithinAbsoluteError (pieces[0].content.getEnd().inSeconds(), 0.5, 0.0001);
+            expectWithinAbsoluteError (pieces[0].file.getEnd().inSeconds(), 0.4, 0.0001);
+
+            wwd::moveWarpMark (*clip, mark, 5.0);   // no further than a squeeze of 4 to what's after it
+            expectWithinAbsoluteError (wwd::warpMarks (*clip)[0].at, 0.85, 0.0001);
+            wwd::undo (edit);
+            expectWithinAbsoluteError (wwd::warpMarks (*clip)[0].at, 0.4, 0.0001);
+            wwd::undo (edit);
+            expect (wwd::warpMarks (*clip).empty() && ! wwd::followsTempo (*clip) && ! clip->getWarpTime());
+            wwd::moveWarpMark (*clip, wwd::addWarpMark (*clip, 0.7), 0.75);   // after an undo Tracktion still hears them
+            expectWithinAbsoluteError (heardAt (0.6), 0.75, 0.006);
+
+            const auto halves = wwd::splitClips ({ clip }, seconds (0.6));
+            expect (halves.size() == 1 && wwd::warpMarks (*dynamic_cast<te::AudioClipBase*> (halves.getFirst())).size() == 1);
+            expectWithinAbsoluteError (heardAt (0.62), 0.75, 0.006);
+            wwd::setFollowsTempo (*clip, false);
+            expect (! clip->getWarpTime() && clip->canUseProxy() && wwd::warpMarks (*clip).empty());
+            wwd::setFollowsTempo (*clip, true);
+            expectEquals ((int) wwd::warpMarks (*clip).size(), 1);
+            wwd::clearWarpMarks (*clip);
+            expect (! clip->getWarpTime());
         }
     }
 

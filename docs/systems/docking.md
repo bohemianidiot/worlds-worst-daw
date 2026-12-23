@@ -107,6 +107,8 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
   
   6. **Session** (session.md, 18.1): Transport; Sounds at the left; the Session grid (Mixer a tab beside it) next to the Arrangement; Devices and Notes at the bottom. Tabs already open stay as they are, so it's added from the **+** list.
 
+The **Audio** panel (time-and-pitch.md, 15.1) is a tab after Notes in every preset that has Devices and Notes together. Tabs already open stay as they are; it opens from View or by double-clicking an audio clip.
+
 ### What doesn't change
 - Every view draws, scrolls and edits as before; only who places it changes.
 - The song file holds no layout (pillar 10: two users, one song, their own screens).
