@@ -242,20 +242,22 @@ void SamplerPlugin::findChokers()
 void SamplerPlugin::startLoad()
 {
     // Even "no sample" goes through the loader, so it can't be overtaken by a load still running.
-    const auto generation = ++shared->generation;
     const auto path = getSamplePath();
-    shared->status = path.isEmpty() ? Status::empty : Status::loading;
+    const auto generation = [&]
+    {
+        const std::scoped_lock lock (shared->waveLock);   // one step, or a load just finishing could say it is this one
+        shared->status = path.isEmpty() ? Status::empty : Status::loading;
+        return ++shared->generation;
+    }();
     loader().addJob ([s = shared, file = path.isEmpty() ? juce::File() : songFolder (edit).getChildFile (path), generation]
     {
         auto data = file != juce::File() ? decode (file) : nullptr;
-        if (s->generation != generation)
-            return;
         const auto status = file == juce::File() ? Status::empty : data != nullptr ? Status::ready : Status::missing;
         auto wave = data != nullptr ? summariseSample (*data) : nullptr;
-        {
-            const std::scoped_lock lock (s->waveLock);
-            s->wave = std::move (wave);
-        }
+        const std::scoped_lock lock (s->waveLock);
+        if (s->generation != generation)
+            return;   // another load has started since
+        s->wave = std::move (wave);
         s->sample.set (std::move (data));
         s->status = status;   // never touches the `sample` property: a missing file keeps its path
     });
