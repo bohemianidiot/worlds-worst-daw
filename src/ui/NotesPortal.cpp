@@ -85,7 +85,11 @@ public:
 
 private:
     /** What a clip with no colour of its own has, as the theme colours clips. */
-    juce::String usual() const { return ThemeLookAndFeel::theme (*this).partsOf ("arrangement/clip").clip.trackColour ? "The track's" : "The theme's"; }
+    juce::String usual() const
+    {
+        auto* c = clip();
+        return usesTrackColour (ThemeLookAndFeel::theme (*this).partsOf ("arrangement/clip").clip, c != nullptr ? c->getTrack() : nullptr) ? "The track's" : "The theme's";
+    }
 
     std::function<te::MidiClip*()> clip;
 };

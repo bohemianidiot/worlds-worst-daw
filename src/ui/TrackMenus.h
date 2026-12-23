@@ -37,14 +37,19 @@ inline void toggleTogether (const juce::Array<te::Track*>& tracks, te::Track& cl
 
 inline void addOrganiseItems (juce::PopupMenu& menu, Actions& actions, ActionScope* scope, Selection& selection, te::Track& track, const Theme& theme)
 {
-    menu.addSubMenu ("Colour", colourMenu (theme, colourIndex (track), [ref = te::makeSafeRef (track), &selection] (int index)
+    const auto choose = [ref = te::makeSafeRef (track), &selection] (int index)
     {
         if (auto* t = ref.get())
         {
             t->edit.getUndoManager().beginNewTransaction();
             setColours (selection.tracksFor (*t), index);
         }
-    }));
+    };
+    const auto picked = hasPickedColour (track);
+    auto colours = colourMenu (theme, picked ? colourIndex (track) : -1, choose);
+    colours.addSeparator();
+    colours.addItem ("As the theme colours it", true, ! picked, [choose] { choose (-1); });
+    menu.addSubMenu ("Colour", colours);
     for (auto* id : { "track.group", "track.ungroup", "track.soloSafe" })
         actions.addTo (menu, id, scope);
     if (auto* audio = dynamic_cast<te::AudioTrack*> (&track); audio != nullptr && takesSounds (*audio))

@@ -138,6 +138,10 @@ juce::Array<te::AudioTrack*> sidechainSources (te::Plugin&);
 /** A track's colour, as an index into the theme's track.palette (so it follows the theme). Each track gets one when
     the song opens or the track is added: its position in the track list. */
 int colourIndex (te::Track&);
-void setColourIndex (te::Track&, int);
+/** Whether the user picked it. A picked colour is drawn in every theme; one nobody picked only where the theme colours
+    tracks (Graphite colours them by kind). */
+bool hasPickedColour (te::Track&);
+/** One track's colour, picked or not, for another made from it. Joins the caller's undo step. */
+void copyColour (te::Track& to, te::Track& from);
 void ensureTrackColours (te::Edit&);
 } // namespace wwd

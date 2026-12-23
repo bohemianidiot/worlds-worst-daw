@@ -117,7 +117,7 @@ private:
 
     /** Another clip's note, drawn faintly behind these (8.2), in this source's beats. The colour is found when
         painting, so a theme change reaches it. */
-    struct Ghost { Note note; int colourIndex; bool ownColour; };
+    struct Ghost { Note note; int colourIndex; bool picked; };
     std::vector<Ghost> ghosts;
 
     juce::Label hint;

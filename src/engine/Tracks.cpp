@@ -112,7 +112,7 @@ te::AudioTrack* groupTracks (te::Edit& edit, const juce::Array<te::Track*>& trac
     auto* um = &edit.getUndoManager();
     group->setName ("Group " + juce::String (n));
     group->state.setProperty (folderID, true, um);
-    group->state.setProperty ("paletteColour", colourIndex (*top.getFirst()), um);
+    copyColour (*group, *top.getFirst());
     moveTracks (edit, { group }, top.getFirst(), parent);
 
     juce::Array<te::Track*> members;
@@ -199,9 +199,15 @@ void setColours (const juce::Array<te::Track*>& tracks, int index)
     for (auto* track : tracks)
     {
         auto* um = &track->edit.getUndoManager();
-        track->state.setProperty ("paletteColour", index, um);
+        juce::Array<te::Track*> all { track };
         for (auto* member : everythingIn (*track))
-            member->state.setProperty ("paletteColour", index, um);
+            all.add (member);
+        for (auto* each : all)
+        {
+            if (index >= 0)
+                each->state.setProperty ("paletteColour", index, um);
+            each->state.setProperty ("colourPicked", index >= 0, um);
+        }
     }
 }
 

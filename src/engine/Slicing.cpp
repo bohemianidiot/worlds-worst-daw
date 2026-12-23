@@ -81,7 +81,7 @@ te::AudioTrack* sliceToBeat (te::WaveAudioClip& clip, const std::vector<double>&
     auto* group = groupOf (*from);
     if (next != track)
         moveTracks (edit, { track }, next != nullptr && groupOf (*next) == group ? next : nullptr, group);
-    setColours ({ track }, colourIndex (*from));   // joins this undo step
+    copyColour (*track, *from);   // joins this undo step
     while (rowsOf (*track).size() > pieces)
         removeRow (*rowsOf (*track).getLast());
     while (rowsOf (*track).size() < pieces)

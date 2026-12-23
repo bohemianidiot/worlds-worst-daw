@@ -68,6 +68,8 @@ juce::String check (te::Engine& engine, const juce::PluginDescription& descripti
     if (second->getAudioPluginInstance() == nullptr)
         return "didn't open from saved settings: " + second->getLoadError();
     pump (300);
+    wwd::test::renderSecond (*edit);   // and some read their settings back only once they play
+    pump (300);
     juce::StringArray lost;
     for (auto* p : moved)
         if (auto* q = second->getAudioPluginInstance()->getParameters()[p->getParameterIndex()]; std::abs (q->getValue() - p->getValue()) > 0.02f)

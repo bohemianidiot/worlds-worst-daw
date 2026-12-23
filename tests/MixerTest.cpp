@@ -1,6 +1,7 @@
 #include "engine/LoudnessMeter.h"
 #include "engine/MixDevices.h"
 #include "engine/Mixer.h"
+#include "engine/Tracks.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
 
@@ -402,7 +403,7 @@ public:
                 auto& send = *wwd::addSend (*te::getAudioTracks (e)[1], bus);
                 wwd::setPreFader (send, true);
                 send.setGainDb (-6.0f);
-                wwd::setColourIndex (bus, 5);
+                wwd::setColours ({ &bus }, 5);
                 expect (saved.save());
             }
 

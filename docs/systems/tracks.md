@@ -23,7 +23,7 @@ From general knowledge of these programs, not looked up tonight.
 - **Automation lanes** move by their header too, within their track.
 - **Row height:** drag the bottom edge of a track's header, or of an automation lane's (all of that track's lanes, takes too). A track too low for its buttons shows its name.
 - **Solo-safe:** soloing others never silences it; its S is lit in the accent colour without the button being on. For a reverb return, whose sends come from the soloed track. (Answers "solo a bus fed only by sends gives silence": the Pro Tools rule stays.)
-- **Colour:** right-click a header, a strip's name or a clip. A group's colour goes to everything in it (DRAFT: the same colour, not a tint). A clip can go back to *As its track*.
+- **Colour:** right-click a header, a strip's name or a clip. A group's colour goes to everything in it (DRAFT: the same colour, not a tint). A clip can go back to *As its track*. **Where a colour comes from, nearest first** (2026-12-23): the clip's own; its track's, if someone picked it; otherwise the theme's way of colouring (the track's place in the palette, or by kind in Graphite: audio teal, MIDI amber). Until then a picked colour was stored but never drawn in Graphite, which is why colours "did nothing". *As the theme colours it* gives a picked one back.
 - Everything is an undo step except fold, row height and solo-safe, which are saved with the song like Mute and Solo.
 
 ## Connections

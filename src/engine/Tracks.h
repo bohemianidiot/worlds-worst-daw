@@ -38,7 +38,8 @@ void nudgeTracks (te::Edit&, const juce::Array<te::Track*>&, int direction);
 /** Deletes tracks; a group's own tracks stay, ungrouped. Nothing is left pointing at one that's gone (deleteTrack). */
 void deleteTracks (te::Edit&, const juce::Array<te::Track*>&);
 
-/** A track's colour, for several at once; a group's goes to everything in it. */
+/** Picks a colour for several tracks at once; a group's goes to everything in it. -1: nobody's pick any more, so the
+    theme decides. Joins the caller's undo step. */
 void setColours (const juce::Array<te::Track*>&, int index);
 
 /** A track's row in the arrangement, in pixels at 100%; 0: the theme's. Saved with the song, not an undo step. */

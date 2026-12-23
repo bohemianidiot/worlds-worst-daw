@@ -139,7 +139,7 @@ te::AudioTrack* addRowChannel (SamplerPlugin& row)
     auto* next = all[place];
     auto* bus = addBus (edit);
     bus->setName (row.getSampleName().isNotEmpty() ? row.getSampleName() : "Row " + juce::String (rowsOf (*track).indexOf (&row) + 1));
-    setColours ({ bus }, colourIndex (*track));
+    copyColour (*bus, *track);
     moveTracks (edit, { bus }, next != nullptr && groupOf (*next) == group ? next : nullptr, group);
     routeTo (*bus, outputOf (*track));
 

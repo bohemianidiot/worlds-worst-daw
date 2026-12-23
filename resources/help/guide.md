@@ -28,6 +28,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - On each track: R arms it for recording, M mutes it, S solos it, I lets you hear its input, A shows its automation, T (once it has takes) shows its takes, and the list picks its input.
 - Ctrl-click headers to select several tracks, Shift-click for everything between. Mute, Solo, colour, delete and the mixer's faders then work on all of them.
 - {track.group} puts the selected tracks in a group with its own fader and devices. - on its header folds it; {track.ungroup} takes it apart.
+- Right-click a header, then Colour, to colour a track and its clips. A clip can have its own colour too.
 - Drag a header to move tracks, or into and out of a group. Drag its bottom edge to make the row taller or lower.
 - {track.soloSafe} keeps a track playing when you solo others: use it on a reverb.
 - Under a track with takes shown, drag across a take to play that part of it, or press Use for all of it. The parts you hear are bright.

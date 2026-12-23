@@ -96,7 +96,7 @@ te::AudioTrack* placeBounce (te::AudioTrack& from, const juce::File& file, te::T
     if (track == nullptr || insert (*track, from.getName(), file, start) == nullptr)
         return track;
     track->setName (from.getName() + " bounced");
-    track->state.setProperty ("paletteColour", colourIndex (from), &edit.getUndoManager());
+    copyColour (*track, from);
     moveTracks (edit, { track }, next, groupOf (from));
     routeTo (*track, outputOf (from));
     faderOf (*track)->setVolumeDb (te::volumeFaderPositionToDB (baseValue (*faderOf (from)->volParam)));   // not where modulation has it now

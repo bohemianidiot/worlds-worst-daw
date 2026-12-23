@@ -506,7 +506,7 @@ void NotesView::findGhosts()
                 continue;
             for (const auto& played : playedNotes (*midi))   // what plays, a loop's repeats included
                 ghosts.push_back ({ { 0, played.start - source->songOffset(), played.end - played.start, played.pitch, played.velocity },
-                                    colourIndex (*midi), ownColour (*midi) >= 0 });
+                                    colourIndex (*midi), ownColour (*midi) >= 0 || hasPickedColour (*track) });
         }
 }
 
@@ -1302,7 +1302,7 @@ void NotesView::paint (juce::Graphics& g)
     auto* track = source->track();
     auto* clipShown = shownClip();
     const auto noteColour = clipShown != nullptr                  ? clipColour (t, part, *clipShown)
-                          : track != nullptr && part.trackColour ? t.trackColour (colourIndex (*track)) : t.roles.clipMidiFill;
+                          : track != nullptr && usesTrackColour (part, track) ? t.trackColour (colourIndex (*track)) : t.roles.clipMidiFill;
     const auto shown = shownNotes();
     const auto strength = [byVelocity = viewOptions.velocityAsStrength] (int velocity) { return ! byVelocity ? 1.0f : juce::jmap ((float) velocity, 1.0f, 127.0f, 0.35f, 1.0f); };   // DRAFT
     const auto isSelected = [this] (const Note& n) { return selected.contains (n.id); };
@@ -1317,7 +1317,7 @@ void NotesView::paint (juce::Graphics& g)
             const auto r = noteBounds (ghost.note).reduced (0.0f, lw);
             if (! r.intersects (grid.toFloat()))
                 continue;
-            const auto colour = ghostPart.trackColour || ghost.ownColour ? t.trackColour (ghost.colourIndex) : t.roles.clipMidiFill;
+            const auto colour = ghostPart.trackColour || ghost.picked ? t.trackColour (ghost.colourIndex) : t.roles.clipMidiFill;
             paintGlow (g, r, ghostPart.radius, colour, ghostPart.glow);
             g.setColour (colour.withMultipliedAlpha (ghostFill));
             g.fillRoundedRectangle (r, ghostPart.radius);

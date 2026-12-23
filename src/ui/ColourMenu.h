@@ -19,9 +19,10 @@ inline juce::PopupMenu colourMenu (const Theme& t, int current, std::function<vo
     return menu;
 }
 
-/** Whether a clip (or its notes) is drawn in a track colour: its own if it has one, else its track's where the theme colours
-    clips that way. Otherwise it has the theme's clip colour. */
-inline bool usesTrackColour (const Parts::Clip& part, const te::Clip& clip) { return part.trackColour || ownColour (clip) >= 0; }
+/** Whether a clip (or its notes) is drawn in a track colour: its own if one was picked, else its track's if that was, else
+    its track's where the theme colours clips that way. Otherwise it has the theme's clip colour. */
+inline bool usesTrackColour (const Parts::Clip& part, te::Track* track) { return part.trackColour || (track != nullptr && hasPickedColour (*track)); }
+inline bool usesTrackColour (const Parts::Clip& part, const te::Clip& clip) { return ownColour (clip) >= 0 || usesTrackColour (part, clip.getTrack()); }
 
 inline juce::Colour clipColour (const Theme& t, const Parts::Clip& part, te::Clip& clip)
 {

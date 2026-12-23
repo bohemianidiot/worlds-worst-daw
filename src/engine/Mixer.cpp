@@ -207,7 +207,7 @@ void rename (te::Track& track, const juce::String& name)
 namespace
 {
 const juce::Identifier outputID ("outputBus");
-const juce::Identifier colourID ("paletteColour");   // our properties on a TRACK
+const juce::Identifier pickedID ("colourPicked"), colourID ("paletteColour");   // our properties on a TRACK
 void removeTrack (te::Track&);
 
 te::AuxReturnPlugin* returnOf (te::Track& bus)
@@ -483,10 +483,19 @@ int colourIndex (te::Track& track)
     return (int) track.state[colourID];
 }
 
-void setColourIndex (te::Track& track, int index)
+bool hasPickedColour (te::Track& track)
 {
-    track.edit.getUndoManager().beginNewTransaction();
-    track.state.setProperty (colourID, index, &track.edit.getUndoManager());
+    return track.state[pickedID];
+}
+
+void copyColour (te::Track& to, te::Track& from)
+{
+    auto* um = &to.edit.getUndoManager();
+    to.state.setProperty (colourID, colourIndex (from), um);
+    if (hasPickedColour (from))
+        to.state.setProperty (pickedID, true, um);
+    else
+        to.state.removeProperty (pickedID, um);
 }
 
 void ensureTrackColours (te::Edit& edit)

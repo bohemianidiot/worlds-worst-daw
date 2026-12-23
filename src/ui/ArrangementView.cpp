@@ -210,7 +210,7 @@ public:
             const juce::Graphics::ScopedSaveState clip (g);
             clipToShape (g, bounds, radius);
             const auto bar = getLocalBounds().withTrimmedLeft (indent()).withTrimmedBottom (t.line).toFloat().reduced (0, mark.inset).withWidth (mark.width);
-            const auto colour = ! mark.trackColour ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
+            const auto colour = ! mark.trackColour && ! hasPickedColour (*track) ? (playsMidi (*track) ? t.roles.trackMidi : t.roles.trackAudio)
                                                    : t.trackColour (colourIndex (*track));
             paintGlow (g, bar, mark.radius, colour, mark.glow);
             paintArt (g, *this, Post::Kind::lit, bar.withWidth (mark.width + Post::bloomReach (t.post, Post::Kind::lit)), [&] (juce::Graphics& art)
@@ -2465,7 +2465,7 @@ void ArrangementView::drawTake (juce::Graphics& g, const Row& r)
             continue;
         const auto body = [&] (juce::Graphics& art, float strength)
         {
-            const auto base = part.trackColour ? colour.withAlpha (part.fill) : piece.isMidi ? t.roles.clipMidiFill : t.roles.clipFill;   // as its clip
+            const auto base = usesTrackColour (part, r.track) ? colour.withAlpha (part.fill) : piece.isMidi ? t.roles.clipMidiFill : t.roles.clipFill;   // as its clip
             const auto fill = base.withMultipliedAlpha (strength);
             art.setColour (fill);
             art.fillRoundedRectangle (bounds, part.radius);
