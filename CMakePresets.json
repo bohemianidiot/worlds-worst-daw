@@ -57,9 +57,9 @@
     { "name": "mac-release", "configurePreset": "mac-release" }
   ],
   "testPresets": [
-    { "name": "debug", "configurePreset": "debug", "output": { "verbosity": "verbose" } },
-    { "name": "release", "configurePreset": "release", "output": { "verbosity": "verbose" } },
-    { "name": "mac-debug", "configurePreset": "mac-debug", "output": { "verbosity": "verbose" } },
-    { "name": "mac-release", "configurePreset": "mac-release", "output": { "verbosity": "verbose" } }
+    { "name": "debug", "configurePreset": "debug", "output": { "verbosity": "verbose" }, "execution": { "jobs": 6 } },
+    { "name": "release", "configurePreset": "release", "output": { "verbosity": "verbose" }, "execution": { "jobs": 6 } },
+    { "name": "mac-debug", "configurePreset": "mac-debug", "output": { "verbosity": "verbose" }, "execution": { "jobs": 6 } },
+    { "name": "mac-release", "configurePreset": "mac-release", "output": { "verbosity": "verbose" }, "execution": { "jobs": 6 } }
   ]
 }

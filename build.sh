@@ -40,7 +40,16 @@ cd "$root"
 cmake --build --preset "$preset"
 echo "Build succeeded ($config)."
 
-[[ $test -eq 1 ]] && ctest --preset "$preset"
+if [[ $test -eq 1 ]]; then
+    # The test app's parts run at once, each printing its own result; the last line here adds them up.
+    log="$build_dir/tests.log"; verdict=PASS
+    ctest --preset "$preset" --output-log "$log" || verdict=FAIL
+    summary=$(awk 'match($0, /(PASS|FAIL): [0-9]+ tests, [0-9]+ checks passed, [0-9]+ failed/) {
+            split(substr($0, RSTART, RLENGTH), w, " "); t += w[2]; c += w[4]; f += w[7] }
+        END { printf "%d tests, %d checks passed, %d failed", t, c, f }' "$log")
+    if [[ $verdict == FAIL ]]; then stop "FAIL: $summary (a part that crashed or hung isn't counted; see $log)"; fi
+    echo "PASS: $summary"
+fi
 
 if [[ $run -eq 1 ]]; then
     app="$build_dir/src/WorldsWorstDAW_artefacts/$config/WorldsWorstDAW.app"

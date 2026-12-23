@@ -161,7 +161,12 @@ target_link_libraries(WorldsWorstDAWTests
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
 
-add_test(NAME WorldsWorstDAWTests COMMAND WorldsWorstDAWTests)
+# CTest runs the test app's parts at once (the test presets set how many): together they are every test (TestMain.cpp).
+set(WWD_TEST_PARTS 6)
+foreach(part RANGE 1 ${WWD_TEST_PARTS})
+    add_test(NAME WorldsWorstDAWTests-${part} COMMAND WorldsWorstDAWTests --part=${part}/${WWD_TEST_PARTS})
+    set_tests_properties(WorldsWorstDAWTests-${part} PROPERTIES TIMEOUT 900)   # a hung test fails the run
+endforeach()
 
 # Theme tests hold a dozen whole resolved themes in one test function; in Debug, MSVC gives each its own stack slot,
 # which outgrew Windows' default 1 MB stack. 8 MB, as macOS gives the main thread anyway.

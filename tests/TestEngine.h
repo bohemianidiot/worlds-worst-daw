@@ -23,11 +23,18 @@ struct NoDevices final : te::EngineBehaviour
     }
 };
 
+/** A path in the temp folder that no other test has, this run's or one running at the same time (on a Mac every
+    test process shares one temp folder, so "the next free name" can be taken twice). Not created. */
+inline juce::File scratchFolder (const juce::String& what)
+{
+    return juce::File::getSpecialLocation (juce::File::tempDirectory)
+        .getChildFile ("WorldsWorstDAW-" + what + "-" + juce::Uuid().toString());
+}
+
 /** An Engine whose settings live in a temporary folder, deleted afterwards. */
 struct TestEngine
 {
-    juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                            .getNonexistentChildFile ("WorldsWorstDAW-test", {});
+    juce::File folder = scratchFolder ("test");
     AppPropertyStorage* storage = new AppPropertyStorage (folder);   // owned by the engine
     te::Engine engine { std::unique_ptr<te::PropertyStorage> (storage), nullptr, std::make_unique<NoDevices>() };
 

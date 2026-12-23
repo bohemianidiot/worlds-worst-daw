@@ -1,4 +1,5 @@
 #include "engine/Browser.h"
+#include "TestEngine.h"
 #include "engine/Preview.h"
 
 #if JUCE_WINDOWS
@@ -23,7 +24,7 @@ void setHidden (const juce::File& file, bool hidden)
 
 juce::File tempFolder()
 {
-    auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("WorldsWorstDAW-browser", {});
+    auto folder = wwd::test::scratchFolder ("browser");
     folder.createDirectory();
     return folder;
 }

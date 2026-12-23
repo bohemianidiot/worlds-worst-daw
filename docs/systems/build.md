@@ -69,7 +69,8 @@ The CLAP SDK isn't added yet; it arrives with the first step that uses it.
 ## 0.3 Test target
 
 - Console target `WorldsWorstDAWTests` using **JUCE's built-in `UnitTest` framework**, so there's no new dependency. It's registered with CTest.
-- `.\build.ps1 -Test` builds it, runs it, and prints each test's result plus a summary. The exit code is non-zero if any test fails. `.\tools\test-parts.ps1` runs the same tests, already built, in parts at once (about 30 s instead of 90).
+- `.\build.ps1 -Test` builds it, runs it, and prints each test's result plus a summary. The exit code is non-zero if any test fails.
+- **In parts, at once** (2026-12-23): CTest runs the app six times side by side, `--part=1/6` to `6/6`, which take every sixth test from a different start, so together they are the whole run, once each (checked: the same test names and number of checks). `build.ps1`, `build.sh` and CI all do this; CI runs as many at once as its runner has cores. The two scripts end by adding the parts into one PASS/FAIL line. Every test makes its own uniquely named temp folder (`scratchFolder` in `tests/TestEngine.h`), since the parts share the temp folder. A part not done in 15 minutes fails. A new test that touches anything else shared (a fixed file name, the user's folders, the system clipboard) would break this: give it its own.
 - It ships with one sanity test. Before the step is accepted, a deliberately failing test is added locally once to confirm that a failure reports and exits non-zero, then that test is removed.
 - Later steps put their tests here (DSP, save/load round-trip, routing).
 

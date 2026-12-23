@@ -1,4 +1,5 @@
 #include "ui/theme/Icons.h"
+#include "TestEngine.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/theme/Material.h"
 #include "ui/theme/RenderCaches.h"
@@ -494,8 +495,7 @@ public:
 /** A ThemeManager on a temporary settings folder, so its themes folder is temporary too. */
 struct TempSettings
 {
-    juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                            .getNonexistentChildFile ("WorldsWorstDAW-theme-test", {});
+    juce::File folder = wwd::test::scratchFolder ("theme-test");
     wwd::AppPropertyStorage storage { folder };
     juce::File themes = folder.getChildFile ("themes");
 
@@ -742,8 +742,7 @@ public:
     void runTest() override
     {
         beginTest ("Theme, UI scale and font survive a restart; scale is clamped");
-        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                .getNonexistentChildFile ("WorldsWorstDAW-appearance-test", {});
+        const auto folder = wwd::test::scratchFolder ("appearance-test");
         {
             wwd::AppPropertyStorage storage (folder);
             expectEquals (storage.getThemeName(), juce::String ("Graphite"));

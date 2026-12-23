@@ -329,7 +329,7 @@ public:
 
         beginTest ("MIDI file round trip: format 1, 2 tracks, 960 PPQ; notes, velocities and lengths to the tick");
         {
-            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("WorldsWorstDAW-midi", {});
+            const auto folder = wwd::test::scratchFolder ("midi");
             folder.createDirectory();
             NotesSong s (t.engine);
             wwd::ClipNotes source (*s.clip);

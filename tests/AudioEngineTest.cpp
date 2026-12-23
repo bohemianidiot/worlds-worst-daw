@@ -1,4 +1,5 @@
 #include "engine/AudioEngine.h"
+#include "TestEngine.h"
 
 namespace
 {
@@ -94,8 +95,7 @@ public:
 
     void runTest() override
     {
-        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                .getNonexistentChildFile ("WorldsWorstDAW-settings-test", {});
+        const auto folder = wwd::test::scratchFolder ("settings-test");
 
         for (auto behaviour : { wwd::StopBehaviour::stayWhereStopped, wwd::StopBehaviour::returnToPlayStart })
         {

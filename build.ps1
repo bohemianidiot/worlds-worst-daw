@@ -79,7 +79,22 @@ try {
     Write-Host "Build succeeded ($Config)." -ForegroundColor Green
 
     if ($Test) {
-        Invoke-Tool ctest '--preset', $preset
+        # The test app's parts run at once, each printing its own result; the last line here adds them up.
+        $log = Join-Path $buildDir 'tests.log'
+        & ctest --preset $preset --output-log $log
+        $failedRun = $LASTEXITCODE -ne 0
+        $tests = 0; $checks = 0; $failures = 0
+        foreach ($m in Select-String $log -Pattern '(?:PASS|FAIL): (\d+) tests, (\d+) checks passed, (\d+) failed') {
+            $tests += [int] $m.Matches[0].Groups[1].Value
+            $checks += [int] $m.Matches[0].Groups[2].Value
+            $failures += [int] $m.Matches[0].Groups[3].Value
+        }
+        $summary = "$tests tests, $checks checks passed, $failures failed"
+        if ($failedRun) {
+            Write-Host "FAIL: $summary (a part that crashed or hung isn't counted; see $log)" -ForegroundColor Red
+            exit 1
+        }
+        Write-Host "PASS: $summary" -ForegroundColor Green
     }
 }
 finally {

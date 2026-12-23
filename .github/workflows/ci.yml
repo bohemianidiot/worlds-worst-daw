@@ -15,8 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows, os: windows-latest, preset: debug }
-          - { name: macOS, os: macos-latest, preset: mac-debug }
+          - { name: Windows, os: windows-latest, preset: debug, jobs: 4 }      # as many test parts at once
+          - { name: macOS, os: macos-latest, preset: mac-debug, jobs: 3 }      # as the runner has cores
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -41,4 +41,4 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }}
 
       - name: Test
-        run: ctest --preset ${{ matrix.preset }}
+        run: ctest --preset ${{ matrix.preset }} -j ${{ matrix.jobs }}
