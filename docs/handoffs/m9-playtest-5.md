@@ -4,7 +4,7 @@
 
 Built the same day: a swipe scrolls one way (Notes panel and arrangement); Adjustments takes at least a third of the panel; adjustments arrive open; the reset arrow is heavier with a solid head; Align selection to shows a grid and two notes; each icon's tooltip says what that icon does; "Outside the scale" reworded; *Quantize while recording*, *Follow the playhead: Off / Jump / Scroll*, *Show the velocity lane*; quick action *Humanize...* opens the adjustment; *Same pitch* gone from Quick actions; *Modal scales* is a list of its own.
 
-For 9.17 (09-automate.md): adjustments as layers, Humanize's + and - buttons, Humanize against Quantize and Velocity, the loop, dragging bar positions, the rest of Quick actions.
+Still to build: 9.17 (adjustments as layers, Humanize's + and - buttons, Random only in Humanize) and 9.18 (the loop, dragging bar positions, the rest of Quick actions). Items 4 and 8 are answered: the numbers work as meant, and *Go to Properties* gets no default key.
 
 Built 2026-12-22, checked by tests and by screenshots (Graphite, 150%); nothing below has been tried by hand. It replaces playtest 4's look at the panel's layout; playtest 4's list of what each control does still stands. Open a MIDI clip with several notes and press **P** if Properties isn't showing.
 
