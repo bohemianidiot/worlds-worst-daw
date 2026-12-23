@@ -59,8 +59,23 @@ private:
     juce::String message;
 };
 
+/** The arrow of a row that opens. */
+void paintArrow (juce::Graphics& g, const Theme& t, const juce::Rectangle<float>& area, bool open)
+{
+    const auto size = area.getHeight() * 0.22f;
+    const auto c = area.getCentre();
+    juce::Path arrow;
+    if (open)
+        arrow.addTriangle (c.x - size, c.y - size * 0.6f, c.x + size, c.y - size * 0.6f, c.x, c.y + size * 0.8f);
+    else
+        arrow.addTriangle (c.x - size * 0.6f, c.y - size, c.x - size * 0.6f, c.y + size, c.x + size * 0.8f, c.y);
+    g.setColour (t.roles.textFaint);
+    g.fillPath (arrow);
+}
+
+/** `what`: said dimmer at the right, if there's room. */
 void paintRowName (juce::Graphics& g, const Theme& t, const juce::String& name, juce::Colour colour, bool selected,
-                   int width, int height)
+                   int width, int height, const juce::String& what = {})
 {
     if (selected)
         paintRowHighlight (g, t, juce::Rectangle<int> (width, height).toFloat());
@@ -69,11 +84,25 @@ void paintRowName (juce::Graphics& g, const Theme& t, const juce::String& name, 
         g.setColour (t.roles.divider);
         g.fillRect (0, height - t.line, width, t.line);
     }
+    auto room = (float) (width - t.space.xs);
+    if (const auto wide = ThemeText::width (t, TextStyle::small, what); what.isNotEmpty() && ThemeText::width (t, TextStyle::list, name) + (float) t.space.s + wide < room)
+    {
+        g.setColour (t.roles.textFaint);
+        ThemeText::draw (g, t, TextStyle::small, what, { room, (float) height }, juce::Justification::centredRight);
+        room -= wide + (float) t.space.s;
+    }
     g.setColour (colour);
-    ThemeText::draw (g, t, TextStyle::list, name, { (float) (width - t.space.xs), (float) height }, juce::Justification::centredLeft);
+    ThemeText::draw (g, t, TextStyle::list, name, { room, (float) height }, juce::Justification::centredLeft);
 }
 /** A preset goes by its name alone; a sound shows its kind of file too. */
-juce::String shownName (const juce::File& file) { return isPresetFile (file) ? file.getFileNameWithoutExtension() : file.getFileName(); }
+juce::String shownName (const juce::File& file) { return isPresetFile (file) || isSongFile (file) ? file.getFileNameWithoutExtension() : file.getFileName(); }
+
+/** What stands for a song among the open folders: its own folder, or the file for one that has none. */
+juce::File songKey (const juce::File& song)
+{
+    const auto folder = song.getParentDirectory();
+    return folder.getFileName() == song.getFileNameWithoutExtension() ? folder : song;
+}
 } // namespace
 
 //==============================================================================
@@ -121,12 +150,120 @@ private:
 };
 
 //==============================================================================
+/** A song's track, clip, device or whole chain. Tracks open to what's in them. A clip or track drags into the
+    arrangement; a device goes wherever a preset does. */
+class BrowserPanel::PartItem final : public juce::TreeViewItem
+{
+public:
+    PartItem (BrowserPanel& p, SongPart what) : panel (p), part (std::move (what)) {}
+    PartItem (BrowserPanel& p, const SongListing::Track& track) : PartItem (p, track.part)
+    {
+        for (const auto& device : track.devices)
+            addSubItem (new PartItem (panel, device));
+        for (const auto& clip : track.clips)
+            addSubItem (new PartItem (panel, clip));
+    }
+
+    const SongPart& getPart() const      { return part; }
+    bool mightContainSubItems() override { return getNumSubItems() > 0; }
+    juce::String getUniqueName() const override { return part.track.toString() + " " + part.item.toString() + " " + juce::String ((int) part.kind); }
+    int getItemHeight() const override   { return ThemeLookAndFeel::theme (panel).size.browserRow; }
+
+    void paintItem (juce::Graphics& g, int width, int height) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (panel);
+        const auto isTrack = part.kind == SongPart::Kind::track;
+        paintRowName (g, t, part.kind == SongPart::Kind::chain ? "All devices" : part.name,   // DRAFT wording
+                      isTrack ? t.roles.browserFolder : t.roles.browserSound, isSelected(), width, height, word());
+    }
+    void paintOpenCloseButton (juce::Graphics& g, const juce::Rectangle<float>& area, juce::Colour, bool) override
+    {
+        paintArrow (g, ThemeLookAndFeel::theme (panel), area, isOpen());
+    }
+
+    juce::String getTooltip() override
+    {
+        switch (part.kind)
+        {
+            case SongPart::Kind::clip:   return "Drag onto a track, or below them all to bring its devices too. Double-click to add it at the playhead.";
+            case SongPart::Kind::device: return "Drag onto a track or its devices. Double-click to add it to the selected track.";
+            case SongPart::Kind::chain:  return "Every device on the track, in order. Drag onto a track, or below them all to start one.";
+            case SongPart::Kind::track:
+            case SongPart::Kind::song:   break;
+        }
+        return "Drag into the arrangement to bring the track with its devices and clips.";
+    }
+
+    void itemClicked (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            return hear();
+        juce::PopupMenu menu;   // DRAFT wording
+        menu.addItem ("Add to this song", [item = PartItem::Ref (this)] { if (item != nullptr) item->load(); });
+        styleMenu::show (std::move (menu));
+    }
+    void itemDoubleClicked (const juce::MouseEvent& e) override
+    {
+        if (part.kind == SongPart::Kind::track)
+            TreeViewItem::itemDoubleClicked (e);
+        else
+            load();
+    }
+
+    /** An audio clip's sound; nothing for the rest. */
+    void hear() { panel.soundSelected (part.audio); }
+
+    void load()
+    {
+        if (part.kind == SongPart::Kind::device || part.kind == SongPart::Kind::chain)
+        {
+            if (const auto file = panel.presetFor (part); file != juce::File())
+                panel.load (file);
+        }
+        else if (panel.onLoadPart != nullptr)
+            panel.onLoadPart (part);
+    }
+
+    juce::var getDragSourceDescription() override
+    {
+        if (part.kind != SongPart::Kind::device && part.kind != SongPart::Kind::chain)
+            return part.toDrag();
+        const auto file = panel.presetFor (part);
+        return file == juce::File() ? juce::var() : SoundDropTarget::soundsDrag ({ file });
+    }
+
+private:
+    using Ref = juce::WeakReference<PartItem>;
+    BrowserPanel& panel;
+    SongPart part;
+
+    juce::String word() const   // DRAFT wording
+    {
+        if (part.kind == SongPart::Kind::clip)
+            return part.isMidi ? "MIDI clip" : "audio clip";
+        if (part.kind != SongPart::Kind::track)
+            return part.kind == SongPart::Kind::device ? "device" : juce::String();
+        switch (part.trackKind)
+        {
+            case TrackKind::audio: return "audio track";
+            case TrackKind::midi:  return "MIDI track";
+            case TrackKind::beat:  return "beat track";
+            case TrackKind::bus:   return "bus";
+        }
+        return {};
+    }
+
+    JUCE_DECLARE_WEAK_REFERENCEABLE (PartItem)
+};
+
+//==============================================================================
 /** A folder in the tree. Opening it lists it on the browser thread (showing "Loading..." the first time); it lists
     again each time it opens, so files added outside the app show up. */
 class BrowserPanel::FolderItem final : public juce::TreeViewItem
 {
 public:
-    FolderItem (BrowserPanel& p, juce::File f, bool isPlace) : panel (p), folder (std::move (f)), place (isPlace) {}
+    FolderItem (BrowserPanel& p, juce::File f, bool isPlace, juce::String shown = {})
+        : panel (p), folder (std::move (f)), place (isPlace), title (shown.isEmpty() ? folder.getFileName() : std::move (shown)) {}
 
     const juce::File& getFolder() const  { return folder; }
     bool mightContainSubItems() override { return true; }
@@ -144,21 +281,12 @@ public:
     void paintItem (juce::Graphics& g, int width, int height) override
     {
         const auto& t = ThemeLookAndFeel::theme (panel);
-        paintRowName (g, t, folder.getFileName(), t.roles.browserFolder, isSelected(), width, height);
+        paintRowName (g, t, title, t.roles.browserFolder, isSelected(), width, height);
     }
 
     void paintOpenCloseButton (juce::Graphics& g, const juce::Rectangle<float>& area, juce::Colour, bool) override
     {
-        const auto& t = ThemeLookAndFeel::theme (panel);
-        const auto size = area.getHeight() * 0.22f;
-        const auto c = area.getCentre();
-        juce::Path arrow;
-        if (isOpen())
-            arrow.addTriangle (c.x - size, c.y - size * 0.6f, c.x + size, c.y - size * 0.6f, c.x, c.y + size * 0.8f);
-        else
-            arrow.addTriangle (c.x - size * 0.6f, c.y - size, c.x - size * 0.6f, c.y + size, c.x + size * 0.8f, c.y);
-        g.setColour (t.roles.textFaint);
-        g.fillPath (arrow);
+        paintArrow (g, ThemeLookAndFeel::theme (panel), area, isOpen());
     }
 
     void itemClicked (const juce::MouseEvent& e) override
@@ -188,38 +316,141 @@ private:
     BrowserPanel& panel;
     juce::File folder;
     bool place;   // the tree's (hidden) root
+    juce::String title;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // listings that land after the item has gone do nothing
 
-    void fill (const std::vector<BrowserEntry>& entries)
+    void fill (const std::vector<BrowserEntry>& entries);
+};
+
+//==============================================================================
+/** A song in the tree. Opening it lists its tracks, as last saved, and the folders beside it (its recordings and
+    sounds). It's read each time it opens. */
+class BrowserPanel::SongItem final : public juce::TreeViewItem
+{
+public:
+    SongItem (BrowserPanel& p, juce::File f) : panel (p), file (std::move (f)) {}
+
+    bool mightContainSubItems() override { return true; }
+    juce::String getUniqueName() const override { return file.getFileName(); }
+    int getItemHeight() const override   { return ThemeLookAndFeel::theme (panel).size.browserRow; }
+    juce::String getTooltip() override   { return "Open it to see its tracks, or drag it into the arrangement to bring them all."; }   // DRAFT wording
+
+    void paintItem (juce::Graphics& g, int width, int height) override
     {
-        if (panel.revealing.getParentDirectory() == folder)   // found or gone: either way, the reveal ends here
-            juce::MessageManager::callAsync ([p = juce::Component::SafePointer<BrowserPanel> (&panel)] { if (p != nullptr) p->revealing = juce::File(); });
-        clearSubItems();
-        for (const auto& entry : entries)
+        const auto& t = ThemeLookAndFeel::theme (panel);
+        paintRowName (g, t, shownName (file), t.roles.browserFolder, isSelected(), width, height, "song");
+    }
+    void paintOpenCloseButton (juce::Graphics& g, const juce::Rectangle<float>& area, juce::Colour, bool) override
+    {
+        paintArrow (g, ThemeLookAndFeel::theme (panel), area, isOpen());
+    }
+
+    void itemOpennessChanged (bool isNowOpen) override
+    {
+        panel.setFolderOpen (songKey (file), isNowOpen);
+        if (isNowOpen)
+            list();
+    }
+
+    void itemClicked (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            return;
+        juce::PopupMenu menu;
+        addCommands (menu, panel, file);
+        menu.addSeparator();
+        menu.addItem ("Show in Explorer", [f = file] { f.revealToUser(); });
+        styleMenu::show (std::move (menu));
+    }
+
+    juce::var getDragSourceDescription() override { return whole (file).toDrag(); }
+
+    static SongPart whole (const juce::File& song)
+    {
+        SongPart part;
+        part.song = song;
+        part.name = song.getFileNameWithoutExtension();
+        return part;
+    }
+
+    /** What a song's right-click can do, here and in the search. DRAFT wording. */
+    static void addCommands (juce::PopupMenu& menu, BrowserPanel& panel, const juce::File& song)
+    {
+        menu.addItem ("Add all its tracks to this song", [p = &panel, part = whole (song)] { if (p->onLoadPart != nullptr) p->onLoadPart (part); });
+        menu.addItem ("Open this song", [p = &panel, song] { if (p->onOpenSong != nullptr) p->onOpenSong (song); });
+    }
+
+private:
+    BrowserPanel& panel;
+    juce::File file;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // a song read after the item has gone does nothing
+
+    void list()
+    {
+        if (getNumSubItems() == 0)
+            addSubItem (new MessageItem (panel, juce::String (juce::CharPointer_UTF8 ("Loading\xe2\x80\xa6"))));   // DRAFT wording
+
+        browserThread().addJob ([file = file, engine = &panel.engine, token = std::weak_ptr<bool> (alive), this]
         {
-            if (entry.isFolder)
+            auto state = readSong (*engine, file);
+            std::vector<BrowserEntry> beside;
+            if (songKey (file) != file)
+                beside = listFolder (file.getParentDirectory());
+            juce::MessageManager::callAsync ([token, this, state, beside = std::move (beside)]
             {
-                auto* item = new FolderItem (panel, entry.file, false);
-                addSubItem (item);
-                if (panel.isFolderOpen (entry.file))
-                    item->setOpen (true);
-            }
-            else
-            {
-                auto* item = new SoundItem (panel, entry.file);
-                addSubItem (item);
-                if (entry.file == panel.revealing)
-                {
-                    item->setSelected (true, true);
-                    if (auto* view = getOwnerView())
-                        view->scrollToKeepItemVisible (item);
-                }
-            }
-        }
-        if (entries.empty())
-            addSubItem (new MessageItem (panel, place && panel.places.isMissing (folder) ? "Missing" : "Empty"));   // DRAFT wording
+                if (! token.expired())
+                    fill (state, beside);
+            });
+        });
+    }
+
+    void fill (const juce::ValueTree& state, const std::vector<BrowserEntry>& beside)
+    {
+        const auto listing = listSong (panel.engine, state, file);
+        clearSubItems();
+        for (const auto& track : listing.tracks)
+            addSubItem (new PartItem (panel, track));
+        if (listing.tracks.empty())
+            addSubItem (new MessageItem (panel, state.isValid() ? "No tracks" : "Can't be read"));   // DRAFT wording
+        panel.addEntries (*this, file.getParentDirectory(), beside, file);
     }
 };
+
+void BrowserPanel::FolderItem::fill (const std::vector<BrowserEntry>& entries)
+{
+    clearSubItems();
+    panel.addEntries (*this, folder, entries);
+    if (entries.empty())
+        addSubItem (new MessageItem (panel, place && panel.places.isMissing (folder) ? "Missing" : "Empty"));   // DRAFT wording
+}
+
+void BrowserPanel::addEntries (juce::TreeViewItem& to, const juce::File& folder, const std::vector<BrowserEntry>& entries, const juce::File& except)
+{
+    if (revealing.getParentDirectory() == folder || std::any_of (entries.begin(), entries.end(), [this] (auto& e) { return e.file == revealing; }))   // found or gone: either way, the reveal ends here
+        juce::MessageManager::callAsync ([p = juce::Component::SafePointer<BrowserPanel> (this)] { if (p != nullptr) p->revealing = juce::File(); });
+    for (const auto& entry : entries)
+    {
+        if (entry.file == except)
+            continue;
+        const auto isSong = isSongFile (entry.file);
+        juce::TreeViewItem* item = nullptr;
+        if (entry.isFolder)
+            item = new FolderItem (*this, entry.file, false, except != juce::File() && entry.file.getFileName() == "assets" ? "Sounds" : "");   // DRAFT wording
+        else if (isSong)
+            item = new SongItem (*this, entry.file);
+        else
+            item = new SoundItem (*this, entry.file);
+        to.addSubItem (item);
+        if (entry.file == revealing)
+        {
+            item->setSelected (true, true);
+            if (auto* view = to.getOwnerView())
+                view->scrollToKeepItemVisible (item);
+        }
+        if ((entry.isFolder || isSong) && isFolderOpen (isSong ? songKey (entry.file) : entry.file))
+            item->setOpen (true);
+    }
+}
 
 //==============================================================================
 /** The tree: Up/Down preview what they land on; Enter loads it. Ctrl/Shift-click selects several sounds to drag. */
@@ -241,10 +472,17 @@ public:
             panel.load (sound->getFile());
             return true;
         }
+        if (auto* part = dynamic_cast<PartItem*> (getSelectedItem (0)); part != nullptr && key == juce::KeyPress::returnKey && ! part->mightContainSubItems())
+        {
+            part->load();
+            return true;
+        }
         const auto* before = getSelectedItem (0);
         const bool handled = TreeView::keyPressed (key);
         if (auto* sound = dynamic_cast<SoundItem*> (getSelectedItem (0)); sound != nullptr && sound != before)
             panel.soundSelected (sound->getFile());
+        else if (auto* part = dynamic_cast<PartItem*> (getSelectedItem (0)); part != nullptr && part != before)
+            part->hear();
         return handled;
     }
 
@@ -302,7 +540,7 @@ public:
                 row.removeFromRight (juce::roundToInt (ThemeText::width (t, TextStyle::list, "Missing")) + t.space.s);
             }
             g.setColour (t.roles.textPrimary);
-            ThemeText::draw (g, t, TextStyle::list, folder.getFileName(), row.toFloat(), juce::Justification::centredLeft);
+            ThemeText::draw (g, t, TextStyle::list, Places::nameOf (folder), row.toFloat(), juce::Justification::centredLeft);
         }
     }
 
@@ -564,15 +802,27 @@ private:
         g.setColour (t.roles.browserSound);
         ThemeText::draw (g, t, TextStyle::list, shownName (r.file), area.removeFromTop (t.size.browserRow).toFloat(), juce::Justification::centredLeft);
         g.setColour (t.roles.browserPath);
-        ThemeText::draw (g, t, TextStyle::small, r.place.getFileName() + (r.folder.isEmpty() ? juce::String() : dot + r.folder.replace ("/", dot)),
+        ThemeText::draw (g, t, TextStyle::small, Places::nameOf (r.place) + (r.folder.isEmpty() ? juce::String() : dot + r.folder.replace ("/", dot)),
                          area.toFloat(), juce::Justification::topLeft);
     }
 
-    void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { if (isRow (row)) panel.load (found.shown[(size_t) row].file); }
-    void returnKeyPressed (int row) override                                 { if (isRow (row)) panel.load (found.shown[(size_t) row].file); }
+    void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { load (row); }
+    void returnKeyPressed (int row) override                                 { load (row); }
+    void load (int row)
+    {
+        if (! isRow (row))
+            return;
+        const auto r = found.shown[(size_t) row];
+        if (isSongFile (r.file))   // its tracks are in the tree
+            panel.showInFolder (r.file, r.place);
+        else
+            panel.load (r.file);
+    }
 
     juce::var getDragSourceDescription (const juce::SparseSet<int>& rows) override
     {
+        if (rows.size() == 1 && isRow (rows[0]) && isSongFile (found.shown[(size_t) rows[0]].file))
+            return SongItem::whole (found.shown[(size_t) rows[0]].file).toDrag();
         juce::Array<juce::File> files;
         for (int i = 0; i < rows.size(); ++i)
             if (isRow (rows[i]))
@@ -592,6 +842,8 @@ private:
             return;
         }
         juce::PopupMenu menu;   // DRAFT wording
+        if (isSongFile (r.file))
+            SongItem::addCommands (menu, panel, r.file);
         menu.addItem ("Show in folder", [p = &panel, r] { p->showInFolder (r.file, r.place); });
         menu.addItem ("Show in Explorer", [file = r.file] { file.revealToUser(); });
         styleMenu::show (std::move (menu));
@@ -599,8 +851,8 @@ private:
 };
 
 //==============================================================================
-BrowserPanel::BrowserPanel (Places& p, Preview& pr, AppPropertyStorage& s)
-    : places (p), preview (pr), storage (s),
+BrowserPanel::BrowserPanel (te::Engine& e, Places& p, Preview& pr, AppPropertyStorage& s)
+    : engine (e), places (p), preview (pr), storage (s),
       placeList (std::make_unique<PlaceList> (*this)), tree (std::make_unique<Tree> (*this)),
       strip (std::make_unique<PreviewStrip> (preview, storage)), results (std::make_unique<ResultList> (*this))
 {
@@ -629,6 +881,24 @@ BrowserPanel::~BrowserPanel()
     places.removeChangeListener (this);
     soundIndex.removeChangeListener (this);
     tree->setRootItem (nullptr);
+    if (partsFolder != juce::File())
+        partsFolder.deleteRecursively();
+}
+
+juce::File BrowserPanel::presetFor (const SongPart& part)
+{
+    if (partsFolder == juce::File())
+        partsFolder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("WorldsWorstDAW-parts-" + juce::Uuid().toString());
+    // A folder for each version of each song's part, so a preset has the part's own name and is made once.
+    const auto folder = partsFolder.getChildFile (juce::String::toHexString ((part.song.getFullPathName() + juce::String (part.song.getLastModificationTime().toMilliseconds())).hashCode64()))
+                                   .getChildFile (part.track.toString() + "-" + (part.kind == SongPart::Kind::chain ? juce::String ("all") : part.item.toString()));
+    if (const auto made = folder.findChildFiles (juce::File::findFiles, false, "*" + juce::String (presetExtension)); ! made.isEmpty())
+        return made[0];
+    juce::String problem;
+    const auto file = presetOf (engine, part, folder, problem);
+    if (problem.isNotEmpty() && onNotice != nullptr)
+        onNotice (problem);
+    return file;
 }
 
 void BrowserPanel::resized()

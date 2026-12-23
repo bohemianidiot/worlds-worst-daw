@@ -54,6 +54,8 @@ public:
             edit.getUndoManager().beginNewTransaction();
             wwd::makeRack (*track, { delay });
             expectEquals (spell (*track), juce::String ("Arpeggiator Synth Rack 1/Filter Rack 1/Rack 2/Delay Reverb"));
+            for (const auto& rack : wwd::racksOf (*track))
+                expectEquals (rack.id().length(), 32);   // ours, never one of Tracktion's item numbers
             wwd::undo (edit);
             edit.getUndoManager().beginNewTransaction();
             wwd::makeRack (*track, wwd::deviceChain (*track));   // round it

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Sampler.h"
+#include "engine/SongParts.h"
 
 namespace wwd
 {
@@ -25,6 +26,11 @@ protected:
     virtual void soundsGone() = 0;
     /** Called right after soundsOver() said yes for the same position. */
     virtual void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) = 0;
+
+    /** The same for a part of another song (song-parts.md), from the browser; most places take none. soundsGone() ends it. */
+    virtual bool wantsSongPart (const SongPart&) { return false; }
+    virtual bool songPartOver (const SongPart&, juce::Point<int>) { return false; }
+    virtual void dropSongPart (const SongPart&, juce::Point<int>) {}
 
 private:
     juce::Array<juce::File> soundsIn (const juce::StringArray& paths) const;

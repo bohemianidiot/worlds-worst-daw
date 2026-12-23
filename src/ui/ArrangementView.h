@@ -61,6 +61,9 @@ public:
     /** Enter or double-click in the browser: the sound as a clip at the playhead on the selected track, if that takes
         sounds. */
     void loadSound (const juce::File&);
+    /** A part of another song, from the browser: tracks at the end, a clip at the playhead on the selected track if it
+        fits there, else on one of its own. */
+    void loadSongPart (const SongPart&);
 
     /** File ▸ Import audio file: the sounds as clips at the playhead, end to end, on the selected track if it takes
         sounds, otherwise on a new audio track. */
@@ -203,6 +206,11 @@ private:
     bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override;
     void soundsGone() override;
     void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) override;
+    bool wantsSongPart (const SongPart&) override { return true; }
+    bool songPartOver (const SongPart&, juce::Point<int>) override;
+    void dropSongPart (const SongPart&, juce::Point<int>) override;
+    /** Brings it in as one undo step (nullptr: a clip on a track of its own). */
+    void bring (const SongPart&, te::AudioTrack*, te::TimePosition);
     void drop (te::AudioTrack*, te::TimePosition, const juce::Array<juce::File>&);
 
     Drag drag = Drag::none;

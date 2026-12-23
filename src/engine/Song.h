@@ -100,6 +100,10 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Song)
 };
 
+/** A song read from `file` (its state) as a copy to take things from (SongParts.h): brought up to date as opening it
+    would, but never played or saved, its plugins not loaded. Null if the state isn't a song's. */
+std::unique_ptr<te::Edit> openForCopying (te::Engine&, const juce::ValueTree& state, const juce::File& file);
+
 /** Undo and redo for the whole song. Tracktion restores a parameter's saved value on undo but not the value it plays;
     during these, each parameter whose saved value changes plays it at once (docs/systems/devices.md, "Undo restores
     what a parameter plays"). Known gap: a parameter whose first-ever move didn't come through a ParameterGesture (a

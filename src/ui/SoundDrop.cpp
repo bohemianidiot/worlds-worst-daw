@@ -59,9 +59,30 @@ void SoundDropTarget::fileDragMove (const juce::StringArray& paths, int x, int y
 void SoundDropTarget::fileDragExit (const juce::StringArray&)                            { soundsGone(); }
 void SoundDropTarget::filesDropped (const juce::StringArray& paths, int x, int y)        { drop (soundsIn (paths), { x, y }); }
 
-bool SoundDropTarget::isInterestedInDragSource (const SourceDetails& d) { return take (soundsIn (d.description)); }
-void SoundDropTarget::itemDragEnter (const SourceDetails& d)            { hoverSounds (soundsIn (d.description), d.localPosition); }
-void SoundDropTarget::itemDragMove (const SourceDetails& d)             { hoverSounds (soundsIn (d.description), d.localPosition); }
+bool SoundDropTarget::isInterestedInDragSource (const SourceDetails& d)
+{
+    if (const auto part = SongPart::fromDrag (d.description))
+        return wantsSongPart (*part);
+    return take (soundsIn (d.description));
+}
+void SoundDropTarget::itemDragEnter (const SourceDetails& d)            { itemDragMove (d); }
+void SoundDropTarget::itemDragMove (const SourceDetails& d)
+{
+    if (const auto part = SongPart::fromDrag (d.description))
+        songPartOver (*part, d.localPosition);
+    else
+        hoverSounds (soundsIn (d.description), d.localPosition);
+}
 void SoundDropTarget::itemDragExit (const SourceDetails&)               { soundsGone(); }
-void SoundDropTarget::itemDropped (const SourceDetails& d)              { drop (soundsIn (d.description), d.localPosition); }
+void SoundDropTarget::itemDropped (const SourceDetails& d)
+{
+    if (const auto part = SongPart::fromDrag (d.description))
+    {
+        if (songPartOver (*part, d.localPosition))
+            dropSongPart (*part, d.localPosition);
+        soundsGone();
+        return;
+    }
+    drop (soundsIn (d.description), d.localPosition);
+}
 } // namespace wwd

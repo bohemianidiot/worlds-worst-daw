@@ -6,7 +6,7 @@ namespace wwd
 {
 namespace
 {
-const juce::Identifier racksID ("WWDRACKS"), rackID ("RACK"), idID ("id"), nameID ("name"), parentID ("parent"), foldedID ("folded"),
+const juce::Identifier racksID ("WWDRACKS"), rackID ("WWDRACK") /* a RACK, or an "id", is Tracktion's to number */, idID ("rackID"), nameID ("name"), parentID ("parent"), foldedID ("folded"),
                        inRackID ("wwdRack"), wasOffID ("wwdWasOff");
 
 juce::UndoManager* undoOf (te::Track& track) { return &track.edit.getUndoManager(); }

@@ -21,6 +21,7 @@ A panel inside the app for finding sounds without leaving it, behaving like Able
   - Right-click a place: *Move up*, *Move down*, *Remove from places* (removes the shortcut, never the folder), *Show in Explorer*.
   - Right-click a folder in the tree: *Add to places*, *Show in Explorer*.
   - **Settings → Browser** lists the same places, with **Add folder…**, **Remove** and **Move up / down**, for managing them all in one spot. Changes show in the panel at once.
+  - **Stock sounds**, **My presets** and **Songs** (the folder new songs are kept in) are always first. A song opens in the tree like a folder: [song-parts.md](song-parts.md).
   - Places are **yours, not the song's**: they live in the app's preferences (on each PC separately), so opening a song never changes them.
   - A place whose folder is gone (unplugged drive, renamed) stays in the list, reads `Missing` in the warning colour, and comes back when the folder does.
 - **What it lists:** folders, and sounds the Sampler can load (WAV, AIFF, FLAC, OGG, MP3). Hidden and system files are skipped. Big folders and slow drives list in the background, showing `Loading…` under the folder until they're done; the app never freezes on them.

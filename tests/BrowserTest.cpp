@@ -96,6 +96,12 @@ public:
             for (auto* extension : { ".wav", ".aiff", ".flac", ".ogg", ".mp3" })
                 expect (formats.findFormatForFileExtension (extension) != nullptr, extension);
 
+            folder.getChildFile ("Tune").createDirectory();   // a song's folder is the song
+            folder.getChildFile ("Tune").getChildFile ("Tune.wwdsong").replaceWithText ("x");
+            folder.getChildFile ("Tune").getChildFile ("Tune.wwdsong.autosave").replaceWithText ("x");
+            expect (names (wwd::listFolder (folder)).contains ("Tune.wwdsong") && ! names (wwd::listFolder (folder)).contains ("Tune/"));
+            expectEquals (names (wwd::listFolder (folder.getChildFile ("Tune"))).joinIntoString ("|"), juce::String ("Tune.wwdsong"));
+
             setHidden (folder.getChildFile ("hidden.wav"), false);
             setHidden (folder.getChildFile ("Secret"), false);
             folder.deleteRecursively();

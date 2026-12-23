@@ -22,12 +22,13 @@ juce::File songFolder (te::Edit&);
 
 /** Copies an audio file into the song's assets/samples/ (see docs/systems/beat.md): an identical file already there
     is reused, a different one with the same name becomes "name 2.ext". `path` is relative to the song folder, with
-    forward slashes; on failure `error` says why, in plain words, and nothing is copied. */
+    forward slashes; on failure `error` says why, in plain words, and nothing is copied. `forSampler`: no longer than a
+    Sampler holds (clips play from the disk, however long). */
 struct SampleImport
 {
     juce::String path, error;
 };
-SampleImport importSample (te::Edit&, const juce::File&);
+SampleImport importSample (te::Edit&, const juce::File&, bool forSampler = true);
 
 /** The audio files a Sampler takes, by extension, as a file chooser's pattern. */
 constexpr const char* sampleFilePattern = "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3";

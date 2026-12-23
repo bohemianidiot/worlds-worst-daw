@@ -19,6 +19,8 @@ public:
     juce::File first() const { return folders[numBuiltIn < folders.size() ? numBuiltIn : 0]; }
 
     const juce::Array<juce::File>& getFolders() const { return folders; }
+    /** What a place is called: its folder's name, or "Songs" for the one new songs are kept in. */
+    static juce::String nameOf (const juce::File& folder);
 
     /** Adds a folder at the end (a folder already there stays where it is). */
     void add (const juce::File&);
@@ -41,7 +43,7 @@ private:
     void save();
 };
 
-/** What the browser lists: sounds a Sampler can load, presets and MIDI files. */
+/** What the browser lists: sounds a Sampler can load, presets, MIDI files and songs. */
 bool isBrowserFile (const juce::File&);
 
 /** One entry in a listed folder. */
@@ -51,7 +53,8 @@ struct BrowserEntry
     bool isFolder = false;
 };
 
-/** A folder's subfolders, then its sounds, presets and MIDI files, each A-Z ignoring case. Hidden and system files and
+/** A folder's subfolders, then its sounds, presets, MIDI files and songs, each A-Z ignoring case. A song's own folder
+    is listed as the song (song-parts.md). Hidden and system files and
     folders are skipped. Reads the disk: call it on browserThread(). */
 std::vector<BrowserEntry> listFolder (const juce::File&);
 

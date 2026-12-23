@@ -80,6 +80,7 @@ Show it with {view.sounds}.
 - "+ Add folder..." adds a folder of audio files from your computer.
 - "Stock sounds" and "My presets" are always at the top: drag a preset onto a track, a device or the empty space below the tracks, or double-click it. A drum kit changes the sounds of a beat track and keeps its pattern.
 - Click a sound to hear it. Drag it onto a beat row, a Sampler or an audio track.
+- "Songs" holds your other songs. Open one with its arrow to see its tracks, and a track to see its devices and clips. Drag any of them into this song: a clip onto a track, a device onto a track's devices, a whole track anywhere in the Arrangement. Double-click a clip or a device to add it where you're working. Right-click a song to add all its tracks. The other song isn't changed.
 - {view.findSound} searches all your folders.
 
 ## Mixer: balancing the song {mixer}

@@ -107,10 +107,11 @@ bool makeFilePortable (const juce::File& written)
     return out != nullptr && out->writeTo (written);
 }
 
-/** The song in `source` (its own file, or its autosave) as an Edit bound to `editFile`; null if it can't be read. */
-std::unique_ptr<te::Edit> openEdit (te::Engine& engine, const juce::File& source, const juce::File& editFile, bool* neverSavedFlag)
+juce::ValueTree read (te::Engine& engine, const juce::File& source) { return te::loadEditFromFile (engine, source, te::ProjectItemID()); }
+
+/** A song's state (from its own file, or its autosave) as an Edit bound to `editFile`; null if it couldn't be read. */
+std::unique_ptr<te::Edit> openEdit (te::Engine& engine, juce::ValueTree state, const juce::File& editFile, bool* neverSavedFlag, te::Edit::EditRole role = te::Edit::forEditing)
 {
-    auto state = te::loadEditFromFile (engine, source, te::ProjectItemID());
     if (! state.isValid())
         return nullptr;
 
@@ -122,7 +123,7 @@ std::unique_ptr<te::Edit> openEdit (te::Engine& engine, const juce::File& source
     makeStatePortable (state);
     setAsideOldPatterns (state);   // songs made before 9.0b: their beats migrate once the song is open
     return te::Edit::createEdit ({ engine, state, te::ProjectItemID::fromProperty (state, te::IDs::projectID),
-                                   te::Edit::forEditing, nullptr, te::Edit::getDefaultNumUndoLevels(),
+                                   role, nullptr, te::Edit::getDefaultNumUndoLevels(),
                                    [editFile] { return editFile; }, {} });
 }
 
@@ -137,6 +138,18 @@ bool isOpenElsewhere (const juce::File& file)
 {
     auto lock = lockFor (file);
     return ! lock->enter (0);
+}
+
+/** What songs from earlier versions, and tracks Tracktion just made, need to be as this version has them. */
+void bringUpToDate (te::Edit& edit)
+{
+    ensureTrackKinds (edit);     // songs made before 7.1, and a new song's first tracks
+    ensureTrackColours (edit);   // songs made before 4.4, and a new song's first tracks
+    adoptMuteAndSolo (edit);     // songs made before 9.0
+    adoptOutputs (edit);         // and before 2026-12-23
+    ensurePluginRoles (edit);    // songs made before 9.0, and the fader and meter Tracktion gives new tracks
+    migrateBeats (edit);         // songs made before 9.0b
+    migrateSwing (edit);         // songs made before 9.4b (after migrateBeats, whose clips carry swing)
 }
 } // namespace
 
@@ -153,7 +166,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     if (recovering)
     {
         // Load the autosave's content but keep the song's own file: saving writes there.
-        edit = openEdit (engine, recovery, file, &neverSaved);
+        edit = openEdit (engine, read (engine, recovery), file, &neverSaved);
         if (edit != nullptr)
         {
             recovered = true;
@@ -164,7 +177,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 
     if (edit == nullptr && file.existsAsFile())
     {
-        edit = openEdit (engine, file, file, nullptr);
+        edit = openEdit (engine, read (engine, file), file, nullptr);
         if (edit == nullptr)   // never bind an empty song to this path: saving would overwrite a recoverable file
         {
             loadError = "Couldn't read " + file.getFullPathName() + ". It's untouched; opened a new song instead.";
@@ -196,13 +209,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         neverSaved = ownsFolder;
     }
 
-    ensureTrackKinds (*edit);     // songs made before 7.1, and a new song's first tracks
-    ensureTrackColours (*edit);   // songs made before 4.4, and a new song's first tracks
-    adoptMuteAndSolo (*edit);     // songs made before 9.0
-    adoptOutputs (*edit);         // and before 2026-12-23
-    ensurePluginRoles (*edit);    // songs made before 9.0, and the fader and meter Tracktion gives new tracks
-    migrateBeats (*edit);         // songs made before 9.0b
-    migrateSwing (*edit);         // songs made before 9.4b (after migrateBeats, whose clips carry swing)
+    bringUpToDate (*edit);
     audibility = std::make_unique<AudibilityWatcher> (*edit);
     beatProperties = std::make_unique<BeatPropertyWatcher> (*edit);
     passes = std::make_unique<AutomationPasses> (*edit);
@@ -484,6 +491,14 @@ juce::File Song::nextUntitled (const juce::File& folder)
     for (int n = 2; dir.exists(); ++n)
         dir = folder.getChildFile ("Untitled " + juce::String (n));
     return dir.getChildFile (dir.getFileName() + extension);
+}
+
+std::unique_ptr<te::Edit> openForCopying (te::Engine& engine, const juce::ValueTree& state, const juce::File& file)
+{
+    auto edit = state.isValid() ? openEdit (engine, state.createCopy(), file, nullptr, te::Edit::forExamining) : nullptr;
+    if (edit != nullptr)
+        bringUpToDate (*edit);
+    return edit;
 }
 
 juce::File Song::defaultFolder()

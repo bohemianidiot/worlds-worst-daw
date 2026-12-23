@@ -100,7 +100,7 @@ public:
     /** Opens `song` if it's given, else the unfinished song or a new one. */
     MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm, wwd::PluginScanner& ps, const juce::File& song)
         : audioEngine (e), themeManager (tm), pluginScanner (ps), statusBar (e.getDeviceManager()),
-          places (e.getStorage(), builtInPlaces (e.getEngine())), preview (&e.getEngine().getDeviceManager()), browser (places, preview, e.getStorage()),
+          places (e.getStorage(), builtInPlaces (e.getEngine())), preview (&e.getEngine().getDeviceManager()), browser (e.getEngine(), places, preview, e.getStorage()),
           workspaces (e.getStorage().getAppPrefsFolder().getChildFile ("layouts"))
     {
         audioEngine.getDeviceManager().addAudioCallback (&preview);
@@ -151,6 +151,9 @@ public:
             else if (dockHost.isShowing ("arrangement") || wwd::isPresetFile (file))
                 session->arrangement.loadSound (file);
         };
+
+        browser.onLoadPart = [this] (const wwd::SongPart& part) { if (session != nullptr) session->arrangement.loadSongPart (part); };
+        browser.onOpenSong = [this] (const juce::File& file) { confirmDiscard ([this, file] { open (file); }); };
 
         pluginScanner.addChangeListener (this);
         addAppActions();
@@ -335,6 +338,26 @@ public:
             }
         });
         add ([shoot, this] { shoot ("devices-sampler", *getTopLevelComponent()); });
+        group = "songs";   // this song in the browser, its first tracks open
+        add ([this, editFirst]
+        {
+            editFirst (true);   // sample work, so the panel stays
+            session->song.save();
+            dockHost.showPanel ("arrangement");
+            dockHost.showPanel ("sounds");
+            const auto file = session->song.getFile();
+            browser.showInFolder (file, file.getParentDirectory().getParentDirectory());
+        });
+        add ([this]
+        {
+            for (auto* child : browser.getChildren())
+                if (auto* tree = dynamic_cast<juce::TreeView*> (child); tree != nullptr && tree->getRootItem() != nullptr)
+                    for (int i = 0; i < tree->getRootItem()->getNumSubItems(); ++i)
+                        if (auto* item = tree->getRootItem()->getSubItem (i); item->isOpen())
+                            for (int track = 0; track < std::min (3, item->getNumSubItems()); ++track)
+                                item->getSubItem (track)->setOpen (true);
+        });
+        add ([shoot, this] { shoot ("songs", *getTopLevelComponent()); });
         group = "tracks";
         add ([this, editFirst]   // takes under a MIDI track, a part of the second in use
         {
@@ -1424,7 +1447,7 @@ private:
         const wwd::PresetFolders folders (engine);
         wwd::writeStockSounds (folders.stock);
         folders.mine.createDirectory();
-        return { folders.stock, folders.mine };
+        return { folders.stock, folders.mine, wwd::Song::defaultFolder() };
     }
 
     bool updatingBrowser = false;
@@ -1951,6 +1974,7 @@ public:
         window.reset();
         pluginScanner.reset();
         themeManager.reset();
+        wwd::browserThread().removeAllJobs (true, 5000);   // one may be reading a song with the engine
         audioEngine.reset();
         wwd::RenderCaches::clear();   // cached images and fonts are statics, which JUCE's leak check sees first
         wwd::fonts::clear();

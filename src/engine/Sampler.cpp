@@ -100,7 +100,7 @@ std::shared_ptr<const Waveform> summariseSample (const SampleData& data)
     return wave;
 }
 
-SampleImport importSample (te::Edit& edit, const juce::File& source)
+SampleImport importSample (te::Edit& edit, const juce::File& source, bool forSampler)
 {
     const auto name = source.getFileName();
     const auto song = songFolder (edit);
@@ -109,7 +109,7 @@ SampleImport importSample (te::Edit& edit, const juce::File& source)
 
     if (std::unique_ptr<juce::AudioFormatReader> reader (formats().createReaderFor (source)); reader == nullptr || reader->sampleRate <= 0.0)
         return { {}, "Couldn't read " + name + " as audio." };
-    else if ((double) reader->lengthInSamples / reader->sampleRate > longestSample)
+    else if (forSampler && (double) reader->lengthInSamples / reader->sampleRate > longestSample)
         return { {}, name + " is longer than 10 minutes." };
 
     const auto folder = song.getChildFile ("assets").getChildFile ("samples");

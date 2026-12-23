@@ -13,9 +13,9 @@
 - [x] 11.4 **Drum kits and the Sampler:** stock kits as preset packs for beat tracks (was 19.4; licence and taste), Sampler presets, and the Sampler's waveform editor for start, end and loop (was 10.4).
 - [x] 11.5 **Effects in every category:** two or three each for space (reverb), time (delay), colour (saturation, tape), movement (chorus, phaser) and pitch. Drawn from the engine's built-ins and its bundled Airwindows set (MIT), on today's generic panel. They're plain stock devices, not labelled as temporary (Stephen, 2026-12-14); a song using one keeps opening when it's improved or replaced (pillar 8).
 - [x] 11.6 **MIDI effects:** arpeggiator, chord, scale, note randomiser, plain versions.
-- [ ] 11.7 **Other songs in the browser:** a Songs place that opens another song's tracks, clips, devices and samples for dragging in.
+- [x] 11.7 **Other songs in the browser:** a Songs place that opens another song's tracks, clips, devices and samples for dragging in.
 
-*11.2, 11.3, 11.5 and 11.6 built 2026-12-23 in the overnight run, spec [stock-devices.md](../systems/stock-devices.md): our own synth, keys, ten effects and five MIDI effects. Not yet playtested. 11.1 and the kits of 11.4: [presets.md](../systems/presets.md).*
+*11.2, 11.3, 11.5 and 11.6 built 2026-12-23 in the overnight run, spec [stock-devices.md](../systems/stock-devices.md): our own synth, keys, ten effects and five MIDI effects. Not yet playtested. 11.1 and the kits of 11.4: [presets.md](../systems/presets.md). 11.7: [song-parts.md](../systems/song-parts.md).*
 
 ## Backlog
 - **The browser opens other songs** (Stephen, from Live): Live's browser browses your other projects' contents and drags them into this song. His Live projects hold the set file, `Samples/Recorded`, `Samples/Processed`, `Backup/` and project info. Our songs are folders already. *Spec gap, L.* browser.md. → 11.7.

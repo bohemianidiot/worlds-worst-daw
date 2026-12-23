@@ -1,6 +1,7 @@
 #include "Browser.h"
 #include "MidiFiles.h"
 #include "Presets.h"
+#include "SongParts.h"
 
 namespace wwd
 {
@@ -16,6 +17,8 @@ Places::Places (AppPropertyStorage& s, const juce::Array<juce::File>& builtIn) :
             folders.addIfNotAlreadyThere (juce::File (line.trim()));
     checkMissing();
 }
+
+juce::String Places::nameOf (const juce::File& folder) { return folder == Song::defaultFolder() ? juce::String ("Songs") : folder.getFileName(); }
 
 void Places::add (const juce::File& folder)
 {
@@ -71,7 +74,7 @@ void Places::save()
     checkMissing();
 }
 
-bool isBrowserFile (const juce::File& file) { return isSampleFile (file) || isPresetFile (file) || isMidiFile (file); }
+bool isBrowserFile (const juce::File& file) { return isSampleFile (file) || isPresetFile (file) || isMidiFile (file) || isSongFile (file); }
 
 std::vector<BrowserEntry> listFolder (const juce::File& folder)
 {
@@ -82,7 +85,10 @@ std::vector<BrowserEntry> listFolder (const juce::File& folder)
         if (entry.isHidden())
             continue;
         if (entry.isDirectory())
-            folders.push_back ({ file, true });
+        {
+            const auto song = file.getChildFile (file.getFileName() + Song::extension);
+            folders.push_back (song.existsAsFile() ? BrowserEntry { song, false } : BrowserEntry { file, true });
+        }
         else if (isBrowserFile (file))
             sounds.push_back ({ file, false });
     }

@@ -1150,8 +1150,9 @@ void ArrangementView::paint (juce::Graphics& g)
         g.saveState();
         g.reduceClipRegion (lanes);
         g.setColour (t.roles.accent);
-        const auto top = trackTop (soundsHover.track);
-        if (soundsHover.track == te::getAudioTracks (edit).size())
+        const auto isNew = soundsHover.track == te::getAudioTracks (edit).size();
+        const auto top = isNew ? std::min (trackTop (soundsHover.track), lanes.getBottom() - 2 * t.line) : trackTop (soundsHover.track);   // scrolled out of sight: along the bottom
+        if (isNew)
             g.fillRect ((float) lanes.getX(), (float) top - lw, (float) lanes.getWidth(), 2.0f * lw);
         const auto x1 = timeToX (soundsHover.start.inSeconds());
         const auto x2 = timeToX (soundsHover.start.inSeconds() + soundsHover.length);
@@ -2449,6 +2450,61 @@ void ArrangementView::dropSounds (const juce::Array<juce::File>& files, juce::Po
         return;
     }
     drop (soundsHover.track < tracks.size() ? tracks[soundsHover.track] : nullptr, soundsHover.start, files);
+}
+
+bool ArrangementView::songPartOver (const SongPart& part, juce::Point<int> position)
+{
+    const auto tracks = te::getAudioTracks (edit);
+    auto to = soundsHover;
+    to.track = -1;
+    if (part.kind != SongPart::Kind::clip)   // tracks go at the end, wherever they're dropped
+    {
+        to.track = getLocalBounds().contains (position) ? tracks.size() : -1;
+        to.start = te::TimePosition::fromSeconds (std::max (0.0, viewStart));
+        to.length = xToTime ((float) lanesArea().getRight()) - viewStart;
+    }
+    else if (lanesArea().contains (position))
+    {
+        const auto row = position.y >= lanesArea().getY() - scrollY + rowsBottom ? tracks.size() : tracks.indexOf (trackAt (position.y));
+        const auto fits = row == tracks.size() || (row >= 0 && (part.isMidi ? playsMidi (*tracks[row]) : takesSounds (*tracks[row])));
+        to.track = fits ? row : -1;
+        to.start = snapped (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) position.x))));
+        const auto& tempo = edit.tempoSequence;
+        to.length = part.isMidi ? (tempo.toTime (tempo.toBeats (to.start) + te::BeatDuration::fromBeats (part.beats)) - to.start).inSeconds() : part.seconds;
+    }
+    if (to.track != soundsHover.track || to.start != soundsHover.start || to.length != soundsHover.length)
+    {
+        soundsHover = to;
+        repaint();
+    }
+    return to.track >= 0;
+}
+
+void ArrangementView::dropSongPart (const SongPart& part, juce::Point<int>)
+{
+    bring (part, te::getAudioTracks (edit)[soundsHover.track], soundsHover.start);
+}
+
+void ArrangementView::loadSongPart (const SongPart& part)
+{
+    auto* track = dynamic_cast<te::AudioTrack*> (selection.getTrack());
+    const auto fits = track != nullptr && (part.isMidi ? playsMidi (*track) : takesSounds (*track));
+    bring (part, fits ? track : nullptr, edit.getTransport().getPosition());
+}
+
+void ArrangementView::bring (const SongPart& part, te::AudioTrack* track, te::TimePosition start)
+{
+    edit.getUndoManager().beginNewTransaction();
+    juce::String problem;
+    if (part.kind == SongPart::Kind::clip)
+    {
+        if (auto* clip = bringClip (edit, part, track, start, problem))
+            selection.selectClips ({ clip });
+    }
+    else if (const auto made = bringTracks (edit, part, problem); ! made.isEmpty())
+        selection.selectTrack (made.getFirst());
+    if (problem.isNotEmpty() && onNotice != nullptr)
+        onNotice (problem);
 }
 
 bool ArrangementView::takesFile (const juce::File& file) const

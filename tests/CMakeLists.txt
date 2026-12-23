@@ -22,6 +22,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     StockDevicesTest.cpp
     ModulationTest.cpp
     RacksTest.cpp
+    SongPartsTest.cpp
     NoteLinesTest.cpp
     PresetsTest.cpp
     LoudnessTest.cpp
@@ -83,6 +84,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Recorder.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Sampler.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/SongParts.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/TakeJournal.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Takes.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Tracks.cpp
