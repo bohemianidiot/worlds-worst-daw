@@ -1,0 +1,31 @@
+# Overnight build-out (started 2026-12-23)
+
+Stephen's request, in his words' sense: save where we are, then build out the big features of the rest of the roadmap **without stopping for questions or playtests**, so he can review and test it all at once. When in doubt, research the top DAWs and follow what's already built for design, style and function. Keep the pillars in mind at each step, keep it modular and customisable, and include the planned reviews and redesigns. Revisions come later.
+
+**Restore point:** tag `before-overnight-2026-12-23` (also `main`, untouched). All work is on branch `overnight-build`.
+
+## Rules for this run
+- Per step: spec first (short, with Prior art and Connections), build, automated tests, check on screen, reviewer's quick lenses, guide text, commit, push. One roadmap step per commit.
+- No questions. A taste call is made, marked DRAFT, and listed under "Calls I made" below.
+- Not without Stephen: a new dependency (CLAP), licensed samples, the 20.0 discussion, merging to `main`.
+- GUI checks use a temporary settings folder and only close the process they started.
+
+## Order (biggest musical value first; each depends only on what's above it)
+1. M11 devices: effects in every category, synth, keys, drum kits, MIDI effects, presets
+2. M12: punch and loop takes, comping, organising tracks, freeze
+3. M13: modulation sources and rings, macros, racks
+4. M18: clip-launch grid; M15: warp, clip tempo and transpose
+5. M17: choke, slicing; M10: shortcut editor and daily-driver polish; 9.18
+6. M14 look, M16/M19 depth, reviews and simplify pass
+
+## Status
+| Step | State | Commit |
+|---|---|---|
+| 11.2, 11.3, 11.5, 11.6 synth, keys, effects, MIDI effects | built, tested by machine | "Stock devices" |
+
+## Calls I made (for Stephen to confirm or change)
+- Synth, Keys and all effects are our own code, not Tracktion's 4OSC or Airwindows (stock-devices.md says why). Every range, default and name is DRAFT.
+- The Devices and Notes panels open slightly taller (260, was 240), so grouped knobs fit two rows.
+
+## Not verified (needs ears, hardware or a Mac)
+- How any stock device sounds: tests check tuning, levels, timing and stability only.

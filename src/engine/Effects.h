@@ -1,0 +1,326 @@
+#pragma once
+
+#include "MixDevices.h"
+
+namespace wwd
+{
+/** Lengths of time as note values, for anything that can follow the song (docs/systems/stock-devices.md): a delay's time,
+    an LFO's rate, an arpeggiator's step. */
+namespace rhythm
+{
+struct Division { const char* name; double beats; };   // beats are quarter notes
+const std::vector<Division>& divisions();
+constexpr int sixteenth = 4, eighth = 7, dottedEighth = 8, quarter = 10, bar = 14;   // indexes into divisions()
+/** The division a parameter's value picks (its value is the index). */
+const Division& at (float index);
+juce::NormalisableRange<float> range();
+juce::String name (float index);
+} // namespace rhythm
+
+namespace dsp
+{
+/** A delay line read at any fraction of a sample. Allocates only in prepare(). */
+class DelayLine
+{
+public:
+    void prepare (int longestSamples);
+    void clear()              { std::fill (data.begin(), data.end(), 0.0f); }
+    void write (float x)      { data[(size_t) (pos = (pos + 1) & mask)] = x; }
+    /** The sample written `delay` samples ago (0 is the one just written). */
+    float read (float delay) const
+    {
+        const auto whole = (int) delay;
+        const auto fraction = delay - (float) whole;
+        const auto a = data[(size_t) ((pos - whole) & mask)], b = data[(size_t) ((pos - whole - 1) & mask)];
+        return a + (b - a) * fraction;
+    }
+    int longest() const       { return mask - 1; }
+
+private:
+    std::vector<float> data { 0.0f, 0.0f };
+    int pos = 0, mask = 1;
+};
+
+/** A low-frequency sine that can follow the song: its phase comes from the song's position while synced and playing. */
+struct SlowPhase
+{
+    double phase = 0.0;
+    double advance (double perSample) { phase += perSample; phase -= std::floor (phase); return phase; }
+};
+} // namespace dsp
+
+/** What the effects share: a dry/wet mix, and the song's tempo where the block starts. */
+class EffectPlugin : public StockPlugin
+{
+public:
+    explicit EffectPlugin (te::PluginCreationInfo);
+
+    juce::String getPluginType() override                 { return type(); }
+    void initialise (const te::PluginInitialisationInfo&) final;
+    void applyToBuffer (const te::PluginRenderContext&) final;
+
+    te::AutomatableParameter::Ptr mix;
+
+protected:
+    virtual juce::String type() const = 0;
+    virtual void prepare() = 0;
+    /** One block, in place. `beat` is the song position of its first sample in quarter notes. */
+    virtual void process (float* left, float* right, int samples) = 0;
+
+    void addMix (float defaultPercent);
+    /** Blends the untouched input with the processed sound, equal at both ends. */
+    static float blend (float dry, float effected, float amount) { return dry + (effected - dry) * amount; }
+
+    double rate = 48000.0, beat = 0.0;
+    std::atomic<double> bpm { 120.0 };   // also read for the tail's length, off the audio thread
+    bool playing = false;
+    juce::SmoothedValue<float> wet;
+
+private:
+    std::unique_ptr<te::tempo::Sequence::Position> position;
+};
+
+/** Delay: time in ms or note values, feedback that darkens, ping-pong, a slow wobble. */
+class DelayPlugin final : public EffectPlugin
+{
+public:
+    explicit DelayPlugin (te::PluginCreationInfo);
+    ~DelayPlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdDelay";
+    static const char* getPluginName() { return "Delay"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override;
+    double getTailLength() const override;
+    double delaySeconds() const;
+
+    te::AutomatableParameter::Ptr sync, time, note, feedback, pingPong, lowCut, highCut, wobble;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override;
+    void process (float*, float*, int) override;
+    dsp::DelayLine lines[2];
+    dsp::Biquad low, high;
+    dsp::SlowPhase wobblePhase;
+    juce::SmoothedValue<float> length, feed;
+};
+
+/** Reverb: a feedback network of eight delays behind four diffusers. Size, decay, damping, and Hold, which keeps
+    what's in it ringing. */
+class ReverbPlugin final : public EffectPlugin
+{
+public:
+    explicit ReverbPlugin (te::PluginCreationInfo);
+    ~ReverbPlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdReverb";
+    static const char* getPluginName() { return "Reverb"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override;
+    double getTailLength() const override { return decay->getCurrentValue(); }
+
+    te::AutomatableParameter::Ptr size, decay, preDelay, damping, lowCut, width, movement, hold;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override;
+    void process (float*, float*, int) override;
+    static constexpr int lines = 8, diffusers = 4;
+    dsp::DelayLine network[lines], diffuse[2][diffusers], before[2];
+    std::array<float, lines> damped {};
+    dsp::Biquad cut;
+    dsp::SlowPhase drift;
+    juce::SmoothedValue<float> scale;
+};
+
+/** Saturator: four curves from gentle to broken, a tilt of tone, run at twice the rate so the added
+    harmonics don't fold back. */
+class SaturatorPlugin final : public EffectPlugin
+{
+public:
+    explicit SaturatorPlugin (te::PluginCreationInfo);
+    ~SaturatorPlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdSaturator";
+    static const char* getPluginName() { return "Saturator"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override;
+    double getLatencySeconds() override;
+
+    /** What a level in comes out as, for the face's curve. */
+    float shape (float in) const { return shaped (in * dsp::dbToGain (drive->getCurrentValue()), curve()); }
+
+    te::AutomatableParameter::Ptr kind, drive, tone, output;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override;
+    void process (float*, float*, int) override;
+    int curve() const { return juce::roundToInt (kind->getCurrentValue()); }
+    static float shaped (float x, int curve);
+    juce::dsp::Oversampling<float> oversampling { 2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+    juce::SmoothedValue<float> driveGain, outputGain;
+    dsp::Biquad tilt, blocker;
+};
+
+/** Crusher: fewer bits and a lower sample rate, on purpose. */
+class CrusherPlugin final : public EffectPlugin
+{
+public:
+    explicit CrusherPlugin (te::PluginCreationInfo);
+    ~CrusherPlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdCrusher";
+    static const char* getPluginName() { return "Crusher"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override { held[0] = held[1] = 0.0f; counter = 1.0; }
+
+    te::AutomatableParameter::Ptr bits, sampleRate, jitter;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override { reset(); }
+    void process (float*, float*, int) override;
+    float held[2] {};
+    double counter = 1.0;
+    juce::Random random;
+};
+
+/** Chorus: one device for chorus, flanger and vibrato, which differ only in how long the moving delay is. */
+class ChorusPlugin final : public EffectPlugin
+{
+public:
+    explicit ChorusPlugin (te::PluginCreationInfo);
+    ~ChorusPlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdChorus";
+    static const char* getPluginName() { return "Chorus"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override;
+
+    te::AutomatableParameter::Ptr mode, speed, depth, feedback, width;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override;
+    void process (float*, float*, int) override;
+    dsp::DelayLine lines[2];
+    float fed[2] {};
+    dsp::SlowPhase lfo;
+    juce::SmoothedValue<float> depthNow, centreNow;
+};
+
+/** Phaser: 2 to 12 all-pass stages swept by an LFO, free or in time with the song. */
+class PhaserPlugin final : public EffectPlugin
+{
+public:
+    explicit PhaserPlugin (te::PluginCreationInfo);
+    ~PhaserPlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdPhaser";
+    static const char* getPluginName() { return "Phaser"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override;
+
+    te::AutomatableParameter::Ptr sync, speed, note, stages, centre, depth, feedback, width;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override { reset(); }
+    void process (float*, float*, int) override;
+    float memory[2][12] {}, fed[2] {};
+    dsp::SlowPhase lfo;
+};
+
+/** Tremolo: volume or left-right movement, free or in time with the song. */
+class TremoloPlugin final : public EffectPlugin
+{
+public:
+    explicit TremoloPlugin (te::PluginCreationInfo);
+    ~TremoloPlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdTremolo";
+    static const char* getPluginName() { return "Tremolo"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override { lfo.phase = 0.0; gains[0] = gains[1] = 1.0f; }
+
+    te::AutomatableParameter::Ptr sync, speed, note, depth, shape, stereo;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override { reset(); }
+    void process (float*, float*, int) override;
+    dsp::SlowPhase lfo;
+    float gains[2] { 1.0f, 1.0f };
+};
+
+/** Filter: low, band, high pass or notch with resonance and drive, moved by an LFO and by the sound's own level. */
+class FilterPlugin final : public EffectPlugin
+{
+public:
+    explicit FilterPlugin (te::PluginCreationInfo);
+    ~FilterPlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdFilter";
+    static const char* getPluginName() { return "Filter"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override;
+
+    te::AutomatableParameter::Ptr mode, cutoff, resonance, drive, follow, sync, speed, note, amount;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override;
+    void process (float*, float*, int) override;
+    float s1[2] {}, s2[2] {}, envelope = 0.0f;
+    dsp::SlowPhase lfo;
+    juce::SmoothedValue<float> logCutoff;
+};
+
+/** Pitch: moves the sound up or down in semitones by crossfading two moving taps, each lined up with
+    the other as it starts so they never cancel. No added latency. */
+class PitchPlugin final : public EffectPlugin
+{
+public:
+    explicit PitchPlugin (te::PluginCreationInfo);
+    ~PitchPlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdPitch";
+    static const char* getPluginName() { return "Pitch"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override;
+
+    te::AutomatableParameter::Ptr semitones, cents, detune, window, feedback;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override;
+    void process (float*, float*, int) override;
+    dsp::DelayLine lines[2];
+    double taps[2] {};           // per channel: how far the first tap is through its window; the second is half a window on
+    float offsets[2][2] {};      // per channel and tap: how much further back it reads, chosen when it starts
+    float fed[2] {};
+    float align (float from, float other) const;
+};
+
+/** Gate: shuts out what's quieter than the threshold; Range sets how far down. */
+class GatePlugin final : public EffectPlugin
+{
+public:
+    explicit GatePlugin (te::PluginCreationInfo);
+    ~GatePlugin() override { notifyListenersOfDeletion(); }
+    static constexpr const char* xmlTypeName = "wwdGate";
+    static const char* getPluginName() { return "Gate"; }
+    juce::String getName() const override { return getPluginName(); }
+    void reset() override { level = 0.0f; gain = 0.0f; heldFor = 0; open = false; }
+    Readout getReadout() override { return gainReductionReadout (reduction.load()); }
+
+    te::AutomatableParameter::Ptr threshold, attack, holdTime, release, range;
+
+private:
+    juce::String type() const override { return xmlTypeName; }
+    void prepare() override { reset(); }
+    void process (float*, float*, int) override;
+    float level = 0.0f, gain = 0.0f;
+    int heldFor = 0;
+    bool open = false;
+    std::atomic<float> reduction { 0.0f };
+};
+
+/** The effects by category, for the + Device menu and the browser. */
+struct EffectKind { const char* type; const char* name; const char* category; };
+const std::vector<EffectKind>& effectKinds();
+void registerEffects (te::PluginManager&);
+} // namespace wwd

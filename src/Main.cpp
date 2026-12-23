@@ -314,6 +314,11 @@ public:
                         return;
                     }
         };
+        group = "devices";   // a chain of ours: MIDI effect, instrument, effect
+        add ([this, editFirst] { editFirst (false); dockHost.showPanel ("devices"); });
+        add ([shoot, this] { shoot ("devices", *getTopLevelComponent()); });
+        add ([this] { dockHost.toggleMaximised ("devices"); });
+        add ([shoot, this] { shoot ("devices-maximised", *getTopLevelComponent()); dockHost.toggleMaximised ("devices"); });
         for (const auto* view : { "Arrangement", "Mixer", "Beat", "Notes" })
         {
             group = juce::String (view).toLowerCase();

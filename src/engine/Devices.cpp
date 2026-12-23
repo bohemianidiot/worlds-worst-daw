@@ -1,6 +1,9 @@
 #include "Devices.h"
 #include "LoudnessMeter.h"
 #include "Beat.h"
+#include "Effects.h"
+#include "Instruments.h"
+#include "MidiEffects.h"
 #include "MixDevices.h"
 #include "Sampler.h"
 #include "UtilityPlugin.h"
@@ -85,9 +88,12 @@ te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
     // Aux Return that brings its signal in.
     const auto chain = deviceChain (track);
     const auto afterReturns = track.pluginList.getPluginsOfType<te::AuxReturnPlugin>().size();
-    const auto index = isInstrument (*plugin) ? 0
-                     : chain.isEmpty()        ? afterReturns
-                                              : track.pluginList.indexOf (chain.getLast()) + 1;
+    int midiEffects = 0;   // they come first, in the order they were added
+    while (midiEffects < track.pluginList.size() && isMidiEffect (*track.pluginList[midiEffects]))
+        ++midiEffects;
+    const auto index = isInstrument (*plugin) || isMidiEffect (*plugin) ? midiEffects
+                     : chain.isEmpty()                                  ? afterReturns
+                                                                        : track.pluginList.indexOf (chain.getLast()) + 1;
     setRole (*plugin, PluginRole::device);
     track.pluginList.insertPlugin (plugin, index, nullptr);
     return plugin.get();
@@ -106,12 +112,26 @@ te::Plugin* insertPlugin (te::Track& track, const juce::PluginDescription& descr
     return insertDevice (track, createHosted (track.edit, description));
 }
 
-std::vector<StockDevice> stockDevices()
+const std::vector<StockDevice>& stockDevices()
 {
-    return { { UtilityPlugin::xmlTypeName, UtilityPlugin::getPluginName() },
-             { EqPlugin::xmlTypeName, EqPlugin::getPluginName() },
-             { CompressorPlugin::xmlTypeName, CompressorPlugin::getPluginName() },
-             { LimiterPlugin::xmlTypeName, LimiterPlugin::getPluginName() } };
+    static const auto all = []
+    {
+        std::vector<StockDevice> list { { SamplerPlugin::xmlTypeName, SamplerPlugin::getPluginName(), "Instruments", DeviceKind::instrument },
+                                        { SynthPlugin::xmlTypeName, SynthPlugin::getPluginName(), "Instruments", DeviceKind::instrument },
+                                        { KeysPlugin::xmlTypeName, KeysPlugin::getPluginName(), "Instruments", DeviceKind::instrument } };
+        for (const auto& kind : midiEffectKinds())
+            list.push_back ({ kind.type, kind.name, "MIDI effects", DeviceKind::midiEffect });
+        for (const auto& kind : effectKinds())
+            list.push_back ({ kind.type, kind.name, kind.category, DeviceKind::effect });
+        list.push_back ({ UtilityPlugin::xmlTypeName, UtilityPlugin::getPluginName(), "Utility", DeviceKind::effect });
+        return list;
+    }();
+    return all;
+}
+
+te::Plugin::Ptr createStock (te::Edit& edit, const juce::String& type)
+{
+    return edit.getPluginCache().createNewPlugin (type, {});
 }
 
 te::EditLimits editLimits()
@@ -129,7 +149,11 @@ void registerStockDevices (te::Engine& engine)
     plugins.createBuiltInType<EqPlugin>();
     plugins.createBuiltInType<CompressorPlugin>();
     plugins.createBuiltInType<LimiterPlugin>();
-    plugins.createBuiltInType<SamplerPlugin>();         // in + Device > Instruments, not Stock
+    plugins.createBuiltInType<SamplerPlugin>();
+    plugins.createBuiltInType<SynthPlugin>();
+    plugins.createBuiltInType<KeysPlugin>();
+    registerEffects (plugins);
+    registerMidiEffects (plugins);
     plugins.createBuiltInType<LoudnessMeterPlugin>();   // the Main strip's own, not in + Device
 }
 

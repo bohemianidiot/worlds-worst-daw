@@ -120,13 +120,12 @@ public:
     int widthFor (int height) const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto rows = std::max (1, bodyHeight (height) / cellHeight());
-        const auto columns = ((int) knobs.size() + rows - 1) / rows;
+        const auto rows = std::max (1, (bodyHeight (height) - sectionTitleHeight()) / cellHeight());
         const auto header = t.size.switchWidth + textWidth (displayName(), TextStyle::label) + readoutWidth()
                             + (takesSidechain() ? t.size.field + t.space.s : 0)
                             + t.size.toggle + 2 * t.space.s + (isHosted (*plugin) ? t.size.button + t.size.toggle + 2 * t.space.s : 0)
                             + (sampler != nullptr ? t.size.button + t.space.s : 0);
-        return 2 * inset() + std::max (header, faceWidth() + columns * t.size.knobCell);
+        return 2 * inset() + std::max (header, faceWidth() + layoutKnobs ({}, rows, false));
     }
 
     void paint (juce::Graphics& g) override
@@ -170,10 +169,7 @@ public:
         area.removeFromTop (t.space.xs);
         if (face != nullptr)
             face->setBounds (area.removeFromLeft (faceWidth()).withTrimmedRight (t.space.m));
-        const auto rows = std::max (1, area.getHeight() / cellHeight());
-        for (int i = 0; i < (int) knobs.size(); ++i)
-            knobs[(size_t) i]->setBounds (area.getX() + (i / rows) * t.size.knobCell, area.getY() + (i % rows) * cellHeight(),
-                                          t.size.knobCell, cellHeight());
+        layoutKnobs (area, std::max (1, (area.getHeight() - sectionTitleHeight()) / cellHeight()), true);
     }
 
     void lookAndFeelChanged() override
@@ -181,6 +177,8 @@ public:
         const auto& r = ThemeLookAndFeel::theme (*this).roles;
         name.setColour (juce::Label::textColourId, plugin->isMissing() ? r.stateWarning : r.textPrimary);
         readout.setColour (juce::Label::textColourId, readoutWarning ? r.stateWarning : r.textMuted);
+        for (auto& s : sections)
+            s.title->setColour (juce::Label::textColourId, r.textMuted);
         resized();
     }
 
@@ -217,6 +215,8 @@ private:
     juce::TextButton edit { "Edit" }, pin { "+" }, sample { juce::String (juce::CharPointer_UTF8 ("Sample\xe2\x80\xa6")) };
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
     std::vector<std::unique_ptr<Knob>> knobs;
+    struct Section { size_t first; std::unique_ptr<juce::Label> title; };   // `first`: its first knob
+    std::vector<Section> sections;
     std::unique_ptr<DeviceFace> face;   // a stock device's screen, left of the knobs
 
     /** Clear of the card's corners, outline, bevel and decals (the panel rule), and never tighter than space.m. */
@@ -324,6 +324,40 @@ private:
         return t.size.knob + 2 * (t.size.row - t.space.s);
     }
 
+    /** A device whose parameters are in groups (the Synth's Oscillators, Filter, LFO...) has their names above the knobs. */
+    int sectionTitleHeight() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return sections.empty() ? 0 : t.size.row - t.space.s;
+    }
+
+    /** The knobs in columns of `rows`, each group starting a new column under its name. Returns the width they take;
+        places them only when `place`. */
+    int layoutKnobs (juce::Rectangle<int> area, int rows, bool place) const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto lay = [&] (int x, size_t from, size_t to)
+        {
+            for (auto i = from; place && i < to; ++i)
+                knobs[i]->setBounds (area.getX() + x + (int) (i - from) / rows * t.size.knobCell,
+                                     area.getY() + sectionTitleHeight() + (int) (i - from) % rows * cellHeight(), t.size.knobCell, cellHeight());
+            return ((int) (to - from) + rows - 1) / rows * t.size.knobCell;
+        };
+        if (sections.empty())
+            return lay (0, 0, knobs.size());
+
+        int x = 0;
+        for (size_t s = 0; s < sections.size(); ++s)
+        {
+            const auto end = s + 1 < sections.size() ? sections[s + 1].first : knobs.size();
+            const auto width = std::max (lay (x, sections[s].first, end), textWidth (sections[s].title->getText(), TextStyle::label) + 2 * t.space.m);
+            if (place)
+                sections[s].title->setBounds (area.getX() + x, area.getY(), width, sectionTitleHeight());
+            x += width + (s + 1 < sections.size() ? t.space.m : 0);
+        }
+        return x;
+    }
+
     int bodyHeight (int height) const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
@@ -333,9 +367,23 @@ private:
     void rebuildKnobs()
     {
         knobs.clear();
+        sections.clear();
+        auto* stock = dynamic_cast<StockPlugin*> (plugin.get());
         for (auto* param : shownParameters (*plugin))
+        {
+            const auto title = stock != nullptr ? stock->sectionOf (*param) : juce::String();
+            if (title.isNotEmpty() && (sections.empty() || sections.back().title->getText() != title))
+            {
+                sections.push_back ({ knobs.size(), std::make_unique<juce::Label> (juce::String(), title) });
+                auto& label = *sections.back().title;
+                label.setInterceptsMouseClicks (false, false);
+                label.setJustificationType (juce::Justification::centredLeft);
+                ThemeLookAndFeel::setTextStyle (label, TextStyle::label);
+                addAndMakeVisible (label);
+            }
             addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*param)));
-        resized();
+        }
+        lookAndFeelChanged();
     }
 };
 
@@ -496,8 +544,13 @@ juce::PopupMenu DevicePanel::instrumentMenu()
 
     juce::PopupMenu menu;
     const auto onTrack = kind == TrackKind::midi;
-    menu.addItem (SamplerPlugin::getPluginName(), onTrack || (kind == TrackKind::beat && rowsOf (*track).size() < maxRows), false,
-                  [pick, t = track] { pick ([t] { return t->edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}); }); });
+    for (const auto& device : stockDevices())
+        if (device.kind == DeviceKind::instrument)
+        {
+            const juce::String type (device.type);   // on a beat track a Sampler is a new row
+            const auto row = kind == TrackKind::beat && type == SamplerPlugin::xmlTypeName && rowsOf (*track).size() < maxRows;
+            menu.addItem (device.name, onTrack || row, false, [pick, t = track, type] { pick ([t, type] { return createStock (t->edit, type); }); });
+        }
     menu.addSeparator();
     for (const auto& d : availableInstruments (track->edit.engine))
         menu.addItem (d.name, onTrack, false, [pick, t = track, d] { pick ([t, d] { return createHosted (t->edit, d); }); });
@@ -515,13 +568,11 @@ void DevicePanel::showAddMenu()
                 insertPlugin (*t, d);
             });
 
-    juce::PopupMenu stock;
-    for (const auto& device : stockDevices())
-        stock.addItem (device.name, [t = track, type = juce::String (device.type)]
-        {
-            t->edit.getUndoManager().beginNewTransaction();
-            insertDevice (*t, t->edit.getPluginCache().createNewPlugin (type, {}));
-        });
+    const auto add = [t = track] (const juce::String& type)
+    {
+        t->edit.getUndoManager().beginNewTransaction();
+        insertDevice (*t, createStock (t->edit, type));
+    };
 
     // On a MIDI track the instruments replace the one it has, and the menu says which.
     juce::String instrumentsName ("Instruments");
@@ -534,9 +585,26 @@ void DevicePanel::showAddMenu()
             }
 
     juce::PopupMenu menu;
-    menu.addSubMenu ("Stock", stock);
-    menu.addSubMenu (instrumentsName, instrumentMenu(), kindOf (*track) == TrackKind::midi || kindOf (*track) == TrackKind::beat);
-    menu.addSubMenu ("Effects", effects);
+    menu.addSubMenu (instrumentsName, instrumentMenu(), playsMidi (*track));
+    // Ours, a submenu per category in the list's order; MIDI effects only where there are notes.
+    juce::StringArray categories;
+    for (const auto& device : stockDevices())
+        if (device.kind != DeviceKind::instrument)
+            categories.addIfNotAlreadyThere (device.category);
+    for (const auto& category : categories)
+    {
+        juce::PopupMenu sub;
+        bool forNotes = false;
+        for (const auto& device : stockDevices())
+            if (category == device.category)
+            {
+                sub.addItem (device.name, [add, type = juce::String (device.type)] { add (type); });
+                forNotes = device.kind == DeviceKind::midiEffect;
+            }
+        menu.addSubMenu (category, sub, ! forNotes || playsMidi (*track));
+    }
+    menu.addSeparator();
+    menu.addSubMenu ("Plugins", effects, effects.getNumItems() > 0);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addDevice));
 }
 

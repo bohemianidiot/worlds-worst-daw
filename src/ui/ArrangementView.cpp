@@ -8,7 +8,6 @@
 #include "engine/Beat.h"
 #include "engine/Devices.h"
 #include "engine/Mixer.h"
-#include "engine/Sampler.h"
 #include "engine/Transport.h"
 #include "engine/Automation.h"
 #include "theme/PostEffect.h"
@@ -499,10 +498,9 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w, Act
         juce::PopupMenu instruments;
         actions.addTo (instruments, "track.newMidi", this, "Empty");
         instruments.addSeparator();
-        instruments.addItem (SamplerPlugin::getPluginName(), [add]
-        {
-            add ([] (te::Edit& e) { return addMidiTrack (e, e.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {})); });
-        });
+        for (const auto& d : stockDevices())
+            if (d.kind == DeviceKind::instrument)
+                instruments.addItem (d.name, [add, type = juce::String (d.type)] { add ([type] (te::Edit& e) { return addMidiTrack (e, createStock (e, type)); }); });
         instruments.addSeparator();
         for (const auto& d : availableInstruments (edit.engine))
             instruments.addItem (d.name, [add, d] { add ([d] (te::Edit& e) { return addMidiTrack (e, createHosted (e, d)); }); });

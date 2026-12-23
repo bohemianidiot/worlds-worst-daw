@@ -23,7 +23,7 @@ juce::Array<te::Plugin*> deviceChain (te::Track&);
 juce::Array<juce::PluginDescription> availablePlugins (te::Engine&);
 juce::Array<juce::PluginDescription> availableInstruments (te::Engine&);
 
-/** Adds a device (undoable; the caller starts the undo step): an instrument at the start of the chain, an effect
+/** Adds a device (undoable; the caller starts the undo step): MIDI effects first, then the instrument, an effect
     after the last device (on a bus with no devices, after its Aux Return). */
 te::Plugin* insertDevice (te::Track&, te::Plugin::Ptr);
 
@@ -34,8 +34,10 @@ te::Plugin::Ptr createHosted (te::Edit&, const juce::PluginDescription&);
 te::Plugin* insertPlugin (te::Track&, const juce::PluginDescription&);
 
 /** The stock devices, for the + Device menu. registerStockDevices makes them known to an engine. */
-struct StockDevice { const char* type; const char* name; };
-std::vector<StockDevice> stockDevices();
+enum class DeviceKind { instrument, midiEffect, effect };
+struct StockDevice { const char* type; const char* name; const char* category; DeviceKind kind; };
+const std::vector<StockDevice>& stockDevices();
+te::Plugin::Ptr createStock (te::Edit&, const juce::String& type);
 void registerStockDevices (te::Engine&);
 
 /** Room for a beat track's 16 rows, the mixer's own devices and effects (Tracktion's default

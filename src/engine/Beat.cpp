@@ -1,4 +1,5 @@
 #include "Beat.h"
+#include "MidiEffects.h"
 #include "Clips.h"
 #include "Controllers.h"
 #include "Devices.h"
@@ -150,8 +151,10 @@ SamplerPlugin* addRow (te::Track& track, int note)
     auto* sampler = dynamic_cast<SamplerPlugin*> (plugin.get());
     sampler->setRowNote (note);
 
-    // In the chain after the other rows, before any effects (the order doesn't change what plays).
+    // In the chain after any MIDI effects and the other rows, before any effects.
     int at = 0;
+    while (at < track.pluginList.size() && isMidiEffect (*track.pluginList[at]))
+        ++at;
     for (auto* row : rows)
         at = std::max (at, track.pluginList.indexOf (row) + 1);
     track.pluginList.insertPlugin (plugin, at, nullptr);

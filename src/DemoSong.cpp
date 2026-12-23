@@ -3,6 +3,9 @@
 #include "engine/Beat.h"
 #include "engine/Clips.h"
 #include "engine/Devices.h"
+#include "engine/Effects.h"
+#include "engine/Instruments.h"
+#include "engine/MidiEffects.h"
 #include "engine/MixDevices.h"
 #include "engine/Mixer.h"
 #include "engine/Timeline.h"
@@ -85,8 +88,10 @@ void buildDemoSong (te::Edit& edit, const juce::File& folder)
     insertDevice (*first, edit.getPluginCache().createNewPlugin (CompressorPlugin::xmlTypeName, {}));
 
     // A MIDI track with a clip of chords.
-    if (auto* keys = addMidiTrack (edit, edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {})))
+    if (auto* keys = addMidiTrack (edit, createStock (edit, SynthPlugin::xmlTypeName)))
     {
+        insertDevice (*keys, createStock (edit, ArpPlugin::xmlTypeName));
+        insertDevice (*keys, createStock (edit, DelayPlugin::xmlTypeName));
         keys->setName ("Keys");
         if (auto clip = keys->insertMIDIClip ({ at (edit, 0), at (edit, 8) }, nullptr))
         {
@@ -142,6 +147,7 @@ void buildDemoSong (te::Edit& edit, const juce::File& folder)
     if (auto* bus = addBus (edit))
     {
         bus->setName ("Reverb");
+        insertDevice (*bus, createStock (edit, ReverbPlugin::xmlTypeName));
         addSend (*te::getAudioTracks (edit)[2], *bus);
     }
 

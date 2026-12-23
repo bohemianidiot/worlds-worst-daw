@@ -42,6 +42,10 @@ public:
     /** What a parameter does, in plain words (empty if the device gave none). */
     juce::String describe (const te::AutomatableParameter&) const;
 
+    /** The group of controls a parameter belongs to ("Filter"), or empty: the card lays groups side by side under
+        their names. */
+    juce::String sectionOf (const te::AutomatableParameter&) const;
+
     juce::String getSelectableDescription() override   { return getName(); }
     int getNumOutputChannelsGivenInputs (int) override { return 2; }
     void deinitialise() override {}
@@ -50,6 +54,9 @@ protected:
     /** "GR  9.0 dB", fixed width up to 99.9; empty while bypassed (there's nothing to show). */
     Readout gainReductionReadout (float dB) { return { isEnabled() ? "GR " + juce::String (dB, 1).paddedLeft (' ', 4) + " dB" : juce::String() }; }
 
+    /** Parameters added from here on belong to this group. */
+    void section (const juce::String& name) { currentSection = name; }
+
     /** A parameter saved as `id` in the device's state, shown as `name`, spelt by `text` and explained by `tooltip`. */
     te::AutomatableParameter::Ptr addFloat (const juce::String& id, const juce::String& name, juce::NormalisableRange<float>,
                                             float defaultValue, std::function<juce::String (float)> text,
@@ -57,7 +64,8 @@ protected:
 
 private:
     std::deque<juce::CachedValue<float>> values;   // a deque: the parameters keep pointers to these
-    std::map<juce::String, juce::String> tooltips;  // by parameter ID
+    std::map<juce::String, juce::String> tooltips, sections;  // by parameter ID
+    juce::String currentSection;
 };
 
 /** Six bands (DRAFT): low cut (12/24 dB/oct), low shelf, two bells, high shelf, high cut (see docs/systems/mixer.md). */

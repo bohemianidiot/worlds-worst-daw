@@ -48,7 +48,10 @@ Double-click a MIDI clip to edit its notes. Higher notes are higher up.
 
 ## Devices: instruments and effects {devices}
 This panel shows what's on the selected track, in the order the sound passes through it.
-- "+ Device" adds an instrument or an effect. Built in: the Sampler (under Instruments), and Utility, EQ, Compressor and Limiter (under Stock). Plugins you have installed are listed too.
+- "+ Device" adds an instrument or an effect. Built-in instruments: the Sampler (plays a sound file), Synth (electronic sounds from scratch) and Keys (piano, electric piano, organ, clav and mallets). Plugins you have installed are listed too.
+- Built-in effects are grouped by what they do. Tone: EQ and Filter. Dynamics (loud and quiet): Compressor, Limiter and Gate. Space and time: Reverb and Delay. Colour (grit): Saturator and Crusher. Movement: Chorus, Phaser and Tremolo. Pitch moves a sound up or down. Mix sets how much of an effect you hear.
+- MIDI effects change the notes before the instrument plays them: Arpeggiator plays held keys one at a time, Chord adds notes to each key, Scale keeps you in key, Randomiser varies them and Note echo repeats them.
+- Where a device has Timing, Song follows the tempo and Free uses the time you set by hand.
 - The switch on a device turns it off and on; the x removes it.
 - Edit opens a plugin's own window. Its "+" adds one of the plugin's controls to the card: click it, then move that control.
 - Right-click a knob to link it to a knob on a MIDI controller or to automate it.
@@ -90,8 +93,8 @@ One strip per track, and Main (everything together) on the right.
 
 ## 3. Play a part
 1. Close the Beat panel (the x on its header), so Play stops looping the pattern.
-2. Choose "+ Track", then "MIDI track", then "Sampler" (or any instrument plugin you have).
-3. For the Sampler, drag a sound with a clear pitch onto it in the Devices panel. Set its Note length to "As played".
+2. Choose "+ Track", then "MIDI track", then "Keys" or "Synth" (or any instrument plugin you have).
+3. Turn a few of its knobs in the Devices panel. On Keys, Type changes the instrument.
 4. No MIDI keyboard? Turn on {options.computerKeyboard} in the Options menu: the A to ; keys play notes, and Z and X change octave. While it is on, those letters no longer work as shortcuts, so turn it off when you have finished playing.
 5. Choose a count-in, click Rec and play. Press {transport.play} to stop.
 6. Double-click the new clip. In the Notes panel, select all the notes and use {edit.quantize} if the timing wobbles. Add or fix notes by hand.
@@ -108,13 +111,13 @@ One strip per track, and Main (everything together) on the right.
 
 ## 6. Add effects
 1. Click a track, then the Devices tab at the bottom.
-2. Choose "+ Device", then "Stock".
-3. Try EQ to take out low rumble, and Compressor to even out loud and quiet.
+2. Choose "+ Device", then a group.
+3. Try EQ (under Tone) to take out low rumble, Compressor (under Dynamics) to even out loud and quiet, and Reverb (under Space and time) to put it in a room.
 
 ## 7. Mix it
 1. Open the Mixing tab at the top.
 2. Start with the drums, then bring each other track in until it sits well. Pan some parts left and right.
-3. To stop the loudest moments clipping, click Main in the Mixer, click the folded Devices strip at the bottom to open it, then choose "+ Device", "Stock", "Limiter".
+3. To stop the loudest moments clipping, click Main in the Mixer, click the folded Devices strip at the bottom to open it, then choose "+ Device", "Dynamics", "Limiter".
 
 ## 8. Automate a change
 1. Go back to the Arrange tab at the top.

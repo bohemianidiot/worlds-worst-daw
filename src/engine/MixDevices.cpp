@@ -30,6 +30,8 @@ te::AutomatableParameter::Ptr StockPlugin::addFloat (const juce::String& id, con
 {
     if (tooltip.isNotEmpty())
         tooltips[id] = tooltip;
+    if (currentSection.isNotEmpty())
+        sections[id] = currentSection;
     auto& value = values.emplace_back();
     value.referTo (state, id, getUndoManager(), defaultValue);
     auto param = addParam (id, name, range, std::move (text), [] (const juce::String& s) { return s.getFloatValue(); });
@@ -41,6 +43,12 @@ juce::String StockPlugin::describe (const te::AutomatableParameter& param) const
 {
     const auto found = tooltips.find (param.paramID);
     return found != tooltips.end() ? found->second : juce::String();
+}
+
+juce::String StockPlugin::sectionOf (const te::AutomatableParameter& param) const
+{
+    const auto found = sections.find (param.paramID);
+    return found != sections.end() ? found->second : juce::String();
 }
 
 //==============================================================================

@@ -26,7 +26,10 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Browser.cpp
     engine/Devices.cpp
     engine/Editing.cpp
+    engine/Effects.cpp
     engine/Export.cpp
+    engine/Instruments.cpp
+    engine/MidiEffects.cpp
     engine/Grid.cpp
     engine/Guide.cpp
     engine/LoudnessMeter.cpp

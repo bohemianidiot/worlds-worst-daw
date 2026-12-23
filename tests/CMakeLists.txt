@@ -18,6 +18,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     UtilityTest.cpp
     MixerTest.cpp
     MixDevicesTest.cpp
+    StockDevicesTest.cpp
     LoudnessTest.cpp
     SamplerTest.cpp
     BeatTest.cpp
@@ -47,7 +48,10 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Browser.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Devices.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Editing.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Effects.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Export.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Instruments.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/MidiEffects.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/ComputerKeys.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Grid.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Guide.cpp

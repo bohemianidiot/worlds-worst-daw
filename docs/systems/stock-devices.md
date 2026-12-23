@@ -1,0 +1,60 @@
+# Stock devices: effects, instruments, MIDI effects (roadmap 11.2, 11.3, 11.5, 11.6; much of 16.1–16.3)
+
+Status: **DRAFT by Claude**, 2026-12-23, written and built in the overnight run ([handoffs/overnight-build.md](../handoffs/overnight-build.md)). Not yet heard by Stephen. Every range, default and name is a taste item.
+
+## Purpose
+A song needs a synth, keys, a reverb, a delay and an arpeggiator before it needs any plugin. Until now the only stock sounds were the Sampler, Utility, EQ, compressor and limiter, so racks, presets and modulation had nothing to be built against (decisions.md 2026-12-14, breadth before depth).
+
+## Pillars served
+3 (every kind of device early), 2 (one parameter system: every control here can be automated, MIDI-learned and later modulated), 8 (they're ours, so a song that uses them always opens), 10 (both people always have them).
+
+## Prior art
+From general knowledge of these products, not a web search in this session: check before deepening any one device.
+- **Ableton Live:** one device per job with few controls, and modes inside a device in place of near-duplicates (Chorus-Ensemble, Phaser-Flanger, Auto Filter). MIDI effects (Arpeggiator, Chord, Scale, Random, Note Echo) sit before the instrument in the same chain. *Borrowed:* both.
+- **Bitwig, Vital:** free or tempo-synced time on anything that moves. *Borrowed:* a Timing switch (Song / Free) with both values kept, on every device with a time (Stephen, 2026-12-17: offer both).
+- **Valhalla's reverbs:** size, decay and damping apart, slow movement in the tail. *Borrowed:* the control set.
+- **Logic, Pro Tools:** plain stock pianos and organs are what people sketch with. *Not borrowed:* multi-gigabyte sample sets (pitch, "Not planned"); Keys is synthesised.
+
+**Our own code rather than Tracktion's 4OSC and built-in effects, or Airwindows:** ours take note values, tooltips and sections, smooth every control, and don't tie saved songs to an engine's parameter list. The roadmap allowed either.
+
+## Behaviour
+**+ Device** lists Instruments, MIDI effects, Tone, Dynamics, Space and time, Colour, Movement, Pitch, Utility, then Plugins. A MIDI effect goes first in the chain, then the instrument, then effects.
+
+| Effect | What it does |
+|---|---|
+| Delay | Note values or ms, feedback to 110% (limited, so it can't run away), ping-pong, cuts on the repeats, wobble. A moved time glides like tape. |
+| Reverb | Eight-line feedback network: size, decay, pre-delay, damping, low cut, width, movement, Hold (freeze). |
+| Saturator | Tape, Tube, Clip, Fold; drive, tone tilt, output. Runs at twice the rate; its small latency is reported and the dry part of Mix is delayed to match. |
+| Crusher | Bits, rate, jitter. |
+| Chorus | Chorus, Flanger, Vibrato; speed, depth, feedback, width. |
+| Phaser | 2–12 stages, free or synced sweep. |
+| Tremolo | Free or synced, wave to chop, auto-pan. |
+| Filter | Low, band, high pass, notch; drive; moved by the sound's level (Follow) and an LFO. |
+| Pitch | ±24 semitones, fine, spread, window, feedback. No latency; each grain is lined up with the last so notes don't cancel. |
+| Gate | Threshold, attack, hold, release, range; shows its reduction. |
+
+- **Synth:** two oscillators (sine, triangle, saw, square with pulse width), sub, noise; up to 7 detuned copies; a 12 dB filter with its own envelope, key follow and drive; an amp envelope; an LFO (free or synced) to pitch, cutoff and volume; mono with legato, glide. 16 voices.
+- **Keys:** Piano, Electric, Organ, Clav, Mallets, built from up to 20 ringing partials a note; tone, hammer, ring, release, tremolo, width, velocity. 24 voices.
+- Both follow pitch bend (±2 semitones) and the sustain pedal; the Synth's mod wheel adds vibrato.
+
+| MIDI effect | What it does |
+|---|---|
+| Arpeggiator | Up, Down, Up-down, As played, Random, Chord; step, gate, octaves, swing, accent, chance, hold. On the song's grid while it plays, its own clock while stopped; a phrase played just late starts at once. |
+| Chord | 15 shapes or your own four notes, inversion, strum either way, level of the added notes. |
+| Scale | Moves notes onto a scale (the Notes panel's list) or leaves them out; transpose. |
+| Randomiser | Chance, velocity, pitch (in steps you choose), lateness. Rolls fresh each play. |
+| Note echo | Repeats in note values or ms, fading, moving in pitch. |
+
+A key let go always stops what it started, even if the device was changed while it was held.
+
+**Sections:** a device can group its controls (`StockPlugin::section`); the card shows each group's name above its own columns (Synth, Keys).
+
+## Connections
+Named actions: none new (adding a device picks a value from a list). Styles: the card, knobs and `TextStyle::label`; no new drawing. Undo: one step per add, remove or turn, as every device. Saving: parameters in the device's state. Parameters: all of them, so automation and MIDI learn reach every control. Automation: yes. Routing and solo, export: ordinary plugins; Delay and Reverb report their tails. Song timeline: synced devices read the tempo map at each block. Clip playback: MIDI effects act after `playbackSequence`, so MIDI export writes the clip's own notes, not the arpeggio. Guide: Devices section. Mac: no OS code.
+
+## Not covered
+Faces for the new devices (they use the plain card; 14.1). Vocoder (16.4). Presets (11.1). MPE and per-note bend (13.3). Oversampling the Synth. Freezing a MIDI effect's result into notes. Randomiser and Arpeggiator rolls differ between playback and export.
+
+## Tests
+`tests/StockDevicesTest.cpp`: every effect dry at Mix 0, finite at extremes and 10 random settings, a tooltip on every control; delay times; reverb decay; pitch; gate; filter; both instruments in tune, stopping, not clipping on one note; the pedal; arpeggio order, timing and note-offs; chord changes under a held key; overlapping keys in Scale; echoes; chain order.
+**Playtest:** play each instrument, then each effect on it; an arpeggio with the song playing and stopped; does Keys' piano hold up for sketching?
