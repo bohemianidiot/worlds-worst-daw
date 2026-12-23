@@ -3,6 +3,7 @@
 #include "RowChannels.h"
 #include "Modulation.h"
 #include "Beat.h"
+#include "ClipTime.h"
 #include "Devices.h"
 #include "Editing.h"
 #include "Mixer.h"
@@ -181,18 +182,14 @@ void unfreeze (te::AudioTrack& track)
         if (! child.hasType (deviceID))
         {
             auto state = child.createCopy();
-            const auto timeAt = [&] (const juce::Identifier& beat) { return track.edit.tempoSequence.toTime (te::BeatPosition::fromBeats ((double) child[beat])); };
-            const auto from = timeAt (startBeatID);
-            if (std::abs ((from - te::TimePosition::fromSeconds ((double) child[te::IDs::start])).inSeconds()) > 1.0e-6
-                || state.hasType (te::IDs::MIDICLIP))
-            {
+            const auto from = track.edit.tempoSequence.toTime (te::BeatPosition::fromBeats ((double) child[startBeatID]));
+            if (std::abs ((from - te::TimePosition::fromSeconds ((double) child[te::IDs::start])).inSeconds()) > 1.0e-6)
                 state.setProperty (te::IDs::start, from.inSeconds(), nullptr);
-                if (state.hasType (te::IDs::MIDICLIP))   // audio keeps its length
-                    state.setProperty (te::IDs::length, (timeAt (endBeatID) - from).inSeconds(), nullptr);
-            }
             state.removeProperty (startBeatID, nullptr);
             state.removeProperty (endBeatID, nullptr);
-            te::insertClipWithState (track, state);
+            auto* clip = te::insertClipWithState (track, state);
+            if (clip != nullptr)
+                keepBeats (*clip, te::BeatDuration::fromBeats ((double) child[endBeatID] - (double) child[startBeatID]));
             continue;
         }
         for (auto* plugin : deviceChain (track))

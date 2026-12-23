@@ -124,7 +124,8 @@ public:
             expect (transport.isPlaying());
             player->process (second / 2);
             expect (wwd::cellState (*a) == CellState::playing);
-            expectWithinAbsoluteError (a->getLaunchHandle()->getPlayedRange()->getStart().inBeats(), 0.0, 0.05);
+            const auto intoBar = [] (te::Clip& clip) { const auto beat = clip.getLaunchHandle()->getPlayedRange()->getStart().inBeats(); return std::abs (beat - 4.0 * std::round (beat / 4.0)); };
+            expectWithinAbsoluteError (intoBar (*a), 0.0, 1.0e-3);
             expect (wwd::playsCells (*keys) && ! wwd::playsCells (*other));
             wwd::launchCell (*c);   // while playing, a track keeps its arrangement until the cell is about to start
             expect (! wwd::playsCells (*other));
@@ -136,7 +137,9 @@ public:
             expect (wwd::cellState (*b) == CellState::waiting && wwd::cellState (*a) == CellState::stopping);
             player->process (second * 2);
             expect (wwd::cellState (*b) == CellState::playing && wwd::cellState (*a) == CellState::stopped);
-            expectWithinAbsoluteError (b->getLaunchHandle()->getPlayedRange()->getStart().inBeats(), 4.0, 1.0e-3);
+            expectWithinAbsoluteError (intoBar (*b), 0.0, 1.0e-3);
+            const auto length = b->getLaunchHandle()->getPlayedRange()->getLength().inBeats();
+            expect (length > 0.9 && length < 1.5, "from bar 2, not before");
 
             wwd::launchScene (edit, 0);
             player->process (second * 2);
@@ -289,6 +292,72 @@ public:
             wwd::undo (edit);
             expectEquals (keys->getClips().size(), 1);
             expectWithinAbsoluteError (keys->getClips()[0]->getPosition().getEnd().inSeconds(), 12.0, 1.0e-6);
+        }
+
+        beginTest ("A jam leaves alone what's heard once its track is back on the arrangement, and what's put there after the song stops");
+        {
+            auto player = te::test_utilities::createEnginePlayer (edit, params());
+            wwd::JamRecorder jam (edit);
+            transport.setPosition (seconds (0.0));
+            transport.play (false);
+            player->process (second);
+            jam.start (false);
+            wwd::launchCell (*a);        // bar 2
+            player->process (second * 2);
+            jam.look();
+            wwd::backToArrangement (*keys);   // in the middle of it
+            jam.look();
+            player->process (second * 4);
+            jam.look();
+            transport.stop (false, false);
+            edit.getUndoManager().beginNewTransaction();
+            const auto made = jam.finish();
+            expectEquals (made.size(), 1);
+            expectEquals (keys->getClips().size(), 3);
+            const auto covered = std::any_of (keys->getClips().begin(), keys->getClips().end(), [&] (auto* clip)
+                { return ! made.contains (clip) && clip->getEditTimeRange().contains (te::TimeRange { seconds (3.2), seconds (11.9) }); });
+            expect (covered, "the arrangement after it went back is still there");
+            wwd::undo (edit);
+        }
+
+        beginTest ("A cell goes on sounding round the song's loop, after a jump back, and when the song stops and plays again; a jam round a jump is written as heard");
+        {
+            wwd::Song sounds (t.engine, t.folder.getChildFile ("Round").getChildFile ("Round.wwdsong"));
+            auto& e = sounds.getEdit();
+            auto& tr = e.getTransport();
+            auto* track = wwd::addAudioTrack (e);
+            expect (wwd::dropAudioClips (e, track, seconds (0.0), { tone }).isEmpty());
+            auto* cell = wwd::copyToCell (*track->getClips()[0], *track, 0);
+            track->getClips()[0]->removeFromParent();
+            expect (cell != nullptr);
+            for (int pass = 0; pass < 2; ++pass)   // the first loads the file (TestEngine.h)
+            {
+                auto player = te::test_utilities::createEnginePlayer (e, params());
+                const auto sounding = [&] (int length)
+                {
+                    const auto out = player->process (length);
+                    return pass == 0 || out.getMagnitude (0, length / 2, length / 2) > 0.05f;
+                };
+                tr.stop (false, false);
+                player->process (second / 10);
+                tr.setPosition (seconds (4.0));
+                player->process (second / 10);
+                wwd::launchCell (*cell);
+                expect (sounding (second), "launched at bar 3");
+                tr.setPosition (seconds (0.0));
+                expect (sounding (second), "back at the start");
+                tr.stop (false, false);
+                player->process (second / 10);
+                tr.setPosition (seconds (0.0));
+                tr.play (false);
+                expect (sounding (second), "played again");
+                tr.setLoopRange ({ seconds (0.0), seconds (2.0) });
+                tr.looping = true;
+                expect (sounding (second * 3), "round the loop");
+                tr.looping = false;
+                wwd::backToArrangement (e);
+                tr.stop (false, false);
+            }
         }
     }
 };

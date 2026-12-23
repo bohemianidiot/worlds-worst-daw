@@ -91,6 +91,7 @@ private:
         juce::ValueTree state;
         int trackOffset = 0;
         te::TimeDuration startOffset;
+        te::BeatDuration beats;   // its length, where it was copied
         int scene = -1;     // a cell's, counted from the first copied
         juce::File audio;   // an audio clip's source file
         std::vector<RowSound> rows;   // a beat clip's

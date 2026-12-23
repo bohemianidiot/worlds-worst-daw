@@ -154,6 +154,19 @@ bool followsTempo (const te::Clip& clip)
     return audio != nullptr && audio->getAutoTempo();
 }
 
+bool lastsInBeats (const te::Clip& clip) { return dynamic_cast<const te::MidiClip*> (&clip) != nullptr || followsTempo (clip); }
+
+void keepBeats (te::Clip& clip, te::BeatDuration beats)
+{
+    if (! lastsInBeats (clip))
+        return;
+    const auto& tempo = clip.edit.tempoSequence;
+    const auto position = clip.getPosition();
+    const auto length = tempo.toTime (tempo.toBeats (position.getStart()) + beats) - position.getStart();
+    if (std::abs ((length - position.getLength()).inSeconds()) > 1.0e-6)
+        clip.setLength (length, true);
+}
+
 void setFollowsTempo (te::AudioClipBase& clip, bool follows, bool stopsAtNext)
 {
     if (clip.getAutoTempo() == follows || (isCell (clip) && ! follows) || clip.getSourceLength().inSeconds() <= 0.0)

@@ -70,6 +70,8 @@ public:
         loop, so a borrowed one never reaches the file. returnLoop() puts the song's own back. */
     void borrowLoop (te::TimeRange range);
     void returnLoop();
+    /** While a jam is recorded: the loop is off, and views can't borrow it. Not while recording a take. */
+    void holdLoopOff (bool);
 
     /** A new, unused song file: <folder>/Untitled/Untitled.wwdsong, then "Untitled 2", ... */
     static juce::File nextUntitled (const juce::File& folder);
@@ -98,10 +100,12 @@ private:
 
     struct Loop { te::BeatRange beats; bool on; };   // in beats: a tempo change while it's aside leaves it on its bars
     std::optional<Loop> ownLoop;   // the song's own loop while a view borrows the transport's
+    bool loopHeldOff = false;
+    bool loopOwed = false;         // to be returned once the recording ends: changing the loop would end it
     te::TimeRange ownLoopRange() const;   // where its bars are now; only while borrowed
 
-    /** Runs `write` with the song's own loop in the transport, then puts the borrowed one back. */
-    bool withOwnLoop (const std::function<bool()>& write);
+    /** Writes the song's own loop into a copy of its state that's about to be saved, if a view has it borrowed. */
+    void putOwnLoop (juce::ValueTree) const;
 
     void recordingAboutToStart (te::InputDeviceInstance&, te::EditItemID) override;
     void recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID) override;

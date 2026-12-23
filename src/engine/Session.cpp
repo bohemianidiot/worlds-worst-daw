@@ -39,7 +39,18 @@ struct LaunchPoint
 {
     te::MonotonicBeat beat;
     te::BeatDuration wait;
+    std::optional<te::BeatPosition> place;   // the song's beat there
 };
+/** "At once" is a moment on: a start already past when playback gets to it would lose its first block. */
+LaunchPoint atOnce (te::Edit& edit, const te::SyncPoint& sync)
+{
+    auto wait = te::BeatDuration::fromBeats (1.0e-4);
+    if (auto& devices = edit.engine.getDeviceManager(); edit.getTransport().isPlaying() && devices.getSampleRate() > 0.0)
+        wait = te::BeatDuration::fromBeats (2.0 * devices.getBlockSize() / devices.getSampleRate() * edit.tempoSequence.getBeatsPerSecondAt (sync.time));
+    const auto place = edit.getTransport().isPlaying() ? sync.beat : edit.tempoSequence.toBeats (edit.getTransport().getPosition());
+    return { te::MonotonicBeat { sync.monotonicBeat.v + wait }, wait, place + wait };
+}
+
 LaunchPoint launchPoint (te::Clip& clip)
 {
     auto& edit = clip.edit;
@@ -51,10 +62,11 @@ LaunchPoint launchPoint (te::Clip& clip)
     if (! sync)
         return {};
     if (! transport.isPlaying() || quantise.type.get() == te::LaunchQType::none)
-        return { sync->monotonicBeat, {} };
+        return atOnce (edit, *sync);
 
     const auto after = [&quantise] (te::BeatPosition beat) { return quantise.getNext (beat); };
     auto wait = after (sync->beat) - sync->beat;
+    auto place = sync->beat + wait;
     if (transport.looping)
     {
         const auto loop = edit.tempoSequence.toBeats (transport.getLoopRange());
@@ -64,9 +76,10 @@ LaunchPoint launchPoint (te::Clip& clip)
             if (! loop.contains (next))
                 next = loop.getStart();
             wait = (loop.getEnd() - sync->beat) + (next - loop.getStart());
+            place = next;
         }
     }
-    return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait };
+    return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait, place };
 }
 
 /** Gives a track to its cells as one starts. Tracktion sees to it itself, but up to 0.1 s late, and until then both sound:
@@ -92,6 +105,28 @@ void takeOver (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& point)
     });
 }
 
+/** Queues a cell's start. Tracktion plays nothing of it wherever the song is before the beat it was launched at, so a
+    looping one would fall silent when the song goes back: round its loop, or to where Play began. So it's told it began
+    whole rounds earlier, before the song's first beat, which sounds the same (and not the same as its last time, so the
+    jam recorder can tell the two apart): a handle of our own is put in that place,
+    and the cell starts in step with it. */
+void playFrom (te::Clip& clip, const LaunchPoint& point)
+{
+    const auto round = clip.getLoopLengthBeats().inBeats();
+    if (! point.place || ! loops (clip) || round <= 0.0)
+        return clip.getLaunchHandle()->play (point.beat);
+    const auto at = point.place->inBeats();
+    te::LaunchHandle earlier;
+    auto start = te::BeatPosition::fromBeats (at - std::ceil (at / round) * round);
+    const auto taken = [&] (const std::optional<te::BeatRange>& other) { return other && std::abs ((other->getStart() - start).inBeats()) < 1.0e-3; };
+    while (taken (clip.getLaunchHandle()->getPlayedRange()) || taken (clip.getLaunchHandle()->getLastPlayedRange()))
+        start = start - te::BeatDuration::fromBeats (round);
+    const auto step = te::BeatDuration::fromBeats (1.0e-6);
+    earlier.play (point.beat);
+    earlier.advance ({ { 0, point.beat, {}, {}, start }, { 1, { point.beat.v + step }, {}, {}, start + step } });
+    clip.getLaunchHandle()->playSynced (earlier, point.beat);
+}
+
 /** Starts a cell and stops its track's others at the same point. */
 void queue (te::Clip& clip)
 {
@@ -104,7 +139,7 @@ void queue (te::Clip& clip)
         if (&other != &clip)
             other.getLaunchHandle()->stop (point.beat);
     });
-    clip.getLaunchHandle()->play (point.beat);
+    playFrom (clip, point);
     takeOver (*track, clip, point);
 }
 
@@ -125,6 +160,22 @@ void withSongPlaying (te::Edit& edit, Function&& launch)
     launch();
     if (stopped)
         transport.play (false);
+}
+
+/** A cell's clip on a timeline, as long in beats as the cell is (at the song's first tempo, where cells are). */
+te::Clip* insertOnTimeline (te::AudioTrack& track, const juce::ValueTree& cell, te::TimePosition time)
+{
+    auto state = cell.createCopy();
+    te::EditItemID::remapIDs (state, nullptr, track.edit);
+    auto* clip = te::insertClipWithState (track, state);
+    if (clip == nullptr)
+        return nullptr;
+    const auto beats = clip->getLengthInBeats();
+    clip->setStart (time, false, true);
+    keepBeats (*clip, beats);
+    if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+        settleStretch (*audio);
+    return clip;
 }
 
 /** It comes in looping, unless it was a cell whose loop was off. */
@@ -285,23 +336,7 @@ juce::Array<te::Clip*> moveCells (const juce::Array<te::Clip*>& clips, const std
 
 te::Clip* copyToTimeline (te::Clip& cell, te::AudioTrack& track, te::TimePosition time)
 {
-    if (! takesClip (track, cell.state))
-        return nullptr;
-    const auto beats = cell.getLengthInBeats();
-    auto state = cell.state.createCopy();
-    te::EditItemID::remapIDs (state, nullptr, track.edit);
-    auto* clip = te::insertClipWithState (track, state);
-    if (clip == nullptr)
-        return nullptr;
-    clip->setStart (time, false, true);
-    if (const auto& tempo = track.edit.tempoSequence; dynamic_cast<te::MidiClip*> (clip) != nullptr || followsTempo (*clip))
-        clip->setLength (tempo.toTime (tempo.toBeats (time) + beats) - time, true);
-    if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
-        settleStretch (*audio);
-    overwriteUnder (*clip);
-    if (isBeatTrack (track))
-        addRowsForNotes (track);
-    return clip;
+    return takesClip (track, cell.state) ? insertOnTimeline (track, cell.state, time) : nullptr;
 }
 
 te::TimePosition spareTime (te::Edit& edit)
@@ -383,7 +418,7 @@ CellState cellState (te::Clip& clip)
 double cellProgress (te::Clip& clip)
 {
     const auto handle = clip.getLaunchHandle();
-    const auto played = handle != nullptr ? handle->getPlayedRange() : std::nullopt;
+    const auto played = handle != nullptr ? handle->getPlayedRange() : std::nullopt;   // its length: where it began is moved back (playFrom)
     const auto round = (loops (clip) ? clip.getLoopLengthBeats() : clip.getLengthInBeats()).inBeats();
     if (! played || round <= 0.0)
         return 0.0;
@@ -485,98 +520,184 @@ void backToArrangement (te::Edit& edit)
 void JamRecorder::start (bool fromPlay)
 {
     runs.clear();
+    held.clear();
+    places.clear();
     lastSeen.clear();
     recording = true;
+    seePlace();
     const auto& transport = edit.getTransport();
-    from = now = edit.tempoSequence.toBeats (fromPlay ? transport.getTimeWhenStarted() : transport.getPosition()).inBeats();
+    if (! places.empty())
+        from = now = edit.tempoSequence.toBeats (fromPlay ? transport.getTimeWhenStarted() : transport.getPosition()).inBeats() - places.back().second;
     for (auto* track : cellTracks (edit))
         forEachCell (*track, [this] (te::Clip& clip) { lastSeen[clip.itemID] = clip.getLaunchHandle()->getLastPlayedRange(); });
 }
 
-void JamRecorder::cancel()
+void JamRecorder::seePlace()
 {
-    recording = false;
-    runs.clear();
+    auto* context = edit.getTransport().getCurrentPlaybackContext();
+    const auto sync = context != nullptr ? context->getSyncPoint() : std::nullopt;
+    if (! sync)
+        return;
+    const auto count = sync->monotonicBeat.v.inBeats(), ahead = sync->beat.inBeats() - count;
+    if (places.empty())
+        places.emplace_back (count, ahead);
+    else if (edit.getTransport().isPlaying() && std::abs (places.back().second - ahead) > 1.0e-3)   // the song jumped, or went round its loop, since the last look
+        places.emplace_back (std::max (now, count - 1.0e-3), ahead);
+    if (edit.getTransport().isPlaying())
+        now = std::max (now, count);
 }
 
-void JamRecorder::saw (te::AudioTrack& track, te::Clip& clip, te::BeatRange range)
+void JamRecorder::saw (te::AudioTrack& track, te::Clip& clip, double origin, double start, double end)
 {
-    const auto start = range.getStart().inBeats(), end = range.getEnd().inBeats();
     if (end <= from)
         return;
-    for (auto& run : runs)
-        if (run.clip == clip.itemID && std::abs (run.start - start) < 1.0e-3)
-        {
-            run.end = std::max (run.end, end);
-            return;
-        }
-    runs.push_back ({ track.itemID, clip.itemID, clip.state.createCopy(), start, end });
+    now = std::max (now, end);
+    const auto run = std::find_if (runs.rbegin(), runs.rend(), [&] (auto& r) { return r.clip == clip.itemID && std::abs (r.start - start) < 1.0e-3; });
+    if (run != runs.rend())
+    {
+        run->end = std::max (run->end, end);
+        return;
+    }
+    runs.push_back ({ track.itemID, clip.itemID, clip.state.createCopy(), origin, start, end });
+    if (std::none_of (held.begin(), held.end(), [&track] (auto& h) { return h.track == track.itemID && ! h.end; }))
+        held.push_back ({ track.itemID, std::max (from, start), {} });
 }
 
 void JamRecorder::look()
 {
     if (! recording)
         return;
-    if (edit.getTransport().isPlaying())
-        now = std::max (now, edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats());
+    const auto before = now;
+    seePlace();
+    if (places.empty())
+        return;
     for (auto* track : cellTracks (edit))
+    {
+        auto sounds = false;
         forEachCell (*track, [&] (te::Clip& clip)
         {
             const auto handle = clip.getLaunchHandle();
             if (const auto last = handle->getLastPlayedRange(); last && last != lastSeen[clip.itemID])   // it has stopped, or started again
             {
                 lastSeen[clip.itemID] = last;
-                saw (*track, clip, *last);
+                const auto origin = last->getStart().inBeats(), length = last->getLength().inBeats();
+                const auto run = std::find_if (runs.rbegin(), runs.rend(), [&] (auto& r)
+                {
+                    return r.clip == clip.itemID && std::abs (r.origin - origin) < 1.0e-3 && r.end <= r.start + length + 1.0e-3 && r.start + length >= before - 1.0e-3;
+                });
+                if (run != runs.rend())
+                {
+                    run->end = run->start + length;
+                    now = std::max (now, run->end);   // the song may have stopped since the last look
+                }
+                else   // never seen while it played: it ended since the last look, whichever round it was told it began in
+                {
+                    const auto round = loops (clip) ? clip.getLoopLengthBeats().inBeats() : 0.0;
+                    auto start = origin - places.back().second;
+                    if (round > 0.0)
+                        start += std::floor ((now - length - start) / round + 1.0e-3) * round;
+                    saw (*track, clip, origin, start, start + length);
+                }
             }
             if (handle->getPlayingStatus() == te::LaunchHandle::PlayState::playing)
-                if (const auto range = handle->getPlayedRange())
-                    saw (*track, clip, *range);
+            {
+                sounds = true;
+                const auto range = handle->getPlayedRange();
+                const auto count = handle->getPlayedMonotonicRange();
+                if (range && count)
+                    saw (*track, clip, range->getStart().inBeats(), count->v.getStart().inBeats(), count->v.getEnd().inBeats());
+            }
         });
+        if (sounds || playsCells (*track))
+            continue;
+        for (auto& h : held)   // it went back to its arrangement: from there on that's what was heard
+            if (h.track == track->itemID && ! h.end)
+            {
+                h.end = now;
+                for (auto& run : runs)
+                    if (run.track == h.track && run.end > before - 1.0e-3)
+                        h.end = std::min (*h.end, run.end);
+            }
+    }
 }
 
 juce::Array<te::Clip*> JamRecorder::finish()
 {
     look();
     recording = false;
-    juce::Array<te::Clip*> made;
     const auto& tempo = edit.tempoSequence;
     const auto at = [&tempo] (double beat) { return tempo.toTime (te::BeatPosition::fromBeats (beat)); };
     std::stable_sort (runs.begin(), runs.end(), [] (auto& a, auto& b) { return a.start < b.start; });
+    juce::ReferenceCountedArray<te::Clip> made;
 
-    for (auto* track : cellTracks (edit))
+    for (const auto& h : held)
     {
+        auto* track = te::findAudioTrackForID (edit, h.track);
+        if (track == nullptr || isFrozen (*track))
+            continue;
         std::vector<Run*> own;
         for (auto& run : runs)
-            if (run.track == track->itemID)
+            if (run.track == h.track)
                 own.push_back (&run);
-        if (own.empty())
-            continue;
         for (size_t i = 0; i + 1 < own.size(); ++i)   // the next one cut it off
             own[i]->end = std::min (own[i]->end, own[i + 1]->start);
-        const auto start = std::max (from, own.front()->start), end = std::max (now, own.back()->end);
-        clearRange ({ track }, { at (start), at (end) });   // what lay there wasn't heard
-
-        for (auto* run : own)
+        const auto heldTo = h.end.value_or (now);
+        for (size_t p = 0; p < places.size(); ++p)   // each stretch the song played through without jumping
         {
-            if (run->end - std::max (from, run->start) < 1.0e-3)
+            const auto ahead = places[p].second;
+            const auto first = p == 0 ? h.start : std::max (h.start, places[p].first);
+            const auto last = p + 1 < places.size() ? std::min (heldTo, places[p + 1].first) : heldTo;
+            if (last - first < 1.0e-3)
                 continue;
-            auto state = run->state.createCopy();
-            te::EditItemID::remapIDs (state, nullptr, edit);
-            auto* clip = te::insertClipWithState (*track, state);
-            if (clip == nullptr)
-                continue;
-            clip->setStart (at (run->start), false, true);
-            if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
-                settleStretch (*audio);
-            const auto length = at (run->end) - at (run->start);
-            clip->setLength (loops (*clip) ? length : std::min (length, clip->getPosition().getLength()), true);
-            if (run->start < from)   // it was already going: from where the jam began, still in time
-                clip->setStart (at (from), true, false);
-            made.add (clip);
+            clearRange ({ track }, { at (first + ahead), at (last + ahead) });   // what lay there wasn't heard
+            for (auto* run : own)
+                if (auto* clip = write (*track, *run, std::max (first, run->start) + ahead, std::min (last, run->end) + ahead))
+                    made.add (clip);
         }
     }
     runs.clear();
+    held.clear();
     backToArrangement (edit);
-    return made;
+    juce::Array<te::Clip*> result;
+    for (auto* clip : made)
+        if (clip->state.getParent().isValid())   // not covered again by a later time through
+            result.add (clip);
+    return result;
+}
+
+te::Clip* JamRecorder::write (te::AudioTrack& track, const Run& run, double start, double end)
+{
+    const auto& tempo = edit.tempoSequence;
+    const auto at = [&tempo] (double beat) { return tempo.toTime (te::BeatPosition::fromBeats (beat)); };
+    if (end - start < 1.0e-3)
+        return nullptr;
+    auto* clip = insertOnTimeline (track, run.state, at (std::max (0.0, run.origin)));
+    if (clip == nullptr)
+        return nullptr;
+    if (loops (*clip))   // from the round it was in, then cut to where it was heard
+    {
+        const auto round = clip->getLoopLengthBeats().inBeats();
+        auto begins = run.origin + (round > 0.0 ? std::floor ((start - run.origin) / round + 1.0e-6) * round : 0.0);
+        if (begins < 0.0)
+            begins += round;   // before the song's first beat: that part is put back by the offset below
+        if (begins > start)
+        {
+            clip->setStart (at (start), false, true);
+            clip->setOffset (at (start + round - (begins - start)) - at (start));
+        }
+        else
+            clip->setStart (at (begins), false, true);
+        clip->setLength (at (end) - clip->getPosition().getStart(), true);
+    }
+    else if (clip->getPosition().getEnd() > at (end))
+        clip->setLength (at (end) - clip->getPosition().getStart(), true);
+    if (at (start) >= clip->getPosition().getEnd())   // a one-shot that was over
+    {
+        clip->removeFromParent();
+        return nullptr;
+    }
+    if (at (start) > clip->getPosition().getStart())   // it was already going: from there, still in time
+        clip->setStart (at (start), true, false);
+    return clip;
 }
 } // namespace wwd

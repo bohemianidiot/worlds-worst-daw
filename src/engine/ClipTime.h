@@ -13,6 +13,10 @@ double tempoInName (const juce::String&);
 double tempoOfFile (te::Engine&, const juce::File&);
 
 bool followsTempo (const te::Clip&);
+/** Whether a clip is as long in beats as it is, whatever the tempo: notes, and a sound that follows the tempo. */
+bool lastsInBeats (const te::Clip&);
+/** For a clip put somewhere else: as many beats as it had, if it lasts in beats. */
+void keepBeats (te::Clip&, te::BeatDuration);
 /** On, the clip keeps to the song's tempo, its changes included, at its own pitch; its length becomes as many beats as
     the sound has (a looping clip keeps its ends). Off, it plays at its own speed again. With no known tempo, the sound is
     taken as being at the song's, so nothing changes until the tempo does. A Session cell always follows. Lengthening

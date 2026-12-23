@@ -316,6 +316,16 @@ public:
                 expect (transport.getLoopRange() == borrowed && transport.looping.get());
                 song.returnLoop();
                 expect (transport.getLoopRange() == own && ! transport.looping.get());
+                transport.looping = true;
+                song.holdLoopOff (true);   // a jam
+                song.borrowLoop (borrowed);
+                expect (! transport.looping.get() && transport.getLoopRange() == own, "nothing borrows it meanwhile");
+                expect (song.save());
+                expect (juce::ValueTree::fromXml (song.getFile().loadFileAsString()).getChildWithName (te::IDs::TRANSPORT)[te::IDs::looping], "saved as it was");
+                song.holdLoopOff (false);
+                expect (transport.looping.get());
+                transport.looping = false;
+                expect (song.save());
             }
 
             for (const auto& saved : { loopFile, t.folder.getChildFile ("Loop copy").getChildFile ("Loop copy.wwdsong") })

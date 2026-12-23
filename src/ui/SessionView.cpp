@@ -87,8 +87,8 @@ void SessionView::toggleJam()
     if (jamArmed)
         return finishJam();
     jamArmed = true;
-    loopWasOn = edit.getTransport().looping.get();   // a jam goes on from where it is, never round (DRAFT)
-    edit.getTransport().looping = false;
+    if (onJam != nullptr)
+        onJam (true);
     if (edit.getTransport().isPlaying())
         jam.start (false);
 }
@@ -111,7 +111,8 @@ void SessionView::finishJam()
         if (const auto made = jam.finish(); ! made.isEmpty())
             selection.selectClips (made);
     }
-    edit.getTransport().looping = loopWasOn;
+    if (onJam != nullptr)
+        onJam (false);
 }
 
 //==============================================================================
@@ -1043,7 +1044,7 @@ void SessionView::addActions()
         else if (! actions.run ("session.renameScene", this))
             actions.run ("edit.rename", nullptr);
     }, [this, onScene] { return chosenClip() != nullptr || onScene() || actions.isEnabled ("edit.rename", nullptr); });
-    handle ("session.launchCell", [this] { launchCell (*chosenClip()); }, [this] { return chosenClip() != nullptr; });
+    handle ("session.launchCell", [this] { pressCell (*chosenClip()); }, [this] { return chosenClip() != nullptr; });
     handle ("session.launchScene", [this] { launchScene (edit, chosen.scene); }, onScene);
     handle ("session.stopTrack", [this] { stopCells (*chosenTrack()); }, [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track); });
     handle ("session.renameScene", [this]

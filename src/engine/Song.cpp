@@ -97,15 +97,15 @@ void makeStatePortable (juce::ValueTree state)
         makeStatePortable (child);
 }
 
-/** Rewrites a song file Tracktion just wrote so it holds nothing machine-specific. */
-bool makeFilePortable (const juce::File& written)
+/** Changes a song file Tracktion just wrote: to its own loop, and so it holds nothing machine-specific. */
+bool rewrite (const juce::File& written, const std::function<void (const juce::ValueTree&)>& change)
 {
     const auto xml = juce::parseXML (written);
     if (xml == nullptr)
         return false;
 
-    auto state = juce::ValueTree::fromXml (*xml);
-    makeStatePortable (state);
+    const auto state = juce::ValueTree::fromXml (*xml);
+    change (state);
     const auto out = state.createXml();
     return out != nullptr && out->writeTo (written);
 }
@@ -354,7 +354,12 @@ void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID
 }
 
 void Song::recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID target) { recorder->aboutToFinish (target); }
-void Song::recordingStopped (te::SyncPoint, bool) { recorder->ended(); }
+void Song::recordingStopped (te::SyncPoint, bool)
+{
+    recorder->ended();
+    if (loopOwed)
+        juce::MessageManager::callAsync ([song = juce::WeakReference<Song> (this)] { if (song != nullptr && song->loopOwed) song->returnLoop(); });
+}
 
 void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, const juce::ReferenceCountedArray<te::Clip>& clips)
 {
@@ -375,6 +380,9 @@ bool Song::hasUnsavedChanges() const
 void Song::borrowLoop (te::TimeRange range)
 {
     auto& transport = edit->getTransport();
+    loopOwed = false;
+    if (loopHeldOff || transport.isRecording())
+        return;
     if (! ownLoop.has_value())
     {
         const auto own = transport.getLoopRange();
@@ -392,30 +400,42 @@ te::TimeRange Song::ownLoopRange() const
     return { tempo.toTime (ownLoop->beats.getStart()), tempo.toTime (ownLoop->beats.getEnd()) };
 }
 
+void Song::holdLoopOff (bool off)
+{
+    if (off == loopHeldOff)
+        return;
+    if (off)
+        borrowLoop (edit->getTransport().getLoopRange());
+    loopHeldOff = off;
+    if (off)
+        edit->getTransport().looping = false;
+    else
+        returnLoop();
+}
+
 void Song::returnLoop()
 {
-    if (! ownLoop.has_value())
+    if (! ownLoop.has_value() || loopHeldOff)
         return;
+    if (edit->getTransport().isRecording())
+    {
+        loopOwed = true;
+        return;
+    }
     edit->getTransport().setLoopRange (ownLoopRange());
     edit->getTransport().looping = ownLoop->on;
     ownLoop.reset();
 }
 
-bool Song::withOwnLoop (const std::function<bool()>& write)
+void Song::putOwnLoop (juce::ValueTree state) const
 {
     if (! ownLoop.has_value())
-        return write();
-
-    auto& transport = edit->getTransport();
-    const auto borrowed = transport.getLoopRange();
-    const auto borrowedOn = transport.looping.get();
-    const auto own = *ownLoop;
-    returnLoop();
-    const auto written = write();
-    ownLoop = own;
-    transport.setLoopRange (borrowed);
-    transport.looping = borrowedOn;
-    return written;
+        return;
+    auto transport = state.getOrCreateChildWithName (te::IDs::TRANSPORT, nullptr);
+    const auto own = ownLoopRange();
+    transport.setProperty (te::IDs::loopPoint1, own.getStart().inSeconds(), nullptr);
+    transport.setProperty (te::IDs::loopPoint2, own.getEnd().inSeconds(), nullptr);
+    transport.setProperty (te::IDs::looping, ownLoop->on, nullptr);
 }
 
 namespace
@@ -467,8 +487,9 @@ void collectForSaving (te::Edit& edit)
 bool Song::save()
 {
     collectForSaving (*edit);
-    const bool saved = withOwnLoop ([this] { return te::EditFileOperations (*edit).save (false, true, false); })
-                       && makeFilePortable (file);
+    // The song's own loop goes into the file rather than into the transport: nothing is heard, and a recording goes on.
+    const bool saved = te::EditFileOperations (*edit).save (false, true, false)
+                       && rewrite (file, [this] (const juce::ValueTree& state) { putOwnLoop (state); makeStatePortable (state); });
     if (saved)
     {
         autosaveFile().deleteFile();
@@ -487,14 +508,7 @@ void Song::autosave()
     // song's own loop put into the copy rather than into the transport, so nothing is heard.
     collectForSaving (*edit);   // not Edit::flushState too: it would hold every plugin up again to ask it the same
     auto state = edit->state.createCopy();
-    if (ownLoop.has_value())
-    {
-        auto transport = state.getChildWithName (te::IDs::TRANSPORT);
-        const auto own = ownLoopRange();
-        transport.setProperty (te::IDs::loopPoint1, own.getStart().inSeconds(), nullptr);
-        transport.setProperty (te::IDs::loopPoint2, own.getEnd().inSeconds(), nullptr);
-        transport.setProperty (te::IDs::looping, ownLoop->on, nullptr);
-    }
+    putOwnLoop (state);
     makeStatePortable (state);
 
     const auto text = state.toXmlString();

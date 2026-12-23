@@ -1511,7 +1511,7 @@ private:
         // The Session grid (session.md), whichever panel has the keys.
         a.handle ("session.stopAll", [edit] { wwd::stopAllCells (edit()); });
         a.handle ("session.backToArrangement", [edit] { wwd::backToArrangement (edit()); }, [this, edit] { return session != nullptr && wwd::anyPlaysCells (edit()); });
-        a.handle ("session.recordJam", [this] { session->grid.toggleJam(); }, nullptr, [this] { return session != nullptr && session->grid.isJamOn(); });
+        a.handle ("session.recordJam", [this] { session->grid.toggleJam(); }, notMidTake, [this] { return session != nullptr && session->grid.isJamOn(); });
         for (int i = 1; i <= 8; ++i)
             a.handle ("session.launchScene" + juce::String (i), [edit, i] { wwd::launchScene (edit(), i - 1); });
         for (auto* id : { "session.launchCell", "session.launchScene", "session.stopTrack", "session.addScene", "session.duplicateScene", "session.deleteScene" })
@@ -1798,6 +1798,8 @@ private:
         audioEngine.configureInputs();
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file, actions, clipboard);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
+        session->grid.onJam = [this] (bool on) { session->song.holdLoopOff (on); };
+        session->transport.onStopped = [this] { session->grid.songStopped(); };
         session->arrangement.onOpenClip = session->grid.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
         session->arrangement.onSoundsAdded = session->grid.onSoundsAdded = [this] (const juce::Array<juce::File>& files) { offerRate (files); };
         session->arrangement.clicksSnap = [this] { return audioEngine.getStorage().getPlayheadSnaps(); };

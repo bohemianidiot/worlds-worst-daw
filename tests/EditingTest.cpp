@@ -2,6 +2,7 @@
 #include "engine/Clips.h"
 #include "engine/Editing.h"
 #include "engine/Song.h"
+#include "engine/Timeline.h"
 #include "TestEngine.h"
 
 namespace
@@ -47,6 +48,28 @@ public:
             const auto clips0 = tracks[0]->getClips(), clips1 = tracks[1]->getClips();
             expect (clips0.size() == 1 && clips1.size() == 1);
             expectWithinAbsoluteError (clips1[0]->getPosition().getStart().inSeconds(), 1.0, 1e-9);
+        }
+
+        beginTest ("Notes moved, duplicated or pasted where the tempo is another stay as many beats long; a sound stays as many seconds");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Tempos").getChildFile ("Tempos.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* notes = wwd::addMidiTrack (edit, nullptr);
+            auto* audio = wwd::addAudioTrack (edit);
+            wwd::addTempoChange (edit, te::TimePosition::fromSeconds (2.0)).setBpm (60.0);   // 120 before, 60 from bar 2
+            auto* clip = wwd::addClip (*notes, { te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
+            auto sound = te::insertWaveClip (*audio, "a", tone, at (0.0, 0.5), te::DeleteExistingClips::no);
+            wwd::ClipClipboard board;
+            board.copy (juce::Array<te::Clip*> { clip });
+            const auto pasted = board.paste (edit, *notes, te::TimePosition::fromSeconds (20.0));
+            expect (pasted.size() == 1);
+            expectWithinAbsoluteError (pasted[0]->getPosition().getLength().inSeconds(), 4.0, 1e-4);
+            const auto copies = wwd::duplicateClips ({ clip });
+            expect (copies.size() == 1);
+            expectWithinAbsoluteError (copies[0]->getPosition().getLength().inSeconds(), 4.0, 1e-4);
+            wwd::moveClips (wwd::clipsFrom ({ clip, sound.get() }), te::TimeDuration::fromSeconds (10.0), 0);
+            expectWithinAbsoluteError (clip->getPosition().getLength().inSeconds(), 4.0, 1e-4);
+            expectWithinAbsoluteError (sound->getPosition().getLength().inSeconds(), 0.5, 1e-6);
         }
 
         beginTest ("Dragging a group left past the start stops the earliest clip at 0 and keeps the spacing");

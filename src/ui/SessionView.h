@@ -43,6 +43,10 @@ public:
     bool isJamOn() const { return jamArmed; }
     /** Writes the jam, if one is on: before the song closes. */
     void finishJam();
+    /** The song stopped: a jam being recorded ends (one that's waiting for Play goes on waiting). */
+    void songStopped()  { if (jam.isRecording()) finishJam(); }
+    /** A jam begins or ends: the song's loop is off meanwhile (Song::holdLoopOff). */
+    std::function<void (bool)> onJam;
 
     /** The scene the selected cell (or empty cell) is in, or -1. */
     int selectedScene() const { return chosen.scene; }
@@ -103,7 +107,7 @@ private:
     Shown showing (te::Clip&) const;
 
     JamRecorder jam { edit };
-    bool jamArmed = false, loopWasOn = false;
+    bool jamArmed = false;
     void runJam();
 
     juce::Rectangle<int> headArea() const, cellsArea() const, scenesArea() const, footArea() const;

@@ -34,33 +34,35 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - Buses, groups and Main have no cells; a group's button launches its tracks' cells in that scene.
 
 ### Recording a jam (18.2)
-- **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it. One undo step. The song's loop is off meanwhile (DRAFT).
+- **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it (exporting, freezing and bouncing stop the song, so they end it too). One undo step. The song's loop is off meanwhile (DRAFT), for the views that borrow it too; saving writes it as it was.
 - What's written is what was heard: a cell launched at bar 5 and stopped at bar 9 is a clip from 5 to 9, looping. Tracks you never launched aren't touched.
-- From a track's first launch to the end of the jam, its lane holds only what it played: a stretch with nothing playing is left empty.
+- From a track's first launch to the end of the jam, or until the track goes back to the arrangement (its button, or recording on it), its lane holds only what its cells played: a stretch with nothing playing is left empty. After that its arrangement was heard, so it stays, takes recorded meanwhile too.
+- Jumping the playhead during a jam writes each part where the song was; the last time through a place wins.
 - When it ends, the tracks go back to the arrangement, so pressing Play plays the jam.
 
 ## Under the hood
 Tracktion has the slots (`ClipSlotList`, `SceneList`), the launch timing (`LaunchHandle`, on the audio thread) and the switch (`ArrangerLauncherSwitchingNode`, `playSlotClips`). Ours: `src/engine/Session.{h,cpp}` (launch, stop, scenes, moving clips in and out, the jam recorder) and `src/ui/SessionView.{h,cpp}`. Clips dragged between it and the arrangement go through `src/ui/ClipDrag.h`: the panel dragging asks the one under the mouse where they'd land. Files, pastes and clips from other songs are put on the timeline past its end and moved into cells (`moveIntoCells`), so they follow the timeline's own rules.
 
-**The jam recorder** reads each handle's played range on the message thread and notes starts and stops in beats. A launch can begin and end between two looks, so it must use the ranges the handle reports, not the time of the look.
+**The jam recorder** reads each handle's played range on the message thread and notes starts and stops in the beat count that never goes back, and where the song was. A launch can begin and end between two looks, so it must use the ranges the handle reports, not the time of the look.
 
 **Tracktion's own ways, worked round in `Session.cpp`:**
 - A launch always has a place on the beat count, never "at once": playback reads the place without checking there is one.
 - Tracktion gives a track to its cells up to 0.1 s after one starts, and both sound until then. We do it 15 ms before.
 - Going back to the arrangement waits for the cells to stop (a block or two), or Tracktion's timer would give the track straight back.
+- A looping cell launched at a beat is silent wherever the song is before that beat: round a song loop, or back where Play began. So its handle is told it began whole rounds earlier, which sounds the same (`playFrom`). A cell with its loop off does fall silent there.
 - Whether a track plays its cells is saved, so opening a song clears it, or a track could open silent. Exporting, freezing and bouncing put every track back first: they'd share the cells' launches.
 
 A track's cells aren't among `track.getClips()`, so what lists a timeline doesn't see them. Audio in a cell always follows the tempo (time-and-pitch.md).
 
 **An editor's playhead** (Notes, Beat) follows the cell while it plays, and isn't there otherwise (`playheadIn`). Dragging it does nothing for a cell.
 
-**To check by hand:** a cell across a song loop; undo while one plays; dragging between the two panels.
+**To check by hand:** undo while one plays; dragging between the two panels.
 
 ## Connections
 docking.md (panel, workspace), clips.md and notes.md (editing a cell), beat.md, tracks.md (columns, groups), song-parts.md (drops), actions.md (every button is a named action, so keys and controllers can launch), bounce.md, help.md.
 
 ## Not covered
-Legato, follow actions, recording straight into a cell, launching from a grid controller's lights, a tempo or time signature per scene.
+Legato, follow actions, recording straight into a cell, launching from a grid controller's lights, keeping a jam through a crash (it's in the song once it ends), cells of several tracks dragged out onto a track each (they line up on the one they're dropped on), a tempo or time signature per scene.
 
 ## Tests
-Launch lands on the next bar and the old cell stops there; None starts at once; a scene starts its row and stops the rest; a track plays one source, and goes back; a jam becomes clips at the right beats, including one shorter than a look, in one undo step; save and reopen; undo of adding, moving and deleting cells and scenes.
+Launch lands on the next bar and the old cell stops there; None starts at once; a scene starts its row and stops the rest; a track plays one source, and goes back; a jam becomes clips at the right beats, including one shorter than a look, in one undo step; one that ends at Back to arrangement; a cell heard round a loop, a jump and Stop then Play; save and reopen; undo of adding, moving and deleting cells and scenes.

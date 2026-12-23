@@ -90,7 +90,8 @@ void backToArrangement (te::AudioTrack&);
 void backToArrangement (te::Edit&);
 
 //==============================================================================
-/** Records a jam: what cells play is written to the arrangement as clips, where they sounded. */
+/** Records a jam: what cells play is written to the arrangement as clips, where they sounded. All in the beat count that
+    never goes back, so a jump of the playhead or a loop meanwhile is written as heard: `places` says where the song was. */
 class JamRecorder
 {
 public:
@@ -102,25 +103,30 @@ public:
     /** Sees what has started and stopped since the last look. Call it often while recording (a cell that both starts and
         stops between two looks is still found). */
     void look();
-    /** Writes the jam, joining the caller's undo step: each track's part from its first launch on is replaced by what it
-        played. The tracks go back to the arrangement. Returns the clips made. */
+    /** Writes the jam, joining the caller's undo step: each track's part from its first launch on, until it went back to
+        its arrangement, is replaced by what its cells played. The tracks go back to the arrangement. Returns the clips made. */
     juce::Array<te::Clip*> finish();
-    void cancel();
 
 private:
-    /** One go of one cell, in song beats. */
+    /** One go of one cell. `origin`: a beat of the song its rounds begin on. */
     struct Run
     {
         te::EditItemID track, clip;
         juce::ValueTree state;   // the clip as it was launched, in case it's changed or deleted since
-        double start = 0.0, end = 0.0;
+        double origin = 0.0, start = 0.0, end = 0.0;
     };
+    /** A stretch a track gave to its cells; open while it still does. */
+    struct Held { te::EditItemID track; double start = 0.0; std::optional<double> end; };
     te::Edit& edit;
     bool recording = false;
     double from = 0.0, now = 0.0;
     std::vector<Run> runs;
+    std::vector<Held> held;
+    std::vector<std::pair<double, double>> places;   // from this count on, the song's beat is this much ahead of it
     std::map<te::EditItemID, std::optional<te::BeatRange>> lastSeen;   // each cell's last finished go, as already known
 
-    void saw (te::AudioTrack&, te::Clip&, te::BeatRange);
+    void seePlace();
+    void saw (te::AudioTrack&, te::Clip&, double origin, double start, double end);
+    te::Clip* write (te::AudioTrack&, const Run&, double start, double end);
 };
 } // namespace wwd

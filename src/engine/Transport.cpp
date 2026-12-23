@@ -50,6 +50,8 @@ void Transport::stop()
     const bool wasPlaying = transport.isPlaying();
     recorder.stop();   // first, so a loop's passes are cut into takes
     transport.stop (false, false);
+    if (onStopped != nullptr)
+        onStopped();
 
     switch (storage.getStopBehaviour())
     {

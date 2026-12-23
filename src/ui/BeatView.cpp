@@ -629,7 +629,9 @@ void BeatView::rollChance()
 
 void BeatView::updateLoop()
 {
-    if (auto* c = clip())
+    if (auto* c = clip(); c != nullptr && isCell (*c))   // it loops by itself, off the timeline
+        song.returnLoop();
+    else if (c != nullptr)
         song.borrowLoop (c->getEditTimeRange());   // the view may show before there's a clip to loop
 }
 

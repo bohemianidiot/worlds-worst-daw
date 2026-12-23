@@ -38,6 +38,8 @@ public:
     void play();
     void stop();
     void togglePlay()               { isPlaying() ? stop() : play(); }
+    /** Runs as Stop stops, once takes are in and before the playhead goes back: a jam being recorded ends here. */
+    std::function<void()> onStopped;
     bool isPlaying() const          { return edit.getTransport().isPlaying(); }
 
     /** The playhead to `time` (Home: the song's start; a marker): playing carries on from there, and Stop returns there in

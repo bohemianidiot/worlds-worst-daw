@@ -29,6 +29,17 @@ bool takesClip (te::Track& track, const juce::ValueTree& clipState)
     return ! isFrozen (track) && fitsTrack (track, clipState);   // it would play over the clips unfreezing brings back
 }
 
+namespace
+{
+/** Puts a clip at `start` with the length it had at `was`: as many beats if it lasts in beats, else as many seconds. */
+void putAt (te::Clip& clip, te::TimePosition start, te::TimeRange was)
+{
+    clip.setStart (start, false, true);
+    if (lastsInBeats (clip))
+        keepBeats (clip, clip.edit.tempoSequence.toBeats (was).getLength());
+}
+} // namespace
+
 std::vector<ClipFrom> clipsFrom (const juce::Array<te::Clip*>& clips)
 {
     std::vector<ClipFrom> from;
@@ -49,7 +60,7 @@ void moveClips (const std::vector<ClipFrom>& clips, te::TimeDuration delta, int 
     const auto tracks = te::getAudioTracks (clips.front().clip->edit);
     for (const auto& c : clips)
     {
-        c.clip->setStart (c.position.getStart() + delta, false, true);
+        putAt (*c.clip, c.position.getStart() + delta, c.position.time);
 
         auto* own = tracks[c.track];
         auto* target = tracks[c.track + trackOffset];
@@ -117,7 +128,7 @@ juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>& chosen)
     {
         if (auto copy = te::duplicateClip (*clip))
         {
-            copy->setStart (clip->getPosition().getStart() + (end - start), false, true);
+            putAt (*copy, clip->getPosition().getStart() + (end - start), clip->getPosition().time);
             copies.add (copy.get());
         }
     }
@@ -246,6 +257,7 @@ void ClipClipboard::add (te::Clip& clip, int trackOffset, te::TimeRange part, te
     entry.state = clip.state.createCopy();
     entry.trackOffset = trackOffset;
     entry.startOffset = part.getStart() - from;
+    entry.beats = clip.edit.tempoSequence.toBeats (part).getLength();
     const auto position = clip.getPosition();
     if (part != position.time)
     {
@@ -305,6 +317,7 @@ juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTra
                 if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
                     audio->getSourceFileReference().setToDirectFileReference (songFolder (edit).getChildFile (assetPath), true);
             clip->setStart (time + entry.startOffset, false, true);
+            keepBeats (*clip, entry.beats);
             if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
                 settleStretch (*audio);
             for (const auto& sound : entry.rows)   // a note with no row here brings its own
