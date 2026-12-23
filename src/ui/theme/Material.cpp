@@ -599,7 +599,7 @@ Material panelMaterial (const Theme& t, bool floating)
 {
     auto m = t.material (MaterialRole::panel);
     if (floating)   // parts.float's outline (edge by default): its own stroke is often its divider, dark on dark
-        m.stroke = Material::Stroke { std::max (1.0f, m.stroke.has_value() ? m.stroke->width : 0.0f), t.parts.floating.outline.value_or (t.roles.edge) };
+        m.stroke = Material::Stroke { std::max (1.0f, m.stroke.has_value() ? m.stroke->width : 0.0f), t.partsOf ("window/float").floating.outline.value_or (t.roles.edge) };
     else if (t.gap == 0)
     {
         m.stroke.reset();   // docked panels are divided by paintDivider, and have no corners
@@ -618,7 +618,7 @@ namespace
 {
 std::optional<Material::Depth> floatShadow (const Theme& t)
 {
-    const auto& f = t.parts.floating;
+    const auto& f = t.partsOf ("window/float").floating;
     if (f.darkness <= 0.0f)
         return {};
     return Material::Depth { Material::Depth::Kind::drop, f.shadow, f.offset, 1.0f, juce::Colours::black.withAlpha (f.darkness), {}, {} };

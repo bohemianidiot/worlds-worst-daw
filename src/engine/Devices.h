@@ -99,6 +99,7 @@ class ParameterGesture
 {
 public:
     explicit ParameterGesture (te::AutomatableParameter& p) : param (p) {}
+    ~ParameterGesture() { if (dragging) end(); }   // its control went away mid-drag
 
     /** `newStep` false: this drag joins the undo step a gesture on another parameter just began (an EQ handle moves
         frequency and gain as one move). */
@@ -108,7 +109,9 @@ public:
 
 private:
     te::AutomatableParameter& param;
+    const te::AutomatableParameter::Ptr keep { &param };
     bool dragging = false;
+    JUCE_DECLARE_NON_COPYABLE (ParameterGesture)
 };
 
 /** Bypass and remove, each one undo step. */

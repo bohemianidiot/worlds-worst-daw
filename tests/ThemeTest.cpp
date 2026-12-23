@@ -336,6 +336,18 @@ public:
             expect (wwd::trackMarkRoom (t, bar) == 0 && wwd::trackMarkRoom (t, wash) == 0 && wwd::trackMarkRoom (t, dot) > 0);
         }
 
+        beginTest ("Curves, drop places and floats are elements of their own: an edit to one reaches only it");
+        {
+            const auto r = overGraphite (R"({ "elements": { "window/drop": { "wash": 0.5, "color": "#FF0000" },
+                                                            "arrangement/automation": { "width": 3, "fill": 0.2 } } })");
+            expect (r.problems.isEmpty(), r.problems.joinIntoString ("; "));
+            expectEquals (r.theme.partsOf ("window/drop").drop.wash, 0.5f);
+            expect (r.theme.partsOf ("window/drop").drop.colour == juce::Colour (0xffff0000));
+            expectEquals (r.theme.parts.drop.wash, 0.25f);
+            expectEquals (r.zone (Zone::arrangement).partsOf ("arrangement/automation").curve.width, 3.0f);
+            expectEquals (r.zone (Zone::arrangement).parts.curve.width, 1.5f);
+        }
+
         beginTest ("Parts: a hidden mark; a repeatable track range; a clip edit reaches every zone");
         {
             const auto r = overGraphite (R"({ "parts": { "track": { "mark": { "show": false } }, "clip": { "fill": 0.6 } },

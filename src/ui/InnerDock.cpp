@@ -6,11 +6,11 @@ namespace wwd
 {
 void paintLanding (juce::Graphics& g, const Theme& t, juce::Rectangle<int> zone, juce::Colour colour)
 {
-    constexpr float wash = 0.25f, outline = 2.0f;
-    g.setColour (colour.withAlpha (wash));
+    const auto& look = t.partsOf ("window/drop").drop;
+    g.setColour (colour.withAlpha (look.wash));
     g.fillRect (zone);
     g.setColour (colour);
-    g.drawRect (zone.toFloat(), outline * (float) std::max (1, t.line));
+    g.drawRect (zone.toFloat(), look.width * (float) std::max (1, t.line));
 }
 
 void paintDragWords (juce::Graphics& g, const Theme& t, const juce::String& text, juce::Point<float> at, juce::Rectangle<float> area, juce::Colour edge)
@@ -76,20 +76,21 @@ void InnerDock::cancel()
 void InnerDock::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    constexpr float faint = 0.35f;
+    const auto& look = t.partsOf ("window/drop").drop;
+    const auto colour = look.colour.value_or (t.roles.accent);
     for (int i = 0; i < (int) places.size(); ++i)
     {
         const auto& place = places[(size_t) i];
         if (i == over)
-            paintLanding (g, t, place.area, t.roles.accent);
+            paintLanding (g, t, place.area, colour);
         else
         {
-            g.setColour (t.roles.accent.withAlpha (faint));
+            g.setColour (colour.withAlpha (look.faint));
             g.drawRect (place.area.toFloat(), (float) std::max (1, t.line));
         }
     }
     if (isDragging())
         paintDragWords (g, t, over >= 0 ? places[(size_t) over].words : juce::String ("Drop it on an outlined place"), pointer.toFloat(),
-                        getLocalBounds().toFloat(), t.roles.accent);
+                        getLocalBounds().toFloat(), colour);
 }
 } // namespace wwd

@@ -136,6 +136,7 @@ struct Parts
         float fill = 0.38f;        // alpha of the track colour
         LineColour wave;
         float radius = 3.0f, outline = 0.0f, glow = 0.0f;
+        float repeat = 0.6f;       // a looped MIDI clip's notes after the first time round: their lines' strength (DRAFT)
         float start = 0.0f;        // notes: a line down where each begins, in the wave's colour
     } clip;
 
@@ -157,6 +158,12 @@ struct Parts
     /** A curve segment's bend handle (midi-tools.md "Curves"): a diamond in automation.point, `size` px across (0:
         size.fadeHandle), with a glow. */
     struct Handle { float size = 0.0f, glow = 0.0f; } handle;
+    /** A curve's line (`width` in `line`s), its points (`point` px across; 0: size.fadeHandle), the colour under it
+        (`fill`, 0 none) and its glow. */
+    struct Curve { float width = 1.5f, point = 0.0f, fill = 0.0f, glow = 0.0f; } curve;
+    /** Where something dragged can land (docking.md): places outlined `faint`, the one under the pointer filled `lit`,
+        the landing place washed `wash` and outlined `width` `line`s thick. Unset colour: the accent. */
+    struct Drop { float faint = 0.35f, lit = 0.5f, wash = 0.25f, width = 2.0f; std::optional<juce::Colour> colour; } drop;
     struct KnobArc { bool show = true; float width = 3.0f; } knobArc;
     /** Icons: how heavy their lines are (in `line`s), whether track buttons show their letters instead, and the mark on
         folds and drop-downs: a chevron or a solid triangle, how big against its usual size (DRAFT defaults). */

@@ -1048,8 +1048,6 @@ void ArrangementView::paint (juce::Graphics& g)
         const juce::Graphics::ScopedSaveState keep (g);
         g.reduceClipRegion (areaOf (r).expanded (0, t.line));
         const juce::Rectangle<int> lane (lanes.getX(), rowTop (r), lanes.getWidth(), r.height);
-        if (isPinned (r) && r.isTrack())   // over the last track, wherever the scroll cut it
-            paintDivider (g, *this, t, lane.toFloat(), Side::top);
         g.setColour (t.roles.trackLane);
         g.fillRect (lane.getIntersection (lanes));
         if (const auto tint = t.partsOf ("arrangement/track").track.lane; tint > 0.0f && ! r.track->isMasterTrack())
@@ -1064,6 +1062,8 @@ void ArrangementView::paint (juce::Graphics& g)
         }
         g.setColour (t.roles.divider);
         g.fillRect ((float) lane.getX(), (float) lane.getBottom() - lw, (float) lane.getWidth(), lw);
+        if (isPinned (r) && r.isTrack())   // over the last track, wherever the scroll cut it
+            g.fillRect ((float) lane.getX(), (float) lane.getY(), (float) lane.getWidth(), lw);
     }
 
     // The loop range: a band in the ruler, brighter while Loop is on.
@@ -1208,7 +1208,7 @@ void ArrangementView::paint (juce::Graphics& g)
                     {
                         const auto x1 = xOf (note.start), x2 = xOf (note.end);
                         const auto y = (float) inner.getBottom() - (float) (note.pitch - low + 1) * rowHeight;
-                        art.setColour (note.repeat > 0 ? lines.withMultipliedAlpha (0.6f) : lines);   // repeats a little fainter (DRAFT)
+                        art.setColour (note.repeat > 0 ? lines.withMultipliedAlpha (part.repeat) : lines);
                         art.fillRect (juce::Rectangle<float> (x1, y, std::max (lw, x2 - x1), std::max (lw, rowHeight - lw))
                                           .getIntersection (inner.toFloat()));
                     }
@@ -1355,7 +1355,7 @@ bool ArrangementView::onRowEdge (te::Track& track, te::AutomatableParameter* lan
 {
     for (const auto& r : rows)
         if (r.track.get() == &track && r.lane.get() == lane && ! r.take.isValid())
-            return std::abs (p.y - (rowTop (r) + r.height)) <= ThemeLookAndFeel::theme (*this).size.edgeGrab;
+            return std::abs (p.y - (isPinned (r) ? rowTop (r) : rowTop (r) + r.height)) <= ThemeLookAndFeel::theme (*this).size.edgeGrab;
     return false;
 }
 
@@ -1365,6 +1365,7 @@ void ArrangementView::headerDown (te::Track& track, te::AutomatableParameter* la
     headerDrag = {};
     headerDrag.kind = onRowEdge (track, lane, e.getPosition()) ? HeaderDrag::Kind::height : HeaderDrag::Kind::pressed;
     headerDrag.track = &track;
+    headerDrag.upward = track.isMasterTrack() && isMainPinned();
     headerDrag.lane = lane;
     headerDrag.fromY = e.y;
     headerDrag.heightFrom = lane != nullptr ? laneHeightOf (track) : heightOf (track);
@@ -1375,7 +1376,13 @@ void ArrangementView::headerDragged (const juce::MouseEvent& e)
     auto& d = headerDrag;
     if (d.kind == HeaderDrag::Kind::height)
     {
-        const auto height = std::max (1, d.heightFrom + e.y - d.fromY);
+        const auto height = std::max (1, d.heightFrom + (d.upward ? d.fromY - e.y : e.y - d.fromY));
+        if (d.upward)   // Main's, held at the bottom: only as far as keeps it there
+        {
+            const auto lanes = (int) std::count_if (rows.begin(), rows.end(), [&] (const Row& r) { return r.track == d.track && r.lane != nullptr; });
+            const auto room = lanesArea().getHeight() / 2 - (rowsBottom - tracksBottom);
+            return setLaneHeight (*d.track, std::min (height, laneHeightOf (*d.track) + room / std::max (1, lanes)));
+        }
         if (d.lane != nullptr)
             return setLaneHeight (*d.track, height);
         for (auto* track : selection.tracksFor (*d.track))
@@ -1394,6 +1401,7 @@ void ArrangementView::findTrackDrop (int y)
 {
     auto& d = headerDrag;
     d.before = d.group = nullptr;
+    y = std::min (y, tracksArea().getBottom() - 1);   // Main's strip hides what's under it
     d.lineY = trackTop ((int) trackTops.size());   // under every track, in no group
     d.indent = 0;
     const auto all = te::getAudioTracks (edit);
@@ -1479,7 +1487,7 @@ void ArrangementView::paintOverChildren (juce::Graphics& g)
         return;
     const auto& t = ThemeLookAndFeel::theme (*this);
     g.setColour (t.roles.accent);
-    g.fillRect (getLocalBounds().withTrimmedLeft (headerDrag.indent * t.space.m).withY (headerDrag.lineY - t.line).withHeight (2 * t.line));
+    g.fillRect (getLocalBounds().withTrimmedLeft (headerDrag.indent * t.space.m).withY (std::min (headerDrag.lineY, headerDrag.lane != nullptr ? getHeight() : tracksArea().getBottom()) - t.line).withHeight (2 * t.line));
 }
 
 void ArrangementView::resized()
@@ -1803,6 +1811,8 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
             dragFrom = made->getPosition();
         }
     }
+    else if (! tracksArea().contains (e.getPosition()))   // Main's own row
+        selection.selectTrack (edit.getMasterTrack());
     else
     {
         // Empty lane space: a click puts the edit cursor there, on that track; a drag selects a stretch of time on the
@@ -1829,7 +1839,8 @@ void ArrangementView::selectRangeTo (juce::Point<int> to)
     const auto from = at (dragMouseFrom), here = at (xToTime ((float) to.x));
     const te::TimeRange time (std::min (from, here), std::max (from, here));
     const auto fromY = rangeFromY;
-    const auto top = std::min (fromY, to.y), bottom = std::max (fromY, to.y);
+    const auto seen = tracksArea();   // not what's under Main's strip, or scrolled past the ruler
+    const auto top = juce::jlimit (seen.getY(), seen.getBottom() - 1, std::min (fromY, to.y)), bottom = juce::jlimit (seen.getY(), seen.getBottom() - 1, std::max (fromY, to.y));
 
     juce::Array<te::Track*> tracks;
     juce::Array<te::Clip*> touched;
@@ -1866,10 +1877,11 @@ void ArrangementView::pasteClips()
 void ArrangementView::selectInBox()
 {
     auto clips = boxKeeps;
+    const auto seen = box.getIntersection (tracksArea());   // not what's under Main's strip
     const auto tracks = te::getAudioTracks (edit);
     for (int i = 0; i < tracks.size(); ++i)
         for (auto* clip : tracks[i]->getClips())
-            if (clipBounds (*clip, i).intersects (box))
+            if (clipBounds (*clip, i).intersects (seen))
                 clips.addIfNotAlreadyThere (clip);
     selection.selectClips (clips);
 }

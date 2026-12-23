@@ -40,7 +40,7 @@ Knobs draw an inset `surface.field` arc, an `accent` value arc (from zero for ra
 
 ## Dragging a face, and the analyser (14.2, 2026-12-23)
 - **A picture is a control.** Dragging across and up it turns the two controls it shows, as one undo step, from wherever they are (never a jump to the mouse): Filter (Cutoff, Resonance), Compressor (Threshold; down for more Ratio), Gate (Threshold, Range), Delay (Time or Note, Feedback), Reverb (Decay, Size), Saturator (Tone, Drive), Crusher (Rate, Bits), Tremolo (Shape, Depth), Chorus (Width, Depth), Phaser (Centre, Depth), Wavetable (each oscillator's Position), Synth (its volume envelope: attack, decay with sustain, sustain or release, by where you take hold). Double-click puts them back. The tooltip says which. The EQ and Sampler keep their own handles. *Prior art* (general knowledge): FabFilter's and Live's displays work this way.
-- **The EQ's analyser** draws what comes out of it behind the curve: 4096 samples, −80 to 0 dB, leaning 3 dB an octave so a full mix looks level, falling 45 dB a second (DRAFT). The sound is only copied while a picture is on screen (`SoundTap`, `Spectrum`).
+- **The EQ's analyser** draws what comes out of it behind the curve: 4096 samples, −80 to 0 dB, leaning 3 dB an octave so a full mix looks level, falling 45 dB a second (DRAFT). The sound is only copied while the EQ's card exists (`SoundTap`, `Spectrum`).
 - **Names inside a group** leave out the group's: the EQ's *Low shelf gain* reads *Gain* under *Low shelf*, and in full everywhere else (automation, MIDI).
 
 ## Tests

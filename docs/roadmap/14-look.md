@@ -13,13 +13,13 @@
 - [ ] 14.3 *(built 2026-12-23 but for icons beyond the track, mixer and beat buttons)* **Icons and headers:** an icon system for the whole app; track and lane headers redesigned (crowded R M S I A, the lane's parameter drop-down plus "+", Main's row).
 - [ ] 14.4 **Graphics revisit** (★ Stephen, 2026-12-09): audit how the theme engine works, rethink its options, go through each preset's details; rounded corners as layout rather than clipping; tabs, menus, selection contrast, fonts; profile what feels slow in real use. Inputs: Backlog below, theme-adoption.md section 7 "What's left". Steps get split when it's planned.
 - [ ] 14.5 **Everything on screen is open:** hide or reduce any element, pick an element to style by clicking it, bind visual properties to live signals (level, MIDI, macro, beat), place visualisers as elements (theme-engine.md "Where this goes").
-- [ ] 14.6 **Style drift cleared:** every visual listed under "Style drift" below becomes a named style in the Style tab.
+- [ ] 14.6 *(begun 2026-12-23: curves, drop places, floating panels and loop repeats are in the Style tab)* **Style drift cleared:** every visual listed under "Style drift" below becomes a named style in the Style tab.
 
 ## Backlog
 - *Designed 2026-12-17 ([properties-portal.md](../systems/properties-portal.md)); built in M9 as 9.12–9.15; left for M14: panel scale, tab and row icons.* **The properties portal** (Stephen, 2026-12-17; extends the operations panel as a properties panel): every window gets one side panel: a top zone of that window's settings and toggles, a responsive zone for the tool in hand or the selection (pen shape, step width, split modes), then its fold-out sections. The tool row's right-hand buttons (Groove, Other clips, the clip's name) move into it, so the tool row, the portal and the lane stack are each draggable, dockable sub-panels with headers; the panel's ... menu keeps container things (pop out, collapse, maximise, scale). Design first. See [handoffs/m9-playtest-2-feedback.md](../handoffs/m9-playtest-2-feedback.md) item 15. *Change of mind, L.*
 - **Style drift:** the Notes ruler's playhead flag has no style of its own (colour from the playhead role, size from space tokens). *S.*
 - *Fixed 2026-12-23: tabs are drawn in their own panel's colours.* **Console 70: the open panel tab's name is unreadable** (the *Notes* tab in a dark panel's header: dark text on dark; seen in 9.13's screenshots). Titles and tool icons had the same fault, fixed in 9.13 with `buttonInk`. *Bug, S.*
-- **Style drift (the Properties panel, 9.12a, 9.16 and 9.17):** drawn from roles with no element of their own: a title's eye, reset and ••• marks, a dragged adjustment's landing line, the panel header's Properties button, the ring round the row that has the keys; the Slider ranges box uses fixed pixel sizes (440 wide, 28 px lines). Give them elements (and space/size tokens) in the visual pass. *S.*
+- **Style drift (the Properties panel, 9.12a, 9.16 and 9.17):** drawn from roles with no element of their own: a title's eye, reset and ••• marks, a dragged adjustment's landing line, the panel header's Properties button, the ring round the row that has the keys. Give them elements (and space/size tokens) in the visual pass. *S.*
 - **Notes panel visual assets** (Stephen, 2026-12-17, playtest 3): *(built 2026-12-23: a line where each note begins, Style tab, Note, Start line)* **note edges**: two pieces of a split note look like one note because the divider is too faint on the greyish note colour; notes need an edge stroke or a start marker (learn from other DAWs' graphics); the **muddy note colour** (see colour parenting); a better **blade icon** for Split (first one drawn in 9.11 f rework, DRAFT); the **fold chevron as a theme setting** (below). *Taste, M.*
 - *(The bug is fixed 2026-12-23: a picked colour now wins in every theme, tracks.md "Colour"; the accent and "generate from range" questions remain.)* **Colour parenting is unclear and track colours do nothing** (Stephen, 2026-12-17): Graphite shows a muddy brown for tracks, clips and notes whatever he picks; the accent doesn't reach them; "generate from range" and the extra gradient picker aren't understood. Find what overwrites the track colour (a bug), then give one visible inheritance (where each colour comes from). *Bug + design, L.* Also: update all icons and make the icon set customisable.
 Devices and panels:
@@ -68,16 +68,12 @@ Theme engine and graphics:
 
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style") → 14.6
 - **Notes panel proportions (9.6, 9.5):** the selection box's stretch tabs are 3 × `edgeGrab` with a corner of one line width (NoteSelection.cpp); the pen readout is `rulerStep` × 3 wide where a point's readout is × 2.
-- **Floating panel:** outline colour, shadow size, offset and darkness are tokens (`parts.float`), but only in the Code tab.
-- **Docking overlay:** drop-zone opacities (wash 0.25, faint 0.35, lit 0.5) and the pill's shape are constants in DockHost.cpp.
 - **Notes panel lanes (8.3):** a beat clip's lane names and dividers use `text.muted` and `divider` directly.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip (`notes.root`, `space.xs` wide) isn't a Style element.
-- **Dragging a part or a lane (9.14):** the Notes panel's drop places use docking's constants (wash 0.25, faint 0.35; InnerDock.cpp) and the line where a dragged lane lands is `accent`, two lines thick: no elements yet.
+- **The EQ analyser** (2026-12-23): its shade (30% of the ink), fall, tilt and range are constants in DeviceFace.cpp and Spectrum.h; a dot mark is three times the mark's width.
 - **Pop-out window border** (4 px): not a style.
-- **Curve lanes (9.4c):** the curve's stroke (1.5 lines), how finely a bend is drawn (a step per 4 px, at most 64), are constants in CurveLaneEditor; the Notes tool icons' stroke (1.5 lines) in NotesView.
-- **Looped MIDI clips (9.0a):** notes after a clip's first repeat at 60% of the line colour, a constant in ArrangementView.cpp.
+- **The Notes tool icons'** stroke (1.5 lines) in NotesView.
 - **Beat view (9.0b):** a row's note name in `text.muted`, the drag line in `accent`: roles, not elements.
-- **Automation lanes (9.1):** line at 1.5× the theme's line width, points at the `fadeHandle` size, constants in `paintLane`; reads `automation.*` roles but not the `arrangement/automation` element's part.
 - **Automation mode dot (9.2):** `state.record` and `knobArc` directly.
 - **Notes panel (8.1):** black-key width (60%), when C labels show (rows ≥ 8 px), smallest row (4 px) and note (2 px), velocity stalk width: constants in NotesView.cpp.
 

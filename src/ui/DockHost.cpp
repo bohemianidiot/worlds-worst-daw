@@ -120,14 +120,15 @@ public:
         }
         // DRAFT look: zones outlined in accent, faint; the one under the pointer filled; the landing place washed in
         // accent (grey where refused), outlined twice the line.
-        constexpr float faint = 0.35f, lit = 0.5f;
+        const auto& look = t.partsOf ("window/drop").drop;
+        const auto accent = look.colour.value_or (t.roles.accent);
         const auto none = Drag::Drop {};
         const auto& d = host.drag->drop.has_value() ? *host.drag->drop : none;
-        const auto colour = d.result.has_value() ? t.roles.accent : t.roles.textDisabled;
+        const auto colour = d.result.has_value() ? accent : t.roles.textDisabled;
 
         // The edge bands, faint along the window's edges.
         const auto band = (float) host.dropMargin() / 2.0f;
-        g.setColour (t.roles.accent.withAlpha (faint));
+        g.setColour (accent.withAlpha (look.faint));
         for (auto r : { area.withWidth (band), area.withLeft (area.getRight() - band), area.withHeight (band), area.withTop (area.getBottom() - band) })
             g.drawRect (r.reduced (line), line);
 
@@ -154,18 +155,18 @@ public:
                 {
                     if (under && side == d.side)
                     {
-                        g.setColour (colour.withAlpha (lit));
+                        g.setColour (colour.withAlpha (look.lit));
                         g.fillPath (shape);
                     }
-                    g.setColour (t.roles.accent.withAlpha (faint));
+                    g.setColour (accent.withAlpha (look.faint));
                     g.strokePath (shape, juce::PathStrokeType (line));
                 }
             if (under && d.side == DockSide::centre)
             {
-                g.setColour (colour.withAlpha (lit));
+                g.setColour (colour.withAlpha (look.lit));
                 g.fillRect (c);
             }
-            g.setColour (t.roles.accent.withAlpha (faint));
+            g.setColour (accent.withAlpha (look.faint));
             g.drawRect (c, line);
         }
 

@@ -2244,34 +2244,35 @@ public:
         };
         addAndMakeVisible (resetButton);
         show();
-        setSize (440, (int) (lines.size() + 2) * 28 + 8);
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        setSize (2 * t.size.trackHeader, (int) (lines.size() + 2) * rowStep() + 2 * t.space.xs);
     }
 
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         g.setColour (t.roles.textMuted);
-        auto top = juce::Rectangle<int> (8, 4, getWidth() - 16, 24);
+        const auto top = topRow();
         const auto cols = columns (top);
         const char* names[] { "Lowest", "Highest", "Step", "Feel" };
         for (int c = 0; c < 4; ++c)
             ThemeText::draw (g, t, TextStyle::small, names[c], cols[(size_t) c + 1].toFloat(), juce::Justification::centredLeft);
         g.setColour (t.roles.textPrimary);
         for (size_t i = 0; i < lines.size(); ++i)
-            ThemeText::draw (g, t, TextStyle::body, lines[i].name, columns (top.translated (0, (int) (i + 1) * 28))[0].toFloat(), juce::Justification::centredLeft);
+            ThemeText::draw (g, t, TextStyle::body, lines[i].name, columns (top.translated (0, (int) (i + 1) * rowStep()))[0].toFloat(), juce::Justification::centredLeft);
     }
 
     void resized() override
     {
-        auto top = juce::Rectangle<int> (8, 4, getWidth() - 16, 24);
+        const auto top = topRow();
         for (size_t i = 0; i < lines.size(); ++i)
         {
-            const auto cols = columns (top.translated (0, (int) (i + 1) * 28));
+            const auto cols = columns (top.translated (0, (int) (i + 1) * rowStep()));
             for (int f = 0; f < 3; ++f)
                 fields[(int) i * 3 + f]->setBounds (cols[(size_t) f + 1].reduced (2, 1));
             feels[(int) i]->setBounds (cols[4].reduced (2, 1));
         }
-        resetButton.setBounds (juce::Rectangle<int> (8, (int) (lines.size() + 1) * 28 + 4, 200, 24));
+        resetButton.setBounds (top.translated (0, (int) (lines.size() + 1) * rowStep()).withWidth (ThemeText::fitWidth (ThemeLookAndFeel::theme (*this), TextStyle::button, resetButton.getButtonText())));
     }
 
 private:
@@ -2281,6 +2282,13 @@ private:
     juce::OwnedArray<juce::ComboBox> feels;
     juce::TextButton resetButton { "Reset to default ranges" };
     bool showing = false;
+
+    int rowStep() const { const auto& t = ThemeLookAndFeel::theme (*this); return t.size.row + t.space.xs; }
+    juce::Rectangle<int> topRow() const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return { t.space.m, t.space.xs, getWidth() - 2 * t.space.m, t.size.row };
+    }
 
     static std::array<juce::Rectangle<int>, 5> columns (juce::Rectangle<int> r)
     {

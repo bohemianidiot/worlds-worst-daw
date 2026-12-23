@@ -894,13 +894,15 @@ const Key materialKeys[] = {
 
 const Key partKeys[] = {
     { "clip/colour", Kind::choice, 0, 0, "track|role" }, { "clip/fill", Kind::number, 0, 1 }, { "clip/wave", Kind::line },
-    { "clip/radius", Kind::number, 0, 32 }, { "clip/outline", Kind::number, 0, 4 }, { "clip/start", Kind::number, 0, 4 }, { "clip/glow", Kind::number, 0, 32 },
+    { "clip/radius", Kind::number, 0, 32 }, { "clip/outline", Kind::number, 0, 4 }, { "clip/start", Kind::number, 0, 4 }, { "clip/repeat", Kind::number, 0, 1 }, { "clip/glow", Kind::number, 0, 32 },
     { "track/mark/show", Kind::boolean }, { "track/mark/shape", Kind::choice, 0, 0, "bar|dot|wash" }, { "track/mark/wash", Kind::number, 0, 1 }, { "track/mark/colour", Kind::choice, 0, 0, "track|type" }, { "track/mark/width", Kind::number, 0, 12 },
     { "track/mark/radius", Kind::number, 0, 8 }, { "track/mark/inset", Kind::number, 0, 24 }, { "track/mark/glow", Kind::number, 0, 24 },
     { "track/lane", Kind::number, 0, 0.4 }, { "track/laneColour", Kind::choice, 0, 0, "track|highlight" },
     { "meter/width", Kind::number, 1, 16 }, { "meter/radius", Kind::number, 0, 8 }, { "meter/glow", Kind::number, 0, 16 },
     { "meter/ticks", Kind::integer, 0, 24 },
     { "playhead/width", Kind::number, 1, 6 }, { "playhead/glow", Kind::number, 0, 24 },
+    { "curve/width", Kind::number, 0.5, 6 }, { "curve/point", Kind::number, 0, 24 }, { "curve/fill", Kind::number, 0, 1 }, { "curve/glow", Kind::number, 0, 24 },
+    { "drop/faint", Kind::number, 0, 1 }, { "drop/lit", Kind::number, 0, 1 }, { "drop/wash", Kind::number, 0, 1 }, { "drop/width", Kind::number, 0, 8 }, { "drop/color", Kind::colour },
     { "handle/size", Kind::number, 0, 24 }, { "handle/glow", Kind::number, 0, 24 },
     { "icon/weight", Kind::number, 0.5, 4 }, { "icon/letters", Kind::boolean }, { "icon/fold", Kind::choice, 0, 0, "triangle|chevron" },
     { "icon/foldSize", Kind::number, 0.5, 2 },
@@ -2003,6 +2005,7 @@ private:
         out.clip.radius = number (clip["radius"], out.clip.radius) * A.num ("radius", 1.0f);
         out.clip.outline = number (clip["outline"], 0.0f);
         out.clip.start = number (clip["start"], 0.0f);
+        out.clip.repeat = number (clip["repeat"], out.clip.repeat);
         out.clip.glow = number (clip["glow"], 0.0f);
 
         const auto mark = get (P, "track/mark");
@@ -2053,6 +2056,9 @@ private:
         out.scrollbar = { number (get (P, "scrollbar/width"), 0.0f), number (get (P, "scrollbar/radius"), -1.0f), colour ("scrollbar/color") };
         out.fader = { role (get (P, "fader/track"), out.fader.track), number (get (P, "fader/width"), 0.0f) };
         out.tab = { role (get (P, "tab/back"), out.tab.back), flag (get (P, "tab/outline"), true), number (get (P, "tab/focus"), out.tab.focus) };
+        out.curve = { number (get (P, "curve/width"), out.curve.width), number (get (P, "curve/point"), 0.0f), number (get (P, "curve/fill"), 0.0f), number (get (P, "curve/glow"), 0.0f) };
+        out.drop = { number (get (P, "drop/faint"), out.drop.faint), number (get (P, "drop/lit"), out.drop.lit), number (get (P, "drop/wash"), out.drop.wash),
+                     number (get (P, "drop/width"), out.drop.width), colour ("drop/color") };
         // The float's shadow follows the Shadows setting, as every other shadow does.
         out.floating = { colour ("float/outline"), number (get (P, "float/shadow"), out.floating.shadow),
                          number (get (P, "float/offset"), out.floating.offset),

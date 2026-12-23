@@ -42,6 +42,7 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
     // lane has. Points are squares in the line's colour, the selected ones `automation.point` (automation.md).
     const auto& t = ThemeLookAndFeel::theme (owner);
     const auto lw = (float) t.line;
+    const auto& look = t.partsOf ("arrangement/automation").curve;
     const auto points = lane.points();
     const auto on = lane.isOn();
     const auto count = (int) points.size();
@@ -83,11 +84,26 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
     {
         const juce::Graphics::ScopedSaveState saved (g);   // points past the end wait there, unseen
         g.reduceClipRegion (juce::Rectangle<float>::leftTopRightBottom (geo.left, geo.area.getY(), geo.right, geo.area.getBottom()).expanded (lw, lw * 2.0f).getSmallestIntegerContainer());
-        g.setColour (on ? lineColour : t.roles.automationOff);
-        g.strokePath (line, juce::PathStrokeType (lw * 1.5f));
+        const auto ink = on ? lineColour : t.roles.automationOff;
+        if (look.fill > 0.0f)
+        {
+            auto under = line;
+            under.lineTo (under.getCurrentPosition().x, geo.area.getBottom());
+            under.lineTo (geo.left, geo.area.getBottom());
+            under.closeSubPath();
+            g.setColour (ink.withMultipliedAlpha (look.fill));
+            g.fillPath (under);
+        }
+        if (on && look.glow > 0.0f)
+        {
+            g.setColour (ink.withMultipliedAlpha (0.25f));
+            g.strokePath (line, juce::PathStrokeType (lw * look.width + look.glow, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour (ink);
+        g.strokePath (line, juce::PathStrokeType (lw * look.width));
     }
 
-    const auto size = (float) t.size.fadeHandle;
+    const auto size = look.point > 0.0f ? look.point : (float) t.size.fadeHandle;
     const auto selected = selectedIn != nullptr ? selectedIn (lane) : juce::Array<int>();
     for (int i = 0; i < count; ++i)
     {

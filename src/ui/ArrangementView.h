@@ -129,6 +129,7 @@ private:
         te::Track::Ptr track;
         te::AutomatableParameter::Ptr lane;   // none: the track itself
         int fromY = 0, heightFrom = 0;
+        bool upward = false;                  // Main's while it's pinned: it hangs from the bottom, so its top edge moves
         int lineY = -1, indent = 0;           // where it would land, while moving
         te::AudioTrack::Ptr before, group;    // a track's: before this one, in this group
         int laneIndex = -1;                   // a lane's: its place among its track's

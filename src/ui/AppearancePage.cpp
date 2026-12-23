@@ -1419,6 +1419,7 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
         num ("Corners", "radius", 3, 0, 16, 1, pixels);
         num ("Outline", "outline", 0, 0, 3, 0.5, offOr (pixels));
         num ("Start line on notes", "start", 0, 0, 4, 0.5, offOr (pixels));
+        num ("Repeats' notes", "repeat", 0.6, 0, 1, 0.05, percent);
         num ("Glow", "glow", 0, 0, 24, 1, glow);
         s.row ("Wave", std::make_unique<ColourField> (tm, Choice::Options { { "ink", "Contrast" }, { "ink.light", "Light" }, { "ink.dark", "Dark" } },
                                                      at (tm, path + "/wave", "ink"), to (tm, path + "/wave")));
@@ -1435,6 +1436,29 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
     {
         num ("Width", "width", 1, 1, 4, 0.5, pixels);
         num ("Glow", "glow", 0, 0, 20, 1, glow);
+    }
+    else if (key == "curve")
+    {
+        num ("Line", "width", 1.5, 0.5, 6, 0.25, [] (double v) { return juce::String (v, 2); });
+        num ("Points", "point", 0, 0, 24, 1, [] (double v) { return v <= 0.0 ? juce::String ("Theme's") : juce::String (juce::roundToInt (v)) + " px"; });
+        num ("Fill under it", "fill", 0, 0, 1, 0.05, offOr (percent));
+        num ("Glow", "glow", 0, 0, 24, 1, glow);
+    }
+    else if (key == "drop")
+    {
+        num ("Places' outlines", "faint", 0.35, 0, 1, 0.05, offOr (percent));
+        num ("Place under the mouse", "lit", 0.5, 0, 1, 0.05, offOr (percent));
+        num ("Landing place", "wash", 0.25, 0, 1, 0.05, offOr (percent));
+        num ("Landing outline", "width", 2, 0, 8, 0.5, [] (double v) { return v <= 0.0 ? juce::String ("Off") : juce::String (v, 1); });
+        s.row ("Colour", std::make_unique<ColourField> (tm, Choice::Options { { {}, "Highlight" } }, at (tm, path + "/color"), to (tm, path + "/color")));
+        s.hint ("Where a panel, a part of one or a lane can go while you drag it.");
+    }
+    else if (key == "float")
+    {
+        s.row ("Outline", std::make_unique<ColourField> (tm, Choice::Options { { {}, "Edge" } }, at (tm, path + "/outline"), to (tm, path + "/outline")));
+        num ("Shadow", "shadow", 8, 0, 48, 1, offOr (pixels));
+        num ("Shadow offset", "offset", 2, 0, 24, 1, pixels);
+        num ("Shadow darkness", "darkness", 0.3, 0, 1, 0.05, offOr (percent));
     }
     else if (key == "handle")
     {
