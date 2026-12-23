@@ -279,6 +279,7 @@ public:
         addOrganiseItems (menu, view.actions, &view, view.selection, *track, ThemeLookAndFeel::theme (*this));
         view.actions.addTo (menu, "track.rename", &view);
         view.actions.addTo (menu, "track.savePreset", &view);
+        view.actions.addTo (menu, "track.rack", &view);
         view.actions.addTo (menu, "track.delete", &view);   // destroys this header via the edit change
         styleMenu::show (std::move (menu));
     }

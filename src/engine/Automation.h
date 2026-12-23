@@ -74,14 +74,22 @@ private:
         juce::ValueTree before;   // the curve before the pass (no points: the lane was empty)
         te::AutomationMode mode;
         bool stopped = false;     // Stop ended it (a release didn't)
+        /* For a control with modulation, which Tracktion writes as played: what the hand set, and when, to write
+           instead (modulation.md: a lane sets the knob and modulation adds to it). */
+        std::map<double, float> hand;
+        double last = 0.0;
+        float rest = 0.0f;        // its setting before the pass
     };
     std::map<te::AutomatableParameter*, Pass> passes;
+    std::map<te::AutomatableParameter*, float> settings;   // each modulated control's own, for `rest`
     juce::ReferenceCountedArray<te::AutomatableParameter> watched;
     static float valueBefore (te::AutomatableParameter&, const Pass&, te::TimePosition);
     void watchParameters();
     void unwatchParameters();
     void curveHasChanged (te::AutomatableParameter&) override {}
     void recordingStatusChanged (te::AutomatableParameter&) override;
+    void parameterChanged (te::AutomatableParameter&, float) override;
+    static void writeHand (te::AutomatableParameter&, const Pass&);
 };
 
 /** The controls a lane can automate: every parameter of a device in a track's own chain (not a clip's plugins or

@@ -152,6 +152,21 @@ public:
         paintMaterial (g, getLocalBounds().toFloat(), t.material (MaterialRole::card, "devices/card"), ctx);
     }
 
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            showMenu();
+    }
+
+    /** By anywhere that isn't a control: along the chain, into a rack or out of it. */
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() || ! e.mouseWasDraggedSinceMouseDown())
+            return;
+        if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this); container != nullptr && ! container->isDragAndDropActive())
+            container->startDragging (DeviceDrag::of (*plugin), this);
+    }
+
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
@@ -326,6 +341,30 @@ private:
         return juce::jlimit (t.size.button, t.size.field, textWidth (preset.getButtonText(), TextStyle::body) + 2 * t.space.m);
     }
 
+    void showMenu()
+    {
+        const auto step = [p = plugin] (std::function<void (te::Track&, te::Plugin&)> change)
+        {
+            return [p, change]
+            {
+                if (auto* owner = p->getOwnerTrack())   // still in the song
+                {
+                    p->edit.getUndoManager().beginNewTransaction();
+                    change (*owner, *p);
+                }
+            };
+        };
+        const auto rack = rackOf (*plugin);
+        juce::PopupMenu menu;
+        menu.addItem (rack ? "Put in a rack inside " + rack.name() : juce::String ("Put in a rack"),
+                      step ([] (te::Track& t, te::Plugin& p) { makeRack (t, { &p }); }));
+        if (rack)
+            menu.addItem ("Take out of " + rack.name(), step ([] (te::Track& t, te::Plugin& p) { takeOut (t, p); }));
+        menu.addSeparator();
+        menu.addItem ("Remove", [p = plugin] { if (p->getOwnerTrack() != nullptr) removeDevice (*p); });
+        styleMenu::show (std::move (menu));
+    }
+
     /** The device's presets, stock then yours, the last one used ticked; and saving one. */
     void showPresets()
     {
@@ -496,9 +535,158 @@ private:
 };
 
 //==============================================================================
-DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l) : learn (l), selection (s), watcher (w)
+/** The row the cards stand in: draws each rack's surface under its head and devices, and takes a device or a rack
+    dragged along it, with a line where it would go. */
+class DevicePanel::Strip final : public juce::Component,
+                                 public juce::DragAndDropTarget
 {
-    viewport.setViewedComponent (&content, false);
+public:
+    explicit Strip (DevicePanel& p) : panel (p) {}
+
+    struct Surface { Rack rack; juce::Rectangle<int> area; };
+    std::vector<Surface> surfaces;   // outer ones first
+
+private:
+    struct Place { te::Plugin* before; juce::String into; int x; };
+    DevicePanel& panel;
+    std::optional<Place> place;
+
+    /** Where a drop at `p` would go: before the first device whose middle is to the right, in the innermost rack
+        under the mouse. */
+    Place placeAt (juce::Point<int> p) const
+    {
+        Place found { nullptr, {}, 0 };
+        juce::Rectangle<int> inside;
+        for (const auto& s : surfaces)
+            if (p.x >= s.area.getX() && p.x < s.area.getRight())
+            {
+                found.into = s.rack.id();
+                inside = s.area;
+                if (s.rack.isFolded())   // its devices aren't showing: at its end
+                {
+                    const auto held = devicesIn (*panel.track, s.rack);
+                    const auto chain = deviceChain (*panel.track);
+                    found.before = chain[chain.indexOf (held.getLast()) + 1];
+                    found.x = s.area.getRight();
+                    return found;
+                }
+            }
+        const auto gap = ThemeLookAndFeel::theme (*this).space.m / 2;
+        found.x = (panel.cards.empty() ? 0 : panel.addDevice.getX()) - gap;
+        for (auto& card : panel.cards)
+        {
+            const auto shown = panel.boundsShowing (card->getPlugin());
+            if (p.x < shown.getCentreX())
+            {
+                found.before = &card->getPlugin();
+                found.x = shown.getX() - gap;
+                break;
+            }
+        }
+        if (! inside.isEmpty())
+            found.x = juce::jlimit (inside.getX(), inside.getRight(), found.x);
+        return found;
+    }
+
+    bool fits (const juce::var& drag, const Place& p) const
+    {
+        Rack rack;
+        const auto moving = DeviceDrag::devicesIn (*panel.track, drag, rack);
+        for (auto around = findRack (*panel.track, p.into); around; around = findRack (*panel.track, around.parent()))
+            if (rack && around == rack)
+                return false;
+        return canMoveDevices (*panel.track, moving, p.before) || (moving.size() == 1 && moving[0] == p.before);   // in or out of a rack where it stands
+    }
+
+    bool isInterestedInDragSource (const SourceDetails& d) override
+    {
+        Rack rack;
+        return panel.track != nullptr && ! DeviceDrag::devicesIn (*panel.track, d.description, rack).isEmpty();
+    }
+    void itemDragMove (const SourceDetails& d) override
+    {
+        const auto p = placeAt (d.localPosition);
+        place = fits (d.description, p) ? std::optional<Place> (p) : std::nullopt;
+        repaint();
+        const auto seen = panel.viewport.getLocalPoint (this, d.localPosition);
+        panel.viewport.autoScroll (seen.x, seen.y, ThemeLookAndFeel::theme (*this).size.row, ThemeLookAndFeel::theme (*this).space.m);
+    }
+    void itemDragExit (const SourceDetails&) override { place.reset(); repaint(); }
+    void itemDropped (const SourceDetails& d) override
+    {
+        const auto p = placeAt (d.localPosition);
+        place.reset();
+        repaint();
+        if (panel.track == nullptr || ! fits (d.description, p))
+            return;
+        Rack rack;
+        const auto moving = DeviceDrag::devicesIn (*panel.track, d.description, rack);
+        auto* before = p.before;
+        if (moving.contains (before))   // where it stands: only which rack it's in changes
+        {
+            const auto chain = deviceChain (*panel.track);
+            before = chain[chain.indexOf (moving.getLast()) + 1];
+        }
+        panel.track->edit.getUndoManager().beginNewTransaction();
+        moveDevices (*panel.track, moving, before, p.into, rack);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        for (const auto& s : surfaces)
+        {
+            PaintContext ctx { t, this };
+            if (place.has_value() && place->into == s.rack.id())
+                ctx.outline = t.roles.accent;
+            paintMaterial (g, s.area.toFloat(), t.material (MaterialRole::panel, "devices/rack"), ctx);
+        }
+    }
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (! place.has_value())
+            return;
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        g.setColour (t.roles.accent);
+        g.fillRect (place->x - t.line, 0, 2 * t.line, getHeight());
+    }
+};
+
+juce::Rectangle<int> DevicePanel::boundsShowing (te::Plugin& plugin) const
+{
+    for (const auto& s : content->surfaces)   // a folded rack stands for its devices
+        if (s.rack.isFolded() && devicesIn (*track, s.rack).contains (&plugin))
+            return s.area;
+    for (const auto& card : cards)
+        if (&card->getPlugin() == &plugin)
+            return card->getBounds();
+    return {};
+}
+
+bool DevicePanel::refreshRacks()
+{
+    juce::StringArray shape;
+    const auto now = track != nullptr ? racksOf (*track) : std::vector<Rack>();
+    for (const auto& rack : now)
+        shape.add (rack.id() + rack.parent() + (rack.isFolded() ? "-" : "+"));
+    for (auto& card : cards)
+        shape.add (rackOf (card->getPlugin()).id());
+    if (shape == rackShape)
+        return false;
+    rackShape = shape;
+    racks.clear();
+    for (const auto& rack : now)
+    {
+        content->addAndMakeVisible (*racks.emplace_back (std::make_unique<RackHead> (*track, rack)));
+        racks.back()->onNotice = [this] (const juce::String& message) { notice (message); };
+    }
+    return true;
+}
+
+//==============================================================================
+DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l) : learn (l), selection (s), watcher (w), content (std::make_unique<Strip> (*this))
+{
+    viewport.setViewedComponent (content.get(), false);
     viewport.setScrollBarsShown (false, true);
     addAndMakeVisible (viewport);
     addAndMakeVisible (rail);
@@ -507,7 +695,7 @@ DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l) : learn
     addAndMakeVisible (hint);
     addDevice.setWantsKeyboardFocus (false);
     addDevice.onClick = [this] { showAddMenu(); };
-    content.addAndMakeVisible (addDevice);
+    content->addAndMakeVisible (addDevice);
     lookAndFeelChanged();
     selection.addChangeListener (this);
     setTrack (selection.getTrack());
@@ -534,6 +722,9 @@ void DevicePanel::setTrack (te::Track* newTrack)
 
     track = newTrack;
     cards.clear();
+    racks.clear();
+    rackShape.clear();
+    content->surfaces.clear();
     sourceCard = nullptr;
     refresh();
 }
@@ -564,9 +755,11 @@ void DevicePanel::refresh()
     {
         cards.clear();
         for (auto* plugin : chain)
-            content.addAndMakeVisible (*cards.emplace_back (std::make_unique<Card> (*this, *plugin)));
-        layoutCards();
+            content->addAndMakeVisible (*cards.emplace_back (std::make_unique<Card> (*this, *plugin)));
+        rackShape.clear();   // the racks' heads go with them
     }
+    if (refreshRacks())
+        layoutCards();
 
     const auto wantsInstrument = track != nullptr && kindOf (*track) == TrackKind::midi
                               && std::none_of (chain.begin(), chain.end(), [] (auto* p) { return isInstrument (*p); });
@@ -574,7 +767,7 @@ void DevicePanel::refresh()
     {
         instrumentSlot = wantsInstrument ? std::make_unique<InstrumentSlot> (*this) : nullptr;
         if (instrumentSlot != nullptr)
-            content.addAndMakeVisible (*instrumentSlot);
+            content->addAndMakeVisible (*instrumentSlot);
         layoutCards();
     }
 
@@ -588,7 +781,7 @@ void DevicePanel::refresh()
     {
         sourceCard = shown ? std::make_unique<SourceCard> (shown) : nullptr;
         if (sourceCard != nullptr)
-            content.addAndMakeVisible (*sourceCard);
+            content->addAndMakeVisible (*sourceCard);
         layoutCards();
         viewport.setViewPosition (0, 0);
     }
@@ -609,6 +802,8 @@ void DevicePanel::refresh()
     bool relayout = sourceCard != nullptr && sourceCard->refresh();
     for (auto& card : cards)
         relayout = card->refresh() || relayout;
+    for (auto& rack : racks)
+        relayout = rack->refresh() || relayout;
     if (relayout)
         layoutCards();
 }
@@ -629,13 +824,56 @@ void DevicePanel::layoutCards()
         instrumentSlot->setBounds (x, 0, t.size.knobCell * 3, height);
         x = instrumentSlot->getRight() + t.space.m;
     }
+    // Each rack's surface runs from its head to its last device, a little inside the rack it's in.
+    content->surfaces.clear();
+    std::vector<Rack> open;   // the racks around where we are, outermost first
+    const auto step = t.space.s;
+    const auto closeTo = [&] (size_t depth)
+    {
+        for (; open.size() > depth; open.pop_back())
+            for (auto& s : content->surfaces)
+                if (s.rack == open.back())
+                {
+                    s.area.setRight (x - t.space.m + step);
+                    x = s.area.getRight() + t.space.m;
+                }
+    };
     for (auto& card : cards)
     {
-        card->setBounds (x, 0, card->widthFor (height), height);
+        const auto around = racksAround (card->getPlugin());
+        size_t same = 0;
+        while (same < std::min (open.size(), around.size()) && open[same] == around[same])
+            ++same;
+        closeTo (same);
+        auto hidden = std::any_of (open.begin(), open.end(), [] (auto& r) { return r.isFolded(); });
+        for (auto d = same; d < around.size(); ++d)
+        {
+            const auto inset = (int) d * step;
+            for (auto& head : racks)
+                if (head->getRack() == around[d])
+                {
+                    head->setVisible (! hidden);
+                    if (! hidden)
+                    {
+                        head->setBounds (x, inset, head->widthFor (height - 2 * inset), height - 2 * inset);
+                        content->surfaces.push_back ({ around[d], head->getBounds() });
+                        x = head->getRight() + t.space.m;
+                    }
+                }
+            open.push_back (around[d]);
+            hidden = hidden || around[d].isFolded();
+        }
+        card->setVisible (! hidden);
+        if (hidden)
+            continue;
+        const auto inset = (int) around.size() * step;
+        card->setBounds (x, inset, card->widthFor (height - 2 * inset), height - 2 * inset);
         x = card->getRight() + t.space.m;
     }
+    closeTo (0);
+    content->repaint();
     addDevice.setBounds (x, 0, t.size.button * 3 / 2, t.size.row);
-    content.setSize (addDevice.getRight() + t.space.m, height);
+    content->setSize (addDevice.getRight() + t.space.m, height);
 }
 
 juce::PopupMenu DevicePanel::instrumentMenu()

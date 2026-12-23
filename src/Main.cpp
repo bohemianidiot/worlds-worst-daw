@@ -1,4 +1,6 @@
 #include "DemoSong.h"
+#include "engine/MidiEffects.h"
+#include "engine/Racks.h"
 #include "engine/AudioEngine.h"
 #include "engine/Automation.h"
 #include "engine/Bounce.h"
@@ -395,6 +397,25 @@ public:
                         wwd::setValue (*param, param->getParameterName().contains ("2") ? -8.0f : 6.0f);
         });
         add ([shoot, this] { shoot ("faces", *getTopLevelComponent()); });
+        add ([this]   // a rack with macros round the two, another inside it, and one folded
+        {
+            auto* track = session->selection.getTrack();
+            for (auto* plugin : wwd::deviceChain (*track))
+                plugin->deleteFromParent();
+            for (const auto* name : { "Tremolo", "Chorus", "Limiter", "Reverb" })
+                for (const auto& device : wwd::stockDevices())
+                    if (juce::String (device.name) == name)
+                        wwd::insertDevice (*track, wwd::createStock (track->edit, device.type));
+            const auto chain = wwd::deviceChain (*track);
+            const auto n = chain.size();
+            const auto outer = wwd::makeRack (*track, { chain[n - 4], chain[n - 3], chain[n - 2] });
+            wwd::makeRack (*track, { chain[n - 3] });
+            wwd::addMacro (*track, outer).setName ("Space");
+            wwd::addMacro (*track, outer).setName ("Dirt");
+            wwd::setFolded (wwd::makeRack (*track, { chain[n - 1] }), true);
+            wwd::setShownSource (*track, {});
+        });
+        add ([shoot, this] { shoot ("racks", *getTopLevelComponent()); });
         add ([this]   // two groups, one inside the other, and two tracks selected
         {
             auto& edit = session->song.getEdit();
@@ -1054,6 +1075,21 @@ private:
                 statusBar.showNotice (problem.isEmpty() ? "Saved " + file.getFileNameWithoutExtension() + " in My presets" : problem);
             });
         }, [this] { return session != nullptr && session->selection.getTrack() != nullptr && ! wwd::deviceChain (*session->selection.getTrack()).isEmpty(); });
+        const auto effects = [this]   // the selected track's
+        {
+            juce::Array<wwd::te::Plugin*> found;
+            if (auto* track = session != nullptr ? session->selection.getTrack() : nullptr)
+                for (auto* plugin : wwd::deviceChain (*track))
+                    if (! wwd::isInstrument (*plugin) && ! wwd::isMidiEffect (*plugin))
+                        found.add (plugin);
+            return found;
+        };
+        a.handle ("track.rack", [this, effects]
+        {
+            auto* track = session->selection.getTrack();
+            track->edit.getUndoManager().beginNewTransaction();
+            wwd::makeRack (*track, effects());
+        }, [effects] { return ! effects().isEmpty(); });
         const auto picked = [this, edit]
         {
             auto tracks = session != nullptr ? session->selection.getTracks() : juce::Array<wwd::te::Track*>();

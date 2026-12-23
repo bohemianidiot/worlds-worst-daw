@@ -1,0 +1,66 @@
+#pragma once
+
+#include "Modulation.h"
+
+namespace wwd
+{
+/** Racks (docs/systems/racks.md): devices beside each other in a chain, held together under a name with macros of their
+    own. The sound still passes through the devices in the order they show; a rack is how they're kept, moved, switched
+    and saved. A rack can hold racks. Every edit joins the caller's undo step; folding is a view's state. */
+struct Rack
+{
+    juce::ValueTree state;
+
+    explicit operator bool() const { return state.isValid(); }
+    bool operator== (const Rack& o) const { return state == o.state; }
+    juce::String id() const;
+    juce::String name() const;
+    /** The rack it's in, or "". */
+    juce::String parent() const;
+    bool isFolded() const;
+};
+
+/** The track's racks that have devices, in the chain's order, each before the ones in it. */
+std::vector<Rack> racksOf (te::Track&);
+Rack findRack (te::Track&, const juce::String& id);
+/** The innermost rack a device is in. */
+Rack rackOf (te::Plugin&);
+/** Its devices, those in racks inside it too. */
+juce::Array<te::Plugin*> devicesIn (te::Track&, const Rack&);
+/** The racks around a device or a rack's own, outermost first. */
+std::vector<Rack> racksAround (te::Plugin&);
+
+/** Holds these devices, and any between them, in a new rack ("Rack 2"), inside whichever rack held the first. */
+Rack makeRack (te::Track&, const juce::Array<te::Plugin*>&);
+/** Out of its rack, into the one around that, to stand just after the rack it left (or before, if it was first). */
+void takeOut (te::Track&, te::Plugin&);
+void renameRack (te::Track&, const Rack&, const juce::String&);
+void setFolded (const Rack&, bool);
+/** Lets go of the devices, which stay; its macros stay on the track. */
+void unpackRack (te::Track&, const Rack&);
+/** With its devices and macros. */
+void removeRack (te::Track&, const Rack&);
+/** On if any device in it is. Off remembers which were off already, for on again. */
+bool isRackOn (te::Track&, const Rack&);
+void setRackOn (te::Track&, const Rack&, bool on);
+
+std::vector<ModSource> macrosOf (te::Track&, const Rack&);
+ModSource addMacro (te::Track&, const Rack&);
+/** The rack whose macro this is, or "". */
+juce::String rackOf (const ModSource&);
+
+/** Moves devices (a rack's, together) to just before `before` (nullptr: last) and into `into` ("" for none). MIDI
+    effects stay first, then instruments, then effects: false, and nothing moved, if that would break. `whole`: the
+    rack being moved, which keeps its devices. */
+bool canMoveDevices (te::Track&, const juce::Array<te::Plugin*>&, te::Plugin* before);
+bool moveDevices (te::Track&, const juce::Array<te::Plugin*>&, te::Plugin* before, const juce::String& into, const Rack& whole = {});
+/** Says which rack a device is in, where it already stands ("" for none). */
+void putInRack (te::Plugin&, const juce::String& id);
+/** A device just put between two of a rack's is in that rack. */
+void joinRackAround (te::Plugin&);
+
+/** Racks, sources and what they move, among `devices`, for a preset; and putting them on the devices made from it
+    (the same order; nullptr for one that couldn't be made). */
+juce::var describeLinks (te::Track&, const juce::Array<te::Plugin*>& devices);
+void applyLinks (te::Track&, const juce::var& links, const juce::Array<te::Plugin*>& devices);
+} // namespace wwd

@@ -72,5 +72,12 @@ void stopModulating (const ModSource&, te::AutomatableParameter&);
 float baseValue (te::AutomatableParameter&);
 /** 0..1 over the parameter's travel, and as the device spells it. */
 float baseNormalised (te::AutomatableParameter&);
+/** Every control in the song that can be modulated or automated: the devices', the sources' and the macros. */
+juce::Array<te::AutomatableParameter*> allControls (te::Edit&);
+/** Tracktion saves what a control plays, modulation and all. Puts its own setting there instead, so undo, a save and a
+    lane of one point keep what the hand set. For one control after it's set, as part of that undo step (`undo`), or
+    for all of them before an undo or a save. */
+void keepBase (te::AutomatableParameter&, juce::UndoManager* undo);
+void keepBases (te::Edit&);
 juce::String baseText (te::AutomatableParameter&);
 } // namespace wwd

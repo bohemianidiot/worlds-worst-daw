@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ModulationRail.h"
+#include "RackHead.h"
 #include "SoundDrop.h"
 #include "engine/Presets.h"
 #include "engine/Devices.h"
@@ -40,6 +41,7 @@ public:
 private:
     class Card;
     class InstrumentSlot;
+    class Strip;
 
     ControlLearn& learn;
     void notice (const juce::String& message) { if (onNotice != nullptr) onNotice (message); }
@@ -49,8 +51,9 @@ private:
     te::Track::Ptr track;
     te::Plugin::Ptr highlighted;
     juce::Viewport viewport;
-    juce::Component content;
+    std::unique_ptr<Strip> content;   // the cards in a row, on their racks; devices and racks are dragged along it
     std::vector<std::unique_ptr<Card>> cards;
+    std::vector<std::unique_ptr<RackHead>> racks;   // as racksOf() lists them
     ModulationRail rail;                       // left of the cards, which scroll beside it
     std::unique_ptr<SourceCard> sourceCard;    // the source picked in it, first among the cards
     juce::Label hint;
@@ -77,6 +80,11 @@ private:
     void songChanged() override;
     void frame() override { if (isShowing()) refresh(); }
     void layoutCards();
+    /** Where a device shows: its card, or the folded rack it's in. */
+    juce::Rectangle<int> boundsShowing (te::Plugin&) const;
+    /** Follows which racks there are, what's in them and which are folded. True if any of that changed. */
+    bool refreshRacks();
+    juce::StringArray rackShape;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DevicePanel)
 };

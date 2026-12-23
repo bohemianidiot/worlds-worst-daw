@@ -238,7 +238,10 @@ ModSource addSource (te::Track& track, SourceKind kind)
     {
         if (auto* audio = dynamic_cast<te::AudioTrack*> (&track))   // Main has none
         {
-            made.macro = audio->getMacroParameterListForWriting().createMacroParameter();
+            auto& list = audio->getMacroParameterListForWriting();
+            if (! list.state.getParent().isValid())   // undoing the track's first macro took the list out of the song; Tracktion keeps using it
+                audio->state.addChild (list.state, -1, &track.edit.getUndoManager());
+            made.macro = list.createMacroParameter();
             made.macro->macroName = "Macro " + made.macro->paramID;   // Tracktion finds a controller's macro again by this: never two alike
         }
     }
@@ -313,6 +316,39 @@ void stopModulating (const ModSource& source, te::AutomatableParameter& param) {
 float baseValue (te::AutomatableParameter& param)
 {
     return param.hasActiveModifierAssignments() ? param.getCurrentBaseValue() : param.getCurrentValue();
+}
+
+juce::Array<te::AutomatableParameter*> allControls (te::Edit& edit)
+{
+    auto controls = edit.getAllAutomatableParams (true);
+    for (auto* track : te::getAudioTracks (edit))
+        for (auto* macro : track->getMacroParameters())
+            controls.add (macro);
+    return controls;
+}
+
+void keepBase (te::AutomatableParameter& param, juce::UndoManager* undo)
+{
+    if (! param.hasActiveModifierAssignments())
+        return;
+    const auto base = param.getCurrentExplicitValue();
+    auto* macro = dynamic_cast<te::MacroParameter*> (&param);
+    auto state = macro != nullptr ? macro->state : param.automatableEditElement.elementState;
+    // Each control is saved under its own id but for these.
+    const auto saved = macro != nullptr                                             ? te::IDs::value
+                     : dynamic_cast<te::AuxSendPlugin*> (param.getPlugin()) != nullptr ? te::IDs::auxSendSliderPos
+                     : param.paramID == "biopolar"                                  ? te::IDs::bipolar
+                                                                                    : juce::Identifier (param.paramID);
+    if (state.hasProperty (saved))   // a hosted plugin's controls are saved by the plugin
+        state.setProperty (saved, base, undo);
+    if (auto& curve = param.getCurve(); undo != nullptr && curve.getNumPoints() == 1 && ! param.isCurrentlyRecording())
+        curve.setPointValue (0, base);
+}
+
+void keepBases (te::Edit& edit)
+{
+    for (auto* param : allControls (edit))
+        keepBase (*param, nullptr);
 }
 
 float baseNormalised (te::AutomatableParameter& param) { return param.valueRange.convertTo0to1 (param.valueRange.getRange().clipValue (baseValue (param))); }

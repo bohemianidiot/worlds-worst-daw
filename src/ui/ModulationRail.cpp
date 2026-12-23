@@ -33,10 +33,14 @@ void showSourceMenu (const ModSource& source)
                 }
         });
     });
-    menu.addItem ("Remove", [source]
+    menu.addItem ("Remove", [safe = te::makeSafeRef (editOf (source)), id = source.id()]
     {
-        editOf (source).getUndoManager().beginNewTransaction();
-        removeSource (source);
+        if (auto* e = safe.get())
+            if (const auto found = findSource (*e, id))
+            {
+                e->getUndoManager().beginNewTransaction();
+                removeSource (found);
+            }
     });
     styleMenu::show (std::move (menu));
 }
@@ -441,8 +445,9 @@ SourceCard::~SourceCard() = default;
 
 bool SourceCard::refresh()
 {
-    const auto now = targetsOf (source);
-    const auto same = std::equal (targets.begin(), targets.end(), now.begin(), now.end(), [] (auto& row, auto* p) { return row->getParameter() == p; });
+    const auto look = polls++ % 15 == 0;
+    const auto now = look ? targetsOf (source) : std::vector<te::AutomatableParameter*>();
+    const auto same = ! look || std::equal (targets.begin(), targets.end(), now.begin(), now.end(), [] (auto& row, auto* p) { return row->getParameter() == p; });
     if (! same)
     {
         targets.clear();

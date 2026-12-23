@@ -133,6 +133,71 @@ public:
             wwd::removeSource (b);
         }
 
+        beginTest ("Undo and redo return a modulated knob, a macro and a source's controls to what the hand set");
+        {
+            auto& um = edit->getUndoManager();
+            const auto macro = wwd::addSource (track, wwd::SourceKind::macro);
+            const auto lfo = wwd::addSource (track, wwd::SourceKind::lfo);
+            auto& volume = *wwd::faderOf (track)->volParam;
+            auto& rate = *dynamic_cast<te::LFOModifier&> (*lfo.modifier).rateParam;
+            wwd::setValue (*macro.macro, 1.0f);
+            wwd::setValue (volume, 0.9f);
+            wwd::modulate (macro, volume, 0.25f);   // plays at its most: what's saved must still be 0.9
+            volume.updateFromAutomationSources ({});
+            expectWithinAbsoluteError (volume.getCurrentValue(), 1.0f, 0.001f);
+            um.beginNewTransaction();
+            wwd::setValue (volume, 0.8f);
+            wwd::setValue (rate, 3.0f);
+            wwd::undo (*edit);
+            expectWithinAbsoluteError (wwd::baseValue (volume), 0.9f, 0.001f);
+            expectWithinAbsoluteError (rate.getCurrentValue(), 1.0f, 0.001f);
+            wwd::redo (*edit);
+            expectWithinAbsoluteError (wwd::baseValue (volume), 0.8f, 0.001f);
+            expectWithinAbsoluteError (rate.getCurrentValue(), 3.0f, 0.001f);
+            um.beginNewTransaction();
+            wwd::setValue (*macro.macro, 0.2f);
+            wwd::undo (*edit);
+            expectWithinAbsoluteError (macro.macro->getCurrentValue(), 1.0f, 0.001f);
+            wwd::removeSource (macro);
+            wwd::removeSource (lfo);
+        }
+
+        beginTest ("A first macro undone, then another added: it's in the song and works");
+        {
+            auto fresh = te::createEmptyEdit (t.engine, {});
+            fresh->ensureNumberOfAudioTracks (1);
+            auto& own = *te::getAudioTracks (*fresh).getFirst();
+            fresh->getUndoManager().beginNewTransaction();
+            wwd::addSource (own, wwd::SourceKind::macro);
+            wwd::undo (*fresh);
+            expect (wwd::sourcesOf (own).empty());
+            fresh->getUndoManager().beginNewTransaction();
+            const auto again = wwd::addSource (own, wwd::SourceKind::macro);
+            expect (again.track() == &own && wwd::canModulate (again, *wwd::faderOf (own)->volParam));
+            expect (again.macro->state.isAChildOf (fresh->state));
+        }
+
+        beginTest ("A macro another source moves saves its own setting");
+        {
+            const auto file = t.folder.getChildFile ("Moved").getChildFile ("Moved.wwdsong");
+            {
+                wwd::Song song (t.engine, file);
+                auto& first = *te::getAudioTracks (song.getEdit()).getFirst();
+                const auto a = wwd::addSource (first, wwd::SourceKind::macro), b = wwd::addSource (first, wwd::SourceKind::macro);
+                wwd::setValue (*a.macro, 1.0f);
+                wwd::setValue (*b.macro, 0.3f);
+                wwd::modulate (a, *b.macro, 0.4f);
+                b.macro->updateFromAutomationSources ({});
+                expectWithinAbsoluteError (b.macro->getCurrentValue(), 0.7f, 0.001f);
+                expect (song.save());
+            }
+            wwd::Song song (t.engine, file);
+            const auto sources = wwd::sourcesOf (*te::getAudioTracks (song.getEdit()).getFirst());
+            expect (sources.size() == 2);
+            if (sources.size() == 2)
+                expectWithinAbsoluteError (wwd::baseValue (*sources[1].macro), 0.3f, 0.001f);
+        }
+
         beginTest ("An LFO on the volume is heard in a render, and is still there after a save");
         {
             const auto file = t.folder.getChildFile ("Mod").getChildFile ("Mod.wwdsong");

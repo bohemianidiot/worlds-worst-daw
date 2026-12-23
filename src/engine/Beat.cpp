@@ -1,4 +1,5 @@
 #include "Beat.h"
+#include "Racks.h"
 #include "MidiEffects.h"
 #include "Clips.h"
 #include "Controllers.h"
@@ -158,6 +159,7 @@ SamplerPlugin* addRow (te::Track& track, int note)
     for (auto* row : rows)
         at = std::max (at, track.pluginList.indexOf (row) + 1);
     track.pluginList.insertPlugin (plugin, at, nullptr);
+    joinRackAround (*plugin);
     return sampler;
 }
 

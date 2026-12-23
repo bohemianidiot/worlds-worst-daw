@@ -1,4 +1,5 @@
 #include "engine/Automation.h"
+#include "engine/Modulation.h"
 #include "engine/Mixer.h"
 #include "engine/Song.h"
 #include "engine/UtilityPlugin.h"
@@ -209,7 +210,7 @@ public:
             std::unique_ptr<te::test_utilities::EnginePlayer> player;
             std::unique_ptr<wwd::AutomationPasses> passes;
 
-            Pass (te::Engine& engine, te::AutomationMode mode, bool emptyLane = false) : edit (te::createEmptyEdit (engine, {}))
+            Pass (te::Engine& engine, te::AutomationMode mode, bool emptyLane = false, bool modulated = false) : edit (te::createEmptyEdit (engine, {}))
             {
                 edit->ensureNumberOfAudioTracks (1);
                 track = te::getAudioTracks (*edit)[0];
@@ -220,6 +221,13 @@ public:
                 {
                     wwd::addPoint (*gain, te::TimePosition(), 0.0f);   // a flat lane at 0 dB to write over
                     wwd::addPoint (*gain, te::TimePosition::fromSeconds (4.0), 0.0f);
+                }
+                if (modulated)
+                {
+                    const auto macro = wwd::addSource (*track, wwd::SourceKind::macro);
+                    wwd::setValue (*macro.macro, 1.0f);
+                    wwd::modulate (macro, *gain, 0.1f);
+                    utility->updateActiveParameters();   // in the app a timer does
                 }
                 wwd::setMode (*track, mode);
                 passes = std::make_unique<wwd::AutomationPasses> (*edit);
@@ -336,6 +344,28 @@ public:
             expectWithinAbsoluteError (pass.valueAt (1.1), -20.0f, 0.5f, "Latch: held to Stop");
             expectWithinAbsoluteError (pass.valueAt (2.0), 0.0f, 0.01f, "Latch: back after Stop, not held to the song's end");
         }
+
+        beginTest ("With modulation or without, a pass writes what the hand set, and the lane carries on after Stop");
+        for (const auto mode : { te::AutomationMode::touch, te::AutomationMode::latch })
+            for (const auto empty : { true, false })
+                for (const auto modulated : { true, false })
+                {
+                    Pass pass (t.engine, mode, empty, modulated);
+                    pass.advance (0.5);
+                    expect (! modulated || pass.gain->getCurrentValue() > 1.0f);
+                    pass.gain->parameterChangeGestureBegin();
+                    pass.set (-20.0f);
+                    pass.advance (0.25);
+                    pass.set (-10.0f);
+                    pass.advance (0.25);
+                    pass.gain->parameterChangeGestureEnd();
+                    pass.advance (0.5);
+                    pass.stop();
+                    expectWithinAbsoluteError (pass.valueAt (0.3), 0.0f, 0.05f, "before");
+                    expectWithinAbsoluteError (pass.valueAt (0.52), -20.0f, 1.0f, "held");
+                    expectWithinAbsoluteError (pass.valueAt (0.95), -10.0f, 0.5f, "to the release");
+                    expectWithinAbsoluteError (pass.valueAt (2.5), 0.0f, 0.05f, "after");
+                }
 
         beginTest ("Reset to default and Clear lane: one undo step each, undo restores the curve");
         {

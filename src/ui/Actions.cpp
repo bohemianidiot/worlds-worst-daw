@@ -46,6 +46,7 @@ std::vector<ActionInfo> makeList()
         { "track.arm", "Arm track", "Track", "Arms the selected track for recording, keeping the others armed", {} },
         { "track.rename", "Rename track", "Track", "Edits the selected track's name", {} },
         { "track.savePreset", "Save devices as preset...", "Track", "Saves all the selected track's devices, or a beat track's kit, as one preset", {} },
+        { "track.rack", "Put effects in a rack", "Track", "Holds all the selected track's effects together in one rack, with macros of its own", {} },
         { "track.delete", "Delete track", "Track", "Deletes the selected track", {} },
         { "track.group", "Group tracks", "Track", "Puts the selected tracks in a group: one fader, devices and folding for all of them", { key ('g', ctrl) } },
         { "track.ungroup", "Ungroup", "Track", "Takes the group apart; its tracks stay", { key ('g', ctrl | shift) } },

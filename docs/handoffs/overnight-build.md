@@ -27,6 +27,7 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 | 12.3 groups, several tracks at once, moving, folding, row heights, solo-safe, colours | built, tested by machine | "Takes" |
 | 12.4 edit cursor and time ranges, 12.5 header meters, 12.6 freeze, bounce, sends in stems, CPU readout | built, tested by machine | "Time ranges, meters, freeze" |
 | 13.1 modulation sources, rings, macros; 13.4 a controller as a source | built, tested by machine | "Modulation" |
+| 13.2 racks with macros, dragging devices along the chain, chains that save their modulation | built, tested by machine; dragging not tried with a real mouse | "Racks" |
 
 ## Calls I made (for Stephen to confirm or change)
 - Synth, Keys and all effects are our own code, not Tracktion's 4OSC or Airwindows (stock-devices.md says why). Every range, default and name is DRAFT.
@@ -37,6 +38,7 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 - With monitoring (I) on, a track playing back sounds its clips and its input together. Pausing the input while a clip plays is possible if you prefer it.
 - The Devices and Notes panels open slightly taller (260, was 240), so grouped knobs fit two rows.
 
+- A rack is devices in a row under one name, with macros. Chains side by side in one rack aren't built.
 - Modulation sources belong to the track, not to a device. A note-by-note envelope source isn't possible in the engine; the LFO can restart on each note instead.
 - Fixed on the way: the EQ's and Compressor's curves were never drawn (only their dots and guides).
 

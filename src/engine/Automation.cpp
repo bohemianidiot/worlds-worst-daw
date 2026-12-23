@@ -2,6 +2,7 @@
 #include "Devices.h"
 #include "Modulation.h"
 #include "Mixer.h"
+#include <set>
 
 namespace wwd
 {
@@ -198,10 +199,12 @@ void AutomationPasses::changeListenerCallback (juce::ChangeBroadcaster*)
 void AutomationPasses::watchParameters()
 {
     unwatchParameters();
-    for (auto* param : edit.getAllAutomatableParams (true))
+    for (auto* param : allControls (edit))
     {
         param->addListener (this);
         watched.add (param);
+        if (param->hasActiveModifierAssignments())
+            settings[param] = param->getCurrentExplicitValue();
     }
 }
 
@@ -211,6 +214,7 @@ void AutomationPasses::unwatchParameters()
         param->removeListener (this);
     watched.clear();
     passes.clear();
+    settings.clear();
 }
 
 void AutomationPasses::recordingStatusChanged (te::AutomatableParameter& param)
@@ -222,7 +226,11 @@ void AutomationPasses::recordingStatusChanged (te::AutomatableParameter& param)
         // song plays doesn't split it.
         edit.getUndoManager().beginNewTransaction();
         if (auto* track = param.getTrack())
-            passes[&param] = { param.getCurve().state.createCopy(), track->automationMode.get(), false };
+        {
+            auto& pass = passes[&param] = { param.getCurve().state.createCopy(), track->automationMode.get(), false, {}, 0.0, 0.0f };
+            if (const auto was = settings.find (&param); was != settings.end())
+                pass.rest = was->second;
+        }
         return;
     }
 
@@ -240,6 +248,7 @@ void AutomationPasses::recordingStatusChanged (te::AutomatableParameter& param)
         const auto release = transport.getCurrentPlaybackContext()->getPosition();
         const auto back = release + touchReturn;
         auto& curve = param.getCurve();
+        writeHand (param, pass->second);
         const auto returnTo = valueBefore (param, pass->second, back);
         const auto held = curve.getValueAt (release);
         curve.removePointsInRegion ({ release, back + te::TimeDuration::fromSeconds (1.0e-6) });
@@ -249,15 +258,85 @@ void AutomationPasses::recordingStatusChanged (te::AutomatableParameter& param)
     passes.erase (pass);
 }
 
+void AutomationPasses::parameterChanged (te::AutomatableParameter& param, float)
+{
+    if (! param.hasActiveModifierAssignments())
+        return;
+    const auto value = param.getCurrentExplicitValue();
+    settings[&param] = value;
+    const auto pass = passes.find (&param);
+    auto* playback = edit.getTransport().getCurrentPlaybackContext();
+    if (pass == passes.end() || playback == nullptr || ! param.isCurrentlyRecording())
+        return;
+    // Going round a loop, the newest time over a stretch is the one kept.
+    auto& [before, mode, stopped, hand, last, rest] = pass->second;
+    const auto now = playback->getPosition().inSeconds();
+    if (now >= last)
+        hand.erase (hand.upper_bound (last), hand.upper_bound (now));
+    hand[now] = value;
+    last = now;
+}
+
+namespace
+{
+std::set<std::pair<double, float>> pointsIn (const te::AutomationCurve& curve)
+{
+    std::set<std::pair<double, float>> points;
+    for (int i = 0; i < curve.getNumPoints(); ++i)
+        points.insert ({ curve.getPointTime (i).inSeconds(), curve.getPointValue (i) });
+    return points;
+}
+} // namespace
+
+void AutomationPasses::writeHand (te::AutomatableParameter& param, const Pass& pass)
+{
+    if (pass.hand.empty())
+        return;
+    constexpr double block = 0.012;   // the value was written up to a block before it was noted here
+    auto& curve = param.getCurve();
+    te::AutomationCurve was ({}, pass.before);
+    was.setOwnerParameter (&param);
+    const auto old = pointsIn (was);
+    for (int i = 0; i < curve.getNumPoints(); ++i)
+    {
+        const auto time = curve.getPointTime (i).inSeconds();
+        const auto value = curve.getPointValue (i);
+        if (old.count ({ time, value }) > 0)
+            continue;
+        const auto lane = old.empty() ? pass.rest : was.getValueAt (curve.getPointTime (i));
+        if (time > pass.last + block && ! old.empty() && std::abs (value - lane) < 1.0e-4f)
+            continue;   // back on the lane, after the pass
+        auto after = pass.hand.upper_bound (time + block);   // the first set later than this point
+        const auto isJump = i + 1 < curve.getNumPoints() && curve.getPointTime (i + 1).inSeconds() - time < 1.0e-5;   // the value it jumps from
+        if (isJump && after != pass.hand.begin() && std::prev (after)->first > time - block)
+            --after;
+        curve.setPointValue (i, after != pass.hand.begin() ? std::prev (after)->second : lane);
+    }
+}
+
 void AutomationPasses::playStopped()
 {
-    // Tracktion's stop cuts back to a lane that had points; a lane that was empty would keep the last value to the
-    // end of the song, so it goes back to the value from before the pass where the pass stopped.
-    // Every point is the pass's, so its last one marks where Stop ended it.
     for (auto& [param, pass] : passes)
-        if (auto& curve = param->getCurve(); pass.stopped && pass.before.getNumChildren() == 0 && curve.getNumPoints() > 0)
-            curve.addPoint (curve.getPointTime (curve.getNumPoints() - 1) + te::TimeDuration::fromSeconds (1.0e-3),
-                            valueBefore (*param, pass, {}), 0.0f);
+        if (pass.stopped)
+            writeHand (*param, pass);
+
+    // Tracktion leaves the lane ramping from the pass's last value to its next point, or holding it to the song's end;
+    // it goes back at once to what it was, where Stop ended the pass: at the last point that's the pass's.
+    for (auto& [param, pass] : passes)
+    {
+        if (! pass.stopped)
+            continue;
+        const te::AutomationCurve was ({}, pass.before);
+        const auto old = pointsIn (was);
+        auto& curve = param->getCurve();
+        for (int i = curve.getNumPoints(); --i >= 0;)
+            if (const auto time = curve.getPointTime (i); old.count ({ time.inSeconds(), curve.getPointValue (i) }) == 0)
+            {
+                const auto back = time + te::TimeDuration::fromSeconds (1.0e-3);
+                curve.addPoint (back, valueBefore (*param, pass, back), 0.0f);
+                break;
+            }
+    }
     passes.clear();
 }
 

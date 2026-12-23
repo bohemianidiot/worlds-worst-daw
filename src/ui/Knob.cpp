@@ -143,7 +143,7 @@ Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p)
         }
         return altDragged.has_value();
     };
-    dial.onAltDrag = [this] (int up) { setAmount (*altDragged, altFrom + (float) up / 150.0f); };   // DRAFT: 150 px for the whole way
+    dial.onAltDrag = [this] (int up) { setAmount (*altDragged, altFrom + (float) (up / dial.getMouseDragSensitivity())); };   // as far as turning the knob itself
     dial.onMenu = [this] { showParameterMenu (*param); };
 
     for (auto* text : { &name, &value })

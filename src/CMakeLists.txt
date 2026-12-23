@@ -42,6 +42,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Groove.cpp
     engine/Notes.cpp
     engine/Modulation.cpp
+    engine/Racks.cpp
     engine/NoteAdjust.cpp
     engine/NoteLayers.cpp
     engine/TimeValue.cpp
@@ -84,6 +85,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/DevicePanel.cpp
     ui/Knob.cpp
     ui/ModulationRail.cpp
+    ui/RackHead.cpp
     ui/MixerView.cpp
     ui/NoteSelection.cpp
     ui/NoteAdjustments.cpp

@@ -61,6 +61,7 @@ private:
     juce::Viewport viewport;
     juce::Component list;
     std::vector<std::unique_ptr<Target>> targets;
+    int polls = 0;   // finding what it moves looks at every control in the song: a few times a second is enough
 
     int inset() const;
     int rowsIn (int height) const;

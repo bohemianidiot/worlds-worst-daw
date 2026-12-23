@@ -27,7 +27,7 @@ From general knowledge of these programs, not looked up tonight; check before le
 - Every change is one undo step. Removing a source lets go of all it moved.
 
 ## Connections
-- **Automation:** macros and sources' controls have lanes; a lane sets the knob, modulation adds to it. **Presets:** a device's preset leaves modulation out; a chain keeps the sources (13.2). **Export, freeze, bounce:** heard, as it runs in the engine. **Saving:** Tracktion's own MODIFIERS and MACROPARAMETERS on the track. **Guide:** Devices.
+- **Automation:** macros and sources' controls have lanes; a lane sets the knob, modulation adds to it. **Presets:** a device's preset leaves modulation out; a chain or a rack keeps the sources (racks.md). **Undo and saving:** Tracktion saves what a control plays, so `keepBase` puts the hand's setting there; a new way to set a control goes through `setValue` or `ParameterGesture`, which call it. **Writing automation:** a pass writes what the hand set (`AutomationPasses`). **Export, freeze, bounce:** heard, as it runs in the engine. **Saving:** Tracktion's own MODIFIERS and MACROPARAMETERS on the track. **Guide:** Devices.
 - **Styles:** `devices/source` (*Modulation source*, a chip), `devices/modulation` (*Modulation ring*, the `knobArc` part: shown or not, its width). A source's colour is from the track palette. A card uses `devices/card` and `devices/screen`.
 - **Design:** `src/engine/Modulation` over Tracktion's modifiers and macros; `src/ui/ModulationRail`; the ring and the drop are in `Knob`, so every knob has them. Anything that shows a control's setting reads `baseNormalised` / `baseText`, not the parameter's current value, which includes modulation.
 

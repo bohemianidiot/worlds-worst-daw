@@ -21,6 +21,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     MixDevicesTest.cpp
     StockDevicesTest.cpp
     ModulationTest.cpp
+    RacksTest.cpp
     PresetsTest.cpp
     LoudnessTest.cpp
     SamplerTest.cpp
@@ -70,6 +71,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Groove.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Notes.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Modulation.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Racks.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/NoteAdjust.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/NoteLayers.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/TimeValue.cpp

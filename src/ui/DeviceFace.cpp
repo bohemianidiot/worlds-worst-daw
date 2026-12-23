@@ -1,4 +1,5 @@
 #include "DeviceFace.h"
+#include "engine/Modulation.h"
 #include "Panel.h"
 #include "engine/Devices.h"
 #include "engine/MixDevices.h"
@@ -56,7 +57,7 @@ private:
     juce::Point<float> handleOf (size_t band, juce::Rectangle<float> a) const
     {
         const auto& b = eq.bands[band];
-        return { xOf (b.frequency->getCurrentValue(), a), yOf (EqPlugin::isCut (band) ? 0.0 : b.gain->getCurrentValue(), a) };
+        return { xOf (baseValue (*b.frequency), a), yOf (EqPlugin::isCut (band) ? 0.0 : baseValue (*b.gain), a) };   // where the hand put it; the curve moves with modulation
     }
 
     void paintScreen (juce::Graphics& g, juce::Rectangle<float> screen, juce::Colour ink, juce::Colour faint) override
@@ -174,7 +175,7 @@ private:
         const auto now = juce::Time::getMillisecondCounter();
         ParameterGesture turn (q);
         turn.begin (i != wheeled || now - lastWheel > 500);
-        turn.set (values.convertTo0to1 (values.snapToLegalValue (q.getCurrentValue() + step)));
+        turn.set (values.convertTo0to1 (values.snapToLegalValue (baseValue (q) + step)));
         turn.end();
         wheeled = i;
         lastWheel = now;
@@ -299,7 +300,7 @@ private:
     }
 
     bool looping() const { return sampler.loop->getCurrentValue() >= 0.5f; }
-    float xOf (const te::AutomatableParameter::Ptr& p, juce::Rectangle<float> a) const { return a.getX() + a.getWidth() * p->getCurrentValue() / 100.0f; }
+    float xOf (const te::AutomatableParameter::Ptr& p, juce::Rectangle<float> a) const { return a.getX() + a.getWidth() * baseValue (*p) / 100.0f; }
 
     void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
     {
@@ -381,9 +382,9 @@ private:
         auto value = juce::jlimit (0.0f, 1.0f, (e.position.x - a.getX()) / a.getWidth());
         constexpr auto least = 0.002f;   // Start stays before End
         if (dragged == sampler.start.get())
-            value = std::min (value, sampler.end->getCurrentValue() / 100.0f - least);
+            value = std::min (value, baseValue (*sampler.end) / 100.0f - least);
         else
-            value = std::max (value, sampler.start->getCurrentValue() / 100.0f + (dragged == sampler.end.get() ? least : 0.0f));
+            value = std::max (value, baseValue (*sampler.start) / 100.0f + (dragged == sampler.end.get() ? least : 0.0f));
         move->set (juce::jlimit (0.0f, 1.0f, value));
     }
 

@@ -1,4 +1,6 @@
 #include "Song.h"
+#include "Modulation.h"
+#include "Racks.h"
 #include "Recorder.h"
 #include "Groove.h"
 #include "Timeline.h"
@@ -282,12 +284,12 @@ class ParametersFollowUndo final : private te::AutomatableParameter::Listener
 public:
     explicit ParametersFollowUndo (te::Edit& edit)
     {
-        for (auto* plugin : te::getAllPlugins (edit, false))
-            for (auto* param : plugin->getAutomatableParameters())
-            {
-                param->addListener (this);
-                params.add (param);
-            }
+        keepBases (edit);   // so a control whose own setting the undo changes is seen to change
+        for (auto* param : allControls (edit))
+        {
+            param->addListener (this);
+            params.add (param);
+        }
     }
 
     ~ParametersFollowUndo() override
@@ -396,6 +398,7 @@ bool Song::withOwnLoop (const std::function<bool()>& write)
 
 bool Song::save()
 {
+    keepBases (*edit);
     const bool saved = withOwnLoop ([this] { return te::EditFileOperations (*edit).save (false, true, false); })
                        && makeFilePortable (file);
     if (saved)
@@ -415,6 +418,7 @@ void Song::autosave()
 
     // Written straight from the state (not EditFileOperations: no wait cursor, no lowered audio priority), with the
     // song's own loop put into the copy rather than into the transport, so nothing is heard.
+    keepBases (*edit);
     edit->flushState();
     auto state = edit->state.createCopy();
     if (ownLoop.has_value())
@@ -627,10 +631,17 @@ bool playsMidi (te::Track& track)
 
 te::Plugin* setInstrument (te::Track& track, te::Plugin::Ptr instrument)
 {
+    juce::String rack;   // the new one takes the old one's place in it
     for (auto* plugin : deviceChain (track))
         if (isInstrument (*plugin))
+        {
+            rack = rackOf (*plugin).id();
             plugin->deleteFromParent();
-    return insertDevice (track, instrument);
+        }
+    auto* made = insertDevice (track, instrument);
+    if (made != nullptr && rack.isNotEmpty())
+        putInRack (*made, rack);
+    return made;
 }
 
 te::AudioTrack* addMidiTrack (te::Edit& edit, te::Plugin::Ptr instrument)

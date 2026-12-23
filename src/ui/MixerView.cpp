@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "engine/Modulation.h"
 #include "ColourMenu.h"
 #include "TrackMenus.h"
 #include "Panel.h"
@@ -218,7 +219,7 @@ public:
             bus.setText (target->getName(), juce::dontSendNotification);
         if (! level.isMouseButtonDown())
             level.setValue (baseNormalised (*send->gain), juce::dontSendNotification);
-        level.setTooltip (formatDb (send->getGainDb()) + " dB");
+        level.setTooltip (formatDb (te::volumeFaderPositionToDB (baseValue (*send->gain))) + " dB");
         pre.setToggleState (isPreFader (*send), juce::dontSendNotification);
     }
 
@@ -381,7 +382,7 @@ public:
         mute.setToggleState (isMuted (*track), juce::dontSendNotification);
         solo.setToggleState (isSoloed (*track), juce::dontSendNotification);
         solo.setColour (juce::TextButton::textColourOffId, isSoloSafe (*track) ? ThemeLookAndFeel::theme (*this).roles.accent : ThemeLookAndFeel::theme (*this).roles.textPrimary);
-        level.setText (formatDb (faderOf (*track)->getVolumeDb()), juce::dontSendNotification);
+        level.setText (formatDb (te::volumeFaderPositionToDB (baseValue (*faderOf (*track)->volParam))), juce::dontSendNotification);
         const auto seconds = trackLatency (*track);   // what this track's devices add; delay compensation evens it out
         latency.setText (seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(), juce::dontSendNotification);
         if (isMain)

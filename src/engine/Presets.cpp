@@ -2,6 +2,7 @@
 #include "Beat.h"
 #include "Devices.h"
 #include "DrumSounds.h"
+#include "Racks.h"
 #include "Song.h"
 #include <BinaryData.h>
 
@@ -133,11 +134,13 @@ juce::Array<juce::File> presetsIn (const juce::File& folder)
     return files;
 }
 
-juce::String write (const juce::File& file, const juce::Array<juce::var>& devices)
+juce::String write (const juce::File& file, const juce::Array<juce::var>& devices, const juce::var& links = {})
 {
     auto* preset = new juce::DynamicObject();
     preset->setProperty ("format", 1);
     preset->setProperty ("devices", devices);
+    if (! links.isVoid())
+        preset->setProperty ("links", links);   // racks, sources and what they move (Racks.h)
     return file.getParentDirectory().createDirectory() && file.replaceWithText (juce::JSON::toString (juce::var (preset)))
                ? juce::String() : "Couldn't write " + file.getFullPathName() + ".";
 }
@@ -249,7 +252,8 @@ juce::File savePreset (const juce::Array<te::Plugin*>& plugins, const juce::File
     if (problem.isNotEmpty())
         return {};
     const auto file = folder.getNonexistentChildFile (legal, presetExtension);
-    if (const auto error = write (file, devices); error.isNotEmpty())
+    auto* track = plugins.getFirst()->getOwnerTrack();
+    if (const auto error = write (file, devices, asRows && track != nullptr ? describeLinks (*track, plugins) : juce::var()); error.isNotEmpty())
         problem = error;
     return problem.isEmpty() ? file : juce::File();
 }
@@ -305,8 +309,11 @@ juce::String dropPreset (te::Track& track, const juce::File& file, bool isNewTra
 
     juce::String problem;
     const auto preset = parse (file);
+    juce::Array<te::Plugin*> made;   // one for each device in the preset
+    te::Plugin* effectsFrom = nullptr;   // with an instrument, its effects come straight after it, before the track's own
     for (const auto& device : devicesIn (preset))
     {
+        made.add (nullptr);
         if (device.hasProperty ("row"))   // a kit changes the sounds under the steps
         {
             const auto note = (int) device["row"];
@@ -317,6 +324,7 @@ juce::String dropPreset (te::Track& track, const juce::File& file, bool isNewTra
                 problem = "A beat track holds " + juce::String (maxRows) + " rows: some sounds were left out.";
             else if (const auto error = turnTo (*row, device, file); problem.isEmpty())
                 problem = error;
+            made.set (made.size() - 1, row);
             continue;
         }
         if (readPreset (file).isKit && ! isNewTrack)
@@ -327,10 +335,21 @@ juce::String dropPreset (te::Track& track, const juce::File& file, bool isNewTra
         if (devicesIn (preset).size() == 1)
             setPresetName (*plugin, file);
         if (isInstrument (*plugin))
-            setInstrument (track, plugin);
+            effectsFrom = setInstrument (track, plugin);
         else
+        {
             insertDevice (track, plugin);
+            if (effectsFrom != nullptr)
+            {
+                const auto chain = deviceChain (track);
+                moveDevices (track, { plugin.get() }, chain[chain.indexOf (effectsFrom) + 1], {});
+                effectsFrom = plugin.get();
+            }
+        }
+        made.set (made.size() - 1, plugin.get());
     }
+    if (isNewTrack || ! readPreset (file).isKit)
+        applyLinks (track, preset["links"], made);
     return problem;
 }
 

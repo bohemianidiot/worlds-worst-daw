@@ -1,4 +1,5 @@
 #include "Devices.h"
+#include "Racks.h"
 #include "LoudnessMeter.h"
 #include "Beat.h"
 #include "Effects.h"
@@ -96,6 +97,7 @@ te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
                                                                         : track.pluginList.indexOf (chain.getLast()) + 1;
     setRole (*plugin, PluginRole::device);
     track.pluginList.insertPlugin (plugin, index, nullptr);
+    joinRackAround (*plugin);
     return plugin.get();
 }
 
@@ -273,6 +275,7 @@ namespace
 void writeOutsideUndo (te::AutomatableParameter& param)
 {
     param.setParameter (param.getCurrentExplicitValue(), juce::sendNotification);   // not what modulation adds to it
+    keepBase (param, nullptr);
 }
 } // namespace
 
@@ -280,6 +283,7 @@ void setValue (te::AutomatableParameter& param, float value)
 {
     writeOutsideUndo (param);
     param.setParameter (value, juce::sendNotification);
+    keepBase (param, &param.getEdit().getUndoManager());
 }
 
 void ParameterGesture::begin (bool newStep)
@@ -299,6 +303,7 @@ void ParameterGesture::set (float normalised)
         writeOutsideUndo (param);
     }
     param.setNormalisedParameter (normalised, juce::sendNotification);
+    keepBase (param, &param.getEdit().getUndoManager());
 }
 
 void ParameterGesture::end()

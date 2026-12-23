@@ -1,4 +1,5 @@
 #include "Bounce.h"
+#include "Modulation.h"
 #include "Beat.h"
 #include "Devices.h"
 #include "Editing.h"
@@ -96,8 +97,8 @@ te::AudioTrack* placeBounce (te::AudioTrack& from, const juce::File& file, te::T
     track->state.setProperty ("paletteColour", colourIndex (from), &edit.getUndoManager());
     moveTracks (edit, { track }, next, groupOf (from));
     routeTo (*track, outputOf (from));
-    faderOf (*track)->setVolumeDb (faderOf (from)->getVolumeDb());
-    faderOf (*track)->setPan (faderOf (from)->getPan());
+    faderOf (*track)->setVolumeDb (te::volumeFaderPositionToDB (baseValue (*faderOf (from)->volParam)));   // not where modulation has it now
+    faderOf (*track)->setPan (baseValue (*faderOf (from)->panParam));
     for (auto* send : sendsOf (from))   // or its reverb would go with the muted source
     {
         auto state = send->state.createCopy();
