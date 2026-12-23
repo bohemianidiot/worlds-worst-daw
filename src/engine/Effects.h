@@ -271,7 +271,8 @@ private:
 };
 
 /** Pitch: moves the sound up or down in semitones by crossfading two moving taps, each lined up with
-    the other as it starts so they never cancel. No added latency. */
+    the other as it starts so they never cancel. What it plays runs behind by half its window on average, which it says;
+    it isn't latency the song makes up for, as the first of a sound comes sooner. */
 class PitchPlugin final : public EffectPlugin
 {
 public:
@@ -281,6 +282,8 @@ public:
     static const char* getPluginName() { return "Pitch"; }
     juce::String getName() const override { return getPluginName(); }
     void reset() override;
+
+    Readout getReadout() override;
 
     te::AutomatableParameter::Ptr semitones, cents, detune, window, feedback;
 
@@ -294,6 +297,10 @@ private:
     float fed[2] {};
     float align (float from, float other) const;
 };
+
+/** The Pitch at the front of an audio track, put there if there's none (at 0 semitones, quick enough to play through):
+    what's played in is heard, and played back, in another key, and recorded as it was played. Joins the caller's undo step. */
+te::Plugin* transposeInput (te::AudioTrack&);
 
 /** Gate: shuts out what's quieter than the threshold; Range sets how far down. */
 class GatePlugin final : public EffectPlugin

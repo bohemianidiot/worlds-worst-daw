@@ -78,6 +78,8 @@ private:
     enum class Drag { none, marker, ruler } drag = Drag::none;
     bool moved = false;
     double grabbed = 0.0;          // from the marker to where it was pressed
+    double leftAt = 0.0;           // where the drag last put it: elsewhere, something else (an undo) moved it
+    bool wantsFit = false;         // a new clip, before the panel had a size
 
     /** The shown file's hits, found in the background. */
     struct Search { std::atomic<bool> stop { false }, done { false }; std::vector<double> found; };

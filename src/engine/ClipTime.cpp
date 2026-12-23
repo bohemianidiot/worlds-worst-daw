@@ -6,7 +6,10 @@ namespace wwd
 {
 namespace
 {
-const juce::Identifier soundTempoID ("wwdSoundTempo");   // our property on an audio clip
+const juce::Identifier soundTempoID ("wwdSoundTempo");   // our properties on an audio clip
+/** Lengthening stopped at the next clip: how much of the file it would have played, and how much it does. A later change of
+    tempo starts from the first while the second still holds (nobody has trimmed it since), so nothing is lost for good. */
+const juce::Identifier wantedID ("wwdWantedLength"), gotID ("wwdCutLength");
 
 /** What a clip plays, in seconds of its file. */
 struct Part
@@ -32,11 +35,13 @@ Part partOf (te::AudioClipBase& clip)
     Part part { pos.getOffset().inSeconds() * speed, pos.getLength().inSeconds(), clip.getLoopStart().inSeconds() * speed, clip.getLoopLength().inSeconds() * speed };
     if (const auto tempo = followedTempo (clip); clip.getAutoTempo() && tempo > 0.0)
         part.length = clip.getLengthInBeats().inBeats() * 60.0 / tempo;   // through any tempo changes
+    if (clip.state.hasProperty (gotID) && std::abs ((double) clip.state[gotID] - part.length) < 0.002)
+        part.length = clip.state[wantedID];
     return part;
 }
 
 /** Makes a clip play `part` of its file: following the song from a sound at `tempo`, or at its own speed (0). */
-void layOut (te::AudioClipBase& clip, const Part& part, double tempo, bool keepsEnds)
+void layOut (te::AudioClipBase& clip, const Part& part, double tempo, bool keepsEnds, bool stopsAtNext = true)
 {
     const auto& song = clip.edit.tempoSequence;
     const auto pos = clip.getPosition();
@@ -55,14 +60,24 @@ void layOut (te::AudioClipBase& clip, const Part& part, double tempo, bool keeps
         speed = beatsPerSecondAt (clip) * 60.0 / tempo;
         end = song.toTime (song.toBeats (pos.getStart()) + te::BeatDuration::fromBeats (part.length * tempo / 60.0));
     }
+    auto* um = clip.getUndoManager();
+    clip.state.removeProperty (wantedID, um);
+    clip.state.removeProperty (gotID, um);
+    const auto whole = end;
     if (keepsEnds)
         end = pos.getEnd();
-    else if (auto* track = clip.getClipTrack(); track != nullptr && ! isCell (clip) && end > pos.getEnd())
+    else if (auto* track = clip.getClipTrack(); track != nullptr && stopsAtNext && ! isCell (clip) && end > pos.getEnd())
         for (auto* other : track->getClips())
             if (const auto start = other->getPosition().getStart(); other != &clip && start >= pos.getEnd() - te::TimeDuration::fromSeconds (0.001))
                 end = std::max (pos.getEnd(), std::min (end, start));
 
     clip.setPosition ({ { pos.getStart(), end }, te::TimeDuration::fromSeconds (part.offset / speed) });
+    if (! keepsEnds && end < whole)
+    {
+        const auto got = partOf (clip).length;
+        clip.state.setProperty (wantedID, part.length, um);
+        clip.state.setProperty (gotID, got, um);
+    }
     if (part.loopLength <= 0.0)
         return;
     if (tempo > 0.0)
@@ -137,14 +152,14 @@ bool followsTempo (const te::Clip& clip)
     return audio != nullptr && audio->getAutoTempo();
 }
 
-void setFollowsTempo (te::AudioClipBase& clip, bool follows)
+void setFollowsTempo (te::AudioClipBase& clip, bool follows, bool stopsAtNext)
 {
     if (clip.getAutoTempo() == follows || (isCell (clip) && ! follows) || clip.getSourceLength().inSeconds() <= 0.0)
         return;
     const auto part = partOf (clip);
     const auto known = soundTempo (clip);
     const auto tempo = ! follows ? 0.0 : known > 0.0 ? known : beatsPerSecondAt (clip) * 60.0;
-    layOut (clip, part, tempo, part.loopLength > 0.0);
+    layOut (clip, part, tempo, part.loopLength > 0.0, stopsAtNext);
     settleStretch (clip);
 }
 

@@ -1,4 +1,6 @@
 #include "Effects.h"
+#include "Devices.h"
+#include "Racks.h"
 
 namespace wwd
 {
@@ -617,6 +619,8 @@ void PitchPlugin::reset()
     fed[0] = fed[1] = 0.0f;
 }
 
+StockPlugin::Readout PitchPlugin::getReadout() { return { juce::String (juce::roundToInt (window->getCurrentValue() / 2.0f)) + " ms behind" }; }
+
 float PitchPlugin::align (float from, float other) const
 {
     // The extra delay, up to 12 ms, where the last 10 ms read there look most like the tap still sounding.
@@ -674,6 +678,21 @@ void PitchPlugin::process (float* left, float* right, int samples)
             x = blend (x, fed[ch], amount);
         }
     }
+}
+
+te::Plugin* transposeInput (te::AudioTrack& track)
+{
+    const auto chain = deviceChain (track);
+    if (auto* first = dynamic_cast<PitchPlugin*> (chain.getFirst()))
+        return first;
+    auto plugin = track.edit.getPluginCache().createNewPlugin (PitchPlugin::xmlTypeName, {});
+    auto& pitch = dynamic_cast<PitchPlugin&> (*plugin);
+    pitch.semitones->setParameter (0.0f, juce::dontSendNotification);
+    pitch.window->setParameter (30.0f, juce::dontSendNotification);   // DRAFT: 15 ms behind, still clean on a low guitar string
+    auto* added = insertDevice (track, plugin);
+    if (! chain.isEmpty())
+        moveDevices (track, { added }, chain.getFirst(), {});
+    return added;
 }
 
 //==============================================================================

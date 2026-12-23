@@ -28,7 +28,7 @@ A panel inside the app for finding sounds without leaving it, behaving like Able
 - **Keys** (when the panel has focus; DRAFT): Up/Down move the selection (and preview, see below), Right opens a folder, Left closes it or jumps to its parent, Enter loads the sound (see 6.3), Esc stops the preview. Space still plays and stops the song.
 
 ### Preview (6.1)
-- **Selecting a sound plays it** (click it, or arrow onto it), when **Preview** is on (default on). Selecting another sound cuts the first off with a short fade; selecting the same one again restarts it. It plays once, at its own speed, not in time with the song (in-time preview comes with time-stretching, later).
+- **Selecting a sound plays it** (click it, or arrow onto it), when **Preview** is on (default on). Selecting another sound cuts the first off with a short fade; selecting the same one again restarts it. It plays once. With **Sync** on (default, under the Preview switch), a sound that states its tempo plays at the song's, and starts on the song's next beat while it plays (time-and-pitch.md, 15.2); any other plays at its own speed, at once. The strip shows a stated tempo.
 - Clicking the waveform in the preview strip plays from that point.
 - **Through the main output** (the Scarlett's outputs 1–2, the same pair the song plays on), whether the song is playing or stopped. It skips the mixer: the Main fader, the mastering devices and the meters don't touch it, and it's never in a bounce or recording. Its level is the **preview volume** dial (−60…+6 dB, default −6 dB, DRAFT), remembered between launches.
 - Preview works with no song tracks at all, and keeps playing across a song change.
@@ -100,4 +100,4 @@ Selection and focus use the existing accent rules; *Missing* uses the warning co
 - **6.3** Drag from the browser onto beat rows and Sampler cards; drop sounds (browser or Explorer) onto the arrangement as audio clips or a new track; Enter/double-click to load.
 
 ## Out of scope (later)
-A *This song* place (the song's own `assets/`), tempo-synced preview and warped clips (with Signalsmith Stretch), favourite stars, colour tags and collections, browsing plugins, presets and devices in the same panel, previewing through a separate headphone output (the 2i2 has only one pair), dropping onto MIDI or beat lanes, and a waveform/sample editor.
+A *This song* place (the song's own `assets/`), favourite stars, colour tags and collections, browsing plugins, presets and devices in the same panel, previewing through a separate headphone output (the 2i2 has only one pair), dropping onto MIDI or beat lanes, and a waveform/sample editor.

@@ -608,6 +608,15 @@ public:
                 preview.stop();
         };
 
+        syncSwitch.setToggleState (storage.getPreviewSync(), juce::dontSendNotification);
+        syncSwitch.setTooltip ("Play loops that state their tempo at the song's, starting on its next beat.");
+        syncSwitch.onClick = [this]
+        {
+            storage.setPreviewSync (syncSwitch.getToggleState());
+            preview.setSync (syncSwitch.getToggleState());
+        };
+        preview.setSync (syncSwitch.getToggleState());
+
         volume.setRange (Preview::minGainDb, Preview::maxGainDb, 0.1);
         volume.setValue (storage.getPreviewGainDb(), juce::dontSendNotification);
         volume.setDoubleClickReturnValue (true, Preview::defaultGainDb);
@@ -621,6 +630,7 @@ public:
         updateVolumeTip();
 
         addAndMakeVisible (previewSwitch);
+        addAndMakeVisible (syncSwitch);
         addAndMakeVisible (volume);
         preview.onChanged = [this] { repaint(); };
         startTimerHz (30);
@@ -637,7 +647,9 @@ public:
         area.removeFromRight (t.space.xs);
         const auto switchWidth = t.size.switchWidth + t.space.s
                                  + juce::roundToInt (ThemeText::width (t, TextStyle::body, previewSwitch.getButtonText())) + t.space.xs;
-        previewSwitch.setBounds (area.removeFromRight (switchWidth).withSizeKeepingCentre (switchWidth, t.size.row));
+        auto switches = area.removeFromRight (switchWidth);
+        previewSwitch.setBounds (switches.removeFromTop (switches.getHeight() / 2));
+        syncSwitch.setBounds (switches);
         area.removeFromRight (t.space.s);
         wave = area;
     }
@@ -659,6 +671,8 @@ public:
         if (shown->wave != nullptr)
         {
             text += dot + formatSeconds (shown->seconds) + dot + formatRate (shown->rate) + " " + formatChannels (shown->channels);
+            if (shown->tempo > 0.0)
+                text += dot + juce::String (juce::roundToInt (shown->tempo)) + " BPM";
             if (shown->seconds > shown->decodedSeconds + 0.01)
                 text += dot + "Preview: first " + juce::String (juce::roundToInt (Preview::longest)) + " s";
         }
@@ -700,7 +714,7 @@ public:
 private:
     Preview& preview;
     AppPropertyStorage& storage;
-    juce::ToggleButton previewSwitch { "Preview" };
+    juce::ToggleButton previewSwitch { "Preview" }, syncSwitch { "Sync" };
     Dial volume;
     juce::Rectangle<int> info, wave;
     double shownPosition = -1.0;

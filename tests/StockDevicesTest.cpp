@@ -2,6 +2,7 @@
 #include "engine/Instruments.h"
 #include "engine/MidiEffects.h"
 #include "engine/Notes.h"
+#include "engine/Song.h"
 #include "TestEngine.h"
 #include "engine/Beat.h"
 
@@ -167,6 +168,36 @@ public:
             auto b = tone (220.0, 0.5f, 1.0);
             run (*plugin, b);
             expect (strength (b, 440.0, 0.3, 0.9) > 4.0 * strength (b, 220.0, 0.3, 0.9));
+
+            // What it says it's behind by is about where a burst's middle ends up.
+            auto& pitch = dynamic_cast<wwd::PitchPlugin&> (*plugin);
+            set (pitch.semitones, -5.0f);
+            set (pitch.window, 60.0f);
+            expectEquals (pitch.getReadout().text, juce::String ("30 ms behind"));
+            auto burst = tone (300.0, 0.5f, 1.0);
+            burst.applyGain (0, 24000, 0.0f);
+            burst.applyGain (28800, 48000 - 28800, 0.0f);   // sounds from 0.5 to 0.6 s
+            run (*plugin, burst);
+            double energy = 0.0, moment = 0.0;
+            for (int i = 0; i < 48000; ++i)
+            {
+                const auto e = (double) burst.getSample (0, i) * burst.getSample (0, i);
+                energy += e;
+                moment += e * i / 48.0;
+            }
+            expectWithinAbsoluteError (moment / energy - 550.0, 30.0, 12.0);
+        }
+
+        beginTest ("Transpose what I play: one Pitch at the front of the track, moving nothing until it's turned");
+        {
+            auto* track = wwd::addAudioTrack (*edit);
+            wwd::insertDevice (*track, create ("wwdChorus"));
+            auto* pitch = wwd::transposeInput (*track);
+            expect (wwd::deviceChain (*track).getFirst() == pitch && wwd::deviceChain (*track).size() == 2);
+            expect (wwd::transposeInput (*track) == pitch && wwd::deviceChain (*track).size() == 2);
+            auto b = tone (220.0, 0.5f, 1.0);
+            run (*pitch, b);
+            expectWithinAbsoluteError (rms (b, 0.3, 0.9), 0.3535f, 0.01f);
         }
 
         beginTest ("Gate: shuts out a quiet tone, passes a loud one");

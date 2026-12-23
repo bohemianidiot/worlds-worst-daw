@@ -1,6 +1,6 @@
 # M11 — Every piece in play
 
-**Status:** planned · **Needs:** [M10](10-daily-driver.md) · **Feeds:** every later milestone (features get built and tested against real sounds in every category); the deep versions in [16](16-effects.md) and [19](19-instruments.md) replace these one at a time.
+**Status:** built 2026-12-23 (overnight), waiting for its playtest · **Needs:** [M10](10-daily-driver.md) · **Feeds:** every later milestone (features get built and tested against real sounds in every category); the deep versions in [16](16-effects.md) and [19](19-instruments.md) replace these one at a time.
 
 **Goal, in plain words:** before any one kind of device gets its best version, every kind we plan has a plain, working one, so every new feature can be tried with real sounds in every category. Today the only stock instrument is the Sampler, and the only stock effects are Utility, EQ, compressor and limiter. Without stand-ins, modulation, the device look, racks and presets would each be designed against a world with no synth, no reverb and no arpeggiator, and get reworked when those arrive. This is "breadth before depth" (decisions.md 2026-12-14).
 

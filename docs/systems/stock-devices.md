@@ -30,7 +30,7 @@ From general knowledge of these products, not a web search in this session: chec
 | Phaser | 2–12 stages, free or synced sweep. |
 | Tremolo | Free or synced, wave to chop, auto-pan. |
 | Filter | Low, band, high pass, notch; drive; moved by the sound's level (Follow) and an LFO. |
-| Pitch | ±24 semitones, fine, spread, window, feedback. No latency; each grain is lined up with the last so notes don't cancel. |
+| Pitch | ±24 semitones, fine, spread, window, feedback. Runs behind by about half its window, which its header says; not reported as latency, since the first of a sound comes sooner. Each grain is lined up with the last so notes don't cancel. |
 | Gate | Threshold, attack, hold, release, range; shows its reduction. |
 
 - **Synth:** two oscillators (sine, triangle, saw, square with pulse width), sub, noise; up to 7 detuned copies; a 12 dB filter with its own envelope, key follow and drive; an amp envelope; an LFO (free or synced) to pitch, cutoff and volume; mono with legato, glide. 16 voices.

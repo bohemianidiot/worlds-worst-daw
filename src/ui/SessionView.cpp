@@ -855,6 +855,8 @@ void SessionView::dropSounds (const juce::Array<juce::File>& files, juce::Point<
 {
     const auto place = placeAt (position);
     fill ([&] (juce::String& problem) { return filesToCells (*place.track, place.scene, files, problem); });
+    if (onSoundsAdded != nullptr && takesSounds (*place.track))
+        onSoundsAdded (files);
 }
 
 bool SessionView::songPartOver (const SongPart& part, juce::Point<int> position)

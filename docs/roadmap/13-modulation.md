@@ -1,6 +1,6 @@
 # M13 — Modulation and racks
 
-**Status:** planned · **Needs:** [M11](11-every-piece.md) (devices in every category to modulate and rack), the automation lane design (9.1) · **Feeds:** [14 The look](14-look.md) (knobs show modulation rings), [16](16-effects.md), [19](19-instruments.md) (deep devices built on it), [17 Beat II](17-beat-2.md) (racks hold beat rows).
+**Status:** built 2026-12-23 (overnight), waiting for its playtest · **Needs:** [M11](11-every-piece.md) (devices in every category to modulate and rack), the automation lane design (9.1) · **Feeds:** [14 The look](14-look.md) (knobs show modulation rings), [16](16-effects.md), [19](19-instruments.md) (deep devices built on it), [17 Beat II](17-beat-2.md) (racks hold beat rows).
 
 **Goal, in plain words:** pillar 2's "one device ecosystem": any LFO, envelope, macro or controller drags onto any parameter, stock or plugin, and chains save as racks with macros. Built before the device look so the look is designed with modulation in it, and before the deep devices so they're built on it.
 

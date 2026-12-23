@@ -368,3 +368,6 @@ Versions after 1.1.0 need a second library, which would be a new dependency. An 
 
 ## 2026-12-23 — Audio in the Session grid always follows the tempo (overnight run)
 Tracktion's launcher counts in beats, and a jam is only useful if the cells stay together. In the arrangement, following stays a switch: off for recordings, on for files that state their tempo (DRAFT).
+
+## 2026-12-23 — Live transpose is the Pitch device, not a setting of its own (overnight run)
+The spec had a transpose on the input and then the same one copied to each take. A Pitch device first on the track does both jobs: the recording is dry, and it plays back through what you heard while tracking. It costs one device and no new engine path (time-and-pitch.md 15.4).

@@ -16,8 +16,8 @@ bool followsTempo (const te::Clip&);
 /** On, the clip keeps to the song's tempo, its changes included, at its own pitch; its length becomes as many beats as
     the sound has (a looping clip keeps its ends). Off, it plays at its own speed again. With no known tempo, the sound is
     taken as being at the song's, so nothing changes until the tempo does. A Session cell always follows. Lengthening
-    stops at the next clip. */
-void setFollowsTempo (te::AudioClipBase&, bool);
+    stops at the next clip (what that takes off comes back with a later tempo), unless the caller makes room after. */
+void setFollowsTempo (te::AudioClipBase&, bool, bool stopsAtNext = true);
 
 /** The tempo its sound was made at, or 0 if nobody has said. */
 double soundTempo (const te::AudioClipBase&);

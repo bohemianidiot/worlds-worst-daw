@@ -76,6 +76,7 @@ public:
 
     /** A dropped sound that couldn't be used, in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
+    std::function<void (const juce::Array<juce::File>&)> onSoundsAdded;   // files that came in as audio clips
 
     void paint (juce::Graphics&) override;
     void addPanelMenu (juce::PopupMenu&) override;

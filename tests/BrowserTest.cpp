@@ -250,6 +250,56 @@ public:
             expect (out.getSample (0, 999) < 0.01f);
             expectEquals (lastSound (out), 999);
         }
+
+        beginTest ("Preview: waits for its beat to the sample, cutting what plays at once; stopping while it waits cancels it");
+        {
+            wwd::Preview preview (nullptr);
+            preview.setGainDb (0.0f);
+            preview.prepare (48000.0);
+            preview.setSound (constantSound (48000, 48000.0));
+            preview.playFrom (0.0);
+            render (preview, 512);
+            const auto from = 7.0;   // the stream time of the next block
+            const auto timed = [&] (int length)
+            {
+                juce::AudioBuffer<float> out (2, length);
+                out.clear();
+                for (int start = 0; start < length; start += 256)
+                    preview.render (out.getWritePointer (0, start), out.getWritePointer (1, start), std::min (256, length - start), from + start / 48000.0);
+                return out;
+            };
+            preview.playAt (0.0, from + 1000 / 48000.0);
+            const auto out = timed (2048);
+            expect (std::abs (out.getSample (0, 241)) < 1.0e-6f && std::abs (out.getSample (0, 999)) < 1.0e-6f, "silent until the beat");
+            int first = 300;
+            while (first < 2048 && out.getSample (0, first) == 0.0f)
+                ++first;
+            expect (std::abs (first - 1001) <= 1, "starts at " + juce::String (first));
+            preview.playAt (0.0, from + 1.0);
+            timed (512);
+            preview.stop();
+            expectEquals (lastSound (timed (48128)), -1);
+        }
+
+        beginTest ("Preview: stretched, it lasts as long as it should, at its own pitch, and tells its place in the file");
+        {
+            auto sound = constantSound (44100, 44100.0);
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 44100; ++i)
+                    sound->data.audio.setSample (ch, i, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 441.0 * i / 44100.0));
+            wwd::stretchPreview (*sound, 2.0);
+            expectEquals (sound->data.audio.getNumSamples(), 22050);
+            int crossings = 0;
+            for (int i = 5001; i < 15001; ++i)
+                crossings += sound->data.audio.getSample (0, i - 1) < 0.0f && sound->data.audio.getSample (0, i) >= 0.0f ? 1 : 0;
+            expectWithinAbsoluteError (crossings, 100, 2);
+            wwd::Preview preview (nullptr);
+            preview.prepare (44100.0);
+            preview.setSound (std::move (sound));
+            preview.playFrom (0.5);
+            render (preview, 4410);
+            expectWithinAbsoluteError (preview.getPosition(), 0.7, 0.001);
+        }
     }
 };
 

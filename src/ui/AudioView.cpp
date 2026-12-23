@@ -6,6 +6,7 @@
 #include "engine/Onsets.h"
 #include "engine/Session.h"
 #include "engine/Song.h"
+#include "engine/Transport.h"
 #include "PortalRows.h"
 #include "theme/RenderCaches.h"
 #include "theme/ThemeText.h"
@@ -16,7 +17,7 @@ void addTimeAndPitch (juce::PopupMenu& menu, Actions& actions, ActionScope* scop
 {
     juce::PopupMenu items;
     for (auto* id : { "clip.followTempo", "clip.halfTempo", "clip.doubleTempo", "", "clip.transposeUp", "clip.transposeDown", "clip.octaveUp", "clip.octaveDown", "",
-                      "clip.percussive", "clip.clearMarkers", "", "clip.edit" })
+                      "clip.percussive", "clip.clearMarkers" })
         if (*id == 0)
             items.addSeparator();
         else
@@ -39,10 +40,10 @@ void handleTimeAndPitch (ActionScope& scope, std::function<juce::Array<te::Audio
     const auto follow = every ([] (Clip& c) { return followsTempo (c); });
     scope.handle ("clip.followTempo", [each, follow] { each ([on = ! follow()] (Clip& c) { setFollowsTempo (c, on); }); }, any ([] (Clip& c) { return ! isCell (c); }), follow);
     for (const auto& [id, by] : { std::pair { "clip.halfTempo", 0.5 }, { "clip.doubleTempo", 2.0 } })
-        scope.handle (id, [each, by] { each ([by] (Clip& c) { if (soundTempo (c) > 0.0) setSoundTempo (c, soundTempo (c) * by); }); },
+        scope.handle (id, [each, by] { each ([by] (Clip& c) { if (soundTempo (c) > 0.0 && soundTempos.contains (soundTempo (c) * by)) setSoundTempo (c, soundTempo (c) * by); }); },
                       any ([by] (Clip& c) { return soundTempo (c) > 0.0 && soundTempos.contains (soundTempo (c) * by); }));
     for (const auto& [id, by] : { std::pair { "clip.transposeUp", 1.0 }, { "clip.transposeDown", -1.0 }, { "clip.octaveUp", 12.0 }, { "clip.octaveDown", -12.0 } })
-        scope.handle (id, [each, by] { each ([by] (Clip& c) { setTranspose (c, transposeOf (c) + by); }); },
+        scope.handle (id, [each, by] { each ([by] (Clip& c) { if (std::abs (transposeOf (c) + by) <= mostTranspose) setTranspose (c, transposeOf (c) + by); }); },
                       any ([by] (Clip& c) { return std::abs (transposeOf (c) + by) <= mostTranspose; }));
     const auto percussive = every ([] (Clip& c) { return isPercussive (c); });
     scope.handle ("clip.percussive", [each, percussive] { each ([on = ! percussive()] (Clip& c) { setPercussive (c, on); }); }, any ([] (Clip&) { return true; }), percussive);
@@ -94,6 +95,14 @@ AudioView::AudioView (te::Edit& e, AppPropertyStorage& storage, Selection& s, So
     handle ("view.properties", [this] { showProperties (! layout.propertiesShown); }, hasClip, [this] { return layout.propertiesShown; });
     handle ("edit.delete", [this] { removeMarker (marker); }, [this] { return marker >= 0; });
     handleTimeAndPitch (*this, [this] { return targets(); });
+    const auto looped = [this] { auto* c = clip(); return c != nullptr && loops (*c); };
+    handle ("clip.loop", [this, looped]   // the clip shown, whatever else is selected
+    {
+        const auto on = ! looped();
+        edit.getUndoManager().beginNewTransaction();
+        for (auto* c : targets())
+            setLooping (*c, on);
+    }, [this] { auto* c = clip(); return c != nullptr && c->canLoop(); }, looped);
 
     selection.addChangeListener (this);
     watcher.add (*this);
@@ -157,8 +166,7 @@ void AudioView::show (te::WaveAudioClip* c)
             });
         }
     }
-    if (other)
-        zoomToFit();
+    wantsFit = wantsFit || other;
     placePortal();
 }
 
@@ -269,11 +277,15 @@ void AudioView::resized()
     }
     dock.setBounds (getLocalBounds());
     across.setBounds (contentArea().removeFromBottom (t.size.scrollbar));
-    setView (viewStart, pixelsPerSecond);
+    if (wantsFit && contentArea().getWidth() > 0)
+        zoomToFit();
+    else
+        setView (viewStart, pixelsPerSecond);
 }
 
 void AudioView::zoomToFit()
 {
+    wantsFit = false;
     const auto part = played();
     const auto margin = part.getLength() * 0.02;
     if (part.getLength() > 0.0 && contentArea().getWidth() > 0)
@@ -489,7 +501,8 @@ void AudioView::mouseDown (const juce::MouseEvent& e)
     if (marker >= 0)
     {
         drag = Drag::marker;
-        grabbed = atX ((float) e.x) - warpMarks (*c)[(size_t) marker].at;
+        leftAt = warpMarks (*c)[(size_t) marker].at;
+        grabbed = atX ((float) e.x) - leftAt;
     }
     else if (rulerArea().contains (e.getPosition()) && ! isCell (*c))
     {
@@ -516,9 +529,15 @@ void AudioView::mouseDrag (const juce::MouseEvent& e)
     }
     if (! moved && e.getDistanceFromDragStart() < dragSlop)
         return;
+    if (const auto marks = warpMarks (*c); ! juce::isPositiveAndBelow (marker, (int) marks.size()) || std::abs (marks[(size_t) marker].at - leftAt) > 1.0e-6)
+    {
+        drag = Drag::none;
+        return;
+    }
     if (! std::exchange (moved, true))
         edit.getUndoManager().beginNewTransaction();
     moveWarpMark (*c, marker, snapped (atX ((float) e.x) - grabbed));
+    leftAt = warpMarks (*c)[(size_t) marker].at;
     repaint();
 }
 
@@ -658,8 +677,9 @@ PortalDescription AudioView::describe()
                              [each] (bool on) { each ([on] (te::AudioClipBase& c) { setFollowsTempo (c, on); }); });
     follow.enabled = [this] { auto* c = clip(); return c != nullptr && ! isCell (*c); };
     auto tempo = number ("audio.tempo", "Its tempo", "The tempo the sound was made at, in beats a minute. Unknown: it's taken as the song's when it starts to follow",
-                         soundTempos, 0.01, 120.0, [] (te::AudioClipBase& c) { return soundTempo (c); }, [] (te::AudioClipBase& c, double v) { setSoundTempo (c, v); });
-    tempo.text = [] (double v) { return v <= 0.0 ? juce::String ("unknown") : juce::String (v, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."); };
+                         soundTempos, 0.01, 120.0, [] (te::AudioClipBase& c) { return soundTempo (c) > 0.0 ? soundTempo (c) : tempoNow (c.edit); },
+                         [] (te::AudioClipBase& c, double v) { setSoundTempo (c, v); });   // unknown: a drag starts from the song's
+    tempo.text = [this] (double v) { auto* c = clip(); return c == nullptr || soundTempo (*c) <= 0.0 ? juce::String ("unknown") : juce::String (v, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."); };
     auto scale = rowOf (PortalRow::Kind::buttons, "audio.scaleTempo", {}, "Its tempo was read at half or double what it is");
     for (auto* id : { "clip.halfTempo", "clip.doubleTempo" })
         scale.buttons.push_back ({ findAction (id)->name, findAction (id)->description, [this, id] { actions.run (id, this); }, [this, id] { return actions.isEnabled (id, this); }, nullptr });

@@ -62,6 +62,7 @@ std::vector<ActionInfo> makeList()
         { "track.fold", "Fold group", "Track", "Hides or shows the tracks in the selected group", {} },
         { "track.moveUp", "Move track up", "Track", "Moves the selected tracks above the one before them", {} },
         { "track.moveDown", "Move track down", "Track", "Moves the selected tracks below the one after them", {} },
+        { "track.transposeInput", "Transpose what I play", "Track", "Puts a Pitch device first on the selected audio track, so you hear yourself in another key while you record. The recording stays as you played it", {} },
         { "track.soloSafe", "Solo-safe", "Track", "Soloing other tracks never silences this one (a reverb, a click)", {} },
         { "track.freeze", "Freeze", "Track", "Turns the selected tracks' clips and devices into plain audio, to save the computer work; again brings them back", {} },
         { "track.bounce", "Bounce to a new track", "Track", "Writes the selected tracks, or the selected stretch of time, through their devices to audio on a new track", {} },

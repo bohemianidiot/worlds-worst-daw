@@ -86,4 +86,41 @@ void setLoop (te::Edit& edit, te::TimeRange range)
     edit.getTransport().looping = true;
     edit.markAsChanged();
 }
+
+double tempoNow (te::Edit& edit) { return edit.tempoSequence.getBeatsPerSecondAt (edit.getTransport().getPosition()) * 60.0; }
+
+BeatClock::BeatClock (te::Edit& e) : edit (e) { edit.addModifierTimer (*this); }
+BeatClock::~BeatClock()                         { edit.removeModifierTimer (*this); }
+
+void BeatClock::updateStreamTime (te::TimePosition songTime, int)
+{
+    const auto now = edit.engine.getDeviceManager().getCurrentStreamTime();   // this block's start: it moves on at the end
+    if (std::exchange (block, now) != now)   // a block the loop goes round in comes in two parts
+        offset = now - songTime.inSeconds();
+}
+
+double BeatClock::nextBeatHeard() const
+{
+    auto& transport = edit.getTransport();
+    const auto* context = transport.getCurrentPlaybackContext();
+    if (! transport.isPlaying() || context == nullptr)
+        return -1.0;
+    constexpr auto margin = 0.03;   // the player hears of it a block or two from now
+    const auto now = edit.engine.getDeviceManager().getCurrentStreamTime();
+    const auto beatAfter = [this] (double time)
+    {
+        const auto beat = edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (time)).inBeats();
+        return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::ceil (beat - 1.0e-6))).inSeconds();
+    };
+    auto heard = now - offset - context->getLatencySamples() / context->getSampleRate();   // of the song, now
+    const auto loop = transport.getLoopRange();
+    const auto start = loop.getStart().inSeconds(), end = loop.getEnd().inSeconds();
+    const auto looping = transport.looping && end > start;
+    if (looping && heard >= end && heard - (end - start) >= start)
+        heard -= end - start;
+    auto wait = beatAfter (heard + margin) - heard;
+    if (looping && heard < end && wait >= end - heard)
+        wait = end - heard + beatAfter (start) - start;
+    return now + wait;
+}
 } // namespace wwd

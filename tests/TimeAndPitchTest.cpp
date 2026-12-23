@@ -145,6 +145,26 @@ public:
             expect (track->getClips().isEmpty());
         }
 
+        beginTest ("The rate to offer is the first sound's that the interface has and isn't at");
+        {
+            const juce::Array<double> has { 44100.0, 48000.0 };   // the tone is 48 kHz
+            expectEquals (wwd::rateToOffer (t.engine, { tone }, has, 44100.0), 48000.0);
+            expectEquals (wwd::rateToOffer (t.engine, { tone }, has, 48000.0), 0.0);
+            expectEquals (wwd::rateToOffer (t.engine, { tone }, { 44100.0 }, 44100.0), 0.0);
+        }
+
+        beginTest ("A loop slower than the song takes the room it needs when dropped");
+        {
+            edit.tempoSequence.getTempo (0)->setBpm (30.0);
+            expect (wwd::dropAudioClips (edit, track, seconds (1.2), { tone }).isEmpty());
+            expect (wwd::dropAudioClips (edit, track, seconds (0.0), { loop }).isEmpty());
+            expectWithinAbsoluteError (length (*track->getClips()[1]), 2.0, 0.0001);   // the later one in
+            expectWithinAbsoluteError (track->getClips()[0]->getPosition().getStart().inSeconds(), 2.0, 0.0001);
+            while (! track->getClips().isEmpty())
+                track->getClips()[0]->removeFromParent();
+            edit.tempoSequence.getTempo (0)->setBpm (120.0);
+        }
+
         beginTest ("A loop that says its tempo comes in following, stops at the next clip, undoes and reloads");
         {
             expect (wwd::dropAudioClips (edit, track, seconds (0.0), { loop, tone }).isEmpty());
@@ -155,6 +175,13 @@ public:
             edit.getUndoManager().beginNewTransaction();
             wwd::setFollowsTempo (*clip, false);
             expectWithinAbsoluteError (length (*clip), 0.5, 0.0001);   // no further than the next one
+            wwd::setFollowsTempo (*clip, true);
+            expectWithinAbsoluteError (length (*clip), 0.5, 0.0001);   // and all of its sound is still there
+            for (const auto [bpm, lasts] : { std::pair { 120.0, 0.5 }, { 60.0, 0.5 }, { 30.0, 0.25 }, { 120.0, 0.5 }, { 30.0, 0.25 } })
+            {
+                wwd::setSoundTempo (*clip, bpm);
+                expectWithinAbsoluteError (length (*clip), lasts, 0.0001);
+            }
             wwd::undo (edit);
             clip = dynamic_cast<te::AudioClipBase*> (track->getClips()[0]);
             expect (wwd::followsTempo (*clip) && ! clip->canUseProxy());

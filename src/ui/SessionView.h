@@ -32,6 +32,7 @@ public:
     /** As the arrangement's: a MIDI clip is to be edited; and a problem, in plain words. */
     std::function<void (te::Track&, te::Clip*)> onOpenClip;
     std::function<void (const juce::String&)> onNotice;
+    std::function<void (const juce::Array<juce::File>&)> onSoundsAdded;   // as the arrangement's
 
     /** Rec jam: armed, the next Play records what cells play into the arrangement; pressed while playing, it starts there
         and then. Off again, or Stop, and the clips are written. */

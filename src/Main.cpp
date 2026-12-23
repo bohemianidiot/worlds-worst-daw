@@ -78,6 +78,8 @@ struct Session
     wwd::BeatView beat;
     wwd::NotesView notes;
     wwd::AudioView audio;
+    wwd::BeatClock beatClock { song.getEdit() };
+    bool offeredRate = false;   // once a song (time-and-pitch.md, 15.3)
     wwd::DevicePanel devicePanel { selection, watcher, song.getControlLearn() };
     // Each in its zone's panel (DRAFT titles; the transport has none).
     wwd::Panel transportPanel { wwd::Zone::transport, {}, transportBar };
@@ -110,6 +112,9 @@ public:
           places (e.getStorage(), builtInPlaces (e.getEngine())), preview (&e.getEngine().getDeviceManager()), browser (e.getEngine(), places, preview, e.getStorage()),
           workspaces (e.getStorage().getAppPrefsFolder().getChildFile ("layouts"))
     {
+        preview.clock = { [this] { return session != nullptr ? wwd::tempoNow (session->song.getEdit()) : 0.0; },
+                          [this] { return session != nullptr ? session->beatClock.nextBeatHeard() : -1.0; },
+                          [&engine = e.getEngine()] (const juce::File& file) { return wwd::tempoOfFile (engine, file); } };
         audioEngine.getDeviceManager().addAudioCallback (&preview);
         addAndMakeVisible (dockHost);
         dockHost.setPanel ("sounds", &browserPanel);
@@ -909,6 +914,37 @@ public:
         });
     }
 
+    /** The first sound that comes in at another sample rate than the interface's: offers to switch the interface to it. */
+    void offerRate (const juce::Array<juce::File>& files)
+    {
+        auto* device = audioEngine.getDeviceManager().getCurrentAudioDevice();
+        if (session->offeredRate || ! audioEngine.getStorage().getOfferSampleRate() || device == nullptr || session->song.getEdit().getTransport().isPlaying())
+            return;
+        const auto now = device->getCurrentSampleRate();
+        const auto rate = wwd::rateToOffer (audioEngine.getEngine(), files, device->getAvailableSampleRates(), now);
+        if (rate <= 0.0)
+            return;
+        session->offeredRate = true;
+        const auto name = [] (double r) { return juce::String (r / 1000.0, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " kHz"; };
+        const auto options = juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                 .withTitle ("Another sample rate")
+                                 .withMessage ("This sound was made at " + name (rate) + " and your interface runs at " + name (now)
+                                               + ". It plays at the right pitch either way. Switching gives you the sound exactly as it is.")
+                                 .withButton ("Switch to " + name (rate)).withButton ("Don't ask again").withButton ("Keep " + name (now))
+                                 .withAssociatedComponent (this);
+        juce::AlertWindow::showAsync (options, [this, rate] (int result)
+        {
+            if (result == 2)
+                audioEngine.getStorage().setOfferSampleRate (false);
+            if (result != 1)
+                return;
+            auto setup = audioEngine.getDeviceManager().getAudioDeviceSetup();
+            setup.sampleRate = rate;
+            if (const auto error = audioEngine.getDeviceManager().setAudioDeviceSetup (setup, true); error.isNotEmpty())
+                statusBar.showNotice (error);
+        });
+    }
+
     void resized() override
     {
         const auto& t = wwd::ThemeLookAndFeel::theme (*this);
@@ -1224,6 +1260,18 @@ private:
             for (auto* track : picked())
                 wwd::setSoloSafe (*track, safe);
         }, [onePicked] { return onePicked() != nullptr; }, [onePicked] { return onePicked() != nullptr && wwd::isSoloSafe (*onePicked()); });
+        a.handle ("track.transposeInput", [this, onePicked, step]
+        {
+            step();
+            auto* pitch = wwd::transposeInput (*dynamic_cast<wwd::te::AudioTrack*> (onePicked()));
+            session->selection.selectTrack (onePicked());
+            dockHost.showPanel ("devices");
+            session->devicePanel.highlight (pitch);
+        }, [onePicked]
+        {
+            auto* track = dynamic_cast<wwd::te::AudioTrack*> (onePicked());
+            return track != nullptr && wwd::takesSounds (*track);
+        });
         const auto bounceable = [this, picked]
         {
             const auto range = session != nullptr ? session->selection.getRange() : std::nullopt;
@@ -1617,6 +1665,7 @@ private:
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file, actions, clipboard);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
         session->arrangement.onOpenClip = session->grid.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
+        session->arrangement.onSoundsAdded = session->grid.onSoundsAdded = [this] (const juce::Array<juce::File>& files) { offerRate (files); };
         session->audio.onJump = session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)
         {

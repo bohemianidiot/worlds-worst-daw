@@ -355,6 +355,9 @@ juce::Array<te::Clip*> filesToCells (te::AudioTrack& track, int scene, const juc
     for (auto* clip : track.getClips())
         if (clip->getPosition().getStart() >= time - te::TimeDuration::fromSeconds (0.001))
             placed.add (clip);
+    for (auto* clip : placed)   // unknown: the song's where the playhead is, not where it was put for a moment
+        if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip); audio != nullptr && soundTempo (*audio) <= 0.0)
+            setSoundTempo (*audio, edit.tempoSequence.getBeatsPerSecondAt (edit.getTransport().getPosition()) * 60.0);
     auto made = moveIntoCells (placed, scene);
     for (const auto& file : files)
         if (isMidiFile (file))

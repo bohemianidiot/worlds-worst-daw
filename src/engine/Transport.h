@@ -4,6 +4,27 @@
 
 namespace wwd
 {
+/** When the song's beats are heard, in the device's stream time (DeviceManager::getCurrentStreamTime), for sounds played
+    beside the song. The engine tells it the song's time at the start of every block, on the audio thread, where the two
+    can be compared exactly. */
+class BeatClock final : private te::ModifierTimer
+{
+public:
+    explicit BeatClock (te::Edit&);
+    ~BeatClock() override;
+
+    /** The next beat's time, the song's loop and its devices' latency counted; negative while it's stopped. Message thread. */
+    double nextBeatHeard() const;
+
+private:
+    te::Edit& edit;
+    std::atomic<double> offset { 0.0 };   // the device's time less the song's
+    double block = -1.0;                  // audio thread: the last one's start
+
+    void updateStreamTime (te::TimePosition, int) override;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BeatClock)
+};
+
 /** Play/stop for one Edit, with the Stop-behaviour preference:
     - returnToPlayStart: Stop goes back to where Play began.
     - stayWhereStopped:  Stop stays put; Stop again while stopped goes to the start.
@@ -34,6 +55,9 @@ private:
     Recorder& recorder;
     te::TimePosition playStart;
 };
+
+/** The tempo where the playhead is, in quarter notes a minute as ClipTime counts them. */
+double tempoNow (te::Edit&);
 
 /** The song's loop (docs/systems/arrangement.md, "Loop"): on or off. Turning it on with no range yet sets 4 bars from
     the bar the playhead is in. Not undoable: it's a playback setting, like the playhead; but it marks the song changed,

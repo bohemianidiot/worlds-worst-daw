@@ -291,6 +291,74 @@ public:
     }
 };
 
+/** When the next beat is heard, as told to sounds played beside the song, against a sound placed on that beat. */
+class NextBeatTest final : public juce::UnitTest
+{
+public:
+    NextBeatTest() : UnitTest ("The song's next beat, for synced previews", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        wwd::test::TestEngine t;
+        auto edit = te::Edit::createSingleTrackEdit (t.engine);
+        const auto tone = t.folder.getChildFile ("tone.wav");
+        wwd::test::writeTone (tone);
+        const auto at = [] (double s) { return te::TimePosition::fromSeconds (s); };
+        te::getAudioTracks (*edit)[0]->insertWaveClip ("tone", tone, { { at (1.0), at (1.4) } }, false);   // on the third beat at 120
+        auto& transport = edit->getTransport();
+
+        const wwd::BeatClock clock (*edit);
+
+        beginTest ("Stopped: there is none");
+        expect (clock.nextBeatHeard() < 0.0);
+        expectWithinAbsoluteError (wwd::tempoNow (*edit), 120.0, 1.0e-9);
+
+        /** Plays `from` samples, asks, plays on; returns how far off the asked-for beat the tone was heard. */
+        const auto missedBy = [&] (int from)
+        {
+            auto miss = 1000000;
+            for (int pass = 0; pass < 2; ++pass)   // the first loads the file (renderSecond)
+            {
+                te::HostedAudioDeviceInterface::Parameters params;
+                params.sampleRate = 48000.0;
+                params.blockSize = 256;
+                transport.setPosition ({});
+                auto player = te::test_utilities::createEnginePlayer (*edit, params);
+                player->process (from);
+                const auto wait = clock.nextBeatHeard() - t.engine.getDeviceManager().getCurrentStreamTime();
+                player->process (72000);
+                const auto out = player->getOutput();
+                const auto* data = out.getChannel (0).data.data;
+                const auto expected = from + juce::roundToInt (wait * 48000.0);
+                int heard = from;
+                while (heard < (int) out.getNumFrames() && std::abs (data[heard]) < 0.001f)
+                    ++heard;
+                miss = heard - expected;
+                transport.stop (false, false);
+            }
+            return miss;
+        };
+
+        beginTest ("Playing: the beat it names is where a sound on that beat is heard");
+        const auto miss = missedBy (256 * 125);   // 0.67 s in: the next beat is at 1 s
+        expect (std::abs (miss) <= 2, juce::String (miss) + " samples off");
+
+        beginTest ("With Loop on, the beat after the loop's end is the first in the loop");
+        transport.setLoopRange ({ at (0.0), at (0.75) });
+        transport.looping = true;
+        te::HostedAudioDeviceInterface::Parameters params;
+        params.sampleRate = 48000.0;
+        params.blockSize = 256;
+        transport.setPosition ({});
+        auto player = te::test_utilities::createEnginePlayer (*edit, params);
+        player->process (256 * 113);   // 0.603 s in; the loop goes round at 0.75
+        const auto wait = clock.nextBeatHeard() - t.engine.getDeviceManager().getCurrentStreamTime();
+        expectWithinAbsoluteError (wait, 0.75 - 256 * 113 / 48000.0, 0.001);
+        transport.stop (false, false);
+    }
+};
+
+const NextBeatTest nextBeatTest;
 const ClickTimingTest clickTimingTest;
 const MidiSynthTest midiSynthTest;
 const StopBehaviourTest stopBehaviourTest;

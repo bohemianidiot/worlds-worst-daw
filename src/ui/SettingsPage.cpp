@@ -99,7 +99,18 @@ public:
         stopBehaviour.addItemList ({ "Return to where Play began", "Stay where stopped (Stop again: go to start)", "Return to the start" }, 1);
         stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification);
         // The Play button's right-click sets it too (actions.md): read again whenever Settings shows.
-        reread = [this, &storage] { stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification); };
+        // So does the question about a sound's sample rate ("Don't ask again").
+        reread = [this, &storage]
+        {
+            stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification);
+            offerRate.setToggleState (storage.getOfferSampleRate(), juce::dontSendNotification);
+        };
+        rateCaption.setText ("Sample rate", juce::dontSendNotification);
+        ThemeLookAndFeel::setTextStyle (rateCaption, TextStyle::label);
+        rateCaption.setJustificationType (juce::Justification::centredRight);
+        offerRate.onClick = [this, &storage] { storage.setOfferSampleRate (offerRate.getToggleState()); };
+        addAndMakeVisible (rateCaption);
+        addAndMakeVisible (offerRate);
         stopBehaviour.onChange = [this, &storage]
         {
             storage.setStopBehaviour ((StopBehaviour) stopBehaviour.getSelectedItemIndex());
@@ -107,21 +118,24 @@ public:
 
         addAndMakeVisible (stopCaption);
         addAndMakeVisible (stopBehaviour);
+        reread();
         lookAndFeelChanged();
     }
 
-    static constexpr int numRows = 1;
+    static constexpr int numRows = 2;
 
     void resized() override
     {
         auto area = getLocalBounds();
         const auto rowHeight = ThemeLookAndFeel::theme (*this).size.row;
         placeRow (stopCaption, stopBehaviour, area.removeFromTop (rowHeight));
+        placeRow (rateCaption, offerRate, area.removeFromTop (rowHeight));
     }
 
     void lookAndFeelChanged() override
     {
-        stopCaption.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
+        for (auto* caption : { &stopCaption, &rateCaption })
+            caption->setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
         resized();
     }
 
@@ -129,8 +143,9 @@ public:
     void parentHierarchyChanged() override { if (reread != nullptr) reread(); }
 
 private:
-    juce::Label stopCaption;
+    juce::Label stopCaption, rateCaption;
     juce::ComboBox stopBehaviour;
+    juce::ToggleButton offerRate { "Offer to switch when a sound's is different" };
     std::function<void()> reread;
 };
 

@@ -81,7 +81,7 @@ Double-click a MIDI clip to edit its notes. Higher notes are higher up.
 ## Devices: instruments and effects {devices}
 This panel shows what's on the selected track, in the order the sound passes through it.
 - "+ Device" adds an instrument or an effect. Built-in instruments: the Sampler (plays a sound file), Synth (electronic sounds from scratch) and Keys (piano, electric piano, organ, clav and mallets). Plugins you have installed are listed too.
-- Built-in effects are grouped by what they do. Tone: EQ and Filter. Dynamics (loud and quiet): Compressor, Limiter and Gate. Space and time: Reverb and Delay. Colour (grit): Saturator and Crusher. Movement: Chorus, Phaser and Tremolo. Pitch moves a sound up or down. Mix sets how much of an effect you hear.
+- Built-in effects are grouped by what they do. Tone: EQ and Filter. Dynamics (loud and quiet): Compressor, Limiter and Gate. Space and time: Reverb and Delay. Colour (grit): Saturator and Crusher. Movement: Chorus, Phaser and Tremolo. Pitch moves a sound up or down, and says how far behind it runs: a shorter Window is quicker. Mix sets how much of an effect you hear.
 - MIDI effects change the notes before the instrument plays them: Arpeggiator plays held keys one at a time, Chord adds notes to each key, Scale keeps you in key, Randomiser varies them and Note echo repeats them.
 - Where a device has Timing, Song follows the tempo and Free uses the time you set by hand.
 - The Sampler shows its sound's waveform: drag the dots to set where it starts and ends, and with Loop on, where it loops from. Choke, on a beat track, makes one row stop another with the same number, as a closed hat stops an open one.
@@ -99,7 +99,7 @@ This panel shows what's on the selected track, in the order the sound passes thr
 Show it with {view.sounds}.
 - "+ Add folder..." adds a folder of audio files from your computer.
 - "Stock sounds" and "My presets" are always at the top: drag a preset onto a track, a device or the empty space below the tracks, or double-click it. A drum kit changes the sounds of a beat track and keeps its pattern.
-- Click a sound to hear it. Drag it onto a beat row, a Sampler or an audio track.
+- Click a sound to hear it. With Sync on, a loop that says its tempo plays at your song's, starting on the next beat. Drag it onto a beat row, a Sampler or an audio track.
 - "Songs" holds your other songs. Open one with its arrow to see its tracks, and a track to see its devices and clips. Drag any of them into this song: a clip onto a track, a device onto a track's devices, a whole track anywhere in the Arrangement. Double-click a clip or a device to add it where you're working. Right-click a song to add all its tracks. The other song isn't changed.
 - {view.findSound} searches all your folders.
 
@@ -143,8 +143,9 @@ One strip per track, and Main (everything together) on the right.
 
 ## 4. Record a sound (optional)
 1. Choose "+ Track", then "Audio track". Pick your microphone from its input list and click R.
-2. Wear headphones, press {transport.record}, and sing, clap or play.
-3. Press {transport.play} to stop. Your take appears as a clip.
+2. To sing or play in another key than the song's, right-click the track and choose {track.transposeInput}, then turn Pitch. You hear it moved; the recording stays as you played it.
+3. Wear headphones, press {transport.record}, and sing, clap or play.
+4. Press {transport.play} to stop. Your take appears as a clip.
 
 ## 5. Arrange it
 1. In the Arrangement, drag the right edge of the beat clip to repeat it for more bars.

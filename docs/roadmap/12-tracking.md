@@ -1,6 +1,6 @@
 # M12 — Track like Pro Tools
 
-**Status:** planned · **Needs:** [M9](09-automate.md) (sections and ranges), [M11](11-every-piece.md) · **Feeds:** [21 Collaborate](21-collaborate.md) (freeze), [14 The look](14-look.md) (track headers get redesigned there, around what this adds) · **Checkpoint 4** after this milestone.
+**Status:** built 2026-12-23 (overnight), waiting for its playtest · **Needs:** [M9](09-automate.md) (sections and ranges), [M11](11-every-piece.md) · **Feeds:** [21 Collaborate](21-collaborate.md) (freeze), [14 The look](14-look.md) (track headers get redesigned there, around what this adds) · **Checkpoint 4** after this milestone.
 
 **Goal, in plain words:** recording and organising a session works the way you track in Pro Tools: punch in, loop takes and comp the best one, select and group tracks, see what's coming in, and bounce or freeze what's finished.
 

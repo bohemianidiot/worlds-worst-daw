@@ -119,10 +119,14 @@ void overwriteUnder (te::Clip&);
 bool takesSounds (te::AudioTrack&);
 
 /** Sounds dropped on the arrangement (see docs/systems/browser.md): each file is copied into the song (importSample)
-    and placed as an audio clip at its own speed, end to end from `start`, replacing what it covers. With no track, a
+    and placed as an audio clip at its own speed (following the tempo if it states its own, time-and-pitch.md), end to end from `start`, replacing what it covers. With no track, a
     new audio track named after the first sound is added at the end. Joins the caller's undo step. Returns the first
     problem in plain words, or empty. */
 juce::String dropAudioClips (te::Edit&, te::AudioTrack* track, te::TimePosition start, const juce::Array<juce::File>&);
+
+/** The sample rate to offer the interface for these sounds: the first one's that isn't `current` and that the interface has;
+    0 if there's none. */
+double rateToOffer (te::Engine&, const juce::Array<juce::File>&, const juce::Array<double>& available, double current);
 
 /** Where a clip's start can go when trimmed (seconds): not before its audio begins (or 0), and leaving at least
     `minLength`. `from` is the clip's position when the drag began. */

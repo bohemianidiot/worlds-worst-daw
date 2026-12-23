@@ -91,6 +91,10 @@ bool AppPropertyStorage::getBrowserShown (bool forSamples) { return getPropertie
 void AppPropertyStorage::setBrowserShown (bool forSamples, bool shown) { getPropertiesFile().setValue (browserShownKey (forSamples), shown); }
 bool AppPropertyStorage::getPreviewOn()                   { return getPropertiesFile().getBoolValue ("previewOn", true); }
 void AppPropertyStorage::setPreviewOn (bool on)           { getPropertiesFile().setValue ("previewOn", on); }
+bool AppPropertyStorage::getOfferSampleRate()             { return getPropertiesFile().getBoolValue ("offerSampleRate", true); }
+void AppPropertyStorage::setOfferSampleRate (bool on)     { getPropertiesFile().setValue ("offerSampleRate", on); }
+bool AppPropertyStorage::getPreviewSync()                 { return getPropertiesFile().getBoolValue ("previewSync", true); }
+void AppPropertyStorage::setPreviewSync (bool on)         { getPropertiesFile().setValue ("previewSync", on); }
 static float clampPreviewGain (double db) { return juce::jlimit (Preview::minGainDb, Preview::maxGainDb, (float) db); }
 float AppPropertyStorage::getPreviewGainDb()              { return clampPreviewGain (getPropertiesFile().getDoubleValue ("previewGain", Preview::defaultGainDb)); }
 void AppPropertyStorage::setPreviewGainDb (float db)      { getPropertiesFile().setValue ("previewGain", clampPreviewGain (db)); }

@@ -1,6 +1,6 @@
 # Time and pitch (roadmap 15.1–15.4)
 
-Status: **DRAFT by Claude**, 2026-12-23, for the overnight run. 15.1 is built (2026-12-23), not yet heard by a person; 15.2 to 15.4 aren't. Taste choices are marked DRAFT.
+Status: **DRAFT by Claude**, 2026-12-23, for the overnight run. Built (2026-12-23), not yet heard by a person. Taste choices are marked DRAFT.
 
 ## Purpose
 Audio follows the song. A loop plays at the song's tempo, tempo and pitch are set apart, a timing slip can be pulled onto the beat, and an input can be transposed while you record it.
@@ -17,7 +17,8 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 ## Behaviour
 ### A clip's tempo and pitch (15.1)
 - **Follow tempo**, a switch on each audio clip. Off (recordings, and any sound with no known tempo): it plays at its own speed, as today. On: it keeps to the song's tempo, tempo changes included, at its own pitch.
-- **Its tempo:** the BPM the sound was made at. Read from the file's loop information or a BPM in its name ("120bpm"); otherwise typed, or set with half and double. Never guessed silently.
+- **Its tempo:** the BPM the sound was made at. Read from the file's loop information or a BPM in its name ("120bpm"); otherwise typed, or set with half and double. Never guessed silently: a clip whose tempo isn't known is taken as being at the song's when it starts to follow, so nothing changes until the tempo does.
+- A clip made longer stops at the next one. What that takes off isn't lost: the next change of tempo starts from the whole again. A loop dropped in takes the room it needs, as any dropped sound does.
 - **Transpose** in semitones (−24 to 24) and **Fine** in cents, whether or not it follows the tempo. Its length doesn't change.
 - **Sound:** Melodic or Percussive (DRAFT default: Melodic).
 - These sit in the clip's right-click and the Audio panel (below), and apply to every selected clip.
@@ -33,20 +34,22 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - The sound beside a marker stretches or squeezes at most four times over.
 
 ### Synced preview (15.2)
-- A **Sync** switch by the browser's preview volume. On, a sound with a known tempo previews at the song's tempo, starting on the next beat while the song plays.
+- A **Sync** switch by the browser's preview volume. On (the default, DRAFT), a sound with a known tempo previews at the song's tempo, starting on the next beat while the song plays. Clicking its waveform starts from the beat clicked.
 - Dropped on an audio track, a loop with a known tempo comes in with Follow tempo on (DRAFT).
 
 ### Files that don't match (15.3)
-- The first dropped file whose sample rate differs from the interface's offers to switch, with *Don't ask again*. Either way it plays at the right pitch.
+- The first file dropped in a song whose sample rate differs from the interface's, and which the interface has, asks: switch, keep, or *Don't ask again* (Settings ▸ Preferences turns it back on). Once a song, and never while it plays. Either way the sound plays at the right pitch.
 
 ### Live transpose (15.4)
-- **Transpose input** on an audio track: −12 to 12 semitones, heard while monitoring. The added delay is shown beside it. What's recorded is the dry sound; the take gets the same transpose as a clip setting, so it can be changed or removed.
+- **Transpose what I play**, in an audio track's right-click, puts a **Pitch** device (stock-devices.md) first on the track, at 0 semitones and a 30 ms window (DRAFT). You hear yourself through it; what's recorded is the dry sound, and the take plays back through the same device, so it sounds as it did while tracking and can be changed or taken off later.
+- The device's header says how far behind it runs, half its window: a shorter window is quicker, a longer one smoother.
 
 ## Under the hood
 - **Signalsmith Stretch 1.1.0** (MIT), a submodule. Pinned there because it's the last version that stands alone; later ones need a second library.
 - **How Tracktion uses it:** its stretcher slot is compiled for a library of a given interface. `src/engine/stretch/` holds a header with that interface, written over Signalsmith, on the engine's include path. Tracktion's code isn't changed.
 - Playback stretches as it goes, read ahead off the audio thread, so a tempo change is heard at once and no stretched copies are written.
 - **Markers** are Tracktion's (`WARPTIME`), read and written by `src/engine/ClipTime`. Tracktion's own reader of them can loop for ever on a large read, so a clip with markers uses its block-at-a-time resampler.
+- **Synced preview:** the sound is stretched whole, off the audio thread, before it plays. `BeatClock` (Transport.h) says when the song's next beat is heard, and the preview starts on that sample.
 - **Hits** come from `findOnsets` (src/engine/Onsets.h), which slicing (17) can use too.
 - **Limits:** a clip's picture spreads a tempo change inside it evenly, though it plays right; take lanes draw takes unstretched.
 - An unstretched clip at its own pitch must play bit for bit as it does now.

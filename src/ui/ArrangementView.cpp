@@ -1840,7 +1840,10 @@ void ArrangementView::showClipMenu (te::Clip& clip)
         actions.addTo (menu, "clip.loop", this);
     actions.addTo (menu, "clip.loopPlayback", this);
     if (dynamic_cast<te::AudioClipBase*> (&clip) != nullptr)
+    {
         addTimeAndPitch (menu, actions, this);
+        actions.addTo (menu, "clip.edit", this);
+    }
     if (auto* midi = dynamic_cast<te::MidiClip*> (&clip))
     {
         actions.addTo (menu, "file.exportMidi", this);
@@ -2654,5 +2657,7 @@ void ArrangementView::drop (te::AudioTrack* track, te::TimePosition start, const
         onNotice (problem);
     if (te::getAudioTracks (edit).size() > count)   // the new track
         selection.selectTrack (te::getAudioTracks (edit).getLast());
+    if (onSoundsAdded != nullptr)
+        onSoundsAdded (sounds);
 }
 } // namespace wwd

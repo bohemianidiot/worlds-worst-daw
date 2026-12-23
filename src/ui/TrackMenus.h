@@ -3,6 +3,7 @@
 #include "Actions.h"
 #include "ColourMenu.h"
 #include "Selection.h"
+#include "engine/Song.h"
 #include "engine/Tracks.h"
 
 namespace wwd
@@ -46,5 +47,7 @@ inline void addOrganiseItems (juce::PopupMenu& menu, Actions& actions, ActionSco
     }));
     for (auto* id : { "track.group", "track.ungroup", "track.soloSafe" })
         actions.addTo (menu, id, scope);
+    if (auto* audio = dynamic_cast<te::AudioTrack*> (&track); audio != nullptr && takesSounds (*audio))
+        actions.addTo (menu, "track.transposeInput", scope);
 }
 } // namespace wwd

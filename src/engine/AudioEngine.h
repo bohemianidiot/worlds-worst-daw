@@ -84,6 +84,11 @@ public:
     void setBrowserShown (bool forSamples, bool);
     bool getPreviewOn();
     void setPreviewOn (bool);
+    /** Whether a dropped sound at another sample rate than the interface's offers to switch (default on). */
+    bool getOfferSampleRate();
+    void setOfferSampleRate (bool);
+    bool getPreviewSync();      // default on
+    void setPreviewSync (bool);
     float getPreviewGainDb();   // within Preview's range, Preview::defaultGainDb until set
     void setPreviewGainDb (float);
 

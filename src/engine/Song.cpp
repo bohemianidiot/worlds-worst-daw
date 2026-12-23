@@ -569,13 +569,21 @@ juce::String dropAudioClips (te::Edit& edit, te::AudioTrack* track, te::TimePosi
             if (const auto tempo = tempoOfFile (edit.engine, file); tempo > 0.0)
             {
                 setSoundTempo (*clip, tempo);
-                setFollowsTempo (*clip, true);
+                setFollowsTempo (*clip, true, false);
             }
             overwriteUnder (*clip);
             start = clip->getPosition().getEnd();
         }
     }
     return problem;
+}
+
+double rateToOffer (te::Engine& engine, const juce::Array<juce::File>& files, const juce::Array<double>& available, double current)
+{
+    for (const auto& file : files)
+        if (const auto rate = te::AudioFile (engine, file).getSampleRate(); rate > 0.0 && rate != current && available.contains (rate))
+            return rate;
+    return 0.0;
 }
 
 double trimmedStart (double proposed, const te::ClipPosition& from, double minLength)
