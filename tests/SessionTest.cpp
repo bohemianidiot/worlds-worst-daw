@@ -1,4 +1,6 @@
 #include "engine/Clips.h"
+#include "engine/Editing.h"
+#include "engine/MidiFiles.h"
 #include "engine/Notes.h"
 #include "engine/Session.h"
 #include "engine/Song.h"
@@ -169,6 +171,59 @@ public:
             player->process (second / 10);
         }
 
+        beginTest ("Cells swap places; sounds, MIDI files and pastes land in cells, one below the other, and never on the timeline; editing the timeline leaves cells alone");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Fill").getChildFile ("Fill.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* keys = wwd::addMidiTrack (edit, nullptr);
+            auto* audio = wwd::addAudioTrack (edit);
+            edit.getUndoManager().beginNewTransaction();
+            auto* a = wwd::addCell (*keys, 0);
+            auto* b = wwd::addCell (*keys, 1);
+            a->setName ("A");
+            b->setName ("B");
+            wwd::setSceneColour (edit, 0, 4);
+            const auto swapped = wwd::moveCells ({ a, b }, { { keys, 1 }, { keys, 0 } }, false);
+            expectEquals (swapped.size(), 2);
+            expectEquals (wwd::cellClip (*keys, 0)->getName(), juce::String ("B"));
+            expectEquals (wwd::cellClip (*keys, 1)->getName(), juce::String ("A"));
+            expectEquals (wwd::moveCells ({ wwd::cellClip (*keys, 0) }, { { audio, 0 } }, true).size(), 0, "an audio track takes no notes");
+            wwd::duplicateScene (edit, 0);
+            expectEquals (wwd::sceneColour (edit, 1), 4);
+
+            juce::String problem;
+            auto* lane = wwd::addClip (*keys, { seconds (0.0), seconds (2.0) });
+            const auto sounds = wwd::filesToCells (*audio, 1, { tone, tone }, problem);
+            expect (problem.isEmpty() && sounds.size() == 2 && audio->getClips().isEmpty());
+            expect (wwd::cellClip (*audio, 0) == nullptr && wwd::cellClip (*audio, 1) != nullptr && wwd::cellClip (*audio, 2) != nullptr);
+            const auto midi = t.folder.getChildFile ("part.mid");
+            wwd::ClipNotes (*dynamic_cast<te::MidiClip*> (lane)).add ({ 0, 0.0, 1.0, 64, 100 });
+            expect (wwd::exportMidiFile (*dynamic_cast<te::MidiClip*> (lane), midi).isEmpty());
+            const auto tracks = te::getAudioTracks (edit).size();
+            const auto notes = wwd::filesToCells (*keys, 5, { midi }, problem);
+            expect (problem.isEmpty() && notes.size() == 1 && wwd::cellClip (*keys, 5) == notes.getFirst());
+            expect (keys->getClips().size() == 1 && te::getAudioTracks (edit).size() == tracks);
+
+            wwd::ClipClipboard board;
+            board.copy (juce::Array<te::Clip*> { notes.getFirst() });
+            const auto pasted = wwd::moveIntoCells (board.paste (edit, *keys, wwd::spareTime (edit)), 6);
+            expect (pasted.size() == 1 && wwd::cellClip (*keys, 6) != nullptr && keys->getClips().size() == 1);
+
+            // Two scenes, one between them empty: both come, as far apart, and one whose loop is off stays so.
+            auto* lower = wwd::copyToCell (*wwd::cellClip (*keys, 5), *keys, 8);
+            wwd::setLooping (*lower, false);
+            board.copy (juce::Array<te::Clip*> { wwd::cellClip (*keys, 6), lower });
+            std::vector<int> scenes;
+            const auto laid = board.paste (edit, *keys, wwd::spareTime (edit), &scenes);
+            const auto both = wwd::moveIntoCells (laid, 10, scenes);
+            expect (both.size() == 2 && wwd::cellClip (*keys, 10) != nullptr && wwd::cellClip (*keys, 11) == nullptr && wwd::cellClip (*keys, 12) != nullptr);
+            expect (both.size() == 2 && wwd::loops (*both[0]) && ! wwd::loops (*both[1]) && keys->getClips().size() == 1);
+
+            auto* cell = wwd::cellClip (*keys, 5);
+            expect (wwd::splitClips ({ cell }, seconds (1.0)).isEmpty() && wwd::duplicateClips ({ cell }).isEmpty() && wwd::clipsFrom ({ cell }).empty());
+            expect (! wwd::playheadIn (*cell).has_value() && wwd::playheadIn (*lane).has_value());
+        }
+
         beginTest ("Audio in a cell sounds at its own speed at any tempo, with nothing on its track's timeline");
         {
             wwd::Song sounds (t.engine, t.folder.getChildFile ("Sound").getChildFile ("Sound.wwdsong"));
@@ -206,7 +261,7 @@ public:
             transport.setPosition (seconds (0.0));
             transport.play (false);
             player->process (second);
-            jam.start();
+            jam.start (false);
             wwd::launchCell (*a);        // from bar 2
             player->process (second * 2);
             jam.look();

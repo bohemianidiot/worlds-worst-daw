@@ -27,6 +27,7 @@
 #include "ui/NotesView.h"
 #include "engine/MidiFiles.h"
 #include "ui/MixerView.h"
+#include "ui/SessionView.h"
 #include "ui/PluginWindow.h"
 #include "ui/RoutingMatrix.h"
 #include "ui/SettingsPage.h"
@@ -46,8 +47,8 @@ const juce::String appName { "The World's Worst DAW" };
 
 /** The docking panels (docs/systems/docking.md) that View shows or hides, in the menu's order; each has the action
     `view.<id>`. Sounds is the browser, shown and hidden by its own action (Ctrl+B). */
-constexpr const char* viewPanels[] { "arrangement", "mixer", "beat", "notes", "devices", "transport" };
-constexpr const char* songPanels[] { "transport", "arrangement", "mixer", "beat", "notes", "devices", "routing" };
+constexpr const char* viewPanels[] { "arrangement", "session", "mixer", "beat", "notes", "devices", "transport" };
+constexpr const char* songPanels[] { "transport", "arrangement", "session", "mixer", "beat", "notes", "devices", "routing" };
 
 /** Everything that belongs to the open song. Replaced as a whole when another song opens. */
 struct Session
@@ -55,7 +56,8 @@ struct Session
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file, wwd::Actions& actions,
              wwd::ClipClipboard& clipboard)
         : song (engine, file), transport (song.getEdit(), storage, song.getRecorder()), transportBar (song.getEdit(), transport, watcher, actions),
-          arrangement (song.getEdit(), selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),
+          arrangement (song.getEdit(), selection, watcher, actions, clipboard),
+          grid (song.getEdit(), storage, selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),
           beat (song, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
@@ -70,6 +72,7 @@ struct Session
     wwd::TransportBar transportBar;
     wwd::Selection selection { song.getEdit(), watcher };   // one for every view, owned by none of them
     wwd::ArrangementView arrangement;
+    wwd::SessionView grid;
     wwd::MixerView mixer;
     wwd::BeatView beat;
     wwd::NotesView notes;
@@ -77,6 +80,7 @@ struct Session
     // Each in its zone's panel (DRAFT titles; the transport has none).
     wwd::Panel transportPanel { wwd::Zone::transport, {}, transportBar };
     wwd::Panel arrangementPanel { wwd::Zone::arrangement, "Arrangement", arrangement };
+    wwd::Panel gridPanel { wwd::Zone::arrangement, "Session", grid };
     wwd::Panel mixerPanel { wwd::Zone::mixer, "Mixer", mixer };
     wwd::Panel beatPanel { wwd::Zone::beat, "Beat", beat };
     wwd::Panel notesPanel { wwd::Zone::arrangement, "Notes", notes };   // the piano roll draws in the arrangement's zone
@@ -338,6 +342,38 @@ public:
             }
         });
         add ([shoot, this] { shoot ("devices-sampler", *getTopLevelComponent()); });
+        group = "session";   // cells from the demo's clips, two of them launched, two scenes named
+        add ([this]
+        {
+            auto& edit = session->song.getEdit();
+            edit.getUndoManager().beginNewTransaction();
+            for (auto* track : wwd::te::getAudioTracks (edit))
+            {
+                int scene = 0;
+                for (auto* clip : juce::Array<wwd::te::Clip*> (track->getClips()))
+                    wwd::copyToCell (*clip, *track, scene++);
+                if (auto* cell = wwd::cellClip (*track, 0))
+                    wwd::copyToCell (*cell, *track, 2);
+            }
+            wwd::setSceneName (edit, 0, "Verse");
+            wwd::setSceneName (edit, 2, "Chorus");
+            wwd::setSceneColour (edit, 2, 3);
+            workspaces.switchTo ((int) workspaces.getTabs().size() - 1);   // the Session preset's
+            showWorkspace();
+        });
+        add ([shoot, this] { shoot ("session-stopped", *getTopLevelComponent()); });
+        add ([this, playSilently] { playSilently(); wwd::launchScene (session->song.getEdit(), 0); });
+        for (int i = 0; i < 12; ++i)   // into the next bar
+            add ([] {});
+        add ([shoot, this] { shoot ("session-playing", *getTopLevelComponent()); });
+        add ([this, restorePlayback]
+        {
+            session->transport.stop();
+            (*restorePlayback)();
+            wwd::backToArrangement (session->song.getEdit());
+            workspaces.switchTo (0);
+            showWorkspace();
+        });
         group = "songs";   // this song in the browser, its first tracks open
         add ([this, editFirst]
         {
@@ -817,6 +853,7 @@ public:
     void confirmDiscard (std::function<void()> then)
     {
         stopRender();   // quitting from outside gets past its window: never save what it set aside
+        session->grid.finishJam();
         // A take in progress isn't in the song until recording stops, so stop first (keeping it) and count it.
         const bool wasRecording = session->transport.isRecording();
         if (wasRecording)
@@ -1014,10 +1051,10 @@ private:
             for (auto* clip : clips())
                 range = range.getUnionWith (clip->getEditTimeRange());
             wwd::setLoop (edit(), range);
-        }, [this, hasClips]
+        }, [this, clips, hasClips]
         {
             const auto picked = session != nullptr ? session->selection.getRange() : std::nullopt;
-            return hasClips() || (picked.has_value() && ! picked->isCursor());
+            return (hasClips() && ! wwd::isCell (*clips().getFirst())) || (picked.has_value() && ! picked->isCursor());
         });
         const auto chanceClips = [this, clips]
         {
@@ -1275,6 +1312,15 @@ private:
         rowToggle ("view.rulerMarkers", wwd::RulerRow::markers);
         rowToggle ("view.rulerTempo", wwd::RulerRow::tempo);
 
+        // The Session grid (session.md), whichever panel has the keys.
+        a.handle ("session.stopAll", [edit] { wwd::stopAllCells (edit()); });
+        a.handle ("session.backToArrangement", [edit] { wwd::backToArrangement (edit()); }, [this, edit] { return session != nullptr && wwd::anyPlaysCells (edit()); });
+        a.handle ("session.recordJam", [this] { session->grid.toggleJam(); }, nullptr, [this] { return session != nullptr && session->grid.isJamOn(); });
+        for (int i = 1; i <= 8; ++i)
+            a.handle ("session.launchScene" + juce::String (i), [edit, i] { wwd::launchScene (edit(), i - 1); });
+        for (auto* id : { "session.launchCell", "session.launchScene", "session.stopTrack", "session.addScene", "session.duplicateScene", "session.deleteScene" })
+            a.handle (id, [this, id] { session->grid.handlerFor (id)->run(); },
+                      [this, id] { return session != nullptr && session->grid.handlerFor (id)->enabled(); });
         a.handle ("transport.play", [this] { session->transport.togglePlay(); });
         a.handle ("transport.goToStart", [this] { session->transport.jumpTo ({}); });
         a.handle ("transport.record", [this] { session->transport.toggleRecord(); });
@@ -1530,7 +1576,7 @@ private:
         audioEngine.configureInputs();
         session = std::make_unique<Session> (audioEngine.getEngine(), audioEngine.getStorage(), file, actions, clipboard);
         uiBehaviour().setOpenEdit (&session->song.getEdit());
-        session->arrangement.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
+        session->arrangement.onOpenClip = session->grid.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
         session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)
         {
@@ -1539,13 +1585,14 @@ private:
             focusLater ("notes");
         };
         session->devicePanel.onEmptyChanged = [this] { dockHost.relayout(); };
-        session->devicePanel.onNotice = session->beat.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
+        session->devicePanel.onNotice = session->beat.onNotice = session->grid.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         session->selection.addChangeListener (this);   // the browser shows itself for a track with a Sampler
         dockHost.setPanel ("transport", &session->transportPanel, [this]
         {
             return juce::Point<int> (0, session->transportPanel.heightFor (wwd::ThemeLookAndFeel::theme (session->transportPanel).size.row));
         });
         dockHost.setPanel ("arrangement", &session->arrangementPanel);
+        dockHost.setPanel ("session", &session->gridPanel);
         dockHost.setPanel ("mixer", &session->mixerPanel);
         dockHost.setPanel ("beat", &session->beatPanel);
         dockHost.setPanel ("notes", &session->notesPanel);

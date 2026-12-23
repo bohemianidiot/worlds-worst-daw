@@ -1,4 +1,5 @@
 #include "Editing.h"
+#include "Session.h"
 #include "Beat.h"
 #include "Sampler.h"
 #include "Song.h"
@@ -25,7 +26,8 @@ std::vector<ClipFrom> clipsFrom (const juce::Array<te::Clip*>& clips)
 {
     std::vector<ClipFrom> from;
     for (auto* clip : clips)
-        from.push_back ({ clip, clip->getPosition(), trackIndex (*clip) });
+        if (! isCell (*clip))
+            from.push_back ({ clip, clip->getPosition(), trackIndex (*clip) });
     return from;
 }
 
@@ -55,7 +57,7 @@ juce::Array<te::Clip*> splitClips (const juce::Array<te::Clip*>& clips, te::Time
 {
     juce::Array<te::Clip*> right;
     for (auto* clip : clips)
-        if (clip->getEditTimeRange().contains (time) && clip->getEditTimeRange().getStart() != time)
+        if (! isCell (*clip) && clip->getEditTimeRange().contains (time) && clip->getEditTimeRange().getStart() != time)
             if (auto* track = clip->getClipTrack())
                 if (auto* half = track->splitClip (*clip, time))
                     right.add (half);
@@ -89,8 +91,10 @@ void splitAtRange (const juce::Array<te::Track*>& tracks, te::TimeRange range)
             }
 }
 
-juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>& clips)
+juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>& chosen)
 {
+    auto clips = chosen;
+    clips.removeIf ([] (auto* clip) { return isCell (*clip); });   // the grid copies its own
     juce::Array<te::Clip*> copies;
     if (clips.isEmpty())
         return copies;
@@ -185,6 +189,22 @@ void ClipClipboard::copy (const juce::Array<te::Clip*>& clips)
         topTrack = std::min (topTrack, trackIndex (*clip));
     }
 
+    if (isCell (*clips[0]))   // all of them start at 0: laid out scene after scene instead
+    {
+        std::map<int, te::TimeDuration> scenes;
+        for (auto* clip : clips)
+            scenes[sceneOf (*clip)] = std::max (scenes[sceneOf (*clip)], clip->getPosition().getLength());
+        length = {};
+        for (auto& [scene, longest] : scenes)
+            length = length + std::exchange (longest, length);   // now where the scene starts
+        for (auto* clip : clips)
+        {
+            add (*clip, trackIndex (*clip) - topTrack, clip->getEditTimeRange(), clip->getEditTimeRange().getStart() - scenes[sceneOf (*clip)]);
+            entries.back().scene = sceneOf (*clip) - scenes.begin()->first;
+        }
+        return;
+    }
+
     auto end = start;
     for (auto* clip : clips)
     {
@@ -231,7 +251,7 @@ void ClipClipboard::add (te::Clip& clip, int trackOffset, te::TimeRange part, te
     entries.push_back (entry);
 }
 
-juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTrack, te::TimePosition time) const
+juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTrack, te::TimePosition time, std::vector<int>* scenes) const
 {
     juce::Array<te::Clip*> pasted;
     const auto tracks = te::getAudioTracks (edit);
@@ -263,6 +283,8 @@ juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTra
                     audio->getSourceFileReference().setToDirectFileReference (songFolder (edit).getChildFile (assetPath), true);
             clip->setStart (time + entry.startOffset, false, true);
             pasted.add (clip);
+            if (scenes != nullptr)
+                scenes->push_back (entry.scene);
         }
     }
 

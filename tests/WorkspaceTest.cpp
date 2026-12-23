@@ -301,7 +301,7 @@ public:
             expect (back == preset.layout, preset.name);
             expect (wellFormed (preset.layout), preset.name);
         }
-        expectEquals ((int) wwd::shippedPresets().size(), 5);
+        expectEquals ((int) wwd::shippedPresets().size(), 6);
 
         beginTest ("files: an unknown panel id survives load and save, and takes no room");
         {
@@ -363,7 +363,7 @@ public:
         beginTest ("workspaces: first launch opens the five shipped presets as tabs");
         {
             const wwd::Workspaces w (folder);
-            expectEquals (names (w).joinIntoString (","), juce::String ("Arrange,Essentials,Mixing,Beatmaking,Mastering"));
+            expectEquals (names (w).joinIntoString (","), juce::String ("Arrange,Essentials,Mixing,Beatmaking,Mastering,Session"));
             expectEquals (w.getCurrent(), 0);
         }
 
@@ -449,8 +449,8 @@ public:
             expect (w.saveAsPreset ("Zed", 0));
             expect (w.saveAsPreset ("Alpha", 0));
             const auto list = w.presets();
-            expectEquals (list[5].name, juce::String ("Alpha"));
-            expectEquals (list[6].name, juce::String ("Zed"));
+            expectEquals (list[6].name, juce::String ("Alpha"));
+            expectEquals (list[7].name, juce::String ("Zed"));
             w.openPreset ("Zed");
             expect (w.renamePreset ("Zed", "Zulu"));
             expectEquals (w.getTabs().back().preset, juce::String ("Zulu"));

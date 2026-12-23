@@ -4,7 +4,8 @@
 
 namespace wwd
 {
-/** Clip edits on several clips at once (see docs/systems/editing.md, 7.3). Each joins the caller's undo step. */
+/** Clip edits on several clips at once (see docs/systems/editing.md, 7.3). Each joins the caller's undo step. They're
+    for the timeline: a clip in the Session grid's cells (Session.h) among those given is left alone. */
 
 /** Whether a clip with this state can live on `track`: audio clips on audio tracks, MIDI clips (beat clips too) on MIDI
     and beat tracks. */
@@ -64,8 +65,9 @@ public:
 
     /** Adds the copied clips with their first one on `firstTrack` at `time`, the rest in the same layout on the tracks
         below, replacing what they cover; a clip with no track that takes it is left out. Audio is copied into the
-        song's assets/. Returns the new clips. */
-    juce::Array<te::Clip*> paste (te::Edit&, te::Track& firstTrack, te::TimePosition time) const;
+        song's assets/. Returns the new clips, and in `scenes` how far below the first each one's scene was (-1: not a
+        cell). Cells copied from several scenes go one scene after another. */
+    juce::Array<te::Clip*> paste (te::Edit&, te::Track& firstTrack, te::TimePosition time, std::vector<int>* scenes = nullptr) const;
 
 private:
     struct Entry
@@ -73,6 +75,7 @@ private:
         juce::ValueTree state;
         int trackOffset = 0;
         te::TimeDuration startOffset;
+        int scene = -1;     // a cell's, counted from the first copied
         juce::File audio;   // an audio clip's source file
     };
     std::vector<Entry> entries;

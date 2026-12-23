@@ -1,0 +1,156 @@
+#pragma once
+
+#include "engine/Session.h"
+#include "Actions.h"
+#include "ClipDrag.h"
+#include "Selection.h"
+#include "SoundDrop.h"
+#include "StyleMenu.h"
+#include "theme/ThemeLookAndFeel.h"
+
+namespace wwd
+{
+class ClipClipboard;
+
+/** The Session grid (docs/systems/session.md): a column per track that has cells (and per group), a row per scene, the
+    scenes' own buttons down the right and a stop square under each column. Cells are launched, filled, moved and edited
+    here. Rec jam's recorder lives here too, and runs whether or not the panel shows. */
+class SessionView final : public juce::Component,
+                          public ActionScope,
+                          public juce::SettableTooltipClient,
+                          public SoundDropTarget,
+                          public ClipDropTarget,
+                          public DrawsElements,
+                          private juce::ScrollBar::Listener,
+                          private SongWatcher::Listener,
+                          private juce::ChangeListener
+{
+public:
+    SessionView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&, Actions&, ClipClipboard&);
+    ~SessionView() override;
+
+    /** As the arrangement's: a MIDI clip is to be edited; and a problem, in plain words. */
+    std::function<void (te::Track&, te::Clip*)> onOpenClip;
+    std::function<void (const juce::String&)> onNotice;
+
+    /** Rec jam: armed, the next Play records what cells play into the arrangement; pressed while playing, it starts there
+        and then. Off again, or Stop, and the clips are written. */
+    void toggleJam();
+    bool isJamOn() const { return jamArmed; }
+    /** Writes the jam, if one is on: before the song closes. */
+    void finishJam();
+
+    /** The scene the selected cell (or empty cell) is in, or -1. */
+    int selectedScene() const { return chosen.scene; }
+
+    const char* elementAt (juce::Point<int>) const override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+
+private:
+    /** What's at a point. */
+    struct Place
+    {
+        enum class Kind { none, cell, head, foot, scene, stopAll, columnEdge, sceneEdge } kind = Kind::none;
+        te::AudioTrack::Ptr track;
+        int scene = -1;
+        bool button = false;   // on a cell's or scene's launch button
+    };
+    struct Chosen { te::EditItemID track; int scene = -1; };   // the cell last clicked, empty or not
+
+    te::Edit& edit;
+    AppPropertyStorage& storage;
+    Selection& selection;
+    SongWatcher& watcher;
+    Actions& actions;
+    ClipClipboard& clipboard;
+    juce::TextButton jamButton { "Rec jam" }, backButton { "Back to arrangement" };
+    juce::ComboBox launch;
+    juce::ScrollBar across { false }, down { true };
+    std::unique_ptr<juce::TextEditor> nameEditor;
+
+    juce::Array<te::AudioTrack::Ptr> columns;   // held: a deleted track goes at the next songChanged
+    juce::Point<int> cell, scroll;   // a cell's size; how far the grid is scrolled
+    int rows = 0;
+    Chosen chosen;
+    std::map<te::EditItemID, std::unique_ptr<te::SmartThumbnail>> thumbnails;
+
+    // The pointer
+    Place pressed;
+    te::EditItemID held;               // the cell whose button is down
+    juce::Point<int> sizeFrom;
+    bool dragging = false;
+    ClipDrag outside;                  // over another panel
+    juce::Array<Chosen> landing;       // where what's dragged over would go
+    juce::Array<te::EditItemID> dragged;
+
+    /** What each cell in view last showed, so only what changes is drawn again. */
+    struct Shown { CellState state = CellState::stopped; bool lit = false; int progress = -1; bool operator== (const Shown&) const = default; };
+    std::map<te::EditItemID, Shown> shown;
+    Shown showing (te::Clip&) const;
+
+    JamRecorder jam { edit };
+    bool jamArmed = false, loopWasOn = false;
+    void runJam();
+
+    juce::Rectangle<int> headArea() const, cellsArea() const, scenesArea() const, footArea() const;
+    juce::Rectangle<int> cellBounds (int column, int scene) const;
+    juce::Rectangle<int> sceneBounds (int scene) const;
+    juce::Rectangle<int> sceneButton (int scene) const;
+    juce::Rectangle<int> buttonIn (juce::Rectangle<int> bounds) const;
+    Place placeAt (juce::Point<int>) const;
+    te::AudioTrack* chosenTrack() const;
+    te::Clip* chosenClip() const;
+    juce::Array<te::Clip*> selectedCells() const;
+    void choose (te::AudioTrack*, int scene);
+    void setScroll (juce::Point<int>);
+    void layOutGrid();
+
+    void paintCell (juce::Graphics&, te::AudioTrack&, int scene, juce::Rectangle<int>);
+    void paintClip (juce::Graphics&, te::Clip&, juce::Rectangle<int>);
+    void paintPicture (juce::Graphics&, te::Clip&, juce::Rectangle<int>, juce::Colour);
+
+    void addActions();
+    void newClip (te::AudioTrack&, int scene);
+    void removeCells();
+    void showCellMenu (te::Clip&);
+    void showEmptyMenu (te::AudioTrack&, int scene);
+    void showSceneMenu (int scene);
+    void showTrackMenu (te::AudioTrack&);
+    void editName (juce::Rectangle<int> over, const juce::String& now, std::function<void (const juce::String&)>);
+    /** Runs an edit that fills cells as one undo step, then selects what it made and says what went wrong. */
+    void fill (std::function<juce::Array<te::Clip*> (juce::String& problem)>);
+
+    /** Where clips would land with the first at `place`: each on its own column as they were side by side, one below the
+        other. Empty: they don't fit there. */
+    juce::Array<Chosen> landingFor (const juce::Array<te::Clip*>&, const Place&) const;
+    void setLanding (juce::Array<Chosen>);
+
+    bool takesFile (const juce::File&) const override;
+    bool wantsSounds (const juce::Array<juce::File>&) override { return true; }
+    bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override;
+    void soundsGone() override { setLanding ({}); }
+    void dropSounds (const juce::Array<juce::File>&, juce::Point<int>) override;
+    bool wantsSongPart (const SongPart& part) override { return part.kind == SongPart::Kind::clip; }
+    bool songPartOver (const SongPart&, juce::Point<int>) override;
+    void dropSongPart (const SongPart&, juce::Point<int>) override;
+    bool clipsOver (const juce::Array<te::Clip*>&, juce::Point<int>) override;
+    void clipsGone() override { setLanding ({}); }
+    void dropClips (const juce::Array<te::Clip*>&, juce::Point<int>) override;
+
+    void scrollBarMoved (juce::ScrollBar*, double) override;
+    void songChanged() override;
+    void frame() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SessionView)
+};
+} // namespace wwd

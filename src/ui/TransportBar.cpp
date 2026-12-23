@@ -1,4 +1,5 @@
 #include "TransportBar.h"
+#include "engine/Session.h"
 #include "engine/Timeline.h"
 #include "StyleMenu.h"
 #include "theme/ThemeText.h"
@@ -25,7 +26,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
 {
     watcher.add (*this);
     // Buttons don't take keyboard focus, so Space always reaches the Play/Stop shortcut.
-    for (auto* button : std::initializer_list<juce::Button*> { &playButton, &recordButton, &loopButton, &punchButton, &overdubButton, &metronome })
+    for (auto* button : std::initializer_list<juce::Button*> { &playButton, &recordButton, &loopButton, &punchButton, &overdubButton, &backButton, &metronome })
         button->setWantsKeyboardFocus (false);
 
     playButton.onClick = [this] { actions.run ("transport.play"); };
@@ -51,6 +52,9 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     punchButton.onClick = [this] { actions.run ("transport.punch"); };
     overdubButton.setTooltip ("Overdub: recorded notes go into the clip that's there and play from the next time round, instead of making a new take. Beat tracks always do this.");
     overdubButton.onClick = [this] { actions.run ("transport.recordAdds"); };
+    backButton.setTooltip ("Back to arrangement: every track stops playing its cells in the Session panel and plays its arrangement again.");
+    backButton.onClick = [this] { actions.run ("session.backToArrangement"); };
+    addChildComponent (backButton);
     ThemeLookAndFeel::setTextStyle (playButton, TextStyle::strong);
 
     tagElement (position, "transport/position");
@@ -148,6 +152,8 @@ void TransportBar::resized()
     add (loopButton, fit (TextStyle::body, { loopButton.getButtonText() }, t.size.button), t.space.m);
     add (punchButton, fit (TextStyle::body, { punchButton.getButtonText() }, t.size.button), t.space.m);
     add (overdubButton, fit (TextStyle::body, { overdubButton.getButtonText() }, t.size.button), t.space.m);
+    if (backButton.isVisible())
+        add (backButton, fit (TextStyle::body, { backButton.getButtonText() }, t.size.button), t.space.m);
     add (position, fit (TextStyle::readout, { "999.9.999   99:99.999" }, t.size.fieldWide), t.space.m);
     add (bpm, fit (TextStyle::readout, { "999.00 BPM" }, t.size.field), t.space.m);
     add (numerator, widestItem (numerator), t.space.m);
@@ -165,6 +171,7 @@ void TransportBar::lookAndFeelChanged()
     recordButton.setColour (juce::TextButton::textColourOffId, t.roles.stateRecord);
     recordButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     loopButton.setColour (juce::TextButton::textColourOnId, t.roles.accent);
+    backButton.setColour (juce::TextButton::textColourOffId, t.roles.accent);
     punchButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     overdubButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     // The clock's digits in its screen's own text colour, where the screen has one.
@@ -183,6 +190,11 @@ void TransportBar::refresh()
     loopButton.setToggleState (edit.getTransport().looping.get(), juce::dontSendNotification);
     punchButton.setToggleState (edit.recordingPunchInOut.get(), juce::dontSendNotification);
     overdubButton.setToggleState (actions.isTicked ("transport.recordAdds"), juce::dontSendNotification);
+    if (const auto cells = anyPlaysCells (edit); cells != backButton.isVisible())
+    {
+        backButton.setVisible (cells);
+        resized();
+    }
     metronome.setToggleState (edit.clickTrackEnabled.get(), juce::dontSendNotification);   // the palette may change it
     position.setText (formatPosition (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
     // Tempo and signature move time under the clips, so not while recording (timeline.md, as the ruler).

@@ -105,7 +105,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
   4. **Beatmaking**: Transport; Sounds at the left; Beat on top (half the height), Arrangement below it; Devices at the bottom; Mixer a tab beside Arrangement.
   5. **Mastering**: Transport; Arrangement across the top half; Devices below at full height (the chain shows whichever track is selected; select Main to see the mastering chain); Mixer a tab beside Devices; Sounds closed.
   
-  A **Session** preset (Arrange's counterpart for the clip-launch grid, Ableton's Arrangement/Session pair) is added when the grid exists (roadmap 18.1).
+  6. **Session** (session.md, 18.1): Transport; Sounds at the left; the Session grid (Mixer a tab beside it) next to the Arrangement; Devices and Notes at the bottom. Tabs already open stay as they are, so it's added from the **+** list.
 
 ### What doesn't change
 - Every view draws, scrolls and edits as before; only who places it changes.

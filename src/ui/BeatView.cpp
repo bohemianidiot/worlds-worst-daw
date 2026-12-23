@@ -6,6 +6,7 @@
 #include "engine/Devices.h"
 #include "engine/NoteLayers.h"
 #include "engine/Notes.h"
+#include "engine/Session.h"
 
 namespace wwd
 {
@@ -648,7 +649,8 @@ void BeatView::refresh()
 
     // The step under the playhead, while the clip plays.
     auto& transport = edit.getTransport();
-    playingStep = c != nullptr && transport.isPlaying() ? wwd::stepAt (*c, transport.getPosition()) : -1;
+    const auto at = c != nullptr ? playheadIn (*c) : std::nullopt;
+    playingStep = c != nullptr && transport.isPlaying() && at.has_value() ? wwd::stepAt (*c, edit.tempoSequence.toTime (*at)) : -1;
 
     for (auto& row : rows)
         row->refresh();

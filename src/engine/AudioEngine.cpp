@@ -63,6 +63,16 @@ void AppPropertyStorage::setUiScale (float s)             { getPropertiesFile().
 int AppPropertyStorage::getStripWidth (int fallback)     { return getPropertiesFile().getIntValue ("stripWidth", fallback); }
 void AppPropertyStorage::setStripWidth (int w)            { getPropertiesFile().setValue ("stripWidth", w); }
 
+juce::Point<int> AppPropertyStorage::getCellSize (juce::Point<int> fallback)
+{
+    return { getPropertiesFile().getIntValue ("cellWidth", fallback.x), getPropertiesFile().getIntValue ("cellHeight", fallback.y) };
+}
+void AppPropertyStorage::setCellSize (juce::Point<int> size)
+{
+    getPropertiesFile().setValue ("cellWidth", size.x);
+    getPropertiesFile().setValue ("cellHeight", size.y);
+}
+
 juce::StringArray AppPropertyStorage::getRecentActions()
 {
     return juce::StringArray::fromTokens (getPropertiesFile().getValue ("recentActions"), " ", "");

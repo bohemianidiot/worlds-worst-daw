@@ -1,17 +1,19 @@
 # M18 — Jam
 
-**Status:** planned · **Needs:** [M15](15-time-and-pitch.md), [M17](17-beat-2.md) · **Feeds:** nothing yet · **Checkpoint 7** after this milestone.
+**Status:** built 2026-12-23 (overnight), waiting for its playtest · **Needs:** [M15](15-time-and-pitch.md), [M17](17-beat-2.md) · **Feeds:** nothing yet · **Checkpoint 7** after this milestone.
 
 **Goal, in plain words:** pillar 5's other half: a clip-launch grid for jamming beside the arrangement, and a jam recorded into the arrangement.
 
 **Pillars:** 5, 4.
 
 ## Steps
-- [ ] 18.1 Clip-launch grid and scenes (was 20.1). A **Session** workspace preset comes with it (docking.md).
-- [ ] 18.2 Record a jam into the arrangement (was 20.2).
+- [x] 18.1 Clip-launch grid and scenes (was 20.1). A **Session** workspace preset comes with it (docking.md).
+- [x] 18.2 Record a jam into the arrangement (was 20.2).
 
 ## Backlog
 - **Where's the session view?** (Stephen, 2026-12-17): he expected the clip-launch grid sooner and wants to be sure it's coming. It's 18.1, after time and pitch (15) and Beat II (17). Whether to move it earlier is for Checkpoint 3 (after M10), which re-plans the order: it needs clips that loop and launch quantised (built in 9.0a) more than warping (15), so it could come right after M11. *Order question, L.* → Checkpoint 3.
+
+- **Later:** legato, follow actions, recording straight into a cell, launching from a grid controller (session.md "Not covered"). *Feature, M each.*
 
 ## Open questions
 - None waiting on Stephen.

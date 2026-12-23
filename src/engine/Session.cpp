@@ -1,7 +1,9 @@
 #include "Session.h"
 #include "Beat.h"
+#include "Bounce.h"
 #include "Clips.h"
 #include "Editing.h"
+#include "MidiFiles.h"
 #include "Song.h"
 #include "Tracks.h"
 
@@ -10,6 +12,7 @@ namespace wwd
 namespace
 {
 const juce::Identifier launchModeID ("wwdLaunch");   // our property on a clip
+const juce::Identifier sceneColourID ("paletteColour");   // on a scene, as on tracks and clips
 
 juce::Array<te::AudioTrack*> cellTracks (te::Edit& edit)
 {
@@ -87,11 +90,21 @@ void takeOver (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& point)
     });
 }
 
+bool isRecordingOn (te::AudioTrack& track)
+{
+    if (! track.edit.getTransport().isRecording())
+        return false;
+    for (auto* input : track.edit.getAllInputDevices())
+        if (input->isRecordingEnabled (track.itemID))
+            return true;
+    return false;
+}
+
 /** Starts a cell and stops its track's others at the same point. */
 void queue (te::Clip& clip)
 {
     auto* track = dynamic_cast<te::AudioTrack*> (clip.getTrack());
-    if (track == nullptr)
+    if (track == nullptr || isFrozen (*track) || isRecordingOn (*track))   // frozen: its devices are off. Recording: the take is the arrangement's
         return;
     const auto point = launchPoint (clip);
     forEachCell (*track, [&] (te::Clip& other)
@@ -122,7 +135,8 @@ void withSongPlaying (te::Edit& edit, Function&& launch)
         transport.play (false);
 }
 
-te::Clip* insertInCell (te::AudioTrack& track, int scene, juce::ValueTree state)
+/** It comes in looping, unless it was a cell whose loop was off. */
+te::Clip* insertInCell (te::AudioTrack& track, int scene, juce::ValueTree state, bool looping)
 {
     ensureScenes (track.edit, scene + 1);
     auto* slot = slotOf (track, scene);
@@ -135,12 +149,13 @@ te::Clip* insertInCell (te::AudioTrack& track, int scene, juce::ValueTree state)
     if (clip == nullptr)
         return nullptr;
     clip->setStart (te::TimePosition(), false, true);
-    if (dynamic_cast<te::MidiClip*> (clip) != nullptr && ! loops (*clip))
-        setLooping (*clip, true);
+    setLooping (*clip, looping);   // Tracktion turns it on
     if (isBeatTrack (track))
         addRowsForNotes (track);
     return clip;
 }
+
+bool loopsAsCell (te::Clip& clip) { return ! isCell (clip) || loops (clip); }
 } // namespace
 
 bool hasCells (te::Track& track)
@@ -179,6 +194,22 @@ void setSceneName (te::Edit& edit, int scene, const juce::String& name)
     edit.getSceneList().getScenes()[scene]->name = name.trim();
 }
 
+int sceneColour (te::Edit& edit, int scene)
+{
+    auto* s = edit.getSceneList().getScenes()[scene];
+    return s != nullptr ? (int) s->state.getProperty (sceneColourID, -1) : -1;
+}
+
+void setSceneColour (te::Edit& edit, int scene, int index)
+{
+    ensureScenes (edit, scene + 1);
+    auto& state = edit.getSceneList().getScenes()[scene]->state;
+    if (index < 0)
+        state.removeProperty (sceneColourID, &edit.getUndoManager());
+    else
+        state.setProperty (sceneColourID, index, &edit.getUndoManager());
+}
+
 void insertScene (te::Edit& edit, int scene)
 {
     ensureScenes (edit, scene);
@@ -191,6 +222,7 @@ void duplicateScene (te::Edit& edit, int scene)
         return;
     insertScene (edit, scene + 1);
     setSceneName (edit, scene + 1, sceneName (edit, scene));
+    setSceneColour (edit, scene + 1, sceneColour (edit, scene));
     for (auto* track : cellTracks (edit))
         if (auto* clip = cellClip (*track, scene))
             copyToCell (*clip, *track, scene + 1);
@@ -233,7 +265,27 @@ te::MidiClip* addCell (te::AudioTrack& track, int scene)
 
 te::Clip* copyToCell (te::Clip& clip, te::AudioTrack& track, int scene)
 {
-    return hasCells (track) && takesClip (track, clip.state) ? insertInCell (track, scene, clip.state.createCopy()) : nullptr;
+    return hasCells (track) && takesClip (track, clip.state) ? insertInCell (track, scene, clip.state.createCopy(), loopsAsCell (clip)) : nullptr;
+}
+
+juce::Array<te::Clip*> moveCells (const juce::Array<te::Clip*>& clips, const std::vector<CellPlace>& places, bool copy)
+{
+    std::vector<juce::ValueTree> states;
+    std::vector<bool> looping;
+    for (auto* clip : clips)
+    {
+        states.push_back (clip->state.createCopy());
+        looping.push_back (loopsAsCell (*clip));
+    }
+    if (! copy)
+        for (te::Clip::Ptr clip : clips)
+            clip->removeFromParent();
+    juce::Array<te::Clip*> made;
+    for (size_t i = 0; i < std::min (states.size(), places.size()); ++i)
+        if (auto* track = places[i].track; track != nullptr && hasCells (*track) && takesClip (*track, states[i]))
+            if (auto* clip = insertInCell (*track, places[i].scene, states[i], looping[i]))
+                made.add (clip);
+    return made;
 }
 
 te::Clip* copyToTimeline (te::Clip& cell, te::AudioTrack& track, te::TimePosition time)
@@ -253,6 +305,63 @@ te::Clip* copyToTimeline (te::Clip& cell, te::AudioTrack& track, te::TimePositio
     if (isBeatTrack (track))
         addRowsForNotes (track);
     return clip;
+}
+
+te::TimePosition spareTime (te::Edit& edit)
+{
+    auto end = te::TimePosition();
+    for (auto* track : te::getAudioTracks (edit))
+        for (auto* clip : track->getClips())
+            end = std::max (end, clip->getPosition().getEnd());
+    auto bar = edit.tempoSequence.toBarsAndBeats (end);
+    return edit.tempoSequence.toTime (te::tempo::BarsAndBeats { .bars = bar.bars + 1 });
+}
+
+juce::Array<te::Clip*> moveIntoCells (const juce::Array<te::Clip*>& clips, int scene, const std::vector<int>& scenes)
+{
+    juce::Array<te::Clip*> made;
+    std::map<te::AudioTrack*, int> next;
+    auto index = (size_t) 0;
+    for (te::Clip::Ptr clip : clips)
+    {
+        const auto was = index < scenes.size() ? scenes[index] : -1;
+        ++index;
+        if (auto* track = dynamic_cast<te::AudioTrack*> (clip->getClipTrack()); track != nullptr && ! isCell (*clip))
+            if (auto* cell = was < 0 ? copyToCell (*clip, *track, scene + next[track]++)
+                                     : insertInCell (*track, scene + was, clip->state.createCopy(), loops (*clip)))
+            {
+                clip->removeFromParent();
+                made.add (cell);
+            }
+    }
+    return made;
+}
+
+juce::Array<te::Clip*> filesToCells (te::AudioTrack& track, int scene, const juce::Array<juce::File>& files, juce::String& problem)
+{
+    auto& edit = track.edit;
+    const auto time = spareTime (edit);
+    auto sounds = files;
+    sounds.removeIf (isMidiFile);
+    if (! sounds.isEmpty())
+        problem = dropAudioClips (edit, &track, time, sounds);
+    juce::Array<te::Clip*> placed;
+    for (auto* clip : track.getClips())
+        if (clip->getPosition().getStart() >= time - te::TimeDuration::fromSeconds (0.001))
+            placed.add (clip);
+    auto made = moveIntoCells (placed, scene);
+    for (const auto& file : files)
+        if (isMidiFile (file))
+        {
+            const auto result = importMidiFile (edit, &track, file, time);
+            juce::Array<te::Clip*> parts;
+            for (auto* clip : result.clips)
+                parts.add (clip);
+            made.addArray (moveIntoCells (parts, scene + made.size()));
+            if (problem.isEmpty())
+                problem = result.problem;
+        }
+    return made;
 }
 
 //==============================================================================
@@ -279,6 +388,17 @@ double cellProgress (te::Clip& clip)
     if (! played || round <= 0.0)
         return 0.0;
     return std::fmod (std::max (0.0, played->getLength().inBeats()), round) / round;
+}
+
+std::optional<te::BeatPosition> playheadIn (te::Clip& clip)
+{
+    if (! isCell (clip))
+        return clip.edit.tempoSequence.toBeats (clip.edit.getTransport().getPosition());
+    const auto state = cellState (clip);
+    if (state != CellState::playing && state != CellState::stopping)
+        return {};
+    const auto round = loops (clip) ? clip.getLoopLengthBeats() : clip.getLengthInBeats();
+    return clip.getStartBeat() + round * cellProgress (clip);
 }
 
 void pressCell (te::Clip& clip)
@@ -362,12 +482,13 @@ void backToArrangement (te::Edit& edit)
 }
 
 //==============================================================================
-void JamRecorder::start()
+void JamRecorder::start (bool fromPlay)
 {
     runs.clear();
     lastSeen.clear();
     recording = true;
-    from = now = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats();
+    const auto& transport = edit.getTransport();
+    from = now = edit.tempoSequence.toBeats (fromPlay ? transport.getTimeWhenStarted() : transport.getPosition()).inBeats();
     for (auto* track : cellTracks (edit))
         forEachCell (*track, [this] (te::Clip& clip) { lastSeen[clip.itemID] = clip.getLaunchHandle()->getLastPlayedRange(); });
 }

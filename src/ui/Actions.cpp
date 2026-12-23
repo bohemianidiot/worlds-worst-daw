@@ -126,6 +126,17 @@ std::vector<ActionInfo> makeList()
         { "transport.stopStays", "Stop stays where stopped", "Transport", "Stop leaves the playhead where it is; Stop again goes to the start", {} },
         { "transport.stopToStart", "Stop returns to the start", "Transport", "Stop puts the playhead at the start of the song", {} },
 
+        { "session.launchCell", "Launch cell", "Session", "Starts the selected cell at the next launch point", {} },
+        { "session.launchScene", "Launch scene", "Session", "Starts the selected scene's cells; tracks with nothing there stop", {} },
+        { "session.stopTrack", "Stop track", "Session", "Stops the selected track's cells at the next launch point", {} },
+        { "session.stopAll", "Stop all cells", "Session", "Stops every cell at the next launch point", {} },
+        { "session.backToArrangement", "Back to arrangement", "Session", "Every track plays its arrangement again instead of its cells", {} },
+        { "session.recordJam", "Rec jam", "Session", "Writes what you launch into the arrangement, from Play until you stop", {} },
+        { "session.addScene", "Add scene", "Session", "An empty scene under the selected one", {} },
+        { "session.renameScene", "Rename scene", "Session", "Edits the selected scene's name", {} },
+        { "session.duplicateScene", "Duplicate scene", "Session", "Copies the selected scene and its clips to right under it", {} },
+        { "session.deleteScene", "Delete scene", "Session", "Removes the selected scene and its clips", {} },
+
         { "tempo.addChange", "Add tempo change", "Tempo", "A tempo change at the playhead's beat: type its tempo", {} },
         { "tempo.addSignatureChange", "Add time-signature change", "Tempo", "A time-signature change at the playhead's bar", {} },
 
@@ -137,6 +148,7 @@ std::vector<ActionInfo> makeList()
         { "section.loop", "Loop this section", "Sections", "Loops the selected section (or the one at the playhead) and turns Loop on", {} },
 
         { "view.arrangement", "Arrangement", "View", "Shows or hides the Arrangement panel", {} },
+        { "view.session", "Session", "View", "Shows or hides the Session panel: a grid of clips to launch in time", {} },
         { "view.mixer", "Mixer", "View", "Shows or hides the Mixer panel", {} },
         { "view.beat", "Beat", "View", "Shows or hides the Beat panel", {} },
         { "view.notes", "Notes", "View", "Shows or hides the Notes panel", {} },
@@ -161,6 +173,9 @@ std::vector<ActionInfo> makeList()
     for (int i = 1; i <= 9; ++i)
         list.push_back ({ "marker.goTo" + juce::String (i), "Go to marker " + juce::String (i), "Markers",
                           "Moves the playhead to marker " + juce::String (i), { key ('0' + i) } });
+    for (int i = 1; i <= 8; ++i)
+        list.push_back ({ "session.launchScene" + juce::String (i), "Launch scene " + juce::String (i), "Session",
+                          "Starts scene " + juce::String (i) + "'s cells; tracks with nothing there stop", {} });
     list.insert (list.end(), {
         { "workspace.new", "New workspace from preset...", "Workspaces", "Opens a preset as a new workspace tab", {} },
         { "workspace.reset", "Reset workspace to its preset", "Workspaces", "Puts the current workspace back as its preset has it", {} },

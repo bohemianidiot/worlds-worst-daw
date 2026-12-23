@@ -30,7 +30,7 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 | 13.2 racks with macros, dragging devices along the chain, chains that save their modulation | built, tested by machine; dragging not tried with a real mouse | "Racks" |
 | 13.3 pitch lines on notes, with their own tool; stock instruments, MPE plugins and MIDI export follow them | built, tested by machine; drawing not tried with a real mouse, no MPE plugin tried | "Pitch lines" |
 | 11.7 other songs in the browser: their tracks, clips, devices and sounds | built, tested by machine; dragging not tried with a real mouse | "Songs in the browser" |
-| 18.1, 18.2 Session grid and recording a jam | **engine only**, tested by machine; the panel is next (session.md) | "Session grid's engine" |
+| 18.1, 18.2 Session grid and recording a jam | **done**, tested by machine and looked at in Graphite; not tried by hand (session.md) | "Session grid's engine" |
 
 ## Calls I made (for Stephen to confirm or change)
 - Synth, Keys and all effects are our own code, not Tracktion's 4OSC or Airwindows (stock-devices.md says why). Every range, default and name is DRAFT.
@@ -49,3 +49,10 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 
 ## Not verified (needs ears, hardware or a Mac)
 - How any stock device sounds: tests check tuning, levels, timing and stability only.
+
+## Where it stopped (2026-12-23, usage limit)
+- **18.1 and 18.2 are built** and their quick review's nine findings fixed; tests pass. Not re-reviewed, nor tried by hand or ear.
+- **15.1 is started, not working yet:** the spec (time-and-pitch.md, DRAFT), Signalsmith Stretch 1.1.0 as a submodule, and the adapter in `src/engine/stretch/`. The adapter has never been compiled.
+- **Next for 15.1:** in both CMake files add `src/engine/stretch` and `external/signalsmith-stretch` to the include path and define `TRACKTION_ENABLE_TIMESTRETCH_RUBBERBAND=1`; turn on `enableReadAheadForTimeStretchNodes` in `AppBehaviour`; test the adapter alone (a tone's pitch, length and start).
+- **Watch out:** Tracktion's cell insert turns Follow tempo on for audio (`setAutoTempo (true)`), harmless only while there is no stretcher. Once there is one, `insertInCell` and `copyToTimeline` must put the clip's own setting back. Use `setUsesProxy (false)` only on clips that stretch, so others play exactly as now.
+- **Then:** the full Opus review of M12 and M13, the rest of M15, M17, M10, 9.18, M14, M16, M19.

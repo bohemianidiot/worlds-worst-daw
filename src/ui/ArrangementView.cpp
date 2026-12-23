@@ -10,6 +10,7 @@
 #include "engine/Beat.h"
 #include "engine/Devices.h"
 #include "engine/Presets.h"
+#include "engine/Session.h"
 #include "engine/Mixer.h"
 #include "engine/Transport.h"
 #include "engine/Automation.h"
@@ -20,6 +21,8 @@ namespace wwd
 {
 namespace
 {
+const char* const backText = "Back to arrangement";
+
 /** Read, Touch, Latch and Write for a track, its own ticked (automation.md "Recording automation"). */
 juce::PopupMenu modeMenu (te::Track& track)
 {
@@ -888,6 +891,25 @@ te::Clip* ArrangementView::clipAt (juce::Point<int> p, Drag& mode) const
     return nullptr;
 }
 
+juce::Rectangle<int> ArrangementView::backArea (int trackIndex) const
+{
+    auto* track = te::getAudioTracks (edit)[trackIndex];
+    if (track == nullptr || trackPixels (trackIndex) == 0 || ! playsCells (*track))
+        return {};
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto height = std::min (t.size.row, trackPixels (trackIndex) - 2 * t.space.xxs);
+    return { lanesArea().getX() + t.space.m, trackTop (trackIndex) + (trackPixels (trackIndex) - height) / 2, ThemeText::fitWidth (t, TextStyle::button, backText), height };
+}
+
+te::AudioTrack* ArrangementView::backAt (juce::Point<int> p) const
+{
+    const auto tracks = te::getAudioTracks (edit);
+    for (int i = 0; i < tracks.size(); ++i)
+        if (backArea (i).contains (p))
+            return tracks[i];
+    return nullptr;
+}
+
 te::SmartThumbnail* ArrangementView::thumbnailFor (te::WaveAudioClip& clip)
 {
     auto& thumb = thumbnails[clip.itemID];
@@ -1114,6 +1136,18 @@ void ArrangementView::paint (juce::Graphics& g)
                 paintSelection (g, t, r.toFloat(), part.radius, "arrangement/clip");
         }
     }
+
+    // A track playing its cells: its arrangement isn't heard, so it's dimmed, with the way back on it (session.md).
+    for (int i = 0; i < tracks.size(); ++i)
+        if (const auto back = backArea (i); ! back.isEmpty())
+        {
+            g.setColour (t.roles.notesOutside);
+            g.fillRect (lanes.withY (trackTop (i)).withHeight (trackPixels (i)));
+            const auto& material = t.material (MaterialRole::raised, "arrangement/back");
+            paintMaterial (g, back.toFloat(), material, { t, this });
+            g.setColour (textColour (material, t.roles.accent));
+            ThemeText::draw (g, t, TextStyle::button, backText, back.toFloat(), juce::Justification::centred);
+        }
 
     // Crossfade handles last, over both clips of their join: a diamond where either clip is hovered.
     for (auto* track : tracks)
@@ -1527,6 +1561,8 @@ const char* ArrangementView::elementAt (juce::Point<int> p) const
 {
     if (! lanesArea().contains (p))
         return nullptr;
+    if (backAt (p) != nullptr)
+        return "arrangement/back";
     if (const auto* lane = laneAt (p.y))   // the bend handle under the mouse, else the lane
     {
         const auto* under = curves.elementAt (ParameterLane (*lane->lane), geometryOf (*lane), p);
@@ -1564,6 +1600,9 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
 
     if (! lanesArea().contains (e.getPosition()))
         return;
+
+    if (auto* track = e.mods.isPopupMenu() ? nullptr : backAt (e.getPosition()))
+        return backToArrangement (*track);
 
     if (const auto* lane = laneAt (e.y))
     {
@@ -1907,7 +1946,8 @@ void ArrangementView::addActions()
             const auto pasted = once.paste (edit, *range->tracks.getFirst(), range->time.getEnd());
             return selection.selectRange ({ range->time.getEnd(), range->time.getLength() }, range->tracks, pasted);
         }
-        selection.selectClips (duplicateClips (selection.getClips()));
+        if (const auto copies = duplicateClips (selection.getClips()); ! copies.isEmpty())
+            selection.selectClips (copies);
     }, [this, anySelected]
     {
         return anySelected() || (dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()) != nullptr && ! edit.getTransport().isRecording());
@@ -2062,6 +2102,11 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         {
             // Every selected clip moves by what snaps the one under the mouse, and as many tracks as it moved. Shift
             // locks whichever way the drag has gone less (midi-tools.md): up or down keeps the clips' time.
+            if (outside.isOver (e, selection.getClips(), *this))   // over the Session grid: they stay here, and copies land there
+            {
+                moveClips (movedFrom, {}, 0);
+                break;
+            }
             auto offset = trackAt (e.y) != nullptr ? juce::jmax (0, te::getAudioTracks (edit).indexOf (trackAt (e.y))) - dragTrackFrom : 0;
             auto moved = snap (at (start + delta)) - dragFrom.getStart();
             if (e.mods.isShiftDown())
@@ -2132,6 +2177,8 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
 {
     if (curves.mouseUp (e))
         return;
+    if (drag == Drag::move && outside.drop (selection.getClips()))
+        drag = Drag::none;
     // A clip dropped onto others replaces what it covers, as a new take does (same undo step as the drag).
     if (e.mouseWasDraggedSinceMouseDown() && drag == Drag::move)
         for (const auto& moved : movedFrom)
@@ -2433,6 +2480,40 @@ bool ArrangementView::soundsOver (const juce::Array<juce::File>& files, juce::Po
         repaint();
     }
     return track >= 0;
+}
+
+bool ArrangementView::clipsOver (const juce::Array<te::Clip*>& clips, juce::Point<int> position)
+{
+    const auto tracks = te::getAudioTracks (edit);
+    auto to = soundsHover;
+    to.track = lanesArea().contains (position) ? tracks.indexOf (trackAt (position.y)) : -1;
+    if (to.track >= 0 && std::any_of (clips.begin(), clips.end(), [&] (auto* clip) { return ! takesClip (*tracks[to.track], clip->state); }))
+        to.track = -1;
+    to.start = snapped (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) position.x))));
+    to.length = 0.0;
+    for (auto* clip : clips)
+        to.length += clip->getPosition().getLength().inSeconds();
+    if (to.track != soundsHover.track || to.start != soundsHover.start || to.length != soundsHover.length)
+    {
+        soundsHover = to;
+        repaint();
+    }
+    return to.track >= 0;
+}
+
+void ArrangementView::dropClips (const juce::Array<te::Clip*>& clips, juce::Point<int>)
+{
+    auto* track = te::getAudioTracks (edit)[soundsHover.track];
+    auto time = soundsHover.start;
+    juce::Array<te::Clip*> made;
+    for (auto* clip : clips)
+        if (auto* copy = copyToTimeline (*clip, *track, time))
+        {
+            made.add (copy);
+            time = copy->getPosition().getEnd();
+        }
+    selection.selectTrack (track);
+    selection.selectClips (made);
 }
 
 void ArrangementView::soundsGone()

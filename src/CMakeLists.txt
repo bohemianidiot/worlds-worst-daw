@@ -107,6 +107,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/PluginsSection.cpp
     ui/RoutingMatrix.cpp
     ui/Selection.cpp
+    ui/SessionView.cpp
     ui/SettingsPage.cpp
     ui/StatusBar.cpp
     ui/StyleMenu.cpp

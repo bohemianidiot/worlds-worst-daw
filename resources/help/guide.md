@@ -37,6 +37,17 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - The mouse wheel scrolls the tracks, Shift+wheel scrolls in time, and {ctrl}+wheel zooms.
 - The ruler's top rows hold song sections, markers and tempo changes. Right-click them to add one.
 
+## Session: jamming with clips {session}
+The Session panel is a grid for trying things out: a column for each track, a row for each scene. Press a clip and it starts in time with the rest. The Session workspace shows it beside the arrangement.
+- Double-click an empty cell on a MIDI or beat track for a new clip. Or drop a sound or a MIDI file in, or drag clips over from the arrangement (they're copied).
+- Press a cell's triangle to start it. It waits for the next bar, and the track's other cell stops there. The Launch list sets how long it waits.
+- A square stops the track. The triangles down the right start a whole row, and tracks with nothing there stop.
+- A track plays its cells or its arrangement, never both. While it plays cells its lane in the arrangement is dimmed: press Back to arrangement on it to hear the arrangement again.
+- Drag a clip to another cell to move it, or hold Ctrl (Cmd on a Mac) to copy. Drag it into the arrangement to use it there. Double-click a clip to edit its notes.
+- Rec jam writes what you play into the arrangement: turn it on, press Play and launch cells. Press Stop and the clips are there, where you heard them. One undo takes the whole jam back.
+- Right-click a cell to choose whether it starts on a press, plays only while held, or starts and stops in turn.
+- Drag the right edge of a track's name to set the columns' width, or the bottom edge of a scene to set the rows' height.
+
 ## Beat: making drums {beat}
 The Beat panel is a step grid. Each row is one sound and each box is a moment in the bar.
 - Click a box to turn a hit on or off; drag to paint several.

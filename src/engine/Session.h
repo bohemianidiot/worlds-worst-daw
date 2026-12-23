@@ -23,6 +23,9 @@ int numScenes (te::Edit&);
 void ensureScenes (te::Edit&, int count);
 juce::String sceneName (te::Edit&, int scene);   // empty: it hasn't one
 void setSceneName (te::Edit&, int scene, const juce::String&);
+/** A scene's colour, an index into the theme's track colours; -1: none. */
+int sceneColour (te::Edit&, int scene);
+void setSceneColour (te::Edit&, int scene, int index);
 void insertScene (te::Edit&, int scene);
 /** Copies a scene, its clips too, to right after it. */
 void duplicateScene (te::Edit&, int scene);
@@ -38,8 +41,21 @@ te::MidiClip* addCell (te::AudioTrack&, int scene);
 /** Copies a clip, from the timeline or another cell of this song, into a cell, replacing what's there; nullptr if the
     track doesn't take it. A MIDI clip loops there. */
 te::Clip* copyToCell (te::Clip&, te::AudioTrack&, int scene);
+/** Moves (or copies) cells' clips to other cells, one place each, replacing what's there. One can land where another came
+    from. */
+struct CellPlace { te::AudioTrack* track = nullptr; int scene = 0; };
+juce::Array<te::Clip*> moveCells (const juce::Array<te::Clip*>&, const std::vector<CellPlace>&, bool copy);
 /** Copies a cell's clip onto a track's timeline, replacing what it covers; nullptr if the track doesn't take it. */
 te::Clip* copyToTimeline (te::Clip& cell, te::AudioTrack&, te::TimePosition);
+
+/** Moves clips from the timeline into cells of the tracks they're on, each track's one below the other from `scene`, and
+    returns them. How anything the timeline can take (sounds, MIDI files, a paste, a clip from another song) gets into the
+    grid: put it at spareTime(), where nothing is replaced, then move it here. */
+juce::Array<te::Clip*> moveIntoCells (const juce::Array<te::Clip*>&, int scene, const std::vector<int>& scenes = {});
+te::TimePosition spareTime (te::Edit&);
+/** Sounds on an audio track, MIDI files on a MIDI or beat track (a file's other parts on new tracks), one below the
+    other from `scene`. `problem` is set to the first one, in plain words. */
+juce::Array<te::Clip*> filesToCells (te::AudioTrack&, int scene, const juce::Array<juce::File>&, juce::String& problem);
 
 //==============================================================================
 /** What pressing a cell's button does: starts it; plays it while held; or starts and stops it in turn. */
@@ -51,6 +67,9 @@ enum class CellState { stopped, waiting, playing, stopping };
 CellState cellState (te::Clip&);
 /** How far round its loop (or through itself) a playing cell is, 0-1. */
 double cellProgress (te::Clip&);
+/** Where the playhead is for an editor showing a clip, on the clip's own stretch of the timeline: the song's playhead,
+    or for a cell where it's playing; nothing while it isn't. */
+std::optional<te::BeatPosition> playheadIn (te::Clip&);
 
 /** A cell's button going down and coming up, as its launch mode has it. */
 void pressCell (te::Clip&);
@@ -77,7 +96,8 @@ class JamRecorder
 public:
     explicit JamRecorder (te::Edit& e) : edit (e) {}
 
-    void start();
+    /** From here, or from where playing began. */
+    void start (bool fromPlay);
     bool isRecording() const { return recording; }
     /** Sees what has started and stopped since the last look. Call it often while recording (a cell that both starts and
         stops between two looks is still found). */

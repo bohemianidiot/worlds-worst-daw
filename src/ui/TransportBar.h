@@ -35,6 +35,7 @@ private:
     };
     MenuButton playButton { "Play" };
     juce::TextButton recordButton { "Rec" }, loopButton { "Loop" }, punchButton { "Punch" }, overdubButton { "Overdub" };
+    juce::TextButton backButton { "Back" };   // to the arrangement; there while any track plays its cells
     juce::Label position;
     juce::Slider bpm, clickVolume;
     juce::ComboBox numerator, denominator, countIn;

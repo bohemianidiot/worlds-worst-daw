@@ -3,6 +3,7 @@
 #include "Clips.h"
 #include "Controllers.h"
 #include "Notes.h"
+#include "Session.h"
 #include "Song.h"
 
 namespace wwd
@@ -96,6 +97,15 @@ void Recorder::start()
         transport.setPosition (range.contains (from) ? from : range.getStart());
         transport.play (false);
     }
+    // Tracktion would put the take in the playing cell; ours go in the arrangement (session.md).
+    for (auto* track : te::getAudioTracks (edit))
+        if (playsCells (*track))
+            for (auto* input : edit.getAllInputDevices())
+                if (input->isRecordingEnabled (track->itemID))
+                {
+                    backToArrangement (*track);
+                    break;
+                }
     transport.record (false);
     if (! transport.isRecording())
     {

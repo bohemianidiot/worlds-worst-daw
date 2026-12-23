@@ -3,6 +3,7 @@
 #include "DragFeel.h"
 #include "engine/Song.h"
 #include "Actions.h"
+#include "ClipDrag.h"
 #include "Panel.h"
 #include "SoundDrop.h"
 #include "Selection.h"
@@ -28,6 +29,7 @@ class ArrangementView final : public juce::Component,
                               public ActionScope,
                               public juce::SettableTooltipClient,
                               public SoundDropTarget,
+                              public ClipDropTarget,
                               public DrawsElements,
                               public PanelMenu,
                               private SongWatcher::Listener,
@@ -212,6 +214,14 @@ private:
     /** Brings it in as one undo step (nullptr: a clip on a track of its own). */
     void bring (const SongPart&, te::AudioTrack*, te::TimePosition);
     void drop (te::AudioTrack*, te::TimePosition, const juce::Array<juce::File>&);
+    /** Clips dragged from the Session grid, copied in end to end on the lane they're over (session.md). */
+    bool clipsOver (const juce::Array<te::Clip*>&, juce::Point<int>) override;
+    void clipsGone() override { soundsGone(); }
+    void dropClips (const juce::Array<te::Clip*>&, juce::Point<int>) override;
+    ClipDrag outside;   // the selected clips, over another panel
+    /** The Back to arrangement button on the lane of a track that's playing its cells; empty for any other. */
+    juce::Rectangle<int> backArea (int trackIndex) const;
+    te::AudioTrack* backAt (juce::Point<int>) const;
 
     Drag drag = Drag::none;
     te::ClipPosition dragFrom;          // the clip under the mouse, as the drag began

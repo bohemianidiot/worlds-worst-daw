@@ -70,6 +70,10 @@ public:
     int getStripWidth (int fallback);
     void setStripWidth (int);
 
+    /** The Session grid's cells, in logical px; `fallback` (the theme's) until a column or a scene is dragged. */
+    juce::Point<int> getCellSize (juce::Point<int> fallback);
+    void setCellSize (juce::Point<int>);
+
     /** "theme" (use the theme's ui font) or a font family name. */
     juce::String getFontChoice();
     void setFontChoice (const juce::String&);

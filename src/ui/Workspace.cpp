@@ -1107,6 +1107,8 @@ const std::vector<LayoutPreset>& shippedPresets()
                                                          split (K::row, { sounds(), split (K::column, { tabs ({ "beat" }), tabs ({ "arrangement", "mixer" }) }) }),
                                                          devicesAndNotes() })) },
             { "Mastering", layout (split (K::column, { top(), tabs ({ "arrangement" }), tabs ({ "devices", "mixer" }) }), {}, soundsLeft) },
+            // The grid beside the arrangement, so clips drag between them (session.md).
+            { "Session", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "session", "mixer" }, 300), tabs ({ "arrangement" }, 200) }), devicesAndNotes() })) },
         };
     }();
     return presets;

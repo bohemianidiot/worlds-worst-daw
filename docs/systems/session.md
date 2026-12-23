@@ -1,6 +1,6 @@
 # The Session grid (roadmap 18.1, 18.2)
 
-Status: **DRAFT by Claude**, 2026-12-23, for the overnight run. The engine is built and tested; the panel isn't. Taste choices are marked DRAFT.
+Status: **DRAFT by Claude**, 2026-12-23, for the overnight run. Built the same night; not yet tried by hand or by ear. Taste choices are marked DRAFT.
 
 ## Purpose
 Jam with clips: a grid where each track is a column and each clip starts when you press it, in time. Then record the jam into the arrangement.
@@ -26,16 +26,21 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **A cell loops** its whole length unless its loop is turned off.
 - **Which one you hear:** a track plays its cells or its arrangement, never both. Launching takes the track over; its arrangement lane dims, and a **Back to arrangement** button shows on it and in the transport (all tracks).
 - **Filling cells:** double-click an empty one on a MIDI or beat track for a new one-bar clip; drag clips between the arrangement and the grid (it copies, DRAFT), or between cells (it moves; Ctrl copies); drop sounds, MIDI files and clips from other songs. A selected cell opens in the Notes panel and the beat grid like any clip.
+- **Keys in the panel:** the arrows move between cells, Enter edits, Ctrl+D copies to the next empty cell below, and Cut, Copy and Paste work with the arrangement's.
+- **Sizes:** drag the right edge of a track's name for the columns' width, or a scene's bottom edge for the rows' height. Kept on this computer.
+- **A frozen track's cells don't play:** its devices are off.
+- **Recording** on a track that plays its cells gives it back to the arrangement first, and its cells don't launch until the recording stops.
+- **Copied cells** keep their scenes' spacing in the grid; pasted in the arrangement, the scenes follow each other.
 - Buses, groups and Main have no cells; a group's button launches its tracks' cells in that scene.
 
 ### Recording a jam (18.2)
-- **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it. One undo step.
+- **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it. One undo step. The song's loop is off meanwhile (DRAFT).
 - What's written is what was heard: a cell launched at bar 5 and stopped at bar 9 is a clip from 5 to 9, looping. Tracks you never launched aren't touched.
 - From a track's first launch to the end of the jam, its lane holds only what it played: a stretch with nothing playing is left empty.
 - When it ends, the tracks go back to the arrangement, so pressing Play plays the jam.
 
 ## Under the hood
-Tracktion has the slots (`ClipSlotList`, `SceneList`), the launch timing (`LaunchHandle`, on the audio thread) and the switch (`ArrangerLauncherSwitchingNode`, `playSlotClips`). Ours: `src/engine/Session.{h,cpp}` (launch, stop, scenes, moving clips in and out, the jam recorder) and `src/ui/SessionPanel.{h,cpp}`.
+Tracktion has the slots (`ClipSlotList`, `SceneList`), the launch timing (`LaunchHandle`, on the audio thread) and the switch (`ArrangerLauncherSwitchingNode`, `playSlotClips`). Ours: `src/engine/Session.{h,cpp}` (launch, stop, scenes, moving clips in and out, the jam recorder) and `src/ui/SessionView.{h,cpp}`. Clips dragged between it and the arrangement go through `src/ui/ClipDrag.h`: the panel dragging asks the one under the mouse where they'd land. Files, pastes and clips from other songs are put on the timeline past its end and moved into cells (`moveIntoCells`), so they follow the timeline's own rules.
 
 **The jam recorder** reads each handle's played range on the message thread and notes starts and stops in beats. A launch can begin and end between two looks, so it must use the ranges the handle reports, not the time of the look.
 
@@ -47,7 +52,9 @@ Tracktion has the slots (`ClipSlotList`, `SceneList`), the launch timing (`Launc
 
 A track's cells aren't among `track.getClips()`, so what lists a timeline doesn't see them. Audio in a cell plays at its own speed until 15's stretching.
 
-**To check with the panel:** a cell across a song loop; split and duplicate on a selected cell; undo while one plays.
+**An editor's playhead** (Notes, Beat) follows the cell while it plays, and isn't there otherwise (`playheadIn`). Dragging it does nothing for a cell.
+
+**To check by hand:** a cell across a song loop; undo while one plays; dragging between the two panels.
 
 ## Connections
 docking.md (panel, workspace), clips.md and notes.md (editing a cell), beat.md, tracks.md (columns, groups), song-parts.md (drops), actions.md (every button is a named action, so keys and controllers can launch), bounce.md, help.md.

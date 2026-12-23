@@ -6,6 +6,7 @@
 #include "engine/Beat.h"
 #include "engine/Groove.h"
 #include "engine/Mixer.h"
+#include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "theme/Elements.h"
@@ -290,7 +291,11 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         auto& tempo = edit.tempoSequence;
         const auto at = [&] (double beat) { return tempo.toTime (te::BeatPosition::fromBeats (beat + source->songOffset())); };
         setLoop (edit, { at (bounds.getStart()), at (bounds.getEnd()) });
-    }, hasSource);
+    }, [this, hasSource]
+    {
+        auto* edited = dynamic_cast<ClipNotes*> (source.get());
+        return hasSource() && (edited == nullptr || ! isCell (edited->getClip()));   // a cell isn't on the timeline
+    });
     // Loop clips here is the clip being edited's (clips.md).
     const auto looping = [this] { auto* clip = selection.getEditedClip(); return clip != nullptr && clip->canLoop() ? clip : nullptr; };
     handle ("clip.loop", [this, looping]
@@ -1078,7 +1083,7 @@ void NotesView::paste()
 {
     if (const auto* n = findNote (lineNote); n != nullptr && lineCopied && lines.canPaste())   // points into the line last pressed: at the playhead, or the note's start
     {
-        const auto at = snap (edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset());
+        const auto at = snap (playheadBeat());
         lines.paste (*laneOf (lineNote), at >= n->start && at < n->start + n->length ? at : n->start);
         refresh();
         return;
@@ -1086,7 +1091,7 @@ void NotesView::paste()
     const auto points = laneStack->canPaste();
     if (source == nullptr || (clipboard.empty() && controllerClipboard.empty() && ! points))
         return;
-    const auto at = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
+    const auto at = playheadBeat();
     if (points)   // the copied points into the lane last clicked, at the playhead
     {
         laneStack->pasteAt (std::max (0.0, snap (at)));
@@ -1561,9 +1566,15 @@ void NotesView::updatePlayhead()
     float x = -1.0f;
     if (source != nullptr)
     {
-        const auto beat = edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
-        followPlayhead (beat);
-        x = beatToX (beat);
+        // A cell of the Session grid has a playhead of its own, there while it plays (session.md).
+        auto* edited = dynamic_cast<ClipNotes*> (source.get());
+        const auto at = edited != nullptr ? playheadIn (edited->getClip()) : edit.tempoSequence.toBeats (edit.getTransport().getPosition());
+        if (at.has_value())
+        {
+            const auto beat = at->inBeats() - source->songOffset();
+            followPlayhead (beat);
+            x = beatToX (beat);
+        }
         if (x < (float) gridArea().getX() || x > (float) gridArea().getRight())
             x = -1.0f;
     }
@@ -2861,10 +2872,21 @@ bool NotesView::playheadAt (juce::Point<int> p) const
     return rulerArea().contains (p) && clipEdgeAt (p) == Drag::none;   // only the ruler's handle drags it (playtest 3); the clip's own edges keep the ruler's upper half where they sit
 }
 
+double NotesView::playheadBeat() const
+{
+    auto* edited = dynamic_cast<ClipNotes*> (source.get());
+    if (edited == nullptr || ! isCell (edited->getClip()))
+        return edit.tempoSequence.toBeats (edit.getTransport().getPosition()).inBeats() - source->songOffset();
+    const auto at = playheadIn (edited->getClip());   // stopped, a cell's playhead is its start
+    return at.has_value() ? at->inBeats() - source->songOffset() : source->range().getStart();
+}
+
 void NotesView::dragPlayheadTo (double beat, bool free)
 {
     if (source == nullptr || edit.getTransport().isRecording())
         return;
+    if (auto* edited = dynamic_cast<ClipNotes*> (source.get()); edited != nullptr && isCell (edited->getClip()))
+        return;   // it isn't on the timeline
     auto at = std::max (0.0, free ? beat : snap (beat));
     // Magnets: the clip's start and bar 1 pull the playhead in when it is close, so getting there needs no aim.
     const auto pull = (double) ThemeLookAndFeel::theme (*this).size.edgeGrab / std::max (1.0f, beatToX (1.0) - beatToX (0.0));
