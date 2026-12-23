@@ -4,6 +4,25 @@
 
 namespace wwd
 {
+/** A line through points, for a screen. (Not by asking Path::isEmpty() whether to start: that stays true until there's
+    a line, so the path would be nothing but starts.) */
+class ScreenLine
+{
+public:
+    void add (juce::Point<float> p)
+    {
+        if (std::exchange (started, true))
+            path.lineTo (p);
+        else
+            path.startNewSubPath (p);
+    }
+    const juce::Path& get() const { return path; }
+
+private:
+    juce::Path path;
+    bool started = false;
+};
+
 /** A device card's face (devices.md "Faces"): a screen beside the knobs showing what the device does. The EQ's response
     curve with a handle per band you can drag, the compressor's transfer curve and gain reduction, the limiter's gain
     reduction over the last few seconds. Drawn in the theme's `screen` material and through the effects aimed at

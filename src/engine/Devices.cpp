@@ -272,7 +272,7 @@ namespace
     the CachedValue with no undo manager. Relies on tracktion_AutomatableParameter.cpp at the pinned commit. */
 void writeOutsideUndo (te::AutomatableParameter& param)
 {
-    param.setParameter (param.getCurrentValue(), juce::sendNotification);
+    param.setParameter (param.getCurrentExplicitValue(), juce::sendNotification);   // not what modulation adds to it
 }
 } // namespace
 

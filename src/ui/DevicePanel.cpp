@@ -501,6 +501,7 @@ DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l) : learn
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (false, true);
     addAndMakeVisible (viewport);
+    addAndMakeVisible (rail);
     hint.setJustificationType (juce::Justification::centredLeft);
     hint.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (hint);
@@ -533,6 +534,7 @@ void DevicePanel::setTrack (te::Track* newTrack)
 
     track = newTrack;
     cards.clear();
+    sourceCard = nullptr;
     refresh();
 }
 
@@ -576,6 +578,21 @@ void DevicePanel::refresh()
         layoutCards();
     }
 
+    // Main has no modulation of its own.
+    auto* modulated = dynamic_cast<te::AudioTrack*> (track.get());
+    rail.setVisible (modulated != nullptr);
+    if (rail.refresh (modulated))
+        resized();
+    const auto shown = modulated != nullptr ? shownSource (*modulated) : ModSource();
+    if (sourceCard != nullptr ? ! (sourceCard->getSource() == shown) : bool (shown))
+    {
+        sourceCard = shown ? std::make_unique<SourceCard> (shown) : nullptr;
+        if (sourceCard != nullptr)
+            content.addAndMakeVisible (*sourceCard);
+        layoutCards();
+        viewport.setViewPosition (0, 0);
+    }
+
     const auto text = track == nullptr ? juce::String ("Select a track to see its devices")
                                        : "No devices on " + displayName (*track) + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7"));
     const auto emptyChanged = std::exchange (wasEmpty, isEmpty()) != isEmpty();
@@ -589,7 +606,7 @@ void DevicePanel::refresh()
     if (emptyChanged && onEmptyChanged != nullptr)
         onEmptyChanged();
 
-    bool relayout = false;
+    bool relayout = sourceCard != nullptr && sourceCard->refresh();
     for (auto& card : cards)
         relayout = card->refresh() || relayout;
     if (relayout)
@@ -602,6 +619,11 @@ void DevicePanel::layoutCards()
     // Empty: one line, + Device after the hint.
     const auto height = viewport.getHeight() - (isEmpty() ? 0 : viewport.getScrollBarThickness());
     int x = isEmpty() ? hint.getRight() + t.space.s : t.space.m;
+    if (sourceCard != nullptr)
+    {
+        sourceCard->setBounds (x, 0, sourceCard->widthNeeded (height), height);
+        x = sourceCard->getRight() + t.space.m;
+    }
     if (instrumentSlot != nullptr)
     {
         instrumentSlot->setBounds (x, 0, t.size.knobCell * 3, height);
@@ -697,7 +719,11 @@ void DevicePanel::showAddMenu()
 void DevicePanel::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto area = getLocalBounds();
+    auto area = getLocalBounds();
+    // Empty, + Modulation sits at the one line's right; otherwise the sources are a column at the left.
+    if (rail.isVisible())
+        rail.setBounds (isEmpty() ? area.removeFromRight (rail.widthNeeded()).withHeight (t.size.row)
+                                  : area.removeFromLeft (rail.widthNeeded() + t.space.m).withTrimmedLeft (t.space.m));
     viewport.setBounds (area);
     // The hint as wide as its text, leaving room for + Device after it.
     const auto room = area.getWidth() - t.size.button * 3 / 2 - t.space.s;   // + Device's width (layoutCards)

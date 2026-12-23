@@ -1,11 +1,11 @@
 #pragma once
 
-#include "engine/Devices.h"
+#include "engine/Modulation.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
 {
-/** The right-click menu every parameter control shares: Show automation, Learn MIDI / Cancel, the mapping with
+/** The right-click menu every parameter control shares: Modulate (the track's sources), Show automation, Learn MIDI / Cancel, the mapping with
     Forget, and Unpin for a hosted plugin's pinned parameter; `extra` items (a send's Remove send) follow a separator. */
 void showParameterMenu (te::AutomatableParameter&, juce::PopupMenu extra = {});
 
@@ -20,10 +20,17 @@ public:
     Dial() : juce::Slider (RotaryHorizontalVerticalDrag, NoTextBox) {}
 
     std::function<void()> onMenu;
+    /** An Alt-drag that something else takes: true from onAltDown and the dial stays put, onAltDrag getting how far up
+        the mouse has gone. */
+    std::function<bool()> onAltDown;
+    std::function<void (int up)> onAltDrag;
 
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+
+private:
+    bool altDragging = false;
 };
 
 /** A button that leaves right-clicks to a menu. */
@@ -39,11 +46,23 @@ public:
 /** One parameter: its name above a dial and the value as the device spells it, or, for a parameter with two states
     (on/off, 12/24 dB), above a button that shows the value and flips it with a click. Polled with refresh(). A small
     accent dot marks a parameter mapped to a MIDI controller, and the automation mark one with automation.
-    Right-click for MIDI learn and Show automation. */
-class Knob final : public juce::Component
+    Right-click for Modulate, MIDI learn and Show automation. A modulation source dropped on it moves it: a ring outside
+    the dial shows how far, in the source's colour, with a dot where it is now; Alt-drag changes how far. The dial and
+    the value stay where the control itself is set. */
+class Knob final : public juce::Component,
+                   public juce::DragAndDropTarget
 {
 public:
-    explicit Knob (te::AutomatableParameter&);
+    /** `label` replaces the parameter's own name. */
+    explicit Knob (te::AutomatableParameter&, const juce::String& label = {});
+
+    /** What a dragged modulation source carries. */
+    static juce::var sourceDrag (const ModSource&);
+
+    bool isInterestedInDragSource (const SourceDetails&) override;
+    void itemDragEnter (const SourceDetails&) override;
+    void itemDragExit (const SourceDetails&) override;
+    void itemDropped (const SourceDetails&) override;
 
     te::AutomatableParameter& getParameter() { return *param; }
     void refresh();
@@ -58,7 +77,13 @@ private:
     Dial dial;
     SwitchButton toggle;
     ParameterGesture gesture;
-    bool mapped = false, automated = false;
+    bool mapped = false, automated = false, sourceOver = false;
+    /** What the ring shows: the source whose card is open if it moves this, else the first that does. */
+    struct Ring { bool on = false, both = false; float base = 0.0f, amount = 0.0f, now = 0.0f; int colour = 0;
+                  bool operator== (const Ring&) const = default; } ring;
+    std::optional<Modulation> altDragged;
+    float altFrom = 0.0f;
+    std::optional<Modulation> shownModulation() const;
     juce::Label name, value;
 
     juce::Component& control() { return isSwitch ? static_cast<juce::Component&> (toggle) : dial; }

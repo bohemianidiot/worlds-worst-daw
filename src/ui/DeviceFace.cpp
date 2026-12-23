@@ -73,20 +73,20 @@ private:
         }
 
         // The response, sampled every couple of pixels: the same filters the EQ plays.
-        juce::Path curve;
+        ScreenLine curve;
         for (float x = a.getX(); x <= a.getRight(); x += (float) t.space.xxs)
         {
             const juce::Point<float> p (x, yOf (eq.responseDb (hzAt (x, a)), a));
-            curve.isEmpty() ? curve.startNewSubPath (p) : curve.lineTo (p);
+            curve.add (p);
         }
-        auto area = curve;   // filled down (or up) to 0 dB
+        auto area = curve.get();   // filled down (or up) to 0 dB
         area.lineTo (a.getRight(), yOf (0.0, a));
         area.lineTo (a.getX(), yOf (0.0, a));
         area.closeSubPath();
         g.setColour (ink.withMultipliedAlpha (0.18f));
         g.fillPath (area);
         g.setColour (ink);
-        g.strokePath (curve, juce::PathStrokeType (curveWidth (t), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.strokePath (curve.get(), juce::PathStrokeType (curveWidth (t), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
         // A handle per band: filled while on, an outline while off.
         const auto d = (float) t.space.m;
@@ -214,15 +214,15 @@ private:
             g.fillRect (x (compressor.threshold->getCurrentValue()), a.getY(), (float) t.line, a.getHeight());
         }
 
-        juce::Path curve;
+        ScreenLine curve;
         for (float px = a.getX(); px <= a.getRight(); px += (float) t.space.xxs)
         {
             const auto in = floor + (px - a.getX()) / a.getWidth() * -floor;
             const juce::Point<float> p (px, y (compressor.outputDb (in)));
-            curve.isEmpty() ? curve.startNewSubPath (p) : curve.lineTo (p);
+            curve.add (p);
         }
         g.setColour (ink);
-        g.strokePath (curve, juce::PathStrokeType (curveWidth (t), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.strokePath (curve.get(), juce::PathStrokeType (curveWidth (t), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
         g.setColour (faint);
         g.fillRect (meter);

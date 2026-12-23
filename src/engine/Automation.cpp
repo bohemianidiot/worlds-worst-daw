@@ -1,5 +1,6 @@
 #include "Automation.h"
 #include "Devices.h"
+#include "Modulation.h"
 #include "Mixer.h"
 
 namespace wwd
@@ -12,15 +13,26 @@ const juce::Identifier lanesID ("wwdLanes"), lanesOpenID ("wwdLanesOpen");
 juce::String laneIdOf (te::AutomatableParameter& param)
 {
     auto* plugin = param.getPlugin();
-    return plugin != nullptr ? plugin->itemID.toString() + ":" + param.paramID : juce::String();
+    if (plugin != nullptr)
+        return plugin->itemID.toString() + ":" + param.paramID;
+    if (dynamic_cast<te::MacroParameter*> (&param) != nullptr)
+        return "macro:" + param.paramID;
+    if (auto* modifier = dynamic_cast<te::Modifier*> (&param.automatableEditElement))   // a source's own control (Modulation.h)
+        return modifier->itemID.toString() + ":" + param.paramID;
+    return {};
 }
 
 te::AutomatableParameter* findLane (te::Edit& edit, const juce::String& laneId)
 {
-    const auto plugin = te::findPluginForID (edit, te::EditItemID::fromString (laneId.upToFirstOccurrenceOf (":", false, false)));
-    if (plugin == nullptr)
-        return nullptr;
-    return plugin->getAutomatableParameterByID (laneId.fromFirstOccurrenceOf (":", false, false)).get();
+    const auto owner = laneId.upToFirstOccurrenceOf (":", false, false), param = laneId.fromFirstOccurrenceOf (":", false, false);
+    if (owner == "macro")
+        return te::getMacroParameterForID (edit, te::EditItemID::fromString (param)).get();
+    const auto id = te::EditItemID::fromString (owner);
+    if (const auto plugin = te::findPluginForID (edit, id))
+        return plugin->getAutomatableParameterByID (param).get();
+    if (const auto modifier = te::findModifierForID (edit, id))
+        return modifier->getAutomatableParameterByID (param).get();
+    return nullptr;
 }
 
 juce::Array<te::AutomatableParameter*> automatableParameters (te::Track& track)
@@ -40,6 +52,9 @@ juce::Array<te::AutomatableParameter*> automatableParameters (te::Track& track)
             if (p->hasAutomationPoints())
                 params.addIfNotAlreadyThere (p);
     }
+    for (const auto& source : sourcesOf (track))
+        for (const auto& control : source.controls())
+            params.add (control.param);
     return params;
 }
 
@@ -50,7 +65,18 @@ juce::String laneName (te::AutomatableParameter& param)
         return &param == fader->panParam.get() ? "Pan" : "Volume";
     if (auto* send = dynamic_cast<te::AuxSendPlugin*> (plugin))
         return "Send: " + (busOf (*send) != nullptr ? busOf (*send)->getName() : juce::String ("?"));
-    return (plugin != nullptr ? plugin->getName() + ": " : juce::String()) + param.getParameterName();
+    if (plugin != nullptr)
+        return plugin->getName() + ": " + param.getParameterName();
+    if (auto* macro = dynamic_cast<te::MacroParameter*> (&param))
+        return ModSource { {}, macro }.name();
+    if (auto* modifier = dynamic_cast<te::Modifier*> (&param.automatableEditElement))
+    {
+        const ModSource source { modifier, {} };
+        for (const auto& control : source.controls())
+            if (control.param == &param)
+                return source.name() + ": " + control.name;
+    }
+    return param.getParameterName();
 }
 
 bool isAutomated (te::AutomatableParameter& param)
@@ -244,7 +270,7 @@ float AutomationPasses::valueBefore (te::AutomatableParameter& param, const Pass
         return was.getValueAt (time);
     }
     // An empty lane: Tracktion anchors the pass with the value from before it, at its first point.
-    return param.getCurve().getNumPoints() > 0 ? param.getCurve().getPointValue (0) : param.getCurrentValue();
+    return param.getCurve().getNumPoints() > 0 ? param.getCurve().getPointValue (0) : baseValue (param);
 }
 
 juce::Array<te::AutomatableParameter*> laneControls (te::Edit& edit)
@@ -254,6 +280,9 @@ juce::Array<te::AutomatableParameter*> laneControls (te::Edit& edit)
         if (auto* plugin = param->getPlugin(); plugin != nullptr && param->getTrack() != nullptr
                                                && param->getTrack()->pluginList.indexOf (plugin) >= 0)
             controls.add (param);
+    for (auto* track : te::getAudioTracks (edit))
+        for (auto* macro : track->getMacroParameters())
+            controls.add (macro);
     return controls;
 }
 
@@ -328,7 +357,7 @@ float ParameterLane::valueAt (double time) const
 {
     auto& curve = param->getCurve();
     return curve.getNumPoints() > 0 ? toLane (*param, curve.getValueAt (te::TimePosition::fromSeconds (time)))
-                                    : toLane (*param, param->getCurrentValue());
+                                    : toLane (*param, baseValue (*param));
 }
 
 bool ParameterLane::isOn() const                  { return isLaneOn (*param); }

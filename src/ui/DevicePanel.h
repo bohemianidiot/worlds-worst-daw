@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModulationRail.h"
 #include "SoundDrop.h"
 #include "engine/Presets.h"
 #include "engine/Devices.h"
@@ -25,7 +26,7 @@ public:
     std::function<void (const juce::String&)> onNotice;
 
     /** No cards: the panel shrinks to one line, "No devices on Bass · + Device" (theme-adoption.md, DRAFT). */
-    bool isEmpty() const { return cards.empty() && instrumentSlot == nullptr; }
+    bool isEmpty() const { return cards.empty() && instrumentSlot == nullptr && rail.isEmpty(); }
     /** Called when isEmpty() changes, for the window to resize the panel. */
     std::function<void()> onEmptyChanged;
 
@@ -50,6 +51,8 @@ private:
     juce::Viewport viewport;
     juce::Component content;
     std::vector<std::unique_ptr<Card>> cards;
+    ModulationRail rail;                       // left of the cards, which scroll beside it
+    std::unique_ptr<SourceCard> sourceCard;    // the source picked in it, first among the cards
     juce::Label hint;
     juce::TextButton addDevice { "+ Device" };
     std::unique_ptr<InstrumentSlot> instrumentSlot;   // first on a MIDI track with no instrument

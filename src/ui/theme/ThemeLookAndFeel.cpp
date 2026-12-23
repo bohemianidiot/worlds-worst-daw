@@ -406,7 +406,9 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
     {
         const auto& m = materialOf (slider, fader.track);
         paintMaterial (art, track, m, ctx);
-        const auto fill = vertical ? track.withTop (sliderPos) : track.withRight (sliderPos);
+        // Across, it can fill from its "arcOrigin", as a knob's ring does.
+        const auto origin = track.getX() + track.getWidth() * (float) slider.getProperties().getWithDefault ("arcOrigin", 0.0);
+        const auto fill = vertical ? track.withTop (sliderPos) : track.withX (std::min (origin, sliderPos)).withRight (std::max (origin, sliderPos));
         art.setGradientFill (vertical ? juce::ColourGradient::vertical (t.roles.accent, fill.getY(), t.roles.accentDeep, fill.getBottom())
                                       : juce::ColourGradient::horizontal (t.roles.accentDeep, fill.getX(), t.roles.accent, fill.getRight()));
         art.fillRoundedRectangle (fill, materialRadius (m, track));

@@ -1,4 +1,5 @@
 #include "Knob.h"
+#include "ModulationRail.h"
 #include "StyleMenu.h"
 #include "engine/MidiLearn.h"
 #include "engine/Automation.h"
@@ -9,6 +10,27 @@ void showParameterMenu (te::AutomatableParameter& parameter, juce::PopupMenu ext
 {
     te::AutomatableParameter::Ptr param (&parameter);
     juce::PopupMenu menu;
+    if (auto* track = dynamic_cast<te::AudioTrack*> (param->getTrack()))
+    {
+        juce::PopupMenu sources;
+        for (const auto& source : sourcesOf (*track))
+        {
+            const auto moving = modulationsOf (*param);
+            const auto ticked = std::any_of (moving.begin(), moving.end(), [&] (auto& m) { return m.source == source; });
+            sources.addItem (source.name(), ticked || canModulate (source, *param), ticked, [param, source, ticked]
+            {
+                param->getEdit().getUndoManager().beginNewTransaction();
+                if (ticked)
+                    stopModulating (source, *param);
+                else
+                    modulate (source, *param);
+            });
+        }
+        if (sources.getNumItems() > 0)
+            sources.addSeparator();
+        sources.addSubMenu ("New", newSourceMenu (*track, [param] (const ModSource& made) { modulate (made, *param); }));
+        menu.addSubMenu ("Modulate", sources);
+    }
     menu.addItem ("Show automation", [param] { showLane (*param); });
     if (MidiLearn::isLearning (*param))
         menu.addItem ("Cancel MIDI learn", [param] { MidiLearn::cancel (param->getEdit().engine); });
@@ -40,14 +62,28 @@ void paintAutomatedMark (juce::Graphics& g, const Theme& t, juce::Rectangle<floa
 
 void Dial::mouseDown (const juce::MouseEvent& e)
 {
+    altDragging = e.mods.isAltDown() && ! e.mods.isPopupMenu() && onAltDown != nullptr && onAltDown();
+    if (altDragging)
+        return;
     if (! e.mods.isPopupMenu())
         Slider::mouseDown (e);
     else if (onMenu != nullptr)
         onMenu();
 }
 
-void Dial::mouseDrag (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) Slider::mouseDrag (e); }
-void Dial::mouseUp (const juce::MouseEvent& e)   { if (! e.mods.isPopupMenu()) Slider::mouseUp (e); }
+void Dial::mouseDrag (const juce::MouseEvent& e)
+{
+    if (altDragging)
+        onAltDrag (-e.getDistanceFromDragStartY());
+    else if (! e.mods.isPopupMenu())
+        Slider::mouseDrag (e);
+}
+
+void Dial::mouseUp (const juce::MouseEvent& e)
+{
+    if (! std::exchange (altDragging, false) && ! e.mods.isPopupMenu())
+        Slider::mouseUp (e);
+}
 
 void SwitchButton::mouseDown (const juce::MouseEvent& e)
 {
@@ -71,12 +107,12 @@ bool hasTwoStates (te::AutomatableParameter& param)
 }
 } // namespace
 
-Knob::Knob (te::AutomatableParameter& p) : param (&p), isSwitch (hasTwoStates (p)), gesture (p)
+Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p), isSwitch (hasTwoStates (p)), gesture (p)
 {
     if (isSwitch)
     {
         toggle.setWantsKeyboardFocus (false);
-        toggle.onClick = [this] { gesture.set (param->getCurrentNormalisedValue() >= 0.5f ? 0.0f : 1.0f); };
+        toggle.onClick = [this] { gesture.set (baseNormalised (*param) >= 0.5f ? 0.0f : 1.0f); };
         toggle.onMenu = [this] { showParameterMenu (*param); };
         addAndMakeVisible (toggle);
     }
@@ -97,34 +133,46 @@ Knob::Knob (te::AutomatableParameter& p) : param (&p), isSwitch (hasTwoStates (p
     dial.onDragStart = [this] { gesture.begin(); };
     dial.onValueChange = [this] { gesture.set ((float) dial.getValue()); };
     dial.onDragEnd = [this] { gesture.end(); };
+    dial.onAltDown = [this]
+    {
+        altDragged = shownModulation();
+        if (altDragged.has_value())
+        {
+            altFrom = altDragged->amount();
+            param->getEdit().getUndoManager().beginNewTransaction();
+        }
+        return altDragged.has_value();
+    };
+    dial.onAltDrag = [this] (int up) { setAmount (*altDragged, altFrom + (float) up / 150.0f); };   // DRAFT: 150 px for the whole way
     dial.onMenu = [this] { showParameterMenu (*param); };
 
-    for (auto* label : { &name, &value })
+    for (auto* text : { &name, &value })
     {
-        label->setJustificationType (juce::Justification::centred);
-        label->setInterceptsMouseClicks (false, false);
-        ThemeLookAndFeel::setTextStyle (*label, label == &value ? TextStyle::readout : TextStyle::small);   // a value is a number: never cased
+        text->setJustificationType (juce::Justification::centred);
+        text->setInterceptsMouseClicks (false, false);
+        ThemeLookAndFeel::setTextStyle (*text, text == &value ? TextStyle::readout : TextStyle::small);   // a value is a number: never cased
     }
-    name.setText (param->getParameterName(), juce::dontSendNotification);
+    name.setText (label.isNotEmpty() ? label : param->getParameterName(), juce::dontSendNotification);
     addAndMakeVisible (name);
     for (auto* client : std::initializer_list<juce::SettableTooltipClient*> { &dial, &toggle })
-        client->setTooltip (parameterTooltip (*param) + " Right-click to learn MIDI or show its automation.");
+        client->setTooltip (parameterTooltip (*param) + " Right-click to modulate it, learn MIDI or show its automation.");
     lookAndFeelChanged();
     refresh();
 }
 
 void Knob::refresh()
 {
-    const auto text = MidiLearn::isLearning (*param) ? juce::String ("Move a control") : param->getCurrentValueAsStringWithLabel();
+    const auto text = MidiLearn::isLearning (*param) ? juce::String ("Move a control") : baseText (*param);
+    const auto position = baseNormalised (*param);
     if (isSwitch)
     {
-        toggle.setToggleState (param->getCurrentNormalisedValue() >= 0.5f, juce::dontSendNotification);
+        toggle.setToggleState (position >= 0.5f, juce::dontSendNotification);
         toggle.setButtonText (text);
     }
     else
     {
         if (! dial.isMouseButtonDown())
-            dial.setValue (param->getCurrentNormalisedValue(), juce::dontSendNotification);
+            dial.setValue (position, juce::dontSendNotification);
         value.setText (text, juce::dontSendNotification);
     }
     if (const bool nowMapped = MidiLearn::isMapped (*param), nowAutomated = isAutomated (*param); nowMapped != mapped || nowAutomated != automated)
@@ -133,6 +181,56 @@ void Knob::refresh()
         automated = nowAutomated;
         repaint();
     }
+
+    Ring now;
+    if (const auto m = shownModulation())
+        now = { true, m->source.goesBothWays(), position, m->amount(), param->getCurrentNormalisedValue(), m->source.colour() };
+    if (! (now == ring))
+    {
+        ring = now;
+        repaint();
+    }
+}
+
+std::optional<Modulation> Knob::shownModulation() const
+{
+    if (! param->hasActiveModifierAssignments())
+        return std::nullopt;
+    const auto all = modulationsOf (*param);
+    if (all.empty())
+        return std::nullopt;
+    if (auto* track = param->getTrack())
+        if (const auto shown = shownSource (*track))
+            for (const auto& m : all)
+                if (m.source == shown)
+                    return m;
+    return all.front();
+}
+
+//==============================================================================
+juce::var Knob::sourceDrag (const ModSource& source) { return "modulation:" + source.id(); }
+
+namespace
+{
+ModSource draggedSource (te::AutomatableParameter& param, const juce::var& drag)
+{
+    const auto text = drag.toString();
+    return text.startsWith ("modulation:") ? findSource (param.getEdit(), text.fromFirstOccurrenceOf (":", false, false)) : ModSource();
+}
+} // namespace
+
+bool Knob::isInterestedInDragSource (const SourceDetails& d) { return ! d.description.isArray() && canModulate (draggedSource (*param, d.description), *param); }
+void Knob::itemDragEnter (const SourceDetails&) { sourceOver = true; repaint(); }
+void Knob::itemDragExit (const SourceDetails&)  { sourceOver = false; repaint(); }
+
+void Knob::itemDropped (const SourceDetails& d)
+{
+    itemDragExit (d);
+    param->getEdit().getUndoManager().beginNewTransaction();
+    const auto source = draggedSource (*param, d.description);
+    const auto all = modulationsOf (*param);
+    if (std::none_of (all.begin(), all.end(), [&] (auto& m) { return m.source == source; }))
+        modulate (source, *param);
 }
 
 void Knob::paintOverChildren (juce::Graphics& g)
@@ -140,6 +238,34 @@ void Knob::paintOverChildren (juce::Graphics& g)
     const auto& t = ThemeLookAndFeel::theme (*this);
     if (automated)
         paintAutomatedMark (g, t, control().getBounds().toFloat());
+
+    // How far a source moves it, on a ring just outside the dial's own.
+    const auto& part = t.partsOf ("devices/modulation").knobArc;
+    if (sourceOver || (ring.on && part.show))
+    {
+        const auto area = control().getBounds().toFloat();
+        const auto colour = sourceOver ? t.roles.accent : t.trackColour (ring.colour);
+        g.setColour (colour);
+        if (isSwitch)
+            g.drawRoundedRectangle (area, (float) t.radius.s, (float) t.line);
+        else
+        {
+            const auto angles = dial.getRotaryParameters();
+            const auto angle = [&] (float at) { return angles.startAngleRadians + juce::jlimit (0.0f, 1.0f, at) * (angles.endAngleRadians - angles.startAngleRadians); };
+            const auto radius = std::min (area.getWidth(), area.getHeight()) / 2.0f + part.width / 2.0f + (float) t.line;
+            const auto from = sourceOver ? 0.0f : ring.both ? ring.base - ring.amount : ring.base;
+            const auto to = sourceOver ? 1.0f : ring.base + ring.amount;
+            juce::Path arc;
+            arc.addCentredArc (area.getCentreX(), area.getCentreY(), radius, radius, 0.0f, angle (std::min (from, to)), angle (std::max (from, to)), true);
+            g.strokePath (arc, juce::PathStrokeType (part.width));
+            if (! sourceOver)
+            {
+                const auto d = part.width * 2.0f;
+                g.setColour (t.roles.textPrimary);
+                g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (area.getCentre().getPointOnCircumference (radius, angle (ring.now))));
+            }
+        }
+    }
     if (! mapped)
         return;
 

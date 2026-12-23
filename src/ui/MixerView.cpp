@@ -25,7 +25,7 @@ public:
     explicit Fader (te::AutomatableParameter& p) : param (&p), gesture (p)
     {
         tagElement (*this, "mixer/strip/fader");
-        setTooltip ("Volume. Drag, Ctrl-drag for fine moves, double-click for 0 dB, right-click to learn MIDI or show its automation.");
+        setTooltip ("Volume. Drag, Ctrl-drag for fine moves, double-click for 0 dB, right-click to modulate it, learn MIDI or show its automation.");
         refresh();
     }
 
@@ -33,7 +33,7 @@ public:
     {
         if (isMouseButtonDown())
             return;
-        const auto now = param->getCurrentNormalisedValue();
+        const auto now = baseNormalised (*param);
         if (const bool nowAutomated = isAutomated (*param); now != position || nowAutomated != automated)
         {
             position = now;
@@ -138,7 +138,7 @@ private:
         if (others != nullptr)
             for (auto* other : others())
             {
-                followers.push_back ({ std::make_unique<ParameterGesture> (*other), te::volumeFaderPositionToDB (other->getCurrentNormalisedValue()) });
+                followers.push_back ({ std::make_unique<ParameterGesture> (*other), te::volumeFaderPositionToDB (baseNormalised (*other)) });
                 followers.back().gesture->begin();
             }
     }
@@ -217,7 +217,7 @@ public:
         if (auto* target = busOf (*send))
             bus.setText (target->getName(), juce::dontSendNotification);
         if (! level.isMouseButtonDown())
-            level.setValue (send->gain->getCurrentNormalisedValue(), juce::dontSendNotification);
+            level.setValue (baseNormalised (*send->gain), juce::dontSendNotification);
         level.setTooltip (formatDb (send->getGainDb()) + " dB");
         pre.setToggleState (isPreFader (*send), juce::dontSendNotification);
     }

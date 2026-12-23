@@ -68,6 +68,9 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - The switch on a device turns it off and on; the x removes it.
 - Edit opens a plugin's own window. Its "+" adds one of the plugin's controls to the card: click it, then move that control.
 - Right-click a knob to link it to a knob on a MIDI controller or to automate it.
+- "+ Modulation", at the left, adds something that moves knobs for you. LFO is a wave that goes round and round, Steps is a pattern you draw, Random changes by chance, Follower follows how loud the track is, Keys follows what you play. A Macro is one knob that turns several others.
+- Drag one from the left onto any knob. The coloured ring shows how far it moves the knob, and the dot shows where it is now. Alt-drag the knob to change how far. Click its name at the left for its settings and a list of what it moves.
+- To turn several knobs from one on your MIDI controller, add a Macro, drag it onto each of them, then right-click the Macro's own knob and choose Learn MIDI.
 
 ## Sounds: your samples {sounds}
 Show it with {view.sounds}.

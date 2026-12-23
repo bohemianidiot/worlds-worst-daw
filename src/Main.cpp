@@ -359,6 +359,42 @@ public:
                                             { all[first], all[first + 1] }, {});
         });
         add ([shoot, this] { shoot ("range", *getTopLevelComponent()); });
+        add ([this]   // an LFO and a pattern, each moving two of the synth's knobs
+        {
+            auto* track = session->selection.getTrack();
+            track->edit.getUndoManager().beginNewTransaction();
+            const auto params = wwd::shownParameters (*wwd::deviceChain (*track).getFirst());
+            const auto lfo = wwd::addSource (*track, wwd::SourceKind::lfo), steps = wwd::addSource (*track, wwd::SourceKind::steps);
+            wwd::addSource (*track, wwd::SourceKind::macro);
+            wwd::modulate (lfo, *params[2], 0.3f);
+            wwd::modulate (lfo, *params[3], -0.2f);
+            wwd::modulate (steps, *params[1], -0.5f);
+            wwd::modulate (steps, *params[4], 0.6f);
+            wwd::setShownSource (*track, steps.id());
+        });
+        add ([shoot, this] { shoot ("modulation", *getTopLevelComponent()); });
+        add ([this]
+        {
+            auto* track = session->selection.getTrack();
+            wwd::setShownSource (*track, wwd::sourcesOf (*track)[1].id());
+        });
+        add ([shoot, this] { shoot ("modulation-lfo", *getTopLevelComponent()); });
+        add ([this]   // the EQ's and the compressor's screens
+        {
+            auto* track = session->selection.getTrack();
+            wwd::setShownSource (*track, {});
+            for (auto* plugin : wwd::deviceChain (*track))
+                plugin->deleteFromParent();
+            for (const auto* name : { "eq", "compressor" })
+                for (const auto& device : wwd::stockDevices())
+                    if (juce::String (device.name).equalsIgnoreCase (name))
+                        wwd::insertDevice (*track, wwd::createStock (track->edit, device.type));
+            for (auto* plugin : wwd::deviceChain (*track))
+                for (auto* param : plugin->getAutomatableParameters())
+                    if (param->getParameterName().containsIgnoreCase ("gain"))
+                        wwd::setValue (*param, param->getParameterName().contains ("2") ? -8.0f : 6.0f);
+        });
+        add ([shoot, this] { shoot ("faces", *getTopLevelComponent()); });
         add ([this]   // two groups, one inside the other, and two tracks selected
         {
             auto& edit = session->song.getEdit();

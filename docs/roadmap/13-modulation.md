@@ -7,10 +7,10 @@
 **Pillars:** 2, 3, 9.
 
 ## Steps
-- [ ] 13.1 LFO and envelope sources; drag onto any parameter with amount and polarity; a modulation ring on the knob. Any source (LFO, pedal, knob, the mouse, a drawn lane) can drive any target (was 15.1). `[F]`
+- [x] 13.1 LFO and envelope sources; drag onto any parameter with amount and polarity; a modulation ring on the knob. Any source (LFO, pedal, knob, the mouse, a drawn lane) can drive any target (was 15.1). `[F]`
 - [ ] 13.2 **Racks with macros:** saved and nested device chains, macros on the rack, modulating third-party plugin parameters (was 10.5 + 15.2). Racks are designed to hold beat rows, so per-row effects ([17](17-beat-2.md)) don't need a second design.
 - [ ] 13.3 **Notes that move:** per-note expressions (attack, release, decay; what Bitwig and Cubase call note expressions, and MPE) and pitch modulation of MIDI, on 9.1's lane design and 13.1's sources (moved from 9.4).
-- [ ] 13.4 The MIDI controller as a modulation source (was 15.3).
+- [x] 13.4 The MIDI controller as a modulation source (was 15.3).
 
 ## Backlog
 - **Pitch automation for MIDI, open to any source** (2026-12-14): the same target can be driven by a drawn lane, an LFO, a pedal, a knob or the mouse; 9.4 builds the drawn half, so this spec checks 9.4's and the other way round. *Spec gap, L.* → 13.1, 13.3.

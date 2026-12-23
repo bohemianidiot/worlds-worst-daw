@@ -26,6 +26,7 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 | 12.1, 12.2 loop takes, punch, overdub, capture, comping | built, tested by machine | "Takes" |
 | 12.3 groups, several tracks at once, moving, folding, row heights, solo-safe, colours | built, tested by machine | "Takes" |
 | 12.4 edit cursor and time ranges, 12.5 header meters, 12.6 freeze, bounce, sends in stems, CPU readout | built, tested by machine | "Time ranges, meters, freeze" |
+| 13.1 modulation sources, rings, macros; 13.4 a controller as a source | built, tested by machine | "Modulation" |
 
 ## Calls I made (for Stephen to confirm or change)
 - Synth, Keys and all effects are our own code, not Tracktion's 4OSC or Airwindows (stock-devices.md says why). Every range, default and name is DRAFT.
@@ -35,6 +36,9 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 - In the arrangement a plain drag on empty space selects time, and Ctrl-drag boxes whole clips (it was a plain drag). Paste goes to the edit cursor when there is one.
 - With monitoring (I) on, a track playing back sounds its clips and its input together. Pausing the input while a clip plays is possible if you prefer it.
 - The Devices and Notes panels open slightly taller (260, was 240), so grouped knobs fit two rows.
+
+- Modulation sources belong to the track, not to a device. A note-by-note envelope source isn't possible in the engine; the LFO can restart on each note instead.
+- Fixed on the way: the EQ's and Compressor's curves were never drawn (only their dots and guides).
 
 ## Not verified (needs ears, hardware or a Mac)
 - How any stock device sounds: tests check tuning, levels, timing and stability only.
