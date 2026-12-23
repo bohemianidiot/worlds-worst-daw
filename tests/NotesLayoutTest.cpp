@@ -5,6 +5,7 @@
 #include "ui/LaneStack.h"
 #include "ui/InnerDock.h"
 #include "ui/NotesLayout.h"
+#include "ui/NoteTools.h"
 #include "ui/theme/ThemeLookAndFeel.h"
 #include "ui/theme/ThemeManager.h"
 
@@ -283,6 +284,18 @@ public:
             expect (p.stack->fittingHeaderWidth() > narrow, "Channel pressure is longer");
             StackPanel beat (*clip, true);
             expect (beat.stack->kinds() == juce::Array<int> { velocity });
+        }
+
+        beginTest ("A tool's pointer has its hotspot in points, the same at every display scale (outside the picture, macOS can't use it)");
+        for (const auto tool : { wwd::NoteTool::draw, wwd::NoteTool::split, wwd::NoteTool::erase })
+        {
+            const auto usual = wwd::toolPointer (lookAndFeel.getTheme(), tool, 1.0f).hotspot;
+            for (const auto scale : { 1.0f, 1.5f, 2.0f })
+            {
+                const auto drawn = wwd::toolPointer (lookAndFeel.getTheme(), tool, scale);
+                expect (drawn.image.getScaledBounds().toNearestInt().contains (drawn.hotspot));
+                expect (drawn.hotspot.getDistanceFrom (usual) <= 1, "rounding only");
+            }
         }
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }

@@ -95,6 +95,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/PortalRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Portal.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteToolOptions.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NoteTools.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveButton.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp)
 

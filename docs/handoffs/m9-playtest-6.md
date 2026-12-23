@@ -18,3 +18,5 @@ Built 2026-12-22, checked by tests and by screenshots (Graphite, 150%); nothing 
 - **e. *Act on the selected notes*** moves an adjustment to other notes. Is that the name you'd look for?
 - **f. Two of the same kind** (two Velocities) fold and open together.
 - **g. A quantized clip moved off the grid** keeps its notes as they are until you next edit something in it; then they go to the song's grid again. Should they keep the feel of where they were instead?
+
+**On the Mac: the tools' pointers.** In the Notes panel press D, C, E and V with the mouse over the notes, without moving it. The pointer should change at once to the pencil, the blade, the eraser and back to the arrow, and act at the pencil's point, the blade's middle and the eraser's edge.

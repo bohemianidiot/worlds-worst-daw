@@ -21,60 +21,6 @@ const ToolInfo toolList[] = {
     { NotesView::Tool::split, "notes.splitTool" },     { NotesView::Tool::erase, "notes.eraseTool" },
 };
 
-/** A tool's icon in a unit square (DRAFT shapes, until M14's icon pass): stroked in the button's text colour. */
-juce::Path toolIcon (NotesView::Tool tool)
-{
-    juce::Path p;
-    switch (tool)
-    {
-        case NotesView::Tool::pointer:   // an arrow
-            p.startNewSubPath (0.25f, 0.1f); p.lineTo (0.25f, 0.85f); p.lineTo (0.45f, 0.65f); p.lineTo (0.6f, 0.95f);
-            p.lineTo (0.7f, 0.9f); p.lineTo (0.55f, 0.6f); p.lineTo (0.8f, 0.6f); p.closeSubPath();
-            break;
-        case NotesView::Tool::draw:      // a pencil
-            p.startNewSubPath (0.15f, 0.85f); p.lineTo (0.2f, 0.65f); p.lineTo (0.7f, 0.15f); p.lineTo (0.85f, 0.3f);
-            p.lineTo (0.35f, 0.8f); p.closeSubPath();
-            break;
-        case NotesView::Tool::split:     // a razor blade (cut edge, slot) over the line it cuts along
-            p.startNewSubPath (0.1f, 0.65f); p.lineTo (0.1f, 0.35f); p.lineTo (0.9f, 0.35f); p.lineTo (0.9f, 0.65f); p.closeSubPath();
-            p.addRectangle (0.3f, 0.45f, 0.4f, 0.1f);
-            p.startNewSubPath (0.5f, 0.05f); p.lineTo (0.5f, 0.25f);
-            p.startNewSubPath (0.5f, 0.75f); p.lineTo (0.5f, 0.95f);
-            break;
-        case NotesView::Tool::erase:     // an eraser
-            p.startNewSubPath (0.1f, 0.6f); p.lineTo (0.5f, 0.2f); p.lineTo (0.9f, 0.6f); p.lineTo (0.65f, 0.85f);
-            p.lineTo (0.35f, 0.85f); p.closeSubPath();
-            p.startNewSubPath (0.3f, 0.4f); p.lineTo (0.7f, 0.8f);
-            break;
-    }
-    return p;
-}
-
-/** A tool's pointer (9.10 f): its icon, drawn from the theme (ink with a halo so it reads on any fill) at the
-    display's scale so it stays crisp, hotspot at the tool's working point. */
-juce::MouseCursor toolCursor (const Theme& t, NotesView::Tool tool, float scale)
-{
-    const auto logical = (float) (t.size.row + t.size.row / 4);
-    const auto side = juce::roundToInt (logical * scale);
-    const auto pad = (float) t.space.xs * scale;
-    const auto span = (float) side - 2 * pad;
-    juce::Image image (juce::Image::ARGB, side, side, true);
-    {
-        juce::Graphics g (image);
-        auto icon = toolIcon (tool);
-        icon.applyTransform (juce::AffineTransform::scale (span).translated (pad, pad));
-        g.setColour (t.roles.surface);
-        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 3.0f * scale, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour (t.roles.textPrimary);
-        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f * scale, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    }
-    const auto at = [&] (float x, float y) { return juce::Point<int> (juce::roundToInt (pad + span * x), juce::roundToInt (pad + span * y)); };
-    const auto hot = tool == NotesView::Tool::draw ? at (0.15f, 0.85f)       // the pencil's point
-                   : tool == NotesView::Tool::erase ? at (0.5f, 0.8f)       // the eraser's edge
-                   : at (0.5f, 0.5f);                                       // the blade's cut
-    return juce::MouseCursor (image, hot.x, hot.y, scale);
-}
-
 /** A tool's button. A tool with variants opens them on a press held 400 ms (Adobe's tool groups; DRAFT time) and shows
     a small mark in its corner that says so; one without has no mark. A right-click never opens variants. */
 class ToolButton final : public juce::TextButton, private juce::Timer
@@ -1634,7 +1580,8 @@ juce::MouseCursor NotesView::pointerFor (Tool t) const
     const auto scale = (float) juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())->scale;
     if (cursorTool != t || cursorInk != theme.roles.textPrimary || cursorHalo != theme.roles.surface || cursorScale != scale)
     {
-        cursor = toolCursor (theme, t, scale);
+        const auto drawn = toolPointer (theme, t, scale);
+        cursor = juce::MouseCursor (drawn.image, drawn.hotspot);
         cursorTool = t;
         cursorInk = theme.roles.textPrimary;
         cursorHalo = theme.roles.surface;
@@ -2519,6 +2466,7 @@ void NotesView::setTool (Tool t)
     toolRow->refresh();
     portal->refresh();   // Now shows this tool's options
     actions.onRun();     // menus' ticks
+    juce::Desktop::getInstance().getMainMouseSource().triggerFakeMove();   // its pointer at once, before the mouse moves
     repaint();
 }
 

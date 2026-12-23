@@ -5,6 +5,7 @@
 #include "InnerDock.h"
 #include "LaneStack.h"
 #include "NotesLayout.h"
+#include "NoteTools.h"
 #include "Actions.h"
 #include "GridMenu.h"
 #include "NoteSelection.h"
@@ -68,7 +69,7 @@ public:
     bool alignToNotes() const;
     void setAlignToNotes (bool);
 
-    enum class Tool { pointer, draw, split, erase };
+    using Tool = NoteTool;
     Tool getTool() const { return tool; }
     void setTool (Tool);
     /** A time selection (a ruler drag): the notes it catches become the selection, and the span is pinned. */
