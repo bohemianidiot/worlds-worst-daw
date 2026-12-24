@@ -944,11 +944,11 @@ public:
     void confirmDiscard (std::function<void()> then)
     {
         stopRender();   // quitting from outside gets past its window: never save what it set aside
-        session->grid.finishJam();
         // A take in progress isn't in the song until recording stops, so stop first (keeping it) and count it.
         const bool wasRecording = session->transport.isRecording();
         if (wasRecording)
             session->transport.stop();
+        session->grid.finishJam();   // after the take: a jam waits for it
 
         if (! wasRecording && ! session->song.hasUnsavedChanges())
         {

@@ -544,8 +544,8 @@ void backToArrangement (te::Edit& edit)
 //==============================================================================
 void JamRecorder::start (bool fromPlay)
 {
+    finish();
     runs.clear();
-    held.clear();
     places.clear();
     lastSeen.clear();
     recording = true;
@@ -658,8 +658,15 @@ void JamRecorder::look()
 
 juce::Array<te::Clip*> JamRecorder::finish()
 {
-    look();
-    recording = false;
+    if (recording)
+    {
+        look();
+        recording = false;
+        backToArrangement (edit);
+    }
+    if (! isOwed() || edit.getTransport().isRecording())
+        return {};
+    edit.getUndoManager().beginNewTransaction();
     const auto& tempo = edit.tempoSequence;
     const auto at = [&tempo] (double beat) { return tempo.toTime (te::BeatPosition::fromBeats (beat)); };
     std::stable_sort (runs.begin(), runs.end(), [] (auto& a, auto& b) { return a.start < b.start; });
@@ -692,7 +699,6 @@ juce::Array<te::Clip*> JamRecorder::finish()
     }
     runs.clear();
     held.clear();
-    backToArrangement (edit);
     juce::Array<te::Clip*> result;
     for (auto* clip : made)
         if (clip->state.getParent().isValid())   // not covered again by a later time through

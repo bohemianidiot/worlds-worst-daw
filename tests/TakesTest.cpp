@@ -335,6 +335,41 @@ private:
             edit.getLaunchQuantisation().type = te::LaunchQType::bar;
         }
 
+        beginTest ("A jam turned off mid-take is written once the take has ended: each is one undo step");
+        {
+            auto* one = addAudio (track, song.getAssetsFolder().getChildFile ("cell.wav"), range (60.0, 61.0));
+            auto* cell = copyToCell (*one, track, 1);
+            one->removeFromParent();
+            JamRecorder jam (edit);
+            edit.getTransport().ensureContextAllocated (true);
+            edit.getTransport().setPosition (at (200.0));
+            edit.getTransport().play (false);
+            juce::AudioBuffer<float> quiet (2, 48000);
+            quiet.clear();
+            player.process (quiet);
+            jam.start (false);
+            edit.getLaunchQuantisation().type = te::LaunchQType::none;
+            launchCell (*cell);
+            for (int i = 0; i < 3; ++i)
+                player.process (quiet);
+            transport.toggleRecord();
+            player.process (quiet);
+            const auto before = track.getClips().size();
+            expect (jam.finish().isEmpty() && jam.isOwed() && ! jam.isRecording());
+            expectEquals (track.getClips().size(), before, "nothing changes under the take");
+            player.process (quiet);
+            transport.stop();
+            const auto withTake = track.getClips().size();
+            expectEquals (withTake, before + 1);
+            const auto made = jam.finish().size();
+            expect (made > 0 && ! jam.isOwed());
+            wwd::undo (edit);
+            expectEquals (track.getClips().size(), withTake, "the jam goes, the take stays");
+            wwd::undo (edit);
+            expectEquals (track.getClips().size(), before, "then the take, whole");
+            edit.getLaunchQuantisation().type = te::LaunchQType::bar;
+        }
+
         beginTest ("Stopped by the engine (a device unplugged): the passes are still takes");
         setLoop (edit, range (30.0, 32.5));
         edit.getTransport().setPosition (at (30.0));

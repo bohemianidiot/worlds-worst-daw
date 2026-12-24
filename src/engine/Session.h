@@ -103,9 +103,11 @@ public:
     /** Sees what has started and stopped since the last look. Call it often while recording (a cell that both starts and
         stops between two looks is still found). */
     void look();
-    /** Writes the jam, joining the caller's undo step: each track's part from its first launch on, until it went back to
-        its arrangement, is replaced by what its cells played. The tracks go back to the arrangement. Returns the clips made. */
+    /** Ends the jam: the tracks go back to the arrangement. Then writes it, as one undo step: each track's part from its first launch on, until it went back to
+        its arrangement, is replaced by what its cells played. Returns the clips made. While a take is being recorded it's only ended, and
+        owed: written by the next call after the take has landed, so the take stays one undo step (DRAFT). */
     juce::Array<te::Clip*> finish();
+    bool isOwed() const { return ! recording && ! held.empty(); }
 
 private:
     /** One go of one cell. `origin`: a beat of the song its rounds begin on. */

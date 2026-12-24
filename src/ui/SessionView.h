@@ -38,13 +38,13 @@ public:
     std::function<void (const juce::Array<juce::File>&)> onSoundsAdded;   // as the arrangement's
 
     /** Rec jam: armed, the next Play records what cells play into the arrangement; pressed while playing, it starts there
-        and then. Off again, or Stop, and the clips are written. */
+        and then. Off again, or Stop, and the clips are written; while a take is being recorded, once it has ended. */
     void toggleJam();
     bool isJamOn() const { return jamArmed; }
     /** Writes the jam, if one is on: before the song closes. */
     void finishJam();
     /** The song stopped: a jam being recorded ends (one that's waiting for Play goes on waiting). */
-    void songStopped()  { if (jam.isRecording()) finishJam(); }
+    void songStopped()  { if (jam.isRecording() || jam.isOwed()) finishJam(); }
     /** A jam begins or ends: the song's loop is off meanwhile (Song::holdLoopOff). */
     std::function<void (bool)> onJam;
 

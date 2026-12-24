@@ -100,19 +100,15 @@ void SessionView::runJam()
         jam.start (true);
     else if (jam.isRecording())
         edit.getTransport().isPlaying() ? jam.look() : finishJam();
+    else if (jam.isOwed())
+        finishJam();
 }
 
 void SessionView::finishJam()
 {
-    if (! std::exchange (jamArmed, false))
-        return;
-    if (jam.isRecording())
-    {
-        edit.getUndoManager().beginNewTransaction();
-        if (const auto made = jam.finish(); ! made.isEmpty())
-            selection.selectClips (made);
-    }
-    if (onJam != nullptr)
+    if (const auto made = jam.finish(); ! made.isEmpty())
+        selection.selectClips (made);
+    if (std::exchange (jamArmed, false) && onJam != nullptr)
         onJam (false);
 }
 
