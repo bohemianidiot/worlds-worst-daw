@@ -16,14 +16,14 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 | H | The timeline's leftovers: sections, tempo tags, grid in odd metres | Sonnet | not started |
 | I | Jam, deeper: legato, follow actions, recording into a cell | Opus | not started |
 | J | Note amounts and lanes as modulation targets | Opus | not started |
-| K | Device looks: drafts for Stephen to react to (no app code) | Opus | not started |
+| K | Device looks: drafts for Stephen to react to (no app code) | Opus | built 2026-12-23: [prototypes/device-looks/](../../prototypes/device-looks/index.html) |
 | G | Simplify, consistency sweep, docs check, playtest list (always last) | Opus | not started |
 
 **Waits for Stephen, so not in this push:** the playtest; 14.0's decision (how devices look; K prepares it) and 14.1; Auto grid; CLAP; sampled piano and strings; M20; M21; merging to `main`.
 
 ## Questions for Stephen
 Each with the session that asks and what was done meanwhile.
-- None yet.
+- **K, device looks:** open [prototypes/device-looks/index.html](../../prototypes/device-looks/index.html) and answer its four questions: which direction (the recommendation is one picture per effect, small pictures for instruments, big dials on a rack); may stock effects have no knobs; a colour per kind of device or not; modulation in colour in Porcelain or not. Nothing in the app was changed; 14.0 and 14.1 wait for this.
 
 ## Rules for every session
 - Follow CLAUDE.md "Session start", with one change for this push: post the short pitch and **carry on without waiting**. Make taste calls yourself, mark them DRAFT, and list them in your last message. **Stephen is away (2026-12-23), so never stop to wait for him.** What would need his yes (a new dependency, a clash with the pitch or `decisions.md`, anything that could lose work or can't be undone) isn't done: leave that piece out, write the question under *Questions for Stephen* below, and carry on with the rest. This changes nothing about what needs his permission.
