@@ -8,7 +8,7 @@
 
 ## Steps
 - [x] 17.1 *(built 2026-12-23, to playtest; shaping grooves is still in the Backlog)* Pattern lengths beyond 16 steps; pattern variations (was 19.1). After 9.0a/9.0b a beat clip is as long as its content; check what's left. FL-style: each pattern its own length, metre and step size (7/8, 5/4, triplet 16ths), working with the song's time-signature changes.
-- [x] 17.2 *(built 2026-12-23, to playtest)* Choke groups *(built 2026-12-23)*; per-row mixer channels and effects (on 13.2's racks) (was 19.2).
+- [x] 17.2 *(built 2026-12-23, to playtest)* Choke groups *(built 2026-12-23, to playtest)*; per-row mixer channels and effects (on 13.2's racks) (was 19.2).
 - [x] 17.3 Slicing a loop into rows (was 19.3). *Built 2026-12-23, to playtest.*
 - [x] 17.4 *(built 2026-12-23 as a switch, to playtest)* **The Beat view's layout:** where + Row goes, seeing a row's note, which way rows run.
 

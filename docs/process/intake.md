@@ -8,4 +8,4 @@ Stephen often mentions something for another part of the project while working o
 4. **One example means the whole pattern.** If his note is one example of a wider intent, file the intent and fold related items into it.
 5. **Say where it went** in one line in chat ("Filed in 14-look.md, Backlog") and carry on. Commit it with the session's next commit.
 
-Built items leave the Backlog (deleted; git keeps them), rather than being struck through.
+A built item stays in the Backlog marked *(built <date>, to playtest)* until Stephen has tried it (Stephen, 2026-12-24); then it is deleted (git keeps it), rather than struck through.
