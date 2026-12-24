@@ -5,13 +5,16 @@
 #include "engine/Effects.h"
 #include "engine/Instruments.h"
 #include "engine/MixDevices.h"
+#include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Timeline.h"
 #include "engine/Tracks.h"
 #include "ui/Actions.h"
 #include "ui/ArrangementView.h"
 #include "ui/DeviceFace.h"
+#include "ui/MixerView.h"
 #include "ui/Selection.h"
+#include "ui/SessionView.h"
 #include "ui/SongWatcher.h"
 #include "ui/Workspace.h"
 #include "ui/WorkspaceBar.h"
@@ -52,6 +55,7 @@ public:
         devicePictures (t);
         pinnedMain (t);
         tempoTags (t);
+        pickedLast (t);
         tabs (t);
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
@@ -220,6 +224,109 @@ private:
         ruler.mouseDrag (mouse (ruler, from.translated (90.0f, 0.0f), from, true));
         ruler.mouseUp (mouse (ruler, from.translated (90.0f, 0.0f), from, true));
         expectEquals (edit.tempoSequence.getNumTempos(), 1);
+    }
+
+    void pickedLast (wwd::test::TestEngine& t)
+    {
+        beginTest ("Delete, Duplicate and Launch are for what was picked last, and only for what the panel shows");
+        wwd::Song song (t.engine, t.folder.getChildFile ("Picked").getChildFile ("Picked.wwdsong"));
+        auto& edit = song.getEdit();
+        auto* track = wwd::addMidiTrack (edit, nullptr);
+        const auto at = [] (double s) { return te::TimePosition::fromSeconds (s); };
+        te::Clip* first = track->insertMIDIClip ("First", { at (0.0), at (2.0) }, nullptr).get();
+        te::Clip* second = track->insertMIDIClip ("Second", { at (4.0), at (6.0) }, nullptr).get();
+        wwd::ensureScenes (edit, 2);
+        te::Clip* cell = wwd::addCell (*track, 0);
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope app;
+        int tracksDeleted = 0;
+        app.handle ("track.delete", [&] { ++tracksDeleted; });
+        wwd::Actions actions (app);
+        wwd::ClipClipboard clipboard;
+        wwd::ArrangementView arrangement (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::SessionView session (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::MixerView mixer (edit, *t.storage, selection, watcher, actions);
+        arrangement.setVisible (true);
+        arrangement.setSize (900, 600);
+        session.setSize (900, 600);
+        watcher.flush();
+        const auto click = [&] (juce::Component& view, juce::Point<int> p)
+        {
+            auto* target = &view == &session ? &view : view.getComponentAt (p);
+            const auto local = target->getLocalPoint (&view, p).toFloat();
+            target->mouseDown (mouse (*target, local, local, false));
+            target->mouseUp (mouse (*target, local, local, false));
+        };
+        const auto isClipThere = [&] (juce::Point<int> p, te::Clip& clip)
+        {
+            selection.selectClips ({});
+            click (arrangement, p);
+            return selection.getClips() == juce::Array<te::Clip*> { &clip };
+        };
+
+        // The Arrangement: where the first clip and its track's header are.
+        std::optional<juce::Point<int>> onFirst;
+        for (int y = 40; y < 560 && ! onFirst; y += 8)
+            if (const juce::Point<int> p (arrangement.getComponentAt (juce::Point<int> (500, y)) == &arrangement ? 260 : 0, y); p.x > 0 && isClipThere (p, *first))
+                onFirst = p;
+        expect (onFirst.has_value());
+        if (! onFirst)
+            return;
+        selection.selectClips ({ first, second });
+        click (arrangement, *onFirst);
+        expect (selection.getClips() == juce::Array<te::Clip*> { first }, "a plain click on one of several: it alone");
+
+        selection.selectClips ({ first, second });
+        const juce::Point<int> header (12, onFirst->y);
+        click (arrangement, header);
+        expect (selection.getTrack() == track && selection.areTracksPicked() && selection.getClips().isEmpty(), "its header: the track, not the clips");
+        expect (actions.run ("edit.delete", &arrangement));
+        expect (tracksDeleted == 1 && track->getClips().size() == 2);
+        expect (actions.isEnabled ("edit.delete", &mixer), "the same in the mixer");
+        selection.selectClips ({ second });
+        expect (! actions.isEnabled ("edit.delete", &mixer), "which shows no clips");
+
+        selection.selectClips ({ cell });
+        for (const auto* id : { "edit.delete", "edit.cut", "edit.copy", "edit.duplicate" })
+            expect (! actions.isEnabled (id, &arrangement) && actions.isEnabled (id, &session), juce::String ("a cell isn't the Arrangement's: ") + id);
+
+        // The Session grid: a scene's name, then a track's head.
+        const auto spot = [&] (const char* element, bool last)
+        {
+            juce::Point<int> found;
+            for (int y = 0; y < session.getHeight(); y += 4)
+                for (int x = 0; x < session.getWidth(); x += 4)
+                    if (juce::String (session.elementAt ({ x, y })) == element && (last || found.isOrigin()))
+                        found = { x, y };
+            return found;
+        };
+        while (wwd::numScenes (edit) > 1)
+            wwd::deleteScene (edit, wwd::numScenes (edit) - 1);
+        watcher.flush();
+        selection.selectClips ({ cell });
+        const auto scene = spot ("arrangement/session/scene", false);
+        int right = scene.x;   // the name, right of its launch button
+        while (juce::String (session.elementAt ({ right + 4, scene.y + 8 })) == "arrangement/session/scene")
+            right += 4;
+        click (session, { right - 8, scene.y + 8 });
+        expect (selection.getClips().isEmpty(), "a scene picked, its cells aren't");
+        expect (! actions.isEnabled ("session.launchCell", &session) && ! actions.isEnabled ("edit.copy", &session));
+        expect (actions.run ("edit.duplicate", &session));
+        expectEquals (wwd::numScenes (edit), 2);
+        expect (track->getClips().size() == 2 && tracksDeleted == 1);
+        watcher.flush();
+        click (session, { right - 8, scene.y + 8 });
+        expect (actions.run ("edit.delete", &session));
+        expectEquals (wwd::numScenes (edit), 1);
+
+        cell = wwd::addCell (*track, 1);
+        watcher.flush();
+        selection.selectClips ({ cell });
+        click (session, spot ("arrangement/session/head", false).translated (8, 8));
+        expect (selection.getClips().isEmpty() && selection.areTracksPicked());
+        expect (actions.run ("edit.delete", &session));
+        expectEquals (tracksDeleted, 2);
     }
 
     void tabs (wwd::test::TestEngine& t)

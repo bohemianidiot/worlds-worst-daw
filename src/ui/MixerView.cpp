@@ -522,7 +522,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         // A press on a control keeps several selected, as it's for all of them.
-        if (e.eventComponent != this || e.mods.isPopupMenu() || isMain)
+        if (e.eventComponent != this || isMain)
         {
             if (! view.isSelected (*track))
                 view.selection.selectTrack (track.get());
@@ -530,6 +530,7 @@ public:
         else if (! clickTrack (view.selection, *track, e.mods))
         {
             view.selection.selectTrack (track.get());
+            view.selection.pickTracks();
         }
         if (! isMain && e.mods.isPopupMenu() && e.eventComponent == this && name.getBounds().contains (e.getPosition()))
             showTrackMenu();
@@ -654,6 +655,7 @@ MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel, SongWa
     addAndMakeVisible (viewport);
     mainStrip = std::make_unique<Strip> (*this, mainTrack (edit));
     addAndMakeVisible (*mainStrip);
+    handle ("edit.delete", [this] { actions.run ("track.delete", nullptr); }, [this] { return selection.areTracksPicked() && actions.isEnabled ("track.delete", nullptr); });
     selection.addChangeListener (this);
     watcher.add (*this);
     songChanged();

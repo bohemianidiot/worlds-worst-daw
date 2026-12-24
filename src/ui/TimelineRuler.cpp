@@ -617,6 +617,13 @@ bool TimelineRuler::addSectionAt (std::optional<te::TimePosition> time, std::opt
     return true;
 }
 
+void TimelineRuler::setRowShown (RulerRow row, bool shown)
+{
+    showRow (edit, row, shown);
+    if (! shown && (rowOf (selection.getTimelineItem()) == row || (row == RulerRow::tempo && selection.getTempoMark())))
+        selection.selectTimelineItem (nullptr);   // nothing selected that can't be seen
+}
+
 void TimelineRuler::deleteChange (bool tempo, double beat)
 {
     const auto at = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat));

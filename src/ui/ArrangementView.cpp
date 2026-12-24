@@ -278,15 +278,12 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        pressedInSelection = ! clickTrack (view.selection, *track, e.mods);
         if (! e.mods.isPopupMenu())
         {
-            pressedInSelection = ! clickTrack (view.selection, *track, e.mods);
             view.headerDown (*track, nullptr, e.getEventRelativeTo (&view));
             return;
         }
-        if (! view.selection.isSelected (*track))
-            view.selection.selectTrack (track.get());
-
         // Actions on the selected tracks, this one among them.
         juce::PopupMenu menu;
         if (arm.isVisible())
@@ -316,7 +313,10 @@ public:
         if (e.mods.isPopupMenu())
             return;
         if (pressedInSelection && ! e.mouseWasDraggedSinceMouseDown())   // a plain click on one of several: just it
+        {
             view.selection.selectTrack (track.get());
+            view.selection.pickTracks();
+        }
         view.headerUp();   // may rebuild the headers, later
     }
 
@@ -377,7 +377,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        selection.selectTrack (track.get());
+        clickTrack (selection, *track, e.mods);
         if (! e.mods.isPopupMenu())
             return;
         juce::PopupMenu menu;
@@ -507,7 +507,11 @@ public:
             styleMenu::show (std::move (menu));
         }
         else if (e.eventComponent == this || e.eventComponent == &name)
+        {
+            view.selection.selectTrack (track.get());
+            view.selection.selectPoints (param.get(), {});   // the lane is what's picked now, not clips
             view.headerDown (*track, param.get(), e.getEventRelativeTo (&view));
+        }
     }
 
     void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) view.headerDragged (e.getEventRelativeTo (&view)); }
@@ -1398,7 +1402,6 @@ bool ArrangementView::onRowEdge (te::Track& track, te::AutomatableParameter* lan
 
 void ArrangementView::headerDown (te::Track& track, te::AutomatableParameter* lane, const juce::MouseEvent& e)
 {
-    headerPicked = lane == nullptr;
     headerDrag = {};
     headerDrag.kind = onRowEdge (track, lane, e.getPosition()) ? HeaderDrag::Kind::height : HeaderDrag::Kind::pressed;
     headerDrag.track = &track;
@@ -1678,7 +1681,7 @@ void ArrangementView::songChanged()
 te::Clip* ArrangementView::chosenClip() const
 {
     auto* pressed = te::findClipForID (edit, dragClip);
-    return pressed != nullptr && selection.isSelected (*pressed) ? pressed : selection.getClips().getFirst();
+    return pressed != nullptr && selection.isSelected (*pressed) ? pressed : timelineClips().getFirst();
 }
 
 void ArrangementView::scrollToShow (te::Track& track)
@@ -1772,7 +1775,8 @@ const char* ArrangementView::elementAt (juce::Point<int> p) const
 void ArrangementView::mouseDown (const juce::MouseEvent& e)
 {
     drag = Drag::none;
-    headerPicked = false;
+    narrowsTo = {};
+    selection.dropTrackPick();
     auto& transport = edit.getTransport();
 
     // Right-click on the ruler or empty lane space: the grid menu, where the grid is (editing.md, 9.0).
@@ -1826,6 +1830,8 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
             selection.toggleClip (*clip);
         else if (! selection.isSelected (*clip) || (selection.getRange().has_value() && ! e.mods.isPopupMenu()))   // the clip, not the stretch of time over it
             selection.selectClips ({ clip });
+        else if (! e.mods.isAnyModifierKeyDown() && ! e.mods.isPopupMenu() && timelineClips().size() > 1)
+            narrowsTo = clip->itemID;
         dragClip = clip->itemID;
         edit.getUndoManager().beginNewTransaction();
         if (e.mods.isPopupMenu())
@@ -1836,7 +1842,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
         drag = mode;
         dragFrom = clip->getPosition();
         dragTrackFrom = te::getAudioTracks (edit).indexOf (dynamic_cast<te::AudioTrack*> (clip->getTrack()));
-        movedFrom = clipsFrom (selection.getClips());
+        movedFrom = clipsFrom (timelineClips());
         if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
         {
             gainFrom = audio->getGainDB();
@@ -1878,12 +1884,15 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
         }
     }
     else if (! tracksArea().contains (e.getPosition()))   // Main's own row
+    {
+        selection.selectClips ({});
         selection.selectTrack (edit.getMasterTrack());
+    }
     else
     {
         // Empty lane space: a click puts the edit cursor there, on that track; a drag selects a stretch of time on the
         // tracks it crosses. Shift-drag draws a box that adds whole clips. (The bar numbers move the playhead.)
-        boxKeeps = addsToSelection (e.mods) ? selection.getClips() : juce::Array<te::Clip*>();
+        boxKeeps = addsToSelection (e.mods) ? timelineClips() : juce::Array<te::Clip*>();
         selection.selectClips (boxKeeps);
         dragClip = {};
         drag = addsToSelection (e.mods) ? Drag::box : Drag::range;
@@ -2054,7 +2063,7 @@ void ArrangementView::showClipMenu (te::Clip& clip)
                     shapes.addItem (shape.name, true, (in ? audio.getFadeInType() : audio.getFadeOutType()) == shape.type, [this, in, type = shape.type]
                     {
                         edit.getUndoManager().beginNewTransaction();
-                        for (auto* c : selection.getClips())
+                        for (auto* c : timelineClips())
                             if (auto* a = dynamic_cast<te::AudioClipBase*> (c))
                                 in ? a->setFadeInType (type) : a->setFadeOutType (type);
                     });
@@ -2073,7 +2082,7 @@ void ArrangementView::showClipMenu (te::Clip& clip)
     const auto choose = [this] (int index)
     {
         edit.getUndoManager().beginNewTransaction();
-        for (auto* c : selection.getClips())
+        for (auto* c : timelineClips())
             setOwnColour (*c, index);
     };
     auto colours = colourMenu (ThemeLookAndFeel::theme (*this), ownColour (clip), choose);
@@ -2092,7 +2101,7 @@ void ArrangementView::addActions()
         auto range = selection.getRange();
         return range.has_value() && ! range->isCursor() ? range : std::nullopt;
     };
-    const auto anySelected = [this, hasPoints, stretch] { return hasPoints() || stretch().has_value() || ! selection.getClips().isEmpty(); };
+    const auto anySelected = [this, hasPoints, stretch] { return hasPoints() || stretch().has_value() || ! timelineClips().isEmpty(); };
     const auto copy = [this, hasPoints, stretch]
     {
         if (hasPoints())
@@ -2100,7 +2109,7 @@ void ArrangementView::addActions()
         else if (const auto range = stretch())
             clipboard.copy (range->tracks, range->time);
         else
-            clipboard.copy (selection.getClips());
+            clipboard.copy (timelineClips());
     };
     // A selected marker or section comes first (timeline.md "Focus and selection"): picking one clears clips and points.
     const auto timelineItem = [this] { return selection.getTimelineItem(); };
@@ -2130,14 +2139,13 @@ void ArrangementView::addActions()
             else
                 actions.run ("track.delete", nullptr);
         }
-        headerPicked = false;   // pressed again, it doesn't go on to the next track
     }, [this, anySelected, timelineItem, hasTake]
     {
         if (hasTake())
             return actions.isEnabled ("take.delete", nullptr);
         if (const auto mark = selection.getTempoMark())
             return mark->beat > 1.0e-6 && ! isAnythingRecording (edit);
-        return timelineItem() != nullptr || anySelected() || (headerPicked && actions.isEnabled ("track.delete", nullptr));
+        return timelineItem() != nullptr || anySelected() || (selection.areTracksPicked() && actions.isEnabled ("track.delete", nullptr));
     });
     handle ("timeline.rename", [this, timelineItem]
     {
@@ -2207,7 +2215,7 @@ void ArrangementView::addActions()
             const auto pasted = once.paste (edit, *range->tracks.getFirst(), range->time.getEnd());
             return selection.selectRange ({ range->time.getEnd(), range->time.getLength() }, range->tracks, pasted);
         }
-        if (const auto copies = duplicateClips (selection.getClips()); ! copies.isEmpty())
+        if (const auto copies = duplicateClips (timelineClips()); ! copies.isEmpty())
             selection.selectClips (copies);
     }, [this, anySelected]
     {
@@ -2222,15 +2230,7 @@ void ArrangementView::addActions()
         return nullptr;
     };
     // What's selected, whichever it is (one key for all of them): a marker or section, clips, else the track.
-    const auto clipsToName = [this]
-    {
-        juce::Array<te::Clip*> clips;
-        for (auto* clip : selection.getClips())
-            if (! isCell (*clip))
-                clips.add (clip);
-        return clips;
-    };
-    handle ("edit.rename", [this, timelineItem, clipsToName]
+    handle ("edit.rename", [this, timelineItem]
     {
         if (timelineItem() != nullptr)
             return (void) actions.run ("timeline.rename", this);
@@ -2242,7 +2242,7 @@ void ArrangementView::addActions()
         }
         if (const auto take = selection.getTake())
             return renameTake (*take);
-        const auto clips = clipsToName();
+        const auto clips = timelineClips();
         if (clips.isEmpty())
             return (void) (actions.run ("track.rename", this) || actions.run ("edit.rename", nullptr));
         std::vector<te::SafeSelectable<te::Clip>> refs;
@@ -2268,9 +2268,9 @@ void ArrangementView::addActions()
             });
         else
             nameEditor.open (*this, over, first.getName(), done);
-    }, [this, timelineItem, clipsToName]
+    }, [this, timelineItem]
     {
-        return timelineItem() != nullptr || selection.getTempoMark() || selection.getTake().has_value() || ! clipsToName().isEmpty() || actions.isEnabled ("track.rename", this) || actions.isEnabled ("edit.rename", nullptr);
+        return timelineItem() != nullptr || selection.getTempoMark() || selection.getTake().has_value() || ! timelineClips().isEmpty() || actions.isEnabled ("track.rename", this) || actions.isEnabled ("edit.rename", nullptr);
     });
     handle ("track.rename", [headerOf] { headerOf()->editName(); }, [headerOf] { return headerOf() != nullptr; });
 }
@@ -2415,7 +2415,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         {
             // Every selected clip moves by what snaps the one under the mouse, and as many tracks as it moved. Shift
             // locks whichever way the drag has gone less (midi-tools.md): up or down keeps the clips' time.
-            if (outside.isOver (e, selection.getClips(), *this))   // over the Session grid: they stay here, and copies land there
+            if (outside.isOver (e, timelineClips(), *this))   // over the Session grid: they stay here, and copies land there
             {
                 moveClips (movedFrom, {}, 0);
                 break;
@@ -2493,7 +2493,10 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
     if (const auto id = std::exchange (takesOut, {}); id.isValid() && ! e.mouseWasDraggedSinceMouseDown())
         if (auto* clip = te::findClipForID (edit, id))
             selection.toggleClip (*clip);
-    if (drag == Drag::move && outside.drop (selection.getClips()))
+    if (const auto id = std::exchange (narrowsTo, {}); id.isValid() && ! e.mouseWasDraggedSinceMouseDown())
+        if (auto* clip = te::findClipForID (edit, id))
+            selection.selectClips ({ clip });
+    if (drag == Drag::move && outside.drop (timelineClips()))
         drag = Drag::none;
     // A clip dropped onto others replaces what it covers, as a new take does (same undo step as the drag).
     if (e.mouseWasDraggedSinceMouseDown() && drag == Drag::move)
@@ -2747,7 +2750,7 @@ void ArrangementView::deleteSelection()
         clearRange (range->tracks, range->time);
         return selection.selectRange (te::TimeRange::emptyRange (range->time.getStart()), range->tracks, {});
     }
-    const auto clips = selection.getClips();
+    const auto clips = timelineClips();
     if (clips.isEmpty())
         return;
 

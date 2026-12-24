@@ -48,7 +48,7 @@ std::vector<PortalRow> trackRows (const juce::String& prefix, te::Edit& edit, st
                             [] (const te::Track::Ptr& t) { return t->getName(); }, [] (const te::Track::Ptr& t, const juce::String& n) { if (! t->isMasterTrack()) t->setName (n); });
     name.enabled = any (coloured);
 
-    auto colour = colourRow (prefix + ".colour", "The track's colour: one of the theme's track colours, or as the theme colours it. A group's goes to colouredthing in it",
+    auto colour = colourRow (prefix + ".colour", "The track's colour: one of the theme's track colours, or as the theme colours it. A group's goes to everything in it",
                              { [coloured]() -> std::optional<int>
                                {
                                    const auto of = [] (te::Track& t) { return hasPickedColour (t) ? colourIndex (t) : -1; };

@@ -56,6 +56,19 @@ juce::Array<te::Track*> Selection::getTracks() const
     return found;
 }
 
+void Selection::pickTracks()
+{
+    const auto drops = ! clips.isEmpty() || ! points.isEmpty() || range.has_value() || take.isNotEmpty() || timelineItem.isValid() || mark.has_value();
+    clips.clear();
+    points.clear();
+    range.reset();
+    take = {};
+    dropTimelinePicks();
+    if (drops)
+        changed();
+    tracksPicked = getTrack() != nullptr;
+}
+
 bool Selection::isSelected (const te::Track& t) const { return t.itemID == track || others.contains (t.itemID); }
 
 void Selection::toggleTrack (te::Track& t)
@@ -122,6 +135,7 @@ void Selection::selectClips (const juce::Array<te::Clip*>& newClips)
     juce::Array<te::EditItemID> ids;
     for (auto* clip : newClips)
         ids.addIfNotAlreadyThere (clip->itemID);
+    tracksPicked = false;
     if (ids == clips && lane.isEmpty() && take.isEmpty() && ! timelineItem.isValid() && ! mark && ! range.has_value())
         return;
     range.reset();
@@ -184,6 +198,7 @@ void Selection::selectPoints (te::AutomatableParameter* newLane, const juce::Arr
     auto sorted = indices;
     sorted.sort();
     const auto id = newLane != nullptr ? laneIdOf (*newLane) : juce::String();
+    tracksPicked = false;
     if (id == lane && sorted == points && (newLane == nullptr || clips.isEmpty()))
         return;
     lane = id;
@@ -207,6 +222,7 @@ te::Clip* Selection::getTimelineItem() const
 void Selection::selectTimelineItem (te::Clip* item)
 {
     const auto id = item != nullptr ? item->itemID : te::EditItemID();
+    tracksPicked = false;
     if (id == timelineItem && moreSections.isEmpty() && ! mark && (item == nullptr || (clips.isEmpty() && lane.isEmpty())))
         return;
     timelineItem = id;

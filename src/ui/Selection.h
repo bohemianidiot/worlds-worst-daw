@@ -26,6 +26,11 @@ public:
     /** Ctrl-click: adds or removes one (never the last one). Shift-click: every track from the last clicked to this. */
     void toggleTrack (te::Track&);
     void extendTracksTo (te::Track&);
+    /** The selected tracks themselves are what was just picked, by a press on a header, a strip or a column's head: clips,
+        points and the rest let go, and Delete is for them until anything else is picked. */
+    void pickTracks();
+    void dropTrackPick()             { tracksPicked = false; }   // a click on something that isn't selected at all
+    bool areTracksPicked() const     { return tracksPicked && getTrack() != nullptr; }
     /** What a button on a track acts on: every selected track if it's one of several, else it alone. */
     juce::Array<te::Track*> tracksFor (te::Track&) const;
 
@@ -98,7 +103,13 @@ private:
     juce::Array<int> points;
     int pointCount = 0;         // the lane's point count when its points were picked
 
-    void changed() { sendSynchronousChangeMessage(); }
+    bool tracksPicked = false;
+
+    void changed()
+    {
+        tracksPicked = false;
+        sendSynchronousChangeMessage();
+    }
 
     void songChanged() override;   // drops what went away
 

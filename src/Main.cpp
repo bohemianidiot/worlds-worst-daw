@@ -1890,10 +1890,7 @@ private:
         {
             appActions.handle (id, [this, edit, row]
             {
-                const auto shown = ! wwd::showsRow (edit(), row);
-                wwd::showRow (edit(), row, shown);
-                if (! shown && (wwd::rowOf (session->selection.getTimelineItem()) == row || (row == wwd::RulerRow::tempo && session->selection.getTempoMark())))
-                    session->selection.selectTimelineItem (nullptr);   // nothing selected that can't be seen
+                session->arrangement.getTimeline().setRowShown (row, ! wwd::showsRow (edit(), row));
             }, nullptr,
                                [this, edit, row] { return session != nullptr && wwd::showsRow (edit(), row); });
         };

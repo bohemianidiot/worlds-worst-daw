@@ -32,7 +32,7 @@ std::vector<ActionInfo> makeList()
         { "edit.copy", "Copy", "Edit", "Copies what's selected", { key ('c', ctrl) } },
         { "edit.paste", "Paste", "Edit", "Pastes where you last clicked in the arrangement, else at the playhead", { key ('v', ctrl) } },
         { "edit.duplicate", "Duplicate", "Edit", "Copies what's selected to right after it", { key ('d', ctrl) } },
-        { "edit.rename", "Rename", "Edit", "Edits the name of what's selected: a clip, track, marker, section, cell, scene or beat row", { key (juce::KeyPress::F2Key) } },
+        { "edit.rename", "Rename", "Edit", "Edits the name of what's selected: a clip, track, marker, section, cell, scene, beat row, rack, source or take", { key (juce::KeyPress::F2Key) } },
         { "edit.split", "Split", "Edit", "Splits the selected clips (or the selected track's) at the playhead, or a selected stretch of time at both its ends", { key ('e', ctrl) } },
         { "edit.quantize", "Quantize", "Edit", "Moves note starts to the grid, as the Quantize adjustment in Properties is set: the selected notes, or the selected MIDI clips' notes", { key ('q') } },
 

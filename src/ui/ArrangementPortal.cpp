@@ -306,7 +306,11 @@ PortalBlock ArrangementView::describeSong()
     songRows.push_back (metre);
     const auto shows = [this] (const juce::String& id, const juce::String& name, const juce::String& tip, RulerRow which)
     {
-        return toggleRow ("arrangement.song." + id, name, tip, [this, which] { return showsRow (edit, which); }, [this, which] (bool on) { showRow (edit, which, on); refreshProperties(); });
+        return toggleRow ("arrangement.song." + id, name, tip, [this, which] { return showsRow (edit, which); }, [this, which] (bool on)
+        {
+            timeline.setRowShown (which, on);
+            refreshProperties();
+        });
     };
     songRows.push_back (shows ("sections", "Show sections", "The song's sections, over the bar numbers", RulerRow::sections));
     songRows.push_back (shows ("markers", "Show markers", "The song's markers, over the bar numbers", RulerRow::markers));

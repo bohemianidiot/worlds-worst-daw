@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Mixer.h"
+#include "Actions.h"
 #include "Panel.h"
 #include "Selection.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -14,6 +15,7 @@ class Actions;
     song's tracks on songChanged() and read their values and meters every frame(), so they follow every change whoever
     made it (a fader under MIDI learn included). */
 class MixerView final : public juce::Component,
+                        public ActionScope,
                         public PanelMenu,
                         public MinimumContent,
                         private SongWatcher::Listener,

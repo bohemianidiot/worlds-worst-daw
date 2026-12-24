@@ -215,7 +215,7 @@ te::AudioTrack* SessionView::chosenTrack() const
 te::Clip* SessionView::chosenClip() const
 {
     auto* track = chosenTrack();
-    return track != nullptr && chosen.scene >= 0 ? cellClip (*track, chosen.scene) : nullptr;
+    return track != nullptr && chosen.scene >= 0 && ! sceneChosen ? cellClip (*track, chosen.scene) : nullptr;
 }
 
 juce::Array<te::Clip*> SessionView::selectedCells() const
@@ -635,16 +635,25 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
     dragging = false;
     dragged.clear();
     sizeFrom = cell;
-    if (const auto onScene = pressed.kind == Place::Kind::scene; std::exchange (sceneChosen, onScene) != onScene)
-    {
-        repaint();
-        refreshProperties();   // also when what's clicked was selected all along
-    }
+    selection.dropTrackPick();
+    const auto onScene = pressed.kind == Place::Kind::scene;
+    if (onScene)
+        selection.selectClips ({});   // the scene is what's picked now, not cells
+    if (onScene || pressed.kind == Place::Kind::cell || pressed.kind == Place::Kind::head || pressed.kind == Place::Kind::none)
+        if (std::exchange (sceneChosen, onScene) != onScene)
+        {
+            repaint();
+            refreshProperties();   // also when what's clicked was selected all along
+        }
     if (pressed.kind == Place::Kind::none)
         return selection.selectClips ({});
     if (pressed.kind == Place::Kind::head && pressed.track != nullptr)
     {
-        clickTrack (selection, *pressed.track, e.mods);
+        if (! clickTrack (selection, *pressed.track, e.mods))   // nothing drags here, so one of several is just it at once
+        {
+            selection.selectTrack (pressed.track.get());
+            selection.pickTracks();
+        }
         chosen = { pressed.track->itemID, -1 };   // the track is what's chosen now, not a cell of it
         if (e.mods.isPopupMenu())
             showTrackMenu (*pressed.track);
@@ -693,8 +702,11 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
         return;
     }
     auto* clip = cellClip (track, scene);
-    if (pressed.button && ! e.mods.isPopupMenu())
+    if (pressed.button && ! e.mods.isPopupMenu())   // it picks the cell too, as a scene's does
     {
+        if (clip == nullptr || ! selection.isSelected (*clip))
+            choose (&track, scene);
+        chosen = { track.itemID, scene };
         if (clip == nullptr)
             return isArmed (track) ? recordCell (track, scene) : stopCells (track);
         if (isFrozen (track) && onNotice != nullptr)
@@ -1085,7 +1097,19 @@ void SessionView::addActions()
 {
     const auto anyCells = [this] { return ! selectedCells().isEmpty(); };
     const auto onScene = [this] { return chosen.scene >= 0; };
-    handle ("edit.delete", [this] { removeCells(); }, anyCells);
+    // What was clicked last: a scene's name, cells, or a track's head.
+    handle ("edit.delete", [this, anyCells]
+    {
+        if (sceneChosen)
+            actions.run ("session.deleteScene", this);
+        else if (anyCells())
+            removeCells();
+        else
+            actions.run ("track.delete", nullptr);
+    }, [this, anyCells]
+    {
+        return sceneChosen ? actions.isEnabled ("session.deleteScene", this) : anyCells() || (selection.areTracksPicked() && actions.isEnabled ("track.delete", nullptr));
+    });
     handle ("edit.copy", [this] { clipboard.copy (selectedCells()); }, anyCells);
     handle ("edit.cut", [this] { clipboard.copy (selectedCells()); removeCells(); }, anyCells);
     handle ("edit.paste", [this]
@@ -1099,6 +1123,8 @@ void SessionView::addActions()
     }, [this] { auto* track = chosenTrack(); return track != nullptr && ! isGroup (*track) && chosen.scene >= 0 && ! clipboard.isEmpty(); });
     handle ("edit.duplicate", [this]   // into the next empty cell below
     {
+        if (sceneChosen)
+            return (void) actions.run ("session.duplicateScene", this);
         fill ([this] (juce::String&)
         {
             juce::Array<te::Clip*> made;
@@ -1113,7 +1139,7 @@ void SessionView::addActions()
                 }
             return made;
         });
-    }, anyCells);
+    }, [this, anyCells] { return sceneChosen || anyCells(); });
     handle ("edit.selectAll", [this]
     {
         juce::Array<te::Clip*> clips;
@@ -1132,7 +1158,7 @@ void SessionView::addActions()
     }, [this, onScene] { return chosenClip() != nullptr || onScene() || actions.isEnabled ("edit.rename", nullptr); });
     const auto chosenGroup = [this]
     {
-        auto* track = chosen.scene >= 0 ? chosenTrack() : nullptr;
+        auto* track = chosen.scene >= 0 && ! sceneChosen ? chosenTrack() : nullptr;
         return track != nullptr && isGroup (*track) ? track : nullptr;
     };
     handle ("session.launchCell", [this, chosenGroup]
@@ -1143,7 +1169,7 @@ void SessionView::addActions()
             pressCell (*chosenClip());
     }, [this, chosenGroup] { return chosenGroup() != nullptr || chosenClip() != nullptr; });
     handle ("session.recordCell", [this] { recordCell (*chosenTrack(), chosen.scene); },
-            [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track) && chosen.scene >= 0 && chosenClip() == nullptr; });
+            [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track) && chosen.scene >= 0 && ! sceneChosen && chosenClip() == nullptr; });
     static constexpr const char* waits[] { "Grid", "None", "16th", "8th", "Quarter", "Half", "Bar", "2Bars", "4Bars", "8Bars" };
     static_assert (std::size (waits) == std::size (launchChoices) + 1);
     for (int i = 0; i < (int) std::size (waits); ++i)

@@ -23,7 +23,7 @@ The one list that spec *Connections* sections, the reviewer's lenses and the con
 | Held keys | Does a click or drag ask `addsToSelection` and `copiesDrag` (src/ui/DragFeel.h) what a held key means (Shift adds, Alt copies, Ctrl does either too; in a list Shift selects up to the click), use Alt for off the grid and `fineDrag` for Ctrl on a value? | decisions.md 2026-12-17, 2026-12-23 |
 | Undo | Does each edit undo in one step? | editing.md |
 | Saving | Is its state in the right place (song, app settings, workspace, or nowhere), and does it round-trip and open in older songs? | portability.md, docking.md |
-| Focus and selection | Does it select like the other panels, and do Delete / Copy / Paste / Select all reach it? | actions.md, docking.md |
+| Focus and selection | Does it select like the other panels, does picking it let go of what was picked before (`Selection`; tracks through `clickTrack` and `pickTracks`), and do Delete / Copy / Paste / Select all reach it? | actions.md, docking.md |
 | Parameters | Is each value the user can turn a parameter (so MIDI learn, and later automation and modulation, reach it)? Does anything picked "by touching a control" use `ControlLearn` (Devices.h: Automate a control, a card's +)? | devices.md |
 | Routing and solo | Does its sound follow mute, solo and routing, and appear in export? | mixer.md, export.md |
 | Automation | Can each value it adds be automated (a parameter shows *Show automation*, and its control the automated mark), and does what it draws over time sit on a lane? | automation.md |

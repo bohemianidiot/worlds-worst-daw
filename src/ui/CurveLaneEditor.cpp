@@ -412,6 +412,8 @@ bool CurveLaneEditor::mouseUp (const juce::MouseEvent& e)
         return false;
     if (drag == Drag::box && ! e.mouseWasDraggedSinceMouseDown() && movePlayhead != nullptr)   // a click: the playhead goes there
         movePlayhead (std::max (0.0, geometryOf (*active).toTime ((float) e.x)), e.mods.isAltDown());
+    if (drag == Drag::points && ! e.mouseWasDraggedSinceMouseDown())   // a plain click on one of several: just it
+        select (*active, { under });
     endDrag();
     return true;
 }

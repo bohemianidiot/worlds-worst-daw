@@ -44,6 +44,8 @@ public:
     /** A new section at `time`, or over `range`, as the settings ask (length, name), selected; its name field opens when
         it's numbered. False where there's no room. */
     bool addSectionAt (std::optional<te::TimePosition> time, std::optional<te::TimeRange> range = {});
+    /** Shows or hides one of the rows, from the menu or Properties; what was selected in a hidden one is let go of. */
+    void setRowShown (RulerRow, bool);
     /** Delete / Edit the selected tempo or signature change (not the first). */
     void deleteChange (bool tempo, double beat);
     void editChange (bool tempo, double beat);

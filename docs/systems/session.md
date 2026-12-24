@@ -60,6 +60,7 @@ The panel's side panel, as every window's (properties-portal.md "Other windows")
 - **Cells** (*its name*, or *3 clips selected*): the clip's rows from the Arrangement, without *Start* (a cell has no place on the timeline); *Length* (MIDI) is how long it goes before it comes round. Then **Launch**: *Press* (**Trigger** / **Gate** / **Toggle**) *Starts at* (**As the grid's**, or None to 8 bars), *Legato*, *Then*, *After* and *Chance %*.
 - **A scene** (*its name*, or *Scene 3*): *Name*, *Colour*.
 - **A track's name:** the track's rows from the Arrangement.
+- **Delete and Duplicate** act on what was picked last: the scene, the cells or the track (editing.md).
 - **Quick actions**, as they apply: *Launch*, *Edit*, *Duplicate*, *Delete*; *Add scene*, *Stop all*.
 
 **Settings:**

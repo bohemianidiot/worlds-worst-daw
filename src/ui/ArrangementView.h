@@ -179,8 +179,6 @@ private:
     void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area, juce::Colour on);
     /** A click or drag puts the playhead at `seconds`: on the grid, if clicks snap. */
     void placePlayhead (double seconds);
-    /** A track's header was the last thing clicked, so Delete means the track. */
-    bool headerPicked = false;
     enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, range, fadeIn, fadeOut, crossfade, newClip, take };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */
@@ -259,6 +257,7 @@ private:
     int rangeFromY = 0;
     juce::Rectangle<int> box;           // the selection box being drawn
     juce::Array<te::Clip*> boxKeeps;    // clips selected before an adding box began
+    te::EditItemID narrowsTo;           // one of several selected clips pressed: it alone, unless they're dragged
     te::EditItemID takesOut;            // a selected clip pressed with an adding key: out of the selection unless it's dragged
     te::EditItemID hovered;             // the clip under the mouse: only it shows its fade handles
 

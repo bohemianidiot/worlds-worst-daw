@@ -12,18 +12,24 @@ namespace wwd
     selected tracks, and the menu's organising items. */
 
 /** A press on a track: Ctrl (Cmd) adds or takes it away, Shift selects up to it, otherwise it alone. On one of several
-    already selected, a plain press keeps them (it may be the start of a drag): returns false then. */
+    already selected, a right-click keeps them (its menu is for all of them), and so does a plain press (it may be the
+    start of a drag): returns false then. Either way tracks are what's picked now, not clips. */
 inline bool clickTrack (Selection& selection, te::Track& track, const juce::ModifierKeys& mods)
 {
-    if (mods.isCommandDown())
+    const auto keeps = selection.isSelected (track) && selection.getTracks().size() > 1;
+    if (mods.isPopupMenu())
+    {
+        if (! keeps)
+            selection.selectTrack (&track);
+    }
+    else if (mods.isCommandDown())
         selection.toggleTrack (track);
     else if (mods.isShiftDown())
         selection.extendTracksTo (track);
-    else if (selection.isSelected (track) && selection.getTracks().size() > 1)
-        return false;
-    else
+    else if (! keeps)
         selection.selectTrack (&track);
-    return true;
+    selection.pickTracks();
+    return ! keeps || mods.isAnyModifierKeyDown() || mods.isPopupMenu();
 }
 
 /** Switches the clicked track's state, and gives the others the same. */

@@ -37,7 +37,7 @@ Research 2026-12-11 (a handful of searches; behaviour only).
 ### Where the Edit actions go (focus)
 | Action (DRAFT keys) | Arrangement | Notes panel | Beat view | Mixer, Devices, others |
 | --- | --- | --- | --- | --- |
-| Delete (Del, Backspace) | the selected take (takes.md), automation points, else the selected clips (automation.md) | the selected notes | **clears the selected row's steps** in the clip being edited (docking.md promised "deletes steps"; Live's Delete on a pad) | Devices: the picked device, rack or modulation source. Others: disabled |
+| Delete (Del, Backspace) | whichever was picked last (editing.md): a take, automation points, a stretch of time, clips, a section or mark, or tracks | the selected notes | **clears the selected row's steps** in the clip being edited (docking.md promised "deletes steps"; Live's Delete on a pad) | Devices: the picked device, rack or modulation source. Session: the scene, cells or tracks picked last. Mixer: the picked tracks. Others: disabled |
 | Select all (Ctrl+A) | every point of the lane last clicked, else every clip | every note | disabled | disabled |
 | Cut / Copy / Paste (Ctrl+X/C/V) | points (paste at the playhead, in the lane last clicked), else clips (paste at the playhead, on the selected track) | notes | disabled | disabled |
 | Duplicate (Ctrl+D) | clips | notes | disabled | disabled |
@@ -93,7 +93,7 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop it (Ctrl+L), Arm track
 
 ### Menus from the keyboard (10.3)
 - **Alt+F, E, V, O, H** open the File, Edit, View, Options and Help menus, then the arrow keys and Enter; actions like any other (`menu.file`...), so the keys can change.
-- **F2 renames what's selected** (`edit.rename`): clips (all the selected ones), a marker or section, a cell or scene, a beat row, else the selected track, from any panel. Where it can't be typed in place (out of view, another panel) a small dialog asks.
+- **F2 renames what's selected** (`edit.rename`): clips (all the selected ones), a marker or section, a cell or scene, a beat row, a rack, chain or modulation source, a take, else the selected track, from any panel. Where it can't be typed in place (out of view, another panel) a small dialog asks.
 
 ### Customisation (pillar 9, DRAFT)
 - Shortcuts are the user's (`src/ui/Shortcuts`), given to JUCE's key mappings; per-workspace shortcuts: no (DRAFT: one set; Reaper's sections already make keys mean different things per panel).
