@@ -52,6 +52,7 @@ Recording and saving come first, since a fault there matters most; after that an
 
 11. **A looper in the Session grid.** Arm a track: its empty cells get a red dot. Press one, play, press it again: it plays round from the next bar. Try the KeyLab, then a guitar or voice through the Scarlett. Is it in time, and does the first time round (a moment late for sound) bother you? From stopped you get a bar or so of count-in: right?
 12. **Cells that lead on.** Pick a few cells above each other on a track, set *Then* to Next or Random and *After* to 2 bars in Properties, and launch one. Then *Legato* on two versions of a part, with *Starts at* 1/4, and swap between them.
+13. **Map to… (connect by click).** Right-click an LFO at the left of Devices, *Map to…*: every knob, fader and send it can move lights up, on Vital too (there, turn the knob in its own window). Click one: connected, and the knob hasn't moved. Again with Shift held, for several; Esc stops. Right-click a connected knob ▸ Modulate ▸ *How far…* and type a number.
 
 ## 6. Beats (10 min)
 1. A pattern longer than a bar, 7 steps, triplets; variations A, B, C.

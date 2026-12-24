@@ -43,7 +43,9 @@ Stephen, 2026-12-23: dragging a source onto things "sounds messy"; he'd rather w
 - **Built on `ControlLearn`** (one wait per song, found with `ControlLearn::of`): `startMapping` waits, and a `MapSpot` lies over each control, lit while the source can move it, and takes the click before the control does. A new kind of control gets a `MapSpot`. Esc goes to `cancelMapping` from any panel; one that uses Esc itself asks it first. One undo step per connection; the mode itself is a view's state.
 - **Prior art:** Live's *Map* on its LFO and on rack macros (press Map, click the target), Bitwig's modulator arrow (click it, then set each knob), our own MIDI learn. From general knowledge.
 
-## Note amounts (push 2 J: designed 2026-12-23, NOT BUILT YET)
+## Note amounts (push 2 J: designed 2026-12-23; steps 1 to 3 built 2026-12-24, 4 to 6 NOT BUILT YET)
+*Built: the engine (sources drive the amounts; playback, pictures and MIDI files agree; a source's life). There is no way to connect one in the app until step 4.*
+
 A source can also move a **note amount**: a number in one of the Notes panel's adjustments (Velocity's Add, Humanize's Timing) or in the clip's groove. An LFO makes hats swell over four bars; a macro on a pad loosens the groove; Random gives each note its own transpose.
 
 **Prior art** (Bitwig's and Live's manuals, looked up 2026-12-23):
