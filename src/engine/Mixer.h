@@ -110,6 +110,8 @@ void setOutput (te::AudioTrack&, te::AudioTrack* bus);
 void routeTo (te::AudioTrack&, te::AudioTrack* bus);
 /** Points outputs back at the tracks their ids name, after an undo or redo brought back an old number. Not undoable. */
 void restoreOutputs (te::Edit&);
+/** Tracktion saves an output as the bus's number among the tracks: writes the numbers of now, outside undo, for a save. */
+void numberOutputs (te::Edit&);
 /** Songs from before the ids: takes them from where the outputs go. Run on every song open. */
 void adoptOutputs (te::Edit&);
 

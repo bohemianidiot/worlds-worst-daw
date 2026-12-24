@@ -38,7 +38,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 browser.md (places, search, drops), presets.md (devices), tracks.md (groups), mixer.md (routes), modulation.md and racks.md (kept with the track), bounce.md (unfreezing).
 
 ## Not covered
-Songs from other programs. Several parts in one drag. Dropping a track between others. The song's markers, tempo or Main devices. Sending something the other way. Previewing a MIDI clip. **Unchecked:** whether *All devices* keeps modulation on a plugin's knobs (plugins aren't loaded in the copy that's read).
+Songs from other programs. Several parts in one drag. Dropping a track between others. The song's markers, tempo or Main devices. Sending something the other way. Previewing a MIDI clip.
 
 ## Tests
 `tests/SongPartsTest.cpp`: the listing; a track alone at another tempo with its rack, macro, automation and nothing left pointing out; a group and a whole song with their routes, sends and sidechain on the new tracks, unique ids, saved and reopened; clips onto a track and alone; devices, chains and kits as presets; the other file untouched. `tests/BrowserTest.cpp`: a song's folder listed as the song.

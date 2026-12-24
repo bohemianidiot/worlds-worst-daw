@@ -69,6 +69,17 @@ Knobs draw an inset `surface.field` arc, an `accent` value arc (from zero for ra
 
 **Tests.** `MixerTest` "Undo restores exactly what a parameter plays" (bit for bit, through undo and redo; fails with the follower removed), and "Fader and pan move the track's Volume & Pan; undo restores them".
 
+## A hosted plugin's settings (2026-12-23)
+They live in the plugin until something asks for them. `collectState` (Devices.h) is the one way to ask, outside undo:
+- **A save or an autosave** asks each plugin once. `Song::save` writes the file itself, as an autosave does; Tracktion's own save asked three times and could take Redo away.
+- **A device or its track leaving the song** is asked as it goes (`RemovedDevices`), so undoing a delete, or redoing an add, brings it back as it was rather than as last saved. A controller learnt to one of its knobs finds the new knob (`MidiLearn`).
+- **A plugin missing on this machine** isn't asked: what the file says is kept, the hand-set values of moved knobs included.
+- **A preset** turns every knob to what it holds, one that a macro or LFO moves included (`restoreState`).
+
+Known limit: a plugin that changes a knob itself while a macro moves that knob may take the moved value as the hand-set one (Tracktion checks only for LFOs and the like).
+
+**Tests.** `HostedPluginTest`, with a plugin made of nothing but settings (`FakePlugin.h`).
+
 ## Known bug carried over (arrangement.md)
 The 4OSC was silent in the app. On 2026-11-22 every engine path was checked and makes sound at the Scarlett's output: ASIO, the real KeyLab input, a copy of Stephen's Settings.xml, live keys, record, playback of the take, track added mid-playback, and save/reopen. So the cause is above the engine (UI/app flow) or in the environment. The 4OSC goes away in 3.3. If Vital is also silent, check whether audio takes and the click are audible, and compare with the engine paths above.
 

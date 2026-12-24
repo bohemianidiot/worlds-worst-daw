@@ -9,6 +9,7 @@ namespace wwd
 class AudibilityWatcher;
 class BeatPropertyWatcher;
 class AutomationPasses;
+class RemovedDevices;
 class Recorder;
 
 /** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
@@ -87,6 +88,7 @@ private:
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<AudibilityWatcher> audibility;   // after the edit: it listens to it
     std::unique_ptr<BeatPropertyWatcher> beatProperties;   // so does this
+    std::unique_ptr<RemovedDevices> removedDevices;        // and this
     std::unique_ptr<AutomationPasses> passes;              // and this (automation.md: a pass is its own undo step)
     std::unique_ptr<Recorder> recorder;                    // takes, punch and adding (takes.md)
     ControlLearn controlLearn;                             // touching a control to automate or pin it
@@ -103,6 +105,9 @@ private:
     bool loopHeldOff = false;
     bool loopOwed = false;         // to be returned once the recording ends: changing the loop would end it
     te::TimeRange ownLoopRange() const;   // where its bars are now; only while borrowed
+
+    /** The song as a save writes it: asks every device for its settings, outside undo. */
+    juce::String collect();
 
     /** Writes the song's own loop into a copy of its state that's about to be saved, if a view has it borrowed. */
     void putOwnLoop (juce::ValueTree) const;

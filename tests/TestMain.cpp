@@ -23,6 +23,11 @@ int main (int argc, char* argv[])
         return checkPluginFile (juce::File (plugin));
     ConsoleRunner runner;
     runner.setAssertOnFailure (false);
+    juce::SystemStats::setApplicationCrashHandler ([] (void*)   // or a crash says nothing about where
+    {
+        std::cout << "CRASHED in:\n" << juce::SystemStats::getStackBacktrace() << std::endl;
+        std::_Exit (3);
+    });
     const auto part = juce::ArgumentList (argc, argv).getValueForOption ("--part");
     const auto parts = std::max (1, part.fromFirstOccurrenceOf ("/", false, false).getIntValue());
     const auto first = part.isEmpty() ? 0 : part.getIntValue() - 1;

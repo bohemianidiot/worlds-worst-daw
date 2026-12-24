@@ -66,6 +66,29 @@ void setParent (te::Track& track, const Rack& rack, const juce::String& id) { ju
 
 juce::ValueTree stateOf (const ModSource& source) { return source.macro != nullptr ? source.macro->state : source.modifier->state; }
 
+/** What moves a device's or a source's controls, read from the song's state: a plugin that isn't loaded (in a song opened
+    only to copy from) has no controls to ask. */
+struct Move { te::EditItemID source; juce::String control; float amount; };
+std::vector<Move> movesIn (const juce::ValueTree& state)
+{
+    std::vector<Move> moves;
+    for (const auto& assignment : state.getChildWithName (te::IDs::MODIFIERASSIGNMENTS))
+        moves.push_back ({ te::EditItemID::fromProperty (assignment, te::IDs::source), assignment[te::IDs::paramID].toString(), (float) assignment[te::IDs::value] });
+    return moves;
+}
+std::vector<Move> movesIn (const ModSource& source)
+{
+    if (source.macro == nullptr)
+        return movesIn (source.modifier->state);
+    auto moves = movesIn (source.macro->state.getParent());   // a track's macros keep theirs together
+    std::erase_if (moves, [&] (auto& m) { return m.control != source.macro->paramID; });
+    return moves;
+}
+bool has (const std::vector<Move>& moves, const ModSource& source)
+{
+    return std::any_of (moves.begin(), moves.end(), [id = te::EditItemID::fromID (stateOf (source))] (auto& m) { return m.source == id; });
+}
+
 Rack newRack (te::Track& track, const juce::String& name, const juce::String& parent)
 {
     juce::ValueTree state (rackID);
@@ -441,29 +464,22 @@ juce::var describeLinks (te::Track& track, const juce::Array<te::Plugin*>& devic
     // The sources that move something among them or are one of those racks' macros, and then the ones that move those.
     const auto all = sourcesOf (track);
     std::vector<ModSource> sources;
-    const auto has = [&] (const ModSource& s) { return std::find (sources.begin(), sources.end(), s) != sources.end(); };
+    const auto isIn = [&] (const ModSource& s) { return std::find (sources.begin(), sources.end(), s) != sources.end(); };
     for (const auto& source : all)
     {
         const auto isRacks = std::any_of (kept.begin(), kept.end(), [&] (auto& r) { return r.id() == rackOf (source); });
-        const auto targets = targetsOf (source);
-        if (isRacks || std::any_of (targets.begin(), targets.end(), [&] (auto* p) { return devices.contains (p->getPlugin()); }))
+        if (isRacks || std::any_of (devices.begin(), devices.end(), [&] (auto* p) { return has (movesIn (p->state), source); }))
             sources.push_back (source);
     }
     for (bool more = true; more;)
     {
         more = false;
         for (const auto& source : all)
-            for (auto* target : has (source) ? std::vector<te::AutomatableParameter*>() : targetsOf (source))
-                if (std::any_of (sources.begin(), sources.end(), [&] (auto& s)
-                    {
-                        const auto controls = s.controls();
-                        return std::any_of (controls.begin(), controls.end(), [&] (auto& c) { return c.param == target; });
-                    }))
-                {
-                    sources.push_back (source);
-                    more = true;
-                    break;
-                }
+            if (! isIn (source) && std::any_of (sources.begin(), sources.end(), [&] (auto& s) { return has (movesIn (s), source); }))
+            {
+                sources.push_back (source);
+                more = true;
+            }
     }
 
     juce::Array<juce::var> described;
@@ -476,20 +492,16 @@ juce::var describeLinks (te::Track& track, const juce::Array<te::Plugin*>& devic
         if (auto* pattern = dynamic_cast<te::StepModifier*> (source.modifier.get()))
             for (int i = 0; i < 64; ++i)
                 steps.add (pattern->getStep (i));
-        for (auto* target : targetsOf (source))
-            for (const auto& m : modulationsOf (*target))
-            {
-                if (! (m.source == source))
-                    continue;
-                if (const auto device = devices.indexOf (target->getPlugin()); device >= 0)
-                    moves.add (object ({ { "device", device }, { "control", target->paramID }, { "amount", m.amount() } }));
-                else
-                    for (size_t s = 0; s < sources.size(); ++s)
-                        for (const auto& c : sources[s].controls())
-                            if (c.param == target)
-                                moves.add (object ({ { "source", (int) s }, { "control", sources[s].macro != nullptr ? juce::String ("amount") : target->paramID },
-                                                     { "amount", m.amount() } }));
-            }
+        const auto id = te::EditItemID::fromID (stateOf (source));
+        for (int d = 0; d < devices.size(); ++d)
+            for (const auto& m : movesIn (devices[d]->state))
+                if (m.source == id)
+                    moves.add (object ({ { "device", d }, { "control", m.control }, { "amount", m.amount } }));
+        for (size_t s = 0; s < sources.size(); ++s)
+            for (const auto& m : movesIn (sources[s]))
+                if (m.source == id)
+                    moves.add (object ({ { "source", (int) s }, { "control", sources[s].macro != nullptr ? juce::String ("amount") : m.control },
+                                         { "amount", m.amount } }));
         const auto rack = std::find_if (kept.begin(), kept.end(), [&] (auto& r) { return r.id() == rackOf (source); });
         described.add (object ({ { "kind", kindName (source.kind()) }, { "name", source.name() }, { "values", juce::var (values) }, { "steps", steps },
                                  { "moves", moves }, { "rack", rack == kept.end() ? -1 : (int) (rack - kept.begin()) } }));

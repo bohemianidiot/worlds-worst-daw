@@ -77,8 +77,8 @@ void assignFreeInput (te::AudioTrack& track)
 
 /** What a song file holds that is specific to one machine (11.20), removed or made portable. A hosted plugin is saved by its bundle's file name ("Vital.vst3"), not the folder this machine keeps it in (11.20,
     docs/systems/portability.md): the folder is machine-specific, and the other OS finds the plugin by name and format.
-    An AU's identifier ("AudioUnit:...") holds no folder and stays. Tracktion rewrites the machine-specific forms on
-    every save, so this runs on every write and on every read (a song written before 11.20 has them). */
+    An AU's identifier ("AudioUnit:...") holds no folder and stays. Tracktion holds the machine-specific forms while
+    the song is open, so this runs on every write and on every read (a song written before 11.20 has them). */
 void makeStatePortable (juce::ValueTree state)
 {
     // Clip and sample paths are relative to the song and use "/": Windows writes "\\", which the Mac can't resolve.
@@ -95,19 +95,6 @@ void makeStatePortable (juce::ValueTree state)
 
     for (auto child : state)
         makeStatePortable (child);
-}
-
-/** Changes a song file Tracktion just wrote: to its own loop, and so it holds nothing machine-specific. */
-bool rewrite (const juce::File& written, const std::function<void (const juce::ValueTree&)>& change)
-{
-    const auto xml = juce::parseXML (written);
-    if (xml == nullptr)
-        return false;
-
-    const auto state = juce::ValueTree::fromXml (*xml);
-    change (state);
-    const auto out = state.createXml();
-    return out != nullptr && out->writeTo (written);
 }
 
 juce::ValueTree read (te::Engine& engine, const juce::File& source) { return te::loadEditFromFile (engine, source, te::ProjectItemID()); }
@@ -179,8 +166,8 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     if (! openElsewhere)
         file.getSiblingFile (unwanted).deleteFile();   // opened again: it's wanted
     const auto recovery = autosaveFile();
-    if (! openElsewhere)   // a kill in the middle of an autosave write leaves its temporary file behind
-        for (const auto& stray : file.getParentDirectory().findChildFiles (juce::File::findFiles, false, "." + file.getFileName() + "_temp*"))
+    if (! openElsewhere)   // a kill in the middle of a save or an autosave leaves its temporary file behind
+        for (const auto& stray : file.getParentDirectory().findChildFiles (juce::File::findFiles, false, "." + file.getFileName() + "_temp*;." + file.getFileNameWithoutExtension() + "_temp*"))
             stray.deleteFile();
     const auto recovering = file.existsAsFile() && recovery.existsAsFile() && ! openElsewhere;
     if (recovering)
@@ -224,11 +211,12 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         for (auto* track : te::getAudioTracks (*edit))
             assignFreeInput (*track);
 
-        te::EditFileOperations (*edit).save (false, true, false);   // the file must exist so recordings get relative paths
+        file.replaceWithText (collect());   // the file must exist so recordings get relative paths
     }
 
     bringUpToDate (*edit);
     audibility = std::make_unique<AudibilityWatcher> (*edit);
+    removedDevices = std::make_unique<RemovedDevices> (*edit);
     beatProperties = std::make_unique<BeatPropertyWatcher> (*edit);
     passes = std::make_unique<AutomationPasses> (*edit);
 
@@ -271,6 +259,7 @@ Song::~Song()
     recorder.reset();
     edit->getTransport().stop (false, true);
     audibility.reset();
+    removedDevices.reset();
     beatProperties.reset();
     controlLearn.stop();
     passes.reset();
@@ -446,64 +435,36 @@ void Song::putOwnLoop (juce::ValueTree state) const
     transport.setProperty (te::IDs::looping, ownLoop->on, nullptr);
 }
 
-namespace
+juce::String Song::collect()
 {
-/** What a save collects from the devices, written into the song's state outside undo first. Tracktion collects it again
-    through the undo manager, finds nothing changed and so adds no step: a save mustn't take Redo away. */
-void collectForSaving (te::Edit& edit)
-{
-    keepBases (edit);
-    const auto controlsOf = [] (te::AutomatableEditItem& item)   // as AutomatableEditItem::saveChangedParametersToState
-    {
-        juce::MemoryOutputStream stream;
-        for (auto* param : item.getAutomatableParameters())
-            if (! juce::exactlyEqual (param->getCurrentValue(), param->getCurrentExplicitValue()))
-            {
-                stream.writeString (param->paramID);
-                stream.writeFloat (param->getCurrentExplicitValue());
-            }
-        stream.flush();
-        if (stream.getDataSize() > 0)
-            item.elementState.setProperty (te::IDs::parameters, stream.getMemoryBlock(), nullptr);
-        else
-            item.elementState.removeProperty (te::IDs::parameters, nullptr);
-    };
-    for (auto* plugin : te::getAllPlugins (edit, true))
-    {
-        controlsOf (*plugin);
-        if (auto* hosted = dynamic_cast<te::ExternalPlugin*> (plugin); hosted != nullptr && hosted->getAudioPluginInstance() != nullptr)
-        {
-            auto& instance = *hosted->getAudioPluginInstance();
-            if (instance.getNumPrograms() > 0)
-                hosted->state.setProperty (te::IDs::programNum, instance.getCurrentProgram(), nullptr);
-            juce::MemoryBlock chunk;
-            instance.suspendProcessing (true);
-            instance.getStateInformation (chunk);
-            instance.suspendProcessing (false);
-            if (chunk.getSize() > 0)
-                hosted->state.setProperty (te::IDs::state, chunk.toBase64Encoding(), nullptr);
-        }
-    }
-    for (auto* modifier : te::getAllModifiers (edit))
-        controlsOf (*modifier);
-    for (auto* track : te::getAudioTracks (edit))
+    keepBases (*edit);
+    for (auto* plugin : te::getAllPlugins (*edit, true))
+        collectState (*plugin);
+    for (auto* modifier : te::getAllModifiers (*edit))
+        collectMovedControls (*modifier);
+    for (auto* track : te::getAudioTracks (*edit))
         for (auto* clip : track->getClips())
             clip->flushStateToValueTree();
+    numberOutputs (*edit);
+
+    // Written straight from the state, not by EditFileOperations: that asks every plugin for everything again, and
+    // through the undo manager, which takes Redo away. The song's own loop goes into the copy, not the transport, so
+    // nothing is heard and a recording goes on.
+    auto state = edit->state.createCopy();
+    state.setProperty (te::IDs::appVersion, engine.getPropertyStorage().getApplicationVersion(), nullptr);
+    putOwnLoop (state);
+    makeStatePortable (state);
+    return state.toXmlString();
 }
-} // namespace
 
 bool Song::save()
 {
-    collectForSaving (*edit);
-    // The song's own loop goes into the file rather than into the transport: nothing is heard, and a recording goes on.
-    const bool saved = te::EditFileOperations (*edit).save (false, true, false)
-                       && rewrite (file, [this] (const juce::ValueTree& state) { putOwnLoop (state); makeStatePortable (state); });
-    if (saved)
-    {
-        autosaveFile().deleteFile();
-        lastAutosave = {};
-    }
-    return saved;
+    if (! file.replaceWithText (collect()))   // a file beside it takes its place once it's whole
+        return false;
+    edit->resetChangedStatus();
+    autosaveFile().deleteFile();
+    lastAutosave = {};
+    return true;
 }
 
 void Song::autosave()
@@ -512,14 +473,7 @@ void Song::autosave()
     if (! hasUnsavedChanges() || edit->isRendering())
         return;
 
-    // Written straight from the state (not EditFileOperations: no wait cursor, no lowered audio priority), with the
-    // song's own loop put into the copy rather than into the transport, so nothing is heard.
-    collectForSaving (*edit);   // not Edit::flushState too: it would hold every plugin up again to ask it the same
-    auto state = edit->state.createCopy();
-    putOwnLoop (state);
-    makeStatePortable (state);
-
-    const auto text = state.toXmlString();
+    const auto text = collect();
     if (text == lastAutosave)   // nothing new since the last one
         return;
     if (autosaveFile().replaceWithText (text))

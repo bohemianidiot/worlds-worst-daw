@@ -30,6 +30,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     PresetsTest.cpp
     LoudnessTest.cpp
     SamplerTest.cpp
+    HostedPluginTest.cpp
     TakesTest.cpp
     TracksTest.cpp
     BeatTest.cpp

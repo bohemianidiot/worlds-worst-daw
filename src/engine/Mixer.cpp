@@ -408,6 +408,14 @@ void restoreOutputs (te::Edit& edit)
     }
 }
 
+void numberOutputs (te::Edit& edit)
+{
+    for (auto* track : te::getAudioTracks (edit))
+        if (auto* bus = outputOf (*track))
+            track->state.getChildWithName (te::IDs::OUTPUTDEVICES).getChildWithName (te::IDs::DEVICE)
+                .setProperty (te::IDs::name, "track " + juce::String (bus->getAudioTrackNumber()), nullptr);
+}
+
 void adoptOutputs (te::Edit& edit)
 {
     for (auto* track : te::getAudioTracks (edit))

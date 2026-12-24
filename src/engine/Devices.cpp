@@ -176,6 +176,87 @@ bool isHosted (te::Plugin& plugin)
     return dynamic_cast<te::ExternalPlugin*> (&plugin) != nullptr;
 }
 
+void collectMovedControls (te::AutomatableEditItem& item)   // as AutomatableEditItem::saveChangedParametersToState
+{
+    juce::MemoryOutputStream stream;
+    for (auto* param : item.getAutomatableParameters())
+        if (! juce::exactlyEqual (param->getCurrentValue(), param->getCurrentExplicitValue()))
+        {
+            stream.writeString (param->paramID);
+            stream.writeFloat (param->getCurrentExplicitValue());
+        }
+    stream.flush();
+    if (stream.getDataSize() > 0)
+        item.elementState.setProperty (te::IDs::parameters, stream.getMemoryBlock(), nullptr);
+    else
+        item.elementState.removeProperty (te::IDs::parameters, nullptr);
+}
+
+void collectState (te::Plugin& plugin)
+{
+    auto* hosted = dynamic_cast<te::ExternalPlugin*> (&plugin);
+    auto* instance = hosted != nullptr ? hosted->getAudioPluginInstance() : nullptr;
+    if (hosted != nullptr && instance == nullptr)   // missing: its controls are too, and what's written is all there is
+        return;
+
+    collectMovedControls (plugin);
+    if (instance == nullptr)
+        return;
+    if (instance->getNumPrograms() > 0)
+        plugin.state.setProperty (te::IDs::programNum, instance->getCurrentProgram(), nullptr);
+    juce::MemoryBlock chunk;
+    instance->suspendProcessing (true);
+    instance->getStateInformation (chunk);
+    instance->suspendProcessing (false);
+    if (chunk.getSize() > 0)
+        plugin.state.setProperty (te::IDs::state, chunk.toBase64Encoding(), nullptr);
+    if (const auto& bounds = plugin.windowState->lastWindowBounds; bounds && ! bounds->isEmpty())
+    {
+        plugin.state.setProperty (te::IDs::windowX, bounds->getX(), nullptr);
+        plugin.state.setProperty (te::IDs::windowY, bounds->getY(), nullptr);
+        plugin.state.setProperty (te::IDs::windowLocked, plugin.windowState->windowLocked, nullptr);
+    }
+}
+
+void restoreState (te::ExternalPlugin& plugin, const juce::ValueTree& state)
+{
+    plugin.restorePluginStateFromValueTree (state);
+    auto* instance = plugin.getAudioPluginInstance();
+    if (instance == nullptr)
+        return;
+    // Tracktion doesn't follow a plugin's own change of a control that something moves, so each is told.
+    const auto& own = instance->getParameters();
+    for (int i = 0; i < own.size(); ++i)
+    {
+        const auto* named = dynamic_cast<juce::AudioProcessorParameterWithID*> (own[i]);   // the ids Tracktion gives them
+        if (auto param = plugin.getAutomatableParameterByID (named != nullptr ? named->paramID : juce::String (i)))
+            param->setParameter (own[i]->getValue(), juce::sendNotification);
+    }
+    // What the plugin saved is what it played; these are where the hand had set the ones that were being moved.
+    if (const auto* moved = state[te::IDs::parameters].getBinaryData())
+        for (juce::MemoryInputStream stream (*moved, false); ! stream.isExhausted();)
+        {
+            const auto id = stream.readString();
+            const auto value = stream.readFloat();
+            if (auto param = plugin.getAutomatableParameterByID (id))
+                param->setParameter (value, juce::sendNotification);
+        }
+}
+
+void RemovedDevices::collect (const juce::ValueTree& gone)
+{
+    if (gone.hasType (te::IDs::PLUGIN))
+    {
+        // Tracktion holds on to a plugin for a moment after it goes, so it can still be asked.
+        if (auto plugin = edit.getPluginCache().getPluginFor (gone); plugin != nullptr && isHosted (*plugin))
+            collectState (*plugin);
+        return;
+    }
+    if (te::TrackList::isTrack (gone))
+        for (const auto& child : gone)
+            collect (child);
+}
+
 juce::Array<te::AutomatableParameter*> shownParameters (te::Plugin& plugin)
 {
     if (! isHosted (plugin))

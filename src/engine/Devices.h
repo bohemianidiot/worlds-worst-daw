@@ -50,6 +50,29 @@ bool isInstrument (te::Plugin&);
 /** A third-party plugin (as opposed to a stock device). */
 bool isHosted (te::Plugin&);
 
+/** Writes what a save needs from a device or a source into its state, outside undo (so Redo stays): what a hosted
+    plugin says its settings are, and the hand-set values of controls that something moves. A plugin that isn't loaded
+    keeps what's written. Asks a hosted plugin for everything, which can take a while. */
+void collectState (te::Plugin&);
+void collectMovedControls (te::AutomatableEditItem&);
+/** Turns a hosted plugin to the settings in `state`, as collectState wrote them. */
+void restoreState (te::ExternalPlugin&, const juce::ValueTree& state);
+
+/** Until it's saved, a hosted plugin's settings are only in the plugin. This collects them as a device or its track
+    leaves the song, by hand or by undo, so bringing it back brings them back. One per Song. */
+class RemovedDevices final : private juce::ValueTree::Listener
+{
+public:
+    explicit RemovedDevices (te::Edit& e) : edit (e) { edit.state.addListener (this); }
+    ~RemovedDevices() override                       { edit.state.removeListener (this); }
+
+private:
+    te::Edit& edit;
+    void collect (const juce::ValueTree&);
+    void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree& child, int) override { collect (child); }
+    JUCE_DECLARE_NON_COPYABLE (RemovedDevices)
+};
+
 /** The knobs a device card shows: every parameter of a stock device, the pinned ones of a hosted plugin
     (in pinning order). Pins save with the song. */
 juce::Array<te::AutomatableParameter*> shownParameters (te::Plugin&);

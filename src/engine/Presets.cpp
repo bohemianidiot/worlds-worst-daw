@@ -43,7 +43,7 @@ juce::var describe (te::Plugin& plugin, const juce::File& folder, bool asRow, ju
     object->setProperty ("name", plugin.getName());
     if (isHosted (plugin))
     {
-        plugin.flushPluginStateToValueTree();
+        collectState (plugin);
         auto state = plugin.state.createCopy();
         state.removeProperty (te::IDs::id, nullptr);
         state.removeProperty (te::IDs::sidechainSourceID, nullptr);   // another song's track
@@ -294,7 +294,7 @@ juce::String applyPreset (te::Plugin& plugin, const juce::File& file)
     if (! isHosted (plugin))
         return turnTo (plugin, devices[0], file);
     if (const auto state = juce::ValueTree::fromXml (devices[0]["state"].toString()); state.isValid())
-        plugin.restorePluginStateFromValueTree (state);
+        restoreState (dynamic_cast<te::ExternalPlugin&> (plugin), state);
     return {};
 }
 

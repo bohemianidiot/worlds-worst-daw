@@ -35,7 +35,8 @@ MidiLearn::~MidiLearn()
 void MidiLearn::reloadIfMappings (const juce::ValueTree& changed, const juce::ValueTree& child)
 {
     const auto isMappings = [] (const juce::ValueTree& t) { return t.hasType (te::IDs::CONTROLLERMAPPINGS) || t.hasType (te::IDs::MAP); };
-    if (! storing && (isMappings (changed) || isMappings (child)))
+    const auto isDevices = child.isValid() && (child.hasType (te::IDs::PLUGIN) || te::TrackList::isTrack (child));   // back by undo, its controls are new ones
+    if (! storing && (isMappings (changed) || isMappings (child) || isDevices))
     {
         edit.getParameterControlMappings().loadFromEdit();
         followMapped();
