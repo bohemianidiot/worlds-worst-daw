@@ -55,6 +55,7 @@ The Session panel is a grid for trying things out: a column for each track, a ro
 - Double-click an empty cell on a MIDI or beat track for a new clip. Or drop a sound or a MIDI file in, or drag clips over from the arrangement (they're copied).
 - Press a cell's triangle to start it. It waits for the next bar, and the track's other cell stops there. The Launch list sets how long it waits.
 - To swap between versions of a part mid-bar, turn on Legato for them in Properties: a cell then goes on from where the last one had got to, instead of from its start. Set Starts at to 1/4 or None to swap quickly.
+- A cell can lead to another by itself: in Properties, set Then to Next, Previous, Random, Again or Stop, After to how long it plays first, and Chance % to how often it happens. Cells next to each other on a track take turns; leave an empty cell between two groups.
 - A square stops the track. The triangles down the right start a whole row, and tracks with nothing there stop.
 - A track plays its cells or its arrangement, never both. While it plays cells its lane in the arrangement is dimmed: press Back to arrangement on it to hear the arrangement again.
 - Drag a clip to another cell to move it, or hold Alt to copy. Drag it into the arrangement to use it there. Double-click a clip to edit its notes.

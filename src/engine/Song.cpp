@@ -7,6 +7,7 @@
 #include "Racks.h"
 #include "RowChannels.h"
 #include "Recorder.h"
+#include "FollowActions.h"
 #include "Groove.h"
 #include "Timeline.h"
 #include "Automation.h"
@@ -248,6 +249,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         autosave();   // the clips are on disk before the file goes
     }
     recorder = std::make_unique<Recorder> (*edit);
+    follower = std::make_unique<CellFollower> (*edit);
     edit->getTransport().addListener (this);
     edit->getTransport().state.addListener (this);
 
@@ -271,6 +273,7 @@ Song::~Song()
     stopTimer();
     edit->getTransport().removeListener (this);
     edit->getTransport().state.removeListener (this);
+    follower.reset();
     recorder.reset();
     edit->getTransport().stop (false, true);
     audibility.reset();

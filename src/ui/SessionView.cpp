@@ -7,6 +7,7 @@
 #include "engine/Bounce.h"
 #include "engine/Clips.h"
 #include "engine/Editing.h"
+#include "engine/FollowActions.h"
 #include "engine/MidiFiles.h"
 #include "engine/Mixer.h"
 #include "engine/Song.h"
@@ -748,7 +749,8 @@ void SessionView::mouseMove (const juce::MouseEvent& e)
                     return "Launches this group's cells in the scene.";
                 if (auto* clip = cellClip (*place.track, place.scene))
                     return place.button ? "Launch: it starts at the next launch point, and the track's other cell stops there."
-                                        : clip->getName() + ": double-click to edit; drag to another cell (Alt copies) or into the arrangement.";
+                                        : clip->getName() + ": double-click to edit; drag to another cell (Alt copies) or into the arrangement."
+                                              + (followAction (*clip) != FollowAction::none ? "\nThen: " + describeFollow (*clip) : juce::String());
                 return place.button ? "Stops this track at the next launch point."
                                     : takesNewClips (*place.track) ? "Double-click for a new clip, or drop a MIDI file or a clip here." : "Drop a sound or a clip here.";
             case Place::Kind::scene:   return "The button launches the row; tracks with nothing there stop. Double-click to name it.";

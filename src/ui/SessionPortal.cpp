@@ -4,6 +4,7 @@
 #include "PortalRows.h"
 #include "SeveralRows.h"
 #include "TrackRows.h"
+#include "engine/FollowActions.h"
 
 namespace wwd
 {
@@ -74,6 +75,15 @@ PortalBlock SessionView::describeLaunch (std::function<bool()> shown)
             all.push_back (clip);
         return all;
     }, [this] { repaint(); refreshProperties(); } };
+    juce::StringArray lengths;
+    for (const auto& after : followAfters)
+        lengths.add (after.name);
+    const auto follows = [this] { const auto all = selectedCells(); return std::any_of (all.begin(), all.end(), [] (auto* c) { return followAction (*c) != FollowAction::none; }); };
+    auto after = each.choice ("session.launch.after", "After", "How long it plays first: so many times through, or so many bars, whichever way it was launched", lengths,
+                              [] (const Clip& c) { return followAfter (*c); }, [] (const Clip& c, int i) { setFollowAfter (*c, i); });
+    auto chance = each.number ("session.launch.chance", "Chance %", "How likely it is each time. When it doesn't happen the cell plays on, and may the next time", { 1.0, 100.0 }, 1.0, 100.0,
+                               [] (const Clip& c) { return (double) followChance (*c); }, [] (const Clip& c, double v) { setFollowChance (*c, juce::roundToInt (v)); });
+    after.enabled = chance.enabled = follows;
     juce::StringArray waits { "As the grid's" };
     for (const auto& choice : launchChoices)
         waits.add (choice.name);
@@ -83,7 +93,11 @@ PortalBlock SessionView::describeLaunch (std::function<bool()> shown)
                        each.choice ("session.launch.startsAt", "Starts at", "What it waits for once pressed: as the whole grid does, or its own", waits,
                                     [] (const Clip& c) { return launchAt (*c) + 1; }, [] (const Clip& c, int i) { setLaunchAt (*c, i - 1); }),
                        each.toggle ("session.launch.legato", "Legato", "It goes on from where the track's playing cell had got to, instead of from its own start",
-                                    [] (const Clip& c) { return isLegato (*c); }, [] (const Clip& c, bool on) { setLegato (*c, on); }) },
+                                    [] (const Clip& c) { return isLegato (*c); }, [] (const Clip& c, bool on) { setLegato (*c, on); }),
+                       each.choice ("session.launch.then", "Then", "What happens once it has played: the track's next or previous cell, another at random, the same again from its start, or a stop. "
+                                    "Cells next to each other take turns; an empty one ends the group", juce::StringArray (followNames, (int) std::size (followNames)),
+                                    [] (const Clip& c) { return (int) followAction (*c); }, [] (const Clip& c, int i) { setFollowAction (*c, (FollowAction) i); }),
+                       after, chance },
              .shown = std::move (shown) };
 }
 

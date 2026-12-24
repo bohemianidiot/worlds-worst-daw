@@ -109,6 +109,21 @@ LaunchPoint launchPoint (te::Edit& edit, te::LaunchQType type)
     return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait, place, wait < soonest (edit, *sync) };
 }
 
+/** A point already known on the beat count, and where the song will be then, round its loop if that comes first. */
+LaunchPoint pointAt (te::Edit& edit, const te::SyncPoint& sync, double count)
+{
+    auto& transport = edit.getTransport();
+    const auto wait = te::BeatDuration::fromBeats (count) - toDuration (sync.monotonicBeat.v);
+    auto place = sync.beat + wait;
+    if (transport.looping)
+    {
+        const auto loop = edit.tempoSequence.toBeats (transport.getLoopRange());
+        if (loop.contains (sync.beat) && place >= loop.getEnd() && loop.getLength().inBeats() > 0.0)
+            place = loop.getStart() + te::BeatDuration::fromBeats (std::fmod ((place - loop.getStart()).inBeats(), loop.getLength().inBeats()));
+    }
+    return { te::MonotonicBeat { te::BeatPosition::fromBeats (count) }, wait, place, wait < soonest (edit, sync) };
+}
+
 LaunchPoint launchPoint (te::Clip& clip)
 {
     auto* own = clip.usesGlobalLaunchQuatisation() ? nullptr : clip.getLaunchQuantisation();
@@ -164,7 +179,7 @@ void playFrom (te::Clip& clip, const LaunchPoint& point, double into)
 }
 
 /** How far into a legato cell a launch starts: where the track's playing cell will have got to in its own round. From the
-    top if none plays, or it's past the end of either. */
+    top if none plays or it plays itself, or it's past the end of either. */
 double legatoStart (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& point)
 {
     if (! isLegato (clip))
@@ -181,7 +196,7 @@ double legatoStart (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& po
     };
     forEachCell (track, [&] (te::Clip& playing)
     {
-        if (const auto handle = playing.getLaunchHandle(); handle->getPlayingStatus() == te::LaunchHandle::PlayState::playing)
+        if (const auto handle = playing.getLaunchHandle(); &playing != &clip && handle->getPlayingStatus() == te::LaunchHandle::PlayState::playing)
             if (const auto played = handle->getPlayedRange())
             {
                 into = (point.place - played->getStart()).inBeats();
@@ -193,12 +208,11 @@ double legatoStart (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& po
 }
 
 /** Starts a cell and stops its track's others at the same point. */
-void queue (te::Clip& clip)
+void queue (te::Clip& clip, const LaunchPoint& point)
 {
     auto* track = dynamic_cast<te::AudioTrack*> (clip.getTrack());
     if (track == nullptr || isFrozen (*track) || isRecordingOn (*track))   // frozen: its devices are off. Recording: the take is the arrangement's
         return;
-    const auto point = launchPoint (clip);
     const auto into = legatoStart (*track, clip, point);
     forEachCell (*track, [&] (te::Clip& other)
     {
@@ -552,7 +566,7 @@ void releaseCell (te::Clip& clip)
 
 void launchCell (te::Clip& clip)
 {
-    withSongPlaying (clip.edit, [&clip] { queue (clip); });
+    withSongPlaying (clip.edit, [&clip] { queue (clip, launchPoint (clip)); });
 }
 
 void launchScene (te::Edit& edit, int scene, te::AudioTrack* group)
@@ -564,7 +578,7 @@ void launchScene (te::Edit& edit, int scene, te::AudioTrack* group)
     {
         for (auto* track : tracks)
             if (auto* clip = cellClip (*track, scene))
-                queue (*clip);
+                queue (*clip, launchPoint (*clip));
             else
                 stopCells (*track);
     };
@@ -583,6 +597,20 @@ void stopAllCells (te::Edit& edit)
 {
     for (auto* track : cellTracks (edit))
         stopCells (*track);
+}
+
+bool launchCellAt (te::Clip& clip, double count)
+{
+    auto* context = clip.edit.getTransport().getCurrentPlaybackContext();
+    const auto sync = context != nullptr ? context->getSyncPoint() : std::nullopt;
+    if (sync)
+        queue (clip, pointAt (clip.edit, *sync, count));
+    return sync.has_value();
+}
+
+void stopCellsAt (te::AudioTrack& track, double count)
+{
+    forEachCell (track, [count] (te::Clip& clip) { clip.getLaunchHandle()->stop (te::MonotonicBeat { te::BeatPosition::fromBeats (count) }); });
 }
 
 bool playsCells (te::AudioTrack& track) { return track.playSlotClips.get(); }

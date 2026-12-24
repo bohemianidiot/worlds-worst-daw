@@ -91,6 +91,9 @@ void pressCell (te::Clip&);
 void releaseCell (te::Clip&);
 /** Starts a cell at the next launch point, its track's other cell stopping there; starts the song if it's stopped. */
 void launchCell (te::Clip&);
+/** The same at a place on the beat count that never goes back, for what knows it ahead of time. */
+bool launchCellAt (te::Clip&, double count);
+void stopCellsAt (te::AudioTrack&, double count);
 /** Starts a scene's clips; tracks with none there stop. `group`: only the tracks in it. */
 void launchScene (te::Edit&, int scene, te::AudioTrack* group = nullptr);
 /** Stops a track's cells at the next launch point. It stays silent until something is launched or it goes back. */

@@ -10,6 +10,7 @@ class AudibilityWatcher;
 class BeatPropertyWatcher;
 class AutomationPasses;
 class RemovedDevices;
+class CellFollower;
 class Recorder;
 
 /** A song is a folder: <Name>/<Name>.wwdsong (Tracktion's Edit XML) plus <Name>/assets/ for recordings.
@@ -101,6 +102,7 @@ private:
     std::unique_ptr<BeatPropertyWatcher> beatProperties;   // so does this
     std::unique_ptr<RemovedDevices> removedDevices;        // and this
     std::unique_ptr<AutomationPasses> passes;              // and this (automation.md: a pass is its own undo step)
+    std::unique_ptr<CellFollower> follower;                // what cells do once they've played (session.md)
     std::unique_ptr<Recorder> recorder;                    // takes, punch and adding (takes.md)
     ControlLearn controlLearn;                             // touching a control to automate or pin it
     juce::String loadError;

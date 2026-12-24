@@ -1,5 +1,6 @@
 #include "engine/Clips.h"
 #include "engine/ClipTime.h"
+#include "engine/FollowActions.h"
 #include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Tracks.h"
@@ -176,6 +177,129 @@ public:
             wwd::undo (edit);
             wwd::setLooping (b, true);
             wwd::setLegato (b, false);
+        }
+
+        beginTest ("Follow actions land on the beat: Next goes round its group, after a time through or bars; a jam of them exports as heard");
+        {
+            using wwd::FollowAction;
+            edit.getUndoManager().beginNewTransaction();
+            auto* apart = wwd::copyToCell (a, *track, 3);   // an empty cell between: another group
+            expect (apart != nullptr);
+            wwd::setFollowAction (a, FollowAction::next);
+            wwd::setFollowAction (b, FollowAction::next);
+            expectEquals (wwd::followAfter (a), 0);
+            std::vector<float> heard;
+            juce::Array<te::Clip*> made;
+            for (int pass = 0; pass < 2; ++pass)
+            {
+                auto player = te::test_utilities::createEnginePlayer (edit, params);
+                start (player);
+                wwd::CellFollower follower (edit);
+                wwd::JamRecorder jam (edit);
+                juce::AudioBuffer<float> sound (2, 16 * beatSamples);
+                wwd::launchCell (a);
+                jam.start (true);
+                for (int at = 0; at < sound.getNumSamples(); at += beatSamples / 4)
+                {
+                    follower.look();
+                    const auto out = player->process (beatSamples / 4);
+                    for (int c = 0; c < 2; ++c)
+                        sound.copyFrom (c, at, out, std::min (c, out.getNumChannels() - 1), 0, beatSamples / 4);
+                    jam.look();
+                }
+                transport.stop (false, false);
+                heard = beats (sound);
+                if (pass == 1)
+                    made = jam.finish();
+                else
+                    wwd::backToArrangement (edit);
+            }
+            expect (made.size() >= 4);
+            const std::vector<float> expected { 0.05f, 0.07f, 0.09f, 0.11f, 0.2f, 0.3f, 0.4f, 0.5f };
+            const auto scale = heard[1] / expected[1];
+            for (size_t i = 0; i < heard.size(); ++i)
+                expectWithinAbsoluteError (heard[i], expected[i % 8] * scale, 0.02f, "beat " + juce::String ((int) i));
+            same (heard, exported(), 0, 16);
+            wwd::undo (edit);   // the jam
+        }
+
+        beginTest ("Stop, Previous, Random and Again; the chance is taken each time; a press comes first");
+        {
+            using wwd::FollowAction;
+            auto player = te::test_utilities::createEnginePlayer (edit, params);
+            wwd::CellFollower follower (edit);
+            const auto play = [&] (double howMany)
+            {
+                for (int i = 0; i < juce::roundToInt (howMany * 4.0); ++i)
+                {
+                    follower.look();
+                    player->process (beatSamples / 4);
+                }
+            };
+            const auto playing = [] (te::Clip& clip) { return wwd::cellState (clip) == CellState::playing; };
+            const auto begin = [&] (te::Clip& clip)
+            {
+                start (player);
+                wwd::launchCell (clip);
+                play (0.5);
+                expect (playing (clip));
+            };
+            const auto oneBar = 5;
+            expectEquals (juce::String (wwd::followAfters[oneBar].name), juce::String ("1 bar"));
+            wwd::setFollowAfter (a, oneBar);
+
+            wwd::setFollowAction (a, FollowAction::stop);
+            begin (a);
+            play (3.0);
+            expect (wwd::cellState (a) != CellState::stopped);
+            play (1.0);
+            expect (wwd::cellState (a) == CellState::stopped && wwd::playsCells (*track));
+
+            wwd::setFollowAction (a, FollowAction::previous);   // round to the group's last
+            wwd::setFollowAction (b, FollowAction::none);
+            begin (a);
+            play (4.0);
+            expect (playing (b) && ! playing (a));
+            expectWithinAbsoluteError (b.getLaunchHandle()->getPlayedRange()->getLength().inBeats(), 0.5, 0.02);
+            play (8.0);
+            expect (playing (b), "nothing to follow: it plays on");
+
+            wwd::setFollowAction (a, FollowAction::random);
+            begin (a);
+            play (4.0);
+            expect (playing (b), "another one, never itself while there is one");
+
+            wwd::setFollowAction (a, FollowAction::again);
+            wwd::setLooping (a, false);
+            begin (a);
+            play (4.0);
+            expect (playing (a));
+            expectWithinAbsoluteError (a.getLaunchHandle()->getPlayedRange()->getLength().inBeats(), 0.5, 0.02);
+            wwd::setLooping (a, true);
+
+            wwd::setFollowAction (a, FollowAction::stop);
+            wwd::setFollowChance (a, 50);
+            follower.random.setSeed (7);
+            int stopped = 0;
+            std::set<int> bars;   // which bar it stopped after
+            for (int go = 0; go < 6; ++go)
+            {
+                begin (a);
+                int bar = 0;
+                for (; bar < 8 && playing (a); ++bar)
+                    play (4.0);
+                stopped += playing (a) ? 0 : 1;
+                bars.insert (bar);
+            }
+            expect (stopped >= 5 && bars.size() > 1, "sooner or later, not always the same bar");
+
+            wwd::setFollowChance (a, 100);
+            begin (a);
+            play (3.0);
+            wwd::launchCell (b);   // pressed for the bar line, where a would have stopped the track
+            play (1.0);
+            expect (playing (b) && ! playing (a));
+            start (player);
         }
     }
 };
