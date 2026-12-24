@@ -914,7 +914,7 @@ void NotesView::followPass()
 {
     // Notes never move while you're at them; the pass catches up once the mouse has left and nothing is selected.
     const auto p = getMouseXYRelative();
-    if (passes < 2 || drag != Drag::none || ! selected.empty()
+    if (passes < 2 || drag != Drag::none || ! selected.empty() || juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0   // a menu about them
         || (isMouseOver() && (gridArea().contains (p) || laneStack->stalkLaneAt (p).has_value())))
         return;
     auto now = 0;
@@ -924,6 +924,7 @@ void NotesView::followPass()
         return;
     pass = now;
     stage();
+    findRows();
     portal->refresh();
     repaint();
 }
@@ -1007,6 +1008,8 @@ juce::String NotesView::playsText (const NoteStages& s) const
     const auto place = [this] (const Note& n) { return positionText (edit, source->songOffset() + n.start); };
     if (const auto at = place (s.playing); at != place (s.written))
         parts.add (at);
+    if (std::abs (s.playing.length - s.written.length) > 1.0e-6)
+        parts.add (lengthText (edit, source->songOffset() + s.playing.start, s.playing.length) + " long");
     if (s.playing.velocity != s.written.velocity)
         parts.add ("velocity " + juce::String (s.playing.velocity));
     return parts.isEmpty() ? juce::String() : "plays " + parts.joinIntoString (", ");
@@ -1173,7 +1176,7 @@ void NotesView::paste()
 {
     if (const auto* n = findNote (lineNote); n != nullptr && lineCopied && lines.canPaste())   // points into the line last pressed: at the playhead, or the note's start
     {
-        const auto at = snap (playheadBeat());
+        const auto at = snap (playheadBeat()) - (n->playing.start - n->adjusted.start);   // the playhead is where the note plays, its points where it's kept
         lines.paste (*laneOf (lineNote), at >= n->adjusted.start && at < n->adjusted.start + n->adjusted.length ? at : n->adjusted.start);
         refresh();
         return;
@@ -1633,15 +1636,13 @@ void NotesView::paint (juce::Graphics& g)
     paintHeader (g, *this, t, areas.corner.toFloat(), "arrangement/header", Side::right);
 
     // The value being dragged, by the anchor's stalk.
-    if (drag == Drag::velocity)
-        for (const auto& n : preview)
-            if (n.id == anchor.id)
-            {
-                g.setColour (t.roles.textPrimary);
-                ThemeText::draw (g, t, TextStyle::readout, juce::String (laneValueOf (n, stalkKind)),
-                                 juce::Rectangle<float> (beatToX (n.start) + (float) t.space.s, (float) stalkArea().getY(), (float) t.size.rulerStep, (float) t.size.row),
-                                 juce::Justification::centredLeft);
-            }
+    if (const auto* n = drag == Drag::velocity && ! preview.empty() ? findNote (anchor.id) : nullptr)
+    {
+        g.setColour (t.roles.textPrimary);
+        ThemeText::draw (g, t, TextStyle::readout, juce::String (laneValueOf (n->playing, stalkKind)),
+                         juce::Rectangle<float> (beatToX (n->playing.start) + (float) t.space.s, (float) stalkArea().getY(), (float) t.size.rulerStep, (float) t.size.row),
+                         juce::Justification::centredLeft);
+    }
 
     // A Draw drag in the velocity lane: the pen's step, by the mouse (as in the controller lanes).
     if (drag == Drag::velocityDraw && penUsesStep (tools.pen))
@@ -2696,13 +2697,7 @@ void NotesView::setLaneValue (Note& n, int kind, int value)
 Note NotesView::playingAt (const NoteStages& s, int kind, int value)
 {
     auto n = s.written;
-    if (kind == lanes::release)   // nothing alters it
-    {
-        setLaneValue (n, kind, value);
-        return n;
-    }
-    const auto under = s.written.velocity - s.adjusted.velocity;   // a written velocity may go past 1 to 127 by as much as its adjustments bring it back
-    n.velocity = juce::jlimit (std::min (1, 1 + under), std::max (127, 127 + under), n.velocity + value - s.playing.velocity);
+    setLaneValue (n, kind, laneValueOf (n, kind) + value - laneValueOf (s.playing, kind));
     return n;
 }
 

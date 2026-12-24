@@ -7,6 +7,7 @@
 #include "ClipTime.h"
 #include "Editing.h"
 #include "MidiFiles.h"
+#include "NoteDrives.h"
 #include "Song.h"
 #include "Tracks.h"
 
@@ -965,6 +966,8 @@ te::Clip* JamRecorder::write (te::AudioTrack& track, const Run& run, double star
     auto* clip = insertOnTimeline (track, run.state, at (std::max (0.0, run.origin)));
     if (clip == nullptr)
         return nullptr;
+    if (auto* midi = dynamic_cast<te::MidiClip*> (clip); midi != nullptr && hasDrives (*midi))
+        setKeepsOwnTime (*midi, true);   // its sources went by the cell's own time, so the clip plays as it was heard
     if (run.origin < 0.0 && ! loops (*clip))   // legato, near the song's start: what would lie before it is cut off
     {
         const auto cut = at (-run.origin);

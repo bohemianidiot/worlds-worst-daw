@@ -2,6 +2,7 @@
 #include "engine/AudioEngine.h"
 #include "engine/Beat.h"
 #include "engine/Groove.h"
+#include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Timeline.h"
 #include "ColourMenu.h"
@@ -854,6 +855,10 @@ std::vector<PortalBlock> NotesView::describeSettings()
         };
         return field;
     };
+    auto follows = choiceRow ("notes.clip.sourcesFollow", "Sources follow", "What moves this clip's note amounts goes by the song, so every pass can differ, or by this clip, so it plays the same wherever it is. A cell always goes by its own time",
+                              { "The song", "This clip" }, [this] { auto* c = shownClip(); return c != nullptr && keepsOwnTime (*c) ? 1 : 0; },
+                              [onClip] (int i) { onClip ([i] (te::MidiClip& c) { setKeepsOwnTime (c, i == 1); }); });
+    follows.enabled = [this] { auto* c = shownClip(); return c != nullptr && ! isCell (*c); };
     auto clip = group ("clip", "Clip", "Saved with this clip", {
         shared.name(),
         shared.colour(),
@@ -883,6 +888,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
         toggleRow ("notes.clip.early", "Play early notes", "A note that starts before the clip's start but runs into it plays from the start; off, only notes starting inside play",
                    [this] { auto* c = shownClip(); return c != nullptr && playsEarlyNotes (*c); },
                    [onClip] (bool on) { onClip ([on] (te::MidiClip& c) { setPlaysEarlyNotes (c, on); }); }),
+        when (follows, [this] { auto* c = shownClip(); return c != nullptr && hasDrives (*c); }),
         groove,
         crop,
     });

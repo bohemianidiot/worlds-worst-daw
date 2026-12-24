@@ -43,9 +43,7 @@ Stephen, 2026-12-23: dragging a source onto things "sounds messy"; he'd rather w
 - **Built on `ControlLearn`** (one wait per song, found with `ControlLearn::of`): `startMapping` waits, and a `MapSpot` lies over each control, lit while the source can move it, and takes the click before the control does. A new kind of control gets a `MapSpot`. Esc goes to `cancelMapping` from any panel; one that uses Esc itself asks it first. One undo step per connection; the mode itself is a view's state.
 - **Prior art:** Live's *Map* on its LFO and on rack macros (press Map, click the target), Bitwig's modulator arrow (click it, then set each knob), our own MIDI learn. From general knowledge.
 
-## Note amounts (push 2 J: designed 2026-12-23; steps 1 to 5 built 2026-12-24, 6 NOT BUILT YET)
-*Built: the engine (sources drive the amounts; playback, pictures and MIDI files agree; a source's life). There is no way to connect one in the app until step 4.*
-
+## Note amounts (push 2 J: designed 2026-12-23, built 2026-12-24)
 A source can also move a **note amount**: a number in one of the Notes panel's adjustments (Velocity's Add, Humanize's Timing) or in the clip's groove. An LFO makes hats swell over four bars; a macro on a pad loosens the groove; Random gives each note its own transpose.
 
 **Prior art** (Bitwig's and Live's manuals, looked up 2026-12-23):
@@ -85,7 +83,7 @@ A clip can be driven by its track's own sources and Main's, like a knob. A clip 
 ### Repeats, cells and jams
 - **In the arrangement** every pass of a repeating clip is read at its own place in the song.
 - **A cell** doesn't know when it will be launched, and Tracktion plays one prepared pass over and over. So it reads **its own time**: beat 1 of its loop is the source's beat 1, every pass alike, and a source's controls count as they're set, without their lanes.
-- **Settings ▸ Clip ▸ *Sources follow*: *The song* / *This clip*** (DRAFT) gives any clip a cell's way. A jam's clips are written with *This clip*, so they play as they were heard. Cells always follow their own; the row is greyed there.
+- **Settings ▸ Clip ▸ *Sources follow*: *The song* / *This clip*** (DRAFT) gives any clip a cell's way. The row shows on a clip whose amounts are driven. A jam's driven clips are written with *This clip*, so they play as they were heard. Cells always follow their own; the row is greyed there.
 
 ### Edits, undo, saving, export
 - **Undo:** adding, removing or changing how far is one step each. Turning the source is the source's own step; the notes in the clip never change by themselves, so nothing is added to undo or marks the song as changed.
@@ -104,7 +102,7 @@ A clip can be driven by its track's own sources and Main's, like a knob. A clip 
 - **One function, `drivenNotes (clip, pass)`:** runs the adjustments again over the notes' originals (`wwdWas`), each note with its own amounts, and gives the difference from what the clip holds. `playbackSequence`, `playedNotes`, the Notes panel and *Make permanent* all use it. The clip itself holds the undriven result, so `updateNotes` and older builds need nothing. The Notes panel draws and hit-tests the driven notes and writes an edit back as the change it makes, so a shown place is never saved as a written one.
 - **Amounts per note** go into `NoteAdjust`'s functions as one set of options per note, so Humanize's chords and rolls stay right. A roll doesn't depend on the amount, so a driven Timing swells the same looseness and doesn't reroll it.
 - **Order:** chance (rolled at the written start, so a driven start never rerolls it), adjustments, groove (its amount read at the start they gave), pitch lines, controllers.
-- **Hearing a change:** while a song has any drive, a watcher looks ten times a second at the controls behind them (settings, lanes, amounts, tempo) and prepares playback again only if one differs. Nothing is new on the audio thread: it plays a finished sequence, as now.
+- **Hearing a change:** while a song has any drive, a watcher (`DriveWatcher`, asked by `SongWatcher`) looks ten times a second at the controls behind them (settings, lanes, amounts, tempo) and prepares playback again, and has the notes drawn again, only if one differs. What a playing lane or another source does to a control isn't a change; during a recording it waits for the end, as every edit does. Nothing is new on the audio thread: it plays a finished sequence, as now.
 
 ### Steps
 1. *Map to…* and *How far* on knobs, faders and sends. 2. `SourceReading`, drives on layers and groove, `drivenNotes`, playback and MIDI files. 3. A source's life: remove, reach, track and song copies, permanent and commit. 4. The panel's rows, *Map to…* and *Modulate* on them, the source's card. 5. *Written and playing* in the grid and velocity lane, for adjustments and the groove first, then sources; clip pictures. 6. Cells, jams, *Sources follow*; the watcher. The guide with each; decisions.md gets his three points of 2026-12-23 (connecting by click; a core note altered by effects; solid where it plays, faint where it's written) and the rule above.

@@ -131,6 +131,7 @@ public:
         dragging (t);
         editing (t);
         passes (t);
+        following (t);
         busy (t);
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
@@ -413,6 +414,44 @@ private:
             wwd::setKeepsOwnTime (*p.clip, true);
             expect (! wwd::passesDiffer (*p.clip), "in its own time every pass is alike");
         }
+    }
+
+    void following (wwd::test::TestEngine& t)
+    {
+        beginTest ("The pass shown follows the playhead, holds while a note is selected or dragged, then catches up; stopped, it's the first");
+        Panel p (t);
+        p.clip->setEnd (te::TimePosition::fromSeconds (8.0), false);
+        p.clip->setLoopRangeBeats ({ te::BeatPosition(), te::BeatDuration::fromBeats (4.0) });
+        const auto random = wwd::addSource (*p.track, wwd::SourceKind::random);
+        p.put ("velocity", { { "add", 0.0 } }, { { random.id(), "add", 0.5f } });
+        te::HostedAudioDeviceInterface::Parameters params;
+        params.sampleRate = 48000.0;
+        params.blockSize = 256;
+        auto player = te::test_utilities::createEnginePlayer (*p.edit, params);
+        auto& transport = p.edit->getTransport();
+        const auto at = [&] (double seconds)
+        {
+            transport.setPosition (te::TimePosition::fromSeconds (seconds));
+            player->process (4800);
+            p.view->followPass();
+            return p.view->shownPass();
+        };
+        transport.stop (false, false);   // the player starts it
+        expectEquals (at (4.5), 0, "stopped");
+        transport.play (false);
+        player->process (4800);
+        expectEquals (at (4.5), 2);
+        expect (alike (p.view->shownStages(), wwd::stagesOf (*p.clip, 2)));
+        const auto note = p.middle (1);
+        p.press (note);
+        expectEquals (at (6.5), 2, "pressed");
+        p.release (note, note);
+        expectEquals (at (6.5), 2, "selected");
+        p.click ({ note.x, note.y + 40.0f });   // empty grid
+        expectEquals (at (6.5), 3, "let go");
+        transport.stop (false, false);
+        p.view->followPass();
+        expectEquals (p.view->shownPass(), 0, "stopped again");
     }
 
     void busy (wwd::test::TestEngine& t)

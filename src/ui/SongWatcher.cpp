@@ -36,8 +36,18 @@ void SongWatcher::handleAsyncUpdate()
     listeners.call ([] (Listener& l) { l.songChanged(); });
 }
 
+void SongWatcher::lookAtDrives()
+{
+    if (! drives.changed())
+        return;
+    edit.restartPlayback();
+    triggerAsyncUpdate();
+}
+
 void SongWatcher::timerCallback()
 {
+    if (++ticks % 6 == 0)   // ten times a second (DRAFT)
+        lookAtDrives();
     if (auto* loudness = loudnessOf (edit))
         loudness->update();   // the song's own measurement, kept whichever panels show
     listeners.call ([] (Listener& l) { l.frame(); });

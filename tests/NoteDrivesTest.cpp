@@ -1,8 +1,10 @@
 #include "engine/Beat.h"
 #include "engine/Editing.h"
+#include "engine/FollowActions.h"
 #include "engine/Mixer.h"
 #include "engine/Modulation.h"
 #include "engine/NoteLayers.h"
+#include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/SourceReading.h"
 #include "engine/SongParts.h"
@@ -434,6 +436,118 @@ public:
             }
             const auto alone = wwd::bringTracks (*elsewhere.edit, wwd::listSong (t.engine, wwd::readSong (t.engine, file), file).tracks[0].part, problem);
             expect (! alone.isEmpty() && ! wwd::hasDrives (*dynamic_cast<te::MidiClip*> (alone[0]->getClips()[0])));
+        }
+
+        beginTest ("Turning what drives the notes is noticed, once; a lane or a source moving it isn't, nor anything else");
+        {
+            DrivenSong s (t.engine);
+            const auto macro = wwd::addSource (*s.track, wwd::SourceKind::macro), other = wwd::addSource (*s.track, wwd::SourceKind::macro),
+                       lfo = wwd::addSource (*s.track, wwd::SourceKind::lfo), steps = wwd::addSource (*s.track, wwd::SourceKind::steps);
+            wwd::DriveWatcher watcher (*s.edit);
+            const auto turned = [&] { const auto once = watcher.changed(); expect (! watcher.changed(), "once"); return once; };
+            wwd::setValue (*macro.macro, 0.3f);
+            expect (! turned(), "nothing is driven");
+            s.put ("velocity", { { "add", 0.0 } }, { { macro.id(), "add", 0.5f }, { steps.id(), "add", 0.1f } });
+            expect (! turned(), "a new drive is heard by itself");
+            wwd::setValue (*macro.macro, 0.6f);
+            expect (turned(), "the macro");
+            wwd::setValue (*other.macro, 0.6f);
+            expect (! turned(), "another macro");
+            wwd::modulate (lfo, *macro.macro, 0.2f);
+            expect (turned(), "a source on it");
+            set (lfo, "Speed", (float) te::ModifierCommon::fourBars);
+            expect (turned(), "that source's speed");
+            wwd::setAmount (wwd::modulationsOf (*macro.macro).front(), 0.4f);
+            expect (turned(), "how far it goes");
+            dynamic_cast<te::StepModifier&> (*steps.modifier).setStep (2, 0.7f);
+            expect (turned(), "a step");
+            macro.macro->getCurve().addPoint (te::TimePosition::fromSeconds (1.0), 0.2f, 0.0f);
+            macro.macro->getCurve().addPoint (te::TimePosition::fromSeconds (2.0), 0.9f, 0.0f);
+            expect (turned(), "its lane");
+            macro.macro->updateToFollowCurve (te::TimePosition::fromSeconds (1.5));
+            expect (! turned(), "the lane playing");
+            s.edit->tempoSequence.getTempos()[0]->setBpm (90.0);
+            expect (turned(), "the tempo");
+            s.track->setName ("Hats");
+            expect (! turned(), "a name");
+            wwd::setValue (*macro.macro, 0.1f);
+            wwd::removeSource (macro);
+            wwd::removeSource (steps);
+            expect (! turned(), "nothing drives them any more");
+        }
+
+        beginTest ("A jam of driven cells plays what the cells played: one from part-way, and one that Then launched");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Driven jam").getChildFile ("Driven jam.wwdsong"));
+            auto& edit = song.getEdit();
+            auto& transport = edit.getTransport();
+            edit.getLaunchQuantisation().type = te::LaunchQType::quarter;
+            auto* track = wwd::addMidiTrack (edit, nullptr);
+            const auto lfo = wwd::addSource (*track, wwd::SourceKind::lfo);
+            set (lfo, "Wave", (float) te::LFOModifier::waveSawUp);
+            set (lfo, "Speed", (float) te::ModifierCommon::fourBars);
+            set (lfo, "Goes", 0.0f);
+            std::map<int, int> played;   // pitch to velocity, as the cells have them
+            const auto cell = [&] (int scene, int lowest)
+            {
+                auto* clip = wwd::addCell (*track, scene);
+                std::set<wwd::NoteId> ids;
+                for (int i = 0; i < 4; ++i)
+                    ids.insert (wwd::ClipNotes (*clip).add ({ 0, (double) i, 0.5, lowest + i, lowest }));
+                wwd::NoteLayer l;
+                l.kind = "velocity";
+                l.values = { { "add", 0.0 } };
+                l.drives = { { lfo.id(), "add", 0.25f } };
+                wwd::addLayer (*clip, l, ids);
+                for (auto* e : wwd::playbackSequence (clip->getSequence(), *clip, te::MidiList::TimeBase::beats, false))
+                    if (e->message.isNoteOn())
+                        played[e->message.getNoteNumber()] = e->message.getVelocity();
+                return clip;
+            };
+            auto& a = *cell (0, 40);
+            auto& b = *cell (1, 60);
+            expect (played[41] == 44 && played[63] == 72, "the cells' own time: " + juce::String (played[41]) + " " + juce::String (played[63]));
+            wwd::setLegato (b, true);
+            wwd::setFollowAction (b, wwd::FollowAction::previous);
+
+            te::HostedAudioDeviceInterface::Parameters params;
+            params.sampleRate = 48000.0;
+            params.blockSize = 256;
+            auto player = te::test_utilities::createEnginePlayer (edit, params);
+            transport.setPosition (te::TimePosition());
+            wwd::CellFollower follower (edit);
+            wwd::JamRecorder jam (edit);
+            wwd::launchCell (a);
+            jam.start (true);
+            for (int i = 0; i < 48; ++i)   // 12 beats, a quarter of one at a time
+            {
+                if (i == 6)
+                    wwd::launchCell (b);   // from the third beat of its four
+                follower.look();
+                player->process (6000);
+                jam.look();
+            }
+            transport.stop (false, false);
+            const auto made = jam.finish();
+            expect (made.size() >= 3, juce::String (made.size()) + " clips");
+            auto notes = 0, legato = 0;
+            for (auto* c : made)
+            {
+                auto& clip = dynamic_cast<te::MidiClip&> (*c);
+                expect (wwd::keepsOwnTime (clip) && ! wwd::isCell (clip));
+                const auto from = clip.getStartBeat().inBeats();
+                for (const auto& n : heard (clip))
+                {
+                    ++notes;
+                    expectEquals (n.velocity, played[n.pitch], "pitch " + juce::String (n.pitch));
+                    if (n.pitch < 60)
+                        continue;
+                    ++legato;
+                    expectEquals (n.pitch - 60, juce::roundToInt (from + n.beat) % 4, "in the place the first cell had got to");
+                }
+            }
+            expectGreaterThan (notes, 9);
+            expectGreaterThan (legato, 1);
         }
 
         beginTest ("A thousand notes over 32 passes are ready quickly");

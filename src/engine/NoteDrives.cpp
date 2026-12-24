@@ -410,4 +410,76 @@ std::vector<GrooveSettings> DrivenCopy::groove (const std::vector<Note>& moved)
     }
     return all;
 }
+
+//======================================================================================================================
+DriveWatcher::DriveWatcher (te::Edit& e) : edit (e), state (e.state) { state.addListener (this); }
+DriveWatcher::~DriveWatcher()                                        { state.removeListener (this); }
+
+void DriveWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
+{
+    if (id == te::IDs::source && isDriveTree (tree))
+        sources.reset();
+}
+
+void DriveWatcher::valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child)
+{
+    if (! drivingSources (child).empty())
+        sources.reset();
+}
+
+void DriveWatcher::valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree& child, int)
+{
+    if (! drivingSources (child).empty())
+        sources.reset();
+}
+
+bool DriveWatcher::changed()
+{
+    const auto isNew = ! sources.has_value();   // a drive that came or went is heard already (BeatPropertyWatcher)
+    if (isNew)
+        sources = drivingSources (state);
+    auto now = sources->empty() ? std::vector<double>() : look();
+    return std::exchange (last, now) != now && ! isNew;
+}
+
+std::vector<double> DriveWatcher::look() const
+{
+    std::vector<double> all;
+    const auto put = [&all] (auto... values) { (all.push_back ((double) values), ...); };
+    std::set<juce::String> seen;
+    std::function<void (const ModSource&)> add;
+    const auto addControl = [&] (te::AutomatableParameter& param)
+    {
+        auto& curve = param.getCurve();
+        put (param.getCurrentExplicitValue(), curve.getNumPoints(), curve.bypass.get());
+        for (int i = 0; i < curve.getNumPoints(); ++i)
+            put (curve.getPointTime (i).inSeconds(), curve.getPointValue (i), curve.getPointCurve (i));
+        for (const auto& m : modulationsOf (param))
+        {
+            put (m.source.id().hashCode(), m.amount());
+            add (m.source);
+        }
+    };
+    add = [&] (const ModSource& source)
+    {
+        if (! source || ! seen.insert (source.id()).second)
+            return;
+        if (source.macro != nullptr)
+            return addControl (*source.macro);
+        for (auto* param : source.modifier->getAutomatableParameters())
+            addControl (*param);
+        if (auto* steps = dynamic_cast<te::StepModifier*> (source.modifier.get()))
+            for (int i = 0; i < juce::roundToInt (steps->numStepsParam->valueRange.end); ++i)
+                put (steps->getStep (i));
+        for (const auto& node : source.modifier->state.getChildWithName (te::IDs::NODES))   // Keys' own curve
+            put (node[te::IDs::midi], node[te::IDs::value]);
+    };
+    for (const auto& id : *sources)
+        add (findSource (edit, id));
+    for (auto* tempo : edit.tempoSequence.getTempos())
+        put (tempo->startBeatNumber.get().inBeats(), tempo->bpm.get(), tempo->getCurve());
+    for (auto* metre : edit.tempoSequence.getTimeSigs())
+        put (metre->startBeatNumber.get().inBeats(), metre->numerator.get(), metre->denominator.get());
+    return all;
+}
 } // namespace wwd

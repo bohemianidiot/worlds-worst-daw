@@ -97,6 +97,8 @@ Reviews list what could be a setting here. **Triaged 2026-12-23** (push 2, sessi
 
 New since the triage (push 2, session D's review): whether Properties start folded, and whether a preset opens its main panel with them (both are remembered, per workspace); following the playhead by page or smoothly. Session E: whether clicking a knob gives it the keys. Session F: how loud a new chain in a rack starts; whether *+ Modulation* adds to the track or the whole song.
 
+New (push 2, session J's reviews): whether the pass shown in the Notes panel follows the playhead or stays on the first; how many marks show at once before only the selected notes' do (300); how soon a turned source is heard (ten times a second).
+
 **Built:** *When the app opens* (a new song, or the last one); *Added loops follow the song's tempo* (a sound that states its tempo).
 
 **Were settings already, now all on the page:** playhead snapping (now in the Notes panel's ruler and lanes too, which disagreed), where Play starts, workspaces at launch, other clips' notes and their strength, the selection box, the tallest lane, the lanes a new clip opens with.

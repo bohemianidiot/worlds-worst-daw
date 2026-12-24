@@ -78,6 +78,9 @@ public:
     /** The notes marked where they were written: the ones in view that play elsewhere, in the grid or (`inLane`) in the
         velocity lane; only the selected ones' and those pointed at when there are too many, or by the setting. */
     std::vector<const NoteStages*> marks (bool inLane) const;
+    /** Shows the pass under the playhead, each frame; not while you're at the notes. */
+    void followPass();
+    int shownPass() const { return pass; }
     /** The notes as shown now, a drag's changes in them, and where one is drawn. */
     const std::vector<NoteStages>& shownStages() const { return stages; }
     juce::Rectangle<float> noteBounds (const Note&) const;
@@ -128,7 +131,6 @@ private:
     /** The pass of the clip's loop that's shown, of how many (1: they're all alike). It follows the playhead, but never while
         you're at the notes. */
     int pass = 0, passes = 1;
-    void followPass();
     /** The notes in another pass, for the loop's repeats; found when drawn. */
     const std::vector<NoteStages>& stagesIn (int pass) const;
     mutable std::map<int, std::vector<NoteStages>> repeats;
@@ -149,7 +151,7 @@ private:
     /** A note's value in the Velocity or Release lane. */
     static int laneValueOf (const Note&, int kind);
     static void setLaneValue (Note&, int kind, int value);
-    /** The written note that plays this value in a stalk lane, as far as what's on it allows. */
+    /** The written note that plays this value in a stalk lane, or as near it as 1 to 127 written gets. */
     static Note playingAt (const NoteStages&, int kind, int value);
     static int stalkDefault (int kind);
     std::unique_ptr<ToolRow> toolRow;

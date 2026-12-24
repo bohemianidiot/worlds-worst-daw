@@ -137,4 +137,27 @@ private:
     int passOf (double beat) const;
     DriveReader& reader (int pass);
 };
+
+/** Tells when what the song's drives read has been turned: notes are worked out before they play, so playback is then prepared
+    again (SongWatcher asks, ten times a second). It compares the controls behind them: how they're set, their lanes, what moves
+    them and by how much, and the tempo. What a playing lane or a source does to a control isn't a change. Message thread. */
+class DriveWatcher final : private juce::ValueTree::Listener
+{
+public:
+    explicit DriveWatcher (te::Edit&);
+    ~DriveWatcher() override;
+    /** Whether any differs from the last time this was asked. */
+    bool changed();
+
+private:
+    te::Edit& edit;
+    juce::ValueTree state;
+    std::optional<std::set<juce::String>> sources;   // the ones that drive notes; none: to be looked up again
+    std::vector<double> last;
+
+    std::vector<double> look() const;
+    void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+    void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override;
+    void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override;
+};
 } // namespace wwd
