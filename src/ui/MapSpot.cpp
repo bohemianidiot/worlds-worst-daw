@@ -70,16 +70,32 @@ void MapSpot::mouseDown (const juce::MouseEvent& e)
         choose (e.mods.isShiftDown());
 }
 
+namespace
+{
+/** Hosted plugins' controls a source can take. Ours connect by a click instead: a move must not. */
+juce::Array<te::AutomatableParameter*> hostedFor (const ModSource& source)
+{
+    juce::Array<te::AutomatableParameter*> hosted;
+    for (auto* param : laneControls (source.edit()))
+        if (auto* plugin = param->getPlugin(); plugin != nullptr && isHosted (*plugin) && canModulate (source, *param))
+            hosted.add (param);
+    return hosted;
+}
+} // namespace
+
+void mapNewPlugins (te::Edit& edit)
+{
+    if (auto* learn = ControlLearn::of (edit); learn != nullptr && learn->mapping().isNotEmpty())
+        if (const auto source = findSource (edit, learn->mapping()))
+            learn->watch (hostedFor (source));
+}
+
 void startMapping (const ModSource& source, std::function<void (const ModSource&, te::AutomatableParameter&)> connected)
 {
     auto* learn = ControlLearn::of (source.edit());
     if (learn == nullptr)
         return;
-    juce::Array<te::AutomatableParameter*> hosted;   // ours connect by a click instead: a move must not
-    for (auto* param : laneControls (source.edit()))
-        if (auto* plugin = param->getPlugin(); plugin != nullptr && isHosted (*plugin) && canModulate (source, *param))
-            hosted.add (param);
-    learn->start (ControlLearn::mapTo + source.id(), hosted, [id = source.id(), connected = std::move (connected)] (te::AutomatableParameter& param)
+    learn->start (ControlLearn::mapTo + source.id(), hostedFor (source), [id = source.id(), connected = std::move (connected)] (te::AutomatableParameter& param)
     {
         const auto from = findSource (param.getEdit(), id);
         if (! from || ! canModulate (from, param))

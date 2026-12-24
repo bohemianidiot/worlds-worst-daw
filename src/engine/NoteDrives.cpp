@@ -102,7 +102,8 @@ void writeDrives (juce::ValueTree tree, const std::vector<NoteDrive>& drives, ju
     }
 }
 
-bool isDriveTree (const juce::ValueTree& tree) { return tree.hasType (driveID); }
+bool isDriveTree (const juce::ValueTree& tree)  { return tree.hasType (driveID); }
+bool isDrivenTree (const juce::ValueTree& tree) { return isDriveTree (tree) || tree.getChildWithName (driveID).isValid(); }
 
 std::vector<NoteDrive> grooveDrivesOf (const te::MidiClip& clip) { return drivesIn (clip.state.getChildWithName (grooveDrivesID)); }
 
@@ -186,13 +187,13 @@ std::set<juce::String> drivingSources (const juce::ValueTree& state)
     return sources;
 }
 
-void dropDrives (juce::ValueTree state)
+void dropDrives (juce::ValueTree state, const std::function<bool (const juce::String&)>& comes)
 {
     for (int i = state.getNumChildren(); --i >= 0;)
-        if (auto child = state.getChild (i); isDriveTree (child))
+        if (auto child = state.getChild (i); ! isDriveTree (child))
+            dropDrives (child, comes);
+        else if (comes == nullptr || ! comes (child[te::IDs::source].toString()))
             state.removeChild (i, nullptr);
-        else
-            dropDrives (child);
 }
 
 //======================================================================================================================
@@ -301,25 +302,29 @@ Note DrivenCopy::note (const te::MidiNote& copy)
     {
         Changes changes;
         for (const auto& [held, now] : drivenNotes (clip, reader (pass)))
-        {
-            const auto was = noteOf (*held);
-            auto by = now;
-            by.start -= was.start;
-            by.length -= was.length;
-            by.pitch -= was.pitch;
-            by.velocity -= was.velocity;
-            if (looped && was.start < loopStart - 1.0e-9)   // cut by the loop's start: it goes on starting there, and ends where it now does
-                by.length += std::exchange (by.start, 0.0);
-            changes[layerRecordOf (*held)] = by;
-        }
+            changes[layerRecordOf (*held)] = { noteOf (*held), now };
         known = passes.emplace (pass, std::move (changes)).first;
     }
-    if (const auto by = known->second.find (record); by != known->second.end())
+    if (const auto change = known->second.find (record); change != known->second.end())
     {
-        n.start = std::max (looped || n.start < loopStart ? 0.0 : loopStart, n.start + by->second.start);   // a cell's never leaves its loop's start
-        n.length = std::max (1.0 / 64.0, n.length + by->second.length);
-        n.pitch = juce::jlimit (0, 127, n.pitch + by->second.pitch);
-        n.velocity = juce::jlimit (1, 127, n.velocity + by->second.velocity);
+        const auto& [was, now] = change->second;
+        n.pitch = now.pitch;
+        n.velocity = now.velocity;
+        n.length = now.length;
+        if (! looped)
+            n.start = was.start < loopStart ? now.start : std::max (loopStart, now.start);   // a cell's never leaves its loop's start
+        else
+        {
+            // Tracktion's copy is cut at the loop's two ends: one cut at its start goes on starting there, and none sounds past its end.
+            const auto passEnd = (passOf (n.start) + 1) * loop;
+            if (was.start < loopStart - 1.0e-9)
+                n.length -= loopStart - now.start;
+            else
+                n.start = std::max (0.0, n.start + now.start - was.start);
+            if (n.start < passEnd)
+                n.length = std::min (n.length, passEnd - n.start);
+            n.length = std::max (1.0 / 64.0, n.length);
+        }
     }
     return n;
 }

@@ -287,6 +287,31 @@ public:
             expectEquals (velocities (heard (*s.clip)), juce::String ("60 64 68 72 60 64 68 72 60 64 68 72"));
         }
 
+        beginTest ("A driven note at the loop's end: as long as it's driven to, and never past the end");
+        {
+            DrivenSong s (t.engine);
+            wwd::ClipNotes (*s.clip).add ({ 0, 3.75, 1.0, 72, 60 });
+            const auto macro = wwd::addSource (*s.track, wwd::SourceKind::macro);
+            wwd::setValue (*macro.macro, 1.0f);
+            const auto lengthNow = [&s]
+            {
+                for (const auto& n : wwd::playedNotes (*s.clip))
+                    if (n.pitch == 72)
+                        return n.end - n.start;
+                return 0.0;
+            };
+            const auto id = s.put ("length", { { "scale", 100.0 } }, { { macro.id(), "scale", -80.0f / 390.0f } });   // to 20%
+            expectWithinAbsoluteError (lengthNow(), 0.2, 1.0e-3);
+            auto layer = wwd::layersOf (*s.clip)[0];
+            for (const auto by : { -50.0f / 390.0f, 100.0f / 390.0f })   // half as long, and twice
+            {
+                layer.drives[0].by = by;
+                wwd::changeLayer (*s.clip, layer);
+                expectWithinAbsoluteError (lengthNow(), 0.25, 1.0e-3);
+            }
+            expectEquals (layer.id, id);
+        }
+
         beginTest ("A source removed lets its note amounts go; sent to Main and back it takes them; undo brings them back");
         {
             DrivenSong s (t.engine);
@@ -394,6 +419,20 @@ public:
             expectEquals ((int) came.size(), 1);
             const auto drives = brought.isEmpty() ? std::vector<wwd::NoteDrive>() : wwd::layersOf (*dynamic_cast<te::MidiClip*> (brought[0]->getClips()[0]))[0].drives;
             expect (drives.size() == 1 && came.size() == 1 && drives[0].source == came[0].id());
+
+            // One driven by another track's source, brought without it, lets go.
+            {
+                wwd::Song from (t.engine, file);
+                auto& e = from.getEdit();
+                const auto theirMacro = wwd::addSource (*wwd::addMidiTrack (e, nullptr), wwd::SourceKind::macro);
+                auto* clip = dynamic_cast<te::MidiClip*> (te::getAudioTracks (e).getFirst()->getClips()[0]);
+                auto l = wwd::layersOf (*clip)[0];
+                l.drives = { { theirMacro.id(), "add", 0.25f } };
+                wwd::changeLayer (*clip, l);
+                expect (from.save());
+            }
+            const auto alone = wwd::bringTracks (*elsewhere.edit, wwd::listSong (t.engine, wwd::readSong (t.engine, file), file).tracks[0].part, problem);
+            expect (! alone.isEmpty() && ! wwd::hasDrives (*dynamic_cast<te::MidiClip*> (alone[0]->getClips()[0])));
         }
 
         beginTest ("A thousand notes over 32 passes are ready quickly");

@@ -37,4 +37,6 @@ private:
 /** Map to... for a source: waits for clicks on ours (MapSpot) and grabs in plugins' windows. Each connects in an undo step of
     its own, at the first amount, unless the source moves that already; `connected` then hears of it. */
 void startMapping (const ModSource&, std::function<void (const ModSource&, te::AutomatableParameter&)> connected);
+/** While Map to... waits, has it hear plugins added since it began. */
+void mapNewPlugins (te::Edit&);
 } // namespace wwd

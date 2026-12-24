@@ -42,8 +42,10 @@ std::vector<NoteDrive> drivesIn (const juce::ValueTree&);
 void writeDrives (juce::ValueTree, const std::vector<NoteDrive>&, juce::UndoManager*);
 /** Whether anything moves an amount of the clip's. */
 bool hasDrives (const te::MidiClip&);
-/** Whether a tree is a drive (playback restarts when one changes). */
+/** Whether a tree is a drive, or an adjustment that has one: playback restarts when either changes, as the notes the clip
+    holds needn't. */
 bool isDriveTree (const juce::ValueTree&);
+bool isDrivenTree (const juce::ValueTree&);
 
 /** One amount of one clip that a source moves. */
 struct DrivenAmount { te::MidiClip::Ptr clip; int layer; NoteDrive drive; };   // layer 0: the clip's groove
@@ -54,8 +56,8 @@ void letGoOfNotes (te::Edit&, const juce::String& source, const te::Track* unles
 void passNotes (te::Edit&, const juce::String& from, const juce::String& to);
 /** The sources named in a clip's or a track's saved state. */
 std::set<juce::String> drivingSources (const juce::ValueTree&);
-/** Takes every drive out of a saved clip, one going where its sources aren't. */
-void dropDrives (juce::ValueTree);
+/** Takes drives out of a saved clip or track going where their sources aren't; `comes`: but for those of sources that do. */
+void dropDrives (juce::ValueTree, const std::function<bool (const juce::String& source)>& comes = {});
 
 /** Where a clip's notes read their sources. In the arrangement each pass of a loop has its own place in the song; a clip that
     keeps its own time (a cell, or one written from a jam) starts its loop at the song's start, every pass alike, with
@@ -113,7 +115,8 @@ public:
     bool any() const { return drives; }
 
 private:
-    using Changes = std::map<juce::String, Note>;   // by the note's own record of itself, which its copies carry
+    struct Change { Note was, now; };
+    using Changes = std::map<juce::String, Change>;   // by the note's own record of itself, which its copies carry
     te::MidiClip& clip;
     bool drives, looped;
     double loopStart, loop;

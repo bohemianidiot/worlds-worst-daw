@@ -565,19 +565,25 @@ void BeatPropertyWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const
 {
     if ((isGrooveProperty (id) || isEarlyNotesProperty (id) || isOwnTimeProperty (id) || isLaneOptionsProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
         edit.restartPlayback();
-    else if (isGrooveTree (tree) || isDriveTree (tree) || (isNoteLinesProperty (id) && tree.hasType (te::IDs::PLUGIN)))
+    else if (isGrooveTree (tree) || isDrivenTree (tree) || (isNoteLinesProperty (id) && tree.hasType (te::IDs::PLUGIN)))
         edit.restartPlayback();
 }
 
 void BeatPropertyWatcher::valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child)
 {
-    if (isDriveTree (child))
+    if (! drivingSources (child).empty())   // a drive, or what holds some: the last one goes with its list, and undo brings that back
         edit.restartPlayback();
 }
 
 void BeatPropertyWatcher::valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree& child, int)
 {
-    if (isDriveTree (child))
+    if (! drivingSources (child).empty())
+        edit.restartPlayback();
+}
+
+void BeatPropertyWatcher::valueTreeChildOrderChanged (juce::ValueTree& parent, int, int)
+{
+    if (std::any_of (parent.begin(), parent.end(), [] (const auto& child) { return isDrivenTree (child); }))   // an adjustment moved past another
         edit.restartPlayback();
 }
 

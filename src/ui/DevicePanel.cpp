@@ -1123,7 +1123,8 @@ void DevicePanel::addActions()
     handle ("modulation.map", [this]
     {
         const auto source = chosenSource();
-        if (learn.cancelMapping())
+        const auto waiting = learn.mapping();
+        if (learn.cancelMapping() && waiting == source.id())   // the same again ends it; another waits instead
             return;
         startMapping (source, [panel = SafePointer<DevicePanel> (this)] (const ModSource& from, te::AutomatableParameter& param)
         {
@@ -1231,6 +1232,8 @@ void DevicePanel::refresh()
         cards.clear();
         for (auto* plugin : chain)
             content->addAndMakeVisible (*cards.emplace_back (std::make_unique<Card> (*this, *plugin)));
+        if (track != nullptr)
+            mapNewPlugins (track->edit);
         rackShape.clear();   // the racks' heads go with them
         racks.clear();
         content->surfaces.clear();

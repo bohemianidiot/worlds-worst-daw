@@ -99,6 +99,8 @@ public:
     static ControlLearn* of (te::Edit&);
 
     void start (const juce::String& purpose, const juce::Array<te::AutomatableParameter*>& controls, Learnt learnt);
+    /** Watches these too, from now on: a plugin that came while it waits. */
+    void watch (const juce::Array<te::AutomatableParameter*>& more);
     void stop();
     juce::String getPurpose() const { return purpose; }
     /** While Map to... waits: the id of the source to connect; else empty. */

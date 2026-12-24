@@ -332,12 +332,18 @@ void ControlLearn::start (const juce::String& newPurpose, const juce::Array<te::
     stop();
     purpose = newPurpose;
     learnt = std::move (onLearnt);
-    for (auto* param : controls)
-    {
-        param->addListener (this);
-        watched.add (param);
-    }
+    watch (controls);
     sendChangeMessage();
+}
+
+void ControlLearn::watch (const juce::Array<te::AutomatableParameter*>& more)
+{
+    for (auto* param : more)
+        if (! watched.contains (param))
+        {
+            param->addListener (this);
+            watched.add (param);
+        }
 }
 
 void ControlLearn::stop()

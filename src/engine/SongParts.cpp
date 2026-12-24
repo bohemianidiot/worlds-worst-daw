@@ -290,6 +290,7 @@ juce::Array<te::AudioTrack*> copyTracks (te::Edit& from, const juce::Array<te::A
     juce::Array<te::AudioTrack*> made;
     for (auto& state : states)
     {
+        dropDrives (state, [&ids] (const juce::String& source) { return ids.items.count (source) > 0; });
         renumber (state, ids);
         const auto tracks = te::getAudioTracks (to);
         if (auto track = to.insertTrack (state, to.state, tracks.isEmpty() ? juce::ValueTree() : tracks.getLast()->state, nullptr))
