@@ -10,13 +10,14 @@
 #include "Sampler.h"
 #include "UtilityPlugin.h"
 #include "Modulation.h"
+#include "RackChains.h"
 
 namespace wwd
 {
 namespace
 {
 const juce::Identifier instrumentID ("instrument"), pinnedID ("pinned"), roleID ("role");   // our properties on a PLUGIN
-const char* const roleNames[] { "device", "mixer" };
+const char* const roleNames[] { "device", "mixer", "rack" };
 
 /** The role of a plugin nobody gave one: Tracktion's own new-track fader and meter, or a song from before 9.0. */
 PluginRole roleByType (te::Plugin& plugin)
@@ -89,7 +90,7 @@ te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
 
     // Effects go after the last device, ahead of the mixer's sends, Volume & Pan and Level Meter; on a bus, after the
     // Aux Return that brings its signal in.
-    const auto chain = deviceChain (track);
+    const auto chain = chainParts (track);
     const auto afterReturns = track.pluginList.getPluginsOfType<te::AuxReturnPlugin>().size();
     int midiEffects = 0;   // they come first, in the order they were added
     while (midiEffects < track.pluginList.size() && isMidiEffect (*track.pluginList[midiEffects]))
@@ -103,6 +104,7 @@ te::Plugin* insertDevice (te::Track& track, te::Plugin::Ptr plugin)
         track.pluginList.insertPlugin (plugin, index, nullptr);
     }
     joinRackAround (*plugin);
+    settleChains (track);
     return plugin.get();
 }
 
@@ -166,6 +168,9 @@ void registerStockDevices (te::Engine& engine)
     registerMidiEffects (plugins);
     plugins.createBuiltInType<LoudnessMeterPlugin>();   // the Main strip's own, not in + Device
     registerSongSources (plugins);
+    plugins.createBuiltInType<RackPartPlugin>();
+    // An automated plugin plays in pieces of a block; a rack's parts pass each other whole ones.
+    plugins.canUseFineGrainAutomation = [] (te::Plugin& plugin) { return dynamic_cast<RackPartPlugin*> (&plugin) == nullptr; };
 }
 
 bool isInstrument (te::Plugin& plugin)

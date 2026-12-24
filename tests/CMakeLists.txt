@@ -26,6 +26,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ModulationTest.cpp
     SongSourcesTest.cpp
     RacksTest.cpp
+    RackChainsTest.cpp
     SelectedPartsTest.cpp
     SessionTest.cpp
     SongPartsTest.cpp
@@ -91,6 +92,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Groove.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Notes.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Modulation.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/RackChains.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Racks.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/NoteLines.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Onsets.cpp

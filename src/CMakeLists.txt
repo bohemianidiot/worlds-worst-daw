@@ -49,6 +49,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Groove.cpp
     engine/Notes.cpp
     engine/Modulation.cpp
+    engine/RackChains.cpp
     engine/Racks.cpp
     engine/NoteLines.cpp
     engine/Onsets.cpp

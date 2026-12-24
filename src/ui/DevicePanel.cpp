@@ -609,9 +609,10 @@ public:
 
     struct Surface { Rack rack; juce::Rectangle<int> area; };
     std::vector<Surface> surfaces;   // outer ones first
+    std::vector<juce::Rectangle<int>> emptyChains;   // where each says what goes there
 
 private:
-    struct Place { te::Plugin* before; juce::String into; int x; };
+    struct Place { te::Plugin* before; juce::String into; int x; int chain = -1; };   // chain: where a chain goes among its rack's
     DevicePanel& panel;
     std::optional<Place> place;
 
@@ -628,9 +629,7 @@ private:
                 inside = s.area;
                 if (s.rack.isFolded())   // its devices aren't showing: at its end
                 {
-                    const auto held = devicesIn (*panel.track, s.rack);
-                    const auto chain = deviceChain (*panel.track);
-                    found.before = chain[chain.indexOf (held.getLast()) + 1];
+                    found.before = deviceAfter (*panel.track, s.rack);
                     found.x = s.area.getRight();
                     return found;
                 }
@@ -652,10 +651,49 @@ private:
         return found;
     }
 
+    /** A chain goes among its rack's, before the first whose middle is to the right. */
+    std::optional<Place> placeOfChain (const Rack& chain, juce::Point<int> p) const
+    {
+        const auto areaOf = [this] (const juce::String& id)
+        {
+            const auto found = std::find_if (surfaces.begin(), surfaces.end(), [&] (auto& s) { return s.rack.id() == id; });
+            return found != surfaces.end() ? found->area : juce::Rectangle<int>();
+        };
+        const auto around = areaOf (chain.parent());
+        if (p.x < around.getX() || p.x >= around.getRight())
+            return {};
+        const auto gap = ThemeLookAndFeel::theme (*this).space.m / 2;
+        Place found { nullptr, chain.parent(), areaOf (chain.id()).getX() - gap, 0 };
+        for (const auto& other : chainsOf (*panel.track, findRack (*panel.track, chain.parent())))
+            if (const auto area = areaOf (other.id()); ! (other == chain))
+            {
+                if (p.x < area.getCentreX())
+                {
+                    found.x = area.getX() - gap;
+                    break;
+                }
+                ++found.chain;
+                found.x = area.getRight() + gap;
+            }
+        return found;
+    }
+
+    std::optional<Place> placeFor (const SourceDetails& d) const
+    {
+        Rack rack;
+        DeviceDrag::devicesIn (*panel.track, d.description, rack);
+        if (isChain (rack))
+            return placeOfChain (rack, d.localPosition);
+        const auto p = placeAt (d.localPosition);
+        return fits (d.description, p) ? std::optional<Place> (p) : std::nullopt;
+    }
+
     bool fits (const juce::var& drag, const Place& p) const
     {
         Rack rack;
         const auto moving = DeviceDrag::devicesIn (*panel.track, drag, rack);
+        if (! canHold (*panel.track, p.into, moving))
+            return false;
         for (auto around = findRack (*panel.track, p.into); around; around = findRack (*panel.track, around.parent()))
             if (rack && around == rack)
                 return false;
@@ -665,12 +703,11 @@ private:
     bool isInterestedInDragSource (const SourceDetails& d) override
     {
         Rack rack;
-        return panel.track != nullptr && ! DeviceDrag::devicesIn (*panel.track, d.description, rack).isEmpty();
+        return panel.track != nullptr && (! DeviceDrag::devicesIn (*panel.track, d.description, rack).isEmpty() || isChain (rack));
     }
     void itemDragMove (const SourceDetails& d) override
     {
-        const auto p = placeAt (d.localPosition);
-        place = fits (d.description, p) ? std::optional<Place> (p) : std::nullopt;
+        place = placeFor (d);
         repaint();
         const auto seen = panel.viewport.getLocalPoint (this, d.localPosition);
         panel.viewport.autoScroll (seen.x, seen.y, ThemeLookAndFeel::theme (*this).size.row, ThemeLookAndFeel::theme (*this).space.m);
@@ -678,21 +715,26 @@ private:
     void itemDragExit (const SourceDetails&) override { place.reset(); repaint(); }
     void itemDropped (const SourceDetails& d) override
     {
-        const auto p = placeAt (d.localPosition);
+        const auto p = panel.track != nullptr ? placeFor (d) : std::nullopt;
         place.reset();
         repaint();
-        if (panel.track == nullptr || ! fits (d.description, p))
+        if (! p.has_value())
             return;
         Rack rack;
         const auto moving = DeviceDrag::devicesIn (*panel.track, d.description, rack);
-        auto* before = p.before;
+        if (isChain (rack))
+        {
+            panel.track->edit.getUndoManager().beginNewTransaction();
+            return moveChain (*panel.track, rack, p->chain);
+        }
+        auto* before = p->before;
         if (moving.contains (before))   // where it stands: only which rack it's in changes
         {
             const auto chain = deviceChain (*panel.track);
             before = chain[chain.indexOf (moving.getLast()) + 1];
         }
         panel.track->edit.getUndoManager().beginNewTransaction();
-        moveDevices (*panel.track, moving, before, p.into, rack);
+        moveDevices (*panel.track, moving, before, p->into, rack);
     }
 
     void paint (juce::Graphics& g) override
@@ -703,8 +745,12 @@ private:
             PaintContext ctx { t, this };
             if (panel.rackPicked == s.rack.id() || (place.has_value() && place->into == s.rack.id()))
                 ctx.outline = t.roles.accent;
-            paintMaterial (g, s.area.toFloat(), t.material (MaterialRole::panel, "devices/rack"), ctx);
+            const auto element = isChain (s.rack) ? "devices/chain" : "devices/rack";
+            paintMaterial (g, s.area.toFloat(), t.material (MaterialRole::panel, element), ctx);
         }
+        g.setColour (textColour (t.material (MaterialRole::panel, "devices/chain"), t.roles.textMuted));
+        for (const auto& area : emptyChains)
+            ThemeText::draw (g, t, TextStyle::small, "Drop effects here", area.toFloat(), juce::Justification::centred);
     }
     void paintOverChildren (juce::Graphics& g) override
     {
@@ -732,7 +778,7 @@ bool DevicePanel::refreshRacks()
     juce::StringArray shape;
     const auto now = track != nullptr ? racksOf (*track) : std::vector<Rack>();
     for (const auto& rack : now)
-        shape.add (rack.id() + rack.parent() + (rack.isFolded() ? "-" : "+"));
+        shape.add (rack.id() + rack.parent() + (rack.isFolded() ? "-" : "+") + (isChain (rack) ? "c" : ""));
     for (auto& card : cards)
         shape.add (rackOf (card->getPlugin()).id());
     if (shape == rackShape)
@@ -816,7 +862,7 @@ Rack DevicePanel::chosenRack() const
     if (track == nullptr || rackPicked.isEmpty())
         return {};
     const auto rack = findRack (*track, rackPicked);
-    return rack && ! devicesIn (*track, rack).isEmpty() ? rack : Rack();
+    return rack && ! partsIn (*track, rack).isEmpty() ? rack : Rack();
 }
 
 ModSource DevicePanel::chosenSource() const
@@ -848,13 +894,24 @@ std::vector<Knob*> DevicePanel::chosenKnobs() const
     return {};
 }
 
+juce::Array<te::Plugin*> DevicePanel::standing() const
+{
+    auto found = track != nullptr ? chainParts (*track) : juce::Array<te::Plugin*>();
+    found.removeIf ([this] (te::Plugin* plugin)
+    {
+        const auto rack = rackOf (*plugin);
+        return roleOf (*plugin) == PluginRole::rack && ! (isChain (rack) && devicesIn (*track, rack).isEmpty());
+    });
+    return found;
+}
+
 void DevicePanel::chooseNext (int step)
 {
     // As they stand: a rack, then what's in it, unless it's folded (nothing would show which one is picked).
     struct Item { Rack rack; te::Plugin* device; };
     std::vector<Item> items;
     std::vector<Rack> seen;
-    for (auto* device : track != nullptr ? deviceChain (*track) : juce::Array<te::Plugin*>())
+    for (auto* device : standing())
     {
         auto hidden = false;
         for (const auto& rack : racksAround (*device))
@@ -866,7 +923,7 @@ void DevicePanel::chooseNext (int step)
             }
             hidden = hidden || rack.isFolded();
         }
-        if (! hidden)
+        if (! hidden && roleOf (*device) == PluginRole::device)
             items.push_back ({ {}, device });
     }
     const auto rack = chosenRack();
@@ -972,7 +1029,7 @@ const std::vector<DevicePanel::Everywhere>& DevicePanel::everywhere()
     static const std::vector<Everywhere> list {
         { "device.add", true }, { "device.next", true }, { "device.previous", true }, { "device.toggle", false }, { "device.remove", false },
         { "device.moveEarlier", false }, { "device.moveLater", false }, { "device.rack", false }, { "device.takeOut", false }, { "device.knobs", true },
-        { "device.nextPreset", false }, { "device.previousPreset", false }, { "rack.fold", false }, { "rack.unpack", false }, { "rack.savePreset", false },
+        { "device.nextPreset", false }, { "device.previousPreset", false }, { "rack.fold", false }, { "rack.unpack", false }, { "rack.savePreset", false }, { "rack.addChain", false }, { "rack.soloChain", false },
         { "modulation.next", true }, { "modulation.previous", true }, { "modulation.remove", false }, { "modulation.wholeSong", false } };
     return list;
 }
@@ -982,7 +1039,7 @@ void DevicePanel::addActions()
     const auto step = [this] (std::function<void()> change) { return [this, change] { track->edit.getUndoManager().beginNewTransaction(); change(); }; };
     const auto onDevice = [this] { return chosen() != nullptr; };
     const auto onRack = [this] { return bool (chosenRack()); };
-    const auto onEither = [this] { return ! chosenDevices().isEmpty(); };
+    const auto onEither = [this] { return chosen() != nullptr || chosenRack(); };
     const auto onSource = [this] { return bool (chosenSource()); };
     const auto onSources = [this] { return track != nullptr && ! sourcesFor (*track).empty(); };
 
@@ -1022,7 +1079,7 @@ void DevicePanel::addActions()
         const auto rack = chosenRack();
         pickRack (rack ? wrapRack (*track, rack) : makeRack (*track, { chosen() }));   // the new one, to name or save it
         showPicked();
-    }), onEither);
+    }), [this, onEither] { return onEither() && ! isChain (chosenRack()); });
     handle ("device.takeOut", step ([this] { takeOut (*track, *chosen()); }),
             [this] { return chosen() != nullptr && rackOf (*chosen()) && canTakeOut (*track, *chosen()); });
     handle ("device.knobs", [this]
@@ -1038,8 +1095,12 @@ void DevicePanel::addActions()
     for (const auto& [id, by] : { std::pair ("device.nextPreset", 1), std::pair ("device.previousPreset", -1) })
         handle (id, [this, way = by] { stepPreset (way); }, onDevice);
     handle ("rack.fold", [this] { const auto rack = chosenRack(); setFolded (rack, ! rack.isFolded()); }, onRack, [this] { return chosenRack() && chosenRack().isFolded(); });
-    handle ("rack.unpack", step ([this] { unpackRack (*track, chosenRack()); }), onRack);
-    handle ("rack.savePreset", [this] { saveRack(); }, onRack);
+    handle ("rack.unpack", step ([this] { unpackRack (*track, chosenRack()); }), [this] { return track != nullptr && canUnpack (*track, chosenRack()); });
+    handle ("rack.addChain", step ([this] { pickRack (addChain (*track, chosenRack())); showPicked(); }), [this] { return track != nullptr && canAddChain (*track, chosenRack()); });
+    const auto soloed = [this] { auto* strip = track != nullptr && isChain (chosenRack()) ? stripOf (*track, chosenRack()) : nullptr; return strip != nullptr ? strip->solo.get() : nullptr; };
+    handle ("rack.soloChain", step ([soloed] { setValue (*soloed(), baseValue (*soloed()) >= 0.5f ? 0.0f : 1.0f); }),
+            [soloed] { return soloed() != nullptr; }, [soloed] { return soloed() != nullptr && baseValue (*soloed()) >= 0.5f; });
+    handle ("rack.savePreset", [this] { saveRack(); }, [this] { return chosenRack() && ! chosenDevices().isEmpty(); });
     for (const auto& [id, by] : { std::pair ("modulation.next", 1), std::pair ("modulation.previous", -1) })
         handle (id, [this, way = by] { chooseNextSource (way); }, onSources);
     handle ("modulation.remove", step ([this] { removeSource (chosenSource()); }), onSource);
@@ -1105,6 +1166,9 @@ void DevicePanel::showRackMenu (const Rack& rack)
     actions.addTo (menu, "rack.fold", this, "Fold");
     menu.addSeparator();
     actions.addTo (menu, "device.rack", this, "Put in another rack");
+    actions.addTo (menu, "rack.addChain", this, "Add a chain beside");
+    if (isChain (rack))
+        actions.addTo (menu, "rack.soloChain", this, "Solo");
     actions.addTo (menu, "rack.unpack", this, "Unpack (keep the devices)");
     actions.addTo (menu, "device.moveEarlier", this, "Move earlier");
     actions.addTo (menu, "device.moveLater", this, "Move later");
@@ -1206,6 +1270,7 @@ void DevicePanel::layoutCards()
     }
     // Each rack's surface runs from its head to its last device, a little inside the rack it's in.
     content->surfaces.clear();
+    content->emptyChains.clear();
     std::vector<Rack> open;   // the racks around where we are, outermost first
     const auto step = t.space.s;
     const auto closeTo = [&] (size_t depth)
@@ -1218,9 +1283,9 @@ void DevicePanel::layoutCards()
                     x = s.area.getRight() + t.space.m;
                 }
     };
-    for (auto& card : cards)
+    for (auto* plugin : standing())
     {
-        const auto around = racksAround (card->getPlugin());
+        const auto around = racksAround (*plugin);
         size_t same = 0;
         while (same < std::min (open.size(), around.size()) && open[same] == around[same])
             ++same;
@@ -1243,12 +1308,20 @@ void DevicePanel::layoutCards()
             open.push_back (around[d]);
             hidden = hidden || around[d].isFolded();
         }
-        card->setVisible (! hidden);
+        const auto card = std::find_if (cards.begin(), cards.end(), [plugin] (auto& c) { return &c->getPlugin() == plugin; });
+        if (card != cards.end())
+            (*card)->setVisible (! hidden);
         if (hidden)
             continue;
         const auto inset = (int) around.size() * step;
-        card->setBounds (x, inset, card->widthFor (height - 2 * inset), height - 2 * inset);
-        x = card->getRight() + t.space.m;
+        if (card == cards.end())   // an empty chain
+        {
+            content->emptyChains.push_back ({ x, inset, 2 * t.size.knobCell, height - 2 * inset });
+            x += 2 * t.size.knobCell + t.space.m;
+            continue;
+        }
+        (*card)->setBounds (x, inset, (*card)->widthFor (height - 2 * inset), height - 2 * inset);
+        x = (*card)->getRight() + t.space.m;
     }
     closeTo (0);
     content->repaint();

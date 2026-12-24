@@ -6,11 +6,12 @@ namespace wwd
 {
 /** Whose a plugin is (docs/systems/devices.md, "Plugin roles"), stored on it as our property `role`:
     - device: yours, shown in the device panel (stock devices, instruments, hosted plugins);
+    - rack: what puts a rack's chains side by side (RackChains.h), never shown as a card;
     - mixer: the strip's own, shown on the strip (Volume & Pan, Level Meter, the Aux Send and Aux Return that make
       sends and buses, Main's loudness meter).
     Our code sets it when it adds a plugin. One without it (the fader and meter Tracktion gives a new track, or any
     plugin in a song from before 9.0) takes it from its type; opening a song writes those down. */
-enum class PluginRole { device, mixer };
+enum class PluginRole { device, mixer, rack };
 PluginRole roleOf (te::Plugin&);
 void setRole (te::Plugin&, PluginRole);
 void ensurePluginRoles (te::Edit&);

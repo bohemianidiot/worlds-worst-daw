@@ -35,7 +35,7 @@ class RackHead::Fold final : public juce::Button
 public:
     explicit Fold (const Rack& r) : juce::Button ("Fold"), rack (r)
     {
-        setTooltip ("Fold the rack to its macros, or open it");
+        setTooltip (isChain (r) ? "Fold the chain to its level, or open it" : "Fold the rack to its macros, or open it");
         setWantsKeyboardFocus (false);
         onClick = [this] { setFolded (rack, ! rack.isFolded()); };
     }
@@ -50,9 +50,11 @@ private:
 
 RackHead::RackHead (te::Track& t, const Rack& r) : track (&t), rack (r), fold (std::make_unique<Fold> (r))
 {
-    tagElement (*this, "devices/rack");
-    setTooltip ("Drag to move the rack; right-click to rename, save or unpack it");
-    on.setTooltip ("All of the rack's devices on / off");
+    tagElement (*this, isChain (r) ? "devices/chain" : "devices/rack");
+    const auto chain = isChain (rack);
+    setTooltip (chain ? "One of the rack's chains: each hears what comes into the rack, and they're added up. Drag to put it before or after another"
+                      : "Drag to move the rack; right-click to rename, save or unpack it");
+    on.setTooltip (chain ? "Lets this chain be heard" : "All of the rack's devices on / off");
     on.onClick = [this]
     {
         track->edit.getUndoManager().beginNewTransaction();
@@ -65,16 +67,31 @@ RackHead::RackHead (te::Track& t, const Rack& r) : track (&t), rack (r), fold (s
         if (const auto macro = addMacro (*track, rack))
             setShownSource (*track, macro.id());   // its card says what to do next
     };
+    addSide.setTooltip ("Another chain beside what's here: both hear the same sound, and they're added up");
+    addSide.onClick = [this]
+    {
+        track->edit.getUndoManager().beginNewTransaction();
+        addChain (*track, rack);
+    };
+    solo.setTooltip ("Hear only this chain, and others soloed, of the rack's");
+    solo.onClick = [this]
+    {
+        track->edit.getUndoManager().beginNewTransaction();
+        if (auto* strip = stripOf (*track, rack))
+            setValue (*strip->solo, baseValue (*strip->solo) >= 0.5f ? 0.0f : 1.0f);
+    };
     ThemeLookAndFeel::setTextStyle (name, TextStyle::label);
     ThemeLookAndFeel::setTextStyle (count, TextStyle::small);
     count.setJustificationType (juce::Justification::centredLeft);
     for (auto* label : { &name, &count })
         label->setInterceptsMouseClicks (false, false);
-    for (auto* c : std::initializer_list<juce::Component*> { fold.get(), &on, &name, &add, &count })
+    for (auto* c : std::initializer_list<juce::Component*> { fold.get(), &on, &name, &solo, &add, &addSide, &count })
     {
         c->setWantsKeyboardFocus (false);
         addAndMakeVisible (c);
     }
+    solo.setVisible (chain);
+    addSide.setVisible (! chain);
     refresh();
     lookAndFeelChanged();
 }
@@ -88,11 +105,16 @@ bool RackHead::refresh()
     for (const auto& macro : now)
         names.push_back (macro.name());
     auto changed = false;
-    if (now != macros || names != macroNames)
+    auto* strip = isChain (rack) ? stripOf (*track, rack) : nullptr;
+    if (now != macros || names != macroNames || strip != shownStrip.get())
     {
+        shownStrip = strip;
         macros = now;
         macroNames = names;
         knobs.clear();
+        if (strip != nullptr)
+            for (auto* param : { strip->level.get(), strip->pan.get() })
+                addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*param, juce::String())));
         for (const auto& macro : macros)
             addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*macro.controls().front().param, macro.name())));
         changed = true;
@@ -100,6 +122,9 @@ bool RackHead::refresh()
     for (auto& knob : knobs)
         knob->refresh();
     on.setToggleState (isRackOn (*track, rack), juce::dontSendNotification);
+    if (strip != nullptr)
+        solo.setToggleState (baseValue (*strip->solo) >= 0.5f, juce::dontSendNotification);
+    addSide.setEnabled (canAddChain (*track, rack));
     const auto devices = devicesIn (*track, rack).size();
     const auto counted = rack.isFolded() ? juce::String (devices) + (devices == 1 ? " device" : " devices") : juce::String();
     if (name.getText() != rack.name() || count.getText() != counted)
@@ -136,10 +161,11 @@ int RackHead::rowsIn (int height) const
 int RackHead::widthFor (int height) const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto header = t.size.toggle + t.size.switchWidth + t.space.s + juce::roundToInt (ThemeText::width (t, TextStyle::label, rack.name())) + t.space.m;
+    const auto header = t.size.toggle + t.size.switchWidth + t.space.s + juce::roundToInt (ThemeText::width (t, TextStyle::label, rack.name())) + t.space.m
+                      + (solo.isVisible() ? t.size.toggle + t.space.s : 0);
     const auto rows = rowsIn (height);
     const auto counted = count.getText().isEmpty() ? 0 : juce::roundToInt (ThemeText::width (t, TextStyle::small, count.getText())) + t.space.m;
-    const auto foot = t.size.button * 5 / 4 + t.space.s + counted;
+    const auto foot = (addSide.isVisible() ? 2 : 1) * (t.size.button * 5 / 4 + t.space.s) + counted;
     return 2 * t.space.m + std::max ({ header, foot, ((int) knobs.size() + rows - 1) / rows * t.size.knobCell });
 }
 
@@ -151,10 +177,17 @@ void RackHead::resized()
     fold->setBounds (header.removeFromLeft (t.size.toggle));
     on.setBounds (header.removeFromLeft (t.size.switchWidth));
     header.removeFromLeft (t.space.s);
+    if (solo.isVisible())
+        solo.setBounds (header.removeFromRight (t.size.toggle));
     name.setBounds (header);
     area.removeFromTop (t.space.xs);
     auto foot = area.removeFromBottom (t.size.row);
-    add.setBounds (foot.removeFromLeft (std::min (foot.getWidth(), t.size.button * 5 / 4)).withTrimmedRight (t.space.s));
+    for (auto* button : { &add, &addSide })
+        if (button->isVisible())
+        {
+            button->setBounds (foot.removeFromLeft (std::min (foot.getWidth(), t.size.button * 5 / 4)));
+            foot.removeFromLeft (t.space.s);
+        }
     count.setBounds (foot);
     const auto rows = rowsIn (getHeight());
     for (int i = 0; i < (int) knobs.size(); ++i)

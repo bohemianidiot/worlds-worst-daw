@@ -2,6 +2,7 @@
 #include "Automation.h"
 #include "RowChannels.h"
 #include "Modulation.h"
+#include "RackChains.h"
 #include "Beat.h"
 #include "ClipTime.h"
 #include "Devices.h"
@@ -151,7 +152,7 @@ void freeze (te::AudioTrack& track, const juce::File& file, te::TimePosition sta
         kept.appendChild (clip->state.createCopy(), nullptr);
         clip->removeFromParent();
     }
-    for (auto* plugin : deviceChain (track))
+    for (auto* plugin : chainParts (track))
     {
         juce::ValueTree device (deviceID);
         plugin->itemID.setProperty (device, te::IDs::id, nullptr);
@@ -190,7 +191,7 @@ void unfreeze (te::AudioTrack& track)
             te::insertClipWithState (track, child.createCopy());
             continue;
         }
-        for (auto* plugin : deviceChain (track))
+        for (auto* plugin : chainParts (track))
             if (plugin->itemID == te::EditItemID::fromProperty (child, te::IDs::id))
                 plugin->setEnabled (child[wasOnID]);
     }

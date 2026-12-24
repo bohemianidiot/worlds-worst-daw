@@ -34,7 +34,7 @@ public:
     std::function<void (const juce::String&)> onNotice;
 
     /** No cards: one line, "No devices on Bass · + Device" (theme-adoption.md, DRAFT). */
-    bool isEmpty() const { return cards.empty() && instrumentSlot == nullptr && rail.isEmpty(); }
+    bool isEmpty() const { return cards.empty() && racks.empty() && instrumentSlot == nullptr && rail.isEmpty(); }
 
     void addPanelMenu (juce::PopupMenu&) override;
     juce::Point<int> minimumContent() const override;
@@ -115,6 +115,8 @@ private:
     void addActions();
     bool canAdd() const { return track != nullptr; }
     void showAddMenu();
+    /** What stands in the row: the devices, and an empty chain's strip for each of those. */
+    juce::Array<te::Plugin*> standing() const;
     /** Picks the device or rack after (1) or before (-1) the one picked, as they stand, or an end with none picked. */
     void chooseNext (int step);
     void chooseNextSource (int step);

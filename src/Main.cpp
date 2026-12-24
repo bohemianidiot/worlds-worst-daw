@@ -16,6 +16,7 @@
 #include "engine/PluginScanner.h"
 #include "engine/Song.h"
 #include "engine/Transport.h"
+#include "engine/UtilityPlugin.h"
 #include "ui/ArrangementView.h"
 #include "engine/Timeline.h"
 #include "ui/CommandPalette.h"
@@ -976,6 +977,34 @@ public:
         });
         add ([shoot, this] { shoot ("whole-song", *getTopLevelComponent()); session->selection.selectTrack (&wwd::mainTrack (session->song.getEdit())); });
         add ([shoot, this] { shoot ("whole-song-main", *getTopLevelComponent()); dockHost.toggleMaximised ("devices"); });
+        group = "chains";   // a rack with three chains side by side, one empty and soloed; then the others folded
+        add ([this]
+        {
+            session->selection.selectTrack (wwd::addAudioTrack (session->song.getEdit()));
+            dockHost.showPanel ("devices");
+            dockHost.toggleMaximised ("devices");
+            auto& track = *session->selection.getTrack();
+            const auto insert = [&] (const char* type) { return wwd::insertDevice (track, wwd::createStock (track.edit, type)); };
+            const auto rack = wwd::makeRack (track, { insert (wwd::SaturatorPlugin::xmlTypeName) });
+            wwd::renameRack (track, rack, "Thick and wide");
+            const auto wide = wwd::addChain (track, rack), dry = wwd::addChain (track, rack);
+            for (const char* type : { wwd::ChorusPlugin::xmlTypeName, wwd::UtilityPlugin::xmlTypeName })
+                wwd::moveDevices (track, { insert (type) }, nullptr, wide.id());
+            wwd::renameRack (track, wwd::chainsOf (track, rack)[0], "Thick");
+            wwd::renameRack (track, wide, "Wide");
+            wwd::renameRack (track, dry, "Dry");
+            wwd::modulate (wwd::addMacro (track, rack), *wwd::stripOf (track, wide)->level, 0.5f);
+            wwd::setValue (*wwd::stripOf (track, wide)->level, -8.0f);
+            wwd::setValue (*wwd::stripOf (track, dry)->solo, 1.0f);
+        });
+        add ([shoot, this]
+        {
+            shoot ("chains", *getTopLevelComponent());
+            auto& track = *session->selection.getTrack();
+            for (const auto& rack : wwd::racksOf (track))
+                wwd::setFolded (rack, wwd::isChain (rack) && ! wwd::devicesIn (track, rack).isEmpty());
+        });
+        add ([shoot, this] { shoot ("chains-folded", *getTopLevelComponent()); dockHost.toggleMaximised ("devices"); });
         group = "maximised";
         add ([this, shoot]
         {

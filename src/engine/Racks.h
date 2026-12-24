@@ -6,7 +6,7 @@ namespace wwd
 {
 /** Racks (docs/systems/racks.md): devices beside each other in a chain, held together under a name with macros of their
     own. The sound still passes through the devices in the order they show; a rack is how they're kept, moved, switched
-    and saved. A rack can hold racks. Every edit joins the caller's undo step; folding is a view's state. */
+    and saved. A rack can hold racks, and chains side by side (RackChains.h), which are racks too. Every edit joins the caller's undo step; folding is a view's state. */
 struct Rack
 {
     juce::ValueTree state;
@@ -20,9 +20,11 @@ struct Rack
     bool isFolded() const;
 };
 
-/** The track's racks that have devices, in the chain's order, each before the ones in it. */
+/** The track's racks that have devices, and empty chains with the racks they're in, in the chain's order, each before the ones in it. */
 std::vector<Rack> racksOf (te::Track&);
 Rack findRack (te::Track&, const juce::String& id);
+/** All the song keeps for the track, those with nothing in them too, in no order. */
+std::vector<Rack> allRacks (te::Track&);
 /** The innermost rack a device is in. */
 Rack rackOf (te::Plugin&);
 /** Its devices, those in racks inside it too. */
@@ -32,7 +34,10 @@ std::vector<Rack> racksAround (te::Plugin&);
 
 /** Holds these devices, and any between them, in a new rack ("Rack 2"), inside whichever rack held the first. */
 Rack makeRack (te::Track&, const juce::Array<te::Plugin*>&);
-/** Holds a rack in a new one, where it stands. */
+/** One with nothing in it, inside `parent` ("" for none), as a chain or a plain one. */
+Rack newRack (te::Track&, const juce::String& name, const juce::String& parent, bool asChain = false);
+void setParent (te::Track&, const Rack&, const juce::String& id);
+/** Holds a rack in a new one, where it stands. Not a chain. */
 Rack wrapRack (te::Track&, const Rack&);
 /** Out of its rack, into the one around that, to stand just after the rack it left (before it, for one that was first or
     can't go after). Not possible for an instrument between a rack's MIDI effects and effects. */
@@ -40,11 +45,12 @@ bool canTakeOut (te::Track&, te::Plugin&);
 void takeOut (te::Track&, te::Plugin&);
 void renameRack (te::Track&, const Rack&, const juce::String&);
 void setFolded (const Rack&, bool);
-/** Lets go of the devices, which stay; its macros stay on the track. */
+/** Lets go of the devices, which stay; its macros stay on the track. Not a chain, nor a rack with two or more. */
+bool canUnpack (te::Track&, const Rack&);
 void unpackRack (te::Track&, const Rack&);
-/** With its devices and macros. */
+/** With its devices and macros; the last chain takes its rack with it. */
 void removeRack (te::Track&, const Rack&);
-/** On if any device in it is. Off remembers which were off already, for on again. */
+/** On if any device in it is. Off remembers which were off already, for on again. A chain has a switch of its own: off, it's silent. */
 bool isRackOn (te::Track&, const Rack&);
 void setRackOn (te::Track&, const Rack&, bool on);
 

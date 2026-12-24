@@ -97,6 +97,8 @@ std::vector<ActionInfo> makeList()
         { "device.knobs", "Go to its knobs", "Devices", "Gives the keys to the outlined device's, rack's or source's knobs: Left and Right move between them, Up and Down turn one, typing sets its value, Esc goes back", {} },
         { "rack.fold", "Fold rack", "Devices", "Folds the outlined rack to its macros, or opens it", {} },
         { "rack.unpack", "Unpack rack", "Devices", "Takes the outlined rack apart; its devices stay", {} },
+        { "rack.addChain", "Add a chain", "Devices", "Puts another chain beside what's in the outlined rack: each hears what comes in, and they're added up", {} },
+        { "rack.soloChain", "Solo chain", "Devices", "Of its rack's chains, only the outlined one and others soloed are heard", {} },
         { "rack.savePreset", "Save rack as preset...", "Devices", "Saves the outlined rack, with its macros and sources, as a preset", {} },
         { "device.nextPreset", "Next preset", "Devices", "Puts the next of its presets on the outlined device", {} },
         { "device.previousPreset", "Previous preset", "Devices", "Puts the preset before on the outlined device", {} },

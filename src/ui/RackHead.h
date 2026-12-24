@@ -1,7 +1,8 @@
 #pragma once
 
 #include "Knob.h"
-#include "engine/Racks.h"
+#include "engine/RackChains.h"
+#include "theme/Icons.h"
 
 namespace wwd
 {
@@ -10,11 +11,13 @@ struct DeviceDrag
 {
     static juce::var of (te::Plugin&);
     static juce::var of (const Rack&);
-    /** The devices it carries, from this track; none for another drag. `rack` is the rack, if it's a whole one. */
+    /** The devices it carries, from this track; none for another drag, or an empty chain. `rack` is the rack, if it's a
+        whole one. */
     static juce::Array<te::Plugin*> devicesIn (te::Track&, const juce::var& drag, Rack& rack);
 };
 
-/** The start of a rack in the Devices panel, before its devices: fold, on/off, its name, + Macro, and its macros' knobs.
+/** The start of a rack in the Devices panel, before its devices: fold, on/off, its name, + Macro, + Chain, and its macros'
+    knobs. A chain's (racks.md) has a solo too, and its Level and Pan before its macros.
     Dragging it moves the rack; right-click for the rest. The panel draws the surface it and its devices stand on. */
 class RackHead final : public juce::Component,
                        public juce::SettableTooltipClient
@@ -43,8 +46,10 @@ private:
     std::unique_ptr<Fold> fold;
     juce::ToggleButton on;
     juce::Label name, count;
-    juce::TextButton add { "+ Macro" };
+    juce::TextButton add { "+ Macro" }, addSide { "+ Chain" };
+    IconButton solo { "solo", "S" };
     std::vector<ModSource> macros;
+    te::Plugin::Ptr shownStrip;
     std::vector<juce::String> macroNames;
     std::vector<std::unique_ptr<Knob>> knobs;
 

@@ -2,6 +2,7 @@
 #include "RowChannels.h"
 #include "Devices.h"
 #include "Modulation.h"
+#include "RackChains.h"
 #include "Mixer.h"
 #include <set>
 
@@ -54,6 +55,9 @@ juce::Array<te::AutomatableParameter*> automatableParameters (te::Track& track)
             if (p->hasAutomationPoints())
                 params.addIfNotAlreadyThere (p);
     }
+    for (auto* part : chainParts (track))
+        if (roleOf (*part) == PluginRole::rack)
+            params.addArray (part->getAutomatableParameters());
     for (const auto& source : sourcesOf (track))
         for (const auto& control : source.controls())
             params.add (control.param);
@@ -67,6 +71,12 @@ juce::String laneName (te::AutomatableParameter& param)
         return &param == fader->panParam.get() ? "Pan" : "Volume";
     if (auto* send = dynamic_cast<te::AuxSendPlugin*> (plugin))
         return "Send: " + (busOf (*send) != nullptr ? busOf (*send)->getName() : juce::String ("?"));
+    if (plugin != nullptr && roleOf (*plugin) == PluginRole::rack)
+    {
+        const auto chain = rackOf (*plugin);
+        auto* track = plugin->getOwnerTrack();
+        return (track != nullptr ? findRack (*track, chain.parent()).name() + " " : juce::String()) + chain.name() + ": " + param.getParameterName();
+    }
     if (plugin != nullptr)
         return plugin->getName() + ": " + param.getParameterName();
     if (auto* macro = dynamic_cast<te::MacroParameter*> (&param))

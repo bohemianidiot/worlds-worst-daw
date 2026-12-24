@@ -2,7 +2,7 @@
 #include "Beat.h"
 #include "Devices.h"
 #include "MidiEffects.h"
-#include "Racks.h"
+#include "RackChains.h"
 #include "Tracks.h"
 
 namespace wwd
@@ -61,7 +61,7 @@ void keepGate (te::Track& track)
     auto plugin = track.edit.getPluginCache().createNewPlugin (RowCutPlugin::xmlTypeName, {});
     plugin->state.setProperty (gateID, true, nullptr);
     setRole (*plugin, PluginRole::mixer);
-    const auto devices = deviceChain (track);
+    const auto devices = chainParts (track);
     auto at = devices.isEmpty() ? 0 : track.pluginList.indexOf (devices.getLast()) + 1;
     while (at < track.pluginList.size() && (isRowSend (*track.pluginList[at]) || dynamic_cast<RowCutPlugin*> (track.pluginList[at]) != nullptr))
         ++at;
