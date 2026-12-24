@@ -31,6 +31,19 @@ public:
     }
     static te::AutomatableParameter& control (te::Plugin& plugin, int index) { return *plugin.getAutomatableParameter (2 + index); }   // after dry and wet
     static void play (te::AutomatableParameter& param) { param.updateFromAutomationSources ({}); }
+    /** Tracktion looks at a changed curve 10 ms later, its track there or not. Timers go off in order, so once one started now
+        has, theirs have: a fixed wait was too short on a busy Mac. */
+    void letCurvesSettle()
+    {
+        auto done = false;
+        te::LambdaTimer after { [&done] { done = true; } };
+        after.startTimer (20);
+        const auto deadline = juce::Time::getMillisecondCounter() + 10000;
+        while (! done && juce::Time::getMillisecondCounter() < deadline)
+            pumpMessages (10);
+        expect (done);
+    }
+
     /** What Tracktion does within a second of a plugin leaving the song, and what holds it then lets go. */
     void letGo (te::Edit& edit)
     {
@@ -68,7 +81,7 @@ public:
                 play (control (fake, 1));
                 expectWithinAbsoluteError (FakePlugin::in (fake).getParameters()[1]->getValue(), 0.7f, 0.001f);
             }
-            pumpMessages (50);   // Tracktion looks at a changed curve 10 ms later, its track there or not
+            letCurvesSettle();
             {
                 auto& fake = fakeOn (*track);
                 edit.getUndoManager().beginNewTransaction();
