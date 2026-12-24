@@ -194,7 +194,7 @@ private:
         const auto row = [&] (const juce::String& id) -> const wwd::PortalRow& { return *std::find_if (rows.begin(), rows.end(), [&] (const wwd::PortalRow& r) { return r.id == "test." + id; }); };
         row ("name").setFieldText ("Guitar");
         expect (a->getName() == "Guitar" && b->getName() == "Guitar");
-        expect (row ("output").options() == juce::StringArray ({ "Main", bus->getName() }));
+        expect (row ("output").options() == juce::StringArray { "Main", bus->getName() });
         type (row ("output"), 1.0);
         expect (wwd::outputOf (*a) == bus && wwd::outputOf (*b) == bus);
         edit->getUndoManager().undo();
