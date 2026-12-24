@@ -17,10 +17,10 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 | I | Jam, deeper: legato, follow actions, recording into a cell | Opus | not started |
 | J | Note amounts and lanes as modulation targets | Opus | not started |
 | K | Device looks: drafts for Stephen to react to (no app code) | Opus | built 2026-12-23: [prototypes/device-looks/](../../prototypes/device-looks/index.html) |
-| L | Devices, redesigned (14.1), from the direction Stephen chose | Opus | not started |
+| L | Devices, redesigned (14.1), from the direction Stephen chose | Opus | **on hold until his playtest is done** (Stephen, 2026-12-23): not part of this push's run |
 | G | Simplify, consistency sweep, docs check, playtest list (always last) | Opus | not started |
 
-**Waits for Stephen, so not in this push:** the playtest; Auto grid; CLAP; sampled piano and strings; M20; M21; merging to `main`.
+**Waits for Stephen, so not in this push:** the playtest; L, the device redesign, after it; Auto grid; CLAP; sampled piano and strings; M20; M21; merging to `main`.
 
 ## Questions for Stephen
 Each with the session that asks and what was done meanwhile.
@@ -109,6 +109,7 @@ Make one page in `prototypes/device-looks/` with two or three clearly different 
 **Done:** the page opens by double-clicking, checked on screen; 14-look.md points to it. **Out of scope:** anything in `src/`.
 
 ## L. Devices, redesigned (14.1)
+**On hold: don't start until Stephen says his playtest is done.** What he finds goes into the spec first.
 **Purpose:** Stephen wants devices to be pictures you work with, not a flood of dials and labels; he chose the direction on 2026-12-23. **Pillars:** 1, 3, 9.
 **Read:** 14-look.md (14.0 and its *Chosen*, 14.1, "Devices and panels", "14.0, left to work out", "Porcelain takes on colour"), decisions.md "How devices look", `prototypes/device-looks/`, devices.md "Faces", theme-engine.md, racks.md and modulation.md after F, `src/ui/DevicePanel`, `src/ui/DeviceFace`.
 **Prior art to study:** Vital's own layout first (K couldn't reach its manual), then what the page's research table lists.
