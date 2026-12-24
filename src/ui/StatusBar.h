@@ -32,6 +32,9 @@ public:
     /** Whether MIDI is coming in now: lights the word MIDI. */
     std::function<bool()> midiHeard;
 
+    /** What the app is waiting for, shown for as long as it's not empty (Map to...). */
+    std::function<juce::String()> waitingFor;
+
     /** Text appended to the device readout, e.g. " · PDC 3.0 ms" (empty for none). */
     void setReadoutSuffix (const juce::String&);
 

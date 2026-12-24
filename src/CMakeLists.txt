@@ -101,6 +101,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/DeviceFace.cpp
     ui/DevicePanel.cpp
     ui/Knob.cpp
+    ui/MapSpot.cpp
     ui/ModulationRail.cpp
     ui/RackHead.cpp
     ui/MixerView.cpp

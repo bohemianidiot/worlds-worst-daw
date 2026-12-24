@@ -239,6 +239,17 @@ public:
             settings.showStyle (target);
         };
         wwd::styleMenu::installFallback();
+        statusBar.waitingFor = [this]
+        {
+            auto* learn = session != nullptr ? &session->song.getControlLearn() : nullptr;
+            if (learn == nullptr || learn->mapping().isEmpty())
+                return juce::String();
+            const auto source = wwd::findSource (session->song.getEdit(), learn->mapping());
+            if (! source)   // removed meanwhile
+                learn->cancelMapping();
+            return source ? source.name() + ": click what it should move. Shift-click for several, Esc cancels" : juce::String();
+        };
+        dockHost.onEscape = [this] { return session != nullptr && session->song.getControlLearn().cancelMapping(); };
         audioEngine.onNotice = themeManager.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
 
         if (const auto notice = themeManager.takeNotice(); notice.isNotEmpty())   // a theme problem at startup
@@ -1011,6 +1022,26 @@ public:
         add ([shoot, this] { shoot ("picked-rack", *getTopLevelComponent()); actions.run ("modulation.next"); actions.run ("modulation.next"); });
         add ([shoot, this] { shoot ("picked-source", *getTopLevelComponent()); actions.run ("device.next"); actions.run ("device.knobs"); });
         add ([shoot, this] { shoot ("picked-knob", *getTopLevelComponent()); dockHost.toggleMaximised ("devices"); });
+        group = "mapping";   // Map to... waiting for a click, the panels at their usual sizes; then what it connected
+        add ([this, editFirst]
+        {
+            editFirst (false);
+            auto& track = *session->selection.getTrack();
+            for (const auto* type : { "wwdFilter", "wwdDelay" })
+                wwd::insertDevice (track, wwd::createStock (track.edit, type));
+            const auto lfo = wwd::addSource (track, wwd::SourceKind::lfo);
+            dockHost.showPanel ("mixer");
+            dockHost.showPanel ("devices");
+            session->devicePanel.pickSource (lfo);
+            actions.run ("modulation.map");
+        });
+        add ([shoot, this]
+        {
+            shoot ("mapping", *getTopLevelComponent());
+            auto& track = *session->selection.getTrack();
+            session->song.getControlLearn().choose (*wwd::shownParameters (*wwd::deviceChain (track).getFirst())[1], false);
+        });
+        add ([shoot, this] { shoot ("mapping-done", *getTopLevelComponent()); });
         group = "whole-song";   // sources on Main, one moving two tracks, seen from a track and from Main
         add ([this, editFirst]
         {

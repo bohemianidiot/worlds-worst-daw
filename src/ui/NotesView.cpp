@@ -2437,6 +2437,8 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
     {
         return true;
     }
+    if (auto* learn = key == juce::KeyPress::escapeKey ? ControlLearn::of (edit) : nullptr; learn != nullptr && learn->cancelMapping())
+        return true;
     if (key == juce::KeyPress::escapeKey && source != nullptr)
     {
         // Esc: clears the selection, else goes back to the Pointer.

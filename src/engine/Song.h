@@ -36,7 +36,7 @@ public:
     ~Song();
 
     te::Edit& getEdit()                 { return *edit; }
-    ControlLearn& getControlLearn()     { return controlLearn; }
+    ControlLearn& getControlLearn()     { return *controlLearn; }
     Recorder& getRecorder()             { return *recorder; }
     juce::File getFile() const          { return file; }
     juce::String getName() const        { return file.getFileNameWithoutExtension(); }
@@ -104,7 +104,7 @@ private:
     std::unique_ptr<AutomationPasses> passes;              // and this (automation.md: a pass is its own undo step)
     std::unique_ptr<CellFollower> follower;                // what cells do once they've played (session.md)
     std::unique_ptr<Recorder> recorder;                    // takes, punch and adding (takes.md)
-    ControlLearn controlLearn;                             // touching a control to automate or pin it
+    std::unique_ptr<ControlLearn> controlLearn;            // touching a control to automate, pin or map it
     juce::String loadError;
     bool recovered = false;    // opened from an autosave left behind
     juce::String lastAutosave; // what the autosave holds, so an unchanged song isn't rewritten every minute

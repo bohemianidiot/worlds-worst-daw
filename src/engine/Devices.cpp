@@ -284,6 +284,49 @@ juce::String parameterTooltip (te::AutomatableParameter& param)
     return param.getParameterName() + ".";
 }
 
+namespace
+{
+std::vector<ControlLearn*>& learners()
+{
+    static std::vector<ControlLearn*> all;
+    return all;
+}
+} // namespace
+
+ControlLearn::ControlLearn (te::Edit& e) : edit (e) { learners().push_back (this); }
+
+ControlLearn::~ControlLearn()
+{
+    stop();
+    std::erase (learners(), this);
+}
+
+ControlLearn* ControlLearn::of (te::Edit& wanted)
+{
+    for (auto* learner : learners())
+        if (&learner->edit == &wanted)
+            return learner;
+    return nullptr;
+}
+
+bool ControlLearn::cancelMapping()
+{
+    if (mapping().isEmpty())
+        return false;
+    stop();
+    return true;
+}
+
+void ControlLearn::choose (te::AutomatableParameter& param, bool another)
+{
+    if (mapping().isEmpty())
+        return;
+    const auto onLearnt = learnt;   // kept: stopping lets go of it
+    if (! another)
+        stop();
+    onLearnt (param);
+}
+
 void ControlLearn::start (const juce::String& newPurpose, const juce::Array<te::AutomatableParameter*>& controls, Learnt onLearnt)
 {
     stop();

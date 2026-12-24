@@ -115,8 +115,8 @@ void StatusBar::timerCallback()
     if (std::exchange (noticeUntil, 0.0) > 0.0)
         message.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
 
-    // The nearest tooltip at or above the component under the mouse.
-    juce::String info;
+    // What's being waited for, else the nearest tooltip at or above the component under the mouse.
+    auto info = waitingFor != nullptr ? waitingFor() : juce::String();
     for (auto* c = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse(); c != nullptr && info.isEmpty();
          c = c->getParentComponent())
         if (auto* client = dynamic_cast<juce::TooltipClient*> (c))

@@ -427,3 +427,12 @@ Changes "A modulation source belongs to its track": where a source lives says ho
 
 ## 2026-12-23 — Chains side by side are still devices in a row (DRAFT, push 2)
 "A rack is a label round devices in a row" stays true. A chain is a rack inside the rack, and small parts of ours between the chains keep the incoming sound, hand it to each chain and add them up. Tracktion's racks were the other way: they can't nest, take devices out of the track's chain that everything reads, and run branches at once, where macros aren't safe. The price: chains' delays add up instead of the longest counting, and chains take effects only, so no key or loudness splits.
+
+## 2026-12-23 — Modulation connects by click, as MIDI mapping does
+Stephen: dragging a source onto things "sounds messy"; right-click, map, and "your next click connects it". *Map to…* is the main way for knobs, faders, sends and note amounts alike, with *Modulate* on the target's right-click as the other way round. Dragging a chip onto a knob stays as a second way; note amounts don't get it. Built on the same learn mode as *Automate a control* (modulation.md "Map to…").
+
+## 2026-12-23 — A note is what you wrote, altered by the effects on it
+Stephen liked "the idea of the core note getting shifted or altered by the 'fx'", as adjustment layers were meant to be. So a source that drives a note amount isn't a system of its own: it turns an amount of an adjustment, or the groove's, and resets, switches off and becomes permanent with it. The amount is read once for each note, at the note's start in the song, worked out from the source's settings rather than listened to, so playback, the picture and export agree (modulation.md "Note amounts").
+
+## 2026-12-23 — The solid note is where it plays, a faint mark is where it was written
+Stephen: "the faint mark where its based and the solid where its playing." The same for adjustments, the groove and sources, in the grid and the velocity lane. It means a swung note is drawn late, which the grid didn't do (properties-portal.md "Written and playing").

@@ -156,6 +156,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/BeatView.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveShape.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Knob.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/MapSpot.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/ModulationRail.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/RackHead.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/DevicePanel.cpp

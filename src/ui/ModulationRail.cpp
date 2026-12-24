@@ -184,7 +184,7 @@ public:
     Chip (ModulationRail& r, const ModSource& s) : source (s), rail (r)
     {
         tagElement (*this, "devices/source");
-        setTooltip (juce::String ("Drag onto a knob to move it with this") + (s.reachesSong() ? ", on any track" : "")
+        setTooltip (juce::String ("Right-click and choose Map to..., then click a knob, to move it with this") + (s.reachesSong() ? ", on any track" : "")
                     + ". Click to show or hide its settings; right-click for more.");
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
     }
@@ -382,6 +382,18 @@ public:
 
     te::AutomatableParameter* getParameter() const { return param.get(); }
 
+    /** Double-click the number to type it. */
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (! value.getBounds().contains (e.getPosition()))
+            return;
+        typed.open (*this, value.getBounds(), value.getText(), [this] (const juce::String& text)
+        {
+            if (const auto to = parseAmount (text))
+                amount.setValue (*to, juce::sendNotificationSync);
+        });
+    }
+
     void refresh()
     {
         for (const auto& m : modulationsOf (*param))
@@ -389,8 +401,7 @@ public:
             {
                 if (! amount.isMouseButtonDown())
                     amount.setValue (m.amount(), juce::dontSendNotification);
-                const auto percent = juce::roundToInt (m.amount() * 100.0f);
-                value.setText ((percent > 0 ? "+" : "") + juce::String (percent) + "%", juce::dontSendNotification);
+                value.setText (percentText (m.amount()), juce::dontSendNotification);
             }
     }
 
@@ -417,6 +428,7 @@ private:
     juce::Label name, value;
     juce::Slider amount;
     juce::TextButton remove { closeMark };
+    InlineName typed;
 };
 
 SourceCard::SourceCard (const ModSource& s) : source (s)
@@ -471,7 +483,7 @@ bool SourceCard::refresh()
     if (const auto text = source.name(); text != name.getText())
     {
         name.setText (text, juce::dontSendNotification);
-        hint.setText ("Moves nothing yet. Drag " + text + " from the left onto any knob, or right-click a knob or fader and choose Modulate.", juce::dontSendNotification);
+        hint.setText ("Moves nothing yet. Right-click " + text + ", choose Map to... and click a knob or fader. Or right-click a knob or fader and choose Modulate.", juce::dontSendNotification);
     }
     hint.setVisible (targets.empty());
     for (auto& row : targets)

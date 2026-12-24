@@ -84,20 +84,32 @@ bool isPinned (te::AutomatableParameter&);
     when it's grabbed, since a hosted plugin also reports values on its own (presets, its window opening); ours also
     when set (a wheel, a typed value). Automation playing never counts. Used by Automate a control (automation.md)
     and a card's + (devices.md). One per song, so starting one ends the last; `purpose` says which is waiting (""
-    when off). Listeners hear each start and stop. Nothing is saved. */
+    when off). Listeners hear each start and stop. Nothing is saved.
+    **Map to...** (modulation.md) waits for a click on a control of ours instead (MapSpot), or a grab in a plugin's window. */
 class ControlLearn final : public juce::ChangeBroadcaster,
                            private te::AutomatableParameter::Listener
 {
 public:
     using Learnt = std::function<void (te::AutomatableParameter&)>;
     static constexpr const char* automate = "automate";   // Automate a control's purpose; a card's + uses "pin <itemID>" 
-    ~ControlLearn() override { stop(); }
+    static constexpr const char* mapTo = "map ";       // Map to...'s, before its source's id
+    explicit ControlLearn (te::Edit&);
+    ~ControlLearn() override;
+    /** The song's (none: a song opened without one, as an export's copy is). */
+    static ControlLearn* of (te::Edit&);
 
     void start (const juce::String& purpose, const juce::Array<te::AutomatableParameter*>& controls, Learnt learnt);
     void stop();
     juce::String getPurpose() const { return purpose; }
+    /** While Map to... waits: the id of the source to connect; else empty. */
+    juce::String mapping() const { return purpose.startsWith (mapTo) ? purpose.substring ((int) juce::String (mapTo).length()) : juce::String(); }
+    /** Ends Map to..., if it's waiting (Esc). */
+    bool cancelMapping();
+    /** A click on a control while Map to... waits; `another`: it goes on waiting for the next. */
+    void choose (te::AutomatableParameter&, bool another);
 
 private:
+    te::Edit& edit;
     juce::String purpose;
     juce::ReferenceCountedArray<te::AutomatableParameter> watched;
     Learnt learnt;

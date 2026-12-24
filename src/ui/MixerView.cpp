@@ -26,15 +26,19 @@ class MixerView::Fader final : public juce::Component,
                                 public juce::SettableTooltipClient
 {
 public:
-    explicit Fader (te::AutomatableParameter& p) : param (&p), gesture (p)
+    explicit Fader (te::AutomatableParameter& p) : param (&p), gesture (p), spot (p)
     {
+        addChildComponent (spot);
         tagElement (*this, "mixer/strip/fader");
         setTooltip ("Volume. Drag, Ctrl-drag for fine moves, double-click for 0 dB, right-click to modulate it, learn MIDI or show its automation.");
         refresh();
     }
 
+    void resized() override { spot.setBounds (getLocalBounds()); }
+
     void refresh()
     {
+        spot.refresh();
         if (isMouseButtonDown())
             return;
         const auto now = baseNormalised (*param);
@@ -127,6 +131,7 @@ public:
 private:
     te::AutomatableParameter::Ptr param;
     ParameterGesture gesture;
+    MapSpot spot;
     float position = 0.0f, lastY = 0.0f;
     bool automated = false;   // shows the automation mark
 
@@ -195,7 +200,7 @@ private:
 class MixerView::SendRow final : public juce::Component
 {
 public:
-    explicit SendRow (te::AuxSendPlugin& s) : send (&s), gesture (*s.gain)
+    explicit SendRow (te::AuxSendPlugin& s) : send (&s), gesture (*s.gain), spot (*s.gain)
     {
         bus.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (bus, TextStyle::small);
@@ -212,6 +217,7 @@ public:
         pre.onClick = [this] { setPreFader (*send, ! isPreFader (*send)); };
         for (auto* c : std::initializer_list<juce::Component*> { &bus, &level, &pre })
             addAndMakeVisible (c);
+        addChildComponent (spot);
         lookAndFeelChanged();
         refresh();
     }
@@ -220,6 +226,7 @@ public:
 
     void refresh()
     {
+        spot.refresh();
         if (auto* target = busOf (*send))
             bus.setText (target->getName(), juce::dontSendNotification);
         if (! level.isMouseButtonDown())
@@ -235,6 +242,7 @@ public:
         pre.setBounds (area.removeFromRight (t.size.toggle));
         level.setBounds (area.removeFromRight (t.size.row));
         bus.setBounds (area);
+        spot.setBounds (getLocalBounds().withTrimmedRight (pre.getWidth()));
     }
 
     void lookAndFeelChanged() override
@@ -254,6 +262,7 @@ public:
 private:
     juce::ReferenceCountedObjectPtr<te::AuxSendPlugin> send;
     ParameterGesture gesture;
+    MapSpot spot;
     juce::Label bus;
     Dial level;
     juce::TextButton pre { "P" };

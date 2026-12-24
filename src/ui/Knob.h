@@ -1,6 +1,7 @@
 #pragma once
 
 #include "InlineName.h"
+#include "MapSpot.h"
 #include "engine/Modulation.h"
 #include "theme/ThemeLookAndFeel.h"
 
@@ -9,6 +10,10 @@ namespace wwd
 /** The right-click menu every parameter control shares: Modulate (the track's sources), Show automation, Learn MIDI / Cancel, the mapping with
     Forget, and Unpin for a hosted plugin's pinned parameter; `extra` items (a send's Remove send) follow a separator. */
 void showParameterMenu (te::AutomatableParameter&, juce::PopupMenu extra = {});
+
+/** How far a source moves something, as it reads ("+25%"), and as typed (none: not a number); -1 to 1. */
+juce::String percentText (float amount);
+std::optional<float> parseAmount (const juce::String&);
 
 /** The mark a control with automation shows (automation.md, DRAFT): a dot in the automation colour at the bottom-left
     of `control`. */
@@ -49,7 +54,7 @@ public:
     filter's type, a note length) has a button that opens them as a menu. Polled with refresh(). A small
     accent dot marks a parameter mapped to a MIDI controller, and the automation mark one with automation.
     Right-click for Modulate, MIDI learn and Show automation. A modulation source dropped on it moves it: a ring outside
-    the dial shows how far, in the source's colour, with a dot where it is now; Alt-drag changes how far. The dial and
+    the dial shows how far, in the source's colour, with a dot where it is now; Alt-drag changes how far; so does How far... in its menu. The dial and
     the value stay where the control itself is set.
     Double-click the value to type one. With the keys (takeKeys): Up and Down turn it (Ctrl finely), Left, Right and Tab go
     to the knobs beside it, a digit or Enter types a value (or opens its menu, or flips its switch), Esc gives them back. */
@@ -97,6 +102,7 @@ private:
     std::optional<Modulation> shownModulation() const;
     juce::Label name, value;
     InlineName typed;
+    MapSpot spot;           // lit while Map to... waits
     bool turning = false;   // Up or Down is held: one undo step until it's let go
 
     void stopTurning();

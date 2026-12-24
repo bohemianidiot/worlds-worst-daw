@@ -1,5 +1,6 @@
 #include "Knob.h"
 #include "DragFeel.h"
+#include "AppearanceControls.h"
 #include "ModulationRail.h"
 #include "ParameterRows.h"
 #include "StyleMenu.h"
@@ -10,6 +11,22 @@
 
 namespace wwd
 {
+namespace { const juce::String howFarItem { "How far " }; }
+
+juce::String percentText (float amount)
+{
+    const auto percent = juce::roundToInt (amount * 100.0f);
+    return (percent > 0 ? "+" : "") + juce::String (percent) + "%";
+}
+
+std::optional<float> parseAmount (const juce::String& typed)
+{
+    const auto number = typed.removeCharacters ("% ").replace (juce::String::fromUTF8 ("\xe2\x88\x92"), "-").trimCharactersAtStart ("+");
+    if (! number.containsAnyOf ("0123456789") || ! number.containsOnly ("-.0123456789"))
+        return std::nullopt;
+    return juce::jlimit (-1.0f, 1.0f, number.getFloatValue() / 100.0f);
+}
+
 void showParameterMenu (te::AutomatableParameter& parameter, juce::PopupMenu extra)
 {
     te::AutomatableParameter::Ptr param (&parameter);
@@ -35,6 +52,20 @@ void showParameterMenu (te::AutomatableParameter& parameter, juce::PopupMenu ext
         }
         if (sources.getNumItems() > 0)
             sources.addSeparator();
+        for (const auto& m : modulationsOf (*param))
+            sources.addItem (howFarItem + m.source.name() + juce::String (juce::CharPointer_UTF8 (" moves it\xe2\x80\xa6")), [param, source = m.source, now = percentText (m.amount())]
+            {
+                appearance::askForName ("How far " + source.name() + " moves " + laneName (*param) + ", from -100% to 100%", now, [param, source] (const juce::String& typed)
+                {
+                    const auto amount = parseAmount (typed);
+                    for (const auto& moving : modulationsOf (*param))
+                        if (amount && moving.source == source)
+                        {
+                            param->getEdit().getUndoManager().beginNewTransaction();
+                            setAmount (moving, *amount);
+                        }
+                });
+            });
         sources.addSubMenu ("New", newSourceMenu (*track, [param] (const ModSource& made) { modulate (made, *param); }));
         menu.addSubMenu ("Modulate", sources);
     }
@@ -103,8 +134,9 @@ void SwitchButton::mouseDown (const juce::MouseEvent& e)
 void SwitchButton::mouseUp (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) TextButton::mouseUp (e); }
 
 //==============================================================================
-Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p), choices (choicesOf (p)), isSwitch (hasTwoStates (p)), gesture (p)
+Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p), choices (choicesOf (p)), isSwitch (hasTwoStates (p)), gesture (p), spot (p)
 {
+    addChildComponent (spot);
     if (! choices.isEmpty())
     {
         toggle.setWantsKeyboardFocus (false);
@@ -203,6 +235,8 @@ void Knob::refresh()
         repaint();
     }
 
+    spot.refresh();
+
     Ring now;
     if (const auto m = shownModulation())
         now = { true, m->source.goesBothWays(), position, m->amount(), param->getCurrentNormalisedValue(), m->source.colour() };
@@ -272,7 +306,11 @@ bool Knob::keyPressed (const juce::KeyPress& key)
     const auto tab = is (juce::KeyPress::tabKey);
     if (is (juce::KeyPress::escapeKey))
     {
-        giveAwayKeyboardFocus();
+        if (auto* learn = ControlLearn::of (param->getEdit()); learn == nullptr || ! learn->cancelMapping())
+            giveAwayKeyboardFocus();
+    }
+    else if (is (juce::KeyPress::returnKey) && spot.choose (key.getModifiers().isShiftDown()))
+    {
     }
     else if (tab || is (juce::KeyPress::leftKey) || is (juce::KeyPress::rightKey))
     {
@@ -414,6 +452,7 @@ void Knob::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds();
+    spot.setBounds (area);
     const auto textHeight = (area.getHeight() - t.size.knob) / 2;
     name.setBounds (area.removeFromTop (textHeight));
     value.setBounds (area.removeFromBottom (textHeight));

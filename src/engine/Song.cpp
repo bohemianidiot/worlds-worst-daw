@@ -220,6 +220,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     audibility = std::make_unique<AudibilityWatcher> (*edit);
     removedDevices = std::make_unique<RemovedDevices> (*edit);
     beatProperties = std::make_unique<BeatPropertyWatcher> (*edit);
+    controlLearn = std::make_unique<ControlLearn> (*edit);
     passes = std::make_unique<AutomationPasses> (*edit);
 
     if (! isNew && ! openElsewhere && journal.exists())   // a recording was cut off: its takes come back as clips
@@ -280,7 +281,7 @@ Song::~Song()
     audibility.reset();
     removedDevices.reset();
     beatProperties.reset();
-    controlLearn.stop();
+    controlLearn->stop();
     passes.reset();
     edit.reset();   // release the files before deleting them
     if (! openElsewhere)

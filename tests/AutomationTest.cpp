@@ -399,7 +399,7 @@ public:
             wwd::insertDevice (track, utility);
             auto& gain = *utility->getAutomatableParameterByID ("gain");
             auto& pan = *wwd::faderOf (track)->panParam;
-            wwd::ControlLearn learn;
+            wwd::ControlLearn learn (*edit);
             te::AutomatableParameter* learnt = nullptr;
             const auto automate = [&]
             {

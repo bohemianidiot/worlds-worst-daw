@@ -4,6 +4,7 @@
 #include "engine/Modulation.h"
 #include "engine/Song.h"
 #include "engine/UtilityPlugin.h"
+#include "ui/Knob.h"
 #include "TestEngine.h"
 
 namespace
@@ -49,6 +50,56 @@ public:
                 said.add (control.name + " " + wwd::baseText (*control.param));
             expectEquals (said.joinIntoString (", "), juce::String ("Wave Sine, Restart With song, Speed 1 bar, Rate x 1.00, Start at 0%, Goes Both ways"));
             wwd::removeSource (lfo);
+        }
+
+        beginTest ("Map to...: lit on what it can move, a click connects once and leaves the value, Shift goes on, Esc ends it");
+        {
+            const auto lfo = wwd::addSource (track, wwd::SourceKind::lfo), macro = wwd::addSource (track, wwd::SourceKind::macro);
+            auto& elsewhere = *wwd::faderOf (*wwd::addAudioTrack (*edit))->volParam;
+            expect (wwd::ControlLearn::of (*edit) == nullptr);
+            wwd::ControlLearn learn (*edit);
+            wwd::MapSpot onVolume (volume), onElsewhere (elsewhere), onItself (*lfo.controls()[0].param);
+            const auto look = [&] { for (auto* spot : { &onVolume, &onElsewhere, &onItself }) spot->refresh(); };
+            look();
+            expect (! onVolume.isVisible() && ! onVolume.choose (false));
+
+            int heard = 0;
+            const auto start = [&] (const wwd::ModSource& s) { wwd::startMapping (s, [&heard] (const wwd::ModSource&, te::AutomatableParameter&) { ++heard; }); look(); };
+            start (lfo);
+            expect (learn.mapping() == lfo.id() && onVolume.isVisible() && ! onElsewhere.isVisible() && ! onItself.isVisible());
+            const auto was = wwd::baseValue (volume);
+            volume.setParameter (was * 0.5f, juce::sendNotification);   // turning one of ours isn't a click
+            volume.setParameter (was, juce::sendNotification);
+            expect (learn.mapping().isNotEmpty() && wwd::modulationsOf (volume).empty());
+            expect (onVolume.choose (true) && learn.mapping() == lfo.id());
+            expect (onVolume.choose (false) && learn.mapping().isEmpty() && ! onVolume.isVisible());
+            expectEquals (heard, 2);
+            expectEquals ((int) wwd::modulationsOf (volume).size(), 1);   // it moved that already
+            expectWithinAbsoluteError (wwd::modulationsOf (volume)[0].amount(), wwd::firstAmount, 1.0e-6f);
+            expectWithinAbsoluteError (wwd::baseValue (volume), was, 1.0e-6f);
+
+            start (lfo);
+            start (macro);   // the last one asked for is the one that waits
+            expect (learn.mapping() == macro.id());
+            expect (learn.cancelMapping() && ! learn.cancelMapping());
+            learn.start (wwd::ControlLearn::automate, { &volume }, [] (te::AutomatableParameter&) {});
+            look();
+            expect (! learn.cancelMapping() && ! onVolume.isVisible());   // Automate a control is its own
+            learn.stop();
+            start (macro);
+            wwd::removeSource (macro);
+            look();
+            expect (! onVolume.isVisible() && ! onVolume.choose (false));
+            learn.stop();
+            wwd::removeSource (lfo);
+        }
+
+        beginTest ("How far, as typed and read");
+        {
+            expectWithinAbsoluteError (wwd::parseAmount ("-40 %").value_or (9.0f), -0.4f, 1.0e-6f);
+            expectWithinAbsoluteError (wwd::parseAmount ("+250").value_or (9.0f), 1.0f, 1.0e-6f);
+            expect (! wwd::parseAmount ("far") && ! wwd::parseAmount (""));
+            expectEquals (wwd::percentText (0.25f), juce::String ("+25%"));
         }
 
         beginTest ("Only things on its own track, and the card shown is remembered");

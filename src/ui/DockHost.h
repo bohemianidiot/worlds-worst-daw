@@ -39,6 +39,8 @@ public:
     std::function<Layout (const Layout&, const juce::String&)> withHome;
     /** Panels Esc closes when they're the front float (docking.md: Settings, Routing). */
     std::set<juce::String> closeOnEscape;
+    /** Esc goes here first, from any window: true if it was used. */
+    std::function<bool()> onEscape;
     /** Panels that only float or pop out (docking.md: Settings): dragging them shows no zones, and nothing joins them. */
     std::set<juce::String> floatOnly;
     /** The keys pop-out windows pass on to the app's commands. */

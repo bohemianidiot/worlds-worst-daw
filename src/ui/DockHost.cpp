@@ -991,6 +991,8 @@ bool DockHost::Escape::keyPressed (const juce::KeyPress& key, juce::Component* f
         host.endDrag (true);
         return true;
     }
+    if (host.onEscape != nullptr && host.onEscape())
+        return true;
     if (host.maximised.isNotEmpty())
     {
         host.toggleMaximised (host.maximised);

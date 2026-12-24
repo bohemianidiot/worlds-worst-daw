@@ -167,12 +167,7 @@ public:
         if (! waiting)
             return;
         // Learn mode (devices.md): the device a moved control would be taken from.
-        const auto& part = t.partsOf ("devices/learning").clip;
-        const auto area = getLocalBounds().toFloat().reduced (part.outline / 2.0f);
-        g.setColour (t.roles.accent.withAlpha (part.fill));
-        g.fillRoundedRectangle (area, material.radius);
-        g.setColour (t.roles.accent);
-        g.drawRoundedRectangle (area, material.radius, part.outline);
+        paintLearning (g, t, getLocalBounds().toFloat(), material.radius);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -1020,7 +1015,7 @@ void DevicePanel::Picker::mouseDown (const juce::MouseEvent& e)
         if (auto* rack = dynamic_cast<RackHead*> (c))
             return panel.pickRack (rack->getRack());
         if (auto* source = dynamic_cast<SourceCard*> (c))
-            return panel.pickSource (source->getSource());
+            return e.mods.isPopupMenu() && e.eventComponent == source ? panel.showSourceMenu (source->getSource()) : panel.pickSource (source->getSource());
     }
 }
 
@@ -1052,7 +1047,7 @@ const std::vector<DevicePanel::Everywhere>& DevicePanel::everywhere()
         { "device.add", true }, { "device.next", true }, { "device.previous", true }, { "device.toggle", false }, { "device.remove", false },
         { "device.moveEarlier", false }, { "device.moveLater", false }, { "device.rack", false }, { "device.takeOut", false }, { "device.knobs", true },
         { "device.nextPreset", false }, { "device.previousPreset", false }, { "rack.fold", false }, { "rack.unpack", false }, { "rack.savePreset", false }, { "rack.addChain", false }, { "rack.soloChain", false },
-        { "modulation.next", true }, { "modulation.previous", true }, { "modulation.remove", false }, { "modulation.wholeSong", false } };
+        { "modulation.next", true }, { "modulation.previous", true }, { "modulation.map", false }, { "modulation.remove", false }, { "modulation.wholeSong", false } };
     return list;
 }
 
@@ -1125,6 +1120,17 @@ void DevicePanel::addActions()
     handle ("rack.savePreset", [this] { saveRack(); }, [this] { return chosenRack() && ! chosenDevices().isEmpty(); });
     for (const auto& [id, by] : { std::pair ("modulation.next", 1), std::pair ("modulation.previous", -1) })
         handle (id, [this, way = by] { chooseNextSource (way); }, onSources);
+    handle ("modulation.map", [this]
+    {
+        const auto source = chosenSource();
+        if (learn.cancelMapping())
+            return;
+        startMapping (source, [panel = SafePointer<DevicePanel> (this)] (const ModSource& from, te::AutomatableParameter& param)
+        {
+            if (panel != nullptr)
+                panel->notice (from.name() + " moves " + laneName (param));
+        });
+    }, onSource, [this] { return learn.mapping().isNotEmpty() && learn.mapping() == sourcePicked; });
     handle ("modulation.remove", step ([this] { removeSource (chosenSource()); }), onSource);
     const auto sendTo = [this] () -> te::Track* { const auto source = chosenSource(); return ! source ? nullptr : source.reachesSong() ? track.get() : &mainTrack (track->edit); };
     handle ("modulation.wholeSong", step ([this, sendTo]
@@ -1203,6 +1209,7 @@ void DevicePanel::showSourceMenu (const ModSource& source)
     pickSource (source);
     juce::PopupMenu menu;
     actions.addTo (menu, "edit.rename", this);
+    actions.addTo (menu, "modulation.map", this);
     actions.addTo (menu, "modulation.wholeSong", this);
     actions.addTo (menu, "modulation.remove", this, "Remove");
     styleMenu::show (std::move (menu));
