@@ -1,0 +1,279 @@
+#include "NoteDrives.h"
+#include "NoteLayers.h"
+#include "Session.h"
+
+namespace wwd
+{
+namespace
+{
+const juce::Identifier grooveDrivesID ("WWDGROOVEDRIVES"), driveID ("DRIVE"), byID ("by"), ownTimeID ("wwdOwnTime");
+// `source` is what Tracktion and SongParts renumber when a track is copied; `amount` is ours.
+const juce::Identifier amountID ("amount");
+
+using Unit = TimeUnit;
+NoteAmount number (const char* kind, const char* name, const char* label, double min, double max, bool whole = false)
+{
+    return { kind, name, label, { { Unit::noteValue, min, max } }, whole };
+}
+} // namespace
+
+const std::vector<NoteAmount>& noteAmounts()
+{
+    // Travels are DRAFT; the tabs take theirs from here (NoteAdjustmentTabs.cpp).
+    static const std::vector<NoteAmount> list {
+        number ("quantize", "starts", "Quantize: Starts", 0.0, 100.0),
+        number ("quantize", "ends", "Quantize: Ends", 0.0, 100.0),
+        number ("quantize", "swing", "Quantize: Swing", 0.0, 100.0),
+        { "humanize", "timing", "Humanize: Timing", { { Unit::noteValue, 0.0, 0.5 }, { Unit::milliseconds, 0.0, 100.0 } }, false },
+        number ("humanize", "velocity", "Humanize: Velocity", 0.0, 64.0, true),
+        { "humanize", "length", "Humanize: Length", { { Unit::percentOfNote, 0.0, 100.0 }, { Unit::noteValue, 0.0, 0.5 }, { Unit::milliseconds, 0.0, 200.0 } }, false },
+        number ("velocity", "add", "Velocity: Add", -127.0, 127.0, true),
+        number ("velocity", "uniformity", "Velocity: Uniformity", -100.0, 100.0, true),
+        number ("velocity", "all", "Velocity: Set all to", 1.0, 127.0, true),
+        number ("velocity", "from", "Velocity: Ramp from", 1.0, 127.0, true),
+        number ("velocity", "to", "Velocity: Ramp to", 1.0, 127.0, true),
+        number ("velocity", "fromBy", "Velocity: Ramp from", -127.0, 127.0, true),
+        number ("velocity", "toBy", "Velocity: Ramp to", -127.0, 127.0, true),
+        number ("velocity", "accentBy", "Velocity: Accent by", -64.0, 64.0, true),
+        number ("velocity", "lowest", "Velocity: Softest", 1.0, 127.0, true),
+        number ("velocity", "highest", "Velocity: Loudest", 1.0, 127.0, true),
+        number ("length", "legato", "Length: Legato", 0.0, 100.0),
+        { "length", "gap", "Length: Gap or overlap", { { Unit::noteValue, -0.25, 0.25 }, { Unit::milliseconds, -100.0, 100.0 } }, false },
+        number ("length", "scale", "Length: Scale", 10.0, 400.0),
+        number ("length", "ends", "Length: Ends to the grid", 0.0, 100.0),
+        number ("transpose", "steps", "Transpose: Move by", -48.0, 48.0, true),
+        number ("transpose", "octaves", "Transpose: Octaves", -4.0, 4.0, true),
+        number ("groove", "amount", "Groove: Amount", 0.0, 100.0),
+        number ("groove", "velocity", "Groove: Velocity", -100.0, 100.0),
+        { "groove", "random", "Groove: Random", { { Unit::noteValue, 0.0, 0.125 }, { Unit::milliseconds, 0.0, 60.0 } }, false },
+    };
+    return list;
+}
+
+const NoteAmount* noteAmount (const juce::String& kind, const juce::String& name)
+{
+    for (const auto& a : noteAmounts())
+        if (a.kind == kind && a.name == name)
+            return &a;
+    return nullptr;
+}
+
+double driven (const NoteAmount& a, double setting, TimeUnit unit, double share)
+{
+    const auto its = std::find_if (a.travels.begin(), a.travels.end(), [unit] (auto& t) { return t.unit == unit; });
+    const auto& travel = a.travels.size() == 1 || its == a.travels.end() ? a.travels.front() : *its;
+    const auto to = juce::jlimit (std::min (travel.min, setting), std::max (travel.max, setting), setting + share * (travel.max - travel.min));
+    return a.whole ? std::round (to) : to;
+}
+
+//======================================================================================================================
+std::vector<NoteDrive> drivesIn (const juce::ValueTree& tree)
+{
+    std::vector<NoteDrive> drives;
+    for (const auto& child : tree)
+        if (child.hasType (driveID))
+            drives.push_back ({ child[te::IDs::source].toString(), child[amountID].toString(), child[byID] });
+    return drives;
+}
+
+void writeDrives (juce::ValueTree tree, const std::vector<NoteDrive>& drives, juce::UndoManager* undo)
+{
+    if (drivesIn (tree) == drives)
+        return;
+    std::vector<juce::ValueTree> old;
+    for (const auto& child : tree)
+        if (child.hasType (driveID))
+            old.push_back (child);
+    for (size_t i = 0; i < std::max (old.size(), drives.size()); ++i)
+    {
+        if (i >= drives.size())
+        {
+            tree.removeChild (old[i], undo);
+            continue;
+        }
+        juce::ValueTree child = i < old.size() ? old[i] : juce::ValueTree (driveID);
+        auto* um = i < old.size() ? undo : nullptr;
+        child.setProperty (te::IDs::source, drives[i].source, um);
+        child.setProperty (amountID, drives[i].amount, um);
+        child.setProperty (byID, drives[i].by, um);
+        if (i >= old.size())
+            tree.appendChild (child, undo);
+    }
+}
+
+bool isDriveTree (const juce::ValueTree& tree) { return tree.hasType (driveID); }
+
+std::vector<NoteDrive> grooveDrivesOf (const te::MidiClip& clip) { return drivesIn (clip.state.getChildWithName (grooveDrivesID)); }
+
+void setGrooveDrives (te::MidiClip& clip, const std::vector<NoteDrive>& drives)
+{
+    auto* undo = &clip.edit.getUndoManager();
+    if (drives.empty())
+        clip.state.removeChild (clip.state.getChildWithName (grooveDrivesID), undo);
+    else
+        writeDrives (clip.state.getOrCreateChildWithName (grooveDrivesID, undo), drives, undo);
+}
+
+bool hasDrives (const te::MidiClip& clip)
+{
+    if (! grooveDrivesOf (clip).empty())
+        return true;
+    const auto layers = layersOf (clip);
+    return std::any_of (layers.begin(), layers.end(), [] (auto& l) { return ! l.drives.empty(); });
+}
+
+//======================================================================================================================
+bool keepsOwnTime (te::MidiClip& clip) { return isCell (clip) || clip.state[ownTimeID]; }
+
+bool isOwnTimeProperty (const juce::Identifier& id) { return id == ownTimeID; }
+
+void setKeepsOwnTime (te::MidiClip& clip, bool own)
+{
+    if (own)
+        clip.state.setProperty (ownTimeID, true, &clip.edit.getUndoManager());
+    else
+        clip.state.removeProperty (ownTimeID, &clip.edit.getUndoManager());
+}
+
+ClipMoments::ClipMoments (te::MidiClip& clip)
+    : edit (clip.edit), own (keepsOwnTime (clip)),
+      offset (! own ? contentOffsetBeats (clip) : clip.isLooping() ? -clip.getLoopStartBeats().inBeats() : 0.0),
+      loop (clip.isLooping() && ! own ? clip.getLoopLengthBeats().inBeats() : 0.0)
+{
+}
+
+NoteMoment ClipMoments::at (double beat, int pass, int key, int velocity) const
+{
+    const auto in = te::BeatPosition::fromBeats (std::max (0.0, beat + offset + pass * loop));
+    return { edit.tempoSequence.toTime (in).inSeconds(), ! own, key, velocity };
+}
+
+void DriveReader::read (const std::vector<Note>& notes, const juce::String& kind, const std::vector<NoteDrive>& drives,
+                        const std::function<TimeValue (const juce::String&)>& setting, const std::function<void (size_t, const juce::String&, double)>& set)
+{
+    std::set<juce::String> names;
+    for (const auto& d : drives)
+        if (noteAmount (kind, d.amount) != nullptr)
+            names.insert (d.amount);
+    if (names.empty())
+        return;
+    std::vector<size_t> order (notes.size());
+    for (size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    std::stable_sort (order.begin(), order.end(), [&] (size_t a, size_t b) { return notes[a].start < notes[b].start; });
+    auto together = 0.0;   // where the chord a note is in starts
+    for (size_t k = 0; k < order.size(); ++k)
+    {
+        const auto& n = notes[order[k]];
+        if (k == 0 || n.start - together > chordTogether)
+            together = n.start;
+        const auto at = moments.at (together, pass, n.pitch, n.velocity);
+        for (const auto& name : names)
+        {
+            auto share = 0.0;
+            for (const auto& d : drives)
+                if (d.amount == name)
+                    share += (double) reading.levelAt (d.source, at) * d.by;
+            const auto was = setting (name);
+            set (order[k], name, driven (*noteAmount (kind, name), was.amount, was.unit, share));
+        }
+    }
+}
+
+std::vector<GrooveSettings> drivenGroove (te::MidiClip& clip, const std::vector<Note>& notes, DriveReader& reader)
+{
+    const auto drives = grooveDrivesOf (clip);
+    const auto groove = grooveOf (clip);
+    if (drives.empty() || groove.isOff())
+        return {};
+    std::vector<GrooveSettings> each (notes.size(), groove);
+    reader.read (notes, "groove", drives,
+                 [&groove] (const juce::String& name) { return name == "random" ? groove.random : TimeValue { name == "amount" ? groove.amount : groove.velocity }; },
+                 [&each] (size_t i, const juce::String& name, double to)
+                 {
+                     if (name == "random")       each[i].random.amount = to;
+                     else if (name == "amount")  each[i].amount = (float) to;
+                     else                        each[i].velocity = (float) to;
+                 });
+    return each;
+}
+
+//======================================================================================================================
+DrivenCopy::DrivenCopy (te::MidiClip& c, const te::MidiList& copied)
+    : clip (c), drives (hasDrives (c)), looped (c.isLooping() && &copied != &c.getSequence()),
+      loopStart (c.isLooping() ? c.getLoopStartBeats().inBeats() : 0.0), loop (looped ? c.getLoopLengthBeats().inBeats() : 0.0)
+{
+}
+
+int DrivenCopy::passOf (double beat) const { return loop > 0.0 ? (int) std::floor (beat / loop + 1.0e-9) : 0; }
+
+DriveReader& DrivenCopy::reader (int pass)
+{
+    auto& r = readers[pass];
+    if (r == nullptr)
+        r = std::make_unique<DriveReader> (clip, pass);
+    return *r;
+}
+
+Note DrivenCopy::note (const te::MidiNote& copy)
+{
+    auto n = noteOf (copy);
+    const auto record = layerRecordOf (copy);
+    if (! drives || record.isEmpty())
+        return n;
+    // A clip in its own time is the same every pass.
+    const auto pass = keepsOwnTime (clip) ? 0 : passOf (n.start);
+    auto known = passes.find (pass);
+    if (known == passes.end())
+    {
+        Changes changes;
+        for (const auto& [held, now] : drivenNotes (clip, reader (pass)))
+        {
+            const auto was = noteOf (*held);
+            auto by = now;
+            by.start -= was.start;
+            by.length -= was.length;
+            by.pitch -= was.pitch;
+            by.velocity -= was.velocity;
+            if (looped && was.start < loopStart - 1.0e-9)   // cut by the loop's start: it goes on starting there, and ends where it now does
+                by.length += std::exchange (by.start, 0.0);
+            changes[layerRecordOf (*held)] = by;
+        }
+        known = passes.emplace (pass, std::move (changes)).first;
+    }
+    if (const auto by = known->second.find (record); by != known->second.end())
+    {
+        n.start = std::max (looped || n.start < loopStart ? 0.0 : loopStart, n.start + by->second.start);   // a cell's never leaves its loop's start
+        n.length = std::max (1.0 / 64.0, n.length + by->second.length);
+        n.pitch = juce::jlimit (0, 127, n.pitch + by->second.pitch);
+        n.velocity = juce::jlimit (1, 127, n.velocity + by->second.velocity);
+    }
+    return n;
+}
+
+std::vector<GrooveSettings> DrivenCopy::groove (const std::vector<Note>& moved)
+{
+    if (! drives || grooveDrivesOf (clip).empty() || grooveOf (clip).isOff())
+        return {};
+    // Pass by pass, each note counted in the clip's content.
+    std::vector<GrooveSettings> all (moved.size());
+    std::map<int, std::pair<std::vector<size_t>, std::vector<Note>>> byPass;
+    for (size_t i = 0; i < moved.size(); ++i)
+    {
+        auto n = moved[i];
+        const auto pass = passOf (n.start);
+        if (looped)
+            n.start += loopStart - pass * loop;
+        auto& [its, notes] = byPass[pass];
+        its.push_back (i);
+        notes.push_back (n);
+    }
+    for (const auto& [pass, some] : byPass)
+    {
+        const auto each = drivenGroove (clip, some.second, reader (pass));
+        for (size_t i = 0; i < each.size(); ++i)
+            all[some.first[i]] = each[i];
+    }
+    return all;
+}
+} // namespace wwd

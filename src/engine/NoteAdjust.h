@@ -28,6 +28,19 @@ struct NotePlace
 /** Notes starting this close together (a 1/128) are one chord; this close to a line (a 1/64), on it. Beats, DRAFT. */
 constexpr double chordTogether = 1.0 / 32.0, onTheLine = 1.0 / 16.0;
 
+/** Options for some notes: one set for all of them, or one each (an amount a source moves differs from note to note). What
+    concerns them all at once (overlaps, a ramp's shape) is the first's. */
+template <typename Options>
+class Each
+{
+public:
+    Each (Options all) : list { std::move (all) } {}
+    explicit Each (std::vector<Options> each) : list (std::move (each)) {}
+    const Options& operator[] (size_t note) const { return list.size() == 1 ? list.front() : list[note]; }
+private:
+    std::vector<Options> list;
+};
+
 struct QuantizeOptions
 {
     double starts = 0.0, ends = 0.0;             // 0-1: how far each goes to the grid
@@ -42,7 +55,7 @@ struct QuantizeOptions
     bool takesGrooveOff() const { return ! grooveOnTop && starts > 0.0; }   // only when starts go to the grid: ends alone leave the feel
     bool operator== (const QuantizeOptions&) const = default;
 };
-std::vector<Note> quantized (const std::vector<Note>&, const NotePlace&, const QuantizeOptions&);
+std::vector<Note> quantized (const std::vector<Note>&, const NotePlace&, const Each<QuantizeOptions>&);
 
 /** Which way a random amount goes: less and more, or one of them (earlier or later, softer or louder, shorter or longer). */
 enum class Ways { both, less, more };
@@ -59,7 +72,7 @@ struct HumanizeOptions
 };
 /** `keys`: a number for each note that its roll is drawn from, so it stays put as others come and go (none: its place in the list).
     Chords that keep together take their first note's timing. */
-std::vector<Note> humanized (const std::vector<Note>&, const NotePlace&, const HumanizeOptions&, juce::int64 seed, const std::vector<int>& keys = {});
+std::vector<Note> humanized (const std::vector<Note>&, const NotePlace&, const Each<HumanizeOptions>&, juce::int64 seed, const std::vector<int>& keys = {});
 
 struct VelocityOptions
 {
@@ -73,7 +86,7 @@ struct VelocityOptions
     int accentBy = 0;
     int lowest = 1, highest = 127;               // last
 };
-std::vector<Note> withVelocities (const std::vector<Note>&, const NotePlace&, const VelocityOptions&);
+std::vector<Note> withVelocities (const std::vector<Note>&, const NotePlace&, const Each<VelocityOptions>&);
 
 struct LengthOptions
 {
@@ -85,7 +98,7 @@ struct LengthOptions
     enum class Overlaps { leave, samePitch, anyPitch } overlaps = Overlaps::leave;
     double endsToGrid = 0.0;                     // 0-1: how far each end moves to the grid in use
 };
-std::vector<Note> withLengths (const std::vector<Note>&, const NotePlace&, const LengthOptions&);
+std::vector<Note> withLengths (const std::vector<Note>&, const NotePlace&, const Each<LengthOptions>&);
 
 /** A scale to count or fit in (scale: scales()' index, -1 none). */
 struct ScaleChoice { int root = 0, scale = -1; };
@@ -98,7 +111,7 @@ struct TransposeOptions
     enum class Outside { leave, nearest, up, down } outside = Outside::leave;   // notes outside the scale, after moving
     std::optional<juce::Range<int>> within;      // lowest and highest note: past them, wrapped by octaves (ends included)
 };
-std::vector<Note> transposed (const std::vector<Note>&, const TransposeOptions&);
+std::vector<Note> transposed (const std::vector<Note>&, const Each<TransposeOptions>&);
 
 struct ReverseOptions
 {

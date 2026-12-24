@@ -154,36 +154,35 @@ std::optional<double> towardLine (double beat, const Note& note, const NotePlace
     return beat + (line - beat) * amount;
 }
 
-/** Ends toward the grid; a moved end leaves the note a step long at least. */
-void moveEnds (std::vector<Note>& notes, const NotePlace& place, const QuantizeOptions& o, double amount)
+/** An end toward the grid; a moved one leaves the note a step long at least. */
+void moveEnd (Note& n, const NotePlace& place, const QuantizeOptions& o, double amount)
 {
-    if (amount <= 0.0)
-        return;
-    for (auto& n : notes)
+    if (amount > 0.0)
         if (const auto to = towardLine (endOf (n), n, place, o, amount); to && std::abs (*to - endOf (n)) > eps)
             n.length = std::max (stepAt (place, o, endOf (n)), *to - n.start);
 }
 } // namespace
 
-std::vector<Note> quantized (const std::vector<Note>& notes, const NotePlace& place, const QuantizeOptions& o)
+std::vector<Note> quantized (const std::vector<Note>& notes, const NotePlace& place, const Each<QuantizeOptions>& options)
 {
     auto out = notes;
-    if (o.starts > 0.0)
-        for (auto& n : out)
+    for (size_t i = 0; i < out.size(); ++i)
+    {
+        auto& n = out[i];
+        const auto& o = options[i];
+        const auto end = endOf (n);
+        if (const auto to = o.starts > 0.0 ? towardLine (n.start, n, place, o, o.starts) : std::nullopt)
         {
-            const auto end = endOf (n);
-            const auto to = towardLine (n.start, n, place, o, o.starts);
-            if (! to)
-                continue;
             n.start = std::max (0.0, *to);
             if (! o.keepLengths)
                 n.length = std::max (shortestNote, end - n.start);
         }
-    moveEnds (out, place, o, o.ends);
+        moveEnd (n, place, o, o.ends);
+    }
     return out;
 }
 
-std::vector<Note> humanized (const std::vector<Note>& notes, const NotePlace& place, const HumanizeOptions& o, juce::int64 seed, const std::vector<int>& keys)
+std::vector<Note> humanized (const std::vector<Note>& notes, const NotePlace& place, const Each<HumanizeOptions>& options, juce::int64 seed, const std::vector<int>& keys)
 {
     auto out = notes;
     for (const auto& chord : chordsOf (notes, inTimeOrder (notes)))
@@ -192,6 +191,7 @@ std::vector<Note> humanized (const std::vector<Note>& notes, const NotePlace& pl
         for (const auto i : chord)
         {
             auto& n = out[i];
+            const auto& o = options[i];
             juce::Random random (seedFor (seed, i < keys.size() ? keys[i] : (int) i));
             const auto timing = roll (random, o.natural, o.timingWays), velocity = roll (random, o.natural, o.velocityWays), length = roll (random, o.natural, o.lengthWays);
             if (i == chord.front())
@@ -208,11 +208,11 @@ std::vector<Note> humanized (const std::vector<Note>& notes, const NotePlace& pl
 }
 
 //==============================================================================
-std::vector<Note> withVelocities (const std::vector<Note>& notes, const NotePlace& place, const VelocityOptions& o)
+std::vector<Note> withVelocities (const std::vector<Note>& notes, const NotePlace& place, const Each<VelocityOptions>& options)
 {
     if (notes.empty())
         return notes;
-    const auto curved = [&o] (double x)
+    const auto curved = [&o = options[0]] (double x)
     {
         switch (o.curve)
         {
@@ -226,8 +226,10 @@ std::vector<Note> withVelocities (const std::vector<Note>& notes, const NotePlac
     const auto [first, last] = std::minmax_element (notes.begin(), notes.end(), [] (auto& a, auto& b) { return a.start < b.start; });
     std::vector<double> v;
     auto average = 0.0;
-    for (const auto& n : notes)
+    for (size_t i = 0; i < notes.size(); ++i)
     {
+        const auto& n = notes[i];
+        const auto& o = options[i];
         auto to = (double) o.setAll.value_or (n.velocity);
         if (o.ramp != VelocityOptions::Ramp::off)
         {
@@ -242,6 +244,7 @@ std::vector<Note> withVelocities (const std::vector<Note>& notes, const NotePlac
     for (size_t i = 0; i < out.size(); ++i)
     {
         auto& n = out[i];
+        const auto& o = options[i];
         auto to = average + (v[i] - average) * (100 - o.uniformity) / 100.0 + o.add;
         if (auto grid = o.accentEvery)
         {
@@ -254,17 +257,19 @@ std::vector<Note> withVelocities (const std::vector<Note>& notes, const NotePlac
     return out;
 }
 
-std::vector<Note> withLengths (const std::vector<Note>& notes, const NotePlace& place, const LengthOptions& o)
+std::vector<Note> withLengths (const std::vector<Note>& notes, const NotePlace& place, const Each<LengthOptions>& options)
 {
     std::vector<double> starts;
     for (const auto& n : notes)
         starts.push_back (n.start);
     std::sort (starts.begin(), starts.end());
-    const auto legato = o.legato > 0.0 || juce::exactlyEqual (o.gap.amount, 0.0) ? o.legato : 1.0;   // the gap alone: fully legato with it
+    const auto legatoOf = [] (const LengthOptions& o) { return o.legato > 0.0 || juce::exactlyEqual (o.gap.amount, 0.0) ? o.legato : 1.0; };   // the gap alone: fully legato with it
     auto out = notes;
     for (size_t i = 0; i < out.size(); ++i)
     {
         auto& n = out[i];
+        const auto& o = options[i];
+        const auto legato = legatoOf (o);
         const auto& was = notes[i];   // lengths in milliseconds are measured at the note as it was
         if (o.setAll)
             n.length = place.beats (*o.setAll, was);
@@ -275,24 +280,27 @@ std::vector<Note> withLengths (const std::vector<Note>& notes, const NotePlace& 
             n.length = std::min (n.length, most);
         n.length = std::max ({ n.length, place.beats (o.shortest, was), std::min (shortestNote, was.length) });
     }
-    if (o.overlaps != LengthOptions::Overlaps::leave)
-        out = removeOverlaps (out, o.overlaps == LengthOptions::Overlaps::anyPitch);
-    moveEnds (out, place, {}, o.endsToGrid);
+    if (const auto overlaps = options[0].overlaps; overlaps != LengthOptions::Overlaps::leave)
+        out = removeOverlaps (out, overlaps == LengthOptions::Overlaps::anyPitch);
+    for (size_t i = 0; i < out.size(); ++i)
+        moveEnd (out[i], place, {}, options[i].endsToGrid);
     return out;
 }
 
 //==============================================================================
-std::vector<Note> transposed (const std::vector<Note>& notes, const TransposeOptions& o)
+std::vector<Note> transposed (const std::vector<Note>& notes, const Each<TransposeOptions>& options)
 {
-    const auto hasScale = juce::isPositiveAndBelow (o.scale.scale, (int) scales().size());
     auto out = notes;
-    for (auto& n : out)
+    for (size_t i = 0; i < out.size(); ++i)
     {
+        auto& n = out[i];
+        const auto& o = options[i];
+        const auto hasScale = juce::isPositiveAndBelow (o.scale.scale, (int) scales().size());
         auto pitch = n.pitch;
         if (o.scaleSteps && hasScale)
         {
             const auto way = o.steps < 0 ? -1 : 1;
-            for (int i = 0; i < std::abs (o.steps); ++i)   // from a note outside the scale, the first step is to the scale's next
+            for (int k = 0; k < std::abs (o.steps); ++k)   // from a note outside the scale, the first step is to the scale's next
                 for (pitch += way; ! inScale (pitch, o.scale.root, o.scale.scale);)
                     pitch += way;
         }

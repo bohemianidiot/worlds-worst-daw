@@ -69,6 +69,9 @@ public:
     std::function<bool()> on (const juce::String& name)            { return [get = reads (name)] { return get() > 0.5; }; }
     std::function<bool()> is (const juce::String& name, int which) { return [get = whole (name), which] { return get() == which; }; }
 
+    /** An amount sources can move: its travel is the engine's, which their share is of (NoteDrives.h). */
+    std::vector<TimeTravel> travels (const juce::String& name) const { return noteAmount (its.id, name)->travels; }
+
     PortalRow& slider (Role role, const juce::String& name, const juce::String& label, const juce::String& tip, double min, double max, double start,
                        std::function<juce::String (double)> text)
     {
@@ -231,7 +234,7 @@ void NoteAdjustments::describeGroove (Builder& b)
     b.percent (Builder::amount, "amount", "Amount", "How much of the groove's timing plays", 0.0, 100.0);
     b.percent (Builder::amount, "velocity", "Velocity", "How much of the groove's loud and soft plays; below 0, the other way round", -100.0, 100.0);
     b.time (Builder::amount, "random", "Random", "A little random timing on every play, up to this much early or late", { 0.0 },
-            { { TimeUnit::noteValue, 0.0, 0.125 }, { TimeUnit::milliseconds, 0.0, 60.0 } }, "Off", eitherSide);
+            b.travels ("random"), "Off", eitherSide);
     b.choice (Builder::amount, "base", "Base", "The grid the template's steps sit on: Swing 16ths on 1/8 swings the 8ths", juce::StringArray { "The template's", "1/8", "1/16", "1/8T", "1/16T" });
     for (auto& row : b.rows)
         if (row.kind != PortalRow::Kind::custom)
@@ -274,10 +277,10 @@ void NoteAdjustments::describeQuantize (Builder& b)
 void NoteAdjustments::describeHumanize (Builder& b)
 {
     b.time (Builder::amount, "timing", "Timing", "How far each note may move early or late, at random", { 0.0 },
-            { { TimeUnit::noteValue, 0.0, 0.5 }, { TimeUnit::milliseconds, 0.0, 100.0 } }, "Off", eitherSide);
+            b.travels ("timing"), "Off", eitherSide);
     b.slider (Builder::amount, "velocity", "Velocity", "How much louder or softer each note may get, at random", 0.0, 64.0, 0.0, eitherText).highest = 127.0;
     b.time (Builder::amount, "length", "Length", "How much longer or shorter each note may get, at random", { 0.0, TimeUnit::percentOfNote },
-            { { TimeUnit::percentOfNote, 0.0, 100.0 }, { TimeUnit::noteValue, 0.0, 0.5 }, { TimeUnit::milliseconds, 0.0, 200.0 } }, "Off", eitherSide);
+            b.travels ("length"), "Off", eitherSide);
     b.choice (Builder::option, "spread", "Spread", "Even: any amount as likely as another. Natural: most notes move a little and a few a lot, as a player's do", juce::StringArray { "Even", "Natural" });
     b.asIcons (portalIcons::spread, { "Any amount is as likely as another", "Most notes move a little and a few a lot, as a player's do" });
     b.toggle (Builder::option, "chords", "Keep chords together", "Notes starting together move together", true);
@@ -328,7 +331,7 @@ void NoteAdjustments::describeLength (Builder& b)
 {
     b.percent (Builder::amount, "legato", "Legato", "How far each note reaches toward the next", 0.0, 100.0);
     b.time (Builder::amount, "gap", "Gap or overlap", "Legato stops this short of the next note (a gap, below 0), or runs this far into it (an overlap, above 0); by itself, fully legato with it", { 0.0 },
-            { { TimeUnit::noteValue, -0.25, 0.25 }, { TimeUnit::milliseconds, -100.0, 100.0 } }, "None",
+            b.travels ("gap"), "None",
             [] (TimeValue v) { return (v.amount < 0.0 ? "-" : "+") + TimeValue { std::abs (v.amount), v.unit }.number(); });
     auto& scale = b.percent (Builder::amount, "scale", "Scale", "Every note's length times this: clipped short below 100%, held above", 10.0, 400.0, 100.0);
     scale.lowest = 1.0;

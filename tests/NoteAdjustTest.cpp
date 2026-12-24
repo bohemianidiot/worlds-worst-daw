@@ -64,11 +64,11 @@ public:
             auto notes = run ({ 60, 61, 64, 67 });
             notes[1].start += 0.03;
             notes[2].length = 0.001;
-            expect (wwd::quantized (notes, place, {}) == notes);
-            expect (wwd::humanized (notes, place, {}, 7) == notes);
-            expect (wwd::withVelocities (notes, place, {}) == notes);
-            expect (wwd::withLengths (notes, place, {}) == notes);
-            expect (wwd::transposed (notes, {}) == notes);
+            expect (wwd::quantized (notes, place, wwd::QuantizeOptions()) == notes);
+            expect (wwd::humanized (notes, place, wwd::HumanizeOptions(), 7) == notes);
+            expect (wwd::withVelocities (notes, place, wwd::VelocityOptions()) == notes);
+            expect (wwd::withLengths (notes, place, wwd::LengthOptions()) == notes);
+            expect (wwd::transposed (notes, wwd::TransposeOptions()) == notes);
         }
 
         beginTest ("Quantize: its own grid, typed divisions, a tuplet and swing");

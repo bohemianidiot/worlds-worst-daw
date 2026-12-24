@@ -99,8 +99,9 @@ public:
             }
     }
 
-    /** What the notes become through those of the layers that are on and in `some` (none: all of them). */
-    std::vector<Note> run (const std::set<int>* some = nullptr) const
+    /** What the notes become through those of the layers that are on and in `some` (none: all of them), as sources move their
+        amounts when `driven` is there. */
+    std::vector<Note> run (const std::set<int>* some = nullptr, DriveReader* driven = nullptr) const
     {
         std::vector<Note> out;
         for (const auto& h : held)
@@ -118,13 +119,31 @@ public:
                     its.push_back (out[i]);
                     keys.push_back (held[i].key);
                 }
-            const auto made = adjusted (layer, its, { clip.edit.tempoSequence, contentOffsetBeats (clip), layer.gridStep }, { settings.scaleRoot, settings.scale }, keys);
+            std::vector<LayerValues> moved;
+            if (driven != nullptr && ! layer.drives.empty())
+            {
+                moved.resize (its.size());
+                driven->read (its, layer.kind, layer.drives,
+                              [&layer] (const juce::String& name) { return timeOf (layer.values, name); },
+                              [&moved] (size_t i, const juce::String& name, double to) { moved[i][name] = to; });
+            }
+            const auto made = adjusted (layer, its, { clip.edit.tempoSequence, contentOffsetBeats (clip), layer.gridStep }, { settings.scaleRoot, settings.scale }, keys, moved);
             size_t next = 0;
             for (size_t i = 0; i < held.size(); ++i)
                 if (held[i].in (layer.id))
                     out[i] = made[next++];
         }
         return out;
+    }
+
+    /** A note as it can be in a clip. */
+    static Note playable (Note n, const Held& h)
+    {
+        n.start = std::max (0.0, n.start);
+        n.length = std::max (std::min (shortestNote, h.was.length), n.length);
+        n.pitch = juce::jlimit (0, 127, n.pitch);
+        n.velocity = juce::jlimit (1, 127, n.velocity);
+        return n;
     }
 
     /** Writes the notes and the layers. */
@@ -142,9 +161,10 @@ public:
         for (size_t i = 0; i < held.size(); ++i)
         {
             auto& note = *held[i].note;
-            note.setStartAndLength (te::BeatPosition::fromBeats (std::max (0.0, made[i].start)), te::BeatDuration::fromBeats (std::max (std::min (shortestNote, held[i].was.length), made[i].length)), undo);
-            note.setNoteNumber (juce::jlimit (0, 127, made[i].pitch), undo);
-            note.setVelocity (juce::jlimit (1, 127, made[i].velocity), undo);
+            const auto n = playable (made[i], held[i]);
+            note.setStartAndLength (te::BeatPosition::fromBeats (n.start), te::BeatDuration::fromBeats (n.length), undo);
+            note.setNoteNumber (n.pitch, undo);
+            note.setVelocity (n.velocity, undo);
             if (held[i].ids.empty())
             {
                 for (const auto& id : { noteLayersID, wasID, nowID, keyID })
@@ -252,6 +272,7 @@ private:
             set (grooveVelocityID, g.velocity, l.groove.has_value());
             set (grooveRandomID, g.random.toString(), l.groove.has_value());
             set (grooveBaseID, g.base, l.groove.has_value());
+            writeDrives (child, l.drives, undo);
         }
     }
 };
@@ -273,6 +294,7 @@ std::vector<NoteLayer> layersOf (const te::MidiClip& clip)
         if (child.hasProperty (grooveNameID))
             l.groove = GrooveSettings { child[grooveNameID].toString(), child[grooveAmountID], child[grooveVelocityID],
                                         TimeValue::fromString (child[grooveRandomID].toString()).value_or (TimeValue { 0.0 }), child[grooveBaseID] };
+        l.drives = drivesIn (child);
         layers.push_back (std::move (l));
     }
     return layers;
@@ -387,6 +409,24 @@ void updateNotes (te::MidiClip& clip)
 {
     if (clip.state.getChildWithName (layersID).isValid())
         Work (clip).finish();
+}
+
+juce::String layerRecordOf (const te::MidiNote& note)
+{
+    return note.state.hasProperty (noteLayersID) ? note.state[keyID].toString() + "|" + note.state[wasID].toString() + "|" + note.state[nowID].toString() : juce::String();
+}
+
+std::map<const te::MidiNote*, Note> drivenNotes (te::MidiClip& clip, DriveReader& reader)
+{
+    std::map<const te::MidiNote*, Note> out;
+    const Work work (clip);
+    if (std::none_of (work.layers.begin(), work.layers.end(), [] (auto& l) { return l.on && ! l.drives.empty(); }))
+        return out;
+    const auto made = work.run (nullptr, &reader);
+    for (size_t i = 0; i < made.size(); ++i)
+        if (const auto n = Work::playable (made[i], work.held[i]), held = noteOf (*work.held[i].note); ! (n == held))
+            out[work.held[i].note] = n;
+    return out;
 }
 
 LayerRecords layerRecords (te::MidiClip& clip)
@@ -558,14 +598,31 @@ MirrorOptions mirrorFrom (const LayerValues& v, ScaleChoice song)
     return o;
 }
 
-std::vector<Note> adjusted (const NoteLayer& l, const std::vector<Note>& notes, const NotePlace& place, ScaleChoice song, const std::vector<int>& keys)
+std::vector<Note> adjusted (const NoteLayer& l, const std::vector<Note>& notes, const NotePlace& place, ScaleChoice song, const std::vector<int>& keys,
+                            const std::vector<LayerValues>& moved)
 {
     const auto& v = l.values;
-    if (l.kind == "quantize")   return quantized (notes, place, quantizeFrom (v));
-    if (l.kind == "humanize")   return humanized (notes, place, humanizeFrom (v), l.seed, keys);
-    if (l.kind == "velocity")   return withVelocities (notes, place, velocityFrom (v));
-    if (l.kind == "length")     return withLengths (notes, place, lengthFrom (v));
-    if (l.kind == "transpose")  return transposed (notes, transposeFrom (v, song));
+    // An adjustment's options: one set for all the notes, or each note's own when sources move them.
+    const auto each = [&] (auto from)
+    {
+        using Options = decltype (from (v));
+        if (moved.empty())
+            return Each<Options> (from (v));
+        std::vector<Options> all;
+        auto its = v;
+        for (const auto& some : moved)
+        {
+            for (const auto& [name, value] : some)
+                its[name] = value;
+            all.push_back (from (its));
+        }
+        return Each<Options> (std::move (all));
+    };
+    if (l.kind == "quantize")   return quantized (notes, place, each (quantizeFrom));
+    if (l.kind == "humanize")   return humanized (notes, place, each (humanizeFrom), l.seed, keys);
+    if (l.kind == "velocity")   return withVelocities (notes, place, each (velocityFrom));
+    if (l.kind == "length")     return withLengths (notes, place, each (lengthFrom));
+    if (l.kind == "transpose")  return transposed (notes, each ([song] (const LayerValues& its) { return transposeFrom (its, song); }));
     if (l.kind == "reverse")    return on (v, "on") ? reversed (notes, place, reverseFrom (v)) : notes;
     if (l.kind == "mirror")     return on (v, "on") ? mirrored (notes, mirrorFrom (v, song)) : notes;
     return notes;   // a newer version's: it does nothing here

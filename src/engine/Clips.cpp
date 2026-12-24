@@ -5,6 +5,7 @@
 #include "Controllers.h"
 #include "Groove.h"
 #include "Mixer.h"
+#include "NoteDrives.h"
 #include "NoteLines.h"
 #include "Song.h"
 
@@ -140,15 +141,18 @@ std::vector<PlayedNote> playedNotes (te::MidiClip& clip)
     const auto loopLength = clip.isLooping() ? clip.getLoopLengthBeats().inBeats() : 0.0;
     const auto early = playsEarlyNotes (clip) || clip.isLooping();   // a loop plays what's in it, as playback does
     std::vector<PlayedNote> played;
-    for (auto* n : clip.getSequenceLooped().getNotes())
+    auto& copies = clip.getSequenceLooped();
+    DrivenCopy driven (clip, copies);
+    for (auto* copy : copies.getNotes())
     {
-        if (n->isMute())   // what plays: a muted note doesn't (midi-tools.md)
+        if (copy->isMute())   // what plays: a muted note doesn't (midi-tools.md)
             continue;
-        const auto start = origin + n->getStartBeat().inBeats(), end = origin + n->getEndBeat().inBeats();
+        const auto n = driven.note (*copy);   // as the clip's sources have it, this time round
+        const auto start = origin + n.start, end = start + n.length;
         if (end <= from || start >= to || (start < from - 1.0e-9 && ! early))
             continue;
-        const auto repeat = loopLength > 0.0 ? (int) std::floor (n->getStartBeat().inBeats() / loopLength + 1.0e-9) : 0;
-        played.push_back ({ std::max (from, start), std::min (to, end), n->getNoteNumber(), n->getVelocity(), repeat, n });
+        const auto repeat = loopLength > 0.0 ? (int) std::floor (copy->getStartBeat().inBeats() / loopLength + 1.0e-9) : 0;
+        played.push_back ({ std::max (from, start), std::min (to, end), n.pitch, n.velocity, repeat, copy });
     }
     return played;
 }
@@ -229,7 +233,8 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
 
     auto* track = clip.getTrack();
     const auto beatTrack = track != nullptr && isBeatTrack (*track);
-    const GroovePlay groove (clip);
+    GroovePlay groove (clip);
+    DrivenCopy driven (clip, list);
     te::MidiList played (list.state.createCopy(), nullptr);
     const auto seed = chanceSeed (clip);
     const auto shownFrom = (clip.edit.tempoSequence.toBeats (clip.getPosition().getStart()) - clip.getContentStartBeat()).inBeats();
@@ -242,9 +247,10 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
     std::vector<te::MidiNote*> dropped, kept;
     for (auto* note : played.getNotes())
     {
+        // Chance rolls at the note's place in the clip, so a source that moves the note doesn't roll it again.
         const auto chance = getValue (*note, StepValue::chance);
         const auto fails = (chance < 100 && chanceRoll (seed, note->getStartBeat().inBeats(), note->getNoteNumber()) >= chance)
-                        || (! early && note->getStartBeat().inBeats() < shownFrom - 1.0e-9);
+                        || (! early && driven.note (*note).start < shownFrom - 1.0e-9);
         (fails ? dropped : kept).push_back (note);
     }
     for (auto* note : dropped)
@@ -280,8 +286,21 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
         }
     }
 
+    std::vector<Note> moved;   // by the sources that drive the clip's adjustments
     for (auto* note : kept)
+        moved.push_back (driven.note (*note));
+    const auto grooves = driven.groove (moved);
+    for (size_t i = 0; i < kept.size(); ++i)
     {
+        auto* note = kept[i];
+        if (const auto& to = moved[i]; ! (to == noteOf (*note)))
+        {
+            note->setStartAndLength (te::BeatPosition::fromBeats (to.start), te::BeatDuration::fromBeats (to.length), nullptr);
+            note->setNoteNumber (to.pitch, nullptr);
+            note->setVelocity (to.velocity, nullptr);
+        }
+        if (! grooves.empty())
+            groove.setAmounts (grooves[i]);
         const auto beat = note->getStartBeat().inBeats();
         const auto start = groove.start (beat, note->getNoteNumber());
         if (const auto velocity = groove.velocity (beat, note->getNoteNumber(), note->getVelocity()); velocity != note->getVelocity())

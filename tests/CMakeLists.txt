@@ -24,6 +24,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     MixDevicesTest.cpp
     StockDevicesTest.cpp
     ModulationTest.cpp
+    NoteDrivesTest.cpp
     SongSourcesTest.cpp
     RacksTest.cpp
     RackChainsTest.cpp
@@ -96,6 +97,8 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Groove.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Notes.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Modulation.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/NoteDrives.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/SourceReading.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/RackChains.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Racks.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/NoteLines.cpp

@@ -87,6 +87,9 @@ public:
     /** The clip's groove, as it plays (none: plays nothing differently). */
     explicit GroovePlay (const te::Clip&);
 
+    /** Plays by these amounts from now on, as a source moves them. */
+    void setAmounts (const GrooveSettings& to) { settings = to; }
+
     bool isActive() const;
     double start (double beat, int pitch) const;
     int velocity (double beat, int pitch, int velocity) const;

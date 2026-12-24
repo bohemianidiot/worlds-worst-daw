@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Groove.h"
 #include "NoteAdjust.h"
+#include "NoteDrives.h"
 
 namespace wwd
 {
@@ -23,6 +23,7 @@ struct NoteLayer
     double gridStep = 0.25;                 // beats: the grid in use when it was last tweaked, so a zoom never moves notes
     bool on = true;
     std::optional<GrooveSettings> groove;   // the clip's, that Quantize with *Groove on top* off took off
+    std::vector<NoteDrive> drives;          // the sources that move its amounts, note by note
 
     bool operator== (const NoteLayer&) const = default;
 };
@@ -53,6 +54,9 @@ void makeAllPermanent (te::MidiClip&);
     as much. ClipNotes calls it after each of its edits. A layer whose notes are all gone goes too. */
 void updateNotes (te::MidiClip&);
 
+/** What a note in a layer carries of itself, so a copy of it (a loop's passes) can be told; empty for one in none. */
+juce::String layerRecordOf (const te::MidiNote&);
+
 /** What the notes' own records of themselves under the layers are now. A drag that writes the notes again and again, each
     time from where they began, puts them back first, so its moves don't add up. */
 using LayerRecords = std::map<NoteId, std::pair<juce::var, juce::var>>;
@@ -81,6 +85,8 @@ TransposeOptions transposeFrom (const LayerValues&, ScaleChoice song);
 ReverseOptions reverseFrom (const LayerValues&);
 MirrorOptions mirrorFrom (const LayerValues&, ScaleChoice song);
 
-/** What a layer makes of some notes, on or off. `keys`: a number for each, for Humanize's rolls. */
-std::vector<Note> adjusted (const NoteLayer&, const std::vector<Note>&, const NotePlace&, ScaleChoice song, const std::vector<int>& keys);
+/** What a layer makes of some notes, on or off. `keys`: a number for each, for Humanize's rolls. `moved`: with sources moving its
+    amounts, each note's own values for them. */
+std::vector<Note> adjusted (const NoteLayer&, const std::vector<Note>&, const NotePlace&, ScaleChoice song, const std::vector<int>& keys,
+                            const std::vector<LayerValues>& moved = {});
 } // namespace wwd

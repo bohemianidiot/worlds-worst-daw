@@ -7,6 +7,7 @@
 #include "Devices.h"
 #include "Groove.h"
 #include "Mixer.h"
+#include "NoteDrives.h"
 #include "NoteLayers.h"
 #include "NoteLines.h"
 #include "Song.h"
@@ -560,9 +561,21 @@ BeatPropertyWatcher::~BeatPropertyWatcher()
 
 void BeatPropertyWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
 {
-    if ((isGrooveProperty (id) || isEarlyNotesProperty (id) || isLaneOptionsProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
+    if ((isGrooveProperty (id) || isEarlyNotesProperty (id) || isOwnTimeProperty (id) || isLaneOptionsProperty (id) || id == chanceSeedID) && te::Clip::isClipState (tree))
         edit.restartPlayback();
-    else if (isGrooveTree (tree) || (isNoteLinesProperty (id) && tree.hasType (te::IDs::PLUGIN)))
+    else if (isGrooveTree (tree) || isDriveTree (tree) || (isNoteLinesProperty (id) && tree.hasType (te::IDs::PLUGIN)))
+        edit.restartPlayback();
+}
+
+void BeatPropertyWatcher::valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child)
+{
+    if (isDriveTree (child))
+        edit.restartPlayback();
+}
+
+void BeatPropertyWatcher::valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree& child, int)
+{
+    if (isDriveTree (child))
         edit.restartPlayback();
 }
 
