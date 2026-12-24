@@ -45,8 +45,8 @@ public:
         std::function<void()> selected;
         /** What's selected here may have changed: Properties shows it. */
         std::function<void()> selectionChanged;
-        /** A click on empty lane space: the playhead goes there. */
-        std::function<void (double)> movePlayhead;
+        /** A click on empty lane space: the playhead goes there (`free`: exactly, off the grid). */
+        std::function<void (double, bool free)> movePlayhead;
         /** A bar.beat for a beat, for tooltips. */
         std::function<juce::String (double)> beatText;
         /** The tool's pointer for Draw or Erase in a lane. */

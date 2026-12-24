@@ -19,11 +19,14 @@ A finished song has to leave the app, and an unfinished one must never be lost. 
 - *Connect the interface first* if there's no audio device (the export uses its sample rate); *Nothing to export* if no track plays into Main.
 - *Set a loop first* in the status strip if *Loop* is chosen with no loop.
 
+### Opening and Save As
+- Both start where the last song's folder is, else in Documents\WorldsWorstDAW.
+
 ### Autosave and crash recovery
 - While a song has unsaved changes, it's written to `<Song>.wwdsong.autosave` beside the song file every minute (DRAFT), not while exporting (while recording it keeps running; a cut-off take comes back from its journal, see [recovery.md](recovery.md)), and not again until something changes. It's written quietly: no wait cursor, nothing heard. The song file itself is only written by Save.
 - Saving, or closing the song (after the unsaved-changes prompt, whatever you answered), deletes the autosave. So an autosave that's still there means the app didn't close properly.
 - **Opening a song with an autosave left behind opens the autosave's content**, marked unsaved, with a notice: *Recovered unsaved changes from <time> (the app didn't close properly). Save to keep them.* Saving keeps them; closing without saving throws them away and leaves the song file as it was.
-- **At launch**, if any song in Documents\WorldsWorstDAW or among the untitled ones has an autosave left behind, it opens (recovered; an untitled one first, then the newest) instead of a new song. No dialog: the work is back, and nothing is written until you save. A recovered Untitled that was never saved is still tidied away if you close it without saving.
+- **At launch**, if any song in Documents\WorldsWorstDAW or among the untitled ones has an autosave left behind, it opens (recovered; an untitled one first, then the newest) instead of a new song, or of the last one (Settings ▸ Opening and saving ▸ *When the app opens*, which skips a song another copy has open). No dialog: the work is back, and nothing is written until you save. A recovered Untitled that was never saved is still tidied away if you close it without saving.
 - **A song open in another copy of the app is never "recovered":** an open song holds a system lock, and both the launch's search and opening a song skip recovery for a song whose lock is taken.
 
 ## Technical design

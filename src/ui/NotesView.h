@@ -84,7 +84,6 @@ public:
     /** Where the tool row, the lanes and Properties sit inside the panel, kept with the workspace. */
     juce::String innerLayout() const override { return layout.toString(); }
     void setInnerLayout (const juce::String&) override;
-    /** Other clips' notes behind these (Properties, Settings ▸ View), for the app's action. */
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -153,6 +152,7 @@ private:
     void toolsChanged();
     /** An app setting, read and changed (settings.md). */
     template <typename T> T setting (const AppSetting<T>& s) const { return settingOf (edit.engine, s); }
+    std::unique_ptr<SettingsWatcher> followWatcher;     // choosing how it follows starts it again after a scroll by hand
     std::unique_ptr<SettingsWatcher> settingsWatcher;   // draws again when one it shows by changes
     /** The grid step (Snap on or off) and tempo at a beat, for a length in any unit. */
     TimeScale timeScaleAt (double beat) const;

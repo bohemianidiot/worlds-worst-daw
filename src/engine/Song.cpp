@@ -1,4 +1,5 @@
 #include "Song.h"
+#include "AppSettings.h"
 #include "Bounce.h"
 #include "ClipTime.h"
 #include "Session.h"
@@ -490,6 +491,15 @@ void Song::autosave()
         lastAutosave = text;
 }
 
+juce::File Song::firstFree (const juce::StringArray& songs)
+{
+    for (const auto& path : songs)
+        if (juce::File::isAbsolutePath (path))
+            if (const juce::File song (path); song.existsAsFile() && ! isOpenElsewhere (song))
+                return song;
+    return {};
+}
+
 juce::File Song::findUnfinished (const juce::File& folder)
 {
     juce::File newest;
@@ -659,7 +669,7 @@ juce::String dropAudioClips (te::Edit& edit, te::AudioTrack* track, te::TimePosi
             if (const auto tempo = tempoOfFile (edit.engine, file); tempo > 0.0)
             {
                 setSoundTempo (*clip, tempo);
-                setFollowsTempo (*clip, true, false);
+                setFollowsTempo (*clip, settingOf (edit.engine, settings::soundsFollow), false);
             }
             overwriteUnder (*clip);
             start = clip->getPosition().getEnd();

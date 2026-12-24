@@ -19,7 +19,6 @@ The overnight run was one very long chat, and each turn re-sent all of it. From 
 | Task | Model | Files | Done means |
 |---|---|---|---|
 | Playtest fixes, one session per area (recording, sounds, arranging, session grid, beats) | Opus for recording, Sonnet for the rest | that area's | his list for the area passes |
-| Settings as data | Opus | `src/ui/SettingsPage.*`, a new declaration file | each setting declared once; page, search and defaults come from it |
 | 14.0 talk, then 14.1 | Opus | `DevicePanel`, `DeviceFace` | needs Stephen in the chat |
 
 Don't run two that edit the same files. Run the build and tests once per step, and the reviewer once per batch.
@@ -28,6 +27,8 @@ Don't run two that edit the same files. Run the build and tests once per step, a
 **Check with real hardware** (the code is fixed and tested without it; steps in [overnight-playtest.md](overnight-playtest.md)): the Scarlett unplugged mid-take, a real capture from the KeyLab, and on the MacBook a dialog opened over a plugin window. Not settled: switching a Limiter or Saturator on while recording MIDI may leave the notes already played about 1.5 ms out. It needs a live take to measure, and is too small to lose anything.
 
 **May be wrong, not confirmed:** all ten settled 2026-12-23 (push 2, session B). Two were fine: a beat cell pasted on another beat track brings its rows and sounds (tested), and audio cells from before 15.1 existed only for a few hours of the overnight run, in no song of Stephen's.
+
+**Nothing checks that the app itself starts.** From 7850270 to 36eb4f5 (2026-12-23) it crashed at launch while every test and CI passed, because the tests don't build the main window. A run of the built app that opens and closes by itself (`--snapshot` nearly does it) at the end of `-Test` and in CI would have caught it. For session G.
 
 **Not named actions yet:** a group's launch button, *Launch at*, *Remove variation*, slicing, rack commands.
 

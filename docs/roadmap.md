@@ -40,7 +40,7 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 **Changed the same day by Stephen:** items 2 to 7 go ahead before the playtest, one session each, except what needs him ([handoffs/push-2.md](handoffs/push-2.md)). M20 and M21 stay last: a way to write devices would fix the song's shape before anyone has used it.
 1. Playtest, recording and saving first, on a copy of a song ([the list](handoffs/overnight-playtest.md)); fix what it finds; then the Mac.
 2. A simplify session and docs check, then merge to `main` once recording, saving and the Mac hold up.
-3. Settings as data: each setting declared once, with its group and where it's saved, so the page, its search and the defaults come from that; then triage the settings candidates (10-daily-driver.md).
+3. *(built 2026-12-23)* Settings as data: each setting declared once, with its group and where it's saved, so the page, its search and the defaults come from that; then triage the settings candidates (10-daily-driver.md).
 4. 14.0, the talk about how devices look, then 14.1, with Wavetable's links dragged like any other source.
 5. Properties for the Arrangement, Beat and Session panels (Notes and Audio have it).
 6. Racks, modulation sources and takes that can be selected, so their commands become named actions; a jam that survives a crash.

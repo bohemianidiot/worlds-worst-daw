@@ -704,7 +704,7 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w, Act
         return contrastRatio (colour, under) >= 2.0 ? std::optional (colour) : std::nullopt;
     };
     curves.snap = [this] (double seconds, const juce::ModifierKeys&) { return snapped (te::TimePosition::fromSeconds (seconds)).inSeconds(); };
-    curves.movePlayhead = [this] (double seconds)
+    curves.movePlayhead = [this] (double seconds, bool)   // snapped() sees Alt itself
     {
         if (! edit.getTransport().isRecording())
             placePlayhead (seconds);

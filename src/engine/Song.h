@@ -54,6 +54,9 @@ public:
     /** Writes the autosave now if there are unsaved changes (the timer does this every minute). */
     void autosave();
 
+    /** The first of these songs that's still there and isn't open in another copy of the app; none: no file. */
+    static juce::File firstFree (const juce::StringArray& songs);
+
     /** A song in `folder` (one level of song folders down) with an autosave or take journal left behind, the newest;
         {} if none. A song open in another copy of the app isn't one. */
     static juce::File findUnfinished (const juce::File& folder);

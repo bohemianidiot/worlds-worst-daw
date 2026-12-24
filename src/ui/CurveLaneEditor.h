@@ -34,12 +34,12 @@ public:
     /** What the host answers. `selectedIn`: the lane's selected points (none unless it's the selected lane).
         `select`: makes the lane the selected one with these points. `snap`: a time on the grid (the host lets Alt
         through). `snapValue`: a value as a drag puts it (pitch bend's centre), optional. `movePlayhead`: a click on
-        empty lane space. `laneMenuItems`: the host's items at the end of a lane's right-click. */
+        empty lane space (`free`: with Alt, exactly there). `laneMenuItems`: the host's items at the end of a lane's right-click. */
     std::function<juce::Array<int> (const CurveLane&)> selectedIn;
     std::function<void (const CurveLane&, const juce::Array<int>&)> select;
     std::function<double (double, const juce::ModifierKeys&)> snap;
     std::function<float (const CurveLane&, float, const juce::ModifierKeys&)> snapValue;
-    std::function<void (double)> movePlayhead;
+    std::function<void (double, bool free)> movePlayhead;
     /** Whether a point added by hand holds its value until the next (a step) in this lane; empty: a straight line. */
     std::function<bool (const CurveLane&)> newPointsStep;
     std::function<void (juce::PopupMenu&, std::shared_ptr<const CurveLane>)> laneMenuItems;

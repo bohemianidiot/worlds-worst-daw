@@ -705,6 +705,7 @@ private:
     Dial volume;
     juce::Rectangle<int> info, wave;
     double shownPosition = -1.0;
+    bool wasOn = true;
 
     /** The switches and the volume as the settings have them, and the preview to match. */
     void showSettings()
@@ -712,8 +713,8 @@ private:
         previewSwitch.setToggleState (storage.get (settings::previewOn), juce::dontSendNotification);
         syncSwitch.setToggleState (storage.get (settings::previewSync), juce::dontSendNotification);
         volume.setValue (storage.get (settings::previewGain), juce::dontSendNotification);
-        if (! previewSwitch.getToggleState())
-            preview.stop();
+        if (const auto on = previewSwitch.getToggleState(); std::exchange (wasOn, on) && ! on)
+            preview.stop();   // as it's turned off; one started by hand plays on
         preview.setSync (syncSwitch.getToggleState());
         preview.setGainDb ((float) volume.getValue());
         updateVolumeTip();

@@ -39,7 +39,6 @@ constexpr int lastOf (NoteToolOptions::Velocity) { return (int) NoteToolOptions:
 constexpr int lastOf (NoteToolOptions::Cuts)     { return (int) NoteToolOptions::Cuts::selected; }
 constexpr int lastOf (NoteToolOptions::Erases)   { return (int) NoteToolOptions::Erases::points; }
 
-
 constexpr auto toolsStoredAs = "notes.toolOptions";
 
 template <typename Options>

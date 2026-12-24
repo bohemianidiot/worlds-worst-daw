@@ -48,8 +48,10 @@ Recording and saving come first, since a fault there matters most; after that an
 2. Give the snare its own channel. Slice a drum loop into rows.
 
 ## 7. Keys and look (10 min)
-1. Settings, Keys: change a shortcut; teach a KeyLab button and a fader.
-2. Settings, Appearance: **Calm** (new), then Lava, Porcelain and Orbit. Icons in place of R M S I A: clearer or not? Track colours: a bar, a wash (Lava) or a dot (Porcelain)?
+1. Settings, Keys and MIDI: change a shortcut; teach a KeyLab button and a fader.
+2. **Settings is new** (Ctrl+comma): groups down the left, and you can just type what you want ("stop", "ghost", "vst"). Change two things, press **Changed**, reset one, then all: your audio device and shortcuts must still be there. Are the groups where you'd look, and do the lines under each setting help or get in the way?
+3. In *Opening and saving*, set *When the app opens* to the last song, and reopen the app.
+4. Settings, Appearance: **Calm** (new), then Lava, Porcelain and Orbit. Icons in place of R M S I A: clearer or not? Track colours: a bar, a wash (Lava) or a dot (Porcelain)?
 
 ## Questions only you can answer
 - **VCAs** (a fader that moves other faders with no sound through it): needed? I'd leave them out for now; groups and moving several faders together cover most of it.

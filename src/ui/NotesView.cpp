@@ -350,10 +350,9 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     host.gripDrag = [this] (const juce::MouseEvent& e) { dragPart (NotesLayout::Part::lanes, e); };
     host.gripDrop = [this] { dropPart (NotesLayout::Part::lanes); };
     host.stalkItems = [this] (juce::PopupMenu& menu, int kind) { addStalkItems (menu, kind); };
-    host.movePlayhead = [this] (double beat)
+    host.movePlayhead = [this] (double beat, bool free)
     {
-        if (source != nullptr && ! edit.getTransport().isRecording())
-            edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat + source->songOffset())));
+        dragPlayheadTo (beat, free);
     };
     host.beatText = [this] (double beat)
     {
@@ -388,16 +387,18 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     tools = NoteToolOptions::load (appStorage());
     portal = std::make_unique<Portal> (describePortal(), appStorage());
     if (auto* storage = appStorage())
+    {
+        followWatcher = std::make_unique<SettingsWatcher> (*storage, std::vector<const SettingInfo*> { &settings::notesFollow }, [this] { followHeld = false; });
         settingsWatcher = std::make_unique<SettingsWatcher> (*storage, std::vector<const SettingInfo*> {
             &settings::notesOtherClips, &settings::notesOtherStrength, &settings::notesOtherFrom, &settings::notesFollow, &settings::notesVelocityStrength,
             &settings::notesHearKeys, &settings::notesBoxToNotes, &settings::notesBendSnap, &settings::notesVelocityLane, &settings::notesDataLanes, &settings::notesTallestLane }, [this]
         {
-            followHeld = false;
             refresh();
             resized();
             repaint();
             actions.onRun();   // menus' ticks
         });
+    }
     portal->onPlaceChanged = [this]
     {
         changeLayout ([place = portal->getPlace()] (NotesLayout& l)
@@ -2887,7 +2888,7 @@ void NotesView::dragPlayheadTo (double beat, bool free)
         return;
     if (auto* edited = dynamic_cast<ClipNotes*> (source.get()); edited != nullptr && isCell (edited->getClip()))
         return;   // it isn't on the timeline
-    auto at = std::max (0.0, free ? beat : snap (beat));
+    auto at = std::max (0.0, free || ! setting (settings::playheadSnaps) ? beat : snap (beat));
     // Magnets: the clip's start and bar 1 pull the playhead in when it is close, so getting there needs no aim.
     const auto pull = (double) ThemeLookAndFeel::theme (*this).size.edgeGrab / std::max (1.0f, beatToX (1.0) - beatToX (0.0));
     for (const auto target : { source->range().getStart(), -source->songOffset() })

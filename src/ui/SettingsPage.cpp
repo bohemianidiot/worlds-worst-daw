@@ -365,7 +365,7 @@ bool SettingsPage::Search::keyPressed (const juce::KeyPress& key)
         return TextEditor::keyPressed (key);
     if (isEmpty())
         return false;   // on to the panel, which closes
-    clear();
+    setText ({});   // clear() tells nobody
     return true;
 }
 

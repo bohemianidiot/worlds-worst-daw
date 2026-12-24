@@ -5,6 +5,7 @@
 namespace wwd
 {
 enum class StopBehaviour { returnToPlayStart, stayWhereStopped, returnToStart };
+enum class OpensWith { newSong, lastSong };
 enum class PlayFrom { playhead, beat, bar };   // exactly at it, or on the beat or bar line before it
 enum class OtherClips { everyTrack, thisTrack, picked };   // the picked tracks are the song's (NotesSettings)
 enum class FollowPlayhead { off, page, smooth };
@@ -45,9 +46,12 @@ inline const AppSetting<PlayFrom> playFrom { { .id = "playFrom", .group = playba
     .help = "Where Play starts when the playhead isn't on a line.", .words = "start grid transport",
     .choices = { { "Exactly where the playhead is" }, { "The beat line before it" }, { "The bar line before it" } } }, PlayFrom::playhead };
 inline const AppSetting<bool> playheadSnaps { { .id = "playheadSnaps", .group = playback, .name = "Clicks in the bar numbers land on the grid",
-    .help = "Off, the playhead goes exactly where you click. Alt-click always does.", .words = "snap playhead ruler" }, true };
+    .help = "In the Arrangement and the Notes panel. Off, the playhead goes exactly where you click. Alt-click always does.", .words = "snap playhead ruler" }, true };
 
 // Opening and saving
+inline const AppSetting<OpensWith> opensWith { { .id = "opensWith", .group = opening, .name = "When the app opens",
+    .help = "A song that wasn't closed properly always comes back first, so nothing is lost.", .words = "launch start recent empty blank",
+    .choices = { { "Start a new song", "newSong" }, { "Open the last song", "lastSong" } } }, OpensWith::newSong };
 inline const AppSetting<bool> keepWorkspaces { { .id = "keepWorkspaces", .group = opening, .name = "Open workspaces as I left them",
     .help = "Off, every launch puts the tabs back to the presets they were made from.", .words = "launch layout panels tabs reset start" }, true };
 
@@ -88,6 +92,9 @@ inline const AppSetting<bool> beatShowNotes { { .id = "beatShowNotes", .group = 
     .help = "The note that plays a row, beside its name.", .words = "pitch key pad" }, true };
 
 // Sounds
+inline const AppSetting<bool> soundsFollow { { .id = "soundsFollow", .group = sounds, .name = "Added loops follow the song's tempo",
+    .help = "A sound that states its tempo plays at the song's from the start. Off, it plays as it was made until you turn that on for its clip.",
+    .words = "warp stretch sync bpm time drop import" }, true };
 inline const AppSetting<bool> previewOn { { .id = "previewOn", .group = sounds, .name = "Play sounds as I pick them",
     .help = "In the sound browser. Off, press its play button.", .words = "preview audition browser listen" }, true };
 inline const AppSetting<bool> previewSync { { .id = "previewSync", .group = sounds, .name = "Preview loops at the song's tempo",

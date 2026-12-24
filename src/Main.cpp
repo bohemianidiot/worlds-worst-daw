@@ -240,13 +240,16 @@ public:
             statusBar.showNotice (notice);
 
         wwd::Song::tidyUntitled (audioEngine.getEngine());
-        // Every launch starts a new song, unless one wasn't closed properly: that one opens, recovered (export.md).
+        // A song that wasn't closed properly opens first, recovered (export.md); then what the setting says.
         if (song != juce::File())
             open (song);
         else if (const auto untitled = wwd::Song::findUnfinished (wwd::Song::untitledFolder (audioEngine.getEngine())); untitled.existsAsFile())
             open (untitled);
         else if (const auto unfinished = wwd::Song::findUnfinished (wwd::Song::defaultFolder()); unfinished.existsAsFile())
             open (unfinished);
+        else if (const auto last = audioEngine.getStorage().get (wwd::settings::opensWith) == wwd::OpensWith::lastSong
+                                       ? wwd::Song::firstFree (audioEngine.getStorage().getRecentSongs()) : juce::File(); last != juce::File())
+            open (last);
         else
             openNew();
         startTimer (500);   // window title: song name and unsaved marker
@@ -2145,9 +2148,22 @@ private:
         return menu;
     }
 
+    /** Where the last song's folder is, for choosing the next: whoever keeps songs elsewhere is taken there. */
+    juce::File songsFolder()
+    {
+        for (const auto& path : audioEngine.getStorage().getRecentSongs())
+        {
+            const juce::File song (path);
+            const auto own = song.getParentDirectory();   // a song has a folder of its name; one opened loose doesn't
+            if (const auto folder = own.getFileName() == song.getFileNameWithoutExtension() ? own.getParentDirectory() : own; folder.isDirectory())
+                return folder;
+        }
+        return wwd::Song::defaultFolder();
+    }
+
     void chooseSongToOpen()
     {
-        chooser = std::make_unique<juce::FileChooser> ("Open song", wwd::Song::defaultFolder(),
+        chooser = std::make_unique<juce::FileChooser> ("Open song", songsFolder(),
                                                        juce::String ("*") + wwd::Song::extension);
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [this] (const juce::FileChooser& fc)
@@ -2160,7 +2176,7 @@ private:
     void chooseSaveAs (std::function<void()> then = {})
     {
         wwd::Song::defaultFolder().createDirectory();
-        chooser = std::make_unique<juce::FileChooser> ("Save song as (name of the new song folder)", wwd::Song::defaultFolder(),
+        chooser = std::make_unique<juce::FileChooser> ("Save song as (name of the new song folder)", songsFolder(),
                                                        juce::String ("*") + wwd::Song::extension);
         chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
                               [this, then, song = juce::WeakReference<wwd::Song> (&session->song)] (const juce::FileChooser& fc)

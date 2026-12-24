@@ -59,7 +59,7 @@ The Session panel is a grid for trying things out: a column for each track, a ro
 
 ## Audio: a sound up close {audio}
 Double-click an audio clip to see it large here, with its tempo and pitch in Properties at the side.
-- {clip.followTempo} makes a clip keep to the song's tempo without changing its pitch. A file with its tempo in its name, like "120bpm", comes in following already. Clips in the Session panel always follow.
+- {clip.followTempo} makes a clip keep to the song's tempo without changing its pitch. A file with its tempo in its name, like "120bpm", comes in following already (Settings, Sounds turns that off). Clips in the Session panel always follow.
 - If a loop plays at half or double speed, its tempo was read wrong: press Half its tempo or Double its tempo, or type the right one.
 - Transpose moves the pitch in semitones and Fine in hundredths of one. The length stays the same.
 - Percussive keeps the snap of drums; Melodic is smoother on notes and voices.
@@ -134,6 +134,7 @@ One strip per track, and Main (everything together) on the right.
 {options.settings} holds your audio device, plugin list, sample folders, the look of the app and how it behaves, in groups down the left. What you set there is yours, the same in every song; a song's own settings are in each panel's Properties.
 
 - Looking for something? Just type: the search looks in every group, and knows other words for things ("ghost", "zoom", "pickup").
+- To carry on where you were each time, set "When the app opens" to the last song, under Opening and saving.
 - A setting you've changed has a coloured bar at its left, and Reset puts it back. "Changed", beside the search, lists only those, with "Reset all". Your audio device, plugins, sample folders, theme, shortcuts and workspaces stay when you reset.
 
 ## Routing {routing}

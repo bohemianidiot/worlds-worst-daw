@@ -1,3 +1,4 @@
+#include "engine/AppSettings.h"
 #include "engine/Clips.h"
 #include "engine/ClipTime.h"
 #include "engine/Editing.h"
@@ -165,6 +166,19 @@ public:
             while (! track->getClips().isEmpty())
                 track->getClips()[0]->removeFromParent();
             edit.tempoSequence.getTempo (0)->setBpm (120.0);
+        }
+
+        beginTest ("With the setting off, a loop comes in as it was made, its tempo known");
+        {
+            t.storage->set (wwd::settings::soundsFollow, false);
+            expect (wwd::dropAudioClips (edit, track, seconds (0.0), { loop }).isEmpty());
+            auto* clip = dynamic_cast<te::AudioClipBase*> (track->getClips()[0]);
+            expect (clip != nullptr && ! wwd::followsTempo (*clip));
+            expectWithinAbsoluteError (length (*clip), 1.0, 0.0001);
+            wwd::setFollowsTempo (*clip, true);
+            expectWithinAbsoluteError (length (*clip), 0.5, 0.0001, "a 60 bpm second in a song at 120");
+            clip->removeFromParent();
+            t.storage->reset (wwd::settings::soundsFollow);
         }
 
         beginTest ("A loop that says its tempo comes in following, stops at the next clip, undoes and reloads");

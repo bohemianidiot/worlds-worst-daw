@@ -28,7 +28,7 @@ struct StackPanel final : juce::Component, wwd::ActionScope
         host.step = [] { return 0.25; };
         host.selected = [this] { ++notesCleared; };
         host.selectionChanged = [] {};
-        host.movePlayhead = [] (double) {};
+        host.movePlayhead = [] (double, bool) {};
         host.beatText = [] (double) { return juce::String(); };
         host.toolPointer = [] (bool) { return juce::MouseCursor(); };
         host.tools = [this]() -> wwd::NoteToolOptions& { return tools; };

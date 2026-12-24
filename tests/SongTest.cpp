@@ -451,6 +451,8 @@ public:
             }
             expect (! autosave.existsAsFile(), "a clean close deletes it");
             expect (wwd::Song::findUnfinished (t.folder) == juce::File());
+            expect (wwd::Song::firstFree ({ "", t.folder.getChildFile ("Gone.wwdsong").getFullPathName(), file.getFullPathName() }) == file, "the last song: the first still there");
+            expect (wwd::Song::firstFree ({}) == juce::File());
 
             expect (kept.moveFileTo (autosave));
             expect (wwd::Song::findUnfinished (t.folder) == file);

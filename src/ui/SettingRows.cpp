@@ -123,7 +123,7 @@ public:
         {
             const auto& look = t.partsOf (changedElement).selection;
             const auto colour = look.colour.value_or (t.roles.accent);
-            const auto bar = mark().toFloat().withWidth (2.0f * std::max (1.0f, look.width));
+            const auto bar = mark().toFloat().withWidth ((float) t.space.xxs * std::max (1.0f, look.width));
             if (look.glow > 0.0f)
                 paintGlow (g, bar, bar.getWidth() / 2, colour, look.glow);
             g.setColour (colour);

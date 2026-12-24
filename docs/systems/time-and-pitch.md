@@ -35,7 +35,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 
 ### Synced preview (15.2)
 - A **Sync** switch by the browser's preview volume. On (the default, DRAFT), a sound with a known tempo previews at the song's tempo, starting on the next beat while the song plays. Clicking its waveform starts from the beat clicked.
-- Dropped on an audio track, a loop with a known tempo comes in with Follow tempo on (DRAFT).
+- Dropped on an audio track, a loop with a known tempo comes in with Follow tempo on (DRAFT), unless Settings ▸ Sounds ▸ *Added loops follow the song's tempo* is off: then its tempo is known but it plays as it was made.
 
 ### Files that don't match (15.3)
 - The first file dropped in a song whose sample rate differs from the interface's, and which the interface has, asks: switch, keep, or *Don't ask again* (Settings ▸ Audio turns it back on). Once a song, and never while it plays. A sound put in a Sampler or on a beat row doesn't ask: the Sampler converts it. Either way the sound plays at the right pitch.
