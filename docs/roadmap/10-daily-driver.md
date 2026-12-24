@@ -73,21 +73,21 @@ For 10.4:
 - **"Are we gonna recognise this plugin?"** (automation playtest notes): which plugin wasn't said (Analog Lab?). Ask when this step starts.
 
 Timeline follow-ups from 9.3 (its review and playtest, 2026-12-15), not yet in a step:
-- **Section defaults customisable in Settings**, including the colour each known name gets.. *Spec gap, M.*
-- **Drawing a section previews past the next section** and is trimmed only on release; a Ctrl-drag looks like a move until release. *Polish, S.*
-- **The playhead line stops at the bar numbers**, not through the Sections, Markers and Tempo rows. *Look, S.*
-- **Tempo and signature tags can't be selected** (no outline, no Delete), and flags and tags keep the plain cursor while automation points show the hand. *Consistency, S.*
-- **Row menus' "Add … here" items aren't actions**, so they show no shortcut. *Consistency, S.*
-- **An old x/8 song:** the transport keeps /8 when you change the top number; the ruler's list makes it /4. Pick one (decision 5 says x/8 comes with 15). *Consistency, S.*
-- **The corner above the track headers is two stacked header blocks;** check it reads as one at 150% on every preset. *Look, audit.*
-- Tidy: the three row-name switches into one table; the two near-identical tempo-add lambdas in Main.cpp. *Simplify pass.*
-- **Select several sections and move them together.** *Spec gap, M.*
-- **Jump to sections** as to markers: each section gives a marker, or keys of their own. *Spec gap, S–M.*
-- **A toggle for whether moving a section moves its music**; think through where it lives. *Spec gap, M.*
-- **Optionally, a new section is 1 bar, named "Section N", with the rename field open.** *Spec gap, S.*
-- **Section overlay in the arrangement** (optional): each section's colour, or faint alternating bands. *Spec gap, S–M.*
-- **Marker guide lines down the arrangement**, toggleable and styled. *Spec gap, S.*
-- **Grid zoomed out in odd time signatures (not urgent):** in 3/4, past one line per beat the grid goes to 2-beat lines, which sit off centre in the bar. Wanted as a rule for every odd signature (5/4, 7/4 too): keep one line per beat until there's only room for the bar lines. Check each signature at every zoom; Auto snap follows the same step (`gridBeats`, `src/engine/Grid.cpp`), and so does the triplet grid. *Spec gap, S.*
+- **Section defaults customisable in Settings**, including the colour each known name gets.. *Spec gap, M.* *(2026-12-23, session H: the length and numbered names are settings; the list of known names and their colours is left: it needs a list editor in Settings.)*
+- **Drawing a section previews past the next section** and is trimmed only on release; a Ctrl-drag looks like a move until release. *Polish, S.* *(built 2026-12-23, session H)*
+- **The playhead line stops at the bar numbers**, not through the Sections, Markers and Tempo rows. *Look, S.* *(built 2026-12-23, session H)*
+- **Tempo and signature tags can't be selected** (no outline, no Delete), and flags and tags keep the plain cursor while automation points show the hand. *Consistency, S.* *(built 2026-12-23, session H)*
+- **Row menus' "Add … here" items aren't actions**, so they show no shortcut. *Consistency, S.* *(built 2026-12-23, session H)*
+- **An old x/8 song:** the transport keeps /8 when you change the top number; the ruler's list makes it /4. Pick one (decision 5 says x/8 comes with 15). *Consistency, S.* *(built 2026-12-23, session H: the ruler's list keeps /8, as the transport does)*
+- **The corner above the track headers is two stacked header blocks;** check it reads as one at 150% on every preset. *Look, audit.* *(built 2026-12-23, session H)*
+- Tidy: the three row-name switches into one table; the two near-identical tempo-add lambdas in Main.cpp. *Simplify pass.* *(built 2026-12-23, session H)*
+- **Select several sections and move them together.** *Spec gap, M.* *(built 2026-12-23, session H)*
+- **Jump to sections** as to markers: each section gives a marker, or keys of their own. *Spec gap, S–M.* *(built 2026-12-23, session H: keys of their own, Shift+, and Shift+. DRAFT)*
+- **A toggle for whether moving a section moves its music**; think through where it lives. *Spec gap, M.* *(built 2026-12-23, session H)*
+- **Optionally, a new section is 1 bar, named "Section N", with the rename field open.** *Spec gap, S.* *(built 2026-12-23, session H: two settings; the rename field already opened)*
+- **Section overlay in the arrangement** (optional): each section's colour, or faint alternating bands. *Spec gap, S–M.* *(built 2026-12-23, session H)*
+- **Marker guide lines down the arrangement**, toggleable and styled. *Spec gap, S.* *(built 2026-12-23, session H)*
+- **Grid zoomed out in odd time signatures (not urgent):** in 3/4, past one line per beat the grid goes to 2-beat lines, which sit off centre in the bar. Wanted as a rule for every odd signature (5/4, 7/4 too): keep one line per beat until there's only room for the bar lines. Check each signature at every zoom; Auto snap follows the same step (`gridBeats`, `src/engine/Grid.cpp`), and so does the triplet grid. *Spec gap, S.* *(built 2026-12-23, session H)*
 
 A Settings plan (Stephen, 2026-12-17; proposed as its own step before Checkpoint 3, or the checkpoint places it):
 - *(built 2026-12-23, push 2 session C)* **A deep dive on Settings:** what goes in it, how it's organised (by panel? by kind?), searched and shown, and the empty Options menu ("we have nothing in our options"). Today settings land wherever each step put them. Study how Ableton, Bitwig, Reaper, Blender and Adobe's apps organise preferences. *Spec gap, L.*
@@ -124,13 +124,13 @@ New since the triage (push 2, session D's review): whether Properties start fold
 
 Polish from M9's full review (2026-12-16; bugs were fixed in M9, these are consistency and simplification, none urgent):
 - *2026-12-23: the tests now run in six parts at once; none of those flakes showed in this work, so nothing new is known.* **Rendering tests fail now and then on CI:** the cause isn't known. Run 50241005630 (9.13): on macOS, BeatTest's "a click on beats 1-4 sounds on the right samples" got four onsets in the wrong places; the rerun of the same code passed. Run 50202713813 (a docs-only commit): on Windows, TransportTest's clicks from beat 3 came 2,816 samples late (11 blocks of 256), although that test calls `applyTempoMap` (timeline.md "The flaky click test", so that fix isn't the whole answer); on macOS, a Sampler test rendered silence. Find out whether only the test renders drop or delay blocks, or playback can too. *Bug, M.* Do it first in the next simplify session, or sooner if CI keeps failing.
-- **One Grid item everywhere:** the Notes lanes' right-clicks have a *Grid* submenu, the arrangement's automation lanes list the grid items flat; pick one. *Consistency, S.*
-- **The Groove section's buttons as its own actions** (Commit, From this clip, as Fixed length is in Length), removing most of NoteOperations' Groove special cases and GrooveButton's two flags (`onOpen`, `listsAmounts`). Needs a one-line spec tweak. *Simplify, S–M.*
-- **The Notes ruler's clip trims use `trimmedStart`/`trimmedEnd`** (engine/Song.h), as the arrangement's do; its own limits differ at the start today. *Simplify, S.*
-- **The pen step's name in 3/4 and 6/8:** the pen readout (`LaneStack.cpp`, beside the mouse) assumes 4-beat bars. *Bug, S.*
-- **Reach:** an action (and key) to open the Quantize section; *Step width* also in Tool ▸ Pen shape; *Play notes started before the clip* on clips selected in the arrangement, as Loop is. *Reach, S each.*
-- **Shared systems:** add the time selection (`NoteSpan`/`SpanPin`; 12.4 and punch will take it) to docs/systems/README.md; the tool button's menu mark as a convention for every tool row (`ToolButton` is private to NotesView.cpp today). *Docs and a move, S.*
-- **A time selection re-catches notes by time after a change**, so Quantize or Humanize on it can change which notes are selected; check in the playtest, then decide. *Open, S.*
+- **One Grid item everywhere:** the Notes lanes' right-clicks have a *Grid* submenu, the arrangement's automation lanes list the grid items flat; pick one. *Consistency, S.* *(built 2026-12-23, session H)*
+- **The Groove section's buttons as its own actions** (Commit, From this clip, as Fixed length is in Length), removing most of NoteOperations' Groove special cases and GrooveButton's two flags (`onOpen`, `listsAmounts`). Needs a one-line spec tweak. *Simplify, S–M.* *(2026-12-23, session H: left for a simplify session, a refactor with a spec change and no change you can see)*
+- **The Notes ruler's clip trims use `trimmedStart`/`trimmedEnd`** (engine/Song.h), as the arrangement's do; its own limits differ at the start today. *Simplify, S.* *(built 2026-12-23, session H)*
+- **The pen step's name in 3/4 and 6/8:** the pen readout (`LaneStack.cpp`, beside the mouse) assumes 4-beat bars. *Bug, S.* *(2026-12-23, session H: checked, the readout names note values, which don't depend on the metre; nothing to fix)*
+- **Reach:** an action (and key) to open the Quantize section; *Step width* also in Tool ▸ Pen shape; *Play notes started before the clip* on clips selected in the arrangement, as Loop is. *Reach, S each.* *(2026-12-23, session H: Quantize... is already an action (no key yet: the shortcut rethink); there is no Tool ▸ Pen shape menu any more, Step width is in Properties; early notes on selected clips built)*
+- **Shared systems:** add the time selection (`NoteSpan`/`SpanPin`; 12.4 and punch will take it) to docs/systems/README.md; the tool button's menu mark as a convention for every tool row (`ToolButton` is private to NotesView.cpp today). *Docs and a move, S.* *(built 2026-12-23, session H)*
+- **A time selection re-catches notes by time after a change**, so Quantize or Humanize on it can change which notes are selected; check in the playtest, then decide. *Open, S.* *(2026-12-23, session H: on the playtest list)*
 
 ## Open questions
 - None waiting on Stephen.

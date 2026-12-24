@@ -29,7 +29,7 @@ Devices and panels:
 - **Device panel redesign**: direction in decisions.md (faces, tiles, signal flow); try `prototypes/device-panel/index.html`. *Change of mind, L.* → 14.1.
 - **Devices and Mixer turned on their side** when their panel is tall and thin: devices stacked, strips as rows. Devices first. *Spec gap, M.*
 - **A collapsed Devices panel as a strip of icons** for its chain. Nice-to-have. *Spec gap, S.*
-- **A learn mode shows it's on and what it acts on** (2026-12-14): while a card's + or Automate a control waits, the device gets a 5–10% fill of the highlight colour and a brighter, saturated outline, both a named style. *Spec gap, S.*
+- **A learn mode shows it's on and what it acts on** (2026-12-14): while a card's + or Automate a control waits, the device gets a 5–10% fill of the highlight colour and a brighter, saturated outline, both a named style. *Spec gap, S.* *(built 2026-12-23, session H)*
 
 - *Designed as the properties portal (9.12–9.15).* **The operations panel as a properties panel** (Stephen, 2026-12-17): its hierarchy is confusing today (section headers, the Groove picker and the sliders all look alike). He pictures Illustrator's Properties panel: open by default, each section with an icon, folding, showing what fits what you're looking at; and a right-hand panel like it that any view can open for its own tools and settings. Design it once as a shared side panel, here with the visual pass. *Change of mind, M–L.* → 14.3 or a step of its own.
 

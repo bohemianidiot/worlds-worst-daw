@@ -61,6 +61,15 @@ Recording and saving come first, since a fault there matters most; after that an
 3. In *Opening and saving*, set *When the app opens* to the last song, and reopen the app.
 4. Settings, Appearance: **Calm** (new), then Lava, Porcelain and Orbit. Icons in place of R M S I A: clearer or not? Track colours: a bar, a wash (Lava) or a dot (Porcelain)?
 
+## 8. Sections, markers and tempo (10 min)
+1. Ctrl-click or Shift-click two song sections and drag them past another: their clips and automation should go too, and one Undo puts all back. Ctrl-drag copies them. Right-click a section, untick *Moving a section moves its music*, and drag: only the label should move.
+2. Shift+, and Shift+. jump to the previous and next section (DRAFT keys): do they work on your keyboard, and are they the right keys?
+3. Click a tempo tag, then Delete, or type its number in Properties. Marker lines run down the tracks; in Properties, View, try the two kinds of section shading (off by default).
+4. Drag a new section into an existing one: the preview should stop where the section will.
+5. Set 3/4 or 7/4 and zoom out: a line per beat, then only bar lines.
+6. A device card's +, then a knob in the plugin's window: the card is tinted while it waits. Is that enough to notice?
+7. Notes panel: drag a time selection, then Quantize or Humanize it: the selection is re-caught by time afterwards. Does it surprise you?
+
 ## Questions only you can answer
 - **VCAs** (a fader that moves other faders with no sound through it): needed? I'd leave them out for now; groups and moving several faders together cover most of it.
 - **When does this become the main version?** I'd say after recording, saving and the Mac hold up, not after every matter of taste.
