@@ -17,5 +17,7 @@
 - **On drop or import, read the file's sample rate and offer to switch the song** to it, with "Don't ask again"; BPM and key detection maybe later (unreliable) (a friend's look). *Spec gap, M.* → 15.3.
 - **Finer placing of tempo and signature changes** (later): today a signature change moves a whole bar at a time and a tempo change a whole beat. Wanted: a signature change on a beat or subdivision, or free, and tempo changes finer than a beat. Whether the engine can start a signature mid-bar is unchecked; check that first. *Spec gap, M.*
 
+- **A stretched sound can miss a block when the computer is busy** (push 2, session G, 2026-12-24): Tracktion's read-ahead stretcher (`ReadAheadTimeStretcher::popData`) can find its input just taken by its own background thread, and gives less than was asked. Seen once, as a failed `assert` that stopped a Debug test run (*Rec during a jam*, TakesTest); a Release build would play a very short gap instead. Tracktion's code: look for a newer version that fixes it before patching. *Bug, S.*
+
 ## Open questions
 - None waiting on Stephen.

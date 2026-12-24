@@ -1,87 +1,73 @@
-# Playtest: the overnight build-out (2026-12-23)
+# Playtest: the overnight build and push 2 (2026-12-24)
 
-Everything here passed the automated tests on Windows and was looked at in screenshots. Nothing was heard, played on a real keyboard, recorded through the Scarlett, or dragged with a real mouse. That's what this list is for.
+Everything here passed its tests by machine on Windows, and the panels were looked at in screenshots. Nobody has yet heard it, played it from a keyboard, recorded into it through the Scarlett or dragged anything with a real mouse. That's what this list is for.
 
-**To open it:** close the app, then `git switch overnight-build` in the project folder and double-click `Launch.cmd`. To go back to how it was: `git switch main`. Work on a copy of any song you care about: songs saved by the new version may not open fully in the old one.
+**To open it:** save and close the app, then double-click `Launch.cmd` in the project folder. The first time takes several minutes, as it builds. (The folder is already on the new version, `overnight-build`. To go back: `git switch main`, then `Launch.cmd` again.)
 
-Recording and saving come first, since a fault there matters most; after that any order. Stop whenever. For each: does it do what you'd expect, and does it feel right?
+**Before you start:** a song saved by the new version may not open in the old one, or not fully. Try things on a new song or a copy.
 
-## 1. Recording and saving (20 min, Scarlett)
-1. Loop four bars, arm, Rec, and go round three times. The takes appear under the track: drag across parts to build the best one. Try *Next take* from the command palette.
-2. **Punch**: only the marked stretch records.
-3. Play without recording, then *Capture what I just played*. On a beat track the hits should land in the pattern, from the playhead on if the song is stopped.
-4. **Unplug the Scarlett in the middle of a throwaway recording.** What you'd recorded should still be there, as a clip. (It would have been deleted before; fixed and tested without the Scarlett.) Then change its buffer size mid-recording: the same.
-5. *Transpose what I play* while monitoring: is the delay bearable?
-6. Save, close, reopen: takes, devices and sounds are all as they were.
-7. With takes on a track and another track frozen, change the song's tempo, then drag a section somewhere else. The takes should still line up with what plays.
+Part 1 matters most, then go in order. Stop whenever you like. For each line: did it happen as written, and did it feel right?
 
-## 2. Sounds (20 min)
-1. + Track, MIDI track, **Wavetable**. Go through its presets from the KeyLab. Drag its picture up and down. Try the pitch and mod wheels.
-2. The same with **Synth** and **Keys**. Which presets are worth keeping?
-3. A beat track with each of the three **kits** (Presets on its Sampler or the browser's My presets and Stock sounds).
-4. On a vocal or guitar: **EQ** (the live picture), Compressor, Delay, Reverb (try Shimmer and Duck), Saturator's modes, Chorus, **Vocoder** (pick a synth track as its Voice or Sidechain source).
-5. Drag on the devices' **pictures**: the tooltip says what they turn.
+## 1. Recording and saving (25 min, Scarlett)
+1. Arm a track, record a minute, Stop. The recording is there, in time with what you played along to. Save, close, open: all as you left it.
+2. Turn Loop on over four bars, arm, Rec, and go round three times. Three takes appear under the track. Drag across parts of them to build the best one.
+3. **Punch** on, Rec: only the marked stretch is recorded over.
+4. Play along without recording, then *Capture what I just played*. The notes land in a clip.
+5. **Pull the Scarlett's cable in the middle of a throwaway recording.** What you had recorded is still there, as a clip.
+6. Record again and end the app from Task Manager while it records. Open it: it offers the song back, with the recording in it.
+7. In the Session workspace (the + beside the tabs), arm a track. Its empty cells get a red dot. Press one, play, press it again: it plays round from the next bar. Try the KeyLab, then a guitar or voice. The first time round starts a moment late for sound: does it bother you?
+8. *Rec jam*, Play, launch some cells and a scene, Stop. The arrangement holds what you heard.
 
-## 3. Arranging (15 min)
-1. Drag across empty space (a stretch of time), then Delete, Ctrl+D, Ctrl+X. Shift-drag boxes whole clips. In the Notes panel the plain drag boxes notes instead. **Is this the right way round?**
-2. **Main** now stays at the bottom while tracks scroll.
-3. Groups: Ctrl+G, fold, drag tracks in and out. Freeze a heavy track; bounce one.
-4. Drop in a loop with a known tempo, *Follow tempo*, change the song's tempo. Then the Audio panel: drag a warp marker, transpose it.
-5. **Shift adds to a selection** everywhere now, and **Alt-drag copies** Session cells and song sections (Ctrl still does both).
-6. *Open recent*, Save on a new song, closing one you never saved.
+## 2. The everyday things (15 min)
+1. Click a clip, then a track's header, then press Delete: the track goes, not the clip. Undo. **Delete always takes what you clicked last**, in every panel, the mixer and the Session grid too.
+2. Drag across empty space: a stretch of time is selected; Delete, Ctrl+D and Ctrl+X act on it. Shift-drag boxes whole clips.
+3. Put a few tracks in a group (Ctrl+G), fold it, drag one out. Freeze a track and unfreeze it: it comes back as it was.
+4. Drag two song sections past another one: their clips and automation go along, and one Undo puts it all back.
+5. The button at the top right of a panel opens **Properties**. Change a clip's Start, Length and Gain there.
+6. Open Settings (Ctrl+comma) and type what you're after: "stop", "ghost", "vst".
 
-## 4. Session grid (10 min)
-1. The Session workspace tab. Double-click cells to make clips, launch them, launch a scene. How a cell launches is in Properties now, not its right-click: select a few and change *Press* and *Starts at*.
-2. **Rec jam**, Play, launch things, Stop: the arrangement should hold what you heard.
-3. During a jam, press **Rec** on an armed track that was playing its cells, play a bit, Stop: your take must still be there, after what the jam wrote. Then turn Rec jam off while still recording: the jam appears once you stop, and Undo takes them back one at a time. (A fault here was fixed; with the Scarlett is the real check.)
-   Then, in a song you don't mind losing, end the app from Task Manager in the middle of a jam and open it again: the jam should be in the arrangement, up to about its last second.
+## 3. Sounds (15 min)
+1. Play **Wavetable**, **Synth** and **Keys** from the KeyLab, and go through their presets. Which would you keep?
+2. A beat track with each of the three kits.
+3. On a voice or guitar: EQ, Compressor, Delay, Reverb, Saturator, by dragging on their pictures.
 
-## 5. Moving things (10 min)
-1. Devices panel, + Modulation, LFO. Drag it onto a knob, on one of our devices and on Vital. Alt-drag a ring.
-2. Put effects in a rack, + Macro, turn it with a KeyLab knob.
-3. Click a device, then *Next preset* from the command palette, or give it a KeyLab button.
-4. Change some settings inside Vital, delete it, undo: it should come back as you left it.
-5. On the MacBook: with a plugin window open, open a dialog (close an unsaved song). It should come up in front of the plugin.
-6. Notes panel, B: bend a note's pitch line.
-   Then click a rack by its name, or an LFO at the left: F2 renames it, Delete removes it. Double-click the number under a knob and type one. *Go to its knobs*, in the command palette, turns them with the arrow keys: do they go the way you expect?
+## 4. Things that move (15 min)
+1. In Devices, *+ Modulation*, LFO. Right-click it, *Map to…*: everything it can move lights up. Click a knob: it moves. Try one in Vital's own window.
+2. **An LFO on notes.** In Notes, open Adjustments, Velocity. *Map to…* as before, then click the number beside *Add*. Loop the clip: the velocities swell.
+3. Put a macro on the groove's *Amount* the same way and turn it while the clip plays. You should hear it within a moment, with no click or gap.
+4. **Solid and faint.** Give a clip some swing and zoom in. The solid note is what you hear, the outline is where you wrote it. Drag one: does it make sense at once?
 
-7. **Properties beside the Arrangement, Beat and Session** (the button at the top right of each panel, if they're folded). Click a clip and drag or type its Start, Length and Gain; select three clips of different gains and drag it: they keep their differences. Is anything there you'd never use, or missing?
-8. **Notes has its own place now**, beside Devices. Your own tabs are as you left them: right-click one and choose *Add what's new in ...*, or just double-click a MIDI clip. The Session workspace is in the + list beside the tabs. Is Notes tall enough there?
-9. **One LFO for the whole song.** + Modulation, *For the whole song*, LFO. Drag it onto a filter on one track and a pan on another: they move in step, and still do in an export. Is it clear which sources are the track's and which are the song's?
-10. **Chains side by side.** Put a Compressor in a rack, squash it hard, press *+ Chain* and turn the first chain's Level down under the clean one. Solo each, and add a chain while it plays: any click? A new chain starts at full level, so two are louder than one (as in Live): right, or should it start lower?
+## If you have more time
+- **Hardware:** change the Scarlett's buffer size mid-recording (what you had stays). Turn a KeyLab knob mapped to a macro. On the MacBook, open a dialog with a plugin window open: it comes up in front.
+- **Loops:** drop in one with a known tempo, *Follow tempo*, change the song's tempo. In the Audio panel drag a warp marker.
+- **Beats:** a pattern of 7 steps, or longer than a bar; variations A, B, C; the snare on its own channel; slice a drum loop into rows.
+- **Chains side by side:** a Compressor in a rack, squashed hard, *+ Chain*, and turn the first chain's Level down under the clean one. Add a chain while it plays: any click?
+- **One LFO for the whole song:** *+ Modulation*, *For the whole song*. Put it on two tracks: they move in step.
+- **Cells that lead on:** pick a few above each other, set *Then* to Next and *After* to 2 bars, launch one.
+- **Pitch lines:** in Notes press B and bend a note's line.
+- **Punch in from a jam:** while *Rec jam* runs, press Rec on an armed track, play, Stop. Both your take and the jam are there.
+- **Keys:** teach a KeyLab button and a fader in Settings, Keys and MIDI. Shift+, and Shift+. jump between sections.
+- **Undo a plugin:** change settings inside Vital, delete it, undo. It comes back as you left it.
 
-11. **A looper in the Session grid.** Arm a track: its empty cells get a red dot. Press one, play, press it again: it plays round from the next bar. Try the KeyLab, then a guitar or voice through the Scarlett. Is it in time, and does the first time round (a moment late for sound) bother you? From stopped you get a bar or so of count-in: right?
-12. **Cells that lead on.** Pick a few cells above each other on a track, set *Then* to Next or Random and *After* to 2 bars in Properties, and launch one. Then *Legato* on two versions of a part, with *Starts at* 1/4, and swap between them.
-13. **Map to… (connect by click).** Right-click an LFO at the left of Devices, *Map to…*: every knob, fader and send it can move lights up, on Vital too (there, turn the knob in its own window). Click one: connected, and the knob hasn't moved. Again with Shift held, for several; Esc stops. Right-click a connected knob ▸ Modulate ▸ *How far…* and type a number.
-14. **An LFO on notes.** In Notes, open Adjustments ▸ Velocity. Right-click an LFO in Devices, *Map to…*, click the number beside *Add*. A line shows how far it goes, a row under it says how much (drag it, type it, x lets go). Loop the clip: do the velocities swell? Put a macro on Humanize's *Timing* or the groove's *Amount* the same way and turn it while the clip plays: you should hear it within a moment, with no click or gap.
-15. **Solid and faint.** Give a clip some swing or Humanize and zoom in. The solid note is what you hear, the outline where you wrote it. Drag one, also under Quantize at 100%: does it make sense at once? Too faint, too much, or right? (Properties ▸ Settings ▸ View ▸ *Written notes* turns it down or off.) A swung note is now drawn late: is that what you want?
+## Matters of taste
+No right answer; say what you'd rather have.
+1. A swung or humanized note is now drawn where it sounds, so a little late. Is that what you want? (*Written notes*, in the Notes panel's settings, turns the outline down or off.)
+2. A cell dragged to the arrangement by hand: should an LFO on its notes then follow the song, or the clip itself as it did in the cell? It follows the song now.
+3. A plain drag in the arrangement selects time, in Notes it boxes notes. The right way round?
+4. Icons in place of the letters R, M, S, I and A: clearer or not?
+5. A new chain in a rack starts at full level, so two are louder than one. Or should it start lower?
+6. The theme **Calm** is new; Lava and Porcelain mark tracks in new ways. Settings, Appearance.
+7. Is Notes tall enough in its new place beside Devices?
 
-## 6. Beats (10 min)
-1. A pattern longer than a bar, 7 steps, triplets; variations A, B, C.
-2. Give the snare its own channel. Slice a drum loop into rows.
-3. In Properties, change the kick's Tune, Start and Volume while the beat plays. Drag the edge under a row to make them all taller; double-click it to go back.
-
-## 7. Keys and look (10 min)
-1. Settings, Keys and MIDI: change a shortcut; teach a KeyLab button and a fader.
-2. **Settings is new** (Ctrl+comma): groups down the left, and you can just type what you want ("stop", "ghost", "vst"). Change two things, press **Changed**, reset one, then all: your audio device and shortcuts must still be there. Are the groups where you'd look, and do the lines under each setting help or get in the way?
-3. In *Opening and saving*, set *When the app opens* to the last song, and reopen the app.
-4. Settings, Appearance: **Calm** (new), then Lava, Porcelain and Orbit. Icons in place of R M S I A: clearer or not? Track colours: a bar, a wash (Lava) or a dot (Porcelain)?
-
-## 8. Sections, markers and tempo (10 min)
-1. Ctrl-click or Shift-click two song sections and drag them past another: their clips and automation should go too, and one Undo puts all back. Ctrl-drag copies them. Right-click a section, untick *Moving a section moves its music*, and drag: only the label should move.
-2. Shift+, and Shift+. jump to the previous and next section (DRAFT keys): do they work on your keyboard, and are they the right keys?
-3. Click a tempo tag, then Delete, or type its number in Properties. Marker lines run down the tracks; in Properties, View, try the two kinds of section shading (off by default).
-4. Drag a new section into an existing one: the preview should stop where the section will.
-5. Set 3/4 or 7/4 and zoom out: a line per beat, then only bar lines.
-6. A device card's +, then a knob in the plugin's window: the card is tinted while it waits. Is that enough to notice?
-7. Notes panel: drag a time selection, then Quantize or Humanize it: the selection is re-caught by time afterwards. Does it surprise you?
+## Known, and left for now
+- If you send a modulation source to Main in the middle of a jam, that jam's clips let go of it.
+- A track frozen before a tempo change plays at the old speed until you freeze it again.
 
 ## Questions only you can answer
-- **VCAs** (a fader that moves other faders with no sound through it): needed? I'd leave them out for now; groups and moving several faders together cover most of it.
-- **When does this become the main version?** I'd say after recording, saving and the Mac hold up, not after every matter of taste.
-- Is a row of device cards, as in Live, the final shape, with more picture than knobs? That's the first talk to have after this playtest.
-- Which plugin gave you trouble before the plugin check (10.4)?
-- CLAP plugins need a new library. Yes or no?
-- Piano and strings need recordings with a licence. Is there a budget, or free ones only?
-- Glass on floating panels and Lava's background cost more time per frame than we allow. Keep the look, or make it lighter?
-- The talks still to have: Auto grid, the look of device panels (14.0), writing your own devices (20.0), sharing songs (21).
+- When does this become the main version? I'd say once part 1 holds up, and the Mac does.
+- **VCAs** (a fader that moves other faders, with no sound through it): needed? I'd leave them out.
+- Is a row of device cards, as in Live, the final shape, with more picture than knobs? The drafts to react to are in `prototypes/device-looks/`. That talk comes after this playtest.
+- Which plugin gave you trouble before?
+- CLAP plugins need a new library: yes or no?
+- Piano and strings need recordings with a licence: is there a budget, or free ones only?
+- Glass on floating panels and Lava's background take longer to draw than we allow. Keep the look, or make it lighter?

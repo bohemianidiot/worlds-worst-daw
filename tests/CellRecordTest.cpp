@@ -201,8 +201,11 @@ public:
         if (second != nullptr)
             expectWithinAbsoluteError (second->getLoopLengthBeats().inBeats(), 8.0, 1.0e-3);
         transport.stop (false, false);
+        const auto steps = edit.getUndoManager().getUndoDescriptions().joinIntoString (" | ");   // failed once on the Mac (2026-12-24), nobody knows why
+        expect (! wwd::isAnythingRecording (edit), "or nothing is undone");
         wwd::undo (edit);
-        expect (wwd::cellClip (*track, 2) == nullptr && wwd::cellClip (*track, 1) != nullptr);
+        expect (wwd::cellClip (*track, 2) == nullptr, "the take goes; the steps were: " + steps);
+        expect (wwd::cellClip (*track, 1) != nullptr, "the one before it stays; the steps were: " + steps);
 
         beginTest ("Another cell launched ends it there and plays; Stop keeps the whole bars");
         begin();
