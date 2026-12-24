@@ -29,6 +29,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     RackChainsTest.cpp
     SelectedPartsTest.cpp
     SessionTest.cpp
+    CellLaunchTest.cpp
     SongPartsTest.cpp
     NoteLinesTest.cpp
     PresetsTest.cpp

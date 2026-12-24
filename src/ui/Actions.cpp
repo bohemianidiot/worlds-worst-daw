@@ -190,6 +190,7 @@ std::vector<ActionInfo> makeList()
         { "session.trigger", "Launch mode: Trigger", "Session", "A press starts the selected cells", {} },
         { "session.gate", "Launch mode: Gate", "Session", "The selected cells play while their button is held", {} },
         { "session.toggle", "Launch mode: Toggle", "Session", "A press starts the selected cells, the next stops them", {} },
+        { "session.legato", "Legato", "Session", "The selected cells go on from where the track's playing cell had got to, instead of from their start", {} },
         { "session.launchAtGrid", "Launch at: As the grid's", "Session", "The selected cells wait for what the whole grid waits for", {} },
         { "session.launchAtNone", "Launch at: None", "Session", "The selected cells start at once", {} },
         { "session.launchAt16th", "Launch at: 1/16", "Session", "The selected cells start on the next 1/16", {} },

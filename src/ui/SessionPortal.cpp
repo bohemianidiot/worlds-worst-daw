@@ -81,7 +81,9 @@ PortalBlock SessionView::describeLaunch (std::function<bool()> shown)
              .rows = { each.choice ("session.launch.press", "Press", "Trigger: a press starts it. Gate: it plays while held. Toggle: a press starts it, the next stops it", { "Trigger", "Gate", "Toggle" },
                                     [] (const Clip& c) { return (int) launchMode (*c); }, [] (const Clip& c, int mode) { setLaunchMode (*c, (LaunchMode) mode); }),
                        each.choice ("session.launch.startsAt", "Starts at", "What it waits for once pressed: as the whole grid does, or its own", waits,
-                                    [] (const Clip& c) { return launchAt (*c) + 1; }, [] (const Clip& c, int i) { setLaunchAt (*c, i - 1); }) },
+                                    [] (const Clip& c) { return launchAt (*c) + 1; }, [] (const Clip& c, int i) { setLaunchAt (*c, i - 1); }),
+                       each.toggle ("session.launch.legato", "Legato", "It goes on from where the track's playing cell had got to, instead of from its own start",
+                                    [] (const Clip& c) { return isLegato (*c); }, [] (const Clip& c, bool on) { setLegato (*c, on); }) },
              .shown = std::move (shown) };
 }
 

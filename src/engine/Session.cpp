@@ -14,6 +14,7 @@ namespace wwd
 namespace
 {
 const juce::Identifier launchModeID ("wwdLaunch");   // our property on a clip
+const juce::Identifier legatoID ("wwdLegato");
 const juce::Identifier sceneColourID ("paletteColour");   // on a scene, as on tracks and clips
 
 juce::Array<te::AudioTrack*> cellTracks (te::Edit& edit)
@@ -67,20 +68,30 @@ LaunchPoint atOnce (te::Edit& edit, const te::SyncPoint& sync)
     return { te::MonotonicBeat { sync.monotonicBeat.v + wait }, wait, place + wait };
 }
 
-LaunchPoint launchPoint (te::Clip& clip)
+/** The next beat of the song a launch may land on: the one it's at counts. Tracktion's own takes a fraction of a bar for
+    one of a beat, so its 1/4 is a sixteenth. A note value counts from each bar's start; the next bar line comes first. */
+te::BeatPosition nextLaunch (te::Edit& edit, te::LaunchQType type, te::BeatPosition beat)
 {
-    auto& edit = clip.edit;
+    if (type <= te::LaunchQType::bar)
+        return te::getNext (type, edit.tempoSequence, beat);
+    const auto& tempo = edit.tempoSequence;
+    const auto at = tempo.toBarsAndBeats (tempo.toTime (beat));
+    const auto step = te::toBarFraction (type) * tempo.getTimeSigAt (tempo.toTime (beat)).denominator.get();
+    const auto bar = [&] (int number) { return tempo.toBeats (tempo.toTime (te::tempo::BarsAndBeats { .bars = number })); };
+    return std::min (bar (at.bars) + te::BeatDuration::fromBeats (std::ceil (at.beats.inBeats() / step - 1.0e-6) * step), bar (at.bars + 1));
+}
+
+LaunchPoint launchPoint (te::Edit& edit, te::LaunchQType type)
+{
     auto& transport = edit.getTransport();
-    auto* own = clip.usesGlobalLaunchQuatisation() ? nullptr : clip.getLaunchQuantisation();
-    const auto& quantise = own != nullptr ? *own : edit.getLaunchQuantisation();
     auto* context = transport.getCurrentPlaybackContext();
     const auto sync = context != nullptr ? context->getSyncPoint() : std::nullopt;
     if (! sync)
         return {};
-    if (! transport.isPlaying() || quantise.type.get() == te::LaunchQType::none)
+    if (! transport.isPlaying() || type == te::LaunchQType::none)
         return atOnce (edit, *sync);
 
-    const auto after = [&quantise] (te::BeatPosition beat) { return quantise.getNext (beat); };
+    const auto after = [&] (te::BeatPosition beat) { return nextLaunch (edit, type, beat); };
     auto wait = after (sync->beat) - sync->beat;
     auto place = sync->beat + wait;
     if (transport.looping)
@@ -96,6 +107,12 @@ LaunchPoint launchPoint (te::Clip& clip)
         }
     }
     return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait, place, wait < soonest (edit, *sync) };
+}
+
+LaunchPoint launchPoint (te::Clip& clip)
+{
+    auto* own = clip.usesGlobalLaunchQuatisation() ? nullptr : clip.getLaunchQuantisation();
+    return launchPoint (clip.edit, (own != nullptr ? *own : clip.edit.getLaunchQuantisation()).type);
 }
 
 /** Gives a track to its cells as one starts. Tracktion sees to it itself, but up to 0.1 s late, and until then both sound:
@@ -125,25 +142,54 @@ void takeOver (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& point)
     looping one would fall silent when the song goes back: round its loop, or to where Play began. So it's told it began
     whole rounds earlier, before the song's first beat, which sounds the same (and not the same as its last time, so the
     jam recorder can tell the two apart): a handle of our own is put in that place,
-    and the cell starts in step with it. */
-void playFrom (te::Clip& clip, const LaunchPoint& point)
+    and the cell starts in step with it. The same way it can start part-way through, `into` beats in. */
+void playFrom (te::Clip& clip, const LaunchPoint& point, double into)
 {
-    const auto round = clip.getLoopLengthBeats().inBeats();
+    const auto round = loops (clip) ? clip.getLoopLengthBeats().inBeats() : 0.0;
     // Too close to be on time for sure: a cell that's playing already would have the start ignored, so it takes
     // Tracktion's plain launch, which catches up.
     const auto unsure = point.close && clip.getLaunchHandle()->getPlayingStatus() == te::LaunchHandle::PlayState::playing;
-    if (unsure || ! loops (clip) || round <= 0.0)
+    if (into <= 0.0 && (unsure || round <= 0.0))
         return clip.getLaunchHandle()->play (point.beat);
-    const auto at = point.place.inBeats();
+    const auto began = point.place.inBeats() - into;
     te::LaunchHandle earlier;
-    auto start = te::BeatPosition::fromBeats (at - std::ceil (at / round) * round);
+    auto start = te::BeatPosition::fromBeats (round > 0.0 ? began - std::ceil (began / round) * round : began);
     const auto taken = [&] (const std::optional<te::BeatRange>& other) { return other && std::abs ((other->getStart() - start).inBeats()) < 1.0e-3; };
-    while (taken (clip.getLaunchHandle()->getPlayedRange()) || taken (clip.getLaunchHandle()->getLastPlayedRange()))
+    while (round > 0.0 && (taken (clip.getLaunchHandle()->getPlayedRange()) || taken (clip.getLaunchHandle()->getLastPlayedRange())))
         start = start - te::BeatDuration::fromBeats (round);
     const auto step = te::BeatDuration::fromBeats (1.0e-6);
     earlier.play (point.beat);
     earlier.advance ({ { 0, point.beat, {}, {}, start }, { 1, { point.beat.v + step }, {}, {}, start + step } });
     clip.getLaunchHandle()->playSynced (earlier, point.beat);
+}
+
+/** How far into a legato cell a launch starts: where the track's playing cell will have got to in its own round. From the
+    top if none plays, or it's past the end of either. */
+double legatoStart (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& point)
+{
+    if (! isLegato (clip))
+        return 0.0;
+    auto into = 0.0;
+    const auto within = [&into] (te::Clip& c)
+    {
+        const auto length = (loops (c) ? c.getLoopLengthBeats() : c.getLengthInBeats()).inBeats();
+        if (length <= 0.0 || (! loops (c) && (into < 0.0 || into >= length)))
+            into = 0.0;
+        else
+            into -= std::floor (into / length + 1.0e-6) * length;
+        into = std::max (0.0, into);
+    };
+    forEachCell (track, [&] (te::Clip& playing)
+    {
+        if (const auto handle = playing.getLaunchHandle(); handle->getPlayingStatus() == te::LaunchHandle::PlayState::playing)
+            if (const auto played = handle->getPlayedRange())
+            {
+                into = (point.place - played->getStart()).inBeats();
+                within (playing);
+            }
+    });
+    within (clip);
+    return into;
 }
 
 /** Starts a cell and stops its track's others at the same point. */
@@ -153,12 +199,13 @@ void queue (te::Clip& clip)
     if (track == nullptr || isFrozen (*track) || isRecordingOn (*track))   // frozen: its devices are off. Recording: the take is the arrangement's
         return;
     const auto point = launchPoint (clip);
+    const auto into = legatoStart (*track, clip, point);
     forEachCell (*track, [&] (te::Clip& other)
     {
         if (&other != &clip)
             other.getLaunchHandle()->stop (point.beat);
     });
-    playFrom (clip, point);
+    playFrom (clip, point, into);
     takeOver (*track, clip, point);
 }
 
@@ -451,6 +498,9 @@ juce::Array<te::Clip*> filesToCells (te::AudioTrack& track, int scene, const juc
 LaunchMode launchMode (te::Clip& clip) { return (LaunchMode) juce::jlimit (0, 2, (int) clip.state[launchModeID]); }
 void setLaunchMode (te::Clip& clip, LaunchMode mode) { clip.state.setProperty (launchModeID, (int) mode, &clip.edit.getUndoManager()); }
 
+bool isLegato (te::Clip& clip) { return clip.state[legatoID]; }
+void setLegato (te::Clip& clip, bool on) { clip.state.setProperty (legatoID, on, &clip.edit.getUndoManager()); }
+
 CellState cellState (te::Clip& clip)
 {
     const auto handle = clip.getLaunchHandle();
@@ -704,6 +754,14 @@ void JamRecorder::look()
     for (auto* track : cellTracks (edit))
     {
         auto sounds = false;
+        std::optional<double> tookOver;   // when the cell now playing began, if that was since the last look
+        forEachCell (*track, [&] (te::Clip& clip)
+        {
+            const auto handle = clip.getLaunchHandle();
+            if (const auto count = handle->getPlayedMonotonicRange(); count && handle->getPlayingStatus() == te::LaunchHandle::PlayState::playing)
+                if (const auto began = count->v.getStart().inBeats(); began > before - slack)
+                    tookOver = began;
+        });
         forEachCell (*track, [&] (te::Clip& clip)
         {
             const auto handle = clip.getLaunchHandle();
@@ -726,7 +784,9 @@ void JamRecorder::look()
                 {
                     const auto round = loops (clip) ? clip.getLoopLengthBeats().inBeats() : 0.0;
                     auto start = origin - places.back().second;
-                    if (round > 0.0)
+                    if (isLegato (clip))   // it needn't have begun at the top of a round
+                        start = tookOver.value_or (now) - length;
+                    else if (round > 0.0)
                         start += std::floor ((now - length - start) / round + 1.0e-3) * round;
                     saw (*track, clip, origin, start, start + length);
                 }
@@ -822,6 +882,17 @@ te::Clip* JamRecorder::write (te::AudioTrack& track, const Run& run, double star
     auto* clip = insertOnTimeline (track, run.state, at (std::max (0.0, run.origin)));
     if (clip == nullptr)
         return nullptr;
+    if (run.origin < 0.0 && ! loops (*clip))   // legato, near the song's start: what would lie before it is cut off
+    {
+        const auto cut = at (-run.origin);
+        if (cut >= clip->getPosition().getEnd())
+        {
+            clip->removeFromParent();
+            return nullptr;
+        }
+        clip->setStart (cut, true, false);
+        clip->setStart (te::TimePosition(), false, true);
+    }
     if (loops (*clip))   // from the round it was in, then cut to where it was heard
     {
         const auto round = clip->getLoopLengthBeats().inBeats();

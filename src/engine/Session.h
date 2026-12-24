@@ -74,6 +74,9 @@ int launchAt (te::Clip&);
 void setLaunchAt (te::Clip&, int choice);
 LaunchMode launchMode (te::Clip&);
 void setLaunchMode (te::Clip&, LaunchMode);
+/** Legato: launched, it goes on from where the track's playing cell had got to, not from its top. */
+bool isLegato (te::Clip&);
+void setLegato (te::Clip&, bool);
 
 enum class CellState { stopped, waiting, playing, stopping };
 CellState cellState (te::Clip&);

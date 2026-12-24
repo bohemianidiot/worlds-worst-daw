@@ -13,7 +13,8 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **Ableton Live:** launch modes (Trigger, Gate, Toggle, Repeat), a launch quantise for the set with a clip's own over it, legato, follow actions, a *Back to Arrangement* button ([manual](https://www.ableton.com/en/manual/launching-clips/)).
 - **Bitwig:** launcher and arranger side by side; each track plays one or the other, never both; clips drag between them ([review](https://www.soundonsound.com/reviews/bitwig-studio)).
 - **Logic:** Live Loops beside the timeline, in the same way ([comparison](https://www.musicradar.com/news/ableton-live-vs-bitwig-studio)).
-- **Borrowed:** quantised launch with a clip's own setting, side by side, one source per track, a way back to the arrangement. **Not yet:** legato, follow actions.
+- **Borrowed:** quantised launch with a clip's own setting, side by side, one source per track, a way back to the arrangement.
+- **Looked up 2026-12-23 for legato, follow actions and recording:** Live's legato takes over the play position of the track's last clip; its follow actions fire at the clip's end times a multiplier (linked) or after a time (unlinked), choosing between two actions by chance, within the clips next to each other ([manual](https://www.ableton.com/en/manual/launching-clips/)). Bitwig has *Next Action* after a length, and legato from the clip or from the project; a blank slot on an armed track has a record button ([launching](https://www.bitwig.com/userguide/latest/triggering_launcher_clips_0), [recording](https://www.bitwig.com/userguide/latest/recording_launcher_clips)). **Borrowed:** legato from the clip, the group of neighbours, an action after a length with a chance, the record button in empty cells. **Left:** Live's second action, and scenes' own follow actions.
 
 ## Behaviour
 ### The grid (18.1)
@@ -23,6 +24,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **Launch: 1 bar** (DRAFT) in the panel's head: None to 8 bars, saved with the song. A clip can have its own, in Properties or by an action for each wait (`session.launchAt...`).
 - **A scene's button** launches its row. A track with no clip there stops (DRAFT). Scenes can be named, coloured, added, duplicated and deleted.
 - **How a cell is launched** (Properties): Trigger, Gate (plays while held) or Toggle. DRAFT default: Trigger.
+- **Legato** (off by default): launched, the cell goes on from where the track's playing cell had got to in its own round, so versions of a part swap mid-bar without losing the place. Where that's past the end of a shorter cell it's counted round it; past the end of one that doesn't loop, or with nothing playing, it starts at its top. The launch wait still holds.
 - **A cell loops** its whole length unless its loop is turned off.
 - **Which one you hear:** a track plays its cells or its arrangement, never both. Launching takes the track over; its arrangement lane dims, and a **Back to arrangement** button shows on it and in the transport (all tracks).
 - **Filling cells:** double-click an empty one on a MIDI or beat track for a new one-bar clip; drag clips between the arrangement and the grid (it copies, DRAFT), or between cells (it moves; Alt copies); drop sounds, MIDI files and clips from other songs. A selected cell opens in the Notes panel and the beat grid like any clip.
@@ -64,6 +66,7 @@ Tracktion has the slots (`ClipSlotList`, `SceneList`), the launch timing (`Launc
 
 **Tracktion's own ways, worked round in `Session.cpp`:**
 - A launch always has a place on the beat count, never "at once": playback reads the place without checking there is one.
+- Its launch waits shorter than a bar are wrong: a fraction of a bar is taken for one of a beat, so 1/4 landed on sixteenths. Ours counts note values from each bar's start (`nextLaunch`).
 - Tracktion gives a track to its cells up to 0.1 s after one starts, and both sound until then. We do it 15 ms before.
 - Going back to the arrangement waits for the cells to stop (a block or two), or Tracktion's timer would give the track straight back.
 - A looping cell launched at a beat is silent wherever the song is before that beat: round a song loop, or back where Play began. So its handle is told it began whole rounds earlier, which sounds the same (`playFrom`). A cell with its loop off does fall silent there.
@@ -82,4 +85,4 @@ docking.md (panel, workspace), clips.md and notes.md (editing a cell), beat.md, 
 Legato, follow actions, recording straight into a cell, launching from a grid controller's lights, cells of several tracks dragged out onto a track each (they line up on the one they're dropped on), a tempo or time signature per scene.
 
 ## Tests
-Launch lands on the next bar and the old cell stops there; None starts at once; a scene starts its row and stops the rest; a track plays one source, and goes back; a jam becomes clips at the right beats, including one shorter than a look, in one undo step; one that ends at Back to arrangement; a cell heard round a loop, a jump and Stop then Play; save and reopen; undo of adding, moving and deleting cells and scenes.
+Launch lands on the next bar and the old cell stops there; None starts at once; a scene starts its row and stops the rest; a track plays one source, and goes back; a jam becomes clips at the right beats, including one shorter than a look, in one undo step; one that ends at Back to arrangement; a cell heard round a loop, a jump and Stop then Play; save and reopen; undo of adding, moving and deleting cells and scenes. `CellLaunchTest`: legato by ear (a sound whose level says where in it playback is), a 1/4 launch on the beat, and the jam's export the same as what was heard.

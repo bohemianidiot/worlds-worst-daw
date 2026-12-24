@@ -1078,6 +1078,15 @@ void SessionView::addActions()
                 setLaunchMode (*clip, mode);
             repaint();
         }, anyCells, [this, mode = to] { const auto cells = selectedCells(); return ! cells.isEmpty() && launchMode (*cells.getFirst()) == mode; });
+    handle ("session.legato", [this]
+    {
+        edit.getUndoManager().beginNewTransaction();
+        const auto cells = selectedCells();
+        const auto on = ! isLegato (*cells.getFirst());
+        for (auto* clip : cells)
+            setLegato (*clip, on);
+        refreshProperties();
+    }, anyCells, [this] { const auto cells = selectedCells(); return ! cells.isEmpty() && isLegato (*cells.getFirst()); });
     handle ("session.launchScene", [this] { launchScene (edit, chosen.scene); }, onScene);
     handle ("session.stopTrack", [this] { stopCells (*chosenTrack()); }, [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track); });
     handle ("session.renameScene", [this]
