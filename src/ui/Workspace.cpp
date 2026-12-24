@@ -610,6 +610,26 @@ struct Arranger
 
     bool isCollapsed (const LayoutNode& n) const { return ! n.isSplit() && collapsed.count (shown (n)) > 0; }
 
+    /** A row of a column with everything in it folded: one strip, their headers side by side. */
+    bool isStrip (const LayoutNode& n) const
+    {
+        return n.kind == LayoutNode::Kind::row && shows (n)
+               && std::all_of (n.children.begin(), n.children.end(), [this] (const auto& c) { return ! shows (c) || isCollapsed (c); });
+    }
+
+    /** What a folded child takes along its parent, or 0. */
+    int folded (const LayoutNode& n, bool inRow) const
+    {
+        if (isCollapsed (n))
+            return info (shown (n)).collapsedDepth;
+        int depth = 0;
+        if (! inRow && isStrip (n))
+            for (const auto& c : n.children)
+                if (shows (c))
+                    depth = std::max (depth, info (shown (c)).collapsedDepth);
+        return depth;
+    }
+
     int minimum (const LayoutNode& n, bool width) const
     {
         if (! n.isSplit())
@@ -667,7 +687,7 @@ struct Arranger
             return;
         }
 
-        const auto row = n.kind == LayoutNode::Kind::row;
+        const auto row = n.kind == LayoutNode::Kind::row, strip = ! path.empty() && isStrip (n);   // a strip's headers share its width
         std::vector<int> shownChildren;
         for (int i = 0; i < (int) n.children.size(); ++i)
             if (shows (n.children[(size_t) i]))
@@ -682,8 +702,9 @@ struct Arranger
         for (auto i : shownChildren)
         {
             const auto& c = n.children[(size_t) i];
-            const auto byContent = isCollapsed (c) || measured (c, row) > 0;
-            const auto content = isCollapsed (c) ? info (shown (c)).collapsedDepth : measured (c, row);
+            const auto fold = strip ? 0 : folded (c, row);
+            const auto byContent = ! strip && (fold > 0 || measured (c, row) > 0);
+            const auto content = fold > 0 ? fold : measured (c, row);
             const auto grow = c.grow && ! byContent;
             items.push_back ({ (double) (byContent ? content : grow ? std::max (c.size, 1) : c.size),
                                (double) (byContent ? content : minimum (c, row)), 0, grow, byContent });
@@ -794,7 +815,7 @@ struct Arranger
             }
             auto childPath = path;
             childPath.push_back (shownChildren[k]);
-            place (n.children[(size_t) shownChildren[k]], boxes[k], std::move (childPath), std::move (childSides), row);
+            place (n.children[(size_t) shownChildren[k]], boxes[k], std::move (childPath), std::move (childSides), row && ! strip);
         }
     }
 };
@@ -1080,8 +1101,8 @@ const std::vector<LayoutPreset>& shippedPresets()
         const auto top = [&] { return tabs ({ "transport" }, 0, false); };
         const auto sounds = [&] { return tabs ({ "sounds" }, 260, false); };
         const auto devices = [&] { return tabs ({ "devices" }, 200, false); };
-        // The piano roll is a tab beside Devices, where Live's clip view sits (DRAFT, notes.md).
-        const auto devicesAndNotes = [&] { return tabs ({ "devices", "notes", "audio" }, 260, false); };
+        // The piano roll beside Devices, both in view (docking.md "Notes where notes are written"; DRAFT).
+        const auto devicesAndNotes = [&] { return split (K::row, { tabs ({ "devices" }), tabs ({ "notes", "audio" }) }, 260, false); };
         const auto layout = [] (LayoutNode docked, std::set<juce::String> collapsed = {}, std::map<juce::String, LastPlace> places = {})
         {
             Layout l;
@@ -1090,25 +1111,31 @@ const std::vector<LayoutPreset>& shippedPresets()
             l.lastPlace = std::move (places);
             return l.normalised();
         };
+        // The panel a workspace is about starts with its Properties open.
+        const auto about = [] (const char* panel, Layout l)
+        {
+            l.inner[panel] = juce::JSON::toString (juce::JSON::parse (R"({ "propertiesFolded": false })"), true);
+            return l;
+        };
         // Where Sounds goes when it shows itself in a workspace that starts without it.
         const std::map<juce::String, LastPlace> soundsLeft { { "sounds", { "arrangement", DockSide::left, 0, 260, false } } };
 
         return std::vector<LayoutPreset> {
             // Beat isn't open in Arrange (Stephen, playtest 2026-12-10); opening a beat clip docks it right of the arrangement.
-            { "Arrange", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "arrangement", "mixer" }) }), devicesAndNotes() }), {},
-                                 { { "beat", { "arrangement", DockSide::right, 0, 420, false } } }) },
+            { "Arrange", about ("arrangement", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "arrangement", "mixer" }) }), devicesAndNotes() }), {},
+                                 { { "beat", { "arrangement", DockSide::right, 0, 420, false } } })) },
             { "Essentials", layout (split (K::column, { top(),
                                                          split (K::row, { sounds(),
                                                                           split (K::column, { split (K::row, { tabs ({ "arrangement" }, 300), tabs ({ "beat" }, 200) }),
                                                                                               tabs ({ "mixer" }, 260, false) }) }),
                                                          devicesAndNotes() })) },
             { "Mixing", layout (split (K::column, { top(), tabs ({ "arrangement" }, 100), tabs ({ "mixer" }, 200), devices() }), { "devices" }, soundsLeft) },
-            { "Beatmaking", layout (split (K::column, { top(),
+            { "Beatmaking", about ("beat", layout (split (K::column, { top(),
                                                          split (K::row, { sounds(), split (K::column, { tabs ({ "beat" }), tabs ({ "arrangement", "mixer" }) }) }),
-                                                         devicesAndNotes() })) },
+                                                         devicesAndNotes() }))) },
             { "Mastering", layout (split (K::column, { top(), tabs ({ "arrangement" }), tabs ({ "devices", "mixer" }) }), {}, soundsLeft) },
             // The grid beside the arrangement, so clips drag between them (session.md).
-            { "Session", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "session", "mixer" }, 300), tabs ({ "arrangement" }, 200) }), devicesAndNotes() })) },
+            { "Session", about ("session", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "session", "mixer" }, 300), tabs ({ "arrangement" }, 200) }), devicesAndNotes() }))) },
         };
     }();
     return presets;
@@ -1210,6 +1237,58 @@ bool Workspaces::reset (int index)
         return false;
     tabs[(size_t) index].layout = *l;
     return true;
+}
+
+Layout Workspaces::withHome (Layout layout, const juce::String& id, const std::optional<Layout>& own)
+{
+    if (layout.contains (id) || layout.lastPlace.contains (id))
+        return layout;
+    for (auto from : { own, std::optional (shippedPresets().front().layout) })
+        while (from.has_value())
+        {
+            const auto places = from->close (id).lastPlace;
+            const auto place = places.find (id);
+            if (place == places.end())
+                break;
+            const auto& beside = place->second.beside;
+            if (layout.where (beside) == Layout::Where::docked)
+            {
+                layout.lastPlace[id] = place->second;
+                return layout;
+            }
+            if (! from->contains (beside))
+                break;
+            from = from->close (beside);   // not here: the next neighbour along
+        }
+    return layout;
+}
+
+Layout Workspaces::withHome (const Layout& layout, const juce::String& id) const
+{
+    return withHome (layout, id, preset (tabs[(size_t) current].preset));
+}
+
+juce::StringArray Workspaces::newInPreset (int index) const
+{
+    const auto& tab = tabs[(size_t) index];
+    juce::StringArray ids;
+    if (const auto from = preset (tab.preset); from.has_value())
+        for (const auto& id : from->panelIds())
+            if (! tab.layout.contains (id) && ! tab.layout.lastPlace.contains (id))
+                ids.add (id);
+    return ids;
+}
+
+void Workspaces::addNew (int index)
+{
+    auto& layout = tabs[(size_t) index].layout;
+    const auto from = preset (tabs[(size_t) index].preset);
+    const auto ids = newInPreset (index);
+    for (const auto& id : ids)
+        layout = withHome (layout, id, from).reopen (id, {});
+    for (const auto& id : ids)
+        if (const auto* group = from->groupOf (id); group->panels[group->selected] == id)
+            layout = layout.select (id);   // the one its preset shows, of those that share a place
 }
 
 std::vector<LayoutPreset> Workspaces::presets() const

@@ -58,7 +58,7 @@ public:
 
     void runTest() override
     {
-        const auto start = arrange();
+        const auto start = arrange().close ("notes").close ("audio");   // Devices alone along the bottom
 
         beginTest ("dock beside a panel on each side, and along the window's edges");
         {
@@ -98,7 +98,7 @@ public:
             expect (wellFormed (split));
             auto back = *split.dock ({ "beat" }, "arrangement", DockSide::centre);
             expect (wellFormed (back));
-            expect (back.docked->children.back().panels == juce::StringArray { "devices", "notes", "audio" }, "the one-child split became its child");
+            expect (back.docked->children.back().panels == juce::StringArray { "devices" }, "the one-child split became its child");
             expect (! back.docked->children.back().grow, "in the split's place, at its size");
         }
 
@@ -207,6 +207,25 @@ public:
             expect (tight.squeezed == std::set<juce::String> { "devices" });
             const auto tighter = wwd::arrange (*l.docked, { 0, 0, 800, 100 }, 0, {}, infoOf);
             expect (tighter.squeezed == std::set<juce::String> { "devices", "mixer" });
+        }
+
+        beginTest ("sizes: a row with everything in it folded is one strip, its headers side by side; one of them open and it has its height again");
+        {
+            const auto info = [] (const juce::String& id) { return wwd::PanelInfo { true, { 100, 100 }, 0, 0, id == "notes" ? 32 : 30 }; };
+            const auto tree = *arrange().docked;
+            const juce::Rectangle<int> area (0, 0, 1200, 900);
+            const auto boxOf = [&] (const std::set<juce::String>& folded, const juce::String& id)
+            {
+                for (const auto& g : wwd::arrange (tree, area, 4, folded, info).groups)
+                    if (g.shown == id)
+                        return std::pair (g.bounds, g.sideways);
+                return std::pair (juce::Rectangle<int>(), false);
+            };
+            const auto [devices, devicesSideways] = boxOf ({ "devices", "notes" }, "devices");
+            const auto [notes, notesSideways] = boxOf ({ "devices", "notes" }, "notes");
+            expect (devices.getHeight() == 32 && notes.getHeight() == 32 && notes.getBottom() == area.getBottom());
+            expect (! devicesSideways && ! notesSideways && devices.getWidth() > 500 && notes.getWidth() > 500);
+            expect (boxOf ({ "devices" }, "notes").first.getHeight() > 200 && boxOf ({ "devices" }, "devices").second);
         }
 
         beginTest ("a refused drop leaves the tree unchanged");
@@ -388,6 +407,45 @@ public:
             expectEquals (w.getTabs().back().name, juce::String ("Mixing 2"));
             expectEquals (w.getCurrent(), (int) before.size());
             expect (w.getTabs()[2].layout == before[2].layout);
+        }
+
+        beginTest ("workspaces: a panel a tab has never had opens docked where its preset has it, or else Arrange's; one closed goes back to its own place");
+        {
+            wwd::Workspaces w (folder);
+            const auto old = [] (const wwd::Layout& l)   // a tab from before Notes and Audio
+            {
+                auto out = l.close ("notes").close ("audio");
+                out.lastPlace.erase ("notes");
+                out.lastPlace.erase ("audio");
+                return out;
+            };
+            for (const auto* name : { "Arrange", "Essentials", "Beatmaking", "Session", "Mixing", "Mastering" })
+            {
+                w.openPreset (name);
+                w.setLayout (old (w.layout()));
+                const auto opened = w.withHome (w.layout(), "notes").reopen ("notes", {});
+                expect (opened.where ("notes") == wwd::Layout::Where::docked, name);
+                expect (opened.close ("notes").docked == w.layout().docked, "nothing else moves");
+                expectEquals (opened.close ("notes").lastPlace.at ("notes").beside, juce::String ("devices"), name);
+                expect (w.withHome (opened, "audio").reopen ("audio", {}).groupOf ("audio")->panels.contains ("notes"), "a tab behind Notes");
+            }
+            const auto moved = w.layout().dock ({ "notes" }, "transport", wwd::DockSide::right)->close ("notes");
+            expect (w.withHome (moved, "notes") == moved, "its own place is kept");
+            expect (w.withHome (w.layout(), "settings") == w.layout(), "no preset has it");
+
+            beginTest ("workspaces: Add what's new puts in what its preset has and the tab never had, and touches nothing else");
+            w.openPreset ("Beatmaking");
+            const auto index = w.getCurrent();
+            expect (w.newInPreset (index).isEmpty());
+            auto mine = old (w.layout()).close ("sounds");
+            mine = *mine.dock ({ "mixer" }, "beat", wwd::DockSide::right);
+            w.setLayout (mine);
+            expectEquals (w.newInPreset (index).joinIntoString (","), juce::String ("notes,audio"), "not Sounds, which was closed");
+            w.addNew (index);
+            const auto* group = w.layout().groupOf ("notes");
+            expect (group != nullptr && group->panels == juce::StringArray { "notes", "audio" } && group->selected == 0);
+            expect (w.layout().close ("audio").close ("notes").docked == mine.docked);
+            expect (w.newInPreset (index).isEmpty() && ! w.layout().contains ("sounds"));
         }
 
         beginTest ("workspaces: Reset after floating and popping out restores the preset exactly, floats and pop-outs included");

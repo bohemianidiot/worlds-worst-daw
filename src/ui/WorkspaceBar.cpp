@@ -204,6 +204,17 @@ void WorkspaceBar::showTabMenu (int index)
         workspaces.reset (index);
         changed();
     });
+    if (const auto added = workspaces.newInPreset (index); ! added.isEmpty())
+    {
+        juce::StringArray names;
+        for (const auto& id : added)
+            names.add (id.substring (0, 1).toUpperCase() + id.substring (1));
+        menu.addItem ("Add what's new in \"" + tab.preset + "\" (" + names.joinIntoString (", ") + ")", [this, index]
+        {
+            workspaces.addNew (index);
+            changed();
+        });
+    }
     menu.addItem ("Save as preset...", [this, index] { saveAsPreset (index); });
     menu.addSeparator();
     menu.addItem ("Rename...", [this, index]

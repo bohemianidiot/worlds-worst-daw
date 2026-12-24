@@ -144,6 +144,7 @@ public:
         };
         dockHost.closeOnEscape = { "settings", "routing" };
         dockHost.floatOnly = { "settings" };
+        dockHost.withHome = [this] (const wwd::Layout& layout, const juce::String& id) { return workspaces.withHome (layout, id); };
         workspaceBar.onChanged = [this] { showWorkspace(); };
         dockHost.setLayout (withoutPopUps (workspaces.layout()));
         dockHost.onLayoutChanged = [this]

@@ -239,6 +239,14 @@ public:
     /** Back to the preset it was made from, floats and pop-outs included; false if that preset is gone. */
     bool reset (int index);
 
+    /** A panel the current tab has never had gets a place in `layout`: where its preset has it, or else Arrange's, beside
+        whichever of its neighbours there is docked here. Unchanged if it has one, or neither has it (Settings). */
+    Layout withHome (const Layout& layout, const juce::String& id) const;
+    /** The panels tab `index`'s preset has that the tab has never had (docking.md "Notes where notes are written"), in the
+        preset's order; and puts them in, touching nothing else. One the user closed isn't among them. */
+    juce::StringArray newInPreset (int index) const;
+    void addNew (int index);
+
     /** The presets in list order: the shipped ones (a user preset of the same name standing in), then the user's own
         A to Z. */
     std::vector<LayoutPreset> presets() const;
@@ -261,6 +269,7 @@ private:
     int current = 0;
     std::vector<LayoutPreset> user;   // the user's presets, A to Z
 
+    static Layout withHome (Layout, const juce::String& id, const std::optional<Layout>& own);
     juce::String uniqueName (const juce::String& base) const;   // "Mixing", else "Mixing 2", ...
     /** A preset's identity: its file name, as the OS compares it (case aside, characters a file can't hold aside). */
     static juce::String keyOf (const juce::String& name);

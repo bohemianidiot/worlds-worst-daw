@@ -4,6 +4,8 @@
 This guide sits beside your work: click a heading to open or close it. Drag the Guide by its header to move it or float it, and open it again from Help.
 The window is made of panels. Drag a panel by its header to move it, drag the line between two panels to resize them, and use the View menu to bring back one you closed. {view.maximise} makes the panel you're in fill the window.
 The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts. If they don't all fit, » lists the rest. A tab opens the way you left it; to start each one fresh every time, turn off "Open workspaces as I left them" under Opening and saving in {options.settings}.
+
+If a workspace you've had for a while is missing a newer panel, right-click its tab and choose "Add what's new": it puts the panel in and leaves the rest as you have it. Notes sits beside Devices along the bottom; double-click a MIDI clip and it opens there.
 The word MIDI at the bottom left lights when your keyboard is heard.
 Right-click almost anything to see what you can do with it. {view.palette} finds any command by name.
 {file.openRecent} lists the last songs you worked on. {edit.undo} undoes and {edit.redo} redoes. {file.save} saves, and asks for a name the first time. A song is a folder: copy the folder and you've copied the song. If you close a song you never named and choose not to save it, it goes; one with sounds or recordings in it waits and goes to the bin the next time the app starts.

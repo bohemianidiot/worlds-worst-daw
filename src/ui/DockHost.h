@@ -35,6 +35,8 @@ public:
     std::function<void (const juce::String&)> onClosedByUser;
     /** A panel's size when it opens floating with no place to go back to (0: half the area). */
     std::function<juce::Point<int> (const juce::String&)> floatSize;
+    /** Before a closed panel opens: the layout, with a place for one that never had any (Workspaces::withHome). */
+    std::function<Layout (const Layout&, const juce::String&)> withHome;
     /** Panels Esc closes when they're the front float (docking.md: Settings, Routing). */
     std::set<juce::String> closeOnEscape;
     /** Panels that only float or pop out (docking.md: Settings): dragging them shows no zones, and nothing joins them. */

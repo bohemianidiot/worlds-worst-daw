@@ -343,6 +343,8 @@ juce::Rectangle<int> DockHost::centredFloat (const juce::String& id) const
 
 void DockHost::showPanel (const juce::String& id, std::optional<DockSide> edge)
 {
+    if (withHome != nullptr)
+        layout = withHome (layout, id);
     const auto place = layout.lastPlace.find (id);
     const auto hasPlace = place != layout.lastPlace.end() && layout.where (place->second.beside) == Layout::Where::docked;
     if (! layout.contains (id) && edge.has_value() && ! hasPlace)

@@ -58,7 +58,7 @@ Sources: [Premiere Pro workspaces](https://learn.adobe.com/premiere-pro/using/wo
 - The default workspace puts Arrangement, Mixer and Beat in one tab group, so out of the box the app looks and works as today; the view buttons in the transport go, because the tabs replace them.
 
 ### Collapse and maximise
-- **Collapse** (chevron, or double-click the header): a panel in a column shrinks to its header; one in a row shrinks to a narrow vertical strip with its name turned sideways (Illustrator's icon strip, DRAFT). Click it again to expand. A collapsed panel keeps its place and remembers its size.
+- **Collapse** (chevron, or double-click the header): a panel in a column shrinks to its header; one in a row shrinks to a narrow vertical strip with its name turned sideways (Illustrator's icon strip, DRAFT); a row with everything in it collapsed is one strip, the headers side by side. Click it again to expand. A collapsed panel keeps its place and remembers its size.
 - **Maximise** (panel menu, or **Tab**, a toggle, on the focused panel; Stephen 2026-12-10): the panel fills the whole area between menu bar and status strip; Tab again or Esc puts everything back. Nothing in the layout changes; other floats, Settings included, stay over it (9.11 b). Starting a drag, picking another tab of its group, popping it out, switching workspace or closing the song puts it back first. While a text field has keyboard focus, Tab stays the text field's (it moves focus as usual).
 
 ### Floating
@@ -101,15 +101,22 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
 - **Shipped presets are never overwritten** (as with theme presets, decisions.md 2026-12-03): saving under a shipped preset's name makes the user's own preset of that name, which wins; *Restore shipped presets* removes those.
 - **The app opens with the tabs it closed with**, each with its kept changes, on the tab that was current. **First launch** opens one tab per shipped preset, in order.
 - **Shipped presets (DRAFT taste)**, in order (Stephen 2026-12-10: Arrange, an Essentials screen with everything core, Mastering; plus the pitch's four, less Tracking, which was Mixing with Devices as a tab: playtest 2026-12-10):
-  1. **Arrange**: Transport on top; Sounds at the left; a tab group of Arrangement (selected) and Mixer; Devices below. Beat is closed (playtest 2026-12-10); it opens docked at the right of the Arrangement.
-  2. **Essentials**: every core panel on one screen, nothing tabbed. Transport on top; Sounds at the left; Arrangement in the middle (the largest); Beat at the right of it; Mixer below the Arrangement and Beat; Devices at the bottom.
+  1. **Arrange**: Transport on top; Sounds at the left; a tab group of Arrangement (selected) and Mixer; Devices and Notes side by side below. Beat is closed (playtest 2026-12-10); it opens docked at the right of the Arrangement.
+  2. **Essentials**: every core panel on one screen, nothing tabbed. Transport on top; Sounds at the left; Arrangement in the middle (the largest); Beat at the right of it; Mixer below the Arrangement and Beat; Devices and Notes side by side at the bottom.
   3. **Mixing**: Transport; Arrangement across the top third; Mixer below it taking the rest; Devices at the bottom, collapsed; Sounds closed.
-  4. **Beatmaking**: Transport; Sounds at the left; Beat on top (half the height), Arrangement below it; Devices at the bottom; Mixer a tab beside Arrangement.
+  4. **Beatmaking**: Transport; Sounds at the left; Beat on top (half the height), Arrangement below it; Devices and Notes side by side at the bottom; Mixer a tab beside Arrangement.
   5. **Mastering**: Transport; Arrangement across the top half; Devices below at full height (the chain shows whichever track is selected; select Main to see the mastering chain); Mixer a tab beside Devices; Sounds closed.
   
-  6. **Session** (session.md, 18.1): Transport; Sounds at the left; the Session grid (Mixer a tab beside it) next to the Arrangement; Devices and Notes at the bottom. Tabs already open stay as they are, so it's added from the **+** list.
+  6. **Session** (session.md, 18.1): Transport; Sounds at the left; the Session grid (Mixer a tab beside it) next to the Arrangement; Devices and Notes side by side at the bottom. Tabs already open stay as they are, so it's added from the **+** list.
 
-The **Audio** panel (time-and-pitch.md, 15.1) is a tab after Notes in every preset that has Devices and Notes together. Tabs already open stay as they are; it opens from View or by double-clicking an audio clip.
+The **Audio** panel (time-and-pitch.md, 15.1) is a tab behind Notes in every preset that has Notes. Tabs already open stay as they are; it opens from View or by double-clicking an audio clip.
+
+**Notes where notes are written** (Stephen, 2026-12-23: he couldn't find it; DRAFT layout). It was a tab behind Devices, and tabs opened before the piano roll existed (8.1) never got it. Now:
+- Arrange, Essentials, Beatmaking and Session have **Notes beside Devices along the bottom, both in view**, Audio a tab behind Notes. Mixing and Mastering have no Notes: nothing is written there.
+- **A panel a workspace has never had opens where its preset has it,** docked, instead of floating: double-click a MIDI clip in an older tab and Notes docks beside Devices. A preset without it, or a workspace of your own, takes Arrange's place for it.
+- **Right-click a workspace tab ▸ Add what's new in "Beatmaking"** puts in, at their places, the panels its preset has and this tab has never had, and touches nothing else. It names them, and shows only when there are some. A panel you closed yourself isn't one of them.
+- The Session workspace itself is in the **+** list; tabs you have open are never added to or rearranged by an update.
+- Properties starts open in the panel a workspace is about: the Arrangement in Arrange, Beat in Beatmaking, Session in Session (properties-portal.md "Other windows").
 
 ### What doesn't change
 - Every view draws, scrolls and edits as before; only who places it changes.
