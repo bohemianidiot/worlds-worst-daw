@@ -185,6 +185,7 @@ public:
         {
             const auto file = t.folder.getChildFile ("Jams").getChildFile ("Killed").getChildFile ("Killed.wwdsong");
             const auto kept = file.getSiblingFile ("Killed.wwdsong.jam");
+            constexpr auto enough = 3.9;   // beats on disk of a cell before the kill, so what has to come back
             juce::ChildProcess app;
             expect (app.start (juce::StringArray { juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName(), "--jam=" + file.getFullPathName() }));
             const auto launches = [&kept]
@@ -193,7 +194,7 @@ public:
                 auto count = 0;
                 if (xml != nullptr)
                     for (auto* e : xml->getChildWithTagNameIterator ("run"))
-                        count += e->getDoubleAttribute ("end") - e->getDoubleAttribute ("start") >= 3.9 ? 1 : 0;
+                        count += e->getDoubleAttribute ("end") - e->getDoubleAttribute ("start") >= enough ? 1 : 0;
                 return count;
             };
             for (int i = 0; i < 300 && launches() < 2 && app.isRunning(); ++i)
@@ -219,7 +220,7 @@ public:
                     expectWithinAbsoluteError (beats (2), 8.0, 1.0e-2);
                     expectEquals (track->getClips()[1]->getName(), juce::String ("One"));
                     expectEquals (track->getClips()[2]->getName(), juce::String ("Two"));
-                    expectGreaterOrEqual (track->getClips()[2]->getLengthInBeats().inBeats(), 4.0 - 1.0e-2);
+                    expectGreaterOrEqual (track->getClips()[2]->getLengthInBeats().inBeats(), enough - 1.0e-2);
                 }
                 expect (song.save());
             }
