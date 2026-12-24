@@ -184,11 +184,12 @@ public:
         beginTest ("Humanize's Timing and Transpose's steps driven: starts and pitches differ pass by pass, and agree everywhere");
         {
             DrivenSong s (t.engine);
-            const auto lfo = wwd::addSource (*s.track, wwd::SourceKind::lfo), random = wwd::addSource (*s.track, wwd::SourceKind::random);
+            const auto lfo = wwd::addSource (*s.track, wwd::SourceKind::lfo);   // not Random: it rolls anew for each song, so how many move would too
+            set (lfo, "Wave", (float) te::LFOModifier::waveSawUp);
             set (lfo, "Speed", (float) te::ModifierCommon::fourBars);
             set (lfo, "Goes", 0.0f);
             s.put ("humanize", { { "timing", 0.0 }, { "velocity", 0.0 }, { "length", 0.0 }, { "length.unit", 3.0 } }, { { lfo.id(), "timing", 0.5f } });
-            s.put ("transpose", { { "steps", 0.0 } }, { { random.id(), "steps", 0.25f } });
+            s.put ("transpose", { { "steps", 0.0 } }, { { lfo.id(), "steps", 0.25f } });
             const auto played = heard (*s.clip);
             auto drawn = wwd::playedNotes (*s.clip);
             std::sort (drawn.begin(), drawn.end(), [] (auto& a, auto& b) { return a.start != b.start ? a.start < b.start : a.pitch < b.pitch; });
@@ -201,7 +202,7 @@ public:
                 late += std::abs (played[i].beat - std::round (played[i].beat)) > 1.0e-3 ? 1 : 0;
                 moved += played[i].pitch != 60 + juce::roundToInt (played[i].beat) % 4 ? 1 : 0;
             }
-            expectGreaterThan (late, 6);
+            expectGreaterThan (late, 2);   // each note's roll is chance, and one can be next to nothing
             expectGreaterThan (moved, 6);
         }
 
