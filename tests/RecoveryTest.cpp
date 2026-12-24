@@ -2,6 +2,7 @@
 #include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Tracks.h"
+#include "engine/WholeFile.h"
 #include "KilledJam.h"
 #include "PluginCheck.h"
 #include "TestEngine.h"
@@ -227,6 +228,30 @@ public:
             wwd::Song again (t.engine, file);
             expect (again.getLoadError().isEmpty());
             expectEquals (te::getAudioTracks (again.getEdit()).getLast()->getClips().size(), 3);
+        }
+
+        beginTest ("A file that can't be written whole leaves the one before it as it was");
+        {
+            const auto file = t.folder.getChildFile ("whole.txt");
+            expect (wwd::writeWhole (file, "the good one\n"));
+            expect (! wwd::writeWhole (file, [] (juce::OutputStream& out) { out << "half of"; return false; }), "the disk filled up");
+            expectEquals (file.loadFileAsString().trim(), juce::String ("the good one"));
+            expectEquals (t.folder.findChildFiles (juce::File::findFiles, false, "*whole*").size(), 1, "and nothing beside it");
+        }
+
+        beginTest ("Takes found again stay in the journal until a save has worked");
+        {
+            const auto file = t.folder.getChildFile ("Full").getChildFile ("Full.wwdsong");
+            const auto autosaved = file.getSiblingFile ("Full.wwdsong.autosave");
+            { wwd::Song song (t.engine, file); expect (song.save()); }
+            wwd::TakeJournal journal (file);
+            journal.add (writeKilledTake (file.getSiblingFile ("assets").getChildFile ("Audio 1_1.wav"), 0.0, 1.0, 2.0), te::EditItemID::fromRawID (987654));
+            expect (autosaved.createDirectory(), "in the autosave's way, as a full disk is");
+            wwd::Song song (t.engine, file);
+            expect (song.getLoadError().contains ("Recovered 1 take"), song.getLoadError());
+            expect (journal.exists(), "its clip isn't on disk yet");
+            expect (autosaved.deleteRecursively());
+            expect (song.save() && ! journal.exists());
         }
 
         beginTest ("A jam's file goes once its clips are in the song, and with a clean close");

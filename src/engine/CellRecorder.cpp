@@ -170,6 +170,10 @@ juce::String CellRecorder::start (te::AudioTrack& track, int scene, int bars)
     auto* slot = track.getClipSlotList().getClipSlots()[scene];
     if (slot == nullptr)
         return {};
+    // Saved now, not in the middle of the playing: it stops the sound for a moment. (A sound's take does it by itself.)
+    const auto& inputs = edit.getAllInputDevices();
+    if (onKeep != nullptr && std::any_of (inputs.begin(), inputs.end(), [&] (auto* input) { return input->getInputDevice().isMidi() && input->isRecordingEnabled (track.itemID); }))
+        onKeep (slot->itemID, juce::ValueTree ("notes"));
     const auto wasStopped = playFromBar (edit);
     const auto point = nextLaunchPoint (edit, readySeconds, wasStopped);   // from stopped, the wait is your count-in
     const auto sync = syncOf (edit);
@@ -359,7 +363,7 @@ void CellRecorder::look()
                 land (*take);
                 stopInputs (*take, true);
             }
-            else if (onKeep != nullptr && juce::Time::getMillisecondCounter() - take->keptAt >= 1000 && now > take->start && ! take->clip.isValid())
+            else if (onKeep != nullptr && juce::Time::getMillisecondCounter() - take->keptAt >= 1000 && take->kept.getNumChildren() > 0 && ! take->clip.isValid())
             {
                 take->keptAt = juce::Time::getMillisecondCounter();
                 onKeep (slot, take->kept.createCopy().setProperty (beatsAttr, now - take->start, nullptr));

@@ -52,8 +52,8 @@ public:
 
     bool save();
 
-    /** Writes the autosave now if there are unsaved changes (the timer does this every minute). */
-    /** False if there are changes it couldn't write: the disk is full, or an export is rendering. */
+    /** Writes the autosave now if there are unsaved changes (the timer does this every minute). False if there are
+        changes it couldn't write: the disk is full, or an export is rendering. */
     bool autosave();
 
     /** The first of these songs that's still there and isn't open in another copy of the app; none: no file. */
@@ -112,7 +112,8 @@ private:
 
     juce::StringArray jamTracks;   // the kept jam's, already on disk
     bool jamEnded = false;         // its clips are in the song: its file goes once they're on disk
-    void jamOnDisk();
+    juce::Array<te::EditItemID> landed;   // so are these takes' (their tracks or cells): so do their journal entries
+    void onDisk();                 // the song was just written, whole: what it now holds needs no other copy
 
     /** What a crash leaves beside `song`, any of which means it has something to bring back. */
     static juce::Array<juce::File> crashFiles (const juce::File& song);
@@ -140,7 +141,8 @@ private:
     void recordingStopped (te::SyncPoint, bool) override;
     void recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>&) override;
     void returnOwedLoop();
-    /** The notes of a take into a cell so far, in the journal; an invalid tree: they're in the song. */
+    /** The notes of a take into a cell so far, in the journal; none yet: the take is about to begin, so the cell is put
+        on disk; an invalid tree: they're in the song. */
     void keepNotes (te::EditItemID slot, const juce::ValueTree&);
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Song)

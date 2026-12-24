@@ -17,6 +17,7 @@
 #include "Mixer.h"
 #include "Beat.h"
 #include "Sampler.h"
+#include "WholeFile.h"
 
 namespace wwd
 {
@@ -215,7 +216,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         for (auto* track : te::getAudioTracks (*edit))
             assignFreeInput (*track);
 
-        file.replaceWithText (collect());   // the file must exist so recordings get relative paths
+        writeWhole (file, collect());   // the file must exist so recordings get relative paths
     }
 
     bringUpToDate (*edit);
@@ -231,13 +232,18 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         if (takes > 0)
         {
             edit->markAsChanged();
-            autosave();   // the clips are on disk before the journal that found them goes
+            for (const auto& take : journal.read())   // each goes once its clip is on disk
+                landed.add (take.track);
+            autosave();
             recovered = true;
             loadError = (loadError.isEmpty() ? juce::String() : loadError + " ")
                         + "Recovered " + juce::String (takes) + (takes == 1 ? " take" : " takes")
                         + " from a recording that was cut off. Save to keep " + (takes == 1 ? "it." : "them.");
         }
-        journal.clear();
+        else
+        {
+            journal.clear();
+        }
     }
     if (! isNew && ! openElsewhere && jamFile().existsAsFile())   // so was a jam; after the takes, as when it ends by itself
     {
@@ -357,6 +363,7 @@ void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID
     const auto wav = input.getRecordingFile (target);
     if (wav == juce::File())   // MIDI takes aren't files yet
         return;
+    landed.removeAllInstancesOf (target);
     journal.add (wav, target);
     autosave();   // so the tracks the take belongs to are on disk too
 }
@@ -377,12 +384,16 @@ void Song::returnOwedLoop()
 void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, const juce::ReferenceCountedArray<te::Clip>& clips)
 {
     recorder->finished (target, clips);
-    if (! clips.isEmpty())
+    if (clips.isEmpty())
     {
-        edit->markAsChanged();   // Tracktion flags it later; the autosave below must see the clip now
-        autosave();              // the take is a clip on disk before its journal entry goes
+        journal.remove (target);
     }
-    journal.remove (target);
+    else
+    {
+        landed.addIfNotAlreadyThere (target);
+        edit->markAsChanged();   // Tracktion flags it later; the autosave below must see the clip now
+        autosave();
+    }
     returnOwedLoop();
 }
 
@@ -390,15 +401,18 @@ void Song::keepNotes (te::EditItemID slot, const juce::ValueTree& notes)
 {
     if (notes.isValid())
     {
-        if (! journal.has (slot))
-            autosave();   // so the cell they belong to is on disk too
-        return journal.add (notes, slot);
+        landed.removeAllInstancesOf (slot);
+        if (notes.getNumChildren() > 0)
+            return journal.add (notes, slot);
+        edit->markAsChanged();
+        autosave();
+        return;
     }
     if (! journal.has (slot))
         return;
+    landed.addIfNotAlreadyThere (slot);
     edit->markAsChanged();
     autosave();
-    journal.remove (slot);
 }
 
 bool Song::hasUnsavedChanges() const
@@ -507,12 +521,12 @@ juce::String Song::collect()
 
 bool Song::save()
 {
-    if (! file.replaceWithText (collect()))   // a file beside it takes its place once it's whole
+    if (! writeWhole (file, collect()))   // a file beside it takes its place once it's whole
         return false;
     edit->resetChangedStatus();
     autosaveFile().deleteFile();
     lastAutosave = {};
-    jamOnDisk();
+    onDisk();
     return true;
 }
 
@@ -527,18 +541,20 @@ bool Song::autosave()
     const auto text = collect();
     if (text != lastAutosave)   // else nothing new since the last one
     {
-        if (! autosaveFile().replaceWithText (text))
+        if (! writeWhole (autosaveFile(), text))
             return false;
         lastAutosave = text;
     }
-    jamOnDisk();
+    onDisk();
     return true;
 }
 
-void Song::jamOnDisk()
+void Song::onDisk()
 {
     if (std::exchange (jamEnded, false))
         jamFile().deleteFile();
+    for (const auto& target : std::exchange (landed, {}))
+        journal.remove (target);
 }
 
 void Song::keepJam (const juce::ValueTree& jam)
@@ -560,7 +576,7 @@ void Song::keepJam (const juce::ValueTree& jam)
         if (autosave())   // so the tracks its cells play on are on disk too; if not, again the next time
             jamTracks = tracks;
     }
-    jamFile().replaceWithText (jam.toXmlString());
+    writeWhole (jamFile(), jam.toXmlString());
 }
 
 juce::Array<juce::File> Song::crashFiles (const juce::File& song)

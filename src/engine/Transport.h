@@ -58,6 +58,11 @@ private:
     te::TimePosition playStart;
 };
 
+/** Moves the playhead by hand: every click, drag and jump comes through here. Nothing while the timeline records. A take
+    into a cell can't go on across it, so it ends first, keeping what was played: moved under one, Tracktion would take
+    its sound for one that never began and delete it. */
+void movePlayhead (te::Edit&, te::TimePosition);
+
 /** The tempo where the playhead is, in quarter notes a minute as ClipTime counts them. */
 double tempoNow (te::Edit&);
 

@@ -4,6 +4,7 @@
 #include "DrumSounds.h"
 #include "Racks.h"
 #include "Song.h"
+#include "WholeFile.h"
 #include <BinaryData.h>
 
 namespace wwd
@@ -141,7 +142,7 @@ juce::String write (const juce::File& file, const juce::Array<juce::var>& device
     preset->setProperty ("devices", devices);
     if (! links.isVoid())
         preset->setProperty ("links", links);   // racks, sources and what they move (Racks.h)
-    return file.getParentDirectory().createDirectory() && file.replaceWithText (juce::JSON::toString (juce::var (preset)))
+    return file.getParentDirectory().createDirectory() && writeWhole (file, juce::JSON::toString (juce::var (preset)))
                ? juce::String() : "Couldn't write " + file.getFullPathName() + ".";
 }
 } // namespace
@@ -247,7 +248,7 @@ void writeStockSounds (const juce::File& folder)
         ok = write (place.getChildFile (juce::String (kit.name) + presetExtension), rows).isEmpty() && ok;
     }
     if (ok)   // else it tries again next time
-        version.replaceWithText (brought);
+        writeWhole (version, brought);
 }
 
 //==============================================================================

@@ -24,11 +24,19 @@ void Transport::play()
 
 void Transport::jumpTo (te::TimePosition time)
 {
-    auto& transport = edit.getTransport();
-    if (transport.isRecording())
+    if (edit.getTransport().isRecording())
         return;
     playStart = time;
-    transport.setPosition (playStart);
+    movePlayhead (edit, time);
+}
+
+void movePlayhead (te::Edit& edit, te::TimePosition time)
+{
+    if (edit.getTransport().isRecording())
+        return;
+    if (auto* cells = CellRecorder::of (edit))
+        cells->endNow();
+    edit.getTransport().setPosition (time);
 }
 
 void Transport::toggleRecord()

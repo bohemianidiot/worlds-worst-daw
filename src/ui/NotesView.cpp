@@ -3058,7 +3058,7 @@ double NotesView::playheadBeat() const
 
 void NotesView::dragPlayheadTo (double beat, bool free)
 {
-    if (source == nullptr || edit.getTransport().isRecording())
+    if (source == nullptr)
         return;
     if (auto* edited = dynamic_cast<ClipNotes*> (source.get()); edited != nullptr && isCell (edited->getClip()))
         return;   // it isn't on the timeline
@@ -3068,7 +3068,7 @@ void NotesView::dragPlayheadTo (double beat, bool free)
     for (const auto target : { source->range().getStart(), -source->songOffset() })
         if (std::abs (at - target) <= pull)
             at = target;
-    edit.getTransport().setPosition (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::max (0.0, at + source->songOffset()))));
+    movePlayhead (edit, edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::max (0.0, at + source->songOffset()))));
 }
 
 NotesView::Drag NotesView::clipEdgeAt (juce::Point<int> p) const

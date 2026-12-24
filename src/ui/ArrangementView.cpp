@@ -782,7 +782,7 @@ te::TimePosition ArrangementView::snapped (te::TimePosition time) const
 void ArrangementView::placePlayhead (double seconds)
 {
     const auto time = te::TimePosition::fromSeconds (std::max (0.0, seconds));
-    edit.getTransport().setPosition (clicksSnap == nullptr || clicksSnap() ? snapped (time) : time);
+    movePlayhead (edit, clicksSnap == nullptr || clicksSnap() ? snapped (time) : time);
 }
 
 ArrangementView::~ArrangementView()

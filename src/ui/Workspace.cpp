@@ -1,4 +1,5 @@
 #include "Workspace.h"
+#include "engine/WholeFile.h"
 
 namespace wwd
 {
@@ -1340,7 +1341,7 @@ bool Workspaces::writePreset (const juce::String& name, const Layout& l) const
     o->setProperty ("name", name);
     o->setProperty ("layout", layoutFile::toVar (l));
     const auto file = presetFile (name);
-    return file.getParentDirectory().createDirectory() && file.replaceWithText (juce::JSON::toString (juce::var (o)));
+    return file.getParentDirectory().createDirectory() && writeWhole (file, juce::JSON::toString (juce::var (o)));
 }
 
 void Workspaces::addUser (LayoutPreset p)
@@ -1426,6 +1427,6 @@ bool Workspaces::save() const
     auto* root = new juce::DynamicObject();
     root->setProperty ("current", current);
     root->setProperty ("tabs", list);
-    return folder.createDirectory() && folder.getChildFile ("workspaces.json").replaceWithText (juce::JSON::toString (juce::var (root)));
+    return folder.createDirectory() && writeWhole (folder.getChildFile ("workspaces.json"), juce::JSON::toString (juce::var (root)));
 }
 } // namespace wwd

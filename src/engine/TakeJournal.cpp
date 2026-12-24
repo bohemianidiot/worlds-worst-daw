@@ -1,6 +1,7 @@
 #include "TakeJournal.h"
 #include "CellRecorder.h"
 #include "Song.h"
+#include "WholeFile.h"
 
 namespace wwd
 {
@@ -40,7 +41,7 @@ void TakeJournal::write (const std::vector<Take>& takes) const
             e->setAttribute (fileAttr.toString(), take.file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'));
         e->setAttribute (trackAttr.toString(), take.track.toString());
     }
-    journalFile.replaceWithText (xml.toString());
+    writeWhole (journalFile, xml.toString());
 }
 
 void TakeJournal::add (const juce::File& wav, te::EditItemID track)

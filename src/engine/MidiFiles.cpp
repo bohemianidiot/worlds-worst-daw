@@ -4,6 +4,7 @@
 #include "Notes.h"
 #include "NoteLines.h"
 #include "Song.h"
+#include "WholeFile.h"
 
 namespace wwd
 {
@@ -76,16 +77,8 @@ juce::String exportMidiFile (te::MidiClip& clip, const juce::File& file)
     }
     addTrack (clip.getName(), notes, controllers);
 
-    // Through a temporary file, so a failed write leaves an old file of that name as it was.
-    juce::TemporaryFile temp (file);
-    {
-        juce::FileOutputStream out (temp.getFile());
-        if (! out.openedOk() || ! midi.writeTo (out, 1))
-            return "Couldn't write " + file.getFileName();
-    }
-    if (! temp.overwriteTargetFileWithTemporary())
-        return "Couldn't write " + file.getFileName();
-    return {};
+    const auto written = writeWhole (file, [&midi] (juce::OutputStream& out) { return midi.writeTo (out, 1); });
+    return written ? juce::String() : "Couldn't write " + file.getFileName();
 }
 
 bool isMidiFile (const juce::File& file)

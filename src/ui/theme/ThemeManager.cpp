@@ -1,6 +1,7 @@
 #include "ThemeManager.h"
 #include "RenderCaches.h"
 #include "BinaryData.h"
+#include "engine/WholeFile.h"
 
 namespace wwd
 {
@@ -332,7 +333,7 @@ juce::File ThemeManager::writeTheme (const juce::String& name, const juce::var& 
     auto out = themeJson::clone (json);
     out.getDynamicObject()->setProperty ("name", name);
     const auto file = folder.getChildFile (juce::File::createLegalFileName (name) + ".json");
-    file.replaceWithText (juce::JSON::toString (out, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
+    writeWhole (file, juce::JSON::toString (out, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
     return file;
 }
 
@@ -346,7 +347,7 @@ juce::String ThemeManager::save()
     const auto file = juce::JSON::parse (user->file.loadFileAsString());
     if (! file.isObject())
         return "Theme \"" + name + "\": the file can't be read, so it isn't changed. Use Save as.";
-    user->file.replaceWithText (juce::JSON::toString (themeJson::merge (file, bakeDraft (chain, getDraft())),
+    writeWhole (user->file, juce::JSON::toString (themeJson::merge (file, bakeDraft (chain, getDraft())),
                                                       juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
     drafts.erase (name);
     reload();
@@ -433,7 +434,7 @@ void ThemeManager::migrateFontChoice()
         return;
     themeJson::set (json, "adjust/fonts/ui", choice);
     if (user.has_value())
-        user->file.replaceWithText (juce::JSON::toString (json, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
+        writeWhole (user->file, juce::JSON::toString (json, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
     else
     {
         auto name = selected + " (mine)";
@@ -483,7 +484,7 @@ void ThemeManager::saveColourLibrary()
         groups.add (juce::var (o));
     }
     root->setProperty ("groups", groups);
-    storage.getAppPrefsFolder().getChildFile ("colours.json").replaceWithText (juce::JSON::toString (juce::var (root)) + "\n");
+    writeWhole (storage.getAppPrefsFolder().getChildFile ("colours.json"), juce::JSON::toString (juce::var (root)) + "\n");
 }
 
 //==============================================================================

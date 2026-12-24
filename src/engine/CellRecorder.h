@@ -40,7 +40,8 @@ public:
     bool owns (te::EditItemID slot) const { return find (slot) != nullptr; }
     void aboutToFinish (te::EditItemID slot);
     void finished (te::EditItemID slot, const juce::ReferenceCountedArray<te::Clip>&);
-    /** Given the notes so far to keep on disk (recovery.md), about every second; an invalid tree: they're in the song. */
+    /** Given the notes so far to keep on disk (recovery.md), about every second: none as a take begins, and an invalid tree
+        once they're in the song. */
     std::function<void (te::EditItemID slot, const juce::ValueTree&)> onKeep;
 
     /** Each goes in the cell, or the next empty one below if something's there. Puts a recorded sound, or notes as they're kept, into a cell, looping: `beats` long, or, `cutOff`, the whole bars of

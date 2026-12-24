@@ -245,6 +245,19 @@ public:
                 expectWithinAbsoluteError (levels[i], levelAt ((int) (4 + i) * beatSamples), 0.005f, "beat " + juce::String ((int) i));
         }
         rewind();
+        edit.getTransport().looping = false;
+
+        beginTest ("The playhead moved back to before a sound's take began: the take ends there and keeps its whole bars");
+        begin();
+        expectEquals (cells.start (*track, 6, 0), juce::String());
+        play (9.0);   // from beat 4, into its second bar
+        wwd::movePlayhead (edit, {});
+        expect (! cells.isRecording());
+        auto* before = dynamic_cast<te::WaveAudioClip*> (wwd::cellClip (*track, 6));
+        expect (before != nullptr && before->getOriginalFile().existsAsFile());
+        if (before != nullptr)
+            expectWithinAbsoluteError (before->getLoopLengthBeats().inBeats(), 4.0, 1.0e-3);
+        rewind();
     }
 
     void notes (wwd::test::TestEngine& t)
@@ -294,6 +307,7 @@ public:
         expect (wwd::isArmed (*track));
         expectEquals (cells.start (*track, 0, 1), juce::String());
         const auto start = countNow() - cells.progress (*track, 0)->beats;
+        expect (file.getSiblingFile ("Keys.wwdsong.autosave").existsAsFile(), "the cell is on disk before anything is played");
         hit (50, start - 1.0, 0.5);    // too early to be meant
         hit (60, start - 0.1, 0.6);
         play (4.0);
@@ -327,7 +341,11 @@ public:
 
         beginTest ("Nothing played: the cell stays empty");
         expectEquals (cells.start (*track, 1, 1), juce::String());
-        play (9.0);
+        play (4.5);
+        juce::Thread::sleep (1050);
+        play (1.0);
+        expect (cells.isRecording() && ! journal.exists(), "cut off now, there'd be nothing to bring back");
+        play (3.5);
         expect (! cells.isRecording() && wwd::cellClip (*track, 1) == nullptr);
 
         beginTest ("What drives other notes is turned during a take: they're heard so once it has ended, not in the middle of it");

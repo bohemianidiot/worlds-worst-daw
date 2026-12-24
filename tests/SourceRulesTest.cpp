@@ -51,6 +51,13 @@ public:
                 found.add ("Main.cpp:" + juce::String (i + 1));
         expectEquals (found.joinIntoString (", "), juce::String());
 
+        beginTest ("what's kept for the user is written whole or not at all: writeWhole, never replaceWithText (recovery.md)");
+        juce::StringArray loose;
+        for (const auto& file : juce::File (WWD_SOURCE_DIR).findChildFiles (juce::File::findFiles, true, "*.cpp;*.h"))
+            if (file.getFileName() != "Main.cpp" && file.getFileName() != "WholeFile.h" && file.loadFileAsString().contains ("replaceWithText"))
+                loose.add (file.getFileName());
+        expectEquals (loose.joinIntoString (", "), juce::String());
+
         beginTest ("no command picks its panel by name: the focused panel's handler decides (actions.md)");
         const std::regex byName (R"(getFocused\s*\(\s*\)\s*[!=]=)");
         found = matchingLines (byName, {});

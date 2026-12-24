@@ -3,6 +3,7 @@
 #include "Clips.h"
 #include "NoteDrives.h"
 #include "NoteLayers.h"
+#include "WholeFile.h"
 
 namespace wwd
 {
@@ -270,7 +271,7 @@ bool saveGroove (te::Engine& engine, const Groove& g)
     const auto file = savedFile (engine, g.name);
     if (file.existsAsFile())   // the one it replaces can be had back from the bin
         file.moveToTrash();
-    return file.getParentDirectory().createDirectory().wasOk() && file.replaceWithText (tree.toXmlString());
+    return file.getParentDirectory().createDirectory().wasOk() && writeWhole (file, tree.toXmlString());
 }
 
 void forgetGroove (te::Engine& engine, const juce::String& name)
