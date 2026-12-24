@@ -421,3 +421,9 @@ Stephen's choice from the drafts in `prototypes/device-looks/` (roadmap 14.0). E
 
 ## 2026-12-23 — Porcelain takes on colour
 Stephen's decision. Modulation shows in colour there and the theme needn't stay monochrome: its track colours are greys and sources take theirs from them, so they can't be told apart.
+
+## 2026-12-23 — A source on Main reaches the whole song (DRAFT, push 2)
+Changes "A modulation source belongs to its track": where a source lives says how far it reaches, as in Bitwig. A track's reaches that track; Main's reach every track; *Reach the whole song* sends one there with all it moves. Not any track to any other: Tracktion works tracks out side by side, so another track's source would be read a block early or late at random, and export wouldn't match playback. Main comes after every track, so its sources read the same for all. Follower and Keys, which are worked out inside their track, stay there. A macro on Main is an LFO standing still, because Tracktion's own macros aren't safe read from several tracks at once.
+
+## 2026-12-23 — Chains side by side are still devices in a row (DRAFT, push 2)
+"A rack is a label round devices in a row" stays true. A chain is a rack inside the rack, and small parts of ours between the chains keep the incoming sound, hand it to each chain and add them up. Tracktion's racks were the other way: they can't nest, take devices out of the track's chain that everything reads, and run branches at once, where macros aren't safe. The price: chains' delays add up instead of the longest counting, and chains take effects only, so no key or loudness splits.
