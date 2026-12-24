@@ -45,10 +45,11 @@ void moveLayer (te::MidiClip&, int layer, int before);
 void setLayerNotes (te::MidiClip&, int layer, const std::set<NoteId>&);
 /** The layers `makePermanent` takes: the layer and those before it that it stands on (which share notes with it). */
 std::set<int> standsOn (te::MidiClip&, int layer);
-/** The notes stay as they are, and the layer goes, with those it stands on. */
-void makePermanent (te::MidiClip&, int layer);
+/** The notes stay as they are, and the layer goes, with those it stands on. Where sources move them, as they are in this pass
+    of the clip's loop. */
+void makePermanent (te::MidiClip&, int layer, int pass = 0);
 /** The same for every layer of the clip. */
-void makeAllPermanent (te::MidiClip&);
+void makeAllPermanent (te::MidiClip&, int pass = 0);
 
 /** Runs the layers over their notes again. A note changed since they last did (by hand, in any panel) is moved under them by
     as much. ClipNotes calls it after each of its edits. A layer whose notes are all gone goes too. */

@@ -99,6 +99,7 @@ private:
         int scene = -1;     // a cell's, counted from the first copied
         juce::File audio;   // an audio clip's source file
         std::vector<RowSound> rows;   // a beat clip's
+        te::ProjectItemID song;       // whose sources may drive its notes
     };
     CurveClipboard points;
     std::vector<Entry> entries;

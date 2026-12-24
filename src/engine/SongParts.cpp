@@ -6,6 +6,7 @@
 #include "Editing.h"
 #include "Mixer.h"
 #include "Modulation.h"
+#include "NoteDrives.h"
 #include "Presets.h"
 #include "Tracks.h"
 
@@ -181,6 +182,11 @@ void bringSongSources (te::Edit& from, const juce::Array<te::AudioTrack*>& wante
     listSongSources (from);   // what one of them does to another counts
     const auto sources = sourcesOf (mainTrack (from));
     std::vector<bool> coming (sources.size());
+    std::set<juce::String> onNotes;
+    for (auto* track : wanted)
+        onNotes.merge (drivingSources (track->state));
+    for (size_t i = 0; i < sources.size(); ++i)
+        coming[i] = onNotes.contains (sources[i].id());
     for (bool more = true; std::exchange (more, false);)
         for (size_t i = 0; i < sources.size(); ++i)
             if (! coming[i])
@@ -451,6 +457,7 @@ te::Clip* bringClip (te::Edit& edit, const SongPart& part, te::AudioTrack* track
     auto state = clip->state.createCopy();
     retime (state, from->tempoSequence, edit.tempoSequence);
     Files { *from, edit, problem, {} }.bringAll (state);
+    dropDrives (state);   // its sources stay behind
     IDs ids;
     collectIDs (state, edit, ids);
     renumber (state, ids);

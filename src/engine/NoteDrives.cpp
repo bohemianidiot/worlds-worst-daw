@@ -1,4 +1,5 @@
 #include "NoteDrives.h"
+#include "Beat.h"
 #include "NoteLayers.h"
 #include "Session.h"
 
@@ -120,6 +121,78 @@ bool hasDrives (const te::MidiClip& clip)
         return true;
     const auto layers = layersOf (clip);
     return std::any_of (layers.begin(), layers.end(), [] (auto& l) { return ! l.drives.empty(); });
+}
+
+namespace
+{
+/** Calls `change` with the drives of each adjustment, and of the groove, in every clip; writes them back if it says so. */
+void forEachDriven (te::Edit& edit, const std::function<bool (te::MidiClip&, int layer, std::vector<NoteDrive>&)>& change)
+{
+    for (auto* track : te::getAudioTracks (edit))
+        for (auto* clip : midiClipsOf (*track))
+        {
+            for (auto& layer : layersOf (*clip))
+                if (! layer.drives.empty() && change (*clip, layer.id, layer.drives))
+                    changeLayer (*clip, layer);
+            if (auto drives = grooveDrivesOf (*clip); ! drives.empty() && change (*clip, 0, drives))
+                setGrooveDrives (*clip, drives);
+        }
+}
+} // namespace
+
+std::vector<DrivenAmount> notesDrivenBy (te::Edit& edit, const juce::String& source)
+{
+    std::vector<DrivenAmount> found;
+    forEachDriven (edit, [&] (te::MidiClip& clip, int layer, std::vector<NoteDrive>& drives)
+    {
+        for (const auto& d : drives)
+            if (d.source == source)
+                found.push_back ({ &clip, layer, d });
+        return false;
+    });
+    return found;
+}
+
+void letGoOfNotes (te::Edit& edit, const juce::String& source, const te::Track* unless)
+{
+    forEachDriven (edit, [&] (te::MidiClip& clip, int, std::vector<NoteDrive>& drives)
+    {
+        return clip.getTrack() != unless && std::erase_if (drives, [&source] (auto& d) { return d.source == source; }) > 0;
+    });
+}
+
+void passNotes (te::Edit& edit, const juce::String& from, const juce::String& to)
+{
+    forEachDriven (edit, [&] (te::MidiClip&, int, std::vector<NoteDrive>& drives)
+    {
+        auto any = false;
+        for (auto& d : drives)
+            if (d.source == from)
+            {
+                d.source = to;
+                any = true;
+            }
+        return any;
+    });
+}
+
+std::set<juce::String> drivingSources (const juce::ValueTree& state)
+{
+    std::set<juce::String> sources;
+    if (isDriveTree (state))
+        sources.insert (state[te::IDs::source].toString());
+    for (const auto& child : state)
+        sources.merge (drivingSources (child));
+    return sources;
+}
+
+void dropDrives (juce::ValueTree state)
+{
+    for (int i = state.getNumChildren(); --i >= 0;)
+        if (auto child = state.getChild (i); isDriveTree (child))
+            state.removeChild (i, nullptr);
+        else
+            dropDrives (child);
 }
 
 //======================================================================================================================

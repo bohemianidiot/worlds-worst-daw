@@ -1,9 +1,12 @@
 #include "engine/Beat.h"
+#include "engine/Editing.h"
 #include "engine/Mixer.h"
 #include "engine/Modulation.h"
 #include "engine/NoteLayers.h"
 #include "engine/Song.h"
 #include "engine/SourceReading.h"
+#include "engine/SongParts.h"
+#include "engine/Tracks.h"
 #include "TestEngine.h"
 
 namespace
@@ -282,6 +285,115 @@ public:
             expectEquals (velocities (heard (*s.clip)), juce::String ("60 64 68 72 60 64 68 72 60 64 68 72"));
             s.clip->setStart (te::TimePosition::fromSeconds (4.0), false, true);
             expectEquals (velocities (heard (*s.clip)), juce::String ("60 64 68 72 60 64 68 72 60 64 68 72"));
+        }
+
+        beginTest ("A source removed lets its note amounts go; sent to Main and back it takes them; undo brings them back");
+        {
+            DrivenSong s (t.engine);
+            const auto macro = wwd::addSource (*s.track, wwd::SourceKind::macro);
+            wwd::setValue (*macro.macro, 1.0f);
+            s.put ("velocity", { { "add", 0.0 } }, { { macro.id(), "add", 0.25f } });
+            wwd::setGroove (*s.clip, { "Swing 8ths", 10.0f });
+            wwd::setGrooveDrives (*s.clip, { { macro.id(), "amount", 0.5f } });
+            expectEquals ((int) wwd::notesDrivenBy (*s.edit, macro.id()).size(), 2);
+            const auto before = velocities (heard (*s.clip));
+
+            const auto onMain = wwd::moveSource (macro, *s.edit->getMasterTrack());
+            expectEquals ((int) wwd::notesDrivenBy (*s.edit, onMain.id()).size(), 2);
+            expectEquals (velocities (heard (*s.clip)), before);
+            auto& other = *wwd::addMidiTrack (*s.edit, nullptr);
+            expect (wwd::canMoveSource (onMain, *s.track) && ! wwd::canMoveSource (onMain, other), "back only to the track whose notes it moves");
+            const auto back = wwd::moveSource (onMain, *s.track);
+            expectEquals (velocities (heard (*s.clip)), before);
+
+            s.edit->getUndoManager().beginNewTransaction();
+            wwd::removeSource (back);
+            expect (! wwd::hasDrives (*s.clip));
+            expectEquals (heard (*s.clip)[0].velocity, 60);
+            s.edit->undo();
+            expect (wwd::hasDrives (*s.clip));
+            expectEquals (velocities (heard (*s.clip)), before);
+        }
+
+        beginTest ("Permanent: the notes stay as that pass has them, and nothing moves them any more; the groove the same");
+        {
+            for (const auto groove : { false, true })
+            {
+                DrivenSong s (t.engine);
+                const auto lfo = wwd::addSource (*s.track, wwd::SourceKind::lfo);
+                set (lfo, "Wave", (float) te::LFOModifier::waveSawUp);
+                set (lfo, "Speed", (float) te::ModifierCommon::fourBars);
+                set (lfo, "Goes", 0.0f);
+                s.put ("velocity", { { "add", 10.0 } }, { { lfo.id(), "add", 0.25f } });
+                if (groove)
+                {
+                    wwd::setGroove (*s.clip, { "Swing 8ths", 0.0f });
+                    wwd::setGrooveDrives (*s.clip, { { lfo.id(), "amount", 1.0f } });
+                    wwd::commitGroove (*s.clip, 1);
+                }
+                else
+                    wwd::makePermanent (*s.clip, wwd::layersOf (*s.clip)[0].id, 1);
+                expect (! wwd::hasDrives (*s.clip) && wwd::layersOf (*s.clip).empty());
+                expectEquals (velocities (heard (*s.clip)), juce::String ("86 90 94 98 86 90 94 98 86 90 94 98"));
+            }
+        }
+
+        beginTest ("Copying, deleting and bringing tracks and clips: what drives the notes comes, stays or goes with them");
+        {
+            DrivenSong s (t.engine);
+            const auto macro = wwd::addSource (*s.track, wwd::SourceKind::macro), onMain = wwd::addSource (*s.edit->getMasterTrack(), wwd::SourceKind::lfo);
+            wwd::setValue (*macro.macro, 1.0f);
+            s.put ("velocity", { { "add", 0.0 } }, { { macro.id(), "add", 0.25f }, { onMain.id(), "add", 0.1f } });
+
+            const auto copy = s.edit->copyTrack (s.track, te::TrackInsertPoint (*s.track, false));
+            auto* copied = dynamic_cast<te::MidiClip*> (dynamic_cast<te::AudioTrack*> (copy.get())->getClips()[0]);
+            const auto its = wwd::layersOf (*copied)[0].drives;
+            const auto theirs = wwd::sourcesOf (*copied->getTrack());
+            expect (its.size() == 2 && theirs.size() == 1 && its[0].source == theirs[0].id() && its[0].source != macro.id(), "the copy follows its own source");
+            expect (its.size() == 2 && its[1].source == onMain.id(), "and Main's");
+
+            // A clip on another track keeps its source, until that source's track is deleted.
+            wwd::ClipClipboard clipboard;
+            clipboard.copy (juce::Array<te::Clip*> { s.clip.get() });
+            auto& other = *wwd::addMidiTrack (*s.edit, nullptr);
+            auto* pasted = dynamic_cast<te::MidiClip*> (clipboard.paste (*s.edit, other, te::TimePosition())[0]);
+            expectEquals (velocities (heard (*pasted)), velocities (heard (*s.clip)));
+
+            // In another song it lets go of them.
+            DrivenSong elsewhere (t.engine);
+            auto* there = dynamic_cast<te::MidiClip*> (clipboard.paste (*elsewhere.edit, *wwd::addMidiTrack (*elsewhere.edit, nullptr), te::TimePosition())[0]);
+            expect (there != nullptr && ! wwd::hasDrives (*there) && wwd::layersOf (*there).size() == 1);
+
+            wwd::deleteTrack (*s.track);
+            const auto left = wwd::layersOf (*pasted)[0].drives;
+            expect (left.size() == 1 && left[0].source == onMain.id(), "deleting the track let go of what its source moved elsewhere");
+            s.edit->undo();
+            expectEquals ((int) wwd::layersOf (*pasted)[0].drives.size(), 2);
+
+            // A whole track from another song brings Main's sources that drive its notes, and only those.
+            const auto file = t.folder.getChildFile ("From").getChildFile ("From.wwdsong");
+            {
+                wwd::Song from (t.engine, file);
+                auto& e = from.getEdit();
+                auto clip = te::getAudioTracks (e).getFirst()->insertMIDIClip (te::TimeRange (te::TimePosition(), te::TimeDuration::fromSeconds (2.0)), nullptr);
+                const auto id = wwd::ClipNotes (*clip).add ({ 0, 0.0, 0.5, 60, 60 });
+                const auto lfo = wwd::addSource (*e.getMasterTrack(), wwd::SourceKind::lfo);
+                wwd::addSource (*e.getMasterTrack(), wwd::SourceKind::random);
+                wwd::NoteLayer l;
+                l.kind = "velocity";
+                l.values = { { "add", 10.0 } };
+                l.drives = { { lfo.id(), "add", 0.25f } };
+                wwd::addLayer (*clip, l, { id });
+                expect (from.save());
+            }
+            const auto part = wwd::listSong (t.engine, wwd::readSong (t.engine, file), file).tracks[0].part;
+            juce::String problem;
+            const auto brought = wwd::bringTracks (*elsewhere.edit, part, problem);
+            expectEquals (problem, juce::String());
+            const auto came = wwd::sourcesOf (*elsewhere.edit->getMasterTrack());
+            expectEquals ((int) came.size(), 1);
+            const auto drives = brought.isEmpty() ? std::vector<wwd::NoteDrive>() : wwd::layersOf (*dynamic_cast<te::MidiClip*> (brought[0]->getClips()[0]))[0].drives;
+            expect (drives.size() == 1 && came.size() == 1 && drives[0].source == came[0].id());
         }
 
         beginTest ("A thousand notes over 32 passes are ready quickly");

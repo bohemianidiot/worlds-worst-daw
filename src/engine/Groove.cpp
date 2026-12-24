@@ -1,6 +1,7 @@
 #include "Groove.h"
 #include "Beat.h"
 #include "Clips.h"
+#include "NoteDrives.h"
 #include "NoteLayers.h"
 
 namespace wwd
@@ -412,11 +413,23 @@ juce::String extractGroove (te::MidiClip& clip, GrooveTake take)
     return addGroove (clip.edit, extractGroove (ClipNotes (clip).notes(), clip.getName(), take));
 }
 
-void commitGroove (te::MidiClip& clip)
+void commitGroove (te::MidiClip& clip, int pass)
 {
-    makeAllPermanent (clip);   // the notes become what plays, so nothing is left to work on them
+    makeAllPermanent (clip, pass);   // the notes become what plays, so nothing is left to work on them
     ClipNotes source (clip);
-    source.change (committed (source.notes(), GroovePlay (clip)));
+    const auto notes = source.notes();
+    GroovePlay play (clip);
+    DriveReader reader (clip, pass);
+    const auto each = drivenGroove (clip, notes, reader);
+    std::vector<Note> written;
+    for (size_t i = 0; i < notes.size(); ++i)
+    {
+        if (! each.empty())
+            play.setAmounts (each[i]);
+        written.push_back (committed ({ notes[i] }, play).front());
+    }
+    source.change (written);
+    setGrooveDrives (clip, {});
     setGroove (clip, {});
 }
 

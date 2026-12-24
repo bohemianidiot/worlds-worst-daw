@@ -45,6 +45,18 @@ bool hasDrives (const te::MidiClip&);
 /** Whether a tree is a drive (playback restarts when one changes). */
 bool isDriveTree (const juce::ValueTree&);
 
+/** One amount of one clip that a source moves. */
+struct DrivenAmount { te::MidiClip::Ptr clip; int layer; NoteDrive drive; };   // layer 0: the clip's groove
+/** Everything a source moves in clips, wherever they are: tracks, cells. */
+std::vector<DrivenAmount> notesDrivenBy (te::Edit&, const juce::String& source);
+/** Takes a source off every note amount it moves, or puts another in its place; `unless`: but not in this track's clips. */
+void letGoOfNotes (te::Edit&, const juce::String& source, const te::Track* unless = nullptr);
+void passNotes (te::Edit&, const juce::String& from, const juce::String& to);
+/** The sources named in a clip's or a track's saved state. */
+std::set<juce::String> drivingSources (const juce::ValueTree&);
+/** Takes every drive out of a saved clip, one going where its sources aren't. */
+void dropDrives (juce::ValueTree);
+
 /** Where a clip's notes read their sources. In the arrangement each pass of a loop has its own place in the song; a clip that
     keeps its own time (a cell, or one written from a jam) starts its loop at the song's start, every pass alike, with
     controls as they're set. */

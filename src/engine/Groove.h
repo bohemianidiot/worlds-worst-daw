@@ -116,8 +116,9 @@ std::vector<Note> committed (const std::vector<Note>&, const GroovePlay&);
 /** Groove from this clip: adds a groove measured from its notes to the song, named after it; returns its name. Joins
     the caller's undo step. */
 juce::String extractGroove (te::MidiClip&, GrooveTake = GrooveTake::both);
-/** Commit groove: writes what the clip's groove plays into its notes and sets it to none. Joins the caller's step. */
-void commitGroove (te::MidiClip&);
+/** Commit groove: writes what the clip's groove plays into its notes (where sources move it, what it plays in this pass of the
+    loop) and sets it to none. Joins the caller's step. */
+void commitGroove (te::MidiClip&, int pass = 0);
 
 /** Songs made before 9.4b: a clip's swing becomes Swing 16ths at the same amount. */
 void migrateSwing (te::Edit&);

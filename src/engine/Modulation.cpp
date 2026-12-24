@@ -1,4 +1,5 @@
 #include "Modulation.h"
+#include "NoteDrives.h"
 #include "Racks.h"
 
 namespace wwd
@@ -305,6 +306,7 @@ void removeSource (const ModSource& source)
 {
     for (auto* param : targetsOf (source))
         param->removeModifier (source.get());
+    letGoOfNotes (source.edit(), source.id());
     if (source.modifier != nullptr)
     {
         const auto onMain = source.track() != nullptr && source.track()->isMasterTrack();
@@ -327,7 +329,9 @@ bool canMoveSource (const ModSource& source, te::Track& to)
             if (! m.source.reachesSong() && ! canMoveSource (m.source, to))
                 return false;
     const auto targets = targetsOf (source);
-    return to.isMasterTrack() || std::all_of (targets.begin(), targets.end(), [&to] (auto* p) { return p->getTrack() == &to; });
+    const auto notes = notesDrivenBy (source.edit(), source.id());
+    return to.isMasterTrack() || (std::all_of (targets.begin(), targets.end(), [&to] (auto* p) { return p->getTrack() == &to; })
+                                  && std::all_of (notes.begin(), notes.end(), [&to] (auto& n) { return n.clip->getTrack() == &to; }));
 }
 
 namespace
@@ -389,6 +393,7 @@ ModSource moveSource (const ModSource& source, te::Track& to)
         for (const auto& m : modulationsOf (*param))
             if (m.source == source)
                 moved.emplace_back (param, m.amount());
+    passNotes (source.edit(), source.id(), made.id());
     removeSource (source);
     for (const auto& [param, amount] : moved)
         modulate (made, *param, amount);

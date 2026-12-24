@@ -384,21 +384,30 @@ std::set<int> standsOn (te::MidiClip& clip, int layer)
     return out;
 }
 
-void makePermanent (te::MidiClip& clip, int layer)
+void makePermanent (te::MidiClip& clip, int layer, int pass)
 {
     const auto going = standsOn (clip, layer);
     Work work (clip);
-    const auto made = work.run (&going);
+    DriveReader driven (clip, pass);
+    const auto made = work.run (&going, &driven);
     for (size_t i = 0; i < made.size(); ++i)
         work.held[i].was = made[i];
     std::erase_if (work.layers, [&going] (auto& l) { return going.contains (l.id); });   // a groove one took off stays off
     work.finish();
 }
 
-void makeAllPermanent (te::MidiClip& clip)
+void makeAllPermanent (te::MidiClip& clip, int pass)
 {
     if (! clip.state.getChildWithName (layersID).isValid())
         return;
+    DriveReader reader (clip, pass);
+    for (const auto& [note, n] : drivenNotes (clip, reader))
+    {
+        auto& held = const_cast<te::MidiNote&> (*note);
+        held.setStartAndLength (te::BeatPosition::fromBeats (n.start), te::BeatDuration::fromBeats (n.length), undoOf (clip));
+        held.setNoteNumber (n.pitch, undoOf (clip));
+        held.setVelocity (n.velocity, undoOf (clip));
+    }
     for (auto* note : clip.getSequence().getNotes())
         for (const auto& id : { noteLayersID, wasID, nowID, keyID })
             note->state.removeProperty (id, undoOf (clip));

@@ -1,4 +1,5 @@
 #include "Mixer.h"
+#include "NoteDrives.h"
 #include "RowChannels.h"
 #include "Beat.h"
 #include "LoudnessMeter.h"
@@ -313,6 +314,8 @@ void removeTrack (te::Track& track)
     if (auto* audio = dynamic_cast<te::AudioTrack*> (&track); audio != nullptr && isRecordingOn (*audio))
         return;
     auto& edit = track.edit;
+    for (const auto& source : sourcesOf (track))   // what it moves in clips elsewhere
+        letGoOfNotes (edit, source.id(), &track);
     for (auto* row : rowsOf (track))   // its rows' channels are part of it
         removeRowChannel (*row);
     // A group's own tracks stay, in the group it was in, and what played into it plays into whatever it did. A plain

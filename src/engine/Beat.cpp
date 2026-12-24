@@ -32,8 +32,8 @@ constexpr double oldStepBeats = 0.25;
 constexpr double tolerance = 1.0e-6;   // beats
 
 juce::UndoManager& undoOf (te::Edit& edit) { return edit.getUndoManager(); }
+} // namespace
 
-/** Every MIDI clip on a track, in its cells too. */
 juce::Array<te::MidiClip*> midiClipsOf (te::Track& track)
 {
     juce::Array<te::MidiClip*> clips;
@@ -48,6 +48,8 @@ juce::Array<te::MidiClip*> midiClipsOf (te::Track& track)
     return clips;
 }
 
+namespace
+{
 /** The notes of a clip's variations that aren't playing (each a NOTE, the last first, so one can be taken away). */
 void forEachStoredNote (te::MidiClip& clip, const std::function<void (juce::ValueTree parent, juce::ValueTree note)>& fn)
 {

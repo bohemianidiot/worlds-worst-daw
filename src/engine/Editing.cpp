@@ -1,6 +1,7 @@
 #include "Editing.h"
 #include "ClipTime.h"
 #include "Clips.h"
+#include "NoteDrives.h"
 #include "Session.h"
 #include "Beat.h"
 #include "Bounce.h"
@@ -266,6 +267,7 @@ void ClipClipboard::add (te::Clip& clip, int trackOffset, te::TimeRange part, te
 {
     Entry entry;
     entry.state = clip.state.createCopy();
+    entry.song = clip.edit.getProjectItemID();
     entry.trackOffset = trackOffset;
     entry.startOffset = part.getStart() - from;
     entry.beats = clip.edit.tempoSequence.toBeats (part).getLength();
@@ -321,6 +323,8 @@ juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTra
         }
 
         auto state = entry.state.createCopy();
+        if (entry.song != edit.getProjectItemID())
+            dropDrives (state);
         te::EditItemID::remapIDs (state, nullptr, edit);
         if (auto* clip = te::insertClipWithState (*track, state))
         {
