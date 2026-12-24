@@ -89,6 +89,7 @@ std::vector<ElementInfo> build()
         { "mixer/strip/fader", "Fader", Zone::mixer, MaterialRole::raised, nullptr, "fill, outline" },
         { "mixer/strip/meter", "Meter", Zone::mixer, std::nullopt, "meter", "bars, ticks" },
         { "devices/card", "Device", Zone::devices, MaterialRole::card, nullptr, "fill, outline" },
+        { "devices/learning", "Learn mode", Zone::devices, std::nullopt, "clip", "fill, outline" },
         { "devices/rack", "Rack", Zone::devices, MaterialRole::panel, nullptr, "fill, outline" },
         { "devices/chain", "Rack's chain", Zone::devices, MaterialRole::panel, nullptr, "fill, outline" },
         { "devices/screen", "Device screen", Zone::devices, MaterialRole::screen, nullptr, "fill, outline, text" },

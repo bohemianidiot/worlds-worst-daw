@@ -112,6 +112,11 @@ public:
         edit.setEnabled (! plugin->isMissing());
         pin.setEnabled (! plugin->isMissing());
         pin.setToggleState (devicePanel.learn.getPurpose() == pinPurpose(), juce::dontSendNotification);
+        if (const auto now = isWaiting(); now != waiting)
+        {
+            waiting = now;
+            repaint();
+        }
         // A stock device's live readout (the compressor's gain reduction), then any latency the device adds.
         StockPlugin::Readout stockReadout;
         if (auto* stock = dynamic_cast<StockPlugin*> (plugin.get()))
@@ -157,7 +162,17 @@ public:
         PaintContext ctx { t, this };
         if (soundOver || devicePanel.getHighlighted() == plugin.get())
             ctx.outline = t.roles.accent;
-        paintMaterial (g, getLocalBounds().toFloat(), t.material (MaterialRole::card, "devices/card"), ctx);
+        const auto& material = t.material (MaterialRole::card, "devices/card");
+        paintMaterial (g, getLocalBounds().toFloat(), material, ctx);
+        if (! waiting)
+            return;
+        // Learn mode (devices.md): the device a moved control would be taken from.
+        const auto& part = t.partsOf ("devices/learning").clip;
+        const auto area = getLocalBounds().toFloat().reduced (part.outline / 2.0f);
+        g.setColour (t.roles.accent.withAlpha (part.fill));
+        g.fillRoundedRectangle (area, material.radius);
+        g.setColour (t.roles.accent);
+        g.drawRoundedRectangle (area, material.radius, part.outline);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -359,6 +374,13 @@ private:
     }
 
     bool soundOver = false;
+    bool waiting = false;   // its + or Automate a control is waiting for a move
+
+    bool isWaiting() const
+    {
+        const auto purpose = devicePanel.learn.getPurpose();
+        return purpose == pinPurpose() || purpose == ControlLearn::automate;
+    }
 
     bool takesFile (const juce::File& file) const override
     {

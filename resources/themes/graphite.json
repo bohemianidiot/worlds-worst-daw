@@ -236,6 +236,10 @@
     },
     "arrangement/sectionShade": {
       "fill": 0.07
+    },
+    "devices/learning": {
+      "fill": 0.07,
+      "outline": 2
     }
   },
   "type": {

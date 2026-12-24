@@ -111,6 +111,8 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - The switch on a device turns it off and on; the x removes it.
 - Edit opens a plugin's own window. Its "+" adds one of the plugin's controls to the card: click it, then move that control.
 - Right-click a knob to link it to a knob on a MIDI controller or to automate it.
+- {automation.learn} waits for you to move any control. While it waits, as after a device card's +, the devices it can learn from are tinted and outlined.
+- A note that starts before its clip but runs into it plays from the clip's start. Right-click the clip and untick "Play notes started before the clip" to leave it silent.
 - Drag a device by its card to change the order the sound passes through.
 - To hold several devices together, right-click one and choose Put in a rack, then drag others onto it by their cards. A rack folds, switches off, moves and saves as one. "+ Macro" on it adds a knob that can turn any of the knobs inside. To put all a track's effects in one, right-click the track.
 - A rack can play its effects side by side as well as one after another. Press "+ Chain" on it: what was there becomes Chain 1, and Chain 2 is empty. Both hear the same sound and are added together, so a squashed copy can sit under the clean one. Each chain has its own level, pan, on/off and solo. Only effects go in chains.

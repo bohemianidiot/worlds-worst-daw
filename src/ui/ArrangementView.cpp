@@ -721,8 +721,7 @@ ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Select
     curves.laneMenuItems = [this] (juce::PopupMenu& menu, std::shared_ptr<const CurveLane>)
     {
         menu.addSeparator();
-        for (juce::PopupMenu::MenuItemIterator it (gridMenu (edit)); it.next();)
-            menu.addItem (it.getItem());
+        menu.addSubMenu ("Grid", gridMenu (edit));
     };
 
     addAndMakeVisible (timeline);
@@ -1864,8 +1863,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
                 makeClip (*t, x);
         });
         menu.addSeparator();
-        for (juce::PopupMenu::MenuItemIterator it (gridMenu (edit)); it.next();)
-            menu.addItem (it.getItem());
+        menu.addSubMenu ("Grid", gridMenu (edit));
         styleMenu::show (std::move (menu));
     }
     else if (auto* track = e.getNumberOfClicks() == 2 ? trackAt (e.y) : nullptr; track != nullptr && takesNewClips (*track))
@@ -2041,6 +2039,8 @@ void ArrangementView::showClipMenu (te::Clip& clip)
     actions.addTo (menu, "clip.loopPlayback", this);
     if (clip.canLoop())   // the clip repeats (clips.md)
         actions.addTo (menu, "clip.loop", this);
+    if (dynamic_cast<te::MidiClip*> (&clip) != nullptr)
+        actions.addTo (menu, "notes.earlyNotes", this);
     if (dynamic_cast<te::AudioClipBase*> (&clip) != nullptr)
     {
         addTimeAndPitch (menu, actions, this);

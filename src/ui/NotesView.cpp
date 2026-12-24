@@ -1829,7 +1829,8 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     {
         begin();   // the whole drag is one undo step
         drag = edge;
-        clipFrom = source->range();
+        if (auto* edited = dynamic_cast<ClipNotes*> (source.get()))
+            clipFrom = edited->getClip().getPosition();
         return;
     }
     if (const auto edge = e.mods.isPopupMenu() ? Drag::none : spanEdgeAt (p); edge != Drag::none)
@@ -2080,11 +2081,15 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
                 return;
             auto& clip = edited->getClip();
             const auto offset = source->songOffset();
-            const auto at = [&] (double beat) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beat + offset)); };
+            auto& tempo = edit.tempoSequence;
+            const auto at = [&] (double beat) { return tempo.toTime (te::BeatPosition::fromBeats (beat + offset)); };
+            const auto was = drag == Drag::clipEnd ? clipFrom.getEnd() : clipFrom.getStart();
+            const auto to = at (snap (tempo.toBeats (was).inBeats() - offset + dx));
+            const auto shortest = at (minLength()) - at (0.0);
             if (drag == Drag::clipEnd)
-                clip.setEnd (at (std::max (clipFrom.getStart() + minLength(), snap (clipFrom.getEnd() + dx))), true);
+                moveEnd (clip, to, shortest);
             else
-                clip.setStart (at (juce::jlimit (-offset, clipFrom.getEnd() - minLength(), snap (clipFrom.getStart() + dx))), true, false);
+                clip.setStart (te::TimePosition::fromSeconds (trimmedStart (to.inSeconds(), clipFrom, shortest.inSeconds())), true, false);
             return;
         }
 

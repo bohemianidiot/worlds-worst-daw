@@ -9,26 +9,17 @@ namespace wwd
 {
 namespace
 {
-const char* labelOf (RulerRow row)
-{
-    switch (row)
-    {
-        case RulerRow::sections: return "Sections";
-        case RulerRow::markers:  return "Markers";
-        case RulerRow::tempo:    return "Tempo";
-    }
-    return "";
-}
+struct RowNames { const char* label; const char* toggle; };   // as shown, and the action that shows or hides it
 
-const char* toggleOf (RulerRow row)
+RowNames namesOf (RulerRow row)
 {
     switch (row)
     {
-        case RulerRow::sections: return "view.rulerSections";
-        case RulerRow::markers:  return "view.rulerMarkers";
-        case RulerRow::tempo:    return "view.rulerTempo";
+        case RulerRow::sections: return { "Sections", "view.rulerSections" };
+        case RulerRow::markers:  return { "Markers", "view.rulerMarkers" };
+        case RulerRow::tempo:    return { "Tempo", "view.rulerTempo" };
     }
-    return "";
+    return { "", "" };
 }
 
 juce::String bpmText (double bpm)
@@ -261,7 +252,7 @@ void TimelineRuler::paint (juce::Graphics& g)
         paintRuler (g, *this, t, area.toFloat(), "arrangement/ruler");
         paintDivider (g, *this, t, area.toFloat(), Side::bottom);
         g.setColour (t.roles.textMuted);
-        ThemeText::draw (g, t, TextStyle::small, labelOf (row), area.withX (t.space.m).withWidth (left() - 2 * t.space.m).toFloat(),
+        ThemeText::draw (g, t, TextStyle::small, namesOf (row).label, area.withX (t.space.m).withWidth (left() - 2 * t.space.m).toFloat(),
                          juce::Justification::centredLeft);
     }
     g.reduceClipRegion (getLocalBounds().withTrimmedLeft (left()));
@@ -652,7 +643,7 @@ void TimelineRuler::showRowsMenu (juce::PopupMenu& menu)
 {
     menu.addSeparator();
     for (auto row : rulerRows)
-        actions.addTo (menu, toggleOf (row), &arrangement);
+        actions.addTo (menu, namesOf (row).toggle, &arrangement);
 }
 
 void TimelineRuler::showTempoMenu (const juce::MouseEvent& e)

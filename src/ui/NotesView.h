@@ -279,7 +279,7 @@ private:
     /** Moves the song's playhead to a beat of this clip (snapped to the grid, the clip's start and bar 1 attract; Alt is free). */
     void dragPlayheadTo (double beat, bool free);
     double playheadBeat() const;   // in the source's beats; a cell's own
-    juce::Range<double> clipFrom;   // the clip's extent when an edge drag began
+    te::ClipPosition clipFrom;      // where the clip was when an edge drag began
 
     int rowHeight() const;
     /** The pitches with a row, highest first: all of them, or, folded to the scale, the scale's and any holding a note. */

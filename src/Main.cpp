@@ -409,6 +409,8 @@ public:
         group = "devices";   // a chain of ours: MIDI effect, instrument, effect
         add ([this, editFirst] { editFirst (false); dockHost.showPanel ("devices"); });
         add ([shoot, this] { shoot ("devices", *getTopLevelComponent()); });
+        add ([this] { actions.run ("automation.learn"); });
+        add ([shoot, this] { shoot ("devices-learning", *getTopLevelComponent()); actions.run ("automation.learn"); });
         add ([this] { dockHost.toggleMaximised ("devices"); });
         add ([shoot, this] { shoot ("devices-maximised", *getTopLevelComponent()); dockHost.toggleMaximised ("devices"); });
         add ([this, editFirst]   // a drum row's Sampler, looped, and the browser with the stock sounds
@@ -1490,6 +1492,19 @@ private:
                     list.add (midi);
             return list;
         };
+        const auto allEarly = [midiClips]
+        {
+            const auto c = midiClips();
+            return ! c.isEmpty() && std::all_of (c.begin(), c.end(), [] (auto* clip) { return wwd::playsEarlyNotes (*clip); });
+        };
+        a.handle ("notes.earlyNotes", [edit, midiClips, allEarly]   // the Notes panel's own is its clip's
+        {
+            const auto on = ! allEarly();
+            edit().getUndoManager().beginNewTransaction();
+            for (auto* clip : midiClips())
+                wwd::setPlaysEarlyNotes (*clip, on);
+        }, [this, midiClips] { return session != nullptr && ! midiClips().isEmpty(); },
+           [this, allEarly] { return session != nullptr && allEarly(); });
         a.handle ("notes.extractGroove", [edit, midiClips]
         {
             edit().getUndoManager().beginNewTransaction();
@@ -1722,20 +1737,15 @@ private:
 
         // The timeline (timeline.md): changes at the playhead; the Tempo row's field or list opens on them.
         const auto playhead = [edit] { return edit().getTransport().getPosition(); };
-        a.handle ("tempo.addChange", [this, edit, playhead]
-        {
-            dockHost.showPanel ("arrangement");
-            wwd::showRow (edit(), wwd::RulerRow::tempo, true);
-            session->arrangement.resized();
-            session->arrangement.getTimeline().addTempo (playhead());
-        }, [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); });
-        a.handle ("tempo.addSignatureChange", [this, edit, playhead]
-        {
-            dockHost.showPanel ("arrangement");
-            wwd::showRow (edit(), wwd::RulerRow::tempo, true);
-            session->arrangement.resized();
-            session->arrangement.getTimeline().addSignature (playhead());
-        }, [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); });
+        for (const auto& [id, add] : { std::pair { "tempo.addChange", &wwd::TimelineRuler::addTempo },
+                                       std::pair { "tempo.addSignatureChange", &wwd::TimelineRuler::addSignature } })
+            a.handle (id, [this, edit, playhead, add = add]
+            {
+                dockHost.showPanel ("arrangement");
+                wwd::showRow (edit(), wwd::RulerRow::tempo, true);
+                session->arrangement.resized();
+                (session->arrangement.getTimeline().*add) (playhead());
+            }, [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); });
         // Markers (timeline.md "Markers"): added at the playhead, on the grid unless playing; jumps go through the transport, so
         // playing carries on from the marker and Stop can return there.
         a.handle ("marker.add", [this, edit, playhead]
