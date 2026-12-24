@@ -18,7 +18,7 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 | J | Note amounts and lanes as modulation targets | Opus | built 2026-12-24 (steps 1 to 6): *Map to…*, sources on the adjustments' and the groove's amounts, *Written and playing*, *Sources follow*. Not built: controller lanes, which groove, switches and lists as targets (modulation.md "Not covered") |
 | K | Device looks: drafts for Stephen to react to (no app code) | Opus | built 2026-12-23: [prototypes/device-looks/](../../prototypes/device-looks/index.html) |
 | L | Devices, redesigned (14.1), from the direction Stephen chose | Opus | **on hold until his playtest is done** (Stephen, 2026-12-23): not part of this push's run |
-| G | Simplify, consistency sweep, docs check, playtest list (always last) | Opus | not started |
+| G | Simplify, consistency sweep, docs check, playtest list (always last) | Opus | built 2026-12-24; proposed rebuilds are in [../roadmap.md](../roadmap.md) |
 
 **Waits for Stephen, so not in this push:** the playtest; L, the device redesign, after it; Auto grid; CLAP; sampled piano and strings; M20; M21; merging to `main`.
 

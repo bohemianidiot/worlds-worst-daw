@@ -133,6 +133,7 @@ Polish from M9's full review (2026-12-16; bugs were fixed in M9, these are consi
 - **Reach:** an action (and key) to open the Quantize section; *Step width* also in Tool ▸ Pen shape; *Play notes started before the clip* on clips selected in the arrangement, as Loop is. *Reach, S each.* *(2026-12-23, session H: Quantize... is already an action (no key yet: the shortcut rethink); there is no Tool ▸ Pen shape menu any more, Step width is in Properties; early notes on selected clips built)*
 - **Shared systems:** add the time selection (`NoteSpan`/`SpanPin`; 12.4 and punch will take it) to docs/systems/README.md; the tool button's menu mark as a convention for every tool row (`ToolButton` is private to NotesView.cpp today). *Docs and a move, S.* *(built 2026-12-23, session H)*
 - **A time selection re-catches notes by time after a change**, so Quantize or Humanize on it can change which notes are selected; check in the playtest, then decide. *Open, S.* *(2026-12-23, session H: on the playtest list)*
+- **Reach:** the Devices panel's *+ Modulation* and its *Macro* have no named action, so no key and no search. *Reach, S.* (2026-12-24, session G)
 
 ## Open questions
 - None waiting on Stephen.

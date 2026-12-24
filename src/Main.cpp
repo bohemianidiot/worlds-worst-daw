@@ -666,6 +666,71 @@ public:
                 frameTime.setShown (false);
             });
         }
+        if (screens.contains ("load"))   // only when asked for: what playing costs (the status bar's CPU), and drawing a crowded clip, in frames.txt
+        {
+            group = "load";
+            const auto say = [folder] (const juce::String& line) { folder.getChildFile ("frames.txt").appendText (line + "\n"); };
+            const auto measure = [&add, this, say] (const juce::String& what)
+            {
+                const auto sum = std::make_shared<double>();
+                for (int i = 0; i < 8; ++i)
+                    add ([this, sum, i] { if (i > 2) *sum += audioEngine.getEngine().getDeviceManager().getCpuUsage() * 20.0; });   // settled first
+                add ([say, sum, what] { say ("CPU " + what + ": " + juce::String (*sum, 1) + "%"); });
+            };
+            add ([this, say]
+            {
+                if (auto* device = audioEngine.getEngine().getDeviceManager().deviceManager.getCurrentAudioDevice())
+                    say (device->getTypeName() + ", " + juce::String (device->getCurrentSampleRate()) + " Hz, " + juce::String (device->getCurrentBufferSizeSamples()) + " samples");
+            });
+            measure ("stopped");
+            add ([playSilently] { playSilently(); });
+            measure ("arrangement playing");
+            add ([this]
+            {
+                auto& edit = session->song.getEdit();
+                for (auto* track : wwd::te::getAudioTracks (edit))
+                    if (auto clips = juce::Array<wwd::te::Clip*> (track->getClips()); ! clips.isEmpty())
+                        wwd::copyToCell (*clips[0], *track, 0);
+                dockHost.showPanel ("session");
+            });
+            add ([this] { wwd::launchScene (session->song.getEdit(), 0); });
+            measure ("grid playing");
+            add ([this, restorePlayback, editFirst]
+            {
+                session->transport.stop();
+                (*restorePlayback)();
+                editFirst (false);
+                dockHost.showPanel ("notes");
+                dockHost.toggleMaximised ("notes");
+                auto* clip = dynamic_cast<wwd::te::MidiClip*> (session->selection.getEditedClip());
+                wwd::ClipNotes notes (*clip);
+                for (int i = 0; i < 1000; ++i)
+                    notes.add ({ 0, (double) i / 62.5, 0.2, 48 + i * 7 % 36, 40 + i % 80 });
+            });
+            for (const auto driven : { false, true })
+            {
+                if (driven)
+                    add ([this, say]
+                    {
+                        auto* clip = dynamic_cast<wwd::te::MidiClip*> (session->selection.getEditedClip());
+                        const auto lfo = wwd::addSource (*clip->getTrack(), wwd::SourceKind::lfo);
+                        wwd::setGroove (*clip, { "Swing 16ths", 100.0f });
+                        session->notes.getAdjustments().setDrive ("velocity", "add", lfo.id(), 0.25f);
+                        const auto from = juce::Time::getMillisecondCounterHiRes();
+                        for (int i = 0; i < 10; ++i)
+                            wwd::playedNotes (*clip);
+                        say ("1,000 notes, swung and driven, worked out: " + juce::String ((juce::Time::getMillisecondCounterHiRes() - from) / 10.0, 1) + " ms");
+                    });
+                add ([this] { frameTime.setShown (true); repaintEveryFrame.startTimerHz (60); });
+                add ([] {});
+                add ([this, say, driven]
+                {
+                    repaintEveryFrame.stopTimer();
+                    say (juce::String (driven ? "1,000 notes, swung and driven" : "1,000 notes") + ": " + frameTime.report());
+                    frameTime.setShown (false);
+                });
+            }
+        }
         group = "notes-driven";   // sources on note amounts, and where notes play beside where they're written, in the panel at its usual size
         const auto driven = std::make_shared<std::pair<juce::String, juce::String>>();
         add ([this, editFirst, driven]

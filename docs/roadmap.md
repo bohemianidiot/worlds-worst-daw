@@ -38,13 +38,17 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 
 ## Next, proposed by checkpoints 3 to 7 (2026-12-23, DRAFT: Stephen's to reorder)
 **Changed the same day by Stephen:** items 2 to 7 go ahead before the playtest, one session each, except what needs him ([handoffs/push-2.md](handoffs/push-2.md)). M20 and M21 stay last: a way to write devices would fix the song's shape before anyone has used it.
-1. Playtest, recording and saving first, on a copy of a song ([the list](handoffs/overnight-playtest.md)); fix what it finds; then the Mac.
-2. A simplify session and docs check, then merge to `main` once recording, saving and the Mac hold up.
-3. *(built 2026-12-23)* Settings as data: each setting declared once, with its group and where it's saved, so the page, its search and the defaults come from that; then triage the settings candidates (10-daily-driver.md).
+1. **Next:** playtest, recording and saving first ([the list](handoffs/overnight-playtest.md)); fix what it finds ([the brief](handoffs/after-overnight.md)); then the Mac.
+2. *(simplify session and docs check done 2026-12-24, push 2 G)* Merge to `main` once recording, saving and the Mac hold up.
+3. *(built 2026-12-23)* Settings as data.
 4. 14.0, the talk about how devices look, then 14.1, with Wavetable's links dragged like any other source.
-5. Properties for the Arrangement, Beat and Session panels (Notes and Audio have it).
-6. Racks, modulation sources and takes that can be selected, so their commands become named actions; a jam that survives a crash.
-7. The rest of pillar 2: sources on Main and across tracks, then note amounts and lanes; parallel chains in a rack.
+5. *(items 5 to 7, built 2026-12-23 and 24)* Properties for the Arrangement, Beat and Session panels; racks, sources and takes that can be selected; a jam that survives a crash; sources on Main and on note amounts; chains side by side in a rack.
+
+**Rebuilds proposed by the simplify session (2026-12-24, Stephen's to accept; none is urgent, none changes what he sees):**
+- **The Notes panel's code in parts** (`NotesView.cpp`, 3,100 lines): its tools, its picture of the notes and its lanes each in a file of their own. Every notes feature still touches this one file, so two sessions can't work on notes at once. *M.*
+- **The arrangement's the same** (`ArrangementView.cpp`, 3,000 lines): headers, clips and drags. *M.*
+- **The screenshot mode out of `Main.cpp`** (about 900 of its 2,800 lines) into a file of its own. *S.*
+- Not proposed: the engine. Its parts are small, and what this session fixed there were single faults, not piled-up patches.
 
 New notes with no home yet: [inbox.md](inbox.md).
 

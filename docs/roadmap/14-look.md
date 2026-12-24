@@ -74,6 +74,9 @@ Theme engine and graphics:
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip (`notes.root`, `space.xs` wide) isn't a Style element.
 - **The EQ picture** (2026-12-23): the analyser's shade (30% of the ink), fall, 3 dB/octave tilt and −80 to 0 dB range, and the response's fill (18% of the ink), ±18 dB range, curve width (two thirds of a knob arc) and handle size (`space.m`) are constants in DeviceFace.cpp and Spectrum.h. A dot mark on a track is three times the mark's width.
 - **Pop-out window border** (4 px): not a style.
+- **Porcelain's selected things are dark on dark** (2026-12-24, session G's screenshots): a selected track header and a selected beat row go mid-grey under names that stay dark. *Bug, S.*
+- **Porcelain's soft shadows are cut off in straight lines** at the edges of what holds them (beside the window's panels, the device chain, buttons in the headers). *Bug, S.*
+- **Track marks don't agree** in Graphite: a bar in the Arrangement is coloured by the track's type, in the Mixer and the Session grid by the track. *Taste, S.*
 - **The Notes tool icons'** stroke (1.5 lines) in NotesView.
 - **Beat view (9.0b):** a row's note name in `text.muted`, the drag line in `accent`: roles, not elements.
 - **Automation mode dot (9.2):** `state.record` and `knobArc` directly.

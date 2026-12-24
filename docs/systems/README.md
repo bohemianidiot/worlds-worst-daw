@@ -47,6 +47,10 @@ The one list that spec *Connections* sections, the reviewer's lenses and the con
 | Rendering to a file | Does anything that writes audio from the song (export, freeze, bounce, later resampling) use `RenderBatch` / `Exporter` (src/engine/Export.h) and `render` in Main.cpp, so sends, keys, cancelling and the progress window work? | export.md, bounce.md |
 | Time selection (Notes) | Does a command in the Notes panel act on the selection's span, not only its notes (`NoteSpan` in src/engine/Notes.h, pinned by `SpanPin` in src/ui/NoteSelection.h), catching notes with `caught`? Punch and 12.4 take it. | midi-tools.md "One selection" |
 | Recording | Does what a take must not live through (undo, the loop, arming, freezing) ask `isAnythingRecording`, which counts takes into Session cells, not `getTransport().isRecording()`, which is only the timeline's? Does what holds a take keep it through a crash (`TakeJournal`)? | [session.md](session.md) "Recording into a cell", [recovery.md](recovery.md) |
+| Moving the playhead | Does anything that moves it go through `movePlayhead` or `Transport` (src/engine/Transport.h), so it holds still during a take? | recovery.md |
+| Writing files | Does anything that writes a file of the user's use `writeWhole` (src/engine/WholeFile.h), so a full disk leaves the old one? (`SourceRulesTest` checks.) | recovery.md |
+| Frozen tracks | Does a command that adds clips, devices or chains to a track, or switches its devices on, ask `isFrozen` (src/engine/Bounce.h) first? | bounce.md |
+| Naming a source outside its song | Does what is copied or kept apart from the song say which source by `lastingIdOf` (src/engine/Modulation.h), never by its number? | modulation.md |
 | Time ranges | Does a command in the arrangement act on `Selection::getRange` when there is one? | editing.md |
 | In-app guide | Does the guide (`resources/help/guide.md`) say what this adds or changes, in plain words, naming commands as `{action.id}`? A new panel needs a section (tested). | help.md |
 | Mac | Does it work on both OSes, with OS code only in `src/platform/`? | build.md |
