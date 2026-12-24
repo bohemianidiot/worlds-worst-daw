@@ -221,6 +221,7 @@ std::vector<ActionInfo> makeList()
         { "section.loop", "Loop this section", "Sections", "Loops the selected sections (or the one at the playhead) and turns Loop on", {} },
         { "section.previous", "Previous section", "Sections", "Moves the playhead to the section before it", { key (',', shift) } },
         { "section.next", "Next section", "Sections", "Moves the playhead to the section after it", { key ('.', shift) } },
+        { "view.markerLines", "Show marker guide lines", "View", "A line down the tracks at every marker", {} },
         { "section.movesMusic", "Moving a section moves its music", "Sections", "On: dragging or duplicating a section takes its music. Off: only the label moves", {} },
 
         { "view.arrangement", "Arrangement", "View", "Shows or hides the Arrangement panel", {} },

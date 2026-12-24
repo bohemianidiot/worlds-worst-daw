@@ -61,7 +61,9 @@ PortalDescription ArrangementView::describe()
                                            }),
                                            action ("clip.loopPlayback", hasEither), action ("edit.delete", hasEither) }) };
     d.settings = { describeSong(),
-                   { .id = "view", .heading = [] { return juce::String ("View"); }, .rows = { settingRow (&storage, settings::arrangementFollow, "arrangement.view.follow"), trackHeightRow() }, .tip = {} } };
+                   { .id = "view", .heading = [] { return juce::String ("View"); }, .rows = { settingRow (&storage, settings::arrangementFollow, "arrangement.view.follow"), trackHeightRow(),
+                                                                                      settingRow (&storage, settings::markerLines, "arrangement.view.markerLines"),
+                                                                                      settingRow (&storage, settings::sectionShading, "arrangement.view.sectionShading") }, .tip = {} } };
     return d;
 }
 

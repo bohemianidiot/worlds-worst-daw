@@ -284,7 +284,7 @@ private:
     double gridStep() const;                                  // in beats
     const void* tempoShown = nullptr;                         // the tempo and metre marks Properties read, at the playhead
     bool recordingShown = false;
-    SettingsWatcher settingsWatcher { storage, { &settings::arrangementFollow, &settings::sectionsMoveMusic }, [this] { refreshProperties(); } };
+    SettingsWatcher settingsWatcher { storage, { &settings::arrangementFollow, &settings::sectionsMoveMusic, &settings::markerLines, &settings::sectionShading }, [this] { refreshProperties(); repaint(); } };
     const void* metreShown = nullptr;
     /** Paste, and what follows it: at the edit cursor or range if there is one, else at the playhead. */
     void pasteClips();

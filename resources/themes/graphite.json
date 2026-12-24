@@ -230,6 +230,12 @@
     },
     "arrangement/notes/portal/block": {
       "divider": true
+    },
+    "arrangement/markerLine": {
+      "fill": 0.45
+    },
+    "arrangement/sectionShade": {
+      "fill": 0.07
     }
   },
   "type": {

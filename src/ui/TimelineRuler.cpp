@@ -253,19 +253,13 @@ void TimelineRuler::paint (juce::Graphics& g)
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto lw = (float) t.line;
 
-    paintHeader (g, *this, t, getLocalBounds().withWidth (left()).toFloat(), "arrangement/header", Side::right);
     for (auto row : rulerRows)
     {
         const auto area = rowArea (row);
         if (area.isEmpty())
             continue;
         paintRuler (g, *this, t, area.toFloat(), "arrangement/ruler");
-        paintDivider (g, *this, t, area.withX (0).withWidth (getWidth()).toFloat(), Side::bottom);
-        if (t.gap > 0 && area.getBottom() < getHeight())   // floating panels have no dividers: the names keep their rows apart
-        {
-            g.setColour (t.roles.divider);
-            g.fillRect (juce::Rectangle<float> ((float) t.space.m, (float) area.getBottom() - lw, (float) (left() - 2 * t.space.m), lw));
-        }
+        paintDivider (g, *this, t, area.toFloat(), Side::bottom);
         g.setColour (t.roles.textMuted);
         ThemeText::draw (g, t, TextStyle::small, labelOf (row), area.withX (t.space.m).withWidth (left() - 2 * t.space.m).toFloat(),
                          juce::Justification::centredLeft);

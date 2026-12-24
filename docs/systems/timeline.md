@@ -72,6 +72,12 @@ Research 2026-12-15 (searches listed under Sources; behaviour only, CLAUDE.md "L
 - **Tempo and time-signature changes stay where they are** when a section moves (DRAFT, Not covered): a section is the music, the tempo map is the song's frame.
 - Every add, move, copy, resize, rename, recolour and delete is **one undo step**.
 
+### Down the tracks
+- **Marker guide lines** (on; *Show marker guide lines*, Arrangement's Properties or Settings ▸ Arrangement): a faint line down the lanes at every marker, in its colour (element `arrangement/markerLine`).
+- **Section shading** (off; Properties or Settings ▸ Arrangement): a wash behind the lanes, in each section's colour or every other section (*Alternating bands*, in the text colour). Element `arrangement/sectionShade`; how strong is its fill alpha.
+- **The playhead** runs through the ruler's rows too, not only the bar numbers and lanes.
+- **The corner** over the track headers is one header column, with the rows' names and the grid button.
+
 ### Tempo and time-signature changes
 - **The Tempo row** shows a tag at every change: the tempo (`120`, `♩` before it on the first) and the time signature (`4/4`). Bar 1 always has both: the song's starting tempo and signature, the same values as the transport's fields. A tempo and a signature change at the same beat read as **one tag on one line** (`140  3/4`, one tick), so neither looks later; each half is still edited, dragged and deleted on its own (Stephen's playtest, 2026-12-15).
 - **Add:** right-click the Tempo row ▸ *Add tempo change here* (at the beat under the mouse, snapped to whole beats) or *Add time-signature change here* (at the bar under the mouse); or the actions *Add tempo change* / *Add time-signature change* at the playhead. A new tempo change starts at the tempo already playing there and opens its editor; a new signature change offers the signature list at once.
@@ -140,7 +146,7 @@ Names and colours of markers and sections; which rows show; marker keys (actions
 - **Tempo ramps** and tempo automation (decision 4); **warping** audio to tempo (15.1).
 - Deleting or inserting a stretch of the song with its contents, and selecting a section's contents as a range: range selection (9.4 in the Notes panel, 12 in the arrangement). Tempo and signature changes moving with a section.
 - Arranger chains (Cubase) and alternative arrangements (Studio One's Scratch Pads).
-- Marker lines drawn down through the lanes; a marker list window (Pro Tools' Memory Locations); markers that store a selection or view.
+- A marker list window (Pro Tools' Memory Locations); markers that store a selection or view.
 - Snapping clips to markers and section edges (the grid only, for now).
 
 ## Tests

@@ -1063,6 +1063,9 @@ void ArrangementView::paint (juce::Graphics& g)
             g.fillRect ((float) lane.getX(), (float) lane.getY(), (float) lane.getWidth(), lw);
     }
 
+    // One header down the corner: the ruler rows' names and the grid button under them read as a single column.
+    paintHeader (g, *this, t, juce::Rectangle<float> (0.0f, 0.0f, (float) t.size.trackHeader, (float) (timeline.getHeight() + t.size.ruler)), "arrangement/header", Side::right);
+
     // The loop range: a band in the ruler, brighter while Loop is on.
     if (const auto loop = edit.getTransport().getLoopRange(); loop.getLength() > te::TimeDuration())
     {
@@ -1072,6 +1075,25 @@ void ArrangementView::paint (juce::Graphics& g)
         {
             g.setColour (edit.getTransport().looping.get() ? t.roles.rulerLoop : t.roles.rulerLoopOff);
             g.fillRect (juce::Rectangle<float> (x1, (float) ruler.getY(), x2 - x1, (float) ruler.getHeight()));
+        }
+    }
+
+    // Sections washed down the tracks, if asked for (timeline.md "Sections").
+    if (const auto shading = storage.get (settings::sectionShading); shading != SectionShading::off)
+    {
+        const auto alpha = t.partsOf ("arrangement/sectionShade").clip.fill;
+        const auto all = sections (edit);
+        for (int i = 0; i < (int) all.size(); ++i)
+        {
+            if (shading == SectionShading::bands && i % 2 == 0)
+                continue;
+            const auto x1 = std::max ((float) lanes.getX(), timeToX (all[(size_t) i]->getPosition().getStart().inSeconds()));
+            const auto x2 = std::min ((float) getWidth(), timeToX (all[(size_t) i]->getPosition().getEnd().inSeconds()));
+            if (x2 <= x1)
+                continue;
+            const auto colour = shading == SectionShading::bands ? t.roles.textPrimary : t.trackColour (sectionColourIndex (*all[(size_t) i]));
+            g.setColour (colour.withAlpha (alpha));
+            g.fillRect (juce::Rectangle<float> (x1, (float) lanes.getY(), x2 - x1, (float) lanes.getHeight()));
         }
     }
 
@@ -1322,6 +1344,24 @@ void ArrangementView::paint (juce::Graphics& g)
         }
     }
 
+    // A guide down the tracks at every marker, in its colour.
+    if (storage.get (settings::markerLines))
+    {
+        const auto& part = t.partsOf ("arrangement/markerLine").clip;
+        for (auto* marker : markers (edit))
+        {
+            const auto x = timeToX (marker->getPosition().getStart().inSeconds());
+            if (x < (float) lanes.getX() || x > (float) getWidth())
+                continue;
+            const auto index = paletteColour (*marker);
+            const auto colour = index.has_value() ? t.trackColour (*index) : t.roles.accent;
+            const auto line = juce::Rectangle<float> (x, (float) lanes.getY(), lw, (float) lanes.getHeight());
+            paintGlow (g, line, 0.0f, colour, part.glow);
+            g.setColour (colour.withAlpha (part.fill));
+            g.fillRect (line);
+        }
+    }
+
     // Playhead.
     if (playheadX >= (float) lanes.getX())
     {
@@ -1480,6 +1520,16 @@ void ArrangementView::headerUp()
 
 void ArrangementView::paintOverChildren (juce::Graphics& g)
 {
+    // The playhead carries on up through the ruler's rows, which are a child over this view.
+    if (const auto& t = ThemeLookAndFeel::theme (*this); playheadX >= (float) lanesArea().getX() && timeline.getHeight() > 0)
+    {
+        const auto line = juce::Rectangle<float> (playheadX, 0.0f, (float) t.line * t.partsOf ("arrangement/playhead").playhead.width, (float) timeline.getHeight());
+        paintArt (g, *this, Post::Kind::lit, line.expanded (Post::bloomReach (t.post, Post::Kind::lit), 0), [&] (juce::Graphics& art)
+        {
+            art.setColour (t.roles.playhead);
+            art.fillRect (line);
+        });
+    }
     if (headerDrag.kind != HeaderDrag::Kind::move || headerDrag.lineY < 0)
         return;
     const auto& t = ThemeLookAndFeel::theme (*this);
@@ -2105,6 +2155,8 @@ void ArrangementView::addActions()
         return chosen;
     };
     handle ("section.loop", [sectionsToLoop] { loopSections (sectionsToLoop()); }, [sectionsToLoop] { return ! sectionsToLoop().empty(); });
+    handle ("view.markerLines", [this] { storage.set (settings::markerLines, ! storage.get (settings::markerLines)); }, nullptr,
+            [this] { return storage.get (settings::markerLines); });
     handle ("section.movesMusic", [this] { storage.set (settings::sectionsMoveMusic, ! storage.get (settings::sectionsMoveMusic)); }, nullptr,
             [this] { return storage.get (settings::sectionsMoveMusic); });
     handle ("edit.selectAll", [this]

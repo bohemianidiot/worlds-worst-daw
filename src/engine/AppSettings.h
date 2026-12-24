@@ -9,6 +9,7 @@ enum class OpensWith { newSong, lastSong };
 enum class PlayFrom { playhead, beat, bar };   // exactly at it, or on the beat or bar line before it
 enum class OtherClips { everyTrack, thisTrack, picked };   // the picked tracks are the song's (NotesSettings)
 enum class FollowPlayhead { off, page, smooth };
+enum class SectionShading { off, colours, bands };
 
 /** Every setting of the app (docs/systems/settings.md), in the order the page shows them. To add one, declare it here:
     the page, the search and Reset follow. Read "What earns a setting" there first. Names and defaults are DRAFT. */
@@ -68,6 +69,12 @@ inline const AppSetting<int> newSectionBars { { .id = "sections.newBars", .group
 inline const AppSetting<bool> newSectionsNumbered { { .id = "sections.numbered", .group = arrangement, .name = "Number new sections and name them at once",
     .help = "A new section is called Section 1, 2 and so on, with its name open to type. Off, it takes the next of Intro, Verse, Chorus and the rest.",
     .words = "arranger default name rename intro verse chorus" }, false };
+
+inline const AppSetting<bool> markerLines { { .id = "arrangement.markerLines", .group = arrangement, .name = "Marker guide lines",
+    .help = "A faint line down the tracks at every marker, in the marker's colour.", .words = "locator line vertical timeline" }, true };
+inline const AppSetting<SectionShading> sectionShading { { .id = "arrangement.sectionShading", .group = arrangement, .name = "Shade sections behind the tracks",
+    .help = "Faint washes down the tracks: each section in its colour, or every other one.", .words = "overlay bands tint arranger song parts",
+    .choices = { { "Off", "off" }, { "Each section's colour", "colours" }, { "Alternating bands", "bands" } } }, SectionShading::off };
 
 // Notes
 inline const AppSetting<bool> notesOtherClips { { .id = "notes.otherClips", .group = notes, .name = "Show other clips' notes",

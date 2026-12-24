@@ -48,7 +48,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Properties, folded down the side at first ({view.properties} opens it), has the exact numbers for what's selected: a clip's start, length, repeat, level, pitch and fades, or a track's name, colour, input and output. With several selected, a typed value goes to all of them and a drag moves each by the same amount. Its Settings tab has the grid, the tempo at the playhead, what shows over the bar numbers, how tall the tracks are and whether the view follows the playhead.
 - {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. {clip.loop} makes a clip repeat its content to its end.
 - The mouse wheel scrolls the tracks, Shift+wheel scrolls in time, and {ctrl}+wheel zooms.
-- The ruler's top rows hold song sections, markers and tempo changes. Right-click them to add one.
+- The ruler's top rows hold song sections, markers and tempo changes. Right-click them to add one. A faint line runs down the tracks at each marker, and sections can shade the tracks behind them (both in Properties, under View).
 
 ## Session: jamming with clips {session}
 The Session panel is a grid for trying things out: a column for each track, a row for each scene. Press a clip and it starts in time with the rest. The Session workspace shows it beside the arrangement.

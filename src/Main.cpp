@@ -396,6 +396,15 @@ public:
             session->selection.selectTempoMark ({ true, tempo.getTempo (tempo.getNumTempos() - 1)->getStartBeat().inBeats() });
         });
         add ([shoot, this] { shoot ("timeline-tag", *getTopLevelComponent()); });
+        add ([this]
+        {
+            audioEngine.getStorage().set (wwd::settings::sectionShading, wwd::SectionShading::colours);
+            session->selection.selectTimelineItem (nullptr);
+            session->transport.jumpTo (session->song.getEdit().tempoSequence.toTime (wwd::te::BeatPosition::fromBeats (6.0)));
+        });
+        add ([shoot, this] { shoot ("timeline-shading", *getTopLevelComponent()); });
+        add ([this] { audioEngine.getStorage().set (wwd::settings::sectionShading, wwd::SectionShading::bands); });
+        add ([shoot, this] { shoot ("timeline-bands", *getTopLevelComponent()); });
 
         group = "devices";   // a chain of ours: MIDI effect, instrument, effect
         add ([this, editFirst] { editFirst (false); dockHost.showPanel ("devices"); });
@@ -1299,7 +1308,7 @@ public:
             menu.addSeparator();
             add ({ "view.palette", "view.maximise", "view.popOut", "view.closePanel", "view.bringOnScreen", "view.routing", "view.findSound", "view.frameTime" });
             juce::PopupMenu ruler;   // the arrangement ruler's rows (timeline.md)
-            for (const auto* id : { "view.rulerSections", "view.rulerMarkers", "view.rulerTempo" })
+            for (const auto* id : { "view.rulerSections", "view.rulerMarkers", "view.rulerTempo", "view.markerLines" })
                 ruler.addCommandItem (&commandManager, commandOf (id));
             menu.addSubMenu ("Ruler", ruler);
             add ({ "view.pinMain" });
