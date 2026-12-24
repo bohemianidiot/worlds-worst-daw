@@ -520,9 +520,13 @@ void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
     {
         // By where it was grabbed, as a marker: a joined signature's text sits well right of its bar.
         const auto to = te::TimePosition::fromSeconds (std::max (0.0, time.inSeconds() - dragOffset));
-        if (auto* change = dragged->tempo ? edit.tempoSequence.getTempo (dragged->index) : nullptr)   // null: undone meanwhile
+        auto* change = dragged->tempo ? edit.tempoSequence.getTempo (dragged->index) : nullptr;
+        auto* sig = dragged->tempo ? nullptr : edit.tempoSequence.getTimeSig (dragged->index);
+        if (recording() || (change == nullptr && sig == nullptr))   // begun, or undone, meanwhile
+            return dragged.reset();
+        if (change != nullptr)
             moveTempoChange (*change, to);
-        else if (auto* sig = dragged->tempo ? nullptr : edit.tempoSequence.getTimeSig (dragged->index))
+        else
             moveSignatureChange (*sig, to);
         selection.selectTempoMark ({ dragged->tempo, beatOfTag (*dragged) });
     }
@@ -547,7 +551,7 @@ void TimelineRuler::mouseUp (const juce::MouseEvent& e)
         else if (narrowOnRelease)
             selection.selectTimelineItem (section);
     }
-    if (sectionDrag == SectionDrag::move && dropAt.has_value())
+    if (sectionDrag == SectionDrag::move && dropAt.has_value() && ! recording())
     {
         if (const auto moving = movingSections(); ! moving.empty())
         {
@@ -670,13 +674,8 @@ void TimelineRuler::showTempoMenu (const juce::MouseEvent& e)
         });
         menu.addItem (isTempo ? "Delete tempo change" : "Delete time-signature change", index > 0, false, [this, start, isTempo, stillThere]
         {
-            if (! stillThere())
-                return;
-            edit.getUndoManager().beginNewTransaction();
-            if (isTempo)
-                removeTempoChange (tempoChangeAt (edit, start));
-            else
-                removeSignatureChange (signatureChangeAt (edit, start));
+            if (stillThere())
+                deleteChange (isTempo, edit.tempoSequence.toBeats (start).inBeats());
         });
     }
     else

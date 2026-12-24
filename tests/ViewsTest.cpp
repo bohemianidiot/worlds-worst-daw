@@ -51,6 +51,7 @@ public:
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         devicePictures (t);
         pinnedMain (t);
+        tempoTags (t);
         tabs (t);
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
@@ -182,6 +183,43 @@ private:
             if (at.x > 100)   // in the lanes there's always a track there
                 expect (selection.getTrack() != nullptr, "the track under it instead");
         }
+    }
+
+    void tempoTags (wwd::test::TestEngine& t)
+    {
+        beginTest ("A tempo change undone while it's being dragged ends the drag");
+        wwd::Song song (t.engine, t.folder.getChildFile ("Tags").getChildFile ("Tags.wwdsong"));
+        auto& edit = song.getEdit();
+        wwd::showRow (edit, wwd::RulerRow::tempo, true);
+        edit.getUndoManager().beginNewTransaction();
+        wwd::addTempoChange (edit, te::TimePosition::fromSeconds (4.0));
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        wwd::ClipClipboard clipboard;
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        view.setSize (900, 420);
+        watcher.flush();
+        auto& ruler = view.getTimeline();
+        std::optional<juce::Point<int>> tag;   // the last one along
+        for (int y = 0; y < ruler.getHeight(); y += 4)
+            for (int x = 0; x < ruler.getWidth(); x += 4)
+                if (juce::String (ruler.elementAt ({ x, y })) == "arrangement/tempo" && (! tag || x > tag->x))
+                    tag = juce::Point<int> (x, y);
+        expect (tag.has_value());
+        if (! tag)
+            return;
+        const auto from = tag->toFloat();
+        ruler.mouseDown (mouse (ruler, from, from, false));
+        ruler.mouseDrag (mouse (ruler, from.translated (60.0f, 0.0f), from, true));
+        expectEquals (edit.tempoSequence.getNumTempos(), 2);
+        wwd::undo (edit);
+        wwd::undo (edit);
+        expectEquals (edit.tempoSequence.getNumTempos(), 1);
+        ruler.mouseDrag (mouse (ruler, from.translated (90.0f, 0.0f), from, true));
+        ruler.mouseUp (mouse (ruler, from.translated (90.0f, 0.0f), from, true));
+        expectEquals (edit.tempoSequence.getNumTempos(), 1);
     }
 
     void tabs (wwd::test::TestEngine& t)

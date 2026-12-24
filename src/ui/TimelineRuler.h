@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/CellRecorder.h"
 #include "engine/Timeline.h"
 #include "Actions.h"
 #include "Selection.h"
@@ -72,7 +73,7 @@ private:
     int left() const;                                 // where time starts: the track headers' width
     /** While recording, nothing that moves time under the clips (tempo, signatures, section moves); names, colours,
         markers and new sections are fine. */
-    bool recording() const { return edit.getTransport().isRecording(); }
+    bool recording() const { return isAnythingRecording (edit); }
     juce::String keyFor (const juce::String& actionId) const;   // its shortcut and a space, as menus show it; or nothing
 
     /** A tag in the Tempo row: a tempo or a signature change, where it's drawn and what it says. */
