@@ -1,5 +1,6 @@
 #include "ParameterRows.h"
 #include "Knob.h"
+#include "MapSpot.h"
 #include "PortalRows.h"
 #include "engine/Devices.h"
 
@@ -22,6 +23,22 @@ PortalRow through (PortalRow row, ParameterOf of)
     row.get = [of] { auto* p = of(); return p != nullptr ? (double) baseNormalised (*p) : 0.0; };
     row.set = [gesture] (double v) { if (*gesture != nullptr) (*gesture)->set ((float) v); };
     row.dragEnded = [gesture] { *gesture = nullptr; };   // which ends it
+    row.mapSpot = [of]
+    {
+        return std::make_unique<MapSpot> ([of] { auto* p = of(); return p != nullptr ? &p->getEdit() : nullptr; },
+                                          [of] (const ModSource& source) { auto* p = of(); return p != nullptr && canModulate (source, *p); },
+                                          [of] (ControlLearn& learn, const ModSource&, bool another) { if (auto* p = of()) learn.choose (*p, another); });
+    };
+    row.moved = [of]() -> std::optional<PortalRow::Moved>
+    {
+        auto* p = of();
+        const auto moving = p != nullptr ? modulationsOf (*p) : std::vector<Modulation>();
+        if (moving.empty())
+            return std::nullopt;
+        const auto& first = moving.front();
+        const auto base = (double) baseNormalised (*p), by = (double) first.amount();
+        return PortalRow::Moved { first.source.colour(), first.source.goesBothWays() ? base - by : base, base + by, (double) p->getCurrentNormalisedValue() };
+    };
     row.openMenu = [of] (juce::PopupMenu extra) { if (auto* p = of()) showParameterMenu (*p, std::move (extra)); };
     return row;
 }

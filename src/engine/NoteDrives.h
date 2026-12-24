@@ -49,6 +49,17 @@ bool isDrivenTree (const juce::ValueTree&);
 
 /** One amount of one clip that a source moves. */
 struct DrivenAmount { te::MidiClip::Ptr clip; int layer; NoteDrive drive; };   // layer 0: the clip's groove
+/** "Velocity: Add"; empty for an amount this version doesn't know. */
+juce::String nameOf (const DrivenAmount&);
+/** Whether a source can move a clip's note amounts: one of its track's or of Main's, as for a knob, and not a Follower (it
+    hears sound, which comes after the notes). */
+bool canDrive (const ModSource&, te::MidiClip&);
+/** What moves an adjustment's amounts (layer 0: the groove's). */
+std::vector<NoteDrive> drivesOn (const te::MidiClip&, int layer);
+/** How far a source moves an amount of an adjustment (layer 0: the groove); nothing: no more. */
+void setDrive (te::MidiClip&, int layer, const juce::String& source, const juce::String& amount, std::optional<float> by);
+/** The same in a list of drives. */
+void setDrive (std::vector<NoteDrive>&, const juce::String& source, const juce::String& amount, std::optional<float> by);
 /** Everything a source moves in clips, wherever they are: tracks, cells. */
 std::vector<DrivenAmount> notesDrivenBy (te::Edit&, const juce::String& source);
 /** Takes a source off every note amount it moves, or puts another in its place; `unless`: but not in this track's clips. */

@@ -378,7 +378,7 @@ private:
             selectTime (pin.span);
     }
     void focusLost (FocusChangeType) override { borrow = {}; }
-    void frame() override { if (isShowing()) { updatePlayhead(); updateSplitHover(); } }
+    void frame() override { if (isShowing()) { updatePlayhead(); updateSplitHover(); portal->poll(); } }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { showSource(); }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NotesView)

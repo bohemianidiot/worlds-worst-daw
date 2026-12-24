@@ -231,6 +231,9 @@
     "arrangement/notes/portal/block": {
       "divider": true
     },
+    "arrangement/notes/portal/modulation": {
+      "width": 2
+    },
     "arrangement/markerLine": {
       "fill": 0.45
     },

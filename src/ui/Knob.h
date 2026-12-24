@@ -11,6 +11,16 @@ namespace wwd
     Forget, and Unpin for a hosted plugin's pinned parameter; `extra` items (a send's Remove send) follow a separator. */
 void showParameterMenu (te::AutomatableParameter&, juce::PopupMenu extra = {});
 
+/** What a target's *Modulate* menu asks of it: whether a source moves it, whether it can, and what to do when one is picked. */
+struct SourcePicker
+{
+    std::function<bool (const ModSource&)> moves, takes;
+    std::function<void (const ModSource&, bool on)> pick;   // in an undo step of its own
+    std::function<juce::String (const ModSource&)> note;    // a few words beside a source (empty: none)
+};
+/** The sources that reach a track, ticked where they move the target. */
+void addSources (juce::PopupMenu&, te::Track&, const SourcePicker&);
+
 /** How far a source moves something, as it reads ("+25%"), and as typed (none: not a number); -1 to 1. */
 juce::String percentText (float amount);
 std::optional<float> parseAmount (const juce::String&);

@@ -53,8 +53,11 @@ bool MapSpot::choose (bool another)
     const auto source = waiting();
     if (! source)
         return false;
-    chosen (*ControlLearn::of (*edit()), source, another);
-    refresh();
+    const juce::Component::SafePointer<MapSpot> safe (this);
+    const auto connect = chosen;   // connecting can take this one's control away
+    connect (*ControlLearn::of (*edit()), source, another);
+    if (safe != nullptr)
+        refresh();
     return true;
 }
 

@@ -154,6 +154,62 @@ std::vector<DrivenAmount> notesDrivenBy (te::Edit& edit, const juce::String& sou
     return found;
 }
 
+juce::String nameOf (const DrivenAmount& driven)
+{
+    juce::String kind ("groove");
+    if (driven.layer != 0)
+        for (const auto& l : layersOf (*driven.clip))
+            if (l.id == driven.layer)
+                kind = l.kind;
+    const auto* amount = noteAmount (kind, driven.drive.amount);
+    return amount != nullptr ? juce::String (amount->label) : juce::String();
+}
+
+bool canDrive (const ModSource& source, te::MidiClip& clip)
+{
+    return source && source.kind() != SourceKind::follower && (source.reachesSong() || source.track() == clip.getTrack());
+}
+
+std::vector<NoteDrive> drivesOn (const te::MidiClip& clip, int layer)
+{
+    if (layer == 0)
+        return grooveDrivesOf (clip);
+    for (const auto& l : layersOf (clip))
+        if (l.id == layer)
+            return l.drives;
+    return {};
+}
+
+void setDrive (std::vector<NoteDrive>& drives, const juce::String& source, const juce::String& amount, std::optional<float> by)
+{
+    const auto its = std::find_if (drives.begin(), drives.end(), [&] (auto& d) { return d.source == source && d.amount == amount; });
+    if (its == drives.end())
+    {
+        if (by)
+            drives.push_back ({ source, amount, *by });
+    }
+    else if (by)
+        its->by = *by;
+    else
+        drives.erase (its);
+}
+
+void setDrive (te::MidiClip& clip, int layer, const juce::String& source, const juce::String& amount, std::optional<float> by)
+{
+    if (layer == 0)
+    {
+        auto drives = grooveDrivesOf (clip);
+        setDrive (drives, source, amount, by);
+        return setGrooveDrives (clip, drives);
+    }
+    for (auto l : layersOf (clip))
+        if (l.id == layer)
+        {
+            setDrive (l.drives, source, amount, by);
+            changeLayer (clip, l);
+        }
+}
+
 void letGoOfNotes (te::Edit& edit, const juce::String& source, const te::Track* unless)
 {
     forEachDriven (edit, [&] (te::MidiClip& clip, int, std::vector<NoteDrive>& drives)

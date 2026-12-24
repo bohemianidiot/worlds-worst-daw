@@ -126,7 +126,7 @@ private:
     /** Reads the song: rows for what's there, and their values. */
     void refresh();
     void songChanged() override { refresh(); refreshProperties(); }
-    void frame() override { if (isShowing()) refresh(); }
+    void frame() override { if (isShowing()) { refresh(); propertiesPanel().poll(); } }
 
     bool wantsSounds (const juce::Array<juce::File>&) override { return showsBeatTrack(); }
     bool takesFile (const juce::File& file) const override { return isSampleFile (file) || (showsBeatTrack() && takesPreset (*track, file)); }

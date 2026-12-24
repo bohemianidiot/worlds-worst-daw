@@ -2,6 +2,7 @@
 #include "Panel.h"
 #include "engine/Automation.h"
 #include "engine/Mixer.h"
+#include "engine/NoteDrives.h"
 #include "theme/Elements.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
@@ -143,9 +144,9 @@ private:
 };
 } // namespace
 
-juce::PopupMenu newSourceMenu (te::Track& track, std::function<void (const ModSource&)> made)
+juce::PopupMenu newSourceMenu (te::Track& track, std::function<void (const ModSource&)> made, bool forNotes)
 {
-    const auto addTypes = [&track, made] (juce::PopupMenu& menu, te::Track& on)
+    const auto addTypes = [&track, made, forNotes] (juce::PopupMenu& menu, te::Track& on)
     {
         for (const auto& type : sourceTypes())
         {
@@ -153,6 +154,11 @@ juce::PopupMenu newSourceMenu (te::Track& track, std::function<void (const ModSo
                 continue;
             juce::PopupMenu::Item item (type.name);
             item.shortcutKeyDescription = type.describe;
+            if (forNotes && type.kind == SourceKind::follower)
+            {
+                item.isEnabled = false;
+                item.shortcutKeyDescription = notForNotes;
+            }
             item.action = [t = te::Track::Ptr (&track), owner = te::Track::Ptr (&on), kind = type.kind, made]
             {
                 t->edit.getUndoManager().beginNewTransaction();
@@ -337,14 +343,63 @@ void ModulationRail::lookAndFeelChanged()
 }
 
 //==============================================================================
+/** Something a source moves: a control, or a clip's note amount. `key` tells it from the others. */
+struct SourceCard::Moves
+{
+    juce::String key, name;
+    std::function<float()> amount;
+    std::function<void (float)> set;
+    std::function<void()> stop;
+};
+
+std::vector<SourceCard::Moves> SourceCard::allItMoves() const
+{
+    const juce::String dot (juce::CharPointer_UTF8 (" \xc2\xb7 "));
+    std::vector<Moves> all;
+    for (auto* p : targetsOf (source))
+    {
+        te::AutomatableParameter::Ptr param (p);
+        auto* on = p->getTrack();
+        all.push_back ({ juce::String::toHexString ((juce::pointer_sized_int) p), (on != nullptr && source.reachesSong() ? displayName (*on) + dot : juce::String()) + laneName (*p),
+                         [param, s = source]
+                         {
+                             for (const auto& m : modulationsOf (*param))
+                                 if (m.source == s)
+                                     return m.amount();
+                             return 0.0f;
+                         },
+                         [param, s = source] (float to)
+                         {
+                             for (const auto& m : modulationsOf (*param))
+                                 if (m.source == s)
+                                     setAmount (m, to);
+                         },
+                         [param, s = source] { stopModulating (s, *param); } });
+    }
+    for (const auto& driven : notesDrivenBy (source.edit(), source.id()))
+        if (const auto amount = nameOf (driven); amount.isNotEmpty())
+        {
+            const auto change = [clip = driven.clip, layer = driven.layer, d = driven.drive] (std::optional<float> by) { setDrive (*clip, layer, d.source, d.amount, by); };
+            all.push_back ({ driven.clip->itemID.toString() + "/" + juce::String (driven.layer) + "/" + driven.drive.amount, driven.clip->getName() + dot + amount,
+                             [clip = driven.clip, layer = driven.layer, was = driven.drive]
+                             {
+                                 for (const auto& d : drivesOn (*clip, layer))
+                                     if (d.source == was.source && d.amount == was.amount)
+                                         return d.by;
+                                 return 0.0f;
+                             },
+                             change, [change] { change (std::nullopt); } });
+        }
+    return all;
+}
+
 /** One thing the source moves: what, how much either way, and an x to let go. */
 class SourceCard::Target final : public juce::Component
 {
 public:
-    Target (const ModSource& s, te::AutomatableParameter& p) : source (s), param (&p)
+    Target (const ModSource& s, Moves m) : source (s), moves (std::move (m))
     {
-        auto* on = p.getTrack();
-        name.setText ((on != nullptr && s.reachesSong() ? displayName (*on) + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 ")) : juce::String()) + laneName (p), juce::dontSendNotification);
+        name.setText (moves.name, juce::dontSendNotification);
         name.setMinimumHorizontalScale (1.0f);
         name.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (name, TextStyle::small);
@@ -358,21 +413,19 @@ public:
         amount.setDoubleClickReturnValue (true, (double) firstAmount);
         amount.setWantsKeyboardFocus (false);
         amount.setTooltip ("How far it moves this; left of the middle, the other way");
-        amount.onDragStart = [this] { param->getEdit().getUndoManager().beginNewTransaction(); };
+        amount.onDragStart = [this] { source.edit().getUndoManager().beginNewTransaction(); };
         amount.onValueChange = [this]
         {
             if (! amount.isMouseButtonDown())
-                param->getEdit().getUndoManager().beginNewTransaction();
-            for (const auto& m : modulationsOf (*param))
-                if (m.source == source)
-                    setAmount (m, (float) amount.getValue());
+                source.edit().getUndoManager().beginNewTransaction();
+            moves.set ((float) amount.getValue());
         };
         remove.setTooltip ("Stop moving this");
         remove.setWantsKeyboardFocus (false);
         remove.onClick = [this]
         {
-            param->getEdit().getUndoManager().beginNewTransaction();
-            stopModulating (source, *param);   // the card drops this row on its next poll
+            source.edit().getUndoManager().beginNewTransaction();
+            moves.stop();   // the card drops this row on its next poll
         };
         for (auto* c : std::initializer_list<juce::Component*> { &name, &value, &amount, &remove })
             addAndMakeVisible (c);
@@ -380,7 +433,7 @@ public:
         refresh();
     }
 
-    te::AutomatableParameter* getParameter() const { return param.get(); }
+    bool shows (const Moves& m) const { return m.key == moves.key && m.name == moves.name; }
 
     /** Double-click the number to type it. */
     void mouseDoubleClick (const juce::MouseEvent& e) override
@@ -396,13 +449,10 @@ public:
 
     void refresh()
     {
-        for (const auto& m : modulationsOf (*param))
-            if (m.source == source)
-            {
-                if (! amount.isMouseButtonDown())
-                    amount.setValue (m.amount(), juce::dontSendNotification);
-                value.setText (percentText (m.amount()), juce::dontSendNotification);
-            }
+        const auto by = moves.amount();
+        if (! amount.isMouseButtonDown())
+            amount.setValue (by, juce::dontSendNotification);
+        value.setText (percentText (by), juce::dontSendNotification);
     }
 
     void resized() override
@@ -424,7 +474,7 @@ public:
 
 private:
     ModSource source;
-    te::AutomatableParameter::Ptr param;
+    const Moves moves;
     juce::Label name, value;
     juce::Slider amount;
     juce::TextButton remove { closeMark };
@@ -472,18 +522,18 @@ std::vector<Knob*> SourceCard::getKnobs() const
 bool SourceCard::refresh()
 {
     const auto look = polls++ % 15 == 0;
-    const auto now = look ? targetsOf (source) : std::vector<te::AutomatableParameter*>();
-    const auto same = ! look || std::equal (targets.begin(), targets.end(), now.begin(), now.end(), [] (auto& row, auto* p) { return row->getParameter() == p; });
+    const auto now = look ? allItMoves() : std::vector<Moves>();
+    const auto same = ! look || std::equal (targets.begin(), targets.end(), now.begin(), now.end(), [] (auto& row, auto& m) { return row->shows (m); });
     if (! same)
     {
         targets.clear();
-        for (auto* param : now)
-            list.addAndMakeVisible (*targets.emplace_back (std::make_unique<Target> (source, *param)));
+        for (const auto& moves : now)
+            list.addAndMakeVisible (*targets.emplace_back (std::make_unique<Target> (source, moves)));
     }
     if (const auto text = source.name(); text != name.getText())
     {
         name.setText (text, juce::dontSendNotification);
-        hint.setText ("Moves nothing yet. Right-click " + text + ", choose Map to... and click a knob or fader. Or right-click a knob or fader and choose Modulate.", juce::dontSendNotification);
+        hint.setText ("Moves nothing yet. Right-click " + text + ", choose Map to... and click a knob, a fader or an amount in the Notes panel's Properties. Or right-click a knob, a fader or a note amount and choose Modulate.", juce::dontSendNotification);
     }
     hint.setVisible (targets.empty());
     for (auto& row : targets)

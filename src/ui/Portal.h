@@ -12,6 +12,8 @@ class AppPropertyStorage;
     go through `get` and `set` as numbers: a check is 0 or 1 (-1: mixed), a chooser or an icon row the chosen index (-1:
     none, or mixed), a number or a slider its value. A `number` is a small field, typed or dragged on its text; a `slider`
     has a track before that field, for amounts whose point is the sweep. */
+class MapSpot;
+
 struct PortalRow
 {
     enum class Kind { toggle, number, slider, choice, icons, field, buttons, custom };
@@ -53,6 +55,12 @@ struct PortalRow
     std::function<void (juce::PopupMenu)> openMenu;                     // its right-click, given the row's own items (empty: those alone)
     std::function<bool()> shown;                                        // empty: always
     std::function<bool()> enabled;                                      // empty: always
+    /** Sources that move a number (modulation.md): a line in the source's colour (a track colour's index) from the setting to as far
+        as it's taken, and where it is now; in the row's values. A slider has it along its track, a number under it. */
+    struct Moved { int colour = 0; double from = 0.0, to = 0.0; std::optional<double> now; bool operator== (const Moved&) const = default; };
+    std::function<std::optional<Moved>()> moved;
+    std::function<std::unique_ptr<MapSpot>()> mapSpot;                  // over the row while Map to... waits for a source it can take
+    int swatch = -1;                                                    // a dot in this track colour before its label (a source's own row)
     /** Small toggles after a number's or slider's value: Humanize's less and more. The key of its name turns one while the row has the keys. */
     struct Mark { juce::String name, tip; juce::juce_wchar key = 0; std::function<bool()> get; std::function<void (bool)> set; };
     std::vector<Mark> marks;
@@ -130,6 +138,8 @@ public:
 
     /** Reads every value again and shows the blocks and rows that apply now. Cheap enough to call on every change. */
     void refresh();
+    /** What changes by itself, on the display's tick: rows light for Map to..., and what moves their numbers. */
+    void poll();
     /** The adjustments changed: one that stays (by its id) keeps its controls as they are, a drag or typing in them included. */
     void setTabs (std::vector<PortalTab>);
     /** Opens an adjustment (adding it if none of its kind is listed) and scrolls to it; `alone` folds the others. By its id or its kind. */

@@ -28,6 +28,7 @@ public:
         std::function<te::MidiClip*()> clip;                         // the one shown; may be null
         std::function<juce::String()> actsOn;                        // what a resting one would act on: "12 notes", "whole clip"
         std::function<void (const std::set<NoteId>&)> light;         // the notes of the one the mouse is on (none: no more)
+        std::function<std::optional<NoteMoment>()> now;              // the playhead in the clip, for what sources give there
     };
 
     /** `storage`: where the options are kept (none: for the session). */
@@ -44,6 +45,9 @@ public:
         amount, in its unit. `tab`: a tab's id, or a kind: the first one showing, else the resting one. */
     void setValue (const juce::String& tab, const juce::String& name, double value);
     double value (const juce::String& tab, const juce::String& name) const;
+    /** How far a source moves an amount (none: no more), as part of the caller's undo step; on a resting tab this puts it on the
+        notes, as a first tweak does. */
+    void setDrive (const juce::String& tab, const juce::String& amount, const juce::String& source, std::optional<float> by);
     /** Every control to where it starts and the notes back as they were under it; it rests again. One undo step. */
     void reset (const juce::String& tab);
     /** The id of a kind's first layer showing (empty: none). */
@@ -78,6 +82,7 @@ private:
         int layer = 0;
         bool on = true;
         LayerValues values;
+        std::vector<NoteDrive> drives;
     };
 
     te::Edit& edit;
@@ -98,6 +103,9 @@ private:
 
     class Builder;
     std::vector<PortalRow> rowsOf (const juce::String& kind, const juce::String& tab);   // NoteAdjustmentTabs.cpp
+    std::vector<PortalRow> withSources (std::vector<PortalRow>, const juce::String& kind, const juce::String& tab);
+    std::optional<PortalRow::Moved> movedNow (const juce::String& tab, const NoteAmount&) const;
+    juce::PopupMenu sourceMenu (const juce::String& tab, const juce::String& amount);
     void describeGroove (Builder&);
     void describeQuantize (Builder&);
     void describeHumanize (Builder&);
@@ -121,6 +129,8 @@ private:
     bool isNeutral (const Tab&) const;
     std::set<NoteId> notesOf (const juce::String& tab) const;
 
+    const std::vector<NoteDrive>& drivesOf (const juce::String& tab) const;
+    void placeOnNotes (Tab&);                        // a resting one, as a layer
     /** One change, of one or more values, as a control makes it. */
     void set (const juce::String& tab, const LayerValues&);
     /** Changes a tab's layer in the clip. */

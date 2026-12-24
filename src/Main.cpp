@@ -32,6 +32,7 @@
 #include "ui/DevicePanel.h"
 #include "ui/NotesView.h"
 #include "engine/MidiFiles.h"
+#include "ui/MapSpot.h"
 #include "ui/MixerView.h"
 #include "ui/SessionView.h"
 #include "ui/PluginWindow.h"
@@ -665,6 +666,39 @@ public:
                 frameTime.setShown (false);
             });
         }
+        group = "notes-driven";   // sources on note amounts, and where notes play beside where they're written, in the panel at its usual size
+        const auto driven = std::make_shared<std::pair<juce::String, juce::String>>();
+        add ([this, editFirst, driven]
+        {
+            editFirst (false);
+            dockHost.showPanel ("notes");
+            auto* clip = dynamic_cast<wwd::te::MidiClip*> (session->selection.getEditedClip());
+            if (clip == nullptr)
+                return;
+            *driven = { wwd::addSource (*clip->getTrack(), wwd::SourceKind::lfo).id(), wwd::addSource (*clip->getTrack(), wwd::SourceKind::macro).id() };
+            auto& tabs = session->notes.getAdjustments();
+            tabs.setDrive ("velocity", "add", driven->first, 0.25f);
+            tabs.setValue ("humanize", "timing", 0.125);
+            tabs.setDrive ("humanize", "timing", driven->second, 0.4f);
+            actions.run ("notes.adjustVelocity", &session->notes);
+            actions.run ("notes.adjustHumanize", &session->notes);
+        });
+        add ([this, shoot, driven]
+        {
+            shoot ("notes-driven", *getTopLevelComponent());
+            if (const auto source = wwd::findSource (session->song.getEdit(), driven->second))
+                wwd::startMapping (source, {});
+        });
+        add ([this, shoot, driven]
+        {
+            shoot ("notes-map", *getTopLevelComponent());
+            session->song.getControlLearn().stop();
+            for (const auto& id : { driven->first, driven->second })
+                if (const auto source = wwd::findSource (session->song.getEdit(), id))
+                    wwd::removeSource (source);
+            session->notes.getAdjustments().reset ("velocity");
+            session->notes.getAdjustments().reset ("humanize");
+        });
         group = "notes-range";
         add ([this, editFirst]   // the Notes panel's tools (midi-tools.md): bar 2 selected in the ruler, the panel maximised
         {                                    // so it's seen at a real working size, not squeezed into the layout

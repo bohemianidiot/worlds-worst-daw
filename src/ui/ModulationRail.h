@@ -37,8 +37,10 @@ private:
 };
 
 /** The kinds of source, for a menu, and those for the whole song; picking one adds it to the track or to Main, shows its
-    card, and then calls `made`. */
-juce::PopupMenu newSourceMenu (te::Track&, std::function<void (const ModSource&)> made = {});
+    card, and then calls `made`. `forNotes`: for a note amount, which no Follower can move. */
+juce::PopupMenu newSourceMenu (te::Track&, std::function<void (const ModSource&)> made = {}, bool forNotes = false);
+/** Why not. */
+constexpr const char* notForNotes = "Hears sound, which comes after the notes";
 
 /** The shown source's card, before the devices': its picture (a pattern to draw for Steps, its level over time for the
     others), its controls, and everything it moves with how much. */
@@ -60,6 +62,8 @@ public:
 
 private:
     class Target;
+    struct Moves;
+    std::vector<Moves> allItMoves() const;
     ModSource source;
     juce::Label name, hint;
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };

@@ -60,7 +60,8 @@ A source can also move a **note amount**: a number in one of the Notes panel's a
 
 ### What the user sees
 - **Connect it** with *Map to…* or the row's right-click ▸ *Modulate* (above). On a resting adjustment this puts it on the notes, as a first tweak does.
-- **The row keeps its number**, with a thin line under it in the source's colour from the setting to as far as the source takes it, and a dot for its value at the playhead. **Under the row, a line per source:** its name, how far (*+25%*, dragged or typed like any number) and an x. It's the row's option, indented as options are.
+- **The row keeps its number**, with a thin line in the source's colour from the setting to as far as the source takes it (under the number; under the track for a slider, whose places it shares), and a dot for its value at the playhead (none for Keys, which go by the note). With several sources the line is the first one's and the dot what they all give. **Under the row, a line per source:** its name, how far (*+25%*, dragged or typed like any number) and an x. It's the row's option, indented as options are.
+  In a pair of numbers that share a line (*From*, *To*) the sources' rows come after both and say whose they are.
 - **The source's card** lists it with the rest it moves, named by clip: *Verse 1 · Velocity: Add*, with its amount and x.
 - **What can be driven:** Velocity's Add, Uniformity, Set all to, ramp From and To, Accent By, Softest, Loudest; Humanize's Timing, Velocity, Length; Quantize's Starts, Ends, Swing; Length's Legato, Gap, Scale, Ends; Transpose's Steps and Octaves (whole steps); Groove's Amount, Velocity, Random. Not switches, lists or grids, nor which groove.
 - **In the grid the solid note is where and how it plays, a faint mark is where it was written** (Stephen, 2026-12-23): one look for adjustments, the groove and sources. How it's drawn and edited, and which pass a repeating clip shows: properties-portal.md "Written and playing".

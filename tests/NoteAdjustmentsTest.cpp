@@ -5,6 +5,8 @@
 #include "engine/MidiFiles.h"
 #include "engine/NoteLayers.h"
 #include "engine/Song.h"
+#include "engine/Modulation.h"
+#include "ui/MapSpot.h"
 #include "ui/NoteAdjustments.h"
 #include "ui/theme/ThemeLookAndFeel.h"
 #include "ui/theme/ThemeManager.h"
@@ -303,6 +305,74 @@ public:
                 expectEquals (tabs.quantizeOptions().catchRange.amount, 0.125);
                 undo();
                 expectEquals (layers(), 0, "one undo step");
+
+                beginTest ("Adjustment tabs: a source connected to an amount: on the notes by one click, a row for how far, and gone with x, reset or undo");
+                {
+                    fill ({ { 0, 0.0, 0.5, 60, 60 }, { 0, 1.0, 0.5, 62, 80 } });
+                    tabs.refresh();
+                    const auto macro = wwd::addSource (*song.track, wwd::SourceKind::macro);
+                    const auto follower = wwd::addSource (*song.track, wwd::SourceKind::follower);
+                    expect (! wwd::canDrive (follower, *song.clip) && wwd::canDrive (macro, *song.clip));
+                    wwd::ControlLearn learn (*song.edit);
+                    const auto rowOf = [&] (const juce::String& id) -> std::optional<wwd::PortalRow>
+                    {
+                        for (const auto& tab : tabs.tabs())
+                            for (const auto& row : tab.rows)
+                                if (row.id == id && (tab.placed || ! tab.covered))
+                                    return row;
+                        return {};
+                    };
+                    const juce::String add ("notes.adjust.velocity.add");
+                    const auto by = add + ".by." + macro.id();
+                    const auto connect = [&] (const wwd::ModSource& source, const juce::String& id)
+                    {
+                        auto spot = rowOf (id)->mapSpot();
+                        wwd::startMapping (source, {});
+                        spot->refresh();
+                        const auto connected = spot->choose (false);
+                        learn.stop();
+                        return connected;
+                    };
+                    expect (! connect (follower, add), "a Follower lights nothing");
+                    expect (rowOf ("notes.adjust.velocity.ramp")->mapSpot == nullptr, "a list can't be moved");
+                    expect (! connect (macro, "notes.adjust.groove.amount"), "nor a groove that isn't there");
+                    expect (connect (macro, add));
+                    expectEquals (layers(), 1, "it's on the notes with every number at its start");
+                    expect (rowOf (by).has_value(), "a row for the source");
+                    expect (rowOf (add)->moved().has_value());
+                    expectEquals (rowOf (add)->moved()->to, 64.0);   // a quarter of -127 to 127
+                    portal.typeInRow (by, "-50%");
+                    expectEquals (wwd::layersOf (*song.clip)[0].drives[0].by, -0.5f);
+                    tabs.setValue ("velocity", "add", 5.0);
+                    expectEquals ((int) wwd::layersOf (*song.clip)[0].drives.size(), 1, "a tweak keeps it");
+                    expect (connect (macro, "notes.adjust.velocity.lowest"));
+                    const auto rows = tabCalled (tabs, tabs.placedTab ("velocity")).rows;
+                    const auto lowest = std::find_if (rows.begin(), rows.end(), [] (auto& r) { return r.id == "notes.adjust.velocity.lowest"; });
+                    expect (lowest[1].id == "notes.adjust.velocity.highest" && lowest[2].id == "notes.adjust.velocity.lowest.by." + macro.id(), "after the two that share a line");
+                    undo();
+                    expect (! rowOf ("notes.adjust.velocity.lowest.by." + macro.id()));
+                    expectEquals ((int) wwd::notesDrivenBy (*song.edit, macro.id()).size(), 1);
+                    expectEquals (wwd::nameOf (wwd::notesDrivenBy (*song.edit, macro.id())[0]), juce::String ("Velocity: Add"));
+
+                    rowOf (by)->marks[0].set (true);
+                    expect (! rowOf (by) && ! rowOf (add)->moved().has_value());
+                    expectEquals (layers(), 1);
+                    undo();
+                    undo();
+                    expect (connect (macro, add));
+                    tabs.reset ("velocity");
+                    expectEquals (layers(), 0);
+                    expect (! rowOf (by) && wwd::notesDrivenBy (*song.edit, macro.id()).empty(), "reset lets it go");
+
+                    wwd::setGroove (*song.clip, { "Swing 16ths", 50.0f });
+                    tabs.refresh();
+                    expect (connect (macro, "notes.adjust.groove.amount"));
+                    expectEquals ((int) wwd::grooveDrivesOf (*song.clip).size(), 1);
+                    tabs.reset ("groove");
+                    expect (wwd::grooveDrivesOf (*song.clip).empty());
+                    wwd::setGroove (*song.clip, {});
+                    tabs.refresh();
+                }
 
                 beginTest ("Adjustment tabs: Humanize's ways, a preset from when it had Lean, and New roll");
                 fill ({ { 0, 1.0, 0.5, 60, 60 }, { 0, 2.0, 0.5, 62, 80 }, { 0, 3.0, 0.5, 62, 80 } });

@@ -27,6 +27,28 @@ std::optional<float> parseAmount (const juce::String& typed)
     return juce::jlimit (-1.0f, 1.0f, number.getFloatValue() / 100.0f);
 }
 
+void addSources (juce::PopupMenu& menu, te::Track& track, const SourcePicker& target)
+{
+    const te::Track* under = &track;
+    for (const auto& source : sourcesFor (track))
+    {
+        if (std::exchange (under, source.track()) != source.track())
+            menu.addSectionHeader ("Whole song");
+        const auto ticked = target.moves (source);
+        juce::PopupMenu::Item item (source.name());
+        item.isEnabled = ticked || target.takes (source);
+        item.isTicked = ticked;
+        if (target.note != nullptr)
+            item.shortcutKeyDescription = target.note (source);
+        item.action = [pick = target.pick, source, ticked]
+        {
+            source.edit().getUndoManager().beginNewTransaction();
+            pick (source, ! ticked);
+        };
+        menu.addItem (std::move (item));
+    }
+}
+
 void showParameterMenu (te::AutomatableParameter& parameter, juce::PopupMenu extra)
 {
     te::AutomatableParameter::Ptr param (&parameter);
@@ -34,22 +56,14 @@ void showParameterMenu (te::AutomatableParameter& parameter, juce::PopupMenu ext
     if (auto* track = param->getTrack())
     {
         juce::PopupMenu sources;
-        const te::Track* under = track;
-        for (const auto& source : sourcesFor (*track))
-        {
-            if (std::exchange (under, source.track()) != source.track())
-                sources.addSectionHeader ("Whole song");
-            const auto moving = modulationsOf (*param);
-            const auto ticked = std::any_of (moving.begin(), moving.end(), [&] (auto& m) { return m.source == source; });
-            sources.addItem (source.name(), ticked || canModulate (source, *param), ticked, [param, source, ticked]
-            {
-                param->getEdit().getUndoManager().beginNewTransaction();
-                if (ticked)
-                    stopModulating (source, *param);
-                else
-                    modulate (source, *param);
-            });
-        }
+        addSources (sources, *track, { [param] (const ModSource& source)
+                                       {
+                                           const auto moving = modulationsOf (*param);
+                                           return std::any_of (moving.begin(), moving.end(), [&] (auto& m) { return m.source == source; });
+                                       },
+                                       [param] (const ModSource& source) { return canModulate (source, *param); },
+                                       [param] (const ModSource& source, bool on) { on ? modulate (source, *param) : stopModulating (source, *param); },
+                                       {} });
         if (sources.getNumItems() > 0)
             sources.addSeparator();
         for (const auto& m : modulationsOf (*param))

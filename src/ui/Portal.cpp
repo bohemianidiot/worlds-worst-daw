@@ -1,5 +1,6 @@
 #include "Portal.h"
 #include "DragFeel.h"
+#include "MapSpot.h"
 #include "StyleMenu.h"
 #include "engine/AudioEngine.h"
 #include "theme/Elements.h"
@@ -169,6 +170,11 @@ public:
         editor.onEscapeKey = [this] { finishTyping (false, true); };
         editor.onFocusLost = [this] { finishTyping (true, false); };
         addChildComponent (editor);
+        if (row.mapSpot != nullptr)
+        {
+            spot = row.mapSpot();
+            addChildComponent (*spot);
+        }
     }
 
     const PortalRow row;
@@ -177,6 +183,7 @@ public:
     bool half = false;
 
     bool applies() const { return (row.shown == nullptr || row.shown()) && (row.kind != PortalRow::Kind::buttons || shownButtons() > 0); }
+    bool isLit() const   { return spot != nullptr && spot->isVisible(); }
     bool isOn() const    { return row.enabled == nullptr || row.enabled(); }
 
     int heightFor (const Theme& t) const
@@ -250,7 +257,20 @@ public:
             buttons[i]->setEnabled (spec.enabled == nullptr || spec.enabled());
             buttons[i]->setToggleState (spec.on != nullptr && spec.on(), juce::dontSendNotification);
         }
+        poll();
         repaint();
+    }
+
+    void poll()
+    {
+        if (spot != nullptr)
+            spot->refresh();
+        if (row.moved != nullptr && isVisible())
+            if (auto now = row.moved(); now != shownMove)
+            {
+                shownMove = now;
+                repaint();
+            }
     }
 
     /** The slider's travel: the user's range for this row, else the row's own. */
@@ -278,7 +298,7 @@ public:
         // The label takes its share, or as much as its words need, up to where the control would be too small.
         const auto takeLabel = [&] (float share)
         {
-            const auto words = juce::roundToInt (ThemeText::width (t, TextStyle::body, row.label)) + t.space.s;
+            const auto words = juce::roundToInt (ThemeText::width (t, TextStyle::body, row.label)) + t.space.s + (row.swatch >= 0 ? t.space.s + t.space.xs : 0);
             const auto w = (float) (area.getWidth() + indent);   // an option's control lines up with its parent's
             return area.removeFromLeft (juce::roundToInt (juce::jlimit (w * share - (float) indent, w * 0.64f - (float) indent, (float) words)));
         };
@@ -356,6 +376,8 @@ public:
         }
         if (editor.isVisible())
             editor.setBounds (valueArea);
+        if (spot != nullptr)
+            spot->setBounds (getLocalBounds());
     }
 
     void paint (juce::Graphics& g) override
@@ -363,8 +385,15 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto on = isOn();
         const auto ink = on ? t.roles.textPrimary : t.roles.textDisabled;
+        auto words = labelArea.toFloat();
+        if (row.swatch >= 0)
+        {
+            const auto d = (float) t.space.s;
+            g.setColour (t.trackColour (row.swatch).withMultipliedAlpha (on ? 1.0f : 0.5f));
+            g.fillEllipse (words.removeFromLeft (d + (float) t.space.xs).withSizeKeepingCentre (d, d).translated (-(float) t.space.xxs, 0.0f));
+        }
         g.setColour (ink);
-        ThemeText::draw (g, t, TextStyle::body, row.label, labelArea.toFloat(), juce::Justification::centredLeft);
+        ThemeText::draw (g, t, TextStyle::body, row.label, words, juce::Justification::centredLeft);
         if (row.kind == PortalRow::Kind::toggle)
         {
             const auto box = valueArea.toFloat();
@@ -393,11 +422,39 @@ public:
         }
     }
 
+    /** What a source makes of the number: a line in its colour along the bottom of the slider's track or the field, and a dot. */
+    void paintMoved (juce::Graphics& g, const Theme& t) const
+    {
+        const auto& part = t.partsOf (portal.style ("modulation")).knobArc;
+        if (! shownMove || ! part.show || editor.isVisible())
+            return;
+        auto* slider = dynamic_cast<juce::Slider*> (control.get());
+        const auto over = slider != nullptr ? slider->getBounds() : valueArea;
+        const auto r = portal.rangeOf (row);
+        const auto at = [&] (double v)
+        {
+            v = juce::jlimit (r.min, r.max, v);
+            return slider != nullptr ? (float) slider->getX() + (float) slider->getPositionOfValue (v)
+                                     : (float) over.getX() + part.width + (float) ((v - r.min) / (r.max - r.min)) * ((float) over.getWidth() - 2.0f * part.width);
+        };
+        const auto y = slider != nullptr ? (float) over.getCentreY() + (float) t.space.s : (float) over.getBottom() - part.width;
+        const auto a = at (std::min (shownMove->from, shownMove->to)), b = at (std::max (shownMove->from, shownMove->to));
+        g.setColour (t.trackColour (shownMove->colour).withMultipliedAlpha (isOn() ? 1.0f : 0.5f));
+        g.fillRoundedRectangle (a, y, std::max (part.width, b - a), part.width, part.width / 2.0f);
+        if (shownMove->now)
+        {
+            const auto d = part.width * 2.0f;
+            g.setColour (t.roles.textPrimary);
+            g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ at (*shownMove->now), y + part.width / 2.0f }));
+        }
+    }
+
     void paintOverChildren (juce::Graphics& g) override
     {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        paintMoved (g, t);
         if (! hasKeyboardFocus (false))
             return;
-        const auto& t = ThemeLookAndFeel::theme (*this);
         const auto* button = row.kind == PortalRow::Kind::buttons && juce::isPositiveAndBelow (keyButton, buttons.size()) ? buttons[keyButton] : nullptr;
         g.setColour (t.roles.focus);
         g.drawRoundedRectangle ((button != nullptr ? button->getBounds() : getLocalBounds()).toFloat().reduced ((float) t.line / 2.0f), (float) t.radius.s, (float) t.line);
@@ -500,6 +557,8 @@ public:
                 return true;
             }
         const auto way = key.isKeyCode (juce::KeyPress::rightKey) ? 1 : key.isKeyCode (juce::KeyPress::leftKey) ? -1 : 0;
+        if (spot != nullptr && key.isKeyCode (juce::KeyPress::returnKey) && spot->choose (key.getModifiers().isShiftDown()))
+            return true;
         if (way != 0 && isOn())
             step (way * (key.getModifiers().isShiftDown() && row.kind != PortalRow::Kind::choice ? 10 : 1));
         else if (key.isKeyCode (juce::KeyPress::returnKey) && isOn() && key.getModifiers().isShiftDown() && ! row.units.empty())
@@ -594,6 +653,8 @@ private:
     std::unique_ptr<juce::Component> control;
     juce::OwnedArray<juce::TextButton> buttons, marks;
     juce::TextEditor editor;
+    std::unique_ptr<MapSpot> spot;
+    std::optional<PortalRow::Moved> shownMove;
     juce::StringArray shownItems;
     juce::Rectangle<int> labelArea, valueArea;
     bool updating = false, hovered = false, dragging = false, typedByKey = false;
@@ -1254,13 +1315,22 @@ void Portal::setTabs (std::vector<PortalTab> tabs)
     };
     const auto ownerWent = [this] (const juce::String& owner) { return owner.startsWith ("tab:") && tab (owner.substring (4)) == nullptr; };
     retire (titles, [this] (const TabTitle& t) { return tab (t.id) == nullptr; });
-    retire (rows, [&] (const RowView& r) { return ownerWent (r.owner); });
-    retire (mores, [&] (const MoreToggle& m) { return ownerWent (m.owner); });
+    juce::StringArray changed;   // the same tab with other rows: a source's came or went
+    for (const auto& t : description.tabs)
+    {
+        const auto were = rowsOf ("tab:" + t.id);
+        if (! were.empty() && ! std::equal (were.begin(), were.end(), t.rows.begin(), t.rows.end(), [] (auto* view, auto& r) { return view->row.id == r.id && view->row.label == r.label && view->row.swatch == r.swatch; }))
+            changed.add ("tab:" + t.id);
+    }
+    retire (rows, [&] (const RowView& r) { return ownerWent (r.owner) || changed.contains (r.owner); });
+    retire (mores, [&] (const MoreToggle& m) { return ownerWent (m.owner) || changed.contains (m.owner); });
     if (! gone.empty())
         triggerAsyncUpdate();
     for (const auto& t : description.tabs)
         if (std::none_of (titles.begin(), titles.end(), [&t] (auto* title) { return title->id == t.id; }))
             buildTab (t);
+        else if (changed.contains ("tab:" + t.id))
+            buildRows (t.rows, "tab:" + t.id, *adjColumn);
     refresh();
     keepKeys (at, hadFocus);
 }
@@ -1331,6 +1401,12 @@ void Portal::refresh()
         t->repaint();
     resized();
     repaint();
+}
+
+void Portal::poll()
+{
+    for (auto* r : rows)
+        r->poll();
 }
 
 void Portal::placeRows (const juce::String& owner, bool hideable, int w, int& y)
@@ -1845,7 +1921,11 @@ bool Portal::keyPressed (const juce::KeyPress& key)
     const auto tabKey = key.isKeyCode (juce::KeyPress::tabKey);
     const auto up = key.isKeyCode (juce::KeyPress::upKey) || (tabKey && key.getModifiers().isShiftDown());
     if (key.isKeyCode (juce::KeyPress::escapeKey))
+    {
+        if (std::any_of (rows.begin(), rows.end(), [] (auto* r) { return r->isLit(); }))   // Map to...'s: the window ends it
+            return false;
         leaveKeys();
+    }
     else if (up || tabKey || key.isKeyCode (juce::KeyPress::downKey))
     {
         const auto stops = keyStops();
@@ -2341,7 +2421,7 @@ void Portal::showRanges (const juce::String& tabId)
         return;
     std::vector<RangesEditor::Line> lines;
     for (const auto& r : t->rows)
-        if (r.isNumeric() && r.id.isNotEmpty())
+        if (r.isNumeric() && r.id.isNotEmpty() && r.swatch < 0)   // how far a source moves one has its own travel
             lines.push_back ({ r.id, r.label, rangeOf (r), usualRange (r), r.text, r.text != nullptr ? r.parse : nullptr });
     if (lines.empty())
         return;

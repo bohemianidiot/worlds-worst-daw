@@ -185,7 +185,7 @@ bool NoteAdjustments::isCovered (const juce::String& kind) const { return placed
 bool NoteAdjustments::isNeutral (const Tab& t) const
 {
     const auto& kind = kindOf (t.kind);
-    return std::all_of (kind.amounts.begin(), kind.amounts.end(), [&] (auto& name) { return juce::exactlyEqual (t.values.at (name), kind.defaults.at (name)); });
+    return t.drives.empty() && std::all_of (kind.amounts.begin(), kind.amounts.end(), [&] (auto& name) { return juce::exactlyEqual (t.values.at (name), kind.defaults.at (name)); });
 }
 
 std::set<NoteId> NoteAdjustments::notesOf (const juce::String& tab) const
@@ -198,10 +198,18 @@ std::set<NoteId> NoteAdjustments::notesOf (const juce::String& tab) const
 juce::StringArray NoteAdjustments::listing() const
 {
     juce::StringArray out;
+    const auto sources = [this] (const Tab& t)   // a row each, by name and colour
+    {
+        juce::String all;
+        for (const auto& d : t.drives)
+            if (const auto source = findSource (edit, d.source))
+                all << " " << d.amount << ":" << d.source << ":" << source.colour() << ":" << source.name();
+        return all;
+    };
     for (const auto& t : placed)
-        out.add (t.id);
+        out.add (t.id + sources (t));
     for (const auto& t : resting)
-        out.add (t.id + (isCovered (t.kind) ? " covered" : again.contains (t.kind) ? " again" : ""));
+        out.add (t.id + (isCovered (t.kind) ? " covered" : again.contains (t.kind) ? " again" : "") + sources (t));
     return out;
 }
 
@@ -240,7 +248,7 @@ void NoteAdjustments::refresh()
         auto& name = tabOfLayer[l.id];
         if (name.isEmpty())
             name = newTabId (l.kind);
-        Tab t { name, l.kind, l.id, l.on, l.values };
+        Tab t { name, l.kind, l.id, l.on, l.values, l.drives };
         for (const auto& [control, v] : kindOf (l.kind).defaults)   // a control newer than the song
             t.values.emplace (control, v);
         placed.push_back (std::move (t));
@@ -279,8 +287,16 @@ const LayerValues& NoteAdjustments::valuesOfTab (const juce::String& tab) const
     return t != nullptr ? t->values : none;
 }
 
+const std::vector<NoteDrive>& NoteAdjustments::drivesOf (const juce::String& tab) const
+{
+    static const std::vector<NoteDrive> none;
+    const auto* t = find (tab);
+    return t != nullptr ? t->drives : none;
+}
+
 void NoteAdjustments::rest (Tab& t)
 {
+    t.drives.clear();
     t.values = kindOf (t.kind).defaults;
     for (const auto& [name, v] : lastUsed[t.kind])
         if (t.values.count (name) > 0)
@@ -313,24 +329,53 @@ void NoteAdjustments::set (const juce::String& id, const LayerValues& to)
         writeGroove();
     else if (tab->layer != 0)
         changeLayerOf (id, [this, values = tab->values] (NoteLayer& l) { l.values = values; l.gridStep = host.place().gridStep; });
-    else if (auto* clip = host.clip(); clip != nullptr && ! isNeutral (*tab))   // its first tweak: onto the notes
+    else if (! isNeutral (*tab))
+        placeOnNotes (*tab);
+    changed();
+}
+
+void NoteAdjustments::placeOnNotes (Tab& tab)
+{
+    auto* clip = host.clip();
+    if (clip == nullptr)
+        return;
+    const auto kind = tab.kind;
+    std::set<NoteId> notes;
+    for (const auto& n : host.targets())
+        notes.insert (n.id);
+    if (! notes.empty())
     {
-        std::set<NoteId> notes;
-        for (const auto& n : host.targets())
-            notes.insert (n.id);
-        if (! notes.empty())
-        {
-            NoteLayer l;
-            l.kind = kind.id;
-            l.values = tab->values;
-            l.seed = juce::Random::getSystemRandom().nextInt64();
-            l.gridStep = host.place().gridStep;
-            tabOfLayer[addLayer (*clip, l, notes)] = tab->id;   // the tab goes on as the layer's, and another rests
-            again.removeString (kind.id);
-            tab->id = newTabId (kind.id);
-            host.notesChanged();
-        }
-        rest (restingOf (kind.id));   // also with no notes to go on: it never holds an amount it isn't giving
+        NoteLayer l;
+        l.kind = kind;
+        l.values = tab.values;
+        l.drives = tab.drives;
+        l.seed = juce::Random::getSystemRandom().nextInt64();
+        l.gridStep = host.place().gridStep;
+        tabOfLayer[addLayer (*clip, l, notes)] = tab.id;   // the tab goes on as the layer's, and another rests
+        again.removeString (kind);
+        tab.id = newTabId (kind);
+        tab.drives.clear();
+        host.notesChanged();
+    }
+    rest (restingOf (kind));   // also with no notes to go on: it never holds an amount it isn't giving
+}
+
+void NoteAdjustments::setDrive (const juce::String& id, const juce::String& amount, const juce::String& source, std::optional<float> by)
+{
+    auto* tab = find (id);
+    auto* clip = host.clip();
+    if (tab == nullptr || clip == nullptr)
+        return;
+    wwd::setDrive (tab->drives, source, amount, by);
+    if (tab->layer == 0 && tab->kind != "groove")
+    {
+        if (! isNeutral (*tab))
+            placeOnNotes (*tab);
+    }
+    else
+    {
+        wwd::setDrive (*clip, tab->layer, source, amount, by);
+        host.notesChanged();
     }
     changed();
 }
@@ -369,7 +414,11 @@ void NoteAdjustments::reset (const juce::String& id)
     auto& next = restingOf (tab.kind);
     rest (next);
     if (tab.kind == "groove")
+    {
         writeGroove();
+        if (auto* clip = host.clip())
+            setGrooveDrives (*clip, {});
+    }
     if (auto* clip = host.clip(); clip != nullptr && tab.layer != 0)
     {
         next.id = tab.id;
@@ -402,6 +451,7 @@ void NoteAdjustments::readGroove()
 {
     auto* clip = host.clip();
     const auto g = clip != nullptr ? grooveOf (*clip) : GrooveSettings();
+    restingOf ("groove").drives = clip != nullptr ? grooveDrivesOf (*clip) : std::vector<NoteDrive>();
     auto& values = restingOf ("groove").values;
     values["amount"] = g.amount;
     values["velocity"] = g.velocity;

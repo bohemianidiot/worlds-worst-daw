@@ -1,7 +1,11 @@
 #include "NoteAdjustments.h"
 #include "GrooveButton.h"
+#include "Knob.h"
+#include "MapSpot.h"
+#include "ModulationRail.h"
 #include "PortalIcons.h"
 #include "PortalRows.h"
+#include "StyleMenu.h"
 
 // The adjustment tabs' controls and what each tab does with them (properties-portal.md "The tabs"). Ranges and starting
 // values are DRAFT. What the values do is NoteLayers.cpp's; layers, saving and undo are NoteAdjustments.cpp's.
@@ -15,7 +19,7 @@ juce::String plainText (double v)     { return juce::String (juce::roundToInt (v
 juce::String signedText (double v)    { return (v > 0.0 ? "+" : "") + plainText (v); }
 juce::String eitherText (double v)    { return juce::String::fromUTF8 ("\xc2\xb1") + plainText (v); }
 juce::String eitherSide (TimeValue v) { return juce::String::fromUTF8 ("\xc2\xb1") + v.number(); }
-juce::String percentText (double v)   { return plainText (v) + "%"; }
+juce::String percents (double v)      { return plainText (v) + "%"; }
 
 /** A typed grid as a division (one of the list's by its length). */
 std::optional<Grid::Division> divisionOf (const juce::String& typed)
@@ -84,7 +88,7 @@ public:
     }
     PortalRow& percent (Role role, const juce::String& name, const juce::String& label, const juce::String& tip, double min, double max, double start = 0.0)
     {
-        return slider (role, name, label, tip, min, max, start, percentText);
+        return slider (role, name, label, tip, min, max, start, percents);
     }
     PortalRow& toggle (Role role, const juce::String& name, const juce::String& label, const juce::String& tip, bool start)
     {
@@ -209,12 +213,153 @@ std::vector<PortalRow> NoteAdjustments::rowsOf (const juce::String& kind, const 
         { "reverse", &NoteAdjustments::describeReverse }, { "mirror", &NoteAdjustments::describeMirror } };
     Builder b (*this, *std::find_if (kinds.begin(), kinds.end(), [&kind] (auto& k) { return k.id == kind; }), tab);
     (this->*all.at (kind)) (b);
-    for (auto& row : b.rows)   // each drag, typed value or choice: one undo step
+    auto rows = withSources (std::move (b.rows), kind, tab);
+    for (auto& row : rows)   // each drag, typed value or choice: one undo step
     {
         row.dragStarted = [this] { startStep(); };
         row.dragEnded = [this] { dragEnds(); };
     }
-    return std::move (b.rows);
+    return rows;
+}
+
+namespace
+{
+/** Whether a source's value for a note is the one it starts from, whichever note it is. */
+bool startsWithEachNote (const ModSource& source)
+{
+    for (const auto& c : source.controls())
+        if (c.name == "Restart" && baseValue (*c.param) > (float) te::ModifierCommon::transport)
+            return true;
+    return false;
+}
+
+/** An amount as its row counts it: a length by its slider's place. */
+double asRowCounts (const NoteAmount& a, double amount, TimeUnit unit) { return a.travels.size() > 1 ? timeToSlider ({ amount, unit }) : amount; }
+} // namespace
+
+/** The rows with what moves them (modulation.md "Note amounts"): each amount a source can move takes a click while Map to... waits,
+    shows how far it's taken, and has a row under it for each source: how far, and an x. */
+std::vector<PortalRow> NoteAdjustments::withSources (std::vector<PortalRow> rows, const juce::String& kind, const juce::String& tab)
+{
+    std::vector<PortalRow> out, waiting;   // waiting: until after the second of a pair, which shares the first one's line
+    for (size_t i = 0; i < rows.size(); ++i)
+    {
+        auto& row = rows[i];
+        const auto name = row.id.fromFirstOccurrenceOf (adjustPrefix + kind + ".", false, false);
+        const auto next = i + 1 < rows.size() && rows[i + 1].pairWith.isNotEmpty() && rows[i + 1].pairWith == row.id;
+        const auto paired = next || row.pairWith.isNotEmpty();
+        if (const auto* amount = noteAmount (kind, name))
+        {
+            row.moved = [this, tab, amount] { return movedNow (tab, *amount); };
+            row.openMenu = [this, tab, name] (juce::PopupMenu menu)
+            {
+                menu.addSubMenu ("Modulate", sourceMenu (tab, name));
+                styleMenu::show (std::move (menu));
+            };
+            row.mapSpot = [this, tab, name, enabled = row.enabled]
+            {
+                return std::make_unique<MapSpot> ([this] { return &edit; },
+                                                  [this, enabled] (const ModSource& source)
+                                                  {
+                                                      auto* clip = host.clip();
+                                                      return clip != nullptr && canDrive (source, *clip) && (enabled == nullptr || enabled());
+                                                  },
+                                                  [this, tab, name] (ControlLearn& learn, const ModSource& source, bool another)
+                                                  {
+                                                      if (! another)
+                                                          learn.stop();
+                                                      const auto& now = drivesOf (tab);
+                                                      if (std::any_of (now.begin(), now.end(), [&] (auto& d) { return d.source == source.id() && d.amount == name; }))
+                                                          return;
+                                                      edit.getUndoManager().beginNewTransaction();
+                                                      setDrive (tab, name, source.id(), firstAmount);
+                                                  });
+            };
+            for (const auto& d : drivesOf (tab))
+                if (const auto source = d.amount == name ? findSource (edit, d.source) : ModSource())
+                {
+                    auto its = rowOf (PortalRow::Kind::number, row.id + ".by." + d.source, source.name() + (paired ? ": " + row.label : juce::String()),
+                                      "How far " + source.name() + " moves " + row.label + ", of its whole travel; below 0, the other way");
+                    its.min = -100.0;
+                    its.max = 100.0;
+                    its.neutral = firstAmount * 100.0;
+                    its.get = [this, tab, name, id = d.source]
+                    {
+                        for (const auto& one : drivesOf (tab))
+                            if (one.source == id && one.amount == name)
+                                return (double) one.by * 100.0;
+                        return 0.0;
+                    };
+                    its.set = [this, tab, name, id = d.source] (double v) { setDrive (tab, name, id, (float) (v / 100.0)); };
+                    its.text = [] (double v) { return percentText ((float) (v / 100.0)); };
+                    its.parse = [] (const juce::String& typed) { const auto by = parseAmount (typed); return by ? std::optional<double> (*by * 100.0) : std::nullopt; };
+                    its.marks = { { juce::String::fromUTF8 ("\xc3\x97"), "Stop " + source.name() + " moving this (X)", 'x', [] { return false; },
+                                    [this, tab, name, id = d.source] (bool) { setDrive (tab, name, id, std::nullopt); } } };
+                    its.swatch = source.colour();
+                    its.indent = row.indent + 1;
+                    its.more = row.more;
+                    its.shown = row.shown;
+                    its.enabled = row.enabled;
+                    waiting.push_back (std::move (its));
+                }
+        }
+        out.push_back (std::move (row));
+        if (! next)
+        {
+            std::move (waiting.begin(), waiting.end(), std::back_inserter (out));
+            waiting.clear();
+        }
+    }
+    return out;
+}
+
+std::optional<PortalRow::Moved> NoteAdjustments::movedNow (const juce::String& tab, const NoteAmount& amount) const
+{
+    const auto& values = valuesOfTab (tab);
+    const auto setting = valueOf (values, amount.name);
+    const auto unit = (TimeUnit) juce::roundToInt (valueOf (values, amount.name + ".unit"));
+    const auto counted = [&] (double share) { return asRowCounts (amount, driven (amount, setting, unit, share), unit); };
+    std::optional<PortalRow::Moved> moved;   // the first one's reach, as a knob's ring has it; the dot is what they all give
+    auto share = 0.0;
+    const auto at = host.now != nullptr ? host.now() : std::nullopt;
+    auto known = at.has_value();
+    SourceReading reading (edit);
+    for (const auto& d : drivesOf (tab))
+        if (const auto source = d.amount == amount.name ? findSource (edit, d.source) : ModSource())
+        {
+            if (! moved)
+                moved = { source.colour(), counted (source.goesBothWays() ? -d.by : 0.0), counted (d.by), std::nullopt };
+            known = known && source.kind() != SourceKind::keys;   // which goes by the note
+            if (known)
+                share += (double) reading.levelAt (source, *at) * d.by;
+        }
+    if (moved && known)
+        moved->now = counted (share);
+    return moved;
+}
+
+juce::PopupMenu NoteAdjustments::sourceMenu (const juce::String& tab, const juce::String& amount)
+{
+    juce::PopupMenu menu;
+    auto* clip = host.clip();
+    auto* track = clip != nullptr ? clip->getTrack() : nullptr;
+    if (track == nullptr)
+        return menu;
+    const auto pick = [this, tab, amount] (const ModSource& source, bool on) { setDrive (tab, amount, source.id(), on ? std::optional<float> (firstAmount) : std::nullopt); };
+    addSources (menu, *track, { [this, tab, amount] (const ModSource& source)
+                                {
+                                    const auto& now = drivesOf (tab);
+                                    return std::any_of (now.begin(), now.end(), [&] (auto& d) { return d.source == source.id() && d.amount == amount; });
+                                },
+                                [clip] (const ModSource& source) { return canDrive (source, *clip); }, pick,
+                                [] (const ModSource& source) -> juce::String
+                                {
+                                    return source.kind() == SourceKind::follower ? notForNotes : startsWithEachNote (source) ? "The same for every note: it restarts with each" : "";
+                                } });
+    if (menu.getNumItems() > 0)
+        menu.addSeparator();
+    menu.addSubMenu ("New", newSourceMenu (*track, [pick] (const ModSource& made) { pick (made, true); }, true));
+    return menu;
 }
 
 void NoteAdjustments::describeGroove (Builder& b)

@@ -376,6 +376,11 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         if (std::exchange (litNotes, some) != some)
             repaint();
     };
+    panelHost.now = [this]() -> std::optional<NoteMoment>
+    {
+        auto* clip = shownClip();
+        return clip != nullptr ? std::optional<NoteMoment> (ClipMoments (*clip).at (playheadBeat(), 0, 60, defaultVelocity)) : std::nullopt;
+    };
     panelHost.place = [this] { return notePlace(); };
     panelHost.clip = [this] { return shownClip(); };
     panelHost.actsOn = [this]
