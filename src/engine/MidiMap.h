@@ -55,6 +55,9 @@ public:
     /** On: a knob moves its target only once it has passed where the target stands, so nothing jumps. */
     bool waits = true;
 
+    /** On while a key is awaited for an action: a button pressed meanwhile runs nothing. */
+    bool buttonsRest = false;
+
     juce::String toText() const;
     void fromText (const juce::String&);
 

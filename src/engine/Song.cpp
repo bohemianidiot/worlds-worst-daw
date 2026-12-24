@@ -236,6 +236,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     }
     recorder = std::make_unique<Recorder> (*edit);
     edit->getTransport().addListener (this);
+    edit->getTransport().state.addListener (this);
 
     // Opening isn't a change (a recovery is: it's unsaved). The undo manager reports setup edits asynchronously, so
     // set the flag after those land.
@@ -256,6 +257,7 @@ Song::~Song()
 {
     stopTimer();
     edit->getTransport().removeListener (this);
+    edit->getTransport().state.removeListener (this);
     recorder.reset();
     edit->getTransport().stop (false, true);
     audibility.reset();
@@ -401,11 +403,10 @@ void Song::holdLoopOff (bool off)
         borrowLoop (transport.getLoopRange());
         transport.setLoopRange (ownLoopRange());
         transport.looping = false;
-        loopHeldOff = true;
+        loopHeldOff = loopFollows = true;
         return;
     }
-    // What was set meanwhile is the song's.
-    ownLoop = Loop { edit->tempoSequence.toBeats (transport.getLoopRange()), ownLoop->on || transport.looping.get() };
+    ownLoop->beats = edit->tempoSequence.toBeats (transport.getLoopRange());   // what was set meanwhile is the song's
     loopHeldOff = false;
     returnLoop();
 }
@@ -419,9 +420,16 @@ void Song::returnLoop()
         loopOwed = true;
         return;
     }
+    loopFollows = false;
     edit->getTransport().setLoopRange (ownLoopRange());
     edit->getTransport().looping = ownLoop->on;
     ownLoop.reset();
+}
+
+void Song::valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier& property)
+{
+    if (loopFollows && property == te::IDs::looping)
+        ownLoop->on = edit->getTransport().looping.get();
 }
 
 void Song::putOwnLoop (juce::ValueTree state) const

@@ -209,7 +209,7 @@ void MidiMap::handleAsyncUpdate()
                 continue;
             if (isTarget (id))
                 turn (id, (float) e.value / 127.0f, was.has_value() ? std::optional ((float) *was / 127.0f) : std::nullopt);
-            else if (pressed && onPress != nullptr)
+            else if (pressed && ! buttonsRest && onPress != nullptr)
                 onPress (id);
         }
     }

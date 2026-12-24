@@ -23,8 +23,8 @@ void setDarkTitleBar (juce::ComponentPeer& peer, bool dark)
 void keepAbove (juce::ComponentPeer& window, juce::ComponentPeer&)
 {
     // A palette: above the app's windows, hidden while another app is in front.
-    auto* w = [(NSView*) window.getNativeHandle() window];
-    [w setLevel: NSFloatingWindowLevel];
-    [w setHidesOnDeactivate: YES];
+    // Raised by JUCE rather than by its level alone, so JUCE knows to raise a dialog above it.
+    window.getComponent().setAlwaysOnTop (true);
+    [[(NSView*) window.getNativeHandle() window] setHidesOnDeactivate: YES];
 }
 } // namespace wwd::platform

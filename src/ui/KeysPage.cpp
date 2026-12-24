@@ -133,6 +133,7 @@ KeysPage::KeysPage (Shortcuts& s, MidiMap& m, AppPropertyStorage& store) : short
 
 KeysPage::~KeysPage()
 {
+    setWaitingFor ({});
     shortcuts.removeChangeListener (this);
     midi.removeChangeListener (this);
 }
@@ -182,10 +183,16 @@ void KeysPage::rebuild()
     list.repaint();
 }
 
+void KeysPage::setWaitingFor (const juce::String& id)
+{
+    waitingFor = id;
+    midi.buttonsRest = id.isNotEmpty();
+}
+
 void KeysPage::waitForKey (const juce::String& id, bool asWell)
 {
     midi.stopLearning();
-    waitingFor = id;
+    setWaitingFor (id);
     beside = asWell;
     grabKeyboardFocus();
     say ("Press the key for " + nameOf (id) + ". Esc leaves it as it is.");
@@ -196,7 +203,7 @@ void KeysPage::waitForMidi (const Row& row)
 {
     if (! midi.hasInputs())
         return say ("No MIDI keyboard found. Plug it in and turn it on.");
-    waitingFor.clear();
+    setWaitingFor ({});
     grabKeyboardFocus();   // so a click elsewhere, or closing Settings, stops the wait
     midi.learn (row.id);
     say (row.isControl ? "Move a knob or fader for " + row.name + ". Esc leaves it as it is."
@@ -207,7 +214,7 @@ void KeysPage::stopWaiting()
 {
     if (waitingFor.isEmpty() && midi.learning().isEmpty())
         return;
-    waitingFor.clear();
+    setWaitingFor ({});
     midi.stopLearning();
     say (hint);
     list.updateContent();
@@ -227,7 +234,8 @@ bool KeysPage::keyPressed (const juce::KeyPress& key)
         stopWaiting();
         return true;
     }
-    const auto id = std::exchange (waitingFor, {});
+    const auto id = waitingFor;
+    setWaitingFor ({});
     const auto loser = shortcuts.assign (id, key, beside);
     const auto text = key.getTextDescriptionWithIcons();
     say (loser.isEmpty() ? text + " now runs " + nameOf (id) + "."

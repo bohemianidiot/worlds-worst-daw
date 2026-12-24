@@ -18,6 +18,7 @@ class Recorder;
     rewritten every minute (DRAFT), recording included; saving or closing deletes it, so one left behind means the
     app didn't close. Takes being recorded are journalled (docs/systems/recovery.md, 11.19) and come back as clips. */
 class Song final : private te::TransportControl::Listener,
+                   private juce::ValueTree::Listener,
                    private juce::Timer
 {
 public:
@@ -103,6 +104,7 @@ private:
     struct Loop { te::BeatRange beats; bool on; };   // in beats: a tempo change while it's aside leaves it on its bars
     std::optional<Loop> ownLoop;   // the song's own loop while a view borrows the transport's
     bool loopHeldOff = false;
+    bool loopFollows = false;      // from a hold until the loop is the song's again: turned on or off, that's the song's loop
     bool loopOwed = false;         // to be returned once the recording ends: changing the loop would end it
     te::TimeRange ownLoopRange() const;   // where its bars are now; only while borrowed
 
@@ -112,6 +114,7 @@ private:
     /** Writes the song's own loop into a copy of its state that's about to be saved, if a view has it borrowed. */
     void putOwnLoop (juce::ValueTree) const;
 
+    void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;   // the transport's
     void recordingAboutToStart (te::InputDeviceInstance&, te::EditItemID) override;
     void recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID) override;
     void recordingStopped (te::SyncPoint, bool) override;

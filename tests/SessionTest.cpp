@@ -1,3 +1,4 @@
+#include "engine/Beat.h"
 #include "engine/Clips.h"
 #include "engine/Editing.h"
 #include "engine/MidiFiles.h"
@@ -317,6 +318,34 @@ public:
             wwd::undo (edit);
             expectEquals (keys->getClips().size(), 1);
             expectWithinAbsoluteError (keys->getClips()[0]->getPosition().getEnd().inSeconds(), 12.0, 1.0e-6);
+        }
+
+        beginTest ("A beat cell copied to another beat track brings its notes, and the rows and settings they need");
+        {
+            auto* from = wwd::addBeatTrack (edit);
+            auto* to = wwd::addBeatTrack (edit);
+            for (auto* row : wwd::rowsOf (*to))
+                wwd::removeRow (*row);
+            auto* cell = dynamic_cast<te::MidiClip*> (wwd::addCell (*from, 0));
+            expect (cell != nullptr);
+            auto* row = wwd::rowsOf (*from)[1];
+            const auto note = row->getRowNote();
+            wwd::setValue (*row->getAutomatableParameters()[0], row->getAutomatableParameters()[0]->getValueRange().getEnd());
+            wwd::setStepOn (*cell, note, 2, true);
+            wwd::ClipClipboard board;
+            board.copy ({ cell });
+            std::vector<int> scenes;
+            const auto made = wwd::moveIntoCells (board.paste (edit, *to, seconds (100.0), &scenes), 1, scenes);
+            expectEquals (made.size(), 1);
+            auto* copy = made.isEmpty() ? nullptr : dynamic_cast<te::MidiClip*> (made[0]);
+            expect (copy != nullptr && wwd::isCell (*copy) && copy->getSequence().getNumNotes() == 1);
+            expect (to->getClips().isEmpty(), "nothing left in the arrangement");
+            auto* brought = wwd::rowFor (*to, note);
+            expect (brought != nullptr);
+            if (brought != nullptr)
+                expectWithinAbsoluteError (brought->getAutomatableParameters()[0]->getCurrentValue(), row->getAutomatableParameters()[0]->getCurrentValue(), 1.0e-4f);
+            wwd::deleteTrack (*from);
+            wwd::deleteTrack (*to);
         }
 
         beginTest ("A cell pressed again while it plays leaves no gap in the jam");

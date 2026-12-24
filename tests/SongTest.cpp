@@ -325,6 +325,15 @@ public:
                 transport.setLoopRange (borrowed);
                 song.holdLoopOff (false);
                 expect (transport.looping.get() && transport.getLoopRange() == borrowed, "a range set meanwhile is kept");
+                song.holdLoopOff (true);
+                transport.looping = true;
+                transport.looping = false;
+                song.holdLoopOff (false);
+                expect (! transport.looping.get(), "turned on and off again meanwhile: off");
+                song.holdLoopOff (true);
+                transport.looping = true;
+                song.holdLoopOff (false);
+                expect (transport.looping.get(), "turned on meanwhile: on");
                 transport.setLoopRange (own);
                 transport.looping = false;
                 expect (song.save());

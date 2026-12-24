@@ -17,9 +17,9 @@ class TrackRender
 {
 public:
     /** `part`: only that stretch (a time range); none: from each track's first clip to its last, and its tail.
-        `withMoves`: a fader or pan that moves (automated or modulated) is written into the file; placeBounce() then sets the
-        new track's to 0 dB and centre. A frozen track keeps its own fader, so not for that. */
-    TrackRender (te::Edit&, const juce::Array<te::Track*>&, std::optional<te::TimeRange> part, double sampleRate, bool withMoves = false);
+        `withModulation`: a fader whose level or pan something modulates is written into the file, automation too;
+        placeBounce() then sets the new track's to 0 dB and centre. A frozen track keeps its own fader, so not for that. */
+    TrackRender (te::Edit&, const juce::Array<te::Track*>&, std::optional<te::TimeRange> part, double sampleRate, bool withModulation = false);
     ~TrackRender();
 
     std::vector<te::Renderer::Parameters> renders;   // one per track
@@ -30,7 +30,7 @@ private:
     juce::ReferenceCountedArray<te::Plugin> silenced;
 };
 
-/** The rendered file as a clip on a new audio track under the track, at its level and pan, playing where it did.
+/** The rendered file as a clip on a new audio track under the track, at its level and pan (their automation too), playing where it did.
     The track itself is muted, or with only a part bounced, emptied there. Joins the caller's undo step. Returns the new track. */
 te::AudioTrack* placeBounce (te::AudioTrack& from, const juce::File&, te::TimePosition start, std::optional<te::TimeRange> part);
 

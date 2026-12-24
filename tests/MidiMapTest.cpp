@@ -44,6 +44,20 @@ public:
             expectEquals (ran.joinIntoString (" "), juce::String ("transport.play transport.record"));
         }
 
+        beginTest ("While Settings waits for a key, a learnt button runs nothing");
+        {
+            ran.clear();
+            map.buttonsRest = true;
+            cc (20, 0);
+            cc (20, 127);
+            expect (ran.isEmpty());
+            map.buttonsRest = false;
+            expect (ran.isEmpty(), "nor afterwards");
+            cc (20, 0);
+            cc (20, 127);
+            expectEquals (ran.joinIntoString (" "), juce::String ("transport.play"));
+        }
+
         beginTest ("One button does one thing; the map comes back from its text");
         {
             map.learn ("edit.undo");

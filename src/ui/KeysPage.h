@@ -29,6 +29,7 @@ private:
     AppPropertyStorage& storage;
     std::vector<Row> rows;
     juce::String waitingFor;    // the action a key is awaited for
+    void setWaitingFor (const juce::String&);
     bool beside = false;        // as one more key
     juce::TextEditor search;
     juce::Label status, keysTitle, midiTitle;

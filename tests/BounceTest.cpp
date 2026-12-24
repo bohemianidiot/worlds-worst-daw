@@ -128,6 +128,29 @@ public:
             expect (wwd::heardBySolo (edit).contains (made));
         }
 
+        beginTest ("Automation of the fader comes along on the new one, not in the file its pre-fader sends would play");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("F").getChildFile ("F.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* track = make (song);
+            auto& volume = *wwd::faderOf (*track)->volParam;
+            volume.getCurve().addPoint (seconds (1.0), 0.2f, 0.0f);
+            volume.getCurve().addPoint (seconds (2.0), 0.6f, 0.0f);
+            {
+                wwd::TrackRender bounce (edit, { track }, {}, 48000.0, true);
+                run (bounce, edit);
+                expectGreaterThan (peakOf (bounce.renders[0].destFile), 0.1f);
+            }
+            edit.getUndoManager().beginNewTransaction();
+            auto* made = wwd::placeBounce (*track, tone, seconds (1.0), {});
+            auto& curve = wwd::faderOf (*made)->volParam->getCurve();
+            expectEquals (curve.getNumPoints(), 2);
+            expectWithinAbsoluteError (curve.getValueAt (seconds (1.5)), volume.getCurve().getValueAt (seconds (1.5)), 0.001f);
+            expect (curve.getOwnerParameter() == wwd::faderOf (*made)->volParam.get());
+            wwd::undo (edit);
+            expectEquals (volume.getCurve().getNumPoints(), 2);
+        }
+
         beginTest ("Freeze puts the file in place of the clips with the devices off; unfreezing brings both back");
         {
             wwd::Song song (t.engine, t.folder.getChildFile ("C").getChildFile ("C.wwdsong"));
