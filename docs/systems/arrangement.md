@@ -10,7 +10,7 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - **Layout:** the transport strip on top, the status strip at the bottom, and the arrangement filling the middle. Track headers sit on the left, and the timeline with its ruler is on the right.
 - **Ruler:** bar numbers, under the timeline's Sections, Markers and Tempo rows (timeline.md). Click or drag in the bar numbers to move the playhead.
 - **Meters** (12.5): each header has the track's level at its right edge (style *Track header meter*); it shows what the mixer strip's does.
-- **Playhead:** a 1 px line across the ruler and every track, moving at screen rate while playing. While playing, the view pages to follow the playhead when it runs off the right edge.
+- **Playhead:** a 1 px line across the ruler and every track, moving at screen rate while playing. While playing, the view pages to follow the playhead when it runs off the right edge (*Follow the playhead*, on by default: Properties ▸ Settings, or Settings ▸ Playback).
 - **Tracks:** a new song starts with **2 audio tracks** (DRAFT). **+ Track** under the headers adds one. Right-click a header for *Rename* and *Delete*. Double-click the name to rename it.
 - **Header controls** (DRAFT order): name, **R** (arm, red when armed), **M** (mute), **S** (solo), **I** (input monitoring, teal when on), and an input picker (*No input*, then each mono input; stereo inputs come later).
 - **Scroll and zoom:** the wheel scrolls tracks up and down, Shift+wheel scrolls in time, and Ctrl+wheel zooms time around the mouse.
@@ -94,6 +94,27 @@ The main window gets a timeline with audio tracks you can record onto, clips you
 - An old song with `bus="1"`, `beat="1"`, an instrument track and a plain track opens as bus, beat, MIDI and audio, and round-trips with `kind`.
 - An empty MIDI track lists MIDI inputs; removing a MIDI track's instrument keeps it MIDI; `setInstrument` replaces and one undo restores the old one.
 - Saving while a loop is borrowed writes the song's own loop and keeps the borrowed one playing.
+
+## Properties (push 2, session D; DRAFT)
+The panel's side panel, as every window's (properties-portal.md "Other windows"). It serves pillar 5: a clip's place, length, level and fades can be typed, where they could only be dragged.
+
+**Tool**, by what was selected last:
+- **Clips** (*its name*, or *3 clips selected*): *Name*; *Colour* (the track's, or its own); *Start* and *Length* in bars.beats.ticks (Start moves the clip, its content with it; Length moves its end; a clip that lands on others replaces what it covers, as a drag does; for several, *Start* is the earliest one's, and the rest keep their distance from it); *Repeat*. Audio clips add *Gain*, *Transpose*, *Fade in* and *Fade out* (a **note value or ms**; 0 is none), each with its *Shape* while there is a fade.
+- **A stretch of time** (*Time selection*): *Start* and *Length*, typed or dragged. Not an undo step, as in Notes.
+- **Tracks** (*its name*, or *2 tracks selected*), when no clip or stretch is: *Name*, *Colour*, *Input*, *Output*, *Monitor*. A bus has no Input or Monitor; Main has none of these but its name, which can't change. Input can't change during a take.
+- **Quick actions**, as they apply: *Edit*, *Split* (at the playhead), *Duplicate*, *Quantize* (MIDI clips), *Loop it*, *Delete*.
+
+**Settings:**
+- **Song:** *Grid* (with *Division* or *Feel*) and *Snap*, the Notes panel's own rows; *Tempo* and *Metre* **at the playhead** (they change the tempo mark in force there, as double-clicking it does, and say which bar it began at when it isn't the first; an undo step each); *Show* sections, markers and tempo over the bar numbers; *Keep Main in view*.
+- **View:** *Follow the playhead* (on: the view pages along while playing; a setting of yours, new); *Track height* (every track's, saved with the song; mixed when they differ).
+
+**Moved:** the grid menu leaves the ... menu. It stays on the grid button and on a right-click of the bar numbers or an empty lane, where it acts on the grid under the mouse.
+
+**Code:** `src/ui/ArrangementPortal.cpp`.
+
+**Not here:** a selected marker or section (session H), a take lane, an automation point's value (its lane shows it).
+
+**Tests:** each row on one clip and on several that differ (typed, relative, dragged), undone in one step; a clip moved by its Start replaces what it lands on; gain and fades leave MIDI clips alone; a track's rows on several tracks; a bus; tempo at the playhead with two tempo marks.
 
 ## Theme tokens added
 All sizes and colours are theme tokens (decisions.md, "Values are settings by default"):

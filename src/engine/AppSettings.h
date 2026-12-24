@@ -47,6 +47,8 @@ inline const AppSetting<PlayFrom> playFrom { { .id = "playFrom", .group = playba
     .choices = { { "Exactly where the playhead is" }, { "The beat line before it" }, { "The bar line before it" } } }, PlayFrom::playhead };
 inline const AppSetting<bool> playheadSnaps { { .id = "playheadSnaps", .group = playback, .name = "Clicks in the bar numbers land on the grid",
     .help = "In the Arrangement and the Notes panel. Off, the playhead goes exactly where you click. Alt-click always does.", .words = "snap playhead ruler" }, true };
+inline const AppSetting<bool> arrangementFollow { { .id = "arrangement.follow", .group = playback, .name = "The Arrangement follows the playhead", .shortName = "Follow the playhead",
+    .help = "It turns the page when the playhead reaches the edge. Off, the view stays where you put it.", .words = "scroll page autoscroll jump" }, true };
 
 // Opening and saving
 inline const AppSetting<OpensWith> opensWith { { .id = "opensWith", .group = opening, .name = "When the app opens",

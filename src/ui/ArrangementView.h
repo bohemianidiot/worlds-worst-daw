@@ -6,7 +6,7 @@
 #include "engine/Song.h"
 #include "Actions.h"
 #include "ClipDrag.h"
-#include "Panel.h"
+#include "PropertiesBeside.h"
 #include "SoundDrop.h"
 #include "Selection.h"
 #include "engine/Editing.h"
@@ -33,7 +33,7 @@ class ArrangementView final : public juce::Component,
                               public SoundDropTarget,
                               public ClipDropTarget,
                               public DrawsElements,
-                              public PanelMenu,
+                              public PropertiesBeside,
                               private SongWatcher::Listener,
                               private juce::ChangeListener
 {
@@ -42,7 +42,7 @@ public:
     const char* elementAt (juce::Point<int>) const override;
 
     /** Clicking a header selects its track, adding a track selects it, clicking a clip selects it (all in `selection`). */
-    ArrangementView (te::Edit&, Selection&, SongWatcher&, Actions&, ClipClipboard&);
+    ArrangementView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&, Actions&, ClipClipboard&);
     ~ArrangementView() override;
 
     /** The headers read their tracks again (arming one can disarm the others: Arm track). */
@@ -84,7 +84,6 @@ public:
     std::function<void (const juce::Array<juce::File>&)> onSoundsAdded;   // files that came in as audio clips
 
     void paint (juce::Graphics&) override;
-    void addPanelMenu (juce::PopupMenu&) override;
     void resized() override;
     void lookAndFeelChanged() override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -188,6 +187,7 @@ private:
     Drag rulerDragAt (int x) const;
 
     te::Edit& edit;
+    AppPropertyStorage& storage;
     Selection& selection;
     SongWatcher& watcher;
     Actions& actions;
@@ -266,6 +266,19 @@ private:
     void selectInBox();
     /** The time and tracks from where a drag over empty space began to here (selection.md: a time range), snapped. */
     void selectRangeTo (juce::Point<int>);
+    /** That time on those tracks, with the clips it touches. */
+    void selectTime (te::TimeRange, const juce::Array<te::Track*>&);
+
+    // Properties (ArrangementPortal.cpp)
+    PortalDescription describe();
+    PortalBlock describeTime();
+    PortalBlock describeSong();
+    PortalRow trackHeightRow();
+    juce::Array<te::Clip*> timelineClips() const;             // the selected clips, but for the Session grid's
+    std::optional<te::TimeRange> selectedTime() const;        // the selected stretch, if it's one and not just the cursor
+    double gridStep() const;                                  // in beats
+    const void* tempoShown = nullptr;                         // the tempo and metre marks Properties read, at the playhead
+    const void* metreShown = nullptr;
     /** Paste, and what follows it: at the edit cursor or range if there is one, else at the playhead. */
     void pasteClips();
     /** Where an audio clip's handles sit (x): its fade-in and fade-out squares' centres, and the join with the clip

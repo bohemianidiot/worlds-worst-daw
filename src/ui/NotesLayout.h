@@ -26,9 +26,11 @@ struct NotesLayout
     DockSide sideOf (Part) const;
     void dock (Part, DockSide);                  // a side it can't take changes nothing
 
-    /** Empty when everything is at its default. */
-    juce::String toString() const;
-    static NotesLayout fromString (const juce::String&);
+    /** What differs from `usual` (how a panel starts out: Properties folded, in most); empty when nothing does. */
+    juce::String toString (const NotesLayout& usual) const;
+    juce::String toString() const { return toString (NotesLayout()); }
+    static NotesLayout fromString (const juce::String&, NotesLayout usual);
+    static NotesLayout fromString (const juce::String& text) { return fromString (text, NotesLayout()); }
 
     /** The panel cut up: Properties down its side, the full height; the tool row inside that; the rest is the edit area
         (ruler, keys, notes and lanes). `toolsDepth` and `propertiesWidthNow` are what those two take as they are now. */

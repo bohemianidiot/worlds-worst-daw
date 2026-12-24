@@ -7,6 +7,8 @@
 #include "ColourMenu.h"
 #include "GrooveButton.h"
 #include "PortalIcons.h"
+#include "ClipRows.h"
+#include "GridMenu.h"
 #include "PortalRows.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
@@ -43,56 +45,6 @@ PortalRow lengthRow (const juce::String& id, const juce::String& label, const ju
                                                        : TimeTravel { u, Options::penNoteMin, Options::penNoteMax });
     return asNumber (timeRow (id, label, tip, [&value] { return value; }, [&value, changed = std::move (changed)] (TimeValue v) { value = v; changed(); }, std::move (travels), std::move (scale)));
 }
-
-/** A clip's colour: the chosen one in a field like the other pickers', its list the theme's track colours. */
-class ColourField final : public juce::TextButton
-{
-public:
-    explicit ColourField (std::function<te::MidiClip*()> clipOf) : clip (std::move (clipOf))
-    {
-        setWantsKeyboardFocus (false);
-        onClick = [this]
-        {
-            te::Clip::Ptr c = clip();
-            if (c == nullptr)
-                return;
-            const auto choose = [c] (int index)
-            {
-                c->edit.getUndoManager().beginNewTransaction();
-                setOwnColour (*c, index);
-            };
-            auto menu = colourMenu (ThemeLookAndFeel::theme (*this), ownColour (*c), choose);
-            menu.addSeparator();
-            menu.addItem (usual(), true, ownColour (*c) < 0, [choose] { choose (-1); });
-            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
-        };
-    }
-
-    void paintButton (juce::Graphics& g, bool highlighted, bool) override
-    {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        auto area = getLocalBounds().toFloat();
-        paintMaterial (g, area, t.material (MaterialRole::inset, "arrangement/notes/portal/field"), { t, this, highlighted });
-        auto* c = clip();
-        if (c == nullptr)
-            return;
-        area = area.reduced ((float) t.space.s, (float) t.space.xs);
-        g.setColour (clipColour (t, t.partsOf ("arrangement/clip").clip, *c));
-        g.fillRoundedRectangle (area.removeFromLeft ((float) t.space.l), t.partsOf ("arrangement/clip").clip.radius);
-        g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::body, ownColour (*c) < 0 ? usual() : juce::String ("Its own"), area.withTrimmedLeft ((float) t.space.s), juce::Justification::centredLeft);
-    }
-
-private:
-    /** What a clip with no colour of its own has, as the theme colours clips. */
-    juce::String usual() const
-    {
-        auto* c = clip();
-        return usesTrackColour (ThemeLookAndFeel::theme (*this).partsOf ("arrangement/clip").clip, c != nullptr ? c->getTrack() : nullptr) ? "The track's" : "The theme's";
-    }
-
-    std::function<te::MidiClip*()> clip;
-};
 
 /** The grids Quantize while recording offers besides the song's. */
 constexpr const char* recordGrids[] { "1/4", "1/4t", "1/8", "1/8t", "1/16", "1/16t", "1/32", "1/32t", "1/64" };
@@ -860,10 +812,11 @@ std::vector<PortalBlock> NotesView::describeSettings()
     auto loop = toggleRow ("notes.clip.loop", "Repeat", "The clip plays its content again and again to its end", isLooping,
                            [onClip] (bool on) { onClip ([on] (te::MidiClip& c) { setLooping (c, on); }); });
     loop.enabled = [this] { auto* clip = shownClip(); return clip != nullptr && clip->canLoop(); };
-    auto colour = rowOf (PortalRow::Kind::custom, "notes.clip.colour", "Colour", "The clip's colour here and in the arrangement: its track's (or the theme's clip colour, in a theme that colours clips alike), or one of its own");
-    colour.make = [this] { return std::make_unique<ColourField> ([this] { return shownClip(); }); };
-    colour.update = [] (juce::Component& c) { c.repaint(); };
-    colour.beside = true;
+    const ClipRows shared { "notes.clip", { edit, [this]
+    {
+        auto* c = shownClip();
+        return c != nullptr ? juce::Array<te::Clip*> { c } : juce::Array<te::Clip*>();
+    }, [this] { return gridStep(); }, [this] { refresh(); } } };
     auto groove = rowOf (PortalRow::Kind::custom, "notes.clip.groove", "Groove", "The clip's groove: swing, or a feel taken from another clip. Drag it up or down for how much plays");
     groove.make = [this]
     {
@@ -905,9 +858,8 @@ std::vector<PortalBlock> NotesView::describeSettings()
         return field;
     };
     auto clip = group ("clip", "Clip", "Saved with this clip", {
-        fieldRow ("notes.clip.name", "Name", "The clip's name", [this] { auto* c = shownClip(); return c != nullptr ? c->getName() : juce::String(); },
-                  [onClip] (const juce::String& name) { onClip ([name] (te::MidiClip& c) { c.setName (name.trim()); }); }),
-        colour,
+        shared.name(),
+        shared.colour(),
         loop,
         when (beside (fieldRow ("notes.clip.loopLength", "Length", "How long the part that repeats is, in bars.beats.ticks: 2 is two bars, 0.3 three beats, 1/4 a note value",
                         [this] { return source != nullptr ? lengthText (edit, source->songOffset() + source->loop().getStart(), source->loop().getLength()) : juce::String(); },
@@ -947,43 +899,19 @@ std::vector<PortalBlock> NotesView::describeSettings()
         setNotesSettings (edit, s);
         refresh();
     };
-    const auto setGridTo = [this] (std::function<void (Grid&)> change)
-    {
-        auto g = gridOf (edit);
-        change (g);
-        setGrid (edit, g);
-        refresh();
-    };
     const auto hasScale = [song] { return song().scale >= 0; };
-    const auto isCustom = [this] { return gridOf (edit).value == Grid::Value::custom; };
     const auto songToggle = [song, setSong] (const juce::String& id, const juce::String& label, const juce::String& tip, bool NotesSettings::* value)
     {
         return toggleRow (id, label, tip, [song, value] { return song().*value; }, [setSong, value] (bool on) { setSong ([value, on] (NotesSettings& s) { s.*value = on; }); });
     };
-    juce::StringArray gridNames, rootNames;
+    juce::StringArray rootNames;
     const auto scaleChoices = scaleList();
     auto scaleNames = scaleChoices.names;
     scaleNames.insert (0, "Off");
-    for (int v = 0; v < (int) Grid::Value::custom; ++v)
-        gridNames.add (gridName ({ (Grid::Value) v }));
-    gridNames.add ("Custom");
     for (int key = 0; key < 12; ++key)
         rootNames.add (juce::MidiMessage::getMidiNoteName (key, true, false, 4));
-    std::vector<PortalRow> songRows {
-        choiceRow ("notes.song.grid", "Grid", "What notes and clips snap to, here and in the arrangement. Auto follows the zoom; Custom takes any division you type",
-                   gridNames, [this] { return (int) gridOf (edit).value; }, [setGridTo] (int i) { setGridTo ([i] (Grid& g) { g.value = (Grid::Value) i; }); }),
-        when (fieldRow ("notes.song.gridCustom", "Division", "Any division: a note value like 1/5 or 1/7 (five or seven to a bar of 4/4), 3 per beat, 5 per bar",
-                        [this] { auto g = gridOf (edit); g.snap = true; return gridName (g); },
-                        [setGridTo] (const juce::String& typed)
-                        {
-                            if (auto g = parseGrid (typed))
-                                setGridTo ([&g] (Grid& now) { g->snap = now.snap; now = *g; });
-                        }), isCustom),
-        when (beside (choiceRow ("notes.song.gridFeel", "Feel", "Straight steps, triplets (three in the time of two) or dotted ones (half as long again)", { "Straight", "Triplets", "Dotted" },
-                                 [this] { return (int) gridOf (edit).feel; }, [setGridTo] (int i) { setGridTo ([i] (Grid& g) { g.feel = (Grid::Feel) i; }); }), "notes.song.grid"),
-              [isCustom] { return ! isCustom(); }, 0),
-        toggleRow ("notes.song.snap", "Snap", "Notes and clips land on the grid; off, anywhere (Alt frees a single drag)",
-                   [this] { return gridOf (edit).snap; }, [setGridTo] (bool on) { setGridTo ([on] (Grid& g) { g.snap = on; }); }),
+    auto songRows = gridRows ("notes.song", edit, [this] { refresh(); });
+    songRows.insert (songRows.end(), {
         choiceRow ("notes.song.scale", "Scale", "The song's scale, for the rows here and the options under it", scaleNames,
                    [song, scaleChoices] { return scaleChoices.itemOf (song().scale) + 1; },
                    [setSong, scaleChoices] (int i) { setSong ([i, &scaleChoices] (NotesSettings& s) { s.scale = i > 0 ? scaleChoices.order[(size_t) i - 1] : -1; }); }),
@@ -993,7 +921,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
         when (songToggle ("notes.song.scaleFold", "Fold to the scale", "Only the scale's rows show, and any other row holding a note", &NotesSettings::foldToScale), hasScale),
         when (songToggle ("notes.song.scaleDraw", "Draw in the scale", "Each note you draw, or move up or down, lands on the scale's nearest note (so a chord's shape can change)", &NotesSettings::drawInScale), hasScale),
         songToggle ("notes.song.noteNames", "Note names on notes", "Each note shows its name, where there's room", &NotesSettings::noteNames),
-    };
+    });
     for (auto& row : recordRows ("notes.song"))   // Quantize while recording, with its grid and strength
         songRows.push_back (std::move (row));
     songRows.push_back (asNumber (percentRow ("notes.song.quantizeStrength", "Quantize strength for Q", "How far the Q key moves notes toward the grid", 100.0, 100.0,

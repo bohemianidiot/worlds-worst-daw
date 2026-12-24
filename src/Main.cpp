@@ -61,7 +61,7 @@ struct Session
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file, wwd::Actions& actions,
              wwd::ClipClipboard& clipboard)
         : song (engine, file), transport (song.getEdit(), storage, song.getRecorder()), transportBar (song.getEdit(), transport, watcher, actions),
-          arrangement (song.getEdit(), selection, watcher, actions, clipboard),
+          arrangement (song.getEdit(), storage, selection, watcher, actions, clipboard),
           grid (song.getEdit(), storage, selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),
           beat (song, storage, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions), audio (song.getEdit(), storage, selection, watcher, actions)
     {
@@ -936,6 +936,40 @@ public:
             session->arrangement.scrollToShow (*session->song.getEdit().getMasterTrack());   // Main's row and its lanes (automation.md)
             shoot ("maximised", *getTopLevelComponent());
             dockHost.toggleMaximised ("arrangement");
+        });
+        // Each window's Properties beside it, at the panel's full size (properties-portal.md "Other windows"): the Tool tab
+        // on what's selected, then Settings.
+        const auto properties = [&] (const juce::String& panel, wwd::PropertiesBeside& of, std::function<void()> pick)
+        {
+            group = "properties-" + panel;
+            add ([this, panel, &of, pick]
+            {
+                dockHost.showPanel (panel);
+                dockHost.toggleMaximised (panel);
+                pick();
+                of.showProperties (true);
+            });
+            add ([this, shoot, panel, &of]
+            {
+                shoot ("properties-" + panel, *getTopLevelComponent());
+                of.propertiesPanel().setSide (wwd::Portal::Pane::settings);
+            });
+            add ([this, shoot, panel, &of]
+            {
+                shoot ("properties-" + panel + "-settings", *getTopLevelComponent());
+                of.propertiesPanel().setSide (wwd::Portal::Pane::tool);
+                dockHost.toggleMaximised (panel);
+            });
+        };
+        properties ("arrangement", session->arrangement, [this]
+        {
+            for (auto* track : wwd::te::getAudioTracks (session->song.getEdit()))
+                for (auto* clip : track->getClips())
+                    if (auto* sound = dynamic_cast<wwd::te::WaveAudioClip*> (clip))
+                    {
+                        sound->setFadeIn (wwd::te::TimeDuration::fromSeconds (0.25));
+                        return session->selection.selectClips ({ sound });
+                    }
         });
         group = "palette";
         add ([this] { actions.run ("view.palette"); });   // the command palette, open (actions.md)

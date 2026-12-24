@@ -50,9 +50,8 @@ void NotesLayout::dock (Part part, DockSide side)
         (part == Part::tools ? tools : part == Part::lanes ? lanes : properties) = side;
 }
 
-juce::String NotesLayout::toString() const
+juce::String NotesLayout::toString (const NotesLayout& usual) const
 {
-    const NotesLayout usual;
     if (*this == usual)
         return {};
     auto* o = new juce::DynamicObject();
@@ -60,11 +59,10 @@ juce::String NotesLayout::toString() const
     for (const auto& [key, part] : { std::pair { "tools", Part::tools }, { "lanes", Part::lanes }, { "properties", Part::properties } })
         if (sideOf (part) != usual.sideOf (part))
             o->setProperty (key, nameOf (sideOf (part)));
-    for (const auto& [key, folded] : { std::pair { "toolsFolded", toolsFolded }, { "lanesFolded", lanesFolded }, { "propertiesFolded", propertiesFolded } })
-        if (folded)
-            o->setProperty (key, true);
-    if (! propertiesShown)
-        o->setProperty ("propertiesShown", false);
+    for (const auto& [key, value] : { std::pair { "toolsFolded", &NotesLayout::toolsFolded }, { "lanesFolded", &NotesLayout::lanesFolded },
+                                      { "propertiesFolded", &NotesLayout::propertiesFolded }, { "propertiesShown", &NotesLayout::propertiesShown } })
+        if (this->*value != usual.*value)
+            o->setProperty (key, this->*value);
     if (laneHeader > 0)
         o->setProperty ("laneHeader", laneHeader);
     if (propertiesWidth > 0)
@@ -72,9 +70,8 @@ juce::String NotesLayout::toString() const
     return juce::JSON::toString (keep, true);
 }
 
-NotesLayout NotesLayout::fromString (const juce::String& text)
+NotesLayout NotesLayout::fromString (const juce::String& text, NotesLayout l)
 {
-    NotesLayout l;
     const auto v = juce::JSON::parse (text);
     if (! v.isObject())
         return l;
@@ -82,10 +79,9 @@ NotesLayout NotesLayout::fromString (const juce::String& text)
         for (const auto& [side, name] : sideNames)
             if (v[key].toString() == name)
                 l.dock (part, side);
-    l.toolsFolded = v["toolsFolded"];
-    l.lanesFolded = v["lanesFolded"];
-    l.propertiesFolded = v["propertiesFolded"];
-    l.propertiesShown = v.getProperty ("propertiesShown", true);
+    for (const auto& [key, value] : { std::pair { "toolsFolded", &NotesLayout::toolsFolded }, { "lanesFolded", &NotesLayout::lanesFolded },
+                                      { "propertiesFolded", &NotesLayout::propertiesFolded }, { "propertiesShown", &NotesLayout::propertiesShown } })
+        l.*value = v.getProperty (key, l.*value);
     l.laneHeader = std::max (0, (int) v["laneHeader"]);
     l.propertiesWidth = std::max (0, (int) v["propertiesWidth"]);
     return l;

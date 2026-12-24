@@ -1,4 +1,5 @@
 #include "Panel.h"
+#include "PropertiesBeside.h"
 #include "theme/RenderCaches.h"
 #include "theme/ThemeText.h"
 
@@ -334,6 +335,8 @@ void Panel::resized()
         area.removeFromTop (t.size.row + t.space.xs);
     if (hasGrip())
         area.removeFromLeft (t.space.m);
+    if (auto* beside = dynamic_cast<PropertiesBeside*> (&content))
+        area = beside->layOutProperties (*this, area, header.collapsed);
     content.setBounds (area);
 }
 

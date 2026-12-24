@@ -1,5 +1,6 @@
 #pragma once
 
+#include "PortalRows.h"
 #include "engine/Grid.h"
 
 namespace wwd
@@ -43,5 +44,38 @@ inline juce::PopupMenu gridMenu (te::Edit& edit)
     menu.addSeparator();
     menu.addItem ("Snap to the grid", true, grid.snap, [e, grid] { auto g = grid; g.snap = ! g.snap; setGrid (*e, g); });
     return menu;
+}
+
+/** The same as rows of Properties, for any window that snaps to it. Not an undo step: it's how you work. */
+inline std::vector<PortalRow> gridRows (const juce::String& prefix, te::Edit& edit, std::function<void()> changed)
+{
+    const auto setTo = [&edit, changed] (std::function<void (Grid&)> change)
+    {
+        auto g = gridOf (edit);
+        change (g);
+        setGrid (edit, g);
+        changed();
+    };
+    const auto isCustom = [&edit] { return gridOf (edit).value == Grid::Value::custom; };
+    juce::StringArray names;
+    for (int v = 0; v < (int) Grid::Value::custom; ++v)
+        names.add (gridName ({ (Grid::Value) v }));
+    names.add ("Custom");
+    return {
+        choiceRow (prefix + ".grid", "Grid", "What notes and clips snap to, here and in every window. Auto follows the zoom; Custom takes any division you type",
+                   names, [&edit] { return (int) gridOf (edit).value; }, [setTo] (int i) { setTo ([i] (Grid& g) { g.value = (Grid::Value) i; }); }),
+        when (fieldRow (prefix + ".gridCustom", "Division", "Any division: a note value like 1/5 or 1/7 (five or seven to a bar of 4/4), 3 per beat, 5 per bar",
+                        [&edit] { auto g = gridOf (edit); g.snap = true; return gridName (g); },
+                        [setTo] (const juce::String& typed)
+                        {
+                            if (auto g = parseGrid (typed))
+                                setTo ([&g] (Grid& now) { g->snap = now.snap; now = *g; });
+                        }), isCustom),
+        when (beside (choiceRow (prefix + ".gridFeel", "Feel", "Straight steps, triplets (three in the time of two) or dotted ones (half as long again)", { "Straight", "Triplets", "Dotted" },
+                                 [&edit] { return (int) gridOf (edit).feel; }, [setTo] (int i) { setTo ([i] (Grid& g) { g.feel = (Grid::Feel) i; }); }), prefix + ".grid"),
+              [isCustom] { return ! isCustom(); }, 0),
+        toggleRow (prefix + ".snap", "Snap", "Notes and clips land on the grid; off, anywhere (Alt frees a single drag)",
+                   [&edit] { return gridOf (edit).snap; }, [setTo] (bool on) { setTo ([on] (Grid& g) { g.snap = on; }); }),
+    };
 }
 } // namespace wwd

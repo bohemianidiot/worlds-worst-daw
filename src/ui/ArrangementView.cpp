@@ -5,6 +5,8 @@
 #include "ColourMenu.h"
 #include "AudioView.h"
 #include "ClipPicture.h"
+#include "ClipRows.h"
+#include "engine/AppSettings.h"
 #include "engine/Bounce.h"
 #include "engine/Clips.h"
 #include "engine/MidiFiles.h"
@@ -31,15 +33,6 @@ namespace
 const char* const backText = "Back to arrangement";
 
 /** Read, Touch, Latch and Write for a track, its own ticked (automation.md "Recording automation"). */
-/** A fade's shapes, from the quickest to rise to the slowest: the order a drag goes through them. */
-struct FadeShape { te::AudioFadeCurve::Type type; const char* name; };
-const std::array<FadeShape, 4>& fadeShapes()
-{
-    static const std::array<FadeShape, 4> shapes { { { te::AudioFadeCurve::convex, "Even power" }, { te::AudioFadeCurve::linear, "Straight" },
-                                                     { te::AudioFadeCurve::sCurve, "S curve" }, { te::AudioFadeCurve::concave, "Slow start" } } };
-    return shapes;
-}
-
 juce::PopupMenu modeMenu (te::Track& track)
 {
     juce::PopupMenu menu;
@@ -678,8 +671,8 @@ private:
 };
 
 //==============================================================================
-ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a, ClipClipboard& c)
-    : curves (*this, a, *this), edit (e), selection (s), watcher (w), actions (a), clipboard (c),
+ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Selection& s, SongWatcher& w, Actions& a, ClipClipboard& c)
+    : curves (*this, a, *this), edit (e), storage (store), selection (s), watcher (w), actions (a), clipboard (c),
       timeline (e, s, w, a, *this, { [this] (double seconds) { return timeToX (seconds); },
                                      [this] (float x) { return xToTime (x); },
                                      [this] (te::TimePosition time) { return snapped (time); } })
@@ -729,6 +722,7 @@ ArrangementView::ArrangementView (te::Edit& e, Selection& s, SongWatcher& w, Act
 
     addAndMakeVisible (timeline);
     addActions();
+    makeProperties (*this, describe(), &storage, actions, *this, true);
     addAndMakeVisible (headerColumn);
     addAndMakeVisible (mainColumn);
     headerColumn.addAndMakeVisible (addTrack);
@@ -796,6 +790,7 @@ void ArrangementView::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     for (auto& header : headers)
         header->repaint();
+    refreshProperties();
     repaint();
 }
 
@@ -1022,12 +1017,6 @@ void ArrangementView::clampScroll()
 }
 
 //==============================================================================
-void ArrangementView::addPanelMenu (juce::PopupMenu& menu)
-{
-    for (juce::PopupMenu::MenuItemIterator it (gridMenu (edit)); it.next();)   // inline, as its right-click lists them
-        menu.addItem (it.getItem());
-}
-
 void ArrangementView::paint (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
@@ -1604,6 +1593,7 @@ void ArrangementView::songChanged()
 {
     gridButton.setButtonText (gridName (gridOf (edit)));
     rebuildHeaders();
+    refreshProperties();
 
     // A lane that has just appeared (lanes opened, Show automation, Automate a control, +) on a track that was already
     // here scrolls into view; a song or track arriving doesn't.
@@ -1659,8 +1649,19 @@ void ArrangementView::updatePlayhead()
     const auto now = transport.getPosition().inSeconds();
     const auto lanes = lanesArea();
 
+    // Properties' tempo and metre are the playhead's: it's come to another mark.
+    const auto time = transport.getPosition();
+    const void* tempo = &tempoChangeAt (edit, time);
+    const void* metre = &signatureChangeAt (edit, time);
+    if (tempo != tempoShown || metre != metreShown)
+    {
+        tempoShown = tempo;
+        metreShown = metre;
+        refreshProperties();
+    }
+
     // While playing, page the view along when the playhead runs off the right edge.
-    if (transport.isPlaying() && timeToX (now) > (float) lanes.getRight())
+    if (transport.isPlaying() && timeToX (now) > (float) lanes.getRight() && storage.get (settings::arrangementFollow))
     {
         viewStart = now;
         playheadX = timeToX (now);
@@ -1845,18 +1846,23 @@ void ArrangementView::selectRangeTo (juce::Point<int> to)
     const auto top = juce::jlimit (seen.getY(), seen.getBottom() - 1, std::min (fromY, to.y)), bottom = juce::jlimit (seen.getY(), seen.getBottom() - 1, std::max (fromY, to.y));
 
     juce::Array<te::Track*> tracks;
-    juce::Array<te::Clip*> touched;
     const auto all = te::getAudioTracks (edit);
     for (int i = 0; i < all.size(); ++i)
         if (trackPixels (i) > 0 && trackTop (i) <= bottom && trackTop (i) + trackPixels (i) > top)
-        {
             tracks.add (all[i]);
-            for (auto* clip : all[i]->getClips())
+    if (! tracks.isEmpty())
+        selectTime (time, tracks);
+}
+
+void ArrangementView::selectTime (te::TimeRange time, const juce::Array<te::Track*>& tracks)
+{
+    juce::Array<te::Clip*> touched;
+    for (auto* track : tracks)
+        if (auto* clips = dynamic_cast<te::ClipTrack*> (track))
+            for (auto* clip : clips->getClips())
                 if (! time.isEmpty() && clip->getEditTimeRange().overlaps (time))
                     touched.add (clip);
-        }
-    if (! tracks.isEmpty())
-        selection.selectRange (time, tracks, touched);
+    selection.selectRange (time, tracks, touched);
 }
 
 void ArrangementView::pasteClips()
@@ -2350,13 +2356,8 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
                             true, false);   // keeps the audio where it was
             break;
         case Drag::trimEnd:
-        {
-            auto sourceLength = std::numeric_limits<double>::max() / 2;
-            if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip); wave != nullptr && ! loops (*clip))   // a loop repeats
-                sourceLength = wholeLength (*wave).inSeconds();
-            clip->setEnd (at (trimmedEnd (snap (at (end + delta)).inSeconds(), dragFrom, sourceLength, minLength)), true);
+            moveEnd (*clip, snap (at (end + delta)), te::TimeDuration::fromSeconds (minLength));
             break;
-        }
         case Drag::fadeIn:
         case Drag::fadeOut:
             if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))

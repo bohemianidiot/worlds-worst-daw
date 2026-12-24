@@ -1,5 +1,6 @@
 #include "AudioView.h"
 #include "ClipPicture.h"
+#include "ClipRows.h"
 #include "ColourMenu.h"
 #include "engine/Clips.h"
 #include "engine/Grid.h"
@@ -8,6 +9,7 @@
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "PortalRows.h"
+#include "SeveralRows.h"
 #include "theme/RenderCaches.h"
 #include "theme/ThemeText.h"
 
@@ -66,45 +68,11 @@ AudioView::AudioView (te::Edit& e, AppPropertyStorage& storage, Selection& s, So
     : edit (e), selection (s), watcher (w), actions (a)
 {
     setWantsKeyboardFocus (true);
-    portal = std::make_unique<Portal> (describe(), &storage);
-    portal->onPlaceChanged = [this]
-    {
-        const auto place = portal->getPlace();
-        layout.properties = place.left ? DockSide::left : DockSide::right;
-        layout.propertiesFolded = place.folded;
-        layout.propertiesWidth = place.width;
-        placePortal();
-        if (onInnerLayoutChanged != nullptr)
-            onInnerLayoutChanged();
-    };
-    portal->onGripDrag = [this] (const juce::MouseEvent& grip)
-    {
-        dock.drag (grip, [this]
-        {
-            grabKeyboardFocus();   // Esc cancels
-            const auto width = portal->widthIn (getWidth());
-            return std::vector<InnerDock::Place> { { DockSide::left, getLocalBounds().withWidth (width), "Properties down the left" },
-                                                   { DockSide::right, getLocalBounds().withLeft (getWidth() - width), "Properties down the right" } };
-        });
-    };
-    portal->onGripDrop = [this]
-    {
-        if (const auto side = dock.drop())
-        {
-            auto place = portal->getPlace();
-            place.left = *side == DockSide::left;
-            portal->setPlace (place);
-            portal->onPlaceChanged();
-        }
-    };
-    addChildComponent (*portal);
-    addChildComponent (dock);
     across.addListener (this);
     across.setAutoHide (true);
     addAndMakeVisible (across);
 
-    const auto hasClip = [this] { return clip() != nullptr; };
-    handle ("view.properties", [this] { showProperties (! layout.propertiesShown); }, hasClip, [this] { return layout.propertiesShown; });
+    makeProperties (*this, describe(), &storage, actions, *this, false);
     handle ("edit.delete", [this] { removeMarker (marker); }, [this] { return marker >= 0; });
     handleTimeAndPitch (*this, [this] { return targets(); });
     const auto looped = [this] { auto* c = clip(); return c != nullptr && loops (*c); };
@@ -179,7 +147,9 @@ void AudioView::show (te::WaveAudioClip* c)
         }
     }
     wantsFit = wantsFit || other;
-    placePortal();
+    refreshProperties();
+    resized();
+    repaint();
 }
 
 void AudioView::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -195,7 +165,7 @@ void AudioView::changeListenerCallback (juce::ChangeBroadcaster*)
                 break;
             }
     show (next);
-    portal->refresh();
+    refreshProperties();
     repaint();
 }
 
@@ -204,7 +174,7 @@ void AudioView::songChanged()
     show (clip());
     if (auto* c = clip(); c == nullptr || marker >= (int) warpMarks (*c).size())
         marker = -1;
-    portal->refresh();
+    refreshProperties();
     repaint();
 }
 
@@ -238,58 +208,15 @@ void AudioView::frame()
 //==============================================================================
 // Where things are
 
-void AudioView::setInnerLayout (const juce::String& text)
-{
-    dock.cancel();
-    layout = NotesLayout::fromString (text);
-    placePortal();
-}
-
-void AudioView::showProperties (bool show)
-{
-    layout.propertiesShown = show;
-    placePortal();
-    if (onInnerLayoutChanged != nullptr)
-        onInnerLayoutChanged();
-    actions.onRun();   // menus' ticks
-    if (auto* panel = findParentComponentOfClass<Panel>())
-        panel->repaint();   // its header's Properties button
-}
-
-void AudioView::placePortal()
-{
-    portal->setPlace ({ layout.properties == DockSide::left, layout.propertiesFolded, layout.propertiesWidth });
-    portal->setVisible (clip() != nullptr && layout.propertiesShown);
-    resized();
-    repaint();
-}
-
-juce::Rectangle<int> AudioView::contentArea() const
-{
-    auto area = getLocalBounds();
-    if (portal->isVisible())
-    {
-        const auto width = portal->widthIn (getWidth());
-        layout.properties == DockSide::left ? area.removeFromLeft (width) : area.removeFromRight (width);
-    }
-    return area;
-}
-
-juce::Rectangle<int> AudioView::rulerArea() const   { return contentArea().withHeight (ThemeLookAndFeel::theme (*this).size.ruler); }
+juce::Rectangle<int> AudioView::rulerArea() const   { return getLocalBounds().withHeight (ThemeLookAndFeel::theme (*this).size.ruler); }
 juce::Rectangle<int> AudioView::handlesArea() const { return rulerArea().withY (rulerArea().getBottom()).withHeight (ThemeLookAndFeel::theme (*this).size.rulerRow); }
-juce::Rectangle<int> AudioView::waveArea() const    { return contentArea().withTop (handlesArea().getBottom()).withTrimmedBottom (across.getHeight()); }
+juce::Rectangle<int> AudioView::waveArea() const    { return getLocalBounds().withTop (handlesArea().getBottom()).withTrimmedBottom (across.getHeight()); }
 
 void AudioView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    if (portal->isVisible())
-    {
-        const auto width = portal->widthIn (getWidth());
-        portal->setBounds (layout.properties == DockSide::left ? getLocalBounds().withWidth (width) : getLocalBounds().withLeft (getWidth() - width));
-    }
-    dock.setBounds (getLocalBounds());
-    across.setBounds (contentArea().removeFromBottom (t.size.scrollbar));
-    if (wantsFit && contentArea().getWidth() > 0)
+    across.setBounds (getLocalBounds().removeFromBottom (t.size.scrollbar));
+    if (wantsFit && getLocalBounds().getWidth() > 0)
         zoomToFit();
     else
         setView (viewStart, pixelsPerSecond);
@@ -300,13 +227,13 @@ void AudioView::zoomToFit()
     wantsFit = false;
     const auto part = played();
     const auto margin = part.getLength() * 0.02;
-    if (part.getLength() > 0.0 && contentArea().getWidth() > 0)
-        setView (part.getStart() - margin, contentArea().getWidth() / (part.getLength() + 2 * margin));
+    if (part.getLength() > 0.0 && getLocalBounds().getWidth() > 0)
+        setView (part.getStart() - margin, getLocalBounds().getWidth() / (part.getLength() + 2 * margin));
 }
 
 void AudioView::setView (double start, double pixels)
 {
-    const auto width = (double) contentArea().getWidth();
+    const auto width = (double) getLocalBounds().getWidth();
     if (width <= 0.0 || length() <= 0.0)
         return;
     pixelsPerSecond = juce::jlimit (width / (length() * 1.1), 20000.0, pixels);
@@ -332,7 +259,7 @@ double AudioView::gridStep() const
 int AudioView::markerAt (juce::Point<int> p) const
 {
     const auto* c = clip();
-    if (c == nullptr || p.y < handlesArea().getY() || p.y >= waveArea().getBottom() || ! contentArea().contains (p))
+    if (c == nullptr || p.y < handlesArea().getY() || p.y >= waveArea().getBottom() || ! getLocalBounds().contains (p))
         return -1;
     const auto marks = warpMarks (*c);
     auto nearest = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
@@ -385,7 +312,7 @@ void AudioView::paint (juce::Graphics& g)
     const auto ruler = rulerArea(), handles = handlesArea(), wave = waveArea();
     const auto left = (float) wave.getX(), right = (float) wave.getRight(), top = (float) ruler.getBottom(), bottom = (float) wave.getBottom();
     const juce::Graphics::ScopedSaveState keep (g);
-    g.reduceClipRegion (contentArea());
+    g.reduceClipRegion (getLocalBounds());
     g.setColour (t.roles.trackLane);
     g.fillRect (handles.getUnion (wave));
 
@@ -621,78 +548,45 @@ void AudioView::showMenu (juce::Point<int> p)
     styleMenu::show (std::move (menu));
 }
 
-void AudioView::addPanelMenu (juce::PopupMenu& menu) { actions.addTo (menu, "view.properties", this); }
-
 //==============================================================================
 // Properties
 
 PortalDescription AudioView::describe()
 {
-    const auto each = [this] (std::function<void (te::AudioClipBase&)> change)
+    using Audio = juce::ReferenceCountedObjectPtr<te::AudioClipBase>;
+    const auto changed = [this] { refreshProperties(); };
+    const SeveralRows<Audio> every { edit, [this]
     {
-        edit.getUndoManager().beginNewTransaction();
+        const auto clips = targets();
+        return std::vector<Audio> (clips.begin(), clips.end());
+    }, changed };
+    const ClipRows shared { "audio", { edit, [this]
+    {
+        juce::Array<te::Clip*> clips;
         for (auto* c : targets())
-            change (*c);
-    };
-    const auto read = [this] (std::function<double (te::AudioClipBase&)> value) { return [this, value] { auto* c = clip(); return c != nullptr ? value (*c) : 0.0; }; };
-    const auto differs = [this] (std::function<double (te::AudioClipBase&)> value)
-    {
-        return [this, value]
-        {
-            const auto all = targets();
-            return std::any_of (all.begin(), all.end(), [&] (auto* c) { return std::abs (value (*c) - value (*all.getFirst())) > 0.005; });
-        };
-    };
-    const auto number = [&] (const juce::String& id, const juce::String& label, const juce::String& tip, juce::Range<double> travel, double step, double neutral,
-                             std::function<double (te::AudioClipBase&)> get, std::function<void (te::AudioClipBase&, double)> set)
-    {
-        auto row = rowOf (PortalRow::Kind::number, id, label, tip);
-        row.min = travel.getStart();
-        row.max = travel.getEnd();
-        row.step = step;
-        row.neutral = neutral;
-        row.get = read (get);
-        row.mixed = differs (get);
-        row.set = [this, set] (double v) { for (auto* c : targets()) set (*c, v); };
-        row.dragStarted = [this] { edit.getUndoManager().beginNewTransaction(); };
-        return row;
-    };
+            clips.add (c);
+        return clips;
+    }, [this] { return gridStep(); }, changed } };
+    const auto asSlider = [] (PortalRow row) { row.kind = PortalRow::Kind::slider; return row; };
 
-    auto follow = toggleRow ("audio.follow", "Follow tempo", "The clip keeps to the song's tempo, at its own pitch. Off, it plays at its own speed. A Session cell always follows",
-                             [this] { auto* c = clip(); return c != nullptr && followsTempo (*c); },
-                             [each] (bool on) { each ([on] (te::AudioClipBase& c) { setFollowsTempo (c, on); }); });
+    auto follow = every.toggle ("audio.follow", "Follow tempo", "The clip keeps to the song's tempo, at its own pitch. Off, it plays at its own speed. A Session cell always follows",
+                                [] (const Audio& c) { return followsTempo (*c); }, [] (const Audio& c, bool on) { setFollowsTempo (*c, on); });
     follow.enabled = [this] { auto* c = clip(); return c != nullptr && ! isCell (*c); };
-    auto tempo = number ("audio.tempo", "Its tempo", "The tempo the sound was made at, in beats a minute. Unknown: it's taken as the song's when it starts to follow",
-                         soundTempos, 0.01, 120.0, [] (te::AudioClipBase& c) { return soundTempo (c) > 0.0 ? soundTempo (c) : tempoNow (c.edit); },
-                         [] (te::AudioClipBase& c, double v) { setSoundTempo (c, v); });   // unknown: a drag starts from the song's
+    auto tempo = every.number ("audio.tempo", "Its tempo", "The tempo the sound was made at, in beats a minute. Unknown: it's taken as the song's when it starts to follow",
+                               soundTempos, 0.01, 120.0, [] (const Audio& c) { return soundTempo (*c) > 0.0 ? soundTempo (*c) : tempoNow (c->edit); },
+                               [] (const Audio& c, double v) { setSoundTempo (*c, v); });   // unknown: a drag starts from the song's
     tempo.text = [this] (double v) { auto* c = clip(); return c == nullptr || soundTempo (*c) <= 0.0 ? juce::String ("unknown") : juce::String (v, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."); };
     auto scale = rowOf (PortalRow::Kind::buttons, "audio.scaleTempo", {}, "Its tempo was read at half or double what it is");
     for (auto* id : { "clip.halfTempo", "clip.doubleTempo" })
-        scale.buttons.push_back ({ findAction (id)->name, findAction (id)->description, [this, id] { actions.run (id, this); }, [this, id] { return actions.isEnabled (id, this); }, nullptr });
-    auto semitones = number ("audio.transpose", "Transpose", "Moves the pitch in semitones; the length stays", { -mostTranspose, mostTranspose }, 1.0, 0.0,
-                             [] (te::AudioClipBase& c) { return std::round (transposeOf (c)); },
-                             [] (te::AudioClipBase& c, double v) { setTranspose (c, v + transposeOf (c) - std::round (transposeOf (c))); });
-    semitones.kind = PortalRow::Kind::slider;
-    semitones.text = [] (double v) { return (v > 0.0 ? "+" : "") + juce::String (juce::roundToInt (v)) + " st"; };
-    auto cents = number ("audio.fine", "Fine", "Moves the pitch in cents, hundredths of a semitone", { -50.0, 50.0 }, 1.0, 0.0,
-                         [] (te::AudioClipBase& c) { return (transposeOf (c) - std::round (transposeOf (c))) * 100.0; },
-                         [] (te::AudioClipBase& c, double v) { setTranspose (c, std::round (transposeOf (c)) + juce::jlimit (-49.0, 49.0, v) / 100.0); });
-    cents.min = -49.0;
-    cents.max = 49.0;
-    cents.kind = PortalRow::Kind::slider;
+        scale.buttons.push_back (actionButton (actions, this, id, {}));
+    auto cents = every.number ("audio.fine", "Fine", "Moves the pitch in cents, hundredths of a semitone", { -49.0, 49.0 }, 1.0, 0.0,
+                               [] (const Audio& c) { return (transposeOf (*c) - std::round (transposeOf (*c))) * 100.0; },
+                               [] (const Audio& c, double v) { setTranspose (*c, std::round (transposeOf (*c)) + juce::jlimit (-49.0, 49.0, v) / 100.0); });
     cents.text = [] (double v) { return (v > 0.0 ? "+" : "") + juce::String (juce::roundToInt (v)) + " ct"; };
-    auto sound = choiceRow ("audio.sound", "Sound", "How it's stretched. Melodic keeps notes and voices smooth; Percussive keeps the snap of drums", { "Melodic", "Percussive" },
-                            [this] { auto* c = clip(); return c != nullptr && isPercussive (*c) ? 1 : 0; },
-                            [each] (int i) { each ([i] (te::AudioClipBase& c) { setPercussive (c, i == 1); }); });
-    auto loop = toggleRow ("audio.loop", "Repeat", "The clip plays again and again to its end", [this] { auto* c = clip(); return c != nullptr && loops (*c); },
-                           [each] (bool on) { each ([on] (te::AudioClipBase& c) { setLooping (c, on); }); });
-    loop.enabled = [this] { auto* c = clip(); return c != nullptr && c->canLoop(); };
-    auto gain = number ("audio.gain", "Gain", "The clip's level, as its handle in the arrangement sets it", { -48.0, 12.0 }, 0.1, 0.0,
-                        [] (te::AudioClipBase& c) { return (double) c.getGainDB(); }, [] (te::AudioClipBase& c, double v) { c.setGainDB ((float) v); });
-    gain.kind = PortalRow::Kind::slider;
-    gain.text = [] (double v) { return juce::String (v, 1) + " dB"; };
+    auto sound = every.choice ("audio.sound", "Sound", "How it's stretched. Melodic keeps notes and voices smooth; Percussive keeps the snap of drums", { "Melodic", "Percussive" },
+                               [] (const Audio& c) { return isPercussive (*c) ? 1 : 0; }, [] (const Audio& c, int i) { setPercussive (*c, i == 1); });
     auto clear = rowOf (PortalRow::Kind::buttons, "audio.clearMarkers", {}, "Takes every warp marker off: the sound is as it was");
-    clear.buttons = { { "Clear markers", clear.tip, [this] { actions.run ("clip.clearMarkers", this); }, [this] { return actions.isEnabled ("clip.clearMarkers", this); }, nullptr } };
+    clear.buttons = { actionButton (actions, this, "clip.clearMarkers", {}, "Clear markers") };
 
     const auto block = [] (const juce::String& id, const juce::String& name, std::vector<PortalRow> rows)
     {
@@ -704,11 +598,8 @@ PortalDescription AudioView::describe()
     };
     PortalDescription d;
     d.key = "audio";
-    d.element = "arrangement/notes/portal";   // one look for every Properties panel
-    d.now = { block ("time", "Time", { follow, tempo, scale, clear }), block ("pitch", "Pitch", { semitones, cents, sound }) };
-    d.settings = { block ("clip", "Clip", { fieldRow ("audio.name", "Name", "The clip's name", [this] { auto* c = clip(); return c != nullptr ? c->getName() : juce::String(); },
-                                                      [this] (const juce::String& name) { if (auto* c = clip(); c != nullptr && name.trim().isNotEmpty()) { edit.getUndoManager().beginNewTransaction(); c->setName (name.trim()); } }),
-                                            loop, gain }) };
+    d.now = { block ("time", "Time", { follow, tempo, scale, clear }), block ("pitch", "Pitch", { asSlider (shared.transpose()), asSlider (cents), sound }) };
+    d.settings = { block ("clip", "Clip", { shared.name(), shared.colour(), shared.repeat(), asSlider (shared.gain()) }) };
     return d;
 }
 } // namespace wwd

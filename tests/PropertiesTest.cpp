@@ -1,0 +1,242 @@
+#include "TestEngine.h"
+#include "engine/Clips.h"
+#include "engine/ClipTime.h"
+#include "engine/Mixer.h"
+#include "engine/Song.h"
+#include "engine/Timeline.h"
+#include "engine/Tracks.h"
+#include "ui/ArrangementView.h"
+#include "ui/ClipRows.h"
+#include "ui/TrackRows.h"
+#include "ui/theme/ThemeLookAndFeel.h"
+#include "ui/theme/ThemeManager.h"
+
+namespace
+{
+namespace te = tracktion;
+
+/** The windows' Properties (properties-portal.md "Other windows"): the rows clips and tracks have everywhere, on one thing
+    and on several, and a panel laying them out beside its content. */
+class PropertiesTest final : public juce::UnitTest
+{
+public:
+    PropertiesTest() : UnitTest ("Properties: clips, tracks, beside a panel", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        wwd::ThemeLookAndFeel lookAndFeel;
+        lookAndFeel.apply (wwd::ThemeManager::graphite());
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        wwd::test::TestEngine t;
+        clips (t);
+        tracks (t);
+        arrangement (t);
+        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    }
+
+private:
+    struct NoScope final : wwd::ActionScope {};
+
+    static te::ClipPosition at (double start, double length)
+    {
+        return { te::TimeRange (te::TimePosition::fromSeconds (start), te::TimeDuration::fromSeconds (length)) };
+    }
+
+    /** As a hand does: a drag by `amount` (a number) or that many grid steps (a field), and a typed number. */
+    static void drag (const wwd::PortalRow& row, double amount)
+    {
+        row.dragStarted();
+        row.shift != nullptr ? row.shift (amount) : row.nudge (juce::roundToInt (amount));
+        if (row.dragEnded != nullptr)
+            row.dragEnded();
+    }
+    static void type (const wwd::PortalRow& row, double value)
+    {
+        row.dragStarted();
+        row.set (value);
+        if (row.dragEnded != nullptr)
+            row.dragEnded();
+    }
+
+    void clips (wwd::test::TestEngine& t)
+    {
+        const auto tone = t.folder.getChildFile ("tone.wav");
+        wwd::test::writeTone (tone);
+        auto edit = te::createEmptyEdit (t.engine, {});   // 120 BPM: a beat is half a second
+        auto* sounds = wwd::addAudioTrack (*edit);
+        auto* notes = wwd::addMidiTrack (*edit, nullptr);
+        te::WaveAudioClip::Ptr a = te::insertWaveClip (*sounds, "a", tone, at (1.0, 0.5), te::DeleteExistingClips::no);
+        te::WaveAudioClip::Ptr b = te::insertWaveClip (*sounds, "b", tone, at (3.0, 0.5), te::DeleteExistingClips::no);
+        te::MidiClip::Ptr m = notes->insertMIDIClip ("m", at (2.0, 2.0).time, nullptr);
+        juce::Array<te::Clip*> chosen { a.get(), b.get(), m.get() };
+        const wwd::ClipRows rows { "test", { *edit, [&] { return chosen; }, [] { return 1.0; } } };
+        auto& undo = edit->getUndoManager();
+        const auto startOf = [] (te::Clip& c) { return c.getPosition().getStart().inSeconds(); };
+        const auto lengthOf = [] (te::Clip& c) { return c.getPosition().getLength().inSeconds(); };
+
+        beginTest ("Several clips' Gain reads mixed, moves together, takes a typed value, and leaves MIDI clips alone; each is one undo step");
+        a->setGainDB (-6.0f);
+        const auto gain = rows.gain();
+        expect (gain.mixed());
+        drag (gain, 3.0);
+        expectWithinAbsoluteError (a->getGainDB(), -3.0f, 0.01f);
+        expectWithinAbsoluteError (b->getGainDB(), 3.0f, 0.01f);
+        undo.undo();
+        expectWithinAbsoluteError (a->getGainDB(), -6.0f, 0.01f);
+        expectWithinAbsoluteError (b->getGainDB(), 0.0f, 0.01f);
+        type (gain, -12.0);
+        expect (! gain.mixed());
+        expectWithinAbsoluteError (b->getGainDB(), -12.0f, 0.01f);
+        undo.undo();
+        chosen = { m.get() };
+        expect (! gain.shown());
+        chosen = { a.get(), b.get(), m.get() };
+
+        beginTest ("Start is the earliest one's; typed or dragged the rest keep their distance, and it stops at the song's start");
+        const auto start = rows.start();
+        expectEquals (start.fieldText(), wwd::positionText (*edit, 2.0));
+        start.setFieldText ("1.4");   // the 4th beat: 1.5 s
+        expectWithinAbsoluteError (startOf (*a), 1.5, 1e-6);
+        expectWithinAbsoluteError (startOf (*b), 3.5, 1e-6);
+        expectWithinAbsoluteError (startOf (*m), 2.5, 1e-6);
+        undo.undo();
+        expectWithinAbsoluteError (startOf (*b), 3.0, 1e-6);
+        start.setFieldText ("+0.1");
+        expectWithinAbsoluteError (startOf (*a), 1.5, 1e-6);
+        undo.undo();
+        drag (start, -5.0);
+        expectWithinAbsoluteError (startOf (*a), 0.0, 1e-6);
+        expectWithinAbsoluteError (startOf (*m), 1.0, 1e-6);
+        undo.undo();
+        expectWithinAbsoluteError (startOf (*a), 1.0, 1e-6);
+
+        beginTest ("A clip moved by its Start replaces what it lands on, once the drag is over");
+        chosen = { a.get() };
+        start.setFieldText ("2.3");   // beat 6: on top of b
+        expectEquals (sounds->getClips().size(), 1);
+        undo.undo();
+        expectEquals (sounds->getClips().size(), 2);
+
+        beginTest ("Length moves the end: a sound stops at its own, notes don't; +0.1 changes each by a beat");
+        chosen = { a.get(), m.get() };
+        const auto length = rows.length();
+        expectEquals (length.fieldText(), juce::String ("mixed"));
+        const auto whole = wwd::wholeLength (*a).inSeconds();
+        length.setFieldText ("+4");
+        expectWithinAbsoluteError (lengthOf (*a), whole, 1e-3);
+        expectWithinAbsoluteError (lengthOf (*m), 10.0, 1e-6);
+        undo.undo();
+        expectWithinAbsoluteError (lengthOf (*m), 2.0, 1e-6);
+        chosen = { m.get() };
+        length.setFieldText ("0.1");
+        expectWithinAbsoluteError (lengthOf (*m), 0.5, 1e-6);
+        undo.undo();
+        drag (length, -30.0);
+        expect (lengthOf (*m) > 0.0, "never gone");
+        undo.undo();
+
+        beginTest ("Fades: a time or a note value, no longer than the clip, with a shape while there's one");
+        chosen = { a.get(), b.get() };
+        const auto fades = rows.fades();
+        const auto& in = fades[0];
+        expect (! fades[1].shown());
+        type (in, *in.parse ("100 ms"));
+        expectWithinAbsoluteError (a->getFadeIn().inSeconds(), 0.1, 1e-4);
+        expect (fades[1].shown());
+        in.setUnit (1);   // read as a note value: the same length
+        expectWithinAbsoluteError (a->getFadeIn().inSeconds(), 0.1, 1e-4);
+        type (in, *in.parse ("1/8"));
+        expectWithinAbsoluteError (b->getFadeIn().inSeconds(), 0.25, 1e-4);
+        type (in, *in.parse ("1/1"));
+        expectWithinAbsoluteError (b->getFadeIn().inSeconds(), 0.5, 1e-4);
+        type (fades[1], 2.0);
+        expect (a->getFadeInType() == te::AudioFadeCurve::sCurve);
+        type (in, *in.parse ("0"));
+        expect (! fades[1].shown());
+
+        beginTest ("Names, colours and Repeat go to every clip");
+        chosen = { a.get(), b.get() };
+        const auto name = rows.name();
+        expectEquals (name.fieldText(), juce::String ("mixed"));
+        name.setFieldText ("Loop");
+        expect (a->getName() == "Loop" && b->getName() == "Loop");
+        const auto repeat = rows.repeat();
+        type (repeat, 1.0);
+        expect (wwd::loops (*a) && wwd::loops (*b));
+        wwd::setLooping (*b, false);
+        expect (repeat.get() < 0.0, "mixed");
+        chosen = {};   // nothing there: nothing happens
+        name.setFieldText ("Gone");
+        start.setFieldText ("5");
+        length.setFieldText ("5");
+        type (gain, 0.0);
+        expectEquals (a->getName(), juce::String ("Loop"));
+    }
+
+    void tracks (wwd::test::TestEngine& t)
+    {
+        beginTest ("Tracks: one name for several, an output every one of them can take, and no input on a bus");
+        auto edit = te::createEmptyEdit (t.engine, {});
+        auto* a = wwd::addAudioTrack (*edit);
+        auto* b = wwd::addAudioTrack (*edit);
+        auto* bus = wwd::addBus (*edit);
+        juce::Array<te::Track*> chosen { a, b };
+        const auto rows = wwd::trackRows ("test", *edit, [&] { return chosen; }, [] {});
+        const auto row = [&] (const juce::String& id) -> const wwd::PortalRow& { return *std::find_if (rows.begin(), rows.end(), [&] (const wwd::PortalRow& r) { return r.id == "test." + id; }); };
+        row ("name").setFieldText ("Guitar");
+        expect (a->getName() == "Guitar" && b->getName() == "Guitar");
+        expect (row ("output").options() == juce::StringArray ({ "Main", bus->getName() }));
+        type (row ("output"), 1.0);
+        expect (wwd::outputOf (*a) == bus && wwd::outputOf (*b) == bus);
+        edit->getUndoManager().undo();
+        expect (wwd::outputOf (*a) == nullptr && wwd::outputOf (*b) == nullptr);
+        wwd::routeTo (*a, bus);
+        expect (row ("output").get() < 0.0, "mixed");
+        expect (row ("input").shown());
+        chosen = { bus };
+        expect (! row ("input").shown() && ! row ("monitor").shown() && row ("output").shown());
+        chosen = { edit->getMasterTrack() };
+        expect (! row ("name").enabled() && ! row ("output").shown() && ! row ("colour").shown());
+    }
+
+    void arrangement (wwd::test::TestEngine& t)
+    {
+        beginTest ("A panel makes room for its content's Properties: folded at first, open, on the other side, closed; its place is kept");
+        wwd::Song song (t.engine, t.folder.getChildFile ("Beside").getChildFile ("Beside.wwdsong"));
+        auto& edit = song.getEdit();
+        wwd::addAudioTrack (edit);
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        wwd::ClipClipboard clipboard;
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::Panel panel (wwd::Zone::arrangement, "Arrangement", view);
+        panel.setSize (1000, 500);
+        auto& portal = view.propertiesPanel();
+        const auto all = view.getWidth() + portal.getWidth();
+        expect (portal.isVisible() && portal.getWidth() < 60 && view.getWidth() > 900, "a strip");
+        expect (! view.propertiesShown() && view.innerLayout().isEmpty());
+        actions.run ("view.properties", &view);
+        expect (view.propertiesShown() && portal.getX() == view.getRight() && portal.getWidth() > 100);
+        expectEquals (view.getWidth() + portal.getWidth(), all);
+        const auto open = view.innerLayout();
+        expect (open.isNotEmpty(), "open isn't how it starts, so it's kept");
+        actions.run ("view.properties", &view);
+        expect (! portal.isVisible() && view.getWidth() == all);
+        view.setInnerLayout (open);
+        expect (view.propertiesShown());
+        view.setInnerLayout (R"({"properties": "left", "propertiesFolded": false})");
+        expect (view.getX() == portal.getRight());
+
+        beginTest ("The tempo at the playhead: the mark in force there changes, in one undo step");
+        wwd::setTempoAt (edit, {}, 100.0);
+        portal.typeInRow ("arrangement.song.tempo", "90");
+        expectWithinAbsoluteError (wwd::tempoAt (edit, {}), 90.0, 1e-6);
+        edit.getUndoManager().undo();
+        expectWithinAbsoluteError (wwd::tempoAt (edit, {}), 100.0, 1e-6);
+    }
+};
+
+PropertiesTest propertiesTest;
+} // namespace

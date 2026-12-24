@@ -42,6 +42,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - After recording several takes, use the take lanes to pick the best parts. To keep different versions of a pattern in one clip, use its variations. To try parts against each other live, put them in the Session grid.
 - {track.freeze} turns a track into plain audio to save the computer work; choose it again to get everything back. {track.bounce} makes an audio copy on a new track. Nothing new goes on a frozen track until you bring it back.
 - Drag a clip to move it, or drag its edges to trim it. {alt}-drag ignores the grid.
+- Properties, folded down the side at first ({view.properties} opens it), has the exact numbers for what's selected: a clip's start, length, repeat, level, pitch and fades, or a track's name, colour, input and output. With several selected, a typed value goes to all of them and a drag moves each by the same amount. Its Settings tab has the grid, the tempo at the playhead, what shows over the bar numbers, how tall the tracks are and whether the view follows the playhead.
 - {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. {clip.loop} makes a clip repeat its content to its end.
 - The mouse wheel scrolls the tracks, Shift+wheel scrolls in time, and {ctrl}+wheel zooms.
 - The ruler's top rows hold song sections, markers and tempo changes. Right-click them to add one.
@@ -64,6 +65,7 @@ Double-click an audio clip to see it large here, with its tempo and pitch in Pro
 - Transpose moves the pitch in semitones and Fine in hundredths of one. The length stays the same.
 - Percussive keeps the snap of drums; Melodic is smoother on notes and voices.
 - To pull a hit onto the beat, double-click it to pin it with a warp marker, then drag the marker. The sound on each side stretches to fit. Double-click a marker to remove it. The small ticks show where hits start.
+- Its level, name, colour and Repeat are in the Settings tab of Properties.
 - The same settings are in the clip's right-click, under Time and pitch, and change every selected audio clip.
 
 ## Beat: making drums {beat}

@@ -147,7 +147,7 @@ private:
         NoScope scope;
         wwd::Actions actions (scope);
         wwd::ClipClipboard clipboard;
-        wwd::ArrangementView view (edit, selection, watcher, actions, clipboard);
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
         view.setVisible (true);   // else nothing is under the mouse
         view.setSize (900, 420);
         watcher.flush();

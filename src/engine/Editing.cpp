@@ -1,5 +1,6 @@
 #include "Editing.h"
 #include "ClipTime.h"
+#include "Clips.h"
 #include "Session.h"
 #include "Beat.h"
 #include "Bounce.h"
@@ -69,6 +70,14 @@ void moveClips (const std::vector<ClipFrom>& clips, te::TimeDuration delta, int 
         if (target != nullptr && target != c.clip->getTrack())
             c.clip->moveTo (*target);
     }
+}
+
+void moveEnd (te::Clip& clip, te::TimePosition end, te::TimeDuration shortest)
+{
+    auto sourceLength = std::numeric_limits<double>::max() / 2;
+    if (auto* wave = dynamic_cast<te::WaveAudioClip*> (&clip); wave != nullptr && ! loops (clip))   // a loop repeats
+        sourceLength = wholeLength (*wave).inSeconds();
+    clip.setEnd (te::TimePosition::fromSeconds (trimmedEnd (end.inSeconds(), clip.getPosition(), sourceLength, shortest.inSeconds())), true);
 }
 
 juce::Array<te::Clip*> splitClips (const juce::Array<te::Clip*>& clips, te::TimePosition time)

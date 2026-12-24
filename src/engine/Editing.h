@@ -27,6 +27,10 @@ std::vector<ClipFrom> clipsFrom (const juce::Array<te::Clip*>&);
     take it stays on its own track. Call overwriteUnder on them when the drag ends. */
 void moveClips (const std::vector<ClipFrom>&, te::TimeDuration delta, int trackOffset);
 
+/** Moves a clip's end, at least `shortest` after its start; a sound that doesn't repeat stops at its own end. Call
+    overwriteUnder on it when the drag ends. */
+void moveEnd (te::Clip&, te::TimePosition, te::TimeDuration shortest);
+
 /** Splits each clip that `time` falls inside; returns the right-hand halves. */
 juce::Array<te::Clip*> splitClips (const juce::Array<te::Clip*>&, te::TimePosition time);
 

@@ -4,10 +4,7 @@
 #include "engine/Slicing.h"
 #include "Actions.h"
 #include "DragFeel.h"
-#include "InnerDock.h"
-#include "NotesLayout.h"
-#include "Panel.h"
-#include "Portal.h"
+#include "PropertiesBeside.h"
 #include "Selection.h"
 #include "StyleMenu.h"
 #include <atomic>
@@ -25,8 +22,7 @@ void handleTimeAndPitch (ActionScope&, std::function<juce::Array<te::AudioClipBa
     ticks and its warp markers to drag onto the beat, and its tempo and pitch in Properties beside it. */
 class AudioView final : public juce::Component,
                         public ActionScope,
-                        public PanelMenu,
-                        public InnerLayoutOwner,
+                        public PropertiesBeside,
                         public juce::SettableTooltipClient,
                         public DrawsElements,
                         private juce::ScrollBar::Listener,
@@ -42,13 +38,6 @@ public:
 
     /** *Slice to a beat track* was picked for the clip shown (Main). */
     std::function<void (te::WaveAudioClip&, SliceBy)> onSlice;
-
-    void addPanelMenu (juce::PopupMenu&) override;
-    bool hasProperties() const override { return true; }
-    bool propertiesShown() const override { return layout.propertiesShown; }
-    void showProperties (bool) override;
-    juce::String innerLayout() const override { return layout.toString(); }
-    void setInnerLayout (const juce::String&) override;
 
     const char* elementAt (juce::Point<int>) const override;
     void paint (juce::Graphics&) override;
@@ -67,9 +56,6 @@ private:
     Selection& selection;
     SongWatcher& watcher;
     Actions& actions;
-    std::unique_ptr<Portal> portal;
-    InnerDock dock;
-    NotesLayout layout;   // only its Properties part
     juce::ScrollBar across { false };
 
     te::EditItemID shown;
@@ -102,9 +88,8 @@ private:
     double length() const;
 
     juce::Rectangle<int> rulerArea() const, handlesArea() const, waveArea() const;
-    juce::Rectangle<int> contentArea() const;
-    float xOf (double at) const { return (float) (contentArea().getX() + (at - viewStart) * pixelsPerSecond); }
-    double atX (float x) const { return viewStart + (x - (float) contentArea().getX()) / pixelsPerSecond; }
+    float xOf (double at) const { return (float) ((at - viewStart) * pixelsPerSecond); }
+    double atX (float x) const { return viewStart + x / pixelsPerSecond; }
     /** The song's beat a moment of the sound falls on (the first time round, in a loop), and back. */
     double beatOf (double at) const;
     double placeOf (double beat) const;
@@ -116,7 +101,7 @@ private:
     double nearHit (double sound) const;
 
     PortalDescription describe();
-    void placePortal();
+    bool hasSubject() const override { return clip() != nullptr; }
     void addMarkerAt (double sound);
     void removeMarker (int index);
     void showMenu (juce::Point<int>);
