@@ -888,7 +888,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
         toggleRow ("notes.clip.early", "Play early notes", "A note that starts before the clip's start but runs into it plays from the start; off, only notes starting inside play",
                    [this] { auto* c = shownClip(); return c != nullptr && playsEarlyNotes (*c); },
                    [onClip] (bool on) { onClip ([on] (te::MidiClip& c) { setPlaysEarlyNotes (c, on); }); }),
-        when (follows, [this] { auto* c = shownClip(); return c != nullptr && hasDrives (*c); }),
+        when (follows, [this] { auto* c = shownClip(); return c != nullptr && hasDrives (*c); }, 0),
         groove,
         crop,
     });

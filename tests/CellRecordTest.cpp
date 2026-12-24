@@ -1,4 +1,6 @@
 #include "engine/CellRecorder.h"
+#include "engine/Groove.h"
+#include "engine/NoteDrives.h"
 #include "engine/Clips.h"
 #include "engine/Recorder.h"
 #include "engine/Session.h"
@@ -6,6 +8,7 @@
 #include "engine/TakeJournal.h"
 #include "engine/Tracks.h"
 #include "engine/Transport.h"
+#include "ui/SongWatcher.h"
 #include "PluginCheck.h"
 #include "TestEngine.h"
 
@@ -326,6 +329,24 @@ public:
         expectEquals (cells.start (*track, 1, 1), juce::String());
         play (9.0);
         expect (! cells.isRecording() && wwd::cellClip (*track, 1) == nullptr);
+
+        beginTest ("What drives other notes is turned during a take: they're heard so once it has ended, not in the middle of it");
+        {
+            wwd::setGroove (*clip, { "Swing 8ths", 50.0f });
+            const auto macro = wwd::addSource (*track, wwd::SourceKind::macro);
+            wwd::setGrooveDrives (*clip, { { macro.id(), "amount", 0.5f } });
+            wwd::SongWatcher watcher (edit);
+            watcher.lookAtDrives();
+            expectEquals (cells.start (*track, 1, 1), juce::String());
+            play (0.5);
+            wwd::setValue (*macro.macro, 0.8f);
+            expect (cells.isRecording() && ! watcher.lookAtDrives());
+            transport.stop (false, false);
+            expect (! cells.isRecording() && watcher.lookAtDrives());
+            pumpMessages (300);
+            transport.play (false);
+            play (1.0);
+        }
 
         beginTest ("Stop in the last moments, its notes in the cell already: they stay, and so does what was put there meanwhile");
         const auto nearlyDone = [&] (int scene)

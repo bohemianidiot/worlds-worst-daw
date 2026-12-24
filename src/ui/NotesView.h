@@ -131,6 +131,8 @@ private:
     /** The pass of the clip's loop that's shown, of how many (1: they're all alike). It follows the playhead, but never while
         you're at the notes. */
     int pass = 0, passes = 1;
+    static constexpr int menuFrames = 10;
+    int sinceMenu = menuFrames;   // frames since a menu was open
     /** The notes in another pass, for the loop's repeats; found when drawn. */
     const std::vector<NoteStages>& stagesIn (int pass) const;
     mutable std::map<int, std::vector<NoteStages>> repeats;

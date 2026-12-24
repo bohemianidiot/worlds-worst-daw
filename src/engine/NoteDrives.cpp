@@ -126,17 +126,35 @@ bool hasDrives (const te::MidiClip& clip)
 
 namespace
 {
-/** Calls `change` with the drives of each adjustment, and of the groove, in every clip; writes them back if it says so. */
-void forEachDriven (te::Edit& edit, const std::function<bool (te::MidiClip&, int layer, std::vector<NoteDrive>&)>& change)
+/** Every drive saved in a track: in its clips and cells, and in the clips it keeps but doesn't play (takes, what's under a
+    freeze, a clip's other variations). */
+void addDrives (const juce::ValueTree& state, std::vector<juce::ValueTree>& drives)
+{
+    if (isDriveTree (state))
+        drives.push_back (state);
+    for (const auto& child : state)
+        addDrives (child, drives);
+}
+
+std::vector<juce::ValueTree> drivesBy (te::Edit& edit, const juce::String& source, const te::Track* unless = nullptr)
+{
+    std::vector<juce::ValueTree> drives;
+    for (auto* track : te::getAudioTracks (edit))
+        if (track != unless)
+            addDrives (track->state, drives);
+    std::erase_if (drives, [&source] (auto& d) { return d[te::IDs::source].toString() != source; });
+    return drives;
+}
+
+/** Calls `visit` with the drives of each adjustment, and of the groove (layer 0), in every clip that can play. */
+void forEachDriven (te::Edit& edit, const std::function<void (te::MidiClip&, int layer, const std::vector<NoteDrive>&)>& visit)
 {
     for (auto* track : te::getAudioTracks (edit))
         for (auto* clip : midiClipsOf (*track))
         {
-            for (auto& layer : layersOf (*clip))
-                if (! layer.drives.empty() && change (*clip, layer.id, layer.drives))
-                    changeLayer (*clip, layer);
-            if (auto drives = grooveDrivesOf (*clip); ! drives.empty() && change (*clip, 0, drives))
-                setGrooveDrives (*clip, drives);
+            for (const auto& layer : layersOf (*clip))
+                visit (*clip, layer.id, layer.drives);
+            visit (*clip, 0, grooveDrivesOf (*clip));
         }
 }
 } // namespace
@@ -144,12 +162,11 @@ void forEachDriven (te::Edit& edit, const std::function<bool (te::MidiClip&, int
 std::vector<DrivenAmount> notesDrivenBy (te::Edit& edit, const juce::String& source)
 {
     std::vector<DrivenAmount> found;
-    forEachDriven (edit, [&] (te::MidiClip& clip, int layer, std::vector<NoteDrive>& drives)
+    forEachDriven (edit, [&] (te::MidiClip& clip, int layer, const std::vector<NoteDrive>& drives)
     {
         for (const auto& d : drives)
             if (d.source == source)
                 found.push_back ({ &clip, layer, d });
-        return false;
     });
     return found;
 }
@@ -212,26 +229,23 @@ void setDrive (te::MidiClip& clip, int layer, const juce::String& source, const 
 
 void letGoOfNotes (te::Edit& edit, const juce::String& source, const te::Track* unless)
 {
-    forEachDriven (edit, [&] (te::MidiClip& clip, int, std::vector<NoteDrive>& drives)
+    auto* undo = &edit.getUndoManager();
+    for (const auto& drive : drivesBy (edit, source, unless))
     {
-        return clip.getTrack() != unless && std::erase_if (drives, [&source] (auto& d) { return d.source == source; }) > 0;
-    });
+        auto from = drive.getParent();
+        from.removeChild (drive, undo);
+        if (from.hasType (grooveDrivesID) && from.getNumChildren() == 0)
+            from.getParent().removeChild (from, undo);
+    }
 }
 
 void passNotes (te::Edit& edit, const juce::String& from, const juce::String& to)
 {
-    forEachDriven (edit, [&] (te::MidiClip&, int, std::vector<NoteDrive>& drives)
-    {
-        auto any = false;
-        for (auto& d : drives)
-            if (d.source == from)
-            {
-                d.source = to;
-                any = true;
-            }
-        return any;
-    });
+    for (auto& drive : drivesBy (edit, from))
+        drive.setProperty (te::IDs::source, to, &edit.getUndoManager());
 }
+
+bool drivesNotesOffTrack (te::Edit& edit, const juce::String& source, const te::Track& track) { return ! drivesBy (edit, source, &track).empty(); }
 
 std::set<juce::String> drivingSources (const juce::ValueTree& state)
 {
@@ -250,6 +264,11 @@ void dropDrives (juce::ValueTree state, const std::function<bool (const juce::St
             dropDrives (child, comes);
         else if (comes == nullptr || ! comes (child[te::IDs::source].toString()))
             state.removeChild (i, nullptr);
+}
+
+void dropLostDrives (juce::ValueTree state, te::Edit& edit)
+{
+    dropDrives (state, [&edit] (const juce::String& source) { return (bool) findSource (edit, source); });
 }
 
 //======================================================================================================================
@@ -417,7 +436,7 @@ DriveWatcher::~DriveWatcher()                                        { state.rem
 
 void DriveWatcher::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& id)
 {
-    if (id == te::IDs::source && isDriveTree (tree))
+    if ((id == te::IDs::source && isDriveTree (tree)) || isOwnTimeProperty (id))
         sources.reset();
 }
 
@@ -437,7 +456,16 @@ bool DriveWatcher::changed()
 {
     const auto isNew = ! sources.has_value();   // a drive that came or went is heard already (BeatPropertyWatcher)
     if (isNew)
-        sources = drivingSources (state);
+    {
+        sources.emplace();
+        ownTime = false;
+        forEachDriven (edit, [this] (te::MidiClip& clip, int, const std::vector<NoteDrive>& drives)
+        {
+            for (const auto& d : drives)
+                sources->insert (d.source);
+            ownTime = ownTime || (! drives.empty() && keepsOwnTime (clip));
+        });
+    }
     auto now = sources->empty() ? std::vector<double>() : look();
     return std::exchange (last, now) != now && ! isNew;
 }
@@ -451,7 +479,8 @@ std::vector<double> DriveWatcher::look() const
     const auto addControl = [&] (te::AutomatableParameter& param)
     {
         auto& curve = param.getCurve();
-        put (param.getCurrentExplicitValue(), curve.getNumPoints(), curve.bypass.get());
+        const auto hasLane = curve.getNumPoints() > 0 && ! curve.bypass.get();
+        put (curve.getNumPoints(), hasLane, ! hasLane || ownTime ? param.getCurrentExplicitValue() : 0.0f);   // where it's set counts only without a lane, or in a clip's own time
         for (int i = 0; i < curve.getNumPoints(); ++i)
             put (curve.getPointTime (i).inSeconds(), curve.getPointValue (i), curve.getPointCurve (i));
         for (const auto& m : modulationsOf (param))

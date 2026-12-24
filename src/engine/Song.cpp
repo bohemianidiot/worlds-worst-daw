@@ -13,6 +13,7 @@
 #include "Automation.h"
 #include "Controllers.h"
 #include "Devices.h"
+#include "Editing.h"
 #include "Mixer.h"
 #include "Beat.h"
 #include "Sampler.h"
@@ -157,6 +158,7 @@ void bringUpToDate (te::Edit& edit)
     migrateBeats (edit);         // songs made before 9.0b
     migrateSwing (edit);         // songs made before 9.4b (after migrateBeats, whose clips carry swing)
     openSession (edit);          // nothing is launched yet, so every track plays its arrangement
+    songID (edit);               // songs made before 2026-12-24, and a new one
 }
 } // namespace
 

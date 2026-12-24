@@ -1,4 +1,5 @@
 #include "engine/Beat.h"
+#include "engine/Bounce.h"
 #include "engine/Editing.h"
 #include "engine/FollowActions.h"
 #include "engine/Mixer.h"
@@ -8,6 +9,7 @@
 #include "engine/Song.h"
 #include "engine/SourceReading.h"
 #include "engine/SongParts.h"
+#include "engine/Takes.h"
 #include "engine/Tracks.h"
 #include "TestEngine.h"
 
@@ -343,6 +345,78 @@ public:
             expectEquals (velocities (heard (*s.clip)), before);
         }
 
+        for (const juce::String put : { "under a freeze", "in a take", "in another variation" })
+        {
+            beginTest ("Notes put away " + put + " follow their source too: to Main and back, removed, undone, copied with the track");
+            const auto file = t.folder.getChildFile ("frozen.wav");
+            wwd::test::writeTone (file);
+            DrivenSong s (t.engine);
+            const auto macro = wwd::addSource (*s.track, wwd::SourceKind::macro);
+            wwd::setValue (*macro.macro, 1.0f);
+            s.put ("velocity", { { "add", 0.0 } }, { { macro.id(), "add", 0.25f } });
+            const auto clipOn = [] (te::AudioTrack& track) -> te::MidiClip& { return *dynamic_cast<te::MidiClip*> (track.getClips()[0]); };
+            const auto playing = [&] (te::AudioTrack& track) { return velocities (heard (clipOn (track))); };
+            const auto before = playing (*s.track);
+            const auto free = [&]   // the one that plays meanwhile is driven by nothing
+            {
+                auto layer = wwd::layersOf (clipOn (*s.track))[0];
+                layer.drives.clear();
+                wwd::changeLayer (clipOn (*s.track), layer);
+            };
+            if (put == "under a freeze")
+                wwd::freeze (*s.track, file, te::TimePosition());
+            else if (put == "in a take")
+            {
+                wwd::takes::keep (*s.track, clipOn (*s.track).state);
+                free();
+            }
+            else
+            {
+                wwd::showVariation (clipOn (*s.track), 1);
+                free();
+            }
+            const auto bringBack = [&] (te::AudioTrack& track)
+            {
+                if (put == "under a freeze")
+                    wwd::unfreeze (track);
+                else if (put == "in a take")
+                    wwd::takes::useAll (track, wwd::takes::lanesOf (track)[0]);
+                else
+                    wwd::showVariation (clipOn (track), 0);
+            };
+            s.clip = nullptr;
+            auto& undo = s.edit->getUndoManager();
+            const auto looked = [&] (te::AudioTrack& track)   // brought back, and put away again
+            {
+                undo.beginNewTransaction();
+                bringBack (track);
+                const auto got = playing (track);
+                s.edit->undo();
+                return got;
+            };
+            expectEquals (looked (*s.track), before);
+            undo.beginNewTransaction();
+            const auto onMain = wwd::moveSource (macro, *s.edit->getMasterTrack());
+            expectEquals (looked (*s.track), before, "on Main");
+            expect (! wwd::canMoveSource (onMain, *wwd::addMidiTrack (*s.edit, nullptr)), "not to a track whose notes it doesn't move");
+            undo.beginNewTransaction();
+            const auto back = wwd::moveSource (onMain, *s.track);
+            expect ((bool) back);
+            expectEquals (looked (*s.track), before, "back on its track");
+
+            auto* copy = dynamic_cast<te::AudioTrack*> (s.edit->copyTrack (s.track, te::TrackInsertPoint (*s.track, false)).get());
+            const auto its = wwd::sourcesOf (*copy);
+            expectEquals ((int) its.size(), 1);
+            wwd::setValue (*its[0].macro, 0.0f);   // the copy goes by its own
+            expectEquals (looked (*copy), juce::String ("60 60 60 60 60 60 60 60 60 60 60 60"));
+
+            undo.beginNewTransaction();
+            wwd::removeSource (back);
+            expect (wwd::drivingSources (s.track->state).empty(), "let go");
+            s.edit->undo();
+            expectEquals (looked (*s.track), before, "undone");
+        }
+
         beginTest ("Permanent: the notes stay as that pass has them, and nothing moves them any more; the groove the same");
         {
             for (const auto groove : { false, true })
@@ -438,6 +512,40 @@ public:
             expect (! alone.isEmpty() && ! wwd::hasDrives (*dynamic_cast<te::MidiClip*> (alone[0]->getClips()[0])));
         }
 
+        beginTest ("A driven clip pasted from another saved song lets go of its sources; in its own song, closed and opened again, it keeps those still there");
+        {
+            const auto fileOf = [&] (const char* name) { return t.folder.getChildFile (name).getChildFile (juce::String (name) + ".wwdsong"); };
+            wwd::ClipClipboard clipboard;
+            const auto make = [&] (const juce::File& file, bool copy)
+            {
+                wwd::Song song (t.engine, file);
+                auto& track = *wwd::addMidiTrack (song.getEdit(), nullptr);
+                const auto macro = wwd::addSource (track, wwd::SourceKind::macro);
+                auto clip = track.insertMIDIClip (te::TimeRange (te::TimePosition(), te::TimeDuration::fromSeconds (2.0)), nullptr);
+                wwd::setGroove (*clip, { "Swing 8ths", 50.0f });
+                wwd::setGrooveDrives (*clip, { { macro.id(), "amount", 0.5f } });
+                expect (song.save());
+                if (copy)
+                    clipboard.copy (juce::Array<te::Clip*> { clip.get() });
+                return macro.id();
+            };
+            const auto id = make (fileOf ("One"), true);
+            expectEquals (make (fileOf ("Two"), false), id, "the same number in both, or this shows nothing");
+            const auto pasteIn = [&] (const char* name, bool without)
+            {
+                wwd::Song song (t.engine, fileOf (name));
+                auto& track = *te::getAudioTracks (song.getEdit()).getLast();
+                if (without)
+                    wwd::removeSource (wwd::findSource (song.getEdit(), id));
+                const auto made = clipboard.paste (song.getEdit(), track, te::TimePosition::fromSeconds (8.0));
+                expectEquals (made.size(), 1);
+                return ! made.isEmpty() && wwd::hasDrives (*dynamic_cast<te::MidiClip*> (made[0]));
+            };
+            expect (! pasteIn ("Two", false), "another song");
+            expect (pasteIn ("One", false), "its own");
+            expect (! pasteIn ("One", true), "its own, the source gone");
+        }
+
         beginTest ("Turning what drives the notes is noticed, once; a lane or a source moving it isn't, nor anything else");
         {
             DrivenSong s (t.engine);
@@ -466,6 +574,14 @@ public:
             expect (turned(), "its lane");
             macro.macro->updateToFollowCurve (te::TimePosition::fromSeconds (1.5));
             expect (! turned(), "the lane playing");
+            macro.macro->setParameter (0.15f, juce::dontSendNotification);
+            expect (! turned(), "the macro by hand: the notes go by its lane");
+            wwd::setKeepsOwnTime (*s.clip, true);
+            expect (! turned(), "heard by itself");
+            macro.macro->setParameter (0.45f, juce::dontSendNotification);
+            expect (turned(), "in its own time the clip goes by where it's set");
+            wwd::setKeepsOwnTime (*s.clip, false);
+            expect (! turned());
             s.edit->tempoSequence.getTempos()[0]->setBpm (90.0);
             expect (turned(), "the tempo");
             s.track->setName ("Hats");

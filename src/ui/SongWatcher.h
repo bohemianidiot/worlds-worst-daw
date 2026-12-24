@@ -30,8 +30,8 @@ public:
 
     /** Delivers a pending songChanged() now rather than on the next message-loop pass. */
     void flush() { handleUpdateNowIfNeeded(); }
-    /** Has playback prepared again, and the notes drawn again, when what drives them was turned. */
-    void lookAtDrives();
+    /** Has playback prepared again, and the notes drawn again, when what drives them was turned. True if it was. */
+    bool lookAtDrives();
 
 private:
     te::Edit& edit;

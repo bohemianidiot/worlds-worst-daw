@@ -28,7 +28,6 @@ PortalRow pitchRow (const juce::String& id, const juce::String& label, const juc
                     std::function<int()> get, std::function<void (int)> set);
 PortalRow fieldRow (const juce::String& id, const juce::String& label, const juce::String& tip, std::function<juce::String()> get, std::function<void (const juce::String&)> set);
 
-/** One unit a length can be in, and its slider's travel in that unit. */
 /** A length in any of `travels`' units, switched by the button after it. Note values and grid steps slide by halving and
     doubling, milliseconds and percentages evenly; any length can be typed, in any of the units. Zero (when the travel
     holds it) reads `zero`; a travel that starts below zero takes negative lengths. `format` words the others (empty: the

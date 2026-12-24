@@ -7,13 +7,12 @@
 namespace wwd
 {
 class AppPropertyStorage;
+class MapSpot;
 
 /** One row of a Properties panel (properties-portal.md "Rows"): a label at the left, its control at the right. Values
     go through `get` and `set` as numbers: a check is 0 or 1 (-1: mixed), a chooser or an icon row the chosen index (-1:
     none, or mixed), a number or a slider its value. A `number` is a small field, typed or dragged on its text; a `slider`
     has a track before that field, for amounts whose point is the sweep. */
-class MapSpot;
-
 struct PortalRow
 {
     enum class Kind { toggle, number, slider, choice, icons, field, buttons, custom };

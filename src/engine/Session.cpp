@@ -963,7 +963,9 @@ te::Clip* JamRecorder::write (te::AudioTrack& track, const Run& run, double star
     const auto at = [&tempo] (double beat) { return tempo.toTime (te::BeatPosition::fromBeats (beat)); };
     if (end - start < 1.0e-3)
         return nullptr;
-    auto* clip = insertOnTimeline (track, run.state, at (std::max (0.0, run.origin)));
+    auto played = run.state.createCopy();
+    dropLostDrives (played, edit);
+    auto* clip = insertOnTimeline (track, played, at (std::max (0.0, run.origin)));
     if (clip == nullptr)
         return nullptr;
     if (auto* midi = dynamic_cast<te::MidiClip*> (clip); midi != nullptr && hasDrives (*midi))

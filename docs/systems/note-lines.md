@@ -37,7 +37,7 @@ notes.md and midi-tools.md (the panel, tools, edits), automation.md (the curve e
 
 ## Not covered
 - **Attack, release, decay, pressure and timbre per note.** Only our own instruments could follow the first three, and each needs a decision about what it does. Release velocity has its lane.
-- **A modulation source driving a line.** An adjustment's amount can be, read once at each note's start (modulation.md "Note amounts", designed 2026-12-23, not built yet); a line moves during the note, so it would need the source read all along it. A driven Transpose moves the note and its line together.
+- **A modulation source driving a line.** An adjustment's amount can be, read once at each note's start (modulation.md "Note amounts"); a line moves during the note, so it would need the source read all along it. A driven Transpose moves the note and its line together.
 - **Recording MPE** from a controller into lines: it records as channel bends today.
 - Mirror and Reverse leave lines as they are. With *Fold to scale*, rows aren't a semitone each, so a line's height is only a guide; the readout is right.
 

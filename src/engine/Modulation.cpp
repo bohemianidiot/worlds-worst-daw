@@ -329,9 +329,8 @@ bool canMoveSource (const ModSource& source, te::Track& to)
             if (! m.source.reachesSong() && ! canMoveSource (m.source, to))
                 return false;
     const auto targets = targetsOf (source);
-    const auto notes = notesDrivenBy (source.edit(), source.id());
     return to.isMasterTrack() || (std::all_of (targets.begin(), targets.end(), [&to] (auto* p) { return p->getTrack() == &to; })
-                                  && std::all_of (notes.begin(), notes.end(), [&to] (auto& n) { return n.clip->getTrack() == &to; }));
+                                  && ! drivesNotesOffTrack (source.edit(), source.id(), to));
 }
 
 namespace

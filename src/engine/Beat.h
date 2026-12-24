@@ -124,7 +124,7 @@ int chanceRoll (juce::int64 seed, double beat, int note);
 /** Every MIDI clip on a track, in its cells too. */
 juce::Array<te::MidiClip*> midiClipsOf (te::Track&);
 
-/** Restarts playback when a clip's groove or chance seed changes, undo and redo included: Tracktion rebuilds a clip's
+/** Restarts playback when a clip's groove, chance seed or what drives its notes changes, undo and redo included: Tracktion rebuilds a clip's
     playback only for its own properties. Lives as long as the Edit's state. */
 class BeatPropertyWatcher final : private juce::ValueTree::Listener
 {

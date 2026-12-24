@@ -60,15 +60,20 @@ std::vector<NoteDrive> drivesOn (const te::MidiClip&, int layer);
 void setDrive (te::MidiClip&, int layer, const juce::String& source, const juce::String& amount, std::optional<float> by);
 /** The same in a list of drives. */
 void setDrive (std::vector<NoteDrive>&, const juce::String& source, const juce::String& amount, std::optional<float> by);
-/** Everything a source moves in clips, wherever they are: tracks, cells. */
+/** Everything a source moves in the clips that can play, on tracks and in cells. */
 std::vector<DrivenAmount> notesDrivenBy (te::Edit&, const juce::String& source);
-/** Takes a source off every note amount it moves, or puts another in its place; `unless`: but not in this track's clips. */
+/** Takes a source off every note amount it moves, or puts another in its place, also in clips that are kept but don't play
+    (takes, what's under a freeze, other variations); `unless`: but not in this track's. */
 void letGoOfNotes (te::Edit&, const juce::String& source, const te::Track* unless = nullptr);
 void passNotes (te::Edit&, const juce::String& from, const juce::String& to);
+/** Whether it moves notes on any other track, kept clips included. */
+bool drivesNotesOffTrack (te::Edit&, const juce::String& source, const te::Track&);
 /** The sources named in a clip's or a track's saved state. */
 std::set<juce::String> drivingSources (const juce::ValueTree&);
 /** Takes drives out of a saved clip or track going where their sources aren't; `comes`: but for those of sources that do. */
 void dropDrives (juce::ValueTree, const std::function<bool (const juce::String& source)>& comes = {});
+/** Those whose source this song doesn't have (any more). For a clip kept aside for a while: copied, or played in a jam. */
+void dropLostDrives (juce::ValueTree, te::Edit&);
 
 /** Where a clip's notes read their sources. In the arrangement each pass of a loop has its own place in the song; a clip that
     keeps its own time (a cell, or one written from a jam) starts its loop at the song's start, every pass alike, with
@@ -152,7 +157,8 @@ public:
 private:
     te::Edit& edit;
     juce::ValueTree state;
-    std::optional<std::set<juce::String>> sources;   // the ones that drive notes; none: to be looked up again
+    std::optional<std::set<juce::String>> sources;   // the ones that drive notes that can play; none: to be looked up again
+    bool ownTime = false;   // any in a clip that keeps its own time
     std::vector<double> last;
 
     std::vector<double> look() const;

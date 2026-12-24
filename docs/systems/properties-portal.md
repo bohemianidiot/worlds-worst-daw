@@ -194,7 +194,7 @@ Stephen, 2026-12-23: "the faint mark where its based and the solid where its pla
 - **Playing:** the pass under the playhead. **Stopped,** or with the playhead outside the clip: the first. The clip's faint repeats each show their own pass, without marks.
 - **Notes never move while you're at them.** The pass holds while the mouse is over the grid or the velocity lane, while any note is selected, and through a drag or a typed value. It catches up when the mouse has left and nothing is selected; stopping goes back to the first pass by the same rule. The Tool tab's heading says which it is: *3 notes selected · pass 3 of 8*.
 - Turning the source itself does move the solid notes at once, since that's what you're doing, in a drag too (the mark stays with the mouse).
-- An open menu holds the pass as well, so *Make permanent* and *Commit groove* write the pass you see.
+- An open menu, and the moment after it closes, holds the pass as well, so *Make permanent* and *Commit groove* write the pass you see.
 
 **Editing**
 - **Click, box and the drawing tools go by the solid note.** A split cuts the written note at the same place along it. A time selection, and the commands on it, go by the clip's notes as adjusted, before groove and sources, so a bar holds the notes that belong to it.

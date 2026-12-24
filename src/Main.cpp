@@ -701,6 +701,14 @@ public:
         add ([this, shoot, driven]
         {
             shoot ("notes-written", *getTopLevelComponent());
+            dockHost.toggleMaximised ("notes");   // the Clip settings, Sources follow among them
+            actions.run ("notes.settings", &session->notes);
+        });
+        add ([this, shoot, driven]
+        {
+            shoot ("notes-follow", *getTopLevelComponent());
+            actions.run ("notes.pointerTool", &session->notes);
+            dockHost.toggleMaximised ("notes");
             if (auto* clip = dynamic_cast<wwd::te::MidiClip*> (session->selection.getEditedClip()))
                 wwd::setGroove (*clip, {});
             for (const auto& id : { driven->first, driven->second })

@@ -1,4 +1,5 @@
 #include "SongWatcher.h"
+#include "engine/CellRecorder.h"
 #include "engine/LoudnessMeter.h"
 #include "engine/Mixer.h"
 
@@ -36,12 +37,13 @@ void SongWatcher::handleAsyncUpdate()
     listeners.call ([] (Listener& l) { l.songChanged(); });
 }
 
-void SongWatcher::lookAtDrives()
+bool SongWatcher::lookAtDrives()
 {
-    if (! drives.changed())
-        return;
+    if (isAnythingRecording (edit) || ! drives.changed())   // a take isn't disturbed: it's heard once that has ended
+        return false;
     edit.restartPlayback();
     triggerAsyncUpdate();
+    return true;
 }
 
 void SongWatcher::timerCallback()

@@ -380,7 +380,12 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     panelHost.now = [this]() -> std::optional<NoteMoment>
     {
         auto* clip = shownClip();
-        return clip != nullptr ? std::optional<NoteMoment> (ClipMoments (*clip).at (playheadBeat(), 0, 60, defaultVelocity)) : std::nullopt;
+        if (clip == nullptr)
+            return {};
+        auto beat = playheadBeat();
+        if (const auto loop = source->loop(); keepsOwnTime (*clip) && clip->isLooping() && beat > loop.getStart())
+            beat = loop.getStart() + std::fmod (beat - loop.getStart(), loop.getLength());   // every pass alike
+        return ClipMoments (*clip).at (beat, 0, 60, defaultVelocity);
     };
     panelHost.place = [this] { return notePlace(); };
     panelHost.clip = [this] { return shownClip(); };
@@ -914,7 +919,9 @@ void NotesView::followPass()
 {
     // Notes never move while you're at them; the pass catches up once the mouse has left and nothing is selected.
     const auto p = getMouseXYRelative();
-    if (passes < 2 || drag != Drag::none || ! selected.empty() || juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0   // a menu about them
+    // An open menu may be about them, and what's chosen in it runs a moment after it closes.
+    sinceMenu = juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0 ? 0 : std::min (sinceMenu + 1, menuFrames);
+    if (passes < 2 || sinceMenu < menuFrames || drag != Drag::none || ! selected.empty()
         || (isMouseOver() && (gridArea().contains (p) || laneStack->stalkLaneAt (p).has_value())))
         return;
     auto now = 0;
