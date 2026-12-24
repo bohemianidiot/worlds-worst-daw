@@ -277,6 +277,7 @@ public:
             player->process (second / 2);
             expect (wwd::cellState (*a) == CellState::playing);
             expectWithinAbsoluteError (intoBar (*a), 0.0, 0.05);
+            expectWithinAbsoluteError (startBeat (*a), 8.0, 0.05);   // again, from this bar
             rewind();
             player->process (second / 10);
         }
@@ -316,6 +317,31 @@ public:
             wwd::undo (edit);
             expectEquals (keys->getClips().size(), 1);
             expectWithinAbsoluteError (keys->getClips()[0]->getPosition().getEnd().inSeconds(), 12.0, 1.0e-6);
+        }
+
+        beginTest ("A cell pressed again while it plays leaves no gap in the jam");
+        {
+            auto player = te::test_utilities::createEnginePlayer (edit, params());
+            wwd::JamRecorder jam (edit);
+            transport.setPosition (seconds (0.0));
+            transport.play (false);
+            player->process (second);
+            jam.start (false);
+            wwd::launchCell (*a);        // from bar 2
+            player->process (second * 2);
+            jam.look();
+            wwd::launchCell (*a);        // again, from bar 3
+            player->process (second * 2);
+            jam.look();
+            transport.stop (false, false);
+            edit.getUndoManager().beginNewTransaction();
+            const auto made = jam.finish();
+            expect (made.size() >= 2);
+            for (int i = 1; i < made.size(); ++i)
+                expectWithinAbsoluteError (made[i]->getPosition().getStart().inSeconds(), made[i - 1]->getPosition().getEnd().inSeconds(), 1.0e-3);
+            wwd::undo (edit);
+            rewind();
+            player->process (second / 10);
         }
 
         beginTest ("A jam leaves alone what's heard once its track is back on the arrangement, and what's put there after the song stops");

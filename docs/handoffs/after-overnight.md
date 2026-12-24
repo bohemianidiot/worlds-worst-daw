@@ -19,8 +19,6 @@ The overnight run was one very long chat, and each turn re-sent all of it. From 
 | Task | Model | Files | Done means |
 |---|---|---|---|
 | Playtest fixes, one session per area (recording, sounds, arranging, session grid, beats) | Opus for recording, Sonnet for the rest | that area's | his list for the area passes |
-| Missing tests (below) | Sonnet | `tests/` | each has a test, or a line saying why not |
-| Guide and doc leftovers (below) | Sonnet | `resources/help/`, `docs/` | the list is empty |
 | Settings as data | Opus | `src/ui/SettingsPage.*`, a new declaration file | each setting declared once; page, search and defaults come from it |
 | 14.0 talk, then 14.1 | Opus | `DevicePanel`, `DeviceFace` | needs Stephen in the chat |
 
@@ -30,10 +28,6 @@ Don't run two that edit the same files. Run the build and tests once per step, a
 **Check with real hardware:** the Scarlett unplugged mid-take (our `handleLoss` against Tracktion's own rebuild); *Capture* on a beat track (may make a clip instead of adding to the pattern) and on a frozen track; switching a Limiter or Saturator on while recording (earlier notes could land about 1.5 ms out).
 
 **May be wrong, not confirmed:** a hosted device that's mapped, deleted and brought back by undo may save its modulated values; bouncing a track whose fader moves also bakes the move into its pre-fader sends; a song loop on beforehand can't be turned off mid-jam (Song.cpp, the loop hold); a jam turned off mid-take may open an undo step while recording; *All devices* presets may lose modulation on hosted knobs; a cell's paste in the Beat view; audio cells saved before 15.1 don't follow the tempo; Mac plugin windows may float over dialogs; a learnt MIDI button still runs its action while Settings waits for a key; a manual save asks hosted plugins for their state twice.
-
-**Missing tests:** dragging device pictures; the pinned Main row's clicks; the instruments' mono return, Pressure and Slide; which parameters become menus; folds from an older song; More at its defaults changes nothing; the longest delay at 192 kHz; Hold with ping-pong and Offset; Shimmer at 20 s; a launch close to the bar; recording during a jam; unfreezing a clip that follows the tempo after a change; `laneColour`; tabs shown and recent songs.
-
-**Guide lines owed:** the Beat view's step numbers; *Workspaces: Open as I left them*; unsaved songs going to the bin; the two modulation bullets that both say "drag onto any knob". **Docs owed:** beat-dot and tab-text contrast fallbacks in theme-engine.md; the EQ picture's constants under Style drift in 14-look.md; that a track's colour wins over `automation.line`, beside the setting.
 
 **Not named actions yet:** a group's launch button, *Launch at*, *Remove variation*, slicing, rack commands.
 

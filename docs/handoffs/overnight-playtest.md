@@ -33,6 +33,7 @@ Recording and saving come first, since a fault there matters most; after that an
 ## 4. Session grid (10 min)
 1. The Session workspace tab. Double-click cells to make clips, launch them, launch a scene.
 2. **Rec jam**, Play, launch things, Stop: the arrangement should hold what you heard.
+3. During a jam, press **Rec** on an armed track that was playing its cells, play a bit, Stop: your take must still be there, after what the jam wrote. (A fault here was fixed; with the Scarlett is the real check.)
 
 ## 5. Moving things (10 min)
 1. Devices panel, + Modulation, LFO. Drag it onto a knob, on one of our devices and on Vital. Alt-drag a ring.

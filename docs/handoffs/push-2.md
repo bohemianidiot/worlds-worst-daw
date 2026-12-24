@@ -7,7 +7,7 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 ## Status
 | # | Session | Model | State |
 |---|---|---|---|
-| A | Tests side by side, missing tests, guide and docs owed | Sonnet | not started |
+| A | Tests side by side, missing tests, guide and docs owed | Sonnet | built 2026-12-23 |
 | B | The "may be wrong" list | Opus | not started |
 | C | Settings as data | Opus | not started |
 | D | Properties for Arrangement, Beat and Session | Opus | not started |
@@ -30,7 +30,7 @@ Each with the session that asks and what was done meanwhile.
 - Read this page's rules and your own section, not the others.
 - One roadmap step per commit, pushed to `overnight-build`: tests where possible, guide text, the reviewer once per batch, net lines. Never merge to `main`.
 - Look at screens with a temporary settings folder (`--settings`), and only close the app you started, by its process id. Stephen may have his own copy open.
-- **Save time, not checks.** Run every test and check you normally would, as often. Build once, then run the test app's parts at the same time (`--part=1/6` to `6/6`, each with its own `TMP` and `TEMP` folder); start independent slow commands together in one go. A script you write to check or measure something should finish in about a minute unless a reliable answer needs longer. Never run two builds in the same build folder at once, and don't start more parts than the machine can carry: timing-sensitive tests must stay reliable.
+- **Save time, not checks.** Run every test and check you normally would, as often. `.\build.ps1 -Test` builds and runs the test app's parts at the same time (build.md); start independent slow commands together in one go. A script you write to check or measure something should finish in about a minute unless a reliable answer needs longer. Never run two builds in the same build folder at once, and don't start more parts than the machine can carry: timing-sensitive tests must stay reliable.
 - Look inside anything you didn't make before deleting it; if it holds something Stephen didn't mention, leave it and write the question down. `build/` has loose scripts from the overnight run: leave them.
 - CI takes about 23 minutes, and a new push cancels the run before it. Push your last commit, then watch that run in the background; fix what it finds before you finish. Say plainly if it isn't green.
 - Stop at about 150k tokens: commit what works, write what's left in your section, say so.

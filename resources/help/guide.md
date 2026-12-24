@@ -74,7 +74,7 @@ The Beat panel is a step grid. Each row is one sound and each box is a moment in
 - A, B, C and D are variations: up to four patterns in one clip. Pick an unused letter to start from a copy of the pattern you're on. Copies of the clip in your song can each play a different one.
 - Right-click a row's name and choose "Its own channel" to give it its own fader and effects in the mixer. "Show its channel" opens those effects.
 - The panel's ... menu lists the rows from the first down, or from the top note down as the piano roll does.
-- The Velocity, Pitch and Chance modes change how hard, how high and how often each step plays: drag up or down on a lit box. The step under the mouse shows its number. Switch back to Steps to turn hits on and off.
+- The Velocity, Pitch and Chance modes change how hard, how high and how often each step plays: drag up or down on a lit box. A lit box under the mouse shows that value as a number. Switch back to Steps to turn hits on and off.
 - While the Beat panel shows, Play loops the pattern.
 
 ## Notes: the piano roll {notes}

@@ -42,12 +42,21 @@ struct LaunchPoint
     te::BeatPosition place;   // the song's beat there
     bool close = false;       // too soon to be sure playback hasn't passed it already
 };
+/** Two blocks of audio at `time`, in beats; none with no device. */
+double twoBlocks (te::Edit& edit, te::TimePosition time)
+{
+    auto& devices = edit.engine.getDeviceManager();
+    return devices.getSampleRate() > 0.0
+             ? 2.0 * devices.getBlockSize() / devices.getSampleRate() * edit.tempoSequence.getBeatsPerSecondAt (time)
+             : 0.0;
+}
+
 /** How soon a start can still be on time: one already past when playback gets to it would lose its first block. */
 te::BeatDuration soonest (te::Edit& edit, const te::SyncPoint& sync)
 {
     auto wait = te::BeatDuration::fromBeats (1.0e-4);
-    if (auto& devices = edit.engine.getDeviceManager(); edit.getTransport().isPlaying() && devices.getSampleRate() > 0.0)
-        wait = te::BeatDuration::fromBeats (2.0 * devices.getBlockSize() / devices.getSampleRate() * edit.tempoSequence.getBeatsPerSecondAt (sync.time));
+    if (const auto blocks = twoBlocks (edit, sync.time); edit.getTransport().isPlaying() && blocks > 0.0)
+        wait = te::BeatDuration::fromBeats (blocks);
     return wait;
 }
 
@@ -587,13 +596,9 @@ void JamRecorder::look()
     seePlace();
     if (places.empty())
         return;
-    // Where playback says it is runs up to a block ahead of where a cell is heard to stop, so a go that ended at the last
-    // look can seem to have ended just before it.
-    auto& devices = edit.engine.getDeviceManager();
-    const auto slack = devices.getSampleRate() > 0.0
-                         ? std::max (1.0e-3, 2.0 * devices.getBlockSize() / devices.getSampleRate()
-                                                 * edit.tempoSequence.getBeatsPerSecondAt (edit.getTransport().getPosition()))
-                         : 1.0e-3;
+    // Where playback says it is runs ahead of where a cell is heard to stop (two blocks allowed), so a go that ended at
+    // the last look can seem to have ended just before it.
+    const auto slack = std::max (1.0e-3, twoBlocks (edit, edit.getTransport().getPosition()));
     for (auto* track : cellTracks (edit))
     {
         auto sounds = false;
@@ -631,7 +636,7 @@ void JamRecorder::look()
                 const auto count = handle->getPlayedMonotonicRange();
                 if (range && count && ! ended)   // launched again while it played: its last time ends where this one starts, and nothing says so
                     for (auto& run : runs)
-                        if (run.clip == clip.itemID && run.end >= before - 1.0e-3 && run.start < count->v.getStart().inBeats() - 1.0e-3)
+                        if (run.clip == clip.itemID && run.end >= before - slack && run.start < count->v.getStart().inBeats() - 1.0e-3)
                             run.end = count->v.getStart().inBeats();
                 if (range && count)
                     saw (*track, clip, range->getStart().inBeats(), count->v.getStart().inBeats(), count->v.getEnd().inBeats());

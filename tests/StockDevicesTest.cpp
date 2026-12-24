@@ -1137,9 +1137,11 @@ public:
             set (delay.feedback, 60.0f);
             auto b = tone (330.0, 0.5f, 20.0);
             b.applyGain (9600, b.getNumSamples() - 9600, 0.0f);
+            b.clear (1, 0, b.getNumSamples());   // into the left only: anything on the right has crossed over
             run (*plugin, b, {}, true, [&] (double at) { if (at > 0.25) set (delay.hold, 1.0f); });
             const auto both = [&] (double from) { return b.getRMSLevel (0, (int) (from * rate), 48000) + b.getRMSLevel (1, (int) (from * rate), 48000); };
-            expect (sane (b) && both (2.0) > 0.05f);
+            expect (sane (b) && both (2.0) > 0.025f);
+            expectGreaterThan (b.getRMSLevel (1, (int) (18.0 * rate), 48000), 0.01f);   // still crossing
             expectWithinAbsoluteError (both (18.0) / both (2.0), 1.0f, 0.03f);
         }
 

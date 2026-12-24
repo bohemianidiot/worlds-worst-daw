@@ -87,6 +87,7 @@ private:
             drag (*face, { 100.0f, 80.0f }, { 150.0f, 40.0f });
             static_cast<juce::Component&> (*face).mouseDoubleClick (mouse (*face, { 100.0f, 80.0f }, { 100.0f, 80.0f }, false));
             expectWithinAbsoluteError (value (filter.cutoff), *filter.cutoff->getDefaultValue(), 0.5f);
+            expectWithinAbsoluteError (value (filter.resonance), *filter.resonance->getDefaultValue(), 0.001f);
         }
 
         beginTest ("A synth's envelope picture: its start drags the attack alone");
@@ -178,6 +179,8 @@ private:
         {
             click (at);
             expect (! selection.isSelected (main), "scrolled: " + at.toString());
+            if (at.x > 100)   // in the lanes there's always a track there
+                expect (selection.getTrack() != nullptr, "the track under it instead");
         }
     }
 

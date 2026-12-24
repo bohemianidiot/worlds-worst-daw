@@ -165,6 +165,7 @@ public:
                 wwd::setFollowsTempo (*dynamic_cast<te::AudioClipBase*> (track->getClips()[0]), true);
             edit.getUndoManager().beginNewTransaction();
             wwd::freeze (*frozen, tone, seconds (1.0));
+            expect (wwd::isFrozen (*frozen));
             wwd::setTempoAt (edit, te::TimePosition(), 60.0);
             edit.getUndoManager().beginNewTransaction();
             wwd::unfreeze (*frozen);

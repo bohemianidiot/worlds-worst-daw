@@ -126,7 +126,8 @@ public:
             expectEquals (songs.size(), 10);
             expectEquals (songs[0], at (5).getFullPathName());
             expectEquals (songs[1], at (11).getFullPathName());
-            expectEquals (songs.joinIntoString ("\n").indexOf (at (1).getFullPathName() + "\n"), -1);
+            expectEquals ((int) std::count (songs.begin(), songs.end(), at (5).getFullPathName()), 1);
+            expect (! songs.contains (at (1).getFullPathName()), "the oldest dropped off");
         }
 
         expect (folder.deleteRecursively());
