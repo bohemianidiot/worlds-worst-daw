@@ -200,7 +200,7 @@ target_link_libraries(WorldsWorstDAWTests
         juce::juce_recommended_warning_flags)
 
 # CTest runs the test app's parts at once (the test presets set how many): together they are every test (TestMain.cpp).
-set(WWD_TEST_PARTS 6)
+set(WWD_TEST_PARTS 12)   # more than run at once, so one long part does not hold up the rest
 foreach(part RANGE 1 ${WWD_TEST_PARTS})
     add_test(NAME WorldsWorstDAWTests-${part} COMMAND WorldsWorstDAWTests --part=${part}/${WWD_TEST_PARTS})
     set_tests_properties(WorldsWorstDAWTests-${part} PROPERTIES TIMEOUT 900)   # a hung test fails the run
