@@ -95,7 +95,7 @@ A Settings plan (Stephen, 2026-12-17; proposed as its own step before Checkpoint
 ## Settings candidates
 Reviews list what could be a setting here. **Triaged 2026-12-23** (push 2, session C, by "What earns a setting" in settings.md; DRAFT, Stephen can overrule any line). About 145 ideas: **2 built, 8 were settings already, 20 parked, about 115 dropped.** A dropped one comes back when somebody asks for it, not because a review thought of it.
 
-New since the triage (push 2, session D's review): whether Properties start folded, and whether a preset opens its main panel with them (both are remembered, per workspace); following the playhead by page or smoothly.
+New since the triage (push 2, session D's review): whether Properties start folded, and whether a preset opens its main panel with them (both are remembered, per workspace); following the playhead by page or smoothly. Session E: whether clicking a knob gives it the keys.
 
 **Built:** *When the app opens* (a new song, or the last one); *Added loops follow the song's tempo* (a sound that states its tempo).
 

@@ -1623,6 +1623,12 @@ void ArrangementView::songChanged()
     repaint();
 }
 
+te::Clip* ArrangementView::chosenClip() const
+{
+    auto* pressed = te::findClipForID (edit, dragClip);
+    return pressed != nullptr && selection.isSelected (*pressed) ? pressed : selection.getClips().getFirst();
+}
+
 void ArrangementView::scrollToShow (te::Track& track)
 {
     int top = -1, bottom = 0;

@@ -11,7 +11,9 @@ namespace wwd
 
 using ParameterOf = std::function<te::AutomatableParameter*()>;   // the one it's about now; nullptr: none
 
-/** Typed text as a place along the control's travel, 0 to 1, in the control's own units; nothing if there's no number in it. */
+/** Typed text as a place along the control's travel, 0 to 1; nothing if there's no number in it. It's read as the
+    control spells its values: "50" on one that says "40%" is 50%, "1.2k" on one in Hz is 1200, and a number alone is in
+    the unit showing now. A control that says words or note names takes its plain number. */
 std::optional<double> parseParameter (te::AutomatableParameter&, const juce::String& typed);
 
 /** A number, dragged as its knob turns, and typed in its own units. `steps`: how many its travel has (0: smooth);

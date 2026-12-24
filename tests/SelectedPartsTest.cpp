@@ -172,8 +172,28 @@ private:
             const auto to = wwd::parseParameter (*param, " " + juce::String (middle) + " Hz");
             expect (to.has_value());
             expectWithinAbsoluteError (param->valueRange.convertFrom0to1 ((float) to.value_or (0.0)), middle, middle * 0.001f + 0.001f);
-            expectEquals (wwd::parseParameter (*param, "1e9").value_or (0.0), 1.0, "kept in its range");
+            expectEquals (wwd::parseParameter (*param, "1000000000").value_or (0.0), 1.0, "kept in its range");
             expect (! wwd::parseParameter (*param, "loud").has_value());
+            auto shows = [&] (std::function<juce::String (float)> text, juce::NormalisableRange<float> range, float now, const juce::String& typed)
+            {
+                te::AutomatableParameter::Ptr p = new te::AutomatableParameter ("spelt", "Spelt", *filter, range);
+                p->valueToStringFunction = std::move (text);
+                p->setParameter (now, juce::sendNotificationSync);
+                const auto to = range.convertFrom0to1 ((float) wwd::parseParameter (*p, typed).value_or (0.0));
+                return to;
+            };
+            const auto share = [] (float v) { return juce::String (juce::roundToInt (v * 100.0f)) + "%"; };
+            const auto time = [] (float v) { return v < 1.0f ? juce::String (juce::roundToInt (v * 1000.0f)) + " ms" : juce::String (v, 1) + " s"; };
+            const auto offBelow = [] (float v) { return v < 30.0f ? juce::String ("Off") : v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; };
+            const auto pan = [] (float v) { return juce::roundToInt (v) == 0 ? juce::String ("C") : juce::String (juce::roundToInt (std::abs (v))) + (v < 0.0f ? "L" : "R"); };
+            expectWithinAbsoluteError (shows (share, { 0.0f, 1.0f }, 0.2f, "50"), 0.5f, 0.001f, "a share said in %");
+            expectWithinAbsoluteError (shows (share, { 0.0f, 1.0f }, 0.2f, "100%"), 1.0f, 1.0e-6f);
+            expectWithinAbsoluteError (shows (time, { 0.0f, 10.0f }, 0.2f, "350"), 0.35f, 0.001f, "in the unit showing");
+            expectWithinAbsoluteError (shows (time, { 0.0f, 10.0f }, 0.2f, "2 s"), 2.0f, 0.01f);
+            expectWithinAbsoluteError (shows (offBelow, { 20.0f, 20000.0f }, 1200.0f, "1.5"), 1500.0f, 5.0f);
+            expectWithinAbsoluteError (shows (offBelow, { 20.0f, 20000.0f }, 1200.0f, "440 Hz"), 440.0f, 1.0f);
+            expectWithinAbsoluteError (shows (pan, { -100.0f, 100.0f }, 10.0f, "30L"), -30.0f, 0.1f);
+            expectWithinAbsoluteError (shows (pan, { -100.0f, 100.0f }, 10.0f, "C"), 0.0f, 0.1f);
             expect (knob.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey)), "Delete isn't the device's while a knob has the keys");
         }
     }

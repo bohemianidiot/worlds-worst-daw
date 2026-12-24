@@ -52,7 +52,8 @@ public:
     bool save();
 
     /** Writes the autosave now if there are unsaved changes (the timer does this every minute). */
-    void autosave();
+    /** False if there are changes it couldn't write: the disk is full, or an export is rendering. */
+    bool autosave();
 
     /** The first of these songs that's still there and isn't open in another copy of the app; none: no file. */
     static juce::File firstFree (const juce::StringArray& songs);
@@ -108,6 +109,8 @@ private:
     std::unique_ptr<juce::InterProcessLock> openLock;   // held while open: its autosave isn't a crash's
 
     juce::StringArray jamTracks;   // the kept jam's, already on disk
+    bool jamEnded = false;         // its clips are in the song: its file goes once they're on disk
+    void jamOnDisk();
 
     /** What a crash leaves beside `song`, any of which means it has something to bring back. */
     static juce::Array<juce::File> crashFiles (const juce::File& song);

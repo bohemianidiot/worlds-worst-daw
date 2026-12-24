@@ -30,6 +30,6 @@ Don't run two that edit the same files. Run the build and tests once per step, a
 
 **Simplify:** the first pass of the overdue session is done (device helpers merged, a check for copied and unused code found little else). Left: one Timing helper for every device's LFO, the unison and rounded saw the Synth and Wavetable share, and its rebuild review, consistency sweep and docs check ([../process/simplify.md](../process/simplify.md)).
 
-**Never looked at on screen:** device cards, Session, Mixer, Audio and Beat panels in the themes other than Graphite since the last changes; the outline on a picked device.
+**Never looked at on screen:** device cards, Session, Mixer, Audio and Beat panels in the themes other than Graphite since the last changes (a picked rack, source and knob: seen in Graphite and Lava, push 2 session E).
 
 From the chat that no other file holds: checked, nothing else missing from the repo.

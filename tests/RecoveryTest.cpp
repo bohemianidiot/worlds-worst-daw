@@ -235,6 +235,10 @@ public:
             wwd::Song song (t.engine, file);
             song.keepJam (juce::ValueTree ("jam"));
             expect (kept.existsAsFile());
+            expect (autosaved.createDirectory(), "in the autosave's way, as a full disk is");
+            song.keepJam ({});
+            expect (kept.existsAsFile(), "its clips aren't on disk yet");
+            expect (autosaved.deleteRecursively());
             song.keepJam ({});
             expect (! kept.existsAsFile() && autosaved.existsAsFile());
         }

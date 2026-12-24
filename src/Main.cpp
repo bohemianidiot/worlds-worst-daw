@@ -1345,7 +1345,7 @@ private:
                         found.add (audio);
             return found;
         });
-        wwd::handleSlicing (a, [this]() -> wwd::te::Clip* { return session != nullptr ? session->selection.getClips().getFirst() : nullptr; },
+        wwd::handleSlicing (a, [this]() -> wwd::te::Clip* { return session != nullptr ? session->arrangement.chosenClip() : nullptr; },
                             [this] (wwd::te::WaveAudioClip& clip, wwd::SliceBy by) { slice (clip, by); });
         // All on, unless every one already loops (Live's Ctrl+L on several clips).
         const auto allLoop = [clips, hasClips]

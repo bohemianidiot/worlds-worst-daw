@@ -52,6 +52,8 @@ public:
     /** Scrolls so a track's rows (its clips and open lanes, or Main's) are in view, as far as they fit. Lanes that open
         (the A toggle, Show automation) are shown this way. */
     void scrollToShow (te::Track&);
+    /** Of the selected clips, the one pressed last (its menu is about it), else the first; null if none is. */
+    te::Clip* chosenClip() const;
 
     /** Removes the selected clips, if any, as one undo step. */
     void deleteSelection();
@@ -211,7 +213,7 @@ private:
     int scrollY = 0;
     ScrollDirection scrollDirection;
     float playheadX = -1.0f;
-    te::EditItemID dragClip;        // the clip being moved or trimmed
+    te::EditItemID dragClip;        // the clip pressed last: being moved or trimmed, or its menu is open
 
     /** Sounds dragged over the lanes: where they'd go (`track` == the track count: a new track under the rest). */
     struct SoundsOver

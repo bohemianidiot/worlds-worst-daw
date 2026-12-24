@@ -34,6 +34,7 @@ Recording and saving come first, since a fault there matters most; after that an
 1. The Session workspace tab. Double-click cells to make clips, launch them, launch a scene. How a cell launches is in Properties now, not its right-click: select a few and change *Press* and *Starts at*.
 2. **Rec jam**, Play, launch things, Stop: the arrangement should hold what you heard.
 3. During a jam, press **Rec** on an armed track that was playing its cells, play a bit, Stop: your take must still be there, after what the jam wrote. Then turn Rec jam off while still recording: the jam appears once you stop, and Undo takes them back one at a time. (A fault here was fixed; with the Scarlett is the real check.)
+   Then, in a song you don't mind losing, end the app from Task Manager in the middle of a jam and open it again: the jam should be in the arrangement, up to about its last second.
 
 ## 5. Moving things (10 min)
 1. Devices panel, + Modulation, LFO. Drag it onto a knob, on one of our devices and on Vital. Alt-drag a ring.
@@ -42,6 +43,7 @@ Recording and saving come first, since a fault there matters most; after that an
 4. Change some settings inside Vital, delete it, undo: it should come back as you left it.
 5. On the MacBook: with a plugin window open, open a dialog (close an unsaved song). It should come up in front of the plugin.
 6. Notes panel, B: bend a note's pitch line.
+   Then click a rack by its name, or an LFO at the left: F2 renames it, Delete removes it. Double-click the number under a knob and type one. *Go to its knobs*, in the command palette, turns them with the arrow keys: do they go the way you expect?
 
 7. **Properties beside the Arrangement, Beat and Session** (the button at the top right of each panel, if they're folded). Click a clip and drag or type its Start, Length and Gain; select three clips of different gains and drag it: they keep their differences. Is anything there you'd never use, or missing?
 8. **Notes has its own place now**, beside Devices. Your own tabs are as you left them: right-click one and choose *Add what's new in ...*, or just double-click a MIDI clip. The Session workspace is in the + list beside the tabs. Is Notes tall enough there?

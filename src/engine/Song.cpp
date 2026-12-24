@@ -237,14 +237,15 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     }
     if (! isNew && ! openElsewhere && jamFile().existsAsFile())   // so was a jam; after the takes, as when it ends by itself
     {
-        if (const auto xml = juce::XmlDocument::parse (jamFile()); xml != nullptr && ! JamRecorder::recover (*edit, juce::ValueTree::fromXml (*xml)).isEmpty())
-        {
+        const auto xml = juce::XmlDocument::parse (jamFile());
+        const auto back = xml != nullptr && ! JamRecorder::recover (*edit, juce::ValueTree::fromXml (*xml)).isEmpty();
+        recovered = recovered || back;
+        loadError = (loadError.isEmpty() ? juce::String() : loadError + " ")
+                    + (back ? "Recovered a jam that was cut off. Save to keep it." : "A jam was cut off, and couldn't be brought back.");
+        if (back)
             edit->markAsChanged();
-            autosave();
-            recovered = true;
-            loadError = (loadError.isEmpty() ? juce::String() : loadError + " ") + "Recovered a jam that was cut off. Save to keep it.";
-        }
-        jamFile().deleteFile();
+        jamEnded = true;
+        autosave();   // the clips are on disk before the file goes
     }
     recorder = std::make_unique<Recorder> (*edit);
     edit->getTransport().addListener (this);
@@ -483,38 +484,54 @@ bool Song::save()
     edit->resetChangedStatus();
     autosaveFile().deleteFile();
     lastAutosave = {};
+    jamOnDisk();
     return true;
 }
 
-void Song::autosave()
+bool Song::autosave()
 {
     // Recording doesn't stop it (the take is journalled and comes back as a clip); an export rendering the song's devices does.
-    if (! hasUnsavedChanges() || edit->isRendering())
-        return;
+    if (! hasUnsavedChanges())
+        return true;
+    if (edit->isRendering())
+        return false;
 
     const auto text = collect();
-    if (text == lastAutosave)   // nothing new since the last one
-        return;
-    if (autosaveFile().replaceWithText (text))
+    if (text != lastAutosave)   // else nothing new since the last one
+    {
+        if (! autosaveFile().replaceWithText (text))
+            return false;
         lastAutosave = text;
+    }
+    jamOnDisk();
+    return true;
+}
+
+void Song::jamOnDisk()
+{
+    if (std::exchange (jamEnded, false))
+        jamFile().deleteFile();
 }
 
 void Song::keepJam (const juce::ValueTree& jam)
 {
     if (openElsewhere)
         return;
-    if (! jam.isValid())
+    jamEnded = ! jam.isValid();
+    if (jamEnded)
     {
+        jamTracks.clear();
         edit->markAsChanged();   // Tracktion flags it later; the autosave must see the clips now
         autosave();
-        jamFile().deleteFile();
-        jamTracks.clear();
         return;
     }
     const auto tracks = JamRecorder::tracksIn (jam);
     if (std::any_of (tracks.begin(), tracks.end(), [this] (const auto& id) { return ! jamTracks.contains (id); }))
-        autosave();   // so the tracks its cells play on are on disk too
-    jamTracks = tracks;
+    {
+        edit->markAsChanged();
+        if (autosave())   // so the tracks its cells play on are on disk too; if not, again the next time
+            jamTracks = tracks;
+    }
     jamFile().replaceWithText (jam.toXmlString());
 }
 

@@ -317,10 +317,11 @@ void Knob::mouseDoubleClick (const juce::MouseEvent& e)
 void Knob::typeValue (const juce::String& start, bool byKeys)
 {
     stopTurning();
-    typed.open (*this, value.getBounds().withSizeKeepingCentre (getWidth(), ThemeLookAndFeel::theme (*this).size.row), start.isEmpty() ? baseText (*param) : start,
-                [this] (const juce::String& text)
+    const auto shown = baseText (*param);
+    typed.open (*this, value.getBounds().withSizeKeepingCentre (getWidth(), ThemeLookAndFeel::theme (*this).size.row), start.isEmpty() ? shown : start,
+                [this, shown] (const juce::String& text)
                 {
-                    if (const auto to = parseParameter (*param, text))
+                    if (const auto to = text != shown ? parseParameter (*param, text) : std::nullopt)   // what it shows is rounded: left alone, so is the knob
                         gesture.set ((float) *to);
                     refresh();
                 },
