@@ -7,7 +7,7 @@
 #include "GrooveButton.h"
 #include "SoundDrop.h"
 #include "Selection.h"
-#include "Panel.h"
+#include "PropertiesBeside.h"
 #include "engine/Song.h"
 #include "theme/ThemeLookAndFeel.h"
 
@@ -22,7 +22,7 @@ namespace wwd
     It handles the Beat actions on the selected row, and with focus Delete clears that row's steps (actions.md). */
 class BeatView final : public juce::Component,
                        public ActionScope,
-                       public PanelMenu,
+                       public PropertiesBeside,
                        public SoundDropTarget,
                        private SongWatcher::Listener,
                        private juce::ChangeListener
@@ -44,7 +44,6 @@ public:
     /** Something went wrong (a file that isn't audio), in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
 
-    void addPanelMenu (juce::PopupMenu&) override;
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
@@ -59,6 +58,7 @@ public:
 
 private:
     class Row;
+    class RowEdge;
 
     Song& song;
     te::Edit& edit;
@@ -84,13 +84,14 @@ private:
     std::optional<StepValue> mode;        // what a step edits: nothing (Steps: on/off) or one of its values
     bool showNotes = storage.get (settings::beatShowNotes);        // each row's note beside its name
     bool firstAtTop = storage.get (settings::beatFirstRowAtTop);   // rows run from the lowest note down, + Row under them; else as the piano roll
-    SettingsWatcher settingsWatcher { storage, { &settings::beatShowNotes, &settings::beatFirstRowAtTop }, [this]
+    SettingsWatcher settingsWatcher { storage, { &settings::beatShowNotes, &settings::beatFirstRowAtTop, &settings::beatRowHeight }, [this]
     {
         showNotes = storage.get (settings::beatShowNotes);
         firstAtTop = storage.get (settings::beatFirstRowAtTop);
         refresh();
         resized();
         repaint();
+        refreshProperties();
     } };
     int dropRow = -1;                     // while sounds are dragged over: the row they'd replace, rows.size() for
                                           // "new rows above", -1 for nowhere
@@ -99,9 +100,15 @@ private:
     /** The beat clip being edited, or none. */
     te::MidiClip* clip() const;
     bool showsBeatTrack() const { return track != nullptr && isBeatTrack (*track); }
+    // Properties (BeatPortal.cpp)
+    PortalDescription describe();
+    PortalBlock describeRow();
+    SamplerPlugin* selectedSampler() const;
+    bool hasSubject() const override { return showsBeatTrack(); }
+
     /** The clip's notes under 100% are drawn again. */
     void rollChance();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); refreshProperties(); }
     void selectRow (int index);
     /** The selected row's place in `rows` (-1: none shows). */
     int selectedIndex() const;
@@ -114,10 +121,11 @@ private:
     /** A row's place in rowsOf's order (lowest note first) from its place here, or the other way about. */
     int placeOf (int index) const { return firstAtTop ? index : (int) rows.size() - 1 - index; }
     void layoutRows();
+    int rowHeight() const;   // every row's: the user's, or as the steps need
     int rowAt (int y);
     /** Reads the song: rows for what's there, and their values. */
     void refresh();
-    void songChanged() override { refresh(); }
+    void songChanged() override { refresh(); refreshProperties(); }
     void frame() override { if (isShowing()) refresh(); }
 
     bool wantsSounds (const juce::Array<juce::File>&) override { return showsBeatTrack(); }

@@ -50,6 +50,7 @@ struct PortalRow
     std::function<void (juce::Component&)> update;                      // `custom`: on every refresh
     int customHeight = 0;                                               // 0: a row
     bool beside = false;                                                // `custom`: beside its label, as a chooser is
+    std::function<void (juce::PopupMenu)> openMenu;                     // its right-click, given the row's own items (empty: those alone)
     std::function<bool()> shown;                                        // empty: always
     std::function<bool()> enabled;                                      // empty: always
     /** Small toggles after a number's or slider's value: Humanize's less and more. The key of its name turns one while the row has the keys. */

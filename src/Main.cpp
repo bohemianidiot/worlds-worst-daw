@@ -971,6 +971,7 @@ public:
                         return session->selection.selectClips ({ sound });
                     }
         });
+        properties ("beat", session->beat, [this, editFirst] { editFirst (true); });
         group = "palette";
         add ([this] { actions.run ("view.palette"); });   // the command palette, open (actions.md)
         add ([this, shoot]

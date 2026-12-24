@@ -5,7 +5,12 @@
 #include "engine/Song.h"
 #include "engine/Timeline.h"
 #include "engine/Tracks.h"
+#include "engine/AppSettings.h"
+#include "engine/Beat.h"
+#include "engine/Editing.h"
+#include "engine/Sampler.h"
 #include "ui/ArrangementView.h"
+#include "ui/BeatView.h"
 #include "ui/ClipRows.h"
 #include "ui/TrackRows.h"
 #include "ui/theme/ThemeLookAndFeel.h"
@@ -31,6 +36,7 @@ public:
         clips (t);
         tracks (t);
         arrangement (t);
+        beat (t);
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
 
@@ -235,6 +241,61 @@ private:
         expectWithinAbsoluteError (wwd::tempoAt (edit, {}), 90.0, 1e-6);
         edit.getUndoManager().undo();
         expectWithinAbsoluteError (wwd::tempoAt (edit, {}), 100.0, 1e-6);
+    }
+
+    void beat (wwd::test::TestEngine& t)
+    {
+        beginTest ("Beat: the selected row's Sampler, typed in its own units, one undo step each; its note swaps with a row already on it");
+        wwd::Song song (t.engine, t.folder.getChildFile ("BeatRows").getChildFile ("BeatRows.wwdsong"));
+        auto& edit = song.getEdit();
+        auto* track = wwd::addBeatTrack (edit);
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        wwd::BeatView view (song, *t.storage, selection, watcher, actions);
+        wwd::Panel panel (wwd::Zone::beat, "Beat", view);
+        panel.setSize (1000, 500);
+        auto& portal = view.propertiesPanel();
+        expect (! portal.isVisible(), "nothing to be about");
+
+        te::MidiClip::Ptr clip = track->insertMIDIClip ("beat", { te::TimePosition(), te::TimePosition::fromSeconds (2.0) }, nullptr);
+        wwd::setLooping (*clip, true);
+        selection.selectTrack (track);
+        selection.editClip (clip.get());
+        view.showProperties (true);
+        expect (portal.isVisible());
+        const auto rows = wwd::rowsOf (*track);
+        auto &first = *rows[0], &second = *rows[1];
+        wwd::setSelectedRow (*track, first.getRowNote());
+        portal.typeInRow ("beat.row.volume", "-6");
+        expectWithinAbsoluteError (first.volume->getCurrentValue(), -6.0f, 0.05f);
+        portal.typeInRow ("beat.row.tune", "-5");
+        expectWithinAbsoluteError (first.tune->getCurrentValue(), -5.0f, 0.01f);
+        expectWithinAbsoluteError (second.tune->getCurrentValue(), 0.0f, 0.01f);
+        wwd::undo (edit);
+        expectWithinAbsoluteError (first.tune->getCurrentValue(), 0.0f, 0.01f);
+        expectWithinAbsoluteError (first.volume->getCurrentValue(), -6.0f, 0.05f);
+        wwd::undo (edit);
+        expectWithinAbsoluteError (first.volume->getCurrentValue(), 0.0f, 0.05f);
+
+        const auto a = first.getRowNote(), b = second.getRowNote();
+        portal.typeInRow ("beat.row.note", juce::String (b));
+        expect (first.getRowNote() == b && second.getRowNote() == a);
+        expectEquals (wwd::selectedRow (*track), b, "still the same sound's row");
+
+        beginTest ("Beat: Length takes steps or bars, and Step size agrees with the header; a row height of your own is kept until it's automatic again");
+        portal.setSide (wwd::Portal::Pane::settings);
+        portal.typeInRow ("beat.clip.length", "14");
+        expectEquals (wwd::stepsOf (*clip), 14);
+        portal.typeInRow ("beat.clip.length", "2 bars");
+        expectEquals (wwd::stepsOf (*clip), 32);
+        wwd::undo (edit);
+        expectEquals (wwd::stepsOf (*clip), 14);
+        portal.typeInRow ("beat.view.rowHeight", "80");
+        expectEquals (t.storage->get (wwd::settings::beatRowHeight), 80);
+        t.storage->reset (wwd::settings::beatRowHeight);
+        expectEquals (t.storage->get (wwd::settings::beatRowHeight), 0);
     }
 };
 

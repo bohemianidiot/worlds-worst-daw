@@ -142,6 +142,12 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/ClipRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/TrackRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/ArrangementPortal.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/BeatPortal.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/BeatView.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/GrooveShape.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/Knob.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ModulationRail.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ParameterRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteToolOptions.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteTools.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveButton.cpp

@@ -2,6 +2,7 @@
 
 #include "engine/Groove.h"
 #include "Actions.h"
+#include "Portal.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace wwd
@@ -45,4 +46,7 @@ private:
     void showAmounts();
     void rename (const juce::String& name);
 };
+
+/** A clip's groove in Properties. `onAmounts`: as the button's. */
+PortalRow grooveRow (const juce::String& id, std::function<te::MidiClip*()> clipOf, Actions&, ActionScope&, std::function<void()> onAmounts = {});
 } // namespace wwd

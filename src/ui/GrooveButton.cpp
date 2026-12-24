@@ -1,4 +1,5 @@
 #include "GrooveButton.h"
+#include "PortalRows.h"
 #include "OperationCard.h"
 #include "PortalRows.h"
 #include "theme/Material.h"
@@ -237,5 +238,20 @@ void GrooveButton::rename (const juce::String& name)
         renameGroove (c->edit, name, window->getTextEditorContents ("name"));
         safe->refresh();
     }), true);
+}
+
+PortalRow grooveRow (const juce::String& id, std::function<te::MidiClip*()> clipOf, Actions& actions, ActionScope& scope, std::function<void()> onAmounts)
+{
+    auto row = rowOf (PortalRow::Kind::custom, id, "Groove", "The clip's groove: swing, or a feel taken from another clip. Drag it up or down for how much plays");
+    row.make = [=, &actions, &scope]
+    {
+        auto b = std::make_unique<GrooveButton> (clipOf, actions, scope);
+        b->dropDown = true;
+        b->onAmounts = onAmounts;
+        return b;
+    };
+    row.update = [] (juce::Component& c) { static_cast<GrooveButton&> (c).refresh(); };
+    row.beside = true;
+    return row;
 }
 } // namespace wwd

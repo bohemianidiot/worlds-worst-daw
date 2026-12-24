@@ -39,6 +39,29 @@ juce::String valueTooltip (StepValue value)   // DRAFT wording
 }
 } // namespace
 
+/** The edge under a row: dragged, it sets every row's height (the setting); a double-click goes back to automatic. */
+class BeatView::RowEdge final : public juce::Component,
+                                public juce::SettableTooltipClient
+{
+public:
+    explicit RowEdge (BeatView& v) : view (v)
+    {
+        setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+        setTooltip ("Drag to make every row taller or lower. Double-click: as tall as the steps.");
+    }
+    void mouseDown (const juce::MouseEvent&) override { from = view.rowHeight(); }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        view.storage.set (settings::beatRowHeight, juce::jlimit (t.size.row, (int) settings::beatRowHeight.max, from + e.getDistanceFromDragStartY()));
+    }
+    void mouseDoubleClick (const juce::MouseEvent&) override { view.storage.set (settings::beatRowHeight, 0); }
+
+private:
+    BeatView& view;
+    int from = 0;
+};
+
 /** One row: M (mute), the row name over its waveform, then the clip's steps in groups of a beat. Click a name to hear and
     select it, drag it up or down to move the row, right-click it for more. In Steps mode, click a step to turn it on or
     off, drag to paint; in a value mode, drag an on step up or down to set its value, across steps to draw a line,
@@ -53,6 +76,7 @@ public:
         mute.setTooltip ("Mute this row.");
         mute.onClick = [this] { setDeviceOn (*sampler, ! sampler->isEnabled()); };
         addAndMakeVisible (mute);
+        addAndMakeVisible (edge);
         lookAndFeelChanged();
     }
 
@@ -68,6 +92,7 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         mute.setBounds (getLocalBounds().removeFromLeft (t.size.toggle).withSizeKeepingCentre (t.size.toggle, t.size.toggle));
+        edge.setBounds (getLocalBounds().removeFromBottom ((t.size.beatRow - t.size.beatStep) / 2));   // the gap under the steps
     }
 
     void lookAndFeelChanged() override
@@ -368,6 +393,7 @@ private:
     BeatView& view;
     juce::ReferenceCountedObjectPtr<SamplerPlugin> sampler;
     IconButton mute { "mute", "M" };
+    RowEdge edge { view };
     std::optional<bool> painting;           // during a Steps drag that began on a step: what it paints (on or off)
     int hoverStep = -1;
     std::optional<ValueDrag> valueDrag;     // during a value drag that began on an on step
@@ -405,7 +431,9 @@ private:
     juce::Rectangle<int> stepArea (int step) const
     {
         const auto x = stepsLeft() + step * (view.stepSize + view.stepGap) + (step / view.beatSteps) * view.stepGap;
-        return { x, (getHeight() - view.stepSize) / 2, view.stepSize, view.stepSize };
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto height = view.storage.get (settings::beatRowHeight) > 0 ? getHeight() - (t.size.beatRow - t.size.beatStep) : view.stepSize;   // they fill a height of your own
+        return { x, (getHeight() - height) / 2, view.stepSize, height };
     }
 
     /** The step under x, counting the gaps as the step to their left; -1 outside the steps. */
@@ -467,6 +495,7 @@ BeatView::BeatView (Song& s, AppPropertyStorage& store, Selection& sel, SongWatc
     : song (s), edit (s.getEdit()), storage (store), selection (sel), watcher (w), actions (a)
 {
     addActions();
+    makeProperties (*this, describe(), &storage, actions, *this, true);
     ThemeLookAndFeel::setTextStyle (title, TextStyle::title);
     hint.setJustificationType (juce::Justification::centredLeft);
 
@@ -598,22 +627,7 @@ void BeatView::change (const std::function<void (te::MidiClip&)>& how)
         edit.getUndoManager().beginNewTransaction();
         how (*c);
         refresh();
-    }
-}
-
-void BeatView::addPanelMenu (juce::PopupMenu& menu)
-{
-    actions.addTo (menu, "beat.firstRowAtTop", this);
-    actions.addTo (menu, "beat.showNotes", this);
-    if (auto* c = clip(); c != nullptr && usesChance (*c))
-        menu.addItem ("New chance roll", [this] { rollChance(); });
-    if (auto* c = clip(); c != nullptr && hasVariations (*c))
-    {
-        menu.addSeparator();
-        actions.addTo (menu, "beat.nextVariation", this);
-        for (int i = 0; i < maxVariations; ++i)
-            if (i != variationOf (*c) && hasVariation (*c, i))
-                menu.addItem ("Remove variation " + variationButtons[(size_t) i].getButtonText(), [this, i] { change ([i] (te::MidiClip& m) { removeVariation (m, i); }); });
+        refreshProperties();
     }
 }
 
@@ -644,6 +658,7 @@ void BeatView::selectRow (int index)
         onRowSelected (&sampler);
     for (auto& row : rows)
         row->repaint();
+    refreshProperties();
 }
 
 int BeatView::selectedIndex() const
@@ -805,6 +820,13 @@ void BeatView::refresh()
         row->refresh();
 }
 
+int BeatView::rowHeight() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto own = storage.get (settings::beatRowHeight);
+    return own > 0 ? std::max (t.size.row, own) : std::max (stepSize, t.size.beatStep) + t.size.beatRow - t.size.beatStep;
+}
+
 void BeatView::layoutRows()
 {
     // Steps (and their gaps, and the rows around them) fit the view's width, from half the theme's size up to 3x (DRAFT
@@ -815,7 +837,6 @@ void BeatView::layoutRows()
     const auto room = viewport.getWidth() - viewport.getScrollBarThickness() - left;
     stepSize = juce::jlimit (std::max (1, t.size.beatStep / 2), 3 * t.size.beatStep, (int) (room / (stepCount * (1.0 + gapsPerStep))));
     stepGap = t.size.beatStepGap * stepSize / t.size.beatStep;   // rounded down, so the steps never overshoot the room
-    const auto rowHeight = std::max (stepSize, t.size.beatStep) + t.size.beatRow - t.size.beatStep;
     const auto width = left + stepCount * (stepSize + stepGap) + (stepCount / beatSteps) * stepGap;
     // + Row where the next row would go: under the last, or over the first when they run the piano roll's way.
     int y = 0;
@@ -824,8 +845,8 @@ void BeatView::layoutRows()
         placeAdd();
     for (auto& row : rows)
     {
-        row->setBounds (0, y, width, rowHeight);
-        y += rowHeight;
+        row->setBounds (0, y, width, rowHeight());
+        y += rowHeight();
     }
     if (firstAtTop)
         placeAdd();

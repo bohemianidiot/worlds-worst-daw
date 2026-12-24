@@ -2060,6 +2060,8 @@ void Portal::showRowMenu (RowView& r)
         m.addItem ("Hide this row", [this, id = r.row.id] { hiddenRows.addIfNotAlreadyThere (id); save(); refresh(); });
         m.addItem ("Bring back hidden rows...", [this] { showMenu(); });
     }
+    if (r.row.openMenu != nullptr)
+        return r.row.openMenu (std::move (m));
     styleMenu::show (std::move (m));
 }
 

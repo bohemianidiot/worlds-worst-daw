@@ -817,16 +817,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
         auto* c = shownClip();
         return c != nullptr ? juce::Array<te::Clip*> { c } : juce::Array<te::Clip*>();
     }, [this] { return gridStep(); }, [this] { refresh(); } } };
-    auto groove = rowOf (PortalRow::Kind::custom, "notes.clip.groove", "Groove", "The clip's groove: swing, or a feel taken from another clip. Drag it up or down for how much plays");
-    groove.make = [this]
-    {
-        auto b = std::make_unique<GrooveButton> ([this] { return shownClip(); }, actions, *this);
-        b->dropDown = true;
-        b->onAmounts = [this] { openAdjustment ("groove"); };
-        return b;
-    };
-    groove.update = [] (juce::Component& c) { static_cast<GrooveButton&> (c).refresh(); };
-    groove.beside = true;
+    const auto groove = grooveRow ("notes.clip.groove", [this] { return shownClip(); }, actions, *this, [this] { openAdjustment ("groove"); });
     auto crop = rowOf (PortalRow::Kind::buttons, "notes.clip.crop", "Crop to clip", "Deletes the notes outside what the clip plays and cuts those across its edges");
     crop.buttons = { { "Crop to clip", crop.tip, [this] { cropToClip(); }, [this] { return source != nullptr && ! notes.empty(); } } };
     // Start and End also slide, a grid step at a time from where they were: one undo step a drag.

@@ -92,6 +92,9 @@ inline const AppSetting<bool> beatFirstRowAtTop { { .id = "beatFirstRowAtTop", .
     .help = "Off, rows run from the bottom up, as the piano roll does.", .words = "order kick channel rack" }, true };
 inline const AppSetting<bool> beatShowNotes { { .id = "beatShowNotes", .group = beats, .name = "Show each row's note",
     .help = "The note that plays a row, beside its name.", .words = "pitch key pad" }, true };
+inline const AppSetting<int> beatRowHeight { { .id = "beat.rowHeight", .group = beats, .name = "Row height",
+    .help = "How tall each row of the Beat panel is; 0 fits it to the steps. The edge under any row drags it too.", .words = "size tall pads zoom", .max = 160, .suffix = " px",
+    .zero = "Automatic" }, 0 };
 
 // Sounds
 inline const AppSetting<bool> soundsFollow { { .id = "soundsFollow", .group = sounds, .name = "Added loops follow the song's tempo",

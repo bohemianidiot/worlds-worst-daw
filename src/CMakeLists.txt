@@ -110,6 +110,8 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/ClipRows.cpp
     ui/TrackRows.cpp
     ui/ArrangementPortal.cpp
+    ui/BeatPortal.cpp
+    ui/ParameterRows.cpp
     ui/Portal.cpp
     ui/NotesView.cpp
     ui/NotesPortal.cpp

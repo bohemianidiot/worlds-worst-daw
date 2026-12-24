@@ -107,6 +107,23 @@ We read `te::StepClip` and `te::SamplerPlugin` (Tracktion v3.2.0) first. We writ
 - A track whose rows have channels can't be frozen or bounced as one (its file would be missing them): the items are greyed out. Put the rows back, or bounce the channels by exporting stems.
 - **How:** rows add to one stream as it goes down the chain. A row with a channel stands before those without, followed by a hidden send to its bus and a hidden *cut* that empties the stream. A last cut, the *gate*, closes when only a row's channel is soloed, since the track must keep running to feed it (`src/engine/RowChannels.h`). A cut with no send before it lets sound through, so a deleted bus or a track copied to another song never goes silent.
 
+### Properties (push 2, session D; DRAFT)
+The panel's side panel, as every window's (properties-portal.md "Other windows"). It serves pillar 4: a sound's tune, length and level sit beside its steps, so shaping a kit doesn't mean leaving the beat for the Devices panel.
+
+**Tool:**
+- **The selected row** (*its name*): *Name*, *Replace sample...*, *Note* (a name or a number; a row already on it swaps), *Mute*, *Its own channel*; then its Sampler: *Volume*, *Pan*, *Tune*, *Start*, *End*, *Note length*, and under *More* the *Fine tune*, *Attack*, *Release*, *Choke* and *Reverse*. They are the Sampler's own parameters: automation, MIDI learn and modulation see the same ones, and a modulated one shows where it is set, not where it is being moved to.
+- **Quick actions**, as they apply: *Edit in Notes*, *Clear row*, *New chance roll*, *Next variation*, *Remove variation*.
+
+**Settings:**
+- **Clip:** *Name*, *Colour*, *Length*, *Step size*, *Groove* with its amount, *Repeat*.
+- **View:** *First row at the top*, *Show each row's note*, *Row height* (new, yours in every song: automatic, or a height; a drag of the edge under any row sets it for all, a double-click there goes back to automatic).
+
+**The header keeps** the variations, Length, Step size, Groove and the four modes (DRAFT): they're what you reach for with every beat, and Properties may be folded. They're the same values, shown twice on purpose.
+
+**Moved:** everything in the ... menu.
+
+**Tests:** a row's values typed, dragged and undone in one step; Note swapping; the clip's length and step size from the panel and the header agreeing; the row height kept, and automatic again.
+
 ### Slicing a loop (17.3)
 *Prior art: Live's Slice to New MIDI Track (at transients, warp markers or a note length, one pad each), Logic's Convert Regions to New Sampler Track, FL's Slicex. All leave the original and lay down the notes that rebuild it; ours does too.*
 - **Right-click an audio clip ▸ Slice to a beat track** (the arrangement and the Audio panel; not Session cells): *At its hits*, *At its warp markers*, *Every beat*, *Every 1/8*, *Every 1/16*.
