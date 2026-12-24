@@ -73,15 +73,7 @@ private:
     std::unique_ptr<Strip> content;   // the cards in a row, on their racks; devices and racks are dragged along it
     std::vector<std::unique_ptr<Card>> cards;
     std::vector<std::unique_ptr<RackHead>> racks;   // as racksOf() lists them
-    /** The column's right edge, to drag. */
-    struct Edge final : juce::Component
-    {
-        std::function<void (int)> onDrag;
-        int from = 0;
-        Edge() { setMouseCursor (juce::MouseCursor::LeftRightResizeCursor); }
-        void mouseDown (const juce::MouseEvent&) override { from = getX(); }
-        void mouseDrag (const juce::MouseEvent& e) override { onDrag (from + e.getEventRelativeTo (getParentComponent()).getDistanceFromDragStartX()); }
-    } railEdge;
+    PartEdge railEdge;   // the column's right edge
     int railWidth = 0;   // 0: the theme's
     bool wasEmpty = false;
     int widthOfRail() const;

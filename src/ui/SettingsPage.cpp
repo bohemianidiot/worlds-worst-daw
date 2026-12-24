@@ -1,7 +1,6 @@
 #include "SettingsPage.h"
 #include "engine/AppSettings.h"
 #include "theme/ThemeText.h"
-#include "AppearancePage.h"
 #include "BrowserPanel.h"
 #include "Panel.h"
 #include "PluginsSection.h"
@@ -12,7 +11,7 @@ namespace wwd
 {
 namespace
 {
-/** A caption and its control on the General page, in the device selector's own columns (JUCE lays it out: captions
+/** A caption and its control in the Audio group, in the device selector's own columns (JUCE lays it out: captions
     right-aligned before 35% of the width, controls from there across the next 60%), so the page has one label column. */
 void placeRow (juce::Label& caption, juce::Component& control, juce::Rectangle<int> row)
 {
@@ -87,103 +86,7 @@ private:
     }
 };
 
-class Preferences final : public juce::Component,
-                          private juce::ChangeListener
-{
-public:
-    explicit Preferences (AppPropertyStorage& storage) : settings (storage.getPropertiesFile())
-    {
-        stopCaption.setText ("Stop", juce::dontSendNotification);
-        ThemeLookAndFeel::setTextStyle (stopCaption, TextStyle::label);
-        stopCaption.setJustificationType (juce::Justification::centredRight);   // placeRow's column
-
-        // Item index = StopBehaviour value.
-        stopBehaviour.addItemList ({ "Return to where Play began", "Stay where stopped (Stop again: go to start)", "Return to the start" }, 1);
-        stopBehaviour.setSelectedItemIndex ((int) storage.get (settings::stopBehaviour), juce::dontSendNotification);
-        // The Play button's right-click sets it too (actions.md), and the question about a sound's sample rate has a
-        // "Don't ask again": read again whenever a setting changes.
-        reread = [this, &storage]
-        {
-            stopBehaviour.setSelectedItemIndex ((int) storage.get (settings::stopBehaviour), juce::dontSendNotification);
-            offerRate.setToggleState (storage.get (settings::offerSampleRate), juce::dontSendNotification);
-            keepWorkspaces.setToggleState (storage.get (settings::keepWorkspaces), juce::dontSendNotification);
-        };
-        playheadCaption.setText ("Playhead", juce::dontSendNotification);
-        playFromCaption.setText ("Play from", juce::dontSendNotification);
-        for (auto* caption : { &playheadCaption, &playFromCaption })
-        {
-            ThemeLookAndFeel::setTextStyle (*caption, TextStyle::label);
-            caption->setJustificationType (juce::Justification::centredRight);
-            addAndMakeVisible (caption);
-        }
-        playheadSnaps.setTooltip ("Where a click in the bar numbers puts it. Alt-click always puts it exactly where you click.");
-        playheadSnaps.setToggleState (storage.get (settings::playheadSnaps), juce::dontSendNotification);
-        playheadSnaps.onClick = [this, &storage] { storage.set (settings::playheadSnaps, playheadSnaps.getToggleState()); };
-        playFrom.addItemList ({ "Exactly where the playhead is", "The beat line before it", "The bar line before it" }, 1);   // item index = PlayFrom value
-        playFrom.setSelectedItemIndex ((int) storage.get (settings::playFrom), juce::dontSendNotification);
-        playFrom.onChange = [this, &storage] { storage.set (settings::playFrom, (PlayFrom) playFrom.getSelectedItemIndex()); };
-        addAndMakeVisible (playheadSnaps);
-        addAndMakeVisible (playFrom);
-        workspacesCaption.setText ("Workspaces", juce::dontSendNotification);
-        ThemeLookAndFeel::setTextStyle (workspacesCaption, TextStyle::label);
-        workspacesCaption.setJustificationType (juce::Justification::centredRight);
-        keepWorkspaces.setTooltip ("Off: every launch puts the workspace tabs back to the presets they were made from.");
-        keepWorkspaces.onClick = [this, &storage] { storage.set (settings::keepWorkspaces, keepWorkspaces.getToggleState()); };
-        addAndMakeVisible (workspacesCaption);
-        addAndMakeVisible (keepWorkspaces);
-        rateCaption.setText ("Sample rate", juce::dontSendNotification);
-        ThemeLookAndFeel::setTextStyle (rateCaption, TextStyle::label);
-        rateCaption.setJustificationType (juce::Justification::centredRight);
-        offerRate.onClick = [this, &storage] { storage.set (settings::offerSampleRate, offerRate.getToggleState()); };
-        addAndMakeVisible (rateCaption);
-        addAndMakeVisible (offerRate);
-        stopBehaviour.onChange = [this, &storage]
-        {
-            storage.set (settings::stopBehaviour, (StopBehaviour) stopBehaviour.getSelectedItemIndex());
-        };
-
-        addAndMakeVisible (stopCaption);
-        addAndMakeVisible (stopBehaviour);
-        reread();
-        settings.addChangeListener (this);
-        lookAndFeelChanged();
-    }
-
-    ~Preferences() override { settings.removeChangeListener (this); }
-
-    static constexpr int numRows = 5;
-
-    void resized() override
-    {
-        auto area = getLocalBounds();
-        const auto rowHeight = ThemeLookAndFeel::theme (*this).size.row;
-        placeRow (stopCaption, stopBehaviour, area.removeFromTop (rowHeight));
-        placeRow (playFromCaption, playFrom, area.removeFromTop (rowHeight));
-        placeRow (playheadCaption, playheadSnaps, area.removeFromTop (rowHeight));
-        placeRow (rateCaption, offerRate, area.removeFromTop (rowHeight));
-        placeRow (workspacesCaption, keepWorkspaces, area.removeFromTop (rowHeight));
-    }
-
-    void lookAndFeelChanged() override
-    {
-        for (auto* caption : { &stopCaption, &rateCaption, &workspacesCaption, &playheadCaption, &playFromCaption })
-            caption->setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
-        resized();
-    }
-
-
-private:
-    juce::Label stopCaption, rateCaption, workspacesCaption, playheadCaption, playFromCaption;
-    juce::ComboBox playFrom;
-    juce::ComboBox stopBehaviour;
-    juce::ToggleButton offerRate { "Offer to switch when a sound's is different" }, keepWorkspaces { "Open as I left them" }, playheadSnaps { "Clicks put it on the grid" };
-    std::function<void()> reread;
-    juce::PropertiesFile& settings;
-
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { reread(); }
-};
-
-/** Settings -> Browser: the browser's places, managed in one spot (see docs/systems/browser.md). */
+/** The browser's places, managed in one spot (docs/systems/browser.md). */
 class BrowserSection final : public juce::Component,
                              private juce::ListBoxModel,
                              private juce::ChangeListener
@@ -268,90 +171,168 @@ private:
 
 } // namespace
 
-/** The sections, each a heading and its rows on a panel, laid out for the view's width. */
-class SettingsPage::Content final : public juce::Component,
-                      private juce::ComponentListener,
-                      private juce::AsyncUpdater
+/** A group, or what a search found: a card for each group with its heading, its settings and what else it holds, laid
+    out for the view's width. */
+class SettingsPage::Sheet final : public juce::Component,
+                                  private juce::ComponentListener,
+                                  private juce::AsyncUpdater
 {
 public:
-    Content (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, PluginScanner& scanner, Places& places)
-        : selector (dm, 0, 256, 0, 256, false, false, true, false), latency (dm), preferences (storage),
-          plugins (scanner), browser (places)
+    Sheet (juce::AudioDeviceManager& dm, AppPropertyStorage& s, PluginScanner& scanner, Places& places)
+        : storage (s), selector (dm, 0, 256, 0, 256, false, false, true, false), latency (dm), plugins (scanner), browser (places)
     {
-        const char* names[numSections] = { "Audio", "Preferences", "Plugins", "Browser" };
-        for (int i = 0; i < numSections; ++i)
-        {
-            headings[i].setText (names[i], juce::dontSendNotification);
-            ThemeLookAndFeel::setTextStyle (headings[i], TextStyle::title);
-            addAndMakeVisible (headings[i]);
-        }
-
-        for (auto* c : std::initializer_list<juce::Component*> { &selector, &latency, &preferences, &plugins, &browser })
-            addAndMakeVisible (c);
+        for (auto* c : std::initializer_list<juce::Component*> { &selector, &latency, &plugins, &browser, &nothing })
+            addChildComponent (c);
         plugins.onHeightChanged = [this] { triggerAsyncUpdate(); };
-
         selector.addComponentListener (this);   // it sets its own height, e.g. when the device changes
+        ThemeLookAndFeel::setTextStyle (nothing, TextStyle::body);
     }
 
-    ~Content() override { selector.removeComponentListener (this); }
+    ~Sheet() override { selector.removeComponentListener (this); }
 
-    /** Places the sections for `width` and sizes this to fit them. */
+    std::function<void (int group)> onOpen;
+
+    /** One whole group. */
+    void showGroup (int group)
+    {
+        clear();
+        auto& card = add (group, settingsIn (settings::groups[group].name));
+        const juce::String name (settings::groups[group].name);
+        if (name == settings::audio)
+            card.rest = { { &selector, [this] { return selector.getHeight(); } }, { &latency, [this] { return LatencyRows::numRows * row(); } } };
+        else if (name == settings::sounds)
+            card.rest = { { &browser, [this] { return BrowserSection::numRows * row(); } } };
+        else if (name == settings::plugins)
+            card.rest = { { &plugins, [this] { return plugins.getIdealHeight(); } } };
+        for (auto& [part, height] : card.rest)
+            part->setVisible (true);
+        layout (getWidth());
+    }
+
+    /** What a search found; each card's heading opens its whole group. `none` says there's nothing. */
+    void showFound (const std::vector<FoundGroup>& found, const juce::String& none)
+    {
+        clear();
+        for (const auto& in : found)
+        {
+            auto& card = add (in.group, in.settings);
+            card.open = std::make_unique<juce::TextButton> ("Open");
+            card.open->setTooltip (juce::String ("Shows all of ") + settings::groups[in.group].name);
+            card.open->onClick = [this, group = in.group]   // later: it replaces the button
+            {
+                juce::MessageManager::callAsync ([safe = juce::Component::SafePointer (this), group] { if (safe != nullptr) safe->onOpen (group); });
+            };
+            addAndMakeVisible (*card.open);
+            if (in.rest)
+            {
+                card.holds = std::make_unique<juce::Label> (juce::String(), settings::groups[in.group].holds);
+                ThemeLookAndFeel::setTextStyle (*card.holds, TextStyle::body);
+                addAndMakeVisible (*card.holds);
+            }
+        }
+        nothing.setText (none, juce::dontSendNotification);
+        nothing.setVisible (found.empty());
+        layout (getWidth());
+    }
+
+    /** Places the cards for `width` and sizes this to fit them. */
     void layout (int width)
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         selector.setItemHeight (t.size.row);
-
-        // Each section is a card whose content keeps clear of its corners, outline and bevel (the panel rule).
-        const auto pad = cardPadding();
-        const int x = t.space.m + pad, w = width - 2 * x;
-        int y = x;
-        const auto between = 2 * pad + t.space.m;   // card to card
-        const auto place = [&] (juce::Component& c, int height, int gapAfter)
+        const auto pad = settingsCardPadding (t);
+        const int x = t.space.m + pad, w = std::max (1, width - 2 * x);
+        int y = t.space.m;
+        if (nothing.isVisible())
         {
-            c.setBounds (x, y, w, height);   // the selector may change its own height here
-            y += c.getHeight() + gapAfter;
-        };
-
-        place (headings[0], t.size.row, t.space.s);
-        place (selector, selector.getHeight(), t.space.m);
-        place (latency, LatencyRows::numRows * t.size.row, between);
-        place (headings[1], t.size.row, t.space.s);
-        place (preferences, Preferences::numRows * t.size.row, between);
-        place (headings[2], t.size.row, t.space.s);
-        place (plugins, plugins.getIdealHeight(), between);
-        place (headings[3], t.size.row, t.space.s);
-        place (browser, BrowserSection::numRows * t.size.row, x);
-
+            nothing.setBounds (x, y, w, t.size.row);
+            y += t.size.row;
+        }
+        for (auto& card : cards)
+        {
+            y += pad;
+            const auto top = y;
+            const auto place = [&] (juce::Component& c, int height)
+            {
+                c.setBounds (x, y, w, height);   // the selector may change its own height here
+                y += c.getHeight();
+            };
+            place (*card.heading, t.size.row);
+            if (card.open != nullptr)
+                card.open->setBounds (card.heading->getBounds().removeFromRight (ThemeText::fitWidth (t, TextStyle::button, card.open->getButtonText())));
+            y += t.space.xs;
+            for (auto& [part, height] : card.rest)
+            {
+                place (*part, height());
+                y += t.space.m;
+            }
+            if (card.holds != nullptr)
+                place (*card.holds, t.size.row);
+            if (card.rows != nullptr)
+                place (*card.rows, card.rows->heightFor (w));
+            card.area = { x, top, w, y - top };
+            y += pad + t.space.m;
+        }
         setSize (width, y);
         repaint();
     }
 
     void paint (juce::Graphics& g) override
     {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        const juce::Component* lastOfSection[numSections] = { &latency, &preferences, &plugins, &browser };
-
-        for (int i = 0; i < numSections; ++i)
-            paintMaterial (g, headings[i].getBounds().getUnion (lastOfSection[i]->getBounds()).expanded (cardPadding()).toFloat(),
-                           t.material (MaterialRole::card, "settings/section"), { t, this });
+        for (const auto& card : cards)
+            paintSettingsCard (g, *this, card.area);
     }
 
-    void lookAndFeelChanged() override { layout (getWidth()); }
+    void lookAndFeelChanged() override
+    {
+        const auto muted = ThemeLookAndFeel::theme (*this).roles.textMuted;
+        nothing.setColour (juce::Label::textColourId, muted);
+        for (auto& card : cards)
+            if (card.holds != nullptr)
+                card.holds->setColour (juce::Label::textColourId, muted);
+        layout (getWidth());
+    }
 
 private:
-    static constexpr int numSections = 4;
-
-    int cardPadding() const
+    struct Card
     {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        return std::max (t.space.m, Panel::insetsFor (t, t.material (MaterialRole::card, "settings/section")));
-    }
-    juce::Label headings[numSections];
+        std::unique_ptr<juce::Label> heading, holds;
+        std::unique_ptr<juce::TextButton> open;
+        std::unique_ptr<SettingRows> rows;
+        std::vector<std::pair<juce::Component*, std::function<int()>>> rest;
+        juce::Rectangle<int> area;
+    };
+
+    AppPropertyStorage& storage;
+    std::vector<Card> cards;
     juce::AudioDeviceSelectorComponent selector;
     LatencyRows latency;
-    Preferences preferences;
     PluginsSection plugins;
     BrowserSection browser;
+    juce::Label nothing;
+
+    int row() const { return ThemeLookAndFeel::theme (*this).size.row; }
+
+    void clear()
+    {
+        for (auto& card : cards)
+            for (auto& [part, height] : card.rest)
+                part->setVisible (false);
+        cards.clear();
+        nothing.setVisible (false);
+    }
+
+    Card& add (int group, std::vector<const SettingInfo*> found)
+    {
+        auto& card = cards.emplace_back();
+        card.heading = std::make_unique<juce::Label> (juce::String(), settings::groups[group].name);
+        ThemeLookAndFeel::setTextStyle (*card.heading, TextStyle::title);
+        card.heading->setInterceptsMouseClicks (false, false);
+        addAndMakeVisible (*card.heading);
+        if (! found.empty())
+            addAndMakeVisible (*(card.rows = std::make_unique<SettingRows> (storage, std::move (found))));
+        return card;
+    }
 
     // Later, not now: the selector also resizes itself in the middle of layout().
     void componentMovedOrResized (juce::Component&, bool, bool wasResized) override
@@ -363,62 +344,204 @@ private:
     void handleAsyncUpdate() override { layout (getWidth()); }
 };
 
-SettingsPage::SettingsPage (juce::AudioDeviceManager& dm, AppPropertyStorage& storage, ThemeManager& themeManager,
-                            PluginScanner& scanner, Places& places, Shortcuts& shortcuts, MidiMap& midi)
-    : content (std::make_unique<Content> (dm, storage, scanner, places)), appearance (themeManager), keys (shortcuts, midi, storage)
+//==============================================================================
+namespace
 {
-    general.setViewedComponent (content.get(), false);
-    general.setScrollBarsShown (true, false);
-    for (auto* b : { &generalTab, &appearanceTab, &keysTab })
+constexpr const char* lastGroup = "settings.group";
+constexpr const char* listWidthKey = "settings.list";
+
+int groupNamed (const juce::String& name)
+{
+    for (int i = 0; i < (int) std::size (settings::groups); ++i)
+        if (name == settings::groups[i].name)
+            return i;
+    return 0;
+}
+} // namespace
+
+bool SettingsPage::Search::keyPressed (const juce::KeyPress& key)
+{
+    if (key != juce::KeyPress::escapeKey)
+        return TextEditor::keyPressed (key);
+    if (isEmpty())
+        return false;   // on to the panel, which closes
+    clear();
+    return true;
+}
+
+void SettingsPage::Search::paintOverChildren (juce::Graphics& g)
+{
+    TextEditor::paintOverChildren (g);
+    if (! isEmpty())
+        return;
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    g.setColour (t.roles.textMuted);
+    ThemeText::draw (g, t, TextStyle::body, "Search settings", getLocalBounds().reduced (t.space.m, 0).toFloat(), juce::Justification::centredLeft);
+}
+
+SettingsPage::SettingsPage (juce::AudioDeviceManager& dm, AppPropertyStorage& s, ThemeManager& themeManager,
+                            PluginScanner& scanner, Places& places, Shortcuts& shortcuts, MidiMap& midi)
+    : storage (s), sheet (std::make_unique<Sheet> (dm, s, scanner, places)), appearance (themeManager), keys (shortcuts, midi, s),
+      watcher (s, declaredSettings(), [this] { countChanged(); })
+{
+    view.setViewedComponent (sheet.get(), false);
+    view.setScrollBarsShown (true, false);
+    sheet->onOpen = [this] (int group) { showGroup (settings::groups[group].name); };
+    search.onTextChange = [this] { showFound(); };
+    changedOnly.setClickingTogglesState (true);
+    changedOnly.setTooltip ("Shows only the settings you've changed");
+    changedOnly.onClick = [this] { showFound(); };
+    resetAll.setTooltip ("Puts every setting back to its default");
+    resetAll.onClick = [this]
     {
-        b->setClickingTogglesState (false);
-        addAndMakeVisible (b);
-    }
-    generalTab.onClick = [this] { showPage (0); };
-    appearanceTab.onClick = [this] { showPage (1); };
-    addAndMakeVisible (general);
-    keysTab.onClick = [this] { showPage (2); };
+        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::NoIcon, "Reset all settings",
+                                            "Put every setting back to its default? Your audio device, plugins, sample folders, theme, shortcuts, MIDI map and workspaces stay as they are.",
+                                            "Reset", "Cancel", this, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer (this)] (int ok)
+                                            {
+                                                if (ok != 1 || safe == nullptr)
+                                                    return;
+                                                safe->storage.resetAllSettings();
+                                                safe->showFound();
+                                            }));
+    };
+    yours.setText ("These are yours: the same in every song. A song's own settings are in each panel's Properties.", juce::dontSendNotification);
+    ThemeLookAndFeel::setTextStyle (yours, TextStyle::small);
+    list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+    list.setTitle ("Groups");
+    listEdge.onDrag = [this] (int x)
+    {
+        storage.setPortalState (listWidthKey, juce::String (std::max (1, x - ThemeLookAndFeel::theme (*this).space.m)));
+        resized();
+    };
+    for (auto* c : std::initializer_list<juce::Component*> { &search, &resetAll, &changedOnly, &list, &view, &yours, &listEdge })
+        addAndMakeVisible (c);
     addChildComponent (appearance);
     addChildComponent (keys);
-    showPage (0);
+    countChanged();
+    showGroup (storage.getPortalState (lastGroup));
 }
 
 SettingsPage::~SettingsPage() = default;
 
-void SettingsPage::showPage (int page)
+void SettingsPage::start()
 {
-    generalTab.setToggleState (page == 0, juce::dontSendNotification);
-    appearanceTab.setToggleState (page == 1, juce::dontSendNotification);
-    keysTab.setToggleState (page == 2, juce::dontSendNotification);
-    general.setVisible (page == 0);
-    keys.setVisible (page == 2);
-    appearance.setVisible (page == 1);
+    search.setText ({}, false);
+    changedOnly.setToggleState (false, juce::dontSendNotification);
+    showGroup (settings::groups[group].name);
+    if (search.isShowing())
+        search.grabKeyboardFocus();
+}
+
+void SettingsPage::showGroup (const juce::String& name)
+{
+    group = groupNamed (name);
+    storage.setPortalState (lastGroup, settings::groups[group].name);
+    search.setText ({}, false);
+    changedOnly.setToggleState (false, juce::dontSendNotification);
+    list.selectRow (group);
+    const juce::String shown (settings::groups[group].name);
+    show (shown == settings::appearance ? (juce::Component&) appearance : shown == settings::keys ? (juce::Component&) keys : view);
+    if (view.isVisible())
+        sheet->showGroup (group);
+    view.setViewPosition (0, 0);
+}
+
+void SettingsPage::find (const juce::String& text, bool changed)
+{
+    search.setText (text, false);
+    changedOnly.setToggleState (changed, juce::dontSendNotification);
+    showFound();
+}
+
+/** What the search and Changed leave, or the group again when neither is on. */
+void SettingsPage::showFound()
+{
+    const auto typed = search.getText().trim();
+    const auto changed = changedOnly.getToggleState();
+    if (typed.isEmpty() && ! changed)
+        return showGroup (settings::groups[group].name);
+    list.deselectAllRows();
+    show (view);
+    sheet->showFound (storage.findSettings (typed, changed),
+                      typed.isEmpty() ? juce::String ("Nothing is changed: every setting is at its default.")
+                                      : changed ? "No changed setting matches \"" + typed + "\"." : "No setting matches \"" + typed + "\".");
+    view.setViewPosition (0, 0);
+}
+
+void SettingsPage::show (juce::Component& page)
+{
+    for (auto* c : std::initializer_list<juce::Component*> { &view, &appearance, &keys })
+        c->setVisible (c == &page);
+    resetAll.setVisible (changedOnly.getToggleState());
+    resized();
+}
+
+void SettingsPage::countChanged()
+{
+    const auto& all = declaredSettings();
+    const auto count = (int) std::count_if (all.begin(), all.end(), [this] (const SettingInfo* s) { return storage.isChanged (*s); });
+    changedOnly.setButtonText (count > 0 ? "Changed (" + juce::String (count) + ")" : juce::String ("Changed"));
+    resetAll.setEnabled (count > 0);
+    resized();
+}
+
+void SettingsPage::showStyle (const StyleTarget& target)
+{
+    showGroup (settings::appearance);
+    appearance.showStyle (target);
+}
+
+int SettingsPage::listWidth() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto saved = storage.getPortalState (listWidthKey).getIntValue();
+    return juce::jlimit (t.size.button, std::max (t.size.button, getWidth() / 3), saved > 0 ? saved : t.size.settingsList);
+}
+
+void SettingsPage::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const juce::Rectangle<int> area (width, height);
+    if (selected)
+        paintRowHighlight (g, t, area.toFloat());
+    g.setColour (selected ? t.roles.textPrimary : t.roles.textMuted);
+    ThemeText::draw (g, t, TextStyle::list, settings::groups[row].name, area.reduced (t.space.s, 0).toFloat(), juce::Justification::centredLeft);
+}
+
+void SettingsPage::selectedRowsChanged (int row)
+{
+    if (row >= 0 && (row != group || ! search.isEmpty() || changedOnly.getToggleState()))
+        showGroup (settings::groups[row].name);
+}
+
+void SettingsPage::lookAndFeelChanged()
+{
+    const auto muted = ThemeLookAndFeel::theme (*this).roles.textMuted;
+    yours.setColour (juce::Label::textColourId, muted);
+    resized();
 }
 
 void SettingsPage::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds();
-    auto tabs = area.removeFromTop (t.size.row + t.space.m).reduced (t.space.xl, 0).withTrimmedTop (t.space.m);
-    const auto width = std::min (t.size.button * 4, tabs.getWidth() / 3);
-    for (auto* b : { &generalTab, &appearanceTab, &keysTab })
-        b->setBounds (tabs.removeFromLeft (width));
-    general.setBounds (area);
+    auto top = area.removeFromTop (t.size.row + 2 * t.space.m).reduced (t.space.m);
+    for (auto* b : { &changedOnly, &resetAll })
+        if (b->isVisible())
+        {
+            b->setBounds (top.removeFromRight (ThemeText::fitWidth (t, TextStyle::button, b->getButtonText())));
+            top.removeFromRight (t.space.s);
+        }
+    search.setBounds (top);
+    yours.setBounds (area.removeFromBottom (t.size.row).reduced (t.space.m, 0));
+
+    list.setRowHeight (t.size.row + t.space.xs);
+    list.setBounds (area.removeFromLeft (t.space.m + listWidth()).withTrimmedLeft (t.space.m).withTrimmedTop (t.space.m));
+    listEdge.setBounds (area.withWidth (t.size.edgeGrab));
+    listEdge.toFront (false);
+    view.setBounds (area);
     appearance.setBounds (area);
     keys.setBounds (area);
-    content->layout (general.getWidth() - general.getScrollBarThickness());
-}
-
-void SettingsPage::showAppearance()
-{
-    showPage (1);
-}
-
-void SettingsPage::showKeys() { showPage (2); }
-
-void SettingsPage::showStyle (const StyleTarget& target)
-{
-    appearance.showStyle (target);
-    showPage (1);
+    sheet->layout (view.getWidth() - view.getScrollBarThickness());
 }
 } // namespace wwd

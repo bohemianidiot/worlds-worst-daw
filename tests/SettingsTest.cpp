@@ -1,5 +1,8 @@
 #include "TestEngine.h"
 #include "engine/AppSettings.h"
+#include "ui/SettingRows.h"
+#include "ui/theme/ThemeLookAndFeel.h"
+#include "ui/theme/ThemeManager.h"
 #include <regex>
 #include <set>
 
@@ -19,6 +22,8 @@ public:
         declarations();
         values();
         watcher();
+        search();
+        rows();
         oneReader();
     }
 
@@ -145,6 +150,98 @@ private:
             s.reset (settings::playheadSnaps);
             tell();
             expectEquals (heard, 2);
+        }
+        folder.deleteRecursively();
+    }
+
+    void search()
+    {
+        beginTest ("Search finds by name, group, help, choices and other words, every word typed; Changed narrows it");
+        const auto folder = wwd::test::scratchFolder ("settings-search");
+        {
+            wwd::AppPropertyStorage s (folder);
+            const auto finds = [&] (const juce::String& typed, bool changed = false)
+            {
+                juce::StringArray ids;
+                for (const auto& in : s.findSettings (typed, changed))
+                {
+                    for (const auto* setting : in.settings)
+                        ids.add (setting->id);
+                    if (in.rest)
+                        ids.add (settings::groups[in.group].name);
+                }
+                return ids;
+            };
+            expect (finds ("stop").contains ("stopBehaviour"), "name");
+            expect (finds ("GHOST").contains ("notes.otherClips"), "another word for it, in any case");
+            expect (finds ("bar line before").contains ("playFrom"), "a choice");
+            expect (finds ("faint").contains ("notes.velocityAsStrength"), "its help");
+            expectEquals (finds ("beats row note").joinIntoString (" "), juce::String ("beatShowNotes"), "every word, wherever it is");
+            expect (finds ("playback").contains ("playheadSnaps"), "its group");
+            expect (finds ("zzz").isEmpty());
+            expectEquals (juce::String (settings::groups[s.findSettings ("play", false).front().group].name), juce::String (settings::playback), "a name before a mention");
+            for (const auto& [typed, group] : std::vector<std::pair<const char*, const char*>> {
+                     { "interface", settings::audio }, { "vst", settings::plugins }, { "samples", settings::sounds }, { "theme", settings::appearance }, { "shortcut", settings::keys } })
+                expect (finds (typed).contains (group), typed);
+            expectEquals ((int) finds ({}).size(), (int) wwd::declaredSettings().size(), "nothing typed: every setting");
+
+            expect (finds ({}, true).isEmpty());
+            s.set (settings::playheadSnaps, false);
+            s.set (settings::notesTallestLane, 6);
+            expectEquals (finds ({}, true).joinIntoString (" "), juce::String ("playheadSnaps laneTallest"));
+            expectEquals (finds ("lane", true).joinIntoString (" "), juce::String ("laneTallest"));
+            expect (finds ("interface", true).isEmpty(), "what isn't a setting is never changed");
+        }
+        folder.deleteRecursively();
+    }
+
+    void rows()
+    {
+        beginTest ("A row sets its setting, follows it, greys with the switch it's under, and resets it");
+        const auto folder = wwd::test::scratchFolder ("settings-rows");
+        {
+            wwd::ThemeLookAndFeel lookAndFeel;
+            lookAndFeel.apply (wwd::ThemeManager::graphite());
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            wwd::AppPropertyStorage s (folder);
+            const auto tell = [&] { s.getPropertiesFile().dispatchPendingMessages(); };
+            {
+                wwd::SettingRows rows (s, { &settings::notesOtherClips, &settings::notesOtherStrength, &settings::notesOtherFrom });
+                rows.setSize (480, rows.heightFor (480));
+                expect (rows.heightFor (240) > rows.heightFor (480), "help wraps");
+                const auto part = [&]<typename T> (T* found, int row)
+                {
+                    for (auto* c : rows.getChildComponent (row)->getChildren())
+                        if (auto* p = dynamic_cast<T*> (c); found == nullptr && p != nullptr)
+                            found = p;
+                    return found;
+                };
+                auto* onOff = part ((juce::ToggleButton*) nullptr, 0);
+                auto* strength = part ((juce::Slider*) nullptr, 1);
+                auto* from = part ((juce::ComboBox*) nullptr, 2);
+                auto* reset = part ((juce::TextButton*) nullptr, 2);
+                expect (onOff != nullptr && strength != nullptr && from != nullptr && reset != nullptr);
+                expect (! onOff->getToggleState() && ! strength->isEnabled() && ! from->isEnabled() && ! reset->isVisible());
+
+                onOff->setToggleState (true, juce::dontSendNotification);
+                onOff->onClick();
+                tell();
+                expect (s.get (settings::notesOtherClips) && strength->isEnabled() && from->isEnabled());
+
+                from->setSelectedItemIndex (1, juce::sendNotificationSync);
+                strength->setValue (20.0, juce::sendNotificationSync);
+                tell();
+                expect (s.get (settings::notesOtherFrom) == wwd::OtherClips::thisTrack && s.get (settings::notesOtherStrength) == 20);
+                expect (reset->isVisible());
+
+                s.set (settings::notesOtherFrom, wwd::OtherClips::picked);   // from elsewhere
+                tell();
+                expectEquals (from->getSelectedItemIndex(), 2);
+                reset->onClick();
+                tell();
+                expect (! s.isChanged (settings::notesOtherFrom) && from->getSelectedItemIndex() == 0 && ! reset->isVisible());
+            }
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         }
         folder.deleteRecursively();
     }

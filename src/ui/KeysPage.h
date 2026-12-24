@@ -1,12 +1,12 @@
 #pragma once
 
 #include "Shortcuts.h"
-#include "engine/AppSettings.h"
+#include "SettingRows.h"
 #include "engine/MidiMap.h"
 
 namespace wwd
 {
-/** Settings' third page (docs/systems/actions.md "The shortcut editor"): every action with its keys and its MIDI button,
+/** Settings' Keys and MIDI group (docs/systems/actions.md "The shortcut editor"): every action with its keys and its MIDI button,
     and the controls a knob or fader can move. Click a cell, then press the key or move the knob; right-click for more. */
 class KeysPage final : public juce::Component,
                        private juce::ListBoxModel,
@@ -17,6 +17,7 @@ public:
     ~KeysPage() override;
 
     void resized() override;
+    void paint (juce::Graphics&) override;
     void lookAndFeelChanged() override;
     bool keyPressed (const juce::KeyPress&) override;
     void focusLost (FocusChangeType) override { stopWaiting(); }   // a click elsewhere, or Settings closed
@@ -27,14 +28,13 @@ private:
 
     Shortcuts& shortcuts;
     MidiMap& midi;
-    AppPropertyStorage& storage;
+    SettingRows settingRows;
     std::vector<Row> rows;
     juce::String waitingFor;    // the action a key is awaited for
     void setWaitingFor (const juce::String&);
     bool beside = false;        // as one more key
     juce::TextEditor search;
     juce::Label status, keysTitle, midiTitle;
-    juce::ToggleButton waits { settings::knobsWait.name };
     juce::TextButton resetAll { "Reset keys" };
     juce::ListBox list { {}, this };
 

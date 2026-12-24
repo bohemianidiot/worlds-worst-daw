@@ -1,5 +1,6 @@
 #include "KeysPage.h"
 #include "StyleMenu.h"
+#include "engine/AppSettings.h"
 #include "theme/ThemeLookAndFeel.h"
 #include "theme/ThemeText.h"
 
@@ -100,15 +101,12 @@ private:
     Cell keys, midi;
 };
 
-KeysPage::KeysPage (Shortcuts& s, MidiMap& m, AppPropertyStorage& store) : shortcuts (s), midi (m), storage (store)
+KeysPage::KeysPage (Shortcuts& s, MidiMap& m, AppPropertyStorage& store) : shortcuts (s), midi (m), settingRows (store, settingsIn (settings::keys))
 {
     setWantsKeyboardFocus (true);   // the key being set comes here
     list.setWantsKeyboardFocus (false);
     list.setRowSelectedOnMouseDown (false);
     search.onTextChange = [this] { rebuild(); };
-    waits.setTooltip (settings::knobsWait.help);
-    waits.setToggleState (storage.get (settings::knobsWait), juce::dontSendNotification);
-    waits.onClick = [this] { storage.set (settings::knobsWait, waits.getToggleState()); };
     resetAll.setTooltip ("Puts every action's keys back as they came. MIDI buttons stay.");
     resetAll.onClick = [this]
     {
@@ -123,7 +121,7 @@ KeysPage::KeysPage (Shortcuts& s, MidiMap& m, AppPropertyStorage& store) : short
     midiTitle.setText ("MIDI", juce::dontSendNotification);
     for (auto* label : { &status, &keysTitle, &midiTitle })
         ThemeLookAndFeel::setTextStyle (*label, TextStyle::label);
-    for (auto* c : std::initializer_list<juce::Component*> { &search, &waits, &resetAll, &status, &keysTitle, &midiTitle, &list })
+    for (auto* c : std::initializer_list<juce::Component*> { &settingRows, &search, &resetAll, &status, &keysTitle, &midiTitle, &list })
         addAndMakeVisible (c);
     shortcuts.addChangeListener (this);
     midi.addChangeListener (this);
@@ -301,14 +299,20 @@ void KeysPage::lookAndFeelChanged()
     resized();
 }
 
+void KeysPage::paint (juce::Graphics& g)
+{
+    paintSettingsCard (g, *this, settingRows.getBounds());
+}
+
 void KeysPage::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    auto area = getLocalBounds().reduced (t.space.xl, t.space.m);
+    const auto pad = settingsCardPadding (t);
+    auto area = getLocalBounds().reduced (t.space.m, t.space.m);
+    settingRows.setBounds (area.removeFromTop (settingRows.heightFor (area.getWidth() - 2 * pad) + 2 * pad).reduced (pad));
+    area.removeFromTop (t.space.m);
     auto top = area.removeFromTop (t.size.row);
     resetAll.setBounds (top.removeFromRight (t.size.button * 2));
-    top.removeFromRight (t.space.m);
-    waits.setBounds (top.removeFromRight (std::min (top.getWidth() * 3 / 5, t.size.field * 3)));
     top.removeFromRight (t.space.m);
     search.setBounds (top);
     status.setBounds (area.removeFromTop (t.size.row));

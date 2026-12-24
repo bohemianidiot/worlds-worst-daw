@@ -8,6 +8,13 @@ std::vector<const SettingInfo*>& declaredSettings()
     return all;
 }
 
+std::vector<const SettingInfo*> settingsIn (const char* group)
+{
+    auto in = declaredSettings();
+    std::erase_if (in, [&] (const SettingInfo* s) { return juce::String (s->group) != group; });
+    return in;
+}
+
 int SettingInfo::choiceOf (double value) const
 {
     for (int i = 0; i < (int) choices.size(); ++i)
@@ -25,6 +32,12 @@ juce::String SettingInfo::text (double value) const
     if (zero != nullptr && juce::exactlyEqual (value, 0.0))
         return zero;
     return (step >= 1.0 ? juce::String (juce::roundToInt (value)) : juce::String (value, 1)) + juce::String::fromUTF8 (suffix);
+}
+
+bool holdsWords (const juce::String& text, const juce::String& typed)
+{
+    const auto words = juce::StringArray::fromTokens (typed, " ,", {});
+    return std::all_of (words.begin(), words.end(), [&] (const juce::String& w) { return text.containsIgnoreCase (w); });
 }
 
 //==============================================================================
@@ -80,6 +93,34 @@ void AppPropertyStorage::resetAllSettings()
 {
     for (const auto* s : declaredSettings())
         reset (*s);
+}
+
+std::vector<FoundGroup> AppPropertyStorage::findSettings (const juce::String& typed, bool changedOnly)
+{
+    std::vector<FoundGroup> found;
+    for (int i = 0; i < (int) std::size (settings::groups); ++i)
+    {
+        const auto& group = settings::groups[i];
+        FoundGroup in { i };
+        for (const auto* s : declaredSettings())
+        {
+            if (juce::String (s->group) != group.name || (changedOnly && ! isChanged (*s)))
+                continue;
+            juce::StringArray text { s->group, s->name, s->help, s->words };
+            for (const auto& c : s->choices)
+                text.add (juce::String::fromUTF8 (c.name));
+            if (! holdsWords (text.joinIntoString (" "), typed))
+                continue;
+            in.settings.push_back (s);
+            in.named = in.named || holdsWords (juce::String (s->group) + " " + s->name, typed);
+        }
+        in.rest = ! changedOnly && typed.trim().isNotEmpty() && group.holds[0] != 0
+                    && holdsWords (juce::StringArray { group.name, group.holds, group.words }.joinIntoString (" "), typed);
+        if (in.rest || ! in.settings.empty())
+            found.push_back (std::move (in));
+    }
+    std::stable_partition (found.begin(), found.end(), [] (const FoundGroup& in) { return in.named; });
+    return found;
 }
 
 void AppPropertyStorage::openOlderSettings()

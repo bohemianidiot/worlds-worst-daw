@@ -18,6 +18,7 @@ The one list that spec *Connections* sections, the reviewer's lenses and the con
 | Shared system | Every feature must answer | Spec |
 |---|---|---|
 | Named actions | Is each command an action, in the right focus scope, with a menu or right-click home? (It is then in the palette and Settings ▸ Keys and MIDI by itself.) Does something with a name answer `edit.rename`? Do its keys come from `Actions::shortcutOf`, never written out? | actions.md |
+| App settings | Is each value the app keeps for the user, the same in every song, declared in `src/engine/AppSettings.h` (name, help, group, words, default), after it passed "What earns a setting"? That puts it on the Settings page, in its search and under Reset. Is it read with `storage.get (settings::x)` or `settingOf`, watched with `SettingsWatcher` by whoever keeps a copy, and shown in a panel with `settingRow`? What the app only remembers (a width, an open tab) is not a setting. | settings.md |
 | Styles | Does everything drawn take a style group (or a new named style) and theme tokens? | theme-engine.md |
 | Held keys | Does a click or drag ask `addsToSelection` and `copiesDrag` (src/ui/DragFeel.h) what a held key means (Shift adds, Alt copies, Ctrl does either too; in a list Shift selects up to the click), use Alt for off the grid and `fineDrag` for Ctrl on a value? | decisions.md 2026-12-17, 2026-12-23 |
 | Undo | Does each edit undo in one step? | editing.md |

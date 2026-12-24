@@ -120,6 +120,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/RoutingMatrix.cpp
     ui/Selection.cpp
     ui/SessionView.cpp
+    ui/SettingRows.cpp
     ui/SettingsPage.cpp
     ui/StatusBar.cpp
     ui/StyleMenu.cpp

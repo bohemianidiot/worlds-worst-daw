@@ -30,11 +30,11 @@ This step gets sound out of the audio interface: picking the device (1.1), then 
   - **Metronome** on/off toggle and a **click volume** control.
 - **The click** uses the engine's built-in pair of samples: the high click on beat 1 of each bar and the low click on the other beats. It plays through the main outputs, and only while playing.
 - **Click volume** goes from 20% to 100%. That's the range the engine allows. The toggle silences the click completely.
-- **What Stop does** is a setting in *Audio Settings → Preferences*:
+- **What Stop does** is a setting in *Settings ▸ Playback*:
   - **Return to where Play began** (DRAFT default, Pro Tools style). Pressing Play again replays the same passage.
   - **Stay where stopped.** Pressing Stop a second time while stopped jumps to bar 1 (Ableton style).
   - **Return to the start.** Stop always goes to the song's start (Stephen's 9.0c playtest).
-- **Right-click Play/Stop** (9.0c): *Stop returns to where Play began*, *Stop stays where stopped*, *Stop returns to the start* (the same setting as Preferences, ticked as it is) and *Go to start*, all actions (actions.md).
+- **Right-click Play/Stop** (9.0c): *Stop returns to where Play began*, *Stop stays where stopped*, *Stop returns to the start* (the same setting as in Settings, ticked as it is) and *Go to start*, all actions (actions.md).
 - **Go to start** (**Home**, DRAFT; roadmap 8.0, Stephen's playtest 2026-12-09): the playhead goes to the start of the song. While playing, playback carries on from the start, and in *Return to where Play began* mode Stop then returns to the start (the start is now where this playback began). Ignored while recording. A named action (`transport.goToStart`, actions.md), so the shortcut editor and MIDI mapping (11.2) reach it. `Transport::jumpTo`, which marker jumps share (timeline.md); tested beside the Stop behaviours.
 - **What persists:**
   - App-wide and kept across restarts: device settings and the Stop behaviour.

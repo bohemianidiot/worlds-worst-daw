@@ -130,6 +130,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/InnerDock.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/LaneStack.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NotesLayout.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/SettingRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/StyleMenu.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteAdjustments.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteAdjustmentTabs.cpp

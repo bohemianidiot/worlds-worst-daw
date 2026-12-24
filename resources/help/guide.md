@@ -3,7 +3,7 @@
 ## Start here
 This guide sits beside your work: click a heading to open or close it. Drag the Guide by its header to move it or float it, and open it again from Help.
 The window is made of panels. Drag a panel by its header to move it, drag the line between two panels to resize them, and use the View menu to bring back one you closed. {view.maximise} makes the panel you're in fill the window.
-The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts. If they don't all fit, » lists the rest. A tab opens the way you left it; to start each one fresh every time, untick "Open as I left them" beside Workspaces in {options.settings}.
+The tabs at the top right (Arrange, Mixing, Beatmaking and so on) are ready-made layouts. If they don't all fit, » lists the rest. A tab opens the way you left it; to start each one fresh every time, turn off "Open workspaces as I left them" under Opening and saving in {options.settings}.
 The word MIDI at the bottom left lights when your keyboard is heard.
 Right-click almost anything to see what you can do with it. {view.palette} finds any command by name.
 {file.openRecent} lists the last songs you worked on. {edit.undo} undoes and {edit.redo} redoes. {file.save} saves, and asks for a name the first time. A song is a folder: copy the folder and you've copied the song. If you close a song you never named and choose not to save it, it goes; one with sounds or recordings in it waits and goes to the bin the next time the app starts.
@@ -34,7 +34,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Drag a header to move tracks, or into and out of a group. Drag its bottom edge to make the row taller or lower.
 - {track.soloSafe} keeps a track playing when you solo others: use it on a reverb.
 - Under a track with takes shown, drag across a take to play that part of it, or press Use for all of it. The parts you hear are bright.
-- {take.next} and {take.previous} play your takes one after another, to choose the best. Give them keys in Settings, Keys.
+- {take.next} and {take.previous} play your takes one after another, to choose the best. Give them keys in Settings, Keys and MIDI.
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click any clip to open it.
 - Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead: it lands on the grid, or exactly there with Alt.
 - Point at an audio clip and drag a square at its top corner to fade it in or out. Drag up or down as well to change the fade's shape.
@@ -101,7 +101,7 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - A device's picture can be dragged: hold the mouse over it to see what it turns. The EQ also shows the sound going through it.
 - Click a group's name on a device, like More, to fold or unfold its knobs. More holds the deeper controls, and each does nothing until you turn it.
 - Presets, beside a device's name, sets all its knobs at once to a ready-made sound. "Save as preset..." there keeps your own. To save a whole track's devices, right-click the track and choose "Save devices as preset...".
-- Click a device to pick it (it gets an outline). Then "{device.nextPreset}" and "{device.previousPreset}" step through its sounds while you play, and "{device.toggle}", "{device.next}" and "{device.previous}" work from the keyboard or a button on your controller: give them keys in Settings, Keys, or find them in the command palette.
+- Click a device to pick it (it gets an outline). Then "{device.nextPreset}" and "{device.previousPreset}" step through its sounds while you play, and "{device.toggle}", "{device.next}" and "{device.previous}" work from the keyboard or a button on your controller: give them keys in Settings, Keys and MIDI, or find them in the command palette.
 - The switch on a device turns it off and on; the x removes it.
 - Edit opens a plugin's own window. Its "+" adds one of the plugin's controls to the card: click it, then move that control.
 - Right-click a knob to link it to a knob on a MIDI controller or to automate it.
@@ -116,7 +116,7 @@ Show it with {view.sounds}.
 - "+ Add folder..." adds a folder of audio files from your computer.
 - "Stock sounds" and "My presets" are always at the top: drag a preset onto a track, a device or the empty space below the tracks, or double-click it. A drum kit changes the sounds of a beat track and keeps its pattern.
 - Click a sound to hear it. With Sync on, a loop that says its tempo plays at your song's, starting on the next beat. Drag it onto a beat row, a Sampler or an audio track.
-- If a sound you drop into the song was made at another sample rate than your interface runs at, you're asked once whether to switch. It plays at the right pitch either way. "Sample rate" in {options.settings} turns the question on or off.
+- If a sound you drop into the song was made at another sample rate than your interface runs at, you're asked once whether to switch. It plays at the right pitch either way. "Offer to switch sample rate" in {options.settings}, Audio, turns the question on or off.
 - Right-click an audio clip and choose "Slice to a beat track" to cut a loop at its hits, its warp markers or every so many beats. Each piece gets its own row, and a beat clip plays them back as the loop did.
 - "Songs" holds your other songs. Open one with its arrow to see its tracks, and a track to see its devices and clips. Drag any of them into this song: a clip onto a track, a device onto a track's devices, a whole track anywhere in the Arrangement. Double-click a clip or a device to add it where you're working. Right-click a song to add all its tracks. The other song isn't changed.
 - {view.findSound} searches all your folders.
@@ -131,7 +131,10 @@ One strip per track, and Main (everything together) on the right.
 - {view.routing} shows where every track goes.
 
 ## Settings {settings}
-{options.settings} holds your audio device, plugin list, sample folders and the look of the app (under Appearance).
+{options.settings} holds your audio device, plugin list, sample folders, the look of the app and how it behaves, in groups down the left. What you set there is yours, the same in every song; a song's own settings are in each panel's Properties.
+
+- Looking for something? Just type: the search looks in every group, and knows other words for things ("ghost", "zoom", "pickup").
+- A setting you've changed has a coloured bar at its left, and Reset puts it back. "Changed", beside the search, lists only those, with "Reset all". Your audio device, plugins, sample folders, theme, shortcuts and workspaces stay when you reset.
 
 ## Routing {routing}
 {view.routing} shows tracks down the side and destinations across the top. Click a cell to change where a track goes.

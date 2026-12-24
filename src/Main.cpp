@@ -131,7 +131,7 @@ public:
         {
             const auto& t = wwd::ThemeLookAndFeel::theme (settings);
             if (id == "settings")
-                return juce::Point<int> (settingsPanel.widthFor (t.size.settingsWidth), settingsPanel.heightFor (t.size.settingsHeight));
+                return juce::Point<int> (settingsPanel.widthFor (t.size.settingsList + t.size.settingsWidth), settingsPanel.heightFor (t.size.settingsHeight));
             if (id == "guide")
                 return juce::Point<int> (guidePanel.widthFor (t.size.settingsWidth / 2), guidePanel.heightFor (t.size.settingsHeight));
             if (id == "routing" && session != nullptr)
@@ -227,7 +227,7 @@ public:
 
         addAndMakeVisible (menuPanel);
         addAndMakeVisible (statusPanel);
-        statusBar.onClick = [this] { openSettings(); };
+        statusBar.onClick = [this] { openSettings(); settings.showGroup (wwd::settings::audio); };   // it reads the device
         wwd::styleMenu::open = [this] (const wwd::StyleTarget& target)
         {
             openSettings();
@@ -752,16 +752,36 @@ public:
         group = "settings";
         add ([this] { dockHost.showPanel ("arrangement"); openSettings(); });
         add ([this, shoot] { shoot ("settings", *getTopLevelComponent()); });   // floating over Arrange
-        add ([this] { settings.showKeys(); });
+        add ([this]
+        {
+            // Some changed, for their bars and Reset; the shots' settings are a folder of their own.
+            auto& s = audioEngine.getStorage();
+            s.set (wwd::settings::notesOtherClips, true);
+            s.set (wwd::settings::notesFollow, wwd::FollowPlayhead::smooth);
+            s.set (wwd::settings::notesBendSnap, 8);
+            settings.showGroup (wwd::settings::notes);
+        });
+        add ([this, shoot] { shoot ("settings-notes", *getTopLevelComponent()); });
+        add ([this] { settings.find ("play", false); });
+        add ([this, shoot] { shoot ("settings-search", *getTopLevelComponent()); });
+        add ([this] { settings.find ({}, true); });
+        add ([this, shoot]
+        {
+            shoot ("settings-changed", *getTopLevelComponent());
+            for (const auto* s : { (const wwd::SettingInfo*) &wwd::settings::notesOtherClips, (const wwd::SettingInfo*) &wwd::settings::notesFollow, (const wwd::SettingInfo*) &wwd::settings::notesBendSnap })
+                audioEngine.getStorage().reset (*s);
+        });
+        add ([this] { settings.showGroup (wwd::settings::keys); });
         add ([this, shoot] { shoot ("keys", *getTopLevelComponent()); });
-        add ([this] { settings.showAppearance(); });
+        add ([this] { settings.showGroup (wwd::settings::appearance); });
         add ([this, shoot] { shoot ("appearance", *getTopLevelComponent()); });
         add ([this, shoot]
         {
             // The page's whole sheet, past what the window shows.
             std::function<juce::Component* (juce::Component&)> scrolled = [&scrolled] (juce::Component& c) -> juce::Component*
             {
-                if (auto* v = dynamic_cast<juce::Viewport*> (&c); v != nullptr && v->isShowing() && v->getViewedComponent() != nullptr)
+                if (auto* v = dynamic_cast<juce::Viewport*> (&c); v != nullptr && v->isShowing() && v->getViewedComponent() != nullptr
+                         && v->getViewedComponent()->getHeight() > v->getHeight())
                     return v->getViewedComponent();
                 for (auto* child : c.getChildren())
                     if (auto* found = scrolled (*child))
@@ -1672,7 +1692,7 @@ private:
         a.handle ("workspace.close", [this] { workspaces.close (workspaces.getCurrent()); showWorkspace(); },
                   [this] { return workspaces.getTabs().size() > 1; });
         a.handle ("options.settings", [this] { openSettings(); });
-        a.handle ("options.keys", [this] { openSettings(); settings.showKeys(); });
+        a.handle ("options.keys", [this] { openSettings(); settings.showGroup (wwd::settings::keys); });
         for (int i = 0; const auto* id : { "menu.file", "menu.edit", "menu.view", "menu.options", "menu.help" })   // getMenuBarNames' order
             a.handle (id, [this, i = i++] { menuBar.showMenu (i); });
         a.handle ("options.computerKeyboard", [this]
@@ -2222,6 +2242,7 @@ private:
     {
         themeManager.rescan();   // themes added to the folder since
         dockHost.showPanel ("settings");
+        settings.start();
     }
 
     // Scan progress in the status strip, then a summary when it ends.

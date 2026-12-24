@@ -91,6 +91,7 @@ std::vector<ElementInfo> build()
         { "devices/source", "Modulation source", Zone::devices, MaterialRole::raised, nullptr, "fill, outline, text" },
         { "devices/modulation", "Modulation ring", Zone::devices, std::nullopt, "knobArc", "ring" },
         { "settings/section", "Section", Zone::settings, MaterialRole::card, nullptr, "fill, outline" },
+        { "settings/changed", "Changed setting", Zone::settings, std::nullopt, "selection", "bar" },
     };
     list.insert (list.end(), std::begin (named), std::end (named));
 

@@ -42,6 +42,16 @@ public:
 /** A grip's dots (the transport's, a part's inside a panel), along `area`'s longer side (DRAFT look). */
 void paintGrip (juce::Graphics&, const Theme&, juce::Rectangle<float> area, juce::Colour);
 
+/** The edge between two parts of a panel, to drag: laid over it by its owner, which hears where it's dragged to. */
+struct PartEdge final : juce::Component
+{
+    std::function<void (int x)> onDrag;   // in the owner's coordinates
+    int from = 0;
+    PartEdge() { setMouseCursor (juce::MouseCursor::LeftRightResizeCursor); }
+    void mouseDown (const juce::MouseEvent&) override { from = getX(); }
+    void mouseDrag (const juce::MouseEvent& e) override { onDrag (from + e.getEventRelativeTo (getParentComponent()).getDistanceFromDragStartX()); }
+};
+
 /** The container for a zone (theme-adoption.md "Panels and layout"): it is the zone's root, paints the zone's panel
     material, keeps its content clear of corners, outlines, bevels and decals, and has a slim header with its name.
     Docked (docking.md "Panels"), the header holds the group's tabs, a collapse chevron, a panel menu and a close

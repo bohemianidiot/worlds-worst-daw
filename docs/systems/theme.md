@@ -128,7 +128,7 @@ Every surface also has a 1 px `edge` outline at `radius.m`, except strips, which
 | `size.slider.thumb` | 10 | diameter of the slider thumb shown while hovered or dragged |
 | `size.switch.width` | 30 | toggle switch width (its height is `size.row` − 2 × `space.xs`) |
 | `size.scrollbar` | 10 | scrollbar thickness |
-| `size.settings.width` / `height` | 520 / 640 | `settingsWidth` / `settingsHeight` (the window's opening size) |
+| `size.settings.width` / `height` / `list` | 520 / 640 / 140 | `settingsWidth` / `settingsHeight` / `settingsList` (the opening size, and the list of groups added to its width) |
 | `size.window.width` / `height` | 1280 / 800 | the main window's opening size |
 | `size.window.minWidth` / `minHeight` | 800 / 500 | the main window's smallest size |
 
@@ -267,7 +267,7 @@ src/ui/theme/ThemeManager.{h,cpp}          current theme, prefs, user files, wat
 src/ui/theme/ThemeLookAndFeel.{h,cpp}      colour IDs, draw overrides, fonts, theme() accessor
 src/ui/theme/Fonts.{h,cpp}                 registers bundled typefaces, resolves names
 src/ui/theme/ThemedWindow.{h,cpp}          top-level window base: background and dark title bar
-src/ui/SettingsPage.{h,cpp}                1.4: renamed from AudioSettingsWindow (SettingsPage, a panel, since 11.3e); Audio, Preferences, Appearance
+src/ui/SettingsPage.{h,cpp}                1.4: renamed from AudioSettingsWindow (SettingsPage, a panel, since 11.3e); settings.md
 src/ui/AppearanceSection.{h,cpp}           1.4: theme picker, UI scale, font, duplicate, open folder
 src/ui/Layout.h                            deleted in 1.3
 ```

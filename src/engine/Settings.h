@@ -41,8 +41,21 @@ struct SettingInfo
 /** Whether two values are the same setting: a number may have been a float on the way. */
 inline bool sameValue (double a, double b) { return std::abs (a - b) < 1.0e-4; }
 
-/** Every setting, in the page's order. */
+/** Every setting, in the page's order; and one group's (settings::groups). */
 std::vector<const SettingInfo*>& declaredSettings();
+std::vector<const SettingInfo*> settingsIn (const char* group);
+
+/** Whether every word typed is somewhere in `text` (settings.md "Search"). */
+bool holdsWords (const juce::String& text, const juce::String& typed);
+
+/** A group of the page with what a search found in it. */
+struct FoundGroup
+{
+    int group = 0;                             // in settings::groups
+    std::vector<const SettingInfo*> settings;
+    bool named = false;                        // the group's name or a setting's has it, not only the help
+    bool rest = false;                         // the search means what else the group holds (`settings::Group::holds`)
+};
 
 /** One setting: declaring it (in AppSettings.h, nowhere else) puts it on the page. bool: a switch; an enum: a list; a
     number: a slider, or a list if it has choices. */
@@ -103,6 +116,9 @@ public:
     /** Back to its default, and to a later version's if that changes. */
     void reset (const SettingInfo&);
     void resetAllSettings();
+    /** The settings a search finds, by group: groups where a name says it first, then those where only the help does, each
+        in the page's order. With `changedOnly`, those not at their default. */
+    std::vector<FoundGroup> findSettings (const juce::String& typed, bool changedOnly);
 
     //==============================================================================
     // What the app remembers, and documents with an editor of their own. Not settings: Reset leaves them.

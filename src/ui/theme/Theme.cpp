@@ -628,6 +628,7 @@ const Token tokens[] = {
     WWD_TOKEN ("size/scrollbar", size.scrollbar, 0, 4000),
     WWD_TOKEN ("size/settings.width", size.settingsWidth, 0, 4000),
     WWD_TOKEN ("size/settings.height", size.settingsHeight, 0, 4000),
+    WWD_TOKEN ("size/settings.list", size.settingsList, 0, 4000),
     WWD_TOKEN ("size/window.width", size.windowWidth, 0, 4000),
     WWD_TOKEN ("size/window.height", size.windowHeight, 0, 4000),
     WWD_TOKEN ("size/window.minWidth", size.windowMinWidth, 0, 4000),

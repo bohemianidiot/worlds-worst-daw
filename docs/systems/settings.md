@@ -26,16 +26,17 @@ Sources: [VS Code settings](https://code.visualstudio.com/docs/configure/setting
 ## Behaviour
 ### The page
 - **Settings** (Ctrl+comma, Options ▸ Settings, the status strip) opens floating as before (docking.md). A **list of groups** runs down the left; the chosen one shows at the right. The groups (DRAFT order): **Audio, Playback, Opening and saving, Notes, Beats, Sounds, Plugins, Appearance, Keys and MIDI**. There is no "General" or "Preferences".
-- A group holds its settings, and what else belongs there: Audio the device and its latency, Sounds the sample folders, Plugins the plugin list. Appearance and Keys and MIDI are pages of their own, as before; Keys and MIDI has its settings at the top.
+- A group holds its settings, and what else belongs there: Audio the device and its latency, Sounds the sample folders, Plugins the plugin list. Appearance and Keys and MIDI are pages of their own, as before, with their settings among them. The list's edge drags.
+- The status strip opens it on Audio, which is what the strip shows.
 - **A setting is a row:** its name, its control (a switch, a list, or a number that slides and can be typed), and under them one line on what it does. One that depends on another (*Other clips' strength*) is grey while that one is off.
 - Changes apply at once and are saved by themselves. They aren't undo steps: Ctrl+Z is the song's.
-- **A line at the top of each group says** that these are yours, the same in every song, and that a song's own settings are in each panel's Properties.
+- **A line along the bottom says** that these are yours, the same in every song, and that a song's own settings are in each panel's Properties.
 - The page opens on the group you had last.
 
 ### Search and Changed
-- The **search field** above the list has the keys when Settings opens. It looks through every setting in every group: its name, its group, what it does, its choices, and extra words people might use for it (*click, metronome, jump*). Every word typed must be found somewhere. Matches show under their group's name.
-- The device, plugins, sample folders, themes and shortcuts aren't settings in this sense, but typing *interface*, *VST*, *samples*, *theme* or *shortcut* shows a line that opens their group.
-- **Changed** (a button beside the search) shows only what differs from its default, wherever it is. It and the search work together.
+- The **search field** above the list has the keys when Settings opens. It looks through every setting in every group: its name, its group, what it does, its choices, and extra words people might use for it (*click, metronome, jump*). Every word typed must be found somewhere; groups where a name has it come first. Matches show under their group's name, with *Open* to go to the whole group.
+- The device, plugins, sample folders, themes and shortcuts aren't settings in this sense, but typing *interface*, *VST*, *samples*, *theme* or *shortcut* shows what their group holds, with *Open*.
+- **Changed** (a button beside the search) shows only what differs from its default, wherever it is, and its button counts them. It and the search work together. One you reset stays in view until you look again, so you can change your mind.
 - **Esc** in the field clears it; when it's empty, Esc closes Settings.
 
 ### Changed marks and Reset
@@ -51,9 +52,9 @@ The rule that keeps this page short (decisions.md "Values are settings by defaul
 4. **Do two people really want it different every day?** Then it's a setting. "Someone might" isn't enough: park it until someone asks.
 
 ## How it works
-- **`src/engine/AppSettings.h`** is the list. One declaration makes a setting:
+- **`src/engine/AppSettings.h`** is the list; `src/ui/SettingRows` draws it, `src/ui/SettingsPage` is the page. One declaration makes a setting:
   ```cpp
-  inline const AppSetting<bool> playheadSnaps { { .id = "playheadSnaps", .group = "Playback", .name = "Playhead clicks land on the grid",
+  inline const AppSetting<bool> playheadSnaps { { .id = "playheadSnaps", .group = playback, .name = "Clicks in the bar numbers land on the grid",
                                                .help = "Alt-click always puts it exactly where you click.", .words = "snap ruler" }, true };
   ```
   `id` is its key in `Settings.xml` and never changes. The type gives its control: `bool` a switch; an enum a list (`.choices`, in the enum's order); a number a slider from `.min` to `.max`, or a list if it has `.choices`. `.under` names the switch it depends on. The order in the file is the order on the page.

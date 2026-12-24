@@ -2,6 +2,7 @@
 #include "theme/Icons.h"
 #include "theme/ThemeText.h"
 #include "ColourPicker.h"
+#include "SettingRows.h"
 
 namespace wwd
 {
@@ -970,6 +971,12 @@ public:
     void hint (std::function<juce::String()> f) { add (std::make_unique<Hint> (std::move (f)), Kind::hint); }
     void hint (const juce::String& s)           { hint ([s] { return s; }); }
 
+    /** The Appearance group's settings, which are the app's, not the theme's (settings.md). */
+    void appSettings (AppPropertyStorage& storage)
+    {
+        add (std::make_unique<SettingRows> (storage, settingsIn (settings::appearance)), Kind::settings);
+    }
+
     /** Items added from now on show only while `f` is true (none: always). */
     void when (std::function<bool()> f) { condition = std::move (f); }
 
@@ -996,6 +1003,7 @@ public:
             if (! item.comp->isVisible())
                 continue;
             const auto h = item.kind == Kind::heading ? t.size.row
+                         : item.kind == Kind::settings ? static_cast<SettingRows*> (item.comp.get())->heightFor (w)
                          : item.kind == Kind::hint    ? static_cast<Hint*> (item.comp.get())->heightFor (w)
                                                       : static_cast<Row*> (item.comp.get())->heightFor (w);
             if (item.kind == Kind::heading)
@@ -1024,7 +1032,7 @@ public:
     }
 
 private:
-    enum class Kind { heading, row, hint };
+    enum class Kind { heading, row, hint, settings };
     struct Item
     {
         std::unique_ptr<juce::Component> comp;
@@ -1707,12 +1715,7 @@ void AppearancePage::buildSettings()
           {
               askForName ("Name your new theme", "My theme", [this] (juce::String name) { say (themes.newTheme (name)); });
           } } }));
-    Options scales;
-    for (const auto& c : settings::uiScale.choices)
-        scales.push_back ({ c.value, c.name });
-    s.row (settings::uiScale.name, std::make_unique<Choice> (tm, std::move (scales),
-                                                 [&tm] { return juce::var ((double) tm.getUiScale()); },
-                                                 [&tm] (const juce::var& v) { tm.setUiScale ((float) (double) v); }));
+    s.appSettings (tm.getStorage());
 
     s.section ("Colour");
     s.row ("Mode", std::make_unique<Choice> (tm, Options { { "dark", "Dark" }, { "light", "Light" } }, at (tm, "mode", "dark"),

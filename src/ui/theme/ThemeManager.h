@@ -52,7 +52,7 @@ public:
     void selectTheme (const juce::String& name);
 
     float getUiScale() const                 { return storage.get (settings::uiScale); }
-    void setUiScale (float scale)            { storage.set (settings::uiScale, scale); }   // applied as it changes, by whoever changed it
+    AppPropertyStorage& getStorage() const   { return storage; }
 
     juce::File getThemesFolder() const       { return folder; }
     /** Font files you loaded, registered at startup. */

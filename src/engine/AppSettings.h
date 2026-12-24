@@ -17,18 +17,18 @@ inline constexpr const char* const audio = "Audio", * const playback = "Playback
                            * const beats = "Beats", * const sounds = "Sounds", * const plugins = "Plugins", * const appearance = "Appearance",
                            * const keys = "Keys and MIDI";
 
-/** The page's groups, with the words that find what isn't a setting in them. */
-struct Group { const char* name; const char* words; };
+/** The page's groups: what else one holds that isn't a setting, and the words that find it. */
+struct Group { const char* name; const char* holds = ""; const char* words = ""; };
 inline constexpr Group groups[] {
-    { audio, "device interface driver asio core audio buffer size latency sample rate input output speakers headphones midi inputs" },
-    { playback, "" },
-    { opening, "" },
-    { notes, "" },
-    { beats, "" },
-    { sounds, "sample folders places browser library" },
-    { plugins, "vst vst3 audio units scan rescan failed list" },
-    { appearance, "theme colours colors font dark light style icons" },
-    { keys, "shortcuts keyboard hotkeys key commands midi map learn controller buttons faders" },
+    { audio, "Your audio device, its sample rate, buffer and latency.", "interface driver asio core size input output speakers headphones card" },
+    { playback },
+    { opening },
+    { notes },
+    { beats },
+    { sounds, "The folders the sound browser shows.", "samples places library" },
+    { plugins, "The plugins found, and looking for new ones.", "vst vst3 audio units au scan rescan failed list" },
+    { appearance, "Themes, colours, fonts and every style.", "colors dark light look icons" },
+    { keys, "Every action's keys and MIDI button.", "shortcuts keyboard hotkeys commands map learn controller faders knobs" },
 };
 
 // Audio

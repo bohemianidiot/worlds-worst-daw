@@ -308,7 +308,7 @@ struct Theme
     {
         int row = 0, caption = 0, button = 0, field = 0, fieldWide = 0,
             sliderTrack = 0, sliderThumb = 0, switchWidth = 0, scrollbar = 0,
-            settingsWidth = 0, settingsHeight = 0, windowWidth = 0, windowHeight = 0, windowMinWidth = 0, windowMinHeight = 0,
+            settingsWidth = 0, settingsHeight = 0, settingsList = 0, windowWidth = 0, windowHeight = 0, windowMinWidth = 0, windowMinHeight = 0,
             track = 0, trackHeader = 0, typeStripe = 0, ruler = 0, rulerRow = 0, rulerStep = 0, toggle = 0, edgeGrab = 0, fadeHandle = 0, gridStep = 0, pixelsPerSecond = 0, automationLane = 0,
             devicePanel = 0, knob = 0, knobCell = 0, knobArc = 0, stripWidth = 0, stripWidthMin = 0, stripWidthMax = 0, fader = 0, meter = 0,
             beatStep = 0, beatStepGap = 0, beatRowName = 0, beatRow = 0, notesRow = 0, notesKeys = 0, notesVelocity = 0, notesToolbar = 0, notesLane = 0, notesLaneHeaderMax = 0, portal = 0, portalRow = 0, portalHeader = 0, portalMin = 0, portalPad = 0, portalField = 0, portalIcon = 0,

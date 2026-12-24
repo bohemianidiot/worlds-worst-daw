@@ -402,7 +402,7 @@ Two places fall back on their own when a theme's colour would vanish: the dots t
 - Shipped presets must pass in every zone (a test).
 
 ## Appearance page
-Replaces 1.4's Appearance section with its own page in Settings: the Settings window has two pages, **General** (Audio, Preferences, Plugins, Browser) and **Appearance**. UI scale stays as in 1.4. The Font preference moves into `adjust.fonts.ui` (migrated once): into your selected theme's file, or, on a preset, into a new theme of yours called "<Preset> (mine)", which is then selected. A font that's no longer installed gets a notice instead.
+Replaces 1.4's Appearance section with its own page in Settings: Appearance is one of the groups in Settings (settings.md, which also has the styles `settings/section`, its cards, and `settings/changed`, *Changed setting*: the `selection` part's colour, else `accent`, and width, for the bar at a changed setting's left). UI scale is an app setting, in the page's Theme section. The Font preference moves into `adjust.fonts.ui` (migrated once): into your selected theme's file, or, on a preset, into a new theme of yours called "<Preset> (mine)", which is then selected. A font that's no longer installed gets a notice instead.
 
 | Group | Control | Writes |
 | --- | --- | --- |

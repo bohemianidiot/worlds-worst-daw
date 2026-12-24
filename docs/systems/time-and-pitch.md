@@ -38,7 +38,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - Dropped on an audio track, a loop with a known tempo comes in with Follow tempo on (DRAFT).
 
 ### Files that don't match (15.3)
-- The first file dropped in a song whose sample rate differs from the interface's, and which the interface has, asks: switch, keep, or *Don't ask again* (Settings ▸ Preferences turns it back on). Once a song, and never while it plays. A sound put in a Sampler or on a beat row doesn't ask: the Sampler converts it. Either way the sound plays at the right pitch.
+- The first file dropped in a song whose sample rate differs from the interface's, and which the interface has, asks: switch, keep, or *Don't ask again* (Settings ▸ Audio turns it back on). Once a song, and never while it plays. A sound put in a Sampler or on a beat row doesn't ask: the Sampler converts it. Either way the sound plays at the right pitch.
 
 ### Live transpose (15.4)
 - **Transpose what I play**, in an audio track's right-click, puts a **Pitch** device (stock-devices.md) first on the track, at 0 semitones and a 30 ms window (DRAFT). You hear yourself through it; what's recorded is the dry sound, and the take plays back through the same device, so it sounds as it did while tracking and can be changed or taken off later.
