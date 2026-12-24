@@ -1,5 +1,6 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <iostream>
+#include "KilledJam.h"
 #include "PluginCheck.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/RenderCaches.h"
@@ -21,6 +22,8 @@ int main (int argc, char* argv[])
     wwd::fonts::registerBundled();                   // as the app at launch, so no test relies on another having done it
     if (const auto plugin = juce::ArgumentList (argc, argv).getValueForOption ("--plugin"); plugin.isNotEmpty())
         return checkPluginFile (juce::File (plugin));
+    if (const auto song = juce::ArgumentList (argc, argv).getValueForOption ("--jam"); song.isNotEmpty())
+        return playJamUntilKilled (juce::File (song));
     ConsoleRunner runner;
     runner.setAssertOnFailure (false);
     juce::SystemStats::setApplicationCrashHandler ([] (void*)   // or a crash says nothing about where

@@ -1,4 +1,9 @@
+#include "engine/Notes.h"
+#include "engine/Session.h"
 #include "engine/Song.h"
+#include "engine/Tracks.h"
+#include "KilledJam.h"
+#include "PluginCheck.h"
 #include "TestEngine.h"
 
 namespace
@@ -175,8 +180,101 @@ public:
             wwd::Song::tidyUntitled (t.engine);   // the next launch
             expect (! file.getParentDirectory().exists());
         }
+
+        beginTest ("The app killed in the middle of a jam: opened again, the jam is in the arrangement, up to its last second");
+        {
+            const auto file = t.folder.getChildFile ("Jams").getChildFile ("Killed").getChildFile ("Killed.wwdsong");
+            const auto kept = file.getSiblingFile ("Killed.wwdsong.jam");
+            juce::ChildProcess app;
+            expect (app.start (juce::StringArray { juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName(), "--jam=" + file.getFullPathName() }));
+            const auto launches = [&kept]
+            {
+                const auto xml = juce::XmlDocument::parse (kept);
+                auto count = 0;
+                if (xml != nullptr)
+                    for (auto* e : xml->getChildWithTagNameIterator ("run"))
+                        count += e->getDoubleAttribute ("end") - e->getDoubleAttribute ("start") >= 3.9 ? 1 : 0;
+                return count;
+            };
+            for (int i = 0; i < 300 && launches() < 2 && app.isRunning(); ++i)
+                juce::Thread::sleep (100);
+            expect (app.isRunning(), "still playing");
+            expect (app.kill());
+            app.waitForProcessToFinish (10000);
+            expectEquals (launches(), 2);
+
+            expect (wwd::Song::findUnfinished (t.folder.getChildFile ("Jams")) == file);
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.getLoadError().contains ("Recovered a jam"), song.getLoadError());
+                expect (! kept.existsAsFile() && ! wwd::anyPlaysCells (song.getEdit()));
+                auto* track = te::getAudioTracks (song.getEdit()).getLast();
+                expectEquals (track->getClips().size(), 3);
+                if (track->getClips().size() == 3)
+                {
+                    const auto beats = [&] (int i) { return track->getClips()[i]->getStartBeat().inBeats(); };
+                    expectWithinAbsoluteError (beats (0), 0.0, 1.0e-2);
+                    expectWithinAbsoluteError (track->getClips()[0]->getLengthInBeats().inBeats(), 4.0, 1.0e-2);   // what the jam didn't cover
+                    expectWithinAbsoluteError (beats (1), 4.0, 1.0e-2);
+                    expectWithinAbsoluteError (beats (2), 8.0, 1.0e-2);
+                    expectEquals (track->getClips()[1]->getName(), juce::String ("One"));
+                    expectEquals (track->getClips()[2]->getName(), juce::String ("Two"));
+                    expectGreaterOrEqual (track->getClips()[2]->getLengthInBeats().inBeats(), 4.0 - 1.0e-2);
+                }
+                expect (song.save());
+            }
+            wwd::Song again (t.engine, file);
+            expect (again.getLoadError().isEmpty());
+            expectEquals (te::getAudioTracks (again.getEdit()).getLast()->getClips().size(), 3);
+        }
+
+        beginTest ("A jam's file goes once its clips are in the song, and with a clean close");
+        {
+            const auto file = t.folder.getChildFile ("Clean").getChildFile ("Clean.wwdsong");
+            const auto kept = file.getSiblingFile ("Clean.wwdsong.jam"), autosaved = file.getSiblingFile ("Clean.wwdsong.autosave");
+            wwd::Song song (t.engine, file);
+            song.keepJam (juce::ValueTree ("jam"));
+            expect (kept.existsAsFile());
+            song.keepJam ({});
+            expect (! kept.existsAsFile() && autosaved.existsAsFile());
+        }
     }
 };
 
 const RecoveryTest recoveryTest;
 } // namespace
+
+int playJamUntilKilled (const juce::File& file)
+{
+    wwd::test::TestEngine t;
+    wwd::Song song (t.engine, file);
+    pumpMessages (100);   // opening has settled, as before anyone touches a song: what follows is an unsaved change
+    auto& edit = song.getEdit();
+    auto* track = wwd::addMidiTrack (edit, nullptr);
+    wwd::ensureScenes (edit, 2);
+    track->insertMIDIClip ("Under", { te::TimePosition(), te::TimePosition::fromSeconds (4.0) }, nullptr);
+    juce::Array<te::Clip*> cells { wwd::addCell (*track, 0), wwd::addCell (*track, 1) };
+    cells[0]->setName ("One");
+    cells[1]->setName ("Two");
+
+    te::HostedAudioDeviceInterface::Parameters params;
+    params.sampleRate = rate;
+    params.blockSize = 256;
+    auto player = te::test_utilities::createEnginePlayer (edit, params);
+    pumpMessages (500);   // the song hears of its new output, which stops playback, before it plays
+    wwd::JamRecorder jam (edit);
+    jam.onKeep = [&song] (const juce::ValueTree& state) { song.keepJam (state); };
+    edit.getTransport().play (false);
+    player->process (4800);
+    jam.start (false);
+    wwd::launchCell (*cells[0]);   // from bar 2
+    for (int tenths = 1; tenths < 600; ++tenths)
+    {
+        if (tenths == 30)
+            wwd::launchCell (*cells[1]);   // from bar 3
+        player->process (4800);
+        jam.look();
+        pumpMessages (100);
+    }
+    return 1;
+}

@@ -235,6 +235,17 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         }
         journal.clear();
     }
+    if (! isNew && ! openElsewhere && jamFile().existsAsFile())   // so was a jam; after the takes, as when it ends by itself
+    {
+        if (const auto xml = juce::XmlDocument::parse (jamFile()); xml != nullptr && ! JamRecorder::recover (*edit, juce::ValueTree::fromXml (*xml)).isEmpty())
+        {
+            edit->markAsChanged();
+            autosave();
+            recovered = true;
+            loadError = (loadError.isEmpty() ? juce::String() : loadError + " ") + "Recovered a jam that was cut off. Save to keep it.";
+        }
+        jamFile().deleteFile();
+    }
     recorder = std::make_unique<Recorder> (*edit);
     edit->getTransport().addListener (this);
     edit->getTransport().state.addListener (this);
@@ -268,10 +279,7 @@ Song::~Song()
     passes.reset();
     edit.reset();   // release the files before deleting them
     if (! openElsewhere)
-    {
-        journal.clear();
-        autosaveFile().deleteFile();   // a clean close: the unsaved-changes prompt has already run
-    }
+        deleteCrashFiles (file);   // a clean close: the unsaved-changes prompt has already run
 
     if (isUntitled() && ! openElsewhere)
         dropUntitled (file.getParentDirectory());
@@ -491,6 +499,36 @@ void Song::autosave()
         lastAutosave = text;
 }
 
+void Song::keepJam (const juce::ValueTree& jam)
+{
+    if (openElsewhere)
+        return;
+    if (! jam.isValid())
+    {
+        edit->markAsChanged();   // Tracktion flags it later; the autosave must see the clips now
+        autosave();
+        jamFile().deleteFile();
+        jamTracks.clear();
+        return;
+    }
+    const auto tracks = JamRecorder::tracksIn (jam);
+    if (std::any_of (tracks.begin(), tracks.end(), [this] (const auto& id) { return ! jamTracks.contains (id); }))
+        autosave();   // so the tracks its cells play on are on disk too
+    jamTracks = tracks;
+    jamFile().replaceWithText (jam.toXmlString());
+}
+
+juce::Array<juce::File> Song::crashFiles (const juce::File& song)
+{
+    return { song.getSiblingFile (song.getFileName() + ".autosave"), TakeJournal::fileFor (song), song.getSiblingFile (song.getFileName() + ".jam") };
+}
+
+void Song::deleteCrashFiles (const juce::File& song)
+{
+    for (const auto& left : crashFiles (song))
+        left.deleteFile();
+}
+
 juce::File Song::firstFree (const juce::StringArray& songs)
 {
     for (const auto& path : songs)
@@ -510,7 +548,7 @@ juce::File Song::findUnfinished (const juce::File& folder)
         const auto leftBehind = [] (const juce::File& s)   // when the newest thing the crash left was written
         {
             juce::Time latest;
-            for (const auto& f : { s.getSiblingFile (s.getFileName() + ".autosave"), TakeJournal::fileFor (s) })
+            for (const auto& f : crashFiles (s))
                 if (f.existsAsFile() && f.getLastModificationTime() > latest)
                     latest = f.getLastModificationTime();
             return latest;
@@ -531,7 +569,7 @@ bool Song::saveAs (const juce::File& newFile)
     if (folder.exists() || ! folder.createDirectory())
         return false;
 
-    const auto from = file, oldAutosave = autosaveFile();
+    const auto from = file;
     // Sounds are kept by their place beside the song file, so giving it a new place is all they need.
     const auto moveTo = [this] (const juce::File& place)
     {
@@ -556,8 +594,7 @@ bool Song::saveAs (const juce::File& newFile)
 
     if (! openElsewhere)
     {
-        oldAutosave.deleteFile();
-        journal.clear();
+        deleteCrashFiles (from);   // a jam still going is kept beside the new file within a second
         if (wasUntitled)
             from.deleteFile();   // what's left of it goes once nothing plays from it (tidyUntitled)
     }
@@ -578,7 +615,8 @@ void Song::tidyUntitled (te::Engine& engine)
     {
         const auto song = dir.getChildFile (dir.getFileName() + extension);
         const auto named = ! song.existsAsFile();   // it was saved under a name, and its audio went along
-        const auto leftBehind = song.getSiblingFile (song.getFileName() + ".autosave").existsAsFile() || TakeJournal::fileFor (song).existsAsFile();
+        const auto left = crashFiles (song);
+        const auto leftBehind = std::any_of (left.begin(), left.end(), [] (const auto& f) { return f.existsAsFile(); });
         if (isOpenElsewhere (song))
             continue;
         if (dir.getChildFile (unwanted).existsAsFile() && ! leftBehind)

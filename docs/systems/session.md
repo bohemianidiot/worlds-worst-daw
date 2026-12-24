@@ -34,7 +34,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - Buses, groups and Main have no cells; a group's button launches its tracks' cells in that scene, and so does *Launch cell* with that place picked.
 
 ### Recording a jam (18.2)
-- **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it (exporting, freezing and bouncing stop the song, so they end it too). One undo step; turned off while a take is being recorded, it's written once the take has ended (DRAFT), so the take stays a step of its own. Until then the jam is only in memory: a crash brings the take back, not the jam. The song's loop is off meanwhile (DRAFT), for the views that borrow it too; saving writes the song's own. A range set, or the loop turned on, during a jam stays once it ends.
+- **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it (exporting, freezing and bouncing stop the song, so they end it too). One undo step; turned off while a take is being recorded, it's written once the take has ended (DRAFT), so the take stays a step of its own. A jam is kept on disk as it goes, that wait included, and comes back after a crash (recovery.md). The song's loop is off meanwhile (DRAFT), for the views that borrow it too; saving writes the song's own. A range set, or the loop turned on, during a jam stays once it ends.
 - What's written is what was heard: a cell launched at bar 5 and stopped at bar 9 is a clip from 5 to 9, looping. Tracks you never launched aren't touched.
 - From a track's first launch to the end of the jam, or until the track goes back to the arrangement (its button, or recording on it), its lane holds only what its cells played: a stretch with nothing playing is left empty. After that its arrangement was heard, so it stays, takes recorded meanwhile too.
 - Jumping the playhead during a jam writes each part where the song was; the last time through a place wins.
@@ -79,7 +79,7 @@ A track's cells aren't among `track.getClips()`, so what lists a timeline doesn'
 docking.md (panel, workspace), clips.md and notes.md (editing a cell), beat.md, tracks.md (columns, groups), song-parts.md (drops), actions.md (every button is a named action, so keys and controllers can launch), bounce.md, help.md.
 
 ## Not covered
-Legato, follow actions, recording straight into a cell, launching from a grid controller's lights, keeping a jam through a crash (it's in the song once it ends), cells of several tracks dragged out onto a track each (they line up on the one they're dropped on), a tempo or time signature per scene.
+Legato, follow actions, recording straight into a cell, launching from a grid controller's lights, cells of several tracks dragged out onto a track each (they line up on the one they're dropped on), a tempo or time signature per scene.
 
 ## Tests
 Launch lands on the next bar and the old cell stops there; None starts at once; a scene starts its row and stops the rest; a track plays one source, and goes back; a jam becomes clips at the right beats, including one shorter than a look, in one undo step; one that ends at Back to arrangement; a cell heard round a loop, a jump and Stop then Play; save and reopen; undo of adding, moving and deleting cells and scenes.

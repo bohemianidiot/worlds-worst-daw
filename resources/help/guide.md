@@ -57,7 +57,7 @@ The Session panel is a grid for trying things out: a column for each track, a ro
 - A square stops the track. The triangles down the right start a whole row, and tracks with nothing there stop.
 - A track plays its cells or its arrangement, never both. While it plays cells its lane in the arrangement is dimmed: press Back to arrangement on it to hear the arrangement again.
 - Drag a clip to another cell to move it, or hold Alt to copy. Drag it into the arrangement to use it there. Double-click a clip to edit its notes.
-- Rec jam writes what you play into the arrangement: turn it on, press Play and launch cells. Press Stop and the clips are there, where you heard them. One undo takes the whole jam back.
+- Rec jam writes what you play into the arrangement: turn it on, press Play and launch cells. Press Stop and the clips are there, where you heard them. One undo takes the whole jam back. If the app or the computer goes down mid-jam, the jam is there when you open the app again.
 - Properties, beside the grid, shows what you clicked last. A cell has its loudness, its length and how it launches: on a press, only while held, or on and off in turn, and what it waits for. A scene has its name and colour, and a track's name shows the track. Select several cells to change them together.
 - Drag the right edge of a track's name to set the columns' width, or the bottom edge of a scene to set the rows' height.
 

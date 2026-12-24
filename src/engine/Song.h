@@ -57,7 +57,7 @@ public:
     /** The first of these songs that's still there and isn't open in another copy of the app; none: no file. */
     static juce::File firstFree (const juce::StringArray& songs);
 
-    /** A song in `folder` (one level of song folders down) with an autosave or take journal left behind, the newest;
+    /** A song in `folder` (one level of song folders down) with an autosave, a take journal or a jam left behind, the newest;
         {} if none. A song open in another copy of the app isn't one. */
     static juce::File findUnfinished (const juce::File& folder);
 
@@ -77,6 +77,10 @@ public:
     void returnLoop();
     /** While a jam is recorded: the loop is off, and views can't borrow it. Not while recording a take. */
     void holdLoopOff (bool);
+
+    /** A jam being recorded, as JamRecorder::onKeep gives it: kept in <Name>.wwdsong.jam beside the song, so it comes back
+        as clips after a crash (recovery.md). An invalid one: its clips are in the song, so it's autosaved and the file goes. */
+    void keepJam (const juce::ValueTree&);
 
     /** A new, unused song file: <folder>/Untitled/Untitled.wwdsong, then "Untitled 2", ... */
     static juce::File nextUntitled (const juce::File& folder);
@@ -103,7 +107,13 @@ private:
     juce::String lastAutosave; // what the autosave holds, so an unchanged song isn't rewritten every minute
     std::unique_ptr<juce::InterProcessLock> openLock;   // held while open: its autosave isn't a crash's
 
+    juce::StringArray jamTracks;   // the kept jam's, already on disk
+
+    /** What a crash leaves beside `song`, any of which means it has something to bring back. */
+    static juce::Array<juce::File> crashFiles (const juce::File& song);
     juce::File autosaveFile() const { return file.getSiblingFile (file.getFileName() + ".autosave"); }
+    juce::File jamFile() const      { return file.getSiblingFile (file.getFileName() + ".jam"); }
+    static void deleteCrashFiles (const juce::File& song);
     void timerCallback() override { autosave(); }
 
     struct Loop { te::BeatRange beats; bool on; };   // in beats: a tempo change while it's aside leaves it on its bars

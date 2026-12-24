@@ -2004,6 +2004,7 @@ private:
             if (! on && session->beat.isShowing())
                 session->beat.updateLoop();
         };
+        session->grid.keepJamWith ([this] (const juce::ValueTree& jam) { session->song.keepJam (jam); });
         session->transport.onStopped = [this] { session->grid.songStopped(); };
         session->arrangement.onOpenClip = session->grid.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
         session->arrangement.onSoundsAdded = session->grid.onSoundsAdded = [this] (const juce::Array<juce::File>& files) { offerRate (files); };

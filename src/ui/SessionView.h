@@ -45,6 +45,8 @@ public:
     void finishJam();
     /** The song stopped: a jam being recorded ends (one that's waiting for Play goes on waiting). */
     void songStopped()  { if (jam.isRecording() || jam.isOwed()) finishJam(); }
+    /** Where a jam being recorded is kept, so a crash can't lose it (Song::keepJam). */
+    void keepJamWith (std::function<void (const juce::ValueTree&)> keeper) { jam.onKeep = std::move (keeper); }
     /** A jam begins or ends: the song's loop is off meanwhile (Song::holdLoopOff). */
     std::function<void (bool)> onJam;
 

@@ -121,6 +121,14 @@ public:
     juce::Array<te::Clip*> finish();
     bool isOwed() const { return ! recording && ! held.empty(); }
 
+    /** Given the jam so far to keep on disk (recovery.md): every second from its first launch, and when it's owed; then
+        an invalid tree once its clips are written. */
+    std::function<void (const juce::ValueTree&)> onKeep;
+    /** Writes a jam that was kept, but never written because the app was cut off. Returns the clips made. */
+    static juce::Array<te::Clip*> recover (te::Edit&, const juce::ValueTree& kept);
+    /** The tracks a kept jam has cells of. */
+    static juce::StringArray tracksIn (const juce::ValueTree& kept);
+
 private:
     /** One go of one cell. `origin`: a beat of the song its rounds begin on. */
     struct Run
@@ -138,8 +146,11 @@ private:
     std::vector<Held> held;
     std::vector<std::pair<double, double>> places;   // from this count on, the song's beat is this much ahead of it
     std::map<te::EditItemID, std::optional<te::BeatRange>> lastSeen;   // each cell's last finished go, as already known
+    juce::uint32 keptAt = 0;
 
     void seePlace();
+    void keep();
+    juce::ValueTree toState() const;
     void saw (te::AudioTrack&, te::Clip&, double origin, double start, double end);
     te::Clip* write (te::AudioTrack&, const Run&, double start, double end);
 };

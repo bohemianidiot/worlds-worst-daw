@@ -565,6 +565,81 @@ void backToArrangement (te::Edit& edit)
 }
 
 //==============================================================================
+namespace
+{
+const juce::Identifier jamTag ("jam"), cellTag ("cell"), runTag ("run"), heldTag ("held"), placeTag ("place"),
+                       trackAttr ("track"), clipAttr ("clip"), cellAttr ("cell"), originAttr ("origin"), startAttr ("start"), endAttr ("end"),
+                       fromAttr ("from"), nowAttr ("now"), aheadAttr ("ahead");
+}
+
+juce::ValueTree JamRecorder::toState() const
+{
+    juce::ValueTree jam (jamTag);
+    jam.setProperty (fromAttr, from, nullptr).setProperty (nowAttr, now, nullptr);
+    std::vector<juce::ValueTree> cells;   // each once, however often it was launched
+    for (const auto& run : runs)
+    {
+        auto cell = std::find (cells.begin(), cells.end(), run.state);
+        if (cell == cells.end())
+        {
+            jam.appendChild (juce::ValueTree (cellTag, {}, { run.state.createCopy() }), nullptr);
+            cell = cells.insert (cells.end(), run.state);
+        }
+        jam.appendChild ({ runTag, { { trackAttr, run.track.toString() }, { clipAttr, run.clip.toString() }, { cellAttr, (int) (cell - cells.begin()) },
+                                     { originAttr, run.origin }, { startAttr, run.start }, { endAttr, run.end } } }, nullptr);
+    }
+    for (const auto& h : held)
+    {
+        juce::ValueTree stretch (heldTag, { { trackAttr, h.track.toString() }, { startAttr, h.start } });
+        if (h.end)
+            stretch.setProperty (endAttr, *h.end, nullptr);
+        jam.appendChild (stretch, nullptr);
+    }
+    for (const auto& [start, ahead] : places)
+        jam.appendChild ({ placeTag, { { startAttr, start }, { aheadAttr, ahead } } }, nullptr);
+    return jam;
+}
+
+juce::Array<te::Clip*> JamRecorder::recover (te::Edit& edit, const juce::ValueTree& kept)
+{
+    if (! kept.hasType (jamTag))
+        return {};
+    JamRecorder jam (edit);
+    jam.from = kept[fromAttr];
+    jam.now = kept[nowAttr];
+    std::vector<juce::ValueTree> cells;
+    for (const auto& child : kept)
+    {
+        const auto track = te::EditItemID::fromString (child[trackAttr].toString());
+        if (child.hasType (cellTag))
+            cells.push_back (child.getChild (0));
+        else if (child.hasType (runTag) && juce::isPositiveAndBelow ((int) child[cellAttr], (int) cells.size()))
+            jam.runs.push_back ({ track, te::EditItemID::fromString (child[clipAttr].toString()), cells[(size_t) (int) child[cellAttr]],
+                                  child[originAttr], child[startAttr], child[endAttr] });
+        else if (child.hasType (heldTag))
+            jam.held.push_back ({ track, child[startAttr], child.hasProperty (endAttr) ? std::optional<double> ((double) child[endAttr]) : std::nullopt });
+        else if (child.hasType (placeTag))
+            jam.places.emplace_back ((double) child[startAttr], (double) child[aheadAttr]);
+    }
+    return jam.finish();
+}
+
+juce::StringArray JamRecorder::tracksIn (const juce::ValueTree& kept)
+{
+    juce::StringArray tracks;
+    for (const auto& child : kept)
+        if (child.hasType (heldTag))
+            tracks.addIfNotAlreadyThere (child[trackAttr].toString());
+    return tracks;
+}
+
+void JamRecorder::keep()
+{
+    keptAt = juce::Time::getMillisecondCounter();
+    if (onKeep != nullptr)
+        onKeep (held.empty() ? juce::ValueTree() : toState());
+}
+
 void JamRecorder::start (bool fromPlay)
 {
     finish();
@@ -608,7 +683,9 @@ void JamRecorder::saw (te::AudioTrack& track, te::Clip& clip, double origin, dou
         run->end = std::max (run->end, end);
         return;
     }
-    runs.push_back ({ track.itemID, clip.itemID, clip.state.createCopy(), origin, start, end });
+    const auto before = std::find_if (runs.rbegin(), runs.rend(), [&clip] (auto& r) { return r.clip == clip.itemID; });
+    const auto same = before != runs.rend() && before->state.isEquivalentTo (clip.state);   // one copy does for every go of it
+    runs.push_back ({ track.itemID, clip.itemID, same ? before->state : clip.state.createCopy(), origin, start, end });
     if (std::none_of (held.begin(), held.end(), [&track] (auto& h) { return h.track == track.itemID && ! h.end; }))
         held.push_back ({ track.itemID, std::max (from, start), {} });
 }
@@ -679,6 +756,8 @@ void JamRecorder::look()
                 h.end = heard > before - slack ? std::min (now, heard) : now;
             }
     }
+    if (! held.empty() && juce::Time::getMillisecondCounter() - keptAt >= 1000)
+        keep();
 }
 
 juce::Array<te::Clip*> JamRecorder::finish()
@@ -688,6 +767,8 @@ juce::Array<te::Clip*> JamRecorder::finish()
         look();
         recording = false;
         backToArrangement (edit);
+        if (isOwed())
+            keep();
     }
     if (! isOwed() || edit.getTransport().isRecording())
         return {};
@@ -724,6 +805,7 @@ juce::Array<te::Clip*> JamRecorder::finish()
     }
     runs.clear();
     held.clear();
+    keep();   // it's in the song now
     juce::Array<te::Clip*> result;
     for (auto* clip : made)
         if (clip->state.getParent().isValid())   // not covered again by a later time through
