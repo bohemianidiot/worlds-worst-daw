@@ -5,6 +5,7 @@
 #include "engine/Song.h"
 #include "engine/Timeline.h"
 #include "engine/Transport.h"
+#include "PluginCheck.h"
 #include "TestEngine.h"
 
 namespace
@@ -31,6 +32,7 @@ public:
         comping (t);
         midiPasses (t);
         addingNotes (t);
+        capturing (t);
         recording (t);
     }
 
@@ -193,6 +195,59 @@ private:
 
         recorder.add (*track, juce::MidiMessage::controllerEvent (1, 1, 64), at (4.0));   // only a controller
         expectEquals (dynamic_cast<te::MidiClip*> (track->getClips()[1])->getSequence().getNumControllerEvents(), 1);
+    }
+
+    /** Notes played with Rec off, on the computer keyboard's input. */
+    void capturing (test::TestEngine& t)
+    {
+        beginTest ("Capture on a beat track adds what was played to its pattern; a frozen track gets nothing");
+        {
+            te::HostedAudioDeviceInterface::Parameters params;
+            params.useMidiDevices = false;   // not this machine's own
+            const te::test_utilities::EnginePlayer player (t.engine, params);
+            auto& dm = t.engine.getDeviceManager();
+            expect (dm.createVirtualMidiDevice (computerKeyboardName).wasOk());
+            pumpMessages (200);   // Tracktion lists it a moment later
+            std::shared_ptr<te::MidiInputDevice> keys;
+            for (auto& device : dm.getMidiInDevices())
+                if (device->getName() == computerKeyboardName)
+                    keys = device;
+            expect (keys != nullptr);
+            keys->setEnabled (true);
+            pumpMessages (200);   // Tracktion lists it a moment later
+            Song song (t.engine, t.folder.getChildFile ("Songs/Capture/Capture.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* beat = wwd::addBeatTrack (edit);
+            edit.getTransport().ensureContextAllocated();
+            wwd::setTrackInput (*beat, 1);
+            wwd::setArmed (*beat, true);
+            expect (wwd::isArmed (*beat));
+            auto* pattern = addClip (*beat, range (0.0, 2.0));
+            expect (pattern != nullptr);
+            const auto notes = pattern->getSequence().getNumNotes(), clips = beat->getClips().size();
+            edit.getTransport().setPosition (pattern->getPosition().getStart());
+            const auto note = wwd::rowsOf (*beat)[0]->getRowNote();
+            const auto press = [&]
+            {
+                const auto now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+                keys->handleIncomingMidiMessage (juce::MidiMessage::noteOn (10, note, (juce::uint8) 100).withTimeStamp (now - 0.2), {});
+                keys->handleIncomingMidiMessage (juce::MidiMessage::noteOff (10, note).withTimeStamp (now - 0.1), {});
+            };
+            press();
+            const auto made = song.getRecorder().capture();
+            expect (made.size() == 1 && made[0] == pattern);
+            expectEquals (beat->getClips().size(), clips);
+            expectEquals (pattern->getSequence().getNumNotes(), notes + 1);
+            expect (takes::lanesOf (*beat).empty(), "no take lanes on a pattern");
+
+            ClipNotes in (*pattern);
+            expect (! in.notes().empty() && in.notes().front().start < 0.01, "at the playhead");
+
+            wwd::setArmed (*beat, false);   // as freezing does, and it can't be armed again until it's brought back
+            press();
+            expect (song.getRecorder().capture().isEmpty());
+            wwd::deleteTrack (*beat);
+        }
     }
 
     /** The app's own path, with audio coming in: Rec, some seconds played, Stop. */

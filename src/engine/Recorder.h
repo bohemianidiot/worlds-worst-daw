@@ -37,7 +37,8 @@ public:
     /** Puts one played message into a track's clips at a song time, making a clip where there's none (tests use it). */
     void add (te::AudioTrack&, const juce::MidiMessage&, te::TimePosition);
 
-    /** What was just played on the keys, not recorded, as a clip on each MIDI track they play. Returns the clips. */
+    /** What was just played on the keys, not recorded, as a clip on each armed MIDI track they play, or in the pattern
+        of a beat track. Returns the clips. */
     juce::Array<te::Clip*> capture();
 
 private:
@@ -57,6 +58,8 @@ private:
     std::vector<Adding> adding;
     bool isAddingTo (te::EditItemID) const;
     void addNote (te::AudioTrack&, int note, int velocity, te::TimePosition from, te::TimePosition to);
+    /** Puts the notes of a captured clip into a beat track's pattern instead, where they were heard. Returns the clips they're in. */
+    juce::Array<te::Clip*> addToPattern (te::AudioTrack&, te::MidiClip& played);
     /** The clip a time falls in, or a new one round it; and that time's beat in its content. */
     te::MidiClip* clipFor (te::AudioTrack&, te::TimePosition);
     static double contentBeat (te::MidiClip&, te::TimePosition);

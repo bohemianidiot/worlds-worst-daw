@@ -398,6 +398,39 @@ void Recorder::timerCallback()
 }
 
 //==============================================================================
+juce::Array<te::Clip*> Recorder::addToPattern (te::AudioTrack& track, te::MidiClip& played)
+{
+    struct Hit { int pitch, velocity; te::TimeRange time; };
+    std::vector<Hit> hits;
+    for (const auto* note : played.getSequence().getNotes())
+        hits.push_back ({ note->getNoteNumber(), note->getVelocity(), note->getEditTimeRange (played) });
+    played.removeFromParent();
+    juce::Array<te::Clip*> into;
+    if (hits.empty())
+        return into;
+
+    const auto& transport = edit.getTransport();
+    const auto round = transport.getLoopRange();
+    auto first = hits.front().time.getStart();
+    for (const auto& hit : hits)
+        first = std::min (first, hit.time.getStart());
+    for (const auto& hit : hits)
+    {
+        auto shift = te::TimeDuration();
+        if (! transport.isPlaying())   // no beat to place it by: from the playhead on (DRAFT)
+            shift = transport.getPosition() - first;
+        else if (transport.looping.get() && hit.time.getStart() < round.getStart() && round.getLength() > te::TimeDuration())   // played a round or more ago
+            shift = round.getLength() * std::ceil ((round.getStart() - hit.time.getStart()) / round.getLength());
+        const auto from = hit.time.getStart() + shift;
+        if (from < te::TimePosition())
+            continue;
+        addNote (track, hit.pitch, hit.velocity, from, hit.time.getEnd() + shift);
+        if (auto* clip = clipFor (track, from))
+            into.addIfNotAlreadyThere (clip);
+    }
+    return into;
+}
+
 juce::Array<te::Clip*> Recorder::capture()
 {
     juce::Array<te::Clip*> made;
@@ -412,8 +445,16 @@ juce::Array<te::Clip*> Recorder::capture()
         for (const auto id : input->getTargets())
             aboutToFinish (id);
         for (auto* clip : input->applyRetrospectiveRecord (true))
-            if (auto* track = clip != nullptr ? clip->getTrack() : nullptr)
+            if (auto* track = clip != nullptr ? dynamic_cast<te::AudioTrack*> (clip->getTrack()) : nullptr)
             {
+                // Stopped near the song's start, Tracktion puts it as far on as it has been listening.
+                if (const auto playhead = edit.getTransport().getPosition(); ! edit.getTransport().isPlaying() && clip->getPosition().getStart() > playhead)
+                    clip->setStart (playhead, false, true);
+                if (auto* midi = dynamic_cast<te::MidiClip*> (clip); midi != nullptr && isBeatTrack (*track))
+                {
+                    made.addArray (addToPattern (*track, *midi));
+                    continue;
+                }
                 juce::ReferenceCountedArray<te::Clip> one;
                 one.add (clip);
                 made.addArray (finished (track->itemID, one));
