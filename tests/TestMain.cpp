@@ -1,4 +1,5 @@
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <csignal>
 #include <iostream>
 #include "KilledJam.h"
 #include "PluginCheck.h"
@@ -29,6 +30,11 @@ int main (int argc, char* argv[])
     juce::SystemStats::setApplicationCrashHandler ([] (void*)   // or a crash says nothing about where
     {
         std::cout << "CRASHED in:\n" << juce::SystemStats::getStackBacktrace() << std::endl;
+        std::_Exit (3);
+    });
+    std::signal (SIGABRT, [] (int)   // a failed assert() in a library: or Windows waits on a dialog nobody sees
+    {
+        std::cout << "ABORTED in:\n" << juce::SystemStats::getStackBacktrace() << std::endl;
         std::_Exit (3);
     });
     const auto part = juce::ArgumentList (argc, argv).getValueForOption ("--part");

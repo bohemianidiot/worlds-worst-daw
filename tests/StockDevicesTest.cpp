@@ -1095,6 +1095,46 @@ public:
             expect (! dynamic_cast<wwd::StockPlugin&> (*plugin).isSectionFolded ("More"));
         }
 
+        beginTest ("Every control under More is heard once it's turned");
+        for (const auto* type : { wwd::DelayPlugin::xmlTypeName, wwd::ReverbPlugin::xmlTypeName, wwd::SaturatorPlugin::xmlTypeName, wwd::ChorusPlugin::xmlTypeName })
+        {
+            // A burst and its gap, twice, low and high, not the same left and right.
+            auto played = tone (110.0, 0.25f, 2.0);
+            const auto high = tone (2500.0, 0.15f, 2.0);
+            played.addFrom (0, 0, high, 0, 0, high.getNumSamples());
+            for (const auto from : { 0.4, 1.4 })
+                played.applyGain ((int) (from * rate), (int) (0.6 * rate), 0.0f);
+            const auto heard = [&] (const juce::String& turned)
+            {
+                auto plugin = create (type);
+                for (auto* p : plugin->getAutomatableParameters())
+                {
+                    if (p->paramID == "mix")
+                        set (*p, 100.0f);
+                    else if (p->paramID == "drive")
+                        set (*p, 24.0f);
+                    if (p->paramID == turned)
+                        set (*p, p->getCurrentValue() < p->valueRange.end ? p->valueRange.end : p->valueRange.start);
+                }
+                auto b = played;
+                run (*plugin, b);
+                return b;
+            };
+            const auto apart = [] (juce::AudioBuffer<float> a, const juce::AudioBuffer<float>& b)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    a.addFrom (ch, 0, b, ch, 0, b.getNumSamples(), -1.0f);
+                return std::max (a.getRMSLevel (0, 0, a.getNumSamples()), a.getRMSLevel (1, 0, a.getNumSamples()));
+            };
+            const auto asItStarts = heard ({});
+            const auto level = asItStarts.getRMSLevel (0, 0, asItStarts.getNumSamples());
+            expectLessThan (apart (heard ({}), asItStarts), 0.001f * level, juce::String (type) + ": the same twice, or this shows nothing");
+            auto plugin = create (type);
+            for (auto* p : plugin->getAutomatableParameters())
+                if (dynamic_cast<wwd::StockPlugin&> (*plugin).sectionOf (*p) == "More")
+                    expectGreaterThan (apart (heard (p->paramID), asItStarts), 0.03f * level, juce::String (type) + " " + p->paramID);
+        }
+
         beginTest ("Delay: the longest time, an eight-second note at the furthest Offset, is whole at 192 kHz");
         {
             auto plugin = create (wwd::DelayPlugin::xmlTypeName);

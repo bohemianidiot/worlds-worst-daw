@@ -1,4 +1,5 @@
 #include "RackChains.h"
+#include "Bounce.h"
 #include "Devices.h"
 #include "MidiEffects.h"
 #include "RowChannels.h"
@@ -356,7 +357,7 @@ te::Plugin* deviceAfter (te::Track& track, const Rack& rack)
 bool canAddChain (te::Track& track, const Rack& rack)
 {
     const auto held = rack ? devicesIn (track, rack) : juce::Array<te::Plugin*>();
-    return rack && std::all_of (held.begin(), held.end(), [] (auto* p) { return isEffect (*p); });
+    return rack && ! isFrozen (track) && std::all_of (held.begin(), held.end(), [] (auto* p) { return isEffect (*p); });
 }
 
 Rack addChain (te::Track& track, const Rack& picked)

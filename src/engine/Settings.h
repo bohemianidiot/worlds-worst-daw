@@ -139,7 +139,7 @@ public:
     int getStripWidth (int fallback);
     void setStripWidth (int);
     /** The Session grid's cells, in logical px; `fallback` (the theme's) until a column or a scene is dragged. */
-    juce::Point<int> getCellSize (juce::Point<int> fallback);
+    juce::Point<int> getCellSize();   // 0: the theme's own
     void setCellSize (juce::Point<int>);
 
     /** Whether the sound browser was left open, for sample work (at first, yes) and for everything else (docs/systems/browser.md). */

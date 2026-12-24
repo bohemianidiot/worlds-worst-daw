@@ -21,6 +21,8 @@ PortalRow withTips (PortalRow, juce::StringArray tips);
 PortalRow asNumber (PortalRow);
 /** An app setting's row (settings.md): its name, help, choices and limits are its declaration's. */
 PortalRow settingRow (AppPropertyStorage*, const SettingInfo&, const juce::String& id);
+/** A size's text, 0 being the theme's own. */
+juce::String automaticAtZero (double);
 PortalRow percentRow (const juce::String& id, const juce::String& label, const juce::String& tip, double highest, double neutral,
                       std::function<double()> get, std::function<void (double)> set);
 /** A MIDI note by name, a number: drags by semitones; "F#3" or 54 can be typed. */

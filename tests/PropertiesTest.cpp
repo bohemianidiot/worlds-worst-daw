@@ -397,7 +397,10 @@ private:
         portal.setRowValue ("session.song.launch", wwd::launchChoiceOf (te::LaunchQType::twoBars));
         expect (edit.getLaunchQuantisation().type.get() == te::LaunchQType::twoBars);
         portal.typeInRow ("session.view.rowHeight", "90");
-        expectEquals (t.storage->getCellSize ({}).y, 90);
+        expectEquals (t.storage->getCellSize().y, 90);
+        expectEquals (t.storage->getCellSize().x, 0, "the other stays the theme's");
+        portal.typeInRow ("session.view.rowHeight", "0");
+        expectEquals (t.storage->getCellSize().y, 0);
     }
 };
 

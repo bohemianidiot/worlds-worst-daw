@@ -1,5 +1,7 @@
 #include "TestEngine.h"
+#include "engine/Automation.h"
 #include "engine/Clips.h"
+#include "engine/Mixer.h"
 #include "engine/Devices.h"
 #include "engine/Editing.h"
 #include "engine/Effects.h"
@@ -13,6 +15,7 @@
 #include "ui/ArrangementView.h"
 #include "ui/DeviceFace.h"
 #include "ui/MixerView.h"
+#include "ui/Panel.h"
 #include "ui/Selection.h"
 #include "ui/SessionView.h"
 #include "ui/SongWatcher.h"
@@ -54,6 +57,7 @@ public:
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         devicePictures (t);
         pinnedMain (t);
+        laneColours (t, lookAndFeel);
         tempoTags (t);
         pickedLast (t);
         tabs (t);
@@ -187,6 +191,48 @@ private:
             if (at.x > 100)   // in the lanes there's always a track there
                 expect (selection.getTrack() != nullptr, "the track under it instead");
         }
+    }
+
+    void laneColours (wwd::test::TestEngine& t, wwd::ThemeLookAndFeel& lookAndFeel)
+    {
+        beginTest ("An automation line is drawn in its track's colour, or in the highlight where the theme says so");
+        wwd::Song song (t.engine, t.folder.getChildFile ("LaneColours").getChildFile ("LaneColours.wwdsong"));
+        auto& edit = song.getEdit();
+        auto& track = *te::getAudioTracks (edit)[0];
+        wwd::setColours ({ &track }, 0);
+        auto& level = *wwd::faderOf (track)->volParam;
+        level.getCurve().addPoint (te::TimePosition(), 0.3f, 0.0f);
+        level.getCurve().addPoint (te::TimePosition::fromSeconds (4.0), 0.6f, 0.0f);
+        wwd::showLane (level);
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        wwd::ClipClipboard clipboard;
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::Panel panel (wwd::Zone::arrangement, "Arrangement", view);
+        const auto pixels = [&] (const char* lines)
+        {
+            const auto theme = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), { "test", juce::JSON::parse (lines), false } });
+            lookAndFeel.apply (theme);
+            panel.sendLookAndFeelChange();
+            panel.setSize (900, 420);
+            watcher.flush();
+            const auto picture = view.createComponentSnapshot (view.getLocalBounds());
+            const auto colour = theme.zone (wwd::Zone::arrangement).trackColour (0);
+            int found = 0;
+            for (int y = 0; y < picture.getHeight(); ++y)
+                for (int x = 400; x < picture.getWidth(); ++x)   // clear of the headers
+                {
+                    const auto p = picture.getPixelAt (x, y);
+                    found += std::abs (p.getRed() - colour.getRed()) + std::abs (p.getGreen() - colour.getGreen()) + std::abs (p.getBlue() - colour.getBlue()) < 40 ? 1 : 0;
+                }
+            return found;
+        };
+        const auto own = pixels ("{}"), highlight = pixels (R"({ "parts": { "track": { "laneColour": "highlight" } } })");
+        expectGreaterThan (own, 100);
+        expectLessThan (highlight, own / 10);
+        lookAndFeel.apply (wwd::ThemeManager::graphite());
     }
 
     void tempoTags (wwd::test::TestEngine& t)

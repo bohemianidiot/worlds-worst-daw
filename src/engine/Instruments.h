@@ -11,6 +11,16 @@ namespace stock
 inline juce::String secs (float v) { return v < 1.0f ? juce::String (juce::roundToInt (v * 1000.0f)) + " ms" : juce::String (v, 2) + " s"; }
 inline juce::String cents (float v) { return juce::String (juce::roundToInt (v)) + " ct"; }
 inline double hertz (float note) { return 440.0 * std::exp2 ((note - 69.0) / 12.0); }
+
+/** Unison: copies of a voice spread by `cents` and, by `wide` (0 to 1), from left to right; as loud however many. */
+struct Unison
+{
+    static constexpr int most = 7;
+    Unison (int copies, float cents, float wide, float level);
+    float step (float base, int copy) const { return std::min (0.45f, base * tuned[copy]); }   // phase per sample, below what folds back
+
+    float tuned[most], left[most], right[most];
+};
 } // namespace stock
 
 /** What our playable instruments share (docs/systems/stock-devices.md): notes start and stop on their exact sample, the
@@ -81,7 +91,7 @@ public:
     juce::String getName() const override       { return getPluginName(); }
     juce::String getPluginType() override       { return xmlTypeName; }
     double getTailLength() const override       { return release->getCurrentValue(); }
-    static constexpr int maxVoices = 16, maxUnison = 7;
+    static constexpr int maxVoices = 16, maxUnison = stock::Unison::most;
 
     te::AutomatableParameter::Ptr wave1, octave1, level1, wave2, pitch2, fine2, level2, pulse, sub, noise, unison, detune, spread,
         filterType, cutoff, resonance, filterEnv, filterKeys, drive, filterAttack, filterDecay, filterSustain, filterRelease,

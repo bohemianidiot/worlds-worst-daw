@@ -163,9 +163,9 @@ void AppPropertyStorage::setFontChoice (const juce::String& f) { getPropertiesFi
 int AppPropertyStorage::getStripWidth (int fallback)     { return getPropertiesFile().getIntValue ("stripWidth", fallback); }
 void AppPropertyStorage::setStripWidth (int w)            { getPropertiesFile().setValue ("stripWidth", w); }
 
-juce::Point<int> AppPropertyStorage::getCellSize (juce::Point<int> fallback)
+juce::Point<int> AppPropertyStorage::getCellSize()
 {
-    return { getPropertiesFile().getIntValue ("cellWidth", fallback.x), getPropertiesFile().getIntValue ("cellHeight", fallback.y) };
+    return { getPropertiesFile().getIntValue ("cellWidth", 0), getPropertiesFile().getIntValue ("cellHeight", 0) };
 }
 void AppPropertyStorage::setCellSize (juce::Point<int> size)
 {

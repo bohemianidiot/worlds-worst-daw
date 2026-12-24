@@ -15,7 +15,7 @@ From general knowledge of these programs, not looked up tonight; check before le
 - **Reason's Combinator, FL Studio's Patcher:** a front panel over a wired inside.
 - **Tracktion Waveform:** racks are wired graphs, and can't hold racks.
 - **Live's chains, looked up 2026-12-23** ([manual](https://www.ableton.com/en/manual/instrument-drum-and-effect-racks/)): every chain gets the same sound at once, their outputs are added; each has on/off, solo, volume and pan; audio effect racks have no key or loudness zones; *Ungroup* is greyed out with more than one chain.
-- **Borrowed:** Live's nesting, folding, macros and saving, and all of that. **Not borrowed:** its Map mode (sources already drag), a fixed number of macros, wiring.
+- **Borrowed:** Live's nesting, folding, macros and saving, and all of that. **Not borrowed at first:** its Map mode (*Map to…* came with modulation.md); **not borrowed:** a fixed number of macros, wiring.
 
 ## Behaviour
 - **Make one:** right-click a device's card, *Put in a rack*. Or right-click the track, *Put effects in a rack*, for all its effects. A rack made inside a rack is inside it.

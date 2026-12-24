@@ -48,23 +48,21 @@ PortalDescription SessionView::describe()
         waits.add (choice.name);
     auto wait = choiceRow ("session.song.launch", "Launch", "What a pressed cell waits for, unless it has its own. Saved with this song", waits,
                            [this] { return launchChoiceOf (edit.getLaunchQuantisation().type); }, [this] (int i) { setLaunch (i); });
-    // The shipped themes' own sizes: setCell keeps to the theme's limits.
-    const auto size = [this] (const char* id, const char* name, const char* tip, juce::Range<double> travel, double neutral, int juce::Point<int>::* which)
+    const auto size = [this] (const char* id, const char* name, const char* tip, double most, int juce::Point<int>::* which)
     {
         auto row = rowOf (PortalRow::Kind::number, id, name, tip);
-        row.min = travel.getStart();
-        row.max = travel.getEnd();
-        row.neutral = neutral;
-        row.get = [this, which] { return (double) (cell.*which); };
-        row.set = [this, which] (double v) { auto to = cell; to.*which = juce::roundToInt (v); setCell (to); };
+        row.max = most;
+        row.text = automaticAtZero;
+        row.get = [this, which] { return (double) (storage.getCellSize().*which); };
+        row.set = [this, which] (double v) { setCell (which, juce::roundToInt (v)); };
         return row;
     };
     d.settings = { { .id = "song", .heading = [] { return juce::String ("Song"); }, .rows = { wait }, .shown = {}, .tip = "Saved with this song" },
                    { .id = "recording", .heading = [] { return juce::String ("Recording"); }, .rows = { settingRow (&storage, settings::cellTakeBars, "session.recording.length") },
                      .shown = {}, .tip = "Yours, the same in every song" },
                    { .id = "view", .heading = [] { return juce::String ("View"); },
-                     .rows = { size ("session.view.columnWidth", "Column width", "Every column's; or drag the right edge of a track's name", { 64.0, 280.0 }, 84.0, &juce::Point<int>::x),
-                               size ("session.view.rowHeight", "Row height", "Every scene's; or drag the bottom edge of a scene", { 24.0, 144.0 }, 48.0, &juce::Point<int>::y) },
+                     .rows = { size ("session.view.columnWidth", "Column width", "Every column's, 0 as the theme has it; or drag the right edge of a track's name", 280.0, &juce::Point<int>::x),
+                               size ("session.view.rowHeight", "Row height", "Every scene's, 0 as the theme has it; or drag the bottom edge of a scene", 144.0, &juce::Point<int>::y) },
                      .shown = {}, .tip = "Yours, the same in every song" } };
     return d;
 }

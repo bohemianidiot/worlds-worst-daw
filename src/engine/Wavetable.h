@@ -38,7 +38,7 @@ public:
     juce::String getName() const override       { return getPluginName(); }
     juce::String getPluginType() override       { return xmlTypeName; }
     double getTailLength() const override       { return release->getCurrentValue(); }
-    static constexpr int maxVoices = 16, maxUnison = 7;
+    static constexpr int maxVoices = 16, maxUnison = stock::Unison::most;
 
     enum Warp { none, bend, sync, mirror, fold, cross };
     enum Source { off, envelope2, lfo1, lfo2, hitSource, key, wheel, pressureSource, slideSource, chance, sources };

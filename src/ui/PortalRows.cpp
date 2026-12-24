@@ -71,6 +71,8 @@ PortalRow settingRow (AppPropertyStorage* storage, const SettingInfo& s, const j
     return row;
 }
 
+juce::String automaticAtZero (double v) { return v > 0.0 ? juce::String (juce::roundToInt (v)) + " px" : juce::String ("Automatic"); }
+
 PortalRow percentRow (const juce::String& id, const juce::String& label, const juce::String& tip, double highest, double neutral,
                       std::function<double()> get, std::function<void (double)> set)
 {

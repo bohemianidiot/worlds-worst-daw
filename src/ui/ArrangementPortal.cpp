@@ -329,9 +329,10 @@ PortalRow ArrangementView::trackHeightRow()
                                                       all.push_back (track);
                                                   return all;
                                               }, [this] { refreshProperties(); } };
-    auto row = every.number ("arrangement.view.trackHeight", "Track height", "Every track's row; drag a track's bottom edge for one alone. Saved with this song",
-                             { 36.0, 360.0 }, 1.0, 72.0,   // the shipped themes' own; heightOf keeps to the theme's limits
-                             [this] (const te::Track::Ptr& track) { return (double) heightOf (*track); }, [] (const te::Track::Ptr& track, double v) { setTrackHeight (*track, juce::roundToInt (v)); });
+    auto row = every.number ("arrangement.view.trackHeight", "Track height", "Every track's row, 0 as the theme has it; drag a track's bottom edge for one alone. Saved with this song",
+                             { 0.0, 360.0 }, 1.0, 0.0,   // heightOf keeps to the theme's limits
+                             [] (const te::Track::Ptr& track) { return (double) trackHeight (*track); }, [] (const te::Track::Ptr& track, double v) { setTrackHeight (*track, juce::roundToInt (v)); });
+    row.text = automaticAtZero;
     row.enabled = [this] { return ! te::getAudioTracks (edit).isEmpty(); };
     return row;
 }

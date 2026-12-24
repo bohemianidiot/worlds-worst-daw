@@ -49,19 +49,17 @@ void settle (std::initializer_list<juce::SmoothedValue<float>*> values)
 
 /** A feedback loop can't blow up past this. */
 float tame (float x) { return std::tanh (x); }
+} // namespace
 
-/** The LFO's step per sample, free (Hz) or by note value; while synced and playing its phase is the song's, so the
-    movement lands on the same place every time the song plays. */
-double lfoStep (dsp::SlowPhase& lfo, bool sync, float speed, float note, double rate, double bpm, double beat, bool playing)
+double dsp::SlowPhase::timed (bool sync, float hz, float note, double rate, double bpm, double beat, bool playing)
 {
     if (! sync)
-        return speed / rate;
+        return hz / rate;
     const auto beats = rhythm::at (note).beats;
     if (playing)
-        lfo.phase = beat / beats - std::floor (beat / beats);
+        phase = beat / beats - std::floor (beat / beats);
     return bpm / 60.0 / beats / rate;
 }
-} // namespace
 
 void dsp::DelayLine::prepare (int longestSamples)
 {
@@ -643,7 +641,7 @@ void ChorusPlugin::process (float* left, float* right, int samples)
     aimAll();
     if (isVibrato())   // all of it moves, whatever Mix says
         wet.setTargetValue (1.0f);
-    const auto step = lfoStep (lfo, on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
+    const auto step = lfo.timed (on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
     const auto count = juce::roundToInt (voices->getCurrentValue());
     for (int v = 0; v < mostVoices; ++v)
         voiceLevels[(size_t) v].setTargetValue (v < count ? 1.0f : 0.0f);
@@ -727,7 +725,7 @@ void PhaserPlugin::reset()
 
 void PhaserPlugin::process (float* left, float* right, int samples)
 {
-    const auto step = lfoStep (lfo, on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
+    const auto step = lfo.timed (on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
     aimAll();
     float* channels[] { left, right };
     float a[2] {};
@@ -776,7 +774,7 @@ TremoloPlugin::TremoloPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
 
 void TremoloPlugin::process (float* left, float* right, int samples)
 {
-    const auto step = lfoStep (lfo, on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
+    const auto step = lfo.timed (on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
     const auto glide = 1.0f - dsp::coefficient (rate, 0.8);   // even a hard chop doesn't click
     for (int i = 0; i < samples; ++i)
     {
@@ -847,7 +845,7 @@ float FilterPlugin::responseDb (float frequency) const
 
 void FilterPlugin::process (float* left, float* right, int samples)
 {
-    const auto step = lfoStep (lfo, on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
+    const auto step = lfo.timed (on (sync), speed->getCurrentValue(), note->getCurrentValue(), rate, bpm, beat, playing);
     aimAll();
     const auto which = juce::roundToInt (mode->getCurrentValue());
     const auto rise = 1.0f - dsp::coefficient (rate, 5.0), fall = 1.0f - dsp::coefficient (rate, 120.0);

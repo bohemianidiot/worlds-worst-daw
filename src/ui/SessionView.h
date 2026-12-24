@@ -125,7 +125,7 @@ private:
     te::Clip* chosenClip() const;
     juce::Array<te::Clip*> selectedCells() const;
     void choose (te::AudioTrack*, int scene);
-    void setCell (juce::Point<int> size);   // within the theme's limits, and kept
+    void setCell (int juce::Point<int>::* which, int size);   // its width or height (0: the theme's), kept
     void setLaunch (int choice);            // the whole grid's, one of launchChoices
 
     // Properties (SessionPortal.cpp)

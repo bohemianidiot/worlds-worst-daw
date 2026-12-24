@@ -106,7 +106,7 @@ The panel's side panel, as every window's (properties-portal.md "Other windows")
 
 **Settings:**
 - **Song:** *Grid* (with *Division* or *Feel*) and *Snap*, the Notes panel's own rows; *Tempo* and *Metre* **at the playhead** (they change the tempo mark in force there, as double-clicking it does, and say which bar it began at when it isn't the first; an undo step each); *Show* sections, markers and tempo over the bar numbers; *Keep Main in view*.
-- **View:** *Follow the playhead* (on: the view pages along while playing; a setting of yours, new); *Track height* (every track's, saved with the song; mixed when they differ).
+- **View:** *Follow the playhead* (on: the view pages along while playing; a setting of yours, new); *Track height* (every track's, saved with the song; 0, *Automatic*, is the theme's own; mixed when they differ).
 
 **Moved:** the grid menu leaves the ... menu. It stays on the grid button and on a right-click of the bar numbers or an empty lane, where it acts on the grid under the mouse.
 

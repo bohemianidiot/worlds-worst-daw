@@ -44,8 +44,9 @@ public:
         once they're in the song. */
     std::function<void (te::EditItemID slot, const juce::ValueTree&)> onKeep;
 
-    /** Each goes in the cell, or the next empty one below if something's there. Puts a recorded sound, or notes as they're kept, into a cell, looping: `beats` long, or, `cutOff`, the whole bars of
-        it. With no `beats`, notes cut off by a crash: as far as they were kept. */
+    /** Puts a recorded sound, or notes as they're kept, into a cell (or the next empty one below if something's there),
+        looping: `beats` long, or, `cutOff`, the whole bars of it. With no `beats`, notes cut off by a crash: as far as they
+        were kept. */
     static te::Clip* putSound (te::AudioTrack&, int scene, const juce::File&, double bpm, double beats, bool cutOff);
     static te::Clip* putNotes (te::AudioTrack&, int scene, const juce::ValueTree& kept, double beats = 0.0, bool cutOff = true);
 

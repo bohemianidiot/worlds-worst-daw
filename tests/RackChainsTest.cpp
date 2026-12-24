@@ -83,6 +83,10 @@ public:
             add (track, limiter);
             const auto rack = wwd::makeRack (track, { a });
             expect (wwd::canAddChain (track, rack));
+            juce::ValueTree frozen ("WWDFROZEN");
+            track.state.appendChild (frozen, nullptr);
+            expect (! wwd::canAddChain (track, rack), "frozen: its devices are off, and stay so");
+            track.state.removeChild (frozen, nullptr);
             s.edit->getUndoManager().beginNewTransaction();
             const auto made = wwd::addChain (track, rack);
             expect (wwd::isChain (made) && wwd::devicesIn (track, made).isEmpty());

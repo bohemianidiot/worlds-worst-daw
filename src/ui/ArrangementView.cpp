@@ -2164,10 +2164,6 @@ void ArrangementView::addActions()
         return chosen;
     };
     handle ("section.loop", [sectionsToLoop] { loopSections (sectionsToLoop()); }, [sectionsToLoop] { return ! sectionsToLoop().empty(); });
-    handle ("view.markerLines", [this] { storage.set (settings::markerLines, ! storage.get (settings::markerLines)); }, nullptr,
-            [this] { return storage.get (settings::markerLines); });
-    handle ("section.movesMusic", [this] { storage.set (settings::sectionsMoveMusic, ! storage.get (settings::sectionsMoveMusic)); }, nullptr,
-            [this] { return storage.get (settings::sectionsMoveMusic); });
     handle ("edit.selectAll", [this]
     {
         if (const auto lane = selectedLane())   // the lane last clicked

@@ -206,6 +206,7 @@ std::vector<ActionInfo> makeList()
         { "session.launchScene", "Launch scene", "Session", "Starts the selected scene's cells; tracks with nothing there stop", {} },
         { "session.stopTrack", "Stop track", "Session", "Stops the selected track's cells at the next launch point", {} },
         { "session.stopAll", "Stop all cells", "Session", "Stops every cell at the next launch point", {} },
+        { "session.trackToArrangement", "Back to arrangement: this track", "Session", "The selected track plays its arrangement again instead of its cells", {} },
         { "session.backToArrangement", "Back to arrangement", "Session", "Every track plays its arrangement again instead of its cells", {} },
         { "session.recordJam", "Rec jam", "Session", "Writes what you launch into the arrangement, from Play until you stop", {} },
         { "session.addScene", "Add scene", "Session", "An empty scene under the selected one", {} },

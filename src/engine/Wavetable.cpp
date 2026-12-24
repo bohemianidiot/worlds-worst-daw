@@ -377,21 +377,12 @@ void WavetablePlugin::render (float* left, float* right, int samples)
     float tuned[2];
     for (size_t o = 0; o < 2; ++o)
         tuned[o] = oscillators[o].semitones->getCurrentValue() + oscillators[o].fine->getCurrentValue() / 100.0f;
-    const auto scale = 0.5f / std::sqrt ((float) copies);
     const dsp::Push push (drive->getCurrentValue());
     const auto type = juce::roundToInt (filterType->getCurrentValue());
     const auto subLevel = share (sub), hiss = share (noise), wide = share (spread);
     const auto slide = glide->getCurrentValue() > 0.0f ? 1.0f - (float) std::exp (-step16 * 5.0 / (rate * glide->getCurrentValue())) : 1.0f;
 
-    float detuneBy[maxUnison], panLeft[maxUnison], panRight[maxUnison];
-    for (int i = 0; i < copies; ++i)
-    {
-        const auto place = copies == 1 ? 0.0f : 2.0f * (float) i / (float) (copies - 1) - 1.0f;   // -1 to 1
-        detuneBy[i] = std::exp2 (place * detune->getCurrentValue() / 1200.0f);
-        const auto angle = (place * wide + 1.0f) * pi / 4.0f;
-        panLeft[i] = std::cos (angle) * scale * 1.414f;
-        panRight[i] = std::sin (angle) * scale * 1.414f;
-    }
+    const Unison spreadOut (copies, detune->getCurrentValue(), wide, 0.5f);
 
     struct Wire { int from, to; float amount; };
     std::array<Wire, 8> wires;
@@ -404,12 +395,12 @@ void WavetablePlugin::render (float* left, float* right, int samples)
     std::array<Turn, 2> turns;
     for (size_t i = 0; i < 2; ++i)
     {
-        const auto beats = rhythm::at (lfos[i].note->getCurrentValue()).beats;
-        const auto synced = on (lfos[i].sync);
-        turns[i] = { juce::roundToInt (lfos[i].wave->getCurrentValue()), ! on (lfos[i].restart),
-                     synced ? bpm / 60.0 / beats / rate : lfos[i].speed->getCurrentValue() / rate, lfos[i].rise->getCurrentValue() };
-        if (turns[i].shared && synced && playing)
-            sharedPhase[i] = (float) (beat / beats - std::floor (beat / beats));
+        const auto shared = ! on (lfos[i].restart);
+        dsp::SlowPhase song { sharedPhase[i] };
+        turns[i] = { juce::roundToInt (lfos[i].wave->getCurrentValue()), shared,
+                     song.timed (on (lfos[i].sync), lfos[i].speed->getCurrentValue(), lfos[i].note->getCurrentValue(), rate, bpm, beat, playing), lfos[i].rise->getCurrentValue() };
+        if (shared)
+            sharedPhase[i] = (float) song.phase;
     }
     // Moves an LFO on, and gives where it is: -1 to 1.
     const auto turn = [this] (const Turn& t, float& phase, float& held, int n, float speed)
@@ -497,7 +488,7 @@ void WavetablePlugin::render (float* left, float* right, int samples)
             {
                 const auto base = (float) (hertz (note + tuned[o]) / rate);
                 for (int i = 0; i < copies; ++i)
-                    steps_[o][i] = std::min (0.45f, base * detuneBy[i]);
+                    steps_[o][i] = spreadOut.step (base, i);
                 reading[o] = readingAt (bank, table[o], place[o], WaveBank::layerFor (base * warpSpeed (warp[o], amount[o])));
                 plays[o] = level[o] > 0.0f || (warp[1 - o] == cross && level[1 - o] > 0.0f);
             }
@@ -530,8 +521,8 @@ void WavetablePlugin::render (float* left, float* right, int samples)
                     if (plays[1])
                         v.last[1][c] = warped (reading[1], warp[1], amount[1], v.phase[1][c], wasA);
                     const auto x = v.last[0][c] * level[0] + v.last[1][c] * level[1];
-                    in[0] += x * panLeft[i];
-                    in[1] += x * panRight[i];
+                    in[0] += x * spreadOut.left[i];
+                    in[1] += x * spreadOut.right[i];
                     for (int o = 0; o < 2; ++o)
                         if ((v.phase[(size_t) o][c] += steps_[o][i]) >= 1.0f)
                             v.phase[(size_t) o][c] -= 1.0f;

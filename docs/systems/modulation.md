@@ -15,7 +15,7 @@ From general knowledge of these programs, not looked up tonight; check before le
 - **Ableton Live:** LFO and Shaper are devices with a Map button; racks have macros.
 - **Tracktion Waveform:** modifiers and macros on a track, plugin or rack: the engine we stand on.
 - **Reach, looked up 2026-12-23:** Bitwig's track modulators reach that track's devices and mixer, its project modulators live on the master track and reach any track ([user guide](https://www.bitwig.com/userguide/latest/the_unified_modulation_system/)). Live's mapping reaches anything from anywhere. We take Bitwig's: where a source lives says how far it reaches.
-- **Borrowed:** Vital's drag and ring, Bitwig's coloured sources listed beside the devices, Live's macros. **Not borrowed:** Live's Map mode, sources hidden inside a device.
+- **Borrowed:** Vital's drag and ring, Bitwig's coloured sources listed beside the devices, Live's macros. From Live's Map mode too, later: *Map to…*. **Not borrowed:** sources hidden inside a device.
 
 ## Behaviour
 - **Sources belong to a track** and show as chips down the left of the Devices panel, each with its name, colour and live level. They stay there while the cards scroll, so any knob can be reached. **+ Modulation** under them adds: *Macro*, *LFO*, *Steps*, *Random*, *Follower* (how loud the track is), *Keys* (which key, or how hard). Buses, audio tracks and Main have them too.

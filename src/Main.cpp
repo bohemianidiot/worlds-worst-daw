@@ -1898,6 +1898,10 @@ private:
         rowToggle ("view.rulerMarkers", wwd::RulerRow::markers);
         rowToggle ("view.rulerTempo", wwd::RulerRow::tempo);
 
+        for (const auto& [id, setting] : { std::pair { "view.markerLines", &wwd::settings::markerLines }, std::pair { "section.movesMusic", &wwd::settings::sectionsMoveMusic } })
+            a.handle (id, [this, setting = setting] { auto& s = audioEngine.getStorage(); s.set (*setting, ! s.get (*setting)); }, nullptr,
+                      [this, setting = setting] { return audioEngine.getStorage().get (*setting); });
+
         a.handle ("view.pinMain", [edit] { wwd::setPinsMain (edit(), ! wwd::pinsMain (edit())); }, nullptr,
                   [this, edit] { return session != nullptr && wwd::pinsMain (edit()); });
 
@@ -2166,7 +2170,6 @@ private:
         updateBrowser();
     }
 
-    /** Tracktion stops reaching the song (MIDI controllers, learn) before it goes. */
     /** Drops a render in progress, its files with it, and puts back what it had set aside in the song. */
     void stopRender()
     {
@@ -2175,6 +2178,7 @@ private:
         trackRender.reset();
     }
 
+    /** Tracktion stops reaching the song (MIDI controllers, learn) before it goes. */
     void closeSession()
     {
         stopRender();   // it renders the song

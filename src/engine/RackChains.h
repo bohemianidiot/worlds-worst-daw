@@ -74,7 +74,7 @@ std::vector<Rack> chainsOf (te::Track&, const Rack&);
 RackPartPlugin* stripOf (te::Track&, const Rack& chain);
 
 /** Another chain in a rack (or beside this chain); the first time, what the rack holds becomes Chain 1. Not with an
-    instrument or a MIDI effect in it. */
+    instrument or a MIDI effect in it, nor on a frozen track, whose devices are off. */
 bool canAddChain (te::Track&, const Rack&);
 Rack addChain (te::Track&, const Rack&);
 /** To another place (from 0) among its rack's chains. */

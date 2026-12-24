@@ -27,9 +27,11 @@ constexpr int blinksPerSecond = 4;
 
 bool blinksOn() { return (juce::Time::getMillisecondCounter() * blinksPerSecond / 500) % 2 == 0; }
 
+/** A cell's size: as it was set, within the theme's limits, or 0 for the theme's own. */
 juce::Point<int> cellWithin (const Theme& t, juce::Point<int> size)
 {
-    return { juce::jlimit (t.size.stripWidthMin, 2 * t.size.stripWidthMax, size.x), juce::jlimit (t.size.row, 6 * t.size.row, size.y) };
+    return { size.x > 0 ? juce::jlimit (t.size.stripWidthMin, 2 * t.size.stripWidthMax, size.x) : t.size.stripWidth,
+             size.y > 0 ? juce::jlimit (t.size.row, 6 * t.size.row, size.y) : 2 * t.size.row };
 }
 
 /** A cell's record button, in the middle of `area`. */
@@ -248,7 +250,7 @@ void SessionView::lookAndFeelChanged()
     const auto& t = ThemeLookAndFeel::theme (*this);
     jamButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     backButton.setColour (juce::TextButton::textColourOffId, t.roles.accent);
-    cell = cellWithin (t, storage.getCellSize ({ t.size.stripWidth, 2 * t.size.row }));
+    cell = cellWithin (t, storage.getCellSize());
     resized();
     repaint();
 }
@@ -265,10 +267,15 @@ void SessionView::resized()
     layOutGrid();
 }
 
-void SessionView::setCell (juce::Point<int> size)
+void SessionView::setCell (int juce::Point<int>::* which, int size)
 {
-    cell = cellWithin (ThemeLookAndFeel::theme (*this), size);
-    storage.setCellSize (cell);
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto own = storage.getCellSize();
+    own.*which = size;
+    cell = cellWithin (t, own);
+    if (size > 0)
+        own.*which = cell.*which;
+    storage.setCellSize (own);
     layOutGrid();
     repaint();
     refreshProperties();
@@ -737,8 +744,10 @@ void SessionView::mouseDrag (const juce::MouseEvent& e)
     {
         // Every column (and scene) is one size. The edge under the mouse stays under it.
         const auto columnIndex = std::max (0, columns.indexOf (pressed.track.get())) + 1;
-        setCell (pressed.kind == Place::Kind::columnEdge ? cell.withX (sizeFrom.x + e.getDistanceFromDragStartX() / columnIndex)
-                                                         : cell.withY (sizeFrom.y + e.getDistanceFromDragStartY() / (pressed.scene + 1)));
+        if (pressed.kind == Place::Kind::columnEdge)
+            setCell (&juce::Point<int>::x, std::max (1, sizeFrom.x + e.getDistanceFromDragStartX() / columnIndex));
+        else
+            setCell (&juce::Point<int>::y, std::max (1, sizeFrom.y + e.getDistanceFromDragStartY() / (pressed.scene + 1)));
         return;
     }
     if (pressed.kind != Place::Kind::cell || pressed.button || e.mods.isPopupMenu() || (! dragging && e.getDistanceFromDragStart() < dragSlop))
@@ -1071,7 +1080,7 @@ void SessionView::showSceneMenu (int scene)
 void SessionView::showTrackMenu (te::AudioTrack& track)
 {
     juce::PopupMenu menu;
-    menu.addItem ("Back to arrangement", playsCells (track), false, [ref = te::makeSafeRef (track)] { if (auto* t = ref.get()) backToArrangement (*t); });
+    actions.addTo (menu, "session.trackToArrangement", this, "Back to arrangement");
     actions.addTo (menu, "session.stopTrack", this);
     menu.addSeparator();
     addOrganiseItems (menu, actions, this, selection, track, ThemeLookAndFeel::theme (*this));
@@ -1199,6 +1208,7 @@ void SessionView::addActions()
         refreshProperties();
     }, anyCells, [this] { const auto cells = selectedCells(); return ! cells.isEmpty() && isLegato (*cells.getFirst()); });
     handle ("session.launchScene", [this] { launchScene (edit, chosen.scene); }, onScene);
+    handle ("session.trackToArrangement", [this] { backToArrangement (*chosenTrack()); }, [this] { auto* track = chosenTrack(); return track != nullptr && playsCells (*track); });
     handle ("session.stopTrack", [this] { stopCells (*chosenTrack()); }, [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track); });
     handle ("session.renameScene", [this]
     {

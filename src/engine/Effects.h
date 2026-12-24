@@ -73,6 +73,10 @@ struct SlowPhase
 {
     double phase = 0.0;
     double advance (double perSample) { phase += perSample; phase -= std::floor (phase); return phase; }
+
+    /** Its step per sample, free (Hz) or by note value. While synced and playing its phase is the song's, so the movement
+        lands on the same place every time the song plays. */
+    double timed (bool sync, float hz, float note, double rate, double bpm, double beat, bool playing);
 };
 } // namespace dsp
 

@@ -36,6 +36,18 @@ float oscillator (int wave, float phase, float step, float pulse)
 
 float InstrumentPlugin::simpleWave (int wave, float phase) { return oscillator (wave, phase, 1.0e-6f, 0.5f); }
 
+stock::Unison::Unison (int copies, float cents, float wide, float level)
+{
+    for (int i = 0; i < copies; ++i)
+    {
+        const auto place = copies == 1 ? 0.0f : 2.0f * (float) i / (float) (copies - 1) - 1.0f;   // -1 to 1
+        tuned[i] = std::exp2 (place * cents / 1200.0f);
+        const auto angle = (place * wide + 1.0f) * pi / 4.0f, each = level * 1.414f / std::sqrt ((float) copies);
+        left[i] = std::cos (angle) * each;
+        right[i] = std::sin (angle) * each;
+    }
+}
+
 //==============================================================================
 void InstrumentPlugin::initialise (const te::PluginInitialisationInfo& info)
 {
@@ -285,26 +297,14 @@ void SynthPlugin::render (float* left, float* right, int samples)
     const auto copies = juce::jlimit (1, maxUnison, juce::roundToInt (unison->getCurrentValue()));
     const auto shape1 = juce::roundToInt (wave1->getCurrentValue()), shape2 = juce::roundToInt (wave2->getCurrentValue());
     const auto wide = share (spread);
-    const auto scale = 0.35f / std::sqrt ((float) copies);
     const dsp::Push push (drive->getCurrentValue());
     const auto which = juce::roundToInt (filterType->getCurrentValue());
     const auto toPitch = (lfoPitch->getCurrentValue() + modWheel * 50.0f) / 100.0f, toCutoff = share (lfoCutoff) * 3.0f, toLevel = share (lfoLevel);
     const auto lfoShape = juce::roundToInt (lfoWave->getCurrentValue());
-    const auto lfoBeats = rhythm::at (lfoNote->getCurrentValue()).beats;
-    const auto lfoStep = on (lfoSync) ? bpm / 60.0 / lfoBeats / rate : lfoSpeed->getCurrentValue() / rate;
-    if (on (lfoSync) && playing)
-        lfo.phase = beat / lfoBeats - std::floor (beat / lfoBeats);
+    const auto lfoStep = lfo.timed (on (lfoSync), lfoSpeed->getCurrentValue(), lfoNote->getCurrentValue(), rate, bpm, beat, playing);
     const auto slide = glide->getCurrentValue() > 0.0f ? 1.0f - (float) std::exp (-16.0 * 5.0 / (rate * glide->getCurrentValue())) : 1.0f;
 
-    float detuneBy[maxUnison], panLeft[maxUnison], panRight[maxUnison];
-    for (int i = 0; i < copies; ++i)
-    {
-        const auto place = copies == 1 ? 0.0f : 2.0f * (float) i / (float) (copies - 1) - 1.0f;   // -1 to 1
-        detuneBy[i] = std::exp2 (place * detune->getCurrentValue() / 1200.0f);
-        const auto angle = (place * wide + 1.0f) * pi / 4.0f;
-        panLeft[i] = std::cos (angle) * scale * 1.414f;
-        panRight[i] = std::sin (angle) * scale * 1.414f;
-    }
+    const Unison spreadOut (copies, detune->getCurrentValue(), wide, 0.35f);
     for (auto& v : pool->voices)
     {
         v.amp.set (rate, attack->getCurrentValue(), decay->getCurrentValue(), share (sustain), release->getCurrentValue());
@@ -343,8 +343,8 @@ void SynthPlugin::render (float* left, float* right, int samples)
             float step1[maxUnison], step2[maxUnison];
             for (int i = 0; i < copies; ++i)
             {
-                step1[i] = std::min (0.45f, base * detuneBy[i]);
-                step2[i] = std::min (0.45f, second * detuneBy[i]);
+                step1[i] = spreadOut.step (base, i);
+                step2[i] = spreadOut.step (second, i);
             }
             const auto octaves = centre + share (filterEnv) * 6.0f * v.second.level + share (filterKeys) * (v.pitch - 60.0f) / 12.0f + wave * toCutoff;
             v.filter.set (std::tan (pi * juce::jlimit (20.0f, (float) rate * 0.45f, std::exp2 (octaves)) / (float) rate), k);
@@ -355,8 +355,8 @@ void SynthPlugin::render (float* left, float* right, int samples)
                 for (int i = 0; i < copies; ++i)
                 {
                     const auto x = oscillator (shape1, v.phase1[i], step1[i], width) * one + oscillator (shape2, v.phase2[i], step2[i], width) * two;
-                    in[0] += x * panLeft[i];
-                    in[1] += x * panRight[i];
+                    in[0] += x * spreadOut.left[i];
+                    in[1] += x * spreadOut.right[i];
                     v.phase1[i] += step1[i]; if (v.phase1[i] >= 1.0f) v.phase1[i] -= 1.0f;
                     v.phase2[i] += step2[i]; if (v.phase2[i] >= 1.0f) v.phase2[i] -= 1.0f;
                 }
