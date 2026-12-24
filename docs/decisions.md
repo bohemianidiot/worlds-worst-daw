@@ -412,3 +412,6 @@ Pillar 6 names VCAs (a fader that moves other faders, with no sound through it).
 
 ## 2026-12-23 — Building goes on before the playtest, one session per piece
 Stephen's call, over the brief and roadmap's DRAFT "no new features until the playtest is triaged". One conductor chat starts a fresh session for each piece in turn ([handoffs/push-2.md](handoffs/push-2.md)), so no chat grows huge. During this push a session posts its research pitch and carries on without waiting. The cost, known: faults only ears and hands can find are built on for longer. What needs his taste still waits.
+
+## 2026-12-23 — Settings are declared once, and the page is built from the list (DRAFT, push 2)
+A setting is one line of data (name, group, help, words to find it, default, key); the Settings page, its search, *Changed*, *Reset* and the panels' own rows come from it (settings.md, after VS Code). Groups are named by what they control and "General" and "Preferences" go, as Stephen asked on 2026-12-17. *Reset all* never touches the audio device, plugins, folders, theme, shortcuts, MIDI map or workspaces: Live's and Pro Tools' resets do, and people dread them. What earns a setting: two people wanting it different every day, not that someone might.
