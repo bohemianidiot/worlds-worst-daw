@@ -562,6 +562,8 @@ public:
             expectEquals (order(), juce::String ("CDAB"));
             expect (starts() == std::vector<double> { 1.0, 5.0, 9.0, 13.0 }, "the music stays put");
             wwd::undo (*edit);
+            wwd::moveSections (*edit, { s[0], s[1] }, at (5.0), false, false);
+            expect (s[0]->getPosition().getStart() == at (0.0), "labels dropped within themselves stay put");
             expect (wwd::moveSections (*edit, { s[0] }, at (5.0), false, false).front() == s[0]);
             expectEquals (order(), juce::String ("ABCD"), "no room: nothing happens");
         }

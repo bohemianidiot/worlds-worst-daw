@@ -61,7 +61,6 @@ public:
     /** Replaces the selected sections; the last one is getTimelineItem(). */
     void selectSections (const std::vector<te::ArrangerClip*>&);
     void toggleSection (te::ArrangerClip&);       // Ctrl-click: adds or removes one
-    void extendSectionsTo (te::ArrangerClip&);    // Shift-click: every section from the last clicked to this
 
     /** A tempo or time-signature change tag clicked in the ruler (timeline.md), at its beat, or nullopt: one at a
         time, like a marker. */
@@ -82,6 +81,7 @@ public:
     void editClip (te::Clip*);
 
 private:
+    void dropTimelinePicks();   // the marker, sections or tempo change: something else was picked
     te::Edit& edit;
     SongWatcher& watcher;
     te::EditItemID track;

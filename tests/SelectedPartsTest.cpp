@@ -234,6 +234,11 @@ private:
             selection.selectTempoMark ({ true, 0.0 });
             selection.selectTimelineItem (second);
             expect (! selection.getTempoMark().has_value());
+            selection.selectTrack (&track);
+            expect (selection.getSections().empty(), "picking a track drops the sections, so Delete is the track's");
+            selection.selectTempoMark ({ true, 0.0 });
+            selection.selectTrack (&track);
+            expect (! selection.getTempoMark().has_value(), "and the tempo change");
         }
 
         beginTest ("A take is picked alone: it drops the clips and they drop it; hidden or gone it isn't picked");

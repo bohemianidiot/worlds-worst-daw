@@ -20,13 +20,21 @@ te::Track* Selection::getTrack() const
     return te::findTrackForID (edit, track);
 }
 
+void Selection::dropTimelinePicks()
+{
+    timelineItem = {};
+    moreSections.clear();
+    mark.reset();
+}
+
 void Selection::selectTrack (te::Track* newTrack)
 {
     const auto id = newTrack != nullptr ? newTrack->itemID : te::EditItemID();
-    if (id == track && others.isEmpty() && ! range.has_value() && take.isEmpty())
+    if (id == track && others.isEmpty() && ! range.has_value() && take.isEmpty() && ! timelineItem.isValid() && ! mark)
         return;
     track = id;
     take = {};
+    dropTimelinePicks();
     others.clear();
     range.reset();
     if (auto* parameter = getLane(); parameter != nullptr && parameter->getTrack() != newTrack)   // the points go with their track
@@ -52,6 +60,7 @@ bool Selection::isSelected (const te::Track& t) const { return t.itemID == track
 
 void Selection::toggleTrack (te::Track& t)
 {
+    dropTimelinePicks();
     range.reset();
     take = {};
     if (t.itemID == track)
@@ -75,6 +84,7 @@ void Selection::toggleTrack (te::Track& t)
 
 void Selection::extendTracksTo (te::Track& t)
 {
+    dropTimelinePicks();
     range.reset();
     take = {};
     const auto all = te::getAudioTracks (edit);
@@ -117,9 +127,7 @@ void Selection::selectClips (const juce::Array<te::Clip*>& newClips)
     range.reset();
     take = {};
     clips = ids;
-    timelineItem = {};
-    moreSections.clear();
-    mark.reset();
+    dropTimelinePicks();
     lane = {};   // clips are what Delete, Copy and Paste reach now
     points.clear();
     changed();
@@ -146,9 +154,7 @@ void Selection::selectRange (te::TimeRange time, const juce::Array<te::Track*>& 
         rangeTracks.add (t->itemID);
     range = time;
     take = {};
-    timelineItem = {};
-    moreSections.clear();
-    mark.reset();
+    dropTimelinePicks();
     lane = {};
     points.clear();
     changed();
@@ -162,9 +168,7 @@ void Selection::toggleClip (te::Clip& clip)
     else
         clips.add (clip.itemID);
     take = {};
-    timelineItem = {};
-    moreSections.clear();
-    mark.reset();
+    dropTimelinePicks();
     lane = {};
     points.clear();
     changed();
@@ -190,9 +194,7 @@ void Selection::selectPoints (te::AutomatableParameter* newLane, const juce::Arr
         range.reset();
         clips.clear();
         take = {};
-        timelineItem = {};
-        moreSections.clear();
-        mark.reset();
+        dropTimelinePicks();
     }
     changed();
 }
@@ -291,9 +293,7 @@ void Selection::selectTake (te::Track& owner, const juce::String& laneID)
     others.clear();
     range.reset();
     clips.clear();
-    timelineItem = {};
-    moreSections.clear();
-    mark.reset();
+    dropTimelinePicks();
     lane = {};
     points.clear();
     changed();

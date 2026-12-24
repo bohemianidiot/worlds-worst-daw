@@ -120,13 +120,22 @@ PortalBlock ArrangementView::describeTimelineItem()
 
     auto start = fieldRow ("arrangement.timeline.start", "Start", "Where it starts, in bars.beats.ticks. A section moved here takes its music as dragging it does",
                            [this, items, beatOf] { const auto all = items(); return all.empty() ? juce::String() : positionText (edit, beatOf (all.front()->getPosition().getStart())); },
-                           [this, items, notRecording] (const juce::String& typed)
+                           [this, items, notRecording, beatOf] (const juce::String& typed)
                            {
                                const auto all = items();
                                const auto beat = parsePosition (edit, typed);
                                if (all.empty() || ! beat || ! notRecording())
                                    return;
-                               const auto to = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::max (0.0, *beat)));
+                               auto at = std::max (0.0, *beat);
+                               // A section taking its music later is dropped where it will end: its own length leaves from before it.
+                               if (dynamic_cast<te::ArrangerClip*> (all.front().get()) != nullptr && storage.get (settings::sectionsMoveMusic))
+                               {
+                                   const auto time = all.front()->getPosition().time;
+                                   const auto from = beatOf (time.getStart()), end = beatOf (time.getEnd());
+                                   if (at > from)
+                                       at += end - from;
+                               }
+                               const auto to = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (at));
                                edit.getUndoManager().beginNewTransaction();
                                if (auto* section = dynamic_cast<te::ArrangerClip*> (all.front().get()))
                                    selection.selectSections (moveSections (edit, { section }, to, false, storage.get (settings::sectionsMoveMusic)));

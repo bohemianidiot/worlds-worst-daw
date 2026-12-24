@@ -718,6 +718,12 @@ void TimelineRuler::showSectionMenu (const juce::MouseEvent& e)
     {
         if (! selection.isSelected (*section))
             selection.selectTimelineItem (section.get());
+        else   // still all of them, this one now the one Rename opens on
+        {
+            auto all = selection.getSections();
+            std::stable_partition (all.begin(), all.end(), [&section] (auto* each) { return each != section.get(); });
+            selection.selectSections (all);
+        }
         std::vector<te::ArrangerClip::Ptr> chosen;   // names and colours go to every selected one
         for (auto* each : selection.getSections())
             chosen.emplace_back (each);

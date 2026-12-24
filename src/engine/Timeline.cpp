@@ -763,6 +763,8 @@ std::vector<te::ArrangerClip*> moveSections (te::Edit& edit, std::vector<te::Arr
             return wanted;   // into one of its own: nowhere to go
         if (! copy && d > m.from - near && d < m.to + near)
         {
+            if (! withMusic)
+                return wanted;   // labels have nothing to gather round: a small drag moves nothing
             d = m.from;      // inside one of them, or on its edge: the others gather where it is
             break;
         }
