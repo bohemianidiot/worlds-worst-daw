@@ -136,7 +136,7 @@ std::vector<ActionInfo> makeList()
         { "notes.settings", "Panel settings...", "Notes", "Shows the Settings tab of Properties: this clip's, this song's, and how the panel looks", {} },
         { "notes.focusProperties", "Go to Properties", "Notes", "Gives the keys to Properties: Up, Down and Tab move between rows, Left and Right change a value, Enter types or opens it, Esc goes back to the notes", {} },
         { "notes.resetInnerLayout", "Reset the inner layout", "Notes", "Puts the Notes panel's tool row, lanes and Properties back where they start", {} },
-        { "view.properties", "Show properties", "View", "Shows or hides the Properties panel beside the notes: the tool's options, the panel's settings and the adjustments", { key ('p') } },
+        { "view.properties", "Show properties", "View", "Shows or hides the Properties beside the panel you're in: what is selected or the tool in use, and the panel's settings", { key ('p') } },
 
         { "beat.editInPianoRoll", "Edit in piano roll", "Beat", "Shows the beat clip in the Notes panel", {} },
         { "beat.renameRow", "Rename row", "Beat", "Edits the selected row's name", {} },
