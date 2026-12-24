@@ -251,6 +251,7 @@ public:
             const auto tone = t.folder.getChildFile ("tone.wav");
             wwd::test::writeTone (tone);
             auto song = te::createEmptyEdit (t.engine, {});
+            song->editFileRetriever = [file = t.folder.getChildFile ("song.wwdsong")] { return file; };   // a bounce writes beside it
             wwd::applySongDefaults (*song);
             wwd::ensureMainChain (*song);
             auto& track = *te::getAudioTracks (*song)[0];

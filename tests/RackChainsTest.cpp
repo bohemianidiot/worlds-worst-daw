@@ -42,6 +42,7 @@ public:
         const auto song = [&]
         {
             Made made { te::createEmptyEdit (t.engine, {}), nullptr };
+            made.edit->editFileRetriever = [file = t.folder.getChildFile ("song.wwdsong")] { return file; };   // a bounce writes beside it
             wwd::applySongDefaults (*made.edit);
             wwd::ensureMainChain (*made.edit);
             made.edit->clickTrackEnabled = false;
