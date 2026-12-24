@@ -23,7 +23,7 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 
 ## Questions for Stephen
 Each with the session that asks and what was done meanwhile.
-- **K, device looks:** direction chosen by Stephen 2026-12-23 (14-look.md 14.0): a picture per device, a main dial where one control does most of the work. Still open, at the end of [prototypes/device-looks/index.html](../../prototypes/device-looks/index.html): which devices get a dial, tabs on the Synth, a colour per kind of device. Not in `decisions.md` yet: whoever next edits it adds this.
+- **K, device looks:** answered by Stephen 2026-12-23 (14-look.md 14.0; drawn in [prototypes/device-looks/index.html](../../prototypes/device-looks/index.html)): a picture per device, a main dial where well-loved plugins lead with one control, a pop-out with everything for the Synth, no colour per kind of device. Nothing waits on him; 14.1 can be specced from it. Not in `decisions.md` yet: whoever next edits it adds this and Porcelain taking on colour.
 
 ## Rules for every session
 - Follow CLAUDE.md "Session start", with one change for this push: post the short pitch and **carry on without waiting**. Make taste calls yourself, mark them DRAFT, and list them in your last message. **Stephen is away (2026-12-23), so never stop to wait for him.** What would need his yes (a new dependency, a clash with the pitch or `decisions.md`, anything that could lose work or can't be undone) isn't done: leave that piece out, write the question under *Questions for Stephen* below, and carry on with the rest. This changes nothing about what needs his permission.

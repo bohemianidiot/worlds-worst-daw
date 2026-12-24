@@ -24,9 +24,8 @@
   button:hover { color:var(--text); }
   button[aria-pressed=true] { background:var(--accent); color:var(--accentOn); }
   button:focus-visible { outline:2px solid var(--text); outline-offset:-2px; }
-  section { margin-top:44px; scroll-margin-top:100px; }
-  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px 32px; max-width:1100px; margin-top:14px; }
-  table { border-collapse:collapse; margin:10px 0; } td, th { text-align:left; padding:6px 22px 6px 0; border-bottom:1px solid var(--line); font-weight:400; }
+  section { margin-top:44px; scroll-margin-top:80px; }
+  table { border-collapse:collapse; margin:10px 0; max-width:1100px; } td, th { vertical-align:top; } td, th { text-align:left; padding:6px 22px 6px 0; border-bottom:1px solid var(--line); font-weight:400; }
   th { color:var(--muted); } td { font-variant-numeric:tabular-nums; }
 
   /* ---- the Devices panel ---- */
@@ -47,7 +46,7 @@
   .chead { height:26px; display:flex; align-items:center; gap:6px; padding:0 4px 0 9px; font-weight:500; white-space:nowrap; }
   .chead .on { width:9px; height:9px; border-radius:50%; background:var(--accent); flex:none; }
   .chead span { flex:1; } .chead button { padding:0 6px; height:20px; font-size:11px; }
-  .chead .tab { border-radius:4px; }
+  #pop { background:var(--card); }
   .rack { flex:none; display:flex; align-items:stretch; padding:5px; border-radius:calc(var(--cardR) + 5px); background:var(--rack); border:1px solid var(--line); }
   .rackhead { flex:none; }
   .tile { width:42px; } .tile .chead { flex-direction:column; height:100%; padding:9px 0 6px; }
@@ -66,46 +65,39 @@
   <div class="prose">
     <h1>How should devices look?</h1>
     <p><b>Chosen (Stephen, 2026-12-23):</b> one picture per device, and one main dial instead where a device has a single control you always reach for.
-      It depends on the device. Dropped: a row of small pictures, and drawing for a taller panel. Details are still DRAFT.</p>
-    <p class="muted">Drag the pictures, dials and numbers; double-click puts one back. All the panels show the same devices, so a change in one shows in the others.
-      Point at a source on a panel's left (LFO, Space, Squash, Follower) to see which devices it moves. The small arrows fold a device or show the rest of its controls.</p>
+      The best-loved plugins decide which. The Synth shows its main settings in the panel and all of them in a pop-out. Devices don't get colours of their own. Details are still DRAFT.</p>
+    <p class="muted">Drag the pictures, dials and numbers; double-click puts one back. The pop-out and the panel show the same Synth, so a change in one shows in the other.
+      Point at a source on the panel's left (LFO, Space, Squash, Follower) to see which devices it moves. The small arrows fold a device or show the rest of its controls.</p>
   </div>
 
   <section id="chosen">
-    <div class="prose"><h2>The chosen direction</h2>
-    <p>The Synth, EQ, Compressor and Delay are pictures. The Saturator is a dial, because Drive is what you reach for; the ring inside it is the wave being bent. The rack's front is dials too, as its knobs have no picture of their own.</p></div>
-    <div class="panel" data-dir="M"></div>
-    <div class="prose" style="margin-top:18px"><h3>Which device gets which</h3>
-    <p>The test: a dial if one control does most of the work and a picture wouldn't tell you more. Otherwise a picture.</p></div>
+    <div class="prose"><h2>In the Devices panel</h2>
+    <p>The Synth's picture follows what you touch: turn a Filter number and it shows the filter. Sixteen of its 38 controls are here, four from each part; <i>Pop out</i> has the rest.</p></div>
+    <div class="panel" id="chain"></div>
+  </section>
+
+  <section id="popout">
+    <div class="prose"><h2>The Synth, popped out</h2>
+    <p>Its own window, with every control the real Synth has and a picture for each part. In the app it would float, and stay open while you work on another track. It's drawn in the page here.</p></div>
+    <div class="panel" id="pop"></div>
+  </section>
+
+  <section>
+    <div class="prose"><h2>Which device gets which</h2>
+    <p>A dial if one control does most of the work and a picture wouldn't tell you more; otherwise a picture.</p></div>
     <table>
-      <tr><th>Look</th><th>Devices</th></tr>
-      <tr><td>Picture</td><td>EQ, Filter, Compressor, Gate, Limiter, Delay, Reverb, Tremolo, Vocoder, Sampler</td></tr>
-      <tr><td>Picture with tabs</td><td>Synth, Wavetable</td></tr>
-      <tr><td>Main dial</td><td>Saturator (Drive), Crusher (Rate), Pitch (Pitch), Utility (Gain), Chorus and Phaser (Depth), a rack's front</td></tr>
-      <tr><td>Not placed yet</td><td>Keys and the MIDI effects</td></tr>
+      <tr><th>Device</th><th>What well-loved ones do</th><th>Ours</th></tr>
+      <tr><td>Saturator</td><td>Soundtoys Decapitator (KVR readers' favourite, 2024): Drive is the largest knob, beside a moving needle. Live's draws the curve with the sound on it.</td><td>Dial, with the bent wave inside</td></tr>
+      <tr><td>Pitch</td><td>Soundtoys Little AlterBoy: four knobs, three buttons, no picture.</td><td>Dial</td></tr>
+      <tr><td>Crusher, Utility</td><td>Live's have controls and no picture.</td><td>Dial</td></tr>
+      <tr><td>Chorus, Phaser</td><td>Live's draw the moving copies and the notches. TAL's chorus is two buttons and very few controls.</td><td>Picture (was a dial)</td></tr>
+      <tr><td>EQ, Compressor, Delay</td><td>FabFilter's and Live's EQs are a picture you drag, as is FabFilter's delay. Live's compressor offers a picture of its curve or of the level over time.</td><td>Picture</td></tr>
+      <tr><td>Reverb</td><td>Split: FabFilter's draws how the sound dies away, Valhalla's VintageVerb keeps to controls on one screen. Both are favourites.</td><td>Picture</td></tr>
+      <tr><td>Synth, Wavetable</td><td>Vital moves everything on screen as it plays. Live's and Bitwig's synths have a button for a larger view; Bitwig's can float.</td><td>Picture and numbers, plus a pop-out</td></tr>
+      <tr><td>Filter, Gate, Limiter, Tremolo, Vocoder, Sampler</td><td>Not looked up.</td><td>Picture</td></tr>
+      <tr><td>Keys, MIDI effects</td><td>Not looked up.</td><td>Not placed yet</td></tr>
     </table>
-  </section>
-
-  <section>
-    <div class="prose"><h2>What it came from: one picture for everything</h2>
-    <p>The picture fills the card and is the main control. Up to four numbers sit under it, each with a bar you can drag. No knobs.</p></div>
-    <div class="panel" data-dir="A"></div>
-    <div class="cols">
-      <div><h3>Good at</h3><ul><li>You see what the sound is doing and grab it there.</li><li>The calmest to look at, and the most different from knobs and a small screen.</li></ul></div>
-      <div><h3>Bad at</h3><ul><li>A device with several jobs has to switch pictures: the Synth needs Wave, Filter and Volume tabs, so you see one at a time.</li><li>Nothing looks like a knob, so matching what's on screen to a KeyLab knob takes a moment longer.</li></ul></div>
-      <div><h3>Shows first, hides</h3><p>First: the picture and what you'd set in the first minute. Behind the arrow: the rest, such as Knee and Makeup, or the Delay's Wobble and Duck. The EQ shows numbers only for the band you last touched.</p></div>
-    </div>
-  </section>
-
-  <section>
-    <div class="prose"><h2>What it came from: a big dial for everything</h2>
-    <p>Each device is a front panel with its own colour and one large dial for the thing you reach for most. The picture lives inside or around the dial.</p></div>
-    <div class="panel" data-dir="B"></div>
-    <div class="cols">
-      <div><h3>Good at</h3><ul><li>The most character: you know a device by its colour and shape before reading its name.</li><li>Fast for one move, and it matches hardware knobs one to one.</li><li>About as narrow as the pictures, with more controls in view.</li></ul></div>
-      <div><h3>Bad at</h3><ul><li>Closest to the dials and labels you want less of.</li><li>An EQ has no single main control, so its card falls back to a row of knobs.</li><li>Device colours compete with the modulation colours.</li></ul></div>
-      <div><h3>Shows first, hides</h3><p>First: one dial and four to six knobs. Behind the arrow: the rest as smaller knobs. The compressor's dots round the dial light up as it turns the sound down; the Delay's dial is a clock of one bar, with a dot for each repeat.</p></div>
-    </div>
+    <p class="muted prose">This rests on makers' pages, manuals and a few reviews, not a survey of what people like most.</p>
   </section>
 
   <section class="prose">
@@ -113,19 +105,11 @@
     <ul>
       <li>Each source has a colour, the same everywhere. On a picture, a coloured line runs as far as the source can take that control, and a dot rides along it.</li>
       <li>The faint line in a picture is your own setting; the bright one is what you hear now.</li>
-      <li>On a number the coloured stretch is on its bar; on a knob or dial it's the ring outside, as in the app today.</li>
+      <li>On a number the coloured stretch is on its bar; on a dial it's the ring outside, as in the app today.</li>
+      <li><b>One colour for all devices:</b> the theme's own accent, so any other colour always means modulation.</li>
       <li>In these drafts: the LFO moves the Synth's Cutoff, Space moves the Delay's Feedback and Mix, Squash moves the Compressor's Threshold, and the Follower turns down the EQ's High mid.</li>
     </ul>
     <p><b>Found while drawing:</b> Porcelain's track colours are all greys and sources take theirs from them, so in the app its sources can't be told apart by colour. This page gives Porcelain four muted colours of its own instead. <b>Decided (Stephen, 2026-12-23):</b> modulation is in colour in Porcelain, and the theme needn't stay monochrome.</p>
-  </section>
-
-  <section class="prose" id="ask">
-    <h2>Still open</h2>
-    <ol>
-      <li><b>Is the list right,</b> under "Which device gets which"? Chorus, Phaser and Crusher could go either way.</li>
-      <li><b>Are tabs right for the Synth?</b> They keep its picture large, but show one part at a time.</li>
-      <li><b>Should each kind of device have its own colour?</b> I'd say no: keep colour for modulation.</li>
-    </ol>
   </section>
 
   <section class="prose muted">
@@ -135,6 +119,8 @@
       <a href="https://www.fabfilter.com/help/timeless/using/modulationvisualization">modulation marks</a> (coloured by source);
       <a href="https://www.ableton.com/en/live-manual/12/live-audio-effect-reference/">Live's effects</a> (a compressor with three views, the smallest showing only the essentials);
       <a href="https://www.bitwig.com/userguide/latest/introduction_to_devices">Bitwig's devices</a> (up to eight chosen controls, and a larger view for some devices);
+      <a href="https://www.soundtoys.com/product/decapitator/">Decapitator</a> and <a href="https://www.soundtoys.com/product/little-alterboy/">Little AlterBoy</a>;
+      <a href="https://www.ableton.com/en/live-manual/12/live-instrument-reference/">Live's instruments</a> (a larger view for its deeper synths);
       <a href="https://www.arturia.com/products/software-instruments/pigments/overview">Arturia's Pigments</a> (a simple playing view beside the full one). Vital's manual couldn't be reached, so its drag and ring are from general knowledge.</p>
   </section>
 </main>
@@ -150,14 +136,14 @@ const THEMES = {
     screen:'#141518', grid:'#24262B', capA:'#2F3137', capB:'#222428', capLine:'#3A3D44',
     panelStroke:'1px solid #0D0E10', panelR:'0px', panelShadow:'none', cardStroke:'1px solid #2C2E33', cardR:'5px', cardShadow:'none', ctlR:'5px', ctlStroke:'1px solid #2C2E33', ctlShadow:'none',
     ui:'Inter, "Segoe UI", system-ui, sans-serif', mono:'"JetBrains Mono", Consolas, monospace', soft:false, screenR:4,
-    src:{ lfo:'#C08BD6', space:'#7FC49E', squash:'#E0A94F', follow:'#EB8578' }, plate:{ synth:'#8A8FC4', eq:'#5F8FB0', comp:'#B3A55B', delay:'#5FA9A9' }, tint:.2 },
+    src:{ lfo:'#C08BD6', space:'#7FC49E', squash:'#E0A94F', follow:'#EB8578' } },
   porcelain: { page:'#E3E4E8', panel:'#E5E6EA', card:'#E8E9ED', rack:'#DDDEE3', field:'#CFD1D7', raised:'linear-gradient(#EEEFF2,#E2E3E7)', line:'#C9CCD3',
     text:'#2A2C31', muted:'#5E626B', faint:'#80848D', accent:'#2A2C31', accentOn:'#FFFFFF', meter:'#2A2C31',
     screen:'#DCDDE2', grid:'#CDCFD6', capA:'#F5F6F8', capB:'#DCDDE2', capLine:'#F5F6F800',
     panelStroke:'1px solid #FFFFFF80', panelR:'20px', panelShadow:'8px 8px 22px #A3A8B58C, -8px -8px 22px #FFFFFFE6', cardStroke:'0', cardR:'14px', cardShadow:'3px 3px 8px #A3A8B580, -3px -3px 8px #FFFFFFD9',
     ctlR:'10px', ctlStroke:'0', ctlShadow:'2px 2px 5px #A3A8B58C, -2px -2px 5px #FFFFFFE6',
     ui:'"Segoe UI", Inter, system-ui, sans-serif', mono:'"JetBrains Mono", Consolas, monospace', soft:true, screenR:9,
-    src:{ lfo:'#8A45A8', space:'#2F7D55', squash:'#A2660A', follow:'#BF3F33' }, plate:{ synth:'#8A8FC4', eq:'#5F8FB0', comp:'#B3A55B', delay:'#5FA9A9' }, tint:.26 },
+    src:{ lfo:'#8A45A8', space:'#2F7D55', squash:'#A2660A', follow:'#BF3F33' } },
 };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ui = { theme:'graphite', mod:'1', play: still ? '' : '1', zoom:'1' };
@@ -169,13 +155,17 @@ const WAVES = ['Sine', 'Triangle', 'Saw', 'Square'];
 const hz = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + ' kHz' : Math.round(v) + ' Hz';
 const db = v => (Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : '') + Math.abs(Math.round(v)) + ' dB';
 const ms = v => v >= 1000 ? (v / 1000).toFixed(1) + ' s' : (v < 10 ? v.toFixed(1) : Math.round(v)) + ' ms';
-const pc = v => Math.round(v) + '%', plain = v => v.toFixed(1), ratio = v => v.toFixed(1) + ':1', onOff = v => v ? 'On' : 'Off';
+const whole = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)), pc = v => Math.round(v) + '%', plain = v => v.toFixed(1), ratio = v => v.toFixed(1) + ':1', onOff = v => v ? 'On' : 'Off';
 const PARAMS = {};
 const add = (id, name, min, max, def, fmt, how) => PARAMS[id] = { id, name, min, max, def, fmt, log: how === 'log', steps: how === 'steps' };
-add('wave', 'Wave', 0, 3, 2, v => WAVES[v], 'steps'); add('detune', 'Detune', 0, 100, 35, pc); add('sub', 'Sub', 0, 100, 30, pc); add('noise', 'Noise', 0, 100, 5, pc);
-add('cutoff', 'Cutoff', 40, 18000, 1400, hz, 'log'); add('res', 'Peak', 0, 100, 45, pc); add('drive', 'Drive', 0, 24, 4, db); add('envAmt', 'Envelope', 0, 100, 30, pc);
-add('attack', 'Attack', 1, 2000, 25, ms, 'log'); add('decay', 'Decay', 5, 4000, 350, ms, 'log'); add('sustain', 'Sustain', 0, 100, 60, pc); add('release', 'Release', 5, 4000, 450, ms, 'log');
-add('volume', 'Volume', -36, 6, -6, db); add('glide', 'Glide', 0, 500, 0, ms);
+add('wave', 'Wave 1', 0, 3, 2, v => WAVES[v], 'steps'); add('oct', 'Octave', -3, 3, 0, whole, 'steps'); add('lev1', 'Level 1', 0, 100, 100, pc); add('pulse', 'Pulse', 5, 95, 50, pc); add('sub', 'Sub', 0, 100, 30, pc); add('noise', 'Noise', 0, 100, 5, pc);
+add('wave2', 'Wave 2', 0, 3, 3, v => WAVES[v], 'steps'); add('pitch2', 'Pitch', -36, 36, -12, v => whole(v) + ' st', 'steps'); add('fine2', 'Fine', -100, 100, 7, v => whole(v) + ' ct'); add('lev2', 'Level 2', 0, 100, 60, pc);
+add('copies', 'Copies', 1, 7, 3, v => v, 'steps'); add('detune', 'Detune', 0, 100, 35, v => Math.round(v) + ' ct'); add('spread', 'Spread', 0, 100, 70, pc);
+add('type', 'Type', 0, 2, 0, v => ['Low', 'Band', 'High'][v], 'steps'); add('cutoff', 'Cutoff', 40, 18000, 1400, hz, 'log'); add('res', 'Resonance', 0, 100, 45, pc); add('drive', 'Drive', 0, 24, 4, db); add('envAmt', 'Envelope', -100, 100, 30, pc); add('keys', 'Follow keys', 0, 100, 30, pc);
+add('attack', 'Attack', 1, 10000, 25, ms, 'log'); add('decay', 'Decay', 5, 10000, 350, ms, 'log'); add('sustain', 'Sustain', 0, 100, 60, pc); add('release', 'Release', 5, 10000, 450, ms, 'log'); add('vel', 'Velocity', 0, 100, 50, pc); add('volume', 'Volume', -60, 12, -6, db);
+add('fAtt', 'Attack', 1, 10000, 2, ms, 'log'); add('fDec', 'Decay', 5, 10000, 600, ms, 'log'); add('fSus', 'Sustain', 0, 100, 30, pc); add('fRel', 'Release', 5, 10000, 300, ms, 'log');
+add('lWave', 'Wave', 0, 3, 0, v => WAVES[v], 'steps'); add('lSync', 'Timing', 0, 1, 0, v => ['Free', 'Song'][v], 'steps'); add('lSpeed', 'Speed', .02, 20, 5, v => v.toFixed(v < 1 ? 2 : 1) + ' Hz', 'log'); add('lNote', 'Note', 0, 5, 3, v => NOTES[v][0], 'steps'); add('lPitch', 'To pitch', 0, 100, 0, v => Math.round(v) + ' ct'); add('lCut', 'To cutoff', 0, 100, 20, pc); add('lLev', 'To volume', 0, 100, 0, pc);
+add('voices', 'Voices', 0, 1, 0, v => ['Poly', 'Mono'][v], 'steps'); add('glide', 'Glide', 0, 2000, 0, ms);
 add('lcF', 'Low cut', 20, 20000, 32, hz, 'log'); add('lsF', 'Low', 20, 20000, 110, hz, 'log'); add('lsG', 'Low', -18, 18, 4, db);
 add('b1F', 'Low mid', 20, 20000, 420, hz, 'log'); add('b1G', 'Low mid', -18, 18, -5, db); add('b1Q', 'Focus', .1, 10, 1.2, plain, 'log');
 add('b2F', 'High mid', 20, 20000, 2600, hz, 'log'); add('b2G', 'High mid', -18, 18, 6, db); add('b2Q', 'Focus', .1, 10, 1.4, plain, 'log');
@@ -210,6 +200,7 @@ function biquad(kind, f, gain, q) {
   if (kind === 'bell') return [1 + a * A, -2 * c, 1 - a * A, 1 + a / A, -2 * c, 1 - a / A];
   if (kind === 'low') return [A * (A + 1 - (A - 1) * c + r), 2 * A * (A - 1 - (A + 1) * c), A * (A + 1 - (A - 1) * c - r), A + 1 + (A - 1) * c + r, -2 * (A - 1 + (A + 1) * c), A + 1 + (A - 1) * c - r];
   if (kind === 'high') return [A * (A + 1 + (A - 1) * c + r), -2 * A * (A - 1 + (A + 1) * c), A * (A + 1 + (A - 1) * c - r), A + 1 - (A - 1) * c + r, 2 * (A - 1 - (A + 1) * c), A + 1 - (A - 1) * c - r];
+  if (kind === 'bp') return [a, 0, -a, 1 + a, -2 * c, 1 - a];
   if (kind === 'lp') return [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + a, -2 * c, 1 - a];
   return [(1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + a, -2 * c, 1 - a];   // high pass
 }
@@ -221,14 +212,14 @@ const BANDS = [ { n:'Low cut', f:'lcF', kind:'hp' }, { n:'Low', f:'lsF', g:'lsG'
                 { n:'High mid', f:'b2F', g:'b2G', q:'b2Q', kind:'bell' }, { n:'High', f:'hsF', g:'hsG', kind:'high' }, { n:'High cut', f:'hcF', kind:'lp' } ];
 let band = 3;   // the EQ band last touched
 const eqCurve = v => { const c = BANDS.map(b => biquad(b.kind, v(b.f), b.g ? v(b.g) : 0, b.q ? v(b.q) : .71)); return f => c.reduce((s, x) => s + magDb(x, f), 0); };
-const synthCurve = v => { const c = biquad('lp', v('cutoff'), 0, .7 + (v('res') / 100) ** 2 * 7); return f => magDb(c, f); };
+const lowBandHigh = (v, f = v('cutoff'), q = v('res')) => biquad(['lp', 'bp', 'hp'][v('type')], f, 0, .7 + (q / 100) ** 2 * 7);
+const synthCurve = v => { const c = lowBandHigh(v); return f => magDb(c, f); };
 function squashed(x, v) { const th = v('thresh'), r = v('ratio'), k = v('knee'), o = x - th; return 2 * o < -k ? x : k && 2 * Math.abs(o) <= k ? x + (1 / r - 1) * (o + k / 2) ** 2 / (2 * k) : th + o / r; }
 function history(n, span) {   // gain reduction over the last `span` seconds, with attack and release
   const out = [], dt = span / n, up = 1 - Math.exp(-dt * 1000 / now('cAtt')), down = 1 - Math.exp(-dt * 1000 / now('cRel')); let g = 0;
   for (let i = -n >> 1; i < n; i++) { const time = t + 60 - span + i * dt, x = inDb(time), want = x - squashed(x, now); g += (want - g) * (want > g ? up : down); if (i >= 0) out.push([x, g]); }
   return out;
 }
-const reduction = () => history(120, 1).at(-1)[1];
 
 // ---- drawing ----
 class Pic {   // one device body: draws each frame and lists what can be dragged
@@ -275,23 +266,15 @@ class Pic {   // one device body: draws each frame and lists what can be dragged
   handle(key, x, y, picked) { this.dot(x, y, this.hover === key ? 7 : 5.5, picked === false ? T.screen : T.accent, picked === false ? T.accent : T.screen); }
   screen(x, y, w, h, r = T.screenR) { this.box(x, y, w, h, r, T.screen); if (T.soft) this.clip(x, y, w, h, r, () => { const c = this.c; c.shadowColor = '#9DA2AE'; c.shadowBlur = 7 * devicePixelRatio * +ui.zoom; c.shadowOffsetX = c.shadowOffsetY = 2; c.strokeStyle = '#B9BDC6'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 1.5, y - 1.5, w + 3, h + 3, r + 1); c.stroke(); }); }
   // a name, its number and a bar
-  value(x, y, w, id, name = PARAMS[id].name) {
+  value(x, y, w, id, name = PARAMS[id].name, pick) {
     const hot = this.hover === 'v' + id;
     this.text(name, x, y + 10, { color: hot ? T.text : T.muted }); this.text(text(id), x, y + 24, { mono: true, size: 12, color: T.text });
-    this.bar(x, y + 30, w, id); this.spot('v' + id, x - 3, y - 2, w + 6, 40, [[id, w * 1.6]], [[id, 180]]);
+    this.bar(x, y + 30, w, id); this.spot('v' + id, x - 3, y - 2, w + 6, 40, [[id, w * 1.6]], [[id, 180]], { pick });
   }
   bar(x, y, w, id, color = T.accent) {
     const p = PARAMS[id], zero = !p.log && p.min < 0 && p.max > 0 ? toNorm(p, 0) : 0, n = p.steps ? Math.round(base[id] * (p.max - p.min)) / (p.max - p.min) : base[id];
     this.box(x, y, w, 3, 1.5, T.field); this.box(x + Math.min(zero, n) * w, y, Math.max(2, Math.abs(n - zero) * w), 3, 1.5, color);
     this.mod(id, v => [x + v * w, y + 1.5]);
-  }
-  knob(x, y, r, id, { name = PARAMS[id].name, bare, color = T.accent } = {}) {
-    const p = PARAMS[id], A = .75 * Math.PI, at = n => A + n * 1.5 * Math.PI, zero = !p.log && p.min < 0 && p.max > 0 ? toNorm(p, 0) : 0, c = this.c, n = p.steps ? Math.round(base[id] * (p.max - p.min)) / (p.max - p.min) : base[id];
-    this.arc(x, y, r, at(0), at(1), T.field, 3); this.arc(x, y, r, at(zero), at(n), color, 3); this.cap(x, y, r - 4);
-    const a = at(n), i = (r - 4) * .35, o = (r - 4) * .85; this.line([[x + Math.cos(a) * i, y + Math.sin(a) * i], [x + Math.cos(a) * o, y + Math.sin(a) * o]], T.text, 1.8);
-    this.mod(id, v => [x + Math.cos(at(v)) * (r + 4), y + Math.sin(at(v)) * (r + 4)]);
-    if (!bare) { this.text(name, x, y + r + 11, { align: 'center', color: this.hover === 'k' + id ? T.text : T.muted }); this.text(text(id), x, y + r + 23, { align: 'center', mono: true, size: 11, color: T.text }); }
-    this.spot('k' + id, x - r - 6, y - r - 6, r * 2 + 12, r * 2 + (bare ? 12 : 32), [], [[id, 160]]);
   }
   cap(x, y, r) { const c = this.c, g = c.createLinearGradient(x - r, y - r, x + r, y + r); g.addColorStop(0, T.capA); g.addColorStop(1, T.capB); c.save(); if (T.soft) { c.shadowColor = '#A3A8B5'; c.shadowBlur = 6 * devicePixelRatio; c.shadowOffsetX = c.shadowOffsetY = 2 * devicePixelRatio; } this.dot(x, y, r, g); c.restore(); this.arc(x, y, r, 0, TAU, T.capLine, 1); }
 }
@@ -301,15 +284,26 @@ const FX = f => Math.log(f / 20) / Math.log(1000), XF = n => 20 * 1000 ** n;
 const curvePts = (fn, x, y, w, h, top, bottom, a = 0, b = 1) => { const pts = []; for (let i = 0; i <= w; i += 2) pts.push([x + i, clamp(y + (top - fn(XF(a + (b - a) * i / w))) / (top - bottom) * h, y - 4, y + h + 4)]); return pts; };
 const shape = (kind, p) => { p -= Math.floor(p); return [Math.sin(p * TAU), 1 - 4 * Math.abs((p + .25) % 1 - .5), 1 - 2 * p, p < .5 ? .85 : -.85][kind]; };
 const PICS = {
-  wave(g, x, y, w, h) {
-    const m = y + h / 2, a = h * .36, k = set('wave'), d = set('detune') / 100, cycles = w > 180 ? 3 : 1.5;
+  wave(g, x, y, w, h, id = 'wave') {
+    const m = y + h / 2, a = h * .36, k = set(id), d = set('detune') / 100, cycles = 2, p = set('pulse') / 100;
+    const at = v => { v -= Math.floor(v); return k === 3 ? (v < p ? .85 : -.85) : shape(k, v); };
     g.line([[x, m], [x + w, m]], T.grid);
-    for (const o of [-1, 1]) if (d > .02) g.line(Array.from({ length: w / 2 + 1 | 0 }, (_, i) => [x + i * 2, m - a * .9 * shape(k, i * 2 / w * cycles * (1 + o * d * .12) + o * t * d * .3)]), T.accent + '55', 1.2);
-    g.line(Array.from({ length: w + 1 | 0 }, (_, i) => [x + i, m - a * shape(k, i / w * cycles)]), T.accent, 2);
-    g.spot('wave', x, y, w, h, [['wave', 160]], [['detune', 140]]);
+    for (const o of [-1, 1]) if (d > .02 && set('copies') > 1) g.line(Array.from({ length: w / 2 + 1 | 0 }, (_, i) => [x + i * 2, m - a * .9 * at(i * 2 / w * cycles * (1 + o * d * .12) + o * t * d * .3)]), T.accent + '55', 1.2);
+    g.line(Array.from({ length: w + 1 | 0 }, (_, i) => [x + i, m - a * at(i / w * cycles)]), T.accent, 2);
+    g.spot(id, x, y, w, h, [[id, 160]], [['detune', 140]]);
+  },
+  copies(g, x, y, w, h) {   // each copy: how far off in pitch (across), and so how far to the side
+    const n = set('copies'), c = x + w / 2; g.line([[c, y], [c, y + h]], T.grid);
+    for (let i = 0; i < n; i++) { const o = n > 1 ? i / (n - 1) * 2 - 1 : 0, px = c + o * set('detune') / 100 * (w / 2 - 10), tall = h * (.36 - .14 * Math.abs(o) * set('spread') / 100); g.line([[px, y + h / 2 - tall], [px, y + h / 2 + tall]], T.accent, 3); }
+    g.spot('copies', x, y, w, h, [['detune', w / 2]], [['copies', 120]]);
+  },
+  lfo(g, x, y, w, h) {
+    const rate = set('lSync') ? 2 / NOTES[set('lNote')][1] : set('lSpeed'), k = set('lWave'), m = y + h / 2, a = h * .34, cyc = clamp(Math.sqrt(rate), .6, 6); g.line([[x, m], [x + w, m]], T.grid);
+    g.line(Array.from({ length: w + 1 | 0 }, (_, i) => [x + i, m - a * shape(k, i / w * cyc)]), T.accent, 2); const p = (t * rate / cyc) % 1; g.dot(x + p * w, m - a * shape(k, p * cyc), 4, T.text);
+    g.spot('lfo', x, y, w, h, [[set('lSync') ? 'lNote' : 'lSpeed', w]], [['lCut', 140]]);
   },
   filter(g, x, y, w, h) {
-    const px = f => x + (FX(f) - .1) / .9 * w, curve = synthCurve(now), k = set('wave'), pos = (c, r) => [px(c), clamp(y + h * .36 - magDb(biquad('lp', c, 0, .7 + (r / 100) ** 2 * 7), c) / 48 * h, y + 7, y + h - 7)];
+    const px = f => x + (FX(f) - .1) / .9 * w, curve = synthCurve(now), k = set('wave'), pos = (c, r) => [px(c), clamp(y + h * .36 - magDb(lowBandHigh(now, c, r), c) / 48 * h, y + 7, y + h - 7)];
     for (let n = 1; n < 90; n++) {   // the sound's own overtones, as the filter leaves them
       const f = 110 * n, amp = [n === 1 ? 1 : 0, n % 2 ? 1 / n ** 2 : 0, 1 / n, n % 2 ? 1 / n : 0][k]; if (!amp || f > 18000) continue;
       const top = clamp(y + h * .30 - (20 * Math.log10(amp) + curve(f) + 14 * (loud(t) - .9)) / 62 * h, y, y + h); if (top < y + h - 1) g.line([[px(f), y + h], [px(f), top]], T.accent + '50', w > 180 ? 2 : 1.4);
@@ -320,27 +314,24 @@ const PICS = {
     const at = n => pos(fromNorm(PARAMS.cutoff, n), now('res')); g.mod('cutoff', at); g.handle('filter', ...at(base.cutoff));
     g.spot('filter', x, y, w, h, [['cutoff', w * .95]], [['res', 140]]);
   },
-  env(g, x, y, w, h) {
-    const s = id => .04 + base[id] * .24, X = v => x + 4 + v * (w - 8), Y = v => y + h - 6 - v * (h - 16), a = s('attack'), d = a + s('decay'), r = 1 - s('release'), sus = set('sustain') / 100;
+  env(g, x, y, w, h, [A, D, S, R] = ['attack', 'decay', 'sustain', 'release']) {
+    const s = id => .04 + base[id] * .24, X = v => x + 4 + v * (w - 8), Y = v => y + h - 6 - v * (h - 16), a = s(A), d = a + s(D), r = 1 - s(R), sus = set(S) / 100;
     const pts = [[X(0), Y(0)], [X(a), Y(1)], [X(d), Y(sus)], [X(r), Y(sus)], [X(1), Y(0)]];
     g.area(pts, Y(0), T.accent, .16); g.line(pts, T.accent, 2); g.line([[X(d), Y(sus)], [X(d), Y(0)]], T.grid); g.line([[X(r), Y(sus)], [X(r), Y(0)]], T.grid);
-    const spots = [['attack', X(a), Y(1), [['attack', w * .8]], []], ['decay', X(d), Y(sus), [['decay', w * .8]], [['sustain', h]]], ['release', X(r), Y(sus), [['release', -w * .8]], [['sustain', h]]]];
-    for (const [k, px, py, ac, up] of spots) { g.handle('e' + k, px, py); g.spot('e' + k, px - w * .13, y, w * .26, h, ac, up); }
+    const spots = [[A, X(a), Y(1), [[A, w * .8]], []], [D, X(d), Y(sus), [[D, w * .8]], [[S, h]]], [R, X(r), Y(sus), [[R, -w * .8]], [[S, h]]]];
+    for (const [k, px, py, ac, up] of spots) { g.handle(k, px, py); g.spot(k, px - w * .13, y, w * .26, h, ac, up); }
   },
-  eq(g, x, y, w, h, a = 0, b = 1, only) {
-    const X = f => x + (FX(f) - a) / (b - a) * w, Y = d => y + h / 2 - d / 20 * h / 2, curve = eqCurve(now);
-    for (const f of [100, 1000, 10000]) if (FX(f) > a && FX(f) < b) { g.line([[X(f), y], [X(f), y + h]], T.grid); if (!only) g.text(f < 1000 ? f : f / 1000 + 'k', X(f) + 3, y + h - 4, { size: 10, color: T.faint }); }
+  eq(g, x, y, w, h) {
+    const X = f => x + FX(f) * w, Y = d => y + h / 2 - d / 20 * h / 2, curve = eqCurve(now);
+    for (const f of [100, 1000, 10000]) { g.line([[X(f), y], [X(f), y + h]], T.grid); g.text(f < 1000 ? f : f / 1000 + 'k', X(f) + 3, y + h - 4, { size: 10, color: T.faint }); }
     g.line([[x, Y(0)], [x + w, Y(0)]], T.grid);
-    const spec = curvePts(f => { const n = FX(f); return -14 - 26 * n + 40 * (loud(t) - .8) * (1 - n * .5) + 5 * Math.sin(n * 47 + t * 5) * Math.sin(n * 21 - t * 3) + curve(f); }, x, y, w, h, 6, -54, a, b);
+    const spec = curvePts(f => { const n = FX(f); return -14 - 26 * n + 40 * (loud(t) - .8) * (1 - n * .5) + 5 * Math.sin(n * 47 + t * 5) * Math.sin(n * 21 - t * 3) + curve(f); }, x, y, w, h, 6, -54);
     g.area(spec, y + h, T.text, .13);
-    const main = curvePts(curve, x, y, w, h, 20, -20, a, b); g.area(main, Y(0), T.accent, .14);
-    if (linksOf('b2G').length) g.line(curvePts(eqCurve(set), x, y, w, h, 20, -20, a, b), T.faint, 1, [2, 3]);
+    const main = curvePts(curve, x, y, w, h, 20, -20); g.area(main, Y(0), T.accent, .14);
+    if (linksOf('b2G').length) g.line(curvePts(eqCurve(set), x, y, w, h, 20, -20), T.faint, 1, [2, 3]);
     g.line(main, T.accent, 2);
-    BANDS.forEach((s, i) => { if (only != null && only !== i) return;
-      const px = clamp(X(set(s.f)), x + 7, x + w - 7), py = s.g ? Y(set(s.g)) : Y(-3); if (s.g) g.mod(s.g, n => [px, Y(fromNorm(PARAMS[s.g], n))]);
-      g.handle('b' + i, px, py, only != null || i === band ? undefined : false);
-      const near = only != null ? [x, y, w, h] : [px - 11, py - 11, 22, 22];
-      g.spot('b' + i, ...near, [[s.f, w / (b - a)]], s.g ? [[s.g, h * .9]] : [], { pick: () => band = i, wheel: s.q }); });
+    BANDS.forEach((s, i) => { const px = clamp(X(set(s.f)), x + 7, x + w - 7), py = s.g ? Y(set(s.g)) : Y(-3); if (s.g) g.mod(s.g, n => [px, Y(fromNorm(PARAMS[s.g], n))]);
+      g.handle('b' + i, px, py, i === band ? undefined : false); g.spot('b' + i, px - 11, py - 11, 22, 22, [[s.f, w]], s.g ? [[s.g, h * .9]] : [], { pick: () => band = i, wheel: s.q }); });
   },
   level(g, x, y, w, h) {   // the last seconds: in (grey) behind out, so the grey left showing is what was taken away
     const Y = d => y + 4 - d / 54 * (h - 4), hist = history(w / 2 | 0, w > 180 ? 2.6 : 1.1), X = i => x + i * w / (hist.length - 1), out = hist.map(([l, r], i) => [X(i), clamp(Y(l - r), y, y + h)]);
@@ -360,7 +351,7 @@ const PICS = {
   },
 };
 
-// ---- the looks: width, body, what shows, what's behind the arrow ----
+// ---- the devices: width, body, what's behind the arrow ----
 const row = (g, x, y, w, ids, names = {}) => { const cw = w / ids.length; ids.forEach((id, i) => g.value(x + i * cw, y, cw - 14, id, names[id])); };
 const onePicture = (pic, ids) => (g, w, h) => { g.screen(0, 0, w, h - 46, 0); g.clip(0, 0, w, h - 46, 0, () => PICS[pic](g, 0, 0, w, h - 46)); row(g, 12, h - 41, w - 12, ids); };
 function dial(g, x, y, r, id, name, big, inside) {
@@ -369,80 +360,78 @@ function dial(g, x, y, r, id, name, big, inside) {
   if (inside) inside(r); g.mod(id, v => [x + Math.cos(at(v)) * (r + 5), y + Math.sin(at(v)) * (r + 5)]);
   g.text(big, x, y + 5, { size: r > 45 ? 18 : 15, bold: true, align: 'center', color: T.text }); g.text(name, x, y + r + 9, { align: 'center', color: T.text }); g.spot('d' + id, x - r - 8, y - r - 8, r * 2 + 16, r * 2 + 20, [], [[id, 180]]);
 }
-const knobs = (g, x, y, w, h, ids, cols) => { const rows = Math.ceil(ids.length / cols); ids.forEach((id, i) => g.knob(x + w / cols * (i % cols + .5), y + h / rows * (Math.floor(i / cols) + .5) - 10, 15, id)); };
 const big = h => Math.min(56, h / 2 - 25);
-const LOOKS = {
-  A: {
-    synth: { w: 300, tabs: ['Wave', 'Filter', 'Volume'], body: (g, w, h, tab) => onePicture(['wave', 'filter', 'env'][tab], [['wave', 'detune', 'sub', 'noise'], ['cutoff', 'res', 'drive', 'envAmt'], ['attack', 'decay', 'sustain', 'release']][tab])(g, w, h), more: ['volume', 'glide'] },
-    eq: { w: 330, body: (g, w, h) => { const b = BANDS[band]; g.screen(0, 0, w, h - 46, 0); g.clip(0, 0, w, h - 46, 0, () => PICS.eq(g, 0, 0, w, h - 46)); g.text(b.n, 12, h - 20, { color: T.text, bold: true, size: 12 }); row(g, 84, h - 41, w - 84, [b.f, b.g, b.q].filter(Boolean), { [b.f]: 'Frequency', [b.g]: 'Gain' }); } },
-    comp: { w: 280, body: onePicture('level', ['thresh', 'ratio', 'cAtt', 'cRel']), more: ['knee', 'makeup', 'cMix'] },
-    delay: { w: 280, body: onePicture('taps', ['note', 'fb', 'ping', 'dMix']), more: ['dLow', 'dHigh', 'wobble', 'duck', 'width'] },
-    rack: { w: 150, body: (g, w, h) => { ['space', 'squash'].forEach((id, i) => { const y = 6 + i * 44; g.text(SOURCES[id], 10, y + 10, { color: T.text }); g.text(text(id), w - 10, y + 10, { mono: true, align: 'right', color: T.text }); g.bar(10, y + 18, w - 20, id, T.src[id]); g.spot('m' + id, 4, y - 4, w - 8, 36, [[id, w - 20]], []); });
-      const y = 98, ph = h - y - 6, pw = (w - 26) / 2; [['level', 10], ['taps', 16 + pw]].forEach(([p, x]) => { g.screen(x, y, pw, ph); g.clip(x, y, pw, ph, T.screenR, () => { const s = g.spots.length; PICS[p](g, x, y, pw, ph); g.spots.length = s; }); }); } },
-  },
-  B: {
-    synth: { w: 350, body: (g, w, h) => { const r = big(h), x = r + 16, y = h / 2 - 4; dial(g, x, y, r, 'cutoff', 'Cutoff', text('cutoff'), r => { const pts = []; for (let i = 0; i <= 180; i++) { const a = i / 180 * TAU, q = r - 21 + 4 * shape(set('wave'), i / 180 * 9 + t * .4) * (.5 + loud(t) * .5); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } g.line(pts, T.accent, 1.4); }); knobs(g, x + r + 10, 0, w - x - r - 14, h, ['wave', 'detune', 'res', 'attack', 'release', 'volume'], 3); }, more: ['sub', 'noise', 'drive', 'envAmt', 'decay', 'sustain', 'glide'] },
-    eq: { w: 290, body: (g, w, h) => { g.clip(8, 6, w - 16, h * .32, T.screenR, () => { g.screen(8, 6, w - 16, h * .32); const s = g.spots.length, c = curvePts(eqCurve(now), 8, 6, w - 16, h * .32, 20, -20); g.area(c, 6 + h * .16, T.accent, .16); g.line(c, T.accent, 2); g.spots.length = s; });
-      BANDS.filter(b => b.g).forEach((b, i) => { const x = 8 + (w - 16) / 4 * (i + .5); g.knob(x, h * .32 + 38, 17, b.g, { name: b.n }); g.text(text(b.f), x, h * .32 + 95, { mono: true, size: 10.5, align: 'center', color: g.hover === 'f' + b.f ? T.text : T.muted }); g.spot('f' + b.f, x - 30, h * .32 + 84, 60, 18, [[b.f, 200]], [[b.f, 200]]); }); }, more: ['b1Q', 'b2Q', 'lcF', 'hcF'] },
-    comp: { w: 270, body: (g, w, h) => { const r = big(h), x = r + 20, y = h / 2 - 4; dial(g, x, y, r, 'thresh', 'Threshold', text('thresh')); const gr = reduction(), n = 21; for (let i = 0; i < n; i++) { const a = .75 * Math.PI + i / (n - 1) * 1.5 * Math.PI; g.dot(x + Math.cos(a) * (r - 21), y + Math.sin(a) * (r - 21), 2, i < gr / 24 * n ? T.text : T.field); } knobs(g, x + r + 12, 0, w - x - r - 16, h, ['ratio', 'makeup', 'cAtt', 'cRel'], 2); }, more: ['knee', 'cMix'] },
-    delay: { w: 270, body: (g, w, h) => { const r = big(h), x = r + 20, y = h / 2 - 4, at = b => b / 4 * TAU - TAU / 4, step = NOTES[set('note')][1]; dial(g, x, y, r, 'note', 'Time', text('note'), r => { for (let i = 0; i < 12 && i * step < 4; i++) { const s = i ? clamp((now('fb') / 100) ** (i - 1)) : 1, a = at(i * step); g.dot(x + Math.cos(a) * (r - 23), y + Math.sin(a) * (r - 23), 1.2 + 3.4 * s, i ? T.accent : T.text); } const a = at((t * 2) % 4); g.line([[x + Math.cos(a) * (r - 18), y + Math.sin(a) * (r - 18)], [x + Math.cos(a) * (r - 11), y + Math.sin(a) * (r - 11)]], T.faint, 1.5); }); knobs(g, x + r + 12, 0, w - x - r - 16, h, ['fb', 'dMix', 'dHigh', 'ping'], 2); }, more: ['dLow', 'wobble', 'duck', 'width'] },
-    rack: { w: 190, body: (g, w, h) => ['space', 'squash'].forEach((id, i) => { const r = Math.min(38, h / 2 - 30), x = w * (.25 + i * .5), y = h / 2 - 16; dial(g, x, y, r, id, SOURCES[id], text(id)); g.dot(x - 26, y + r + 5, 3.5, T.src[id]); const n = LINKS.filter(l => l.src === id).length; g.text(`moves ${n} control${n > 1 ? 's' : ''}`, x, y + r + 25, { align: 'center', size: 10.5 }); }) },
-  },
+const PARTS = [['Wave', 'wave', ['wave', 'wave2', 'copies', 'detune']], ['Filter', 'filter', ['type', 'cutoff', 'res', 'envAmt']], ['Volume', 'env', ['attack', 'decay', 'sustain', 'release']], ['LFO', 'lfo', ['lWave', 'lSpeed', 'lPitch', 'lCut']]];
+let part = 1;   // the Synth's part last touched, which its picture shows
+const DEVICES = {
+  synth: { w: 580, pop: true, body: (g, w, h) => { const pw = 226; g.screen(0, 0, pw, h, 0); g.clip(0, 0, pw, h, 0, () => PICS[PARTS[part][1]](g, 0, 0, pw, h));
+    PARTS.forEach(([name, , ids], i) => { const x = pw + 14 + i * 85, pick = () => part = i, on = i === part; g.text(name, x, 13, { bold: on, color: on || g.hover === 'part' + i ? T.text : T.muted }); if (on) g.box(x, 17, 66, 2, 1, T.accent);
+      g.spot('part' + i, x - 4, 0, 78, 20, [], [], { pick, cursor: 'pointer' }); ids.forEach((id, k) => g.value(x, 23 + k * (h - 24) / 4, 66, id, undefined, pick)); }); } },
+  // a dial with the wave inside it bending as it's driven, and numbers beside it
+  sat: { w: 250, body: (g, w, h) => { const r = big(h), x = r + 16, y = h / 2 - 4, k = 10 ** (now('satDrive') / 20), hard = set('satType'), bend = v => hard === 2 ? clamp(v * k, -1, 1) : Math.tanh(v * k + hard * .4) / Math.tanh(k + hard * .4);
+    dial(g, x, y, r, 'satDrive', 'Drive', text('satDrive'), r => { const pts = []; for (let i = 0; i <= 180; i++) { const a = i / 180 * TAU, q = r - 21 + 4.5 * bend(Math.sin(a * 8 + t * 2)); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } g.line(pts, T.accent, 1.4); });
+    ['satType', 'satTone', 'satOut', 'satMix'].forEach((id, i) => g.value(x + r + 24, 2 + i * (h - 6) / 4, w - x - r - 38, id)); } },
+  eq: { w: 330, body: (g, w, h) => { const b = BANDS[band]; g.screen(0, 0, w, h - 46, 0); g.clip(0, 0, w, h - 46, 0, () => PICS.eq(g, 0, 0, w, h - 46)); g.text(b.n, 12, h - 20, { color: T.text, bold: true, size: 12 }); row(g, 84, h - 41, w - 84, [b.f, b.g, b.q].filter(Boolean), { [b.f]: 'Frequency', [b.g]: 'Gain' }); } },
+  comp: { w: 280, body: onePicture('level', ['thresh', 'ratio', 'cAtt', 'cRel']), more: ['knee', 'makeup', 'cMix'] },
+  delay: { w: 280, body: onePicture('taps', ['note', 'fb', 'ping', 'dMix']), more: ['dLow', 'dHigh', 'wobble', 'duck', 'width'] },
+  // a rack's front: a dial for each of its knobs
+  rack: { w: 190, body: (g, w, h) => ['space', 'squash'].forEach((id, i) => { const r = Math.min(38, h / 2 - 30), x = w * (.25 + i * .5), y = h / 2 - 16; dial(g, x, y, r, id, SOURCES[id], text(id)); g.dot(x - 26, y + r + 5, 3.5, T.src[id]); const n = LINKS.filter(l => l.src === id).length; g.text(`moves ${n} control${n > 1 ? 's' : ''}`, x, y + r + 25, { align: 'center', size: 10.5 }); }) },
 };
-// a dial with the wave inside it bending as it's driven, and numbers beside it
-const sat = { w: 250, body: (g, w, h) => { const r = big(h), x = r + 16, y = h / 2 - 4, k = 10 ** (now('satDrive') / 20), hard = set('satType'), bend = v => hard === 2 ? clamp(v * k, -1, 1) : Math.tanh(v * k + hard * .4) / Math.tanh(k + hard * .4);
-  dial(g, x, y, r, 'satDrive', 'Drive', text('satDrive'), r => { const pts = []; for (let i = 0; i <= 180; i++) { const a = i / 180 * TAU, q = r - 21 + 4.5 * bend(Math.sin(a * 8 + t * 2)); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } g.line(pts, T.accent, 1.4); });
-  ['satType', 'satTone', 'satOut', 'satMix'].forEach((id, i) => g.value(x + r + 24, 2 + i * (h - 6) / 4, w - x - r - 38, id)); } };
-LOOKS.M = { sat, synth: LOOKS.A.synth, eq: LOOKS.A.eq, comp: LOOKS.A.comp, delay: LOOKS.A.delay, rack: LOOKS.B.rack };
+// every control of the Synth, in its own window
+const WINDOW = [
+  [['Oscillator 1', 210, 'wave', ['wave', 'oct', 'lev1', 'pulse', 'sub', 'noise'], 3, 'wave'], ['Oscillator 2', 210, 'wave', ['wave2', 'pitch2', 'fine2', 'lev2'], 3, 'wave2'], ['Copies', 140, 'copies', ['copies', 'detune', 'spread'], 2], ['Filter', 290, 'filter', ['type', 'cutoff', 'res', 'drive', 'envAmt', 'keys'], 3]],
+  [['Volume shape', 250, 'env', ['attack', 'decay', 'sustain', 'release', 'vel', 'volume'], 3], ['Filter shape', 230, 'env', ['fAtt', 'fDec', 'fSus', 'fRel'], 3, ['fAtt', 'fDec', 'fSus', 'fRel']], ['LFO', 250, 'lfo', ['lWave', 'lSync', 'lSpeed', 'lPitch', 'lCut', 'lLev'], 3], ['Playing', 120, null, ['voices', 'glide'], 1]],
+];
+function synthWindow(g) {
+  WINDOW.forEach((blocks, r) => { let x = 14; const y = r * 228; blocks.forEach(([name, w, pic, ids, cols, arg]) => { g.text(name, x, y + 14, { color: T.text, bold: true });
+    if (pic) { g.screen(x, y + 22, w, 106); g.clip(x, y + 22, w, 106, T.screenR, () => PICS[pic](g, x, y + 22, w, 106, arg)); }
+    ids.forEach((id, i) => { if (id === 'lSpeed' && set('lSync')) id = 'lNote'; g.value(x + i % cols * (w + 14) / cols, y + (pic ? 134 : 24) + Math.floor(i / cols) * 42, (w + 14) / cols - 14, id); }); x += w + 14; }); });
+}
 const NAMES = { sat: 'Saturator', synth: 'Synth', eq: 'EQ', comp: 'Compressor', delay: 'Delay', rack: 'Dub squash' };
 
 // ---- building the panels ----
 const el = (tag, cls, parent, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (parent) parent.append(e); return e; };
-const mix = (a, b, n) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - n) + parseInt(b.slice(i, i + 2), 16) * n).toString(16).padStart(2, '0')).join('');
-const open = {}, panels = new Map(); let dirty = true;
-function card(panel, dir, dev, parent, height, say) {
-  const look = LOOKS[dir][dev], key = dir + dev, st = open[key] ??= { fold: false, more: false, tab: 1 }, style = dir === 'M' ? 'A' : dir, isRack = dev === 'rack';
-  const box = el('div', isRack ? 'rackhead' : 'card', parent), head = el('div', 'chead', box); box.dataset.dev = dev; box.style.height = height + 'px';
-  if (style === 'B' && !isRack) box.style.background = mix(T.card, T.plate[dev], T.tint);
+const open = {}, chainEl = document.getElementById('chain'), popEl = document.getElementById('pop'); let dirty = true, pics = [], meters = [], chips = [];
+function card(dev, parent, height, say) {
+  const look = DEVICES[dev], st = open[dev] ??= {}, isRack = dev === 'rack', box = el('div', isRack ? 'rackhead' : 'card', parent), head = el('div', 'chead', box); box.dataset.dev = dev; box.style.height = height + 'px';
   el('i', 'on', head); el('span', '', head, NAMES[dev]);
-  const press = (label, tip, fn, parent = head, cls = '') => { const b = el('button', cls, parent, label); b.title = tip; b.setAttribute('aria-label', tip); b.onclick = () => { fn(); build(panel); }; return b; };
-  if (st.fold && !isRack) { box.classList.add('tile'); press('›', 'Unfold ' + NAMES[dev], () => st.fold = false); return; }
-  if (look.tabs) look.tabs.forEach((n, i) => press(n, 'Show ' + n, () => st.tab = i, head, 'tab').setAttribute('aria-pressed', st.tab === i));
-  if (look.more) press(st.more ? 'Less ‹' : 'More ›', st.more ? 'Hide the rest' : 'Show the rest of the controls', () => st.more = !st.more);
-  press(st.fold ? '›' : '‹', (st.fold ? 'Unfold ' : 'Fold ') + (isRack ? 'the rack' : NAMES[dev]), () => st.fold = !st.fold);
-  const h = height - 26 - (isRack || T.soft ? 0 : 2), rows = Math.max(2, Math.floor(h / (style === 'B' ? 72 : 52))), cols = look.more ? Math.ceil(look.more.length / rows) : 0, cw = style === 'B' ? 62 : 86, extra = st.more ? cols * cw + 14 : 0;
-  const pic = new Pic(look.w + extra, h, g => { look.body(g, look.w, h, st.tab); if (!st.more) return; g.line([[look.w + 1, 8], [look.w + 1, h - 8]], T.line);
-    look.more.forEach((id, i) => { const x = look.w + 14 + Math.floor(i / rows) * cw, y = 6 + i % rows * (h - 8) / rows; style === 'B' ? g.knob(x + cw / 2 - 4, y + 19, 13, id) : g.value(x, y, cw - 18, id, /Q$/.test(id) ? (id === 'b1Q' ? 'Low mid focus' : 'High focus') : undefined); }); }, say);
-  box.append(pic.el); panel.pics.push(pic);
+  const press = (label, tip, fn) => { const b = el('button', '', head, label); b.title = tip; b.setAttribute('aria-label', tip); b.onclick = fn; }, flip = k => () => { st[k] = !st[k]; build(); };
+  if (st.fold && !isRack) { box.classList.add('tile'); press('›', 'Unfold ' + NAMES[dev], flip('fold')); return; }
+  if (look.pop) press('Pop out ↗', 'Show every control', () => document.getElementById('popout').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }));
+  if (look.more) press(st.more ? 'Less ‹' : 'More ›', st.more ? 'Hide the rest' : 'Show the rest of the controls', flip('more'));
+  press(st.fold ? '›' : '‹', (st.fold ? 'Unfold ' : 'Fold ') + (isRack ? 'the rack' : NAMES[dev]), flip('fold'));
+  const h = height - 26 - (isRack || T.soft ? 0 : 2), cw = 86, extra = st.more ? Math.ceil(look.more.length / 3) * cw + 14 : 0;
+  const pic = new Pic(look.w + extra, h, g => { look.body(g, look.w, h); if (!st.more) return; g.line([[look.w + 1, 8], [look.w + 1, h - 8]], T.line);
+    look.more.forEach((id, i) => g.value(look.w + 14 + Math.floor(i / 3) * cw, 6 + i % 3 * (h - 8) / 3, cw - 18, id)); }, say);
+  box.append(pic.el); pics.push(pic);
 }
-function build(panel) {
-  const { root, dir } = panel, H = 200, old = root.querySelector('.chain')?.scrollLeft; root.textContent = ''; root.style.zoom = ui.zoom; panel.pics = []; panel.meters = []; panel.chips = [];
-  const head = el('div', 'phead', root); el('b', '', head, 'Keys'); el('span', '', head, 'MIDI track'); const tip = el('span', 'tip', head), say = s => tip.textContent = s;
-  const body = el('div', 'pbody', root);
-  if (ui.mod) { const rail = el('div', 'rail', body); for (const s in SOURCES) { const c = el('div', 'chip', rail); el('i', '', c).style.background = T.src[s]; el('span', '', c, SOURCES[s]); const u = el('u', '', c); u.style.background = T.src[s]; panel.chips.push([s, u]);
+function build() {
+  const root = chainEl, H = 200, old = root.querySelector('.chain')?.scrollLeft; pics = []; meters = []; chips = [];
+  const panel = (root, name, about) => { root.textContent = ''; root.style.zoom = ui.zoom; const head = el('div', 'phead', root); el('b', '', head, name); el('span', '', head, about); const tip = el('span', 'tip', head); return [el('div', 'pbody', root), s => tip.textContent = s]; };
+  const [body, say] = panel(root, 'Keys', 'MIDI track');
+  if (ui.mod) { const rail = el('div', 'rail', body); for (const s in SOURCES) { const c = el('div', 'chip', rail); el('i', '', c).style.background = T.src[s]; el('span', '', c, SOURCES[s]); const u = el('u', '', c); u.style.background = T.src[s]; chips.push([s, u]);
     c.onpointerenter = () => { hoverSrc = s; root.style.setProperty('--lit', T.src[s]); root.querySelectorAll('.card').forEach(k => k.classList.toggle('lit', LINKS.some(l => l.src === s && l.dev === k.dataset.dev))); dirty = true; };
     c.onpointerleave = () => { hoverSrc = null; root.querySelectorAll('.lit').forEach(k => k.classList.remove('lit')); dirty = true; }; } }
-  const chain = el('div', 'chain', body), meter = (into, off) => panel.meters.push([el('i', '', el('div', 'meter', into)), off]);
-  card(panel, dir, 'synth', chain, H, say); meter(chain, 0); if (dir === 'M') { card(panel, dir, 'sat', chain, H, say); meter(chain, 1); } card(panel, dir, 'eq', chain, H, say); meter(chain, 2);
-  const rack = el('div', 'rack', chain); card(panel, dir, 'rack', rack, H - 12, say);
-  if (!open[dir + 'rack'].fold) { card(panel, dir, 'comp', rack, H - 12, say); meter(rack, -4); card(panel, dir, 'delay', rack, H - 12, say); }
-  meter(chain, -2); chain.scrollLeft = old || 0; dirty = true;
+  const chain = el('div', 'chain', body), meter = (into, off) => meters.push([el('i', '', el('div', 'meter', into)), off]);
+  card('synth', chain, H, say); meter(chain, 0); card('sat', chain, H, say); meter(chain, 1); card('eq', chain, H, say); meter(chain, 2);
+  const rack = el('div', 'rack', chain); card('rack', rack, H - 12, say);
+  if (!open.rack.fold) { card('comp', rack, H - 12, say); meter(rack, -4); card('delay', rack, H - 12, say); }
+  meter(chain, -2); chain.scrollLeft = old || 0;
+  const [inside, tell] = panel(popEl, 'Synth', 'Keys'), all = new Pic(920, 448, synthWindow, tell); popEl.style.width = 'fit-content'; popEl.style.maxWidth = '100%'; inside.style.overflowX = 'auto'; inside.append(all.el); pics.push(all); dirty = true;
 }
 function apply() {
   T = THEMES[ui.theme]; for (const k in T) if (typeof T[k] === 'string') document.documentElement.style.setProperty('--' + k, T[k]); document.documentElement.style.colorScheme = ui.theme === 'graphite' ? 'dark' : 'light';
   document.querySelectorAll('[data-set]').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', ui[s.dataset.set] === b.dataset.v)));
-  panels.forEach(build);
+  build();
 }
 document.querySelectorAll('[data-set] button').forEach(b => b.onclick = () => { ui[b.parentNode.dataset.set] = b.dataset.v; apply(); });
-const seen = new IntersectionObserver(es => { es.forEach(e => panels.get(e.target).seen = e.isIntersecting); dirty = true; });
-document.querySelectorAll('.panel').forEach(root => { panels.set(root, { root, dir: root.dataset.dir, seen: true, pics: [] }); seen.observe(root); });
 let last = 0;
 function frame(at) {
   const dt = Math.min(.05, (at - last) / 1000); last = at; if (ui.play) { t += dt; dirty = true; }
-  if (dirty) { dirty = false; panels.forEach(p => { if (!p.seen) return; p.pics.forEach(x => x.paint()); p.meters.forEach(([m, off]) => m.style.transform = `scaleY(${clamp((inDb(t) + off + 48) / 48)})`); p.chips.forEach(([s, u]) => u.style.transform = `scaleX(${s === 'lfo' ? (source(s) + 1) / 2 : source(s)})`); }); }
+  if (dirty) { dirty = false; pics.forEach(p => { const b = p.el.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) p.paint(); }); meters.forEach(([m, off]) => m.style.transform = `scaleY(${clamp((inDb(t) + off + 48) / 48)})`); chips.forEach(([s, u]) => u.style.transform = `scaleX(${s === 'lfo' ? (source(s) + 1) / 2 : source(s)})`); }
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => dirty = true);
+addEventListener('resize', () => dirty = true); addEventListener('scroll', () => dirty = true, { capture: true, passive: true });
 apply(); requestAnimationFrame(frame);
 </script>
 </body>
