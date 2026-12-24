@@ -1,3 +1,4 @@
+#include "engine/AppSettings.h"
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "engine/Timeline.h"
@@ -187,26 +188,26 @@ public:
         };
 
         beginTest ("Return to where Play began");
-        t.storage->setStopBehaviour (wwd::StopBehaviour::returnToPlayStart);
+        t.storage->set (wwd::settings::stopBehaviour, wwd::StopBehaviour::returnToPlayStart);
         playFrom2sAndMoveTo5s();
         expect (! transport.isPlaying());
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 2.0, 0.001);
 
         beginTest ("Stay where stopped; Stop again goes to the start");
-        t.storage->setStopBehaviour (wwd::StopBehaviour::stayWhereStopped);
+        t.storage->set (wwd::settings::stopBehaviour, wwd::StopBehaviour::stayWhereStopped);
         playFrom2sAndMoveTo5s();
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 5.0, 0.001);
         transport.stop();
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
 
         beginTest ("Return to the start");
-        t.storage->setStopBehaviour (wwd::StopBehaviour::returnToStart);
+        t.storage->set (wwd::settings::stopBehaviour, wwd::StopBehaviour::returnToStart);
         playFrom2sAndMoveTo5s();
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
-        expect (t.storage->getStopBehaviour() == wwd::StopBehaviour::returnToStart, "kept in the settings file");
+        expect (t.storage->get (wwd::settings::stopBehaviour) == wwd::StopBehaviour::returnToStart, "kept in the settings file");
 
         beginTest ("Home goes to the start, stopped or playing; Stop then returns there");
-        t.storage->setStopBehaviour (wwd::StopBehaviour::returnToPlayStart);
+        t.storage->set (wwd::settings::stopBehaviour, wwd::StopBehaviour::returnToPlayStart);
         tc.setPosition (3s);
         transport.jumpTo ({});
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);

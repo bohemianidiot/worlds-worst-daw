@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Shortcuts.h"
+#include "engine/AppSettings.h"
 #include "engine/MidiMap.h"
 
 namespace wwd
@@ -33,7 +34,7 @@ private:
     bool beside = false;        // as one more key
     juce::TextEditor search;
     juce::Label status, keysTitle, midiTitle;
-    juce::ToggleButton waits { "Knobs wait until they pass the value" };
+    juce::ToggleButton waits { settings::knobsWait.name };
     juce::TextButton resetAll { "Reset keys" };
     juce::ListBox list { {}, this };
 

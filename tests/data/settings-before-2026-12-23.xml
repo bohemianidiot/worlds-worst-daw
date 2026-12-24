@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PROPERTIES>
+  <VALUE name="stopBehaviour" val="returnToStart"/>
+  <VALUE name="playFrom" val="2"/>
+  <VALUE name="playheadSnaps" val="0"/>
+  <VALUE name="keepWorkspaces" val="0"/>
+  <VALUE name="offerSampleRate" val="0"/>
+  <VALUE name="boxToNotes" val="1"/>
+  <VALUE name="laneTallest" val="6"/>
+  <VALUE name="beatFirstRowAtTop" val="0"/>
+  <VALUE name="beatShowNotes" val="0"/>
+  <VALUE name="previewOn" val="0"/>
+  <VALUE name="previewSync" val="0"/>
+  <VALUE name="previewGain" val="-12.300000190734863"/>
+  <VALUE name="uiScale" val="1.100000023841858"/>
+  <VALUE name="computerKeyboard" val="1"/>
+  <VALUE name="knobsWait" val="0"/>
+  <VALUE name="portal.notes.viewOptions" val="{&quot;otherClips&quot;: true, &quot;otherClipsStrength&quot;: 35, &quot;from&quot;: 2, &quot;follow&quot;: 1, &quot;velocityAsStrength&quot;: false, &quot;hearKeys&quot;: false, &quot;velocityLane&quot;: false, &quot;dataLanes&quot;: false, &quot;bendSnap&quot;: 9}"/>
+  <VALUE name="portal.notes.order" val="quantize humanize"/>
+  <VALUE name="theme" val="Lava"/>
+  <VALUE name="stripWidth" val="96"/>
+  <VALUE name="shortcuts" val="edit.split=ctrl + K"/>
+  <VALUE name="browserPlaces" val="C:\Samples"/>
+  <VALUE name="wantedDeviceType" val="ASIO"/>
+  <VALUE name="wantedDeviceName" val="Focusrite USB ASIO"/>
+</PROPERTIES>

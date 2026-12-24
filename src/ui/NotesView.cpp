@@ -281,7 +281,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
             if (all[i].first == tools.pen)
                 return choosePen (all[(i + 1) % all.size()].first);
     }, hasSource);
-    handle ("notes.alignToNotes", [this] { setAlignToNotes (! alignToNotes()); }, hasSource, [this] { return alignToNotes(); });
+    handle ("notes.alignToNotes", [this] { if (auto* s = appStorage()) s->set (settings::notesBoxToNotes, ! alignToNotes()); }, hasSource, [this] { return alignToNotes(); });
     handle ("notes.cropToClip", [this] { cropToClip(); }, hasAnyNotes);
     handle ("notes.earlyNotes", [this, editedClip]
     {
@@ -363,9 +363,6 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     };
     host.toolPointer = [this] (bool draw) { return pointerFor (draw ? Tool::draw : Tool::erase); };
     host.tools = [this]() -> NoteToolOptions& { return tools; };
-    host.view = [this]() -> const NoteViewOptions& { return viewOptions; };
-    host.tallest = [this] { auto* storage = appStorage(); return storage != nullptr ? storage->getLaneTallest() : 4; };
-    viewOptions = NoteViewOptions::load (appStorage());
     laneStack = std::make_unique<LaneStack> (*this, actions, *this, std::move (host));
     NoteAdjustments::Host panelHost;
     panelHost.targets = [this] { return targets(); };
@@ -390,6 +387,17 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     adjustments = std::make_unique<NoteAdjustments> (edit, actions, *this, std::move (panelHost), appStorage());
     tools = NoteToolOptions::load (appStorage());
     portal = std::make_unique<Portal> (describePortal(), appStorage());
+    if (auto* storage = appStorage())
+        settingsWatcher = std::make_unique<SettingsWatcher> (*storage, std::vector<const SettingInfo*> {
+            &settings::notesOtherClips, &settings::notesOtherStrength, &settings::notesOtherFrom, &settings::notesFollow, &settings::notesVelocityStrength,
+            &settings::notesHearKeys, &settings::notesBoxToNotes, &settings::notesBendSnap, &settings::notesVelocityLane, &settings::notesDataLanes, &settings::notesTallestLane }, [this]
+        {
+            followHeld = false;
+            refresh();
+            resized();
+            repaint();
+            actions.onRun();   // menus' ticks
+        });
     portal->onPlaceChanged = [this]
     {
         changeLayout ([place = portal->getPlace()] (NotesLayout& l)
@@ -484,18 +492,18 @@ void NotesView::refresh()
 void NotesView::findGhosts()
 {
     ghosts.clear();
-    auto* own = viewOptions.otherClips ? shownClip() : nullptr;
+    auto* own = setting (settings::notesOtherClips) ? shownClip() : nullptr;
     const auto onBeatTrack = [] (te::Track* t) { return t != nullptr && isBeatTrack (*t); };   // drum notes aren't pitches
     if (own == nullptr || onBeatTrack (own->getTrack()))
         return;
     const auto picked = notesSettingsOf (edit).otherClipsFrom;
-    const auto shows = [&] (te::Track& track)
+    const auto shows = [&, from = setting (settings::notesOtherFrom)] (te::Track& track)
     {
-        switch (viewOptions.from)
+        switch (from)
         {
-            case NoteViewOptions::From::thisTrack:  return &track == own->getTrack();
-            case NoteViewOptions::From::picked:     return std::find (picked.begin(), picked.end(), track.itemID) != picked.end();
-            case NoteViewOptions::From::everyTrack: break;
+            case OtherClips::thisTrack:  return &track == own->getTrack();
+            case OtherClips::picked:     return std::find (picked.begin(), picked.end(), track.itemID) != picked.end();
+            case OtherClips::everyTrack: break;
         }
         return true;
     };
@@ -685,38 +693,12 @@ NotesView::Drag NotesView::braceDragAt (juce::Point<int> p) const
     return brace.contains (p.toFloat()) ? Drag::loopMove : Drag::none;
 }
 
-bool NotesView::alignToNotes() const
-{
-    auto* storage = appStorage();
-    return storage != nullptr && storage->getBoxToNotes();
-}
-
-void NotesView::setAlignToNotes (bool on)
-{
-    if (auto* storage = appStorage())
-        storage->setBoxToNotes (on);
-    toolsChanged();
-}
-
 void NotesView::toolsChanged()
 {
     tools.save (appStorage());
     portal->refresh();
     actions.onRun();   // menus' ticks
     repaint();
-}
-
-void NotesView::viewChanged()
-{
-    viewOptions.save (appStorage());
-    refresh();
-    actions.onRun();   // menus' ticks
-}
-
-void NotesView::setOtherClipsShown (bool on)
-{
-    viewOptions.otherClips = on;
-    viewChanged();
 }
 
 TimeScale NotesView::timeScaleAt (double beat) const
@@ -767,7 +749,7 @@ LaneStack::Press NotesView::lanePress() const
 
 AppPropertyStorage* NotesView::appStorage() const
 {
-    return dynamic_cast<AppPropertyStorage*> (const_cast<te::PropertyStorage*> (&edit.engine.getPropertyStorage()));
+    return AppPropertyStorage::of (edit.engine);
 }
 
 te::MidiClip* NotesView::shownClip() const
@@ -955,7 +937,7 @@ void NotesView::audition (int pitch, int velocity)
 
 void NotesView::hearKey (int pitch)
 {
-    if (viewOptions.hearKeys)
+    if (setting (settings::notesHearKeys))
         audition (pitch);
     lastAuditioned = pitch;   // it lights either way
 }
@@ -1305,14 +1287,15 @@ void NotesView::paint (juce::Graphics& g)
     const auto noteColour = clipShown != nullptr                  ? clipColour (t, part, *clipShown)
                           : track != nullptr && usesTrackColour (part, track) ? t.trackColour (colourIndex (*track)) : t.roles.clipMidiFill;
     const auto shown = shownNotes();
-    const auto strength = [byVelocity = viewOptions.velocityAsStrength] (int velocity) { return ! byVelocity ? 1.0f : juce::jmap ((float) velocity, 1.0f, 127.0f, 0.35f, 1.0f); };   // DRAFT
+    const auto strength = [byVelocity = setting (settings::notesVelocityStrength)] (int velocity) { return ! byVelocity ? 1.0f : juce::jmap ((float) velocity, 1.0f, 127.0f, 0.35f, 1.0f); };   // DRAFT
     const auto isSelected = [this] (const Note& n) { return selected.contains (n.id); };
     {
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (grid);
         // Other clips' notes first, faint (the ghost element's fill), behind these.
         const auto& ghostPart = t.partsOf ("arrangement/notes/ghost").clip;
-        const auto ghostFill = viewOptions.otherClipsStrength > 0 ? (float) viewOptions.otherClipsStrength / 100.0f : ghostPart.fill;
+        const auto ownStrength = setting (settings::notesOtherStrength);
+        const auto ghostFill = ownStrength > 0 ? (float) ownStrength / 100.0f : ghostPart.fill;
         for (const auto& ghost : ghosts)
         {
             const auto r = noteBounds (ghost.note).reduced (0.0f, lw);
@@ -1564,14 +1547,15 @@ void NotesView::followPlayhead (double beat)
     if (playing && ! wasPlaying)
         followHeld = false;
     wasPlaying = playing;
-    if (! playing || followHeld || viewOptions.follow == NoteViewOptions::Follow::off || drag != Drag::none || laneStack->isDragging()
+    const auto follow = playing && ! followHeld ? setting (settings::notesFollow) : FollowPlayhead::off;
+    if (follow == FollowPlayhead::off || drag != Drag::none || laneStack->isDragging()
         || ! source->range().contains (beat) || pixelsPerBeat <= 0.0)
         return;
     const auto shown = gridArea().getWidth() / pixelsPerBeat;
     auto start = viewStart;
     if (beat < viewStart || beat >= viewStart + shown)
         start = beat;
-    else if (viewOptions.follow == NoteViewOptions::Follow::smooth)
+    else if (follow == FollowPlayhead::smooth)
         start = std::max (viewStart, beat - shown / 2.0);   // it crosses to the middle, then the notes move under it
     if (start == viewStart)
         return;

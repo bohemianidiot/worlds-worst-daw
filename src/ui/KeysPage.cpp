@@ -106,9 +106,9 @@ KeysPage::KeysPage (Shortcuts& s, MidiMap& m, AppPropertyStorage& store) : short
     list.setWantsKeyboardFocus (false);
     list.setRowSelectedOnMouseDown (false);
     search.onTextChange = [this] { rebuild(); };
-    waits.setTooltip ("On: a knob takes hold only once it passes where the control stands, so nothing jumps. Off: the control goes straight to the knob.");
-    waits.setToggleState (midi.waits, juce::dontSendNotification);
-    waits.onClick = [this] { midi.waits = waits.getToggleState(); storage.setKnobsWait (midi.waits); };
+    waits.setTooltip (settings::knobsWait.help);
+    waits.setToggleState (storage.get (settings::knobsWait), juce::dontSendNotification);
+    waits.onClick = [this] { storage.set (settings::knobsWait, waits.getToggleState()); };
     resetAll.setTooltip ("Puts every action's keys back as they came. MIDI buttons stay.");
     resetAll.onClick = [this]
     {

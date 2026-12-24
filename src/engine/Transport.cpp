@@ -1,4 +1,5 @@
 #include "Transport.h"
+#include "AppSettings.h"
 #include "Beat.h"
 
 namespace wwd
@@ -11,7 +12,7 @@ void Transport::play()
         return;
     auto& transport = edit.getTransport();
     playStart = transport.getPosition();
-    if (const auto from = storage.getPlayFrom(); from != PlayFrom::playhead && ! transport.isPlaying())
+    if (const auto from = storage.get (settings::playFrom); from != PlayFrom::playhead && ! transport.isPlaying())
     {
         auto line = edit.tempoSequence.toBarsAndBeats (playStart + te::TimeDuration::fromSeconds (1.0e-6));   // on a line already: that one
         line.beats = te::BeatDuration::fromBeats (from == PlayFrom::bar ? 0.0 : std::floor (line.beats.inBeats()));
@@ -53,7 +54,7 @@ void Transport::stop()
     if (onStopped != nullptr)
         onStopped();
 
-    switch (storage.getStopBehaviour())
+    switch (storage.get (settings::stopBehaviour))
     {
         case StopBehaviour::returnToPlayStart:
             if (wasPlaying)

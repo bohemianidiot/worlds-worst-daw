@@ -1,3 +1,4 @@
+#include "engine/AppSettings.h"
 #include "engine/AudioEngine.h"
 #include "TestEngine.h"
 
@@ -102,13 +103,13 @@ public:
             beginTest ("Stop behaviour and wanted device survive a restart");
             {
                 wwd::AppPropertyStorage storage (folder);
-                storage.setStopBehaviour (behaviour);
+                storage.set (wwd::settings::stopBehaviour, behaviour);
                 storage.setWantedDevice (scarlett);
                 storage.flushSettingsToDisk();
             }
 
             wwd::AppPropertyStorage reloaded (folder);
-            expect (reloaded.getStopBehaviour() == behaviour);
+            expect (reloaded.get (wwd::settings::stopBehaviour) == behaviour);
             expect (reloaded.getWantedDevice() == scarlett);
         }
 

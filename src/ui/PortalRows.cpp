@@ -52,6 +52,25 @@ PortalRow asNumber (PortalRow row)
     return row;
 }
 
+PortalRow settingRow (AppPropertyStorage* storage, const SettingInfo& s, const juce::String& id)
+{
+    using Kind = SettingInfo::Kind;
+    auto row = rowOf (s.kind == Kind::toggle ? PortalRow::Kind::toggle : s.kind == Kind::list ? PortalRow::Kind::choice : PortalRow::Kind::number,
+                      id, s.shortName != nullptr ? s.shortName : s.name, s.help);
+    juce::StringArray names;
+    for (const auto& c : s.choices)
+        names.add (juce::String::fromUTF8 (c.name));
+    row.options = [names] { return names; };
+    row.min = s.min;
+    row.max = s.max;
+    row.step = s.step;
+    row.neutral = s.usual;
+    row.text = [&s] (double v) { return s.text (v); };
+    row.get = [storage, &s] { return storage != nullptr ? storage->value (s) : s.usual; };
+    row.set = [storage, &s] (double v) { if (storage != nullptr) storage->setValue (s, v); };
+    return row;
+}
+
 PortalRow percentRow (const juce::String& id, const juce::String& label, const juce::String& tip, double highest, double neutral,
                       std::function<double()> get, std::function<void (double)> set)
 {

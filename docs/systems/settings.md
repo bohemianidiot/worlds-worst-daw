@@ -53,7 +53,7 @@ The rule that keeps this page short (decisions.md "Values are settings by defaul
 ## How it works
 - **`src/engine/AppSettings.h`** is the list. One declaration makes a setting:
   ```cpp
-  inline const Setting<bool> playheadSnaps { { .id = "playheadSnaps", .group = "Playback", .name = "Playhead clicks land on the grid",
+  inline const AppSetting<bool> playheadSnaps { { .id = "playheadSnaps", .group = "Playback", .name = "Playhead clicks land on the grid",
                                                .help = "Alt-click always puts it exactly where you click.", .words = "snap ruler" }, true };
   ```
   `id` is its key in `Settings.xml` and never changes. The type gives its control: `bool` a switch; an enum a list (`.choices`, in the enum's order); a number a slider from `.min` to `.max`, or a list if it has `.choices`. `.under` names the switch it depends on. The order in the file is the order on the page.

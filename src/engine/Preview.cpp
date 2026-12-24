@@ -1,4 +1,5 @@
 #include "Preview.h"
+#include "AppSettings.h"
 #include "Browser.h"
 #include <rubberband/rubberband/RubberBandStretcher.h>
 
@@ -204,7 +205,7 @@ void Preview::stop()
     shared->push ({ Command::Type::stop });
 }
 
-void Preview::setGainDb (float db)      { shared->gain = juce::Decibels::decibelsToGain (db, minGainDb); }
+void Preview::setGainDb (float db)      { shared->gain = juce::Decibels::decibelsToGain (db, (float) settings::previewGain.min); }
 double Preview::getPosition() const     { return shared->position.load(); }
 
 void Preview::setSound (std::unique_ptr<PreviewSound> sound)

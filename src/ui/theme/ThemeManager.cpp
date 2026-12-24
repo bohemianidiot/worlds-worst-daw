@@ -7,7 +7,7 @@ namespace wwd
 ThemeManager::ThemeManager (AppPropertyStorage& s)
     : storage (s), folder (s.getAppPrefsFolder().getChildFile ("themes"))
 {
-    juce::Desktop::getInstance().setGlobalScaleFactor (storage.getUiScale());
+    juce::Desktop::getInstance().setGlobalScaleFactor (getUiScale());
     fonts::registerBundled();   // before the font migration looks fonts up (graphiteFile registers them too, for tests)
     for (const auto& file : getFontsFolder().findChildFiles (juce::File::findFiles, false, "*.ttf;*.otf;*.woff;*.woff2"))
         fonts::registerFile (file);
@@ -261,10 +261,9 @@ void ThemeManager::selectTheme (const juce::String& name)
     reload();
 }
 
-void ThemeManager::setUiScale (float scale)
+void ThemeManager::scaleChanged()
 {
-    storage.setUiScale (scale);
-    juce::Desktop::getInstance().setGlobalScaleFactor (storage.getUiScale());
+    juce::Desktop::getInstance().setGlobalScaleFactor (getUiScale());
     apply (resolved);   // windows re-fit their displays on the look-and-feel change
 }
 

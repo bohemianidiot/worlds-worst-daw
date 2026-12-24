@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/AppSettings.h"
 #include "engine/Controllers.h"
 #include <optional>
 #include <set>
@@ -52,10 +53,6 @@ public:
         std::function<juce::MouseCursor (bool draw)> toolPointer;
         /** The Draw tool's pen (its shape and step width: the tool's options, the panel's). */
         std::function<NoteToolOptions&()> tools;
-        /** How any clip's lanes open and behave (Properties, Settings ▸ View), and how many times the theme's lane height a lane
-            may grow to. */
-        std::function<const NoteViewOptions&()> view;
-        std::function<int()> tallest;
         /** Velocity's or Release's own items for its right-click (Reset). */
         std::function<void (juce::PopupMenu&, int kind)> stalkItems;
         /** A height, the lanes or the folding changed: the panel lays out again. */
@@ -177,6 +174,8 @@ private:
     std::unique_ptr<Headers> headers;
     std::unique_ptr<BottomRow> bottomRow;
     te::MidiClip::Ptr clip;
+    /** An app setting on how lanes open and behave. */
+    template <typename T> T setting (const AppSetting<T>& s) const { return clip != nullptr ? settingOf (clip->edit.engine, s) : AppSetting<T>::from (s.usual); }
     bool stalksOnly = false;
     juce::Array<int> shown;
     juce::Rectangle<int> stackArea, headersArea, lanesArea;

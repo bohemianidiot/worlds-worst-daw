@@ -1,4 +1,5 @@
 #include "SettingsPage.h"
+#include "engine/AppSettings.h"
 #include "theme/ThemeText.h"
 #include "AppearancePage.h"
 #include "BrowserPanel.h"
@@ -98,14 +99,14 @@ public:
 
         // Item index = StopBehaviour value.
         stopBehaviour.addItemList ({ "Return to where Play began", "Stay where stopped (Stop again: go to start)", "Return to the start" }, 1);
-        stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification);
+        stopBehaviour.setSelectedItemIndex ((int) storage.get (settings::stopBehaviour), juce::dontSendNotification);
         // The Play button's right-click sets it too (actions.md), and the question about a sound's sample rate has a
         // "Don't ask again": read again whenever a setting changes.
         reread = [this, &storage]
         {
-            stopBehaviour.setSelectedItemIndex ((int) storage.getStopBehaviour(), juce::dontSendNotification);
-            offerRate.setToggleState (storage.getOfferSampleRate(), juce::dontSendNotification);
-            keepWorkspaces.setToggleState (storage.getKeepWorkspaces(), juce::dontSendNotification);
+            stopBehaviour.setSelectedItemIndex ((int) storage.get (settings::stopBehaviour), juce::dontSendNotification);
+            offerRate.setToggleState (storage.get (settings::offerSampleRate), juce::dontSendNotification);
+            keepWorkspaces.setToggleState (storage.get (settings::keepWorkspaces), juce::dontSendNotification);
         };
         playheadCaption.setText ("Playhead", juce::dontSendNotification);
         playFromCaption.setText ("Play from", juce::dontSendNotification);
@@ -116,29 +117,29 @@ public:
             addAndMakeVisible (caption);
         }
         playheadSnaps.setTooltip ("Where a click in the bar numbers puts it. Alt-click always puts it exactly where you click.");
-        playheadSnaps.setToggleState (storage.getPlayheadSnaps(), juce::dontSendNotification);
-        playheadSnaps.onClick = [this, &storage] { storage.setPlayheadSnaps (playheadSnaps.getToggleState()); };
+        playheadSnaps.setToggleState (storage.get (settings::playheadSnaps), juce::dontSendNotification);
+        playheadSnaps.onClick = [this, &storage] { storage.set (settings::playheadSnaps, playheadSnaps.getToggleState()); };
         playFrom.addItemList ({ "Exactly where the playhead is", "The beat line before it", "The bar line before it" }, 1);   // item index = PlayFrom value
-        playFrom.setSelectedItemIndex ((int) storage.getPlayFrom(), juce::dontSendNotification);
-        playFrom.onChange = [this, &storage] { storage.setPlayFrom ((PlayFrom) playFrom.getSelectedItemIndex()); };
+        playFrom.setSelectedItemIndex ((int) storage.get (settings::playFrom), juce::dontSendNotification);
+        playFrom.onChange = [this, &storage] { storage.set (settings::playFrom, (PlayFrom) playFrom.getSelectedItemIndex()); };
         addAndMakeVisible (playheadSnaps);
         addAndMakeVisible (playFrom);
         workspacesCaption.setText ("Workspaces", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (workspacesCaption, TextStyle::label);
         workspacesCaption.setJustificationType (juce::Justification::centredRight);
         keepWorkspaces.setTooltip ("Off: every launch puts the workspace tabs back to the presets they were made from.");
-        keepWorkspaces.onClick = [this, &storage] { storage.setKeepWorkspaces (keepWorkspaces.getToggleState()); };
+        keepWorkspaces.onClick = [this, &storage] { storage.set (settings::keepWorkspaces, keepWorkspaces.getToggleState()); };
         addAndMakeVisible (workspacesCaption);
         addAndMakeVisible (keepWorkspaces);
         rateCaption.setText ("Sample rate", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (rateCaption, TextStyle::label);
         rateCaption.setJustificationType (juce::Justification::centredRight);
-        offerRate.onClick = [this, &storage] { storage.setOfferSampleRate (offerRate.getToggleState()); };
+        offerRate.onClick = [this, &storage] { storage.set (settings::offerSampleRate, offerRate.getToggleState()); };
         addAndMakeVisible (rateCaption);
         addAndMakeVisible (offerRate);
         stopBehaviour.onChange = [this, &storage]
         {
-            storage.setStopBehaviour ((StopBehaviour) stopBehaviour.getSelectedItemIndex());
+            storage.set (settings::stopBehaviour, (StopBehaviour) stopBehaviour.getSelectedItemIndex());
         };
 
         addAndMakeVisible (stopCaption);

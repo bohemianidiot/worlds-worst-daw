@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/Settings.h"
 #include "engine/TimeValue.h"
 #include "Portal.h"
 
@@ -18,6 +19,8 @@ PortalRow iconRow (const juce::String& id, const juce::String& label, const juce
 PortalRow withTips (PortalRow, juce::StringArray tips);
 /** A slider row without its track: for a value whose number is the point. */
 PortalRow asNumber (PortalRow);
+/** An app setting's row (settings.md): its name, help, choices and limits are its declaration's. */
+PortalRow settingRow (AppPropertyStorage*, const SettingInfo&, const juce::String& id);
 PortalRow percentRow (const juce::String& id, const juce::String& label, const juce::String& tip, double highest, double neutral,
                       std::function<double()> get, std::function<void (double)> set);
 /** A MIDI note by name, a number: drags by semitones; "F#3" or 54 can be typed. */

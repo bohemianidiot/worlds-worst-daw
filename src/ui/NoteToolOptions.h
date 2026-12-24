@@ -54,27 +54,4 @@ struct NoteToolOptions
 
     bool operator== (const NoteToolOptions&) const = default;
 };
-
-/** The Settings tab's View rows (properties-portal.md "The Settings tab"): how the panel shows any clip. Saved for you (app
-    settings). The tallest a lane can be is AppPropertyStorage's own. */
-struct NoteViewOptions
-{
-    bool otherClips = false;             // DRAFT: off (Stephen, 2026-12-17: too much behind the notes)
-    int otherClipsStrength = 0;          // percent; 0: as the theme has it
-    enum class From { everyTrack, thisTrack, picked } from = From::everyTrack;   // the picked tracks are the song's (NotesSettings)
-    enum class Follow { off, page, smooth } follow = Follow::off;   // DRAFT
-    bool velocityAsStrength = true;      // soft notes faint
-    bool hearKeys = true;
-    bool velocityLane = true, dataLanes = true;   // the lanes a clip opens with until its own are chosen
-    int bendSnap = 3;                    // DRAFT: pitch bend drawn this close to centre (percent of the lane) goes there; 0: off
-
-    static constexpr int strongest = 50;
-
-    juce::String toString() const;
-    static NoteViewOptions fromString (const juce::String&);
-    static NoteViewOptions load (AppPropertyStorage*);
-    void save (AppPropertyStorage*) const;
-
-    bool operator== (const NoteViewOptions&) const = default;
-};
 } // namespace wwd

@@ -116,7 +116,7 @@ std::vector<PortalBlock> NotesView::describeNow()
     auto pointer = block (Tool::pointer, "pointer", "Pointer tool");
     pointer.rows = {
         withTips (iconRow ("notes.tool.align", "Align selection to", "Where the box round several selected notes goes: out to the grid's lines, or hugging the notes' own edges (Duplicate then follows the notes)",
-                   { "Grid", "Notes' own edges" }, portalIcons::align, [this] { return alignToNotes() ? 1 : 0; }, [this] (int i) { setAlignToNotes (i == 1); }),
+                   { "Grid", "Notes' own edges" }, portalIcons::align, [this] { return alignToNotes() ? 1 : 0; }, [this] (int i) { if (auto* st = appStorage()) st->set (settings::notesBoxToNotes, i == 1); }),
                   { "The box goes out to the grid's lines", "The box hugs the notes, and Duplicate follows them" }),
         toggleRow ("notes.tool.hearMoves", "Hear notes as you move them", "A note sounds when you click it and as you drag or nudge it to a new pitch",
                    [this] { return tools.hearMoves; }, [this, changed] (bool on) { tools.hearMoves = on; changed(); }),
@@ -665,8 +665,7 @@ PortalBlock NotesView::describeLane()
     range.parse = [] (const juce::String& typed) { return std::optional<double> (typed.retainCharacters ("0123456789.").getDoubleValue()); };
     range.get = [this] { auto* c = shownClip(); return c != nullptr ? (double) bendRange (*c) : 2.0; };
     range.set = [this] (double v) { if (auto* c = shownClip()) { setBendRange (*c, juce::roundToInt (v)); repaint(); } };
-    auto snapCentre = asNumber (percentRow ("notes.lane.centre", "Snap to centre within", "A bend drawn or dragged this close to the centre line lands on it (Alt: free). 0 is off; saved for you", 25.0, 3.0,
-                                  [this] { return (double) viewOptions.bendSnap; }, [this] (double v) { viewOptions.bendSnap = juce::roundToInt (v); viewChanged(); }));
+    const auto snapCentre = settingRow (appStorage(), settings::notesBendSnap, "notes.lane.centre");
 
     const auto options = [this, kind] { auto* c = shownClip(); return c != nullptr ? laneOptions (*c, kind()) : LaneOptions(); };
     const auto change = [this, kind, options] (std::function<void (LaneOptions&)> edit)
@@ -1002,50 +1001,29 @@ std::vector<PortalBlock> NotesView::describeSettings()
     auto thisSong = group ("song", "Song", "Saved with this song", std::move (songRows));
 
     // View: how any clip shows here.
-    using View = NoteViewOptions;
-    const auto changed = [this] { viewChanged(); };
-    const auto viewToggle = [this, changed] (const juce::String& id, const juce::String& label, const juce::String& tip, bool View::* value)
+    const auto own = [this] (const SettingInfo& s, const juce::String& id) { return settingRow (appStorage(), s, "notes.view." + id); };
+    const auto others = [this] { return setting (settings::notesOtherClips); };
+    auto strength = own (settings::notesOtherStrength, "otherStrength");
+    strength.get = [this]   // the theme's own shows as its number, so a drag starts there
     {
-        return toggleRow (id, label, tip, [this, value] { return viewOptions.*value; }, [this, changed, value] (bool on) { viewOptions.*value = on; changed(); });
+        const auto v = setting (settings::notesOtherStrength);
+        return v > 0 ? (double) v : 100.0 * ThemeLookAndFeel::theme (*this).partsOf ("arrangement/notes/ghost").clip.fill;
     };
-    const auto others = [this] { return viewOptions.otherClips; };
     auto tracks = rowOf (PortalRow::Kind::buttons, "notes.view.otherTracks", "Tracks", "The tracks whose clips show (the tracks are saved with this song)");
     tracks.buttons = { { "Choose tracks...", tracks.tip, {}, {} } };
     tracks.buttons[0].click = [this] { showTrackMenu (*portal); };
-    auto tallest = rowOf (PortalRow::Kind::number, "notes.view.tallestLane", "Tallest lane", "How tall a lane under the notes can be made, as a multiple of its usual height");
-    tallest.min = 2.0;
-    tallest.max = 8.0;
-    tallest.neutral = 4.0;
-    tallest.text = [] (double v) { return juce::String (juce::roundToInt (v)) + juce::String (juce::CharPointer_UTF8 ("\xc3\x97")); };
-    tallest.get = [this] { auto* storage = appStorage(); return storage != nullptr ? (double) storage->getLaneTallest() : 4.0; };
-    tallest.set = [this] (double v)
-    {
-        if (auto* storage = appStorage())
-            storage->setLaneTallest (juce::roundToInt (v));
-        resized();
-        repaint();
-    };
-    tallest.more = true;
     const auto rare = [] (PortalRow row) { row.more = true; return row; };
     auto view = group ("view", "View", "Saved for you, the same in every song", {
-        viewToggle ("notes.view.otherClips", "Other clips' notes", "Other MIDI clips' notes, faint behind these, where they play in the song", &View::otherClips),
-        when (asNumber (percentRow ("notes.view.otherStrength", "Strength", "How strongly they show; 0 for the theme's own", View::strongest, 0.0,
-                          [this]
-                          {
-                              return viewOptions.otherClipsStrength > 0 ? (double) viewOptions.otherClipsStrength
-                                                                       : 100.0 * ThemeLookAndFeel::theme (*this).partsOf ("arrangement/notes/ghost").clip.fill;
-                          },
-                          [this, changed] (double v) { viewOptions.otherClipsStrength = juce::roundToInt (v); changed(); })), others),
-        when (choiceRow ("notes.view.otherFrom", "From", "Whose clips show: every MIDI track's, only this track's other clips, or tracks you pick", { "Every track", "This track", "Tracks I pick" },
-                         [this] { return (int) viewOptions.from; }, [this, changed] (int i) { viewOptions.from = (View::From) i; changed(); }), others),
-        when (tracks, [this] { return viewOptions.otherClips && viewOptions.from == View::From::picked; }),
-        choiceRow ("notes.view.follow", "Follow the playhead", "While the song plays through this clip. Off: the view stays put. Jump: it jumps ahead each time the playhead reaches the edge. Scroll: it moves along with the playhead. Scrolling or zooming by hand stops it until the next Play",
-                   { "Off", "Jump", "Scroll" }, [this] { return (int) viewOptions.follow; }, [this, changed] (int i) { viewOptions.follow = (View::Follow) i; followHeld = false; changed(); }),
-        viewToggle ("notes.view.velocityStrength", "Velocity as note strength", "Soft notes are drawn fainter than loud ones", &View::velocityAsStrength),
-        viewToggle ("notes.view.hearKeys", "Hear keys when clicked", "A click on the keyboard at the left plays that note", &View::hearKeys),
-        rare (viewToggle ("notes.view.velocityLane", "Show the velocity lane", "A clip opens with the velocity lane showing, at the top of its lanes, until you choose its lanes yourself", &View::velocityLane)),
-        rare (viewToggle ("notes.view.dataLanes", "Show lanes that hold data", "A clip with pitch bend, mod wheel or other controller data opens with those lanes showing, until you choose its lanes yourself", &View::dataLanes)),
-        tallest,
+        own (settings::notesOtherClips, "otherClips"),
+        when (strength, others),
+        when (own (settings::notesOtherFrom, "otherFrom"), others),
+        when (tracks, [this, others] { return others() && setting (settings::notesOtherFrom) == OtherClips::picked; }),
+        own (settings::notesFollow, "follow"),
+        own (settings::notesVelocityStrength, "velocityStrength"),
+        own (settings::notesHearKeys, "hearKeys"),
+        rare (own (settings::notesVelocityLane, "velocityLane")),
+        rare (own (settings::notesDataLanes, "dataLanes")),
+        rare (own (settings::notesTallestLane, "tallestLane")),
     });
     return { std::move (clip), std::move (thisSong), std::move (view) };
 }

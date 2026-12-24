@@ -2,6 +2,7 @@
 #include "theme/ThemeText.h"
 #include "StyleMenu.h"
 #include "SoundDrop.h"
+#include "engine/AppSettings.h"
 #include "engine/Presets.h"
 
 namespace wwd
@@ -599,35 +600,20 @@ class BrowserPanel::PreviewStrip final : public juce::Component,
 public:
     PreviewStrip (Preview& p, AppPropertyStorage& s) : preview (p), storage (s)
     {
-        previewSwitch.setToggleState (storage.getPreviewOn(), juce::dontSendNotification);
-        previewSwitch.setTooltip ("Play sounds as you select them.");
-        previewSwitch.onClick = [this]
-        {
-            storage.setPreviewOn (previewSwitch.getToggleState());
-            if (! previewSwitch.getToggleState())
-                preview.stop();
-        };
+        previewSwitch.setTooltip (settings::previewOn.name);
+        previewSwitch.onClick = [this] { storage.set (settings::previewOn, previewSwitch.getToggleState()); };
+        syncSwitch.setTooltip (settings::previewSync.help);
+        syncSwitch.onClick = [this] { storage.set (settings::previewSync, syncSwitch.getToggleState()); };
 
-        syncSwitch.setToggleState (storage.getPreviewSync(), juce::dontSendNotification);
-        syncSwitch.setTooltip ("Play loops that state their tempo at the song's, starting on its next beat.");
-        syncSwitch.onClick = [this]
-        {
-            storage.setPreviewSync (syncSwitch.getToggleState());
-            preview.setSync (syncSwitch.getToggleState());
-        };
-        preview.setSync (syncSwitch.getToggleState());
-
-        volume.setRange (Preview::minGainDb, Preview::maxGainDb, 0.1);
-        volume.setValue (storage.getPreviewGainDb(), juce::dontSendNotification);
-        volume.setDoubleClickReturnValue (true, Preview::defaultGainDb);
+        const auto& gain = settings::previewGain;
+        volume.setRange (gain.min, gain.max, gain.step);
+        volume.setDoubleClickReturnValue (true, gain.usual);
         volume.onValueChange = [this]
         {
-            storage.setPreviewGainDb ((float) volume.getValue());
-            preview.setGainDb ((float) volume.getValue());
-            updateVolumeTip();
+            storage.set (settings::previewGain, (float) volume.getValue());
+            showSettings();   // at once: it's heard as it turns
         };
-        preview.setGainDb ((float) volume.getValue());
-        updateVolumeTip();
+        showSettings();
 
         addAndMakeVisible (previewSwitch);
         addAndMakeVisible (syncSwitch);
@@ -714,10 +700,24 @@ public:
 private:
     Preview& preview;
     AppPropertyStorage& storage;
+    SettingsWatcher watcher { storage, { &settings::previewOn, &settings::previewSync, &settings::previewGain }, [this] { showSettings(); } };
     juce::ToggleButton previewSwitch { "Preview" }, syncSwitch { "Sync" };
     Dial volume;
     juce::Rectangle<int> info, wave;
     double shownPosition = -1.0;
+
+    /** The switches and the volume as the settings have them, and the preview to match. */
+    void showSettings()
+    {
+        previewSwitch.setToggleState (storage.get (settings::previewOn), juce::dontSendNotification);
+        syncSwitch.setToggleState (storage.get (settings::previewSync), juce::dontSendNotification);
+        volume.setValue (storage.get (settings::previewGain), juce::dontSendNotification);
+        if (! previewSwitch.getToggleState())
+            preview.stop();
+        preview.setSync (syncSwitch.getToggleState());
+        preview.setGainDb ((float) volume.getValue());
+        updateVolumeTip();
+    }
 
     void updateVolumeTip()
     {
@@ -986,7 +986,7 @@ void BrowserPanel::soundSelected (const juce::File& file)
 {
     if (! isSampleFile (file))   // a preset or a MIDI file has nothing to play by itself yet
         return preview.stop();
-    preview.show (file, storage.getPreviewOn());
+    preview.show (file, storage.get (settings::previewOn));
 }
 
 void BrowserPanel::setFolderOpen (const juce::File& folder, bool open)

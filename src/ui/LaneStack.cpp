@@ -300,9 +300,9 @@ void LaneStack::show (te::MidiClip* c, bool onlyStalks)
 
 void LaneStack::refresh()
 {
-    auto now = clip != nullptr ? shownLanes (*clip, { host.view().velocityLane, host.view().dataLanes }) : juce::Array<int>();
+    auto now = clip != nullptr ? shownLanes (*clip, { setting (settings::notesVelocityLane), setting (settings::notesDataLanes) }) : juce::Array<int>();
     // A clip that shows what it holds: a lane emptied while it's open stays open, where it was.
-    if (clip != nullptr && host.view().dataLanes && ! hasChosenLanes (*clip))
+    if (clip != nullptr && setting (settings::notesDataLanes) && ! hasChosenLanes (*clip))
         for (int i = 0; i < shown.size(); ++i)
             if (! isStalkLane (shown[i]) && ! now.contains (shown[i]))
                 now.insert (std::min (i, now.size()), shown[i]);
@@ -355,7 +355,7 @@ void LaneStack::changeKind (int from, int to)
 }
 
 int LaneStack::minHeight() const      { const auto& t = ThemeLookAndFeel::theme (panel); return t.size.ruler + 2 * t.line; }
-int LaneStack::maxHeight() const      { return std::max (minHeight(), host.tallest() * ThemeLookAndFeel::theme (panel).size.notesLane); }   // Settings ▸ View: Tallest lane
+int LaneStack::maxHeight() const      { return std::max (minHeight(), setting (settings::notesTallestLane) * ThemeLookAndFeel::theme (panel).size.notesLane); }
 
 int LaneStack::heightOfKind (int kind) const
 {
@@ -612,7 +612,7 @@ std::shared_ptr<const ControllerLane> LaneStack::selectedCurve() const
     return chosen.has_value() ? lane (shown.indexOf (*chosen)) : nullptr;
 }
 
-float LaneStack::centreReach() const { return (float) host.view().bendSnap / 100.0f; }
+float LaneStack::centreReach() const { return (float) setting (settings::notesBendSnap) / 100.0f; }
 
 //==============================================================================
 // Painting

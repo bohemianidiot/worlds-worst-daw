@@ -40,7 +40,6 @@ class Preview final : public juce::AudioIODeviceCallback
 {
 public:
     static constexpr double longest = 30.0;   // DRAFT: longer files preview their start
-    static constexpr float minGainDb = -60.0f, maxGainDb = 6.0f, defaultGainDb = -6.0f;   // DRAFT range and default
 
     /** Plays on `deviceManager`'s default output pair (nullptr: the first two outputs). */
     explicit Preview (te::DeviceManager* deviceManager);

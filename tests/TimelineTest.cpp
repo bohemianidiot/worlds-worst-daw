@@ -1,3 +1,4 @@
+#include "engine/AppSettings.h"
 #include "engine/Song.h"
 #include "engine/Bounce.h"
 #include "engine/Takes.h"
@@ -499,7 +500,7 @@ public:
         {
             auto edit = newSong (t.engine);
             auto* marker = wwd::addMarker (*edit, at (6.0));
-            t.storage->setStopBehaviour (wwd::StopBehaviour::returnToPlayStart);
+            t.storage->set (wwd::settings::stopBehaviour, wwd::StopBehaviour::returnToPlayStart);
             wwd::Recorder recorder (*edit);
         wwd::Transport transport (*edit, *t.storage, recorder);
             te::HostedAudioDeviceInterface::Parameters params;

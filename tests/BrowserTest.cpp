@@ -1,3 +1,4 @@
+#include "engine/AppSettings.h"
 #include "engine/Browser.h"
 #include "TestEngine.h"
 #include "engine/Preview.h"
@@ -167,7 +168,7 @@ public:
                 places.remove (0);
                 expect (places.getFolders() == juce::Array<juce::File> { c, b });
                 expect (storage.getBrowserShown (true) && ! storage.getBrowserShown (false));
-                expectEquals (storage.getPreviewGainDb(), -6.0f);
+                expectEquals (storage.get (wwd::settings::previewGain), -6.0f);
                 storage.flushSettingsToDisk();
             }
             wwd::AppPropertyStorage storage (prefs);

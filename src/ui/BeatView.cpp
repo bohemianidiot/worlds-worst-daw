@@ -466,8 +466,6 @@ private:
 BeatView::BeatView (Song& s, AppPropertyStorage& store, Selection& sel, SongWatcher& w, Actions& a)
     : song (s), edit (s.getEdit()), storage (store), selection (sel), watcher (w), actions (a)
 {
-    showNotes = storage.getBeatShowNotes();
-    firstAtTop = storage.getBeatFirstRowAtTop();
     addActions();
     ThemeLookAndFeel::setTextStyle (title, TextStyle::title);
     hint.setJustificationType (juce::Justification::centredLeft);
@@ -685,11 +683,8 @@ void BeatView::addActions()
     handle ("beat.rowNote", [row] { row()->askNote(); }, hasRow);
     handle ("beat.showNotes", [this]
     {
-        showNotes = ! showNotes;
-        storage.setBeatShowNotes (showNotes);
-        for (auto& r : rows)
-            r->repaint();
-    }, [this] { return showsBeatTrack(); }, [this] { return showNotes; });
+        storage.set (settings::beatShowNotes, ! storage.get (settings::beatShowNotes));
+    }, [this] { return showsBeatTrack(); }, [this] { return storage.get (settings::beatShowNotes); });
     const auto channel = [row] { return row() != nullptr ? rowChannel (row()->getSampler()) : nullptr; };
     handle ("beat.rowChannel", undoable ([row, channel]
     {
@@ -701,11 +696,8 @@ void BeatView::addActions()
     handle ("beat.showRowChannel", [this, channel] { if (onShowTrack != nullptr) onShowTrack (*channel()); }, [channel] { return channel() != nullptr; });
     handle ("beat.firstRowAtTop", [this]
     {
-        firstAtTop = ! firstAtTop;
-        storage.setBeatFirstRowAtTop (firstAtTop);
-        refresh();
-        resized();
-    }, [this] { return showsBeatTrack(); }, [this] { return firstAtTop; });
+        storage.set (settings::beatFirstRowAtTop, ! storage.get (settings::beatFirstRowAtTop));
+    }, [this] { return showsBeatTrack(); }, [this] { return storage.get (settings::beatFirstRowAtTop); });
     handle ("beat.nextVariation", undoable ([this]
     {
         auto& c = *clip();

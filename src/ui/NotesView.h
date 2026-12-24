@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DragFeel.h"
+#include "engine/AppSettings.h"
 #include "engine/NoteLines.h"
 #include "engine/Notes.h"
 #include "InnerDock.h"
@@ -20,7 +21,6 @@
 
 namespace wwd
 {
-class AppPropertyStorage;
 /** The Notes panel, the piano roll (docs/systems/notes.md): the tool row, the grid button over the keys, the ruler
     (named), the keyboard strip, the note grid, the lane stack and Properties, on whatever NoteSource the selection shows. The
     Pointer is the smart tool (click selects, double-click draws, drag moves or trims); the others are midi-tools.md's,
@@ -67,8 +67,7 @@ public:
     /** Crop to clip (notes.md "Outside the clip"): notes outside what plays go, those across its edges are cut. */
     void cropToClip();
     /** Where a selection's box goes: out to the grid (default) or to the notes' own edges (9.11 e; the app's `boxToNotes`). */
-    bool alignToNotes() const;
-    void setAlignToNotes (bool);
+    bool alignToNotes() const { return settingOf (edit.engine, settings::notesBoxToNotes); }
 
     using Tool = NoteTool;
     Tool getTool() const { return tool; }
@@ -86,8 +85,6 @@ public:
     juce::String innerLayout() const override { return layout.toString(); }
     void setInnerLayout (const juce::String&) override;
     /** Other clips' notes behind these (Properties, Settings ▸ View), for the app's action. */
-    bool otherClipsShown() const { return viewOptions.otherClips; }
-    void setOtherClipsShown (bool);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -154,9 +151,9 @@ private:
     /** The tools' options (Properties' Now), and what to do after one changed: saved, and everything showing it again. */
     NoteToolOptions tools;
     void toolsChanged();
-    /** How any clip shows here (Settings' View), and what to do after one changed. */
-    NoteViewOptions viewOptions;
-    void viewChanged();
+    /** An app setting, read and changed (settings.md). */
+    template <typename T> T setting (const AppSetting<T>& s) const { return settingOf (edit.engine, s); }
+    std::unique_ptr<SettingsWatcher> settingsWatcher;   // draws again when one it shows by changes
     /** The grid step (Snap on or off) and tempo at a beat, for a length in any unit. */
     TimeScale timeScaleAt (double beat) const;
     /** Where the clip's notes sit, and the grid's step, for the note transforms. */

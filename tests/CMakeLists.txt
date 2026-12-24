@@ -7,6 +7,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     platform/Pump_$<IF:$<PLATFORM_ID:Darwin>,mac.mm,win.cpp>
     SanityTest.cpp
     AudioEngineTest.cpp
+    SettingsTest.cpp
     TransportTest.cpp
     ThemeTest.cpp
     SongTest.cpp
@@ -57,6 +58,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ViewsTest.cpp
     ${WWD_PLATFORM_SOURCES}
     ${PROJECT_SOURCE_DIR}/src/engine/AudioEngine.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Settings.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Automation.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/ClipTime.cpp

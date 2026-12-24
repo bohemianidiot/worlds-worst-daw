@@ -1,141 +1,15 @@
 #pragma once
 
-#include <tracktion_engine/tracktion_engine.h>
+#include "Settings.h"
 
 namespace wwd
 {
-namespace te = tracktion;
-
-enum class PlayFrom { playhead, beat, bar };   // exactly at it, or on the beat or bar line before it
-
-enum class StopBehaviour
-{
-    returnToPlayStart,   // DRAFT default
-    stayWhereStopped,
-    returnToStart        // Stop always goes to the song's start (Stephen's playtest of 9.0c)
-};
-
 /** What the computer keyboard's MIDI input is called (docs/systems/computer-keyboard.md). */
 constexpr const char* computerKeyboardName = "Computer keyboard";
 
-/** An output device as JUCE names it: driver type ("ASIO", "Windows Audio", ...) and device name. */
-struct DeviceId
-{
-    juce::String type, name;
-    bool operator== (const DeviceId&) const = default;
-};
-
-/** App-wide settings in Settings.xml. Tracktion's DeviceManager keeps the device setup here;
-    our own preferences sit beside it. */
 /** How often new and unplugged MIDI devices are looked for. Not while recording: finding one makes Tracktion rebuild its
     inputs, which throws the take away (Recorder). */
 constexpr int midiScanSeconds = 4;
-
-class AppPropertyStorage final : public te::PropertyStorage
-{
-public:
-    static constexpr const char* appName = "WorldsWorstDAW";
-
-    /** Defaults to %APPDATA%\WorldsWorstDAW. Tests pass a temporary folder. */
-    explicit AppPropertyStorage (juce::File folder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                                                         .getChildFile (appName));
-
-    juce::File getAppPrefsFolder() override             { return folder; }
-    juce::String getApplicationVersion() override       { return JUCE_APPLICATION_VERSION_STRING; }
-    void flushSettingsToDisk() override                 { getPropertiesFile().saveIfNeeded(); }
-
-    StopBehaviour getStopBehaviour();
-    void setStopBehaviour (StopBehaviour);
-
-    /** The device the user chose. Kept apart from Tracktion's saved setup, which follows whatever
-        device is open, so quitting while on a fallback doesn't forget the interface. */
-    DeviceId getWantedDevice();
-    void setWantedDevice (const DeviceId&);
-
-    /** Appearance (see docs/systems/theme.md). The theme is a display name, default "Graphite". */
-    juce::String getThemeName();
-    void setThemeName (const juce::String&);
-
-    /** The app's UI scale on top of Windows scaling, clamped to 0.75-2.0. Default 1.0. */
-    float getUiScale();
-    void setUiScale (float);
-
-    /** The Notes panel's selection box (midi-tools.md 9.9 h): out to the grid (default) or to the notes' own edges. */
-    bool getBoxToNotes();
-    void setBoxToNotes (bool);
-
-    /** The computer keyboard played as a MIDI keyboard (docs/systems/computer-keyboard.md); off until switched on. */
-    bool getComputerKeyboard();
-    void setComputerKeyboard (bool);
-
-    /** The tallest a Notes panel lane can be, in times the theme's lane height (2, 3, 4, 6 or 8; default 4). */
-    int getLaneTallest();
-    void setLaneTallest (int);
-
-    /** The mixer's strip width in logical px, set by its zoom bar; `fallback` (the theme's width) until it's moved. */
-    int getStripWidth (int fallback);
-    void setStripWidth (int);
-
-    /** The Session grid's cells, in logical px; `fallback` (the theme's) until a column or a scene is dragged. */
-    juce::Point<int> getCellSize (juce::Point<int> fallback);
-    void setCellSize (juce::Point<int>);
-
-    /** "theme" (use the theme's ui font) or a font family name. */
-    juce::String getFontChoice();
-    void setFontChoice (const juce::String&);
-
-    /** The sample browser (see docs/systems/browser.md): shown or hidden for sample work (default shown) and for
-        everything else (default hidden), and the preview switch and level. */
-    bool getBrowserShown (bool forSamples);
-    void setBrowserShown (bool forSamples, bool);
-    bool getPreviewOn();
-    void setPreviewOn (bool);
-    /** Whether a dropped sound at another sample rate than the interface's offers to switch (default on). */
-    /** The songs opened or saved last, newest first (File > Open recent). */
-    juce::StringArray getRecentSongs();
-    void addRecentSong (const juce::File&);
-    /** Whether the workspace tabs open as they were left, or as their presets have them. */
-    bool getKeepWorkspaces();
-    void setKeepWorkspaces (bool);
-    /** Whether a click that places the playhead puts it on the grid (Alt: anywhere), and where Play starts from. */
-    bool getPlayheadSnaps();
-    void setPlayheadSnaps (bool);
-    PlayFrom getPlayFrom();
-    void setPlayFrom (PlayFrom);
-    bool getOfferSampleRate();
-    void setOfferSampleRate (bool);
-    bool getBeatFirstRowAtTop();   // default on: rows run as a channel rack does; off: as the piano roll
-    void setBeatFirstRowAtTop (bool);
-    bool getBeatShowNotes();       // default on
-    void setBeatShowNotes (bool);
-    juce::String getShortcuts();   // Shortcuts::toText: what the user changed
-    void setShortcuts (const juce::String&);
-    juce::String getMidiMap();     // MidiMap::toText
-    void setMidiMap (const juce::String&);
-    bool getKnobsWait();           // default on (MidiMap::waits)
-    void setKnobsWait (bool);
-    bool getPreviewSync();      // default on
-    void setPreviewSync (bool);
-    float getPreviewGainDb();   // within Preview's range, Preview::defaultGainDb until set
-    void setPreviewGainDb (float);
-
-    /** The main window's size, place and maximised state when the app last closed, as JUCE's window-state string;
-        empty until the app has closed once (it then opens maximised). */
-    juce::String getWindowState();
-    void setWindowState (const juce::String&);
-
-    /** A Properties panel's layout, presets and slider ranges (properties-portal.md: yours, the same in every song), by
-        name under the panel's key, e.g. "notes.order". Empty until set. */
-    juce::String getPortalState (const juce::String& name);
-    void setPortalState (const juce::String& name, const juce::String&);
-
-    /** The command palette's recently run actions, by id, most recent first (actions.md). */
-    juce::StringArray getRecentActions();
-    void setRecentActions (const juce::StringArray&);
-
-private:
-    juce::File folder;
-};
 
 /** The first-launch preference order: a Focusrite or Steinberg ASIO driver, then any ASIO driver,
     then the system's default output (Windows Audio, or CoreAudio on macOS). `available` lists each type's default device first.

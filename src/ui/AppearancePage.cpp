@@ -1707,8 +1707,10 @@ void AppearancePage::buildSettings()
           {
               askForName ("Name your new theme", "My theme", [this] (juce::String name) { say (themes.newTheme (name)); });
           } } }));
-    s.row ("UI scale", std::make_unique<Choice> (tm, Options { { 0.75, "75%" }, { 0.9, "90%" }, { 1.0, "100%" }, { 1.1, "110%" }, { 1.25, "125%" },
-                                                               { 1.5, "150%" }, { 1.75, "175%" }, { 2.0, "200%" } },
+    Options scales;
+    for (const auto& c : settings::uiScale.choices)
+        scales.push_back ({ c.value, c.name });
+    s.row (settings::uiScale.name, std::make_unique<Choice> (tm, std::move (scales),
                                                  [&tm] { return juce::var ((double) tm.getUiScale()); },
                                                  [&tm] (const juce::var& v) { tm.setUiScale ((float) (double) v); }));
 

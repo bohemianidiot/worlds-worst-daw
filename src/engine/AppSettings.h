@@ -1,0 +1,113 @@
+#pragma once
+
+#include "Settings.h"
+
+namespace wwd
+{
+enum class StopBehaviour { returnToPlayStart, stayWhereStopped, returnToStart };
+enum class PlayFrom { playhead, beat, bar };   // exactly at it, or on the beat or bar line before it
+enum class OtherClips { everyTrack, thisTrack, picked };   // the picked tracks are the song's (NotesSettings)
+enum class FollowPlayhead { off, page, smooth };
+
+/** Every setting of the app (docs/systems/settings.md), in the order the page shows them. To add one, declare it here:
+    the page, the search and Reset follow. Read "What earns a setting" there first. Names and defaults are DRAFT. */
+namespace settings
+{
+inline constexpr const char* const audio = "Audio", * const playback = "Playback", * const opening = "Opening and saving", * const notes = "Notes",
+                           * const beats = "Beats", * const sounds = "Sounds", * const plugins = "Plugins", * const appearance = "Appearance",
+                           * const keys = "Keys and MIDI";
+
+/** The page's groups, with the words that find what isn't a setting in them. */
+struct Group { const char* name; const char* words; };
+inline constexpr Group groups[] {
+    { audio, "device interface driver asio core audio buffer size latency sample rate input output speakers headphones midi inputs" },
+    { playback, "" },
+    { opening, "" },
+    { notes, "" },
+    { beats, "" },
+    { sounds, "sample folders places browser library" },
+    { plugins, "vst vst3 audio units scan rescan failed list" },
+    { appearance, "theme colours colors font dark light style icons" },
+    { keys, "shortcuts keyboard hotkeys key commands midi map learn controller buttons faders" },
+};
+
+// Audio
+inline const AppSetting<bool> offerSampleRate { { .id = "offerSampleRate", .group = audio, .name = "Offer to switch sample rate",
+    .help = "Asks when the first sound you add was made at another rate than your interface runs at. It plays at the right pitch either way.",
+    .words = "khz 44.1 48 question ask" }, true };
+
+// Playback
+inline const AppSetting<StopBehaviour> stopBehaviour { { .id = "stopBehaviour", .group = playback, .name = "Stop",
+    .help = "Where the playhead goes when you stop.", .words = "stopping return playhead transport",
+    .choices = { { "Return to where Play began", "returnToPlayStart" }, { "Stay where stopped (Stop again: go to start)", "stayWhereStopped" },
+                 { "Return to the start", "returnToStart" } } }, StopBehaviour::returnToPlayStart };
+inline const AppSetting<PlayFrom> playFrom { { .id = "playFrom", .group = playback, .name = "Play from",
+    .help = "Where Play starts when the playhead isn't on a line.", .words = "start grid transport",
+    .choices = { { "Exactly where the playhead is" }, { "The beat line before it" }, { "The bar line before it" } } }, PlayFrom::playhead };
+inline const AppSetting<bool> playheadSnaps { { .id = "playheadSnaps", .group = playback, .name = "Clicks in the bar numbers land on the grid",
+    .help = "Off, the playhead goes exactly where you click. Alt-click always does.", .words = "snap playhead ruler" }, true };
+
+// Opening and saving
+inline const AppSetting<bool> keepWorkspaces { { .id = "keepWorkspaces", .group = opening, .name = "Open workspaces as I left them",
+    .help = "Off, every launch puts the tabs back to the presets they were made from.", .words = "launch layout panels tabs reset start" }, true };
+
+// Notes
+inline const AppSetting<bool> notesOtherClips { { .id = "notes.otherClips", .group = notes, .name = "Show other clips' notes",
+    .help = "Other MIDI clips' notes, faint behind these, where they play in the song.", .words = "ghost notes" }, false };
+inline const AppSetting<int> notesOtherStrength { { .id = "notes.otherClipsStrength", .group = notes, .name = "Other clips' strength", .shortName = "Strength",
+    .help = "How strongly they show; 0 for the theme's own.", .words = "ghost opacity faint", .max = 50, .suffix = "%", .zero = "The theme's",
+    .under = &notesOtherClips }, 0 };
+inline const AppSetting<OtherClips> notesOtherFrom { { .id = "notes.otherClipsFrom", .group = notes, .name = "Other clips from", .shortName = "From",
+    .help = "Whose clips show: every MIDI track's, only this track's other clips, or tracks you pick in the Notes panel's Properties.", .words = "ghost tracks",
+    .choices = { { "Every track", "everyTrack" }, { "This track", "thisTrack" }, { "Tracks I pick", "picked" } }, .under = &notesOtherClips }, OtherClips::everyTrack };
+inline const AppSetting<FollowPlayhead> notesFollow { { .id = "notes.follow", .group = notes, .name = "Follow the playhead",
+    .help = "While the song plays through this clip. Off: the view stays put. Jump: it jumps ahead each time the playhead reaches the edge. "
+            "Scroll: it moves along with the playhead. Scrolling or zooming by hand stops it until the next Play.", .words = "scroll page autoscroll",
+    .choices = { { "Off", "off" }, { "Jump", "page" }, { "Scroll", "smooth" } } }, FollowPlayhead::off };
+inline const AppSetting<bool> notesVelocityStrength { { .id = "notes.velocityAsStrength", .group = notes, .name = "Velocity as note strength",
+    .help = "Soft notes are drawn fainter than loud ones.", .words = "colour loudness" }, true };
+inline const AppSetting<bool> notesHearKeys { { .id = "notes.hearKeys", .group = notes, .name = "Hear keys when clicked",
+    .help = "A click on the keyboard at the left plays that note.", .words = "piano audition sound" }, true };
+inline const AppSetting<bool> notesBoxToNotes { { .id = "boxToNotes", .group = notes, .name = "Selections hug the notes' own edges",
+    .help = "Off, a selection's box goes out to the grid.", .words = "align pointer box" }, false };
+inline const AppSetting<int> notesBendSnap { { .id = "notes.bendSnap", .group = notes, .name = "Bends snap to centre within", .shortName = "Snap to centre within",
+    .help = "A bend drawn or dragged this close to the centre line lands on it (Alt: free). 0 is off.", .words = "pitch bend lane", .max = 25, .suffix = "%" }, 3 };
+inline const AppSetting<bool> notesVelocityLane { { .id = "notes.velocityLane", .group = notes, .name = "Show the velocity lane",
+    .help = "A clip opens with the velocity lane showing, at the top of its lanes, until you choose its lanes yourself." }, true };
+inline const AppSetting<bool> notesDataLanes { { .id = "notes.dataLanes", .group = notes, .name = "Show lanes that hold data",
+    .help = "A clip with pitch bend, mod wheel or other controller data opens with those lanes showing, until you choose its lanes yourself.",
+    .words = "controller cc" }, true };
+inline const AppSetting<int> notesTallestLane { { .id = "laneTallest", .group = notes, .name = "Tallest lane",
+    .help = "How tall a lane under the notes can be made, as a multiple of its usual height.", .words = "height size controller velocity",
+    .min = 2, .max = 8, .suffix = "\xc3\x97" }, 4 };
+
+// Beats
+inline const AppSetting<bool> beatFirstRowAtTop { { .id = "beatFirstRowAtTop", .group = beats, .name = "First row at the top",
+    .help = "Off, rows run from the bottom up, as the piano roll does.", .words = "order kick channel rack" }, true };
+inline const AppSetting<bool> beatShowNotes { { .id = "beatShowNotes", .group = beats, .name = "Show each row's note",
+    .help = "The note that plays a row, beside its name.", .words = "pitch key pad" }, true };
+
+// Sounds
+inline const AppSetting<bool> previewOn { { .id = "previewOn", .group = sounds, .name = "Play sounds as I pick them",
+    .help = "In the sound browser. Off, press its play button.", .words = "preview audition browser listen" }, true };
+inline const AppSetting<bool> previewSync { { .id = "previewSync", .group = sounds, .name = "Preview loops at the song's tempo",
+    .help = "Loops that state their tempo play at the song's, starting on its next beat.", .words = "sync bpm browser audition" }, true };
+inline const AppSetting<float> previewGain { { .id = "previewGain", .group = sounds, .name = "Preview volume",
+    .help = "How loud the browser plays sounds.", .words = "level audition browser", .min = -60, .max = 6, .step = 0.1, .suffix = " dB" }, -6.0f };
+
+// Appearance
+inline const AppSetting<float> uiScale { { .id = "uiScale", .group = appearance, .name = "UI scale",
+    .help = "The size of everything in the app, on top of your system's own scaling.", .words = "zoom size bigger smaller text display",
+    .choices = { { "75%", {}, 0.75 }, { "90%", {}, 0.9 }, { "100%", {}, 1.0 }, { "110%", {}, 1.1 }, { "125%", {}, 1.25 }, { "150%", {}, 1.5 },
+                 { "175%", {}, 1.75 }, { "200%", {}, 2.0 } },
+    .min = 0.75, .max = 2.0, .step = 0.0 }, 1.0f };
+
+// Keys and MIDI
+inline const AppSetting<bool> computerKeyboard { { .id = "computerKeyboard", .group = keys, .name = "Computer keyboard as MIDI keyboard",
+    .help = "Letter keys play notes: A to ; are the white keys, the row above the black ones, Z and X move the octave. Shortcuts on those letters rest meanwhile.",
+    .words = "typing play notes qwerty" }, false };
+inline const AppSetting<bool> knobsWait { { .id = "knobsWait", .group = keys, .name = "Knobs wait until they pass the value",
+    .help = "A knob on your MIDI keyboard takes hold only once it passes where the control stands, so nothing jumps. Off, the control goes straight to the knob.",
+    .words = "pickup takeover soft jump controller fader" }, true };
+} // namespace settings
+} // namespace wwd

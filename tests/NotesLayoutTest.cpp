@@ -32,8 +32,6 @@ struct StackPanel final : juce::Component, wwd::ActionScope
         host.beatText = [] (double) { return juce::String(); };
         host.toolPointer = [] (bool) { return juce::MouseCursor(); };
         host.tools = [this]() -> wwd::NoteToolOptions& { return tools; };
-        host.view = [this]() -> const wwd::NoteViewOptions& { return view; };
-        host.tallest = [] { return 4; };
         host.stalkItems = [] (juce::PopupMenu&, int) {};
         host.relayout = [this] { layOut(); };
         host.setFolded = [this] (bool f) { folded = f; stack->setFolded (f); layOut(); };
@@ -79,7 +77,6 @@ struct StackPanel final : juce::Component, wwd::ActionScope
 
     wwd::Actions actions { *this };
     wwd::NoteToolOptions tools;
-    wwd::NoteViewOptions view;
     std::unique_ptr<wwd::LaneStack> stack;
     int notesCleared = 0, header = 0;
     bool folded = false;
@@ -180,13 +177,14 @@ public:
             auto own = track->insertMIDIClip ("Own", te::TimeRange (te::TimePosition::fromSeconds (8.0), te::TimeDuration::fromSeconds (4.0)), nullptr);
             wwd::ControllerLane (*own, mod).add ({ 1.0, 0.5f, 0.0f, false });
             StackPanel p (*own);
-            p.view.velocityLane = false;
+            t.storage->set (wwd::settings::notesVelocityLane, false);
             p.stack->refresh();
             expect (p.stack->kinds() == juce::Array<int> { mod });
             wwd::ControllerLane (*own, mod).remove ({ 0 });
             p.stack->refresh();
             expect (p.stack->kinds() == juce::Array<int> { mod });
             expect (! wwd::hasChosenLanes (*own));
+            t.storage->reset (wwd::settings::notesVelocityLane);
         }
 
         beginTest ("Lanes: selected by the header, Delete hides one and keeps its data, the order is the clip's");

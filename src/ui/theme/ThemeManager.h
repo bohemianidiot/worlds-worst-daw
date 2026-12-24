@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ThemeLookAndFeel.h"
-#include "engine/AudioEngine.h"
+#include "engine/AppSettings.h"
 #include <set>
 
 namespace wwd
@@ -51,8 +51,8 @@ public:
     juce::String getSelectedTheme() const    { return storage.getThemeName(); }
     void selectTheme (const juce::String& name);
 
-    float getUiScale() const                 { return storage.getUiScale(); }
-    void setUiScale (float);
+    float getUiScale() const                 { return storage.get (settings::uiScale); }
+    void setUiScale (float scale)            { storage.set (settings::uiScale, scale); }   // applied as it changes, by whoever changed it
 
     juce::File getThemesFolder() const       { return folder; }
     /** Font files you loaded, registered at startup. */
@@ -140,6 +140,8 @@ private:
     Chain chainFor (const juce::String& name) const;
 
     AppPropertyStorage& storage;
+    SettingsWatcher scaleWatcher { storage, { &settings::uiScale }, [this] { scaleChanged(); } };
+    void scaleChanged();
     juce::File folder;
     ThemeLookAndFeel lookAndFeel;
     ResolvedTheme resolved;           // the selected theme with its draft

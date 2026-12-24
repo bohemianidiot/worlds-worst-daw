@@ -32,21 +32,6 @@ void visit (Options& o, Visit&& v)
     v ("glide", o.glide);
 }
 
-template <typename Options, typename Visit>
-    requires std::is_same_v<std::remove_const_t<Options>, NoteViewOptions>
-void visit (Options& o, Visit&& v)
-{
-    v ("otherClips", o.otherClips);
-    v ("otherClipsStrength", o.otherClipsStrength, 0, NoteViewOptions::strongest);
-    v ("from", o.from);
-    v ("follow", o.follow);
-    v ("velocityAsStrength", o.velocityAsStrength);
-    v ("hearKeys", o.hearKeys);
-    v ("velocityLane", o.velocityLane);
-    v ("dataLanes", o.dataLanes);
-    v ("bendSnap", o.bendSnap, 0, 25);
-}
-
 /** The last value of each choice, so a setting from a newer version opens as the default. */
 constexpr int lastOf (PenShape)                  { return (int) PenShape::random; }
 constexpr int lastOf (NoteToolOptions::Length)   { return (int) NoteToolOptions::Length::fixed; }
@@ -54,10 +39,8 @@ constexpr int lastOf (NoteToolOptions::Velocity) { return (int) NoteToolOptions:
 constexpr int lastOf (NoteToolOptions::Cuts)     { return (int) NoteToolOptions::Cuts::selected; }
 constexpr int lastOf (NoteToolOptions::Erases)   { return (int) NoteToolOptions::Erases::points; }
 
-constexpr int lastOf (NoteViewOptions::From)     { return (int) NoteViewOptions::From::picked; }
-constexpr int lastOf (NoteViewOptions::Follow)   { return (int) NoteViewOptions::Follow::smooth; }
 
-constexpr auto toolsStoredAs = "notes.toolOptions", viewStoredAs = "notes.viewOptions";
+constexpr auto toolsStoredAs = "notes.toolOptions";
 
 template <typename Options>
 juce::String write (const Options& options)
@@ -125,9 +108,4 @@ juce::String NoteToolOptions::toString() const                              { re
 NoteToolOptions NoteToolOptions::fromString (const juce::String& text)      { return read<NoteToolOptions> (text); }
 NoteToolOptions NoteToolOptions::load (AppPropertyStorage* storage)         { return storage != nullptr ? fromString (storage->getPortalState (toolsStoredAs)) : NoteToolOptions(); }
 void NoteToolOptions::save (AppPropertyStorage* storage) const              { if (storage != nullptr) storage->setPortalState (toolsStoredAs, toString()); }
-
-juce::String NoteViewOptions::toString() const                              { return write (*this); }
-NoteViewOptions NoteViewOptions::fromString (const juce::String& text)      { return read<NoteViewOptions> (text); }
-NoteViewOptions NoteViewOptions::load (AppPropertyStorage* storage)         { return storage != nullptr ? fromString (storage->getPortalState (viewStoredAs)) : NoteViewOptions(); }
-void NoteViewOptions::save (AppPropertyStorage* storage) const              { if (storage != nullptr) storage->setPortalState (viewStoredAs, toString()); }
 } // namespace wwd

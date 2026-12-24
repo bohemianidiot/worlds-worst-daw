@@ -754,22 +754,22 @@ public:
         {
             wwd::AppPropertyStorage storage (folder);
             expectEquals (storage.getThemeName(), juce::String ("Graphite"));
-            expectEquals (storage.getUiScale(), 1.0f);
+            expectEquals (storage.get (wwd::settings::uiScale), 1.0f);
             expectEquals (storage.getFontChoice(), juce::String ("theme"));
 
             storage.setThemeName ("Graphite copy");
-            storage.setUiScale (3.0f);
+            storage.set (wwd::settings::uiScale, 3.0f);
             storage.setFontChoice ("Atkinson Hyperlegible");
             storage.flushSettingsToDisk();
         }
 
         wwd::AppPropertyStorage reloaded (folder);
         expectEquals (reloaded.getThemeName(), juce::String ("Graphite copy"));
-        expectEquals (reloaded.getUiScale(), 2.0f);
+        expectEquals (reloaded.get (wwd::settings::uiScale), 2.0f);
         expectEquals (reloaded.getFontChoice(), juce::String ("Atkinson Hyperlegible"));
 
-        reloaded.setUiScale (0.1f);
-        expectEquals (reloaded.getUiScale(), 0.75f);
+        reloaded.set (wwd::settings::uiScale, 0.1f);
+        expectEquals (reloaded.get (wwd::settings::uiScale), 0.75f);
         expect (folder.deleteRecursively());
     }
 };

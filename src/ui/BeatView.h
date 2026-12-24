@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/AppSettings.h"
 #include "engine/Beat.h"
 #include "engine/Presets.h"
 #include "Actions.h"
@@ -81,8 +82,16 @@ private:
     int beatSteps = 4;                    // how many make a beat: a group
     int stepSize = 0, stepGap = 0;        // fitted to the view's width (layoutRows)
     std::optional<StepValue> mode;        // what a step edits: nothing (Steps: on/off) or one of its values
-    bool showNotes = true;                // each row's note beside its name (an app setting, as is:)
-    bool firstAtTop = true;               // rows run from the lowest note down, + Row under them; else as the piano roll
+    bool showNotes = storage.get (settings::beatShowNotes);        // each row's note beside its name
+    bool firstAtTop = storage.get (settings::beatFirstRowAtTop);   // rows run from the lowest note down, + Row under them; else as the piano roll
+    SettingsWatcher settingsWatcher { storage, { &settings::beatShowNotes, &settings::beatFirstRowAtTop }, [this]
+    {
+        showNotes = storage.get (settings::beatShowNotes);
+        firstAtTop = storage.get (settings::beatFirstRowAtTop);
+        refresh();
+        resized();
+        repaint();
+    } };
     int dropRow = -1;                     // while sounds are dragged over: the row they'd replace, rows.size() for
                                           // "new rows above", -1 for nowhere
     int moveTo = -1, moveFrom = -1;       // while a row's name is dragged: the place it would go (else -1), and its own

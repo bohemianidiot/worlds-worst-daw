@@ -2,6 +2,7 @@
 #include "engine/MidiEffects.h"
 #include "engine/Racks.h"
 #include "engine/AudioEngine.h"
+#include "engine/AppSettings.h"
 #include "engine/Automation.h"
 #include "engine/Bounce.h"
 #include "engine/Devices.h"
@@ -114,7 +115,7 @@ public:
           places (e.getStorage(), builtInPlaces (e.getEngine())), preview (&e.getEngine().getDeviceManager()), browser (e.getEngine(), places, preview, e.getStorage()),
           workspaces (e.getStorage().getAppPrefsFolder().getChildFile ("layouts"))
     {
-        if (! e.getStorage().getKeepWorkspaces())
+        if (! e.getStorage().get (wwd::settings::keepWorkspaces))
             for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
                 workspaces.reset (i);
         preview.clock = { [this] { return session != nullptr ? wwd::tempoNow (session->song.getEdit()) : 0.0; },
@@ -201,7 +202,7 @@ public:
         shortcutsChanged.onChange = [this] { applyShortcuts(); guide.resized();   // it names keys
                                                 audioEngine.getStorage().setShortcuts (shortcuts.toText()); commandManager.commandStatusChanged(); };
         midiMap.fromText (audioEngine.getStorage().getMidiMap());
-        midiMap.waits = audioEngine.getStorage().getKnobsWait();
+        midiMap.waits = audioEngine.getStorage().get (wwd::settings::knobsWait);
         midiMapChanged.onChange = [this] { audioEngine.getStorage().setMidiMap (midiMap.toText()); };
         // As a key would: not under a dialog or an open menu. A name being typed is kept first, as a click elsewhere
         // keeps it, so a Delete button never deletes what's being renamed.
@@ -976,7 +977,7 @@ public:
     void offerRate (const juce::Array<juce::File>& files)
     {
         auto* device = audioEngine.getDeviceManager().getCurrentAudioDevice();
-        if (session->offeredRate || ! audioEngine.getStorage().getOfferSampleRate() || device == nullptr || session->song.getEdit().getTransport().isPlaying())
+        if (session->offeredRate || ! audioEngine.getStorage().get (wwd::settings::offerSampleRate) || device == nullptr || session->song.getEdit().getTransport().isPlaying())
             return;
         const auto now = device->getCurrentSampleRate();
         const auto rate = wwd::rateToOffer (audioEngine.getEngine(), files, device->getAvailableSampleRates(), now);
@@ -993,7 +994,7 @@ public:
         juce::AlertWindow::showAsync (options, [this, rate] (int result)
         {
             if (result == 2)
-                audioEngine.getStorage().setOfferSampleRate (false);
+                audioEngine.getStorage().set (wwd::settings::offerSampleRate, false);
             if (result != 1 || session == nullptr)
                 return;
             if (session->song.getEdit().getTransport().isPlaying())   // started from a controller while this was up
@@ -1493,8 +1494,8 @@ private:
             s.quantizeInput = ! s.quantizeInput;
             wwd::setNotesSettings (edit(), s);
         }, nullptr, [this, edit] { return session != nullptr && wwd::notesSettingsOf (edit()).quantizeInput; });
-        a.handle ("notes.ghosts", [this] { session->notes.setOtherClipsShown (! session->notes.otherClipsShown()); },
-                  [this] { return session != nullptr; }, [this] { return session != nullptr && session->notes.otherClipsShown(); });
+        a.handle ("notes.ghosts", [this] { auto& s = audioEngine.getStorage(); s.set (wwd::settings::notesOtherClips, ! s.get (wwd::settings::notesOtherClips)); },
+                  [this] { return session != nullptr; }, [this] { return session != nullptr && audioEngine.getStorage().get (wwd::settings::notesOtherClips); });
 
         // The timeline (timeline.md): changes at the playhead; the Tempo row's field or list opens on them.
         const auto playhead = [edit] { return edit().getTransport().getPosition(); };
@@ -1599,8 +1600,8 @@ private:
         auto& storage = audioEngine.getStorage();
         const auto stop = [&a, &storage] (const char* id, wwd::StopBehaviour behaviour)
         {
-            a.handle (id, [&storage, behaviour] { storage.setStopBehaviour (behaviour); }, nullptr,
-                      [&storage, behaviour] { return storage.getStopBehaviour() == behaviour; });
+            a.handle (id, [&storage, behaviour] { storage.set (wwd::settings::stopBehaviour, behaviour); }, nullptr,
+                      [&storage, behaviour] { return storage.get (wwd::settings::stopBehaviour) == behaviour; });
         };
         stop ("transport.stopReturns", wwd::StopBehaviour::returnToPlayStart);
         stop ("transport.stopStays", wwd::StopBehaviour::stayWhereStopped);
@@ -1676,10 +1677,10 @@ private:
             a.handle (id, [this, i = i++] { menuBar.showMenu (i); });
         a.handle ("options.computerKeyboard", [this]
         {
-            computerKeyboard.setEnabled (! computerKeyboard.isEnabled());
-            audioEngine.getStorage().setComputerKeyboard (computerKeyboard.isEnabled());
-        }, nullptr, [this] { return computerKeyboard.isEnabled(); });
-        computerKeyboard.setEnabled (audioEngine.getStorage().getComputerKeyboard(), true);   // as it was left
+            auto& kept = audioEngine.getStorage();
+            kept.set (wwd::settings::computerKeyboard, ! kept.get (wwd::settings::computerKeyboard));
+        }, nullptr, [this] { return audioEngine.getStorage().get (wwd::settings::computerKeyboard); });
+        computerKeyboard.setEnabled (audioEngine.getStorage().get (wwd::settings::computerKeyboard), true);   // as it was left
         uiBehaviour().mainWindow = [this] { return getTopLevelComponent(); };
         uiBehaviour().keys = &computerKeyboard;   // plugin windows pass it the keys too
     }
@@ -1728,6 +1729,7 @@ private:
         juce::ChangeBroadcaster& broadcaster;
         std::function<void()> onChange;
     } shortcutsChanged { shortcuts }, midiMapChanged { midiMap };
+    wwd::SettingsWatcher settingsChanged { audioEngine.getStorage(), { &wwd::settings::knobsWait, &wwd::settings::computerKeyboard }, [this] { followSettings(); } };
 
     void applyShortcuts()
     {
@@ -1867,7 +1869,7 @@ private:
         session->transport.onStopped = [this] { session->grid.songStopped(); };
         session->arrangement.onOpenClip = session->grid.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
         session->arrangement.onSoundsAdded = session->grid.onSoundsAdded = [this] (const juce::Array<juce::File>& files) { offerRate (files); };
-        session->arrangement.clicksSnap = [this] { return audioEngine.getStorage().getPlayheadSnaps(); };
+        session->arrangement.clicksSnap = [this] { return audioEngine.getStorage().get (wwd::settings::playheadSnaps); };
         session->audio.onJump = session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
         session->arrangement.onSlice = session->audio.onSlice = [this] (wwd::te::WaveAudioClip& clip, wwd::SliceBy by) { slice (clip, by); };
         session->beat.onShowTrack = [this] (wwd::te::Track& track) { session->selection.selectTrack (&track); dockHost.showPanel ("devices"); };
@@ -2204,6 +2206,16 @@ private:
             else
                 dockHost.closePanel ("sounds");
         }
+    }
+
+    /** The settings what's here keeps a copy of. */
+    void followSettings()
+    {
+        auto& s = audioEngine.getStorage();
+        midiMap.waits = s.get (wwd::settings::knobsWait);
+        if (const auto on = s.get (wwd::settings::computerKeyboard); on != computerKeyboard.isEnabled())
+            computerKeyboard.setEnabled (on);
+        commandManager.commandStatusChanged();   // menus' ticks
     }
 
     void openSettings()
