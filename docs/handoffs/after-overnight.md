@@ -19,6 +19,6 @@
 
 From the chat that no other file holds:
 - **He may playtest on the MacBook** (Stephen, 2026-12-24). A Mac still on `main` shows Properties in Notes only; it needs `git fetch origin`, `git switch overnight-build` and `git submodule update --init` once, then `Launch.command`, which updates itself from then on. Ask which computer and version a report comes from. On Windows the app he had open dated from 18 December, so he has to close it and use `Launch.cmd`.
-- **One Mac test failure without a known cause:** in CI run 51557731831 (8d5cf3a), "Cells: recording into one (session.md) / Ended by hand it's as long as was played, one undo step" failed its sixth check, about undo. It passed in the next full Mac run (51657557888, 441119b, green on both), and the check now says which half failed. If he sees undo go wrong after recording into a cell, start here.
+- **The Mac test failure without a known cause is explained and fixed** (2026-12-24, it came back in run 51668733187): playback wrote an empty entry into a new Session cell late, as an undo step of its own, so on a slow computer or in a big song the first Undo seemed to do nothing (session.md, "Tracktion's own ways").
 - **His newest request** is filed, not for this session: tools for the other windows, the Arrangement first ([10-daily-driver.md](../roadmap/10-daily-driver.md)).
 - **As he tries things,** delete the Backlog items marked *to playtest* that hold up ([../process/intake.md](../process/intake.md)).

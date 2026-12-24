@@ -265,6 +265,10 @@ te::Clip* insertOnTimeline (te::AudioTrack& track, const juce::ValueTree& cell, 
     return clip;
 }
 
+/** Tracktion writes a cell's entry for follow actions when playback first picks it up, which can be late enough to be an
+    undo step of its own. Asked for as the cell is made, it's part of that step. */
+void writeFollowEntry (te::Clip& clip) { clip.getFollowActions(); }
+
 /** It comes in looping, unless it was a cell whose loop was off. */
 te::Clip* insertInCell (te::AudioTrack& track, int scene, juce::ValueTree state, bool looping)
 {
@@ -283,6 +287,7 @@ te::Clip* insertInCell (te::AudioTrack& track, int scene, juce::ValueTree state,
     if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
         settleInCell (*audio, before);
     setLooping (*clip, looping);   // Tracktion turns it on
+    writeFollowEntry (*clip);
     if (isBeatTrack (track))
         addRowsForNotes (track);
     return clip;
@@ -414,8 +419,10 @@ te::MidiClip* addCell (te::AudioTrack& track, int scene)
     if (auto* old = slot->getClip())
         old->removeFromParent();
     const auto clip = te::insertMIDIClip (*slot, track.getName() + " " + juce::String (scene + 1), newClipRange (track.edit, te::TimePosition()));
-    if (clip != nullptr)
-        setLooping (*clip, true);
+    if (clip == nullptr)
+        return nullptr;
+    setLooping (*clip, true);
+    writeFollowEntry (*clip);
     return clip.get();
 }
 

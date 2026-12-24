@@ -8,6 +8,7 @@
 #include "engine/SongParts.h"
 #include "engine/Transport.h"
 #include "engine/Tracks.h"
+#include "PluginCheck.h"
 #include "TestEngine.h"
 
 namespace
@@ -92,6 +93,34 @@ public:
                 for (int i = 0; i < 2; ++i)
                     cells += wwd::cellClip (*track, i) != nullptr ? 1 : 0;
             expectEquals (cells, 3);
+        }
+
+        beginTest ("A new cell is one undo step, however long playback takes to pick it up");
+        {
+            te::test_utilities::EnginePlayer player (t.engine, params());
+            wwd::Song song (t.engine, t.folder.getChildFile ("Late").getChildFile ("Late.wwdsong"));
+            auto& edit = song.getEdit();
+            auto& undo = edit.getUndoManager();
+            auto* keys = wwd::addMidiTrack (edit, nullptr);
+            auto* audio = wwd::addAudioTrack (edit);
+            wwd::ensureScenes (edit, 1);
+            expect (wwd::dropAudioClips (edit, audio, seconds (0.0), { tone }).isEmpty());
+            auto* sound = audio->getClips()[0];
+            pumpMessages (100);   // Tracktion sorts new tracks a message later
+            edit.getTransport().ensureContextAllocated();
+            const auto oneStep = [&] (te::AudioTrack& track, const std::function<void()>& make)
+            {
+                undo.beginNewTransaction();
+                make();
+                expect (wwd::cellClip (track, 0) != nullptr);
+                undo.beginNewTransaction();   // as Tracktion does by itself a moment after a change
+                edit.getTransport().ensureContextAllocated (true);
+                pumpMessages (100);
+                wwd::undo (edit);
+                expect (wwd::cellClip (track, 0) == nullptr, track.getName());
+            };
+            oneStep (*keys, [&] { wwd::addCell (*keys, 0); });
+            oneStep (*audio, [&] { wwd::copyToCell (*sound, *audio, 0); });
         }
 
         // Two cells of an audio track and one of another, at 120 (a bar is 2 s); an arrangement clip under the first.
