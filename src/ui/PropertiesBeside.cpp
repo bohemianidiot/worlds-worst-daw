@@ -67,6 +67,7 @@ void PropertiesBeside::makeProperties (juce::Component& content, PortalDescripti
     portal->setPlace ({ false, folded, 0 });
     shown = std::make_unique<Shown> (*this);
     scope->handle ("view.properties", [this] { showProperties (! propertiesShown()); }, [this] { return hasSubject(); }, [this] { return propertiesShown(); });
+    scope->handle ("notes.focusProperties", [this] { showProperties (true); portal->takeKeys(); }, [this] { return hasSubject(); });
 }
 
 void PropertiesBeside::showProperties (bool show)
@@ -110,7 +111,11 @@ void PropertiesBeside::refreshProperties()
         portal->refresh();
 }
 
-void PropertiesBeside::addPanelMenu (juce::PopupMenu& menu) { actionList->addTo (menu, "view.properties", scope); }
+void PropertiesBeside::addPanelMenu (juce::PopupMenu& menu) 
+{
+    actionList->addTo (menu, "view.properties", scope);
+    actionList->addTo (menu, "notes.focusProperties", scope);
+}
 
 juce::Rectangle<int> PropertiesBeside::layOutProperties (juce::Component& panel, juce::Rectangle<int> area, bool collapsed)
 {

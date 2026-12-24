@@ -618,6 +618,10 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
     const auto scene = pressed.scene;
     if (isGroup (track))
     {
+        selection.selectClips ({});
+        chosen = { track.itemID, scene };   // what Launch cell launches
+        repaint();
+        refreshProperties();
         if (pressed.button && ! e.mods.isPopupMenu())
             launchScene (edit, scene, &track);
         return;
@@ -1043,7 +1047,29 @@ void SessionView::addActions()
         else if (! actions.run ("session.renameScene", this))
             actions.run ("edit.rename", nullptr);
     }, [this, onScene] { return chosenClip() != nullptr || onScene() || actions.isEnabled ("edit.rename", nullptr); });
-    handle ("session.launchCell", [this] { pressCell (*chosenClip()); }, [this] { return chosenClip() != nullptr; });
+    const auto chosenGroup = [this]
+    {
+        auto* track = chosen.scene >= 0 ? chosenTrack() : nullptr;
+        return track != nullptr && isGroup (*track) ? track : nullptr;
+    };
+    handle ("session.launchCell", [this, chosenGroup]
+    {
+        if (auto* group = chosenGroup())
+            launchScene (edit, chosen.scene, group);
+        else
+            pressCell (*chosenClip());
+    }, [this, chosenGroup] { return chosenGroup() != nullptr || chosenClip() != nullptr; });
+    static constexpr const char* waits[] { "Grid", "None", "16th", "8th", "Quarter", "Half", "Bar", "2Bars", "4Bars", "8Bars" };
+    static_assert (std::size (waits) == std::size (launchChoices) + 1);
+    for (int i = 0; i < (int) std::size (waits); ++i)
+        handle ("session.launchAt" + juce::String (waits[i]), [this, choice = i - 1]
+        {
+            edit.getUndoManager().beginNewTransaction();
+            for (auto* clip : selectedCells())
+                setLaunchAt (*clip, choice);
+            repaint();
+            refreshProperties();
+        }, anyCells, [this, choice = i - 1] { const auto cells = selectedCells(); return ! cells.isEmpty() && launchAt (*cells.getFirst()) == choice; });
     for (const auto& [id, to] : { std::pair ("session.trigger", LaunchMode::trigger), std::pair ("session.gate", LaunchMode::gate), std::pair ("session.toggle", LaunchMode::toggle) })
         handle (id, [this, mode = to]
         {
@@ -1051,7 +1077,7 @@ void SessionView::addActions()
             for (auto* clip : selectedCells())
                 setLaunchMode (*clip, mode);
             repaint();
-        }, [this] { return chosenClip() != nullptr; }, [this, mode = to] { return chosenClip() != nullptr && launchMode (*chosenClip()) == mode; });
+        }, anyCells, [this, mode = to] { const auto cells = selectedCells(); return ! cells.isEmpty() && launchMode (*cells.getFirst()) == mode; });
     handle ("session.launchScene", [this] { launchScene (edit, chosen.scene); }, onScene);
     handle ("session.stopTrack", [this] { stopCells (*chosenTrack()); }, [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track); });
     handle ("session.renameScene", [this]

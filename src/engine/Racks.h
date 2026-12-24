@@ -59,6 +59,10 @@ juce::String rackOf (const ModSource&);
     joins it. */
 bool canMoveDevices (te::Track&, const juce::Array<te::Plugin*>&, te::Plugin* before);
 bool moveDevices (te::Track&, const juce::Array<te::Plugin*>&, te::Plugin* before, const juce::String& into, const Rack& whole = {});
+/** Moves a device, or all of a rack (`whole`), one place later (1) or earlier (-1) among what's beside it in the same
+    rack, going past a rack in one step. Not out of its rack, nor where canMoveDevices wouldn't. */
+bool canNudge (te::Track&, const juce::Array<te::Plugin*>&, int step, const Rack& whole = {});
+void nudge (te::Track&, const juce::Array<te::Plugin*>&, int step, const Rack& whole = {});
 /** Says which rack a device is in, where it already stands ("" for none). */
 void putInRack (te::Plugin&, const juce::String& id);
 /** A device just put between two of a rack's is in that rack. */

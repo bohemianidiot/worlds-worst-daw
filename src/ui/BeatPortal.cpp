@@ -32,22 +32,9 @@ PortalDescription BeatView::describe()
     const auto hasClip = [this] { return clip() != nullptr; };
     const auto action = [this] (const char* id, std::function<bool()> shown, const juce::String& name = {}) { return actionButton (actions, this, id, std::move (shown), name); };
     auto next = action ("beat.nextVariation", [this] { return clip() != nullptr && hasVariations (*clip()); });
-    PortalRow::Button remove { "Remove variation", "Takes the variation you're on out of the clip; the one before it shows", [this]
-    {
-        change ([] (te::MidiClip& m)
-        {
-            const auto gone = variationOf (m);
-            auto to = gone;
-            do
-                to = (to + maxVariations - 1) % maxVariations;
-            while (! hasVariation (m, to));
-            showVariation (m, to);
-            removeVariation (m, gone);
-        });
-    }, {}, next.shown };
     PortalRow::Button roll { "New chance roll", "Rolls the dice again for steps that don't always play", [this] { rollChance(); }, {}, [this] { return clip() != nullptr && usesChance (*clip()); } };
     d.now = { describeRow(), quickBlock ("beat", { action ("beat.editInPianoRoll", hasClip, "Edit in Notes"),
-                                                   action ("edit.delete", [this] { return clip() != nullptr && selectedSampler() != nullptr; }, "Clear row"), roll, next, remove }) };
+                                                   action ("edit.delete", [this] { return clip() != nullptr && selectedSampler() != nullptr; }, "Clear row"), roll, next, action ("beat.removeVariation", next.shown) }) };
 
     const ClipRows shared { "beat.clip", { edit, [this]
     {

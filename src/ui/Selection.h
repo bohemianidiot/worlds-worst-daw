@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SongWatcher.h"
+#include "engine/Takes.h"
 
 namespace wwd
 {
@@ -54,6 +55,13 @@ public:
     te::Clip* getTimelineItem() const;
     void selectTimelineItem (te::Clip*);
 
+    /** The take last clicked in the arrangement (takes.md), or nullopt: one at a time, and only while its lane shows.
+        Picking one picks its track and clears everything else; picking anything else drops it. */
+    struct Take { te::Track* track; takes::Lane lane; };
+    std::optional<Take> getTake() const;
+    bool isSelected (const takes::Lane&) const;
+    void selectTake (te::Track&, const juce::String& laneID);
+
     /** The clip being edited: set by double-clicking a clip, making one, or Edit in piano roll, never by selecting one.
         Not saved; gone when the clip goes. */
     te::Clip* getEditedClip() const;
@@ -69,6 +77,7 @@ private:
     std::optional<te::TimeRange> range;
     juce::Array<te::EditItemID> rangeTracks;
     te::EditItemID timelineItem;
+    juce::String take;          // its lane's id, on `track`
     juce::String lane;          // laneIdOf
     juce::Array<int> points;
     int pointCount = 0;         // the lane's point count when its points were picked

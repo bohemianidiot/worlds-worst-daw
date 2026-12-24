@@ -723,6 +723,19 @@ void BeatView::addActions()
         while (! hasVariation (c, next));
         showVariation (c, next);
     }), [this] { return clip() != nullptr && hasVariations (*clip()); });
+    handle ("beat.removeVariation", [this]
+    {
+        change ([] (te::MidiClip& m)
+        {
+            const auto gone = variationOf (m);
+            auto to = gone;
+            do
+                to = (to + maxVariations - 1) % maxVariations;
+            while (! hasVariation (m, to));
+            showVariation (m, to);
+            removeVariation (m, gone);
+        });
+    }, [this] { return clip() != nullptr && hasVariations (*clip()); });
     handle ("beat.moveRowUp", undoable ([this, row] { moveRow (row()->getSampler(), placeOf (selectedIndex() - 1)); }),
             [this] { return selectedIndex() > 0; });
     handle ("beat.moveRowDown", undoable ([this, row] { moveRow (row()->getSampler(), placeOf (selectedIndex() + 1)); }),

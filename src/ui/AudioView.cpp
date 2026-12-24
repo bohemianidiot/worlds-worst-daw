@@ -27,16 +27,29 @@ void addTimeAndPitch (juce::PopupMenu& menu, Actions& actions, ActionScope* scop
     menu.addSubMenu ("Time and pitch", items);
 }
 
-void addSlicing (juce::PopupMenu& menu, const std::function<void (SliceBy)>& slice, bool hasMarkers)
+void addSlicing (juce::PopupMenu& menu, Actions& actions, ActionScope* scope)
 {
     juce::PopupMenu items;
-    items.addItem ("At its hits", [slice] { slice (SliceBy::hits); });
-    items.addItem ("At its warp markers", hasMarkers, false, [slice] { slice (SliceBy::markers); });
+    actions.addTo (items, "clip.sliceHits", scope, "At its hits");
+    actions.addTo (items, "clip.sliceMarkers", scope, "At its warp markers");
     items.addSeparator();
-    items.addItem ("Every beat", [slice] { slice (SliceBy::quarters); });
-    items.addItem ("Every 1/8", [slice] { slice (SliceBy::eighths); });
-    items.addItem ("Every 1/16", [slice] { slice (SliceBy::sixteenths); });
+    actions.addTo (items, "clip.sliceBeats", scope, "Every beat");
+    actions.addTo (items, "clip.sliceEighths", scope, "Every 1/8");
+    actions.addTo (items, "clip.sliceSixteenths", scope, "Every 1/16");
     menu.addSubMenu ("Slice to a beat track", items);
+}
+
+void handleSlicing (ActionScope& scope, std::function<te::Clip*()> target, std::function<void (te::WaveAudioClip&, SliceBy)> slice)
+{
+    const auto sound = [target]() -> te::WaveAudioClip*   // a cell has no place in the arrangement to make its beat at
+    {
+        auto* wave = dynamic_cast<te::WaveAudioClip*> (target());
+        return wave != nullptr && ! isCell (*wave) ? wave : nullptr;
+    };
+    for (const auto& [id, how] : { std::pair ("clip.sliceHits", SliceBy::hits), std::pair ("clip.sliceMarkers", SliceBy::markers), std::pair ("clip.sliceBeats", SliceBy::quarters),
+                                   std::pair ("clip.sliceEighths", SliceBy::eighths), std::pair ("clip.sliceSixteenths", SliceBy::sixteenths) })
+        scope.handle (id, [sound, slice, by = how] { slice (*sound(), by); },
+                      [sound, by = how] { return sound() != nullptr && (by != SliceBy::markers || ! warpMarks (*sound()).empty()); });
 }
 
 void handleTimeAndPitch (ActionScope& scope, std::function<juce::Array<te::AudioClipBase*>()> targets)
@@ -75,6 +88,7 @@ AudioView::AudioView (te::Edit& e, AppPropertyStorage& storage, Selection& s, So
     makeProperties (*this, describe(), &storage, actions, *this, false);
     handle ("edit.delete", [this] { removeMarker (marker); }, [this] { return marker >= 0; });
     handleTimeAndPitch (*this, [this] { return targets(); });
+    handleSlicing (*this, [this]() -> te::Clip* { return clip(); }, [this] (te::WaveAudioClip& sound, SliceBy by) { if (onSlice != nullptr) onSlice (sound, by); });
     const auto looped = [this] { auto* c = clip(); return c != nullptr && loops (*c); };
     handle ("clip.loop", [this, looped]   // the clip shown, whatever else is selected
     {
@@ -540,8 +554,8 @@ void AudioView::showMenu (juce::Point<int> p)
     if (c->canLoop())
         actions.addTo (menu, "clip.loop", this);
     addTimeAndPitch (menu, actions, this);
-    if (! isCell (*c) && onSlice != nullptr)
-        addSlicing (menu, [this, id = c->itemID] (SliceBy by) { if (auto* wave = dynamic_cast<te::WaveAudioClip*> (te::findClipForID (edit, id))) onSlice (*wave, by); }, ! warpMarks (*c).empty());
+    if (! isCell (*c))
+        addSlicing (menu, actions, this);
     menu.addSeparator();
     menu.addItem ("Zoom to the clip", [this] { zoomToFit(); });
     actions.addTo (menu, "view.properties", this);

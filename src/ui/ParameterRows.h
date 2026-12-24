@@ -11,6 +11,9 @@ namespace wwd
 
 using ParameterOf = std::function<te::AutomatableParameter*()>;   // the one it's about now; nullptr: none
 
+/** Typed text as a place along the control's travel, 0 to 1, in the control's own units; nothing if there's no number in it. */
+std::optional<double> parseParameter (te::AutomatableParameter&, const juce::String& typed);
+
 /** A number, dragged as its knob turns, and typed in its own units. `steps`: how many its travel has (0: smooth);
     `neutral`: its default, 0 to 1 along the travel. */
 PortalRow parameterRow (const juce::String& id, const juce::String& label, const juce::String& tip, ParameterOf, int steps, double neutral);

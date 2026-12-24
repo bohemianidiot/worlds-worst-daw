@@ -8,6 +8,7 @@
 #include "Selection.h"
 #include "theme/ThemeLookAndFeel.h"
 
+#include "Actions.h"
 #include "Panel.h"
 
 namespace wwd
@@ -16,6 +17,7 @@ namespace wwd
     (see docs/systems/devices.md). It reads the chain and the parameters on every song change and every frame
     (SongWatcher), so it follows every change, whoever made it. */
 class DevicePanel final : public juce::Component,
+                          public ActionScope,
                           public SoundDropTarget,
                           public PanelMenu,
                           public MinimumContent,
@@ -25,7 +27,7 @@ class DevicePanel final : public juce::Component,
 {
 public:
     /** Shows the selected track's chain; a card's + pins by touch through the song's `learn`. */
-    DevicePanel (Selection&, SongWatcher&, ControlLearn& learn);
+    DevicePanel (Selection&, SongWatcher&, ControlLearn& learn, Actions&);
     ~DevicePanel() override;
 
     /** Called with a short message for the status strip (a sample that couldn't load). */
@@ -44,14 +46,17 @@ public:
     void highlight (te::Plugin*);
     te::Plugin* getHighlighted() const { return highlighted.get(); }
 
-    /** The device the named actions work on: the outlined one, if it's on the track shown. A click on a card picks it. */
+    /** What the named actions work on: the one device, rack or modulation source outlined, if it's on the track shown.
+        A press on its card, its head or its chip picks it. */
     te::Plugin* chosen() const;
-    /** Picks the device after (1) or before (-1) it, or an end of the chain with none picked. */
-    void chooseNext (int step);
-    /** Puts the next (1) or previous (-1) of its presets on it: stock ones, then yours, round and round. */
-    void stepPreset (int step);
-    bool canAdd() const { return track != nullptr; }
-    void showAddMenu();
+    Rack chosenRack() const;
+    ModSource chosenSource() const;
+    void pickRack (const Rack&);
+    void pickSource (const ModSource&);
+
+    /** The actions here that work from any panel (the app hands them on); `opens`: the panel is shown first. */
+    struct Everywhere { const char* id; bool opens; };
+    static const std::vector<Everywhere>& everywhere();
 
     void resized() override;
     void lookAndFeelChanged() override;
@@ -62,12 +67,22 @@ private:
     class Strip;
 
     ControlLearn& learn;
+    Actions& actions;
     void notice (const juce::String& message) { if (onNotice != nullptr) onNotice (message); }
 
     Selection& selection;
     SongWatcher& watcher;
     te::Track::Ptr track;
     te::Plugin::Ptr highlighted;
+    juce::String rackPicked, sourcePicked;   // ids: at most one of the three is picked
+    /** A press on a card, a rack's head or a source's card, their knobs and buttons too, picks it. */
+    struct Picker final : juce::MouseListener
+    {
+        explicit Picker (DevicePanel& p) : panel (p) {}
+        void mouseDown (const juce::MouseEvent&) override;
+        DevicePanel& panel;
+    };
+    Picker picker { *this };
     juce::File lastPreset;   // what stepPreset() put on last: a stock preset and one of yours can share a name
     juce::Viewport viewport;
     std::unique_ptr<Strip> content;   // the cards in a row, on their racks; devices and racks are dragged along it
@@ -96,6 +111,25 @@ private:
 
     void setTrack (te::Track*);
     void pick (te::Plugin*);
+    void pickOnly (te::Plugin*, const juce::String& rack, const juce::String& source);
+    void addActions();
+    bool canAdd() const { return track != nullptr; }
+    void showAddMenu();
+    /** Picks the device or rack after (1) or before (-1) the one picked, as they stand, or an end with none picked. */
+    void chooseNext (int step);
+    void chooseNextSource (int step);
+    /** Puts the next (1) or previous (-1) of its presets on the picked device: stock ones, then yours, round and round. */
+    void stepPreset (int step);
+    /** The picked device, or all of the picked rack's; none for a source. */
+    juce::Array<te::Plugin*> chosenDevices() const;
+    void bringIntoView (juce::Rectangle<int>);
+    void showPicked();   // brings the picked device or rack into view, as the chain now stands
+    void rename();
+    void saveRack();
+    void showRackMenu (const Rack&);
+    void showSourceMenu (const ModSource&);
+    /** The knobs of what's picked get the keys (Knob). */
+    std::vector<Knob*> chosenKnobs() const;
     void changeListenerCallback (juce::ChangeBroadcaster*) override { setTrack (selection.getTrack()); }
     /** Reads the song: rows or cards for what's there, and their values. */
     void refresh();

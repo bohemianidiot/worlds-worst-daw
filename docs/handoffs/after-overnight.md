@@ -28,8 +28,6 @@ Don't run two that edit the same files. Run the build and tests once per step, a
 
 **May be wrong, not confirmed:** all ten settled 2026-12-23 (push 2, session B). Two were fine: a beat cell pasted on another beat track brings its rows and sounds (tested), and audio cells from before 15.1 existed only for a few hours of the overnight run, in no song of Stephen's.
 
-**Not named actions yet:** a group's launch button, *Launch at*, *Remove variation*, slicing, rack commands.
-
 **Simplify:** the first pass of the overdue session is done (device helpers merged, a check for copied and unused code found little else). Left: one Timing helper for every device's LFO, the unison and rounded saw the Synth and Wavetable share, and its rebuild review, consistency sweep and docs check ([../process/simplify.md](../process/simplify.md)).
 
 **Never looked at on screen:** device cards, Session, Mixer, Audio and Beat panels in the themes other than Graphite since the last changes; the outline on a picked device.

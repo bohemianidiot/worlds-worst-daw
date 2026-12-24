@@ -1,10 +1,7 @@
 #include "ModulationRail.h"
-#include "AppearanceControls.h"
 #include "Panel.h"
-#include "StyleMenu.h"
 #include "engine/Automation.h"
 #include "engine/Mixer.h"
-#include "engine/Song.h"
 #include "theme/Elements.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
@@ -17,33 +14,6 @@ const juce::String closeMark (juce::CharPointer_UTF8 ("\xc3\x97"));
 
 te::Edit& editOf (const ModSource& s) { return s.macro != nullptr ? s.macro->edit : s.modifier->edit; }
 juce::Colour colourOf (const Theme& t, const ModSource& s) { return t.trackColour (s.colour()); }
-
-void showSourceMenu (const ModSource& source)
-{
-    juce::PopupMenu menu;
-    menu.addItem (juce::String (juce::CharPointer_UTF8 ("Rename\xe2\x80\xa6")), [&edit = editOf (source), id = source.id(), was = source.name()]
-    {
-        appearance::askForName ("Name this source", was, [safe = te::makeSafeRef (edit), id] (const juce::String& wanted)
-        {
-            if (auto* e = safe.get(); e != nullptr && wanted.isNotEmpty())
-                if (const auto found = findSource (*e, id))
-                {
-                    e->getUndoManager().beginNewTransaction();
-                    found.setName (wanted);
-                }
-        });
-    });
-    menu.addItem ("Remove", [safe = te::makeSafeRef (editOf (source)), id = source.id()]
-    {
-        if (auto* e = safe.get())
-            if (const auto found = findSource (*e, id))
-            {
-                e->getUndoManager().beginNewTransaction();
-                removeSource (found);
-            }
-    });
-    styleMenu::show (std::move (menu));
-}
 
 //==============================================================================
 /** An LFO's wave at a point of its cycle, 0..1 as Tracktion plays it; nothing for the two random ones. */
@@ -199,7 +169,7 @@ class ModulationRail::Chip final : public juce::Component,
                                    public juce::SettableTooltipClient
 {
 public:
-    explicit Chip (const ModSource& s) : source (s)
+    Chip (ModulationRail& r, const ModSource& s) : source (s), rail (r)
     {
         tagElement (*this, "devices/source");
         setTooltip ("Drag onto a knob to move it with this. Click to show or hide its settings; right-click to rename or remove it.");
@@ -212,9 +182,11 @@ public:
     {
         const auto now = source.level();
         auto* t = source.track();
+        const auto nowPicked = rail.picked == source.id();
         const bool nowShown = t != nullptr && shownSource (*t) == source;
-        if (const auto text = source.name(); now != level || nowShown != shown || text != name)
+        if (const auto text = source.name(); now != level || nowShown != shown || nowPicked != picked || text != name)
         {
+            picked = nowPicked;
             level = now;
             shown = nowShown;
             name = text;
@@ -227,8 +199,8 @@ public:
         const auto& t = ThemeLookAndFeel::theme (*this);
         PaintContext ctx { t, this };
         const auto colour = colourOf (t, source);
-        if (shown)
-            ctx.outline = colour;
+        if (picked || shown)
+            ctx.outline = picked ? t.roles.accent : colour;
         const auto& m = t.material (MaterialRole::raised, "devices/source");
         const auto bounds = getLocalBounds().toFloat();
         paintMaterial (g, bounds, m, ctx);
@@ -249,8 +221,9 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        rail.onPick (source);
         if (e.mods.isPopupMenu())
-            showSourceMenu (source);
+            rail.onMenu (source);
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
@@ -269,8 +242,9 @@ public:
     }
 
 private:
+    ModulationRail& rail;
     float level = 0.0f;
-    bool shown = false;
+    bool shown = false, picked = false;
     juce::String name;
 };
 
@@ -284,7 +258,7 @@ ModulationRail::ModulationRail()
     add.onClick = [this]
     {
         if (track != nullptr)
-            newSourceMenu (*track).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (add));
+            newSourceMenu (*track, onPick).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (add));
     };
     addAndMakeVisible (add);
 }
@@ -300,7 +274,7 @@ bool ModulationRail::refresh (te::Track* newTrack)
     {
         chips.clear();
         for (const auto& source : sources)
-            list.addAndMakeVisible (*chips.emplace_back (std::make_unique<Chip> (source)));
+            list.addAndMakeVisible (*chips.emplace_back (std::make_unique<Chip> (*this, source)));
         resized();
     }
     for (auto& chip : chips)
@@ -442,6 +416,14 @@ SourceCard::SourceCard (const ModSource& s) : source (s)
 }
 
 SourceCard::~SourceCard() = default;
+
+std::vector<Knob*> SourceCard::getKnobs() const
+{
+    std::vector<Knob*> all;
+    for (auto& knob : knobs)
+        all.push_back (knob.get());
+    return all;
+}
 
 bool SourceCard::refresh()
 {

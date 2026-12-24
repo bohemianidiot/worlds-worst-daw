@@ -22,9 +22,10 @@ te::Track* Selection::getTrack() const
 void Selection::selectTrack (te::Track* newTrack)
 {
     const auto id = newTrack != nullptr ? newTrack->itemID : te::EditItemID();
-    if (id == track && others.isEmpty() && ! range.has_value())
+    if (id == track && others.isEmpty() && ! range.has_value() && take.isEmpty())
         return;
     track = id;
+    take = {};
     others.clear();
     range.reset();
     if (auto* parameter = getLane(); parameter != nullptr && parameter->getTrack() != newTrack)   // the points go with their track
@@ -51,6 +52,7 @@ bool Selection::isSelected (const te::Track& t) const { return t.itemID == track
 void Selection::toggleTrack (te::Track& t)
 {
     range.reset();
+    take = {};
     if (t.itemID == track)
     {
         if (others.isEmpty())
@@ -73,6 +75,7 @@ void Selection::toggleTrack (te::Track& t)
 void Selection::extendTracksTo (te::Track& t)
 {
     range.reset();
+    take = {};
     const auto all = te::getAudioTracks (edit);
     const auto from = all.indexOf (dynamic_cast<te::AudioTrack*> (getTrack())), to = all.indexOf (dynamic_cast<te::AudioTrack*> (&t));
     if (from < 0 || to < 0)
@@ -108,9 +111,10 @@ void Selection::selectClips (const juce::Array<te::Clip*>& newClips)
     juce::Array<te::EditItemID> ids;
     for (auto* clip : newClips)
         ids.addIfNotAlreadyThere (clip->itemID);
-    if (ids == clips && lane.isEmpty() && ! timelineItem.isValid() && ! range.has_value())
+    if (ids == clips && lane.isEmpty() && take.isEmpty() && ! timelineItem.isValid() && ! range.has_value())
         return;
     range.reset();
+    take = {};
     clips = ids;
     timelineItem = {};
     lane = {};   // clips are what Delete, Copy and Paste reach now
@@ -138,6 +142,7 @@ void Selection::selectRange (te::TimeRange time, const juce::Array<te::Track*>& 
     for (auto* t : tracks)
         rangeTracks.add (t->itemID);
     range = time;
+    take = {};
     timelineItem = {};
     lane = {};
     points.clear();
@@ -151,6 +156,7 @@ void Selection::toggleClip (te::Clip& clip)
         clips.removeFirstMatchingValue (clip.itemID);
     else
         clips.add (clip.itemID);
+    take = {};
     timelineItem = {};
     lane = {};
     points.clear();
@@ -176,6 +182,7 @@ void Selection::selectPoints (te::AutomatableParameter* newLane, const juce::Arr
     {
         range.reset();
         clips.clear();
+        take = {};
         timelineItem = {};
     }
     changed();
@@ -196,9 +203,40 @@ void Selection::selectTimelineItem (te::Clip* item)
     {
         range.reset();
         clips.clear();
+        take = {};
         lane = {};
         points.clear();
     }
+    changed();
+}
+
+std::optional<Selection::Take> Selection::getTake() const
+{
+    auto* owner = getTrack();
+    if (take.isEmpty() || owner == nullptr || ! takes::isShown (*owner) || isHiddenByFold (*owner))   // never act on what can't be seen
+        return {};
+    const auto found = takes::laneWithID (*owner, take);
+    return found.isValid() ? std::make_optional (Take { owner, found }) : std::nullopt;
+}
+
+bool Selection::isSelected (const takes::Lane& l) const
+{
+    const auto one = getTake();
+    return one.has_value() && one->lane == l;
+}
+
+void Selection::selectTake (te::Track& owner, const juce::String& laneID)
+{
+    if (take == laneID && getTrack() == &owner)
+        return;
+    track = owner.itemID;
+    take = laneID;
+    others.clear();
+    range.reset();
+    clips.clear();
+    timelineItem = {};
+    lane = {};
+    points.clear();
     changed();
 }
 
@@ -231,6 +269,9 @@ void Selection::songChanged()
     const auto editedGone = edited.isValid() && getEditedClip() == nullptr;
     if (editedGone)
         edited = {};
+    const auto takeGone = take.isNotEmpty() && (trackGone || ! takes::laneWithID (*getTrack(), take).isValid());
+    if (takeGone)
+        take = {};
     const auto itemGone = timelineItem.isValid() && getTimelineItem() == nullptr;
     if (itemGone)
         timelineItem = {};
@@ -245,7 +286,7 @@ void Selection::songChanged()
     if (count != pointCount)
         points.clear();
     pointCount = count;
-    if (trackGone || others.size() != othersBefore || editedGone || itemGone || laneGone || clips.size() != before || points.size() != pointsBefore)
+    if (trackGone || others.size() != othersBefore || editedGone || takeGone || itemGone || laneGone || clips.size() != before || points.size() != pointsBefore)
         changed();
 }
 } // namespace wwd

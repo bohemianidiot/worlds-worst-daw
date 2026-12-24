@@ -656,6 +656,7 @@ void DockHost::relayout()
         for (auto* child : getChildren())
             if (child != big && child != overlay.get() && std::find (aboveMaximised.begin(), aboveMaximised.end(), child) == aboveMaximised.end())
                 child->setVisible (false);
+        big->setHeader (headerFor (*layout.groupOf (maximised), maximised, false, false));   // open, though it's folded in its place
         big->setDividers ({});
         big->setFloating (false);
         big->setBounds (area);

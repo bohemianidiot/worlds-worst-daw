@@ -14,7 +14,9 @@ namespace wwd
 /** The *Time and pitch* submenu of an audio clip's right-click, wherever it's shown. */
 void addTimeAndPitch (juce::PopupMenu&, Actions&, ActionScope*);
 /** The *Slice to a beat track* submenu, for one audio clip (beat.md "Slicing a loop"). */
-void addSlicing (juce::PopupMenu&, const std::function<void (SliceBy)>&, bool hasMarkers);
+void addSlicing (juce::PopupMenu&, Actions&, ActionScope*);
+/** What its items do, to the clip `target` gives (only a sound on the timeline). */
+void handleSlicing (ActionScope&, std::function<te::Clip*()> target, std::function<void (te::WaveAudioClip&, SliceBy)> slice);
 /** What its items do, to the audio clips `targets` gives, each as one undo step. */
 void handleTimeAndPitch (ActionScope&, std::function<juce::Array<te::AudioClipBase*>()> targets);
 

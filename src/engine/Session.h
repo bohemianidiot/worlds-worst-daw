@@ -69,6 +69,9 @@ inline constexpr LaunchChoice launchChoices[] {
     { te::LaunchQType::twoBars, "2 bars" }, { te::LaunchQType::fourBars, "4 bars" }, { te::LaunchQType::eightBars, "8 bars" }
 };
 int launchChoiceOf (te::LaunchQType);   // -1: one the grid doesn't offer
+/** What one cell waits for: one of launchChoices, or -1 for what the whole grid waits for. */
+int launchAt (te::Clip&);
+void setLaunchAt (te::Clip&, int choice);
 LaunchMode launchMode (te::Clip&);
 void setLaunchMode (te::Clip&, LaunchMode);
 

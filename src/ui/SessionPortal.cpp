@@ -81,13 +81,7 @@ PortalBlock SessionView::describeLaunch (std::function<bool()> shown)
              .rows = { each.choice ("session.launch.press", "Press", "Trigger: a press starts it. Gate: it plays while held. Toggle: a press starts it, the next stops it", { "Trigger", "Gate", "Toggle" },
                                     [] (const Clip& c) { return (int) launchMode (*c); }, [] (const Clip& c, int mode) { setLaunchMode (*c, (LaunchMode) mode); }),
                        each.choice ("session.launch.startsAt", "Starts at", "What it waits for once pressed: as the whole grid does, or its own", waits,
-                                    [] (const Clip& c) { return c->usesGlobalLaunchQuatisation() ? 0 : launchChoiceOf (c->getLaunchQuantisation()->type) + 1; },
-                                    [] (const Clip& c, int i)
-                                    {
-                                        c->setUsesGlobalLaunchQuatisation (i == 0);
-                                        if (i > 0)
-                                            c->getLaunchQuantisation()->type = launchChoices[i - 1].type;
-                                    }) },
+                                    [] (const Clip& c) { return launchAt (*c) + 1; }, [] (const Clip& c, int i) { setLaunchAt (*c, i - 1); }) },
              .shown = std::move (shown) };
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "InlineName.h"
 #include "engine/Modulation.h"
 #include "theme/ThemeLookAndFeel.h"
 
@@ -49,7 +50,9 @@ public:
     accent dot marks a parameter mapped to a MIDI controller, and the automation mark one with automation.
     Right-click for Modulate, MIDI learn and Show automation. A modulation source dropped on it moves it: a ring outside
     the dial shows how far, in the source's colour, with a dot where it is now; Alt-drag changes how far. The dial and
-    the value stay where the control itself is set. */
+    the value stay where the control itself is set.
+    Double-click the value to type one. With the keys (takeKeys): Up and Down turn it (Ctrl finely), Left, Right and Tab go
+    to the knobs beside it, a digit or Enter types a value (or opens its menu, or flips its switch), Esc gives them back. */
 class Knob final : public juce::Component,
                    public juce::DragAndDropTarget
 {
@@ -67,7 +70,13 @@ public:
 
     te::AutomatableParameter& getParameter() { return *param; }
     void refresh();
+    /** Gives it the keys: a click doesn't, so shortcuts keep working while you turn knobs. */
+    void takeKeys();
 
+    bool keyPressed (const juce::KeyPress&) override;
+    bool keyStateChanged (bool isKeyDown) override;
+    void focusLost (FocusChangeType) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
@@ -87,6 +96,11 @@ private:
     float altFrom = 0.0f;
     std::optional<Modulation> shownModulation() const;
     juce::Label name, value;
+    InlineName typed;
+    bool turning = false;   // Up or Down is held: one undo step until it's let go
+
+    void stopTurning();
+    void typeValue (const juce::String& start, bool byKeys);
 
     juce::Component& control() { return usesButton() ? static_cast<juce::Component&> (toggle) : dial; }
     bool usesButton() const { return isSwitch || ! choices.isEmpty(); }

@@ -380,6 +380,41 @@ bool canMoveDevices (te::Track& track, const juce::Array<te::Plugin*>& moving, t
     return true;
 }
 
+namespace
+{
+/** What a nudge puts the devices in front of (nullptr: last), or nothing where they can't go. */
+std::optional<te::Plugin*> nudgedBefore (te::Track& track, const juce::Array<te::Plugin*>& moving, int step, const juce::String& level)
+{
+    const auto chain = deviceChain (track);
+    const auto at = moving.isEmpty() ? -1 : chain.indexOf (step > 0 ? moving.getLast() : moving.getFirst()) + step;
+    if (! juce::isPositiveAndBelow (at, chain.size()))
+        return {};
+    const auto around = racksAround (*chain[at]);
+    auto beside = around.begin();   // the rack it's in just inside `level`, if any: gone past whole
+    if (level.isNotEmpty())
+    {
+        beside = std::find_if (around.begin(), around.end(), [&] (const Rack& r) { return r.id() == level; });
+        if (beside == around.end())
+            return {};
+        ++beside;
+    }
+    const auto past = beside != around.end() ? devicesIn (track, *beside) : juce::Array<te::Plugin*> { chain[at] };
+    auto* before = step < 0 ? past.getFirst() : chain[chain.indexOf (past.getLast()) + 1];
+    return canMoveDevices (track, moving, before) ? std::make_optional (before) : std::nullopt;
+}
+
+juce::String levelOf (const juce::Array<te::Plugin*>& moving, const Rack& whole) { return whole ? whole.parent() : moving.isEmpty() ? juce::String() : rackOf (*moving.getFirst()).id(); }
+} // namespace
+
+bool canNudge (te::Track& track, const juce::Array<te::Plugin*>& moving, int step, const Rack& whole) { return nudgedBefore (track, moving, step, levelOf (moving, whole)).has_value(); }
+
+void nudge (te::Track& track, const juce::Array<te::Plugin*>& moving, int step, const Rack& whole)
+{
+    const auto level = levelOf (moving, whole);
+    if (const auto before = nudgedBefore (track, moving, step, level))
+        moveDevices (track, moving, *before, level, whole);
+}
+
 bool moveDevices (te::Track& track, const juce::Array<te::Plugin*>& moving, te::Plugin* before, const juce::String& into, const Rack& whole)
 {
     if (! canMoveDevices (track, moving, before))

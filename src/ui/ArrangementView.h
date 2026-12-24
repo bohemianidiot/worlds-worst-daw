@@ -81,7 +81,6 @@ public:
 
     /** A dropped sound that couldn't be used, in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
-    std::function<void (te::WaveAudioClip&, SliceBy)> onSlice;             // Slice to a beat track, in a clip's menu
     std::function<void (const juce::Array<juce::File>&)> onSoundsAdded;   // files that came in as audio clips
 
     void paint (juce::Graphics&) override;
@@ -119,6 +118,7 @@ private:
     void drawTake (juce::Graphics&, const Row&);
     void useTake (const Row&, std::optional<te::TimeRange> part);   // none: all of it
     void showTakeMenu (te::Track&, const takes::Lane&);
+    void renameTake (const Selection::Take&);
     juce::StringArray laneRows;                // the lanes shown at the last change: a new one is scrolled to
     juce::Array<te::EditItemID> knownTracks;   // tracks with a row at the last change (new ones don't scroll)
     /** Dragging a header (tracks.md): its bottom edge sets the row's height, anywhere else moves the selected tracks (or

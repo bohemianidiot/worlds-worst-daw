@@ -36,6 +36,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Drag a header to move tracks, or into and out of a group. Drag its bottom edge to make the row taller or lower.
 - {track.soloSafe} keeps a track playing when you solo others: use it on a reverb.
 - Under a track with takes shown, drag across a take to play that part of it, or press Use for all of it. The parts you hear are bright.
+- Click a take to select it: {edit.delete} deletes it, {edit.rename} renames it, and what the track plays stays.
 - {take.next} and {take.previous} play your takes one after another, to choose the best. Give them keys in Settings, Keys and MIDI.
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click any clip to open it.
 - Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead: it lands on the grid, or exactly there with Alt.
@@ -93,7 +94,7 @@ Double-click a MIDI clip to edit its notes. Higher notes are higher up.
 - To change a number in Properties, click it and type, or drag it up or down (hold Ctrl, or Cmd on a Mac, for small steps). "More" opens the options you'll need less often.
 - Adjustments, under both tabs, are bigger changes such as Quantize and Humanize. "+ Add adjustment" adds one; click its name to fold or open it. An adjustment stays on the notes it was first used on (the selected ones, or all of them), so you can change it at any time. Notes you add later stay out of it, unless you select them together with one already in it and choose "Act on the selected notes" in its ... menu. Adjustments work from the top of the list down; drag one by its name to reorder them. Its eye turns it off and on, its round arrow gives the notes back as they were, and "Make permanent" in its ... menu keeps the result and lets the adjustment go.
 - In Humanize, the - and + beside each amount choose which way notes may go: earlier or later, softer or louder, shorter or longer.
-- To use Properties without the mouse, choose "Go to Properties" in the Notes panel's ... menu (you can give it a key): Up and Down move between rows, Left and Right change a value, Enter types or opens, Esc goes back to the notes.
+- To use Properties without the mouse, choose {notes.focusProperties} in the panel's ... menu (you can give it a key): Up and Down move between rows, Left and Right change a value, Enter types or opens, Esc goes back. It works in every panel that has Properties.
 
 ## Devices: instruments and effects {devices}
 This panel shows what's on the selected track, in the order the sound passes through it.
@@ -112,7 +113,9 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - Right-click a knob to link it to a knob on a MIDI controller or to automate it.
 - Drag a device by its card to change the order the sound passes through.
 - To hold several devices together, right-click one and choose Put in a rack, then drag others onto it by their cards. A rack folds, switches off, moves and saves as one. "+ Macro" on it adds a knob that can turn any of the knobs inside. To put all a track's effects in one, right-click the track.
-- "+ Modulation", at the left, adds something that moves knobs for you. LFO is a wave that goes round and round, Steps is a pattern you draw, Random changes by chance, Follower follows how loud the track is, Keys follows what you play. A Macro is one knob that turns several others. Right-click one to rename or remove it.
+- Click a rack by its name, or a modulation source, to pick it, as you pick a device. {edit.rename} renames it, {edit.delete} removes it, and {device.moveEarlier} and {device.moveLater} move a device or rack along. {rack.unpack} takes a rack apart and keeps its devices.
+- To set a knob exactly, double-click the number under it and type. To work knobs without the mouse, pick a device and choose {device.knobs}: Left and Right go between them, Up and Down turn one, and Esc goes back.
+- "+ Modulation", at the left, adds something that moves knobs for you. LFO is a wave that goes round and round, Steps is a pattern you draw, Random changes by chance, Follower follows how loud the track is, Keys follows what you play. A Macro is one knob that turns several others. {modulation.next} and {modulation.previous} go through them.
 - Drag one from the left onto any knob, or right-click any control, faders and sends too, and choose Modulate. The coloured ring shows how far it moves the knob, and the dot shows where it is now. Alt-drag the knob to change how far. Click its name at the left for its settings and a list of what it moves.
 - To turn several knobs from one on your MIDI controller, add a Macro, drag it onto each of them, then right-click the Macro's own knob and choose Learn MIDI.
 

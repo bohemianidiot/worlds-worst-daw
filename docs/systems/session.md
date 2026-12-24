@@ -20,7 +20,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **A Session panel**, and a **Session** workspace with it beside the arrangement (DRAFT layout). Columns are the song's tracks in their order, rows are **scenes**. A new song shows eight empty scenes (DRAFT); nothing is saved until something is put in.
 - **A cell** holds one clip: its name, colour and a small picture of its notes or wave, with a launch button. A playing cell shows how far round it is; a waiting one blinks.
 - **Press a cell's button:** it starts at the next launch point and the track's other cell stops there. With the song stopped, the song starts. **Press an empty cell's stop square,** or the one at the column's foot, and the track stops at the next launch point.
-- **Launch: 1 bar** (DRAFT) in the panel's head: None to 8 bars, saved with the song. A clip can have its own, in Properties.
+- **Launch: 1 bar** (DRAFT) in the panel's head: None to 8 bars, saved with the song. A clip can have its own, in Properties or by an action for each wait (`session.launchAt...`).
 - **A scene's button** launches its row. A track with no clip there stops (DRAFT). Scenes can be named, coloured, added, duplicated and deleted.
 - **How a cell is launched** (Properties): Trigger, Gate (plays while held) or Toggle. DRAFT default: Trigger.
 - **A cell loops** its whole length unless its loop is turned off.
@@ -31,7 +31,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **A frozen track's cells don't play:** its devices are off.
 - **Recording** on a track that plays its cells gives it back to the arrangement first, and its cells don't launch until the recording stops.
 - **Copied cells** keep their scenes' spacing in the grid; pasted in the arrangement, the scenes follow each other.
-- Buses, groups and Main have no cells; a group's button launches its tracks' cells in that scene.
+- Buses, groups and Main have no cells; a group's button launches its tracks' cells in that scene, and so does *Launch cell* with that place picked.
 
 ### Recording a jam (18.2)
 - **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it (exporting, freezing and bouncing stop the song, so they end it too). One undo step; turned off while a take is being recorded, it's written once the take has ended (DRAFT), so the take stays a step of its own. Until then the jam is only in memory: a crash brings the take back, not the jam. The song's loop is off meanwhile (DRAFT), for the views that borrow it too; saving writes the song's own. A range set, or the loop turned on, during a jam stays once it ends.

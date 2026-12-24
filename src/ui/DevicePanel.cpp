@@ -27,7 +27,6 @@ public:
     Card (DevicePanel& owner, te::Plugin& p) : devicePanel (owner), plugin (&p), sampler (dynamic_cast<SamplerPlugin*> (&p))
     {
         tagElement (*this, "devices/card");
-        addMouseListener (&picker, true);
         name.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (name, TextStyle::label);
         on.setTooltip ("On / bypass");
@@ -68,6 +67,13 @@ public:
     }
 
     te::Plugin& getPlugin() { return *plugin; }
+    std::vector<Knob*> getKnobs() const
+    {
+        std::vector<Knob*> all;
+        for (auto& knob : knobs)
+            all.push_back (knob.get());
+        return all;
+    }
 
     /** The sidechain picker: it walks the routing graph, so only when the song changes. */
     void songChanged()
@@ -250,15 +256,6 @@ private:
     juce::TextButton remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };   // ×
     std::vector<std::unique_ptr<Knob>> knobs;
     /** A group's name over its knobs: a click folds the group to it. */
-    /** A press anywhere on the card, its knobs and buttons too, picks the device. */
-    struct Picker final : juce::MouseListener
-    {
-        explicit Picker (Card& c) : card (c) {}
-        void mouseDown (const juce::MouseEvent&) override { card.devicePanel.pick (card.plugin.get()); }
-        Card& card;
-    };
-    Picker picker { *this };
-
     struct SectionTitle final : juce::Button
     {
         SectionTitle (Card& c, const juce::String& text) : juce::Button (text), card (c)
@@ -400,16 +397,19 @@ private:
                 }
             };
         };
+        devicePanel.pick (plugin.get());   // what the actions act on
         const auto rack = rackOf (*plugin);
+        auto& run = devicePanel.actions;
         juce::PopupMenu menu;
-        menu.addItem (rack ? "Put in a rack inside " + rack.name() : juce::String ("Put in a rack"),
-                      step ([] (te::Track& t, te::Plugin& p) { makeRack (t, { &p }); }));
+        run.addTo (menu, "device.rack", &devicePanel, rack ? "Put in a rack inside " + rack.name() : juce::String());
         if (rack)
-            menu.addItem ("Take out of " + rack.name(), canTakeOut (*plugin->getOwnerTrack(), *plugin), false, step ([] (te::Track& t, te::Plugin& p) { takeOut (t, p); }));
+            run.addTo (menu, "device.takeOut", &devicePanel, "Take out of " + rack.name());
+        run.addTo (menu, "device.moveEarlier", &devicePanel, "Move earlier");
+        run.addTo (menu, "device.moveLater", &devicePanel, "Move later");
         if (isInstrument (*plugin) && dynamic_cast<te::ExternalPlugin*> (plugin.get()) != nullptr)
             menu.addItem ("Send pitch lines (MPE)", true, takesNoteLines (*plugin), step ([] (te::Track&, te::Plugin& p) { setTakesNoteLines (p, ! takesNoteLines (p)); }));
         menu.addSeparator();
-        menu.addItem ("Remove", [p = plugin] { if (p->getOwnerTrack() != nullptr) removeDevice (*p); });
+        run.addTo (menu, "device.remove", &devicePanel, "Remove");
         styleMenu::show (std::move (menu));
     }
 
@@ -701,7 +701,7 @@ private:
         for (const auto& s : surfaces)
         {
             PaintContext ctx { t, this };
-            if (place.has_value() && place->into == s.rack.id())
+            if (panel.rackPicked == s.rack.id() || (place.has_value() && place->into == s.rack.id()))
                 ctx.outline = t.roles.accent;
             paintMaterial (g, s.area.toFloat(), t.material (MaterialRole::panel, "devices/rack"), ctx);
         }
@@ -742,14 +742,18 @@ bool DevicePanel::refreshRacks()
     for (const auto& rack : now)
     {
         content->addAndMakeVisible (*racks.emplace_back (std::make_unique<RackHead> (*track, rack)));
-        racks.back()->onNotice = [this] (const juce::String& message) { notice (message); };
+        racks.back()->onMenu = [this, rack] { showRackMenu (rack); };
     }
     return true;
 }
 
 //==============================================================================
-DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l) : learn (l), selection (s), watcher (w), content (std::make_unique<Strip> (*this))
+DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l, Actions& a) : learn (l), actions (a), selection (s), watcher (w), content (std::make_unique<Strip> (*this))
 {
+    content->addMouseListener (&picker, true);
+    rail.onPick = [this] (const ModSource& source) { pickSource (source); };
+    rail.onMenu = [this] (const ModSource& source) { showSourceMenu (source); };
+    addActions();
     viewport.setViewedComponent (content.get(), false);
     viewport.setScrollBarsShown (false, true);
     addAndMakeVisible (viewport);
@@ -793,6 +797,7 @@ void DevicePanel::setTrack (te::Track* newTrack)
         return;
 
     track = newTrack;
+    rackPicked = sourcePicked = {};
     cards.clear();
     racks.clear();
     rackShape.clear();
@@ -806,24 +811,85 @@ te::Plugin* DevicePanel::chosen() const
     return highlighted != nullptr && track != nullptr && deviceChain (*track).contains (highlighted.get()) ? highlighted.get() : nullptr;
 }
 
+Rack DevicePanel::chosenRack() const
+{
+    if (track == nullptr || rackPicked.isEmpty())
+        return {};
+    const auto rack = findRack (*track, rackPicked);
+    return rack && ! devicesIn (*track, rack).isEmpty() ? rack : Rack();
+}
+
+ModSource DevicePanel::chosenSource() const
+{
+    if (track == nullptr || sourcePicked.isEmpty())
+        return {};
+    const auto source = findSource (track->edit, sourcePicked);
+    return source && source.track() == track.get() ? source : ModSource();
+}
+
+juce::Array<te::Plugin*> DevicePanel::chosenDevices() const
+{
+    if (const auto rack = chosenRack())
+        return devicesIn (*track, rack);
+    auto* device = chosen();
+    return device != nullptr ? juce::Array<te::Plugin*> { device } : juce::Array<te::Plugin*>();
+}
+
+std::vector<Knob*> DevicePanel::chosenKnobs() const
+{
+    if (sourceCard != nullptr && sourceCard->getSource() == chosenSource())
+        return sourceCard->getKnobs();
+    for (auto& rack : racks)
+        if (rack->getRack().id() == rackPicked)
+            return rack->getKnobs();
+    for (auto& card : cards)
+        if (&card->getPlugin() == chosen() && card->isVisible())
+            return card->getKnobs();
+    return {};
+}
+
 void DevicePanel::chooseNext (int step)
 {
-    const auto chain = track != nullptr ? deviceChain (*track) : juce::Array<te::Plugin*>();
-    if (chain.isEmpty())
-        return;
-    auto next = chain.indexOf (chosen());
-    if (next < 0)
-        next = step > 0 ? -1 : chain.size();
-    const auto racks = racksOf (*track);
-    const auto isHidden = [&] (te::Plugin* device)   // in a folded rack: nothing would show which one it is
+    // As they stand: a rack, then what's in it, unless it's folded (nothing would show which one is picked).
+    struct Item { Rack rack; te::Plugin* device; };
+    std::vector<Item> items;
+    std::vector<Rack> seen;
+    for (auto* device : track != nullptr ? deviceChain (*track) : juce::Array<te::Plugin*>())
     {
-        return std::any_of (racks.begin(), racks.end(), [&] (const auto& rack) { return rack.isFolded() && devicesIn (*track, rack).contains (device); });
-    };
-    do
-        next += step;
-    while (juce::isPositiveAndBelow (next, chain.size()) && isHidden (chain[next]));
-    if (juce::isPositiveAndBelow (next, chain.size()))
-        highlight (chain[next]);
+        auto hidden = false;
+        for (const auto& rack : racksAround (*device))
+        {
+            if (! hidden && std::find (seen.begin(), seen.end(), rack) == seen.end())
+            {
+                seen.push_back (rack);
+                items.push_back ({ rack, nullptr });
+            }
+            hidden = hidden || rack.isFolded();
+        }
+        if (! hidden)
+            items.push_back ({ {}, device });
+    }
+    const auto rack = chosenRack();
+    auto* device = chosen();
+    const auto now = std::find_if (items.begin(), items.end(), [&] (const Item& i) { return i.device != nullptr ? i.device == device : i.rack == rack; });
+    const auto next = now != items.end() ? (int) (now - items.begin()) + step : step > 0 ? 0 : (int) items.size() - 1;
+    if (! juce::isPositiveAndBelow (next, (int) items.size()))
+        return;
+    if (const auto& to = items[(size_t) next]; to.device != nullptr)
+        return highlight (to.device);
+    pickRack (items[(size_t) next].rack);
+    showPicked();
+}
+
+void DevicePanel::chooseNextSource (int step)
+{
+    const auto sources = sourcesOf (*track);
+    const auto now = std::find (sources.begin(), sources.end(), chosenSource());
+    const auto next = now != sources.end() ? (int) (now - sources.begin()) + step : step > 0 ? 0 : (int) sources.size() - 1;
+    if (! juce::isPositiveAndBelow (next, (int) sources.size()))
+        return;
+    setShownSource (*track, sources[(size_t) next].id());
+    pickSource (sources[(size_t) next]);
 }
 
 void DevicePanel::stepPreset (int step)
@@ -850,19 +916,201 @@ void DevicePanel::stepPreset (int step)
     notice (error.isNotEmpty() ? error : device->getName() + ": " + file.getFileNameWithoutExtension());
 }
 
-void DevicePanel::pick (te::Plugin* plugin)
+void DevicePanel::pickOnly (te::Plugin* plugin, const juce::String& rack, const juce::String& source)
 {
     highlighted = plugin;
+    rackPicked = rack;
+    sourcePicked = rail.picked = source;
     for (auto& card : cards)
         card->repaint();
+    content->repaint();
+    if (actions.onRun != nullptr)
+        actions.onRun();   // which commands can run now
+}
+
+void DevicePanel::pick (te::Plugin* plugin)               { pickOnly (plugin, {}, {}); }
+void DevicePanel::pickRack (const Rack& rack)             { pickOnly (nullptr, rack.id(), {}); }
+void DevicePanel::pickSource (const ModSource& source)    { pickOnly (nullptr, {}, source.id()); }
+
+void DevicePanel::Picker::mouseDown (const juce::MouseEvent& e)
+{
+    for (auto* c = e.eventComponent; c != nullptr && c != panel.content.get(); c = c->getParentComponent())
+    {
+        if (auto* card = dynamic_cast<Card*> (c))
+            return panel.pick (&card->getPlugin());
+        if (auto* rack = dynamic_cast<RackHead*> (c))
+            return panel.pickRack (rack->getRack());
+        if (auto* source = dynamic_cast<SourceCard*> (c))
+            return panel.pickSource (source->getSource());
+    }
+}
+
+void DevicePanel::bringIntoView (juce::Rectangle<int> area)
+{
+    if (! area.isEmpty())
+        viewport.setViewPosition (std::max (0, area.getX() - ThemeLookAndFeel::theme (*this).space.m), 0);
+}
+
+void DevicePanel::showPicked()
+{
+    refresh();   // a change just made isn't laid out yet
+    if (auto* device = chosen())
+        return bringIntoView (boundsShowing (*device));
+    for (const auto& s : content->surfaces)
+        if (s.rack.id() == rackPicked)
+            return bringIntoView (s.area);
 }
 
 void DevicePanel::highlight (te::Plugin* plugin)
 {
     pick (plugin);
-    if (plugin != nullptr && track != nullptr)
-        if (const auto area = boundsShowing (*plugin); ! area.isEmpty())
-            viewport.setViewPosition (std::max (0, area.getX() - ThemeLookAndFeel::theme (*this).space.m), 0);
+    showPicked();
+}
+
+const std::vector<DevicePanel::Everywhere>& DevicePanel::everywhere()
+{
+    static const std::vector<Everywhere> list {
+        { "device.add", true }, { "device.next", true }, { "device.previous", true }, { "device.toggle", false }, { "device.remove", false },
+        { "device.moveEarlier", false }, { "device.moveLater", false }, { "device.rack", false }, { "device.takeOut", false }, { "device.knobs", true },
+        { "device.nextPreset", false }, { "device.previousPreset", false }, { "rack.fold", false }, { "rack.unpack", false }, { "rack.savePreset", false },
+        { "modulation.next", true }, { "modulation.previous", true }, { "modulation.remove", false } };
+    return list;
+}
+
+void DevicePanel::addActions()
+{
+    const auto step = [this] (std::function<void()> change) { return [this, change] { track->edit.getUndoManager().beginNewTransaction(); change(); }; };
+    const auto onDevice = [this] { return chosen() != nullptr; };
+    const auto onRack = [this] { return bool (chosenRack()); };
+    const auto onEither = [this] { return ! chosenDevices().isEmpty(); };
+    const auto onSource = [this] { return bool (chosenSource()); };
+    const auto onSources = [this] { return dynamic_cast<te::AudioTrack*> (track.get()) != nullptr && ! sourcesOf (*track).empty(); };
+
+    handle ("device.add", [this] { showAddMenu(); }, [this] { return canAdd(); });
+    for (const auto& [id, by] : { std::pair ("device.next", 1), std::pair ("device.previous", -1) })
+        handle (id, [this, way = by] { chooseNext (way); }, [this] { return canAdd(); });
+    handle ("device.toggle", [this]
+    {
+        if (const auto rack = chosenRack())
+        {
+            track->edit.getUndoManager().beginNewTransaction();
+            setRackOn (*track, rack, ! isRackOn (*track, rack));
+        }
+        else
+            setDeviceOn (*chosen(), ! chosen()->isEnabled());
+    }, onEither, [this]
+    {
+        if (const auto rack = chosenRack())
+            return isRackOn (*track, rack);
+        return chosen() != nullptr && chosen()->isEnabled();
+    });
+    handle ("device.remove", [this]
+    {
+        if (const auto rack = chosenRack())
+        {
+            track->edit.getUndoManager().beginNewTransaction();
+            removeRack (*track, rack);
+        }
+        else
+            removeDevice (*chosen());
+    }, onEither);
+    for (const auto& [id, by] : { std::pair ("device.moveEarlier", -1), std::pair ("device.moveLater", 1) })
+        handle (id, step ([this, way = by] { nudge (*track, chosenDevices(), way, chosenRack()); showPicked(); }),
+                [this, way = by] { return track != nullptr && canNudge (*track, chosenDevices(), way, chosenRack()); });
+    handle ("device.rack", step ([this]
+    {
+        const auto rack = chosenRack();
+        pickRack (rack ? wrapRack (*track, rack) : makeRack (*track, { chosen() }));   // the new one, to name or save it
+        showPicked();
+    }), onEither);
+    handle ("device.takeOut", step ([this] { takeOut (*track, *chosen()); }),
+            [this] { return chosen() != nullptr && rackOf (*chosen()) && canTakeOut (*track, *chosen()); });
+    handle ("device.knobs", [this]
+    {
+        if (const auto source = chosenSource(); source && ! (shownSource (*track) == source))
+        {
+            setShownSource (*track, source.id());
+            refresh();
+        }
+        if (const auto knobs = chosenKnobs(); ! knobs.empty())
+            knobs.front()->takeKeys();
+    }, [this, onSource] { return onSource() || ! chosenKnobs().empty(); });
+    for (const auto& [id, by] : { std::pair ("device.nextPreset", 1), std::pair ("device.previousPreset", -1) })
+        handle (id, [this, way = by] { stepPreset (way); }, onDevice);
+    handle ("rack.fold", [this] { const auto rack = chosenRack(); setFolded (rack, ! rack.isFolded()); }, onRack, [this] { return chosenRack() && chosenRack().isFolded(); });
+    handle ("rack.unpack", step ([this] { unpackRack (*track, chosenRack()); }), onRack);
+    handle ("rack.savePreset", [this] { saveRack(); }, onRack);
+    for (const auto& [id, by] : { std::pair ("modulation.next", 1), std::pair ("modulation.previous", -1) })
+        handle (id, [this, way = by] { chooseNextSource (way); }, onSources);
+    handle ("modulation.remove", step ([this] { removeSource (chosenSource()); }), onSource);
+    // The keys every panel shares act on whichever is picked.
+    handle ("edit.delete", [this] { actions.run (chosenSource() ? "modulation.remove" : "device.remove", this); }, [onEither, onSource] { return onEither() || onSource(); });
+    handle ("edit.rename", [this]
+    {
+        if (chosenRack() || chosenSource())
+            rename();
+        else
+            actions.run ("edit.rename", nullptr);
+    }, [this, onRack, onSource] { return onRack() || onSource() || actions.isEnabled ("edit.rename", nullptr); });
+}
+
+void DevicePanel::rename()
+{
+    const auto rack = chosenRack();
+    const auto source = chosenSource();
+    appearance::askForName (rack ? "Name the rack" : "Name this source", rack ? rack.name() : source.name(),
+                            [t = te::makeSafeRef (*track), rackID = rack ? rack.id() : juce::String(), sourceID = source ? source.id() : juce::String()] (const juce::String& wanted)
+    {
+        auto* owner = t.get();
+        if (owner == nullptr || wanted.isEmpty())
+            return;
+        owner->edit.getUndoManager().beginNewTransaction();
+        if (const auto found = findRack (*owner, rackID); rackID.isNotEmpty() && found)
+            renameRack (*owner, found, wanted);
+        if (const auto found = findSource (owner->edit, sourceID); sourceID.isNotEmpty() && found)
+            found.setName (wanted);
+    });
+}
+
+void DevicePanel::saveRack()
+{
+    appearance::askForName ("Name the preset", chosenRack().name(),
+                            [t = te::makeSafeRef (*track), id = chosenRack().id(), panel = juce::Component::SafePointer<DevicePanel> (this)] (const juce::String& wanted)
+    {
+        auto* owner = t.get();
+        const auto found = owner != nullptr ? findRack (*owner, id) : Rack();
+        if (! found)
+            return;
+        juce::String problem;
+        const auto file = savePreset (devicesIn (*owner, found), PresetFolders (owner->edit.engine).mine.getChildFile ("Racks"), wanted, problem);
+        if (panel != nullptr)
+            panel->notice (problem.isEmpty() ? "Saved " + file.getFileNameWithoutExtension() + " in My presets" : problem);
+    });
+}
+
+void DevicePanel::showRackMenu (const Rack& rack)
+{
+    pickRack (rack);   // what the items act on
+    juce::PopupMenu menu;
+    actions.addTo (menu, "edit.rename", this);
+    actions.addTo (menu, "rack.savePreset", this, juce::String (juce::CharPointer_UTF8 ("Save as preset\xe2\x80\xa6")));
+    actions.addTo (menu, "rack.fold", this, "Fold");
+    menu.addSeparator();
+    actions.addTo (menu, "device.rack", this, "Put in another rack");
+    actions.addTo (menu, "rack.unpack", this, "Unpack (keep the devices)");
+    actions.addTo (menu, "device.moveEarlier", this, "Move earlier");
+    actions.addTo (menu, "device.moveLater", this, "Move later");
+    actions.addTo (menu, "device.remove", this, "Remove with its devices");
+    styleMenu::show (std::move (menu));
+}
+
+void DevicePanel::showSourceMenu (const ModSource& source)
+{
+    pickSource (source);
+    juce::PopupMenu menu;
+    actions.addTo (menu, "edit.rename", this);
+    actions.addTo (menu, "modulation.remove", this, "Remove");
+    styleMenu::show (std::move (menu));
 }
 
 void DevicePanel::songChanged()

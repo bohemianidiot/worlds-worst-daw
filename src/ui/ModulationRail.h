@@ -19,6 +19,9 @@ public:
     bool refresh (te::Track*);
     bool isEmpty() const { return chips.empty(); }
     int widthNeeded() const;
+    /** The source outlined as picked: its id, or "". */
+    juce::String picked;
+    std::function<void (const ModSource&)> onPick, onMenu;   // a press on its chip; a right-click, after it's picked
 
     void resized() override;
 
@@ -46,6 +49,7 @@ public:
     /** Polled. True if what it moves changed (so its size may). */
     bool refresh();
     int widthNeeded (int height) const;
+    std::vector<Knob*> getKnobs() const;
 
     void paint (juce::Graphics&) override;
     void resized() override;

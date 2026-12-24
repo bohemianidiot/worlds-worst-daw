@@ -27,6 +27,14 @@ PortalRow through (PortalRow row, ParameterOf of)
 }
 } // namespace
 
+std::optional<double> parseParameter (te::AutomatableParameter& p, const juce::String& typed)
+{
+    const auto number = typed.trim();
+    if (! number.containsAnyOf ("0123456789"))
+        return std::nullopt;
+    return p.valueRange.convertTo0to1 (p.valueRange.getRange().clipValue (number.getFloatValue()));
+}
+
 PortalRow parameterRow (const juce::String& id, const juce::String& label, const juce::String& tip, ParameterOf of, int steps, double neutral)
 {
     auto row = through (rowOf (PortalRow::Kind::number, id, label, tip), of);
@@ -36,10 +44,7 @@ PortalRow parameterRow (const juce::String& id, const juce::String& label, const
     row.parse = [of] (const juce::String& typed) -> std::optional<double>
     {
         auto* p = of();
-        const auto number = typed.trim();
-        if (p == nullptr || ! number.containsAnyOf ("0123456789"))
-            return std::nullopt;
-        return p->valueRange.convertTo0to1 (p->valueRange.getRange().clipValue (number.getFloatValue()));
+        return p != nullptr ? parseParameter (*p, typed) : std::nullopt;
     };
     return row;
 }

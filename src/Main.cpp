@@ -63,7 +63,8 @@ struct Session
         : song (engine, file), transport (song.getEdit(), storage, song.getRecorder()), transportBar (song.getEdit(), transport, watcher, actions),
           arrangement (song.getEdit(), storage, selection, watcher, actions, clipboard),
           grid (song.getEdit(), storage, selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),
-          beat (song, storage, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions), audio (song.getEdit(), storage, selection, watcher, actions)
+          beat (song, storage, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions), audio (song.getEdit(), storage, selection, watcher, actions),
+          devicePanel (selection, watcher, song.getControlLearn(), actions)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
         transportPanel.setName ("Transport");   // no header, but drops name it (DRAFT title)
@@ -84,7 +85,7 @@ struct Session
     wwd::AudioView audio;
     wwd::BeatClock beatClock { song.getEdit() };
     bool offeredRate = false;   // once a song (time-and-pitch.md, 15.3)
-    wwd::DevicePanel devicePanel { selection, watcher, song.getControlLearn() };
+    wwd::DevicePanel devicePanel;
     // Each in its zone's panel (DRAFT titles; the transport has none).
     wwd::Panel transportPanel { wwd::Zone::transport, {}, transportBar };
     wwd::Panel arrangementPanel { wwd::Zone::arrangement, "Arrangement", arrangement };
@@ -455,8 +456,11 @@ public:
             wwd::takes::useAll (*track, wwd::takes::lanesOf (*track)[0]);
             wwd::takes::use (*track, second, { whole.getStart() + whole.getLength() * 0.25, whole.getStart() + whole.getLength() * 0.5 });
             wwd::takes::setShown (*track, true);
+            session->selection.selectTake (*track, wwd::takes::idOf (second));
+            dockHost.toggleMaximised ("arrangement");
+            session->arrangement.scrollToShow (*track);
         });
-        add ([shoot, this] { shoot ("takes", *getTopLevelComponent()); });
+        add ([shoot, this] { shoot ("takes", *getTopLevelComponent()); dockHost.toggleMaximised ("arrangement"); });
         add ([this]   // a stretch of time over two tracks
         {
             const auto all = wwd::te::getAudioTracks (session->song.getEdit());
@@ -931,6 +935,26 @@ public:
             frameTime.setShown (false);
             dockHost.toggleMaximised ("arrangement");
         });
+        group = "picked";   // a rack, a source and a knob with the keys, picked in the Devices panel at its full size
+        add ([this, editFirst]
+        {
+            editFirst (false);
+            dockHost.showPanel ("devices");
+            dockHost.toggleMaximised ("devices");
+            auto& track = *session->selection.getTrack();
+            juce::Array<wwd::te::Plugin*> held;
+            for (const auto* type : { "wwdFilter", "wwdDelay" })
+                if (auto* made = wwd::insertDevice (track, wwd::createStock (track.edit, type)))
+                    held.add (made);
+            const auto rack = wwd::makeRack (track, held);
+            wwd::addMacro (track, rack);
+            wwd::addSource (track, wwd::SourceKind::lfo);
+            session->devicePanel.pickRack (rack);
+            actions.run ("device.moveEarlier");
+        });
+        add ([shoot, this] { shoot ("picked-rack", *getTopLevelComponent()); actions.run ("modulation.next"); actions.run ("modulation.next"); });
+        add ([shoot, this] { shoot ("picked-source", *getTopLevelComponent()); actions.run ("device.next"); actions.run ("device.knobs"); });
+        add ([shoot, this] { shoot ("picked-knob", *getTopLevelComponent()); dockHost.toggleMaximised ("devices"); });
         group = "maximised";
         add ([this, shoot]
         {
@@ -1321,6 +1345,8 @@ private:
                         found.add (audio);
             return found;
         });
+        wwd::handleSlicing (a, [this]() -> wwd::te::Clip* { return session != nullptr ? session->selection.getClips().getFirst() : nullptr; },
+                            [this] (wwd::te::WaveAudioClip& clip, wwd::SliceBy by) { slice (clip, by); });
         // All on, unless every one already loops (Live's Ctrl+L on several clips).
         const auto allLoop = [clips, hasClips]
         {
@@ -1530,11 +1556,33 @@ private:
         const auto onTrack = [selectedTrack] { return selectedTrack() != nullptr; };
         const auto onTakes = [selectedTrack] { return selectedTrack() != nullptr && wwd::takes::lanesOf (*selectedTrack()).size() > 1; };
         for (const auto& [id, by] : { std::pair ("take.next", 1), std::pair ("take.previous", -1) })
-            a.handle (id, [selectedTrack, step = by]
+            a.handle (id, [this, selectedTrack, step = by]
             {
-                selectedTrack()->edit.getUndoManager().beginNewTransaction();
-                wwd::takes::useNext (*selectedTrack(), step);
+                auto& track = *selectedTrack();
+                track.edit.getUndoManager().beginNewTransaction();
+                const auto take = wwd::takes::useNext (track, step);
+                if (wwd::takes::isShown (track))
+                    session->selection.selectTake (track, wwd::takes::idOf (take));
             }, onTakes);
+        const auto onTake = [this, notMidTake] { return notMidTake() && session->selection.getTake().has_value(); };
+        a.handle ("take.use", [this, edit]
+        {
+            const auto take = *session->selection.getTake();
+            edit().getUndoManager().beginNewTransaction();
+            wwd::takes::useAll (*take.track, take.lane);
+        }, onTake);
+        a.handle ("take.delete", [this, edit]
+        {
+            const auto take = *session->selection.getTake();
+            edit().getUndoManager().beginNewTransaction();
+            wwd::takes::remove (*take.track, take.lane);
+        }, onTake);
+        a.handle ("take.deleteAll", [selectedTrack, edit]
+        {
+            edit().getUndoManager().beginNewTransaction();
+            for (const auto& lane : wwd::takes::lanesOf (*selectedTrack()))
+                wwd::takes::remove (*selectedTrack(), lane);
+        }, [selectedTrack, notMidTake] { return notMidTake() && selectedTrack() != nullptr && ! wwd::takes::lanesOf (*selectedTrack()).empty(); });
         using Mode = wwd::te::AutomationMode;
         for (const auto& [id, to] : { std::pair ("automation.read", Mode::read), std::pair ("automation.touch", Mode::touch),
                                       std::pair ("automation.latch", Mode::latch), std::pair ("automation.write", Mode::write) })
@@ -1547,19 +1595,19 @@ private:
             {
                 auto& track = *selectedTrack();
                 track.edit.getUndoManager().beginNewTransaction();
-                wwd::setShownSource (track, wwd::addSource (track, kind).id());
+                const auto source = wwd::addSource (track, kind);
+                wwd::setShownSource (track, source.id());
                 dockHost.showPanel ("devices");
+                session->devicePanel.pickSource (source);
             }, onTrack);
-        const auto onDevices = [this] { return session != nullptr && session->devicePanel.canAdd(); };
-        const auto onDevice = [this] { return session != nullptr && session->devicePanel.chosen() != nullptr; };
-        a.handle ("device.add", [this] { dockHost.showPanel ("devices"); session->devicePanel.showAddMenu(); }, onDevices);
-        for (const auto& [id, step] : { std::pair ("device.next", 1), std::pair ("device.previous", -1) })
-            a.handle (id, [this, by = step] { dockHost.showPanel ("devices"); session->devicePanel.chooseNext (by); }, onDevices);
-        a.handle ("device.toggle", [this] { auto& device = *session->devicePanel.chosen(); wwd::setDeviceOn (device, ! device.isEnabled()); }, onDevice,
-                  [this, onDevice] { return onDevice() && session->devicePanel.chosen()->isEnabled(); });
-        a.handle ("device.remove", [this] { wwd::removeDevice (*session->devicePanel.chosen()); }, onDevice);
-        for (const auto& [id, step] : { std::pair ("device.nextPreset", 1), std::pair ("device.previousPreset", -1) })
-            a.handle (id, [this, by = step] { session->devicePanel.stepPreset (by); }, onDevice);
+        // The Devices panel's own, from any panel: on the device, rack or source outlined there.
+        for (const auto& one : wwd::DevicePanel::everywhere())
+        {
+            const auto handler = [this, id = juce::String (one.id)] { return session != nullptr ? session->devicePanel.handlerFor (id) : nullptr; };
+            a.handle (one.id, [this, handler, opens = one.opens] { if (opens) dockHost.showPanel ("devices"); handler()->run(); },
+                      [handler] { const auto* h = handler(); return h != nullptr && (h->enabled == nullptr || h->enabled()); },
+                      [handler] { const auto* h = handler(); return h != nullptr && h->ticked != nullptr && h->ticked(); });
+        }
         a.handle ("automation.learn", [this]
         {
             auto& learn = session->song.getControlLearn();
@@ -1961,7 +2009,7 @@ private:
         session->arrangement.onSoundsAdded = session->grid.onSoundsAdded = [this] (const juce::Array<juce::File>& files) { offerRate (files); };
         session->arrangement.clicksSnap = [this] { return audioEngine.getStorage().get (wwd::settings::playheadSnaps); };
         session->audio.onJump = session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
-        session->arrangement.onSlice = session->audio.onSlice = [this] (wwd::te::WaveAudioClip& clip, wwd::SliceBy by) { slice (clip, by); };
+        session->audio.onSlice = [this] (wwd::te::WaveAudioClip& clip, wwd::SliceBy by) { slice (clip, by); };
         session->beat.onShowTrack = [this] (wwd::te::Track& track) { session->selection.selectTrack (&track); dockHost.showPanel ("devices"); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)
         {

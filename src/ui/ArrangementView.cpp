@@ -619,10 +619,8 @@ public:
         remove.setTooltip ("Delete this take. What the track plays from it stays.");
         remove.onClick = [this]
         {
-            if (track->edit.getTransport().isRecording())
-                return;
-            track->edit.getUndoManager().beginNewTransaction();
-            takes::remove (*track, take);
+            view.selection.selectTake (*track, takes::idOf (take));
+            view.actions.run ("take.delete", &view);
         };
         for (auto* b : { &useAll, &remove })
         {
@@ -635,12 +633,16 @@ public:
 
     te::Track& getTrack()          { return *track; }
     const takes::Lane& getTake()   { return take; }
+    void editName()                { name.showEditor(); }
     void refresh()                 { if (! name.isBeingEdited()) name.setText (takes::nameOf (take), juce::dontSendNotification); }
 
     void paint (juce::Graphics& g) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        paintHeader (g, *this, t, getLocalBounds().withTrimmedLeft (t.space.m).toFloat(), "arrangement/header");
+        const auto bounds = getLocalBounds().withTrimmedLeft (t.space.m).toFloat();
+        paintHeader (g, *this, t, bounds, "arrangement/header");
+        if (view.selection.isSelected (take))
+            paintSelection (g, t, bounds, materialRadius (t.material (t.partsOf ("arrangement/header").header.material, "arrangement/header"), bounds), "arrangement/header");
     }
 
     void resized() override
@@ -658,6 +660,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        view.selection.selectTake (*track, takes::idOf (take));
         if (e.mods.isPopupMenu())
             view.showTakeMenu (*track, take);
     }
@@ -789,6 +792,8 @@ ArrangementView::~ArrangementView()
 void ArrangementView::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     for (auto& header : headers)
+        header->repaint();
+    for (auto& header : takeHeaders)
         header->repaint();
     refreshProperties();
     repaint();
@@ -1740,7 +1745,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     }
     if (const auto* row = takeAt (e.y))
     {
-        selection.selectTrack (row->track.get());
+        selection.selectTake (*row->track, takes::idOf (row->take));
         if (e.mods.isPopupMenu())
             return showTakeMenu (*row->track, row->take);
         if (e.getNumberOfClicks() == 2)
@@ -1996,8 +2001,8 @@ void ArrangementView::showClipMenu (te::Clip& clip)
                     });
                 menu.addSubMenu (in ? "Fade in shape" : "Fade out shape", shapes);
             }
-        if (auto* wave = dynamic_cast<te::WaveAudioClip*> (&clip); wave != nullptr && onSlice != nullptr)
-            addSlicing (menu, [this, id = clip.itemID] (SliceBy by) { if (auto* w = dynamic_cast<te::WaveAudioClip*> (te::findClipForID (edit, id))) onSlice (*w, by); }, ! warpMarks (*wave).empty());
+        if (dynamic_cast<te::WaveAudioClip*> (&clip) != nullptr)
+            addSlicing (menu, actions, this);
         actions.addTo (menu, "clip.edit", this);
     }
     if (auto* midi = dynamic_cast<te::MidiClip*> (&clip))
@@ -2040,9 +2045,12 @@ void ArrangementView::addActions()
     };
     // A selected marker or section comes first (timeline.md "Focus and selection"): picking one clears clips and points.
     const auto timelineItem = [this] { return selection.getTimelineItem(); };
-    handle ("edit.delete", [this, hasPoints, anySelected, timelineItem]
+    const auto hasTake = [this] { return selection.getTake().has_value(); };
+    handle ("edit.delete", [this, hasPoints, anySelected, timelineItem, hasTake]
     {
-        if (te::Clip::Ptr item = timelineItem())
+        if (hasTake())
+            actions.run ("take.delete", nullptr);
+        else if (te::Clip::Ptr item = timelineItem())
         {
             edit.getUndoManager().beginNewTransaction();
             item->removeFromParent();
@@ -2057,8 +2065,10 @@ void ArrangementView::addActions()
                 actions.run ("track.delete", nullptr);
         }
         headerPicked = false;   // pressed again, it doesn't go on to the next track
-    }, [this, anySelected, timelineItem]
+    }, [this, anySelected, timelineItem, hasTake]
     {
+        if (hasTake())
+            return actions.isEnabled ("take.delete", nullptr);
         return timelineItem() != nullptr || anySelected() || (headerPicked && actions.isEnabled ("track.delete", nullptr));
     });
     handle ("timeline.rename", [this, timelineItem]
@@ -2149,6 +2159,8 @@ void ArrangementView::addActions()
     {
         if (timelineItem() != nullptr)
             return (void) actions.run ("timeline.rename", this);
+        if (const auto take = selection.getTake())
+            return renameTake (*take);
         const auto clips = clipsToName();
         if (clips.isEmpty())
             return (void) (actions.run ("track.rename", this) || actions.run ("edit.rename", nullptr));
@@ -2177,7 +2189,7 @@ void ArrangementView::addActions()
             nameEditor.open (*this, over, first.getName(), done);
     }, [this, timelineItem, clipsToName]
     {
-        return timelineItem() != nullptr || ! clipsToName().isEmpty() || actions.isEnabled ("track.rename", this) || actions.isEnabled ("edit.rename", nullptr);
+        return timelineItem() != nullptr || selection.getTake().has_value() || ! clipsToName().isEmpty() || actions.isEnabled ("track.rename", this) || actions.isEnabled ("edit.rename", nullptr);
     });
     handle ("track.rename", [headerOf] { headerOf()->editName(); }, [headerOf] { return headerOf() != nullptr; });
 }
@@ -2525,30 +2537,32 @@ void ArrangementView::useTake (const Row& row, std::optional<te::TimeRange> part
 
 void ArrangementView::showTakeMenu (te::Track& track, const takes::Lane& take)
 {
+    selection.selectTake (track, takes::idOf (take));   // what the items act on
     juce::PopupMenu menu;
-    const auto onTake = [this, id = track.itemID, takeID = takes::idOf (take)] (auto change)
-    {
-        return [this, id, takeID, change]
-        {
-            auto* t = te::findTrackForID (edit, id);
-            const auto lane = t != nullptr ? takes::laneWithID (*t, takeID) : takes::Lane();
-            if (! lane.isValid() || edit.getTransport().isRecording())
-                return;
-            edit.getUndoManager().beginNewTransaction();
-            change (*t, lane);
-        };
-    };
-    menu.addItem ("Use all of " + takes::nameOf (take), onTake ([] (te::Track& t, const takes::Lane& lane) { takes::useAll (t, lane); }));
+    actions.addTo (menu, "take.use", this, "Use all of " + takes::nameOf (take));
+    actions.addTo (menu, "edit.rename", this);
     menu.addSeparator();
-    menu.addItem ("Delete this take", onTake ([] (te::Track& t, const takes::Lane& lane) { takes::remove (t, lane); }));
-    menu.addItem ("Delete all takes (keep what plays)", onTake ([] (te::Track& t, const takes::Lane&)
-    {
-        for (const auto& lane : takes::lanesOf (t))
-            takes::remove (t, lane);
-    }));
+    actions.addTo (menu, "take.delete", this);
+    actions.addTo (menu, "take.deleteAll", this, "Delete all takes (keep what plays)");
     menu.addSeparator();
     actions.addTo (menu, "track.showTakes", this);
     styleMenu::show (std::move (menu));
+}
+
+void ArrangementView::renameTake (const Selection::Take& take)
+{
+    for (auto& header : takeHeaders)
+        if (header->getTake() == take.lane && headerColumn.getLocalBounds().contains (header->getBounds()))
+            return header->editName();
+    appearance::askForName ("Rename take", takes::nameOf (take.lane), [track = te::makeSafeRef (*take.track), id = takes::idOf (take.lane)] (const juce::String& name)
+    {
+        auto* owner = track.get();
+        const auto lane = owner != nullptr ? takes::laneWithID (*owner, id) : takes::Lane();
+        if (! lane.isValid() || name.isEmpty())
+            return;
+        owner->edit.getUndoManager().beginNewTransaction();
+        takes::rename (lane, name, &owner->edit.getUndoManager());
+    });
 }
 
 void ArrangementView::drawTake (juce::Graphics& g, const Row& r)
@@ -2620,6 +2634,12 @@ void ArrangementView::drawTake (juce::Graphics& g, const Row& r)
                 art.drawRoundedRectangle (bounds.reduced (part.outline / 2), part.radius, part.outline);
             }
         });
+        if (selection.isSelected (r.take))
+        {
+            juce::Graphics::ScopedSaveState state (g);
+            g.reduceClipRegion (lanesArea());
+            paintSelection (g, t, bounds, part.radius, "arrangement/take");
+        }
     }
 
     if (takes::idOf (r.take) == swipedTake && swiped.getLength() > te::TimeDuration())

@@ -200,11 +200,11 @@ juce::Array<te::Clip*> useAll (te::Track& track, const Lane& lane)
     return made;
 }
 
-void useNext (te::Track& track, int step)
+Lane useNext (te::Track& track, int step)
 {
     const auto lanes = lanesOf (track);
     if (lanes.empty())
-        return;
+        return {};
     auto now = -1;
     auto longest = 0.0;
     for (int i = 0; i < (int) lanes.size(); ++i)
@@ -221,6 +221,7 @@ void useNext (te::Track& track, int step)
     const auto count = (int) lanes.size();
     const auto next = now < 0 ? (step > 0 ? 0 : count - 1) : (now + step + count) % count;
     useAll (track, lanes[(size_t) next]);
+    return lanes[(size_t) next];
 }
 
 std::vector<te::TimeRange> playing (te::Track& track, const Lane& lane)

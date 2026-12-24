@@ -1,5 +1,7 @@
 #include "Knob.h"
+#include "DragFeel.h"
 #include "ModulationRail.h"
+#include "ParameterRows.h"
 #include "StyleMenu.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
@@ -224,6 +226,111 @@ std::optional<Modulation> Knob::shownModulation() const
 }
 
 //==============================================================================
+void Knob::takeKeys()
+{
+    setWantsKeyboardFocus (true);
+    setMouseClickGrabsKeyboardFocus (false);
+    grabKeyboardFocus();
+    for (auto* c = getParentComponent(); c != nullptr; c = c->getParentComponent())
+        if (auto* scrolled = dynamic_cast<juce::Viewport*> (c))
+        {
+            const auto at = scrolled->getViewedComponent()->getLocalArea (this, getLocalBounds());
+            const auto seen = scrolled->getViewArea();
+            if (! seen.contains (at))
+                scrolled->setViewPosition (at.getX() < seen.getX() ? at.getX() : at.getRight() - seen.getWidth(), seen.getY());
+            break;
+        }
+    repaint();
+}
+
+void Knob::focusLost (FocusChangeType)
+{
+    stopTurning();
+    setWantsKeyboardFocus (false);
+    repaint();
+}
+
+void Knob::stopTurning()
+{
+    if (std::exchange (turning, false))
+        gesture.end();
+}
+
+bool Knob::keyStateChanged (bool)
+{
+    if (turning && ! juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::upKey) && ! juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::downKey))
+        stopTurning();
+    return false;
+}
+
+bool Knob::keyPressed (const juce::KeyPress& key)
+{
+    const auto is = [&] (int code) { return key.isKeyCode (code); };
+    const auto tab = is (juce::KeyPress::tabKey);
+    if (is (juce::KeyPress::escapeKey))
+    {
+        giveAwayKeyboardFocus();
+    }
+    else if (tab || is (juce::KeyPress::leftKey) || is (juce::KeyPress::rightKey))
+    {
+        std::vector<Knob*> beside;
+        for (auto* c : getParentComponent()->getChildren())
+            if (auto* knob = dynamic_cast<Knob*> (c); knob != nullptr && knob->isVisible())
+                beside.push_back (knob);
+        const auto back = is (juce::KeyPress::leftKey) || (tab && key.getModifiers().isShiftDown());
+        const auto to = (int) (std::find (beside.begin(), beside.end(), this) - beside.begin()) + (back ? -1 : 1);
+        if (juce::isPositiveAndBelow (to, (int) beside.size()))
+            beside[(size_t) to]->takeKeys();
+    }
+    else if (is (juce::KeyPress::upKey) || is (juce::KeyPress::downKey))
+    {
+        const auto step = ! choices.isEmpty() ? 1.0f / (float) std::max (1, choices.size() - 1) : isSwitch ? 1.0f
+                        : 0.01f * (key.getModifiers().isCommandDown() ? fineDrag : 1.0f);
+        if (! std::exchange (turning, true))
+            gesture.begin();
+        gesture.set (juce::jlimit (0.0f, 1.0f, baseNormalised (*param) + (is (juce::KeyPress::upKey) ? step : -step)));
+        refresh();
+    }
+    else if (is (juce::KeyPress::returnKey))
+    {
+        if (usesButton())
+            toggle.onClick();
+        else
+            typeValue ({}, true);
+    }
+    else if (const auto c = key.getTextCharacter(); ! usesButton() && ! key.getModifiers().isCommandDown() && (juce::CharacterFunctions::isDigit (c) || c == '-' || c == '.'))
+    {
+        typeValue (juce::String::charToString (c), true);
+    }
+    else   // Delete is the device's when the panel has the keys: not from in here
+        return is (juce::KeyPress::deleteKey) || is (juce::KeyPress::backspaceKey);
+    return true;
+}
+
+void Knob::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (! usesButton() && value.getBounds().contains (e.getPosition()))
+        typeValue ({}, false);
+}
+
+/** `start`: what's typed so far; nothing: the value as it is, to type over. */
+void Knob::typeValue (const juce::String& start, bool byKeys)
+{
+    stopTurning();
+    typed.open (*this, value.getBounds().withSizeKeepingCentre (getWidth(), ThemeLookAndFeel::theme (*this).size.row), start.isEmpty() ? baseText (*param) : start,
+                [this] (const juce::String& text)
+                {
+                    if (const auto to = parseParameter (*param, text))
+                        gesture.set ((float) *to);
+                    refresh();
+                },
+                [knob = SafePointer (this), byKeys]
+                {
+                    if (byKeys)
+                        juce::MessageManager::callAsync ([knob] { if (knob != nullptr) knob->takeKeys(); });
+                }, start.isEmpty());
+}
+
 juce::var Knob::sourceDrag (const ModSource& source) { return "modulation:" + source.id(); }
 
 namespace
@@ -252,6 +359,8 @@ void Knob::itemDropped (const SourceDetails& d)
 void Knob::paintOverChildren (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
+    if (hasKeyboardFocus (false))
+        paintSelection (g, t, getLocalBounds().toFloat(), (float) t.radius.s, "devices/card");
     if (automated)
         paintAutomatedMark (g, t, control().getBounds().toFloat());
     if (! choices.isEmpty())   // after its name: a button that opens a menu, not a switch

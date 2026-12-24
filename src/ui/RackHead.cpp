@@ -1,10 +1,7 @@
 #include "RackHead.h"
-#include "AppearanceControls.h"
-#include "StyleMenu.h"
-#include "engine/Presets.h"
-#include "engine/Song.h"
 #include "theme/Material.h"
 #include "theme/ThemeLookAndFeel.h"
+#include "theme/Elements.h"
 #include "theme/ThemeText.h"
 
 namespace wwd
@@ -12,7 +9,6 @@ namespace wwd
 namespace
 {
 const juce::String devicePrefix ("device:"), rackPrefix ("rack:");
-juce::String ellipsis (const char* text) { return juce::String (text) + juce::String (juce::CharPointer_UTF8 ("\xe2\x80\xa6")); }
 } // namespace
 
 juce::var DeviceDrag::of (te::Plugin& plugin)   { return devicePrefix + plugin.itemID.toString(); }
@@ -121,6 +117,14 @@ bool RackHead::refresh()
     return changed;
 }
 
+std::vector<Knob*> RackHead::getKnobs() const
+{
+    std::vector<Knob*> all;
+    for (auto& knob : knobs)
+        all.push_back (knob.get());
+    return all;
+}
+
 int RackHead::cellHeight() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
@@ -172,8 +176,8 @@ void RackHead::lookAndFeelChanged()
 
 void RackHead::mouseDown (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu())
-        showMenu();
+    if (e.mods.isPopupMenu() && onMenu != nullptr)
+        onMenu();
 }
 
 void RackHead::mouseDrag (const juce::MouseEvent& e)
@@ -182,60 +186,5 @@ void RackHead::mouseDrag (const juce::MouseEvent& e)
         return;
     if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this); container != nullptr && ! container->isDragAndDropActive())
         container->startDragging (DeviceDrag::of (rack), this);
-}
-
-void RackHead::showMenu()
-{
-    const auto step = [t = track, r = rack] (void (*change) (te::Track&, const Rack&))
-    {
-        return [t, id = r.id(), change]
-        {
-            if (const auto found = findRack (*t, id))
-            {
-                t->edit.getUndoManager().beginNewTransaction();
-                change (*t, found);
-            }
-        };
-    };
-    const juce::Component::SafePointer<RackHead> safe (this);
-    juce::PopupMenu menu;
-    menu.addItem (ellipsis ("Rename"), [safe] { if (safe != nullptr) safe->rename(); });
-    menu.addItem (ellipsis ("Save as preset"), [safe] { if (safe != nullptr) safe->save(); });
-    menu.addItem (rack.isFolded() ? "Unfold" : "Fold", [r = rack] { setFolded (r, ! r.isFolded()); });
-    menu.addSeparator();
-    menu.addItem ("Put in another rack", step ([] (te::Track& t, const Rack& r) { wrapRack (t, r); }));
-    menu.addItem ("Unpack (keep the devices)", step (&unpackRack));
-    menu.addItem ("Remove with its devices", step (&removeRack));
-    styleMenu::show (std::move (menu));
-}
-
-void RackHead::rename()
-{
-    appearance::askForName ("Name the rack", rack.name(), [t = te::makeSafeRef (*track), id = rack.id()] (const juce::String& wanted)
-    {
-        if (auto* owner = t.get(); owner != nullptr && wanted.isNotEmpty())
-            if (const auto found = findRack (*owner, id))
-            {
-                owner->edit.getUndoManager().beginNewTransaction();
-                renameRack (*owner, found, wanted);
-            }
-    });
-}
-
-void RackHead::save()
-{
-    appearance::askForName ("Name the preset", rack.name(), [t = te::makeSafeRef (*track), id = rack.id(), notice = onNotice] (const juce::String& wanted)
-    {
-        auto* owner = t.get();
-        if (owner == nullptr)
-            return;
-        if (const auto found = findRack (*owner, id))
-        {
-            juce::String problem;
-            const auto file = savePreset (devicesIn (*owner, found), PresetFolders (owner->edit.engine).mine.getChildFile ("Racks"), wanted, problem);
-            if (notice != nullptr)
-                notice (problem.isEmpty() ? "Saved " + file.getFileNameWithoutExtension() + " in My presets" : problem);
-        }
-    });
 }
 } // namespace wwd

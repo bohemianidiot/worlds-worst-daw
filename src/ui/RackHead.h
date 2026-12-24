@@ -23,12 +23,13 @@ public:
     RackHead (te::Track&, const Rack&);
     ~RackHead() override;
 
-    std::function<void (const juce::String&)> onNotice;
+    std::function<void()> onMenu;   // a right-click
 
     const Rack& getRack() const { return rack; }
     /** Polled. True if its width may have changed. */
     bool refresh();
     int widthFor (int height) const;
+    std::vector<Knob*> getKnobs() const;
 
     void resized() override;
     void lookAndFeelChanged() override;
@@ -49,8 +50,5 @@ private:
 
     int rowsIn (int height) const;
     int cellHeight() const;
-    void showMenu();
-    void rename();
-    void save();
 };
 } // namespace wwd

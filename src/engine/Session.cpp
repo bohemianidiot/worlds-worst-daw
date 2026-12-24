@@ -273,6 +273,15 @@ int launchChoiceOf (te::LaunchQType type)
     return -1;
 }
 
+int launchAt (te::Clip& clip) { return clip.usesGlobalLaunchQuatisation() ? -1 : launchChoiceOf (clip.getLaunchQuantisation()->type); }
+
+void setLaunchAt (te::Clip& clip, int choice)
+{
+    clip.setUsesGlobalLaunchQuatisation (choice < 0);
+    if (choice >= 0)
+        clip.getLaunchQuantisation()->type = launchChoices[choice].type;
+}
+
 int sceneColour (te::Edit& edit, int scene)
 {
     auto* s = edit.getSceneList().getScenes()[scene];

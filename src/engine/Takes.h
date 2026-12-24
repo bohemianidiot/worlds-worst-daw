@@ -47,8 +47,9 @@ juce::Array<te::Clip*> use (te::Track&, const Lane&, te::TimeRange range);
 /** The whole lane. */
 juce::Array<te::Clip*> useAll (te::Track&, const Lane&);
 
-/** Plays all of the take `step` along (1: the next, -1: the one before, round the end) from the one that plays most now. */
-void useNext (te::Track&, int step);
+/** Plays all of the take `step` along (1: the next, -1: the one before, round the end) from the one that plays most now.
+    Returns it. */
+Lane useNext (te::Track&, int step);
 
 /** The parts of a lane that the track plays now. */
 std::vector<te::TimeRange> playing (te::Track&, const Lane&);

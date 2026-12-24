@@ -37,7 +37,7 @@ Research 2026-12-11 (a handful of searches; behaviour only).
 ### Where the Edit actions go (focus)
 | Action (DRAFT keys) | Arrangement | Notes panel | Beat view | Mixer, Devices, others |
 | --- | --- | --- | --- | --- |
-| Delete (Del, Backspace) | the selected automation points, else the selected clips (automation.md) | the selected notes | **clears the selected row's steps** in the clip being edited (docking.md promised "deletes steps"; Live's Delete on a pad) | disabled |
+| Delete (Del, Backspace) | the selected take (takes.md), automation points, else the selected clips (automation.md) | the selected notes | **clears the selected row's steps** in the clip being edited (docking.md promised "deletes steps"; Live's Delete on a pad) | Devices: the picked device, rack or modulation source. Others: disabled |
 | Select all (Ctrl+A) | every point of the lane last clicked, else every clip | every note | disabled | disabled |
 | Cut / Copy / Paste (Ctrl+X/C/V) | points (paste at the playhead, in the lane last clicked), else clips (paste at the playhead, on the selected track) | notes | disabled | disabled |
 | Duplicate (Ctrl+D) | clips | notes | disabled | disabled |
@@ -48,16 +48,16 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop it (Ctrl+L), Arm track
 ### The list (ids; names as the menus show them)
 - **File:** `file.new` New, `file.open` Open…, `file.save` Save, `file.saveAs` Save As…, `file.export` Export…, `file.importAudio` Import audio file… (Ctrl+I, DRAFT), `file.importMidi` Import MIDI file…, `file.exportMidi` Export MIDI file…
 - **Edit:** `edit.undo`, `edit.redo`, `edit.delete`, `edit.selectAll`, `edit.cut`, `edit.copy`, `edit.paste`, `edit.duplicate`, `edit.rename` Rename (F2), `edit.split`, `edit.quantize`
-- **Clip:** `clip.edit` Edit clip (Enter), `clip.loop` Repeat clips (*Loop clips* until 9.18), `clip.loopPlayback` Loop it (*Loop playback over the selection* until 9.18), `clip.newChanceRoll` New chance roll
-- **Devices** (2026-12-23): `device.add`, `device.next`, `device.previous` (which picks the outlined one, as a click on its card does), `device.toggle`, `device.remove`, `device.nextPreset`, `device.previousPreset`. No keys by default (DRAFT).
+- **Clip:** `clip.edit` Edit clip (Enter), `clip.loop` Repeat clips (*Loop clips* until 9.18), `clip.loopPlayback` Loop it (*Loop playback over the selection* until 9.18), `clip.newChanceRoll` New chance roll, `clip.sliceHits` / `clip.sliceMarkers` / `clip.sliceBeats` / `clip.sliceEighths` / `clip.sliceSixteenths` Slice an audio clip to a beat track
+- **Devices** (2026-12-23): `device.add`, `device.next`, `device.previous` (which picks the outlined one, as a click on its card does), `device.toggle`, `device.remove`, `device.moveEarlier`, `device.moveLater`, `device.rack`, `device.takeOut`, `device.knobs`, `device.nextPreset`, `device.previousPreset`, `rack.fold`, `rack.unpack`, `rack.savePreset`, `modulation.next`, `modulation.previous`, `modulation.remove`. The panel handles them (`DevicePanel::everywhere`) and the app hands them on, so they work from any panel, on what's outlined there. No keys by default (DRAFT).
 - **Track:** `track.newAudio` New audio track, `track.newMidi` New MIDI track (empty), `track.newBeat` New beat track, `track.newBus` New bus, `track.arm` Arm track (adds to the armed set, as right-click ▸ Arm did), `track.rename` Rename track, `track.delete` Delete track, `track.showAutomation` Show automation (the selected track's lanes, a toggle; automation.md, 9.1), `automation.learn` Automate a control (a toggle: the next control moved opens its lane; in the palette and a lane's parameter list; automation.md)
-- **Notes:** `notes.quantizeInput` Quantize while recording, `notes.ghosts` Show other clips' notes (the app runs both wherever focus is; the first is the song's, the second yours, 9.12), `notes.settings` Notes settings... (opens the Settings tab of Properties), `notes.focusProperties` Go to Properties (gives it the keys), `notes.humanizeNow` Humanize now (9.16)
-- **Beat:** `beat.editInPianoRoll`, `beat.renameRow`, `beat.replaceSample` Replace sample…, `beat.rowNote` Row note…, `beat.showNotes` Show notes, `beat.moveRowUp`, `beat.moveRowDown`, `beat.removeRow` (all on the selected row; the Beat view's handlers)
+- **Notes:** `notes.quantizeInput` Quantize while recording, `notes.ghosts` Show other clips' notes (the app runs both wherever focus is; the first is the song's, the second yours, 9.12), `notes.settings` Notes settings... (opens the Settings tab of Properties), `notes.humanizeNow` Humanize now (9.16)
+- **Beat:** `beat.editInPianoRoll`, `beat.renameRow`, `beat.replaceSample` Replace sample…, `beat.rowNote` Row note…, `beat.showNotes` Show notes, `beat.moveRowUp`, `beat.moveRowDown`, `beat.removeRow` (all on the selected row; the Beat view's handlers), `beat.removeVariation`
 - **Transport:** `transport.play` Play / Stop (Space), `transport.goToStart` Go to start (Home), `transport.record` Record (R), `transport.loop` Loop (L), `transport.metronome` Metronome, `transport.stopReturns` Stop returns to where Play began, `transport.stopStays` Stop stays where stopped, `transport.stopToStart` Stop returns to the start
 - **Tempo (timeline.md, 9.3):** `tempo.addChange` Add tempo change, `tempo.addSignatureChange` Add time-signature change (at the playhead, then its field or list)
 - **Markers (timeline.md, 9.3):** `marker.add` Add marker (M), `marker.goTo1` … `marker.goTo9` Go to marker N (1–9), `marker.previous` Previous marker (`,`), `marker.next` Next marker (`.`), `timeline.rename` Rename marker or section
 - **Sections (timeline.md, 9.3):** `section.add` Add section, `section.loop` Loop this section; `edit.duplicate` and `edit.delete` act on a selected section (Delete keeps the music)
-- **View:** `view.arrangement`, `view.mixer`, `view.beat`, `view.notes`, `view.devices`, `view.transport` (show or hide each panel), `view.sounds` (Ctrl+B), `view.findSound` (Ctrl+F), `view.routing`, `view.maximise` (Tab), `view.popOut` (Ctrl+Shift+W), `view.closePanel`, `view.bringOnScreen`, `view.frameTime`, `view.rulerSections` / `view.rulerMarkers` / `view.rulerTempo` Show sections / markers / tempo (the ruler's rows; View ▸ Ruler), `view.palette` Command palette (**Ctrl+Shift+P**, DRAFT)
+- **View:** `notes.focusProperties` Go to Properties (gives the keys to the Properties of the panel you're in, whichever it is; the id is from when only Notes had them), `view.arrangement`, `view.mixer`, `view.beat`, `view.notes`, `view.devices`, `view.transport` (show or hide each panel), `view.sounds` (Ctrl+B), `view.findSound` (Ctrl+F), `view.routing`, `view.maximise` (Tab), `view.popOut` (Ctrl+Shift+W), `view.closePanel`, `view.bringOnScreen`, `view.frameTime`, `view.rulerSections` / `view.rulerMarkers` / `view.rulerTempo` Show sections / markers / tempo (the ruler's rows; View ▸ Ruler), `view.palette` Command palette (**Ctrl+Shift+P**, DRAFT)
 - **Workspaces:** `workspace.1` … `workspace.9` (Ctrl+1–9, named after the tab), `workspace.new`, `workspace.reset`, `workspace.savePreset`, `workspace.close`
 - **Options:** `options.settings` Settings… (Ctrl+,), `options.keys` Keyboard shortcuts and MIDI buttons..., `options.computerKeyboard` Computer keyboard as MIDI keyboard (no key; computer-keyboard.md)
 
@@ -102,7 +102,7 @@ Split, Edit clip, Export MIDI file, New chance roll, Loop it (Ctrl+L), Arm track
 ## Not covered
 - Add-on scripting (roadmap 20.4), macros, the 9.4 tool bar.
 - Actions with arguments (values, the thing under the mouse): the items listed above stay menu items.
-- Panel-specific handlers in the Mixer and Devices (Delete a device, Rename a strip): later, as each gets a selection.
+- Panel-specific handlers in the Mixer: later.
 
 ## Tests
 - **Registry:** every action listed once, ids unique and `category.name`-shaped, every name and category non-empty, every default shortcut used by one action only.
