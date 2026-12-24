@@ -20,7 +20,7 @@ For 10.1:
 - **Operations preview: keep or discard on leaving** (9.11 a): kept today, with Ctrl+Z undoing it. Known and accepted: another write (a recording) or the app's own undo during a preview joins or ends its undo step without the panel noticing. *Note.*
 - **Settings is a layer above everything, not a dock container** (Stephen, 2026-12-17): it and any pop-up window or menu open above every panel, even a maximised one (9.11 b patches it). *(Built 2026-12-23, settings.md:)* Also group Settings by what a setting controls and say where it applies: a Notes tab (Selection box becomes a tool option, Tallest lane lives here and shouldn't also limit the Arrangement), an Arrangement tab; no catch-all "Preferences". [handoffs/m9-playtest-2-feedback.md](../handoffs/m9-playtest-2-feedback.md) items 1, 14, 17. *Change of mind, L.*
 - **Apply the modifier-key guides everywhere** (decisions.md 2026-12-17: Alt free and copy, Shift add and axis lock, Ctrl utility; mouse and wheel gestures): sweep every panel and change what differs (Notes: Shift adds to a selection, Ctrl no longer). *Change of mind, M.*
-- **Each panel's ... menu holds container things; options move to its properties portal** (decisions.md 2026-12-17 "The properties portal"; supersedes the item below for every panel that gets a portal). Each window's portal comes when that window is next worked on; its spec gets a *Properties* section (first drafts in properties-portal.md "Other windows"). *Change of mind, M each.*
+- *(built for Notes, Audio, Arrangement, Beat and Session, 2026-12-23; left: Mixer and Devices)* **Each panel's ... menu holds container things; options move to its properties portal** (decisions.md 2026-12-17 "The properties portal"; supersedes the item below for every panel that gets a portal). Each window's portal comes when that window is next worked on; its spec gets a *Properties* section (first drafts in properties-portal.md "Other windows"). *Change of mind, M each.*
 - *(built 2026-12-23)* **A menu on every panel's header** (9.10 g built it for the Notes panel and the Arrangement; `PanelMenu::addPanelMenu`): the Mixer, Beat, Devices, Routing and Browser panels still hold their options only in right-clicks. Routing has nothing to put in one. *Spec gap, S.*
 - Stock instruments: pitch bend range (fixed at 2 semitones) and the number of voices. Per device, in the song (stock-devices.md, 2026-12-23).
 - **Alt-drag to copy clips in the arrangement and notes** (2026-12-23): the 2026-12-17 rule gives Alt both copying and "off the grid", so one drag would do both; settle that first. *Spec gap, S.*
@@ -36,11 +36,11 @@ For 10.1:
 - *(built 2026-12-23)* **A docked Mixer below the Arrangement starts short**; Essentials at 1920×1080 on Porcelain squeezes the mixer until + Send overlaps M and S. Each view should report a real minimum (the Mixer and Devices do; the others keep a field wide and two rows high). *Spec gap, S.*
 - *(built 2026-12-23)* **Review the File, Edit and View menus as a whole.** *Spec gap, M.*
 - *(built 2026-12-23)* **Open Recent** in the File menu. *Spec gap, S.*
-- **Every panel and side panel resizes by its edges** (Stephen, 2026-12-17, now a CLAUDE.md UI rule): go through every view for panels, side panels, lanes and tracks that can't be dragged wider or taller at their edge (the Notes panel's operations panel is 9.10's; the Devices panel, the Beat view's rows, the Mixer's strips, the Browser), and fix each. *Spec gap, M.*
+- **Every panel and side panel resizes by its edges** (Stephen, 2026-12-17, now a CLAUDE.md UI rule): go through every view for panels, side panels, lanes and tracks that can't be dragged wider or taller at their edge (the Notes panel's operations panel is 9.10's; the Devices panel, the Beat view's rows *(built 2026-12-23)*, the Mixer's strips, the Browser), and fix each. *Spec gap, M.*
 - *(built 2026-12-23)* **A new MIDI track picks a MIDI input** (the first controller found; none when there is none), and **a way to rescan** for a keyboard plugged in or switched on later (a Refresh in the input menu, or found on its own) (9.4 playtest, 2026-12-16). *Spec gap, S–M.*
 
 For 10.2:
-- **The Notes panel in the shipped workspaces** (Stephen, 2026-12-23): it isn't there for him; it should be easy to find wherever notes are written. *Spec gap, S.* docking.md. → push-2.md session D.
+- *(built 2026-12-23)* **The Notes panel in the shipped workspaces** (Stephen, 2026-12-23): it isn't there for him; it should be easy to find wherever notes are written. *Spec gap, S.* docking.md. → push-2.md session D.
 - **How Auto grid should feel** (Stephen, 2026-12-17: "our current auto follow the grid subdivision is a little weird, and I want to talk about how that should feel"): talk it through with him before changing it; custom grid divisions come in 9.12. *Change of mind?, S–M.*
 - *(built 2026-12-23)* **One clipboard for clips and points:** copied automation points live in the Arrangement view, lost on a song switch; once a lane was clicked, Paste only looks at points. *Spec gap, S.*
 - *(built 2026-12-23)* **Right-clicks:** Main's header doesn't select Main or offer *Show automation*; lane headers offer only the mode (no Hide, On). (A point's right-click already offers Reset, Cut, Copy, Duplicate, Delete since 9.4c; the order of a lane's right-click is 9.5's, built: point or segment, Paste and Clear lane, the lane's own, Grid.) *Spec gap, S.*
@@ -95,7 +95,7 @@ A Settings plan (Stephen, 2026-12-17; proposed as its own step before Checkpoint
 ## Settings candidates
 Reviews list what could be a setting here. **Triaged 2026-12-23** (push 2, session C, by "What earns a setting" in settings.md; DRAFT, Stephen can overrule any line). About 145 ideas: **2 built, 8 were settings already, 20 parked, about 115 dropped.** A dropped one comes back when somebody asks for it, not because a review thought of it.
 
-New since the triage: *(none)*
+New since the triage (push 2, session D's review): whether Properties start folded, and whether a preset opens its main panel with them (both are remembered, per workspace); following the playhead by page or smoothly.
 
 **Built:** *When the app opens* (a new song, or the last one); *Added loops follow the song's tempo* (a sound that states its tempo).
 

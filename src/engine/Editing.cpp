@@ -61,6 +61,8 @@ void moveClips (const std::vector<ClipFrom>& clips, te::TimeDuration delta, int 
     const auto tracks = te::getAudioTracks (clips.front().clip->edit);
     for (const auto& c : clips)
     {
+        if (c.clip->getTrack() == nullptr)   // deleted while it was dragged
+            continue;
         putAt (*c.clip, c.position.getStart() + delta, c.position.time);
 
         auto* own = tracks[c.track];

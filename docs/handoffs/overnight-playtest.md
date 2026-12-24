@@ -31,7 +31,7 @@ Recording and saving come first, since a fault there matters most; after that an
 6. *Open recent*, Save on a new song, closing one you never saved.
 
 ## 4. Session grid (10 min)
-1. The Session workspace tab. Double-click cells to make clips, launch them, launch a scene.
+1. The Session workspace tab. Double-click cells to make clips, launch them, launch a scene. How a cell launches is in Properties now, not its right-click: select a few and change *Press* and *Starts at*.
 2. **Rec jam**, Play, launch things, Stop: the arrangement should hold what you heard.
 3. During a jam, press **Rec** on an armed track that was playing its cells, play a bit, Stop: your take must still be there, after what the jam wrote. Then turn Rec jam off while still recording: the jam appears once you stop, and Undo takes them back one at a time. (A fault here was fixed; with the Scarlett is the real check.)
 
@@ -43,9 +43,13 @@ Recording and saving come first, since a fault there matters most; after that an
 5. On the MacBook: with a plugin window open, open a dialog (close an unsaved song). It should come up in front of the plugin.
 6. Notes panel, B: bend a note's pitch line.
 
+7. **Properties beside the Arrangement, Beat and Session** (the button at the top right of each panel, if they're folded). Click a clip and drag or type its Start, Length and Gain; select three clips of different gains and drag it: they keep their differences. Is anything there you'd never use, or missing?
+8. **Notes has its own place now**, beside Devices. Your own tabs are as you left them: right-click one and choose *Add what's new in ...*, or just double-click a MIDI clip. The Session workspace is in the + list beside the tabs. Is Notes tall enough there?
+
 ## 6. Beats (10 min)
 1. A pattern longer than a bar, 7 steps, triplets; variations A, B, C.
 2. Give the snare its own channel. Slice a drum loop into rows.
+3. In Properties, change the kick's Tune, Start and Volume while the beat plays. Drag the edge under a row to make them all taller; double-click it to go back.
 
 ## 7. Keys and look (10 min)
 1. Settings, Keys and MIDI: change a shortcut; teach a KeyLab button and a fader.

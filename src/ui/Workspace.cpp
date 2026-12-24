@@ -810,7 +810,7 @@ struct Arranger
                 const auto between = row ? juce::Rectangle<int> (a.getRight(), area.getY(), b.getX() - a.getRight(), area.getHeight())
                                          : juce::Rectangle<int> (area.getX(), a.getBottom(), area.getWidth(), b.getY() - a.getBottom());
                 out.gaps.push_back ({ path, shownChildren[k], shownChildren[k + 1], row, between });
-                if (! items[k].fixedByContent && ! items[k + 1].fixedByContent)
+                if (! strip && ! items[k].fixedByContent && ! items[k + 1].fixedByContent)
                     out.dividers.push_back ({ path, shownChildren[k], row, between, extents });
             }
             auto childPath = path;

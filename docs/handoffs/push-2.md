@@ -10,7 +10,7 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 | A | Tests side by side, missing tests, guide and docs owed | Sonnet | built 2026-12-23 |
 | B | The "may be wrong" list | Opus | built 2026-12-23 |
 | C | Settings as data | Opus | built 2026-12-23 |
-| D | Properties for Arrangement, Beat and Session | Opus | not started |
+| D | Properties for Arrangement, Beat and Session | Opus | built 2026-12-23 |
 | E | Racks, sources and takes you can select; a jam that survives a crash | Opus | not started |
 | F | Modulation on Main and across tracks; chains side by side in a rack | Opus | not started |
 | H | The timeline's leftovers: sections, tempo tags, grid in odd metres | Sonnet | not started |

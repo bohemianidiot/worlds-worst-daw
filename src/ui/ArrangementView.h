@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/AppSettings.h"
 #include "InlineName.h"
 #include "DragFeel.h"
 #include "engine/Slicing.h"
@@ -278,6 +279,8 @@ private:
     std::optional<te::TimeRange> selectedTime() const;        // the selected stretch, if it's one and not just the cursor
     double gridStep() const;                                  // in beats
     const void* tempoShown = nullptr;                         // the tempo and metre marks Properties read, at the playhead
+    bool recordingShown = false;
+    SettingsWatcher settingsWatcher { storage, { &settings::arrangementFollow }, [this] { refreshProperties(); } };
     const void* metreShown = nullptr;
     /** Paste, and what follows it: at the edit cursor or range if there is one, else at the playhead. */
     void pasteClips();

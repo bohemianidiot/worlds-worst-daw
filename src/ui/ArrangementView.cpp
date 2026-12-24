@@ -1653,8 +1653,9 @@ void ArrangementView::updatePlayhead()
     const auto time = transport.getPosition();
     const void* tempo = &tempoChangeAt (edit, time);
     const void* metre = &signatureChangeAt (edit, time);
-    if (tempo != tempoShown || metre != metreShown)
+    if (tempo != tempoShown || metre != metreShown || transport.isRecording() != recordingShown)   // some can't change in a take
     {
+        recordingShown = transport.isRecording();
         tempoShown = tempo;
         metreShown = metre;
         refreshProperties();

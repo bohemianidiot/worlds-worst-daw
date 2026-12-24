@@ -569,8 +569,11 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
     dragging = false;
     dragged.clear();
     sizeFrom = cell;
-    if (std::exchange (sceneChosen, pressed.kind == Place::Kind::scene) != sceneChosen)
+    if (const auto onScene = pressed.kind == Place::Kind::scene; std::exchange (sceneChosen, onScene) != onScene)
+    {
         repaint();
+        refreshProperties();   // also when what's clicked was selected all along
+    }
     if (pressed.kind == Place::Kind::none)
         return selection.selectClips ({});
     if (pressed.kind == Place::Kind::head && pressed.track != nullptr)

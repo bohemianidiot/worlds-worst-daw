@@ -204,6 +204,10 @@ private:
         expect (row ("input").shown());
         chosen = { bus };
         expect (! row ("input").shown() && ! row ("monitor").shown() && row ("output").shown());
+        chosen = { a, bus, edit->getMasterTrack() };   // each row takes the ones that have it
+        expect (row ("input").shown() && row ("monitor").shown() && row ("output").shown() && row ("colour").shown());
+        row ("name").setFieldText ("Both");
+        expect (a->getName() == "Both" && bus->getName() == "Both" && edit->getMasterTrack()->getName() != "Both");
         chosen = { edit->getMasterTrack() };
         expect (! row ("name").enabled() && ! row ("output").shown() && ! row ("colour").shown());
     }
@@ -366,6 +370,13 @@ private:
             expectEquals (countRows(), 0);
             selection.selectClips ({ one.get(), two.get() });
             selection.dispatchPendingMessages();
+            click (view, "arrangement/session/scene");
+            expectEquals (countRows(), 0, "a scene's rows");
+            selection.selectClips ({ one.get() });
+            selection.dispatchPendingMessages();
+            click (view, "arrangement/session/scene");
+            click (view, "arrangement/session/cell");
+            expectEquals (countRows(), 1, "the cell's again, though it was selected all along");
             window.removeChildComponent (&panel);
         }
 

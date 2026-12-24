@@ -44,7 +44,7 @@ class BeatView::RowEdge final : public juce::Component,
                                 public juce::SettableTooltipClient
 {
 public:
-    explicit RowEdge (BeatView& v) : view (v)
+    RowEdge (BeatView& v, std::function<int()> rowsAbove) : view (v), above (std::move (rowsAbove))
     {
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
         setTooltip ("Drag to make every row taller or lower. Double-click: as tall as the steps.");
@@ -53,12 +53,13 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        view.storage.set (settings::beatRowHeight, juce::jlimit (t.size.row, (int) settings::beatRowHeight.max, from + e.getDistanceFromDragStartY()));
+        view.storage.set (settings::beatRowHeight, juce::jlimit (t.size.row, (int) settings::beatRowHeight.max, from + e.getDistanceFromDragStartY() / (above() + 1)));   // it stays under the mouse
     }
     void mouseDoubleClick (const juce::MouseEvent&) override { view.storage.set (settings::beatRowHeight, 0); }
 
 private:
     BeatView& view;
+    std::function<int()> above;
     int from = 0;
 };
 
@@ -393,7 +394,7 @@ private:
     BeatView& view;
     juce::ReferenceCountedObjectPtr<SamplerPlugin> sampler;
     IconButton mute { "mute", "M" };
-    RowEdge edge { view };
+    RowEdge edge { view, [this] { return index(); } };
     std::optional<bool> painting;           // during a Steps drag that began on a step: what it paints (on or off)
     int hoverStep = -1;
     std::optional<ValueDrag> valueDrag;     // during a value drag that began on an on step
