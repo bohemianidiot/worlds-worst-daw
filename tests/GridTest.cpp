@@ -90,6 +90,29 @@ public:
             expectEquals (wwd::gridName (wwd::gridOf (reopened.getEdit())), juce::String ("Auto T"));
         }
 
+        beginTest ("Auto in odd metres goes from a line a beat straight to bar lines, triplets and dotted too");
+        {
+            auto song = te::createEmptyEdit (t.engine, {});
+            const auto& map = song->tempoSequence;
+            for (const auto numerator : { 3, 5, 7, 4, 6 })
+            {
+                song->tempoSequence.getTimeSig (0)->setStringTimeSig (juce::String (numerator) + "/4");
+                const auto perBar = (double) numerator;
+                for (const auto feel : { wwd::Grid::Feel::straight, wwd::Grid::Feel::triplets, wwd::Grid::Feel::dotted })
+                    for (double pixelsPerSecond = 2.0; pixelsPerSecond < 400.0; pixelsPerSecond *= 1.1)
+                    {
+                        const auto step = wwd::gridBeats ({ wwd::Grid::Value::autoZoom, feel }, map, {}, pixelsPerSecond, 12);
+                        const auto factor = feel == wwd::Grid::Feel::triplets ? 2.0 / 3.0 : feel == wwd::Grid::Feel::dotted ? 1.5 : 1.0;
+                        if (numerator % 2 == 1 && step >= 2.0 * factor)
+                            expect (std::abs (std::fmod (step, perBar)) < 1.0e-6, juce::String (numerator) + "/4: " + juce::String (step) + " beats isn't whole bars");
+                        else if (numerator % 2 == 0 && feel == wwd::Grid::Feel::straight && step > 1.0 && step < perBar)
+                            expectWithinAbsoluteError (step, 2.0, 1.0e-9, "an even bar keeps its 2-beat lines");
+                    }
+            }
+            song->tempoSequence.getTimeSig (0)->setStringTimeSig ("3/4");
+            expectWithinAbsoluteError (wwd::gridBeats ({ wwd::Grid::Value::autoZoom }, map, {}, 20.0, 12), 3.0, 1.0e-9, "no room for beats: the bar, never 2 beats");
+        }
+
         beginTest ("Typed grids: the list's, any note value, so many to a beat or a bar; nonsense is none");
         {
             const auto name = [] (const char* typed)

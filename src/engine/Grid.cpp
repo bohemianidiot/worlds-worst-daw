@@ -125,13 +125,17 @@ double gridBeats (Grid grid, const te::TempoSequence& tempo, te::TimePosition ti
         case Grid::Value::autoZoom:
         {
             const auto pixelsPerBeat = tempo.getBeatsPerSecondAt (time) > 0.0 ? pixelsPerSecond / tempo.getBeatsPerSecondAt (time) : 0.0;
-            for (auto beats = 0.125; beats <= 2.0; beats *= 2.0)
+            // A bar that doesn't halve into 2-beat steps (3/4, 5/4, 7/4) keeps a line a beat until there's only room
+            // for the bar lines: a 2-beat line would sit off centre.
+            auto bars = beatsPerBar (tempo, time);
+            const auto odd = std::fmod (bars, 2.0) > 1.0e-6;
+            for (auto beats = 0.125; beats <= (odd ? 1.0 : 2.0); beats *= 2.0)
                 if (beats * factor * pixelsPerBeat >= minPixels)
                     return beats * factor;
-            auto bars = beatsPerBar (tempo, time);   // coarser than 1/2: a bar, then 2, 4, ... bars
-            while (bars * barFactor * pixelsPerBeat < minPixels && bars < 1024.0)
+            const auto each = odd ? 1.0 : barFactor;   // coarser: a bar, then 2, 4, ... bars
+            while (bars * each * pixelsPerBeat < minPixels && bars < 1024.0)
                 bars *= 2.0;
-            return bars * barFactor;
+            return bars * each;
         }
         default:                    return named (grid.value).beats * factor;
     }

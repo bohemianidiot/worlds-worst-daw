@@ -100,7 +100,7 @@ Research 2026-12-15 (searches listed under Sources; behaviour only, CLAUDE.md "L
 - The Export window's range list gets **each section by name** after *Whole song* and *Loop* (`Section: Chorus (bars 17–24)`; duplicate names numbered), rendered exactly like *Loop* (no tail). Reaper's region render, minus its matrix.
 
 ### Grid and snapping across changes
-- Snapping counts from the **start of the bar** at the position, not from the song's beat 0: after a bar of 3/4, *Bar* snaps to the new bar lines and *1/2* to beats 1 and 3 of each bar. Grid lines in the lanes are drawn the same way. Finer values (quarters and below) were already right, since every beat is a quarter (decision 5).
+- Snapping counts from the **start of the bar** at the position, not from the song's beat 0: after a bar of 3/4, *Bar* snaps to the new bar lines and *1/2* to beats 1 and 3 of each bar. Grid lines in the lanes are drawn the same way. Finer values (quarters and below) were already right, since every beat is a quarter (decision 5). **Auto in a bar that doesn't halve** (3/4, 5/4, 7/4, triplet and dotted feels too) goes from a line a beat to bar lines: a 2-beat line would sit off centre. Snapping follows the same steps.
 
 ### Customising (pillar 9)
 Names and colours of markers and sections; which rows show; marker keys (actions, remappable in 10.3); the section default length and name list (named constants, DRAFT).
