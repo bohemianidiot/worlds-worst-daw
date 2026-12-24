@@ -360,6 +360,27 @@ private:
                 }
         expectEquals (kept, 3);
         expect (edit.getTransport().looping.get());
+
+        beginTest ("Another device starting mid-take (the interface unplugged, or its buffer size changed) keeps what was recorded");
+        {
+            const wwd::TakesOutliveDevice keeper (t.engine);
+            edit.getTransport().looping = false;
+            edit.getTransport().setPosition (at (400.0));
+            transport.toggleRecord();
+            juce::AudioBuffer<float> more (2, 2 * 48000);
+            more.clear();
+            player.process (more);
+            expect (edit.getTransport().isRecording());
+            t.engine.getDeviceManager().getHostedAudioDeviceInterface().prepareToPlay (48000.0, 128);
+            t.engine.getDeviceManager().dispatchPendingUpdates();
+            expect (! edit.getTransport().isRecording());
+            te::Clip* made = nullptr;
+            for (auto* clip : track.getClips())
+                if (clip->getPosition().getStart() >= at (399.9))
+                    made = clip;
+            expect (made != nullptr && made->getPosition().getLength().inSeconds() > 1.9);
+            expect (made != nullptr && made->getSourceFileReference().getFile().existsAsFile());
+        }
     }
 };
 

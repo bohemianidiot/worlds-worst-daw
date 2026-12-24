@@ -162,6 +162,23 @@ DeviceChange classifyDeviceChange (const DeviceId& wanted, bool lost, const Devi
 
 /** Owns the Tracktion Engine and keeps an audio device open: picks one on first launch,
     falls back when the device is lost, and switches back when it returns. */
+/** Ends a recording, keeping its takes, as an audio device starts: another one after an unplug, or the same with other
+    settings. Tracktion then makes its inputs again, and would delete whatever they were recording. */
+class TakesOutliveDevice final : private juce::AudioIODeviceCallback
+{
+public:
+    explicit TakesOutliveDevice (te::Engine&);
+    ~TakesOutliveDevice() override;
+
+private:
+    te::Engine& engine;
+    void audioDeviceAboutToStart (juce::AudioIODevice*) override;
+    void audioDeviceStopped() override {}
+    void audioDeviceIOCallbackWithContext (const float* const*, int, float* const* out, int numOut, int numSamples, const juce::AudioIODeviceCallbackContext&) override;
+    JUCE_DECLARE_WEAK_REFERENCEABLE (TakesOutliveDevice)
+    JUCE_DECLARE_NON_COPYABLE (TakesOutliveDevice)
+};
+
 class AudioEngine final : private juce::ChangeListener,
                           private juce::AudioIODeviceType::Listener,
                           private juce::Timer
@@ -188,6 +205,7 @@ public:
 private:
     AppPropertyStorage& storage;   // owned by the engine
     te::Engine engine;
+    TakesOutliveDevice takesOutliveDevice { engine };
     DeviceId wanted, fallback;
     bool lost = false;
     std::vector<DeviceId> knownDevices;   // retry the wanted device only when this list changes

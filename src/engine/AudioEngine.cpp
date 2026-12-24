@@ -185,6 +185,33 @@ struct AppBehaviour final : te::EngineBehaviour
 };
 } // namespace
 
+TakesOutliveDevice::TakesOutliveDevice (te::Engine& e) : engine (e)
+{
+    engine.getDeviceManager().deviceManager.addAudioCallback (this);   // after Tracktion's own, so it's told first
+}
+
+TakesOutliveDevice::~TakesOutliveDevice() { engine.getDeviceManager().deviceManager.removeAudioCallback (this); }
+
+void TakesOutliveDevice::audioDeviceAboutToStart (juce::AudioIODevice*)
+{
+    // Now, not later: Tracktion has asked for a message of its own to do its part in.
+    if (! juce::MessageManager::getInstance()->isThisTheMessageThread())
+    {
+        juce::MessageManager::callAsync ([self = juce::WeakReference<TakesOutliveDevice> (this)] { if (self != nullptr) self->audioDeviceAboutToStart (nullptr); });
+        return;
+    }
+    for (auto* transport : te::TransportControl::getAllActiveTransports (engine))
+        if (transport->isRecording())
+            transport->stop (false, false);
+}
+
+void TakesOutliveDevice::audioDeviceIOCallbackWithContext (const float* const*, int, float* const* out, int numOut, int numSamples, const juce::AudioIODeviceCallbackContext&)
+{
+    for (int i = 0; i < numOut; ++i)   // JUCE adds what each callback leaves here
+        if (out[i] != nullptr)
+            juce::FloatVectorOperations::clear (out[i], numSamples);
+}
+
 AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s, std::unique_ptr<te::UIBehaviour> ui)
     : storage (*s), engine (std::move (s), std::move (ui), std::make_unique<AppBehaviour>()), wanted (storage.getWantedDevice())
 {
