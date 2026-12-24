@@ -929,8 +929,9 @@ void NotesView::followPass()
         now = juce::jlimit (0, passes - 1, (int) std::floor ((beat - source->loop().getStart()) / source->loop().getLength()));
     if (now == pass)
         return;
+    repeats.insert_or_assign (pass, std::move (stages));   // nothing has changed but which one is shown
+    stages = stagesIn (now);
     pass = now;
-    stage();
     findRows();
     portal->refresh();
     repaint();

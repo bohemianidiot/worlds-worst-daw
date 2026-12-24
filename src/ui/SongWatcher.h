@@ -37,6 +37,7 @@ private:
     te::Edit& edit;
     juce::ListenerList<Listener> listeners;
     DriveWatcher drives { edit };
+    bool drivesTurned = false;   // during a take: playback catches up once it has ended
     int ticks = 0;
 
     // The transport writes its position into the song continuously while playing: of the transport, only the loop is

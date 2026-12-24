@@ -159,7 +159,6 @@ void bringUpToDate (te::Edit& edit)
     migrateBeats (edit);         // songs made before 9.0b
     migrateSwing (edit);         // songs made before 9.4b (after migrateBeats, whose clips carry swing)
     openSession (edit);          // nothing is launched yet, so every track plays its arrangement
-    songID (edit);               // songs made before 2026-12-24, and a new one
 }
 } // namespace
 
@@ -502,6 +501,9 @@ juce::String Song::collect()
     keepBases (*edit);
     for (auto* plugin : te::getAllPlugins (*edit, true))
         collectState (*plugin);
+    for (auto* track : te::getAllTracks (*edit))
+        for (const auto& source : sourcesOf (*track))
+            lastingIdOf (source);   // each has one from its first save
     for (auto* modifier : te::getAllModifiers (*edit))
         collectMovedControls (*modifier);
     for (auto* track : te::getAudioTracks (*edit))

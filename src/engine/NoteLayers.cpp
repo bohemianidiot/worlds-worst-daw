@@ -385,6 +385,20 @@ std::set<int> standsOn (te::MidiClip& clip, int layer)
     return out;
 }
 
+/** A source can move a note over an end of the loop, where it sounds on the loop's other side: written down, it goes there.
+    `held`: as the clip has it, undriven. */
+static Note roundLoop (te::MidiClip& clip, Note n, const Note& held)
+{
+    if (! clip.isLooping())
+        return n;
+    const auto from = clip.getLoopStartBeats().inBeats(), length = clip.getLoopLengthBeats().inBeats();
+    const auto isIn = [&] (double beat) { return beat >= from - 1.0e-6 && beat < from + length - 1.0e-6; };
+    const auto at = std::max (0.0, n.start);
+    if (length > 0.0 && isIn (held.start) && ! isIn (at))
+        n.start = at - std::floor ((at - from) / length + 1.0e-6) * length;
+    return n;
+}
+
 void makePermanent (te::MidiClip& clip, int layer, int pass)
 {
     const auto going = standsOn (clip, layer);
@@ -392,7 +406,7 @@ void makePermanent (te::MidiClip& clip, int layer, int pass)
     DriveReader driven (clip, pass);
     const auto made = work.run (&going, &driven);
     for (size_t i = 0; i < made.size(); ++i)
-        work.held[i].was = made[i];
+        work.held[i].was = roundLoop (clip, made[i], noteOf (*work.held[i].note));
     std::erase_if (work.layers, [&going] (auto& l) { return going.contains (l.id); });   // a groove one took off stays off
     work.finish();
 }
@@ -402,8 +416,9 @@ void makeAllPermanent (te::MidiClip& clip, int pass)
     if (! clip.state.getChildWithName (layersID).isValid())
         return;
     DriveReader reader (clip, pass);
-    for (const auto& [note, n] : drivenNotes (clip, reader))
+    for (const auto& [note, moved] : drivenNotes (clip, reader))
     {
+        const auto n = roundLoop (clip, moved, noteOf (*note));
         auto& held = const_cast<te::MidiNote&> (*note);
         held.setStartAndLength (te::BeatPosition::fromBeats (n.start), te::BeatDuration::fromBeats (n.length), undoOf (clip));
         held.setNoteNumber (n.pitch, undoOf (clip));

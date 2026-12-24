@@ -247,6 +247,15 @@ ModSource findSource (te::Edit& edit, const juce::String& id)
     return { {}, te::getMacroParameterForID (edit, itemID) };
 }
 
+juce::String lastingIdOf (const ModSource& source)
+{
+    static const juce::Identifier id ("wwdSourceID");
+    auto state = source.state();
+    if (! state.hasProperty (id))
+        state.setProperty (id, juce::Uuid().toString(), nullptr);
+    return state[id].toString();
+}
+
 ModSource addSource (te::Track& track, SourceKind kind)
 {
     if (! canHaveSource (track, kind))

@@ -39,8 +39,10 @@ void SongWatcher::handleAsyncUpdate()
 
 bool SongWatcher::lookAtDrives()
 {
-    if (isAnythingRecording (edit) || ! drives.changed())   // a take isn't disturbed: it's heard once that has ended
+    drivesTurned = drives.changed() || drivesTurned;
+    if (! drivesTurned || isAnythingRecording (edit))   // a take isn't disturbed: it's heard once that has ended
         return false;
+    drivesTurned = false;
     edit.restartPlayback();
     triggerAsyncUpdate();
     return true;

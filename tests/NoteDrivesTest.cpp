@@ -440,6 +440,32 @@ public:
             }
         }
 
+        beginTest ("A note a source moves over the loop's end sounds at the top of the next round, and still does once it's permanent");
+        for (const bool one : { true, false })
+        {
+            DrivenSong s (t.engine);
+            const auto late = wwd::ClipNotes (*s.clip).add ({ 0, 3.6, 0.25, 72, 60 });
+            const auto macro = wwd::addSource (*s.track, wwd::SourceKind::macro);
+            wwd::setValue (*macro.macro, 1.0f);
+            wwd::NoteLayer l;
+            l.kind = "quantize";
+            l.values = { { "starts", 0.0 } };
+            l.gridStep = 1.0;
+            l.drives = { { macro.id(), "starts", 1.0f } };
+            wwd::addLayer (*s.clip, l, { late });
+            const auto starts = [&s]
+            {
+                juce::StringArray at;
+                for (const auto& n : heard (*s.clip))
+                    if (n.pitch == 72)
+                        at.add (juce::String (n.beat, 2));
+                return at.joinIntoString (" ");
+            };
+            expectEquals (starts(), juce::String ("4.00 8.00"));
+            one ? wwd::makePermanent (*s.clip, wwd::layersOf (*s.clip)[0].id, 0) : wwd::makeAllPermanent (*s.clip, 0);
+            expectEquals (starts(), juce::String ("0.00 4.00 8.00"));
+        }
+
         beginTest ("Copying, deleting and bringing tracks and clips: what drives the notes comes, stays or goes with them");
         {
             DrivenSong s (t.engine);
@@ -544,6 +570,19 @@ public:
             expect (! pasteIn ("Two", false), "another song");
             expect (pasteIn ("One", false), "its own");
             expect (! pasteIn ("One", true), "its own, the source gone");
+            {
+                wwd::Song song (t.engine, fileOf ("One"));
+                wwd::removeSource (wwd::findSource (song.getEdit(), id));
+                for (auto* clip : te::getAudioTracks (song.getEdit()).getLast()->getClips())   // so the source had the highest number
+                    te::Clip::Ptr (clip)->removeFromParent();
+                expect (song.save());
+            }
+            {
+                wwd::Song song (t.engine, fileOf ("One"));
+                expectEquals (wwd::addSource (*te::getAudioTracks (song.getEdit()).getLast(), wwd::SourceKind::macro).id(), id, "the number comes round again, or this shows nothing");
+                expect (song.save());
+            }
+            expect (! pasteIn ("One", false), "its own, and another source with the old one's number");
         }
 
         beginTest ("Turning what drives the notes is noticed, once; a lane or a source moving it isn't, nor anything else");

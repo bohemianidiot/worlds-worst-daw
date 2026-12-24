@@ -58,10 +58,6 @@ te::TimePosition joinOf (te::AudioClipBase& left, te::AudioClipBase& right);
     it, the clips meeting at `join` again. */
 void crossfade (te::AudioClipBase& left, te::AudioClipBase& right, te::TimePosition join, te::TimeDuration length);
 
-/** What tells a song from any other, saved in it, so the same however often it's opened (a copy of its file shares it, and its
-    sources). Given the first time it's asked for. */
-juce::String songID (te::Edit&);
-
 /** Copied clips, app-wide, so they paste into any song (docs/systems/editing.md, 7.3). */
 class ClipClipboard
 {
@@ -103,7 +99,7 @@ private:
         int scene = -1;     // a cell's, counted from the first copied
         juce::File audio;   // an audio clip's source file
         std::vector<RowSound> rows;   // a beat clip's
-        juce::String song;            // whose sources may drive its notes (songID)
+        std::map<juce::String, juce::String> sources;   // what drives its notes, and which it really is (lastingIdOf)
     };
     CurveClipboard points;
     std::vector<Entry> entries;

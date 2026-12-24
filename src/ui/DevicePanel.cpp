@@ -1140,7 +1140,13 @@ void DevicePanel::addActions()
         setShownSource (*track, moved.id());
         pickSource (moved);
     }), [this, sendTo] { auto* to = sendTo(); return to != nullptr && canMoveSource (chosenSource(), *to); },
-        [this] { return chosenSource().reachesSong(); });
+        [this] { return chosenSource().reachesSong(); }).name = [this, sendTo]
+    {
+        const juce::String name ("Reach the whole song");
+        const auto source = chosenSource();
+        auto* to = sendTo();
+        return to != nullptr && source.reachesSong() && ! canMoveSource (source, *to) ? name + " (it moves things, or takes kept, on other tracks)" : name;
+    };
     // The keys every panel shares act on whichever is picked.
     handle ("edit.delete", [this] { actions.run (chosenSource() ? "modulation.remove" : "device.remove", this); }, [onEither, onSource] { return onEither() || onSource(); });
     handle ("edit.rename", [this]

@@ -1405,6 +1405,8 @@ void Portal::refresh()
 
 void Portal::poll()
 {
+    if (! isVisible())   // a row that follows a source works it out afresh
+        return;
     for (auto* r : rows)
         r->poll();
 }

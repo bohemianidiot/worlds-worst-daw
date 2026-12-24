@@ -359,6 +359,8 @@ public:
             play (0.5);
             wwd::setValue (*macro.macro, 0.8f);
             expect (cells.isRecording() && ! watcher.lookAtDrives());
+            wwd::setGrooveDrives (*clip, { { macro.id(), "amount", 0.4f } });   // and what's looked at starts afresh, still during it
+            expect (! watcher.lookAtDrives());
             transport.stop (false, false);
             expect (! cells.isRecording() && watcher.lookAtDrives());
             pumpMessages (300);

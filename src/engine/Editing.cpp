@@ -267,7 +267,9 @@ void ClipClipboard::add (te::Clip& clip, int trackOffset, te::TimeRange part, te
 {
     Entry entry;
     entry.state = clip.state.createCopy();
-    entry.song = songID (clip.edit);
+    for (const auto& id : drivingSources (entry.state))
+        if (const auto source = findSource (clip.edit, id))
+            entry.sources[id] = lastingIdOf (source);
     entry.trackOffset = trackOffset;
     entry.startOffset = part.getStart() - from;
     entry.beats = clip.edit.tempoSequence.toBeats (part).getLength();
@@ -299,14 +301,6 @@ void ClipClipboard::add (te::Clip& clip, int trackOffset, te::TimeRange part, te
     entries.push_back (entry);
 }
 
-juce::String songID (te::Edit& edit)
-{
-    static const juce::Identifier id ("wwdSongID");
-    if (! edit.state.hasProperty (id))
-        edit.state.setProperty (id, juce::Uuid().toString(), nullptr);
-    return edit.state[id].toString();
-}
-
 juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTrack, te::TimePosition time, std::vector<int>* scenes) const
 {
     juce::Array<te::Clip*> pasted;
@@ -331,10 +325,12 @@ juce::Array<te::Clip*> ClipClipboard::paste (te::Edit& edit, te::Track& firstTra
         }
 
         auto state = entry.state.createCopy();
-        if (entry.song == songID (edit))
-            dropLostDrives (state, edit);
-        else
-            dropDrives (state);
+        dropDrives (state, [&] (const juce::String& id)
+        {
+            const auto source = findSource (edit, id);
+            const auto was = entry.sources.find (id);
+            return source && was != entry.sources.end() && was->second == lastingIdOf (source);
+        });
         te::EditItemID::remapIDs (state, nullptr, edit);
         if (auto* clip = te::insertClipWithState (*track, state))
         {
