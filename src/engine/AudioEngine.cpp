@@ -52,6 +52,10 @@ namespace
 /** Plugins are scanned in a child process (this exe again), so a crashing plugin can't take the app down. */
 struct AppBehaviour final : te::EngineBehaviour
 {
+    explicit AppBehaviour (bool h) : hardware (h) {}
+    const bool hardware;
+    bool autoInitialiseDeviceManager() override { return hardware; }
+    bool addSystemAudioIODeviceTypes() override { return hardware; }
     bool canScanPluginsOutOfProcess() override { return true; }
     te::EditLimits getEditLimits() override    { return editLimits(); }
     bool enableReadAheadForTimeStretchNodes() override { return true; }   // stretching is done ahead, off the audio thread (time-and-pitch.md)
@@ -90,10 +94,12 @@ void TakesOutliveDevice::audioDeviceIOCallbackWithContext (const float* const*, 
             juce::FloatVectorOperations::clear (out[i], numSamples);
 }
 
-AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s, std::unique_ptr<te::UIBehaviour> ui)
-    : storage (*s), engine (std::move (s), std::move (ui), std::make_unique<AppBehaviour>()), wanted (storage.getWantedDevice())
+AudioEngine::AudioEngine (std::unique_ptr<AppPropertyStorage> s, std::unique_ptr<te::UIBehaviour> ui, bool hardware)
+    : storage (*s), engine (std::move (s), std::move (ui), std::make_unique<AppBehaviour> (hardware)), wanted (storage.getWantedDevice())
 {
     auto& adm = getDeviceManager();
+    if (! hardware)
+        engine.getDeviceManager().getHostedAudioDeviceInterface();   // while there is one, Tracktion leaves the machine's MIDI ports alone
     engine.getDeviceManager().setMidiDeviceScanIntervalSeconds (midiScanSeconds);   // saved as off if the app died mid-take (Recorder)
 
     if (wanted.name.isEmpty())   // first launch

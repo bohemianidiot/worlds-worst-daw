@@ -604,9 +604,13 @@ std::unique_ptr<te::Edit> openForCopying (te::Engine& engine, const juce::ValueT
     return edit;
 }
 
+static juce::File ownFolder;   // set once, as the app starts
+
+void Song::setDefaultFolder (const juce::File& folder) { ownFolder = folder; }
+
 juce::File Song::defaultFolder()
 {
-    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("WorldsWorstDAW");
+    return ownFolder != juce::File() ? ownFolder : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("WorldsWorstDAW");
 }
 
 //==============================================================================

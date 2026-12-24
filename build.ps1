@@ -89,7 +89,8 @@ try {
             $checks += [int] $m.Matches[0].Groups[2].Value
             $failures += [int] $m.Matches[0].Groups[3].Value
         }
-        $summary = "$tests tests, $checks checks passed, $failures failed"
+        $app = if (Select-String $log -Pattern 'The app opened, showed every panel and closed' -Quiet) { 'the app opens and closes' } else { 'THE APP DID NOT OPEN AND CLOSE' }
+        $summary = "$tests tests, $checks checks passed, $failures failed; $app"
         if ($failedRun) {
             Write-Host "FAIL: $summary (a part that crashed or hung isn't counted; see $log)" -ForegroundColor Red
             exit 1

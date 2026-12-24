@@ -47,6 +47,7 @@ if [[ $test -eq 1 ]]; then
     summary=$(awk 'match($0, /(PASS|FAIL): [0-9]+ tests, [0-9]+ checks passed, [0-9]+ failed/) {
             split(substr($0, RSTART, RLENGTH), w, " "); t += w[2]; c += w[4]; f += w[7] }
         END { printf "%d tests, %d checks passed, %d failed", t, c, f }' "$log")
+    if grep -q 'The app opened, showed every panel and closed' "$log"; then summary+="; the app opens and closes"; else summary+="; THE APP DID NOT OPEN AND CLOSE"; fi
     if [[ $verdict == FAIL ]]; then stop "FAIL: $summary (a part that crashed or hung isn't counted; see $log)"; fi
     echo "PASS: $summary"
 fi

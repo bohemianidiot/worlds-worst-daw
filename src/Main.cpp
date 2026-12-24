@@ -44,6 +44,7 @@
 #include "ui/DockHost.h"
 #include "ui/WorkspaceBar.h"
 #include "ui/theme/ThemeManager.h"
+#include <iostream>
 
 namespace
 {
@@ -951,16 +952,41 @@ public:
             add ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase() + "-2560x1440", *getTopLevelComponent()); });
         }
         steps->push_back ([] { juce::JUCEApplication::getInstance()->quit(); });
-        runSteps (steps, 0, 1500);
+        runSteps (steps, 0, 1000);
     }
 
-    static void runSteps (std::shared_ptr<std::vector<std::function<void()>>> steps, size_t i, int delayMs)
+    /** `--check-start`: every workspace, every panel, Settings and the palette, each shown for a moment as they'd be by
+        hand, and every menu built; then the window is closed as its button closes it. Anything on the way that crashes or waits for an answer
+        fails the check (docs/systems/build.md "The app itself"). */
+    void checkStart (std::function<void()> onShown)
     {
-        juce::Timer::callAfterDelay (delayMs, [steps, i]
+        auto steps = std::make_shared<std::vector<std::function<void()>>>();
+        for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
+            steps->push_back ([this, i] { workspaces.switchTo (i); showWorkspace(); });
+        for (int i = 0; i < getMenuBarNames().size(); ++i)
+            steps->push_back ([this, i] { getMenuForIndex (i, {}); });
+        for (const auto* id : songPanels)
+            steps->push_back ([this, id] { dockHost.showPanel (id); });
+        for (const auto* id : { "sounds", "guide" })
+            steps->push_back ([this, id] { dockHost.showPanel (id); });
+        steps->push_back ([this] { openSettings(); });
+        steps->push_back ([this] { actions.run ("view.palette"); });
+        steps->push_back ([this, onShown]
+        {
+            palette.close();
+            onShown();
+            juce::JUCEApplication::getInstance()->systemRequestedQuit();
+        });
+        runSteps (steps, 0, 100);
+    }
+
+    static void runSteps (std::shared_ptr<std::vector<std::function<void()>>> steps, size_t i, int eachMs)
+    {
+        juce::Timer::callAfterDelay (eachMs, [steps, i, eachMs]
         {
             (*steps)[i]();
             if (i + 1 < steps->size())
-                runSteps (steps, i + 1, 1000);
+                runSteps (steps, i + 1, eachMs);
         });
     }
 
@@ -2356,12 +2382,17 @@ public:
         {
             return commandLine.fromFirstOccurrenceOf (name, false, false).upToFirstOccurrenceOf (" --", false, false).trim().unquoted();
         };
-        const auto settings = option ("--settings=");
+        const auto checking = commandLine.contains ("--check-start");
+        if (checking)
+            startCheck();
+        const auto settings = checking ? checkFolder.getFullPathName() : option ("--settings=");
+        if (settings.isNotEmpty())
+            wwd::Song::setDefaultFolder (juce::File (settings).getChildFile ("Songs"));
         const auto snapshot = option ("--snapshot=");
         const auto screens = juce::StringArray::fromTokens (option ("--screens="), ",", {});
         audioEngine = std::make_unique<wwd::AudioEngine> (settings.isNotEmpty() ? std::make_unique<wwd::AppPropertyStorage> (juce::File (settings))
                                                                                 : std::make_unique<wwd::AppPropertyStorage>(),
-                                                          std::make_unique<wwd::AppUIBehaviour>());
+                                                          std::make_unique<wwd::AppUIBehaviour>(), ! checking);
         themeManager = std::make_unique<wwd::ThemeManager> (audioEngine->getStorage());
         pluginScanner = std::make_unique<wwd::PluginScanner> (audioEngine->getEngine(),
                                                              audioEngine->getStorage().getAppPrefsFolder().getChildFile ("PluginScanCrashes.txt"));
@@ -2376,6 +2407,8 @@ public:
             window->setFullScreen (true);
         keepsWindowState = true;
 
+        if (checking)
+            return static_cast<MainComponent*> (window->getContentComponent())->checkStart ([this] { setApplicationReturnValue (0); });
         pluginScanner->scan();   // new or changed plugins only
     }
 
@@ -2398,9 +2431,29 @@ public:
         audioEngine.reset();
         wwd::RenderCaches::clear();   // cached images and fonts are statics, which JUCE's leak check sees first
         wwd::fonts::clear();
+        if (checkFolder != juce::File())
+        {
+            checkFolder.deleteRecursively();
+            std::cout << (getApplicationReturnValue() == 0 ? "The app opened, showed every panel and closed."
+                                                           : "The app closed before it had shown every panel.") << std::endl;
+        }
     }
 
 private:
+    /** `--check-start` is a run of its own: settings and songs in a new temporary folder, no audio or MIDI device, no
+        plugin scan. It fails (exit code 1) until everything has been shown, and says where if it crashes. */
+    void startCheck()
+    {
+        checkFolder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("WorldsWorstDAW-start-" + juce::Uuid().toString());
+        setApplicationReturnValue (1);
+        juce::SystemStats::setApplicationCrashHandler ([] (void*)
+        {
+            std::cout << "The app crashed in:\n" << juce::SystemStats::getStackBacktrace() << std::endl;
+            std::_Exit (3);
+        });
+    }
+
+    juce::File checkFolder;   // only while checking
     std::unique_ptr<wwd::AudioEngine> audioEngine;
     std::unique_ptr<wwd::ThemeManager> themeManager;
     std::unique_ptr<wwd::PluginScanner> pluginScanner;

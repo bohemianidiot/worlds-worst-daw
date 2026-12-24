@@ -81,8 +81,10 @@ public:
     /** A new, unused song file: <folder>/Untitled/Untitled.wwdsong, then "Untitled 2", ... */
     static juce::File nextUntitled (const juce::File& folder);
 
-    /** Documents\WorldsWorstDAW. */
+    /** Where your songs are: Documents\WorldsWorstDAW, or for a run with settings of its own (`--settings`) the folder
+        it was given, so it never finds, recovers or lists one of yours. */
     static juce::File defaultFolder();
+    static void setDefaultFolder (const juce::File&);
 
 private:
     te::Engine& engine;

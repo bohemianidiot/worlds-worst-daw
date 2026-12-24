@@ -182,6 +182,10 @@ foreach(part RANGE 1 ${WWD_TEST_PARTS})
     set_tests_properties(WorldsWorstDAWTests-${part} PROPERTIES TIMEOUT 900)   # a hung test fails the run
 endforeach()
 
+# The app itself: it opens, shows every panel and closes, beside the parts (build.md "The app itself").
+add_test(NAME AppOpensAndCloses COMMAND WorldsWorstDAW --check-start)
+set_tests_properties(AppOpensAndCloses PROPERTIES TIMEOUT 180)   # as a crash that puts up a dialog, or a question, would hang it
+
 # Theme tests hold a dozen whole resolved themes in one test function; in Debug, MSVC gives each its own stack slot,
 # which outgrew Windows' default 1 MB stack. 8 MB, as macOS gives the main thread anyway.
 if(MSVC)
