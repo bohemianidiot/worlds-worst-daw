@@ -20,9 +20,9 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **A Session panel**, and a **Session** workspace with it beside the arrangement (DRAFT layout). Columns are the song's tracks in their order, rows are **scenes**. A new song shows eight empty scenes (DRAFT); nothing is saved until something is put in.
 - **A cell** holds one clip: its name, colour and a small picture of its notes or wave, with a launch button. A playing cell shows how far round it is; a waiting one blinks.
 - **Press a cell's button:** it starts at the next launch point and the track's other cell stops there. With the song stopped, the song starts. **Press an empty cell's stop square,** or the one at the column's foot, and the track stops at the next launch point.
-- **Launch: 1 bar** (DRAFT) in the panel's head: None to 8 bars, saved with the song. A clip can have its own, from its right-click.
+- **Launch: 1 bar** (DRAFT) in the panel's head: None to 8 bars, saved with the song. A clip can have its own, in Properties.
 - **A scene's button** launches its row. A track with no clip there stops (DRAFT). Scenes can be named, coloured, added, duplicated and deleted.
-- **How a cell is launched** (right-click): Trigger, Gate (plays while held) or Toggle. DRAFT default: Trigger.
+- **How a cell is launched** (Properties): Trigger, Gate (plays while held) or Toggle. DRAFT default: Trigger.
 - **A cell loops** its whole length unless its loop is turned off.
 - **Which one you hear:** a track plays its cells or its arrangement, never both. Launching takes the track over; its arrangement lane dims, and a **Back to arrangement** button shows on it and in the transport (all tracks).
 - **Filling cells:** double-click an empty one on a MIDI or beat track for a new one-bar clip; drag clips between the arrangement and the grid (it copies, DRAFT), or between cells (it moves; Alt copies); drop sounds, MIDI files and clips from other songs. A selected cell opens in the Notes panel and the beat grid like any clip.
@@ -39,6 +39,23 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - From a track's first launch to the end of the jam, or until the track goes back to the arrangement (its button, or recording on it), its lane holds only what its cells played: a stretch with nothing playing is left empty. After that its arrangement was heard, so it stays, takes recorded meanwhile too.
 - Jumping the playhead during a jam writes each part where the song was; the last time through a place wins.
 - When it ends, the tracks go back to the arrangement, so pressing Play plays the jam.
+
+### Properties (push 2, session D; DRAFT)
+The panel's side panel, as every window's (properties-portal.md "Other windows"). It serves pillars 5 and 4: how a clip launches can be seen and changed for several at once, and later options (legato, follow actions) have a home.
+
+**Tool**, by what was clicked last:
+- **Cells** (*its name*, or *3 clips selected*): the clip's rows from the Arrangement, without *Start* (a cell has no place on the timeline); *Length* (MIDI) is how long it goes before it comes round. Then **Launch**: *Press* (**Trigger** / **Gate** / **Toggle**) and *Starts at* (**As the grid's**, or None to 8 bars).
+- **A scene** (*its name*, or *Scene 3*): *Name*, *Colour*.
+- **A track's name:** the track's rows from the Arrangement.
+- **Quick actions**, as they apply: *Launch*, *Edit*, *Duplicate*, *Delete*; *Add scene*, *Stop all*.
+
+**Settings:**
+- **Song:** *Launch* (the head's own, None to 8 bars).
+- **View:** *Column width* and *Row height*, as dragging the edges sets them.
+
+**Moved:** the ... menu's items: *Add scene* and *Stop all* are quick actions; *Rec jam* and *Back to arrangement* are buttons in the panel's head already. A cell's right-click loses *Launch mode* and *Launch at*, which are the clip's settings; what acts on it stays.
+
+**Tests:** the launch settings on several cells, mixed and undone in one step; a cell's length; a scene's name and colour; the sizes agreeing with a drag.
 
 ## Under the hood
 Tracktion has the slots (`ClipSlotList`, `SceneList`), the launch timing (`LaunchHandle`, on the audio thread) and the switch (`ArrangerLauncherSwitchingNode`, `playSlotClips`). Ours: `src/engine/Session.{h,cpp}` (launch, stop, scenes, moving clips in and out, the jam recorder) and `src/ui/SessionView.{h,cpp}`. Clips dragged between it and the arrangement go through `src/ui/ClipDrag.h`: the panel dragging asks the one under the mouse where they'd land. Files, pastes and clips from other songs are put on the timeline past its end and moved into cells (`moveIntoCells`), so they follow the timeline's own rules.

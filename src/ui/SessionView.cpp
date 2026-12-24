@@ -23,12 +23,10 @@ namespace
 constexpr int emptyScenes = 8;   // DRAFT: what a song shows before it has any
 constexpr int blinksPerSecond = 4;
 
-struct LaunchChoice { te::LaunchQType type; const char* name; };
-constexpr LaunchChoice launchChoices[] {
-    { te::LaunchQType::none, "None" }, { te::LaunchQType::sixteenth, "1/16" }, { te::LaunchQType::eighth, "1/8" },
-    { te::LaunchQType::quarter, "1/4" }, { te::LaunchQType::half, "1/2" }, { te::LaunchQType::bar, "1 bar" },
-    { te::LaunchQType::twoBars, "2 bars" }, { te::LaunchQType::fourBars, "4 bars" }, { te::LaunchQType::eightBars, "8 bars" }
-};
+juce::Point<int> cellWithin (const Theme& t, juce::Point<int> size)
+{
+    return { juce::jlimit (t.size.stripWidthMin, 2 * t.size.stripWidthMax, size.x), juce::jlimit (t.size.row, 6 * t.size.row, size.y) };
+}
 
 /** The launch button's sign, in the middle of `area`: a triangle, or a square for stopping. */
 void drawSign (juce::Graphics& g, juce::Rectangle<int> area, bool stop, juce::Colour colour)
@@ -52,10 +50,10 @@ SessionView::SessionView (te::Edit& e, AppPropertyStorage& s, Selection& sel, So
     jamButton.onClick = [this] { actions.run ("session.recordJam", this); };
     backButton.setTooltip ("Every track plays its arrangement again, at once.");
     backButton.onClick = [this] { actions.run ("session.backToArrangement", this); };
-    launch.setTooltip ("Launch: what a pressed cell waits for. A clip can have its own (right-click it).");
+    launch.setTooltip ("Launch: what a pressed cell waits for. A clip can have its own (Properties).");
     for (int i = 0; i < (int) std::size (launchChoices); ++i)
         launch.addItem ("Launch: " + juce::String (launchChoices[i].name), i + 1);
-    launch.onChange = [this] { edit.getLaunchQuantisation().type = launchChoices[launch.getSelectedId() - 1].type; };
+    launch.onChange = [this] { setLaunch (launch.getSelectedId() - 1); };
     for (auto* child : std::initializer_list<juce::Component*> { &jamButton, &backButton, &launch })
     {
         child->setWantsKeyboardFocus (false);
@@ -68,6 +66,7 @@ SessionView::SessionView (te::Edit& e, AppPropertyStorage& s, Selection& sel, So
         addAndMakeVisible (bar);
     }
     addActions();
+    makeProperties (*this, describe(), &storage, actions, *this, true);
     selection.addChangeListener (this);
     watcher.add (*this);
     lookAndFeelChanged();
@@ -234,8 +233,7 @@ void SessionView::lookAndFeelChanged()
     const auto& t = ThemeLookAndFeel::theme (*this);
     jamButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     backButton.setColour (juce::TextButton::textColourOffId, t.roles.accent);
-    const auto size = storage.getCellSize ({ t.size.stripWidth, 2 * t.size.row });
-    cell = { juce::jlimit (t.size.stripWidthMin, 2 * t.size.stripWidthMax, size.x), juce::jlimit (t.size.row, 6 * t.size.row, size.y) };
+    cell = cellWithin (t, storage.getCellSize ({ t.size.stripWidth, 2 * t.size.row }));
     resized();
     repaint();
 }
@@ -250,6 +248,21 @@ void SessionView::resized()
     top.removeFromLeft (t.space.s);
     backButton.setBounds (top.removeFromLeft (ThemeText::fitWidth (t, TextStyle::button, backButton.getButtonText())));
     layOutGrid();
+}
+
+void SessionView::setCell (juce::Point<int> size)
+{
+    cell = cellWithin (ThemeLookAndFeel::theme (*this), size);
+    storage.setCellSize (cell);
+    layOutGrid();
+    repaint();
+    refreshProperties();
+}
+
+void SessionView::setLaunch (int choice)
+{
+    edit.getUndoManager().beginNewTransaction();
+    edit.getLaunchQuantisation().type = launchChoices[choice].type;
 }
 
 void SessionView::layOutGrid()
@@ -292,12 +305,18 @@ void SessionView::songChanged()
     for (auto it = thumbnails.begin(); it != thumbnails.end();)
         it = te::findClipForID (edit, it->first) == nullptr ? thumbnails.erase (it) : std::next (it);
     backButton.setVisible (anyPlaysCells (edit));
-    for (int i = 0; i < (int) std::size (launchChoices); ++i)
-        if (launchChoices[i].type == edit.getLaunchQuantisation().type.get())
-            launch.setSelectedId (i + 1, juce::dontSendNotification);
+    launch.setSelectedId (launchChoiceOf (edit.getLaunchQuantisation().type) + 1, juce::dontSendNotification);
     shown.clear();
     layOutGrid();
     repaint();
+    refreshProperties();
+}
+
+void SessionView::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    sceneChosen = false;   // something else was selected since, here or in another panel
+    repaint();
+    refreshProperties();
 }
 
 SessionView::Shown SessionView::showing (te::Clip& clip) const
@@ -399,8 +418,10 @@ void SessionView::paint (juce::Graphics& g)
             drawSign (g, sceneButton (scene), false, filled ? ink : t.roles.textFaint);
             const auto name = sceneName (edit, scene);
             g.setColour (filled || name.isNotEmpty() ? ink : t.roles.textFaint);
-            ThemeText::draw (g, t, TextStyle::body, name.isNotEmpty() ? name : "Scene " + juce::String (scene + 1),
+            ThemeText::draw (g, t, TextStyle::body, sceneTitle (edit, scene),
                              area.withLeft (sceneButton (scene).getRight() + t.space.xs).withTrimmedRight (t.space.s).toFloat(), juce::Justification::centredLeft);
+            if (sceneChosen && scene == chosen.scene)
+                paintSelection (g, t, area.toFloat(), materialRadius (material, area.toFloat()), "arrangement/session/scene");
         }
     }
     const auto all = scenes.withY (foot.getY()).withHeight (foot.getHeight());
@@ -548,6 +569,8 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
     dragging = false;
     dragged.clear();
     sizeFrom = cell;
+    if (std::exchange (sceneChosen, pressed.kind == Place::Kind::scene) != sceneChosen)
+        repaint();
     if (pressed.kind == Place::Kind::none)
         return selection.selectClips ({});
     if (pressed.kind == Place::Kind::head && pressed.track != nullptr)
@@ -562,6 +585,7 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
     {
         chosen = { chosen.track, pressed.scene };
         repaint();
+        refreshProperties();
         if (e.mods.isPopupMenu())
             return showSceneMenu (pressed.scene);
         if (pressed.button)
@@ -628,13 +652,8 @@ void SessionView::mouseDrag (const juce::MouseEvent& e)
     {
         // Every column (and scene) is one size. The edge under the mouse stays under it.
         const auto columnIndex = std::max (0, columns.indexOf (pressed.track.get())) + 1;
-        if (pressed.kind == Place::Kind::columnEdge)
-            cell.x = juce::jlimit (t.size.stripWidthMin, 2 * t.size.stripWidthMax, sizeFrom.x + e.getDistanceFromDragStartX() / columnIndex);
-        else
-            cell.y = juce::jlimit (t.size.row, 6 * t.size.row, sizeFrom.y + e.getDistanceFromDragStartY() / (pressed.scene + 1));
-        storage.setCellSize (cell);
-        layOutGrid();
-        repaint();
+        setCell (pressed.kind == Place::Kind::columnEdge ? cell.withX (sizeFrom.x + e.getDistanceFromDragStartX() / columnIndex)
+                                                         : cell.withY (sizeFrom.y + e.getDistanceFromDragStartY() / (pressed.scene + 1)));
         return;
     }
     if (pressed.kind != Place::Kind::cell || pressed.button || e.mods.isPopupMenu() || (! dragging && e.getDistanceFromDragStart() < dragSlop))
@@ -905,24 +924,6 @@ void SessionView::showCellMenu (te::Clip& clip)
             repaint();
         };
     };
-    juce::PopupMenu modes;
-    actions.addTo (modes, "session.trigger", this, "Trigger: a press starts it");
-    actions.addTo (modes, "session.gate", this, "Gate: it plays while held");
-    actions.addTo (modes, "session.toggle", this, "Toggle: a press starts it, the next stops it");
-    menu.addSubMenu ("Launch mode", modes);
-
-    juce::PopupMenu waits;
-    const auto own = ! clip.usesGlobalLaunchQuatisation();
-    waits.addItem ("As the grid's", true, ! own, each ([] (te::Clip& c) { c.setUsesGlobalLaunchQuatisation (true); }));
-    waits.addSeparator();
-    for (const auto& choice : launchChoices)
-        waits.addItem (choice.name, true, own && clip.getLaunchQuantisation()->type.get() == choice.type, each ([type = choice.type] (te::Clip& c)
-        {
-            c.setUsesGlobalLaunchQuatisation (false);
-            c.getLaunchQuantisation()->type = type;
-        }));
-    menu.addSubMenu ("Launch at", waits);
-
     auto colours = colourMenu (ThemeLookAndFeel::theme (*this), ownColour (clip), [each] (int index) { each ([index] (te::Clip& c) { setOwnColour (c, index); })(); });
     colours.addSeparator();
     colours.addItem ("As its track", true, ownColour (clip) < 0, each ([] (te::Clip& c) { setOwnColour (c, -1); }));
@@ -963,12 +964,6 @@ void SessionView::showSceneMenu (int scene)
     for (auto* id : { "session.addScene", "session.duplicateScene", "session.deleteScene" })
         actions.addTo (menu, id, this);
     styleMenu::show (std::move (menu));
-}
-
-void SessionView::addPanelMenu (juce::PopupMenu& menu)
-{
-    for (const auto* id : { "session.addScene", "session.stopAll", "session.backToArrangement", "session.recordJam" })
-        actions.addTo (menu, id, this);
 }
 
 void SessionView::showTrackMenu (te::AudioTrack& track)
@@ -1065,7 +1060,7 @@ void SessionView::addActions()
     {
         return [this, function = std::move (function)] { edit.getUndoManager().beginNewTransaction(); function (edit, chosen.scene); };
     };
-    handle ("session.addScene", change ([] (te::Edit& e, int scene) { insertScene (e, scene + 1); }), onScene);
+    handle ("session.addScene", change ([] (te::Edit& e, int scene) { insertScene (e, scene >= 0 ? scene + 1 : numScenes (e)); }));   // after the one chosen, or last
     handle ("session.duplicateScene", change (duplicateScene), onScene);
     handle ("session.deleteScene", change (deleteScene), [this] { return chosen.scene >= 0 && chosen.scene < numScenes (edit); });
 }

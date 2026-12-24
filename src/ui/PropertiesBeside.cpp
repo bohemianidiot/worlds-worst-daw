@@ -65,6 +65,7 @@ void PropertiesBeside::makeProperties (juce::Component& content, PortalDescripti
     };
     dock.setVisible (false);
     portal->setPlace ({ false, folded, 0 });
+    shown = std::make_unique<Shown> (*this);
     scope->handle ("view.properties", [this] { showProperties (! propertiesShown()); }, [this] { return hasSubject(); }, [this] { return propertiesShown(); });
 }
 
@@ -104,7 +105,8 @@ void PropertiesBeside::refreshProperties()
 {
     if (auto* panel = portal->getParentComponent(); panel != nullptr && portal->isVisible() != (layout.propertiesShown && hasSubject() && self->isVisible()))
         panel->resized();
-    if (portal->isShowing())
+    stale = ! portal->isShowing();
+    if (! stale)
         portal->refresh();
 }
 

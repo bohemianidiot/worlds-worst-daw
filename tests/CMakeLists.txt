@@ -143,6 +143,8 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/TrackRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/ArrangementPortal.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/BeatPortal.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/SessionPortal.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/SessionView.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/BeatView.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveShape.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Knob.cpp

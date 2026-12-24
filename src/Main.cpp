@@ -972,6 +972,11 @@ public:
                     }
         });
         properties ("beat", session->beat, [this, editFirst] { editFirst (true); });
+        properties ("session", session->grid, [this]
+        {
+            auto* clip = wwd::cellClip (*wwd::te::getAudioTracks (session->song.getEdit())[0], 0);   // the session group's
+            session->selection.selectClips (clip != nullptr ? juce::Array<wwd::te::Clip*> { clip } : juce::Array<wwd::te::Clip*>());
+        });
         group = "palette";
         add ([this] { actions.run ("view.palette"); });   // the command palette, open (actions.md)
         add ([this, shoot]

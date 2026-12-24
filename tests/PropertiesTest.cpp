@@ -9,8 +9,10 @@
 #include "engine/Beat.h"
 #include "engine/Editing.h"
 #include "engine/Sampler.h"
+#include "engine/Session.h"
 #include "ui/ArrangementView.h"
 #include "ui/BeatView.h"
+#include "ui/SessionView.h"
 #include "ui/ClipRows.h"
 #include "ui/TrackRows.h"
 #include "ui/theme/ThemeLookAndFeel.h"
@@ -37,6 +39,7 @@ public:
         tracks (t);
         arrangement (t);
         beat (t);
+        session (t);
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
 
@@ -296,6 +299,94 @@ private:
         expectEquals (t.storage->get (wwd::settings::beatRowHeight), 80);
         t.storage->reset (wwd::settings::beatRowHeight);
         expectEquals (t.storage->get (wwd::settings::beatRowHeight), 0);
+    }
+
+    static void click (juce::Component& on, const char* element)
+    {
+        for (int y = 0; y < on.getHeight(); y += 6)
+            for (int x = 0; x < on.getWidth(); x += 6)
+                if (const auto* found = dynamic_cast<wwd::DrawsElements&> (on).elementAt ({ x, y }); found != nullptr && juce::String (found) == element)
+                {
+                    const auto now = juce::Time::getCurrentTime();
+                    const juce::Point<float> at ((float) x + 3.0f, (float) y + 3.0f);
+                    const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier,
+                                              juce::MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &on, &on, now, at, now, 1, false);
+                    on.mouseDown (e);
+                    return on.mouseUp (e);
+                }
+    }
+
+    void session (wwd::test::TestEngine& t)
+    {
+        beginTest ("Session: how several cells launch differs until one change sets them all");
+        wwd::Song song (t.engine, t.folder.getChildFile ("Cells").getChildFile ("Cells.wwdsong"));
+        auto& edit = song.getEdit();
+        auto* track = wwd::addMidiTrack (edit, nullptr);
+        wwd::ensureScenes (edit, 4);
+        te::Clip::Ptr one = wwd::addCell (*track, 0), two = wwd::addCell (*track, 1);
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        wwd::ClipClipboard clipboard;
+        wwd::SessionView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::Panel panel (wwd::Zone::arrangement, "Session", view);
+        panel.setSize (1100, 500);
+        view.showProperties (true);
+        auto& portal = view.propertiesPanel();
+        selection.selectClips ({ one.get(), two.get() });
+        view.showProperties (true);
+        wwd::setLaunchMode (*two, wwd::LaunchMode::gate);
+        expect (wwd::launchMode (*one) != wwd::launchMode (*two));
+        portal.setRowValue ("session.launch.press", (double) (int) wwd::LaunchMode::toggle);
+        expect (wwd::launchMode (*one) == wwd::LaunchMode::toggle && wwd::launchMode (*two) == wwd::LaunchMode::toggle);
+
+        portal.setRowValue ("session.launch.startsAt", 1.0 + wwd::launchChoiceOf (te::LaunchQType::quarter));
+        for (const auto& c : { one, two })
+            expect (! c->usesGlobalLaunchQuatisation() && c->getLaunchQuantisation()->type.get() == te::LaunchQType::quarter);
+        portal.setRowValue ("session.launch.startsAt", 0.0);
+        expect (one->usesGlobalLaunchQuatisation() && two->usesGlobalLaunchQuatisation());
+
+        beginTest ("Properties hidden with their panel (another tab, another workspace) catch up when it's back");
+        {
+            juce::Component window;
+            window.setSize (1100, 500);
+            window.addToDesktop (0);
+            window.setVisible (true);
+            window.addAndMakeVisible (panel);
+            view.showProperties (true);
+            expect (portal.isShowing());
+            const auto countRows = [&] { return portal.rowBounds ("session.launch.press").isEmpty() ? 0 : 1; };
+            expectEquals (countRows(), 1);
+            panel.setVisible (false);
+            selection.selectClips ({});
+            selection.dispatchPendingMessages();
+            expectEquals (countRows(), 1, "not kept up while nobody can see it");
+            panel.setVisible (true);
+            expectEquals (countRows(), 0);
+            selection.selectClips ({ one.get(), two.get() });
+            selection.dispatchPendingMessages();
+            window.removeChildComponent (&panel);
+        }
+
+        beginTest ("Session: a cell's Length is how long it goes before it comes round");
+        portal.typeInRow ("session.clip.loopLength", "2.0.000");
+        expectWithinAbsoluteError (one->getLoopLengthBeats().inBeats(), 8.0, 1.0e-3);
+        wwd::undo (edit);
+        expectWithinAbsoluteError (one->getLoopLengthBeats().inBeats(), 4.0, 1.0e-3);
+
+        beginTest ("Session: a click on a scene's name shows its name and colour; the grid's Launch and the sizes are its settings");
+        click (view, "arrangement/session/scene");
+        view.showProperties (true);
+        portal.typeInRow ("session.scene.name", "Drop");
+        expectEquals (wwd::sceneName (edit, 0), juce::String ("Drop"));
+        wwd::undo (edit);
+        expectEquals (wwd::sceneName (edit, 0), juce::String());
+        portal.setSide (wwd::Portal::Pane::settings);
+        portal.setRowValue ("session.song.launch", wwd::launchChoiceOf (te::LaunchQType::twoBars));
+        expect (edit.getLaunchQuantisation().type.get() == te::LaunchQType::twoBars);
+        portal.typeInRow ("session.view.rowHeight", "90");
+        expectEquals (t.storage->getCellSize ({}).y, 90);
     }
 };
 

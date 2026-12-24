@@ -22,6 +22,7 @@ void openSession (te::Edit&);
 int numScenes (te::Edit&);
 void ensureScenes (te::Edit&, int count);
 juce::String sceneName (te::Edit&, int scene);   // empty: it hasn't one
+juce::String sceneTitle (te::Edit&, int scene);  // its name, or "Scene 3"
 void setSceneName (te::Edit&, int scene, const juce::String&);
 /** A scene's colour, an index into the theme's track colours; -1: none. */
 int sceneColour (te::Edit&, int scene);
@@ -60,6 +61,14 @@ juce::Array<te::Clip*> filesToCells (te::AudioTrack&, int scene, const juce::Arr
 //==============================================================================
 /** What pressing a cell's button does: starts it; plays it while held; or starts and stops it in turn. */
 enum class LaunchMode { trigger, gate, toggle };
+/** What a launch can wait for, for the whole grid or one cell. */
+struct LaunchChoice { te::LaunchQType type; const char* name; };
+inline constexpr LaunchChoice launchChoices[] {
+    { te::LaunchQType::none, "None" }, { te::LaunchQType::sixteenth, "1/16" }, { te::LaunchQType::eighth, "1/8" },
+    { te::LaunchQType::quarter, "1/4" }, { te::LaunchQType::half, "1/2" }, { te::LaunchQType::bar, "1 bar" },
+    { te::LaunchQType::twoBars, "2 bars" }, { te::LaunchQType::fourBars, "4 bars" }, { te::LaunchQType::eightBars, "8 bars" }
+};
+int launchChoiceOf (te::LaunchQType);   // -1: one the grid doesn't offer
 LaunchMode launchMode (te::Clip&);
 void setLaunchMode (te::Clip&, LaunchMode);
 

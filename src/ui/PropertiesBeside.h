@@ -39,7 +39,8 @@ public:
 protected:
     /** Once, as the content is made. `folded`: they start as a strip down the side (a panel that needs its width). */
     void makeProperties (juce::Component& content, PortalDescription, AppPropertyStorage*, Actions&, ActionScope&, bool folded);
-    /** Something they show may have changed. Call it as often as you like: it does nothing while they can't be seen. */
+    /** Something they show may have changed. Call it as often as you like: while they can't be seen it only notes that,
+        and they catch up once they can. */
     void refreshProperties();
     /** Whether there's anything for them to be about (the Audio panel with no clip has none). */
     virtual bool hasSubject() const { return true; }
@@ -49,6 +50,17 @@ private:
     Actions* actionList = nullptr;
     ActionScope* scope = nullptr;
     std::unique_ptr<Portal> portal;
+    /** Their panel comes back into view (its tab, its workspace). */
+    struct Shown final : juce::ComponentMovementWatcher
+    {
+        explicit Shown (PropertiesBeside& o) : ComponentMovementWatcher (o.portal.get()), owner (o) {}
+        void componentMovedOrResized (bool, bool) override {}
+        void componentPeerChanged() override {}
+        void componentVisibilityChanged() override { if (owner.stale) owner.refreshProperties(); }
+        PropertiesBeside& owner;
+    };
+    std::unique_ptr<Shown> shown;
+    bool stale = false;
     InnerDock dock;
     NotesLayout usual, layout;   // only their Properties part
     void placed (bool byUser);

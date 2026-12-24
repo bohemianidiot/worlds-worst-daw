@@ -253,10 +253,24 @@ juce::String sceneName (te::Edit& edit, int scene)
     return s != nullptr ? s->name.get() : juce::String();
 }
 
+juce::String sceneTitle (te::Edit& edit, int scene)
+{
+    const auto name = sceneName (edit, scene);
+    return name.isNotEmpty() ? name : "Scene " + juce::String (scene + 1);
+}
+
 void setSceneName (te::Edit& edit, int scene, const juce::String& name)
 {
     ensureScenes (edit, scene + 1);
     edit.getSceneList().getScenes()[scene]->name = name.trim();
+}
+
+int launchChoiceOf (te::LaunchQType type)
+{
+    for (int i = 0; i < (int) std::size (launchChoices); ++i)
+        if (launchChoices[i].type == type)
+            return i;
+    return -1;
 }
 
 int sceneColour (te::Edit& edit, int scene)

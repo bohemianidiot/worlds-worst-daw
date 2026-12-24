@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Panel.h"
+#include "PropertiesBeside.h"
 #include "InlineName.h"
 #include "engine/Session.h"
 #include "Actions.h"
@@ -18,7 +18,7 @@ class ClipClipboard;
     scenes' own buttons down the right and a stop square under each column. Cells are launched, filled, moved and edited
     here. Rec jam's recorder lives here too, and runs whether or not the panel shows. */
 class SessionView final : public juce::Component,
-                          public PanelMenu,
+                          public PropertiesBeside,
                           public ActionScope,
                           public juce::SettableTooltipClient,
                           public SoundDropTarget,
@@ -55,7 +55,6 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override;
-    void addPanelMenu (juce::PopupMenu&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -90,6 +89,7 @@ private:
     juce::Point<int> cell, scroll;   // a cell's size; how far the grid is scrolled
     int rows = 0;
     Chosen chosen;
+    bool sceneChosen = false;   // its scene's name was the last thing clicked, not a cell or a track
     std::map<te::EditItemID, std::unique_ptr<te::SmartThumbnail>> thumbnails;
 
     // The pointer
@@ -121,6 +121,13 @@ private:
     te::Clip* chosenClip() const;
     juce::Array<te::Clip*> selectedCells() const;
     void choose (te::AudioTrack*, int scene);
+    void setCell (juce::Point<int> size);   // within the theme's limits, and kept
+    void setLaunch (int choice);            // the whole grid's, one of launchChoices
+
+    // Properties (SessionPortal.cpp)
+    PortalDescription describe();
+    PortalBlock describeLaunch (std::function<bool()> shown);
+    PortalBlock describeScene (std::function<bool()> shown);
     void setScroll (juce::Point<int>);
     void layOutGrid();
 
@@ -160,7 +167,7 @@ private:
     void scrollBarMoved (juce::ScrollBar*, double) override;
     void songChanged() override;
     void frame() override;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SessionView)
 };
