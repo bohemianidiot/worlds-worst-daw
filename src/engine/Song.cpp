@@ -360,6 +360,7 @@ void redo (te::Edit& edit)
 void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID target)
 {
     const auto wav = input.getRecordingFile (target);
+    recordingTo[target] = wav;
     if (wav == juce::File())   // MIDI takes aren't files yet
         return;
     landed.removeAllInstancesOf (target);
@@ -385,7 +386,7 @@ void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, c
     recorder->finished (target, clips);
     if (clips.isEmpty())
     {
-        journal.remove (target);
+        journal.remove (target, recordingTo[target]);
     }
     else
     {

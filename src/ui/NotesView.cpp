@@ -1359,12 +1359,14 @@ void NotesView::paint (juce::Graphics& g)
         for (int bar = barOf (fromBeat); beatOfBar (bar) < toBeat; ++bar)
         {
             const auto x = beatToX (beatOfBar (bar));
+            if (x < (float) ruler.getX())   // the first bar can start before the view
+                continue;
             if (gridLines >= 1)
             {
                 g.setColour (t.roles.gridBar);
                 g.fillRect (x, top, lw, bottom - top);
             }
-            if (bar % every == 0 && x >= (float) ruler.getX())
+            if (bar % every == 0)
             {
                 g.setColour (t.roles.textMuted);
                 ThemeText::draw (g, t, TextStyle::readout, juce::String (bar + 1),

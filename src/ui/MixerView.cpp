@@ -526,6 +526,7 @@ public:
         {
             if (! view.isSelected (*track))
                 view.selection.selectTrack (track.get());
+            view.selection.dropTrackPick();   // the control is what was clicked, so Delete isn't for the track
         }
         else if (! clickTrack (view.selection, *track, e.mods))
         {

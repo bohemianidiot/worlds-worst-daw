@@ -138,7 +138,7 @@ public:
     /** The mixer's strip width in logical px, set by its zoom bar; `fallback` (the theme's width) until it's moved. */
     int getStripWidth (int fallback);
     void setStripWidth (int);
-    /** The Session grid's cells, in logical px; `fallback` (the theme's) until a column or a scene is dragged. */
+    /** The Session grid's cells, in logical px, once a column or a scene has been dragged. */
     juce::Point<int> getCellSize();   // 0: the theme's own
     void setCellSize (juce::Point<int>);
 

@@ -19,6 +19,7 @@
 #include "ui/Selection.h"
 #include "ui/SessionView.h"
 #include "ui/SongWatcher.h"
+#include "ui/TrackMenus.h"
 #include "ui/Workspace.h"
 #include "ui/WorkspaceBar.h"
 #include "ui/theme/ThemeLookAndFeel.h"
@@ -365,6 +366,17 @@ private:
         click (session, { right - 8, scene.y + 8 });
         expect (actions.run ("edit.delete", &session));
         expectEquals (wwd::numScenes (edit), 1);
+        expect (! actions.isEnabled ("edit.delete", &session), "pressed again it's for nothing: not the scene now in its place");
+
+        // A scene's name, then on to a cell with the arrow keys.
+        wwd::ensureScenes (edit, 3);
+        watcher.flush();
+        click (session, { right - 8, scene.y + 8 });
+        expect (actions.isEnabled ("edit.delete", &session));
+        expect (session.keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+        expect (! actions.isEnabled ("edit.delete", &session), "an empty cell, not its scene");
+        while (wwd::numScenes (edit) > 1)
+            wwd::deleteScene (edit, wwd::numScenes (edit) - 1);
 
         cell = wwd::addCell (*track, 1);
         watcher.flush();
@@ -373,6 +385,36 @@ private:
         expect (selection.getClips().isEmpty() && selection.areTracksPicked());
         expect (actions.run ("edit.delete", &session));
         expectEquals (tracksDeleted, 2);
+
+        // A stretch of time: a right-click on its track keeps it, for Bounce in that menu; a click doesn't.
+        const auto range = [&] { selection.selectRange ({ at (1.0), at (3.0) }, { track }, { first }); };
+        range();
+        wwd::clickTrack (selection, *track, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
+        expect (selection.getRange().has_value() && ! selection.areTracksPicked());
+        wwd::clickTrack (selection, *track, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
+        expect (! selection.getRange().has_value() && selection.areTracksPicked());
+
+        // A strip's own control in the mixer: the track is selected, not picked.
+        mixer.setSize (900, 600);
+        watcher.flush();
+        auto* strips = te::getAudioTracks (edit).getFirst();
+        selection.selectTrack (strips);
+        selection.pickTracks();
+        expect (actions.isEnabled ("edit.delete", &mixer));
+        std::function<juce::Slider* (juce::Component&)> sliderIn = [&] (juce::Component& c) -> juce::Slider*
+        {
+            for (auto* child : c.getChildren())
+                if (auto* slider = dynamic_cast<juce::Slider*> (child); slider != nullptr && slider->findParentComponentOfClass<juce::Viewport>() != nullptr)
+                    return slider;   // on a track's strip: Main's and the zoom bar are outside what scrolls
+                else if (auto* found = sliderIn (*child))
+                    return found;
+            return nullptr;
+        };
+        auto* control = sliderIn (mixer);
+        expect (control != nullptr);
+        for (auto* c = control != nullptr ? control->getParentComponent() : nullptr; c != nullptr && c != &mixer; c = c->getParentComponent())
+            c->mouseDown (mouse (*control, {}, {}, false));   // as the strip hears a press on its control
+        expect (selection.getTrack() == strips && ! actions.isEnabled ("edit.delete", &mixer));
     }
 
     void tabs (wwd::test::TestEngine& t)

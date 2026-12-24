@@ -327,14 +327,15 @@ void ThemeManager::clear (const juce::String& path)
     triggerAsyncUpdate();
 }
 
-juce::File ThemeManager::writeTheme (const juce::String& name, const juce::var& json)
+// DRAFT wording
+const char* const notSaved = "The theme couldn't be saved: is the disk full? Your changes are still here.";
+
+bool ThemeManager::writeTheme (const juce::String& name, const juce::var& json)
 {
     folder.createDirectory();
     auto out = themeJson::clone (json);
     out.getDynamicObject()->setProperty ("name", name);
-    const auto file = folder.getChildFile (juce::File::createLegalFileName (name) + ".json");
-    writeWhole (file, juce::JSON::toString (out, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
-    return file;
+    return writeWhole (folder.getChildFile (juce::File::createLegalFileName (name) + ".json"), juce::JSON::toString (out, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
 }
 
 juce::String ThemeManager::save()
@@ -347,8 +348,9 @@ juce::String ThemeManager::save()
     const auto file = juce::JSON::parse (user->file.loadFileAsString());
     if (! file.isObject())
         return "Theme \"" + name + "\": the file can't be read, so it isn't changed. Use Save as.";
-    writeWhole (user->file, juce::JSON::toString (themeJson::merge (file, bakeDraft (chain, getDraft())),
-                                                      juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
+    if (! writeWhole (user->file, juce::JSON::toString (themeJson::merge (file, bakeDraft (chain, getDraft())),
+                                                          juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n"))
+        return notSaved;
     drafts.erase (name);
     reload();
     return {};
@@ -370,7 +372,8 @@ juce::String ThemeManager::saveAs (const juce::String& raw)
     else
         json = themeJson::merge (juce::JSON::parse ("{ \"extends\": " + juce::JSON::toString (from) + " }"), baked);
 
-    writeTheme (name, json);
+    if (! writeTheme (name, json))
+        return notSaved;
     drafts.erase (from);
     selectTheme (name);
     return {};
@@ -401,13 +404,14 @@ juce::String ThemeManager::newTheme (const juce::String& raw)
 
     // DRAFT: Graphite's tokens with the Flat look, no effects, zone colours, lights or clip glow, and grey track colours.
     // Graphite's own panel touches (the transport's gradient, the mixer's square strips) get the Flat look's surfaces.
-    writeTheme (name, juce::JSON::parse (R"({ "extends": "Graphite",
+    if (! writeTheme (name, juce::JSON::parse (R"({ "extends": "Graphite",
         "adjust": { "look": "flat", "zoneColours": false },
         "zones": { "transport": { "materials": { "panel": { "fill": "surface", "edge": null, "stroke": { "width": 1, "color": "divider" }, "radius": 6 } } },
                    "mixer": { "materials": { "card": { "fill": "surface.card", "stroke": { "width": 1, "color": "edge" }, "radius": 8 } } } },
         "background": { "kind": "solid", "base": "n0", "grain": 0 },
         "tracks": ["#8A8F98", "#8A8F98", "#8A8F98", "#8A8F98", "#8A8F98"],
-        "parts": { "track": { "lane": 0 }, "clip": { "glow": 0 } } })"));
+        "parts": { "track": { "lane": 0 }, "clip": { "glow": 0 } } })")))
+        return notSaved;
     selectTheme (name);
     return {};
 }
@@ -434,14 +438,19 @@ void ThemeManager::migrateFontChoice()
         return;
     themeJson::set (json, "adjust/fonts/ui", choice);
     if (user.has_value())
-        writeWhole (user->file, juce::JSON::toString (json, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
+    {
+        if (! writeWhole (user->file, juce::JSON::toString (json, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n"))
+            storage.setFontChoice (choice);   // tried again at the next start
+    }
     else
     {
         auto name = selected + " (mine)";
         for (int n = 2; findUser (name).has_value(); ++n)
             name = selected + " (mine " + juce::String (n) + ")";
-        writeTheme (name, json);
-        storage.setThemeName (name);
+        if (writeTheme (name, json))
+            storage.setThemeName (name);
+        else
+            storage.setFontChoice (choice);
     }
 }
 
@@ -484,7 +493,8 @@ void ThemeManager::saveColourLibrary()
         groups.add (juce::var (o));
     }
     root->setProperty ("groups", groups);
-    writeWhole (storage.getAppPrefsFolder().getChildFile ("colours.json"), juce::JSON::toString (juce::var (root)) + "\n");
+    if (! writeWhole (storage.getAppPrefsFolder().getChildFile ("colours.json"), juce::JSON::toString (juce::var (root)) + "\n"))
+        notice ("Your colours couldn't be saved: is the disk full?");   // DRAFT wording
 }
 
 //==============================================================================

@@ -58,7 +58,8 @@ std::vector<ModSource> sourcesFor (te::Track&);
 bool canHaveSource (te::Track&, SourceKind);
 ModSource findSource (te::Edit&, const juce::String& id);
 /** Tells a source from every other ever made, in this song or another: id() is a number, which a song opened again can give
-    to a new source once the old one has gone. Given when it's first asked for, and by the first save. */
+    to a new source once the old one has gone. Given when it's first asked for, and by the first save. A copied track's
+    sources keep the ones they were copied from. */
 juce::String lastingIdOf (const ModSource&);
 /** Named "LFO 1", "Macro 2": the lowest number that kind doesn't use on the track. */
 ModSource addSource (te::Track&, SourceKind);

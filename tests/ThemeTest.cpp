@@ -648,6 +648,15 @@ public:
             expect (! file.existsAsFile());
             expectEquals (manager.getSelectedTheme(), juce::String ("Graphite"));
 
+            // A theme that can't be written keeps your changes, and says so.
+            const auto inTheWay = s.themes.getChildFile ("Full.json");
+            expect (inTheWay.getChildFile ("something").createDirectory().wasOk(), "as a full disk is");
+            manager.edit ("roles/accent", "#FF0000");
+            expect (manager.saveAs ("Full").contains ("couldn't be saved"));
+            expect (manager.hasDraft ("Graphite") && manager.getSelectedTheme() == "Graphite");
+            expect (inTheWay.deleteRecursively());
+            manager.revert();
+
             expectEquals (manager.newTheme ("Plain"), juce::String());
             expectEquals (manager.getSelectedTheme(), juce::String ("Plain"));
             expect (manager.getResolved().problems.isEmpty());

@@ -269,9 +269,15 @@ bool saveGroove (te::Engine& engine, const Groove& g)
     juce::ValueTree tree (grooveTreeID);
     write (tree, g, nullptr);
     const auto file = savedFile (engine, g.name);
-    if (file.existsAsFile())   // the one it replaces can be had back from the bin
-        file.moveToTrash();
-    return file.getParentDirectory().createDirectory().wasOk() && writeWhole (file, tree.toXmlString());
+    if (! file.existsAsFile())
+        return file.getParentDirectory().createDirectory().wasOk() && writeWhole (file, tree.toXmlString());
+    const auto before = file.getNonexistentSibling();   // the one it replaces can be had back from the bin, once this one is on disk
+    const auto saved = file.copyFileTo (before) && writeWhole (file, tree.toXmlString());
+    if (saved)
+        before.moveToTrash();
+    else
+        before.deleteFile();
+    return saved;
 }
 
 void forgetGroove (te::Engine& engine, const juce::String& name)

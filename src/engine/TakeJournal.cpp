@@ -65,12 +65,15 @@ bool TakeJournal::has (te::EditItemID target) const
     return std::any_of (takes.begin(), takes.end(), [target] (const Take& t) { return t.track == target; });
 }
 
-void TakeJournal::remove (te::EditItemID track)
+void TakeJournal::remove (te::EditItemID track) { removeIf ([track] (const Take& t) { return t.track == track; }); }
+void TakeJournal::remove (te::EditItemID track, const juce::File& wav) { removeIf ([&] (const Take& t) { return t.track == track && t.file == wav; }); }
+
+void TakeJournal::removeIf (const std::function<bool (const Take&)>& gone)
 {
     if (! exists())
         return;
     auto takes = read();
-    std::erase_if (takes, [track] (const Take& t) { return t.track == track; });
+    std::erase_if (takes, gone);
     if (takes.empty())
         clear();
     else

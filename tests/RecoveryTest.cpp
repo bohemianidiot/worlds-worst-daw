@@ -254,6 +254,22 @@ public:
             expect (song.save() && ! journal.exists());
         }
 
+        beginTest ("A second take with nothing in it leaves the first one's entry");
+        {
+            const auto file = t.folder.getChildFile ("Twice").getChildFile ("Twice.wwdsong");
+            const auto one = file.getSiblingFile ("assets").getChildFile ("Audio 1_1.wav"), two = one.getSiblingFile ("Audio 1_2.wav");
+            for (const auto& wav : { one, two })
+                expect (wav.create().wasOk());
+            const auto track = te::EditItemID::fromRawID (12);
+            wwd::TakeJournal journal (file);
+            journal.add (one, track);
+            journal.add (two, track);
+            journal.remove (track, two);
+            expect (journal.read().size() == 1 && journal.read()[0].file == one);
+            journal.remove (track);
+            expect (! journal.exists());
+        }
+
         beginTest ("A jam's file goes once its clips are in the song, and with a clean close");
         {
             const auto file = t.folder.getChildFile ("Clean").getChildFile ("Clean.wwdsong");

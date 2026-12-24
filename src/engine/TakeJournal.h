@@ -22,8 +22,11 @@ public:
     void add (const juce::ValueTree& notes, te::EditItemID slot);
     bool has (te::EditItemID target) const;
 
-    /** The take on `track` has become a clip (or has nothing in it). Deletes the journal when none are left. */
+    /** The takes on `track` have become clips. Deletes the journal when none are left. */
     void remove (te::EditItemID track);
+
+    /** One take has nothing in it (`wav` is none for notes): others on its track, whose clips may not be on disk yet, stay. */
+    void remove (te::EditItemID track, const juce::File& wav);
 
     /** Deletes the journal. */
     void clear();
@@ -39,6 +42,8 @@ public:
 
 private:
     juce::File journalFile, folder;
+
+    void removeIf (const std::function<bool (const Take&)>&);
 
     void write (const std::vector<Take>&) const;
 };

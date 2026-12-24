@@ -159,7 +159,7 @@ private:
     std::optional<UserTheme> findUser (const juce::String& name) const;
     void migrateFontChoice();
     void loadColourLibrary();
-    juce::File writeTheme (const juce::String& name, const juce::var& json);
+    bool writeTheme (const juce::String& name, const juce::var& json);
     void resolveDraft();
     void apply (const ResolvedTheme&);
     void notice (const juce::String&);

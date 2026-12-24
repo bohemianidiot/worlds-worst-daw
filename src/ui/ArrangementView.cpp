@@ -1128,6 +1128,8 @@ void ArrangementView::paint (juce::Graphics& g)
     }
 
     const auto ticks = t.partsOf ("arrangement/ruler").ruler.ticks;
+    g.saveState();
+    g.reduceClipRegion (getLocalBounds().withTrimmedLeft (lanes.getX()));   // the first bar starts before the view, under the headers
     for (int bar = firstBar; timeToX (barAt (bar)) < (float) getWidth(); ++bar)
     {
         const auto x = timeToX (barAt (bar));
@@ -1150,6 +1152,7 @@ void ArrangementView::paint (juce::Graphics& g)
                              juce::Justification::centredLeft);
         }
     }
+    g.restoreState();
 
     // Clips. A track-coloured fill is translucent, as drawn; its lines contrast with it over what's really under it: the
     // track's lane over the panel over the window's background (a near-clear layer is never read as solid).

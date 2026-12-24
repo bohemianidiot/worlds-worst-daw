@@ -612,7 +612,7 @@ public:
             expectEquals (wwd::GroovePlay (*clip).velocity (1.0, 42, 100), 80);
             const auto shaped = *wwd::findGroove (*edit, mine.name);
             expectWithinAbsoluteError (wwd::swingOf (shaped).value_or (0.0), 0.6, 1.0e-6);
-            expect (wwd::saveGroove (t.engine, shaped));
+            expect (wwd::saveGroove (t.engine, shaped) && wwd::saveGroove (t.engine, shaped), "and again, in its place");
 
             edit->getUndoManager().undo();
             expect (wwd::grooveOf (*clip) == wwd::GrooveSettings { "Swing 16ths", 60.0f }, "one undo step, copy and all");

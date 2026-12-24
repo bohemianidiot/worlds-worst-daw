@@ -1,7 +1,9 @@
 #include "engine/Beat.h"
 #include "engine/Bounce.h"
 #include "engine/Editing.h"
+#include "engine/Devices.h"
 #include "engine/FollowActions.h"
+#include "engine/Instruments.h"
 #include "engine/Mixer.h"
 #include "engine/Modulation.h"
 #include "engine/NoteLayers.h"
@@ -11,6 +13,7 @@
 #include "engine/SongParts.h"
 #include "engine/Takes.h"
 #include "engine/Tracks.h"
+#include "PluginCheck.h"
 #include "TestEngine.h"
 
 namespace
@@ -629,6 +632,66 @@ public:
             wwd::removeSource (macro);
             wwd::removeSource (steps);
             expect (! turned(), "nothing drives them any more");
+        }
+
+        beginTest ("Turned while it plays: the held note sounds on, with no gap and no click");
+        {
+            const auto played = [&] (bool turns)
+            {
+                DrivenSong s (t.engine);
+                auto synth = s.edit->getPluginCache().createNewPlugin (wwd::SynthPlugin::xmlTypeName, {});
+                wwd::insertDevice (*s.track, synth);
+                auto& device = dynamic_cast<wwd::SynthPlugin&> (*synth);
+                device.wave1->setParameter (0.0f, juce::sendNotificationSync);   // one plain sine, so any jump shows
+                device.level2->setParameter (0.0f, juce::sendNotificationSync);
+                for (const auto& n : wwd::ClipNotes (*s.clip).notes())
+                    wwd::ClipNotes (*s.clip).remove ({ n.id });
+                wwd::ClipNotes (*s.clip).add ({ 0, 0.0, 4.0, 60, 100 });
+                const auto macro = wwd::addSource (*s.track, wwd::SourceKind::macro);
+                s.put ("velocity", { { "add", 0.0 } }, { { macro.id(), "add", 0.25f } });
+                wwd::DriveWatcher watcher (*s.edit);
+                watcher.changed();   // the new drive itself
+                te::HostedAudioDeviceInterface::Parameters params;
+                params.sampleRate = 48000.0;
+                params.blockSize = 256;
+                auto player = te::test_utilities::createEnginePlayer (*s.edit, params);
+                pumpMessages (500);   // the song hears of its new output, which stops playback, before it plays
+                s.edit->getTransport().setPosition (te::TimePosition());
+                s.edit->getTransport().play (false);
+                for (int i = 0; i < 16; ++i)   // 1.6 s of the note's 2
+                {
+                    if (turns && i > 3)
+                    {
+                        wwd::setValue (*macro.macro, (float) (i % 8 + 1) / 9.0f);
+                        expect (watcher.changed());
+                        s.edit->restartPlayback();   // as SongWatcher does
+                    }
+                    pumpMessages (30);
+                    player->process (4800);
+                }
+                const auto out = player->getOutput();
+                const auto* left = out.getChannel (0).data.data;
+                const std::vector<float> sound (left, left + out.getNumFrames());
+                s.edit->getTransport().stop (false, false);
+                auto step = 0.0f, quietest = 1.0f;
+                for (size_t from = 9600; from + 480 <= sound.size(); from += 480)   // each 10 ms, past the attack
+                {
+                    auto peak = 0.0f;
+                    for (auto i = from; i < from + 480; ++i)
+                    {
+                        peak = std::max (peak, std::abs (sound[i]));
+                        step = std::max (step, std::abs (sound[i] - sound[i - 1]));
+                    }
+                    quietest = std::min (quietest, peak);
+                }
+                return std::pair (step, quietest);
+            };
+            const auto still = played (false), turned = played (true);
+            const auto said = juce::String (still.first, 4) + " " + juce::String (still.second, 4) + ", turned " + juce::String (turned.first, 4) + " " + juce::String (turned.second, 4);
+            logMessage ("  largest step and quietest 10 ms: " + said);
+            expect (still.second > 0.01f, said);
+            expect (turned.first < still.first * 1.3f, "a click: " + said);
+            expect (turned.second > still.second * 0.7f, "a gap: " + said);
         }
 
         beginTest ("A jam of driven cells plays what the cells played: one from part-way, and one that Then launched");

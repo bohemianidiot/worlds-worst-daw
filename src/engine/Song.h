@@ -112,6 +112,7 @@ private:
 
     juce::StringArray jamTracks;   // the kept jam's, already on disk
     bool jamEnded = false;         // its clips are in the song: its file goes once they're on disk
+    std::map<te::EditItemID, juce::File> recordingTo;   // the file each track's or cell's latest take went to
     juce::Array<te::EditItemID> landed;   // so are these takes' (their tracks or cells): so do their journal entries
     void onDisk();                 // the song was just written, whole: what it now holds needs no other copy
 

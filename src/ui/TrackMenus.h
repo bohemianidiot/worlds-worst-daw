@@ -13,9 +13,12 @@ namespace wwd
 
 /** A press on a track: Ctrl (Cmd) adds or takes it away, Shift selects up to it, otherwise it alone. On one of several
     already selected, a right-click keeps them (its menu is for all of them), and so does a plain press (it may be the
-    start of a drag): returns false then. Either way tracks are what's picked now, not clips. */
+    start of a drag): returns false then. Either way tracks are what's picked now, not clips; but a right-click on a track
+    in the stretch of time picked keeps the stretch, which its menu can bounce. */
 inline bool clickTrack (Selection& selection, te::Track& track, const juce::ModifierKeys& mods)
 {
+    if (const auto range = selection.getRange(); mods.isPopupMenu() && range.has_value() && ! range->isCursor() && range->tracks.contains (&track))
+        return true;
     const auto keeps = selection.isSelected (track) && selection.getTracks().size() > 1;
     if (mods.isPopupMenu())
     {

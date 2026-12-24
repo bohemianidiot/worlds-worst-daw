@@ -350,6 +350,8 @@ void AudioView::paint (juce::Graphics& g)
     for (int bar = first; beatOfBar (bar) < toBeat; ++bar)
     {
         const auto at = x (beatOfBar (bar));
+        if (at < left - 1.0f)   // the first bar can start before the view
+            continue;
         if (gridLines >= 1)
         {
             g.setColour (t.roles.gridBar);

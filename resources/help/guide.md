@@ -33,7 +33,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - {track.group} puts the selected tracks in a group with its own fader and devices. - on its header folds it; {track.ungroup} takes it apart.
 - Right-click a header, then Colour, to colour a track and its clips. A clip can have its own colour too.
 - Click a header (or its strip in the mixer) and press Delete to remove the track. Delete always takes what you clicked last. While you record, undo and deleting tracks wait until you stop.
-- Drag a header to move tracks, or into and out of a group. Drag its bottom edge to make the row taller or lower.
+- Drag a header to move tracks, or into and out of a group. Drag its bottom edge to make the row taller or lower. In Settings, a height or size of 0 is Automatic: the theme's own.
 - {track.soloSafe} keeps a track playing when you solo others: use it on a reverb.
 - Under a track with takes shown, drag across a take to play that part of it, or press Use for all of it. The parts you hear are bright.
 - Click a take to select it: {edit.delete} deletes it, {edit.rename} renames it, and what the track plays stays.
