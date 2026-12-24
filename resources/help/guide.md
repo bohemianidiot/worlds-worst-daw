@@ -182,7 +182,7 @@ One strip per track, and Main (everything together) on the right.
 ## 5. Arrange it
 1. In the Arrangement, drag the right edge of the beat clip to repeat it for more bars.
 2. Select your other clips and use {edit.duplicate} to copy them along the song. Leave some parts out at the start so the song builds.
-3. Right-click the ruler's Sections row to mark Intro, Verse and Chorus. Drag a section to reorder the song, or hold Alt to copy it. Ctrl- or Shift-click selects several, to move, copy or delete together; Shift+, and Shift+. step between sections. "Moving a section moves its music" (right-click a section) switches that off, to move only the label. A selected section or marker shows its name, colour and place in Properties (P).
+3. Right-click the ruler's Sections row to mark Intro, Verse and Chorus. Drag a section to reorder the song, or hold Alt to copy it. Ctrl- or Shift-click selects several, to move, copy or delete together; Shift+, and Shift+. step between sections. "Moving a section moves its music" (right-click a section) switches that off, to move only the label. Click a tempo or metre tag to select it: Delete removes it, F2 edits it. Settings sets a new section's length, and can number new sections and ask their names. A selected section or marker shows its name, colour and place in Properties (P).
 
 ## 6. Add effects
 1. Click a track, then the Devices tab at the bottom.

@@ -276,6 +276,7 @@ private:
     PortalDescription describe();
     PortalBlock describeTime();
     PortalBlock describeTimelineItem();
+    PortalBlock describeTempoMark();
     PortalBlock describeSong();
     PortalRow trackHeightRow();
     juce::Array<te::Clip*> timelineClips() const;             // the selected clips, but for the Session grid's

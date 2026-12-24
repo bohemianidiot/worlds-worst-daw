@@ -63,6 +63,12 @@ public:
     void toggleSection (te::ArrangerClip&);       // Ctrl-click: adds or removes one
     void extendSectionsTo (te::ArrangerClip&);    // Shift-click: every section from the last clicked to this
 
+    /** A tempo or time-signature change tag clicked in the ruler (timeline.md), at its beat, or nullopt: one at a
+        time, like a marker. */
+    struct TempoMark { bool tempo; double beat; };
+    std::optional<TempoMark> getTempoMark() const { return mark; }
+    void selectTempoMark (const TempoMark&);
+
     /** The take last clicked in the arrangement (takes.md), or nullopt: one at a time, and only while its lane shows.
         Picking one picks its track and clears everything else; picking anything else drops it. */
     struct Take { te::Track* track; takes::Lane lane; };
@@ -86,6 +92,7 @@ private:
     juce::Array<te::EditItemID> rangeTracks;
     te::EditItemID timelineItem;
     juce::Array<te::EditItemID> moreSections;   // selected besides it
+    std::optional<TempoMark> mark;
     juce::String take;          // its lane's id, on `track`
     juce::String lane;          // laneIdOf
     juce::Array<int> points;

@@ -112,13 +112,14 @@ void Selection::selectClips (const juce::Array<te::Clip*>& newClips)
     juce::Array<te::EditItemID> ids;
     for (auto* clip : newClips)
         ids.addIfNotAlreadyThere (clip->itemID);
-    if (ids == clips && lane.isEmpty() && take.isEmpty() && ! timelineItem.isValid() && ! range.has_value())
+    if (ids == clips && lane.isEmpty() && take.isEmpty() && ! timelineItem.isValid() && ! mark && ! range.has_value())
         return;
     range.reset();
     take = {};
     clips = ids;
     timelineItem = {};
     moreSections.clear();
+    mark.reset();
     lane = {};   // clips are what Delete, Copy and Paste reach now
     points.clear();
     changed();
@@ -147,6 +148,7 @@ void Selection::selectRange (te::TimeRange time, const juce::Array<te::Track*>& 
     take = {};
     timelineItem = {};
     moreSections.clear();
+    mark.reset();
     lane = {};
     points.clear();
     changed();
@@ -162,6 +164,7 @@ void Selection::toggleClip (te::Clip& clip)
     take = {};
     timelineItem = {};
     moreSections.clear();
+    mark.reset();
     lane = {};
     points.clear();
     changed();
@@ -189,6 +192,7 @@ void Selection::selectPoints (te::AutomatableParameter* newLane, const juce::Arr
         take = {};
         timelineItem = {};
         moreSections.clear();
+        mark.reset();
     }
     changed();
 }
@@ -201,10 +205,11 @@ te::Clip* Selection::getTimelineItem() const
 void Selection::selectTimelineItem (te::Clip* item)
 {
     const auto id = item != nullptr ? item->itemID : te::EditItemID();
-    if (id == timelineItem && moreSections.isEmpty() && (item == nullptr || (clips.isEmpty() && lane.isEmpty())))
+    if (id == timelineItem && moreSections.isEmpty() && ! mark && (item == nullptr || (clips.isEmpty() && lane.isEmpty())))
         return;
     timelineItem = id;
     moreSections.clear();
+    mark.reset();
     if (item != nullptr)
     {
         range.reset();
@@ -249,6 +254,19 @@ void Selection::toggleSection (te::ArrangerClip& section)
     selectSections (now);
 }
 
+void Selection::selectTempoMark (const TempoMark& wanted)
+{
+    range.reset();
+    clips.clear();
+    timelineItem = {};
+    moreSections.clear();
+    take = {};
+    lane = {};
+    points.clear();
+    mark = wanted;
+    changed();
+}
+
 std::optional<Selection::Take> Selection::getTake() const
 {
     auto* owner = getTrack();
@@ -275,6 +293,7 @@ void Selection::selectTake (te::Track& owner, const juce::String& laneID)
     clips.clear();
     timelineItem = {};
     moreSections.clear();
+    mark.reset();
     lane = {};
     points.clear();
     changed();
@@ -317,6 +336,15 @@ void Selection::songChanged()
     const auto itemGone = timelineItem.isValid() && getTimelineItem() == nullptr;
     if (itemGone)
         timelineItem = moreSections.isEmpty() ? te::EditItemID() : moreSections.removeAndReturn (moreSections.size() - 1);
+    bool markGone = false;   // its change was deleted, moved or undone
+    if (mark.has_value())
+    {
+        const auto at = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (mark->beat));
+        const auto start = mark->tempo ? tempoChangeAt (edit, at).getStartBeat() : signatureChangeAt (edit, at).getStartBeat();
+        markGone = std::abs (start.inBeats() - mark->beat) > 1.0e-6;
+    }
+    if (markGone)
+        mark.reset();
     // Points are kept by index, so a change in the lane's point count from outside (an undo, a redo, a recording)
     // drops them rather than leave other points selected; a lane that's gone drops too.
     const auto pointsBefore = points.size();
@@ -328,7 +356,7 @@ void Selection::songChanged()
     if (count != pointCount)
         points.clear();
     pointCount = count;
-    if (trackGone || others.size() != othersBefore || editedGone || takeGone || itemGone || moreSections.size() != sectionsBefore || laneGone || clips.size() != before || points.size() != pointsBefore)
+    if (trackGone || others.size() != othersBefore || editedGone || takeGone || itemGone || markGone || moreSections.size() != sectionsBefore || laneGone || clips.size() != before || points.size() != pointsBefore)
         changed();
 }
 } // namespace wwd

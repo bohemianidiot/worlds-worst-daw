@@ -76,6 +76,7 @@ std::vector<ElementInfo> build()
         { "arrangement/automation/handle", "Bend handle", Zone::arrangement, std::nullopt, "handle", "diamond, glow" },
         { "arrangement/marker", "Marker", Zone::arrangement, std::nullopt, "clip", "fill, outline, text" },
         { "arrangement/section", "Song section", Zone::arrangement, std::nullopt, "clip", "fill, outline, text" },
+        { "arrangement/tempo", "Tempo tag", Zone::arrangement, std::nullopt, "clip", "selected" },
         { "arrangement/back", "Back to arrangement", Zone::arrangement, MaterialRole::raised, nullptr, "fill, outline, text" },
         { "arrangement/session/head", "Session column", Zone::arrangement, std::nullopt, "header", "fill, divider" },
         { "arrangement/session/cell", "Cell", Zone::arrangement, std::nullopt, "clip", "fill, lines, outline" },

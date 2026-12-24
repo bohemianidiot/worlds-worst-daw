@@ -679,7 +679,8 @@ ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Select
       timeline (e, s, w, a, *this, { [this] (double seconds) { return timeToX (seconds); },
                                      [this] (float x) { return xToTime (x); },
                                      [this] (te::TimePosition time) { return snapped (time); },
-                                     [this] { return storage.get (settings::sectionsMoveMusic); } })
+                                     [this] { return storage.get (settings::sectionsMoveMusic); },
+                                     [this] { return std::pair (storage.get (settings::newSectionBars), storage.get (settings::newSectionsNumbered)); } })
 {
     // Automation lanes: the shared curve-lane gestures, on the selection's lane and points (automation.md).
     const auto parameterOf = [] (const CurveLane& lane) { return &dynamic_cast<const ParameterLane&> (lane).parameter(); };
@@ -2057,6 +2058,8 @@ void ArrangementView::addActions()
     {
         if (hasTake())
             actions.run ("take.delete", nullptr);
+        else if (const auto mark = selection.getTempoMark())
+            timeline.deleteChange (mark->tempo, mark->beat);
         else if (te::Clip::Ptr item = timelineItem())
         {
             std::vector<te::Clip::Ptr> gone { item };   // a marker, or every selected section
@@ -2081,6 +2084,8 @@ void ArrangementView::addActions()
     {
         if (hasTake())
             return actions.isEnabled ("take.delete", nullptr);
+        if (const auto mark = selection.getTempoMark())
+            return mark->beat > 1.0e-6 && ! edit.getTransport().isRecording();
         return timelineItem() != nullptr || anySelected() || (headerPicked && actions.isEnabled ("track.delete", nullptr));
     });
     handle ("timeline.rename", [this, timelineItem]
@@ -2110,7 +2115,7 @@ void ArrangementView::addActions()
         for (auto* track : te::getAudioTracks (edit))
             clips.addArray (track->getClips());
         selection.selectClips (clips);
-    }, [timelineItem] { return timelineItem() == nullptr; });   // a marker or section: not for it (timeline.md)
+    }, [this, timelineItem] { return timelineItem() == nullptr && ! selection.getTempoMark(); });   // the timeline's own: not for it (timeline.md)
     handle ("edit.copy", copy, anySelected);
     handle ("edit.cut", [this, copy, hasPoints]
     {
@@ -2125,7 +2130,7 @@ void ArrangementView::addActions()
         pasteClips();
     }, [this, timelineItem]
     {
-        if (timelineItem() != nullptr)
+        if (timelineItem() != nullptr || selection.getTempoMark())
             return false;
         if (curves.canPaste())
             return selection.getLane() != nullptr;
@@ -2176,6 +2181,12 @@ void ArrangementView::addActions()
     {
         if (timelineItem() != nullptr)
             return (void) actions.run ("timeline.rename", this);
+        if (const auto mark = selection.getTempoMark())
+        {
+            showRow (edit, RulerRow::tempo, true);
+            resized();
+            return timeline.editChange (mark->tempo, mark->beat);
+        }
         if (const auto take = selection.getTake())
             return renameTake (*take);
         const auto clips = clipsToName();
@@ -2206,7 +2217,7 @@ void ArrangementView::addActions()
             nameEditor.open (*this, over, first.getName(), done);
     }, [this, timelineItem, clipsToName]
     {
-        return timelineItem() != nullptr || selection.getTake().has_value() || ! clipsToName().isEmpty() || actions.isEnabled ("track.rename", this) || actions.isEnabled ("edit.rename", nullptr);
+        return timelineItem() != nullptr || selection.getTempoMark() || selection.getTake().has_value() || ! clipsToName().isEmpty() || actions.isEnabled ("track.rename", this) || actions.isEnabled ("edit.rename", nullptr);
     });
     handle ("track.rename", [headerOf] { headerOf()->editName(); }, [headerOf] { return headerOf() != nullptr; });
 }

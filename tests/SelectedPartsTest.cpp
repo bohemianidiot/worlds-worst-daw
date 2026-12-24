@@ -5,6 +5,7 @@
 #include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Takes.h"
+#include "engine/Timeline.h"
 #include "engine/Tracks.h"
 #include "ui/DevicePanel.h"
 #include "ui/ParameterRows.h"
@@ -210,6 +211,30 @@ private:
         wwd::takes::setShown (track, true);
         wwd::SongWatcher watcher { edit };
         wwd::Selection selection { edit, watcher };
+
+        beginTest ("Sections are picked several at once, a tempo tag one at a time; each drops the other, and what goes away drops out");
+        {
+            auto* first = wwd::addSection (edit, edit.tempoSequence.toTime (te::BeatPosition::fromBeats (0.0)));
+            auto* second = wwd::addSection (edit, edit.tempoSequence.toTime (te::BeatPosition::fromBeats (32.0)));
+            selection.selectTimelineItem (first);
+            selection.toggleSection (*second);
+            expectEquals ((int) selection.getSections().size(), 2);
+            selection.toggleSection (*second);
+            expectEquals ((int) selection.getSections().size(), 1);
+            selection.toggleSection (*second);
+            first->removeFromParent();
+            watcher.flush();
+            expect (selection.getSections() == std::vector<te::ArrangerClip*> { second }, "the one left stays");
+            const auto change = wwd::addTempoChange (edit, edit.tempoSequence.toTime (te::BeatPosition::fromBeats (16.0))).getStartBeat().inBeats();
+            selection.selectTempoMark ({ true, change });
+            expect (selection.getSections().empty() && selection.getTempoMark().has_value());
+            wwd::removeTempoChange (wwd::tempoChangeAt (edit, edit.tempoSequence.toTime (te::BeatPosition::fromBeats (change))));
+            watcher.flush();
+            expect (! selection.getTempoMark().has_value(), "deleted, so no longer picked");
+            selection.selectTempoMark ({ true, 0.0 });
+            selection.selectTimelineItem (second);
+            expect (! selection.getTempoMark().has_value());
+        }
 
         beginTest ("A take is picked alone: it drops the clips and they drop it; hidden or gone it isn't picked");
         {

@@ -62,6 +62,12 @@ inline const AppSetting<bool> keepWorkspaces { { .id = "keepWorkspaces", .group 
 inline const AppSetting<bool> sectionsMoveMusic { { .id = "sections.moveMusic", .group = arrangement, .name = "Moving a section moves its music",
     .help = "Dragging, copying or duplicating a section takes the clips, automation and markers under it. Off, only the section's label moves and the music stays.",
     .words = "arranger reorder song parts timeline drag" }, true };
+inline const AppSetting<int> newSectionBars { { .id = "sections.newBars", .group = arrangement, .name = "Length of a new section",
+    .help = "Add section makes one this many bars long, shortened at the next section. A section you drag out is as long as you drag.",
+    .words = "arranger default bars song part", .min = 1, .max = 32, .suffix = " bars" }, 8 };
+inline const AppSetting<bool> newSectionsNumbered { { .id = "sections.numbered", .group = arrangement, .name = "Number new sections and name them at once",
+    .help = "A new section is called Section 1, 2 and so on, with its name open to type. Off, it takes the next of Intro, Verse, Chorus and the rest.",
+    .words = "arranger default name rename intro verse chorus" }, false };
 
 // Notes
 inline const AppSetting<bool> notesOtherClips { { .id = "notes.otherClips", .group = notes, .name = "Show other clips' notes",

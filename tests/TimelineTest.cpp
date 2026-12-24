@@ -504,7 +504,8 @@ public:
             auto takenClip = track->insertMIDIClip ({ at (3.0), at (5.0) }, nullptr);
             const auto lane = wwd::takes::keep (*track, takenClip->state);
             takenClip->removeFromParent();
-            auto* cell = wwd::addCell (*track, 0);
+            te::Clip::Ptr cell = wwd::addCell (*wwd::addMidiTrack (*edit, {}), 0);
+            expect (cell != nullptr);
             const auto cellLength = cell->getLengthInBeats().inBeats();
             auto& curve = track->getVolumePlugin()->volParam->getCurve();
             curve.addPoint (at (0.0), 0.0f, 0.0f);

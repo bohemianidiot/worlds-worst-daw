@@ -390,6 +390,12 @@ public:
         add ([shoot, this] { shoot ("timeline-sections", *getTopLevelComponent()); });
         add ([this] { session->selection.selectTimelineItem (wwd::markers (session->song.getEdit()).back()); });
         add ([shoot, this] { shoot ("timeline-marker", *getTopLevelComponent()); });
+        add ([this]
+        {
+            auto& tempo = session->song.getEdit().tempoSequence;
+            session->selection.selectTempoMark ({ true, tempo.getTempo (tempo.getNumTempos() - 1)->getStartBeat().inBeats() });
+        });
+        add ([shoot, this] { shoot ("timeline-tag", *getTopLevelComponent()); });
 
         group = "devices";   // a chain of ours: MIDI effect, instrument, effect
         add ([this, editFirst] { editFirst (false); dockHost.showPanel ("devices"); });
@@ -1737,13 +1743,9 @@ private:
         });
         a.handle ("section.add", [this, edit, playhead]
         {
-            edit().getUndoManager().beginNewTransaction();
-            if (auto* section = wwd::addSection (edit(), playhead()))
-            {
-                wwd::showRow (edit(), wwd::RulerRow::sections, true);
-                session->selection.selectTimelineItem (section);
-            }
-            else
+            wwd::showRow (edit(), wwd::RulerRow::sections, true);
+            session->arrangement.resized();
+            if (! session->arrangement.getTimeline().addSectionAt (playhead()))
                 statusBar.showNotice ("There's a section at the playhead already.");
         });
         const auto jumpTo = [this] (wwd::te::Clip* marker)
@@ -1769,7 +1771,7 @@ private:
             {
                 const auto shown = ! wwd::showsRow (edit(), row);
                 wwd::showRow (edit(), row, shown);
-                if (! shown && wwd::rowOf (session->selection.getTimelineItem()) == row)
+                if (! shown && (wwd::rowOf (session->selection.getTimelineItem()) == row || (row == wwd::RulerRow::tempo && session->selection.getTempoMark())))
                     session->selection.selectTimelineItem (nullptr);   // nothing selected that can't be seen
             }, nullptr,
                                [this, edit, row] { return session != nullptr && wwd::showsRow (edit(), row); });

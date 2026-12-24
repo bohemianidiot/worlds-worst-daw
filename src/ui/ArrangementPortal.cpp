@@ -48,11 +48,11 @@ PortalDescription ArrangementView::describe()
 
     PortalBlock tracks { .id = "tracks", .heading = [this] { return tracksHeading (selection.getTracks()); },
                          .rows = trackRows ("arrangement.track", edit, [this] { return selection.getTracks(); }, changed),
-                         .shown = [this, hasTime, hasClips] { return ! hasTime() && ! hasClips() && selection.getTimelineItem() == nullptr && ! selection.getTracks().isEmpty(); } };
+                         .shown = [this, hasTime, hasClips] { return ! hasTime() && ! hasClips() && selection.getTimelineItem() == nullptr && ! selection.getTempoMark() && ! selection.getTracks().isEmpty(); } };
 
     const auto action = [this] (const char* id, std::function<bool()> shown, const juce::String& name = {}) { return actionButton (actions, this, id, std::move (shown), name); };
     const auto hasEither = [hasTime, hasClips] { return hasTime() || hasClips(); };
-    d.now = { clips, describeTime(), describeTimelineItem(), tracks,
+    d.now = { clips, describeTime(), describeTimelineItem(), describeTempoMark(), tracks,
               quickBlock ("arrangement", { action ("clip.edit", hasClips, "Edit"), action ("edit.split", hasEither), action ("edit.duplicate", hasEither),
                                            action ("edit.quantize", [this, hasClips]
                                            {
@@ -170,6 +170,48 @@ PortalBlock ArrangementView::describeTimelineItem()
              },
              .rows = { name, colour, start, length, music },
              .shown = [this] { return selection.getTimelineItem() != nullptr; } };
+}
+
+PortalBlock ArrangementView::describeTempoMark()
+{
+    // A selected tempo or metre tag: its value, as double-clicking it would set it.
+    const auto at = [this]
+    {
+        const auto mark = selection.getTempoMark();
+        return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (mark ? mark->beat : 0.0));
+    };
+    const auto isTempo = [this] { const auto mark = selection.getTempoMark(); return mark && mark->tempo; };
+    const auto notRecording = [this] { return ! edit.getTransport().isRecording(); };
+    const auto step = [this] { edit.getUndoManager().beginNewTransaction(); };
+
+    auto tempo = wwd::rowOf (PortalRow::Kind::number, "arrangement.mark.tempo", "Tempo", "Beats a minute from here");
+    tempo.min = 20.0;   // the engine's range
+    tempo.max = 300.0;
+    tempo.step = 0.01;
+    tempo.neutral = 120.0;
+    tempo.get = [this, at] { return tempoAt (edit, at()); };
+    tempo.set = [this, at] (double bpm) { setTempoAt (edit, at(), bpm); refreshProperties(); };
+    tempo.text = [] (double bpm) { return juce::String (bpm, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."); };
+    tempo.dragStarted = step;
+    tempo.enabled = notRecording;
+
+    juce::StringArray beats;
+    for (int n = 1; n <= 16; ++n)
+        beats.add (juce::String (n));
+    auto metre = choiceRow ("arrangement.mark.metre", "Beats in a bar", "The bar's length from here; new marks count quarter notes", beats,
+                            [this, at] { return signatureChangeAt (edit, at()).numerator.get() - 1; },
+                            [this, at] (int i) { auto& s = signatureChangeAt (edit, at()); setSignatureAt (edit, at(), i + 1, s.denominator.get()); refreshProperties(); });
+    metre.dragStarted = step;
+    metre.enabled = notRecording;
+
+    return { .id = "tempoMark",
+             .heading = [this, at, isTempo]
+             {
+                 const auto bar = edit.tempoSequence.toBarsAndBeats (at()).bars + 1;
+                 return juce::String (isTempo() ? "Tempo change, bar " : "Metre change, bar ") + juce::String (bar);
+             },
+             .rows = { when (std::move (tempo), isTempo, 0), when (std::move (metre), [isTempo] { return ! isTempo(); }, 0) },
+             .shown = [this] { return selection.getTempoMark().has_value(); } };
 }
 
 PortalBlock ArrangementView::describeTime()

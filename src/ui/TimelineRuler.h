@@ -25,6 +25,7 @@ public:
         std::function<double (float x)> xToTime;
         std::function<te::TimePosition (te::TimePosition)> snapped;   // the grid, Alt for free
         std::function<bool()> movesMusic;   // whether a dragged section takes its music (settings::sectionsMoveMusic)
+        std::function<std::pair<int, bool>()> newSection;   // a new one's bars, and whether it's numbered (settings)
     };
 
     TimelineRuler (te::Edit&, Selection&, SongWatcher&, Actions&, ActionScope& arrangement, View);
@@ -39,6 +40,12 @@ public:
     void addSignature (te::TimePosition);
     /** Opens the name field on a marker or section (Rename, double-click). */
     void rename (te::Clip&);
+    /** A new section at `time`, or over `range`, as the settings ask (length, name), selected; its name field opens when
+        it's numbered. False where there's no room. */
+    bool addSectionAt (std::optional<te::TimePosition> time, std::optional<te::TimeRange> range = {});
+    /** Delete / Edit the selected tempo or signature change (not the first). */
+    void deleteChange (bool tempo, double beat);
+    void editChange (bool tempo, double beat);
 
     /** A marker's flag was clicked: the playhead goes there as a marker key would take it (Main: the transport). */
     std::function<void (te::TimePosition)> onJump;
@@ -78,6 +85,7 @@ private:
         bool joined = false;   // shares the line of the tempo tag before it, reading as one tag
     };
     std::vector<Tag> tags() const;
+    double beatOfTag (const Tag&) const;
     std::optional<Tag> tagAt (juce::Point<int>) const;
     void showTempoMenu (const juce::MouseEvent&);
     void editTempo (te::TimePosition, bool added = false);       // the field on the change in effect at `time`
@@ -103,6 +111,7 @@ private:
     te::TimePosition timeAt (int x) const;   // the song's time under x, never before 0
     void showColourMenu (te::Clip&, juce::PopupMenu&);
     void showRowsMenu (juce::PopupMenu&);
+    void addHere (juce::PopupMenu&, const juce::String& name, const char* action, std::function<void()> run);   // with that action's key
 
     /** The one text field: a tempo typed in, or a name. Enter applies and Esc cancels; clicking away keeps a name and
         cancels a tempo. */
@@ -121,6 +130,7 @@ private:
     te::TimePosition drawFrom;                 // where a new section's drag began
     std::optional<te::TimeRange> drawn;        // the bars it covers so far
     std::optional<te::TimePosition> dropAt;    // where a moved section will go, while dragging
+    bool copying = false;                      // this section drag will copy (Alt), so it shows as a copy
     bool dropOnRelease = false;                 // a Ctrl- or Shift-click on a selected section takes it out, if let go without a drag
     bool narrowOnRelease = false;               // a plain click on one of several selects it alone, if let go without a drag
     std::vector<te::ArrangerClip*> movingSections() const;   // what a section drag carries
