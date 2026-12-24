@@ -415,3 +415,9 @@ Stephen's call, over the brief and roadmap's DRAFT "no new features until the pl
 
 ## 2026-12-23 — Settings are declared once, and the page is built from the list (DRAFT, push 2)
 A setting is one line of data (name, group, help, words to find it, default, key); the Settings page, its search, *Changed*, *Reset* and the panels' own rows come from it (settings.md, after VS Code). Groups are named by what they control and "General" and "Preferences" go, as Stephen asked on 2026-12-17. *Reset all* never touches the audio device, plugins, folders, theme, shortcuts, MIDI map or workspaces: Live's and Pro Tools' resets do, and people dread them. What earns a setting: two people wanting it different every day, not that someone might.
+
+## 2026-12-23 — How devices look: one picture, or one main dial
+Stephen's choice from the drafts in `prototypes/device-looks/` (roadmap 14.0). Each device has one picture with a few numbers under it, or one main dial where a single control leads. Which one follows what well-loved plugins do. The Synth shows its main settings beside its picture and pops out into a window with every control. No colour per kind of device. Dropped: a row of small pictures, and designing for a taller panel. Open: Keys and the MIDI effects, what else pops out, one accent for all (14-look.md).
+
+## 2026-12-23 — Porcelain takes on colour
+Stephen's decision. Modulation shows in colour there and the theme needn't stay monochrome: its track colours are greys and sources take theirs from them, so they can't be told apart.

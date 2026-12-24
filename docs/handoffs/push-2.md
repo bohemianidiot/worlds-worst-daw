@@ -17,19 +17,21 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 | I | Jam, deeper: legato, follow actions, recording into a cell | Opus | not started |
 | J | Note amounts and lanes as modulation targets | Opus | not started |
 | K | Device looks: drafts for Stephen to react to (no app code) | Opus | built 2026-12-23: [prototypes/device-looks/](../../prototypes/device-looks/index.html) |
+| L | Devices, redesigned (14.1), from the direction Stephen chose | Opus | not started |
 | G | Simplify, consistency sweep, docs check, playtest list (always last) | Opus | not started |
 
-**Waits for Stephen, so not in this push:** the playtest; 14.0's decision (how devices look; K prepares it) and 14.1; Auto grid; CLAP; sampled piano and strings; M20; M21; merging to `main`.
+**Waits for Stephen, so not in this push:** the playtest; Auto grid; CLAP; sampled piano and strings; M20; M21; merging to `main`.
 
 ## Questions for Stephen
 Each with the session that asks and what was done meanwhile.
-- **K, device looks:** answered by Stephen 2026-12-23 (14-look.md 14.0; drawn in [prototypes/device-looks/index.html](../../prototypes/device-looks/index.html)): a picture per device, a main dial where well-loved plugins lead with one control, a pop-out with everything for the Synth, no colour per kind of device. Nothing waits on him; 14.1 can be specced from it. Not in `decisions.md` yet: whoever next edits it adds this and Porcelain taking on colour.
+- None open. (K's were answered by Stephen the same day: decisions.md 2026-12-23 "How devices look".)
 
 ## Rules for every session
 - Follow CLAUDE.md "Session start", with one change for this push: post the short pitch and **carry on without waiting**. Make taste calls yourself, mark them DRAFT, and list them in your last message. **Stephen is away (2026-12-23), so never stop to wait for him.** What would need his yes (a new dependency, a clash with the pitch or `decisions.md`, anything that could lose work or can't be undone) isn't done: leave that piece out, write the question under *Questions for Stephen* below, and carry on with the rest. This changes nothing about what needs his permission.
 - Read this page's rules and your own section, not the others.
 - One roadmap step per commit, pushed to `overnight-build`: tests where possible, guide text, the reviewer once per batch, net lines. Never merge to `main`.
 - Look at screens with a temporary settings folder (`--settings`), and only close the app you started, by its process id. Stephen may have his own copy open.
+- **Open the app before you finish** (temporary settings folder) and see that it starts: on 2026-12-23 it crashed at launch while every test passed.
 - **Save time, not checks.** Run every test and check you normally would, as often. `.\build.ps1 -Test` builds and runs the test app's parts at the same time (build.md); start independent slow commands together in one go. A script you write to check or measure something should finish in about a minute unless a reliable answer needs longer. Never run two builds in the same build folder at once, and don't start more parts than the machine can carry: timing-sensitive tests must stay reliable.
 - Look inside anything you didn't make before deleting it; if it holds something Stephen didn't mention, leave it and write the question down. `build/` has loose scripts from the overnight run: leave them.
 - **CI takes about 23 minutes, and a new push cancels the run before it.** At your start, look at the last session's run on `overnight-build`: while it's going, commit but don't push, and when it ends fix anything it found first. At your end, push your last commit and finish without waiting: name the commit and say its CI is still running. The next session takes it from there, so no time is lost. The last session (G) waits for its own.
@@ -59,7 +61,7 @@ Take *May be wrong, not confirmed* in after-overnight.md one by one, those that 
 **Purpose:** Notes and Audio have the side panel for what you're doing; the other main panels scatter the same things over menus. **Pillars:** 1, 5, 4.
 **Read:** properties-portal.md (all; "Other windows" has first drafts), arrangement.md, beat.md, session.md, `src/ui/Portal`, `src/ui/PortalRows`, `src/ui/NotesPortal.cpp`, and how the Audio panel uses them; settings.md from C. **Backlog:** the portal items in 14-look.md and 10-daily-driver.md; "Every panel and side panel resizes by its edges".
 **Prior art:** in properties-portal.md; add Live's clip view, Bitwig's inspector and Cubase's info line for clips and tracks, only where it lacks them.
-**Steps:** a *Properties* section in each window's spec, then Arrangement, Beat and Session, a commit each. Several things selected show mixed values and change together. Options that move into the panel leave their old menu (properties-portal.md "Panel menu").
+**Steps:** first, a check that the app itself starts, at the end of `-Test`, `--test` and in CI (after-overnight.md says why; every session after you leans on it). Then a *Properties* section in each window's spec, then Arrangement, Beat and Session, a commit each. Several things selected show mixed values and change together. Options that move into the panel leave their old menu (properties-portal.md "Panel menu").
 4. **The Notes panel in the shipped workspaces** (Stephen, 2026-12-23: it isn't in them). Some list it as a tab behind Devices (`src/ui/Workspace.cpp`, docking.md "Shipped presets"), so find out why he doesn't see it: tabs saved before it was added, or hidden behind another tab. Then make it easy to find in every shipped workspace where notes are written, Session included, and give tabs opened earlier a way to get it without losing his layout changes.
 
 **Done:** each panel looked at in Graphite, Lava and Porcelain at 150%, in full size; every change is one undo step. **Out of scope:** Mixer and Devices (Devices waits for 14.0); new adjustments beyond the drafts.
@@ -105,9 +107,16 @@ Notes are worked out before they play, so settle first when a driven amount is r
 Make one page in `prototypes/device-looks/` with two or three clearly different directions, each drawn for the EQ, Compressor, Delay, Synth and a rack, in Graphite and one other theme, with modulation shown. Plain words on what each is good and bad at, a recommendation, and the few questions he needs to answer. All DRAFT.
 **Done:** the page opens by double-clicking, checked on screen; 14-look.md points to it. **Out of scope:** anything in `src/`.
 
+## L. Devices, redesigned (14.1)
+**Purpose:** Stephen wants devices to be pictures you work with, not a flood of dials and labels; he chose the direction on 2026-12-23. **Pillars:** 1, 3, 9.
+**Read:** 14-look.md (14.0 and its *Chosen*, 14.1, "Devices and panels", "14.0, left to work out", "Porcelain takes on colour"), decisions.md "How devices look", `prototypes/device-looks/`, devices.md "Faces", theme-engine.md, racks.md and modulation.md after F, `src/ui/DevicePanel`, `src/ui/DeviceFace`.
+**Prior art to study:** Vital's own layout first (K couldn't reach its manual), then what the page's research table lists.
+**Steps:** (1) the spec: each control's form fits its job, what belongs together sits together, the main control largest, the order follows the sound; (2) the Synth docked, then popped out with every control, as the pattern; (3) the other devices, in batches; (4) Porcelain's colour, starting with modulation. The prototype is never imported by `src/`: rebuild it cleanly.
+**Done:** every control reachable, automatable, mappable and modulated as before; songs open unchanged; every device looked at in Graphite, Porcelain and Lava at 150%; every new visual in the Style tab. All looks DRAFT. **Out of scope:** new sounds or parameters; hosted plugins' own windows.
+
 ## G. Simplify, consistency sweep, docs check, playtest list
 **Purpose:** the overdue tidy-up, so Stephen playtests something coherent. **Pillars:** 8, 1.
-Follow [../process/simplify.md](../process/simplify.md) over M10 to M19 and this push: finish *Simplify* and *Never looked at on screen* in after-overnight.md. Run the reviewer's full pass (Opus) on this push's whole diff, `90f1442..HEAD`, and fix what it finds. Then make overnight-playtest.md one short list, most important first, and triage every milestone file.
+Follow [../process/simplify.md](../process/simplify.md) over M10 to M19 and this push: finish *Simplify* and *Never looked at on screen* in after-overnight.md, and tighten the two weak tests session A left (the devices' *More* controls, and `laneColour`). Run the reviewer's full pass (Opus) on this push's whole diff, `90f1442..HEAD`, and fix what it finds. Then make overnight-playtest.md one short list, most important first, and triage every milestone file.
 **Prior art:** none needed. **Spec:** all. **Done:** nothing left in after-overnight.md but what needs Stephen, his ears or hardware; CI green on both. **Out of scope:** rebuilds (propose them), new features.
 
 From the chat that no other file holds: checked, nothing else missing from the repo.
