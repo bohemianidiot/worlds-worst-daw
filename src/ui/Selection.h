@@ -50,10 +50,18 @@ public:
     std::optional<Range> getRange() const;
     void selectRange (te::TimeRange, const juce::Array<te::Track*>&, const juce::Array<te::Clip*>& touched);
 
-    /** The marker or section last clicked (timeline.md "Focus and selection"), or null: one at a time. Picking one
-        clears the clips and points, and picking clips or points clears it. */
+    /** The marker or section last clicked (timeline.md "Focus and selection"), or null. Picking one clears the clips
+        and points, and picking clips or points clears it. Sections can be several (Ctrl- and Shift-click); a marker is
+        one at a time. */
     te::Clip* getTimelineItem() const;
     void selectTimelineItem (te::Clip*);
+    /** The selected sections, in time order (none when a marker is selected). */
+    std::vector<te::ArrangerClip*> getSections() const;
+    bool isSelected (const te::ArrangerClip&) const;
+    /** Replaces the selected sections; the last one is getTimelineItem(). */
+    void selectSections (const std::vector<te::ArrangerClip*>&);
+    void toggleSection (te::ArrangerClip&);       // Ctrl-click: adds or removes one
+    void extendSectionsTo (te::ArrangerClip&);    // Shift-click: every section from the last clicked to this
 
     /** The take last clicked in the arrangement (takes.md), or nullopt: one at a time, and only while its lane shows.
         Picking one picks its track and clears everything else; picking anything else drops it. */
@@ -77,6 +85,7 @@ private:
     std::optional<te::TimeRange> range;
     juce::Array<te::EditItemID> rangeTracks;
     te::EditItemID timelineItem;
+    juce::Array<te::EditItemID> moreSections;   // selected besides it
     juce::String take;          // its lane's id, on `track`
     juce::String lane;          // laneIdOf
     juce::Array<int> points;

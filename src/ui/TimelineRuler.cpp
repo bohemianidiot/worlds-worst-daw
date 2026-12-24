@@ -292,7 +292,7 @@ void TimelineRuler::paint (juce::Graphics& g)
             g.reduceClipRegion (block.toNearestInt());
             ThemeText::draw (g, t, TextStyle::small, section->getName(), block.withTrimmedLeft ((float) t.space.xs), juce::Justification::centredLeft);
             g.restoreState();
-            if (section == selection.getTimelineItem())
+            if (selection.isSelected (*section))
                 paintSelection (g, t, block, part.radius, "arrangement/section");
         }
         // While a section is dragged or drawn: where it will land, in the selection's style.
@@ -380,8 +380,8 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
                               + "goes to marker 1, and so on. Right-click to add one here.");
     else if (row == RulerRow::sections)
         setTooltip (section != nullptr
-                        ? "Drag to move it with its music; Alt-drag to copy. Drag an edge to resize. Double-click to loop it, "
-                          "or its name to rename."
+                        ? "Drag to move it" + juce::String (view.movesMusic() ? " with its music" : " (the label only)")
+                              + "; Alt-drag to copy. Ctrl- or Shift-click selects more. Drag an edge to resize. Double-click to loop it, or its name to rename."
                         : "Song sections: drag across bars to make one, or right-click to add one here.");
     else
         setTooltip ({});
@@ -395,6 +395,7 @@ void TimelineRuler::mouseDown (const juce::MouseEvent& e)
     sectionDrag = SectionDrag::none;
     drawn.reset();
     dropAt.reset();
+    dropOnRelease = narrowOnRelease = false;
     const auto row = rowAt (e.getPosition());
     if (e.mods.isPopupMenu())
     {
@@ -429,7 +430,20 @@ void TimelineRuler::mouseDown (const juce::MouseEvent& e)
     if (row == RulerRow::sections)
     {
         const auto [section, part] = sectionAt (e.getPosition());
-        selection.selectTimelineItem (section);
+        const auto edge = part == SectionPart::start || part == SectionPart::end;
+        if (section == nullptr || edge)
+            selection.selectTimelineItem (section);
+        else if (addsToSelection (e.mods))
+        {
+            if (selection.isSelected (*section))
+                dropOnRelease = true;
+            else
+                selection.toggleSection (*section);
+        }
+        else if (selection.isSelected (*section))
+            narrowOnRelease = true;
+        else
+            selection.selectTimelineItem (section);
         draggedItem = section;
         drawFrom = timeAt (e.x);
         sectionDrag = section == nullptr ? SectionDrag::draw
@@ -454,7 +468,7 @@ void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
         auto* moved = dynamic_cast<te::ArrangerClip*> (draggedItem.get());
         if (moved == nullptr || moved->getParent() == nullptr)
             return;
-        dropAt = sectionDropAt (*moved, time);
+        dropAt = sectionDropAt (edit, movingSections(), time);
         const auto reach = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
         for (auto* section : sections (edit))
             for (auto edge : { section->getPosition().getStart(), section->getPosition().getEnd() })
@@ -500,14 +514,30 @@ void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
     repaint();
 }
 
+std::vector<te::ArrangerClip*> TimelineRuler::movingSections() const
+{
+    auto* pressed = dynamic_cast<te::ArrangerClip*> (draggedItem.get());
+    if (pressed == nullptr || pressed->getParent() == nullptr)   // undone meanwhile
+        return {};
+    return selection.isSelected (*pressed) ? selection.getSections() : std::vector<te::ArrangerClip*> { pressed };
+}
+
 void TimelineRuler::mouseUp (const juce::MouseEvent& e)
 {
+    const auto clicked = e.getDistanceFromDragStart() < ThemeLookAndFeel::theme (*this).space.xs;
+    if (auto* section = dynamic_cast<te::ArrangerClip*> (draggedItem.get()); section != nullptr && clicked && section->getParent() != nullptr)
+    {
+        if (dropOnRelease)
+            selection.toggleSection (*section);
+        else if (narrowOnRelease)
+            selection.selectTimelineItem (section);
+    }
     if (sectionDrag == SectionDrag::move && dropAt.has_value())
     {
-        if (auto* section = dynamic_cast<te::ArrangerClip*> (draggedItem.get()); section != nullptr && section->getParent() != nullptr)
+        if (const auto moving = movingSections(); ! moving.empty())
         {
             edit.getUndoManager().beginNewTransaction();
-            selection.selectTimelineItem (moveSection (*section, *dropAt, copiesDrag (e.mods)));
+            selection.selectSections (moveSections (edit, moving, *dropAt, copiesDrag (e.mods), view.movesMusic()));
         }
     }
     else if (sectionDrag == SectionDrag::draw && drawn.has_value())
@@ -537,7 +567,7 @@ void TimelineRuler::mouseDoubleClick (const juce::MouseEvent& e)
     {
         // On its name: rename it; anywhere else on it: loop it.
         if (const auto [section, part] = sectionAt (e.getPosition()); section != nullptr)
-            return part == SectionPart::name ? rename (*section) : loopSection (*section);
+            return part == SectionPart::name ? rename (*section) : loopSections ({ section });
     }
     if (row != RulerRow::tempo)
         return;
@@ -627,16 +657,21 @@ void TimelineRuler::showSectionMenu (const juce::MouseEvent& e)
     juce::PopupMenu menu;
     if (te::ArrangerClip::Ptr section = sectionAt (e.getPosition()).first)
     {
-        selection.selectTimelineItem (section.get());
+        if (! selection.isSelected (*section))
+            selection.selectTimelineItem (section.get());
+        std::vector<te::ArrangerClip::Ptr> chosen;   // names and colours go to every selected one
+        for (auto* each : selection.getSections())
+            chosen.emplace_back (each);
         juce::PopupMenu names;   // the list's names, then your own
         juce::StringArray listed;
         for (const auto& name : sectionNames)
             listed.addIfNotAlreadyThere (name);
         for (const auto& name : listed)
-            names.addItem (name, true, section->getName() == name, [this, section, name]
+            names.addItem (name, true, section->getName() == name, [this, chosen, name]
             {
                 edit.getUndoManager().beginNewTransaction();
-                section->setName (name);
+                for (const auto& each : chosen)
+                    each->setName (name);
             });
         names.addSeparator();
         actions.addTo (names, "timeline.rename", &arrangement, "Your own...");
@@ -645,7 +680,8 @@ void TimelineRuler::showSectionMenu (const juce::MouseEvent& e)
         menu.addSeparator();
         actions.addTo (menu, "section.loop", &arrangement);
         actions.addTo (menu, "edit.duplicate", &arrangement);
-        actions.addTo (menu, "edit.delete", &arrangement, "Delete section (keeps the music)");
+        actions.addTo (menu, "edit.delete", &arrangement, chosen.size() > 1 ? "Delete sections (keeps the music)" : "Delete section (keeps the music)");
+        actions.addTo (menu, "section.movesMusic", &arrangement);
     }
     else
     {
@@ -664,22 +700,24 @@ void TimelineRuler::showColourMenu (te::Clip& item, juce::PopupMenu& menu)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto current = paletteColour (item);
-    const te::Clip::Ptr ptr (&item);
-    juce::PopupMenu colours;
-    colours.addItem ("Default", true, ! current.has_value(), [this, ptr]
+    std::vector<te::Clip::Ptr> targets { &item };   // a section's colour goes to every selected section
+    if (dynamic_cast<te::ArrangerClip*> (&item) != nullptr)
+        for (auto* section : selection.getSections())
+            if (section != &item)
+                targets.emplace_back (section);
+    const auto paintAll = [this, targets] (std::optional<int> index)
     {
         edit.getUndoManager().beginNewTransaction();
-        setPaletteColour (*ptr, std::nullopt);
-    });
+        for (const auto& each : targets)
+            setPaletteColour (*each, index);
+    };
+    juce::PopupMenu colours;
+    colours.addItem ("Default", true, ! current.has_value(), [paintAll] { paintAll (std::nullopt); });
     for (int i = 0; i < (int) t.trackPalette.size(); ++i)
     {
         juce::PopupMenu::Item entry ("Colour " + juce::String (i + 1));
         entry.setColour (t.trackPalette[(size_t) i]).setTicked (current.has_value() && t.wrapTrackColour (*current) == i)
-            .setAction ([this, ptr, i]
-            {
-                edit.getUndoManager().beginNewTransaction();
-                setPaletteColour (*ptr, i);
-            });
+            .setAction ([paintAll, i] { paintAll (i); });
         colours.addItem (std::move (entry));
     }
     menu.addSubMenu ("Colour", colours);

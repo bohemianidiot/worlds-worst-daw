@@ -1,6 +1,7 @@
 #include "engine/AppSettings.h"
 #include "engine/Song.h"
 #include "engine/Bounce.h"
+#include "engine/Session.h"
 #include "engine/Takes.h"
 #include "engine/Timeline.h"
 #include "engine/Transport.h"
@@ -475,8 +476,8 @@ public:
             auto edit = newSong (t.engine);
             auto* a = wwd::addSection (*edit, te::TimeRange (at (0.0), at (3.9)));   // 0-4 s
             auto* b = wwd::addSection (*edit, te::TimeRange (at (4.0), at (11.9)));  // 4-12 s
-            expectWithinAbsoluteError (wwd::sectionDropAt (*a, at (6.0)).inSeconds(), 4.0, 1e-9);
-            expectWithinAbsoluteError (wwd::sectionDropAt (*a, at (10.0)).inSeconds(), 12.0, 1e-9);
+            expectWithinAbsoluteError (wwd::sectionDropAt (*edit, { a }, at (6.0)).inSeconds(), 4.0, 1e-9);
+            expectWithinAbsoluteError (wwd::sectionDropAt (*edit, { a }, at (10.0)).inSeconds(), 12.0, 1e-9);
             wwd::moveSection (*a, at (6.0), false);   // B's start: nothing to move past
             wwd::moveSection (*a, at (10.0), true);    // a copy at B's end
             const auto all = wwd::sections (*edit);
@@ -487,11 +488,100 @@ public:
             juce::ignoreUnused (b);
         }
 
+        beginTest ("Several sections move together as one undo step, with their clips, automation, takes and a cell untouched");
+        {
+            // Four 2-bar sections (0, 4, 8, 12 s), a clip in each, a ramp over the whole, a take across A|B, a cell.
+            auto edit = newSong (t.engine);
+            auto* track = wwd::addAudioTrack (*edit);
+            std::vector<te::ArrangerClip*> s;
+            std::vector<te::MidiClip::Ptr> clips;
+            for (int i = 0; i < 4; ++i)
+            {
+                s.push_back (wwd::addSection (*edit, te::TimeRange (at (4.0 * i), at (4.0 * i + 3.9))));
+                s.back()->setName (juce::String::charToString ((juce::juce_wchar) ('A' + i)));
+                clips.push_back (track->insertMIDIClip ({ at (4.0 * i + 1.0), at (4.0 * i + 2.0) }, nullptr));
+            }
+            auto takenClip = track->insertMIDIClip ({ at (3.0), at (5.0) }, nullptr);
+            const auto lane = wwd::takes::keep (*track, takenClip->state);
+            takenClip->removeFromParent();
+            auto* cell = wwd::addCell (*track, 0);
+            const auto cellLength = cell->getLengthInBeats().inBeats();
+            auto& curve = track->getVolumePlugin()->volParam->getCurve();
+            curve.addPoint (at (0.0), 0.0f, 0.0f);
+            curve.addPoint (at (16.0), 0.8f, 0.0f);
+
+            const auto order = [&]
+            {
+                juce::String names;
+                for (auto* section : wwd::sections (*edit))
+                    names << section->getName();
+                return names;
+            };
+            const auto starts = [&]
+            {
+                std::vector<double> found;
+                for (const auto& clip : clips)
+                    found.push_back (std::round (clip->getPosition().getStart().inSeconds() * 1000.0) / 1000.0);
+                return found;
+            };
+            const auto lastTake = [&]
+            {
+                double length = 0.0, from = 1.0e9;
+                for (const auto& piece : wwd::takes::piecesOf (lane))
+                {
+                    length += piece.range.getLength().inSeconds();
+                    from = std::min (from, piece.range.getStart().inSeconds());
+                }
+                return std::pair (std::round (from * 1000.0) / 1000.0, std::round (length * 1000.0) / 1000.0);
+            };
+
+            edit->getUndoManager().beginNewTransaction();
+            auto moved = wwd::moveSections (*edit, { s[2], s[0] }, at (16.1), false);   // A and C to the end
+            expectEquals (order(), juce::String ("BDAC"), "they go together, in the song's order");
+            expectEquals ((int) moved.size(), 2);
+            expect (starts() == std::vector<double> { 9.0, 1.0, 13.0, 5.0 }, "each clip with its section");
+            expectWithinAbsoluteError (lastTake().second, 2.0, 1e-3, "the take, cut at the edge, keeps all of itself");
+            expectWithinAbsoluteError (curve.getValueAt (at (8.0 + 1.0)), 0.05f, 1e-3f, "A's automation went with it");
+            expectWithinAbsoluteError (cell->getLengthInBeats().inBeats(), cellLength, 1e-9, "a cell isn't on the timeline");
+            wwd::undo (*edit);
+            expectEquals (order(), juce::String ("ABCD"), "one undo puts all back");
+            expect (starts() == std::vector<double> { 1.0, 5.0, 9.0, 13.0 });
+            expectWithinAbsoluteError (lastTake().first, 3.0, 1e-3);
+
+            edit->getUndoManager().beginNewTransaction();
+            const auto copies = wwd::moveSections (*edit, { s[0], s[2] }, at (16.0), true);
+            expectEquals (order(), juce::String ("ABCDAC"));
+            expectEquals ((int) copies.size(), 2);
+            expectEquals ((int) track->getClips().size(), 6 + 0);
+            wwd::undo (*edit);
+            expectEquals (order(), juce::String ("ABCD"));
+
+            edit->getUndoManager().beginNewTransaction();
+            wwd::moveSections (*edit, { s[0], s[1] }, at (16.0), false, false);   // labels only
+            expectEquals (order(), juce::String ("CDAB"));
+            expect (starts() == std::vector<double> { 1.0, 5.0, 9.0, 13.0 }, "the music stays put");
+            wwd::undo (*edit);
+            expect (wwd::moveSections (*edit, { s[0] }, at (5.0), false, false).front() == s[0]);
+            expectEquals (order(), juce::String ("ABCD"), "no room: nothing happens");
+        }
+
+        beginTest ("Loop these sections, and step between them");
+        {
+            auto edit = newSong (t.engine);
+            auto* a = wwd::addSection (*edit, te::TimeRange (at (4.0), at (7.9)));
+            auto* b = wwd::addSection (*edit, te::TimeRange (at (12.0), at (15.9)));
+            wwd::loopSections ({ a, b });
+            expect (edit->getTransport().getLoopRange() == te::TimeRange (at (4.0), at (16.0)));
+            expect (wwd::nextSection (*edit, at (0.0)) == a && wwd::nextSection (*edit, at (4.0)) == b);
+            expect (wwd::previousSection (*edit, at (13.0)) == b && wwd::previousSection (*edit, at (12.0)) == a);
+            expect (wwd::previousSection (*edit, at (4.0)) == nullptr && wwd::nextSection (*edit, at (12.0)) == nullptr);
+        }
+
         beginTest ("Loop this section");
         {
             auto edit = newSong (t.engine);
             auto* section = wwd::addSection (*edit, at (4.0));
-            wwd::loopSection (*section);
+            wwd::loopSections ({ section });
             expect (edit->getTransport().looping.get());
             expect (edit->getTransport().getLoopRange() == section->getPosition().time);
         }

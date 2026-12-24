@@ -408,12 +408,12 @@ std::optional<te::TimePosition> roomAfter (te::Edit& edit, te::TimePosition star
     return limit;
 }
 
-te::ArrangerClip* insertSection (te::Edit& edit, te::TimeRange range)
+te::ArrangerClip* insertSection (te::Edit& edit, te::TimeRange range, const juce::String& name)
 {
     auto* track = edit.getArrangerTrack();
     if (track == nullptr || range.getLength() <= te::TimeDuration())
         return nullptr;
-    return dynamic_cast<te::ArrangerClip*> (track->insertNewClip (te::TrackItem::Type::arranger, nextSectionName (edit), range, nullptr));
+    return dynamic_cast<te::ArrangerClip*> (track->insertNewClip (te::TrackItem::Type::arranger, name, range, nullptr));
 }
 
 /** One stretch of the song that moves by `by` beats: [from, to). */
@@ -592,9 +592,17 @@ te::ArrangerClip* copyPiece (te::Edit& edit, te::ArrangerClip& section, double f
 
 const juce::StringArray sectionNames { "Intro", "Verse", "Chorus", "Verse", "Chorus", "Bridge", "Chorus", "Outro" };
 
-juce::String nextSectionName (te::Edit& edit)
+juce::String nextSectionName (te::Edit& edit, bool numbered)
 {
-    return sectionNames[(int) sections (edit).size() % sectionNames.size()];
+    const auto all = sections (edit);
+    if (! numbered)
+        return sectionNames[(int) all.size() % sectionNames.size()];
+    for (int n = 1;; ++n)   // the lowest number no section has, as markers take theirs
+    {
+        const auto name = "Section " + juce::String (n);
+        if (std::none_of (all.begin(), all.end(), [&] (auto* s) { return s->getName() == name; }))
+            return name;
+    }
 }
 
 int sectionColourIndex (const te::ArrangerClip& section)
@@ -609,16 +617,16 @@ int sectionColourIndex (const te::ArrangerClip& section)
     return known.size() + (int) ((juce::uint32) name.hashCode() % 64u);
 }
 
-te::ArrangerClip* addSection (te::Edit& edit, te::TimePosition time)
+te::ArrangerClip* addSection (te::Edit& edit, te::TimePosition time, int bars, bool numbered)
 {
     const auto start = barStart (edit, time);
     const auto room = roomAfter (edit, start);
     if (! room.has_value())
         return nullptr;
-    return insertSection (edit, { start, std::min (barsAfter (edit, start, 8), *room) });
+    return insertSection (edit, { start, std::min (barsAfter (edit, start, std::max (1, bars)), *room) }, nextSectionName (edit, numbered));
 }
 
-te::ArrangerClip* addSection (te::Edit& edit, te::TimeRange range)
+std::optional<te::TimeRange> sectionRange (te::Edit& edit, te::TimeRange range)
 {
     const auto start = barStart (edit, range.getStart());
     auto end = barStart (edit, range.getEnd());
@@ -626,8 +634,14 @@ te::ArrangerClip* addSection (te::Edit& edit, te::TimeRange range)
         end = barsAfter (edit, std::max (end, start), 1);
     const auto room = roomAfter (edit, start);
     if (! room.has_value())
-        return nullptr;
-    return insertSection (edit, { start, std::min (end, *room) });
+        return std::nullopt;
+    return te::TimeRange (start, std::min (end, *room));
+}
+
+te::ArrangerClip* addSection (te::Edit& edit, te::TimeRange range, bool numbered)
+{
+    const auto fits = sectionRange (edit, range);
+    return fits ? insertSection (edit, *fits, nextSectionName (edit, numbered)) : nullptr;
 }
 
 std::vector<te::ArrangerClip*> sections (te::Edit& edit)
@@ -670,47 +684,185 @@ void resizeSection (te::ArrangerClip& section, te::TimePosition edge, bool end)
     section.setPosition ({ range, te::TimeDuration() });
 }
 
-te::TimePosition sectionDropAt (te::ArrangerClip& section, te::TimePosition time)
+te::TimePosition sectionDropAt (te::Edit& edit, const std::vector<te::ArrangerClip*>& moving, te::TimePosition time)
 {
-    auto at = nearestBar (section.edit, time);
-    for (auto* other : sections (section.edit))
+    auto at = nearestBar (edit, time);
+    for (auto* other : sections (edit))
     {
         const auto range = other->getPosition().time;
-        if (other != &section && range.getStart() < at && at < range.getEnd())   // never inside another: its nearer edge
+        if (std::find (moving.begin(), moving.end(), other) == moving.end() && range.getStart() < at && at < range.getEnd())   // never inside another: its nearer edge
             return at - range.getStart() <= range.getEnd() - at ? range.getStart() : range.getEnd();
     }
     return at;
 }
 
-te::ArrangerClip* moveSection (te::ArrangerClip& section, te::TimePosition to, bool copy)
+namespace
 {
-    auto& edit = section.edit;
-    const auto a = beatOf (edit, section.getPosition().getStart()), b = beatOf (edit, section.getPosition().getEnd());
-    const auto d = beatOf (edit, sectionDropAt (section, to)), length = b - a;
-    if (! copy && d > a - near && d < b + near)
-        return &section;   // inside it, or onto its own edges: nowhere to go
-    if (copy && d > a + near && d < b - near)
-        return &section;
+/** A section's place in beats. */
+struct Span { te::ArrangerClip* section; double from, to; };
 
-    for (auto cut : { a, b, d })
-        cutAt (edit, cut);
-
-    if (copy)
+/** The sections alone: each lands as far after `at` as it stood after the first one, cut at the next section that stays
+    (all of them stay for a copy). Nothing happens unless every one has room. */
+std::vector<te::ArrangerClip*> moveLabels (te::Edit& edit, const std::vector<Span>& moving, double at, bool copy)
+{
+    std::vector<te::ArrangerClip*> original;
+    for (const auto& m : moving)
+        original.push_back (m.section);
+    std::vector<te::TimeRange> places;
+    for (const auto& m : moving)
     {
-        movePieces (edit, { { d, 1.0e12, length } });   // make room
-        const auto from = a >= d - near ? a + length : a;
-        return copyPiece (edit, section, from, from + length, d);
+        const auto from = at + m.from - moving.front().from;
+        auto to = from + m.to - m.from;
+        for (auto* other : sections (edit))
+        {
+            if (! copy && std::find (original.begin(), original.end(), other) != original.end())
+                continue;
+            const auto a = beatOf (edit, other->getPosition().getStart()), b = beatOf (edit, other->getPosition().getEnd());
+            if (from >= a - near && from < b - near)
+                return original;
+            if (a > from)
+                to = std::min (to, a);
+        }
+        places.push_back ({ timeOf (edit, from), timeOf (edit, to) });
     }
-    if (d > b)
-        movePieces (edit, { { a, b, d - b }, { b, d, -length } });
-    else
-        movePieces (edit, { { a, b, d - a }, { d, a, length } });
-    return &section;
+    std::vector<te::ArrangerClip*> result;
+    for (size_t i = 0; i < moving.size(); ++i)
+    {
+        auto* section = moving[i].section;
+        if (copy)
+        {
+            section = insertSection (edit, places[i], section->getName());
+            if (section == nullptr)
+                continue;
+            setPaletteColour (*section, paletteColour (*moving[i].section));
+        }
+        else
+            section->setPosition ({ places[i], te::TimeDuration() });
+        result.push_back (section);
+    }
+    return result;
+}
+} // namespace
+
+std::vector<te::ArrangerClip*> moveSections (te::Edit& edit, std::vector<te::ArrangerClip*> wanted, te::TimePosition to, bool copy, bool withMusic)
+{
+    if (wanted.empty())
+        return wanted;
+    std::sort (wanted.begin(), wanted.end(), [] (auto* x, auto* y) { return x->getPosition().getStart() < y->getPosition().getStart(); });
+    std::vector<Span> moving;
+    double total = 0.0;
+    for (auto* section : wanted)
+    {
+        moving.push_back ({ section, beatOf (edit, section->getPosition().getStart()), beatOf (edit, section->getPosition().getEnd()) });
+        total += moving.back().to - moving.back().from;
+    }
+    auto d = beatOf (edit, sectionDropAt (edit, wanted, to));
+    for (const auto& m : moving)
+    {
+        if (copy && d > m.from + near && d < m.to - near)
+            return wanted;   // into one of its own: nowhere to go
+        if (! copy && d > m.from - near && d < m.to + near)
+        {
+            d = m.from;      // inside one of them, or on its edge: the others gather where it is
+            break;
+        }
+    }
+    if (! withMusic)
+        return moveLabels (edit, moving, d, copy);
+
+    std::vector<double> cuts { d };
+    for (const auto& m : moving)
+        cuts.insert (cuts.end(), { m.from, m.to });
+
+    if (! copy)
+    {
+        // The song in stretches between the cuts; the chosen ones are lifted out and put back at d, the rest keep their order.
+        auto edges = cuts;
+        edges.push_back (0.0);
+        std::sort (edges.begin(), edges.end());
+        edges.erase (std::unique (edges.begin(), edges.end(), [] (double x, double y) { return std::abs (x - y) < near; }), edges.end());
+        std::vector<Piece> stretches;
+        for (size_t i = 0; i < edges.size(); ++i)
+            stretches.push_back ({ edges[i], i + 1 < edges.size() ? edges[i + 1] : 1.0e12, 0.0 });
+        const auto chosen = [&] (const Piece& p)
+        {
+            return std::any_of (moving.begin(), moving.end(), [&] (const Span& m) { return p.from > m.from - near && p.from < m.to - near; });
+        };
+        std::vector<Piece> order;
+        for (const auto& p : stretches)
+            if (! chosen (p) && p.from < d - near)
+                order.push_back (p);
+        for (const auto& p : stretches)
+            if (chosen (p))
+                order.push_back (p);
+        for (const auto& p : stretches)
+            if (! chosen (p) && p.from >= d - near)
+                order.push_back (p);
+
+        std::vector<Piece> moves;
+        double at = 0.0;
+        for (auto p : order)
+        {
+            p.by = at - p.from;
+            at += p.to - p.from;
+            if (std::abs (p.by) > near)
+                moves.push_back (p);
+        }
+        if (moves.empty())
+            return wanted;
+        for (auto cut : cuts)
+            cutAt (edit, cut);
+        movePieces (edit, moves);
+        return wanted;
+    }
+
+    for (auto cut : cuts)
+        cutAt (edit, cut);
+    movePieces (edit, { { d, 1.0e12, total } });   // make room
+    std::vector<te::ArrangerClip*> copies;
+    auto at = d;
+    for (const auto& m : moving)
+    {
+        const auto length = m.to - m.from;
+        const auto from = m.from >= d - near ? m.from + total : m.from;
+        if (auto* made = copyPiece (edit, *m.section, from, from + length, at))
+            copies.push_back (made);
+        at += length;
+    }
+    return copies;
 }
 
-void loopSection (te::ArrangerClip& section)
+te::ArrangerClip* moveSection (te::ArrangerClip& section, te::TimePosition to, bool copy)
 {
-    setLoop (section.edit, section.getPosition().time);
+    const auto made = moveSections (section.edit, { &section }, to, copy);
+    return made.empty() ? nullptr : made.front();
+}
+
+te::ArrangerClip* nextSection (te::Edit& edit, te::TimePosition time)
+{
+    for (auto* section : sections (edit))
+        if (section->getPosition().getStart() > time + te::TimeDuration::fromSeconds (1.0e-4))
+            return section;
+    return nullptr;
+}
+
+te::ArrangerClip* previousSection (te::Edit& edit, te::TimePosition time)
+{
+    te::ArrangerClip* found = nullptr;
+    for (auto* section : sections (edit))
+        if (section->getPosition().getStart() < time - te::TimeDuration::fromSeconds (1.0e-4))
+            found = section;
+    return found;
+}
+
+void loopSections (const std::vector<te::ArrangerClip*>& chosen)
+{
+    if (chosen.empty())
+        return;
+    auto range = chosen.front()->getPosition().time;
+    for (auto* section : chosen)
+        range = range.getUnionWith (section->getPosition().time);
+    setLoop (chosen.front()->edit, range);
 }
 
 std::optional<int> paletteColour (const te::Clip& clip)

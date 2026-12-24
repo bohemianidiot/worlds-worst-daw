@@ -14,7 +14,7 @@ enum class FollowPlayhead { off, page, smooth };
     the page, the search and Reset follow. Read "What earns a setting" there first. Names and defaults are DRAFT. */
 namespace settings
 {
-inline constexpr const char* const audio = "Audio", * const playback = "Playback", * const opening = "Opening and saving", * const notes = "Notes",
+inline constexpr const char* const audio = "Audio", * const playback = "Playback", * const opening = "Opening and saving", * const arrangement = "Arrangement", * const notes = "Notes",
                            * const beats = "Beats", * const sounds = "Sounds", * const plugins = "Plugins", * const appearance = "Appearance",
                            * const keys = "Keys and MIDI";
 
@@ -24,6 +24,7 @@ inline constexpr Group groups[] {
     { audio, "Your audio device, its sample rate, buffer and latency.", "interface driver asio core size input output speakers headphones card" },
     { playback },
     { opening },
+    { arrangement },
     { notes },
     { beats },
     { sounds, "The folders the sound browser shows.", "samples places library" },
@@ -56,6 +57,11 @@ inline const AppSetting<OpensWith> opensWith { { .id = "opensWith", .group = ope
     .choices = { { "Start a new song", "newSong" }, { "Open the last song", "lastSong" } } }, OpensWith::newSong };
 inline const AppSetting<bool> keepWorkspaces { { .id = "keepWorkspaces", .group = opening, .name = "Open workspaces as I left them",
     .help = "Off, every launch puts the tabs back to the presets they were made from.", .words = "launch layout panels tabs reset start" }, true };
+
+// Arrangement
+inline const AppSetting<bool> sectionsMoveMusic { { .id = "sections.moveMusic", .group = arrangement, .name = "Moving a section moves its music",
+    .help = "Dragging, copying or duplicating a section takes the clips, automation and markers under it. Off, only the section's label moves and the music stays.",
+    .words = "arranger reorder song parts timeline drag" }, true };
 
 // Notes
 inline const AppSetting<bool> notesOtherClips { { .id = "notes.otherClips", .group = notes, .name = "Show other clips' notes",

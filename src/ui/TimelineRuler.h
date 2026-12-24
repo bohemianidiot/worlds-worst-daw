@@ -24,6 +24,7 @@ public:
         std::function<float (double seconds)> timeToX;
         std::function<double (float x)> xToTime;
         std::function<te::TimePosition (te::TimePosition)> snapped;   // the grid, Alt for free
+        std::function<bool()> movesMusic;   // whether a dragged section takes its music (settings::sectionsMoveMusic)
     };
 
     TimelineRuler (te::Edit&, Selection&, SongWatcher&, Actions&, ActionScope& arrangement, View);
@@ -120,6 +121,9 @@ private:
     te::TimePosition drawFrom;                 // where a new section's drag began
     std::optional<te::TimeRange> drawn;        // the bars it covers so far
     std::optional<te::TimePosition> dropAt;    // where a moved section will go, while dragging
+    bool dropOnRelease = false;                 // a Ctrl- or Shift-click on a selected section takes it out, if let go without a drag
+    bool narrowOnRelease = false;               // a plain click on one of several selects it alone, if let go without a drag
+    std::vector<te::ArrangerClip*> movingSections() const;   // what a section drag carries
 
     void songChanged() override { repaint(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }

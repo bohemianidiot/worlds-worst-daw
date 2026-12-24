@@ -112,7 +112,7 @@ The panel's side panel, as every window's (properties-portal.md "Other windows")
 
 **Code:** `src/ui/ArrangementPortal.cpp`.
 
-**Not here:** a selected marker or section (session H), a take lane, an automation point's value (its lane shows it).
+**A selected marker or section** shows its own block (timeline.md "Sections"): Name, Colour, Start, and for one section Length and *Moving a section moves its music*. **Not here:** a take lane, an automation point's value (its lane shows it).
 
 **Tests:** each row on one clip and on several that differ (typed, relative, dragged), undone in one step; a clip moved by its Start replaces what it lands on; gain and fades leave MIDI clips alone; a track's rows on several tracks; a bus; tempo at the playhead with two tempo marks.
 

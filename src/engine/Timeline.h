@@ -69,8 +69,9 @@ void moveMarker (te::MarkerClip&, te::TimePosition);   // not onto another marke
 
 /** Sections (timeline.md "Sections"): Tracktion's arranger clips on the song's arranger track, on whole bars, never
     overlapping. Each returns the section made, or nullptr where there's no room. */
-te::ArrangerClip* addSection (te::Edit&, te::TimePosition);   // from the bar `time` is in, 8 bars, cut at the next one
-te::ArrangerClip* addSection (te::Edit&, te::TimeRange);      // over the bars the range touches, cut at its neighbours
+te::ArrangerClip* addSection (te::Edit&, te::TimePosition, int bars = 8, bool numbered = false);   // from the bar `time` is in, cut at the next one
+te::ArrangerClip* addSection (te::Edit&, te::TimeRange, bool numbered = false);   // over the bars the range touches, cut at its neighbours
+std::optional<te::TimeRange> sectionRange (te::Edit&, te::TimeRange);   // where that one would go; nothing inside another
 std::vector<te::ArrangerClip*> sections (te::Edit&);          // in time order
 te::ArrangerClip* sectionAt (te::Edit&, te::TimePosition);
 
@@ -78,9 +79,10 @@ te::ArrangerClip* sectionAt (te::Edit&, te::TimePosition);
     off its neighbours. Only the label changes, never the music under it. */
 void resizeSection (te::ArrangerClip&, te::TimePosition edge, bool end);
 
-/** The name list a new section takes its name from (DRAFT, taste item 2), and the next one for this song. */
+/** The name list a new section takes its name from (DRAFT, taste item 2), and the next one for this song: from the list,
+    or (`numbered`) "Section N". */
 extern const juce::StringArray sectionNames;
-juce::String nextSectionName (te::Edit&);
+juce::String nextSectionName (te::Edit&, bool numbered = false);
 
 /** A section's colour as an index into the track palette: its own if one was picked, else one picked by its name, so
     every chorus looks alike. The caller wraps it to the palette's size. */
@@ -95,12 +97,22 @@ int sectionColourIndex (const te::ArrangerClip&);
     original unchanged when `to` is inside it. Joins the caller's undo step. */
 te::ArrangerClip* moveSection (te::ArrangerClip&, te::TimePosition to, bool copy);
 
+/** The same for several at once: they're lifted out and put back together at `to`, in the song's order, and the rest keeps
+    its order around them. Without `withMusic` only the labels move (or are copied), each as far from the first as it
+    stood (each cut at the next section that stays), and nothing under them; nothing happens unless each has a place.
+    Returns the sections moved, or the copies (the ones given when nothing happened). */
+std::vector<te::ArrangerClip*> moveSections (te::Edit&, std::vector<te::ArrangerClip*>, te::TimePosition to, bool copy, bool withMusic = true);
+
 /** Where a section dropped at `time` goes in: the nearest bar line, or, if that's inside another section, that
     section's nearer edge, so sections never overlap. */
-te::TimePosition sectionDropAt (te::ArrangerClip&, te::TimePosition);
+te::TimePosition sectionDropAt (te::Edit&, const std::vector<te::ArrangerClip*>& moving, te::TimePosition);
 
-/** Loop this section: the loop over it, and Loop on. */
-void loopSection (te::ArrangerClip&);
+/** The section starting after `time`, or the last starting before it; nullptr when there's none. */
+te::ArrangerClip* nextSection (te::Edit&, te::TimePosition);
+te::ArrangerClip* previousSection (te::Edit&, te::TimePosition);
+
+/** Loop this section (or these): the loop from the first one's start to the last one's end, and Loop on. */
+void loopSections (const std::vector<te::ArrangerClip*>&);
 
 /** A marker's or a section's colour from the theme's track palette, picked in its Colour menu; none means its default
     (a marker's: the accent). Our property `paletteColour`, as on tracks; undoable. */

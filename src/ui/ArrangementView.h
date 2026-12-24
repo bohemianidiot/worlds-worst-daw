@@ -275,6 +275,7 @@ private:
     // Properties (ArrangementPortal.cpp)
     PortalDescription describe();
     PortalBlock describeTime();
+    PortalBlock describeTimelineItem();
     PortalBlock describeSong();
     PortalRow trackHeightRow();
     juce::Array<te::Clip*> timelineClips() const;             // the selected clips, but for the Session grid's
@@ -282,7 +283,7 @@ private:
     double gridStep() const;                                  // in beats
     const void* tempoShown = nullptr;                         // the tempo and metre marks Properties read, at the playhead
     bool recordingShown = false;
-    SettingsWatcher settingsWatcher { storage, { &settings::arrangementFollow }, [this] { refreshProperties(); } };
+    SettingsWatcher settingsWatcher { storage, { &settings::arrangementFollow, &settings::sectionsMoveMusic }, [this] { refreshProperties(); } };
     const void* metreShown = nullptr;
     /** Paste, and what follows it: at the edit cursor or range if there is one, else at the playhead. */
     void pasteClips();

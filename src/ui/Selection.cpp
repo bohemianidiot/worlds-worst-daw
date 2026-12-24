@@ -1,5 +1,6 @@
 #include "Selection.h"
 #include "engine/Automation.h"
+#include "engine/Timeline.h"
 #include "engine/Tracks.h"
 
 namespace wwd
@@ -117,6 +118,7 @@ void Selection::selectClips (const juce::Array<te::Clip*>& newClips)
     take = {};
     clips = ids;
     timelineItem = {};
+    moreSections.clear();
     lane = {};   // clips are what Delete, Copy and Paste reach now
     points.clear();
     changed();
@@ -144,6 +146,7 @@ void Selection::selectRange (te::TimeRange time, const juce::Array<te::Track*>& 
     range = time;
     take = {};
     timelineItem = {};
+    moreSections.clear();
     lane = {};
     points.clear();
     changed();
@@ -158,6 +161,7 @@ void Selection::toggleClip (te::Clip& clip)
         clips.add (clip.itemID);
     take = {};
     timelineItem = {};
+    moreSections.clear();
     lane = {};
     points.clear();
     changed();
@@ -184,6 +188,7 @@ void Selection::selectPoints (te::AutomatableParameter* newLane, const juce::Arr
         clips.clear();
         take = {};
         timelineItem = {};
+        moreSections.clear();
     }
     changed();
 }
@@ -196,9 +201,10 @@ te::Clip* Selection::getTimelineItem() const
 void Selection::selectTimelineItem (te::Clip* item)
 {
     const auto id = item != nullptr ? item->itemID : te::EditItemID();
-    if (id == timelineItem && (item == nullptr || (clips.isEmpty() && lane.isEmpty())))
+    if (id == timelineItem && moreSections.isEmpty() && (item == nullptr || (clips.isEmpty() && lane.isEmpty())))
         return;
     timelineItem = id;
+    moreSections.clear();
     if (item != nullptr)
     {
         range.reset();
@@ -208,6 +214,39 @@ void Selection::selectTimelineItem (te::Clip* item)
         points.clear();
     }
     changed();
+}
+
+std::vector<te::ArrangerClip*> Selection::getSections() const
+{
+    std::vector<te::ArrangerClip*> found;
+    for (auto* section : sections (edit))
+        if (section->itemID == timelineItem || moreSections.contains (section->itemID))
+            found.push_back (section);
+    return found;
+}
+
+bool Selection::isSelected (const te::ArrangerClip& section) const
+{
+    return section.itemID == timelineItem || moreSections.contains (section.itemID);
+}
+
+void Selection::selectSections (const std::vector<te::ArrangerClip*>& wanted)
+{
+    selectTimelineItem (wanted.empty() ? nullptr : wanted.back());
+    for (size_t i = 0; i + 1 < wanted.size(); ++i)
+        moreSections.addIfNotAlreadyThere (wanted[i]->itemID);
+    if (wanted.size() > 1)
+        changed();
+}
+
+void Selection::toggleSection (te::ArrangerClip& section)
+{
+    auto now = getSections();
+    if (const auto at = std::find (now.begin(), now.end(), &section); at != now.end())
+        now.erase (at);
+    else
+        now.push_back (&section);
+    selectSections (now);
 }
 
 std::optional<Selection::Take> Selection::getTake() const
@@ -235,6 +274,7 @@ void Selection::selectTake (te::Track& owner, const juce::String& laneID)
     range.reset();
     clips.clear();
     timelineItem = {};
+    moreSections.clear();
     lane = {};
     points.clear();
     changed();
@@ -272,9 +312,11 @@ void Selection::songChanged()
     const auto takeGone = take.isNotEmpty() && (trackGone || ! takes::laneWithID (*getTrack(), take).isValid());
     if (takeGone)
         take = {};
+    const auto sectionsBefore = moreSections.size();
+    moreSections.removeIf ([this] (const auto& id) { return te::findClipForID (edit, id) == nullptr; });
     const auto itemGone = timelineItem.isValid() && getTimelineItem() == nullptr;
     if (itemGone)
-        timelineItem = {};
+        timelineItem = moreSections.isEmpty() ? te::EditItemID() : moreSections.removeAndReturn (moreSections.size() - 1);
     // Points are kept by index, so a change in the lane's point count from outside (an undo, a redo, a recording)
     // drops them rather than leave other points selected; a lane that's gone drops too.
     const auto pointsBefore = points.size();
@@ -286,7 +328,7 @@ void Selection::songChanged()
     if (count != pointCount)
         points.clear();
     pointCount = count;
-    if (trackGone || others.size() != othersBefore || editedGone || takeGone || itemGone || laneGone || clips.size() != before || points.size() != pointsBefore)
+    if (trackGone || others.size() != othersBefore || editedGone || takeGone || itemGone || moreSections.size() != sectionsBefore || laneGone || clips.size() != before || points.size() != pointsBefore)
         changed();
 }
 } // namespace wwd

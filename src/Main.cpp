@@ -372,6 +372,25 @@ public:
                         return;
                     }
         };
+        group = "timeline";   // two of four sections selected, their Properties; a marker's
+        add ([this]
+        {
+            auto& edit = session->song.getEdit();
+            dockHost.showPanel ("arrangement");
+            auto* track = wwd::te::getAudioTracks (edit).getFirst();
+            const auto bar = [&edit] (int i) { return edit.tempoSequence.toTime (wwd::te::tempo::BarsAndBeats { i, {} }); };
+            for (auto* section : wwd::sections (edit))   // short ones, so several fit the view
+                section->removeFromParent();
+            const juce::StringArray names { "Intro", "Verse", "Chorus", "Verse" };
+            for (int i = 0; i < names.size(); ++i)
+                wwd::addSection (edit, wwd::te::TimeRange (bar (i * 2), bar (i * 2 + 2)))->setName (names[i]);
+            session->selection.selectTrack (track);
+            session->selection.selectSections ({ wwd::sections (edit)[0], wwd::sections (edit)[2] });
+        });
+        add ([shoot, this] { shoot ("timeline-sections", *getTopLevelComponent()); });
+        add ([this] { session->selection.selectTimelineItem (wwd::markers (session->song.getEdit()).back()); });
+        add ([shoot, this] { shoot ("timeline-marker", *getTopLevelComponent()); });
+
         group = "devices";   // a chain of ours: MIDI effect, instrument, effect
         add ([this, editFirst] { editFirst (false); dockHost.showPanel ("devices"); });
         add ([shoot, this] { shoot ("devices", *getTopLevelComponent()); });
@@ -1260,7 +1279,8 @@ public:
             menu.addSeparator();
             add ({ "edit.split", "edit.quantize", "clip.loopPlayback", "clip.loop", "clip.edit" });
             juce::PopupMenu timeline;   // timeline.md: markers, sections, tempo
-            for (const auto* id : { "marker.add", "marker.previous", "marker.next", "timeline.rename", "section.add", "section.loop",
+            for (const auto* id : { "marker.add", "marker.previous", "marker.next", "timeline.rename", "section.add", "section.loop", "section.previous", "section.next",
+                                    "section.movesMusic",
                                     "tempo.addChange", "tempo.addSignatureChange" })
                 timeline.addCommandItem (&commandManager, commandOf (id));
             menu.addSubMenu ("Timeline", timeline);
@@ -1738,6 +1758,10 @@ private:
                   [this, edit, playhead] { return session != nullptr && wwd::nextMarker (edit(), playhead()) != nullptr; });
         a.handle ("marker.previous", [edit, jumpTo, playhead] { jumpTo (wwd::previousMarker (edit(), playhead())); },
                   [this, edit, playhead] { return session != nullptr && wwd::previousMarker (edit(), playhead()) != nullptr; });
+        a.handle ("section.next", [edit, jumpTo, playhead] { jumpTo (wwd::nextSection (edit(), playhead())); },
+                  [this, edit, playhead] { return session != nullptr && wwd::nextSection (edit(), playhead()) != nullptr; });
+        a.handle ("section.previous", [edit, jumpTo, playhead] { jumpTo (wwd::previousSection (edit(), playhead())); },
+                  [this, edit, playhead] { return session != nullptr && wwd::previousSection (edit(), playhead()) != nullptr; });
 
         const auto rowToggle = [this, edit] (const char* id, wwd::RulerRow row)
         {

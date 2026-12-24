@@ -1,5 +1,6 @@
 #include "ArrangementView.h"
 #include "ClipRows.h"
+#include "PaletteField.h"
 #include "PortalRows.h"
 #include "SeveralRows.h"
 #include "TrackRows.h"
@@ -47,11 +48,11 @@ PortalDescription ArrangementView::describe()
 
     PortalBlock tracks { .id = "tracks", .heading = [this] { return tracksHeading (selection.getTracks()); },
                          .rows = trackRows ("arrangement.track", edit, [this] { return selection.getTracks(); }, changed),
-                         .shown = [this, hasTime, hasClips] { return ! hasTime() && ! hasClips() && ! selection.getTracks().isEmpty(); } };
+                         .shown = [this, hasTime, hasClips] { return ! hasTime() && ! hasClips() && selection.getTimelineItem() == nullptr && ! selection.getTracks().isEmpty(); } };
 
     const auto action = [this] (const char* id, std::function<bool()> shown, const juce::String& name = {}) { return actionButton (actions, this, id, std::move (shown), name); };
     const auto hasEither = [hasTime, hasClips] { return hasTime() || hasClips(); };
-    d.now = { clips, describeTime(), tracks,
+    d.now = { clips, describeTime(), describeTimelineItem(), tracks,
               quickBlock ("arrangement", { action ("clip.edit", hasClips, "Edit"), action ("edit.split", hasEither), action ("edit.duplicate", hasEither),
                                            action ("edit.quantize", [this, hasClips]
                                            {
@@ -62,6 +63,113 @@ PortalDescription ArrangementView::describe()
     d.settings = { describeSong(),
                    { .id = "view", .heading = [] { return juce::String ("View"); }, .rows = { settingRow (&storage, settings::arrangementFollow, "arrangement.view.follow"), trackHeightRow() }, .tip = {} } };
     return d;
+}
+
+PortalBlock ArrangementView::describeTimelineItem()
+{
+    // A marker, or one or several sections (timeline.md "Focus and selection").
+    const auto items = [this]
+    {
+        std::vector<te::Clip::Ptr> all;
+        const auto chosen = selection.getSections();
+        for (auto* section : chosen)
+            all.emplace_back (section);
+        if (all.empty())
+            if (auto* item = selection.getTimelineItem())
+                all.emplace_back (item);
+        return all;
+    };
+    const auto changed = [this] { refreshProperties(); };
+    const SeveralRows<te::Clip::Ptr> every { edit, items, changed };
+    const auto isSection = [this] { return ! selection.getSections().empty(); };
+    const auto alone = [items] { return items().size() == 1; };
+    const auto beatOf = [this] (te::TimePosition time) { return edit.tempoSequence.toBeats (time).inBeats(); };
+    const auto notRecording = [this] { return ! edit.getTransport().isRecording(); };
+
+    auto name = every.name ("arrangement.timeline.name", "The name shown in the ruler; several sections get the same one",
+                            [] (const te::Clip::Ptr& c) { return c->getName(); }, [] (const te::Clip::Ptr& c, const juce::String& n) { c->setName (n); });
+    auto colour = colourRow ("arrangement.timeline.colour", "A section takes a colour by its name, so every chorus looks alike; a marker takes the accent",
+                             { [items]() -> std::optional<int>
+                               {
+                                   const auto all = items();
+                                   for (const auto& c : all)
+                                       if (paletteColour (*c) != paletteColour (*all.front()))
+                                           return {};
+                                   return all.empty() ? -1 : paletteColour (*all.front()).value_or (-1);
+                               },
+                               [items] (const Theme& t)
+                               {
+                                   const auto all = items();
+                                   if (all.empty())
+                                       return juce::Colour();
+                                   if (auto* section = dynamic_cast<te::ArrangerClip*> (all.front().get()))
+                                       return t.trackColour (sectionColourIndex (*section));
+                                   const auto own = paletteColour (*all.front());
+                                   return own.has_value() ? t.trackColour (*own) : t.roles.accent;
+                               },
+                               [isSection] (const Theme&) { return juce::String (isSection() ? "By its name" : "The accent"); },
+                               [this, items, changed] (int index)
+                               {
+                                   edit.getUndoManager().beginNewTransaction();
+                                   for (const auto& c : items())
+                                       setPaletteColour (*c, index < 0 ? std::nullopt : std::optional (index));
+                                   changed();
+                               } });
+
+    auto start = fieldRow ("arrangement.timeline.start", "Start", "Where it starts, in bars.beats.ticks. A section moved here takes its music as dragging it does",
+                           [this, items, beatOf] { const auto all = items(); return all.empty() ? juce::String() : positionText (edit, beatOf (all.front()->getPosition().getStart())); },
+                           [this, items, notRecording] (const juce::String& typed)
+                           {
+                               const auto all = items();
+                               const auto beat = parsePosition (edit, typed);
+                               if (all.empty() || ! beat || ! notRecording())
+                                   return;
+                               const auto to = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::max (0.0, *beat)));
+                               edit.getUndoManager().beginNewTransaction();
+                               if (auto* section = dynamic_cast<te::ArrangerClip*> (all.front().get()))
+                                   selection.selectSections (moveSections (edit, { section }, to, false, storage.get (settings::sectionsMoveMusic)));
+                               else if (auto* marker = dynamic_cast<te::MarkerClip*> (all.front().get()))
+                                   moveMarker (*marker, to);
+                               refreshProperties();
+                           });
+    start = when (std::move (start), alone, 0);
+    auto length = fieldRow ("arrangement.timeline.length", "Length", "The section's label, in bars or a note value; the music under it doesn't change",
+                            [this, items, beatOf]
+                            {
+                                const auto all = items();
+                                if (all.empty())
+                                    return juce::String();
+                                const auto range = all.front()->getPosition().time;
+                                return lengthText (edit, beatOf (range.getStart()), beatOf (range.getEnd()) - beatOf (range.getStart()));
+                            },
+                            [this, items, beatOf] (const juce::String& typed)
+                            {
+                                const auto all = items();
+                                auto* section = all.empty() ? nullptr : dynamic_cast<te::ArrangerClip*> (all.front().get());
+                                if (section == nullptr)
+                                    return;
+                                const auto from = beatOf (section->getPosition().getStart());
+                                if (const auto beats = parseLength (edit, from, typed); beats && *beats > 0.0)
+                                {
+                                    edit.getUndoManager().beginNewTransaction();
+                                    resizeSection (*section, edit.tempoSequence.toTime (te::BeatPosition::fromBeats (from + *beats)), true);
+                                    refreshProperties();
+                                }
+                            });
+    length = when (std::move (length), [alone, isSection] { return alone() && isSection(); }, 0);
+    auto music = settingRow (&storage, settings::sectionsMoveMusic, "arrangement.timeline.movesMusic");
+    music = when (std::move (music), isSection, 0);
+
+    return { .id = "timelineItem",
+             .heading = [this, items]
+             {
+                 const auto all = items();
+                 if (auto* marker = all.empty() ? nullptr : dynamic_cast<te::MarkerClip*> (all.front().get()))
+                     return "Marker " + juce::String (marker->getMarkerID());
+                 return all.size() == 1 ? juce::String ("Section") : juce::String ((int) all.size()) + " sections";
+             },
+             .rows = { name, colour, start, length, music },
+             .shown = [this] { return selection.getTimelineItem() != nullptr; } };
 }
 
 PortalBlock ArrangementView::describeTime()

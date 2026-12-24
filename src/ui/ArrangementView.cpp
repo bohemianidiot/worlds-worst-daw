@@ -678,7 +678,8 @@ ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Select
     : curves (*this, a, *this), edit (e), storage (store), selection (s), watcher (w), actions (a), clipboard (c),
       timeline (e, s, w, a, *this, { [this] (double seconds) { return timeToX (seconds); },
                                      [this] (float x) { return xToTime (x); },
-                                     [this] (te::TimePosition time) { return snapped (time); } })
+                                     [this] (te::TimePosition time) { return snapped (time); },
+                                     [this] { return storage.get (settings::sectionsMoveMusic); } })
 {
     // Automation lanes: the shared curve-lane gestures, on the selection's lane and points (automation.md).
     const auto parameterOf = [] (const CurveLane& lane) { return &dynamic_cast<const ParameterLane&> (lane).parameter(); };
@@ -2058,8 +2059,13 @@ void ArrangementView::addActions()
             actions.run ("take.delete", nullptr);
         else if (te::Clip::Ptr item = timelineItem())
         {
+            std::vector<te::Clip::Ptr> gone { item };   // a marker, or every selected section
+            for (auto* section : selection.getSections())
+                gone.emplace_back (section);
             edit.getUndoManager().beginNewTransaction();
-            item->removeFromParent();
+            for (auto& each : gone)
+                if (each->getParent() != nullptr)
+                    each->removeFromParent();
         }
         else
         {
@@ -2084,13 +2090,18 @@ void ArrangementView::addActions()
         resized();
         timeline.rename (*item);
     }, [timelineItem] { return timelineItem() != nullptr; });
-    // The selected section, else the one at the playhead.
-    const auto sectionToLoop = [this]
+    // The selected sections, else the one at the playhead.
+    const auto sectionsToLoop = [this]
     {
-        auto* section = dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem());
-        return section != nullptr ? section : sectionAt (edit, edit.getTransport().getPosition());
+        auto chosen = selection.getSections();
+        if (chosen.empty())
+            if (auto* at = sectionAt (edit, edit.getTransport().getPosition()))
+                chosen.push_back (at);
+        return chosen;
     };
-    handle ("section.loop", [sectionToLoop] { loopSection (*sectionToLoop()); }, [sectionToLoop] { return sectionToLoop() != nullptr; });
+    handle ("section.loop", [sectionsToLoop] { loopSections (sectionsToLoop()); }, [sectionsToLoop] { return ! sectionsToLoop().empty(); });
+    handle ("section.movesMusic", [this] { storage.set (settings::sectionsMoveMusic, ! storage.get (settings::sectionsMoveMusic)); }, nullptr,
+            [this] { return storage.get (settings::sectionsMoveMusic); });
     handle ("edit.selectAll", [this]
     {
         if (const auto lane = selectedLane())   // the lane last clicked
@@ -2124,9 +2135,9 @@ void ArrangementView::addActions()
     handle ("edit.duplicate", [this, hasPoints, stretch]
     {
         edit.getUndoManager().beginNewTransaction();
-        if (auto* section = dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()))   // right after it, with its music
+        if (const auto chosen = selection.getSections(); ! chosen.empty())   // right after the last of them
         {
-            selection.selectTimelineItem (moveSection (*section, section->getPosition().getEnd(), true));
+            selection.selectSections (moveSections (edit, chosen, chosen.back()->getPosition().getEnd(), true, storage.get (settings::sectionsMoveMusic)));
             return;
         }
         if (hasPoints())   // right after the last selected point
@@ -2142,7 +2153,7 @@ void ArrangementView::addActions()
             selection.selectClips (copies);
     }, [this, anySelected]
     {
-        return anySelected() || (dynamic_cast<te::ArrangerClip*> (selection.getTimelineItem()) != nullptr && ! edit.getTransport().isRecording());
+        return anySelected() || (! selection.getSections().empty() && ! edit.getTransport().isRecording());
     });
 
     const auto headerOf = [this]() -> TrackHeader*
