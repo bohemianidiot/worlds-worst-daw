@@ -327,6 +327,36 @@ public:
         play (9.0);
         expect (! cells.isRecording() && wwd::cellClip (*track, 1) == nullptr);
 
+        beginTest ("Stop in the last moments, its notes in the cell already: they stay, and so does what was put there meanwhile");
+        const auto nearlyDone = [&] (int scene)
+        {
+            expectEquals (cells.start (*track, scene, 1), juce::String());
+            const auto from = countNow() - cells.progress (*track, scene)->beats;
+            play (from - countNow() + 0.5);
+            hit (67, from, 0.25);
+            return from;
+        };
+        auto from = nearlyDone (3);
+        play (from + 3.8 - countNow());
+        expect (wwd::cellClip (*track, 3) != nullptr && cells.isRecording());
+        transport.stop (false, false);
+        auto* kept = dynamic_cast<te::MidiClip*> (wwd::cellClip (*track, 3));
+        expect (! cells.isRecording() && kept != nullptr && kept->getSequence().getNumNotes() == 1);
+        pumpMessages (300);
+        transport.play (false);
+        play (1.0);
+        from = nearlyDone (4);
+        auto* put = wwd::addCell (*track, 4);
+        put->setName ("Mine");
+        play (1.0);
+        transport.stop (false, false);
+        auto* below = dynamic_cast<te::MidiClip*> (wwd::cellClip (*track, 5));
+        expect (wwd::cellClip (*track, 4) != nullptr && wwd::cellClip (*track, 4)->getName() == "Mine");
+        expect (below != nullptr && below->getSequence().getNumNotes() == 1);
+        pumpMessages (300);
+        transport.play (false);
+        play (1.0);
+
         beginTest ("The song's playhead moved: a take ends there, with its whole bars");
         expectEquals (cells.start (*track, 2, 0), juce::String());
         const auto next = countNow() - cells.progress (*track, 2)->beats;
@@ -353,6 +383,7 @@ public:
             auto* audio = wwd::addAudioTrack (edit);
             auto* midi = wwd::addMidiTrack (edit, {});
             wwd::ensureScenes (edit, 3);
+            wwd::addCell (*midi, 2);
             audioSlot = audio->getClipSlotList().getClipSlots()[1]->itemID;
             noteSlot = midi->getClipSlotList().getClipSlots()[2]->itemID;
             expect (song.save());
@@ -384,7 +415,7 @@ public:
             wwd::Song song (t.engine, file);
             expect (song.getLoadError().startsWith ("Recovered 2 takes"), song.getLoadError());
             auto* audio = te::findClipSlotForID (song.getEdit(), audioSlot)->getClip();
-            auto* midi = dynamic_cast<te::MidiClip*> (te::findClipSlotForID (song.getEdit(), noteSlot)->getClip());
+            auto* midi = dynamic_cast<te::MidiClip*> (wwd::cellClip (*dynamic_cast<te::AudioTrack*> (&te::findClipSlotForID (song.getEdit(), noteSlot)->track), 3));   // the next: something's in it
             expect (audio != nullptr && wwd::loops (*audio) && std::abs (audio->getLoopLengthBeats().inBeats() - 8.0) < 1.0e-3);
             expect (midi != nullptr && midi->getSequence().getNumNotes() == 2 && std::abs (midi->getLoopLengthBeats().inBeats() - 4.0) < 1.0e-3);
             expect (! journal.exists());

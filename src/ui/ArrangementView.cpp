@@ -6,6 +6,7 @@
 #include "AudioView.h"
 #include "ClipPicture.h"
 #include "ClipRows.h"
+#include "engine/CellRecorder.h"
 #include "engine/AppSettings.h"
 #include "engine/Bounce.h"
 #include "engine/Clips.h"
@@ -704,7 +705,7 @@ ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Select
     curves.snap = [this] (double seconds, const juce::ModifierKeys&) { return snapped (te::TimePosition::fromSeconds (seconds)).inSeconds(); };
     curves.movePlayhead = [this] (double seconds, bool)   // snapped() sees Alt itself
     {
-        if (! edit.getTransport().isRecording())
+        if (! isAnythingRecording (edit))
             placePlayhead (seconds);
     };
     curves.shared = &clipboard;
@@ -1715,9 +1716,9 @@ void ArrangementView::updatePlayhead()
     const auto time = transport.getPosition();
     const void* tempo = &tempoChangeAt (edit, time);
     const void* metre = &signatureChangeAt (edit, time);
-    if (tempo != tempoShown || metre != metreShown || transport.isRecording() != recordingShown)   // some can't change in a take
+    if (tempo != tempoShown || metre != metreShown || isAnythingRecording (edit) != recordingShown)   // some can't change in a take
     {
-        recordingShown = transport.isRecording();
+        recordingShown = isAnythingRecording (edit);
         tempoShown = tempo;
         metreShown = metre;
         refreshProperties();
@@ -1779,7 +1780,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu() && rulerArea().contains (e.getPosition()))
         return showGridHere();
 
-    if (rulerArea().contains (e.getPosition()) && ! transport.isRecording())
+    if (rulerArea().contains (e.getPosition()) && ! isAnythingRecording (edit))
     {
         drag = e.mods.isShiftDown() ? Drag::loopNew : rulerDragAt (e.x);
         dragMouseFrom = xToTime ((float) e.x);
@@ -2135,7 +2136,7 @@ void ArrangementView::addActions()
         if (hasTake())
             return actions.isEnabled ("take.delete", nullptr);
         if (const auto mark = selection.getTempoMark())
-            return mark->beat > 1.0e-6 && ! edit.getTransport().isRecording();
+            return mark->beat > 1.0e-6 && ! isAnythingRecording (edit);
         return timelineItem() != nullptr || anySelected() || (headerPicked && actions.isEnabled ("track.delete", nullptr));
     });
     handle ("timeline.rename", [this, timelineItem]
@@ -2210,7 +2211,7 @@ void ArrangementView::addActions()
             selection.selectClips (copies);
     }, [this, anySelected]
     {
-        return anySelected() || (! selection.getSections().empty() && ! edit.getTransport().isRecording());
+        return anySelected() || (! selection.getSections().empty() && ! isAnythingRecording (edit));
     });
 
     const auto headerOf = [this]() -> TrackHeader*
@@ -2359,7 +2360,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
     const auto snap = [this] (te::TimePosition time) { return snapped (time); };
     const auto at = [] (double s) { return te::TimePosition::fromSeconds (std::max (0.0, s)); };
 
-    if (drag == Drag::ruler && ! edit.getTransport().isRecording())
+    if (drag == Drag::ruler && ! isAnythingRecording (edit))
     {
         placePlayhead (xToTime ((float) e.x));
         return;
@@ -2609,7 +2610,7 @@ void ArrangementView::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
 
 void ArrangementView::useTake (const Row& row, std::optional<te::TimeRange> part)
 {
-    if (edit.getTransport().isRecording())
+    if (isAnythingRecording (edit))
         return;
     edit.getUndoManager().beginNewTransaction();
     part.has_value() ? takes::use (*row.track, row.take, *part) : takes::useAll (*row.track, row.take);

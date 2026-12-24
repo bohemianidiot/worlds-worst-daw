@@ -50,6 +50,9 @@ Recording and saving come first, since a fault there matters most; after that an
 9. **One LFO for the whole song.** + Modulation, *For the whole song*, LFO. Drag it onto a filter on one track and a pan on another: they move in step, and still do in an export. Is it clear which sources are the track's and which are the song's?
 10. **Chains side by side.** Put a Compressor in a rack, squash it hard, press *+ Chain* and turn the first chain's Level down under the clean one. Solo each, and add a chain while it plays: any click? A new chain starts at full level, so two are louder than one (as in Live): right, or should it start lower?
 
+11. **A looper in the Session grid.** Arm a track: its empty cells get a red dot. Press one, play, press it again: it plays round from the next bar. Try the KeyLab, then a guitar or voice through the Scarlett. Is it in time, and does the first time round (a moment late for sound) bother you? From stopped you get a bar or so of count-in: right?
+12. **Cells that lead on.** Pick a few cells above each other on a track, set *Then* to Next or Random and *After* to 2 bars in Properties, and launch one. Then *Legato* on two versions of a part, with *Starts at* 1/4, and swap between them.
+
 ## 6. Beats (10 min)
 1. A pattern longer than a bar, 7 steps, triplets; variations A, B, C.
 2. Give the snare its own channel. Slice a drum loop into rows.

@@ -154,7 +154,7 @@ int recoverTakes (te::Edit& edit, TakeJournal& journal)
         auto* cellTrack = slot != nullptr ? dynamic_cast<te::AudioTrack*> (&slot->track) : nullptr;
         if (take.notes.isValid())
         {
-            if (cellTrack != nullptr && slot->getClip() == nullptr && CellRecorder::putNotes (*cellTrack, slot->getIndex(), take.notes) != nullptr)
+            if (cellTrack != nullptr && CellRecorder::putNotes (*cellTrack, slot->getIndex(), take.notes) != nullptr)
                 ++recovered;
             continue;
         }
@@ -180,11 +180,8 @@ int recoverTakes (te::Edit& edit, TakeJournal& journal)
 
         if (cellTrack != nullptr)
         {
-            auto scene = slot->getIndex();
-            while (cellClip (*cellTrack, scene) != nullptr)
-                ++scene;
             const auto bpm = edit.tempoSequence.getBeatsPerSecondAt (repaired->start) * 60.0;
-            if (CellRecorder::putSound (*cellTrack, scene, take.file, bpm, repaired->length.inSeconds() * bpm / 60.0, true) != nullptr)
+            if (CellRecorder::putSound (*cellTrack, slot->getIndex(), take.file, bpm, repaired->length.inSeconds() * bpm / 60.0, true) != nullptr)
                 ++recovered;
             continue;
         }

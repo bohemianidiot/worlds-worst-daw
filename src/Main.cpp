@@ -1,5 +1,6 @@
 #include "DemoSong.h"
 #include "engine/MidiEffects.h"
+#include "engine/FollowActions.h"
 #include "engine/Racks.h"
 #include "engine/AudioEngine.h"
 #include "engine/AppSettings.h"
@@ -450,6 +451,24 @@ public:
         for (int i = 0; i < 12; ++i)   // into the next bar
             add ([] {});
         add ([shoot, this] { shoot ("session-playing", *getTopLevelComponent()); });
+        add ([this]   // a cell being recorded into beside them, and one that leads to the next picked
+        {
+            auto& edit = session->song.getEdit();
+            for (auto* track : wwd::te::getAudioTracks (edit))
+                if (wwd::kindOf (*track) == wwd::TrackKind::midi)
+                {
+                    wwd::setTrackInput (*track, 1);
+                    wwd::setArmed (*track, true);
+                    session->song.getRecorder().getCells().start (*track, 3, 4);
+                    if (auto* cell = wwd::cellClip (*track, 0))
+                        wwd::setFollowAction (*cell, wwd::FollowAction::next);
+                    while (session->selection.getTrack() != track && session->grid.keyPressed (juce::KeyPress (juce::KeyPress::rightKey))) {}   // into view
+                    break;
+                }
+        });
+        for (int i = 0; i < 5; ++i)
+            add ([] {});
+        add ([shoot, this] { shoot ("session-recording", *getTopLevelComponent()); });
         add ([this, restorePlayback]
         {
             session->transport.stop();

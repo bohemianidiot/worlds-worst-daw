@@ -43,7 +43,7 @@ public:
     /** Given the notes so far to keep on disk (recovery.md), about every second; an invalid tree: they're in the song. */
     std::function<void (te::EditItemID slot, const juce::ValueTree&)> onKeep;
 
-    /** Puts a recorded sound, or notes as they're kept, into a cell, looping: `beats` long, or, `cutOff`, the whole bars of
+    /** Each goes in the cell, or the next empty one below if something's there. Puts a recorded sound, or notes as they're kept, into a cell, looping: `beats` long, or, `cutOff`, the whole bars of
         it. With no `beats`, notes cut off by a crash: as far as they were kept. */
     static te::Clip* putSound (te::AudioTrack&, int scene, const juce::File&, double bpm, double beats, bool cutOff);
     static te::Clip* putNotes (te::AudioTrack&, int scene, const juce::ValueTree& kept, double beats = 0.0, bool cutOff = true);
@@ -61,6 +61,7 @@ private:
         double start = 0.0, place = 0.0;     // on the beat count, and the song's beat there
         std::optional<double> end;
         bool plays = true, cutOff = false;   // cutOff: ended anywhere, not at a launch point
+        juce::ValueTree under;               // what was put in the cell meanwhile, which Tracktion's own clip would replace
         te::EditItemID clip;                 // once its notes are in the cell
         juce::ValueTree kept { "notes" };    // notes and controllers, in beats from its start
         std::map<int, std::pair<double, int>> held;   // by note: when, and how hard

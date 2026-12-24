@@ -189,7 +189,7 @@ void TransportBar::refresh()
     const bool playing = transport.isPlaying();
     playButton.setButtonText (playing ? "Stop" : "Play");
     playButton.setToggleState (playing, juce::dontSendNotification);
-    recordButton.setToggleState (transport.isRecording(), juce::dontSendNotification);
+    recordButton.setToggleState (edit.getTransport().isRecording(), juce::dontSendNotification);
     loopButton.setToggleState (edit.getTransport().looping.get(), juce::dontSendNotification);
     punchButton.setToggleState (edit.recordingPunchInOut.get(), juce::dontSendNotification);
     overdubButton.setToggleState (actions.isTicked ("transport.recordAdds"), juce::dontSendNotification);
@@ -201,7 +201,7 @@ void TransportBar::refresh()
     metronome.setToggleState (edit.clickTrackEnabled.get(), juce::dontSendNotification);   // the palette may change it
     position.setText (formatPosition (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
     // Tempo and signature move time under the clips, so not while recording (timeline.md, as the ruler).
-    const auto timeEditable = ! edit.getTransport().isRecording();
+    const auto timeEditable = ! isAnythingRecording (edit);
     for (auto* c : std::initializer_list<juce::Component*> { &bpm, &numerator, &denominator })
         if (c->isEnabled() != timeEditable)
             c->setEnabled (timeEditable);

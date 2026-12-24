@@ -14,7 +14,7 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 | E | Racks, sources and takes you can select; a jam that survives a crash | Opus | built 2026-12-23 |
 | F | Modulation on Main and across tracks; chains side by side in a rack | Opus | built 2026-12-23, without key and loudness splits (chains hold effects only: racks.md says why) |
 | H | The timeline's leftovers: sections, tempo tags, grid in odd metres | Sonnet | built 2026-12-23; left: the list of section names with their colours, and the Groove buttons as actions (10-daily-driver.md says why) |
-| I | Jam, deeper: legato, follow actions, recording into a cell | Opus | not started |
+| I | Jam, deeper: legato, follow actions, recording into a cell | Opus | built 2026-12-24; left: a button for each cell on a grid controller (needs an action per cell), and a recorded sound's first time round comes in about 25 ms late (session.md "Recording into a cell") |
 | J | Note amounts and lanes as modulation targets | Opus | not started |
 | K | Device looks: drafts for Stephen to react to (no app code) | Opus | built 2026-12-23: [prototypes/device-looks/](../../prototypes/device-looks/index.html) |
 | L | Devices, redesigned (14.1), from the direction Stephen chose | Opus | **on hold until his playtest is done** (Stephen, 2026-12-23): not part of this push's run |

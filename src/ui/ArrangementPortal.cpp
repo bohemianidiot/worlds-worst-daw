@@ -4,6 +4,7 @@
 #include "PortalRows.h"
 #include "SeveralRows.h"
 #include "TrackRows.h"
+#include "engine/CellRecorder.h"
 #include "engine/AppSettings.h"
 #include "engine/Session.h"
 #include "engine/Timeline.h"
@@ -86,7 +87,7 @@ PortalBlock ArrangementView::describeTimelineItem()
     const auto isSection = [this] { return ! selection.getSections().empty(); };
     const auto alone = [items] { return items().size() == 1; };
     const auto beatOf = [this] (te::TimePosition time) { return edit.tempoSequence.toBeats (time).inBeats(); };
-    const auto notRecording = [this] { return ! edit.getTransport().isRecording(); };
+    const auto notRecording = [this] { return ! isAnythingRecording (edit); };
 
     auto name = every.name ("arrangement.timeline.name", "The name shown in the ruler; several sections get the same one",
                             [] (const te::Clip::Ptr& c) { return c->getName(); }, [] (const te::Clip::Ptr& c, const juce::String& n) { c->setName (n); });
@@ -192,7 +193,7 @@ PortalBlock ArrangementView::describeTempoMark()
         return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (mark ? mark->beat : 0.0));
     };
     const auto isTempo = [this] { const auto mark = selection.getTempoMark(); return mark && mark->tempo; };
-    const auto notRecording = [this] { return ! edit.getTransport().isRecording(); };
+    const auto notRecording = [this] { return ! isAnythingRecording (edit); };
     const auto step = [this] { edit.getUndoManager().beginNewTransaction(); };
 
     auto tempo = wwd::rowOf (PortalRow::Kind::number, "arrangement.mark.tempo", "Tempo", "Beats a minute from here");
@@ -273,7 +274,7 @@ PortalBlock ArrangementView::describeSong()
     // The tempo and metre at the playhead, as the transport bar's: they change the mark in force there.
     const auto now = [this] { return edit.getTransport().getPosition(); };
     const auto step = [this] { edit.getUndoManager().beginNewTransaction(); };
-    const auto notRecording = [this] { return ! edit.getTransport().isRecording(); };
+    const auto notRecording = [this] { return ! isAnythingRecording (edit); };
     const auto since = [this] (const juce::String& name, te::TimePosition start)   // which mark, when it isn't the first
     {
         const auto bar = edit.tempoSequence.toBarsAndBeats (start).bars + 1;

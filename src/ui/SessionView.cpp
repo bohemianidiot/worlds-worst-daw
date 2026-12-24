@@ -1185,6 +1185,6 @@ void SessionView::addActions()
     };
     handle ("session.addScene", change ([] (te::Edit& e, int scene) { insertScene (e, scene >= 0 ? scene + 1 : numScenes (e)); }));   // after the one chosen, or last
     handle ("session.duplicateScene", change (duplicateScene), onScene);
-    handle ("session.deleteScene", change (deleteScene), [this] { return chosen.scene >= 0 && chosen.scene < numScenes (edit); });
+    handle ("session.deleteScene", change (deleteScene), [this] { return chosen.scene >= 0 && chosen.scene < numScenes (edit) && ! isAnythingRecording (edit); });
 }
 } // namespace wwd

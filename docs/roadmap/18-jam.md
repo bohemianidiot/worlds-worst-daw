@@ -14,7 +14,9 @@
 - **Where's the session view?** (Stephen, 2026-12-17): he expected the clip-launch grid sooner and wants to be sure it's coming. It's 18.1, after time and pitch (15) and Beat II (17). Whether to move it earlier is for Checkpoint 3 (after M10), which re-plans the order: it needs clips that loop and launch quantised (built in 9.0a) more than warping (15), so it could come right after M11. *Order question, L.* → Checkpoint 3.
 
 - **Possible settings, from the triage of 2026-12-23** (10-daily-driver.md "Settings candidates"): launch point and mode of new cells, whether a scene stops tracks with nothing in it, dragging between grid and arrangement copying or moving, how many empty scenes show, whether tracks go back (and the loop plays) when a jam ends. Decide them together by playing the grid. *Taste, S each.*
-- **Later:** legato, follow actions, recording straight into a cell, launching from a grid controller (session.md "Not covered"). *Feature, M each.*
+- **Built 2026-12-24** (push 2, session I): legato, follow actions (Then, After, Chance), recording into a cell. They wait for Stephen's playtest.
+- **Later:** launching from a grid controller's pads, with its lights; no short gap the first time a recorded sound comes round; recording onto a cell that has something in it (session.md "Not covered"). *Feature, M each.*
+- **More possible settings** (review, 2026-12-24): the count-in when recording into a cell from stopped, whether a finished take plays by itself, how early a note may be, After and Chance for new cells. *Taste, S each.*
 
 ## Open questions
 - None waiting on Stephen.

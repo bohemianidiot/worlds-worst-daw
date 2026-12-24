@@ -4,6 +4,7 @@
 #include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Tracks.h"
+#include "engine/Transport.h"
 #include "TestEngine.h"
 
 namespace
@@ -176,6 +177,32 @@ public:
             same (heard, exported(), 0, 4);
             wwd::undo (edit);
             wwd::setLooping (b, true);
+            wwd::setLegato (b, false);
+        }
+
+        beginTest ("Legato after the song has gone round its loop: from what's heard then, not from how long it has played");
+        {
+            wwd::setLegato (b, true);
+            wwd::setLoop (edit, { seconds (0.0), seconds (3.0) });   // six beats: a round and a half of a
+            for (int pass = 0; pass < 2; ++pass)
+            {
+                auto player = te::test_utilities::createEnginePlayer (edit, params);
+                start (player);
+                wwd::launchCell (a);
+                const auto first = beats (player->process (8 * beatSamples + beatSamples / 2));   // into beat 3 of the second time round
+                wwd::launchCell (b);
+                player->process (beatSamples / 2);
+                const auto second = beats (player->process (3 * beatSamples));
+                if (pass == 1)
+                {
+                    const auto scale = first[1] / 0.07f;
+                    expectWithinAbsoluteError (first[7], 0.07f * scale, 0.01f, "round the loop a is where the song is");
+                    expectWithinAbsoluteError (second[0], 0.5f * scale, 0.02f);   // and so is b: its beat 4
+                    expectWithinAbsoluteError (second[1], 0.2f * scale, 0.02f);
+                }
+                transport.stop (false, false);
+            }
+            wwd::toggleLoop (edit);
             wwd::setLegato (b, false);
         }
 

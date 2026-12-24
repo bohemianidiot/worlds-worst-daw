@@ -32,6 +32,8 @@ Don't run two that edit the same files. Run the build and tests once per step, a
 
 **Never looked at on screen:** device cards, Session, Mixer, Audio and Beat panels in the themes other than Graphite since the last changes (a picked rack, source and knob: seen in Graphite and Lava, push 2 session E; Main's sources and a rack's chains: Graphite only, session F).
 
+**Never played live** (push 2 session I): recording into Session cells from the Scarlett or the KeyLab. The tests check it with made-up sound and notes. In the test player a sound recorded mid-song, into a cell or on the timeline, sits one audio buffer early (256 samples); whether that's so on the Scarlett needs a click recorded back through a cable.
+
 **Never tried by hand** (push 2 session F): dragging a chain or a device between chains, and whether adding a chain while the song plays clicks.
 
 From the chat that no other file holds: checked, nothing else missing from the repo.

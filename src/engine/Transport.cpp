@@ -33,7 +33,7 @@ void Transport::jumpTo (te::TimePosition time)
 
 void Transport::toggleRecord()
 {
-    if (isRecording())
+    if (edit.getTransport().isRecording())   // a take into a cell ends as this begins
     {
         stop();
         return;

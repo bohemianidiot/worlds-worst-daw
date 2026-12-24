@@ -66,6 +66,13 @@ double wholeBars (te::Edit& edit, double beats)
     return whole > 0.0 ? whole : beats;
 }
 
+int emptyFrom (te::AudioTrack& track, int scene)
+{
+    while (cellClip (track, scene) != nullptr)
+        ++scene;
+    return scene;
+}
+
 void setRound (te::Clip& clip, double beats)
 {
     clip.setLength (clip.edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beats)) - te::TimePosition(), true);
@@ -306,7 +313,9 @@ void CellRecorder::look()
 {
     const auto sync = syncOf (edit);
     auto& transport = edit.getTransport();
-    if (takes.empty() || ! sync || ! transport.isPlaying())
+    if (! transport.isPlaying())   // stopped with no word of it
+        return endNow();
+    if (takes.empty() || ! sync)
         return;
     const auto now = sync->monotonicBeat.v.inBeats(), aheadNow = sync->beat.inBeats() - now;
     const auto perSecond = edit.tempoSequence.getBeatsPerSecondAt (sync->time);
@@ -360,7 +369,7 @@ void CellRecorder::look()
         {
             // Its last moments are still in the interface's and the song's delay.
             auto late = te::TimeDuration::fromSeconds (lateSeconds);
-            if (auto* wave = dynamic_cast<te::WaveInputDevice*> (&take->inputs.front()->getInputDevice()))
+            if (auto* wave = edit.getAllInputDevices().contains (take->inputs.front()) ? dynamic_cast<te::WaveInputDevice*> (&take->inputs.front()->getInputDevice()) : nullptr)
                 late = te::TimeDuration::fromSeconds (std::max (0.0, 0.001 * (wave->getRecordAdjustmentMs() + edit.engine.getDeviceManager().getRecordAdjustmentMs())));
             if (auto* context = transport.getCurrentPlaybackContext())
                 late = late + te::TimeDuration::fromSamples (context->getLatencySamples() + 2 * edit.engine.getDeviceManager().getBlockSize(), edit.engine.getDeviceManager().getSampleRate());
@@ -441,7 +450,7 @@ void CellRecorder::land (Take& take)
     {
         fillWithNotes (*there, notes, beats);
     }
-    else if (slot->getClip() == nullptr)   // else something was put there meanwhile, and stays
+    else
     {
         auto* clip = putNotes (*track, slot->getIndex(), notes, beats, take.cutOff);
         take.clip = clip != nullptr ? clip->itemID : te::EditItemID();
@@ -450,9 +459,13 @@ void CellRecorder::land (Take& take)
 
 void CellRecorder::aboutToFinish (te::EditItemID slot)
 {
-    if (auto* take = find (slot); take != nullptr && take->notes)
-        if (const auto sync = syncOf (edit))
-            drain (*take, *sync);
+    auto* take = find (slot);
+    if (take == nullptr)
+        return;
+    if (auto* cell = te::findClipSlotForID (edit, slot); cell != nullptr && cell->getClip() != nullptr)
+        take->under = cell->getClip()->itemID != take->clip ? cell->getClip()->state.createCopy() : juce::ValueTree();
+    if (const auto sync = syncOf (edit); sync && take->notes)
+        drain (*take, *sync);
 }
 
 void CellRecorder::finished (te::EditItemID slotID, const juce::ReferenceCountedArray<te::Clip>& clips)
@@ -468,10 +481,12 @@ void CellRecorder::finished (te::EditItemID slotID, const juce::ReferenceCounted
         clip->removeFromParent();   // as Tracktion made it; ours is put there instead
     }
     endHere (*take);   // the song stopped, or its input went, if it hadn't had its end
-    if (take->notes && ! take->clip.isValid())
+    if (slot != nullptr && slot->getClip() == nullptr && take->under.isValid())
+        te::insertClipWithState (*slot, take->under.createCopy());
+    if (take->notes && te::findClipForID (edit, take->clip) == nullptr)   // not yet, or Tracktion's took its place
         land (*take);
     const auto beats = *take->end - take->start;
-    if (track != nullptr && slot != nullptr && sound.existsAsFile() && beats > 0.0 && slot->getClip() == nullptr)
+    if (track != nullptr && slot != nullptr && sound.existsAsFile() && beats > 0.0)
     {
         if (edit.getUndoManager().getCurrentTransactionName() != undoName)
             edit.getUndoManager().beginNewTransaction (undoName);
@@ -497,7 +512,7 @@ te::Clip* CellRecorder::putSound (te::AudioTrack& track, int scene, const juce::
     if (clip == nullptr)
         return nullptr;
     setSoundTempo (*clip, bpm);
-    const auto made = moveIntoCells ({ clip.get() }, scene);
+    const auto made = moveIntoCells ({ clip.get() }, emptyFrom (track, scene));
     if (made.isEmpty())
         return nullptr;
     setRound (*made[0], cutOff ? wholeBars (edit, beats) : beats);
@@ -506,7 +521,7 @@ te::Clip* CellRecorder::putSound (te::AudioTrack& track, int scene, const juce::
 
 te::Clip* CellRecorder::putNotes (te::AudioTrack& track, int scene, const juce::ValueTree& kept, double beats, bool cutOff)
 {
-    auto* clip = addCell (track, scene);
+    auto* clip = addCell (track, emptyFrom (track, scene));
     if (clip == nullptr)
         return nullptr;
     if (beats <= 0.0)
