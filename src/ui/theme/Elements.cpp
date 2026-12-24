@@ -84,6 +84,7 @@ std::vector<ElementInfo> build()
         { "arrangement/session/cell", "Cell", Zone::arrangement, std::nullopt, "clip", "fill, lines, outline" },
         { "arrangement/session/empty", "Empty cell", Zone::arrangement, MaterialRole::inset, nullptr, "fill, outline" },
         { "arrangement/session/progress", "Cell progress", Zone::arrangement, std::nullopt, "playhead", "line" },
+        { "arrangement/session/recording", "Cell being recorded", Zone::arrangement, MaterialRole::inset, nullptr, "fill, outline" },
         { "arrangement/session/scene", "Scene", Zone::arrangement, MaterialRole::raised, nullptr, "fill, outline, text" },
         { "mixer/strip", "Strip", Zone::mixer, MaterialRole::card, nullptr, "fill, outline" },
         { "mixer/strip/fader", "Fader", Zone::mixer, MaterialRole::raised, nullptr, "fill, outline" },

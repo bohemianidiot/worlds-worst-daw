@@ -86,6 +86,21 @@ double cellProgress (te::Clip&);
     or for a cell where it's playing; nothing while it isn't. */
 std::optional<te::BeatPosition> playheadIn (te::Clip&);
 
+/** Where a launch lands on the beat count that never goes back. Always a place, never Tracktion's "at once": its
+    playback reads the place of a queued launch without checking there is one. */
+struct LaunchPoint
+{
+    te::MonotonicBeat beat;
+    te::BeatDuration wait;
+    te::BeatPosition place;   // the song's beat there
+    bool close = false;       // too soon to be sure playback hasn't passed it already
+};
+/** The next one as the whole grid has it, at least `ahead` seconds from now. The song has to be playing. `newBar`: after a
+    song that's just been started from a bar, so at the next bar at the soonest. */
+LaunchPoint nextLaunchPoint (te::Edit&, double ahead = 0.0, bool newBar = false);
+/** Starts a stopped song from the start of the bar the playhead is in; false: it was playing. */
+bool playFromBar (te::Edit&);
+
 /** A cell's button going down and coming up, as its launch mode has it. */
 void pressCell (te::Clip&);
 void releaseCell (te::Clip&);
@@ -94,6 +109,8 @@ void launchCell (te::Clip&);
 /** The same at a place on the beat count that never goes back, for what knows it ahead of time. */
 bool launchCellAt (te::Clip&, double count);
 void stopCellsAt (te::AudioTrack&, double count);
+/** Starts a cell as if it had been launched at `count`, which may be past: it comes in where it would have got to. */
+void joinCell (te::Clip&, double count);
 /** Starts a scene's clips; tracks with none there stop. `group`: only the tracks in it. */
 void launchScene (te::Edit&, int scene, te::AudioTrack* group = nullptr);
 /** Stops a track's cells at the next launch point. It stays silent until something is launched or it goes back. */

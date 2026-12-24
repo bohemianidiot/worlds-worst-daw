@@ -18,15 +18,19 @@ public:
     /** The take now recording from `track` into `wav` (a file inside the song folder). */
     void add (const juce::File& wav, te::EditItemID track);
 
+    /** The notes played so far into a cell (session.md "Recording into a cell"), in place of what it had of them. */
+    void add (const juce::ValueTree& notes, te::EditItemID slot);
+    bool has (te::EditItemID target) const;
+
     /** The take on `track` has become a clip (or has nothing in it). Deletes the journal when none are left. */
     void remove (te::EditItemID track);
 
     /** Deletes the journal. */
     void clear();
 
-    struct Take { juce::File file; te::EditItemID track; };
+    struct Take { juce::File file; te::EditItemID track; juce::ValueTree notes {}; };   // `track`: or a cell. A sound, or notes
 
-    /** Every take the journal lists whose file is still there. */
+    /** Every take the journal lists, but a sound only if its file is still there. */
     std::vector<Take> read() const;
 
     bool exists() const         { return journalFile.existsAsFile(); }
@@ -46,7 +50,7 @@ private:
 struct RepairedTake { te::TimePosition start; te::TimeDuration length; };
 std::optional<RepairedTake> repairTake (const juce::File& wav);
 
-/** Puts every take in `journal` back as a clip on its track (a new track if that one is gone), overwriting what
+/** Puts every take in `journal` back as a clip: in the cell it was for, looping its whole bars, or on its track (a new track if that one is gone), overwriting what
     lies under it like a fresh recording does. A take a clip already uses is left alone. Returns how many were
     recovered. The journal stays: the caller deletes it once the clips are on disk. */
 int recoverTakes (te::Edit&, TakeJournal& journal);

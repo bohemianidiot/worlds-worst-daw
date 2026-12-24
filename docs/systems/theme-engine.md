@@ -203,7 +203,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
 
   A `grid`, `ticks`, `screen` or `dividers` key left unset **follows `adjust.detail`** (see Adjust).
 
-  **The Session grid (session.md)** draws in the arrangement's zone: `arrangement/session/cell` (the `clip` part), `arrangement/session/empty` (inset), `arrangement/session/head` (the `header` part: the row of track names and the stop row), `arrangement/session/scene` (raised) and `arrangement/session/progress` (the `playhead` part). `arrangement/back` (raised) is the Back to arrangement button on a dimmed lane.
+  **The Session grid (session.md)** draws in the arrangement's zone: `arrangement/session/cell` (the `clip` part), `arrangement/session/empty` (inset), `arrangement/session/recording` (inset: a cell being recorded into), `arrangement/session/head` (the `header` part: the row of track names and the stop row), `arrangement/session/scene` (raised) and `arrangement/session/progress` (the `playhead` part). `arrangement/back` (raised) is the Back to arrangement button on a dimmed lane.
   **The Audio panel (time-and-pitch.md)** draws in the arrangement's zone: `arrangement/audio/sound` (the `clip` part: the sound in the clip's colour) and `arrangement/audio/marker` (the `handle` part: a warp marker's diamond, line and glow). Its Properties are `arrangement/notes/portal`, the one look for that panel.
   **The Guide panel (help.md)** draws in the browser's zone; its section cards are the element `browser/guide`, its section titles the zone's buttons.
 

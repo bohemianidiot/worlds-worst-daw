@@ -30,6 +30,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     SelectedPartsTest.cpp
     SessionTest.cpp
     CellLaunchTest.cpp
+    CellRecordTest.cpp
     SongPartsTest.cpp
     NoteLinesTest.cpp
     PresetsTest.cpp
@@ -66,6 +67,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Settings.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Automation.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Beat.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/CellRecorder.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/ClipTime.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/RowChannels.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Slicing.cpp

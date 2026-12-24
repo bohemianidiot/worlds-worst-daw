@@ -60,6 +60,7 @@ void Recorder::setHearClipsUnder (bool hear)
 void Recorder::start()
 {
     auto& transport = edit.getTransport();
+    cells.endNow();
     ended();
 
     const auto range = transport.getLoopRange();
@@ -185,6 +186,8 @@ void Recorder::ended()
 
 void Recorder::aboutToFinish (te::EditItemID id)
 {
+    if (cells.owns (id))
+        return cells.aboutToFinish (id);
     setHearClipsUnder (false);   // from here it would mean "merge into the clip"
     auto& states = before[id];
     states.clear();
@@ -196,6 +199,11 @@ void Recorder::aboutToFinish (te::EditItemID id)
 juce::Array<te::Clip*> Recorder::finished (te::EditItemID id, const juce::ReferenceCountedArray<te::Clip>& clips)
 {
     juce::Array<te::Clip*> result;
+    if (cells.owns (id))
+    {
+        cells.finished (id, clips);
+        return result;
+    }
     auto* track = te::findAudioTrackForID (edit, id);
     juce::ReferenceCountedArray<te::Clip> done;   // Tracktion lists a clip once for each time round
     for (auto* clip : clips)
@@ -434,7 +442,7 @@ juce::Array<te::Clip*> Recorder::addToPattern (te::AudioTrack& track, te::MidiCl
 juce::Array<te::Clip*> Recorder::capture()
 {
     juce::Array<te::Clip*> made;
-    if (edit.getTransport().isRecording())
+    if (isAnythingRecording (edit))
         return made;
     edit.getUndoManager().beginNewTransaction();
     loop.reset();

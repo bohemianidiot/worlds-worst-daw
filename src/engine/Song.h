@@ -139,6 +139,9 @@ private:
     void recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID) override;
     void recordingStopped (te::SyncPoint, bool) override;
     void recordingFinished (te::InputDeviceInstance&, te::EditItemID, const juce::ReferenceCountedArray<te::Clip>&) override;
+    void returnOwedLoop();
+    /** The notes of a take into a cell so far, in the journal; an invalid tree: they're in the song. */
+    void keepNotes (te::EditItemID slot, const juce::ValueTree&);
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Song)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Song)

@@ -73,7 +73,7 @@ void Transport::stop()
 void toggleLoop (te::Edit& edit)
 {
     auto& transport = edit.getTransport();
-    if (transport.isRecording())   // the passes are being counted round it
+    if (isAnythingRecording (edit))   // the passes are being counted round it
         return;
     if (! transport.looping.get() && transport.getLoopRange().getLength() <= te::TimeDuration())
     {
@@ -90,7 +90,7 @@ void toggleLoop (te::Edit& edit)
 
 void setLoop (te::Edit& edit, te::TimeRange range)
 {
-    if (edit.getTransport().isRecording())
+    if (isAnythingRecording (edit))
         return;
     edit.getTransport().setLoopRange (range);
     edit.getTransport().looping = true;

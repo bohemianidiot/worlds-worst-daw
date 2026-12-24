@@ -49,7 +49,7 @@ public:
     /** Records onto armed tracks from the playhead (beat tracks too), as the Recorder does it; while recording, stops
         (keeping the takes). */
     void toggleRecord();
-    bool isRecording() const        { return edit.getTransport().isRecording(); }
+    bool isRecording() const        { return isAnythingRecording (edit); }
 
 private:
     te::Edit& edit;

@@ -1,5 +1,6 @@
 #include "Session.h"
 #include "Transport.h"
+#include "CellRecorder.h"
 #include "Beat.h"
 #include "Bounce.h"
 #include "Clips.h"
@@ -34,15 +35,6 @@ void forEachCell (te::AudioTrack& track, Function&& function)
             function (*clip);
 }
 
-/** Where a launch lands on the beat count that never goes back. Always a place, never Tracktion's "at once": its
-    playback reads the place of a queued launch without checking there is one. */
-struct LaunchPoint
-{
-    te::MonotonicBeat beat;
-    te::BeatDuration wait;
-    te::BeatPosition place;   // the song's beat there
-    bool close = false;       // too soon to be sure playback hasn't passed it already
-};
 /** Two blocks of audio at `time`, in beats; none with no device. */
 double twoBlocks (te::Edit& edit, te::TimePosition time)
 {
@@ -81,34 +73,6 @@ te::BeatPosition nextLaunch (te::Edit& edit, te::LaunchQType type, te::BeatPosit
     return std::min (bar (at.bars) + te::BeatDuration::fromBeats (std::ceil (at.beats.inBeats() / step - 1.0e-6) * step), bar (at.bars + 1));
 }
 
-LaunchPoint launchPoint (te::Edit& edit, te::LaunchQType type)
-{
-    auto& transport = edit.getTransport();
-    auto* context = transport.getCurrentPlaybackContext();
-    const auto sync = context != nullptr ? context->getSyncPoint() : std::nullopt;
-    if (! sync)
-        return {};
-    if (! transport.isPlaying() || type == te::LaunchQType::none)
-        return atOnce (edit, *sync);
-
-    const auto after = [&] (te::BeatPosition beat) { return nextLaunch (edit, type, beat); };
-    auto wait = after (sync->beat) - sync->beat;
-    auto place = sync->beat + wait;
-    if (transport.looping)
-    {
-        const auto loop = edit.tempoSequence.toBeats (transport.getLoopRange());
-        if (loop.contains (sync->beat) && sync->beat + wait >= loop.getEnd())   // the song goes round first
-        {
-            auto next = after (loop.getStart());
-            if (! loop.contains (next))
-                next = loop.getStart();
-            wait = (loop.getEnd() - sync->beat) + (next - loop.getStart());
-            place = next;
-        }
-    }
-    return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait, place, wait < soonest (edit, *sync) };
-}
-
 /** A point already known on the beat count, and where the song will be then, round its loop if that comes first. */
 LaunchPoint pointAt (te::Edit& edit, const te::SyncPoint& sync, double count)
 {
@@ -122,6 +86,40 @@ LaunchPoint pointAt (te::Edit& edit, const te::SyncPoint& sync, double count)
             place = loop.getStart() + te::BeatDuration::fromBeats (std::fmod ((place - loop.getStart()).inBeats(), loop.getLength().inBeats()));
     }
     return { te::MonotonicBeat { te::BeatPosition::fromBeats (count) }, wait, place, wait < soonest (edit, sync) };
+}
+
+/** The next point of a kind, `ahead` seconds from now or later. */
+LaunchPoint launchPoint (te::Edit& edit, te::LaunchQType type, double ahead = 0.0)
+{
+    auto& transport = edit.getTransport();
+    auto* context = transport.getCurrentPlaybackContext();
+    const auto sync = context != nullptr ? context->getSyncPoint() : std::nullopt;
+    if (! sync)
+        return {};
+    if (! transport.isPlaying() || (type == te::LaunchQType::none && ahead <= 0.0))
+        return atOnce (edit, *sync);
+
+    const auto skipped = te::BeatDuration::fromBeats (ahead * edit.tempoSequence.getBeatsPerSecondAt (sync->time));
+    const auto from = pointAt (edit, *sync, (sync->monotonicBeat.v + skipped).inBeats());
+    if (type == te::LaunchQType::none)
+        return from;
+    const auto after = [&] (te::BeatPosition beat) { return nextLaunch (edit, type, beat); };
+    auto place = after (from.place);
+    auto wait = place - from.place;
+    if (transport.looping)
+    {
+        const auto loop = edit.tempoSequence.toBeats (transport.getLoopRange());
+        if (loop.contains (from.place) && place >= loop.getEnd())   // the song goes round first
+        {
+            auto next = after (loop.getStart());
+            if (! loop.contains (next))
+                next = loop.getStart();
+            wait = (loop.getEnd() - from.place) + (next - loop.getStart());
+            place = next;
+        }
+    }
+    wait = wait + skipped;
+    return { te::MonotonicBeat { sync->monotonicBeat.v + wait }, wait, place, wait < soonest (edit, *sync) };
 }
 
 LaunchPoint launchPoint (te::Clip& clip)
@@ -207,20 +205,33 @@ double legatoStart (te::AudioTrack& track, te::Clip& clip, const LaunchPoint& po
     return into;
 }
 
-/** Starts a cell and stops its track's others at the same point. */
-void queue (te::Clip& clip, const LaunchPoint& point)
+/** Starts a cell and stops its track's others at the same point, a take being recorded there too. `into`: how far into it,
+    if that isn't from its top or as Legato has it. */
+void queue (te::Clip& clip, const LaunchPoint& point, std::optional<double> into = {})
 {
     auto* track = dynamic_cast<te::AudioTrack*> (clip.getTrack());
-    if (track == nullptr || isFrozen (*track) || isRecordingOn (*track))   // frozen: its devices are off. Recording: the take is the arrangement's
+    if (track == nullptr || isFrozen (*track) || (clip.edit.getTransport().isRecording() && isRecordingOn (*track)))   // frozen: its devices are off. Recording: the take is the arrangement's
         return;
-    const auto into = legatoStart (*track, clip, point);
+    if (auto* cells = CellRecorder::of (clip.edit))
+        cells->end (*track, point.beat.v.inBeats());
+    const auto beats = into ? *into : legatoStart (*track, clip, point);
     forEachCell (*track, [&] (te::Clip& other)
     {
         if (&other != &clip)
             other.getLaunchHandle()->stop (point.beat);
     });
-    playFrom (clip, point, into);
+    playFrom (clip, point, beats);
     takeOver (*track, clip, point);
+}
+
+/** The playhead to the start of the bar it's in, playback too. */
+void goToBar (te::Edit& edit)
+{
+    auto& transport = edit.getTransport();
+    const auto bar = edit.tempoSequence.toBarsAndBeats (transport.getPosition()).bars;
+    transport.setPosition (edit.tempoSequence.toTime (te::tempo::BarsAndBeats { .bars = bar }));
+    if (auto* context = transport.getCurrentPlaybackContext())
+        context->blockUntilSyncPointChange();
 }
 
 /** Runs a launch, and starts the song if it's stopped: from the start of the bar the playhead is in, so what's launched
@@ -231,12 +242,7 @@ void withSongPlaying (te::Edit& edit, Function&& launch)
     auto& transport = edit.getTransport();
     const auto stopped = ! transport.isPlaying();
     if (stopped)
-    {
-        const auto bar = edit.tempoSequence.toBarsAndBeats (transport.getPosition()).bars;
-        transport.setPosition (edit.tempoSequence.toTime (te::tempo::BarsAndBeats { .bars = bar }));
-        if (auto* context = transport.getCurrentPlaybackContext())
-            context->blockUntilSyncPointChange();
-    }
+        goToBar (edit);
     launch();
     if (stopped)
         transport.play (false);
@@ -590,6 +596,8 @@ void launchScene (te::Edit& edit, int scene, te::AudioTrack* group)
 
 void stopCells (te::AudioTrack& track)
 {
+    if (auto* cells = CellRecorder::of (track.edit); cells != nullptr && cells->isRecording (track))
+        cells->end (track, nextLaunchPoint (track.edit).beat.v.inBeats());
     forEachCell (track, [] (te::Clip& clip) { clip.getLaunchHandle()->stop (launchPoint (clip).beat); });
 }
 
@@ -613,6 +621,37 @@ void stopCellsAt (te::AudioTrack& track, double count)
     forEachCell (track, [count] (te::Clip& clip) { clip.getLaunchHandle()->stop (te::MonotonicBeat { te::BeatPosition::fromBeats (count) }); });
 }
 
+void joinCell (te::Clip& clip, double count)
+{
+    auto* context = clip.edit.getTransport().getCurrentPlaybackContext();
+    const auto sync = context != nullptr ? context->getSyncPoint() : std::nullopt;
+    if (! sync)
+        return;
+    const auto point = atOnce (clip.edit, *sync);
+    const auto late = point.beat.v.inBeats() - count;
+    late > 0.0 ? queue (clip, point, late) : queue (clip, pointAt (clip.edit, *sync, count));
+}
+
+LaunchPoint nextLaunchPoint (te::Edit& edit, double ahead, bool newBar)
+{
+    auto type = edit.getLaunchQuantisation().type.get();
+    if (newBar && (type == te::LaunchQType::none || type > te::LaunchQType::bar))
+        type = te::LaunchQType::bar;
+    return launchPoint (edit, type, ahead);
+}
+
+bool playFromBar (te::Edit& edit)
+{
+    auto& transport = edit.getTransport();
+    if (transport.isPlaying())
+        return false;
+    goToBar (edit);
+    transport.play (false);
+    if (auto* context = transport.getCurrentPlaybackContext())
+        context->blockUntilSyncPointChange();
+    return true;
+}
+
 bool playsCells (te::AudioTrack& track) { return track.playSlotClips.get(); }
 
 bool anyPlaysCells (te::Edit& edit)
@@ -623,6 +662,8 @@ bool anyPlaysCells (te::Edit& edit)
 
 void backToArrangement (te::AudioTrack& track)
 {
+    if (auto* cells = CellRecorder::of (track.edit))
+        cells->endNow (&track);
     bool sounding = false;
     forEachCell (track, [&sounding] (te::Clip& clip)
     {
@@ -727,6 +768,8 @@ void JamRecorder::start (bool fromPlay)
     places.clear();
     lastSeen.clear();
     recording = true;
+    if (auto* cells = CellRecorder::of (edit))
+        cells->takeHeard();   // before it began
     seePlace();
     const auto& transport = edit.getTransport();
     if (! places.empty())
@@ -779,6 +822,16 @@ void JamRecorder::look()
     // Where playback says it is runs ahead of where a cell is heard to stop (two blocks allowed), so a go that ended at
     // the last look can seem to have ended just before it.
     const auto slack = std::max (1.0e-3, twoBlocks (edit, edit.getTransport().getPosition()));
+    auto* takes = CellRecorder::of (edit);
+    for (const auto& take : takes != nullptr ? takes->takeHeard() : std::vector<CellRecorder::Heard>())   // recorded into a cell meanwhile, and heard as it was played
+        if (auto* track = te::findAudioTrackForID (edit, take.track))
+            if (auto* clip = te::findClipForID (edit, take.clip))
+            {
+                saw (*track, *clip, take.origin, take.start, take.end);
+                for (auto& h : held)
+                    if (h.track == take.track && ! h.end)
+                        h.start = std::min (h.start, std::max (from, take.start));
+            }
     for (auto* track : cellTracks (edit))
     {
         auto sounds = false;
@@ -852,6 +905,8 @@ juce::Array<te::Clip*> JamRecorder::finish()
 {
     if (recording)
     {
+        if (auto* cells = CellRecorder::of (edit))
+            cells->endNow();
         look();
         recording = false;
         backToArrangement (edit);

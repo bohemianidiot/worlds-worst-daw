@@ -47,6 +47,11 @@ inline const AppSetting<StopBehaviour> stopBehaviour { { .id = "stopBehaviour", 
 inline const AppSetting<PlayFrom> playFrom { { .id = "playFrom", .group = playback, .name = "Play from",
     .help = "Where Play starts when the playhead isn't on a line.", .words = "start grid transport",
     .choices = { { "Exactly where the playhead is" }, { "The beat line before it" }, { "The bar line before it" } } }, PlayFrom::playhead };
+inline const AppSetting<int> cellTakeBars { { .id = "session.takeBars", .group = playback, .name = "Length of a recording into a cell", .shortName = "Record length",
+    .help = "In the Session grid. Until you end it: press the cell again and it plays round from the next launch point. A number of bars ends by itself.",
+    .words = "session clip launch grid loop record looper take fixed bars",
+    .choices = { { "Until you end it", nullptr, 0.0 }, { "1 bar", nullptr, 1.0 }, { "2 bars", nullptr, 2.0 }, { "4 bars", nullptr, 4.0 },
+                 { "8 bars", nullptr, 8.0 }, { "16 bars", nullptr, 16.0 } } }, 0 };
 inline const AppSetting<bool> playheadSnaps { { .id = "playheadSnaps", .group = playback, .name = "Clicks in the bar numbers land on the grid",
     .help = "In the Arrangement and the Notes panel. Off, the playhead goes exactly where you click. Alt-click always does.", .words = "snap playhead ruler" }, true };
 inline const AppSetting<bool> arrangementFollow { { .id = "arrangement.follow", .group = playback, .name = "The Arrangement follows the playhead", .shortName = "Follow the playhead",

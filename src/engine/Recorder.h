@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CellRecorder.h"
 #include "Takes.h"
 
 namespace wwd
@@ -41,8 +42,12 @@ public:
         of a beat track. Returns the clips. */
     juce::Array<te::Clip*> capture();
 
+    /** Recording into the Session grid's cells. */
+    CellRecorder& getCells() { return cells; }
+
 private:
     te::Edit& edit;
+    CellRecorder cells { edit };
     std::optional<te::TimeRange> loop;   // while recording round the loop
     std::map<te::EditItemID, std::vector<juce::ValueTree>> before;
     bool loopWasOn = false;                                              // punching turns it off meanwhile

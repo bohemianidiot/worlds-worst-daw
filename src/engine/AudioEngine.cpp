@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "CellRecorder.h"
 #include "Clips.h"
 #include "Devices.h"
 
@@ -83,7 +84,7 @@ void TakesOutliveDevice::audioDeviceAboutToStart (juce::AudioIODevice*)
         return;
     }
     for (auto* transport : te::TransportControl::getAllActiveTransports (engine))
-        if (transport->isRecording())
+        if (isAnythingRecording (transport->edit))
             transport->stop (false, false);
 }
 

@@ -32,9 +32,19 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **Keys in the panel:** the arrows move between cells, Enter edits, Ctrl+D copies to the next empty cell below, and Cut, Copy and Paste work with the arrangement's.
 - **Sizes:** drag the right edge of a track's name for the columns' width, or a scene's bottom edge for the rows' height. Kept on this computer.
 - **A frozen track's cells don't play:** its devices are off.
-- **Recording** on a track that plays its cells gives it back to the arrangement first, and its cells don't launch until the recording stops.
+- **Recording into the arrangement** on a track that plays its cells gives it back to the arrangement first, and its cells don't launch until the recording stops.
 - **Copied cells** keep their scenes' spacing in the grid; pasted in the arrangement, the scenes follow each other.
 - Buses, groups and Main have no cells; a group's button launches its tracks' cells in that scene, and so does *Launch cell* with that place picked.
+
+### Recording into a cell (push 2, session I; DRAFT)
+- **On an armed track an empty cell's button is a red dot.** Press it and what you play is recorded there from the next launch point: the cell says *In 2* (beats still to come), then *Bar 3*, or *Bar 3 of 4* with a line along the bottom. **Press it again** and it ends at the next launch point and plays round, for a looper's way of working. Pressed again before it begins, it's called off. It's the action `session.recordCell` too, so a key or a MIDI button does it.
+- **With the song stopped** it starts from the playhead's bar and records from the launch point after, a bar on at the soonest, so there's a count-in.
+- **Record length** (Properties ▸ Recording, and Settings ▸ Playback; yours, not the song's): *Until you end it* (DRAFT default), or 1, 2, 4, 8 or 16 bars, after which it ends and plays by itself.
+- **Something else pressed on the track ends it there without playing it:** another cell, a scene, Stop track, Stop all. Stop, *Back to arrangement*, Rec, and a jump of the playhead end it at once, and it keeps its whole bars (all of it, if there isn't one).
+- **Notes:** one played up to 0.15 s early counts, at the start; one held over the end stops there. Input quantize applies. They're in the cell just before it comes round, so its first beat sounds. Nothing played, and the cell stays empty.
+- **Sound:** played round from the bar line, but its first time round comes in a moment late (about 25 ms at a 256 buffer): the file has to be whole before it can play. After that it's on time. Leave monitoring on to cover it.
+- What the track was playing stops where the take begins. The song's loop can go round meanwhile, and several tracks can record at once. The loop, undo and arming wait until it has ended.
+- **A jam keeps the performance:** what you played live is written too, from where the take began. **A crash keeps it** (recovery.md): it comes back in its cell, looping its whole bars.
 
 ### Recording a jam (18.2)
 - **Rec jam** in the panel's head, then play. What you launch is written to the arrangement as clips, where it sounded, over what was there. Turning it off or stopping ends it (exporting, freezing and bouncing stop the song, so they end it too). One undo step; turned off while a take is being recorded, it's written once the take has ended (DRAFT), so the take stays a step of its own. A jam is kept on disk as it goes, that wait included, and comes back after a crash (recovery.md). The song's loop is off meanwhile (DRAFT), for the views that borrow it too; saving writes the song's own. A range set, or the loop turned on, during a jam stays once it ends.
@@ -54,6 +64,7 @@ The panel's side panel, as every window's (properties-portal.md "Other windows")
 
 **Settings:**
 - **Song:** *Launch* (the head's own, None to 8 bars).
+- **Recording:** *Record length*.
 - **View:** *Column width* and *Row height*, as dragging the edges sets them.
 
 **Moved:** the ... menu's items: *Add scene* and *Stop all* are quick actions; *Rec jam* and *Back to arrangement* are buttons in the panel's head already. A cell's right-click loses *Launch mode* and *Launch at*, which are the clip's settings; what acts on it stays.
@@ -66,6 +77,8 @@ Tracktion has the slots (`ClipSlotList`, `SceneList`), the launch timing (`Launc
 **The jam recorder** reads each handle's played range on the message thread and notes starts and stops in the beat count that never goes back, and where the song was. A launch can begin and end between two looks, so it must use the ranges the handle reports, not the time of the look.
 
 **Then** (`src/engine/FollowActions.{h,cpp}`, `CellFollower`, one per song): half a second before one is due it takes the chance and queues the launch at its exact place, so it lands to the sample and adds nothing to the audio thread. A message thread held up longer than that misses it until the next time round. Tracktion has follow actions of its own, decided on the audio thread: not used, since a clip started there can lose its first block, goes silent when the song jumps back, and knows no chance, legato or press.
+
+**Recording into a cell** (`src/engine/CellRecorder.{h,cpp}`, part of `Recorder`): Tracktion's inputs record to the cell's slot from an exact time; a sound is made our own cell when its file is whole, and notes are read as they come, as adding to a clip does. Launches, stops and *Back to arrangement* in `Session.cpp` tell it what ends a take. `isAnythingRecording` is the question to ask before anything a take must not live through; `getTransport().isRecording()` is only the timeline's. All of it runs on the message thread.
 
 **Tracktion's own ways, worked round in `Session.cpp`:**
 - A launch always has a place on the beat count, never "at once": playback reads the place without checking there is one.
@@ -85,7 +98,7 @@ A track's cells aren't among `track.getClips()`, so what lists a timeline doesn'
 docking.md (panel, workspace), clips.md and notes.md (editing a cell), beat.md, tracks.md (columns, groups), song-parts.md (drops), actions.md (every button is a named action, so keys and controllers can launch), bounce.md, help.md.
 
 ## Not covered
-Legato, follow actions, recording straight into a cell, launching from a grid controller's lights, cells of several tracks dragged out onto a track each (they line up on the one they're dropped on), a tempo or time signature per scene.
+Launching from a grid controller's pads and its lights (a MIDI button can run *Launch scene 1* and on, *Launch cell* and *Record into cell*, but there's no action for each cell), Live's second follow action and follow actions for scenes, recording over or onto a cell that has something in it, a first time round without the short gap for sound, cells of several tracks dragged out onto a track each (they line up on the one they're dropped on), a tempo or time signature per scene.
 
 ## Tests
-Launch lands on the next bar and the old cell stops there; None starts at once; a scene starts its row and stops the rest; a track plays one source, and goes back; a jam becomes clips at the right beats, including one shorter than a look, in one undo step; one that ends at Back to arrangement; a cell heard round a loop, a jump and Stop then Play; save and reopen; undo of adding, moving and deleting cells and scenes. `CellLaunchTest`: legato by ear (a sound whose level says where in it playback is), a 1/4 launch on the beat, and the jam's export the same as what was heard; so for *Next* round a group; the other actions, the chance, and a press that comes first.
+Launch lands on the next bar and the old cell stops there; None starts at once; a scene starts its row and stops the rest; a track plays one source, and goes back; a jam becomes clips at the right beats, including one shorter than a look, in one undo step; one that ends at Back to arrangement; a cell heard round a loop, a jump and Stop then Play; save and reopen; undo of adding, moving and deleting cells and scenes. `CellLaunchTest`: legato by ear (a sound whose level says where in it playback is), a 1/4 launch on the beat, and the jam's export the same as what was heard; so for *Next* round a group; the other actions, the chance, and a press that comes first. `CellRecordTest`: a bar of sound recorded from the bar line, as exactly as a take on the timeline, then heard round in time, and the jam's export the same; ended by hand, called off, ended by another cell, by Stop and by a jump; over the song's loop; notes early, held and none; both kinds back after a crash.

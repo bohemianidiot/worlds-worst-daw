@@ -187,6 +187,7 @@ std::vector<ActionInfo> makeList()
         { "transport.stopToStart", "Stop returns to the start", "Transport", "Stop puts the playhead at the start of the song", {} },
 
         { "session.launchCell", "Launch cell", "Session", "Starts the selected cell at the next launch point; in a group's column, its tracks' cells in that scene", {} },
+        { "session.recordCell", "Record into cell", "Session", "Records what you play into the selected empty cell of an armed track, from the next launch point; again, and it plays round", {} },
         { "session.trigger", "Launch mode: Trigger", "Session", "A press starts the selected cells", {} },
         { "session.gate", "Launch mode: Gate", "Session", "The selected cells play while their button is held", {} },
         { "session.toggle", "Launch mode: Toggle", "Session", "A press starts the selected cells, the next stops them", {} },

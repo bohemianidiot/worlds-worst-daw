@@ -249,6 +249,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
         autosave();   // the clips are on disk before the file goes
     }
     recorder = std::make_unique<Recorder> (*edit);
+    recorder->getCells().onKeep = [this] (te::EditItemID slot, const juce::ValueTree& notes) { keepNotes (slot, notes); };
     follower = std::make_unique<CellFollower> (*edit);
     edit->getTransport().addListener (this);
     edit->getTransport().state.addListener (this);
@@ -327,7 +328,7 @@ private:
 
 void undo (te::Edit& edit)
 {
-    if (edit.getTransport().isRecording())   // it could take the track away with the take on it
+    if (isAnythingRecording (edit))   // it could take the track away with the take on it
         return;
     ParametersFollowUndo follow (edit);
     edit.getUndoManager().undo();
@@ -337,7 +338,7 @@ void undo (te::Edit& edit)
 
 void redo (te::Edit& edit)
 {
-    if (edit.getTransport().isRecording())
+    if (isAnythingRecording (edit))
         return;
     ParametersFollowUndo follow (edit);
     edit.getUndoManager().redo();
@@ -361,6 +362,11 @@ void Song::recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID target
 void Song::recordingStopped (te::SyncPoint, bool)
 {
     recorder->ended();
+    returnOwedLoop();
+}
+
+void Song::returnOwedLoop()
+{
     if (loopOwed)
         juce::MessageManager::callAsync ([song = juce::WeakReference<Song> (this)] { if (song != nullptr && song->loopOwed) song->returnLoop(); });
 }
@@ -374,6 +380,22 @@ void Song::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, c
         autosave();              // the take is a clip on disk before its journal entry goes
     }
     journal.remove (target);
+    returnOwedLoop();
+}
+
+void Song::keepNotes (te::EditItemID slot, const juce::ValueTree& notes)
+{
+    if (notes.isValid())
+    {
+        if (! journal.has (slot))
+            autosave();   // so the cell they belong to is on disk too
+        return journal.add (notes, slot);
+    }
+    if (! journal.has (slot))
+        return;
+    edit->markAsChanged();
+    autosave();
+    journal.remove (slot);
 }
 
 bool Song::hasUnsavedChanges() const
@@ -384,7 +406,7 @@ bool Song::hasUnsavedChanges() const
 void Song::borrowLoop (te::TimeRange range)
 {
     auto& transport = edit->getTransport();
-    if (loopHeldOff || transport.isRecording())
+    if (loopHeldOff || isAnythingRecording (*edit))
         return;
     loopOwed = false;
     if (! ownLoop.has_value())
@@ -413,7 +435,7 @@ void Song::holdLoopOff (bool off)
     auto& transport = edit->getTransport();
     if (off)
     {
-        if (transport.isRecording())   // changing the loop would end it
+        if (isAnythingRecording (*edit))   // changing the loop would end it
             return;
         borrowLoop (transport.getLoopRange());
         transport.setLoopRange (ownLoopRange());
@@ -430,7 +452,7 @@ void Song::returnLoop()
 {
     if (! ownLoop.has_value() || loopHeldOff)
         return;
-    if (edit->getTransport().isRecording())
+    if (isAnythingRecording (*edit))
     {
         loopOwed = true;
         return;
@@ -917,6 +939,8 @@ void setArmed (te::AudioTrack& track, bool armed)
 
 bool isRecordingOn (te::AudioTrack& track)
 {
+    if (auto* cells = CellRecorder::of (track.edit); cells != nullptr && cells->isRecording (track))
+        return true;
     if (! track.edit.getTransport().isRecording())
         return false;
     for (auto* input : track.edit.getAllInputDevices())
@@ -944,7 +968,7 @@ void armAlone (te::AudioTrack& track)
     if (! canArm (track))
         return;
     // One armed track (8.0); mid-take the others keep recording, so this one joins them.
-    if (! track.edit.getTransport().isRecording())
+    if (! isAnythingRecording (track.edit))
         for (auto* other : te::getAudioTracks (track.edit))
             if (other != &track && isArmed (*other))
                 setArmed (*other, false);
@@ -953,7 +977,7 @@ void armAlone (te::AudioTrack& track)
 
 void clickArm (te::AudioTrack& track, bool adding)
 {
-    if (track.edit.getTransport().isRecording() || ! canArm (track))   // a click mid-take mustn't stop other tracks recording
+    if (isAnythingRecording (track.edit) || ! canArm (track))   // a click mid-take mustn't stop other tracks recording
         return;
     juce::Array<te::AudioTrack*> tracks;
     std::vector<bool> armed;

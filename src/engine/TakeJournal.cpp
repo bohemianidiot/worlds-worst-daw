@@ -1,4 +1,5 @@
 #include "TakeJournal.h"
+#include "CellRecorder.h"
 #include "Song.h"
 
 namespace wwd
@@ -20,8 +21,10 @@ std::vector<TakeJournal::Take> TakeJournal::read() const
     std::vector<Take> takes;
     if (const auto xml = juce::XmlDocument::parse (journalFile))
         for (auto* e : xml->getChildWithTagNameIterator (takeTag.toString()))
-            if (const auto file = folder.getChildFile (e->getStringAttribute (fileAttr.toString())); file.existsAsFile())
-                takes.push_back ({ file, te::EditItemID::fromString (e->getStringAttribute (trackAttr.toString())) });
+            if (const auto track = te::EditItemID::fromString (e->getStringAttribute (trackAttr.toString())); auto* notes = e->getFirstChildElement())
+                takes.push_back ({ {}, track, juce::ValueTree::fromXml (*notes) });
+            else if (const auto file = folder.getChildFile (e->getStringAttribute (fileAttr.toString())); file.existsAsFile())
+                takes.push_back ({ file, track });
     return takes;
 }
 
@@ -31,7 +34,10 @@ void TakeJournal::write (const std::vector<Take>& takes) const
     for (const auto& take : takes)
     {
         auto* e = xml.createNewChildElement (takeTag.toString());
-        e->setAttribute (fileAttr.toString(), take.file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'));
+        if (take.notes.isValid())
+            e->addChildElement (take.notes.createXml().release());
+        else
+            e->setAttribute (fileAttr.toString(), take.file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'));
         e->setAttribute (trackAttr.toString(), take.track.toString());
     }
     journalFile.replaceWithText (xml.toString());
@@ -42,6 +48,20 @@ void TakeJournal::add (const juce::File& wav, te::EditItemID track)
     auto takes = read();
     takes.push_back ({ wav, track });
     write (takes);
+}
+
+void TakeJournal::add (const juce::ValueTree& notes, te::EditItemID slot)
+{
+    auto takes = read();
+    std::erase_if (takes, [slot] (const Take& t) { return t.track == slot; });
+    takes.push_back ({ {}, slot, notes });
+    write (takes);
+}
+
+bool TakeJournal::has (te::EditItemID target) const
+{
+    const auto takes = read();
+    return std::any_of (takes.begin(), takes.end(), [target] (const Take& t) { return t.track == target; });
 }
 
 void TakeJournal::remove (te::EditItemID track)
@@ -130,17 +150,44 @@ int recoverTakes (te::Edit& edit, TakeJournal& journal)
     int recovered = 0;
     for (const auto& take : journal.read())
     {
+        auto* slot = te::findClipSlotForID (edit, take.track);
+        auto* cellTrack = slot != nullptr ? dynamic_cast<te::AudioTrack*> (&slot->track) : nullptr;
+        if (take.notes.isValid())
+        {
+            if (cellTrack != nullptr && slot->getClip() == nullptr && CellRecorder::putNotes (*cellTrack, slot->getIndex(), take.notes) != nullptr)
+                ++recovered;
+            continue;
+        }
         bool used = false;
+        const auto look = [&] (te::Clip* clip)
+        {
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
+                used = used || wave->getOriginalFile().getFileName() == take.file.getFileName();
+        };
         for (auto* track : te::getAudioTracks (edit))
+        {
             for (auto* clip : track->getClips())
-                if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
-                    used = used || wave->getOriginalFile().getFileName() == take.file.getFileName();
+                look (clip);
+            for (auto* one : track->getClipSlotList().getClipSlots())
+                look (one->getClip());
+        }
         if (used)
             continue;
 
         const auto repaired = repairTake (take.file);
         if (! repaired)
             continue;
+
+        if (cellTrack != nullptr)
+        {
+            auto scene = slot->getIndex();
+            while (cellClip (*cellTrack, scene) != nullptr)
+                ++scene;
+            const auto bpm = edit.tempoSequence.getBeatsPerSecondAt (repaired->start) * 60.0;
+            if (CellRecorder::putSound (*cellTrack, scene, take.file, bpm, repaired->length.inSeconds() * bpm / 60.0, true) != nullptr)
+                ++recovered;
+            continue;
+        }
 
         auto* track = dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, take.track));
         if (track == nullptr)

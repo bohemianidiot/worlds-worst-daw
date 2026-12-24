@@ -7,6 +7,7 @@
 #include "engine/Bounce.h"
 #include "engine/Clips.h"
 #include "engine/Editing.h"
+#include "engine/AppSettings.h"
 #include "engine/FollowActions.h"
 #include "engine/MidiFiles.h"
 #include "engine/Mixer.h"
@@ -24,12 +25,22 @@ namespace
 constexpr int emptyScenes = 8;   // DRAFT: what a song shows before it has any
 constexpr int blinksPerSecond = 4;
 
+bool blinksOn() { return (juce::Time::getMillisecondCounter() * blinksPerSecond / 500) % 2 == 0; }
+
 juce::Point<int> cellWithin (const Theme& t, juce::Point<int> size)
 {
     return { juce::jlimit (t.size.stripWidthMin, 2 * t.size.stripWidthMax, size.x), juce::jlimit (t.size.row, 6 * t.size.row, size.y) };
 }
 
-/** The launch button's sign, in the middle of `area`: a triangle, or a square for stopping. */
+/** A cell's record button, in the middle of `area`. */
+void drawDot (juce::Graphics& g, juce::Rectangle<int> area, juce::Colour colour)
+{
+    const auto size = (float) std::min (area.getWidth(), area.getHeight()) * 0.4f;
+    g.setColour (colour);
+    g.fillEllipse (area.toFloat().withSizeKeepingCentre (size, size));
+}
+
+/** The launch button's sign, there too: a triangle, or a square for stopping. */
 void drawSign (juce::Graphics& g, juce::Rectangle<int> area, bool stop, juce::Colour colour)
 {
     const auto size = (float) std::min (area.getWidth(), area.getHeight()) * 0.4f;
@@ -178,7 +189,10 @@ const char* SessionView::elementAt (juce::Point<int> p) const
     const auto place = placeAt (p);
     switch (place.kind)
     {
-        case Place::Kind::cell:       return isGroup (*place.track) || cellClip (*place.track, place.scene) == nullptr ? "arrangement/session/empty" : "arrangement/session/cell";
+        case Place::Kind::cell:
+            if (! isGroup (*place.track) && CellRecorder::of (edit)->progress (*place.track, place.scene))
+                return "arrangement/session/recording";
+            return isGroup (*place.track) || cellClip (*place.track, place.scene) == nullptr ? "arrangement/session/empty" : "arrangement/session/cell";
         case Place::Kind::scene:
         case Place::Kind::sceneEdge:  return "arrangement/session/scene";
         case Place::Kind::head:
@@ -325,7 +339,7 @@ SessionView::Shown SessionView::showing (te::Clip& clip) const
     const auto state = cellState (clip);
     const auto blinks = state == CellState::waiting || state == CellState::stopping;
     const auto sounding = state == CellState::playing || state == CellState::stopping;
-    return { state, ! blinks || (juce::Time::getMillisecondCounter() * blinksPerSecond / 500) % 2 == 0,
+    return { state, ! blinks || blinksOn(),
              sounding ? juce::roundToInt (cellProgress (clip) * cell.x) : -1 };
 }
 
@@ -336,6 +350,25 @@ void SessionView::frame()
         return;
     jamButton.setToggleState (jamArmed, juce::dontSendNotification);
     const auto cells = cellsArea();
+    if (auto* takes = CellRecorder::of (edit); takes->isRecording() || ! recordingShown.empty())
+    {
+        std::map<std::pair<te::EditItemID, int>, Shown> now;
+        for (int column = 0; column < columns.size(); ++column)
+            for (int scene = 0; scene < rows; ++scene)
+                if (const auto progress = takes->progress (*columns[column], scene))
+                {
+                    const auto id = std::pair (columns[column]->itemID, scene);
+                    now[id] = { progress->beats < 0.0 ? CellState::waiting : CellState::playing, blinksOn(), (int) std::floor (progress->beats * 8.0) };
+                    if (const auto it = recordingShown.find (id); it == recordingShown.end() || ! (it->second == now[id]))
+                        repaint (cellBounds (column, scene).getIntersection (cells));
+                }
+        if (now.size() != recordingShown.size())
+        {
+            repaint();
+            refreshProperties();
+        }
+        recordingShown = std::move (now);
+    }
     for (int column = 0; column < columns.size(); ++column)
         for (int scene = scroll.y / cell.y; scene < rows && cellBounds (column, scene).getY() < cells.getBottom(); ++scene)
             if (const auto bounds = cellBounds (column, scene); bounds.intersects (cells))
@@ -440,6 +473,10 @@ void SessionView::paintCell (juce::Graphics& g, te::AudioTrack& track, int scene
     {
         paintClip (g, *clip, bounds);
     }
+    else if (const auto progress = CellRecorder::of (edit)->progress (track, scene))
+    {
+        paintTake (g, bounds, *progress);
+    }
     else
     {
         const auto& material = t.material (MaterialRole::inset, "arrangement/session/empty");
@@ -455,6 +492,10 @@ void SessionView::paintCell (juce::Graphics& g, te::AudioTrack& track, int scene
             });
             drawSign (g, buttonIn (bounds), false, any ? t.roles.textPrimary : t.roles.textFaint.withMultipliedAlpha (0.5f));
         }
+        else if (isArmed (track))
+        {
+            drawDot (g, buttonIn (bounds), t.roles.stateRecord.withMultipliedAlpha (0.7f));
+        }
         else
         {
             drawSign (g, buttonIn (bounds), true, playsCells (track) ? t.roles.textMuted : t.roles.textFaint.withMultipliedAlpha (0.5f));
@@ -468,6 +509,36 @@ void SessionView::paintCell (juce::Graphics& g, te::AudioTrack& track, int scene
             g.setColour (t.roles.accent);
             g.drawRoundedRectangle (area.toFloat().reduced ((float) t.line), radius, 2.0f * (float) t.line);
         }
+}
+
+void SessionView::paintTake (juce::Graphics& g, juce::Rectangle<int> bounds, const CellRecorder::Progress& progress)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto area = bounds.reduced (t.space.xxs);
+    const auto& material = t.material (MaterialRole::inset, "arrangement/session/recording");
+    const auto radius = materialRadius (material, area.toFloat());
+    const auto waiting = progress.beats < 0.0;
+    paintMaterial (g, area.toFloat(), material, { t, this });
+    drawDot (g, buttonIn (bounds), t.roles.stateRecord.withMultipliedAlpha (! waiting || blinksOn() ? 1.0f : 0.25f));
+    const auto bar = (double) edit.tempoSequence.getTimeSigAt (edit.getTransport().getPosition()).numerator.get();
+    const auto barNow = 1 + (int) std::floor (std::max (0.0, progress.beats) / bar);
+    const auto text = waiting ? "In " + juce::String ((int) std::ceil (-progress.beats))
+                      : progress.length > 0.0 ? "Bar " + juce::String (barNow) + " of " + juce::String ((int) std::ceil (progress.length / bar - 1.0e-6))
+                                              : "Bar " + juce::String (barNow);
+    g.setColour (textColour (material, t.roles.textPrimary));
+    ThemeText::draw (g, t, TextStyle::small, text, buttonIn (bounds).withLeft (buttonIn (bounds).getRight()).withRight (area.getRight() - t.space.xs).toFloat(), juce::Justification::centredLeft);
+    if (! waiting && progress.length > 0.0)
+        paintProgress (g, area, radius, progress.beats / progress.length, t.roles.stateRecord);
+}
+
+void SessionView::paintProgress (juce::Graphics& g, juce::Rectangle<int> area, float radius, double part, juce::Colour colour)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const juce::Graphics::ScopedSaveState keep (g);
+    clipToShape (g, area.toFloat(), radius);
+    const auto height = std::max ((float) t.space.xxs, (float) t.line * t.partsOf ("arrangement/session/progress").playhead.width);
+    g.setColour (colour);
+    g.fillRect (area.toFloat().withTop ((float) area.getBottom() - height).withWidth ((float) (std::min (1.0, part) * area.getWidth())));
 }
 
 void SessionView::paintClip (juce::Graphics& g, te::Clip& clip, juce::Rectangle<int> bounds)
@@ -508,13 +579,7 @@ void SessionView::paintClip (juce::Graphics& g, te::Clip& clip, juce::Rectangle<
     ThemeText::draw (g, t, TextStyle::small, clip.getName(), title.toFloat(), juce::Justification::centredLeft);
 
     if (now.progress >= 0)
-    {
-        const juce::Graphics::ScopedSaveState keep (g);
-        clipToShape (g, area.toFloat(), part.radius);
-        const auto height = std::max ((float) t.space.xxs, (float) t.line * t.partsOf ("arrangement/session/progress").playhead.width);
-        g.setColour (t.roles.playhead);
-        g.fillRect (area.toFloat().withTop ((float) area.getBottom() - height).withWidth ((float) now.progress * (float) area.getWidth() / (float) cell.x));
-    }
+        paintProgress (g, area, part.radius, (double) now.progress / cell.x, t.roles.playhead);
     if (selection.isSelected (clip))
         paintSelection (g, t, area.toFloat(), part.radius, "arrangement/session/cell");
 }
@@ -631,7 +696,7 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
     if (pressed.button && ! e.mods.isPopupMenu())
     {
         if (clip == nullptr)
-            return stopCells (track);
+            return isArmed (track) ? recordCell (track, scene) : stopCells (track);
         if (isFrozen (track) && onNotice != nullptr)
             return onNotice ("This track is frozen: unfreeze it to play its cells.");
         held = clip->itemID;
@@ -751,7 +816,8 @@ void SessionView::mouseMove (const juce::MouseEvent& e)
                     return place.button ? "Launch: it starts at the next launch point, and the track's other cell stops there."
                                         : clip->getName() + ": double-click to edit; drag to another cell (Alt copies) or into the arrangement."
                                               + (followAction (*clip) != FollowAction::none ? "\nThen: " + describeFollow (*clip) : juce::String());
-                return place.button ? "Stops this track at the next launch point."
+                return place.button ? isArmed (*place.track) ? "Records what you play into this cell, from the next launch point; press again and it plays round. How long: Properties."
+                                                             : "Stops this track at the next launch point. Arm the track to record here instead."
                                     : takesNewClips (*place.track) ? "Double-click for a new clip, or drop a MIDI file or a clip here." : "Drop a sound or a clip here.";
             case Place::Kind::scene:   return "The button launches the row; tracks with nothing there stop. Double-click to name it.";
             case Place::Kind::foot:                 return "Stops this track's cells at the next launch point.";
@@ -808,6 +874,20 @@ void SessionView::newClip (te::AudioTrack& track, int scene)
     fill ([&] (juce::String&) { auto* clip = addCell (track, scene); return clip != nullptr ? juce::Array<te::Clip*> { clip } : juce::Array<te::Clip*>(); });
     if (auto* clip = cellClip (track, scene); clip != nullptr && onOpenClip != nullptr)
         onOpenClip (track, clip);
+}
+
+void SessionView::recordCell (te::AudioTrack& track, int scene)
+{
+    chosen = { track.itemID, scene };
+    selection.selectTrack (&track);
+    selection.selectClips ({});
+    auto& takes = *CellRecorder::of (edit);
+    if (takes.progress (track, scene))
+        return takes.press (track);
+    if (takes.isRecording (track))   // into another cell: that ends, as when any other is pressed
+        return stopCells (track);
+    if (const auto problem = takes.start (track, scene, storage.get (settings::cellTakeBars)); problem.isNotEmpty() && onNotice != nullptr)
+        onNotice (problem);
 }
 
 void SessionView::removeCells()
@@ -949,6 +1029,7 @@ void SessionView::showEmptyMenu (te::AudioTrack& track, int scene)
     juce::PopupMenu menu;
     if (takesNewClips (track))
         menu.addItem ("New clip", [this, ref = te::makeSafeRef (track), scene] { if (auto* t = ref.get()) newClip (*t, scene); });
+    actions.addTo (menu, "session.recordCell", this);
     actions.addTo (menu, "edit.paste", this);
     actions.addTo (menu, "session.stopTrack", this);
     styleMenu::show (std::move (menu));
@@ -1061,6 +1142,8 @@ void SessionView::addActions()
         else
             pressCell (*chosenClip());
     }, [this, chosenGroup] { return chosenGroup() != nullptr || chosenClip() != nullptr; });
+    handle ("session.recordCell", [this] { recordCell (*chosenTrack(), chosen.scene); },
+            [this] { auto* track = chosenTrack(); return track != nullptr && hasCells (*track) && chosen.scene >= 0 && chosenClip() == nullptr; });
     static constexpr const char* waits[] { "Grid", "None", "16th", "8th", "Quarter", "Half", "Bar", "2Bars", "4Bars", "8Bars" };
     static_assert (std::size (waits) == std::size (launchChoices) + 1);
     for (int i = 0; i < (int) std::size (waits); ++i)

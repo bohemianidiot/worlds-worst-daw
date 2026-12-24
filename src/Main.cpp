@@ -1392,7 +1392,7 @@ private:
         a.handle ("file.importMidi", [this] { chooseMidiToImport(); });
         a.handle ("file.exportMidi", [this] { chooseMidiExport (*selectedMidiClip()); }, [this] { return selectedMidiClip() != nullptr; });
 
-        const auto notMidTake = [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); };
+        const auto notMidTake = [this, edit] { return session != nullptr && ! wwd::isAnythingRecording (edit()); };
         a.handle ("edit.undo", [edit] { wwd::undo (edit()); }, notMidTake);
         a.handle ("edit.redo", [edit] { wwd::redo (edit()); }, notMidTake);
         // A panel renames what's selected in it; anywhere else, the selected track.
@@ -1745,7 +1745,7 @@ private:
                 wwd::showRow (edit(), wwd::RulerRow::tempo, true);
                 session->arrangement.resized();
                 (session->arrangement.getTimeline().*add) (playhead());
-            }, [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); });
+            }, [this, edit] { return session != nullptr && ! wwd::isAnythingRecording (edit()); });
         // Markers (timeline.md "Markers"): added at the playhead, on the grid unless playing; jumps go through the transport, so
         // playing carries on from the marker and Stop can return there.
         a.handle ("marker.add", [this, edit, playhead]
@@ -1808,7 +1808,7 @@ private:
         a.handle ("session.recordJam", [this] { session->grid.toggleJam(); }, [this, notMidTake] { return session != nullptr && (session->grid.isJamOn() || notMidTake()); }, [this] { return session != nullptr && session->grid.isJamOn(); });
         for (int i = 1; i <= 8; ++i)
             a.handle ("session.launchScene" + juce::String (i), [edit, i] { wwd::launchScene (edit(), i - 1); });
-        for (auto* id : { "session.launchCell", "session.launchScene", "session.stopTrack", "session.addScene", "session.duplicateScene", "session.deleteScene" })
+        for (auto* id : { "session.launchCell", "session.recordCell", "session.launchScene", "session.stopTrack", "session.addScene", "session.duplicateScene", "session.deleteScene" })
             a.handle (id, [this, id] { session->grid.handlerFor (id)->run(); },
                       [this, id] { return session != nullptr && session->grid.handlerFor (id)->enabled(); });
         a.handle ("transport.play", [this] { session->transport.togglePlay(); });
@@ -1817,7 +1817,7 @@ private:
         a.handle ("transport.loop", [edit] { wwd::toggleLoop (edit()); }, nullptr,
                   [this, edit] { return session != nullptr && edit().getTransport().looping.get(); });
         const auto recorder = [this]() -> wwd::Recorder& { return session->song.getRecorder(); };
-        const auto notRecording = [this, edit] { return session != nullptr && ! edit().getTransport().isRecording(); };
+        const auto notRecording = [this, edit] { return session != nullptr && ! wwd::isAnythingRecording (edit()); };
         a.handle ("transport.punch", [recorder] { recorder().setPunch (! recorder().isPunchOn()); }, notRecording,
                   [this, recorder] { return session != nullptr && recorder().isPunchOn(); });
         a.handle ("transport.recordAdds", [recorder] { recorder().setAdding (! recorder().isAdding()); }, notRecording,

@@ -22,6 +22,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Settings.cpp
     engine/Automation.cpp
     engine/Beat.cpp
+    engine/CellRecorder.cpp
     engine/ClipTime.cpp
     engine/RowChannels.cpp
     engine/Slicing.cpp

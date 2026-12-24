@@ -2,6 +2,7 @@
 
 #include "PropertiesBeside.h"
 #include "InlineName.h"
+#include "engine/CellRecorder.h"
 #include "engine/Session.h"
 #include "Actions.h"
 #include "ClipDrag.h"
@@ -108,6 +109,7 @@ private:
     struct Shown { CellState state = CellState::stopped; bool lit = false; int progress = -1; bool operator== (const Shown&) const = default; };
     std::map<te::EditItemID, Shown> shown;
     Shown showing (te::Clip&) const;
+    std::map<std::pair<te::EditItemID, int>, Shown> recordingShown;   // and each cell being recorded into
 
     JamRecorder jam { edit };
     bool jamArmed = false;
@@ -134,11 +136,15 @@ private:
     void layOutGrid();
 
     void paintCell (juce::Graphics&, te::AudioTrack&, int scene, juce::Rectangle<int>);
+    void paintTake (juce::Graphics&, juce::Rectangle<int>, const CellRecorder::Progress&);
+    void paintProgress (juce::Graphics&, juce::Rectangle<int> area, float radius, double part, juce::Colour);
     void paintClip (juce::Graphics&, te::Clip&, juce::Rectangle<int>);
     void paintPicture (juce::Graphics&, te::Clip&, juce::Rectangle<int>, juce::Colour);
 
     void addActions();
     void newClip (te::AudioTrack&, int scene);
+    /** An empty cell's button on an armed track: records into it, or ends what's being recorded there. */
+    void recordCell (te::AudioTrack&, int scene);
     void removeCells();
     void showCellMenu (te::Clip&);
     void showEmptyMenu (te::AudioTrack&, int scene);

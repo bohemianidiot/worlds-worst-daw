@@ -4,6 +4,7 @@
 #include "PortalRows.h"
 #include "SeveralRows.h"
 #include "TrackRows.h"
+#include "engine/AppSettings.h"
 #include "engine/FollowActions.h"
 
 namespace wwd
@@ -38,6 +39,7 @@ PortalDescription SessionView::describe()
                                            return onCells() && std::any_of (all.begin(), all.end(), [] (te::Clip* c) { return dynamic_cast<te::MidiClip*> (c) != nullptr; });
                                        }, "Edit"),
                                        action ("edit.duplicate", onCells), action ("edit.delete", onCells),
+                                       action ("session.recordCell", [this] { return actions.isEnabled ("session.recordCell", this); }, "Record"),
                                        action ("session.launchScene", onScene, "Launch"), action ("session.duplicateScene", onScene, "Duplicate"),
                                        action ("session.deleteScene", onScene, "Delete"), action ("session.addScene", {}), action ("session.stopAll", {}, "Stop all") }) };
 
@@ -58,6 +60,8 @@ PortalDescription SessionView::describe()
         return row;
     };
     d.settings = { { .id = "song", .heading = [] { return juce::String ("Song"); }, .rows = { wait }, .shown = {}, .tip = "Saved with this song" },
+                   { .id = "recording", .heading = [] { return juce::String ("Recording"); }, .rows = { settingRow (&storage, settings::cellTakeBars, "session.recording.length") },
+                     .shown = {}, .tip = "Yours, the same in every song" },
                    { .id = "view", .heading = [] { return juce::String ("View"); },
                      .rows = { size ("session.view.columnWidth", "Column width", "Every column's; or drag the right edge of a track's name", { 64.0, 280.0 }, 84.0, &juce::Point<int>::x),
                                size ("session.view.rowHeight", "Row height", "Every scene's; or drag the bottom edge of a scene", { 24.0, 144.0 }, 48.0, &juce::Point<int>::y) },
