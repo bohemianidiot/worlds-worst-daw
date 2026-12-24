@@ -19,6 +19,11 @@ void storeMappings (te::Edit& edit)
 
 MidiLearn::MidiLearn (te::Edit& e) : te::MidiLearnState::Listener (e.engine.getMidiLearnState()), edit (e)
 {
+    if (! sourcesOf (*edit.getMasterTrack()).empty())   // Tracktion read the mappings before it could find these
+    {
+        listSongSources (edit);
+        edit.getParameterControlMappings().loadFromEdit();
+    }
     edit.state.addListener (this);
     followMapped();
 }
@@ -36,7 +41,10 @@ void MidiLearn::reloadIfMappings (const juce::ValueTree& changed, const juce::Va
 {
     const auto isMappings = [] (const juce::ValueTree& t) { return t.hasType (te::IDs::CONTROLLERMAPPINGS) || t.hasType (te::IDs::MAP); };
     const auto isDevices = child.isValid() && (child.hasType (te::IDs::PLUGIN) || te::TrackList::isTrack (child));   // back by undo, its controls are new ones
-    if (! storing && (isMappings (changed) || isMappings (child) || isDevices))
+    const auto isSource = changed.hasType (te::IDs::MODIFIERS) && changed.getParent() == edit.getMasterTrack()->state;
+    if (isSource)
+        listSongSources (edit);
+    if (! storing && (isMappings (changed) || isMappings (child) || isDevices || isSource))
     {
         edit.getParameterControlMappings().loadFromEdit();
         followMapped();

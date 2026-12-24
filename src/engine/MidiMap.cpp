@@ -69,8 +69,8 @@ te::AutomatableParameter* resolveControl (te::Edit& edit, te::Track* selected, c
     {
         auto left = number;
         for (const auto& source : sourcesOf (*selected))
-            if (source.macro != nullptr && left-- == 0)
-                return source.macro.get();
+            if (source.kind() == SourceKind::macro && left-- == 0)
+                return source.controls().front().param;
         return nullptr;
     }
     if (id.startsWith ("control.knob"))

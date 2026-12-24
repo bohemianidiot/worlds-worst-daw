@@ -4,8 +4,9 @@
 
 namespace wwd
 {
-/** Modulation (docs/systems/modulation.md): sources that live on a track and move any parameter by an amount. Built on
-    Tracktion's modifiers and macros, which play on the audio thread. Every edit joins the caller's undo step. */
+/** Modulation (docs/systems/modulation.md): sources that live on a track and move any of its parameters by an amount, or on
+    Main and move any in the song. Built on Tracktion's modifiers and macros, which play on the audio thread. Every edit
+    joins the caller's undo step. */
 enum class SourceKind { lfo, steps, random, follower, keys, macro };
 
 struct SourceType
@@ -16,7 +17,8 @@ struct SourceType
 };
 const std::vector<SourceType>& sourceTypes();
 
-/** One source: a Tracktion modifier or a macro. */
+/** One source: a Tracktion modifier, or a macro. A macro on Main is a modifier too (an LFO standing still): Tracktion's
+    aren't safe read by several tracks at once. So ask kind(), not `macro`, what it is. */
 struct ModSource
 {
     te::Modifier::Ptr modifier;
@@ -26,6 +28,9 @@ struct ModSource
     bool operator== (const ModSource& o) const { return modifier == o.modifier && macro == o.macro; }
 
     SourceKind kind() const;
+    te::Edit& edit() const;
+    /** What it's saved in. */
+    juce::ValueTree state() const;
     juce::String id() const;
     juce::String name() const;
     void setName (const juce::String&) const;
@@ -33,6 +38,8 @@ struct ModSource
     int colour() const;
     /** The track it lives on. */
     te::Track* track() const;
+    /** On Main, so it reaches every track (a Follower there hears the mix, and keeps to Main). */
+    bool reachesSong() const;
     /** Its level runs -1..1 round a middle, so what it moves goes both ways from where it's set. */
     bool goesBothWays() const;
     /** Its output now: 0..1, or -1..1 for one that goes both ways. */
@@ -45,13 +52,22 @@ struct ModSource
 };
 
 std::vector<ModSource> sourcesOf (te::Track&);
+/** All that can move a track's controls: its own, then Main's that reach the whole song. */
+std::vector<ModSource> sourcesFor (te::Track&);
+/** Main plays no notes, so it has no Keys. */
+bool canHaveSource (te::Track&, SourceKind);
 ModSource findSource (te::Edit&, const juce::String& id);
 /** Named "LFO 1", "Macro 2": the lowest number that kind doesn't use on the track. */
 ModSource addSource (te::Track&, SourceKind);
 /** Lets go of everything it moves. */
 void removeSource (const ModSource&);
+/** Moves a source to Main, or from Main to a track, with its settings, its automation, the controller that turns it, all
+    it moves and (to Main) the sources that move it. Returns it as it is there. Not possible for a Follower or Keys, or
+    one that they move, or to a track when it moves anything else's. */
+bool canMoveSource (const ModSource&, te::Track& to);
+ModSource moveSource (const ModSource&, te::Track& to);
 
-/** The source whose card shows in the Devices panel ("" for none); a view's state, so no undo. */
+/** The source whose card shows in the Devices panel ("" for none), the track's or Main's; a view's state, so no undo. */
 ModSource shownSource (te::Track&);
 void setShownSource (te::Track&, const juce::String& id);
 
@@ -60,12 +76,16 @@ struct Modulation { ModSource source; te::AutomatableParameter::ModifierAssignme
 std::vector<Modulation> modulationsOf (te::AutomatableParameter&);
 std::vector<te::AutomatableParameter*> targetsOf (const ModSource&);
 
-/** Only things on its own track, and not if it would drive itself, directly or through other sources. */
+/** Only things on its own track, or anywhere for one that reaches the song; and not if it would drive itself, directly
+    or through other sources. */
 bool canModulate (const ModSource&, te::AutomatableParameter&);
 constexpr float firstAmount = 0.25f;   // DRAFT
 void modulate (const ModSource&, te::AutomatableParameter&, float amount = firstAmount);
 void setAmount (const Modulation&, float amount);
 void stopModulating (const ModSource&, te::AutomatableParameter&);
+
+/** Sets a control as another of its kind is, automation and all. */
+void copyControl (te::AutomatableParameter& to, te::AutomatableParameter& from);
 
 /** Where the control itself is set (or its automation is), without what the sources add: what knobs show and lanes
     draw. */
@@ -74,6 +94,12 @@ float baseValue (te::AutomatableParameter&);
 float baseNormalised (te::AutomatableParameter&);
 /** Every control in the song that can be modulated or automated: the devices', the sources' and the macros. */
 juce::Array<te::AutomatableParameter*> allControls (te::Edit&);
+
+/** Has Tracktion's own searches of a song's controls (a mapped controller's, what a source moves) find those of Main's
+    sources, which they pass over: a silent plugin on Main lists them as its own. For whoever adds or drops one, or
+    sees undo do it. */
+void listSongSources (te::Edit&);
+void registerSongSources (te::PluginManager&);
 /** Tracktion saves what a control plays, modulation and all. Puts its own setting there instead, so undo, a save and a
     lane of one point keep what the hand set. For one control after it's set, as part of that undo step (`undo`), or
     for all of them before an undo or a save. */

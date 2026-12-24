@@ -12,7 +12,6 @@ namespace
 {
 const juce::String closeMark (juce::CharPointer_UTF8 ("\xc3\x97"));
 
-te::Edit& editOf (const ModSource& s) { return s.macro != nullptr ? s.macro->edit : s.modifier->edit; }
 juce::Colour colourOf (const Theme& t, const ModSource& s) { return t.trackColour (s.colour()); }
 
 //==============================================================================
@@ -146,20 +145,33 @@ private:
 
 juce::PopupMenu newSourceMenu (te::Track& track, std::function<void (const ModSource&)> made)
 {
-    juce::PopupMenu menu;
-    for (const auto& type : sourceTypes())
+    const auto addTypes = [&track, made] (juce::PopupMenu& menu, te::Track& on)
     {
-        juce::PopupMenu::Item item (type.name);
-        item.shortcutKeyDescription = type.describe;
-        item.action = [t = te::Track::Ptr (&track), kind = type.kind, made]
+        for (const auto& type : sourceTypes())
         {
-            t->edit.getUndoManager().beginNewTransaction();
-            const auto source = addSource (*t, kind);
-            setShownSource (*t, source.id());
-            if (made != nullptr)
-                made (source);
-        };
-        menu.addItem (std::move (item));
+            if (! canHaveSource (on, type.kind) || (&on != &track && type.kind == SourceKind::follower))   // Main's hears the mix, and keeps to Main
+                continue;
+            juce::PopupMenu::Item item (type.name);
+            item.shortcutKeyDescription = type.describe;
+            item.action = [t = te::Track::Ptr (&track), owner = te::Track::Ptr (&on), kind = type.kind, made]
+            {
+                t->edit.getUndoManager().beginNewTransaction();
+                const auto source = addSource (*owner, kind);
+                setShownSource (*t, source.id());
+                if (made != nullptr)
+                    made (source);
+            };
+            menu.addItem (std::move (item));
+        }
+    };
+    juce::PopupMenu menu;
+    addTypes (menu, track);
+    if (! track.isMasterTrack())
+    {
+        juce::PopupMenu wholeSong;
+        addTypes (wholeSong, mainTrack (track.edit));
+        menu.addSeparator();
+        menu.addSubMenu ("For the whole song", wholeSong);
     }
     return menu;
 }
@@ -172,7 +184,8 @@ public:
     Chip (ModulationRail& r, const ModSource& s) : source (s), rail (r)
     {
         tagElement (*this, "devices/source");
-        setTooltip ("Drag onto a knob to move it with this. Click to show or hide its settings; right-click to rename or remove it.");
+        setTooltip (juce::String ("Drag onto a knob to move it with this") + (s.reachesSong() ? ", on any track" : "")
+                    + ". Click to show or hide its settings; right-click for more.");
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
     }
 
@@ -181,7 +194,7 @@ public:
     void refresh()
     {
         const auto now = source.level();
-        auto* t = source.track();
+        auto* t = rail.track.get();
         const auto nowPicked = rail.picked == source.id();
         const bool nowShown = t != nullptr && shownSource (*t) == source;
         if (const auto text = source.name(); now != level || nowShown != shown || nowPicked != picked || text != name)
@@ -237,7 +250,7 @@ public:
     void mouseUp (const juce::MouseEvent& e) override
     {
         if (! e.mods.isPopupMenu() && ! e.mouseWasDraggedSinceMouseDown())
-            if (auto* t = source.track())
+            if (auto* t = rail.track.get())
                 setShownSource (*t, shownSource (*t) == source ? juce::String() : source.id());
     }
 
@@ -253,6 +266,10 @@ ModulationRail::ModulationRail()
     viewport.setViewedComponent (&list, false);
     viewport.setScrollBarsShown (true, false);
     addAndMakeVisible (viewport);
+    wholeSong.setText ("Whole song", juce::dontSendNotification);
+    wholeSong.setTooltip ("These live on Main and can move things on every track");
+    ThemeLookAndFeel::setTextStyle (wholeSong, TextStyle::small);
+    list.addChildComponent (wholeSong);
     add.setWantsKeyboardFocus (false);
     add.setTooltip ("Add something that moves knobs for you: an LFO, a pattern, a macro...");
     add.onClick = [this]
@@ -261,6 +278,7 @@ ModulationRail::ModulationRail()
             newSourceMenu (*track, onPick).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (add));
     };
     addAndMakeVisible (add);
+    lookAndFeelChanged();
 }
 
 ModulationRail::~ModulationRail() = default;
@@ -268,7 +286,7 @@ ModulationRail::~ModulationRail() = default;
 bool ModulationRail::refresh (te::Track* newTrack)
 {
     track = newTrack;
-    const auto sources = track != nullptr ? sourcesOf (*track) : std::vector<ModSource>();
+    const auto sources = track != nullptr ? sourcesFor (*track) : std::vector<ModSource>();
     const auto same = std::equal (chips.begin(), chips.end(), sources.begin(), sources.end(), [] (auto& c, auto& s) { return c->source == s; });
     if (! same)
     {
@@ -294,16 +312,28 @@ void ModulationRail::resized()
     auto area = getLocalBounds();
     // Alone it's just the button; otherwise it sits under the chips.
     const auto chipHeight = t.size.row + t.space.xs;
-    const auto wanted = (int) chips.size() * (chipHeight + t.space.xs);
+    const auto songs = std::find_if (chips.begin(), chips.end(), [this] (auto& c) { return c->source.track() != track.get(); });
+    wholeSong.setVisible (songs != chips.end());
+    const auto wanted = (int) chips.size() * (chipHeight + t.space.xs) + (wholeSong.isVisible() ? t.size.row : 0);
     viewport.setBounds (area.removeFromTop (std::min (wanted, std::max (0, area.getHeight() - t.size.row))));
     add.setBounds (area.removeFromTop (t.size.row));
     list.setSize (viewport.getWidth() - (wanted > viewport.getHeight() ? viewport.getScrollBarThickness() : 0), wanted);
     int y = 0;
     for (auto& chip : chips)
     {
+        if (wholeSong.isVisible() && chip == *songs)
+        {
+            wholeSong.setBounds (0, y, list.getWidth(), t.size.row);
+            y += t.size.row;
+        }
         chip->setBounds (0, y, list.getWidth(), chipHeight);
         y += chipHeight + t.space.xs;
     }
+}
+
+void ModulationRail::lookAndFeelChanged()
+{
+    wholeSong.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.textMuted);
 }
 
 //==============================================================================
@@ -313,7 +343,9 @@ class SourceCard::Target final : public juce::Component
 public:
     Target (const ModSource& s, te::AutomatableParameter& p) : source (s), param (&p)
     {
-        name.setText (laneName (p), juce::dontSendNotification);
+        auto* on = p.getTrack();
+        name.setText ((on != nullptr && s.reachesSong() ? displayName (*on) + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 ")) : juce::String()) + laneName (p), juce::dontSendNotification);
+        name.setMinimumHorizontalScale (1.0f);
         name.setInterceptsMouseClicks (false, false);
         ThemeLookAndFeel::setTextStyle (name, TextStyle::small);
         ThemeLookAndFeel::setTextStyle (value, TextStyle::readout);
@@ -398,7 +430,7 @@ SourceCard::SourceCard (const ModSource& s) : source (s)
     remove.setWantsKeyboardFocus (false);
     remove.onClick = [this]
     {
-        editOf (source).getUndoManager().beginNewTransaction();
+        source.edit().getUndoManager().beginNewTransaction();
         removeSource (source);   // the panel drops this card on its next poll
     };
     if (auto* steps = dynamic_cast<te::StepModifier*> (source.modifier.get()))

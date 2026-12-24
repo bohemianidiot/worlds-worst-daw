@@ -366,6 +366,9 @@ juce::Array<te::AutomatableParameter*> laneControls (te::Edit& edit)
     for (auto* track : te::getAudioTracks (edit))
         for (auto* macro : track->getMacroParameters())
             controls.add (macro);
+    for (const auto& source : sourcesOf (*edit.getMasterTrack()))
+        if (source.kind() == SourceKind::macro)
+            controls.add (source.controls().front().param);
     return controls;
 }
 

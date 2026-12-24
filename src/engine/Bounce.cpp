@@ -31,20 +31,6 @@ bool faderIsModulated (te::Track& track)
     auto* fader = faderOf (track);
     return fader != nullptr && (fader->volParam->hasActiveModifierAssignments() || fader->panParam->hasActiveModifierAssignments());
 }
-
-/** Sets a control as another of its kind is, automation and all. */
-void copyControl (te::AutomatableParameter& to, te::AutomatableParameter& from)
-{
-    setValue (to, baseValue (from));
-    auto& curve = from.getCurve();
-    for (int i = 0; i < curve.getNumPoints(); ++i)
-    {
-        const auto point = curve.getPoint (i);
-        to.getCurve().addPoint (point.time, point.value, point.curve);
-    }
-    if (curve.bypass.get())
-        to.getCurve().bypass = true;
-}
 } // namespace
 
 bool canBounce (te::Track& track)

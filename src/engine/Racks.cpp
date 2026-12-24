@@ -64,7 +64,8 @@ juce::String kindName (SourceKind kind)
 
 void setParent (te::Track& track, const Rack& rack, const juce::String& id) { juce::ValueTree (rack.state).setProperty (parentID, id, undoOf (track)); }
 
-juce::ValueTree stateOf (const ModSource& source) { return source.macro != nullptr ? source.macro->state : source.modifier->state; }
+/** How a preset names a source's control: a macro's has the same name wherever the macro lives. */
+juce::String controlKey (const ModSource& source, const juce::String& paramID) { return source.kind() == SourceKind::macro ? juce::String ("amount") : paramID; }
 
 /** What moves a device's or a source's controls, read from the song's state: a plugin that isn't loaded (in a song opened
     only to copy from) has no controls to ask. */
@@ -79,14 +80,14 @@ std::vector<Move> movesIn (const juce::ValueTree& state)
 std::vector<Move> movesIn (const ModSource& source)
 {
     if (source.macro == nullptr)
-        return movesIn (source.modifier->state);
-    auto moves = movesIn (source.macro->state.getParent());   // a track's macros keep theirs together
+        return movesIn (source.state());
+    auto moves = movesIn (source.state().getParent());   // a track's macros keep theirs together
     std::erase_if (moves, [&] (auto& m) { return m.control != source.macro->paramID; });
     return moves;
 }
 bool has (const std::vector<Move>& moves, const ModSource& source)
 {
-    return std::any_of (moves.begin(), moves.end(), [id = te::EditItemID::fromID (stateOf (source))] (auto& m) { return m.source == id; });
+    return std::any_of (moves.begin(), moves.end(), [id = te::EditItemID::fromID (source.state())] (auto& m) { return m.source == id; });
 }
 
 Rack newRack (te::Track& track, const juce::String& name, const juce::String& parent)
@@ -295,7 +296,7 @@ void unpackRack (te::Track& track, const Rack& rack)
         if (inside.parent() == rack.id())
             setParent (track, inside, parent);
     for (const auto& macro : macrosOf (track, rack))
-        stateOf (macro).removeProperty (inRackID, undoOf (track));
+        macro.state().removeProperty (inRackID, undoOf (track));
     track.state.getChildWithName (racksID).removeChild (rack.state, undoOf (track));
 }
 
@@ -347,7 +348,7 @@ void setRackOn (te::Track& track, const Rack& rack, bool on)
     }
 }
 
-juce::String rackOf (const ModSource& source) { return stateOf (source)[inRackID].toString(); }
+juce::String rackOf (const ModSource& source) { return source.state()[inRackID].toString(); }
 
 std::vector<ModSource> macrosOf (te::Track& track, const Rack& rack)
 {
@@ -362,7 +363,7 @@ ModSource addMacro (te::Track& track, const Rack& rack)
 {
     const auto macro = addSource (track, SourceKind::macro);
     if (macro)
-        stateOf (macro).setProperty (inRackID, rack.id(), undoOf (track));
+        macro.state().setProperty (inRackID, rack.id(), undoOf (track));
     return macro;
 }
 
@@ -497,7 +498,7 @@ juce::var describeLinks (te::Track& track, const juce::Array<te::Plugin*>& devic
     }
 
     // The sources that move something among them or are one of those racks' macros, and then the ones that move those.
-    const auto all = sourcesOf (track);
+    const auto all = sourcesFor (track);   // Main's are saved as the track's own: another song's Main hasn't got them
     std::vector<ModSource> sources;
     const auto isIn = [&] (const ModSource& s) { return std::find (sources.begin(), sources.end(), s) != sources.end(); };
     for (const auto& source : all)
@@ -523,11 +524,11 @@ juce::var describeLinks (te::Track& track, const juce::Array<te::Plugin*>& devic
         auto* values = new juce::DynamicObject();
         juce::Array<juce::var> moves, steps;
         for (const auto& control : source.controls())
-            values->setProperty (source.macro != nullptr ? juce::String ("amount") : control.param->paramID, control.param->getCurrentBaseValue());
+            values->setProperty (controlKey (source, control.param->paramID), control.param->getCurrentBaseValue());
         if (auto* pattern = dynamic_cast<te::StepModifier*> (source.modifier.get()))
             for (int i = 0; i < 64; ++i)
                 steps.add (pattern->getStep (i));
-        const auto id = te::EditItemID::fromID (stateOf (source));
+        const auto id = te::EditItemID::fromID (source.state());
         for (int d = 0; d < devices.size(); ++d)
             for (const auto& m : movesIn (devices[d]->state))
                 if (m.source == id)
@@ -535,7 +536,7 @@ juce::var describeLinks (te::Track& track, const juce::Array<te::Plugin*>& devic
         for (size_t s = 0; s < sources.size(); ++s)
             for (const auto& m : movesIn (sources[s]))
                 if (m.source == id)
-                    moves.add (object ({ { "source", (int) s }, { "control", sources[s].macro != nullptr ? juce::String ("amount") : m.control },
+                    moves.add (object ({ { "source", (int) s }, { "control", controlKey (sources[s], m.control) },
                                          { "amount", m.amount } }));
         const auto rack = std::find_if (kept.begin(), kept.end(), [&] (auto& r) { return r.id() == rackOf (source); });
         described.add (object ({ { "kind", kindName (source.kind()) }, { "name", source.name() }, { "values", juce::var (values) }, { "steps", steps },
@@ -583,9 +584,9 @@ void applyLinks (te::Track& track, const juce::var& links, const juce::Array<te:
         if (const auto name = described["name"].toString(); name.isNotEmpty() && ! names.contains (name))
             source.setName (name);
         if (const auto rack = (int) described.getProperty ("rack", -1); rack >= 0 && rack < (int) racks.size())
-            stateOf (source).setProperty (inRackID, racks[(size_t) rack].id(), undoOf (track));
+            source.state().setProperty (inRackID, racks[(size_t) rack].id(), undoOf (track));
         for (const auto& control : source.controls())
-            if (const auto value = described["values"][juce::Identifier (source.macro != nullptr ? juce::String ("amount") : control.param->paramID)]; ! value.isVoid())
+            if (const auto value = described["values"][juce::Identifier (controlKey (source, control.param->paramID))]; ! value.isVoid())
                 setValue (*control.param, control.param->getValueRange().clipValue ((float) value));
         if (auto* pattern = dynamic_cast<te::StepModifier*> (source.modifier.get()))
             for (int i = 0; i < std::min (64, listOf (described["steps"]).size()); ++i)
@@ -603,7 +604,7 @@ void applyLinks (te::Track& track, const juce::var& links, const juce::Array<te:
             }
             else if (const auto other = (int) move["source"]; other >= 0 && other < (int) sources.size() && sources[(size_t) other])
                 for (const auto& c : sources[(size_t) other].controls())
-                    if (sources[(size_t) other].macro != nullptr || c.param->paramID == control)
+                    if (controlKey (sources[(size_t) other], c.param->paramID) == control)
                         target = c.param;
             if (target != nullptr && sources[(size_t) s])
                 modulate (sources[(size_t) s], *target, (float) move["amount"]);

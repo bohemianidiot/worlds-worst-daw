@@ -3,6 +3,7 @@
 #include "Session.h"
 #include "Timeline.h"
 #include "Mixer.h"
+#include "Modulation.h"
 
 namespace wwd
 {
@@ -146,12 +147,23 @@ namespace
     Tracktion renders a send or a sidechain key only along with its source track, and a source's own output would then be
     heard too. So sources outside the render go to a bus made for the moment, its fader all the way down: their sends and
     keys arrive and they don't. A rendered track that goes to a bus outside the render goes straight to Main, or it
-    would be silent. */
+    would be silent. Main's modulation sources reach into every track, and Tracktion runs them only with Main's devices:
+    a render without those takes Main with each of them off, which leaves them out of the graph. */
 class RenderRoutes
 {
 public:
     explicit RenderRoutes (te::Renderer::Parameters& p) : edit (*p.edit)
     {
+        if (! p.useMasterPlugins && ! sourcesOf (mainTrack (edit)).empty())
+        {
+            p.useMasterPlugins = true;
+            auto plugins = edit.getMasterPluginList().getPlugins();
+            plugins.add (edit.getMasterVolumePlugin().get());
+            for (auto* plugin : plugins)
+                if (plugin->isEnabled())
+                    set (plugin->state, te::IDs::enabled, false);
+        }
+
         const auto all = te::getAllTracks (edit);
         juce::Array<te::AudioTrack*> wanted;
         for (int i = 0; i < all.size(); ++i)
@@ -192,8 +204,11 @@ public:
 
     ~RenderRoutes()
     {
-        for (auto& [device, name] : before)
-            device.setProperty (te::IDs::name, name, nullptr);
+        for (auto& [state, name, value] : before)
+            if (value.isVoid())
+                state.removeProperty (name, nullptr);
+            else
+                state.setProperty (name, value, nullptr);
         if (sink != nullptr)
             edit.state.removeChild (sink->state, nullptr);
     }
@@ -202,14 +217,19 @@ public:
 
 private:
     te::Edit& edit;
-    std::vector<std::pair<juce::ValueTree, juce::var>> before;   // where each output is kept, and what it said
+    struct Was { juce::ValueTree state; juce::Identifier name; juce::var value; };
+    std::vector<Was> before;
+
+    void set (juce::ValueTree state, const juce::Identifier& name, const juce::var& value)
+    {
+        before.push_back ({ state, name, state[name] });
+        state.setProperty (name, value, nullptr);
+    }
 
     void pointAt (te::AudioTrack& track, const juce::String& name)
     {
         track.getOutput().flushStateToValueTree();
-        auto device = track.state.getChildWithName (te::IDs::OUTPUTDEVICES).getChildWithName (te::IDs::DEVICE);
-        before.emplace_back (device, device[te::IDs::name]);
-        device.setProperty (te::IDs::name, name, nullptr);
+        set (track.state.getChildWithName (te::IDs::OUTPUTDEVICES).getChildWithName (te::IDs::DEVICE), te::IDs::name, name);
     }
 
     /** Whether the track's output goes into one of these, directly or through other buses. */

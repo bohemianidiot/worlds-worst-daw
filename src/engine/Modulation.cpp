@@ -4,7 +4,7 @@ namespace wwd
 {
 namespace
 {
-const juce::Identifier nameID ("wwdName"), colourID ("wwdColour"), shownID ("wwdShownSource");
+const juce::Identifier nameID ("wwdName"), colourID ("wwdColour"), shownID ("wwdShownSource"), macroID ("wwdMacro");
 
 juce::Identifier stateType (SourceKind kind)
 {
@@ -99,32 +99,39 @@ const std::vector<SourceType>& sourceTypes()
 
 SourceKind ModSource::kind() const
 {
-    if (macro == nullptr)
+    if (macro == nullptr && ! modifier->state[macroID])
         for (const auto& type : sourceTypes())
             if (modifier->state.hasType (stateType (type.kind)))
                 return type.kind;
     return SourceKind::macro;
 }
 
+te::Edit& ModSource::edit() const         { return macro != nullptr ? macro->edit : modifier->edit; }
+juce::ValueTree ModSource::state() const  { return macro != nullptr ? macro->state : modifier->state; }
+
 juce::String ModSource::id() const   { return macro != nullptr ? macro->paramID : modifier->itemID.toString(); }
 
 juce::String ModSource::name() const
 {
-    const auto& state = macro != nullptr ? macro->state : modifier->state;
-    return state.getProperty (nameID, typeName (kind()));
+    return state().getProperty (nameID, typeName (kind()));
 }
 
 void ModSource::setName (const juce::String& wanted) const
 {
-    auto state = macro != nullptr ? macro->state : modifier->state;
-    state.setProperty (nameID, wanted, macro != nullptr ? &macro->edit.getUndoManager() : &modifier->edit.getUndoManager());
+    state().setProperty (nameID, wanted, &edit().getUndoManager());
 }
 
-int ModSource::colour() const { return (macro != nullptr ? macro->state : modifier->state)[colourID]; }
+int ModSource::colour() const { return state()[colourID]; }
 
 te::Track* ModSource::track() const
 {
     return macro != nullptr ? macro->getTrack() : te::getTrackContainingModifier (modifier->edit, modifier);
+}
+
+bool ModSource::reachesSong() const
+{
+    auto* on = *this ? track() : nullptr;
+    return on != nullptr && on->isMasterTrack() && kind() != SourceKind::follower;
 }
 
 bool ModSource::goesBothWays() const
@@ -139,9 +146,10 @@ bool ModSource::goesBothWays() const
 ModSource shownSource (te::Track& track)
 {
     const auto id = track.state[shownID].toString();
-    for (const auto& source : id.isNotEmpty() ? sourcesOf (track) : std::vector<ModSource>())
-        if (source.id() == id)
-            return source;
+    if (id.isNotEmpty())
+        for (const auto& source : sourcesFor (track))
+            if (source.id() == id)
+                return source;
     return {};
 }
 
@@ -165,6 +173,11 @@ std::vector<ModSource::Control> ModSource::controls() const
     }
     if (auto* m = dynamic_cast<te::LFOModifier*> (modifier.get()))
     {
+        if (kind() == SourceKind::macro)
+        {
+            sayPercent (*m->offsetParam);
+            return { { m->offsetParam.get(), "Amount" } };
+        }
         say (*m->waveParam, { "Sine", "Triangle", "Saw up", "Saw down", "Square", "4 up", "4 down", "8 up", "8 down", "Random", "Drift" });
         sayTiming (*m->rateTypeParam, *m->syncTypeParam, *m->rateParam);
         sayPercent (*m->phaseParam);
@@ -212,6 +225,18 @@ std::vector<ModSource> sourcesOf (te::Track& track)
     return found;
 }
 
+std::vector<ModSource> sourcesFor (te::Track& track)
+{
+    auto found = sourcesOf (track);
+    if (! track.isMasterTrack())
+        for (const auto& source : sourcesOf (*track.edit.getMasterTrack()))
+            if (source.reachesSong())
+                found.push_back (source);
+    return found;
+}
+
+bool canHaveSource (te::Track& track, SourceKind kind) { return ! (track.isMasterTrack() && kind == SourceKind::keys); }
+
 ModSource findSource (te::Edit& edit, const juce::String& id)
 {
     const auto itemID = te::EditItemID::fromString (id);
@@ -222,6 +247,8 @@ ModSource findSource (te::Edit& edit, const juce::String& id)
 
 ModSource addSource (te::Track& track, SourceKind kind)
 {
+    if (! canHaveSource (track, kind))
+        return {};
     juce::StringArray used;
     int colour = 2;   // DRAFT: clear of the first tracks' colours
     for (const auto& source : sourcesOf (track))
@@ -234,20 +261,23 @@ ModSource addSource (te::Track& track, SourceKind kind)
         name = typeName (kind) + " " + juce::String (n);
 
     ModSource made;
-    if (kind == SourceKind::macro)
+    if (auto* audio = dynamic_cast<te::AudioTrack*> (&track); audio != nullptr && kind == SourceKind::macro)
     {
-        if (auto* audio = dynamic_cast<te::AudioTrack*> (&track))   // Main has none
-        {
-            auto& list = audio->getMacroParameterListForWriting();
-            if (! list.state.getParent().isValid())   // undoing the track's first macro took the list out of the song; Tracktion keeps using it
-                audio->state.addChild (list.state, -1, &track.edit.getUndoManager());
-            made.macro = list.createMacroParameter();
-            made.macro->macroName = "Macro " + made.macro->paramID;   // Tracktion finds a controller's macro again by this: never two alike
-        }
+        auto& list = audio->getMacroParameterListForWriting();
+        if (! list.state.getParent().isValid())   // undoing the track's first macro took the list out of the song; Tracktion keeps using it
+            audio->state.addChild (list.state, -1, &track.edit.getUndoManager());
+        made.macro = list.createMacroParameter();
+        made.macro->macroName = "Macro " + made.macro->paramID;   // Tracktion finds a controller's macro again by this: never two alike
     }
     else if (auto* list = track.getModifierList())
     {
-        juce::ValueTree state (stateType (kind));
+        juce::ValueTree state (kind == SourceKind::macro ? te::IDs::LFO : stateType (kind));
+        if (kind == SourceKind::macro)   // Main's: a wave of no height, at the level its knob sets
+        {
+            state.setProperty (macroID, true, nullptr);
+            state.setProperty (te::IDs::depth, 0.0f, nullptr);
+            state.setProperty (te::IDs::offset, 0.5f, nullptr);   // where Tracktion's macros start
+        }
         if (kind == SourceKind::lfo || kind == SourceKind::random)
             state.setProperty (te::IDs::bipolar, 1.0f, nullptr);
         if (kind != SourceKind::follower && kind != SourceKind::keys)
@@ -263,8 +293,9 @@ ModSource addSource (te::Track& track, SourceKind kind)
     if (made)
     {
         made.setName (name);
-        auto state = made.macro != nullptr ? made.macro->state : made.modifier->state;
-        state.setProperty (colourID, colour, &track.edit.getUndoManager());
+        made.state().setProperty (colourID, colour, &track.edit.getUndoManager());
+        if (track.isMasterTrack())
+            listSongSources (track.edit);
     }
     return made;
 }
@@ -274,9 +305,91 @@ void removeSource (const ModSource& source)
     for (auto* param : targetsOf (source))
         param->removeModifier (source.get());
     if (source.modifier != nullptr)
+    {
+        const auto onMain = source.track() != nullptr && source.track()->isMasterTrack();
         source.modifier->remove();
+        if (onMain)
+            listSongSources (source.edit());
+    }
     else if (auto* list = dynamic_cast<te::MacroParameterList*> (&source.macro->automatableEditElement))
         list->removeMacroParameter (*source.macro);
+}
+
+bool canMoveSource (const ModSource& source, te::Track& to)
+{
+    auto* from = source ? source.track() : nullptr;
+    const auto stays = [] (const ModSource& s) { return s.kind() == SourceKind::follower || s.kind() == SourceKind::keys; };
+    if (from == nullptr || from == &to || from->isMasterTrack() == to.isMasterTrack() || stays (source))
+        return false;
+    for (const auto& control : source.controls())
+        for (const auto& m : modulationsOf (*control.param))
+            if (! m.source.reachesSong() && ! canMoveSource (m.source, to))
+                return false;
+    const auto targets = targetsOf (source);
+    return to.isMasterTrack() || std::all_of (targets.begin(), targets.end(), [&to] (auto* p) { return p->getTrack() == &to; });
+}
+
+namespace
+{
+/** A controller mapped to one control turns another instead. Tracktion's list of them is written in the song, and read
+    again when that changes (MidiLearn). */
+void passController (te::AutomatableParameter& from, te::AutomatableParameter& to)
+{
+    auto* um = &from.getEdit().getUndoManager();
+    auto maps = from.getEdit().state.getChildWithName (te::IDs::CONTROLLERMAPPINGS);
+    for (int i = 0; i < maps.getNumChildren(); ++i)
+        if (auto map = maps.getChild (i); map[te::IDs::param] == juce::var (from.getFullName())
+                                          && te::EditItemID::fromProperty (map, te::IDs::pluginID) == from.getOwnerID())
+        {
+            auto passed = map.createCopy();
+            passed.setProperty (te::IDs::param, to.getFullName(), nullptr);
+            to.getOwnerID().setProperty (passed, te::IDs::pluginID, nullptr);
+            maps.removeChild (i, um);
+            maps.addChild (passed, i, um);
+        }
+}
+} // namespace
+
+ModSource moveSource (const ModSource& source, te::Track& to)
+{
+    if (! canMoveSource (source, to))
+        return {};
+    for (const auto& control : source.controls())
+        for (const auto& m : modulationsOf (*control.param))
+            if (! m.source.reachesSong())
+                moveSource (m.source, to);   // one that moves it comes along, or it couldn't
+
+    const auto made = addSource (to, source.kind());
+    juce::StringArray names;
+    for (const auto& other : sourcesOf (to))
+        if (! (other == made))
+            names.add (other.name());
+    if (! names.contains (source.name()))
+        made.setName (source.name());
+
+    const auto was = source.controls(), now = made.controls();
+    for (size_t i = 0; i < was.size(); ++i)
+    {
+        copyControl (*now[i].param, *was[i].param);
+        for (const auto& m : modulationsOf (*was[i].param))
+            modulate (m.source, *now[i].param, m.amount());
+        passController (*was[i].param, *now[i].param);
+        if (to.isMasterTrack() && now[i].name == "Restart" && baseValue (*now[i].param) > (float) te::ModifierCommon::transport)
+            setValue (*now[i].param, (float) te::ModifierCommon::transport);   // no notes there to restart it
+    }
+    if (auto* from = dynamic_cast<te::StepModifier*> (source.modifier.get()))
+        if (auto* pattern = dynamic_cast<te::StepModifier*> (made.modifier.get()))
+            for (int i = 0; i < 64; ++i)
+                pattern->setStep (i, from->getStep (i));
+    std::vector<std::pair<te::AutomatableParameter*, float>> moved;
+    for (auto* param : targetsOf (source))
+        for (const auto& m : modulationsOf (*param))
+            if (m.source == source)
+                moved.emplace_back (param, m.amount());
+    removeSource (source);
+    for (const auto& [param, amount] : moved)
+        modulate (made, *param, amount);
+    return made;
 }
 
 std::vector<Modulation> modulationsOf (te::AutomatableParameter& param)
@@ -292,13 +405,16 @@ std::vector<Modulation> modulationsOf (te::AutomatableParameter& param)
 std::vector<te::AutomatableParameter*> targetsOf (const ModSource& source)
 {
     std::vector<te::AutomatableParameter*> found;
-    auto& edit = source.macro != nullptr ? source.macro->edit : source.modifier->edit;
-    for (auto* param : te::getAllParametersBeingModifiedBy (edit, source.get()))
+    for (auto* param : te::getAllParametersBeingModifiedBy (source.edit(), source.get()))
         found.push_back (param);
     return found;
 }
 
-bool canModulate (const ModSource& source, te::AutomatableParameter& param) { return source && param.getTrack() == source.track() && ! drives (param, source); }
+bool canModulate (const ModSource& source, te::AutomatableParameter& param)
+{
+    auto* track = param.getTrack();
+    return source && track != nullptr && (track == source.track() || source.reachesSong()) && ! drives (param, source);
+}
 
 void modulate (const ModSource& source, te::AutomatableParameter& param, float amount)
 {
@@ -313,9 +429,80 @@ void setAmount (const Modulation& m, float amount)
 
 void stopModulating (const ModSource& source, te::AutomatableParameter& param) { param.removeModifier (source.get()); }
 
+void copyControl (te::AutomatableParameter& to, te::AutomatableParameter& from)
+{
+    setValue (to, baseValue (from));
+    auto& curve = from.getCurve();
+    for (int i = 0; i < curve.getNumPoints(); ++i)
+    {
+        const auto point = curve.getPoint (i);
+        to.getCurve().addPoint (point.time, point.value, point.curve);
+    }
+    if (curve.bypass.get())
+        to.getCurve().bypass = true;
+}
+
 float baseValue (te::AutomatableParameter& param)
 {
     return param.hasActiveModifierAssignments() ? param.getCurrentBaseValue() : param.getCurrentValue();
+}
+
+/** See listSongSources. Off, so it plays no part in the sound; the modifiers are held so none goes before its controls. */
+class SongSourcesPlugin final : public te::Plugin
+{
+public:
+    explicit SongSourcesPlugin (te::PluginCreationInfo info) : Plugin (info) {}
+    ~SongSourcesPlugin() override
+    {
+        notifyListenersOfDeletion();
+        clearParameterList();   // they aren't its to delete, nor are the controllers mapped to them
+    }
+
+    static const char* xmlTypeName;
+    juce::String getName() const override              { return "Song sources"; }
+    juce::String getPluginType() override              { return xmlTypeName; }
+    juce::String getSelectableDescription() override   { return getName(); }
+    void initialise (const te::PluginInitialisationInfo&) override {}
+    void deinitialise() override {}
+    void applyToBuffer (const te::PluginRenderContext&) override {}
+    void flushPluginStateToValueTree() override {}     // each modifier saves its own
+    void restorePluginStateFromValueTree (const juce::ValueTree&) override {}
+
+    void list (const std::vector<ModSource>& sources)
+    {
+        clearParameterList();
+        held.clear();
+        for (const auto& source : sources)
+        {
+            held.push_back (source.modifier);
+            for (auto* param : source.modifier->getAutomatableParameters())
+                addAutomatableParameter (*param);
+        }
+    }
+
+private:
+    std::vector<te::Modifier::Ptr> held;
+};
+
+const char* SongSourcesPlugin::xmlTypeName = "wwdSongSources";
+
+void registerSongSources (te::PluginManager& plugins) { plugins.createBuiltInType<SongSourcesPlugin>(); }
+
+void listSongSources (te::Edit& edit)
+{
+    const auto sources = sourcesOf (*edit.getMasterTrack());
+    auto& list = edit.getMasterPluginList();
+    auto* lister = list.findFirstPluginOfType<SongSourcesPlugin>();
+    if (lister == nullptr && ! sources.empty())
+    {
+        auto made = edit.getPluginCache().createNewPlugin (SongSourcesPlugin::xmlTypeName, {});
+        setRole (*made, PluginRole::mixer);
+        made->state.setProperty (te::IDs::enabled, false, nullptr);
+        list.insertPlugin (made, 0, nullptr);
+        lister = dynamic_cast<SongSourcesPlugin*> (made.get());
+    }
+    if (lister != nullptr)
+        lister->list (sources);
 }
 
 juce::Array<te::AutomatableParameter*> allControls (te::Edit& edit)

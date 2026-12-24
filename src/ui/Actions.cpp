@@ -108,6 +108,7 @@ std::vector<ActionInfo> makeList()
         { "modulation.keys", "New Keys", "Modulation", "Adds a source to the selected track that follows the notes it plays", {} },
         { "modulation.next", "Next source", "Modulation", "Picks the selected track's next modulation source and shows its card", {} },
         { "modulation.previous", "Previous source", "Modulation", "Picks the modulation source before and shows its card", {} },
+        { "modulation.wholeSong", "Reach the whole song", "Modulation", "Moves the outlined source to Main with all it moves, so it can move things on any track; again brings it back to the selected track, if that's all it moves", {} },
         { "modulation.remove", "Remove source", "Modulation", "Removes the outlined source and lets go of everything it moves", {} },
         { "automation.learn", "Automate a control", "Automation", "Switch on, then move any control (a knob, a fader, or one in a plugin's own window): its automation lane opens", {} },
 

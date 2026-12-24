@@ -824,7 +824,7 @@ ModSource DevicePanel::chosenSource() const
     if (track == nullptr || sourcePicked.isEmpty())
         return {};
     const auto source = findSource (track->edit, sourcePicked);
-    return source && source.track() == track.get() ? source : ModSource();
+    return source && (source.track() == track.get() || source.reachesSong()) ? source : ModSource();
 }
 
 juce::Array<te::Plugin*> DevicePanel::chosenDevices() const
@@ -883,7 +883,7 @@ void DevicePanel::chooseNext (int step)
 
 void DevicePanel::chooseNextSource (int step)
 {
-    const auto sources = sourcesOf (*track);
+    const auto sources = sourcesFor (*track);
     const auto now = std::find (sources.begin(), sources.end(), chosenSource());
     const auto next = now != sources.end() ? (int) (now - sources.begin()) + step : step > 0 ? 0 : (int) sources.size() - 1;
     if (! juce::isPositiveAndBelow (next, (int) sources.size()))
@@ -973,7 +973,7 @@ const std::vector<DevicePanel::Everywhere>& DevicePanel::everywhere()
         { "device.add", true }, { "device.next", true }, { "device.previous", true }, { "device.toggle", false }, { "device.remove", false },
         { "device.moveEarlier", false }, { "device.moveLater", false }, { "device.rack", false }, { "device.takeOut", false }, { "device.knobs", true },
         { "device.nextPreset", false }, { "device.previousPreset", false }, { "rack.fold", false }, { "rack.unpack", false }, { "rack.savePreset", false },
-        { "modulation.next", true }, { "modulation.previous", true }, { "modulation.remove", false } };
+        { "modulation.next", true }, { "modulation.previous", true }, { "modulation.remove", false }, { "modulation.wholeSong", false } };
     return list;
 }
 
@@ -984,7 +984,7 @@ void DevicePanel::addActions()
     const auto onRack = [this] { return bool (chosenRack()); };
     const auto onEither = [this] { return ! chosenDevices().isEmpty(); };
     const auto onSource = [this] { return bool (chosenSource()); };
-    const auto onSources = [this] { return dynamic_cast<te::AudioTrack*> (track.get()) != nullptr && ! sourcesOf (*track).empty(); };
+    const auto onSources = [this] { return track != nullptr && ! sourcesFor (*track).empty(); };
 
     handle ("device.add", [this] { showAddMenu(); }, [this] { return canAdd(); });
     for (const auto& [id, by] : { std::pair ("device.next", 1), std::pair ("device.previous", -1) })
@@ -1043,6 +1043,14 @@ void DevicePanel::addActions()
     for (const auto& [id, by] : { std::pair ("modulation.next", 1), std::pair ("modulation.previous", -1) })
         handle (id, [this, way = by] { chooseNextSource (way); }, onSources);
     handle ("modulation.remove", step ([this] { removeSource (chosenSource()); }), onSource);
+    const auto sendTo = [this] () -> te::Track* { const auto source = chosenSource(); return ! source ? nullptr : source.reachesSong() ? track.get() : &mainTrack (track->edit); };
+    handle ("modulation.wholeSong", step ([this, sendTo]
+    {
+        const auto moved = moveSource (chosenSource(), *sendTo());
+        setShownSource (*track, moved.id());
+        pickSource (moved);
+    }), [this, sendTo] { auto* to = sendTo(); return to != nullptr && canMoveSource (chosenSource(), *to); },
+        [this] { return chosenSource().reachesSong(); });
     // The keys every panel shares act on whichever is picked.
     handle ("edit.delete", [this] { actions.run (chosenSource() ? "modulation.remove" : "device.remove", this); }, [onEither, onSource] { return onEither() || onSource(); });
     handle ("edit.rename", [this]
@@ -1109,6 +1117,7 @@ void DevicePanel::showSourceMenu (const ModSource& source)
     pickSource (source);
     juce::PopupMenu menu;
     actions.addTo (menu, "edit.rename", this);
+    actions.addTo (menu, "modulation.wholeSong", this);
     actions.addTo (menu, "modulation.remove", this, "Remove");
     styleMenu::show (std::move (menu));
 }
@@ -1147,12 +1156,10 @@ void DevicePanel::refresh()
         layoutCards();
     }
 
-    // Main has no modulation of its own.
-    auto* modulated = dynamic_cast<te::AudioTrack*> (track.get());
-    rail.setVisible (modulated != nullptr);
-    if (rail.refresh (modulated))
+    rail.setVisible (track != nullptr);
+    if (rail.refresh (track.get()))
         resized();
-    const auto shown = modulated != nullptr ? shownSource (*modulated) : ModSource();
+    const auto shown = track != nullptr ? shownSource (*track) : ModSource();
     if (sourceCard != nullptr ? ! (sourceCard->getSource() == shown) : bool (shown))
     {
         sourceCard = shown ? std::make_unique<SourceCard> (shown) : nullptr;

@@ -955,6 +955,27 @@ public:
         add ([shoot, this] { shoot ("picked-rack", *getTopLevelComponent()); actions.run ("modulation.next"); actions.run ("modulation.next"); });
         add ([shoot, this] { shoot ("picked-source", *getTopLevelComponent()); actions.run ("device.next"); actions.run ("device.knobs"); });
         add ([shoot, this] { shoot ("picked-knob", *getTopLevelComponent()); dockHost.toggleMaximised ("devices"); });
+        group = "whole-song";   // sources on Main, one moving two tracks, seen from a track and from Main
+        add ([this, editFirst]
+        {
+            editFirst (false);
+            dockHost.showPanel ("devices");
+            dockHost.toggleMaximised ("devices");
+            auto& track = *session->selection.getTrack();
+            auto& main = wwd::mainTrack (track.edit);
+            wwd::addSource (track, wwd::SourceKind::lfo);
+            const auto lfo = wwd::addSource (main, wwd::SourceKind::lfo), macro = wwd::addSource (main, wwd::SourceKind::macro);
+            lfo.setName ("Slow sweep");
+            for (auto* moved : { wwd::shownParameters (*wwd::deviceChain (track).getFirst())[2], wwd::faderOf (track)->panParam.get() })
+                wwd::modulate (lfo, *moved, 0.3f);
+            for (auto* other : wwd::te::getAudioTracks (track.edit))
+                if (other != &track && wwd::targetsOf (lfo).size() < 4)
+                    wwd::modulate (lfo, *wwd::faderOf (*other)->panParam, -0.3f);
+            wwd::modulate (macro, *lfo.controls()[3].param, 0.2f);
+            wwd::setShownSource (track, lfo.id());
+        });
+        add ([shoot, this] { shoot ("whole-song", *getTopLevelComponent()); session->selection.selectTrack (&wwd::mainTrack (session->song.getEdit())); });
+        add ([shoot, this] { shoot ("whole-song-main", *getTopLevelComponent()); dockHost.toggleMaximised ("devices"); });
         group = "maximised";
         add ([this, shoot]
         {
@@ -1599,7 +1620,7 @@ private:
                 wwd::setShownSource (track, source.id());
                 dockHost.showPanel ("devices");
                 session->devicePanel.pickSource (source);
-            }, onTrack);
+            }, [selectedTrack, kind = of] { return selectedTrack() != nullptr && wwd::canHaveSource (*selectedTrack(), kind); });
         // The Devices panel's own, from any panel: on the device, rack or source outlined there.
         for (const auto& one : wwd::DevicePanel::everywhere())
         {

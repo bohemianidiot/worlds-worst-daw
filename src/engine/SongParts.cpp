@@ -4,6 +4,8 @@
 #include "Bounce.h"
 #include "Devices.h"
 #include "Editing.h"
+#include "Mixer.h"
+#include "Modulation.h"
 #include "Presets.h"
 #include "Tracks.h"
 
@@ -171,6 +173,53 @@ void dropAutomation (juce::ValueTree state)
             dropAutomation (child);
 }
 
+/** The other song's Main moves things on these tracks: its sources that do, and those that move them, come to this one's. */
+void bringSongSources (te::Edit& from, const juce::Array<te::AudioTrack*>& wanted, te::Edit& to, bool withAutomation, IDs& ids)
+{
+    if (&from == &to)
+        return;
+    listSongSources (from);   // what one of them does to another counts
+    const auto sources = sourcesOf (mainTrack (from));
+    std::vector<bool> coming (sources.size());
+    for (bool more = true; std::exchange (more, false);)
+        for (size_t i = 0; i < sources.size(); ++i)
+            if (! coming[i])
+                for (auto* param : targetsOf (sources[i]))
+                {
+                    auto* track = dynamic_cast<te::AudioTrack*> (param->getTrack());
+                    const auto movesOne = [&]
+                    {
+                        for (size_t j = 0; j < sources.size(); ++j)
+                            if (coming[j] && param->getOwnerID() == sources[j].modifier->itemID)
+                                return true;
+                        return false;
+                    };
+                    if ((track != nullptr && wanted.contains (track)) || movesOne())
+                    {
+                        coming[i] = more = true;
+                        break;
+                    }
+                }
+    std::vector<juce::ValueTree> states;
+    for (size_t i = 0; i < sources.size(); ++i)
+        if (coming[i])
+        {
+            auto state = sources[i].state().createCopy();
+            if (! withAutomation)
+                dropAutomation (state);
+            retime (state, from.tempoSequence, to.tempoSequence);
+            collectIDs (state, to, ids);
+            states.push_back (state);
+        }
+    for (const auto& state : states)
+    {
+        renumber (state, ids);
+        mainTrack (to).getModifierList()->state.addChild (state, -1, &to.getUndoManager());
+    }
+    if (! states.empty())
+        listSongSources (to);
+}
+
 /** Copies tracks between songs. `from` is a copy nobody else uses, so what mustn't come is taken off it there. */
 juce::Array<te::AudioTrack*> copyTracks (te::Edit& from, const juce::Array<te::AudioTrack*>& wanted, te::Edit& to, bool withAutomation,
                                          juce::String& problem)
@@ -219,6 +268,7 @@ juce::Array<te::AudioTrack*> copyTracks (te::Edit& from, const juce::Array<te::A
     Files files { from, to, problem, {} };
     std::vector<juce::ValueTree> states;
     IDs ids;
+    bringSongSources (from, wanted, to, withAutomation, ids);
     for (auto* track : wanted)
     {
         track->getOutput().flushStateToValueTree();

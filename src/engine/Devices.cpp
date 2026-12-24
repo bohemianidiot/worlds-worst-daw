@@ -9,6 +9,7 @@
 #include "MixDevices.h"
 #include "Sampler.h"
 #include "UtilityPlugin.h"
+#include "Modulation.h"
 
 namespace wwd
 {
@@ -164,6 +165,7 @@ void registerStockDevices (te::Engine& engine)
     registerEffects (plugins);
     registerMidiEffects (plugins);
     plugins.createBuiltInType<LoudnessMeterPlugin>();   // the Main strip's own, not in + Device
+    registerSongSources (plugins);
 }
 
 bool isInstrument (te::Plugin& plugin)

@@ -14,11 +14,14 @@ void showParameterMenu (te::AutomatableParameter& parameter, juce::PopupMenu ext
 {
     te::AutomatableParameter::Ptr param (&parameter);
     juce::PopupMenu menu;
-    if (auto* track = dynamic_cast<te::AudioTrack*> (param->getTrack()))
+    if (auto* track = param->getTrack())
     {
         juce::PopupMenu sources;
-        for (const auto& source : sourcesOf (*track))
+        const te::Track* under = track;
+        for (const auto& source : sourcesFor (*track))
         {
+            if (std::exchange (under, source.track()) != source.track())
+                sources.addSectionHeader ("Whole song");
             const auto moving = modulationsOf (*param);
             const auto ticked = std::any_of (moving.begin(), moving.end(), [&] (auto& m) { return m.source == source; });
             sources.addItem (source.name(), ticked || canModulate (source, *param), ticked, [param, source, ticked]

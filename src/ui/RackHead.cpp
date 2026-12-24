@@ -75,7 +75,6 @@ RackHead::RackHead (te::Track& t, const Rack& r) : track (&t), rack (r), fold (s
         c->setWantsKeyboardFocus (false);
         addAndMakeVisible (c);
     }
-    add.setVisible (dynamic_cast<te::AudioTrack*> (track.get()) != nullptr);   // Main has no macros
     refresh();
     lookAndFeelChanged();
 }
@@ -95,10 +94,7 @@ bool RackHead::refresh()
         macroNames = names;
         knobs.clear();
         for (const auto& macro : macros)
-        {
-            macro.controls();   // has it say its value as it does on its card
-            addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*macro.macro, macro.name())));
-        }
+            addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*macro.controls().front().param, macro.name())));
         changed = true;
     }
     for (auto& knob : knobs)
@@ -143,7 +139,7 @@ int RackHead::widthFor (int height) const
     const auto header = t.size.toggle + t.size.switchWidth + t.space.s + juce::roundToInt (ThemeText::width (t, TextStyle::label, rack.name())) + t.space.m;
     const auto rows = rowsIn (height);
     const auto counted = count.getText().isEmpty() ? 0 : juce::roundToInt (ThemeText::width (t, TextStyle::small, count.getText())) + t.space.m;
-    const auto foot = add.isVisible() ? t.size.button * 5 / 4 + t.space.s + counted : counted;
+    const auto foot = t.size.button * 5 / 4 + t.space.s + counted;
     return 2 * t.space.m + std::max ({ header, foot, ((int) knobs.size() + rows - 1) / rows * t.size.knobCell });
 }
 
@@ -158,8 +154,7 @@ void RackHead::resized()
     name.setBounds (header);
     area.removeFromTop (t.space.xs);
     auto foot = area.removeFromBottom (t.size.row);
-    if (add.isVisible())
-        add.setBounds (foot.removeFromLeft (std::min (foot.getWidth(), t.size.button * 5 / 4)).withTrimmedRight (t.space.s));
+    add.setBounds (foot.removeFromLeft (std::min (foot.getWidth(), t.size.button * 5 / 4)).withTrimmedRight (t.space.s));
     count.setBounds (foot);
     const auto rows = rowsIn (getHeight());
     for (int i = 0; i < (int) knobs.size(); ++i)

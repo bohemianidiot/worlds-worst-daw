@@ -6,8 +6,8 @@
 
 namespace wwd
 {
-/** The track's modulation sources down the left of the Devices panel (docs/systems/modulation.md): a chip each, with
-    its colour, name and live level, and + Modulation under them. Drag a chip onto a knob and it moves that knob; click
+/** The track's modulation sources down the left of the Devices panel (docs/systems/modulation.md), then Main's, which
+    reach the whole song: a chip each, with its colour, name and live level, and + Modulation under them. Drag a chip onto a knob and it moves that knob; click
     it for its card. It stays put while the cards scroll, so any knob can be reached. */
 class ModulationRail final : public juce::Component
 {
@@ -24,6 +24,7 @@ public:
     std::function<void (const ModSource&)> onPick, onMenu;   // a press on its chip; a right-click, after it's picked
 
     void resized() override;
+    void lookAndFeelChanged() override;
 
 private:
     class Chip;
@@ -31,10 +32,12 @@ private:
     juce::Viewport viewport;
     juce::Component list;
     std::vector<std::unique_ptr<Chip>> chips;
+    juce::Label wholeSong;   // over Main's
     juce::TextButton add { "+ Modulation" };
 };
 
-/** The kinds of source, for a menu; picking one adds it to the track, shows its card, and then calls `made`. */
+/** The kinds of source, for a menu, and those for the whole song; picking one adds it to the track or to Main, shows its
+    card, and then calls `made`. */
 juce::PopupMenu newSourceMenu (te::Track&, std::function<void (const ModSource&)> made = {});
 
 /** The shown source's card, before the devices': its picture (a pattern to draw for Steps, its level over time for the

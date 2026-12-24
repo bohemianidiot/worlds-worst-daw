@@ -24,6 +24,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     MixDevicesTest.cpp
     StockDevicesTest.cpp
     ModulationTest.cpp
+    SongSourcesTest.cpp
     RacksTest.cpp
     SelectedPartsTest.cpp
     SessionTest.cpp
