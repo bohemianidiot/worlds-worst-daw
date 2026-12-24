@@ -20,3 +20,5 @@ Built 2026-12-22, checked by tests and by screenshots (Graphite, 150%); nothing 
 - **g. A quantized clip moved off the grid** keeps its notes as they are until you next edit something in it; then they go to the song's grid again. Should they keep the feel of where they were instead?
 
 **On the Mac: the tools' pointers.** In the Notes panel press D, C, E and V with the mouse over the notes, without moving it. The pointer should change at once to the pencil, the blade, the eraser and back to the arrow, and act at the pencil's point, the blade's middle and the eraser's edge.
+
+**On the Mac: the trackpad.** Swipe up and down with two fingers in the Notes panel, then in the arrangement, letting your fingers drift a little sideways. *It scrolls straight.* Then swipe sideways: *it goes along the song.* (Fixed after playtest 5; tested by numbers only, never on a trackpad.)
