@@ -6,7 +6,7 @@ Format of an item: **title**: the intent in plain words (who, date). *Tag (bug /
 
 ## Waiting on Stephen
 Decisions only he makes that no milestone owns:
-- None.
+- **Two clean-ups that need his yes** (session G, 2026-12-24; its permission mode refused the command that held both): delete the Backlog items marked "built" from the files in `docs/roadmap/`, as intake.md says; and correct `.claude/agents/reviewer.md`, which still has a tool's options in the tool row where CLAUDE.md puts them in Properties. *Docs, S.*
 
 ## New
 - None.
