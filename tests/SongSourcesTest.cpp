@@ -117,7 +117,9 @@ public:
             expect (! wwd::canModulate (steps, other));
             expect (wwd::canMoveSource (steps, main) && ! wwd::canMoveSource (steps, two));
             edit->getUndoManager().beginNewTransaction();
+            const auto colour = steps.colour();
             const auto there = wwd::moveSource (steps, main);
+            expectEquals (there.colour(), colour);
             expect (there && there.reachesSong());
             expectEquals ((int) wwd::sourcesOf (one).size(), 0);
             expectEquals ((int) wwd::sourcesOf (main).size(), 2);
@@ -190,6 +192,20 @@ public:
             const auto rack = wwd::makeRack (main, { held.get() });
             const auto macro = wwd::addMacro (main, rack);
             expect (macro && wwd::macrosOf (main, rack).size() == 1 && wwd::canModulate (macro, *held->getAutomatableParameters()[0]));
+
+            auto filter = wwd::createStock (*edit, "wwdFilter");
+            wwd::insertDevice (one, filter);
+            const auto held1 = wwd::makeRack (one, { filter.get() });
+            auto knob = wwd::addMacro (one, held1);
+            for (auto* to : { &main, static_cast<te::Track*> (&one) })
+            {
+                knob = wwd::moveSource (knob, *to);
+                const auto on = wwd::macrosOf (one, held1);
+                expect (on.size() == 1 && on[0] == knob && knob.track() == to, "it stays on its rack's head");
+            }
+            wwd::unpackRack (one, held1);
+            wwd::removeSource (knob);
+            wwd::removeDevice (*filter);
 
             juce::String problem;
             const auto file = wwd::savePreset (wwd::deviceChain (one), t.folder.getChildFile ("Presets"), "Moved", problem);

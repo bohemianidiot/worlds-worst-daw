@@ -12,7 +12,7 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 | C | Settings as data | Opus | built 2026-12-23 |
 | D | Properties for Arrangement, Beat and Session | Opus | built 2026-12-23 |
 | E | Racks, sources and takes you can select; a jam that survives a crash | Opus | built 2026-12-23 |
-| F | Modulation on Main and across tracks; chains side by side in a rack | Opus | not started |
+| F | Modulation on Main and across tracks; chains side by side in a rack | Opus | built 2026-12-23, without key and loudness splits (chains hold effects only: racks.md says why) |
 | H | The timeline's leftovers: sections, tempo tags, grid in odd metres | Sonnet | not started |
 | I | Jam, deeper: legato, follow actions, recording into a cell | Opus | not started |
 | J | Note amounts and lanes as modulation targets | Opus | not started |

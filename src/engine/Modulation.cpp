@@ -1,4 +1,5 @@
 #include "Modulation.h"
+#include "Racks.h"
 
 namespace wwd
 {
@@ -366,6 +367,8 @@ ModSource moveSource (const ModSource& source, te::Track& to)
             names.add (other.name());
     if (! names.contains (source.name()))
         made.setName (source.name());
+    made.state().setProperty (colourID, source.colour(), &to.edit.getUndoManager());
+    putInRack (made, rackOf (source));
 
     const auto was = source.controls(), now = made.controls();
     for (size_t i = 0; i < was.size(); ++i)

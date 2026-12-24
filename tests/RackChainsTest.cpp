@@ -136,6 +136,20 @@ public:
             expectLessThan (differs (heard(), plain, 1.0f), 0.002f);
             wwd::setRackOn (track, rack, true);
             expectLessThan (differs (heard(), plain, 1.5f), 0.002f);
+            // Off, then something on in it: the rack is on again as a whole, whichever way.
+            for (int way = 0; way < 2; ++way)
+            {
+                wwd::setRackOn (track, rack, false);
+                if (way == 0)
+                    wwd::setDeviceOn (*wwd::devicesIn (track, rack)[0], true);
+                else
+                    expect (into (track, add (track, utility), two));
+                expect (wwd::isRackOn (track, rack));
+                for (int press = 0; press < 2; ++press)
+                    wwd::setRackOn (track, rack, press == 1);
+                for (auto* part : wwd::chainParts (track))
+                    expect (part->isEnabled() || (way == 1 && part == wwd::devicesIn (track, rack)[0]));
+            }
         }
 
         beginTest ("Chains that delay by different amounts line up, in a rack inside a chain too, with automation running");
@@ -200,6 +214,18 @@ public:
             expect (wwd::isChain (wwd::rackOf (*b)), "between the chains is in one");
             const auto wrapped = wwd::makeRack (track, wwd::deviceChain (track));
             expect (wrapped && wwd::findRack (track, rack.id()).parent() == wrapped.id(), "a rack round devices of several chains goes round them all");
+            {
+                auto t2 = song();
+                auto* x = add (*t2.track, utility);
+                auto* y = add (*t2.track, limiter);
+                const auto empty = wwd::makeRack (*t2.track, { x });
+                wwd::addChain (*t2.track, empty);
+                wwd::removeDevice (*x);
+                expectEquals (spell (*t2.track), juce::String ("[ |1 |2 ] Limiter"));
+                expect (wwd::moveDevices (*t2.track, { add (*t2.track, utility) }, y, {}));
+                expect (wwd::moveDevices (*t2.track, { y }, nullptr, {}));
+                expectEquals (spell (*t2.track), juce::String ("[ |1 |2 ] Utility Limiter"));
+            }
             expect (! wwd::wrapRack (track, one) && ! wwd::canUnpack (track, one) && ! wwd::canUnpack (track, rack));
         }
 

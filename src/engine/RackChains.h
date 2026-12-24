@@ -86,6 +86,8 @@ te::Plugin* deviceAfter (te::Track&, const Rack&);
 
 /** Makes, places and clears the parts so they fit the racks. Racks.cpp calls it after each change to them. */
 void settleChains (te::Track&);
+/** A rack with a device on in it plays its chains side by side: turns on the parts of those that were off. */
+void wakeChains (te::Track&);
 /** Puts plugins of one track in this order, without touching what stands between. */
 void orderPlugins (te::Track&, const juce::Array<te::Plugin*>&);
 } // namespace wwd

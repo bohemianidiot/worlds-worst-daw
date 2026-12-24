@@ -33,7 +33,7 @@ int place (te::Plugin& plugin) { return isMidiEffect (plugin) ? 0 : isInstrument
 juce::Array<te::Plugin*> afterMoving (te::Track& track, const juce::Array<te::Plugin*>& moving, te::Plugin* before)
 {
     juce::Array<te::Plugin*> chain;
-    for (auto* plugin : deviceChain (track))
+    for (auto* plugin : chainParts (track))   // an empty chain's parts are passed as devices are
     {
         if (plugin == before)
             chain.addArray (moving);
@@ -321,7 +321,7 @@ void letGo (te::Track& track, const Rack& rack)
         if (inside.parent() == rack.id())
             setParent (track, inside, parent);
     for (const auto& macro : macrosOf (track, rack))
-        macro.state().removeProperty (inRackID, undoOf (track));
+        putInRack (macro, {});
     track.state.getChildWithName (racksID).removeChild (rack.state, undoOf (track));
 }
 } // namespace
@@ -350,7 +350,8 @@ void removeRack (te::Track& track, const Rack& picked)
     const auto parts = partsIn (track, rack);
     for (const auto& r : going)
         for (const auto& macro : macrosOf (track, r))
-            removeSource (macro);
+            if (macro.track() == &track)   // one sent to Main may move other tracks
+                removeSource (macro);
     for (auto* plugin : parts)
     {
         if (auto* row = dynamic_cast<SamplerPlugin*> (plugin))
@@ -391,6 +392,16 @@ void setRackOn (te::Track& track, const Rack& rack, bool on)
             plugin->setEnabled (false);
         }
     }
+    if (on)
+        wakeChains (track);
+}
+
+void putInRack (const ModSource& source, const juce::String& id)
+{
+    if (id.isEmpty())
+        source.state().removeProperty (inRackID, &source.edit().getUndoManager());
+    else
+        source.state().setProperty (inRackID, id, &source.edit().getUndoManager());
 }
 
 juce::String rackOf (const ModSource& source) { return source.state()[inRackID].toString(); }
@@ -398,7 +409,7 @@ juce::String rackOf (const ModSource& source) { return source.state()[inRackID].
 std::vector<ModSource> macrosOf (te::Track& track, const Rack& rack)
 {
     std::vector<ModSource> found;
-    for (const auto& source : sourcesOf (track))
+    for (const auto& source : sourcesFor (track))   // one sent to Main stays on its rack's head
         if (rackOf (source) == rack.id())
             found.push_back (source);
     return found;
@@ -408,7 +419,7 @@ ModSource addMacro (te::Track& track, const Rack& rack)
 {
     const auto macro = addSource (track, SourceKind::macro);
     if (macro)
-        macro.state().setProperty (inRackID, rack.id(), undoOf (track));
+        putInRack (macro, rack.id());
     return macro;
 }
 
@@ -450,10 +461,7 @@ std::optional<te::Plugin*> nudgedBefore (te::Track& track, const juce::Array<te:
 }
 
 juce::String levelOf (const juce::Array<te::Plugin*>& moving, const Rack& whole) { return whole ? whole.parent() : moving.isEmpty() ? juce::String() : rackOf (*moving.getFirst()).id(); }
-} // namespace
 
-namespace
-{
 /** Where a chain is among its rack's, and how many there are. */
 std::pair<int, int> placeAmongChains (te::Track& track, const Rack& chain)
 {
@@ -660,7 +668,7 @@ void applyLinks (te::Track& track, const juce::var& links, const juce::Array<te:
         if (const auto name = described["name"].toString(); name.isNotEmpty() && ! names.contains (name))
             source.setName (name);
         if (const auto rack = (int) described.getProperty ("rack", -1); rack >= 0 && rack < (int) racks.size())
-            source.state().setProperty (inRackID, racks[(size_t) rack].id(), undoOf (track));
+            putInRack (source, racks[(size_t) rack].id());
         for (const auto& control : source.controls())
             if (const auto value = described["values"][juce::Identifier (controlKey (source, control.param->paramID))]; ! value.isVoid())
                 setValue (*control.param, control.param->getValueRange().clipValue ((float) value));

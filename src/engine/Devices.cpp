@@ -431,6 +431,8 @@ void setDeviceOn (te::Plugin& plugin, bool on)
 {
     plugin.edit.getUndoManager().beginNewTransaction();
     plugin.setEnabled (on);
+    if (auto* track = plugin.getOwnerTrack(); on && track != nullptr)
+        wakeChains (*track);
 }
 
 void removeDevice (te::Plugin& plugin)

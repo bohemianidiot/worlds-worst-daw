@@ -55,6 +55,7 @@ bool isRackOn (te::Track&, const Rack&);
 void setRackOn (te::Track&, const Rack&, bool on);
 
 std::vector<ModSource> macrosOf (te::Track&, const Rack&);
+void putInRack (const ModSource&, const juce::String& id);
 ModSource addMacro (te::Track&, const Rack&);
 /** The rack whose macro this is, or "". */
 juce::String rackOf (const ModSource&);

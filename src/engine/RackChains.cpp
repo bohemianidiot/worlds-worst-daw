@@ -461,6 +461,21 @@ void settleChains (te::Track& track)
             need (Part::join, rack);
         }
     place (track);
+    wakeChains (track);
+}
+
+void wakeChains (te::Track& track)
+{
+    for (auto* plugin : chainParts (track))
+        if (auto* part = partOf (plugin); part != nullptr && ! part->isEnabled())
+        {
+            auto rack = rackOf (*part);
+            if (part->getPart() == RackPartPlugin::Part::strip)
+                rack = findRack (track, rack.parent());
+            const auto held = devicesIn (track, rack);
+            if (std::any_of (held.begin(), held.end(), [] (auto* p) { return p->isEnabled(); }))
+                part->setEnabled (true);
+        }
 }
 
 void orderPlugins (te::Track& track, const juce::Array<te::Plugin*>& wanted)

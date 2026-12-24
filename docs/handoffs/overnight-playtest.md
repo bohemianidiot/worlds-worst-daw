@@ -47,6 +47,8 @@ Recording and saving come first, since a fault there matters most; after that an
 
 7. **Properties beside the Arrangement, Beat and Session** (the button at the top right of each panel, if they're folded). Click a clip and drag or type its Start, Length and Gain; select three clips of different gains and drag it: they keep their differences. Is anything there you'd never use, or missing?
 8. **Notes has its own place now**, beside Devices. Your own tabs are as you left them: right-click one and choose *Add what's new in ...*, or just double-click a MIDI clip. The Session workspace is in the + list beside the tabs. Is Notes tall enough there?
+9. **One LFO for the whole song.** + Modulation, *For the whole song*, LFO. Drag it onto a filter on one track and a pan on another: they move in step, and still do in an export. Is it clear which sources are the track's and which are the song's?
+10. **Chains side by side.** Put a Compressor in a rack, squash it hard, press *+ Chain* and turn the first chain's Level down under the clean one. Solo each, and add a chain while it plays: any click? A new chain starts at full level, so two are louder than one (as in Live): right, or should it start lower?
 
 ## 6. Beats (10 min)
 1. A pattern longer than a bar, 7 steps, triplets; variations A, B, C.
