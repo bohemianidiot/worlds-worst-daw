@@ -8,7 +8,7 @@ Background and leftovers: [after-overnight.md](after-overnight.md). What the ove
 | # | Session | Model | State |
 |---|---|---|---|
 | A | Tests side by side, missing tests, guide and docs owed | Sonnet | built 2026-12-23 |
-| B | The "may be wrong" list | Opus | not started |
+| B | The "may be wrong" list | Opus | built 2026-12-23 |
 | C | Settings as data | Opus | not started |
 | D | Properties for Arrangement, Beat and Session | Opus | not started |
 | E | Racks, sources and takes you can select; a jam that survives a crash | Opus | not started |
@@ -66,7 +66,7 @@ Take *May be wrong, not confirmed* in after-overnight.md one by one, those that 
 
 ## E. Racks, sources and takes you can select; a jam that survives a crash
 **Purpose:** rack, modulation-source and take commands work only by right-click, so they have no shortcut and aren't in the palette; and a jam lost to a crash breaks pillar 8. **Pillars:** 9, 8, 2.
-**Read:** racks.md, modulation.md, takes.md, session.md, recovery.md, actions.md, `src/ui/Selection.*`. **Backlog:** "Rack commands are mouse-only" (13-modulation.md); *Not named actions yet* (after-overnight.md); "knobs that take focus and typed values, and moving a device along the chain" and "A rename key" (10-daily-driver.md).
+**Read:** racks.md, modulation.md, takes.md, session.md, recovery.md, actions.md, `src/ui/Selection.*`. **Backlog:** "Rack commands are mouse-only" (13-modulation.md); *Not named actions yet* (after-overnight.md); "knobs that take focus and typed values, and moving a device along the chain" and "A rename key" (10-daily-driver.md). From B: a jam turned off mid-take waits in memory until the take ends, so the journal should cover that wait too.
 **Prior art:** how Live and Bitwig select racks, chains and modulators, and what Delete and Rename act on.
 **Steps:** (1) selection and the actions; (2) the jam's events journalled as takes are (`src/engine/TakeJournal`), brought back after a crash, tested by killing it mid-jam.
 **Done:** every command in those backlog items is a named action in the right focus, selection looks and behaves as elsewhere, the jam test passes. **Out of scope:** legato, follow actions, recording into cells.

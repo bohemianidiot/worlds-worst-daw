@@ -545,6 +545,8 @@ void backToArrangement (te::Edit& edit)
 void JamRecorder::start (bool fromPlay)
 {
     finish();
+    if (isOwed())   // a take is being recorded, and the last jam waits for it
+        return;
     runs.clear();
     places.clear();
     lastSeen.clear();

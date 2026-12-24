@@ -25,9 +25,9 @@ The overnight run was one very long chat, and each turn re-sent all of it. From 
 Don't run two that edit the same files. Run the build and tests once per step, and the reviewer once per batch.
 
 ## Leftovers no other file holds
-**Check with real hardware:** the Scarlett unplugged mid-take (our `handleLoss` against Tracktion's own rebuild); *Capture* on a beat track (may make a clip instead of adding to the pattern) and on a frozen track; switching a Limiter or Saturator on while recording (earlier notes could land about 1.5 ms out).
+**Check with real hardware** (the code is fixed and tested without it; steps in [overnight-playtest.md](overnight-playtest.md)): the Scarlett unplugged mid-take, a real capture from the KeyLab, and on the MacBook a dialog opened over a plugin window. Not settled: switching a Limiter or Saturator on while recording MIDI may leave the notes already played about 1.5 ms out. It needs a live take to measure, and is too small to lose anything.
 
-**May be wrong, not confirmed:** a hosted device that's mapped, deleted and brought back by undo may save its modulated values; bouncing a track whose fader moves also bakes the move into its pre-fader sends; a song loop on beforehand can't be turned off mid-jam (Song.cpp, the loop hold); a jam turned off mid-take may open an undo step while recording; *All devices* presets may lose modulation on hosted knobs; a cell's paste in the Beat view; audio cells saved before 15.1 don't follow the tempo; Mac plugin windows may float over dialogs; a learnt MIDI button still runs its action while Settings waits for a key; a manual save asks hosted plugins for their state twice.
+**May be wrong, not confirmed:** all ten settled 2026-12-23 (push 2, session B). Two were fine: a beat cell pasted on another beat track brings its rows and sounds (tested), and audio cells from before 15.1 existed only for a few hours of the overnight run, in no song of Stephen's.
 
 **Not named actions yet:** a group's launch button, *Launch at*, *Remove variation*, slicing, rack commands.
 

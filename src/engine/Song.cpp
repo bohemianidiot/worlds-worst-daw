@@ -400,6 +400,8 @@ void Song::holdLoopOff (bool off)
     auto& transport = edit->getTransport();
     if (off)
     {
+        if (transport.isRecording())   // changing the loop would end it
+            return;
         borrowLoop (transport.getLoopRange());
         transport.setLoopRange (ownLoopRange());
         transport.looping = false;

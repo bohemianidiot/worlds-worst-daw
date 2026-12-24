@@ -247,6 +247,14 @@ private:
             press();
             expect (song.getRecorder().capture().isEmpty());
             wwd::deleteTrack (*beat);
+
+            auto* midi = wwd::addMidiTrack (edit, {});   // on the same input, armed
+            edit.getTransport().setPosition (at (1.0));
+            press();
+            const auto captured = song.getRecorder().capture();
+            expectEquals (captured.size(), 1);
+            expect (captured.size() == 1 && captured[0]->getTrack() == midi);
+            expectWithinAbsoluteError (captured.isEmpty() ? -1.0 : captured[0]->getPosition().getStart().inSeconds(), 1.0, 0.001);
         }
     }
 

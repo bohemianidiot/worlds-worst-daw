@@ -32,12 +32,13 @@ public:
     static te::AutomatableParameter& control (te::Plugin& plugin, int index) { return *plugin.getAutomatableParameter (2 + index); }   // after dry and wet
     static void play (te::AutomatableParameter& param) { param.updateFromAutomationSources ({}); }
     /** What Tracktion does within a second of a plugin leaving the song, and what holds it then lets go. */
-    static void letGo (te::Edit& edit)
+    void letGo (te::Edit& edit)
     {
         const auto before = edit.getPluginCache().getPlugins().size();
         const auto deadline = juce::Time::getMillisecondCounter() + 5000;
         while (edit.getPluginCache().getPlugins().size() >= before && juce::Time::getMillisecondCounter() < deadline)
             pumpMessages (50);
+        expect (edit.getPluginCache().getPlugins().size() < before, "Tracktion let go of it, so the undo makes a new one");
     }
 
     void runTest() override

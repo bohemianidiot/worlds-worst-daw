@@ -9,8 +9,8 @@ Recording and saving come first, since a fault there matters most; after that an
 ## 1. Recording and saving (20 min, Scarlett)
 1. Loop four bars, arm, Rec, and go round three times. The takes appear under the track: drag across parts to build the best one. Try *Next take* from the command palette.
 2. **Punch**: only the marked stretch records.
-3. Play without recording, then *Capture what I just played*.
-4. **Unplug the Scarlett in the middle of a throwaway recording.** What you'd recorded should still be there. This is the one I'm least sure of.
+3. Play without recording, then *Capture what I just played*. On a beat track the hits should land in the pattern, from the playhead on if the song is stopped.
+4. **Unplug the Scarlett in the middle of a throwaway recording.** What you'd recorded should still be there, as a clip. (It would have been deleted before; fixed and tested without the Scarlett.) Then change its buffer size mid-recording: the same.
 5. *Transpose what I play* while monitoring: is the delay bearable?
 6. Save, close, reopen: takes, devices and sounds are all as they were.
 7. With takes on a track and another track frozen, change the song's tempo, then drag a section somewhere else. The takes should still line up with what plays.
@@ -33,13 +33,15 @@ Recording and saving come first, since a fault there matters most; after that an
 ## 4. Session grid (10 min)
 1. The Session workspace tab. Double-click cells to make clips, launch them, launch a scene.
 2. **Rec jam**, Play, launch things, Stop: the arrangement should hold what you heard.
-3. During a jam, press **Rec** on an armed track that was playing its cells, play a bit, Stop: your take must still be there, after what the jam wrote. (A fault here was fixed; with the Scarlett is the real check.)
+3. During a jam, press **Rec** on an armed track that was playing its cells, play a bit, Stop: your take must still be there, after what the jam wrote. Then turn Rec jam off while still recording: the jam appears once you stop, and Undo takes them back one at a time. (A fault here was fixed; with the Scarlett is the real check.)
 
 ## 5. Moving things (10 min)
 1. Devices panel, + Modulation, LFO. Drag it onto a knob, on one of our devices and on Vital. Alt-drag a ring.
 2. Put effects in a rack, + Macro, turn it with a KeyLab knob.
 3. Click a device, then *Next preset* from the command palette, or give it a KeyLab button.
-4. Notes panel, B: bend a note's pitch line.
+4. Change some settings inside Vital, delete it, undo: it should come back as you left it.
+5. On the MacBook: with a plugin window open, open a dialog (close an unsaved song). It should come up in front of the plugin.
+6. Notes panel, B: bend a note's pitch line.
 
 ## 6. Beats (10 min)
 1. A pattern longer than a bar, 7 steps, triplets; variations A, B, C.
