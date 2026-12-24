@@ -9,4 +9,4 @@ Decisions only he makes that no milestone owns:
 - None.
 
 ## New
-- None.
+- **Two test files crash when run on their own** (session J, 2026-12-24): `SongPartsTest`, and the one at index 39 of the test list, check something before their first `beginTest`. Harmless in the normal run. *Bug, S.*
