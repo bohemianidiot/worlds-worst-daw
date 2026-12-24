@@ -9,6 +9,7 @@ enum class OpensWith { newSong, lastSong };
 enum class PlayFrom { playhead, beat, bar };   // exactly at it, or on the beat or bar line before it
 enum class OtherClips { everyTrack, thisTrack, picked };   // the picked tracks are the song's (NotesSettings)
 enum class FollowPlayhead { off, page, smooth };
+enum class WrittenNotes { shown, selected, off };
 enum class SectionShading { off, colours, bands };
 
 /** Every setting of the app (docs/systems/settings.md), in the order the page shows them. To add one, declare it here:
@@ -96,6 +97,10 @@ inline const AppSetting<FollowPlayhead> notesFollow { { .id = "notes.follow", .g
     .choices = { { "Off", "off" }, { "Jump", "page" }, { "Scroll", "smooth" } } }, FollowPlayhead::off };
 inline const AppSetting<bool> notesVelocityStrength { { .id = "notes.velocityAsStrength", .group = notes, .name = "Velocity as note strength",
     .help = "Soft notes are drawn fainter than loud ones.", .words = "colour loudness" }, true };
+inline const AppSetting<WrittenNotes> notesWritten { { .id = "notes.written", .group = notes, .name = "Written notes",
+    .help = "A faint outline where a note was written, when an adjustment, the groove or a modulation source plays it somewhere else. The solid note is what you hear.",
+    .words = "original mark outline shadow swing humanize quantize modulation",
+    .choices = { { "Shown", "shown" }, { "Selected only", "selected" }, { "Off", "off" } } }, WrittenNotes::shown };
 inline const AppSetting<bool> notesHearKeys { { .id = "notes.hearKeys", .group = notes, .name = "Hear keys when clicked",
     .help = "A click on the keyboard at the left plays that note.", .words = "piano audition sound" }, true };
 inline const AppSetting<bool> notesBoxToNotes { { .id = "boxToNotes", .group = notes, .name = "Selections hug the notes' own edges",

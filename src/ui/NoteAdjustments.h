@@ -29,6 +29,7 @@ public:
         std::function<juce::String()> actsOn;                        // what a resting one would act on: "12 notes", "whole clip"
         std::function<void (const std::set<NoteId>&)> light;         // the notes of the one the mouse is on (none: no more)
         std::function<std::optional<NoteMoment>()> now;              // the playhead in the clip, for what sources give there
+        std::function<int()> pass = [] { return 0; };                // the pass of its loop the notes are shown in
     };
 
     /** `storage`: where the options are kept (none: for the session). */

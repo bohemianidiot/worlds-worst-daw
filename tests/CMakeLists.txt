@@ -47,6 +47,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     SourceRulesTest.cpp
     PanelTest.cpp
     WorkspaceTest.cpp
+    WrittenNotesTest.cpp
     PortabilityTest.cpp
     ActionsTest.cpp
     MidiMapTest.cpp
@@ -166,6 +167,9 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/ParameterRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteToolOptions.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteTools.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NotesPortal.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NotesView.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NoteSelection.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveButton.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/ArrangementView.cpp

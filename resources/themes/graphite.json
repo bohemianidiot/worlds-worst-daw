@@ -228,6 +228,10 @@
     "arrangement/notes/ghost": {
       "fill": 0.09
     },
+    "arrangement/notes/written": {
+      "fill": 0.55,
+      "outline": 1
+    },
     "arrangement/notes/portal/block": {
       "divider": true
     },

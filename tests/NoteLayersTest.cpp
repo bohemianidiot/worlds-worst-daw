@@ -215,14 +215,12 @@ public:
             LayerSong s (t.engine, some);
             const auto id = s.add ("quantize", { { "starts", 100.0 }, { "grid", 3.0 } }, s.all());
             s.step();
-            const auto from = s.notes()[1];   // on 1, from 1.333
-            const auto records = wwd::layerRecords (*s.clip);
+            const auto from = wwd::stagesOf (*s.clip, 0)[1].written;   // plays on 1
             for (const auto by : { 0.1, 0.2, 0.3, 0.4 })
             {
                 auto to = from;
                 to.start += by;
-                wwd::restoreRecords (*s.clip, records, { to });
-                s.source->change ({ to });
+                wwd::rewrite (*s.clip, { to });
             }
             s.step();
             wwd::removeLayer (*s.clip, id);

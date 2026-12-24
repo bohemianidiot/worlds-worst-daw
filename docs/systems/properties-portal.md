@@ -177,11 +177,11 @@ Blocks, top to bottom, each only while it applies:
 
 **Tests:** tweak then reset gives back every note exactly; two layers, remove the first, and the second works on the originals; order matters and reorders; a hand move under Transpose, Humanize and a 100% Quantize; an edit from the Beat view between two tweaks; deleting, drawing, splitting and pasting under a layer; undo and redo across the first tweak; *Make permanent* changes no note, alone and with layers above and below; rolls stay put when another note moves or goes; − and + bounds; save and reopen, copy and split a clip; an older song; playback equals what's shown.
 
-### Written and playing (push 2 J, designed 2026-12-23, NOT BUILT YET)
+### Written and playing (push 2 J, designed 2026-12-23, built 2026-12-24)
 Stephen, 2026-12-23: "the faint mark where its based and the solid where its playing." **The solid note is where and how it plays; a faint mark shows where it was written.** The same for adjustments, the groove and modulation sources. Adjustments draw the result already, so they gain the mark. The groove was never drawn in the grid; now a swung note is drawn late, with its mark on the grid (DRAFT: it follows from his words, but it's new to see). Everything below is DRAFT.
 
 **What's drawn**
-- **The mark** is a hollow note in the track's colour, faint, with no fill, behind every solid note: style `arrangement/notes/written` (*Where a note was written*). It differs from a muted note (hollow, full strength) and from other clips' notes and repeats (faint, filled).
+- **The mark** is a hollow note, faint, with no fill, in the clip's line colour (as its waveform and start ticks are; the track's own colour couldn't be seen on a dark one), behind every solid note: style `arrangement/notes/written` (*Where a note was written*). It differs from a muted note (hollow, full strength) and from other clips' notes and repeats (faint, filled).
 - **In the velocity lane** the stalk is the velocity played; a small hollow dot in the same style is the one written.
 - **Selection, names and strength** go on the solid note. The mark can't be clicked.
 
@@ -197,17 +197,18 @@ Stephen, 2026-12-23: "the faint mark where its based and the solid where its pla
 
 **Editing**
 - **Click, box and the drawing tools go by the solid note.** A split cuts the written note at the same place along it. A time selection, and the commands on it, go by the clip's notes as adjusted, before groove and sources, so a bar holds the notes that belong to it.
-- **Dragging a solid note moves the written one by as much**, in time, pitch, length or velocity, and the effects work on it again, live, all through the drag. **The mark always follows the mouse exactly; the solid shows what will play**, so letting go changes nothing you see. (Today the solid follows the mouse without its adjustments, then jumps when you let go.) The readout gives both when they differ: *1.2.3, plays 1.3.1*.
+- **Dragging a solid note moves the written one by as much**, in time, pitch, length or velocity, and the effects work on it again, live, all through the drag. **The mark always follows the mouse exactly; the solid shows what will play**, so letting go changes nothing you see. (Today the solid follows the mouse without its adjustments, then jumps when you let go.) The Tool tab gives both when they differ: its fields hold the written note, and its heading says *1 note selected · plays 1.3.1, velocity 112* (only what differs, for one note); so does a note's tooltip.
 - **Under Add, Transpose, Humanize or the groove** the solid moves with the mouse too, being the same distance away all along; the groove, and a source, may differ a little at the new place.
 - **Under Quantize at 100%** the solid stays on its line while the mark moves away from it, then steps to the next line when the mark is nearer that one. So you see at once why the note won't sit between lines. At 50% it goes half way. *Set all to* is the same: the stalk stays, the dot moves.
 - **Under Mirror or Reverse** the solid goes the other way, as those do.
+- **Typed values, drags on a number and the arrows** set the written note, as a drag in the grid does. A split leaves its first half under its adjustments; the second is a note of its own, as it stood there.
 - **Snap** counts from the written note, so it lands on the grid even when the groove plays it late.
 
-**How it's built:** the written note of an adjusted one is `wwdWas` brought up to date (as `Work::hold` does), of any other the note itself. One function gives the panel pairs of *written* and *playing* for a pass: the adjustments, then sources (`drivenNotes`, modulation.md), then `GroovePlay`. A drag runs it over its preview instead of drawing the preview. An edit is saved as the change made to the written note, so a playing place is never saved as a written one.
+**How it's built:** the written note of an adjusted one is `wwdWas` brought up to date (as `Work::hold` does), of any other the note itself. One function gives the panel pairs of *written* and *playing* for a pass: the adjustments, then sources (`drivenNotes`, modulation.md), then `GroovePlay`: `stagesOf` (NoteLayers.h), and `rewrite` saves written notes. A drag runs it over its preview instead of drawing the preview. An edit is saved as the change made to the written note, so a playing place is never saved as a written one.
 
 **Tests:** marks only where something moved, by zoom and by number; a drag under each adjustment, Quantize at 50% and 100% included: the mark by exactly the mouse's move, and what's drawn before and after letting go the same; a grooved note dragged a 1/16 stays on the grid as written; the pass holds under the mouse, with a selection and in a drag, and catches up after; the first pass when stopped; a split and a velocity drag on a shifted note; what's solid equals `playbackSequence`, pass by pass, chance and early notes aside.
 
-### Driven amounts (push 2 J, designed 2026-12-23, NOT BUILT YET)
+### Driven amounts (push 2 J, designed 2026-12-23, built 2026-12-24)
 A source (LFO, macro, random) can turn an adjustment's or the groove's amount, note by note. The written note stays, the effects alter it, and it's drawn and edited as above. *Reset*, *Remove* and the eye take the source's effect with the adjustment's; *Make permanent* keeps the notes as shown. An adjustment with a source on it isn't at neutral, so it stays on its notes even with every number at its start. Connected by click (*Map to…*, or a row's right-click ▸ *Modulate*); under the row, a line per source with how far, dragged or typed. The rest: modulation.md "Map to…" and "Note amounts". Style: `arrangement/notes/portal/modulation` (*Modulated amount*, the line and dot under a value).
 
 **More tabs later** (not this build; filed): **Chance** (set, random, per-step pattern; with Beat II), **Strum** (M11's MIDI effects), **Time stretch** by a % (the selection's handles do it today), **Recombine** (Live's rotate pitches, lengths or velocities), **Restore** (Pro Tools' Restore Performance: back to the recorded timing). Each is one more tab, one description; the shell takes them.

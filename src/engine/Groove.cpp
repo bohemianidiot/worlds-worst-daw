@@ -334,9 +334,8 @@ GroovePlay::GroovePlay (const te::Clip& clip) : settings (grooveOf (clip)), seed
 size_t GroovePlay::stepAt (juce::int64 k) const
 {
     // The template runs through its steps and round again; on a triplet base, which can't hold it whole, from each bar's start.
-    const auto size = (juce::int64) groove.steps();
-    const auto cycle = stepsPerBeat() % 3 == 0 ? (juce::int64) stepsPerBeat() * 4 : size;
-    return (size_t) ((((k % cycle) + cycle) % cycle) % size);
+    const auto size = (juce::int64) groove.steps(), round = cycle();
+    return (size_t) ((((k % round) + round) % round) % size);
 }
 
 bool GroovePlay::isActive() const
@@ -397,17 +396,6 @@ Groove extractGroove (const std::vector<Note>& notes, const juce::String& name, 
     return g;
 }
 
-std::vector<Note> committed (const std::vector<Note>& notes, const GroovePlay& play)
-{
-    auto out = notes;
-    for (auto& n : out)
-    {
-        n.velocity = play.velocity (n.start, n.pitch, n.velocity);
-        n.start = play.start (n.start, n.pitch);
-    }
-    return out;
-}
-
 juce::String extractGroove (te::MidiClip& clip, GrooveTake take)
 {
     return addGroove (clip.edit, extractGroove (ClipNotes (clip).notes(), clip.getName(), take));
@@ -416,19 +404,10 @@ juce::String extractGroove (te::MidiClip& clip, GrooveTake take)
 void commitGroove (te::MidiClip& clip, int pass)
 {
     makeAllPermanent (clip, pass);   // the notes become what plays, so nothing is left to work on them
-    ClipNotes source (clip);
-    const auto notes = source.notes();
-    GroovePlay play (clip);
-    DriveReader reader (clip, pass);
-    const auto each = drivenGroove (clip, notes, reader);
-    std::vector<Note> written;
-    for (size_t i = 0; i < notes.size(); ++i)
-    {
-        if (! each.empty())
-            play.setAmounts (each[i]);
-        written.push_back (committed ({ notes[i] }, play).front());
-    }
-    source.change (written);
+    std::vector<Note> played;
+    for (const auto& s : stagesOf (clip, pass))
+        played.push_back (s.playing);
+    ClipNotes (clip).change (played);
     setGrooveDrives (clip, {});
     setGroove (clip, {});
 }

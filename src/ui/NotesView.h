@@ -75,6 +75,18 @@ public:
     /** A time selection (a ruler drag): the notes it catches become the selection, and the span is pinned. */
     void selectTime (NoteSpan);
 
+    /** The notes marked where they were written: the ones in view that play elsewhere, in the grid or (`inLane`) in the
+        velocity lane; only the selected ones' and those pointed at when there are too many, or by the setting. */
+    std::vector<const NoteStages*> marks (bool inLane) const;
+    /** The notes as shown now, a drag's changes in them, and where one is drawn. */
+    const std::vector<NoteStages>& shownStages() const { return stages; }
+    juce::Rectangle<float> noteBounds (const Note&) const;
+    /** Zooms and scrolls to these beats of the clip, across the grid. */
+    void showBeats (juce::Range<double>);
+    /** The beats across a number of pixels at this zoom. */
+    double beatsIn (float pixels) const { return pixels / pixelsPerBeat; }
+    static constexpr size_t mostMarks = 300;   // DRAFT
+
     const char* elementAt (juce::Point<int>) const override;
     /** The Properties panel down its side (properties-portal.md): shown or hidden (P, the header's button, which shows
         while a clip is open). */
@@ -109,6 +121,17 @@ private:
     std::unique_ptr<NoteSource> source;
     juce::String shownKey;              // what `source` shows, to keep the view when the selection doesn't change it
     std::vector<Note> notes;            // the source's notes, as of the last song change
+    /** The same notes in the same order as written, adjusted and playing in the pass shown, with a drag's preview; then a
+        painted run (properties-portal.md "Written and playing"). */
+    std::vector<NoteStages> stages;
+    void stage();
+    /** The pass of the clip's loop that's shown, of how many (1: they're all alike). It follows the playhead, but never while
+        you're at the notes. */
+    int pass = 0, passes = 1;
+    void followPass();
+    /** The notes in another pass, for the loop's repeats; found when drawn. */
+    const std::vector<NoteStages>& stagesIn (int pass) const;
+    mutable std::map<int, std::vector<NoteStages>> repeats;
     std::set<NoteId> selected;
 
     /** Another clip's note, drawn faintly behind these (8.2), in this source's beats. The colour is found when
@@ -126,6 +149,8 @@ private:
     /** A note's value in the Velocity or Release lane. */
     static int laneValueOf (const Note&, int kind);
     static void setLaneValue (Note&, int kind, int value);
+    /** The written note that plays this value in a stalk lane, as far as what's on it allows. */
+    static Note playingAt (const NoteStages&, int kind, int value);
     static int stalkDefault (int kind);
     std::unique_ptr<ToolRow> toolRow;
     /** The lanes under (or over) the notes: Velocity, Release and the clip's controllers. */
@@ -196,9 +221,9 @@ private:
 
     Drag drag = Drag::none;
     juce::Point<int> dragFrom;
-    std::vector<Note> dragNotes;        // the notes a drag changes, as they were when it began
-    Note anchor;                        // the note under the mouse when it began
-    std::vector<Note> preview;          // those notes as they'd be if the drag ended now
+    std::vector<NoteStages> dragged;    // the notes a drag changes, as they were when it began
+    Note anchor;                        // the note under the mouse when it began, as written
+    std::vector<Note> preview;          // those notes, as written, if the drag ended now
     std::set<NoteId> boxKeeps;          // selected before an adding box began
     NoteId takesOut = 0;                // a selected note pressed with an adding key: out of the selection unless it's dragged
     juce::Rectangle<int> box;
@@ -218,10 +243,11 @@ private:
     double splitBeatAt (juce::Point<int> p) const;
     /** The notes a Split click at `beat` cuts: every note crossing it (`all`: the option, or Shift), the selected ones,
         or the one nearest `p` (and every selected one, when it is selected). */
-    std::vector<Note> splitTargets (juce::Point<int> p, double beat, bool all) const;
+    std::vector<NoteStages> splitTargets (juce::Point<int> p, double beat, bool all) const;
     bool cutsEvery (bool shift) const { return shift || tools.cuts == NoteToolOptions::Cuts::every; }
-    /** The cut itself: in two, or into pieces, the later pieces' velocity by the option. */
-    NoteEdit splitEdit (const std::vector<Note>&, double beat) const;
+    /** The cut itself: in two at the place along the note that plays at `beat`, or into pieces, the later pieces' velocity by the
+        option. `changed` are as written, `added` as they are in the clip. */
+    NoteEdit splitEdit (const std::vector<NoteStages>&, double beat) const;
     /** What the Erase tool takes. */
     bool erasesNotes() const { return tools.erases != NoteToolOptions::Erases::points; }
     bool erasesLanes() const { return tools.erases != NoteToolOptions::Erases::notes; }
@@ -233,11 +259,11 @@ private:
     juce::Array<int> linePoints;
     static inline bool lineCopied = false;   // whether the last copy here was of a line's points
     std::shared_ptr<const NoteLane> laneOf (NoteId) const;
-    LaneGeometry lineGeometry (const Note&) const;
-    const Note* findNote (NoteId) const;
+    LaneGeometry lineGeometry (const NoteStages&) const;
+    const NoteStages* findNote (NoteId) const;
     bool hasLines() const;
     /** With the Pitch line tool, the note a press at `p` is about: one whose line is there (`onLine`), else the one there. */
-    const Note* lineTarget (juce::Point<int> p, bool& onLine) const;
+    const NoteStages* lineTarget (juce::Point<int> p, bool& onLine) const;
     /** The Pitch line tool's press in the grid; false: the press is another's (a menu, a box over notes). */
     bool pressLine (const juce::MouseEvent&);
     void clearLine() { lineNote = 0; linePoints.clear(); }
@@ -300,7 +326,6 @@ private:
     double xToBeat (float x) const;
     float pitchToY (int pitch) const;
     int yToPitch (int y) const;
-    juce::Rectangle<float> noteBounds (const Note&) const;
     void clampScroll();
 
     /** The grid step in beats at the current zoom (0: Snap is off), whatever the modifier keys. */
@@ -314,14 +339,21 @@ private:
     double snapTo (double beat, double step, bool floor = false) const;
     double minLength() const;
 
-    /** The notes as drawn now: the source's, with a drag's preview over them. */
-    std::vector<Note> shownNotes() const;
-    const Note* noteAt (juce::Point<int>, Drag& mode) const;
+    bool isErasing (const NoteStages& s) const { return erasing.contains (s.adjusted.id); }
+    /** The note that plays there (its mark can't be clicked). */
+    const NoteStages* noteAt (juce::Point<int>, Drag& mode) const;
     std::vector<Note> selectedNotes() const;
+    std::vector<NoteStages> selectedStages() const;
+    static std::vector<Note> writtenOf (const std::vector<NoteStages>&);
+    std::vector<Note> selectedWritten() const { return writtenOf (selectedStages()); }
+    /** What of a note plays otherwise than it's written: "plays F#3, 1.3.1"; empty: nothing. */
+    juce::String playsText (const NoteStages&) const;
+    /** An edit of the notes as adjusted; what's on them works on it again. */
     void commit (const std::vector<Note>& changed);
+    /** Notes as they're now written. */
+    void saveWritten (const std::vector<Note>&);
     /** Starts an undo step. */
     void begin();
-    LayerRecords records;               // the notes' under their adjustments, when it began
     std::set<NoteId> litNotes;             // the notes of the adjustment the mouse is on in Properties
     void audition (int pitch, int velocity = 100);
     void moveSelection (double beats, int semitones);
@@ -378,7 +410,7 @@ private:
             selectTime (pin.span);
     }
     void focusLost (FocusChangeType) override { borrow = {}; }
-    void frame() override { if (isShowing()) { updatePlayhead(); updateSplitHover(); portal->poll(); } }
+    void frame() override { if (isShowing()) { updatePlayhead(); followPass(); updateSplitHover(); portal->poll(); } }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { showSource(); }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NotesView)

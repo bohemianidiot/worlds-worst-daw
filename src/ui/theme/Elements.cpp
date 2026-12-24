@@ -56,6 +56,7 @@ std::vector<ElementInfo> build()
         { "arrangement/notes/note", "Note", Zone::arrangement, std::nullopt, "clip", "fill, outline, start" },
         { "arrangement/notes/pitchLine", "Pitch line on a note", Zone::arrangement, std::nullopt, "selection", "colour" },
         { "arrangement/notes/ghost", "Ghost note", Zone::arrangement, std::nullopt, "clip", "fill, outline" },
+        { "arrangement/notes/written", "Where a note was written", Zone::arrangement, std::nullopt, "clip", "outline, its strength" },
         { "arrangement/notes/keys", "Keyboard", Zone::arrangement, std::nullopt, "header", "fill, divider" },
         { "arrangement/notes/velocity", "Velocity lane", Zone::arrangement, std::nullopt, "ruler", "fill" },
         { "arrangement/notes/laneData", "Lane data dot", Zone::arrangement, std::nullopt, "selection", "colour" },

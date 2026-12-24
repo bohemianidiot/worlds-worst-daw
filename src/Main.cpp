@@ -693,6 +693,16 @@ public:
         {
             shoot ("notes-map", *getTopLevelComponent());
             session->song.getControlLearn().stop();
+            session->notes.getAdjustments().setValue ("velocity", "add", 30.0);
+            session->notes.showBeats ({ 0.0, 4.0 });   // a bar, close enough to see where each note was written
+            if (auto* clip = dynamic_cast<wwd::te::MidiClip*> (session->selection.getEditedClip()))
+                wwd::setGroove (*clip, { "Swing 16ths", 100.0f });
+        });
+        add ([this, shoot, driven]
+        {
+            shoot ("notes-written", *getTopLevelComponent());
+            if (auto* clip = dynamic_cast<wwd::te::MidiClip*> (session->selection.getEditedClip()))
+                wwd::setGroove (*clip, {});
             for (const auto& id : { driven->first, driven->second })
                 if (const auto source = wwd::findSource (session->song.getEdit(), id))
                     wwd::removeSource (source);

@@ -125,7 +125,7 @@ PortalTab NoteAdjustments::describe (const Tab& t)
         if (auto* clip = host.clip(); clip != nullptr && now != nullptr)
         {
             startStep();
-            makePermanent (*clip, now->layer);
+            makePermanent (*clip, now->layer, host.pass());
             host.notesChanged();
             dragEnds();
         }

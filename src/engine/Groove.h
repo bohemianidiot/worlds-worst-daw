@@ -91,6 +91,8 @@ public:
     void setAmounts (const GrooveSettings& to) { settings = to; }
 
     bool isActive() const;
+    /** After how many beats its template begins again. */
+    double cycleBeats() const { return (double) cycle() / stepsPerBeat(); }
     double start (double beat, int pitch) const;
     int velocity (double beat, int pitch, int velocity) const;
 
@@ -100,6 +102,7 @@ private:
     juce::int64 seed = 0;
     std::function<double (double)> beatsPerSecondAt;
 
+    juce::int64 cycle() const { return stepsPerBeat() % 3 == 0 ? (juce::int64) stepsPerBeat() * 4 : (juce::int64) groove.steps(); }
     int stepsPerBeat() const { return settings.base > 0 ? settings.base : groove.stepsPerBeat; }
     /** The template's step that plays at the `k`th step from beat 0. */
     size_t stepAt (juce::int64 k) const;
@@ -110,8 +113,6 @@ enum class GrooveTake { both, timing, velocity };
 /** A groove measured from notes against the 1/16 grid: each step's average lateness, and its velocity against the
     notes' average. */
 Groove extractGroove (const std::vector<Note>&, const juce::String& name, GrooveTake = GrooveTake::both);
-/** What the groove plays, written into the notes (timing and velocity). */
-std::vector<Note> committed (const std::vector<Note>&, const GroovePlay&);
 
 /** Groove from this clip: adds a groove measured from its notes to the song, named after it; returns its name. Joins
     the caller's undo step. */

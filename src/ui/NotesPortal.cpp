@@ -205,14 +205,20 @@ PortalBlock NotesView::describeSelection()
     b.heading = [this]
     {
         const auto n = selected.size();
-        return n == 0 ? juce::String ("Nothing selected (whole clip)")
-                      : juce::String ((int) n) + (n == 1 ? " note selected" : " notes selected");
+        const juce::String dot (juce::CharPointer_UTF8 (" \xc2\xb7 "));
+        auto text = n == 0 ? juce::String ("Nothing selected (whole clip)") : juce::String ((int) n) + (n == 1 ? " note selected" : " notes selected");
+        if (const auto* only = n == 1 ? findNote (*selected.begin()) : nullptr)
+            if (const auto plays = playsText (*only); plays.isNotEmpty())
+                text << dot << plays;
+        if (passes > 1)
+            text << dot << "pass " << pass + 1 << " of " << passes;
+        return text;
     };
     const auto any = [this] { return ! selected.empty(); };
     const auto offset = [this] { return source != nullptr ? source->songOffset() : 0.0; };
     const auto sharedBeats = [this] (bool starts) -> std::optional<double>
     {
-        const auto list = selectedNotes();
+        const auto list = selectedWritten();
         if (list.empty())
             return std::nullopt;
         const auto of = [starts] (const Note& n) { return starts ? n.start : n.length; };
@@ -223,7 +229,7 @@ PortalBlock NotesView::describeSelection()
     };
     const auto firstStart = [this]
     {
-        const auto list = selectedNotes();
+        const auto list = selectedWritten();
         return list.empty() ? 0.0 : list.front().start;
     };
 
@@ -231,12 +237,12 @@ PortalBlock NotesView::describeSelection()
     const auto base = std::make_shared<std::vector<Note>>();
     const auto draggable = [this, base] (PortalRow field, std::function<std::vector<Note> (const std::vector<Note>&, int)> moved)
     {
-        field.dragStarted = [this, base] { begin(); *base = selectedNotes(); };
+        field.dragStarted = [this, base] { begin(); *base = selectedWritten(); };
         field.nudge = [this, base, moved = std::move (moved)] (int steps)
         {
             if (source == nullptr || base->empty())
                 return;
-            commit (moved (*base, steps));
+            saveWritten (moved (*base, steps));
             refresh();
         };
         return field;
@@ -249,14 +255,14 @@ PortalBlock NotesView::describeSelection()
     };
     const auto hear = [this] (NoteValue v)
     {
-        if (const auto now = selectedNotes(); v == NoteValue::pitch && now.size() == 1 && tools.hearMoves)
-            audition (now.front().pitch, now.front().velocity);
+        if (const auto now = selectedStages(); v == NoteValue::pitch && now.size() == 1 && tools.hearMoves)
+            audition (now.front().playing.pitch, now.front().playing.velocity);
     };
     const auto numberField = [this, draggable, restart, hear] (const juce::String& id, const juce::String& label, const juce::String& tip, NoteValue v,
                                                                std::function<juce::String (int)> show, std::function<std::optional<int> (const juce::String&)> read)
     {
         auto field = draggable (fieldRow (id, label, tip + ". Type a value to set every selected note to it, or +5 or -5 to move each by that much; drag it to move them all",
-                         [this, v, show] { const auto s = shared (selectedNotes(), v); return s ? show (*s) : selected.empty() ? juce::String() : juce::String (mixed); },
+                         [this, v, show] { const auto s = shared (selectedWritten(), v); return s ? show (*s) : selected.empty() ? juce::String() : juce::String (mixed); },
                          [this, v, read, restart, hear] (const juce::String& typed)
                          {
                              const auto change = typedChange (typed);
@@ -264,7 +270,7 @@ PortalBlock NotesView::describeSelection()
                              if (! amount || source == nullptr || selected.empty())
                                  return;
                              begin();
-                             commit (withValue (selectedNotes(), v, *amount, change.relative, source->pitches()));
+                             saveWritten (withValue (selectedWritten(), v, *amount, change.relative, source->pitches()));
                              restart (v);
                              refresh();
                              hear (v);
@@ -272,9 +278,9 @@ PortalBlock NotesView::describeSelection()
                          [this, v] (const std::vector<Note>& from, int steps) { return withValue (from, v, steps, true, source->pitches()); });
         field.nudge = [this, v, hear, move = field.nudge] (int steps)
         {
-            const auto was = shared (selectedNotes(), v);
+            const auto was = shared (selectedWritten(), v);
             move (steps);
-            if (shared (selectedNotes(), v) != was)
+            if (shared (selectedWritten(), v) != was)
                 hear (v);
         };
         field.dragEnded = [restart, v] { restart (v); };
@@ -288,13 +294,13 @@ PortalBlock NotesView::describeSelection()
     auto pitch = numberField ("notes.note.pitch", "Pitch", "The selected notes' pitch, a name like F#3 or a number", NoteValue::pitch,
                               [] (int p) { return pitchName (p); }, [] (const juce::String& t) { return parsePitch (t); });
     auto row = choiceRow ("notes.note.row", "Row", "The beat row the selected notes sit on", {},
-                          [this] { const auto s = shared (selectedNotes(), NoteValue::pitch); return s && *s >= lowestPitch() && *s <= highestPitch() ? *s - lowestPitch() : -1; },
+                          [this] { const auto s = shared (selectedWritten(), NoteValue::pitch); return s && *s >= lowestPitch() && *s <= highestPitch() ? *s - lowestPitch() : -1; },
                           [this] (int i)
                           {
                               if (source == nullptr || selected.empty())
                                   return;
                               begin();
-                              commit (withValue (selectedNotes(), NoteValue::pitch, lowestPitch() + i, false, source->pitches()));
+                              saveWritten (withValue (selectedWritten(), NoteValue::pitch, lowestPitch() + i, false, source->pitches()));
                               refresh();
                           });
     row.unset = mixed;
@@ -328,7 +334,7 @@ PortalBlock NotesView::describeSelection()
                                if (change.relative)
                                    return moveSelection (*beats, 0);
                                begin();
-                               commit (withStart (selectedNotes(), *beats));
+                               saveWritten (withStart (selectedWritten(), *beats));
                                refresh();
                            });
     auto length = fieldRow ("notes.note.length", "Length", "How long the selected notes are, in bars.beats.ticks or a note value like 1/16. Type a length to set every note to it, or +1/16 or -1/16 to change each by that much",
@@ -343,28 +349,28 @@ PortalBlock NotesView::describeSelection()
                                 if (! beats)
                                     return;
                                 begin();
-                                commit (withLength (selectedNotes(), minus ? -*beats : *beats, change.relative, minLength()));
+                                saveWritten (withLength (selectedWritten(), minus ? -*beats : *beats, change.relative, minLength()));
                                 refresh();
                             });
     auto velocity = numberField ("notes.note.velocity", "Velocity", "How hard the selected notes play, 1 to 127", NoteValue::velocity, plain, number);
     auto release = numberField ("notes.note.release", "Release", "The note-off's velocity, 1 to 127 (64 is MIDI's \"none\")", NoteValue::release, plain, number);
     auto chance = numberField ("notes.note.chance", "Chance", "How often the selected notes sound, 0 to 100%", NoteValue::chance, [] (int c) { return juce::String (c) + "%"; }, number);
     auto muted = toggleRow ("notes.note.muted", "Muted", "The selected notes stay but are silent; drawn hollow",
-                            [this] { const auto list = selectedNotes(); return ! list.empty() && list.front().muted; },
+                            [this] { const auto list = selectedWritten(); return ! list.empty() && list.front().muted; },
                             [this] (bool on)
                             {
                                 if (source == nullptr || selected.empty())
                                     return;
                                 begin();
-                                auto list = selectedNotes();
+                                auto list = selectedWritten();
                                 for (auto& n : list)
                                     n.muted = on;
-                                commit (list);
+                                saveWritten (list);
                                 refresh();
                             });
     muted.get = [this]   // some of them: mixed
     {
-        const auto list = selectedNotes();
+        const auto list = selectedWritten();
         const auto n = std::count_if (list.begin(), list.end(), [] (const Note& note) { return note.muted; });
         return n == 0 ? 0.0 : n == (int) list.size() ? 1.0 : -1.0;
     };
@@ -377,7 +383,7 @@ PortalBlock NotesView::describeSelection()
     {
         *moving = { {}, snapshot(), pin.holds (selected, shownKey), 0.0 };
         begin();
-        moving->from = selectedNotes();
+        moving->from = selectedWritten();
     };
     start.nudge = [this, moving, byStep] (int steps)
     {
@@ -385,7 +391,7 @@ PortalBlock NotesView::describeSelection()
             return;
         const auto to = wwd::moved (moving->from, byStep (steps), 0, source->pitches());
         moving->by = to.front().start - moving->from.front().start;
-        commit (to);
+        saveWritten (to);
         if (moving->pinned)
             pinSpan (moving->pin.span.movedBy (moving->by));
         refresh();
@@ -499,7 +505,7 @@ PortalBlock NotesView::describeTimeSelection()
                                      return;
                                  const auto before = snapshot();
                                  begin();
-                                 commit (stretchSpan (selectedNotes(), from, to).changed);
+                                 saveWritten (stretchSpan (selectedWritten(), from, to).changed);
                                  if (auto* clip = controllerClip())
                                      stretchControllers (*clip, { from.start, from.end }, { to.start, to.end });
                                  pinSpan (to, &before);
@@ -939,6 +945,7 @@ std::vector<PortalBlock> NotesView::describeSettings()
         when (tracks, [this, others] { return others() && setting (settings::notesOtherFrom) == OtherClips::picked; }),
         own (settings::notesFollow, "follow"),
         own (settings::notesVelocityStrength, "velocityStrength"),
+        own (settings::notesWritten, "written"),
         own (settings::notesHearKeys, "hearKeys"),
         rare (own (settings::notesVelocityLane, "velocityLane")),
         rare (own (settings::notesDataLanes, "dataLanes")),

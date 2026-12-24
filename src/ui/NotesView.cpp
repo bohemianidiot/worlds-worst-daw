@@ -11,6 +11,7 @@
 #include "engine/Session.h"
 #include "engine/Song.h"
 #include "engine/Transport.h"
+#include "engine/Timeline.h"
 #include "theme/Elements.h"
 #include <numeric>
 
@@ -253,7 +254,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         operateNow ([] (std::vector<Note> some) { for (auto& n : some) n.line.clear(); return some; });
     }, [this] { return hasLines(); });
     handle ("notes.mute", [this] { muteNotes(); }, hasAnyNotes);
-    handle ("notes.flattenAdjustments", [this] { begin(); makeAllPermanent (*shownClip()); refresh(); },
+    handle ("notes.flattenAdjustments", [this] { begin(); makeAllPermanent (*shownClip(), pass); refresh(); },
             [this] { return shownClip() != nullptr && ! layersOf (*shownClip()).empty(); });
     // The groove is the clip's (the app's handlers take selected clips).
     const auto editedClip = [this] { return shownClip(); };
@@ -262,7 +263,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         showGrooveShape ([editedClip, view = juce::Component::SafePointer<NotesView> (this)] { return view != nullptr ? editedClip() : nullptr; }, { juce::Desktop::getMousePosition(), juce::Desktop::getMousePosition().translated (1, 1) });
     }, [editedClip] { return editedClip() != nullptr && ! grooveOf (*editedClip()).isOff(); });
     handle ("notes.extractGroove", [this, editedClip] { begin(); extractGroove (*editedClip(), adjustments->grooveTake()); }, hasAnyNotes);
-    handle ("notes.commitGroove", [this, editedClip] { begin(); commitGroove (*editedClip()); refresh(); },
+    handle ("notes.commitGroove", [this, editedClip] { begin(); commitGroove (*editedClip(), pass); refresh(); },
             [editedClip] { return editedClip() != nullptr && ! grooveOf (*editedClip()).isOff(); });
     for (const auto& info : toolList)
         handle (info.action, [this, info] { chooseTool (info.tool, info.action); }, hasSource, [this, info] { return tool == info.tool; });
@@ -383,6 +384,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     };
     panelHost.place = [this] { return notePlace(); };
     panelHost.clip = [this] { return shownClip(); };
+    panelHost.pass = [this] { return pass; };
     panelHost.actsOn = [this]
     {
         const auto n = selected.size();
@@ -395,7 +397,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     {
         followWatcher = std::make_unique<SettingsWatcher> (*storage, std::vector<const SettingInfo*> { &settings::notesFollow }, [this] { followHeld = false; });
         settingsWatcher = std::make_unique<SettingsWatcher> (*storage, std::vector<const SettingInfo*> {
-            &settings::notesOtherClips, &settings::notesOtherStrength, &settings::notesOtherFrom, &settings::notesFollow, &settings::notesVelocityStrength,
+            &settings::notesOtherClips, &settings::notesOtherStrength, &settings::notesOtherFrom, &settings::notesFollow, &settings::notesVelocityStrength, &settings::notesWritten,
             &settings::notesHearKeys, &settings::notesBoxToNotes, &settings::notesBendSnap, &settings::notesVelocityLane, &settings::notesDataLanes, &settings::notesTallestLane }, [this]
         {
             refresh();
@@ -454,6 +456,7 @@ void NotesView::showSource()
     if (key == shownKey)
         return;
     shownKey = key;
+    pass = 0;
     source = std::move (next);
     selected.clear();
     clearSpan();
@@ -473,8 +476,12 @@ void NotesView::refresh()
     {
         return std::none_of (notes.begin(), notes.end(), [id] (const Note& n) { return n.id == id; });
     });
+    auto* clip = shownClip();
+    passes = clip != nullptr && passesDiffer (*clip) ? passesOf (*clip) : 1;
+    pass = std::min (pass, passes - 1);
+    stage();
     if (const auto* n = findNote (lineNote))
-        linePoints.removeIf ([count = (int) n->line.size()] (int i) { return i >= count; });
+        linePoints.removeIf ([count = (int) n->adjusted.line.size()] (int i) { return i >= count; });
     else
         clearLine();
     findRows();
@@ -533,14 +540,19 @@ int NotesView::rootKey() const
     return sampler != nullptr ? juce::roundToInt (sampler->rootKey->getCurrentValue()) : -1;
 }
 
+void NotesView::showBeats (juce::Range<double> beats)
+{
+    viewStart = beats.getStart();
+    pixelsPerBeat = gridArea().getWidth() / beats.getLength();
+    repaint();
+}
+
 void NotesView::zoomToFit()
 {
     if (source == nullptr || gridArea().isEmpty())
         return;
     const auto shown = source->range();
-    const auto length = std::max (4.0, shown.getLength());
-    viewStart = shown.getStart();
-    pixelsPerBeat = gridArea().getWidth() / length;
+    showBeats (shown.withLength (std::max (4.0, shown.getLength())));
 
     // Centre on the notes, or on C3-C5 when there are none.
     int low = 48, high = 72;
@@ -670,8 +682,6 @@ void NotesView::openAdjustment (const juce::String& tab)
 void NotesView::begin()
 {
     edit.getUndoManager().beginNewTransaction();
-    if (auto* clip = shownClip())
-        records = layerRecords (*clip);
 }
 
 juce::Rectangle<float> NotesView::braceArea() const
@@ -796,8 +806,8 @@ void NotesView::findRows()
     const auto settings = notesSettingsOf (edit);
     const auto folds = settings.foldToScale && settings.scale >= 0 && ! namedLanes();
     std::set<int> held;
-    for (const auto& n : notes)
-        held.insert (n.pitch);
+    for (const auto& s : stages)
+        held.insert ({ s.written.pitch, s.adjusted.pitch, s.playing.pitch });
     for (int pitch = highestPitch(); pitch >= lowestPitch(); --pitch)
         if (! folds || held.contains (pitch) || inScale (pitch, settings.scaleRoot, settings.scale))
             rows.push_back (pitch);
@@ -883,25 +893,76 @@ double NotesView::minLength() const
 //==============================================================================
 // Notes
 
-std::vector<Note> NotesView::shownNotes() const
+void NotesView::stage()
 {
-    auto list = notes;
-    for (const auto& p : preview)
-        for (auto& n : list)
-            if (n.id == p.id)
-                n = p;
-    std::erase_if (list, [this] (const Note& n) { return erasing.contains (n.id); });
-    list.insert (list.end(), adding.begin(), adding.end());
-    return list;
+    auto* clip = shownClip();
+    stages = clip != nullptr ? stagesOf (*clip, pass, preview, adding) : std::vector<NoteStages>();
+    repeats.clear();
 }
 
-const Note* NotesView::noteAt (juce::Point<int> p, Drag& mode) const
+const std::vector<NoteStages>& NotesView::stagesIn (int other) const
+{
+    if (passes < 2 || other == pass)
+        return stages;
+    const auto [it, isNew] = repeats.try_emplace (other);
+    if (isNew)
+        it->second = stagesOf (*shownClip(), other, preview, adding);
+    return it->second;
+}
+
+void NotesView::followPass()
+{
+    // Notes never move while you're at them; the pass catches up once the mouse has left and nothing is selected.
+    const auto p = getMouseXYRelative();
+    if (passes < 2 || drag != Drag::none || ! selected.empty()
+        || (isMouseOver() && (gridArea().contains (p) || laneStack->stalkLaneAt (p).has_value())))
+        return;
+    auto now = 0;
+    if (const auto beat = playheadBeat(); edit.getTransport().isPlaying() && source->range().contains (beat))
+        now = juce::jlimit (0, passes - 1, (int) std::floor ((beat - source->loop().getStart()) / source->loop().getLength()));
+    if (now == pass)
+        return;
+    pass = now;
+    stage();
+    portal->refresh();
+    repaint();
+}
+
+std::vector<const NoteStages*> NotesView::marks (bool inLane) const
+{
+    constexpr auto shows = 2.0;   // pixels: less than this isn't seen as moved
+    const auto wanted = setting (settings::notesWritten);
+    if (wanted == WrittenNotes::off)
+        return {};
+    const auto laneHeight = (float) laneStack->areaOf (lanes::velocity).getHeight();
+    const auto view = gridArea().toFloat();
+    std::vector<const NoteStages*> all, near;
+    for (const auto& s : stages)
+    {
+        const auto& w = s.written;
+        const auto& p = s.playing;
+        const auto moved = inLane ? (float) std::abs (w.velocity - p.velocity) * laneHeight / 127.0f >= shows
+                                  : w.pitch != p.pitch || std::abs (w.start - p.start) * pixelsPerBeat >= shows
+                                        || std::abs (w.start + w.length - p.start - p.length) * pixelsPerBeat >= shows;
+        if (! moved || isErasing (s))
+            continue;
+        const auto at = noteBounds (inLane ? p : w);
+        if (inLane ? at.getX() < view.getX() || at.getX() > view.getRight() : ! at.intersects (view))
+            continue;
+        all.push_back (&s);
+        if (selected.contains (w.id) || litNotes.contains (w.id))
+            near.push_back (&s);
+    }
+    return wanted == WrittenNotes::selected || all.size() > mostMarks ? near : all;
+}
+
+const NoteStages* NotesView::noteAt (juce::Point<int> p, Drag& mode) const
 {
     const auto edge = (float) ThemeLookAndFeel::theme (*this).size.edgeGrab;
     // The top-most (last drawn) first.
-    for (auto it = notes.rbegin(); it != notes.rend(); ++it)
+    for (auto it = stages.rbegin(); it != stages.rend(); ++it)
     {
-        const auto r = noteBounds (*it);
+        const auto r = noteBounds (it->playing);
         if (! r.contains (p.toFloat()))
             continue;
         const auto grab = std::min (edge, r.getWidth() / 3);
@@ -921,13 +982,46 @@ std::vector<Note> NotesView::selectedNotes() const
     return list;
 }
 
+std::vector<NoteStages> NotesView::selectedStages() const
+{
+    std::vector<NoteStages> list;
+    for (const auto& s : stages)
+        if (selected.contains (s.adjusted.id))
+            list.push_back (s);
+    return list;
+}
+
+std::vector<Note> NotesView::writtenOf (const std::vector<NoteStages>& some)
+{
+    std::vector<Note> list;
+    for (const auto& s : some)
+        list.push_back (s.written);
+    return list;
+}
+
+juce::String NotesView::playsText (const NoteStages& s) const
+{
+    juce::StringArray parts;
+    if (s.playing.pitch != s.written.pitch)
+        parts.add (rowName (s.playing.pitch));
+    const auto place = [this] (const Note& n) { return positionText (edit, source->songOffset() + n.start); };
+    if (const auto at = place (s.playing); at != place (s.written))
+        parts.add (at);
+    if (s.playing.velocity != s.written.velocity)
+        parts.add ("velocity " + juce::String (s.playing.velocity));
+    return parts.isEmpty() ? juce::String() : "plays " + parts.joinIntoString (", ");
+}
+
+void NotesView::saveWritten (const std::vector<Note>& written)
+{
+    if (auto* clip = shownClip(); clip != nullptr && ! written.empty())
+        rewrite (*clip, written);
+}
+
 void NotesView::commit (const std::vector<Note>& changed)
 {
     if (source == nullptr || changed.empty())
         return;
-    // A drag in Properties commits again and again, each time from where the notes began: so do their records under the layers.
-    if (auto* clip = shownClip())
-        restoreRecords (*clip, records, changed);
     const auto ids = source->change (changed);
     for (size_t i = 0; i < ids.size(); ++i)
         if (selected.erase (changed[i].id) > 0)
@@ -966,11 +1060,11 @@ void NotesView::moveSelection (double beats, int semitones)
         return;
     }
     begin();
-    const auto now = selectedNotes();
+    const auto now = selectedWritten();
     auto after = wwd::moved (now, beats, semitones, source->pitches());
     if (semitones != 0)   // an arrow goes on to the scale's next note that way
         after = onScale (std::move (after), std::abs (semitones) >= 12 ? 0 : semitones > 0 ? 1 : -1);
-    commit (after);
+    saveWritten (after);
     if (pinned && ! now.empty())   // a pinned span goes with its notes (a time selection's points too)
     {
         const auto delta = after.front().start - now.front().start;
@@ -978,8 +1072,8 @@ void NotesView::moveSelection (double beats, int semitones)
         pinSpan (pin.span.movedBy (delta), &before);
     }
     refresh();   // a second arrow before the song's next change must read these
-    if (semitones != 0 && now.size() == 1 && tools.hearMoves)
-        audition (after.front().pitch, now.front().velocity);
+    if (const auto some = selectedStages(); semitones != 0 && some.size() == 1 && tools.hearMoves)
+        audition (some.front().playing.pitch, some.front().playing.velocity);
 }
 
 void NotesView::applyEdit (const NoteEdit& e)
@@ -1024,7 +1118,7 @@ void NotesView::selectAll()
         laneStack->selectAll();
         return;
     }
-    if (const auto* n = findNote (lineNote); n != nullptr && ! n->line.empty())   // the line last pressed: all its points
+    if (const auto* n = findNote (lineNote); n != nullptr && ! n->adjusted.line.empty())   // the line last pressed: all its points
     {
         lines.selectAll (*laneOf (lineNote));
         return;
@@ -1080,7 +1174,7 @@ void NotesView::paste()
     if (const auto* n = findNote (lineNote); n != nullptr && lineCopied && lines.canPaste())   // points into the line last pressed: at the playhead, or the note's start
     {
         const auto at = snap (playheadBeat());
-        lines.paste (*laneOf (lineNote), at >= n->start && at < n->start + n->length ? at : n->start);
+        lines.paste (*laneOf (lineNote), at >= n->adjusted.start && at < n->adjusted.start + n->adjusted.length ? at : n->adjusted.start);
         refresh();
         return;
     }
@@ -1292,7 +1386,6 @@ void NotesView::paint (juce::Graphics& g)
     auto* clipShown = shownClip();
     const auto noteColour = clipShown != nullptr                  ? clipColour (t, part, *clipShown)
                           : track != nullptr && usesTrackColour (part, track) ? t.trackColour (colourIndex (*track)) : t.roles.clipMidiFill;
-    const auto shown = shownNotes();
     const auto strength = [byVelocity = setting (settings::notesVelocityStrength)] (int velocity) { return ! byVelocity ? 1.0f : juce::jmap ((float) velocity, 1.0f, 127.0f, 0.35f, 1.0f); };   // DRAFT
     const auto isSelected = [this] (const Note& n) { return selected.contains (n.id); };
     {
@@ -1322,18 +1415,34 @@ void NotesView::paint (juce::Graphics& g)
         {
             const auto end = source->range().getEnd();
             g.setColour (noteColour.withMultipliedAlpha (ghostPart.fill));
-            for (const auto& n : shown)
-                if (loop.contains (n.start))
-                    for (auto k = 1; n.start + k * loop.getLength() < end; ++k)
+            for (auto k = 1; loop.getStart() + k * loop.getLength() < end; ++k)
+            {
+                const auto by = k * loop.getLength();
+                if (beatToX (loop.getStart() + by) > (float) grid.getRight())
+                    break;
+                if (beatToX (loop.getEnd() + by + loop.getLength()) < (float) grid.getX())   // even its longest notes
+                    continue;
+                for (const auto& s : stagesIn (k))
+                    if (loop.contains (s.adjusted.start) && ! isErasing (s) && s.playing.start + by < end)
                     {
-                        auto copy = n;
-                        copy.start += k * loop.getLength();
+                        auto copy = s.playing;
+                        copy.start += by;
                         copy.length = std::min (copy.length, end - copy.start);
-                        const auto r = noteBounds (copy).reduced (0.0f, lw);
-                        if (r.getX() > (float) grid.getRight())
-                            break;
-                        g.fillRoundedRectangle (r, ghostPart.radius);
+                        if (const auto r = noteBounds (copy).reduced (0.0f, lw); r.intersects (grid.toFloat()))
+                            g.fillRoundedRectangle (r, ghostPart.radius);
                     }
+            }
+        }
+        // Where a note was written, when it plays elsewhere: hollow and faint, behind every solid one.
+        const auto& writtenPart = t.partsOf ("arrangement/notes/written").clip;
+        const auto writtenLine = std::max (writtenPart.outline, lw);
+        const auto writtenColour = lineColour (part.wave, over (noteColour, t.roles.trackLane)).withMultipliedAlpha (writtenPart.fill);
+        for (const auto* s : marks (false))
+        {
+            const auto r = noteBounds (s->written).reduced (0.0f, lw);
+            paintGlow (g, r, writtenPart.radius, writtenColour, writtenPart.glow);
+            g.setColour (writtenColour);
+            g.drawRoundedRectangle (r.reduced (writtenLine / 2), writtenPart.radius, writtenLine);
         }
         // A name is capitals and digits, so a row needs the letters' height only, not the whole line's.
         constexpr auto capitals = 0.75f;   // of the em, in any font
@@ -1345,10 +1454,11 @@ void NotesView::paint (juce::Graphics& g)
             if (litNotes.contains (n.id))   // the notes of the adjustment the mouse is on, over the selection's
                 paintSelection (g, t, r, part.radius, "arrangement/notes/adjusted", t.roles.textPrimary);
         };
-        for (const auto& n : shown)
+        for (const auto& s : stages)
         {
+            const auto& n = s.playing;
             const auto r = noteBounds (n).reduced (0.0f, lw);
-            if (! r.intersects (grid.toFloat()))
+            if (isErasing (s) || ! r.intersects (grid.toFloat()))
                 continue;
             // A muted note: hollow, its outline only (at least a line wide, so it shows in a theme with no outline).
             if (n.muted)
@@ -1397,12 +1507,22 @@ void NotesView::paint (juce::Graphics& g)
         const auto inner = lane.toFloat().reduced (0.0f, (float) t.space.xs);
         const auto dot = (float) t.space.xs + lw;
         const auto selectionColour = t.partsOf ("arrangement/notes/note").selection.colour.value_or (t.roles.accent);
-        for (const auto& n : shown)
+        const auto tipOf = [&] (const Note& n) { return inner.getBottom() - inner.getHeight() * (float) laneValueOf (n, kind) / 127.0f; };
+        if (kind == lanes::velocity)   // the velocity written, on the stalk of the one played
         {
+            const auto& writtenPart = t.partsOf ("arrangement/notes/written").clip;
+            const auto line = std::max (writtenPart.outline, lw);
+            g.setColour (lineColour (part.wave, over (noteColour, t.roles.trackLane)).withMultipliedAlpha (writtenPart.fill));
+            for (const auto* s : marks (true))
+                g.drawEllipse (juce::Rectangle<float> (2 * dot, 2 * dot).withCentre ({ beatToX (s->playing.start) + lw, tipOf (s->written) }).reduced (line / 2), line);
+        }
+        for (const auto& s : stages)
+        {
+            const auto& n = s.playing;
             const auto x = beatToX (n.start);
-            if (x < (float) lane.getX() - dot || x > (float) lane.getRight() + dot)
+            if (isErasing (s) || x < (float) lane.getX() - dot || x > (float) lane.getRight() + dot)
                 continue;
-            const auto tip = inner.getBottom() - inner.getHeight() * (float) laneValueOf (n, kind) / 127.0f;
+            const auto tip = tipOf (n);
             g.setColour (isSelected (n) ? selectionColour : noteColour);
             if (n.muted)   // hollow, as its note is
             {
@@ -1613,22 +1733,41 @@ double NotesView::splitBeatAt (juce::Point<int> p) const
     return std::max (0.0, snapTo (xToBeat ((float) p.x), tools.offGrid != flipped ? 0.0 : zoomStep()));
 }
 
-std::vector<Note> NotesView::splitTargets (juce::Point<int> p, double beat, bool all) const
+std::vector<NoteStages> NotesView::splitTargets (juce::Point<int> p, double beat, bool all) const
 {
-    std::vector<Note> from;
-    if (all)
-        from = notes;
-    else if (tools.cuts == NoteToolOptions::Cuts::selected)
-        from = selectedNotes();
-    else if (const auto* nearest = soundingNearest (notes, beat, yToPitch (p.y)))   // the razor needs no aim: the note sounding there whose row is nearest (9.11 f)
-        from = selected.contains (nearest->id) ? selectedNotes() : std::vector<Note> { *nearest };
-    std::erase_if (from, [beat] (const Note& n) { return beat <= n.start + 1.0e-6 || beat >= n.start + n.length - 1.0e-6; });
+    auto from = stages;
+    if (! all && tools.cuts == NoteToolOptions::Cuts::selected)
+    {
+        from = selectedStages();
+    }
+    else if (! all)   // the razor needs no aim: the note sounding there whose row is nearest (9.11 f)
+    {
+        std::vector<Note> playing;
+        for (const auto& s : stages)
+            playing.push_back (s.playing);
+        const auto* nearest = soundingNearest (playing, beat, yToPitch (p.y));
+        if (nearest == nullptr)
+            return {};
+        from = selected.contains (nearest->id) ? selectedStages() : std::vector<NoteStages> { *findNote (nearest->id) };
+    }
+    std::erase_if (from, [beat] (const NoteStages& s) { return beat <= s.playing.start + 1.0e-6 || beat >= s.playing.start + s.playing.length - 1.0e-6; });
     return from;
 }
 
-NoteEdit NotesView::splitEdit (const std::vector<Note>& cut, double beat) const
+NoteEdit NotesView::splitEdit (const std::vector<NoteStages>& cut, double beat) const
 {
-    auto out = tools.pieces ? chop (cut, tools.pieceLength.toBeats (timeScaleAt (beat))) : split (cut, beat);
+    NoteEdit out;
+    for (const auto& s : cut)
+    {
+        const auto along = (beat - s.playing.start) / s.playing.length;
+        auto one = tools.pieces ? chop ({ s.adjusted }, tools.pieceLength.toBeats (timeScaleAt (beat))) : split ({ s.adjusted }, s.adjusted.start + along * s.adjusted.length);
+        for (const auto& first : one.changed)
+        {
+            out.changed.push_back (s.written);
+            out.changed.back().length *= first.length / s.adjusted.length;
+        }
+        out.added.insert (out.added.end(), one.added.begin(), one.added.end());
+    }
     if (! tools.keepVelocity)
         for (auto& n : out.added)
             n.velocity = tools.secondVelocity;
@@ -1647,17 +1786,19 @@ void NotesView::updateSplitHover()
         const auto cut = splitTargets (p, beat, all);
         if (tools.pieces)   // a line where each piece starts, over its note
         {
-            for (const auto& n : splitEdit (cut, beat).added)
-                now.lines.push_back ({ n.start, noteBounds (n).getY() - past, noteBounds (n).getBottom() + past });
+            for (const auto& s : cut)
+                for (const auto& n : splitEdit ({ s }, beat).added)
+                    now.lines.push_back ({ s.playing.start + (n.start - s.adjusted.start) * s.playing.length / s.adjusted.length,
+                                           noteBounds (s.playing).getY() - past, noteBounds (s.playing).getBottom() + past });
         }
         else if (! cut.empty())
         {
             auto top = (float) gridArea().getY(), bottom = (float) gridArea().getBottom();
             if (! all)
             {
-                auto around = noteBounds (cut.front());
-                for (const auto& n : cut)
-                    around = around.getUnion (noteBounds (n));
+                auto around = noteBounds (cut.front().playing);
+                for (const auto& s : cut)
+                    around = around.getUnion (noteBounds (s.playing));
                 top = around.getY() - past;
                 bottom = around.getBottom() + past;
             }
@@ -1725,9 +1866,9 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     }
     if (auto onLine = false; tool == Tool::line && gridArea().contains (e.getPosition()))
     {
-        if (const auto* n = lineTarget (e.getPosition(), onLine); n != nullptr && (onLine || ! n->line.empty()))
+        if (const auto* n = lineTarget (e.getPosition(), onLine); n != nullptr && (onLine || ! n->adjusted.line.empty()))
         {
-            const auto lane = laneOf (n->id);
+            const auto lane = laneOf (n->adjusted.id);
             const auto geo = lineGeometry (*n);
             const auto tip = lines.mouseMove (e, *lane, geo);
             setMouseCursor (onLine ? lines.cursorAt (*lane, geo, e.getPosition()) : pointerFor (tool));
@@ -1749,7 +1890,8 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     if (const auto* n = gridArea().contains (e.getPosition()) ? noteAt (e.getPosition(), mode) : nullptr)
     {
         setMouseCursor (mode == Drag::move ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
-        setTooltip (rowName (n->pitch) + "  velocity " + juce::String (n->velocity) + (n->muted ? "  (muted)" : "")
+        const auto plays = playsText (*n);
+        setTooltip (rowName (n->written.pitch) + "  velocity " + juce::String (n->written.velocity) + (plays.isNotEmpty() ? ", " + plays : juce::String()) + (n->written.muted ? "  (muted)" : "")
                     + ". Drag to move, drag an end to resize; Delete removes the selected.");
         return;
     }
@@ -1844,7 +1986,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         drag = edge;
         stretchPinned = pin.holds (selected, shownKey);
         pinFrom = snapshot();
-        dragNotes = selectedNotes();
+        dragged = selectedStages();
         return;
     }
 
@@ -1880,7 +2022,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         {
             const auto inner = stalkArea().toFloat();
             const auto beat = std::max (0.0, xToBeat ((float) e.x));
-            dragNotes = notes;
+            dragged = stages;
             penSeed = juce::Time::currentTimeMillis();
             velocityPath = { { e.mods.isAltDown() ? beat : snap (beat), juce::jlimit (0.0f, 1.0f, (inner.getBottom() - (float) e.y) / inner.getHeight()), 0.0f, false } };
             drag = Drag::velocityDraw;
@@ -1890,28 +2032,28 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         {
             if (! erasesLanes())
                 return;
-            dragNotes = notes;
+            dragged = stages;
             drag = Drag::velocityErase;
             return;
         }
         // The stalk nearest the mouse, if one is close: drag it (and the selection, if it's selected).
-        const Note* nearest = nullptr;
-        for (const auto& n : notes)
-            if (std::abs (beatToX (n.start) - (float) e.x) <= (float) ThemeLookAndFeel::theme (*this).size.edgeGrab
-                && (nearest == nullptr || std::abs (beatToX (n.start) - (float) e.x) < std::abs (beatToX (nearest->start) - (float) e.x)))
-                nearest = &n;
+        const NoteStages* nearest = nullptr;
+        const auto away = [&] (const NoteStages& s) { return std::abs (beatToX (s.playing.start) - (float) e.x); };
+        for (const auto& s : stages)
+            if (away (s) <= (float) ThemeLookAndFeel::theme (*this).size.edgeGrab && (nearest == nullptr || away (s) < away (*nearest)))
+                nearest = &s;
         if (nearest != nullptr)
         {
             // A press on a stalk selects its note, as a press on the note does; a selected one drags with the selection.
-            anchor = *nearest;
-            pressNote (nearest->id, e.mods);
-            dragNotes = selectedNotes();
+            anchor = nearest->written;
+            pressNote (anchor.id, e.mods);
+            dragged = selectedStages();
             drag = Drag::velocity;
             repaint();
         }
         else
         {
-            dragNotes = notes;
+            dragged = stages;
             drag = Drag::velocityLine;
         }
         return;
@@ -1924,8 +2066,8 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
     {
         // Right-click: the panel menu, about the note under the mouse (it joins nothing: it becomes the selection).
-        if (hit != nullptr && ! selected.contains (hit->id))
-            selected = { hit->id };
+        if (hit != nullptr && ! selected.contains (hit->adjusted.id))
+            selected = { hit->adjusted.id };
         repaint();
         showMenu();
         return;
@@ -1942,7 +2084,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
                 return;
             drag = Drag::erase;
             if (hit != nullptr)
-                erasing.insert (hit->id);
+                erasing.insert (hit->adjusted.id);
             repaint();
             return;
         case Tool::draw:
@@ -1981,7 +2123,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
             // Inside a time selection: drag its notes, and the span (and its points) go with them.
             anchor = { 0, span().start, 0.0, yToPitch (e.y), defaultVelocity };
             pinFrom = snapshot();
-            dragNotes = selectedNotes();
+            dragged = selectedStages();
             drag = Drag::move;
             return;
         }
@@ -1993,14 +2135,14 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    anchor = *hit;
-    pressNote (hit->id, e.mods);
-    dragNotes = selectedNotes();
+    anchor = hit->written;
+    pressNote (anchor.id, e.mods);
+    dragged = selectedStages();
     pinFrom = snapshot();
     drag = mode;
-    lastVelocity = hit->velocity;
+    lastVelocity = anchor.velocity;
     if (mode == Drag::move && tools.hearMoves)
-        audition (hit->pitch, hit->velocity);
+        audition (hit->playing.pitch, hit->playing.velocity);
     repaint();
 }
 
@@ -2024,10 +2166,10 @@ void NotesView::drawNote (const juce::MouseEvent& e)
         return;
     begin();
     n.id = source->add (n);
-    refresh();   // the new note is in `notes` before the drag stretches it
+    refresh();   // the new note is in `stages` before the drag stretches it
     selected = { n.id };
     anchor = n;
-    dragNotes = { n };
+    dragged = selectedStages();
     drawnLength = n.length;
     drag = Drag::draw;
     lastVelocity = n.velocity;
@@ -2109,7 +2251,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
                 else
                     beats = 0.0;
             }
-            preview = wwd::moved (dragNotes, beats, semitones, source->pitches());
+            preview = wwd::moved (writtenOf (dragged), beats, semitones, source->pitches());
             if (semitones != 0)
                 preview = onScale (std::move (preview), 0);
             if (preview.empty())   // a time selection with no notes: it moves alone
@@ -2117,10 +2259,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
                 movedBeats = std::max (beats, -pinFrom.span.start);
                 break;
             }
-            movedBeats = preview.front().start - dragNotes.front().start;
-            if (const auto moved = std::find_if (preview.begin(), preview.end(), [this] (const Note& n) { return n.id == anchor.id; });
-                moved != preview.end() && moved->pitch != lastAuditioned && tools.hearMoves)
-                audition (moved->pitch, anchor.velocity);
+            movedBeats = preview.front().start - dragged.front().written.start;
             break;
         }
 
@@ -2153,8 +2292,8 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
         case Drag::erase:
         {
             Drag mode = Drag::none;
-            if (const auto* n = noteAt (e.getPosition(), mode); n != nullptr && (! tools.onePitch || n->pitch == yToPitch (dragFrom.y)))
-                erasing.insert (n->id);
+            if (const auto* n = noteAt (e.getPosition(), mode); n != nullptr && (! tools.onePitch || n->playing.pitch == yToPitch (dragFrom.y)))
+                erasing.insert (n->adjusted.id);
             break;
         }
 
@@ -2169,7 +2308,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             else
                 to.start = juce::jlimit (0.0, to.end - minLength(), snap (from.start + dx));
             pin = { to, selected, shownKey };
-            preview = stretchSpan (dragNotes, from, to).changed;
+            preview = stretchSpan (writtenOf (dragged), from, to).changed;
             break;
         }
 
@@ -2177,7 +2316,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             // A note being drawn: once the mouse moves, its end follows it, longer or shorter (the wheel steps it too).
             if (std::abs (e.getDistanceFromDragStartX()) > clickSlop)
                 drawnLength = std::max (minLength(), snap (xToBeat ((float) e.x)) - anchor.start);
-            preview = dragNotes;
+            preview = writtenOf (dragged);
             for (auto& n : preview)
                 n.length = drawnLength;
             break;
@@ -2187,7 +2326,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             const auto minLen = minLength();
             const auto end = snap (anchor.start + anchor.length + dx);
             const auto delta = std::max (end, anchor.start + minLen) - (anchor.start + anchor.length);
-            preview = dragNotes;
+            preview = writtenOf (dragged);
             for (auto& n : preview)
                 n.length = std::max (minLen, n.length + delta);
             break;
@@ -2197,7 +2336,7 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
         {
             const auto minLen = minLength();
             const auto delta = std::min (snap (anchor.start + dx), anchor.start + anchor.length - minLen) - anchor.start;
-            preview = dragNotes;
+            preview = writtenOf (dragged);
             for (auto& n : preview)
             {
                 const auto end = n.start + n.length;
@@ -2211,9 +2350,9 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
         {
             box = juce::Rectangle<int> (dragFrom, e.getPosition()).getIntersection (gridArea());
             selected = boxKeeps;
-            for (const auto& n : notes)
-                if (noteBounds (n).intersects (box.toFloat()))
-                    selected.insert (n.id);
+            for (const auto& s : stages)
+                if (noteBounds (s.playing).intersects (box.toFloat()))
+                    selected.insert (s.adjusted.id);
             break;
         }
 
@@ -2222,9 +2361,9 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             const auto inner = stalkArea().toFloat();
             const auto fine = e.mods.isCommandDown() ? fineDrag : 1.0f;
             const auto delta = juce::roundToInt ((float) (dragFrom.y - e.y) * fine * 127.0f / inner.getHeight());
-            preview = dragNotes;
-            for (auto& n : preview)
-                setLaneValue (n, stalkKind, laneValueOf (n, stalkKind) + delta);
+            preview.clear();
+            for (const auto& s : dragged)
+                preview.push_back (playingAt (s, stalkKind, laneValueOf (s.playing, stalkKind) + delta));
             break;
         }
 
@@ -2241,12 +2380,9 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             preview.clear();
             if (drawn.empty())
                 break;
-            for (auto n : dragNotes)
-                if (n.start >= drawn.front().time - 1.0e-9 && n.start <= drawn.back().time + 1.0e-9)
-                {
-                    setLaneValue (n, stalkKind, juce::jlimit (1, 127, juce::roundToInt (wwd::valueAt (drawn, n.start) * 127.0f)));
-                    preview.push_back (n);
-                }
+            for (const auto& s : dragged)
+                if (const auto at = s.playing.start; at >= drawn.front().time - 1.0e-9 && at <= drawn.back().time + 1.0e-9)
+                    preview.push_back (playingAt (s, stalkKind, juce::jlimit (1, 127, juce::roundToInt (wwd::valueAt (drawn, at) * 127.0f))));
             break;
         }
 
@@ -2258,14 +2394,13 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
             const auto valueAt = [&] (float y) { return juce::jlimit (1, 127, juce::roundToInt ((inner.getBottom() - y) / inner.getHeight() * 127.0f)); };
             const auto x1 = (float) std::min (dragFrom.x, e.x), x2 = (float) std::max (dragFrom.x, e.x);
             preview.clear();
-            for (auto n : dragNotes)
+            for (const auto& s : dragged)
             {
-                const auto x = beatToX (n.start);
+                const auto x = beatToX (s.playing.start);
                 if (x < x1 || x > x2)
                     continue;
                 const auto t = x2 > x1 ? (x - (float) dragFrom.x) / (float) (e.x - dragFrom.x) : 0.0f;
-                setLaneValue (n, stalkKind, drag == Drag::velocityErase ? stalkDefault (stalkKind) : valueAt ((float) dragFrom.y + t * (float) (e.y - dragFrom.y)));
-                preview.push_back (n);
+                preview.push_back (playingAt (s, stalkKind, drag == Drag::velocityErase ? stalkDefault (stalkKind) : valueAt ((float) dragFrom.y + t * (float) (e.y - dragFrom.y))));
             }
             break;
         }
@@ -2273,6 +2408,10 @@ void NotesView::mouseDrag (const juce::MouseEvent& e)
         case Drag::none:
             return;
     }
+    stage();
+    if (const auto* n = drag == Drag::move ? findNote (anchor.id) : nullptr; n != nullptr && n->playing.pitch != lastAuditioned && tools.hearMoves)
+        audition (n->playing.pitch, n->playing.velocity);
+    portal->refresh();   // its fields follow
     repaint();
 }
 
@@ -2318,14 +2457,13 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
             if (! (to == from))
             {
                 begin();
-                if (! preview.empty())
-                    commit (preview);
+                saveWritten (preview);
                 if (auto* clip = controllerClip(); clip != nullptr && to.wholeTime)
                     stretchControllers (*clip, { from.start, from.end }, { to.start, to.end });
                 pinSpan (to, &pinFrom);
             }
         }
-        else if (drag == Drag::move && dragNotes.empty() && movedBeats != 0.0 && pin.holds (selected, shownKey))
+        else if (drag == Drag::move && dragged.empty() && movedBeats != 0.0 && pin.holds (selected, shownKey))
         {
             // A time selection with no notes, moved: its points go with it.
             begin();
@@ -2343,14 +2481,21 @@ void NotesView::mouseUp (const juce::MouseEvent& e)
             // A click cuts the note nearest the pointer's row that sounds there (and, if it's selected, every selected
             // note under that time); Shift cuts every note at that point (9.11 f). A drag cuts nothing.
             if (clicked)
-                applyEdit (splitEdit (splitTargets (dragFrom, splitBeat, cutsEvery (e.mods.isShiftDown())), splitBeat));
+            {
+                if (const auto cut = splitEdit (splitTargets (dragFrom, splitBeat, cutsEvery (e.mods.isShiftDown())), splitBeat); ! cut.empty())
+                {
+                    begin();
+                    saveWritten (cut.changed);
+                    wwd::apply (*source, { {}, cut.added, {} });
+                }
+            }
         }
-        else if (! preview.empty() && preview != dragNotes)
+        else if (! preview.empty() && preview != writtenOf (dragged))
         {
             if (drag != Drag::draw)   // a drawn note's stretch joins the step that drew it
                 begin();
             const auto pinned = drag == Drag::move && pin.holds (selected, shownKey);
-            commit (preview);
+            saveWritten (preview);
             if (drag == Drag::draw || drag == Drag::resizeEnd || drag == Drag::resizeStart)
                 for (const auto& n : preview)
                     if (n.id == anchor.id)
@@ -2548,6 +2693,19 @@ void NotesView::setLaneValue (Note& n, int kind, int value)
     (kind == lanes::release ? n.release : n.velocity) = juce::jlimit (1, 127, value);
 }
 
+Note NotesView::playingAt (const NoteStages& s, int kind, int value)
+{
+    auto n = s.written;
+    if (kind == lanes::release)   // nothing alters it
+    {
+        setLaneValue (n, kind, value);
+        return n;
+    }
+    const auto under = s.written.velocity - s.adjusted.velocity;   // a written velocity may go past 1 to 127 by as much as its adjustments bring it back
+    n.velocity = juce::jlimit (std::min (1, 1 + under), std::max (127, 127 + under), n.velocity + value - s.playing.velocity);
+    return n;
+}
+
 std::vector<Note> NotesView::targets() const
 {
     return selected.empty() ? notes : selectedNotes();
@@ -2596,10 +2754,10 @@ void NotesView::muteNotes()
 //==============================================================================
 // Pitch lines (note-lines.md)
 
-const Note* NotesView::findNote (NoteId id) const
+const NoteStages* NotesView::findNote (NoteId id) const
 {
-    const auto found = std::find_if (notes.begin(), notes.end(), [id] (auto& n) { return n.id == id; });
-    return id != 0 && found != notes.end() ? &*found : nullptr;
+    const auto found = std::find_if (stages.begin(), stages.end(), [id] (auto& s) { return s.adjusted.id == id; });
+    return id != 0 && found != stages.end() ? &*found : nullptr;
 }
 
 bool NotesView::hasLines() const
@@ -2613,25 +2771,27 @@ std::shared_ptr<const NoteLane> NotesView::laneOf (NoteId id) const
     return std::make_shared<NoteLane> (*shownClip(), id, ! namedLanes());
 }
 
-LaneGeometry NotesView::lineGeometry (const Note& n) const
+LaneGeometry NotesView::lineGeometry (const NoteStages& s) const
 {
-    // A semitone is a row, so a line reaches the row of the pitch it plays; its middle is the note's own.
-    const auto r = noteBounds (n);
+    // A semitone is a row, so a line reaches the row of the pitch it plays; its middle is the note's own. It's where the note
+    // plays, its points' beats the clip's.
+    const auto r = noteBounds (s.playing);
+    const auto later = s.playing.start - s.adjusted.start;
     const auto height = 2.0f * lineRange * (float) rowHeight();
     return { r.withSizeKeepingCentre (r.getWidth(), height), r.getX(), r.getRight(),
-             [this] (double beat) { return beatToX (beat); }, [this] (float x) { return xToBeat (x); } };
+             [this, later] (double beat) { return beatToX (beat + later); }, [this, later] (float x) { return xToBeat (x) - later; } };
 }
 
-const Note* NotesView::lineTarget (juce::Point<int> p, bool& onLine) const
+const NoteStages* NotesView::lineTarget (juce::Point<int> p, bool& onLine) const
 {
     onLine = false;
     if (shownClip() == nullptr)
         return nullptr;
-    const auto isOn = [&] (const Note& n) { return ! n.line.empty() && lines.elementAt (*laneOf (n.id), lineGeometry (n), p) != nullptr; };
+    const auto isOn = [&] (const NoteStages& s) { return ! s.adjusted.line.empty() && lines.elementAt (*laneOf (s.adjusted.id), lineGeometry (s), p) != nullptr; };
     onLine = true;
     if (const auto* n = findNote (lineNote); n != nullptr && isOn (*n))   // the one being worked on first
         return n;
-    for (auto n = notes.rbegin(); n != notes.rend(); ++n)
+    for (auto n = stages.rbegin(); n != stages.rend(); ++n)
         if (isOn (*n))
             return &*n;
     onLine = false;
@@ -2648,24 +2808,24 @@ bool NotesView::pressLine (const juce::MouseEvent& e)
     if (n == nullptr)
     {
         const auto* last = findNote (lineNote);
-        if (last == nullptr || last->line.empty())
+        if (last == nullptr || last->adjusted.line.empty())
             return false;
         if (e.getNumberOfClicks() == 2)   // off every note, there's no line to add a point to
             return true;
         lines.mouseDown (e, laneOf (lineNote), lineGeometry (*last));   // empty grid: a box over the points of the line last pressed
         return true;
     }
-    if (lineNote != n->id)
+    if (lineNote != n->adjusted.id)
         linePoints.clear();
-    lineNote = n->id;
-    if (! selected.contains (n->id))
+    lineNote = n->adjusted.id;
+    if (! selected.contains (lineNote))
     {
-        selected = { n->id };
+        selected = { lineNote };
         clearSpan();
     }
     if (onLine || e.getNumberOfClicks() == 2)
     {
-        lines.mouseDown (e, laneOf (n->id), lineGeometry (*n));
+        lines.mouseDown (e, laneOf (lineNote), lineGeometry (*n));
     }
     else   // on the note, off its line: a drag draws a point
     {
@@ -2681,14 +2841,15 @@ void NotesView::paintLines (juce::Graphics& g) const
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto editing = tool == Tool::line && shownClip() != nullptr;
     const auto colour = t.partsOf (lines.element).selection.colour.value_or (t.roles.automationLine);
-    for (const auto& n : shownNotes())
+    for (const auto& s : stages)
     {
-        if (n.line.empty())
+        const auto& n = s.playing;
+        if (n.line.empty() || isErasing (s))
             continue;
-        const auto geo = lineGeometry (n);
+        const auto geo = lineGeometry (s);
         if (geo.right < (float) gridArea().getX() || geo.left > (float) gridArea().getRight())
             continue;
-        if (editing && findNote (n.id) != nullptr)
+        if (editing)
         {
             lines.paint (g, *laneOf (n.id), geo);
             continue;
@@ -2774,13 +2935,13 @@ NoteSpan NotesView::span() const
 {
     if (pin.holds (selected, shownKey))
         return drag == Drag::move ? pin.span.movedBy (movedBeats) : pin.span;
-    // The selected notes, as drawn now, out to the grid: the line at or before the first start, at or after the last end.
+    // The selected notes, as adjusted now, out to the grid: the line at or before the first start, at or after the last end.
     auto from = std::numeric_limits<double>::max(), to = std::numeric_limits<double>::lowest();
-    for (const auto& n : shownNotes())
-        if (selected.contains (n.id))
+    for (const auto& s : stages)
+        if (selected.contains (s.adjusted.id) && ! isErasing (s))
         {
-            from = std::min (from, n.start);
-            to = std::max (to, n.start + n.length);
+            from = std::min (from, s.adjusted.start);
+            to = std::max (to, s.adjusted.start + s.adjusted.length);
         }
     if (from > to)
         return {};
@@ -2828,9 +2989,9 @@ juce::Rectangle<float> NotesView::spanZone() const
     if (s.wholeTime)   // every row, and the lanes
         return juce::Rectangle<float>::leftTopRightBottom (beatToX (s.start), (float) rulerArea().getBottom(), beatToX (s.end), (float) timeArea().getBottom());
     juce::Rectangle<float> around;
-    for (const auto& n : shownNotes())
-        if (selected.contains (n.id))
-            around = around.isEmpty() ? noteBounds (n) : around.getUnion (noteBounds (n));
+    for (const auto& s : stages)
+        if (selected.contains (s.adjusted.id) && ! isErasing (s))
+            around = around.isEmpty() ? noteBounds (s.playing) : around.getUnion (noteBounds (s.playing));
     if (around.isEmpty())
         return {};
     return juce::Rectangle<float>::leftTopRightBottom (beatToX (s.start), around.getY(), beatToX (s.end), around.getBottom());
@@ -2864,9 +3025,8 @@ int NotesView::litPitch() const
     switch (drag)
     {
         case Drag::draw: case Drag::move: case Drag::resizeEnd: case Drag::resizeStart:
-            for (const auto& n : preview)   // where the note is being dragged to
-                if (n.id == anchor.id)
-                    return n.pitch;
+            if (const auto* n = findNote (anchor.id))   // where the note is being dragged to
+                return n->playing.pitch;
             return anchor.pitch;
         case Drag::keys: case Drag::paint:
             return lastAuditioned;
@@ -2950,13 +3110,16 @@ void NotesView::cropToClip()
     if (source == nullptr)
         return;
     const auto played = source->loop().isEmpty() ? source->range() : source->loop();
-    const auto cropped = cropTo (notes, played);
+    auto cropped = cropTo (notes, played);
     if (cropped.empty())
         return;
     // What it cuts away can't come back from under an adjustment, so they become permanent first.
     begin();
-    if (auto* clip = shownClip())
-        makeAllPermanent (*clip);
+    if (auto* clip = shownClip(); clip != nullptr && ! layersOf (*clip).empty())
+    {
+        makeAllPermanent (*clip, pass);
+        cropped = cropTo (source->notes(), played);   // sources may have moved them
+    }
     wwd::apply (*source, cropped);
     refresh();
 }

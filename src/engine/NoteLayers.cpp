@@ -1,4 +1,5 @@
 #include "NoteLayers.h"
+#include "Session.h"
 #include <locale>
 #include <sstream>
 
@@ -438,28 +439,110 @@ std::map<const te::MidiNote*, Note> drivenNotes (te::MidiClip& clip, DriveReader
     return out;
 }
 
-LayerRecords layerRecords (te::MidiClip& clip)
+std::vector<NoteStages> stagesOf (te::MidiClip& clip, int pass, const std::vector<Note>& changed, const std::vector<Note>& added)
 {
-    LayerRecords records;
+    std::vector<NoteStages> out;
+    std::map<NoteId, size_t> at;
     for (auto* note : clip.getSequence().getNotes())
-        if (note->state.hasProperty (noteLayersID))
-            records[idOf (*note)] = { note->state[wasID], note->state[nowID] };
-    return records;
+    {
+        const auto n = noteOf (*note);
+        at[n.id] = out.size();
+        out.push_back ({ n, n, n });
+    }
+    Work work (clip);
+    std::map<NoteId, Work::Held*> held;
+    for (auto& h : work.held)
+    {
+        held[idOf (*h.note)] = &h;
+        out[at[idOf (*h.note)]].written = h.was;
+    }
+    for (const auto& c : changed)
+        if (const auto i = at.find (c.id); i != at.end())
+        {
+            out[i->second] = { c, c, c };
+            if (const auto h = held.find (c.id); h != held.end())
+                h->second->was = c;
+        }
+
+    DriveReader reader (clip, pass);
+    const auto adjusted = work.run();
+    const auto moved = std::any_of (work.layers.begin(), work.layers.end(), [] (auto& l) { return l.on && ! l.drives.empty(); }) ? work.run (nullptr, &reader) : adjusted;
+    for (size_t i = 0; i < work.held.size(); ++i)
+    {
+        auto& stages = out[at[idOf (*work.held[i].note)]];
+        stages.layered = true;
+        stages.adjusted = Work::playable (adjusted[i], work.held[i]);
+        stages.playing = Work::playable (moved[i], work.held[i]);
+    }
+    for (const auto& n : added)
+        out.push_back ({ n, n, n });
+
+    // As playback has it (playbackSequence): a loop's notes are counted from its start, pass after pass, and none starts before the first.
+    const auto loop = loopBeats (clip);
+    const auto first = loop.getStart() - pass * loop.getLength();
+    const auto inLoop = [&loop] (const Note& n) { return ! loop.isEmpty() && n.start >= loop.getStart() - 1.0e-9 && n.start < loop.getEnd() - 1.0e-9; };
+    for (auto& s : out)
+        if (inLoop (s.adjusted))
+            s.playing.start = std::max (first, s.playing.start);
+    if (GroovePlay groove (clip); ! grooveOf (clip).isOff())
+    {
+        std::vector<Note> playing;
+        for (const auto& s : out)
+            playing.push_back (s.playing);
+        const auto each = drivenGroove (clip, playing, reader);
+        for (size_t i = 0; i < out.size(); ++i)
+        {
+            if (! each.empty())
+                groove.setAmounts (each[i]);
+            auto& n = out[i].playing;
+            const auto from = inLoop (out[i].adjusted) ? first : 0.0, beat = n.start - from;
+            n.velocity = groove.velocity (beat, n.pitch, n.velocity);
+            if (const auto start = groove.start (beat, n.pitch); start != beat)
+                n.start = start + from;
+        }
+    }
+    return out;
 }
 
-void restoreRecords (te::MidiClip& clip, const LayerRecords& records, const std::vector<Note>& changing)
+void rewrite (te::MidiClip& clip, const std::vector<Note>& written)
 {
-    if (records.empty())
-        return;
-    std::set<NoteId> ids;
-    for (const auto& n : changing)
-        ids.insert (n.id);
+    ClipNotes source (clip);
+    auto changes = written;
+    std::map<NoteId, te::MidiNote*> held;
     for (auto* note : clip.getSequence().getNotes())
-        if (const auto r = records.find (idOf (*note)); r != records.end() && ids.contains (r->first) && note->state.hasProperty (noteLayersID))
+        if (note->state.hasProperty (noteLayersID))
+            held[idOf (*note)] = note;
+    for (auto& c : changes)
+        if (const auto h = held.find (c.id); h != held.end())
         {
-            note->state.setProperty (wasID, r->second.first, undoOf (clip));
-            note->state.setProperty (nowID, r->second.second, undoOf (clip));
+            const auto now = noteOf (*h->second);
+            h->second->state.setProperty (wasID, recordOf (c), undoOf (clip));
+            h->second->state.setProperty (nowID, recordOf (now), undoOf (clip));   // nothing else has moved it
+            c.start = now.start;
+            c.length = now.length;
+            c.pitch = now.pitch;
+            c.velocity = now.velocity;
         }
+    source.change (changes);
+}
+
+int passesOf (te::MidiClip& clip)
+{
+    const auto loop = loopBeats (clip);
+    return loop.isEmpty() ? 1 : std::max (1, (int) std::ceil ((extentBeats (clip).getEnd() - loop.getStart()) / loop.getLength() - 1.0e-9));
+}
+
+bool passesDiffer (te::MidiClip& clip)
+{
+    if (isCell (clip) || passesOf (clip) < 2)   // a cell plays one pass over and over
+        return false;
+    if (hasDrives (clip) && ! keepsOwnTime (clip))
+        return true;
+    const GroovePlay groove (clip);
+    if (! groove.isActive())
+        return false;
+    const auto rounds = loopBeats (clip).getLength() / groove.cycleBeats();
+    return grooveOf (clip).random.amount > 0.0 || ! grooveDrivesOf (clip).empty() || std::abs (rounds - std::round (rounds)) > 1.0e-6;
 }
 
 //==============================================================================

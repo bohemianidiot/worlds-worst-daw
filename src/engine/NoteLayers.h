@@ -55,14 +55,25 @@ void makeAllPermanent (te::MidiClip&, int pass = 0);
     as much. ClipNotes calls it after each of its edits. A layer whose notes are all gone goes too. */
 void updateNotes (te::MidiClip&);
 
+/** A clip's note three ways: as it was written, as its adjustments leave it (what the clip holds), and as it plays in a pass of
+    the loop, moved by sources and the groove too. In the clip's content beats, all three. */
+struct NoteStages
+{
+    Note written, adjusted, playing;
+    bool layered = false;   // an adjustment is on it
+};
+/** The clip's notes, in their order, in a pass. `changed`: written ones as they'd be after an edit (a drag under way); `added`:
+    ones not in the clip yet, after the others. */
+std::vector<NoteStages> stagesOf (te::MidiClip&, int pass, const std::vector<Note>& changed = {}, const std::vector<Note>& added = {});
+/** Sets notes to these as written; what's on them works on them again. So a drag may write them again and again. */
+void rewrite (te::MidiClip&, const std::vector<Note>& written);
+
+/** The passes of its loop a clip plays (1: it doesn't loop), and whether a note can play differently from one to another. */
+int passesOf (te::MidiClip&);
+bool passesDiffer (te::MidiClip&);
+
 /** What a note in a layer carries of itself, so a copy of it (a loop's passes) can be told; empty for one in none. */
 juce::String layerRecordOf (const te::MidiNote&);
-
-/** What the notes' own records of themselves under the layers are now. A drag that writes the notes again and again, each
-    time from where they began, puts them back first, so its moves don't add up. */
-using LayerRecords = std::map<NoteId, std::pair<juce::var, juce::var>>;
-LayerRecords layerRecords (te::MidiClip&);
-void restoreRecords (te::MidiClip&, const LayerRecords&, const std::vector<Note>& changing);
 
 //==============================================================================
 // Each kind's options from its controls.
