@@ -21,7 +21,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 ## Status
 | # | Session | Model | State |
 |---|---|---|---|
-| 1 | Stability: the Lava crash, the red Mac tests, a health check of the whole code | Opus | not started |
+| 1 | Stability: the Lava crash, the red Mac tests, a health check of the whole code | Opus | done 2026-12-26 (what it found, below) |
 | 2 | Direction: the roadmap re-planned, windows and workspaces researched (no code) | Opus | not started |
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | not started |
 | 4 | The three big files in parts | Sonnet | not started |
@@ -48,10 +48,19 @@ Session 2 may reorder, split or add rows after itself; it says why here.
 - **Finish** with: tests green here, pushed, automatic tests looked at on both systems, your row updated, what you found but didn't fix filed in its milestone, and a last message of ten lines at most.
 
 ## 1. Stability
-**The Lava crash.** Known: this PC logged no app crash after 23 December, and the copy he has open has run since the 18th, so it was probably on the Mac, on `cb6d150` or a little older. There's no crash report from the Mac yet. The crash files of 23 December in `%LOCALAPPDATA%\CrashDumps` are from Debug builds run by earlier sessions; read them, in case the cause is still there. Reproduce by switching themes hard: every preset to every other, both modes, with a song playing, windows floating and popped out, Settings open, on small and large windows. Make that a test that also runs on the Mac in CI, where the crash can show itself. Look at what the moving background, glass and effects allocate, which thread touches what, and what outlives a theme change. If the cause isn't proven, say "not proven".
+**The Lava crash.** *Narrowed by Stephen, 2026-12-26: the theme system is being redone in sessions 3, 5 and 6, so no deep dive.* A theme-switching test that also runs on the Mac in CI, written against the public way of choosing a theme so it outlives the rebuild; a crash in it is fixed if the cause is quick to find, else filed for session 5. One measurement of what each preset costs to draw, for session 3.
+**The audio-device crash** (added the same day, from his Mac's crash report): the app never crashes when a device comes, goes or changes rate, and if input and output can't be opened together it says so in plain words and stays on the device that worked.
 **The Mac tests.** Run 51668733187 failed on the Mac; `cb6d150` was meant to fix it, but its Mac job was cancelled, so nothing proves it. Find out why it was cancelled and get a green run.
 **A health check.** Up to four read-only subagents, one area each: the audio thread and engine; drawing and memory; the UI's shared systems (is one thing done two ways?); saving, undo and file safety. Check each finding in the code yourself before believing it. Fix what's small and certain, most serious first; file the rest, ranked, in `docs/roadmap/` where it belongs. Measure drawing and CPU before and after in an optimised build, Lava included, and give the numbers.
-**Done:** the crash reproduced and fixed, or everything that could cause it ruled out or guarded; theme-switching test in CI; both systems green; ranked findings filed.
+**Done:** theme-switching test in CI, and what it showed written down; the audio-device crash fixed; both systems green; ranked findings filed.
+
+**What it found:**
+- **Lava crash not reproduced, cause unknown.** On this PC every theme was switched to every other, in both modes, with a song playing and windows floating, without a crash. CI now goes round every theme twice on both systems (`--check-themes`, build.md). It may have been the audio-device crash below, which can strike whenever a Bluetooth device changes with Settings open; nothing shows that it was.
+- **The audio-device crash** is fixed by what the report and JUCE's code say, not by reproducing it (audio-engine.md "Devices on the Mac"). No Bluetooth device has been tried.
+- **The Mac tests:** `cb6d150`'s Mac job was dropped because GitHub had no Mac to give it. The next run (52012768968) was green on both, so its fix holds.
+- **Fixed from the health check:** a device after an automated one played up to 8 ms early; old echoes and stuck notes after a mute; a looped sample that never ended; exports cutting long samples or left short by a full disk; a new song lost to a full disk; a crash when undoing during a box selection.
+- **Filed, ranked:** 10-daily-driver.md and 14-look.md, "Health check". First in each: the same song open twice can lose work; Signal takes 145 ms to draw 1,000 notes. The presets' drawing cost, session 3's baseline, is in 14-look.md.
+- **For the next sessions:** a push cancels the CI run that's going on this branch, and a run takes about 35 minutes. Let the one you need finish before pushing again.
 
 ## 2. Direction
 No code. Run it as a design checkpoint ([process/checkpoint.md](../process/checkpoint.md)) with the `director` agent once. Answer: what stands between today's app and "Stephen and his friend reach for it instead of Pro Tools, Live or FL"? Study what current DAWs do that we haven't considered, and what small DAWs get praised or dropped for. Then:
@@ -98,4 +107,5 @@ A simplify session ([process/simplify.md](../process/simplify.md)), the reviewer
 
 ## For Stephen
 Questions and DRAFT taste calls, newest last. Nobody waits for these.
-- **The Mac's crash report for Lava** (and the AirPods one): the newest `WorldsWorstDAW` files in `~/Library/Logs/DiagnosticReports`.
+- **The Mac's crash report for Lava** (and the AirPods one): the newest `WorldsWorstDAW` files in `~/Library/Logs/DiagnosticReports`. *The AirPods one came; Lava's hasn't.*
+- **AirPods, on your Mac:** with this branch, pick them as output, then as input, and take them out of the case and put them back with Settings open. It shouldn't close, and an input that can't be used should say so and leave you on what worked. Nobody has tried it with a real pair.

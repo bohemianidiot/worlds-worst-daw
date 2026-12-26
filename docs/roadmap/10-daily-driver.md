@@ -93,7 +93,29 @@ Timeline follow-ups from 9.3 (its review and playtest, 2026-12-15), not yet in a
 A Settings plan (Stephen, 2026-12-17; proposed as its own step before Checkpoint 3, or the checkpoint places it):
 - *(built 2026-12-23, to playtest, push 2 session C)* **A deep dive on Settings:** what goes in it, how it's organised (by panel? by kind?), searched and shown, and the empty Options menu ("we have nothing in our options"). Today settings land wherever each step put them. Study how Ableton, Bitwig, Reaper, Blender and Adobe's apps organise preferences. *Spec gap, L.*
 
-- **AirPods as input and output** (Stephen, 2026-12-24, low priority): on the Mac, choosing them as the input gave an error about sample rates, and the next time the app crashed. Two things. **The crash** is a bug whatever we support: cause unknown, needs the Mac's crash report (`~/Library/Logs/DiagnosticReports`); reading the code hasn't shown it. *Bug, S-M.* **Support:** the error is probably JUCE's "The input and output devices don't share a common sample rate!" (`AudioIODeviceCombiner`, juce_CoreAudio_mac.cpp): the Mac opens input and output as two devices, which need a rate in common, and a Bluetooth microphone runs at a low one. Playing through AirPods is the useful half; as an input, say in plain words why it can't open and stay on the device that worked. Their delay makes them poor for playing or recording live, so show it. *Spec gap, M.*
+- **AirPods as input and output** (Stephen, 2026-12-24, low priority). *Built 2026-12-26, to playtest on his Mac with the AirPods:* **the crash** was JUCE's input-and-output device being closed by Core Audio's thread while Settings was replacing it (his crash report; not reproduced, as nothing here has Bluetooth); changes now reach it on the message thread only ([audio-engine.md](../systems/audio-engine.md) "Devices on the Mac"). **An input that can't open beside the output** says so, and the app stays on the devices that worked. *Left:* say which rates don't match, and show a Bluetooth device's delay (poor for playing or recording live). *Spec gap, S.*
+
+### Health check, 26 December 2026 (away week, session 1)
+What four read-only reviews of the code found that wasn't small enough to fix on the spot, most serious first. Drawing cost is in [14-look.md](14-look.md) "Health check". File names and lines are as of that day.
+
+**Can lose work**
+1. **The same song open twice:** two copies of the app, or two computers, can both save it; the last save wins without a word, and the first to close takes the other's crash protection with it. On a network folder the second also takes a live autosave for a crash's (Song.cpp, `isOpenElsewhere`). Say it's open elsewhere and offer to open a copy. *Bug, M.*
+2. **An autosave always beats the song file,** even one saved later on another computer: opening shows the older work, and saving keeps it (Song.cpp, the constructor). Count saves in both files and ask when the song is the newer. *Bug, S.*
+3. **A crashed song kept outside the usual folder isn't found at launch,** only when it's opened by hand (Main.cpp, `findUnfinished`'s folders). Look through the recent songs too. *Bug, S.*
+4. **Edits made while recording with notes added live** still undo together with the take, and an audio take recorded beside them joins whatever step is open. *Bug, M.*
+5. **Names a Mac allows and Windows doesn't** (`Kick 1/2?`, a trailing dot) in imported samples and Save As make a song that can't open whole on Windows (Sampler.cpp `importSample`, Save As). *Bug, S.*
+
+**Sound**
+6. **One broken sample from a plugin silences what follows it** until the song is reopened: an infinite value stays in the EQ, Compressor, Delay and the loudness meter. Clean it at each stock device's input. *Bug, S.*
+7. **The Pitch device's work comes in lumps** (Effects.cpp, `align()`), so a small buffer could click with several of them. Measure first. *S/M.*
+8. **The Limiter looks through its whole window again for every sample** (MixDevices.cpp). A running maximum does the same for a fraction. *S.*
+9. **Plugins that aren't ours keep an old echo or a held note through a mute**, as ours did until today. *S.*
+
+**One thing done two ways**
+10. **Tooltips say *Ctrl* on the Mac** in nine places (TimelineRuler, AudioView, MixerView, NotesPortal, Portal, Actions, ArrangementView, BeatView, CurveLaneEditor). DockHost.cpp's `commandKey()` is right: share it. *Bug, S.*
+11. **Four copies of the "type a name" window** beside `askForName` (Portal ×2, BeatView, GrooveButton). *S.*
+12. **The ruler has a rename field of its own** beside `InlineName`. *M.*
+13. **dB and kHz are written out in three places** (ClipRows, BrowserPanel, StatusBar), and the list of root notes in two (NoteAdjustmentTabs, NotesPortal). *S.*
 
 ## Settings candidates
 Reviews list what could be a setting here. **Triaged 2026-12-23** (push 2, session C, by "What earns a setting" in settings.md; DRAFT, Stephen can overrule any line). About 145 ideas: **2 built, 8 were settings already, 20 parked, about 115 dropped.** A dropped one comes back when somebody asks for it, not because a review thought of it.

@@ -68,6 +68,34 @@ Theme engine and graphics:
 - **Pick an element to style by clicking it** (vault R-011): styling shouldn't depend on someone having built a slider for it. → 14.5.
 - **Everything on screen is open** (fourth theme playtest): hide any element, bind any visual property to a live signal, place visualisers as elements. Hiding: M; signal bindings: L; visualisers: M. → 14.5.
 
+### Health check, 26 December 2026 (away week, session 1) → away week session 5
+Each preset as shipped, dark or light as it opens, in the optimised build on Stephen's PC (44.1 kHz, 480 samples; milliseconds to draw the whole window on average, and playing): the baseline for session 3.
+
+| Preset | Arrangement | playing | Mixer | playing | Notes | playing | 1,000 notes | Idle, % of one core |
+|---|---|---|---|---|---|---|---|---|
+| Graphite | 7.8 | 3.3 | 8.2 | 2.0 | 8.0 | 1.9 | 9.6 | 8 (was 17) |
+| Calm | 7.8 | 3.2 | 8.4 | 1.9 | 8.4 | 1.8 | 9.9 | 12 |
+| Console 70 | 8.9 | 3.7 | 8.0 | 0.8 | 8.1 | 0.8 | 10.2 | 4 |
+| Lava | 12.2 (was 12.6) | 7.6 (was 10.8) | 9.7 | 3.5 (was 5.3) | 9.8 | 3.4 (was 6.5) | 13.2 (was 13.9) | **109 (was 134)** |
+| Orbit | 8.0 | 3.5 | 9.5 | 1.3 | 8.7 | 1.3 | 10.1 | 8 |
+| Porcelain | 9.3 | 4.1 | 9.8 | 2.4 | 9.4 | 2.3 | 11.5 | 6 |
+| Signal | 20.4 | 17.6 | 11.4 | 2.5 | 11.4 | 2.5 | **144.8** | 12 |
+| Terminal | 23.2 | 14.7 | 18.9 | 5.2 | 19.0 | 5.2 | 25.1 | 33 |
+
+*Was* is before this session (only Graphite and Lava were measured then). Playing costs the audio side 2.4 to 2.6 % whatever the theme, Terminal 5.6 % (not looked into). Memory settles at 220 to 370 MB.
+
+What to do about it: the fault first, then the largest gain first.
+
+1. **Signal takes 145 ms to draw a clip of 1,000 notes** (seven frames a second), so its Notes panel all but stops on a busy clip. Probably each note's glow; not looked into. *Bug, S-M: the first thing to fix.*
+2. **Everything on glass is drawn again for each frame of a moving background:** text, waveforms and knobs included, though only what's behind them moved. Keep each panel's content as its own picture over the background. *L, the largest gain by far.*
+3. **`glassUnder` repaints docked panels at the background's rate,** and shadows note their light while drawing into a picture nobody sees. *S.*
+4. **The playhead repaints the whole view** in the Notes view (NotesView.cpp, near 1725) and the Audio view (AudioView.cpp, near 215); the Arrangement repaints only the strip it crossed. *S.*
+5. **Each new size makes new shadow masks,** so dragging a panel's edge fills the cache. Stretch one mask in nine parts. *M.*
+6. **On the Mac each glow sets up the system's effects afresh** (Material.cpp, `paintGlow`). Keep one. *S.*
+7. **Large finished surfaces push each other out of the cache** (over about 4 MB each at 200 %). Leave them out, or let the cache grow with the screen. *S.*
+8. **Step down when a computer can't keep up:** lights at 15 frames a second, then still. *S, with session 3's cost rules.*
+9. **`colourAt` works out every light for each shadow**; a small table would do. *S.*
+
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style") → 14.6
 - **Notes panel proportions (9.6, 9.5):** the selection box's stretch tabs are 3 × `edgeGrab` with a corner of one line width (NoteSelection.cpp); the pen readout is `rulerStep` × 3 wide where a point's readout is × 2.
 - **Notes panel lanes (8.3):** a beat clip's lane names and dividers use `text.muted` and `divider` directly.
