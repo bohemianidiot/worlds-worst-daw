@@ -297,6 +297,15 @@ void cutSilence (const juce::File& file, double shortest)
     }
     cut.overwriteTargetFileWithTemporary();
 }
+
+/** Whether a render reached its end: a write that failed (a full disk) leaves a shorter file, or none. */
+bool isWhole (const juce::File& file, double seconds)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+    return reader != nullptr && (double) reader->lengthInSamples / reader->sampleRate > seconds - 0.1;
+}
 } // namespace
 
 RenderBatch::RenderBatch (const std::vector<te::Renderer::Parameters>& renders)
@@ -322,6 +331,7 @@ RenderBatch::RenderBatch (const std::vector<te::Renderer::Parameters>& renders)
             routed.time = params.time.withEnd (params.time.getEnd() + params.endAllowance);
             routed.endAllowance = {};
         }
+        t.length = routed.time.getLength().inSeconds();
         RenderRoutes routes (routed);
         if (routes.sink != nullptr)
             sinks.push_back (routes.sink);
@@ -351,6 +361,8 @@ juce::String RenderBatch::run (std::atomic<float>& progress, const std::atomic<b
         if (t.task->errorMessage.isNotEmpty())
             return fail ("Couldn't export " + t.file.getFileName() + ": " + t.task->errorMessage);
         t.task.reset();   // its file closed, its graph gone before the next one's runs
+        if (! isWhole (t.file, t.length))   // Tracktion doesn't say when a write fails
+            return fail ("Couldn't export " + t.file.getFileName() + ": it couldn't all be written. Is the disk full?");
         if (t.shortest.has_value())
             cutSilence (t.file, *t.shortest);
     }

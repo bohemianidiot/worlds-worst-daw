@@ -77,6 +77,7 @@ public:
     bool takesMidiInput() override                { return true; }
     bool takesAudioInput() override               { return true; }
     bool producesAudioWhenNoAudioInput() override { return true; }
+    double getTailLength() const override;
     Readout getReadout() override;
 
     void initialise (const te::PluginInitialisationInfo&) override;
@@ -159,6 +160,7 @@ private:
     void setGainTargets();
     void noteOn (const SampleData&, const Region&, int midiChannel, int note, int velocityValue, float pitchedAs);
     void noteOff (int midiChannel, int note);
+    void letGo (Voice&);
     void fadeOut (Voice&);
     void renderVoice (Voice&, const SampleData&, const Region&, float& left, float& right);
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;

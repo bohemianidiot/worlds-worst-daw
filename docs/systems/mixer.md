@@ -45,6 +45,7 @@ A Pro Tools-grade mixer (pitch pillar 6), cut down to milestone 4: faders, pan, 
 - With nothing soloed, every track is heard except muted ones.
 - With anything soloed, a track is heard if it is soloed; or it is downstream of a soloed track (its output, its sends' buses, and on through buses to Main); or it outputs into a soloed bus, directly or through other buses (a bus's own tracks), and then their sends' buses too.
 - A track that only *sends* to a soloed bus isn't heard: its dry signal would come with it (Pro Tools' rule). To hear just a reverb's return, solo the track feeding it. DRAFT; solo-safe (later) is the answer for returns.
+- A track heard again starts clean: its stock devices drop the echoes and held notes they had when it went silent.
 - Mute wins over solo. A muted bus silences itself and everything whose output goes into it, sends included (Tracktion's mute).
 - Solo follows routing: changing an output, a send or the track list re-works who is heard within one message-loop pass.
 - Solo-safe (later) is one more input to the same rule: a safe track is always heard.

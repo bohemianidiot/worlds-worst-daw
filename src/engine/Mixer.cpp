@@ -4,6 +4,7 @@
 #include "Beat.h"
 #include "LoudnessMeter.h"
 #include "Devices.h"
+#include "MixDevices.h"
 #include "Tracks.h"
 #include "Song.h"
 
@@ -155,7 +156,14 @@ void updateAudibility (te::Edit& edit)
         const auto feedsRow = feedsHeardRow (*track, heard);   // always asked: it opens the gate again too
         const bool silent = isMuted (*track) || (! heard.contains (track) && ! feedsRow) || isRowChannelOfMuted (*track);
         if (track->isMuted (false) != silent)
+        {
+            // Muted devices aren't played, so they'd go on from where they were: an old echo, a chord long let go.
+            if (! silent)
+                for (auto* plugin : track->pluginList)
+                    if (auto* stock = dynamic_cast<StockPlugin*> (plugin))
+                        stock->startOver();
             track->setMute (silent);
+        }
         if (track->isSolo (false))
             track->setSolo (false);            // never Tracktion's: it would re-derive who's heard its own way
         if (track->isSoloIsolate (false))

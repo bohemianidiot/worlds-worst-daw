@@ -54,6 +54,7 @@ private:
     struct Task
     {
         juce::File file;
+        double length = 0.0;              // seconds it was asked for
         std::optional<double> shortest;   // seconds: cut silence off its end, down to this
         std::unique_ptr<std::atomic<float>> progress = std::make_unique<std::atomic<float>> (0.0f);
         std::unique_ptr<te::Renderer::RenderTask> task;

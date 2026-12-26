@@ -73,6 +73,7 @@ struct SamplerPlugin::Shared
 {
     RealtimeSwap<SampleData> sample;
     std::atomic<Status> status { Status::empty };
+    std::atomic<double> seconds { 0.0 };   // the sample's length
     std::atomic<int> generation { 0 };   // a newer load makes an older one's result stale
     std::mutex waveLock;                 // the UI and the loader only, never the audio thread
     std::shared_ptr<const Waveform> wave;
@@ -279,6 +280,7 @@ void SamplerPlugin::startLoad()
         if (s->generation != generation)
             return;   // another load has started since
         s->wave = std::move (wave);
+        s->seconds = data != nullptr ? (double) data->audio.getNumSamples() / data->rate : 0.0;
         s->sample.set (std::move (data));
         s->status = status;   // never touches the `sample` property: a missing file keeps its path
     });
@@ -296,6 +298,15 @@ void SamplerPlugin::initialise (const te::PluginInitialisationInfo& info)
     for (auto* smoothed : { &leftGain, &rightGain })
         smoothed->setCurrentAndTargetValue (smoothed->getTargetValue());
     reset();
+}
+
+double SamplerPlugin::getTailLength() const
+{
+    if (noteLength->getCurrentValue() >= 0.5f || loop->getCurrentValue() >= 0.5f)
+        return release->getCurrentValue();
+    // A whole sample rings on past its note, longer the lower it's played: two octaves under the root key is allowed for.
+    const auto part = std::max (0.0f, end->getCurrentValue() - start->getCurrentValue()) / 100.0;
+    return shared->seconds * part / std::exp2 (tune->getCurrentValue() / 12.0 - 2.0);
 }
 
 void SamplerPlugin::reset()
@@ -406,20 +417,25 @@ void SamplerPlugin::noteOff (int midiChannel, int note)
     {
         if (v.channel == midiChannel && v.note == note)
             v.isDown = false;
-        if (v.stage == Voice::Stage::off || v.stage == Voice::Stage::release || ! v.held || v.channel != midiChannel || v.note != note)
-            continue;
+        if (v.held && v.channel == midiChannel && v.note == note)
+            letGo (v);
+    }
+}
 
-        const auto releaseSamples = release->getCurrentValue() * (float) rate;
-        if (releaseSamples < 1.0f)
-        {
-            fadeOut (v);
-            v.held = false;
-        }
-        else
-        {
-            v.stage = Voice::Stage::release;
-            v.step = v.level / releaseSamples;
-        }
+void SamplerPlugin::letGo (Voice& v)
+{
+    if (v.stage == Voice::Stage::off || v.stage == Voice::Stage::release)
+        return;
+    const auto releaseSamples = release->getCurrentValue() * (float) rate;
+    if (releaseSamples < 1.0f)
+    {
+        fadeOut (v);
+        v.held = false;
+    }
+    else
+    {
+        v.stage = Voice::Stage::release;
+        v.step = v.level / releaseSamples;
     }
 }
 
@@ -520,6 +536,14 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     const auto row = rowNote.load();
     const auto region = sample != nullptr ? regionOf (*sample) : Region();
     setGainTargets();
+    if (region.looping)   // Loop turned on under a sounding note: from now on it ends with its key, as any loop
+        for (auto& voice : voices)
+            if (! voice.held && voice.fade >= 1.0f)
+            {
+                voice.held = true;
+                if (! voice.isDown)
+                    letGo (voice);
+            }
 
     if (midi != nullptr && midi->isAllNotesOff)
         for (auto& voice : voices)

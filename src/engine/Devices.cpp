@@ -169,8 +169,23 @@ void registerStockDevices (te::Engine& engine)
     plugins.createBuiltInType<LoudnessMeterPlugin>();   // the Main strip's own, not in + Device
     registerSongSources (plugins);
     plugins.createBuiltInType<RackPartPlugin>();
-    // An automated plugin plays in pieces of a block; a rack's parts pass each other whole ones.
-    plugins.canUseFineGrainAutomation = [] (te::Plugin& plugin) { return dynamic_cast<RackPartPlugin*> (&plugin) == nullptr; };
+    // An automated plugin plays in pieces of a block; a rack's parts pass each other whole ones. Nor may one with notes
+    // going on to a device after it (a beat's next row, an arp's synth): Tracktion puts each piece's notes back as if the
+    // piece began the block, so they'd play early.
+    plugins.canUseFineGrainAutomation = [] (te::Plugin& plugin)
+    {
+        if (dynamic_cast<RackPartPlugin*> (&plugin) != nullptr)
+            return false;
+        bool after = false;
+        if (auto* list = plugin.getOwnerList())
+            for (auto* other : *list)
+            {
+                if (after && other->takesMidiInput())
+                    return false;
+                after = after || other == &plugin;
+            }
+        return true;
+    };
 }
 
 bool isInstrument (te::Plugin& plugin)

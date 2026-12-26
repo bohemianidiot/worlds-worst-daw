@@ -1,3 +1,4 @@
+#include "engine/Automation.h"
 #include "engine/Beat.h"
 #include "engine/Sampler.h"
 #include "engine/Song.h"
@@ -166,6 +167,29 @@ public:
                 expectWithinAbsoluteError (looped.getSample (0, i), 0.5f, 0.001f);   // no dip where it goes round
             expect (lastSound (looped) < 21000);
 
+            // Loop turned on under a whole sample that's sounding, its key still down, then up.
+            s.loop->setParameter (0.0f, juce::dontSendNotification);
+            s.noteLength->setParameter (0.0f, juce::dontSendNotification);
+            render (s, 2048, { { 0, on (60) } });
+            s.loop->setParameter (1.0f, juce::dontSendNotification);
+            const auto turnedOn = [&] (const std::vector<Event>& events)
+            {
+                juce::AudioBuffer<float> buffer (2, 24000);
+                buffer.clear();
+                te::MidiMessageArray midi;
+                for (int start = 0; start < 24000; start += block)
+                {
+                    midi.clear();
+                    for (const auto& e : events)
+                        if (e.at >= start && e.at < start + block)
+                            midi.addMidiMessage (e.message, (e.at - start) / rate, {});
+                    s.applyToBuffer ({ &buffer, juce::AudioChannelSet::stereo(), start, std::min (block, 24000 - start), &midi, 0.0, {}, true, false, false, false });
+                }
+                return lastSound (buffer);
+            };
+            const auto ends = turnedOn ({ { 12000, off (60) } });
+            expect (ends > 11900 && ends < 13000, juce::String (ends));
+
             auto other = sampler ("noise.wav");
             auto& n = dynamic_cast<wwd::SamplerPlugin&> (*other);
             n.reverse->setParameter (1.0f, juce::dontSendNotification);
@@ -185,6 +209,32 @@ public:
             wwd::setValue (*closed->choke, 1.0f);
             const auto end = lastSound (render (*open, 9000, { { 0, on (37) }, { 2400, on (36) } }));
             expect (end > 2400 && end < 2700, juce::String (end));
+        }
+
+        beginTest ("A row being automated leaves the rows after it in time");
+        {
+            auto beat = te::createEmptyEdit (t.engine, {});
+            beat->editFileRetriever = [songFile] { return songFile; };
+            auto* track = wwd::addBeatTrack (*beat);
+            auto *first = wwd::rowFor (*track, 36), *second = wwd::rowFor (*track, 37);
+            wwd::loadSample (*second, sources.getChildFile ("dc.wav"));
+            wwd::test::waitForLoad (*second);
+            auto clip = track->insertMIDIClip ("beat", { te::TimePosition(), te::TimePosition::fromSeconds (1.0) }, nullptr);
+            clip->getSequence().addNote (37, te::BeatPosition::fromBeats (0.41), te::BeatDuration::fromBeats (0.1), 127, 0, nullptr);
+            const auto hit = [&]
+            {
+                const auto out = wwd::test::renderSecond (*beat);
+                int i = 0;
+                while (i < out.getNumSamples() - 1 && std::abs (out.getSample (0, i)) < 1.0e-3f)
+                    ++i;
+                return i;
+            };
+            const auto plain = hit();
+            wwd::addPoint (*first->volume, te::TimePosition(), 0.2f);
+            wwd::addPoint (*first->volume, te::TimePosition::fromSeconds (1.0), 0.8f);
+            first->volume->updateStream();
+            expect (plain > 4000 && plain < 47000, juce::String (plain));
+            expectEquals (hit(), plain);
         }
 
         beginTest ("Importing copies into assets/samples, reuses an identical file, and numbers a different one");
