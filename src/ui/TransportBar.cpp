@@ -100,7 +100,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     clickVolume.setRange (20.0, 100.0, 1.0);
     clickVolume.setTextValueSuffix ("%");
     clickVolume.setValue (edit.getClickTrackVolume() * 100.0, juce::dontSendNotification);
-    clickVolume.onValueChange = [this] { edit.clickTrackGain = (float) clickVolume.getValue() / 100.0f; };
+    clickVolume.onValueChange = [this] { edit.clickTrackGain = (float) clickVolume.getValue() / 100.0f; edit.markAsChanged(); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &playButton, &recordButton, &loopButton, &punchButton, &overdubButton, &position, &bpm, &numerator,
                                                              &denominator, &countIn, &metronome, &clickVolume })

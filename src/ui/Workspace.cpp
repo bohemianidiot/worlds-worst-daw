@@ -1355,15 +1355,9 @@ bool Workspaces::saveAsPreset (const juce::String& name, int index)
     const auto n = name.trim();
     if (n.isEmpty() || index < 0 || index >= (int) tabs.size())
         return false;
-    // The one it replaces (same file) goes first, so the file isn't deleted after it's written.
-    const auto old = std::find_if (user.begin(), user.end(), [&] (const auto& p) { return keyOf (p.name) == keyOf (n); });
-    if (old != user.end())
-    {
-        presetFile (old->name).deleteFile();
-        user.erase (old);
-    }
     if (! writePreset (n, tabs[(size_t) index].layout))
-        return false;
+        return false;   // the one it would replace is still there
+    std::erase_if (user, [&] (const auto& p) { return keyOf (p.name) == keyOf (n); });   // the same file, written over
     addUser ({ n, tabs[(size_t) index].layout });
     return true;
 }
@@ -1375,11 +1369,12 @@ bool Workspaces::renamePreset (const juce::String& from, const juce::String& to)
     if (it == user.end() || n.isEmpty() || (hasUserPreset (n) && keyOf (n) != keyOf (from)))
         return false;
     auto preset = *it;
-    presetFile (from).deleteFile();   // first: a new name differing only in case is the same file
-    user.erase (it);
     preset.name = n;
     if (! writePreset (n, preset.layout))
-        return false;
+        return false;   // the old one is still there
+    if (keyOf (n) != keyOf (from))   // else the same file, written over
+        presetFile (from).deleteFile();
+    user.erase (it);
     for (auto& t : tabs)   // tabs made from it reset to it under its new name
         if (t.preset == from)
             t.preset = n;

@@ -159,6 +159,9 @@ private:
     std::optional<UserTheme> findUser (const juce::String& name) const;
     void migrateFontChoice();
     void loadColourLibrary();
+    juce::File themeFile (const juce::String& name) const;
+    /** Why a new theme can't be called this ("" if it can): one has the name, or the file it would be written to. */
+    juce::String cantBeCalled (const juce::String& name) const;
     bool writeTheme (const juce::String& name, const juce::var& json);
     void resolveDraft();
     void apply (const ResolvedTheme&);

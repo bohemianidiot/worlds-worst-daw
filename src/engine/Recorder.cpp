@@ -130,6 +130,9 @@ void Recorder::stop()
     if (isTimerRunning())
         timerCallback();   // the last notes
 
+    if (adding.empty())   // the take is a step of its own, whatever was edited while it ran (notes added live are in theirs already)
+        edit.getUndoManager().beginNewTransaction ("Record");
+
     auto* context = transport.getCurrentPlaybackContext();
     if (context != nullptr)
     {

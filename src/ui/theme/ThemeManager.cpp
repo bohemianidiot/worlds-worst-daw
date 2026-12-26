@@ -330,12 +330,27 @@ void ThemeManager::clear (const juce::String& path)
 // DRAFT wording
 const char* const notSaved = "The theme couldn't be saved: is the disk full? Your changes are still here.";
 
+juce::File ThemeManager::themeFile (const juce::String& name) const
+{
+    return folder.getChildFile (juce::File::createLegalFileName (name) + ".json");
+}
+
+juce::String ThemeManager::cantBeCalled (const juce::String& name) const
+{
+    if (name.isEmpty())
+        return "A theme needs a name.";
+    // "mine" and "Mine", or "A/B" and "AB", are one file.
+    if (themeNames().contains (name, true) || themeFile (name).existsAsFile())
+        return "There's already a theme called \"" + name + "\". Pick another name.";
+    return {};
+}
+
 bool ThemeManager::writeTheme (const juce::String& name, const juce::var& json)
 {
     folder.createDirectory();
     auto out = themeJson::clone (json);
     out.getDynamicObject()->setProperty ("name", name);
-    return writeWhole (folder.getChildFile (juce::File::createLegalFileName (name) + ".json"), juce::JSON::toString (out, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
+    return writeWhole (themeFile (name), juce::JSON::toString (out, juce::JSON::FormatOptions{}.withMaxDecimalPlaces (3)) + "\n");
 }
 
 juce::String ThemeManager::save()
@@ -359,10 +374,8 @@ juce::String ThemeManager::save()
 juce::String ThemeManager::saveAs (const juce::String& raw)
 {
     const auto name = raw.trim();
-    if (name.isEmpty())
-        return "A theme needs a name.";
-    if (themeNames().contains (name))
-        return "There's already a theme called \"" + name + "\". Pick another name.";
+    if (const auto problem = cantBeCalled (name); problem.isNotEmpty())
+        return problem;
 
     const auto from = getSelectedTheme();
     const auto baked = bakeDraft (chain, getDraft());
@@ -397,10 +410,8 @@ void ThemeManager::deleteSelected()
 juce::String ThemeManager::newTheme (const juce::String& raw)
 {
     const auto name = raw.trim();
-    if (name.isEmpty())
-        return "A theme needs a name.";
-    if (themeNames().contains (name))
-        return "There's already a theme called \"" + name + "\". Pick another name.";
+    if (const auto problem = cantBeCalled (name); problem.isNotEmpty())
+        return problem;
 
     // DRAFT: Graphite's tokens with the Flat look, no effects, zone colours, lights or clip glow, and grey track colours.
     // Graphite's own panel touches (the transport's gradient, the mixer's square strips) get the Flat look's surfaces.

@@ -618,6 +618,7 @@ public:
 
             expect (manager.saveAs ("Graphite").isNotEmpty());
             expectEquals (manager.saveAs ("Mine"), juce::String());
+            expect (manager.saveAs ("mine").contains ("already a theme"));   // the same file
             expectEquals (manager.getSelectedTheme(), juce::String ("Mine"));
             expect (! manager.hasDraft ("Graphite") && ! manager.hasDraft ("Mine"));
 

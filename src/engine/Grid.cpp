@@ -46,6 +46,7 @@ void setGrid (te::Edit& edit, Grid grid)
     const auto snap = grid.snap;
     grid.snap = true;
     edit.state.setProperty (gridID, (snap ? juce::String() : juce::String (offPrefix) + " ") + gridName (grid).toLowerCase(), nullptr);
+    edit.markAsChanged();   // not an undo step, but saved with the song
 }
 
 juce::String gridName (Grid grid)

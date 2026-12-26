@@ -182,6 +182,23 @@ public:
             expect (! file.getParentDirectory().exists());
         }
 
+        beginTest ("A new song that never reached a full disk comes back from its autosave, and isn't tidied away");
+        {
+            const auto file = wwd::Song::nextUntitled (wwd::Song::untitledFolder (t.engine));
+            const auto autosave = file.getSiblingFile (file.getFileName() + ".autosave");
+            {
+                wwd::Song song (t.engine, file);
+                expect (file.copyFileTo (t.folder.getChildFile ("unsaved.copy")));
+            }
+            file.getParentDirectory().createDirectory();
+            expect (t.folder.getChildFile ("unsaved.copy").copyFileTo (autosave));
+            wwd::Song::tidyUntitled (t.engine);
+            expect (autosave.existsAsFile());
+            expect (wwd::Song::findUnfinished (wwd::Song::untitledFolder (t.engine)) == file);
+            wwd::Song song (t.engine, file);
+            expect (song.getLoadError().contains ("Recovered") && file.existsAsFile());
+        }
+
         beginTest ("The app killed in the middle of a jam: opened again, the jam is in the arrangement, up to its last second");
         {
             const auto file = t.folder.getChildFile ("Jams").getChildFile ("Killed").getChildFile ("Killed.wwdsong");

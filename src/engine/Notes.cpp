@@ -564,6 +564,7 @@ void setNotesSettings (te::Edit& edit, const NotesSettings& s)
     for (const auto& id : s.otherClipsFrom)
         from.add (id.toString());
     state.setProperty (otherClipsFromID, from.joinIntoString (" "), nullptr);
+    edit.markAsChanged();   // not an undo step, but saved with the song
 }
 
 int fitToScale (int pitch, int root, int scale, int towards)

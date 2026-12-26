@@ -173,16 +173,23 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     if (! openElsewhere)   // a kill in the middle of a save or an autosave leaves its temporary file behind
         for (const auto& stray : file.getParentDirectory().findChildFiles (juce::File::findFiles, false, "." + file.getFileName() + "_temp*;." + file.getFileNameWithoutExtension() + "_temp*"))
             stray.deleteFile();
-    const auto recovering = file.existsAsFile() && recovery.existsAsFile() && ! openElsewhere;
+    const auto recovering = recovery.existsAsFile() && ! openElsewhere;
     if (recovering)
     {
         // Load the autosave's content but keep the song's own file: saving writes there.
         edit = openEdit (engine, read (engine, recovery), file);
         if (edit != nullptr)
         {
+            if (! file.existsAsFile())   // it never reached a full disk; recordings get relative paths from it
+                recovery.copyFileTo (file);
             recovered = true;
             loadError = "Recovered unsaved changes from " + recovery.getLastModificationTime().toString (true, true, false)
                         + " (the app didn't close properly). Save to keep them.";
+        }
+        else if (! file.existsAsFile())   // it's all there is of the song: leave it be
+        {
+            loadError = "Couldn't read " + recovery.getFullPathName() + ". It's untouched; opened a new song instead.";
+            file = nextUntitled (untitledFolder (engine));
         }
     }
 
@@ -618,7 +625,9 @@ juce::File Song::findUnfinished (const juce::File& folder)
             return latest;
         };
         const auto when = leftBehind (song);
-        if (song.existsAsFile() && when != juce::Time() && ! isOpenElsewhere (song) && when > newestTime)
+        // An autosave is enough: the song itself may never have reached a full disk.
+        const auto readable = song.existsAsFile() || song.getSiblingFile (song.getFileName() + ".autosave").existsAsFile();
+        if (readable && when != juce::Time() && ! isOpenElsewhere (song) && when > newestTime)
         {
             newest = song;
             newestTime = when;
@@ -685,7 +694,7 @@ void Song::tidyUntitled (te::Engine& engine)
             continue;
         if (dir.getChildFile (unwanted).existsAsFile() && ! leftBehind)
             dir.moveToTrash();   // it may hold a take that can't be played again: if the bin won't have it, it stays
-        else if (named || (! leftBehind && ! holdsAudio (dir)))
+        else if (! leftBehind && (named || ! holdsAudio (dir)))
             dir.deleteRecursively();
     }
 }
