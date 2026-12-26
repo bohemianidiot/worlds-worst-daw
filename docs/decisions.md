@@ -442,3 +442,6 @@ Stephen is away from the PC and wants the unfinished steps carried on without th
 
 ## 2026-12-26 — The graphics settings are redone, not patched
 Stephen: the style system from before most of the app existed is "clunky", "overbearing, very spread out and kind of confusing". The intent stays (pillar 1): style anything, make themes and packs. The new design serves three people: one who writes themes as code, one who tweaks a clean page, one who picks a preset. One language underneath all three.
+
+## 2026-12-26 — JUCE hears of Mac audio-device changes through our code, not Core Audio's threads
+The AirPods crash (Stephen's Mac, 24 December) was in JUCE's combined input-and-output device, which closes itself on whichever thread Core Audio reports a change. The build renames the two functions JUCE listens with, so `src/platform/DeviceChanges_mac.mm` passes each change on by a message ([audio-engine.md](systems/audio-engine.md) "Devices on the Mac"). Rejected: patching or forking JUCE (a pinned submodule); moving to JUCE 9, which replaces that device (a dependency change, and Stephen's to make); keeping deleted devices alive for a while (makes the crash rarer, not impossible). Not yet tried with a real Bluetooth device.
