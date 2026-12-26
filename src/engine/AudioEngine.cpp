@@ -233,6 +233,42 @@ void AudioEngine::handleLoss()
                     + (fallback.name.isNotEmpty() ? "using " + fallback.name : juce::String ("no audio device available"));
 }
 
+/** Whether what's set doesn't run because it wouldn't open (or JUCE is restarting it), not because it was unplugged. */
+bool AudioEngine::canGoBack()
+{
+    auto& adm = getDeviceManager();
+    // JUCE forgets both names when a device won't open, as if none had been chosen. What was chosen is in its settings.
+    if (const auto chosen = adm.createStateXml(); chosen != nullptr && chosen->getStringAttribute ("audioOutputDeviceName").isEmpty())
+        return false;
+    for (auto* type : adm.getAvailableDeviceTypes())
+        if (type->getTypeName() == workedType)
+            return isListed ({ workedType, worked.outputDeviceName })
+                   && (type->hasSeparateInputsAndOutputs() || requestedDevice() != DeviceId { workedType, worked.outputDeviceName });   // an unplugged ASIO device stays listed
+    return false;
+}
+
+void AudioEngine::goBack()
+{
+    if (isRunning())
+        return;   // it was only restarting
+
+    auto& adm = getDeviceManager();
+    auto setup = worked;
+    adm.closeAudioDevice();
+    adm.setCurrentAudioDeviceType (workedType, true);
+    auto* type = adm.getCurrentDeviceTypeObject();
+    const auto inputGone = type != nullptr && setup.inputDeviceName.isNotEmpty() && ! type->getDeviceNames (true).contains (setup.inputDeviceName);
+    if (inputGone)
+        setup.inputDeviceName = type->getDeviceNames (true)[type->getDefaultDeviceIndex (true)];
+    adm.setAudioDeviceSetup (setup, true);
+
+    if (! isRunning())
+        return handleLoss();
+    pendingNotice = inputGone ? worked.inputDeviceName + " disconnected; recording from " + (setup.inputDeviceName.isNotEmpty() ? setup.inputDeviceName : juce::String ("nothing"))
+                              : "Those devices wouldn't open together. Still on " + setup.outputDeviceName
+                                    + (setup.inputDeviceName.isNotEmpty() && setup.inputDeviceName != setup.outputDeviceName ? " and " + setup.inputDeviceName : juce::String());
+}
+
 void AudioEngine::configureInputs()
 {
     // Each call changes only what differs, so the change broadcasts it causes end here.
@@ -293,6 +329,17 @@ void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)
     }
 
     const auto requested = requestedDevice();
+    if (isRunning())
+    {
+        workedType = requested.type;
+        worked = getDeviceManager().getAudioDeviceSetup();
+    }
+    else if (! lost && canGoBack())
+    {
+        if (! isTimerRunning())
+            startTimer (500);   // JUCE restarts a device that changed by itself, closed for a moment
+        return;
+    }
 
     switch (classifyDeviceChange (wanted, lost, fallback, requested, isRunning(), isListed (wanted)))
     {
@@ -302,6 +349,11 @@ void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)
         case DeviceChange::returned:    setWanted (wanted); pendingNotice = wanted.name + " reconnected"; break;
     }
 
+    sendNotice();
+}
+
+void AudioEngine::sendNotice()
+{
     if (pendingNotice.isNotEmpty() && onNotice != nullptr)
     {
         onNotice (pendingNotice);
@@ -324,6 +376,11 @@ void AudioEngine::audioDeviceListChanged()
 void AudioEngine::timerCallback()
 {
     stopTimer();
+    if (! lost)
+    {
+        goBack();
+        return sendNotice();
+    }
     openDevice (wanted);
 
     if (isRunning())

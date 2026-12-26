@@ -1,6 +1,13 @@
 #include "engine/AppSettings.h"
 #include "engine/AudioEngine.h"
 #include "TestEngine.h"
+#include "platform/Platform.h"
+
+#if JUCE_MAC
+ #include <CoreAudio/CoreAudio.h>
+#endif
+
+void pumpMessages (int milliseconds);
 
 namespace
 {
@@ -135,7 +142,164 @@ public:
     }
 };
 
+/** Speakers, a microphone that opens beside them, and a headset whose microphone has no sample rate in common with them. */
+struct PretendDevices final : juce::AudioIODeviceType
+{
+    struct Device final : juce::AudioIODevice
+    {
+        Device (const juce::String& name, bool sharesRate) : AudioIODevice (name, "Pretend"), shares (sharesRate) {}
+        juce::StringArray getOutputChannelNames() override { return { "L", "R" }; }
+        juce::StringArray getInputChannelNames() override { return { "Mic" }; }
+        juce::Array<double> getAvailableSampleRates() override { return shares ? juce::Array<double> { 48000.0 } : juce::Array<double>(); }
+        juce::Array<int> getAvailableBufferSizes() override { return { 512 }; }
+        int getDefaultBufferSize() override { return 512; }
+        juce::String open (const juce::BigInteger& in, const juce::BigInteger& out, double, int) override { ins = in; outs = out; opened = true; return {}; }
+        void close() override { opened = false; }
+        bool isOpen() override { return opened; }
+        void start (juce::AudioIODeviceCallback* c) override { callback = c; if (c != nullptr) c->audioDeviceAboutToStart (this); }
+        void stop() override { if (auto* c = std::exchange (callback, nullptr)) c->audioDeviceStopped(); }
+        bool isPlaying() override { return callback != nullptr; }
+        juce::String getLastError() override { return shares ? juce::String() : juce::String ("no common sample rate"); }
+        int getCurrentBufferSizeSamples() override { return 512; }
+        double getCurrentSampleRate() override { return 48000.0; }
+        int getCurrentBitDepth() override { return 24; }
+        juce::BigInteger getActiveOutputChannels() const override { return outs; }
+        juce::BigInteger getActiveInputChannels() const override { return ins; }
+        int getOutputLatencyInSamples() override { return 0; }
+        int getInputLatencyInSamples() override { return 0; }
+
+        const bool shares;
+        bool opened = false;
+        juce::BigInteger ins, outs;
+        juce::AudioIODeviceCallback* callback = nullptr;
+    };
+
+    PretendDevices() : AudioIODeviceType ("Pretend") {}
+    void scanForDevices() override {}
+    juce::StringArray getDeviceNames (bool inputs) const override { return inputs ? microphones : juce::StringArray { "Speakers", "Headset" }; }
+    int getDefaultDeviceIndex (bool) const override { return 0; }
+    int getIndexOfDevice (juce::AudioIODevice*, bool) const override { return 0; }
+    bool hasSeparateInputsAndOutputs() const override { return true; }
+    juce::AudioIODevice* createDevice (const juce::String& out, const juce::String& in) override { return new Device (out, in != "Headset" || out == "Headset"); }
+
+    juce::StringArray microphones { "Microphone", "Headset" };
+};
+
+class DevicesThatWontOpenTest final : public juce::UnitTest
+{
+public:
+    DevicesThatWontOpenTest() : UnitTest ("Audio engine: devices that won't open, and changes to one", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        const auto folder = wwd::test::scratchFolder ("devices-test");
+        {
+            wwd::AudioEngine audio (std::make_unique<wwd::AppPropertyStorage> (folder), nullptr, false);
+            auto& adm = audio.getDeviceManager();
+            auto pretend = std::make_unique<PretendDevices>();
+            auto& devices = *pretend;
+            adm.addAudioDeviceType (std::move (pretend));
+            juce::String notice;
+            audio.onNotice = [&] (const juce::String& n) { notice = n; };
+            const auto running = [&] { auto* d = adm.getCurrentAudioDevice(); return d != nullptr && d->isOpen(); };
+            const auto set = [&] (const char* out, const char* in)
+            {
+                auto setup = adm.getAudioDeviceSetup();
+                setup.outputDeviceName = out;
+                setup.inputDeviceName = in;
+                const auto error = adm.setAudioDeviceSetup (setup, true);
+                pumpMessages (900);
+                return error;
+            };
+
+            beginTest ("An input that has no sample rate in common with the output: stays on the devices that worked, and says so");
+            adm.setCurrentAudioDeviceType ("Pretend", true);
+            expect (set ("Speakers", "Microphone").isEmpty() && running());
+            notice.clear();
+            expect (set ("Speakers", "Headset").isNotEmpty());
+            expect (running());
+            expectEquals (adm.getAudioDeviceSetup().outputDeviceName, juce::String ("Speakers"));
+            expectEquals (adm.getAudioDeviceSetup().inputDeviceName, juce::String ("Microphone"));
+            expectEquals (notice, juce::String ("Those devices wouldn't open together. Still on Speakers and Microphone"));
+
+            beginTest ("One that opens is used, with nothing said");
+            notice.clear();
+            expect (set ("Headset", "Headset").isEmpty() && running());
+            expectEquals (adm.getAudioDeviceSetup().inputDeviceName, juce::String ("Headset"));
+            expect (notice.isEmpty(), notice);
+
+            beginTest ("No device at all is a choice too");
+            expect (set ("", "").isEmpty());
+            expect (! running());
+            expect (notice.isEmpty(), notice);
+
+            beginTest ("The input is unplugged: the same output goes on, with the usual input");
+            expect (set ("Speakers", "Microphone").isEmpty());
+            devices.microphones = { "Built-in" };
+            adm.closeAudioDevice();
+            adm.sendChangeMessage();
+            pumpMessages (900);
+            expect (running());
+            expectEquals (adm.getAudioDeviceSetup().outputDeviceName, juce::String ("Speakers"));
+            expectEquals (notice, juce::String ("Microphone disconnected; recording from Built-in"));
+        }
+        folder.deleteRecursively();
+
+       #if JUCE_MAC
+        beginTest ("A change to a device reaches JUCE on the message thread only, and never a listener that has gone");
+        {
+            // Calls the functions JUCE's devices call: the build gives them our names (DeviceChanges_mac.mm).
+            struct Device { int heard = 0; };
+            static std::set<void*> alive;
+            static int wrongThread, gone;
+            alive.clear();
+            wrongThread = gone = 0;
+            const AudioObjectPropertyListenerProc heard = [] (AudioObjectID, UInt32, const AudioObjectPropertyAddress*, void* client) -> OSStatus
+            {
+                if (! juce::MessageManager::getInstance()->isThisTheMessageThread())
+                    ++wrongThread;
+                else if (alive.contains (client))
+                    ++static_cast<Device*> (client)->heard;
+                else
+                    ++gone;
+                return noErr;
+            };
+            const AudioObjectPropertyAddress all { kAudioObjectPropertySelectorWildcard, kAudioObjectPropertyScopeWildcard, kAudioObjectPropertyElementWildcard };
+
+            std::atomic<bool> stop { false };
+            std::thread coreAudio ([&]
+            {
+                while (! stop)
+                {
+                    wwd::platform::pretendDevicesChanged();
+                    juce::Thread::sleep (1);
+                }
+            });
+            int told = 0;
+            for (int i = 0; i < 100; ++i)
+            {
+                auto device = std::make_unique<Device>();
+                alive.insert (device.get());
+                expect (AudioObjectAddPropertyListener (kAudioObjectSystemObject, &all, heard, device.get()) == noErr);
+                pumpMessages (5);
+                told += device->heard;
+                juce::Thread::sleep (2);   // some are on their way as it goes
+                expect (AudioObjectRemovePropertyListener (kAudioObjectSystemObject, &all, heard, device.get()) == noErr);
+                alive.erase (device.get());
+            }
+            stop = true;
+            coreAudio.join();
+            pumpMessages (100);
+            expect (told > 0);
+            expectEquals (wrongThread, 0);
+            expectEquals (gone, 0);
+        }
+       #endif
+    }
+};
+
 const DevicePreferenceTest devicePreferenceTest;
+const DevicesThatWontOpenTest devicesThatWontOpenTest;
 const DeviceChangeTest deviceChangeTest;
 const SettingsRoundTripTest settingsRoundTripTest;
 } // namespace

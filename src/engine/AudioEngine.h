@@ -83,6 +83,8 @@ private:
     TakesOutliveDevice takesOutliveDevice { engine };
     DeviceId wanted, fallback;
     bool lost = false;
+    juce::String workedType;              // the setup that last ran, to go back to when another won't open
+    juce::AudioDeviceManager::AudioDeviceSetup worked;
     std::vector<DeviceId> knownDevices;   // retry the wanted device only when this list changes
     juce::String pendingNotice;           // sent after the next broadcast, once the UI is connected
 
@@ -94,10 +96,13 @@ private:
     DeviceId openFirstWorking (std::vector<DeviceId> candidates);
     void setWanted (const DeviceId&);
     void handleLoss();
+    bool canGoBack();
+    void goBack();
+    void sendNotice();
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;   // AudioDeviceManager or input list changed
     void audioDeviceListChanged() override;                            // hardware plugged or unplugged
-    void timerCallback() override;                                     // retry the wanted device
+    void timerCallback() override;                                     // retry the wanted device, or go back to what worked
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioEngine)
 };

@@ -8,7 +8,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # The OS-specific code: one file per OS behind src/platform/Platform.h. The app and the tests both compile it.
 if(APPLE)
     enable_language(OBJCXX)
-    set(WWD_PLATFORM_SOURCES ${PROJECT_SOURCE_DIR}/src/platform/Platform_mac.mm)
+    set(WWD_PLATFORM_SOURCES ${PROJECT_SOURCE_DIR}/src/platform/Platform_mac.mm ${PROJECT_SOURCE_DIR}/src/platform/DeviceChanges_mac.mm)
+    # JUCE's audio devices hear of changes through ours, on the message thread (audio-engine.md "Devices on the Mac").
+    add_compile_definitions(AudioObjectAddPropertyListener=wwdAddDeviceListener AudioObjectRemovePropertyListener=wwdRemoveDeviceListener)
 else()
     set(WWD_PLATFORM_SOURCES ${PROJECT_SOURCE_DIR}/src/platform/Platform_win.cpp)
 endif()

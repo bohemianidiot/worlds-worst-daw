@@ -20,4 +20,10 @@ void setDarkTitleBar (juce::ComponentPeer& peer, bool dark);
 /** Keeps a window (a plugin's) above the app's main one when that is clicked, but not above other apps, and minimised
     with it. */
 void keepAbove (juce::ComponentPeer& window, juce::ComponentPeer& main);
+
+#if JUCE_MAC
+/** For the tests: tells everything listening for a change to an audio device that there was one, as Core Audio would,
+    from the thread it's called on (DeviceChanges_mac.mm). */
+void pretendDevicesChanged();
+#endif
 } // namespace wwd::platform
