@@ -42,6 +42,8 @@ public:
 
     /** The background colour under a point in the window's coordinates (taken from the shared field). */
     juce::Colour colourAt (juce::Point<float>) const;
+    /** Whether the background moves by itself now, painting every window again as it does. */
+    bool isMoving() const;
     /** Degrees clockwise from up towards the light point, from the window's centre; none without a light point. */
     std::optional<float> lightAngle() const;
 

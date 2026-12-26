@@ -146,11 +146,11 @@ struct Outside
     juce::Colour backdrop;
     juce::Rectangle<int> area;   // where it was in the window when recorded
 
-    bool sameAs (const Outside& o) const
+    bool sameShape (const Outside& o) const
     {
-        return shadow == o.shadow && glow == o.glow && radius == o.radius && lightAngle == o.lightAngle
-            && opacity == o.opacity && backdrop == o.backdrop && area == o.area;
+        return shadow == o.shadow && glow == o.glow && radius == o.radius && opacity == o.opacity && area == o.area;
     }
+    bool sameLight (const Outside& o) const { return lightAngle == o.lightAngle && backdrop == o.backdrop; }
 
     /** How far outside the shape it reaches. */
     float reach() const
@@ -204,8 +204,21 @@ void recordOutside (const juce::Component& c, Outside o)
     const auto found = map.find (&c);
     auto* window = c.getTopLevelComponent();
     o.area = window->getLocalArea (&c, c.getLocalBounds());
-    if (found != map.end() ? found->second.sameAs (o) : ! o.shadow.has_value() && ! o.glow.has_value())
+    if (found == map.end() && ! o.shadow.has_value() && ! o.glow.has_value())
         return;
+    if (found != map.end() && found->second.sameShape (o))
+    {
+        if (found->second.sameLight (o))
+            return;
+        if (const auto* scene = Backdrop::of (&c); scene != nullptr && scene->isMoving())
+        {
+            // Only the light under it moved, and the background paints every window again at its next step: asking for
+            // that here too would paint each one twice.
+            o.component = found->second.component;
+            found->second = o;
+            return;
+        }
+    }
 
     auto& mutableC = const_cast<juce::Component&> (c);
     if (found != map.end())
@@ -323,7 +336,7 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
 
     // The scene: the background under the shape, and where the light comes from (a light point wins).
     auto* scene = Backdrop::of (ctx.component);
-    const auto backdrop = Backdrop::behind (*ctx.component, r.getCentre(), t);
+    const auto backdrop = ctx.component != nullptr ? Backdrop::behind (*ctx.component, r.getCentre(), t) : t.background.base;   // a menu or a tooltip has none
     const auto lightAngle = scene != nullptr ? scene->lightAngle().value_or (t.lightAngle) : t.lightAngle;
     const auto u = towardsLight (lightAngle);
 
@@ -398,7 +411,7 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
                 out.reduceClipRegion (shape);
                 const auto at = ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, juce::Point<float>());
                 out.setOpacity (1.0f);   // images draw at the current colour's opacity
-                out.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+                out.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
                 out.drawImageTransformed (*level, juce::AffineTransform::scale (1.0f / pixelsPerPx).translated (topLeft - at));
             }
             else

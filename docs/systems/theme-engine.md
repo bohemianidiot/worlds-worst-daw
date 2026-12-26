@@ -336,7 +336,7 @@ One function, `paintMaterial (Graphics&, Rectangle<float> area, const Material&,
 | **Shadow / glow masks** | physical size × radius × blur (× offset, inner) | single-channel image, blurred once (three box passes ≈ a Gaussian of sigma blur / 2), tinted at draw time | theme change; all let go past 64 MB |
 | **Edge and bevel bands** | physical size × radius × stroke inset × shift (quarter px) | single-channel image of the band the edge light or bevel uncovers, anti-aliased once and drawn 1:1, tinted at draw time; replaces a path clip per paint, the biggest cost of every surface (11.17) | with the masks |
 | **Finished surfaces** | a hash of every draw command the surface makes (shapes, colours, gradients, masks used, in physical pixels from its top-left) × physical size | the surface's fill, reflection, inner shading, edge bands, stroke and decals drawn once into one image and drawn 1:1, so a surface is one draw. Kept from its second use, so sizes seen once (a resize) don't fill it. Glass and grain surfaces are drawn live: they depend on where they sit. Shadows and glows stay their own masks. Images are keyed by address, so a surface may only draw cached masks, which never change once made (11.17) | theme change; surfaces alone let go past their own 64 MB |
-| **Grain tile** | none | 128 × 128 noise, tiled through a 1 / scale transform so one noise pixel is one physical pixel | never |
+| **Grain tile** | none | 512 × 512 noise, tiled (a smaller tile costs more: each repeat is a draw of its own) through a 1 / scale transform so one noise pixel is one physical pixel | never |
 
 A glass panel draws its window-aligned rectangle of the right glass level, then tints it, drawn up smoothly from the level's lower resolution (it has no edges).
 
@@ -345,7 +345,7 @@ This replaces theme.md's "no cached images" line with a sharper rule:
 - **Windows are opaque.** The window's native background is the backdrop's base colour at full opacity; a see-through one makes JUCE rebuild the window as a layered one (slow, and it can drop behind the main window).
 - **Anything with an edge is vector, every frame:** shapes, strokes, text, decals, icons, waveforms. 1 px lines stay snapped to physical pixels as in v1. One exception: edge-light and bevel bands, and finished surfaces, are cached images rendered at physical resolution and drawn 1:1 on whole physical pixels, so they're the same pixels as the vector they replace.
 - **Only edgeless content may be raster:** blur, shadow, glow, the background's light field, grain. It's cached at physical resolution and never scaled.
-- One exception: a **moving** background renders at quarter resolution and is drawn up with high-quality resampling. Its lights have no edges, so it looks identical, and it's 16× cheaper per frame. (The prototype does exactly this.)
+- One exception: a **moving** background renders one pixel for every 4 × 4 units of the window, whatever the screen's scale, and is drawn up with bilinear resampling. Its lights have no edges, so it looks identical, and a sharper screen costs no more per frame. While it moves, a shadow or glow that only changed colour with the light under it doesn't ask for a repaint of its own: the next frame draws it anyway.
 - Pixel effects average **whole** blocks of physical pixels in place. That's the intended look and it stays sharp. A moving background with pixels or dither on it renders at full resolution.
 
 ### Moving backgrounds

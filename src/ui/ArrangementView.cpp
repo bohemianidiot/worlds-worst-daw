@@ -1895,8 +1895,11 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     {
         // Empty lane space: a click puts the edit cursor there, on that track; a drag selects a stretch of time on the
         // tracks it crosses. Shift-drag draws a box that adds whole clips. (The bar numbers move the playhead.)
-        boxKeeps = addsToSelection (e.mods) ? timelineClips() : juce::Array<te::Clip*>();
-        selection.selectClips (boxKeeps);
+        const auto kept = addsToSelection (e.mods) ? timelineClips() : juce::Array<te::Clip*>();
+        boxKeeps.clear();
+        for (auto* clip : kept)
+            boxKeeps.add (clip->itemID);
+        selection.selectClips (kept);
         dragClip = {};
         drag = addsToSelection (e.mods) ? Drag::box : Drag::range;
         box = {};
@@ -1959,13 +1962,13 @@ void ArrangementView::pasteClips()
 
 void ArrangementView::selectInBox()
 {
-    auto clips = boxKeeps;
+    juce::Array<te::Clip*> clips;
     const auto seen = box.getIntersection (tracksArea());   // not what's under Main's strip
     const auto tracks = te::getAudioTracks (edit);
     for (int i = 0; i < tracks.size(); ++i)
         for (auto* clip : tracks[i]->getClips())
-            if (clipBounds (*clip, i).intersects (seen))
-                clips.addIfNotAlreadyThere (clip);
+            if (boxKeeps.contains (clip->itemID) || clipBounds (*clip, i).intersects (seen))
+                clips.add (clip);
     selection.selectClips (clips);
 }
 

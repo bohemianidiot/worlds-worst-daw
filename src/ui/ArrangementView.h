@@ -256,7 +256,7 @@ private:
     double dragMouseFrom = 0.0;
     int rangeFromY = 0;
     juce::Rectangle<int> box;           // the selection box being drawn
-    juce::Array<te::Clip*> boxKeeps;    // clips selected before an adding box began
+    juce::Array<te::EditItemID> boxKeeps;   // clips selected before an adding box began
     te::EditItemID narrowsTo;           // one of several selected clips pressed: it alone, unless they're dragged
     te::EditItemID takesOut;            // a selected clip pressed with an adding key: out of the selection unless it's dragged
     te::EditItemID hovered;             // the clip under the mouse: only it shows its fade handles

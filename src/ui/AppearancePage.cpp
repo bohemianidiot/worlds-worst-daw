@@ -187,8 +187,12 @@ public:
         if (e.mods.isPopupMenu())
             return;
         for (int i = 0; i < names.size(); ++i)
-            if (cardAt (i).contains (e.getPosition()) && names[i] != themes.getSelectedTheme())
-                themes.selectTheme (names[i]);
+            if (cardAt (i).contains (e.getPosition()))
+            {
+                if (names[i] != themes.getSelectedTheme())
+                    themes.selectTheme (names[i]);
+                return;   // the new theme's sizes have moved the cards
+            }
     }
 
 private:

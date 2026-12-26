@@ -857,8 +857,9 @@ void SessionView::mouseMove (const juce::MouseEvent& e)
 void SessionView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     constexpr float pixels = 256.0f;
-    const auto sideways = e.mods.isShiftDown();
-    setScroll (scroll - juce::Point<int> (juce::roundToInt ((sideways ? wheel.deltaY : wheel.deltaX) * pixels), sideways ? 0 : juce::roundToInt (wheel.deltaY * pixels)));
+    const auto sideways = scrollDirection.isSideways (e.eventTime.toMilliseconds(), wheel.deltaX, wheel.deltaY) || e.mods.isShiftDown();
+    const auto along = std::abs (wheel.deltaX) > std::abs (wheel.deltaY) ? wheel.deltaX : wheel.deltaY;   // Shift turns some wheels sideways
+    setScroll (scroll - (sideways ? juce::Point<int> (juce::roundToInt (along * pixels), 0) : juce::Point<int> (0, juce::roundToInt (wheel.deltaY * pixels))));
 }
 
 bool SessionView::keyPressed (const juce::KeyPress& key)

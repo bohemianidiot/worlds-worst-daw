@@ -48,7 +48,12 @@ public:
         lastRefresh = now;
 
         const auto mono = client.getNumChannelsUsed() < 2;
-        const auto before = std::tuple (channels, clipped);
+        const auto shown = [this]   // what's drawn of it: silence below the scale is all the same
+        {
+            const auto drawn = [] (float dB) { return std::max (dB, meterFloorDb); };
+            return std::tuple (drawn (channels[0].level), drawn (channels[0].hold), drawn (channels[1].level), drawn (channels[1].hold), clipped);
+        };
+        const auto before = shown();
         for (int ch = 0; ch < 2; ++ch)
         {
             auto& c = channels[(size_t) ch];
@@ -61,7 +66,7 @@ public:
             }
             clipped = clipped || peak >= 0.0f;
         }
-        if (std::tuple (channels, clipped) != before)
+        if (shown() != before)
             repaint();
     }
 

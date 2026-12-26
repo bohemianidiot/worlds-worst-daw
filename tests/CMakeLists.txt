@@ -218,6 +218,10 @@ endforeach()
 add_test(NAME AppOpensAndCloses COMMAND WorldsWorstDAW --check-start)
 set_tests_properties(AppOpensAndCloses PROPERTIES TIMEOUT 180)   # as a crash that puts up a dialog, or a question, would hang it
 
+# The app again, going round every theme while a song plays (build.md "The app itself").
+add_test(NAME AppSwitchesThemes COMMAND WorldsWorstDAW --check-themes)
+set_tests_properties(AppSwitchesThemes PROPERTIES TIMEOUT 900)
+
 # Theme tests hold a dozen whole resolved themes in one test function; in Debug, MSVC gives each its own stack slot,
 # which outgrew Windows' default 1 MB stack. 8 MB, as macOS gives the main thread anyway.
 if(MSVC)

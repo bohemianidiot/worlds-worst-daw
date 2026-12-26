@@ -6,6 +6,7 @@
 #include "engine/Session.h"
 #include "Actions.h"
 #include "ClipDrag.h"
+#include "DragFeel.h"
 #include "Selection.h"
 #include "SoundDrop.h"
 #include "StyleMenu.h"
@@ -90,6 +91,7 @@ private:
 
     juce::Array<te::AudioTrack::Ptr> columns;   // held: a deleted track goes at the next songChanged
     juce::Point<int> cell, scroll;   // a cell's size; how far the grid is scrolled
+    ScrollDirection scrollDirection;
     int rows = 0;
     Chosen chosen;
     bool sceneChosen = false;   // its scene's name was the last thing clicked, not a cell or a track

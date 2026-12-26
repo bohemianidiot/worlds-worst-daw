@@ -260,9 +260,9 @@ public:
         // A song that wasn't closed properly opens first, recovered (export.md); then what the setting says.
         if (song != juce::File())
             open (song);
-        else if (const auto untitled = wwd::Song::findUnfinished (wwd::Song::untitledFolder (audioEngine.getEngine())); untitled.existsAsFile())
+        else if (const auto untitled = wwd::Song::findUnfinished (wwd::Song::untitledFolder (audioEngine.getEngine())); untitled != juce::File())
             open (untitled);
-        else if (const auto unfinished = wwd::Song::findUnfinished (wwd::Song::defaultFolder()); unfinished.existsAsFile())
+        else if (const auto unfinished = wwd::Song::findUnfinished (wwd::Song::defaultFolder()); unfinished != juce::File())
             open (unfinished);
         else if (const auto last = audioEngine.getStorage().get (wwd::settings::opensWith) == wwd::OpensWith::lastSong
                                        ? wwd::Song::firstFree (audioEngine.getStorage().getRecentSongs()) : juce::File(); last != juce::File())
@@ -1298,6 +1298,72 @@ public:
         runSteps (steps, 0, 100);
     }
 
+    /** `--check-themes`: with the demo song playing, Settings and Routing floating, the Mixer popped out and the window
+        full size, then small, it goes round every theme in both modes `rounds` times (`--check-themes=20`; 2 if not
+        said), each round in another order, and paints every window twice after each change (what is cached is cached
+        on its second painting); then each theme is left to move for a second. The same rules as `--check-start`. */
+    void checkThemes (int rounds, std::function<void()> onShown)
+    {
+        wwd::buildDemoSong (session->song.getEdit(), session->song.getFile().getSiblingFile ("sounds"));
+        session->transport.play();
+        openSettings();
+        settings.showGroup (wwd::settings::appearance);
+        dockHost.showPanel ("devices");
+        dockHost.showPanel ("mixer");
+        dockHost.popOut ("mixer");
+        dockHost.showPanel ("routing");
+
+        const auto wear = [this] (const juce::String& theme, bool light)
+        {
+            themeManager.selectTheme (theme);
+            themeManager.edit ("mode", light ? "light" : "dark");   // applied again a moment later, as by hand
+            for (int painting = 0; painting < 2; ++painting)
+                for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+                {
+                    auto* window = juce::Desktop::getInstance().getComponent (i);
+                    window->repaint();
+                    if (auto* peer = window->getPeer())
+                        peer->performAnyPendingRepaintsNow();
+                }
+        };
+        const auto themes = themeManager.themeNames();
+        juce::Array<int> looks;   // a theme's index twice, and 1 if light
+        for (int look = 0; look < themes.size() * 2; ++look)
+            looks.add (look);
+        juce::Random order (1);   // the same orders every time, so a failure comes back
+        auto steps = std::make_shared<std::vector<std::function<void()>>>();
+        const auto add = [&] (int look) { steps->push_back ([wear, theme = themes[look / 2], light = look % 2 != 0] { wear (theme, light); }); };
+        for (int round = 0; round < rounds; ++round)
+        {
+            if (round == rounds / 2)
+                steps->push_back ([this]
+                {
+                    if (auto* window = findParentComponentOfClass<juce::ResizableWindow>())
+                    {
+                        window->setFullScreen (false);
+                        window->setSize (1, 1);   // as small as it goes
+                    }
+                });
+            for (int i = looks.size(); --i > 0;)
+                looks.swap (i, order.nextInt (i + 1));
+            for (const auto look : looks)
+                add (look);
+        }
+        for (const auto look : looks)
+        {
+            add (look);
+            for (int i = 0; i < 50; ++i)
+                steps->push_back ([] {});
+        }
+        steps->push_back ([this, onShown]
+        {
+            session->transport.stop();
+            onShown();
+            juce::JUCEApplication::getInstance()->quit();   // the demo song isn't one to keep
+        });
+        runSteps (steps, 0, 20);
+    }
+
     static void runSteps (std::shared_ptr<std::vector<std::function<void()>>> steps, size_t i, int eachMs)
     {
         juce::Timer::callAfterDelay (eachMs, [steps, i, eachMs]
@@ -1996,7 +2062,7 @@ private:
             clips.isEmpty() ? statusBar.showNotice ("Nothing to capture: play some notes on an armed MIDI track first")
                             : session->selection.selectClips (clips);
         }, notRecording);
-        a.handle ("transport.metronome", [edit] { edit().clickTrackEnabled = ! edit().clickTrackEnabled.get(); }, nullptr,
+        a.handle ("transport.metronome", [edit] { edit().clickTrackEnabled = ! edit().clickTrackEnabled.get(); edit().markAsChanged(); }, nullptr,
                   [this, edit] { return session != nullptr && edit().clickTrackEnabled.get(); });
         auto& storage = audioEngine.getStorage();
         const auto stop = [&a, &storage] (const char* id, wwd::StopBehaviour behaviour)
@@ -2735,7 +2801,8 @@ public:
         {
             return commandLine.fromFirstOccurrenceOf (name, false, false).upToFirstOccurrenceOf (" --", false, false).trim().unquoted();
         };
-        const auto checking = commandLine.contains ("--check-start");
+        const auto checkingThemes = commandLine.contains ("--check-themes");
+        const auto checking = checkingThemes || commandLine.contains ("--check-start");
         if (checking)
             startCheck();
         const auto settings = checking ? checkFolder.getFullPathName() : option ("--settings=");
@@ -2760,8 +2827,14 @@ public:
             window->setFullScreen (true);
         keepsWindowState = true;
 
+        if (checkingThemes)
+            checkAudio = std::make_unique<CheckAudio> (audioEngine->getEngine());
         if (checking)
-            return static_cast<MainComponent*> (window->getContentComponent())->checkStart ([this] { setApplicationReturnValue (0); });
+        {
+            auto& content = *static_cast<MainComponent*> (window->getContentComponent());
+            const auto shown = [this] { setApplicationReturnValue (0); };
+            return checkingThemes ? content.checkThemes (std::max (2, option ("--check-themes=").getIntValue()), shown) : content.checkStart (shown);
+        }
         pluginScanner->scan();   // new or changed plugins only
     }
 
@@ -2777,6 +2850,7 @@ public:
     {
         if (window != nullptr && keepsWindowState)
             audioEngine->getStorage().setWindowState (window->getWindowStateAsString());
+        checkAudio.reset();
         window.reset();
         pluginScanner.reset();
         themeManager.reset();
@@ -2787,13 +2861,42 @@ public:
         if (checkFolder != juce::File())
         {
             checkFolder.deleteRecursively();
-            std::cout << (getApplicationReturnValue() == 0 ? "The app opened, showed every panel and closed."
-                                                           : "The app closed before it had shown every panel.") << std::endl;
+            const auto* shown = getCommandLineParameters().contains ("--check-themes") ? "every theme" : "every panel";
+            std::cout << (getApplicationReturnValue() == 0 ? "The app opened, showed " : "The app closed before it had shown ")
+                      << shown << (getApplicationReturnValue() == 0 ? " and closed." : ".") << std::endl;
         }
     }
 
 private:
-    /** `--check-start` is a run of its own: settings and songs in a new temporary folder, no audio or MIDI device, no
+    /** Plays the song for a check with no audio device: asks for each block when a device would, and drops it. */
+    struct CheckAudio final : juce::Thread
+    {
+        explicit CheckAudio (wwd::te::Engine& engine)
+            : juce::Thread ("Check audio"), device (engine.getDeviceManager().getHostedAudioDeviceInterface())
+        {
+            device.initialise ({ .sampleRate = rate, .blockSize = block });
+            device.prepareToPlay (rate, block);
+            startThread (juce::Thread::Priority::high);
+        }
+        ~CheckAudio() override { stopThread (5000); }
+        void run() override
+        {
+            juce::AudioBuffer<float> buffer (2, block);
+            juce::MidiBuffer midi;
+            for (auto due = juce::Time::getMillisecondCounterHiRes(); ! threadShouldExit(); due += 1000.0 * block / rate)
+            {
+                buffer.clear();
+                midi.clear();
+                device.processBlock (buffer, midi);
+                wait (std::max (1, juce::roundToInt (due - juce::Time::getMillisecondCounterHiRes())));
+            }
+        }
+        static constexpr double rate = 48000.0;
+        static constexpr int block = 512;
+        wwd::te::HostedAudioDeviceInterface& device;
+    };
+
+    /** `--check-start` (and `--check-themes`) is a run of its own: settings and songs in a new temporary folder, no audio or MIDI device, no
         plugin scan. It fails (exit code 1) until everything has been shown, and says where if it crashes. */
     void startCheck()
     {
@@ -2807,6 +2910,7 @@ private:
     }
 
     juce::File checkFolder;   // only while checking
+    std::unique_ptr<CheckAudio> checkAudio;
     std::unique_ptr<wwd::AudioEngine> audioEngine;
     std::unique_ptr<wwd::ThemeManager> themeManager;
     std::unique_ptr<wwd::PluginScanner> pluginScanner;

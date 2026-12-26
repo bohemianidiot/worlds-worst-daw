@@ -217,6 +217,11 @@ bool Backdrop::moving() const
     return background.kind == Background::Kind::freeform && background.motion > 0.0f && ! background.lights.empty();
 }
 
+bool Backdrop::isMoving() const
+{
+    return host().moving() && platform::animationsOn();
+}
+
 void Backdrop::timerCallback()
 {
     if (&host() != this)
@@ -374,11 +379,12 @@ void Backdrop::paint (juce::Graphics& g)
     }
     else
     {
-        // A moving background renders at quarter resolution; its lights have no edges, so it looks the same. Pixels
+        // A moving background renders at a quarter of a logical px, whatever the display's scale (at 200% that's a
+        // quarter of the work of a quarter of its pixels); its lights have no edges, so it looks the same. Pixels
         // or dither on it have edges, so then it stays at full resolution.
         const auto quarter = h.moving() && ! h.post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background)
                                         && ! h.post.aimsAt (PostSpec::Effect::dither, PostSpec::Kind::background);
-        const auto scale = quarter ? physical / 4.0f : physical;
+        const auto scale = quarter ? 0.25f : physical;
         // The field's one image, rendered again only when it no longer covers this window (or the field resized).
         const auto f = field();
         const juce::Rectangle<float> area (origin(), origin() + juce::Point<float> ((float) window.getWidth(), (float) window.getHeight()));
@@ -387,7 +393,7 @@ void Backdrop::paint (juce::Graphics& g)
             h.render (scale, physical);
         juce::Graphics::ScopedSaveState state (g);
         g.setOpacity (1.0f);   // images draw at the current colour's opacity
-        g.setImageResamplingQuality (quarter ? juce::Graphics::highResamplingQuality : juce::Graphics::lowResamplingQuality);
+        g.setImageResamplingQuality (quarter ? juce::Graphics::mediumResamplingQuality : juce::Graphics::lowResamplingQuality);
         g.drawImageTransformed (h.image, juce::AffineTransform::scale (1.0f / h.imageScale).translated (h.imageRegion.getPosition() - origin()));
     }
 
@@ -719,10 +725,11 @@ const juce::Image& grain()
     // are the effect itself, not theme colours (as in the prototype).
     static const juce::Image tile = []
     {
-        juce::Image image (juce::Image::ARGB, 128, 128, true);
+        constexpr int size = 512;   // the Mac draws each tile by itself: a small one is hundreds of draws a frame
+        juce::Image image (juce::Image::ARGB, size, size, true);
         juce::Random random (20261203);
-        for (int y = 0; y < 128; ++y)
-            for (int x = 0; x < 128; ++x)
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x)
             {
                 const auto v = random.nextFloat() * 2 - 1;
                 image.setPixelAt (x, y, (v > 0 ? juce::Colours::white : juce::Colours::black).withAlpha (std::abs (v) * 0.5f));
