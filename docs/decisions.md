@@ -436,3 +436,9 @@ Stephen liked "the idea of the core note getting shifted or altered by the 'fx'"
 
 ## 2026-12-23 — The solid note is where it plays, a faint mark is where it was written
 Stephen: "the faint mark where its based and the solid where its playing." The same for adjustments, the groove and sources, in the grid and the velocity lane. It means a swung note is drawn late, which the grid didn't do (properties-portal.md "Written and playing").
+
+## 2026-12-26 — A week of building without him, on its own branch
+Stephen is away from the PC and wants the unfinished steps carried on without the playtest ([handoffs/away-week.md](handoffs/away-week.md)). It lifts the hold on the device redesign (14.0, 14.1) and on new features. The work goes on `away-week`, so `overnight-build`, which his Mac updates itself from, stays the last version he knows. The three rebuilds the simplify session proposed (NotesView, ArrangementView, the screenshot mode) go ahead: he asked for a more cohesive design, which is read as a yes. The cost is the same as in push 2: faults only ears and hands can find are built on for longer.
+
+## 2026-12-26 — The graphics settings are redone, not patched
+Stephen: the style system from before most of the app existed is "clunky", "overbearing, very spread out and kind of confusing". The intent stays (pillar 1): style anything, make themes and packs. The new design serves three people: one who writes themes as code, one who tweaks a clean page, one who picks a preset. One language underneath all three.

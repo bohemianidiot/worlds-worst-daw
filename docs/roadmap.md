@@ -36,6 +36,8 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | 21 | [Collaborate](roadmap/21-collaborate.md) | planned | Sharing a song, freeze cache, change notes |
 | — | [Parking lot](roadmap/parking-lot.md) | | Unscheduled until needed |
 
+**Now (2026-12-26):** a week of building while Stephen is away, one session at a time on branch `away-week`: [handoffs/away-week.md](handoffs/away-week.md). Its second session re-plans this page.
+
 ## Next, proposed by checkpoints 3 to 7 (2026-12-23, DRAFT: Stephen's to reorder)
 **Changed the same day by Stephen:** items 2 to 7 go ahead before the playtest, one session each, except what needs him ([handoffs/push-2.md](handoffs/push-2.md)). M20 and M21 stay last: a way to write devices would fix the song's shape before anyone has used it.
 1. **Next:** playtest, recording and saving first ([the list](handoffs/overnight-playtest.md)); fix what it finds ([the brief](handoffs/after-overnight.md)); then the Mac.
