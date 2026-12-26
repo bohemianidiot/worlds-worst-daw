@@ -82,7 +82,7 @@ private:
     te::Engine engine;
     TakesOutliveDevice takesOutliveDevice { engine };
     DeviceId wanted, fallback;
-    bool lost = false;
+    bool lost = false, goingBack = false;   // goingBack: what the timer is for
     juce::String workedType;              // the setup that last ran, to go back to when another won't open
     juce::AudioDeviceManager::AudioDeviceSetup worked;
     std::vector<DeviceId> knownDevices;   // retry the wanted device only when this list changes

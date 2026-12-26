@@ -3,6 +3,9 @@
 #include "TestEngine.h"
 #include "platform/Platform.h"
 
+#include <set>
+#include <thread>
+
 #if JUCE_MAC
  #include <CoreAudio/CoreAudio.h>
 #endif

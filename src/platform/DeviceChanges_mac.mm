@@ -39,6 +39,10 @@ Listeners& listeners()
 
 OSStatus changed (AudioObjectID object, UInt32 count, const AudioObjectPropertyAddress* addresses, void* id)
 {
+    // A dropout is told from the audio thread, where nothing may be posted. JUCE only counts them, and the app doesn't show it.
+    if (std::all_of (addresses, addresses + count, [] (const AudioObjectPropertyAddress& a) { return a.mSelector == kAudioDeviceProcessorOverload; }))
+        return noErr;
+
     juce::MessageManager::callAsync ([object, what = std::vector<AudioObjectPropertyAddress> (addresses, addresses + count),
                                       id = reinterpret_cast<juce::pointer_sized_uint> (id)]
     {

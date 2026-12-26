@@ -222,6 +222,8 @@ void AudioEngine::setWanted (const DeviceId& d)
 
 void AudioEngine::handleLoss()
 {
+    stopTimer();   // there's nothing to go back to
+    goingBack = false;
     te::TransportControl::stopAllTransports (engine, false, false);
 
     auto others = listDevices();
@@ -249,8 +251,8 @@ bool AudioEngine::canGoBack()
 
 void AudioEngine::goBack()
 {
-    if (isRunning())
-        return;   // it was only restarting
+    if (isRunning() || ! canGoBack())
+        return;   // it was only restarting, or something else has been chosen since
 
     auto& adm = getDeviceManager();
     auto setup = worked;
@@ -263,7 +265,11 @@ void AudioEngine::goBack()
     adm.setAudioDeviceSetup (setup, true);
 
     if (! isRunning())
-        return handleLoss();
+    {
+        if (! lost)
+            handleLoss();
+        return;
+    }
     pendingNotice = inputGone ? worked.inputDeviceName + " disconnected; recording from " + (setup.inputDeviceName.isNotEmpty() ? setup.inputDeviceName : juce::String ("nothing"))
                               : "Those devices wouldn't open together. Still on " + setup.outputDeviceName
                                     + (setup.inputDeviceName.isNotEmpty() && setup.inputDeviceName != setup.outputDeviceName ? " and " + setup.inputDeviceName : juce::String());
@@ -334,8 +340,9 @@ void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)
         workedType = requested.type;
         worked = getDeviceManager().getAudioDeviceSetup();
     }
-    else if (! lost && canGoBack())
+    else if (canGoBack() && (! lost || requested.name.isEmpty()))   // while lost, a pick that wouldn't open; a failed retry keeps its name
     {
+        goingBack = true;
         if (! isTimerRunning())
             startTimer (500);   // JUCE restarts a device that changed by itself, closed for a moment
         return;
@@ -376,7 +383,7 @@ void AudioEngine::audioDeviceListChanged()
 void AudioEngine::timerCallback()
 {
     stopTimer();
-    if (! lost)
+    if (std::exchange (goingBack, false))
     {
         goBack();
         return sendNotice();
