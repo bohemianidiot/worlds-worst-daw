@@ -23,7 +23,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 |---|---|---|---|
 | 1 | Stability: the Lava crash, the red Mac tests, a health check of the whole code | Opus | done 2026-12-26 (what it found, below) |
 | 2 | Direction: the roadmap re-planned, windows and workspaces researched (no code) | Opus | not started |
-| 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | not started |
+| 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | not started |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | not started |
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | not started |
@@ -85,10 +85,18 @@ Draw it as a page to click through in `prototypes/graphics-page/`.
 The rebuilds proposed in `roadmap.md`: `NotesView.cpp`, `ArrangementView.cpp`, and the screenshot mode out of `Main.cpp`. He hadn't accepted them by name; "improve the cohesive design" is read as a yes. Code moves, behaviour doesn't: one commit for each part, tests green after each, screenshots the same before and after. Report net lines.
 
 ## 5. Graphics, built 1
-From `docs/systems/graphics.md`: the container rule everywhere, with a check that shoots every preset and panel and looks at the corners; drawing cost and stepping down; the theme format, reading every old theme.
+Build steps 5.1 to 5.5 of [graphics.md](../systems/graphics.md), in that order, a commit each. Read that spec whole, and 14-look.md's health check; open the page's *Corners* view first.
+- **5.1 first, because it's ask 4:** the square corners outside round ones are shadows cut off by the holder's rectangle, plus views that fill their own. One `Container` for every panel, card, header and tab strip, and the four corner tests, which must fail on today's code before the fix and pass after.
+- **5.2 and 5.3 are the cost:** each panel's content as a picture of its own, then Signal's notes and Terminal's idle. Limits in "Cost"; Lava's idle goes from 109% of a core to 15% at most. Measure as session 1 did, and write the new numbers beside the old in 14-look.md. If a limit can't be met, say so there and step that theme down; don't loosen the limit quietly.
+- **5.4 the language:** plain lines (`.look`) in place of JSON. Every old theme opens; the shipped eight are rewritten and look the same but for corners. The old settings page keeps working until session 6.
+- **5.5 keeping up,** and the marker that stops a theme from crashing the app twice.
+Too much for one chat: hand over after 5.3 if it passes 150k tokens.
 
 ## 6. Graphics, built 2
-From the same spec: the page at its three depths, clicking a part to style it, the code side, packs, presets retuned, and the old page and dead settings removed.
+Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `prototypes/graphics-page/` is the picture to match, in behaviour and in how little it shows: 2 controls, then 10 (and up to 4 of the theme's own), then 6 for whatever you click with 17 behind a button.
+- 6.1 the Look panel, Themes and Adjust; 6.2 Everything, *Pick a part* and search, and the old page and its tabs go; 6.3 Code, live both ways; 6.4 packs; 6.5 themes retuned (Porcelain with colour) and the docs turned round to the new spec.
+- Every control is a row of the register. If one needs a special case, the register is missing something.
+- The in-app guide's *Look* section is rewritten, and its reference made from the register.
 
 ## 7. Tools
 Session 2 writes this.
@@ -109,3 +117,11 @@ A simplify session ([process/simplify.md](../process/simplify.md)), the reviewer
 Questions and DRAFT taste calls, newest last. Nobody waits for these.
 - **The Mac's crash report for Lava** (and the AirPods one): the newest `WorldsWorstDAW` files in `~/Library/Logs/DiagnosticReports`. *The AirPods one came; Lava's hasn't.*
 - **AirPods, on your Mac:** with this branch, pick them as output, then as input, and take them out of the case and put them back with Settings open. It shouldn't close, and an input that can't be used should say so and leave you on what worked. Nobody has tried it with a real pair.
+- **The look (session 3).** Open `prototypes/graphics-page/index.html`. Everything on it is a draft; these are the calls worth your eye:
+  1. **The ten controls on *Adjust*.** Is one missing that you'd reach for, or one you never would?
+  2. **Rounder or squarer?** Panels are 16 px in Porcelain (20 today), 18 in Lava (22 today), square in Graphite. Everything inside follows from that one number.
+  3. **Porcelain's colour:** a blue accent and coloured tracks, drafted from your decision of 23 December.
+  4. **Lava's own sliders,** *Heat* and *Neon*; Porcelain's is *Softness*. Fun, or clutter?
+  5. **The app draws less when a computer can't keep up,** and says so in the status bar. Right by default, or only when you ask?
+  6. **Pictures as a theme's background:** left out for now (themes are vector only). Want them?
+  7. **Names:** the *Look* panel, `.look` files, `.lookpack` packs.

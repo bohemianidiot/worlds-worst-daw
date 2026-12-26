@@ -445,3 +445,18 @@ Stephen: the style system from before most of the app existed is "clunky", "over
 
 ## 2026-12-26 — JUCE hears of Mac audio-device changes through our code, not Core Audio's threads
 The AirPods crash (Stephen's Mac, 24 December) was in JUCE's combined input-and-output device, which closes itself on whichever thread Core Audio reports a change. The build renames the two functions JUCE listens with, so `src/platform/DeviceChanges_mac.mm` passes each change on by a message ([audio-engine.md](systems/audio-engine.md) "Devices on the Mac"). Rejected: patching or forking JUCE (a pinned submodule); moving to JUCE 9, which replaces that device (a dependency change, and Stephen's to make); keeping deleted devices alive for a while (makes the crash rarer, not impossible). Not yet tried with a real Bluetooth device.
+
+## 2026-12-26 — One theme language, and every control writes a line of it (DRAFT)
+A theme is plain lines (`strip.corners: 6`), with names, sums, colours worked out from others, and sliders a theme can offer the casual user. It replaces theme JSON (2026-11-22, 2026-12-03 format 2) as what people write; old files still open. The page, the inspector, search, errors and the reference all come from one table, so they can't drift apart ([graphics.md](systems/graphics.md)). Chosen over keeping JSON, which has no comments or sums and punishes a missing comma, and over a CSS-like selector language, where an app update breaks themes silently. A real scripting language stays with M20.
+
+## 2026-12-26 — Three depths: 2 controls, 10, then 6 for what you click (DRAFT)
+Today: 89 rows on one page and 32 for a surface. Pick a theme; adjust ten things that change everything; or search or click a part. A part follows its kind until told otherwise. The *Look* panel sits beside the app and is always drawn plain, so a broken theme can't hide its own repair. Goes: the seven stock looks as a choice, the `adjust` multipliers, Detail, the border and decal pickers, the chips that aim effects. Your edits still beat the theme's and saving is still by hand (2026-12-03); unsaved ones now survive a restart.
+
+## 2026-12-26 — Containers own corners, padding, headers and shadows (DRAFT)
+The square corners outside round ones were shadows cut off by the rectangle of whatever holds the panel, and views filling their own rectangles. So one `Container` does all of it, by ten rules, and a test looks at the corners of every theme. One number rounds the window; everything inside is worked out from it, so corners share a centre. Rejected: fixing each view (tried twice, 11.10 to 11.17 and 9.0).
+
+## 2026-12-26 — Effects have limits, and the app draws less before it struggles (DRAFT)
+Each effect has a cost it may not pass, and each shipped theme a limit: 4 ms a frame while playing, 5% of a core idle, 15% with a moving background (Lava takes 109% today). It replaces Lava's accepted miss (2026-12-09). When a computer can't keep up, effects go in four steps and the status bar says so; the theme isn't changed. If the app dies just after a theme was picked, it opens next time in Graphite. The limits are targets, not measurements.
+
+## 2026-12-26 — A theme is data and can't run anything (DRAFT)
+Packs hold theme files, fonts and vector corner marks; everything else in one is left out. KDE's themes could run scripts, and in 2024 one deleted a user's files. The price: no custom painters until M20 gives them a safe place.

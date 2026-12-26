@@ -1,5 +1,7 @@
 # Theme adoption: every screen on the theme engine (roadmap 11.10–11.17)
 
+> **Being replaced (2026-12-26).** The new design is [graphics.md](graphics.md); read that first, and build from it. This page says what the app does until graphics.md's steps are ticked; what is kept from it is listed there.
+
 Status: **Draft by Claude**, 2026-12-04, approved in direction by Stephen ("the deep fix is the next step"). Empty-state wording, Settings spacing values and the demo song's content are **DRAFT taste**. Extends [theme-engine.md](theme-engine.md), which stays true. The audit this answers is [../theme-diagnosis.md](../theme-diagnosis.md).
 
 ## Why

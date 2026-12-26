@@ -1,5 +1,7 @@
 # Theme (roadmap 1.3–1.4)
 
+> **Being replaced (2026-12-26).** The new design is [graphics.md](graphics.md); read that first, and build from it. This page says what the app does until graphics.md's steps are ticked; what is kept from it is listed there.
+
 Extended by [theme-engine.md](theme-engine.md) (format 2: materials, zones, post effects, Appearance page; roadmap 11.4–11.8). This file stays true for everything that one doesn't change.
 
 Status: **Draft**, 2026-11-22. The token structure is final once approved. The Graphite values, the fonts and the overall look are **DRAFT** taste. Stephen approved them as "simple and functional", to be tweaked later.

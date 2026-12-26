@@ -11,7 +11,7 @@
 - [ ] 14.1 *(on hold until the playtest is done: Stephen, 2026-12-23; its brief is push-2.md, L)* **Device panel redesign and device UI kit** (was 10.1): curves, meters, waveforms, plain names, icons, modulation rings; cards and panels paint through one surface-painting call by role (card, raised, inset, knob, screen) on theme materials; the theme's cable tokens get drawn.
 - [x] 14.2 *(built 2026-12-23, to playtest: faces for every effect but Pitch, and for the Synth and Wavetable; the EQ's analyser; dragging on faces)* **Faces for every stock device** (was 10.2): EQ analyser, compressor defaults that don't pump, and faces for M11's stand-ins. Already built early: the EQ curve with draggable bands, the compressor's transfer curve and gain-reduction bar, the limiter's gain-reduction history (devices.md "Faces").
 - [ ] 14.3 *(built 2026-12-23, to playtest, but for icons beyond the track, mixer and beat buttons)* **Icons and headers:** an icon system for the whole app; track and lane headers redesigned (crowded R M S I A, the lane's parameter drop-down plus "+", Main's row).
-- [ ] 14.4 **Graphics revisit** (★ Stephen, 2026-12-09): audit how the theme engine works, rethink its options, go through each preset's details; rounded corners as layout rather than clipping; tabs, menus, selection contrast, fonts; profile what feels slow in real use. Inputs: Backlog below, theme-adoption.md section 7 "What's left". Steps get split when it's planned.
+- [ ] 14.4 *(designed 2026-12-26: [graphics.md](../systems/graphics.md), whose steps 5.1 to 6.5 are this one; try `prototypes/graphics-page/`)* **Graphics revisit** (★ Stephen, 2026-12-09): audit how the theme engine works, rethink its options, go through each preset's details; rounded corners as layout rather than clipping; tabs, menus, selection contrast, fonts; profile what feels slow in real use. Inputs: Backlog below, theme-adoption.md section 7 "What's left". Steps get split when it's planned.
 - [ ] 14.5 **Everything on screen is open:** hide or reduce any element, pick an element to style by clicking it, bind visual properties to live signals (level, MIDI, macro, beat), place visualisers as elements (theme-engine.md "Where this goes").
 - [ ] 14.6 *(begun 2026-12-23: curves, drop places, floating panels and loop repeats are in the Style tab)* **Style drift cleared:** every visual listed under "Style drift" below becomes a named style in the Style tab.
 
@@ -84,6 +84,8 @@ Each preset as shipped, dark or light as it opens, in the optimised build on Ste
 
 *Was* is before this session (only Graphite and Lava were measured then). Playing costs the audio side 2.4 to 2.6 % whatever the theme, Terminal 5.6 % (not looked into). Memory settles at 220 to 370 MB.
 
+The limits each preset has to meet are in [graphics.md](../systems/graphics.md) "Cost".
+
 What to do about it: the fault first, then the largest gain first.
 
 1. **Signal takes 145 ms to draw a clip of 1,000 notes** (seven frames a second), so its Notes panel all but stops on a busy clip. Probably each note's glow; not looked into. *Bug, S-M: the first thing to fix.*
@@ -93,7 +95,7 @@ What to do about it: the fault first, then the largest gain first.
 5. **Each new size makes new shadow masks,** so dragging a panel's edge fills the cache. Stretch one mask in nine parts. *M.*
 6. **On the Mac each glow sets up the system's effects afresh** (Material.cpp, `paintGlow`). Keep one. *S.*
 7. **Large finished surfaces push each other out of the cache** (over about 4 MB each at 200 %). Leave them out, or let the cache grow with the screen. *S.*
-8. **Step down when a computer can't keep up:** lights at 15 frames a second, then still. *S, with session 3's cost rules.*
+8. **Step down when a computer can't keep up:** lights at 15 frames a second, then still. *S; the rules are graphics.md "Keeping up".*
 9. **`colourAt` works out every light for each shadow**; a small table would do. *S.*
 
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style") → 14.6

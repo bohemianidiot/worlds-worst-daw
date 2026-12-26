@@ -1,0 +1,342 @@
+# Graphics: themes, the Look panel, containers and drawing cost
+
+Status: **designed 2026-12-26, not built** (away week, session 3). Sessions 5 and 6 build it ([away-week.md](../handoffs/away-week.md)). It replaces [theme.md](theme.md), [theme-engine.md](theme-engine.md) and [theme-adoption.md](theme-adoption.md) as the place to look; until a step below is ticked, those still say what the app does. Try it: [prototypes/graphics-page/index.html](../../prototypes/graphics-page/index.html) (double-click). Every look, name, default and number of pixels is **DRAFT** taste.
+
+## Purpose
+Today's style system can do almost anything, and that is how it presents itself: 89 rows on one page, 32 more on a second tab for whatever you click, and JSON on disk for the rest. Stephen calls it clunky, overbearing, spread out and confusing. It was built before most of the app, so the app's views also each solve corners, padding and shadows their own way, and it shows, Porcelain most of all.
+
+It has to serve three people without three systems:
+- **someone who picks a theme** and changes a setting or two;
+- **someone who tweaks** on a short, clean page;
+- **someone who writes themes** as code, down to one part of one panel.
+
+### What goes wrong today
+From the app's own screenshots of 24 December (Porcelain's arrangement, Lava's session view), enlarged with the contrast raised:
+
+| What you see | Why |
+| --- | --- |
+| A rectangle of a slightly different colour round the panels, with hard corners outside the round ones (Porcelain and Lava) | A panel can't draw outside itself, so its **holder** draws its shadow, and the holder's own rectangle cuts that shadow off in a straight line. The panels sit against that rectangle's edge, so the cut runs right past their corners |
+| The same in small, round buttons and device cards | The same cut, by the row or list that holds them |
+| Square ends inside a round panel (track lanes, headers, scrolled lists) | Each view fills its own rectangle; nothing cuts it to the panel's shape |
+| Titles and tabs that don't line up with what's under them | `Panel::insetsFor` is asked for by some views and not others, and says nothing about words |
+| Corners that look wrong inside each other | `concentricRadius` exists and one place uses it |
+| Selected things dark on dark in Porcelain | The text colour is set beside the fill, not worked out from it |
+
+**Where the page and this spec differ,** the spec wins: the page writes `999` for `round`, wants blocks on their own lines, caps a card's corner as a whole rather than only the corner that needs it, has 23 parts, steps down only when you press the button, and shows a made-up pack.
+
+## Pillars served
+- **1, sleek and yours to style:** the whole of it. It also holds pillar 1 to its last line: effects cost frames only when a theme asks for them.
+- **9, customisable, open all the way down, with presets that make it unnecessary:** three depths over one language.
+- **8, never get in the way:** drawing steps down before it can disturb the sound.
+- **Strains 3 and 9 a little:** a theme can't draw things of its own invention (custom painters). That waits for M20's language.
+
+## Prior art
+Researched 2026-12-26. Behaviour only.
+
+| Product | What it does | Liked | Disliked | Borrowed |
+| --- | --- | --- | --- | --- |
+| **Vivaldi** | A theme is four colours (background, foreground, highlight, accent) and about nine settings: corner rounding, contrast, transparency, blur, saturation limit. Themes are shared on a site | A few settings change everything | Its settings as a whole: hard to find, asked to be split into basic and advanced. One user couldn't find corner rounding by searching for it | A page of about ten broad controls. Search finds a setting by any likely word |
+| **Ableton Live 12** | Follow the system's light or dark; warm, cool or neutral; high contrast; four sliders (grid lines, brightness, colour intensity, hue) | Quick, always looks right | No editor: people edit undocumented files, reselect the theme to see a change, and keep copies because updates overwrite them | The small set. Our file is documented, live, and never overwritten |
+| **FL Studio** | Hue, saturation, brightness, contrast, and a few pickers (text, selection, meters, steps); presets; a theme is one file, shared on the forum | One tint recolours everything | Extremes needed a separate switch to keep things visible | One file per theme. Readable text is worked out, not left to a switch |
+| **Bitwig** | Contrast and brightness only; users built an editor that patches the program itself | Its clarity | "Doesn't resolve the problem" of a too-dark piano roll. People will go that far for theming | Openness from the start |
+| **Reaper** | Themes are images plus WALTER, a layout language; a script gives sliders for a theme's parameters | Can become anything | "A cryptic proprietary scripting language"; packed files to unpack first | **A theme can offer sliders of its own.** Our code reads as plain words |
+| **Blender** | Every colour of every editor in one long page | Complete | The same 17 colours repeated for 17 editors, 289 where 17 would do. An add-on sells grouped controls | Inheritance: a part follows its kind until you say otherwise |
+| **VS Code** | Hundreds of named colours, set by lines of JSON that apply as you save, for one theme or all; a command writes your current look out as a theme | Everything has a documented name; tweak now, make a theme later | Not for casual users: no page for it | Your changes are a small file over a theme, and *Save as…* makes it one |
+| **Obsidian, Style Settings** | A comment in a theme's CSS declares a slider (title, default, min, max, step), and it appears in one settings pane | The nearest thing to what Stephen asked for: the coder decides what the casual user gets | CSS itself: any selector, so updates break themes | `let heat = 60% control "Heat" 0%..100%`. We name the parts, so an update can't break them silently |
+| **Material You (Android)** | One seed colour grows whole palettes; roles point into them; contrast is a level | One pick recolours everything and stays readable | Less control for anyone particular | Colours worked out from one another; contrast as one setting |
+| **iOS and macOS** | Liquid Glass shipped, was criticised as hard to read, and got *Clear or Tinted* in 26.1. SwiftUI's concentric shapes: inner radius = outer radius less the distance | Corners that always agree | Glass over busy content | *Glass* is one slider down to solid. The concentric rule |
+| **Windows acrylic** | Turns into a plain colour on battery saver, on weak hardware, or when transparency is off. Advice: don't stack it, don't use it on large areas | Never the reason a PC is slow | It switches without saying why | Stepping down, but ours says so |
+| **KDE Plasma** | Global themes can run code; in March 2024 one deleted a user's files | Total freedom | Exactly that | A theme is data. It can't run anything |
+
+**What we take from all of it:** people love a handful of controls that change everything, plus a documented way down. They hate repeated settings, settings they can't find, and files that break. **What we leave:** images as theme parts, any selector language, code in themes.
+
+**What the user should be able to change:** everything in the register below, for the whole window, one panel, one kind of thing or one part.
+
+Sources: [Vivaldi themes](https://help.vivaldi.com/article/browser-themes/), [Vivaldi's settings, from its users](https://forum.vivaldi.net/post/333805), [Live 12 manual](https://www.ableton.com/en/live-manual/12/first-steps/), [editing Live themes](https://forum.ableton.com/viewtopic.php?p=1836508), [FL Studio themes](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/envsettings_themes.htm), [Bitwig themes](https://cdm.link/2024/07/bitwig-themes/), [Bitwig theme editor](https://github.com/Berikai/bitwig-theme-editor), [WALTER](https://www.reaper.fm/sdk/walter/walter), [on WALTER](https://www.kvraudio.com/forum/viewtopic.php?p=9038064), [Blender T45352](https://developer.blender.org/T45352), [Quick Theme Editor](https://blenderartists.org/t/to-make-it-easier-to-create-new-themes-in-blender/1617116/2.md), [VS Code themes](https://code.visualstudio.com/api/extension-guides/color-theme), [Style Settings](https://github.com/obsidian-community/obsidian-style-settings), [Material colour](https://codelabs.developers.google.com/visualize-dynamic-color?linkId=8208212), [Liquid Glass toggle](https://www.macrumors.com/2025/10/20/ios-26-1-liquid-glass-toggle/), [ConcentricRectangle](https://developer.apple.com/documentation/swiftui/concentricrectangle.md), [acrylic](https://learn.microsoft.com/en-us/windows/apps/design/style/acrylic), [KDE on theme trust](https://planet.kde.org/david-edmundson-2024-03-20-trusting-content-on-the-kde-store). Some were read as search extracts, not in full (Reaper, Blender, Bitwig, FL, Material, Vivaldi's forum).
+
+## Behaviour
+
+### The idea in one paragraph
+A theme is a text file of lines such as `strip.corners: 6`. Your changes to a theme are a second, small file of the same lines. Every control writes one of those lines, and every line shows on a control. The page, the inspector, search, the code's checks and the reference are all made from **one table** (the register), so they can't disagree.
+
+### The Look panel, three depths
+One panel, **Look**, docked like any other (View ▸ Look; DRAFT: right side, 370 px). Settings ▸ Appearance shows the same component. It sits beside the app so you see what you change.
+
+It is **always drawn plain** (Graphite's colours, dark or light with the mode, no effects), so a theme that went wrong can't hide its own repair. Menus stay plain too (decisions.md 2026-12-03).
+
+| Depth | What's there | Controls today | New |
+| --- | --- | --- | --- |
+| **1. Themes** | Mode (Dark, Light, System) and a picture of each theme, drawn live from it. *Install a theme…*, *Start a new one* | the gallery, at the top of an 89-row page | **2** |
+| **2. Adjust** | Accent, Background, Contrast (Soft, Normal, High), Corners, Depth, Glass, Movement, Text size, Font, Spacing (Compact, Normal, Roomy). Then up to four the theme offers itself | the same 89 rows, some hidden until they apply | **10**, and up to 4 of the theme's |
+| **3. Everything** | A search box, *Pick a part*, 10 window-wide settings and the list of parts | 32 rows for a surface, on a separate tab | **6** for a surface, 17 finer ones behind a button |
+
+How today's were counted (AppearancePage.cpp, 2026-12-26): 77 rows in `buildSettings` with its loops written out, and 12 effect rows; `materialBlock` makes 32. New: the page's own register, 11 + 10 window settings, 17 surfaces of 23 properties and 6 other things with 14 between them, 426 in all. The app will have more parts than the page, not more controls to look at.
+
+**The ten, and what each writes.** Each always does something, on every theme. One that can't is greyed and says why (*Movement* on a theme where nothing moves).
+
+| Control | Line | What it reaches |
+| --- | --- | --- |
+| Accent | `accent` | Everything that names it: buttons that are on, selection, rings, glows |
+| Background | `background` | Behind the panels. Lights a theme draws there stay |
+| Contrast | `contrast` | Quiet text and outlines move towards or away from the text colour |
+| Corners | `corners` | The panels; everything inside is worked out from it (*Containers*). 0 is square everywhere |
+| Depth | `depth` | Every shadow, lit edge and inner shading. 0 is flat |
+| Glass | `glass` | How see-through panels are. 0 is solid |
+| Movement | `movement` | Moving backgrounds. 0 is still |
+| Text size, Font | `text.size`, `text.font` | All text; numbers and titles can have fonts of their own at depth 3 |
+| Spacing | `spacing` | Padding, gaps between controls, row heights |
+
+**Clicking a part.** *Pick a part*, then click: things light up under the mouse, and the panel shows the one you clicked. Right-click ▸ *Style…* does the same. It shows:
+- **what you're changing**, widest at the end: *Mixer strips*, *Cards*, *Everything*. The narrowest is chosen;
+- a tick, **Only in Mixer**, off at first;
+- its six main settings: Fill, Corners, Outline, Shape (Flat, Raised, Soft, Sunk, Bevel), Glow, Text. A thing that isn't a surface has only its own few (a clip: Strength, Corners, Outline, Waveform);
+- **17 finer settings** behind a button.
+
+**Search** matches the plain name, the code name and other likely words ("radius", "transparent", "decal"). It lists what is really set, and says how many more just follow those: *glow* finds 52 settings and shows 6.
+
+**Every row, everywhere, is the same row:** a dot when you've changed it, an arrow back to the theme's own, and its code name under it while the code is open.
+
+**The foot** always shows the drawing cost and what drives it, whether text is readable, and *Undo*, *Drop changes*, *Save as…*.
+- **Undo** steps through changes to the look, one step for a drag. Ctrl+Z does it while the Look panel has the focus; it is never mixed with the song's undo.
+- **Your changes stay until you save or drop them,** for each theme, and now across restarts too (kept in `changes/<theme>.look`). Themes that come with the app are never written to.
+- **Save as…** makes a theme of your own from the theme and your changes. **Save** puts changes into a theme that is yours.
+
+### The code
+**Code** opens beside the Look panel: *Your changes* (editable) and the theme itself (read-only if it came with the app). It is live both ways: a control writes its line and the line lights up; a line you type moves the control. Any editor works too: files reload when saved.
+
+**The language.** UTF-8 text, extension `.look` (DRAFT name). One statement a line; `//` starts a comment. Comments, order and spacing are kept when a control changes a line.
+
+```
+theme "Night Bus" from Graphite
+by "Sam"   version 1.2   licence "CC BY 4.0"
+
+let rain  = #5B8CFF                                  // a name of your own
+let shine = 60%  control "Shine" 0%..100%            // also a slider on Adjust
+
+accent:  rain
+corners: 14
+glass:   30%
+
+card.fill: mix(accent, #0B0D12, 88%)                 // a colour worked out from others
+button {                                             // the same as button.corners, button.glow
+  corners: corners / 2
+  glow:    shine * 40%
+}
+in mixer { strip.fill: darker(card.fill, 20%) }      // only in one panel
+when light { background: #EEF1F6 }                   // only in light mode
+```
+
+| Statement | Means |
+| --- | --- |
+| `theme "Name" from Parent` | First line. No `from`: from Graphite. Your-changes files have no such line |
+| `by`, `version`, `licence` | Shown when someone installs it |
+| `let name = value` | A name. It can't be a setting's name. Your changes may set a theme's name again, and keep its slider |
+| `… control "Label" lo..hi` | Puts that name on *Adjust*. The first four show; more are a problem |
+| `setting: value` | Any key in the register |
+| `thing { … }` | Shorthand for a shared beginning |
+| `in panel { … }` | Only in that panel |
+| `when dark { … }`, `when light { … }` | Only in that mode. `in` and `when` can hold each other |
+
+**Values:** `12` (px, or degrees), `45%`, `#RGB`, `#RRGGBB`, `"a font"`, a choice's word, a name, another setting's key, a list with commas. `a@30%` fades a colour. `+ - * /` and brackets work on numbers. `auto` lets the app work it out (text), `none` removes, `round` is a fully round corner. A block may sit on one line.
+
+**Functions, all of them:** `mix(a, b, 30%)`, `lighter(c, 10%)`, `darker(c, 10%)`, `readable(c)` (dark or light, whichever reads on c), `min`, `max`, `nest(r)` (the corner that fits inside the holder's), `gradient(angle, a, b, …)`, `light(x, y, size, colour)` (a background light), `spread(hue, span, saturation, lightness, count)` (track colours round the wheel), `mark("file.svg")` (a corner mark of your own). `inset` is the container's padding. No loops, no conditions, no reading files, the clock or the song: that is M20's language.
+
+**Setting names inside a block** are looked up from the top: in `button { corners: corners / 2 }` the second `corners` is the window's.
+
+**Which line wins.** Your changes beat the theme, at any width. Within each, the narrowest wins, in this order: the part in this panel, the part anywhere, its kind in this panel, its kind anywhere, and so on out to `all`. The later of two equal lines wins, and a `when` line beats one without. A child theme's line replaces its parent's line with the same key and panel.
+
+**Problems** name the line and what to do, in plain words, and never stop the rest. The bad line is skipped, and the next line that would have applied stands in:
+- `Line 5: There is no colour called "magent". Did you mean "magenta"?`
+- `Line 6: There is no setting called "strip.fil". Did you mean "strip.fill"?`
+- `Line 9: Corners goes from 0 to 32`
+- `Line 12: This value is worked out from itself`
+
+While you type, the last good value of a half-written line stays on screen (300 ms after the last key it counts as finished). Completion offers keys, names and choices from the register; hovering a key shows its plain name, range and default.
+
+**The reference** (`resources/help/looks.md`, in the Guide) is written from the register by a test-checked tool, so it's never stale.
+
+### The register
+One table in code (`src/ui/theme/Register`), one row a property: key, plain name, type, range or choices, other words to find it by, what it costs, and which things have it. Everything above is made from it. **Adding something to the look is adding a row.** The page's own register is the starting list (`PAGE`, `WINDOW`, `SURFACE_MAIN`, `SURFACE_FINE`, `OWN`, `THINGS` in its script); its key names are the design, DRAFT.
+
+**Things are a tree.** A part follows its kind until it's told otherwise, which is what keeps 100-odd parts from being 100 pages.
+
+| Kind | Parts under it (today's element, where the name changes) |
+| --- | --- |
+| `panel` | the panels: `transport`, `browser`, `tracks` (the arrangement), `notes`, `audio`, `session`, `beat`, `mixer`, `devices`, `guide`, `settings`, `status`; `float`, `popout` |
+| `card` | `header` and `header.on` (track headers), `strip`, `device`, `rack`, `chain`, `section` (Settings), `properties`, `scene` |
+| `button` | `button.on`, `menu`, `tab`, `tab.on`, `source`, `icon` buttons |
+| `field` | `ruler`, `lanes`, `velocity`, `cell.empty`, `slider`, `fader`, `switch` |
+| `screen` | `position`, `device.screen` |
+| `knob` | `cap` (fader caps) |
+| Not surfaces | `clip` (and under it `take`, `cell`, `sound`), `note` (`note.ghost`, `note.written`), `keys`, `mark`, `meter`, `playhead` (`cell.progress`), `grid`, `selection` (`range`, `adjusted`), `curve` (automation and lanes), `marker`, `timeline.section`, `tempo`, `ring` (knob rings, modulation), `scrollbar`, `drop`, `icon`, `list`, `cable` |
+
+- `notes`, `audio` and `session` become panels of their own; today they borrow the arrangement's zone.
+- The rest of `Elements.cpp` moves over one for one: step 5.4 ends with a table of old name → new key, tested to have no gap.
+- Today's 64 colour roles become keys of the thing they colour (`clip.name`, `grid.color`, `note.key.black`), or are dropped where `auto` does their job.
+- Pixel sizes that no theme changes today (window sizes, tool step widths) aren't look: they go to a plain constants table and leave theme files.
+
+### Containers: one rule for corners, padding, headers and shadows
+Every box that holds something is a `Container` (`src/ui/Container.{h,cpp}`, which replaces the painting and insets in `Panel` and every view's own `Panel::insetsFor` call): panels, floats, pop-outs, cards, strips, device cards, properties, section cards, dialogs, tab strips. Views place children in the rectangle it gives them; they never paint a background, round a corner, inset by a constant or draw a shadow.
+
+*R* is a container's radius, *d* a child's distance from its edge, *P* is 8 px × spacing (0.75, 1, 1.3). All DRAFT numbers.
+
+1. **Corners share a centre.** A box in a container's corner has radius `R − d` at that corner, square when that is 0 or less. A control there (button, tab, field) may be rounder, never squarer. `nest(r)` is this rule in the code: 0 stays 0; docked panels (gap 0) pass `r` through; else at least 3. So one number, `corners`, rounds the window, and no theme has to list radii that agree.
+2. **Inset** = the largest of `P`, `0.29 × min(R, 40) + outline`, what corner marks need, and `padding`. At 0.29 R a square box's corner just clears the curve.
+3. **Two lines, not many.** Boxes start at the inset. Words start at the inset plus a card's own inset. A panel's title, a card's title and a status line all sit on the word line; tabs, buttons and cards on the box line. Right edges mirror this.
+4. **The header** is the container's: height = inset + control height. A tab is a button (`tab`, `tab.on`) on the box line; there is no strip running into the corner's curve. One panel alone has a title, not a tab.
+5. **What runs to the edge is cut by the shape.** Lanes, rulers, pictures, lists and scrolled content are added with `addFlush (child, edges)`; the container cuts them to its inner shape (radius `R − outline`), and only the R × R corner squares pay for it, so a plain scroll stays cheap. Scrolled content keeps the inset as its end margin.
+6. **Shadows have room, or are smaller.** A shadow or glow reaches at most as far as the space before something could cut it: between panels 2 × the gap; inside a container its inset. The mask fades to nothing by there. The container draws its children's shadows itself, cut to its own round shape, never to its rectangle; the window draws the panels', over its whole area, so nothing cuts those at all.
+7. **Nothing behind a corner but what's behind.** No component that sits in a container is opaque or fills its bounds. Outside the curve you see the holder's surface, then the background.
+8. **Whole pixels.** Edges land on physical pixels, at 100, 125, 150 and 200 %.
+9. **Docked panels** (gap 0) are square and share one line. At any gap above 0 they round.
+10. **Text is readable by default:** `text: auto` is the theme's text colour where it reads at 4.5:1 on that fill as it is really seen (through glass, on its background), else near-black or white. It covers selected, on and pressed states, so ask 4 and Porcelain's dark-on-dark can't return one state at a time.
+
+A check that can't be fooled by looking: *Tests*, "corners".
+
+### Cost: what effects may cost, and keeping up
+**Limits,** on Stephen's PC, optimised build, 150 %, the demo song, measured as session 1 did (14-look.md, the baseline). A shipped theme that misses one isn't done. These are targets: nothing here has been measured on a new build.
+
+| | Limit | Worst today |
+| --- | --- | --- |
+| Playing, a frame on average | 4 ms | Signal 17.6, Terminal 14.7, Lava 7.6, Porcelain 4.1 |
+| Whole window once | 12 ms | Terminal 23.2, Signal 20.4, Lava 12.2 |
+| 1,000 notes on screen | 14 ms, and at most 1.5 × Graphite | Signal **144.8**, Terminal 25.1 |
+| Idle, nothing moving | 5 % of a core | Terminal 33, Calm and Signal 12, Graphite, Orbit 8 |
+| Idle, moving background | **15 % of a core** | Lava **109** |
+
+**What each effect may cost,** on top of the same theme without it (whole window):
+
+| Effect | At most | How it stays there |
+| --- | --- | --- |
+| Shadows, lit edges, inner shading | 1 ms, nothing when still | One small mask for each radius and blur, stretched in nine parts, so resizing makes no new ones |
+| Glass | 1.5 ms, only when the background or a panel moves | Blurred once for the window at low resolution; panels show a slice. **Only panels, floats and pop-outs are glass**; what's in them is a tint |
+| Moving background | 12 % of a core | The field is small (about 160 px wide) and stretched, 15 frames a second. Panels' contents are kept as pictures and laid over it, not drawn again |
+| Glow | 1 ms | Buttons, screens, playhead, curves: the mask again. **Things that come in hundreds (notes, clips, steps, rows) share one mask, and drop their glow above 300 on screen** |
+| Scanlines | 0.3 ms | One overlay |
+| Pixels, dither | 1 ms | On pictures (screens, knobs, meters) only, never a whole panel |
+| Bloom, screen tint | 2 ms | Only on what changed. In the register as `effects.*` |
+
+**The change that makes it possible** is number 2 in 14-look.md's list, the largest gain there: **each panel's content is a picture of its own**, redrawn only where it changes. A frame is then: the background's step, a slice of blur per panel, and the pictures. What moves in a panel (playhead, meters, recording) repaints its strip of the picture. About 15 MB a layer at 2560 × 1440. A panel out of sight holds none.
+
+**Keeping up.** A computer that can't draws less, in steps, and says so:
+
+| Step | What goes |
+| --- | --- |
+| Full | nothing |
+| Still | the background stands still |
+| Plain glass | glass is a tint, without blur |
+| Flat | no shadows, glow, scanlines, pixels or bloom |
+
+- **Down one step** when, for 3 s, a frame averages over 10 ms, or drawing takes more than 25 % of a core with nothing playing. **At once to Still** when the sound drops out or the audio load passes 80 %. On battery saver, or with the system's *reduce motion* or *transparency off*, start at the step that honours it.
+- **Up one step** after 60 s under half those limits. A step that had to be left twice isn't tried again until the app restarts, so it can't flicker between two.
+- **It says so:** the status bar shows *Fewer effects*; a click says which, why, and offers *Full anyway* (kept until quit) and the setting. The setting is Settings ▸ Appearance ▸ Effects: *Keep up by itself* (default), or always one of the four.
+- **Your theme isn't changed** by any of this, and the Look panel's sliders keep their values.
+- **If the app dies soon after a theme was picked** (a marker file is written before the change and removed after 20 s of drawing), it opens next time in Graphite with a line saying so and *Try it again*. A theme can crash the app once, never every time. This doesn't explain Lava's crash on the Mac, which wasn't looked into; that drawing code goes.
+
+**The word at the foot** (Light, Medium, Heavy) comes from the register's costs before anything has been drawn, then from the measured frame: under 40 % of the limit, under 100 %, over.
+
+### Packs
+A **pack** is a zip, `.lookpack` (DRAFT name): one or more `.look` files, `fonts/` (`.ttf`, `.otf`), `marks/` (`.svg`), `pack.txt` (name, by, version, licence, a line about it) and any licence files. No pictures, no code. Dropping a `.look` or a pack on the window opens the same sheet.
+
+- **Share…** (on a theme of yours) writes one. It folds in any parent that doesn't come with the app, takes the fonts and marks it uses, and warns when a font's file says it may not be passed on. Nothing about you or this computer is put in; *by* is what you type.
+- **Installing** shows, before anything is kept: the theme's picture, who by, version, licence, what's in it, its cost, whether text reads everywhere, and each line that won't work here. *Try it* wears it until you pick another; *Install* keeps it in `themes/<pack>/`; *Cancel*.
+- **A newer version** of a pack replaces the old one after asking. Your changes to it are kept, and lines that no longer fit are listed.
+- **Removing** one you're wearing goes back to Graphite.
+
+| When | What happens |
+| --- | --- |
+| Some lines don't work (a typo, or a newer app's setting) | Installs. They're listed by theme and line, and skipped |
+| A theme's parent isn't there | It uses Graphite as its parent, and says so |
+| A font won't load | The main font stands in, and says so |
+| Not a zip, no `.look` in it, or a file cut short | Nothing is installed, and it says which of these |
+| Anything else in it | Not unpacked, and named: *3 files that aren't part of a theme were left out* |
+| Paths that climb out of the folder, over 50 MB unpacked, over 500 files, a `.look` over 1 MB | Refused |
+
+A theme from a stranger is read by our parser and nothing else. SVG marks give their path shapes only: links, scripts, styles and pictures in them are ignored. Fonts are the one part another program reads (the system's font code), so the sheet names them.
+
+### Files that exist already
+- **Old themes open unchanged.** `.json` themes (formats 1 and 2) are read by today's resolver, then written out as lines: each material property, part key, zone and variant becomes its key above. Saving writes a `.look` beside the `.json`, which stays.
+- `adjust` is worked into the values, as *Save as* bakes a look today. `radius`, `shadow`, `space`, `text` become `corners`, `depth`, `spacing`, `text.size` where nothing is lost.
+- Stock looks (Flat, Soft, Hardware…) are baked in the same way.
+- What has no home (`flip`'s derived mode aside, which stays) is listed as a problem, not dropped silently.
+- A workspace, song or setting that names a theme still finds it by name.
+- **Colours you saved** (`colours.json`) stay as they are, in the colour picker.
+
+### What is kept
+| From | Kept |
+| --- | --- |
+| theme.md | Themes as files, live reload, `extends` (now `from`), a bad value never breaking the rest, bundled fonts, UI scale as an app setting, vector only and crisp at any scaling |
+| theme-engine.md | Materials' look (fill, outline, edge, shadow, inner, glow, sheen, grain, marks), one light direction, freeform backgrounds, your edits beating the theme, parts and tiers, both modes on every theme (derived where a theme has one), the colour picker and library, plain menus, lines that keep contrast, icons a theme can redraw, the readability check |
+| theme-adoption.md | `ThemeText` as the only way to draw text, one background across windows, the audit of every preset and screen |
+| Not built, still wanted | Hide any element, tie a look to a live signal, visualisers as elements (14.5). The format has room: `thing.show: no`, and a signal's name where a number goes |
+
+### What is thrown away
+- The Settings, Style and Code tabs; the 89-row page; hints under most rows.
+- JSON as what people write. `adjust` as a second set of numbers over the first.
+- *Look* chips (the seven stock looks). A theme is that; *Shape* does it for one thing.
+- Global border and decal pickers, edge width, inner shading and glow multipliers, *Panel colours* (three ways), *Round everything*, Detail and its four followers: each is a line on *Everything*, or gone.
+- The *On* chips aiming each effect at kinds of things: set the effect on the thing.
+- The track-colour range editor (five sliders): `spread()` in code, sets of colours in the picker.
+- `Panel::insetsFor`, `concentricRadius`, `cornerPadding`, `clipToShape` and `paintOutsideLayers` as things views call.
+
+## Connections
+| Shared system | Answer |
+| --- | --- |
+| Named actions | `look.show`, `look.pick`, `look.code`, `look.undo`, `look.saveAs`, `look.share`, `look.install`, `look.next`, `look.previous`; and `look.use:<name>` for each theme, so a theme can sit on a key. *Style…* stays one item in the right-click menu |
+| App settings | `graphics.theme`, `graphics.effects` (Auto, Full, Still, Plain glass, Flat). The mode is the theme's line, except *System*, which reads the OS |
+| Styles | This is that system. A new visual adds a part or a register row in the same commit; the reviewer checks |
+| Held keys | Ctrl on a slider is fine, as everywhere |
+| Undo | Its own list, while the Look panel has the focus. Never in the song's |
+| Saving | Outside songs: `%APPDATA%\WorldsWorstDAW\themes\` and `changes\` (the Mac's own place on macOS). Songs and workspaces never hold a look. Files written with `writeWhole` |
+| Focus and selection | *Pick a part* takes the next click only, and Escape ends it. It never selects or plays what's clicked |
+| Parameters, automation, modulation | Not parameters. 14.5 may let a signal drive one |
+| Properties portal | Look isn't a portal: it's about the app, not the selection. Its rows are drawn by `PortalRows` where they match |
+| Parts inside a panel | *Code* is an inner part of Look (`InnerDock`): it docks right, below, or folds, and is remembered |
+| In-app guide | *Look*: rewritten in step 6.1; the reference page comes from the register |
+| Mac | Everything here on both. Glass, masks and pictures are ours, not the system's; only *reduce motion*, *transparency off*, battery saver and system dark mode are asked in `src/platform/` |
+| Routing, song timeline, clips, notes, racks, recording and the rest | Doesn't touch them |
+
+Drawing never waits on or locks the audio thread. The audio load it steps down for is a number the engine already publishes.
+
+## Not covered
+- A real scripting language, custom painters, shaders (M20 and the parking lot).
+- Hiding parts, live signals, placed visualisers (14.5).
+- Pictures in themes. Asked of Stephen below; the format could take `picture("file.png")` as a background only.
+- A place to browse other people's themes. Files are enough for two users.
+- Downloading Google fonts: still waits for his OK.
+- Why Lava crashed on the Mac.
+
+## Tests
+**Automated**
+- *Parser and resolver:* every statement, value and function; every message above; the winning order, one case for each pair of neighbours; a loop is caught; a control's write keeps comments, order and blocks; write then read gives the same file.
+- *Register:* each key has a plain name, a range and a cost; every part's drawing reads its keys (a part set to a loud colour changes pixels); search finds each key by its plain name; the reference file matches.
+- *Old files:* every shipped theme and a folder of old ones resolve to the same values before and after conversion, within a rounding.
+- *Corners* (session 5, and the reason ask 4 can't come back). For each theme, mode, gap (0, 6, 14), `corners` (0, 5, 16, 28) and scaling (100, 125, 150, 200 %), draw each container kind and each panel:
+  1. **behind:** drawn again with its content filled magenta, no pixel outside the inner shape changes;
+  2. **no cuts:** outside the shape, no straight run of 12 px or more where neighbours differ by over 2 levels, unless the background itself has one there;
+  3. **concentric:** a corner child's radius is `R − d` to within half a pixel;
+  4. **lines:** first words and first boxes are on their lines, to the pixel.
+- *Source rules:* no `fillAll`, no fill of a component's whole bounds, no `reduceClipRegion` with a rounded path and no shadow call outside `Container` and the painter.
+- *Packs:* each row of the table above, with a zip that climbs out of its folder and one that unpacks to a gigabyte.
+- *Keeping up:* fed made-up frame times, it steps down and up at the times above and doesn't flicker.
+- *Going round every theme* with a song playing, on both systems in CI (`--check-themes`, exists).
+- *Cost:* the audit measures the limits table and fails over a limit by 20 % on this PC. CI only checks the counts (masks made, pictures redrawn), as its machines are slow in their own way.
+
+**Playtest (Stephen):** make Lava calmer in under a minute without help. Click a mixer strip and change only strips. Type a wrong colour and see if the message helps. Install a pack. Leave Lava open for an hour on the MacBook, on battery.
+
+## Steps
+Each is a commit that leaves the app working.
+
+**Session 5** (engine first; the old page keeps working through the old files' reader)
+- [ ] 5.1 **Container and shadows:** the rule everywhere, `Panel::insetsFor` and its friends gone, the corner tests and source rules.
+- [ ] 5.2 **Panels as pictures; masks in nine parts; the small background field; glass only on panels.** Measure before and after.
+- [ ] 5.3 **Repeated things:** shared glow and the 300 limit (Signal's 145 ms); find what Terminal's 33 % idle is.
+- [ ] 5.4 **The language:** parser, register, resolver, old files read, the eight shipped themes rewritten as `.look`, looking the same but for corners.
+- [ ] 5.5 **Keeping up,** with the crash marker.
+
+**Session 6**
+- [ ] 6.1 **The Look panel:** Themes and Adjust, themes' own controls, the foot, changes kept across restarts.
+- [ ] 6.2 **Everything:** search, *Pick a part*, the inspector. The old page goes.
+- [ ] 6.3 **Code:** live editor, problems, completion, the reference.
+- [ ] 6.4 **Packs.**
+- [ ] 6.5 **Themes retuned,** Porcelain with colour (decided 2026-12-23), each inside its limits. CLAUDE.md's "Every new visual is a style" and `docs/systems/README.md`'s Styles row pointed here, the three old specs marked as history.
