@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Graphics page: pick, adjust, everything</title>
+<style>
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:#26272b;color:#e6e7ea;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #7db4ff;outline-offset:2px}
+/* the page around the drawing */
+#bar{display:flex;align-items:center;gap:18px;padding:10px 18px;background:#1b1c1f;flex:none}
+#bar h1{font-size:15px;font-weight:600}
+#bar .say{color:#a9abb2;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:inline-flex;background:#00000040;border-radius:8px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:5px 13px;border-radius:6px;cursor:pointer;color:inherit;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#ffffff24;font-weight:600}
+#main{flex:1;display:flex;min-height:0}
+/* the app being styled */
+#app{flex:1;min-width:0;position:relative;overflow:hidden;isolation:isolate}
+.app{position:relative;overflow:hidden;isolation:isolate}
+.sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.scan{position:absolute;inset:0;pointer-events:none;z-index:20}
+.room{position:absolute;inset:0;display:grid}
+.box{position:relative;min-width:0;min-height:0}
+.panel{display:flex;flex-direction:column;overflow:hidden}
+.phead{display:flex;align-items:center;flex:none;gap:6px}
+.ptitle{font-weight:600;white-space:nowrap}
+.sp{flex:1}
+.b{border:0;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;cursor:default;flex:none}
+.surface{position:relative}
+.marks{position:absolute;inset:0;pointer-events:none}
+.row{display:flex;align-items:center;min-width:0}
+.picking [data-t]{cursor:crosshair}
+.hot{outline:2px solid #ffcf4a!important;outline-offset:1px}
+/* the Look panel: always plain, so a theme that went wrong can't hide its own repair */
+#look{width:372px;flex:none;display:flex;flex-direction:column;background:#1f2024;border-left:1px solid #000;min-height:0}
+#code{width:430px;flex:none;display:flex;flex-direction:column;background:#17181b;border-left:1px solid #000;min-height:0}
+.ltop{padding:14px 16px 10px;flex:none}
+.ltop .seg{display:flex;background:#121316}.ltop .seg button{flex:1}
+.scroll{flex:1;overflow-y:auto;padding:4px 16px 16px;min-height:0;scrollbar-width:thin;scrollbar-color:#4a4c53 transparent}
+.foot{flex:none;border-top:1px solid #ffffff14;padding:10px 16px;color:#a9abb2;font-size:13px}
+.foot .row{gap:8px}
+.btn{border:1px solid #ffffff24;background:#2c2e33;border-radius:6px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#383a40}.btn[disabled]{opacity:.4;cursor:default}
+.btn.on{background:#ffcf4a;color:#1b1c1f;border-color:#ffcf4a}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px;align-items:start}
+.pick{border:2px solid transparent;background:none;border-radius:10px;padding:4px;cursor:pointer;text-align:left}
+.pick[aria-pressed=true]{border-color:#7db4ff}
+.pick .thumb{height:92px;border-radius:6px;overflow:hidden;position:relative;pointer-events:none}
+.pick b{display:block;font-weight:600;margin:6px 4px 0}.pick small{display:block;color:#a9abb2;margin:0 4px 2px}
+.ctl{display:grid;grid-template-columns:112px 1fr;gap:2px 10px;align-items:center;min-height:36px;padding:3px 0}
+.ctl .name{color:#d6d8dc}.ctl .name.mine::before{content:"";display:inline-block;width:6px;height:6px;border-radius:3px;background:#7db4ff;margin-right:6px;vertical-align:2px}
+.ctl .key{grid-column:1/-1;font:12px "Cascadia Code",Consolas,monospace;color:#8d9099;margin-top:-4px;padding-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctl .in{display:flex;align-items:center;gap:8px;min-width:0}
+.ctl input[type=range]{flex:1;min-width:0;accent-color:#7db4ff}
+.ctl .val{width:46px;text-align:right;font-variant-numeric:tabular-nums;color:#c3c5cb}
+.ctl .undo{border:0;background:none;color:#8d9099;cursor:pointer;padding:0 2px;font-size:16px;line-height:1;width:18px;flex:none}
+.ctl select{flex:1;min-width:0;background:#2c2e33;border:1px solid #ffffff1f;border-radius:6px;padding:5px 8px}
+.ctl .seg{flex:1;background:#121316}.ctl .seg button{flex:1;padding:4px 6px;font-size:13px}
+.sw{width:22px;height:22px;border-radius:6px;border:1px solid #ffffff30;cursor:pointer;flex:none;padding:0}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px #1f2024,0 0 0 4px #7db4ff}
+input[type=color]{width:34px;height:26px;padding:0;border:1px solid #ffffff30;border-radius:6px;background:none;cursor:pointer;flex:none}
+.h{font-size:13px;font-weight:600;color:#a9abb2;margin:16px 0 4px}
+.search{width:100%;background:#121316;border:1px solid #ffffff1f;border-radius:8px;padding:8px 11px;margin-top:10px}
+.crumb{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.chip{border:1px solid #ffffff24;background:none;border-radius:14px;padding:3px 11px;cursor:pointer}
+.chip[aria-pressed=true]{background:#7db4ff;color:#101114;border-color:#7db4ff}
+.note{color:#a9abb2;font-size:13px;margin:6px 0}
+.things{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.things button{border:0;background:#ffffff0a;border-radius:6px;text-align:left;padding:7px 10px;cursor:pointer}.things button:hover{background:#ffffff1a}
+/* code */
+.edit{position:relative;flex:1;min-height:0;display:flex;font:13px/20px "Cascadia Code",Consolas,monospace}
+.edit pre,.edit textarea{font:inherit;padding:10px 12px 10px 48px;white-space:pre;tab-size:2;border:0;margin:0}
+.edit pre{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:#d6d8dc}
+.edit pre div{min-height:20px;position:relative}
+.edit pre div::before{content:attr(data-n);position:absolute;left:-42px;width:30px;text-align:right;color:#5d6069}
+.edit pre .bad{background:#e5534b30}.edit pre .new{background:#7db4ff30}
+.edit textarea{flex:1;background:none;color:transparent;caret-color:#fff;resize:none;outline:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#4a4c53 transparent}
+.edit textarea::selection{background:#7db4ff55}
+.k{color:#8fc1ff}.c{color:#7d8088}.s{color:#e6b673}.w{color:#d79bea}.nu{color:#9ad19a}
+.probs{flex:none;max-height:150px;overflow:auto;border-top:1px solid #ffffff14;padding:8px 14px;font-size:13px}
+.probs button{display:block;width:100%;text-align:left;border:0;background:none;padding:3px 0;cursor:pointer;color:#ffb0a8}
+.ok{color:#9ad19a}
+/* corners view */
+#corners{flex:1;overflow:auto;padding:18px 22px 30px;background:#26272b}
+#corners .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px}
+#corners h2{font-size:15px;font-weight:600}
+#corners .sample{height:290px}
+.lens{position:relative;flex:1;height:150px;overflow:hidden}
+#corners .lens .sample{position:absolute;right:0;bottom:0;width:600px;transform:scale(4);transform-origin:calc(100% - 4px) calc(100% - 4px)}
+#corners .cap{color:#c3c5cb;margin:0 0 4px}
+.rules{columns:2;column-gap:36px;margin-top:16px;max-width:1500px}.rules p{break-inside:avoid;margin:0 0 9px;padding-left:26px;text-indent:-26px}.rules b{display:inline-block;width:26px;text-indent:0;color:#ffcf4a}
+.guide{position:absolute;pointer-events:none;z-index:15}
+.dlg{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:50}
+.dlg>div{background:#26282d;border:1px solid #ffffff24;border-radius:12px;width:480px;max-width:92vw;max-height:88vh;overflow:auto;padding:20px 22px}
+.dlg h2{font-size:17px;margin-bottom:6px}.dlg p,.dlg li{margin:7px 0}.dlg .row{gap:8px;justify-content:flex-end;margin-top:14px}
+.dlg .bad{color:#ffb0a8}
+</style>
+</head>
+<body>
+<header id="bar"><h1>Graphics page</h1><div class="seg" id="views"><button data-v="app">The app</button><button data-v="corners">Corners</button></div><span class="say"></span><button class="btn" id="busy"></button><div class="seg"><button id="codebtn">Code</button></div></header>
+<div id="main"><main id="app"></main><section id="corners" hidden></section><aside id="look" aria-label="Look"></aside><aside id="code" aria-label="Code" hidden></aside></div>
+<script>
+'use strict';
+// ---------------------------------------------------------------- the register: every property once
+// The page, the inspector, search, the code's checks and its errors are all made from this table (graphics.md "The register").
+const COLOUR = 'colour', NUM = 'num', PCT = 'pct', PICK = 'pick', FONT = 'font', LIST = 'list';
+const FONTS = ['Segoe UI', 'Bahnschrift', 'Atkinson Hyperlegible', 'Verdana', 'Georgia', 'Cascadia Code'];
+// key, label, type, range or choices, words to find it by
+const PAGE = [
+  ['mode', 'Mode', PICK, ['dark', 'light', 'system'], 'dark light night day'],
+  ['accent', 'Accent', COLOUR, null, 'highlight main colour'],
+  ['background', 'Background', COLOUR, null, 'behind wallpaper'],
+  ['contrast', 'Contrast', PICK, ['soft', 'normal', 'high'], 'readable accessibility text'],
+  ['corners', 'Corners', NUM, [0, 28], 'round square radius'],
+  ['depth', 'Depth', PCT, [0, 2], 'shadow flat raised light 3d'],
+  ['glass', 'Glass', PCT, [0, 0.9], 'transparent see-through blur opacity'],
+  ['movement', 'Movement', PCT, [0, 1], 'motion animate still'],
+  ['text.size', 'Text size', PCT, [0.8, 1.5], 'font bigger smaller'],
+  ['text.font', 'Font', FONT, null, 'typeface letters'],
+  ['spacing', 'Spacing', PICK, ['compact', 'normal', 'roomy'], 'density padding'],
+];
+const WINDOW = [
+  ['gap', 'Gap between panels', NUM, [0, 24], 'space float dock'],
+  ['colour', 'Colour strength', PCT, [0, 1.5], 'saturation intensity vibrance grey'],
+  ['text.color', 'Text', COLOUR, null, 'font colour'],
+  ['text.quiet', 'Quiet text', COLOUR, null, 'muted labels'],
+  ['text.numbers', 'Font for numbers', FONT, null, 'readout clock'],
+  ['text.titles', 'Font for titles', FONT, null, 'heading'],
+  ['light.angle', 'Light from', NUM, [-180, 180], 'direction shadow'],
+  ['tracks', 'Track colours', LIST, null, 'palette clips'],
+  ['background.lights', 'Background lights', LIST, null, 'lava blobs gradient'],
+  ['effects.scanlines', 'Scanlines', PCT, [0, 1], 'crt screen retro'],
+];
+const SURFACE_MAIN = [
+  ['fill', 'Fill', COLOUR, null, 'colour background'],
+  ['corners', 'Corners', NUM, [0, 32], 'round square radius'],
+  ['outline', 'Outline', NUM, [0, 4], 'border stroke line'],
+  ['shape', 'Shape', PICK, ['flat', 'raised', 'soft', 'sunk', 'bevel'], 'shadow depth 3d'],
+  ['glow', 'Glow', PCT, [0, 1], 'bloom light neon'],
+  ['text', 'Text', COLOUR, null, 'label'],
+];
+const SURFACE_FINE = [
+  ['opacity', 'Opacity', PCT, [0, 1], 'see-through transparent'],
+  ['blur', 'Blur behind', NUM, [0, 60], 'glass frosted'],
+  ['sheen', 'Sheen', PCT, [0, 1], 'reflection gloss'],
+  ['grain', 'Grain', PCT, [0, 0.4], 'noise texture'],
+  ['padding', 'Padding', NUM, [0, 32], 'inset space inside'],
+  ['outline.color', 'Outline colour', COLOUR, null, 'border'],
+  ['shadow.size', 'Shadow size', NUM, [0, 60], 'blur'],
+  ['shadow.distance', 'Shadow distance', NUM, [0, 24], 'offset'],
+  ['shadow.color', 'Shadow colour', COLOUR, null, 'dark side'],
+  ['shadow.lit', 'Lit side', COLOUR, null, 'soft highlight'],
+  ['edge.light', 'Lit edge', PCT, [0, 1], 'highlight line'],
+  ['edge.dark', 'Dark edge', PCT, [0, 1], 'shade line'],
+  ['edge.width', 'Edge width', NUM, [1, 6], 'bevel'],
+  ['glow.size', 'Glow size', NUM, [2, 50], 'bloom'],
+  ['glow.color', 'Glow colour', COLOUR, null, 'bloom'],
+  ['marks', 'Corner marks', PICK, ['none', 'dots', 'screws', 'brackets'], 'decal'],
+  ['marks.color', 'Mark colour', COLOUR, null, 'decal'],
+];
+const OWN = {   // things that aren't surfaces have a few properties of their own
+  clip: [['opacity', 'Strength', PCT, [0.1, 1], 'fill colour'], ['corners', 'Corners', NUM, [0, 14], 'round'], ['outline', 'Outline', NUM, [0, 3], 'border'], ['wave', 'Waveform', COLOUR, null, 'line']],
+  mark: [['style', 'Track mark', PICK, ['bar', 'dot', 'wash', 'none'], 'track colour stripe'], ['width', 'Mark width', NUM, [2, 10], 'track']],
+  grid: [['lines', 'Grid lines', PICK, ['none', 'bars', 'beats'], 'arrangement'], ['color', 'Grid colour', COLOUR, null, '']],
+  playhead: [['color', 'Playhead', COLOUR, null, 'cursor line'], ['glow', 'Playhead glow', NUM, [0, 16], '']],
+  meter: [['color', 'Meter', COLOUR, null, 'level'], ['hot', 'Meter, loud', COLOUR, null, 'level peak']],
+  selection: [['color', 'Selection', COLOUR, null, 'selected outline'], ['width', 'Selection width', NUM, [1, 4], 'selected']],
+};
+// thing -> [plain name, the wider kind it belongs to]
+const THINGS = {
+  all: ['Everything', null], panel: ['Panels', 'all'], card: ['Cards', 'all'], button: ['Buttons', 'all'], 'button.on': ['Buttons that are on', 'button'],
+  field: ['Fields', 'all'], knob: ['Knobs', 'all'], screen: ['Screens', 'all'], tab: ['Tabs', 'button'], 'tab.on': ['The open tab', 'button.on'],
+  strip: ['Mixer strips', 'card'], header: ['Track headers', 'card'], 'header.on': ['The selected track', 'header'], device: ['Devices', 'card'], ruler: ['Ruler', 'field'], position: ['Position display', 'screen'], lanes: ['Track lanes', 'field'],
+  clip: ['Clips', null], mark: ['Track marks', null], grid: ['Grid', null], playhead: ['Playhead', null], meter: ['Meters', null], selection: ['Selection', null],
+};
+const PANELS = { transport: 'Transport', tracks: 'Arrangement', mixer: 'Mixer', devices: 'Devices', status: 'Status bar' };
+const isSurface = t => !(t in OWN);
+const propsOf = t => t === 'window' ? [...PAGE, ...WINDOW] : isSurface(t) ? [...SURFACE_MAIN, ...SURFACE_FINE] : OWN[t];
+const REG = new Map();
+[...PAGE, ...WINDOW].forEach(p => REG.set(p[0], { thing: 'window', prop: p }));
+Object.keys(THINGS).forEach(t => propsOf(t).forEach(p => REG.set(t + '.' + p[0], { thing: t, prop: p })));
+
+// ---------------------------------------------------------------- colours
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const hex = s => { let h = s.slice(1); if (h.length === 3) h = [...h].map(c => c + c).join(''); return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: h.length > 6 ? parseInt(h.slice(6, 8), 16) / 255 : 1 }; };
+const isCol = v => v && typeof v === 'object' && 'r' in v;
+const css = c => `rgba(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)},${+c.a.toFixed(3)})`;
+const toHex = c => '#' + [c.r, c.g, c.b].map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('').toUpperCase();
+const mix = (a, b, t) => ({ r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t });
+const over = (top, under) => ({ ...mix({ ...under, a: 1 }, { ...top, a: 1 }, top.a), a: 1 });
+const fade = (c, k) => ({ ...c, a: c.a * k });
+const lum = c => { const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const WHITE = hex('#FFFFFF'), BLACK = hex('#000000'), INK = hex('#101114');
+const readable = on => ratio(WHITE, on) >= ratio(INK, on) ? WHITE : INK;
+const saturate = (c, k) => { const g = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; return { r: clamp(g + (c.r - g) * k, 0, 255), g: clamp(g + (c.g - g) * k, 0, 255), b: clamp(g + (c.b - g) * k, 0, 255), a: c.a }; };
+const hsl = (h, s, l) => { const f = n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return { r: f(0), g: f(8), b: f(4), a: 1 }; };
+
+// ---------------------------------------------------------------- the language: text -> lines
+class Problem extends Error {}
+const nearest = (w, words) => {
+  const d = (a, b) => { const m = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) m[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return m[a.length][b.length]; };
+  let best = null, bd = 99; for (const x of words) { const n = d(w, x); if (n < bd) { bd = n; best = x; } } return bd <= Math.max(2, w.length / 3) ? best : null;
+};
+function parseSheet(text) {
+  const out = { name: null, from: null, lets: new Map(), lines: [], problems: [] };
+  const stack = [];   // open blocks: {in}, {when} or {prefix}
+  text.split('\n').forEach((raw, i) => {
+    const n = i + 1, s = raw.replace(/\/\/.*$/, '').trim();
+    const bad = m => out.problems.push({ n, m });
+    if (!s) return;
+    let m;
+    if ((m = s.match(/^theme\s+"([^"]+)"(?:\s+from\s+(.+))?$/))) { out.name = m[1]; out.from = m[2] ? m[2].replace(/"/g, '').trim() : null; return; }
+    if (/^(by|licence|version)\s/.test(s)) return;
+    if (s === '}') { stack.length ? stack.pop() : bad('This } closes nothing'); return; }
+    if ((m = s.match(/^let\s+([a-z][\w]*)\s*=\s*(.+?)(?:\s+control\s+"([^"]+)"(?:\s+(\S+)\.\.(\S+))?)?$/i))) {
+      if (REG.has(m[1])) return bad(`"${m[1]}" is already the name of a setting; pick another`);
+      out.lets.set(m[1], { n, src: m[2].trim(), label: m[3], lo: m[4], hi: m[5] }); return;
+    }
+    if ((m = s.match(/^in\s+(\w+)\s*\{$/))) { if (!PANELS[m[1]]) bad(`There is no panel called "${m[1]}"` + hint(m[1], Object.keys(PANELS))); stack.push({ in: m[1] }); return; }
+    if ((m = s.match(/^when\s+(dark|light)\s*\{$/))) { stack.push({ when: m[1] }); return; }
+    if ((m = s.match(/^([\w.]+)\s*\{$/))) { if (!THINGS[m[1]] && !['text', 'background', 'effects', 'light'].includes(m[1])) bad(`Nothing is called "${m[1]}"` + hint(m[1], Object.keys(THINGS))); stack.push({ prefix: m[1] }); return; }
+    if ((m = s.match(/^([\w.]+)\s*:\s*(.+)$/))) {
+      const key = stack.filter(b => b.prefix).map(b => b.prefix + '.').join('') + m[1];
+      if (!REG.has(key)) return bad(`There is no setting called "${key}"` + hint(key, [...REG.keys()]));
+      const inn = stack.find(b => b.in)?.in ?? null;
+      out.lines.push({ n, key, src: m[2].trim(), in: inn, when: stack.find(b => b.when)?.when ?? null });
+      return;
+    }
+    bad('This line isn\'t "name: value"');
+  });
+  if (stack.length) out.problems.push({ n: text.split('\n').length, m: 'A { is never closed' });
+  return out;
+}
+const hint = (w, words) => { const x = nearest(w, words); return x ? `. Did you mean "${x}"?` : ''; };
+
+// ---------------------------------------------------------------- values
+function tokens(s) {
+  const re = /\s*(?:(#[0-9a-f]{3,8}\b)|(-?\d+(?:\.\d+)?)(%|px)?|"([^"]*)"|([a-z][\w.]*)|([-+*/@(),]))/giy, out = [];
+  while (re.lastIndex < s.length) {
+    const at = re.lastIndex, m = re.exec(s);
+    if (!m) { if (!s.slice(at).trim()) break; throw new Problem(`"${s.slice(at).trim()}" can't be read`); }
+    if (m[1]) out.push({ t: 'v', v: hex(m[1]) });
+    else if (m[2] !== undefined) {
+      const prev = out[out.length - 1];
+      if (m[2][0] === '-' && prev && (prev.t === 'v' || prev.t === 'n' || prev.v === ')')) { out.push({ t: 'o', v: '-' }); m[2] = m[2].slice(1); }
+      out.push({ t: 'v', v: m[3] === '%' ? +m[2] / 100 : +m[2] });
+    }
+    else if (m[4] !== undefined) out.push({ t: 'v', v: m[4] });
+    else if (m[5]) out.push({ t: 'n', v: m[5] });
+    else out.push({ t: 'o', v: m[6] });
+  }
+  return out;
+}
+const CALLS = {
+  mix: (a, b, t) => mix(a, b, t), lighter: (c, t) => mix(c, { ...WHITE, a: c.a }, t), darker: (c, t) => mix(c, { ...BLACK, a: c.a }, t),
+  readable: c => readable(c), min: Math.min, max: Math.max,
+  spread: (hue, span, s, l, n) => Array.from({ length: n }, (_, i) => hsl((hue + span * i / n) % 360, s, l)),
+  gradient: (angle, ...c) => ({ angle, stops: c }), light: (x, y, size, c) => ({ x, y, size, c }),
+};
+function evaluate(src, name) {   // name(word) looks a word up
+  const tk = tokens(src); let i = 0;
+  const op = v => tk[i]?.t === 'o' && tk[i].v === v && (i++, true);
+  const need = (v, what) => { if (typeof v !== 'number') throw new Problem(`${what} needs numbers on both sides`); return v; };
+  const factor = () => {
+    const k = tk[i++]; let v;
+    if (!k) throw new Problem('The value stops too early');
+    if (k.t === 'v') v = k.v;
+    else if (k.t === 'o' && k.v === '(') { v = sum(); if (!op(')')) throw new Problem('A ) is missing'); }
+    else if (k.t === 'n' && op('(')) {
+      const args = []; if (!op(')')) { do args.push(sum()); while (op(',')); if (!op(')')) throw new Problem('A ) is missing'); }
+      if (k.v === 'nest') v = name.nest(...args);
+      else { if (!CALLS[k.v]) throw new Problem(`There is no "${k.v}()"` + hint(k.v, [...Object.keys(CALLS), 'nest'])); v = CALLS[k.v](...args); }
+      if (typeof v === 'number' && Number.isNaN(v)) throw new Problem(`"${k.v}()" was given the wrong kind of value`);
+    }
+    else if (k.t === 'n') v = name(k.v);
+    else throw new Problem(`"${k.v}" isn't expected here`);
+    while (op('@')) { const a = factor(); if (!isCol(v)) throw new Problem('@ fades a colour, and this isn\'t one'); v = fade(v, a); }
+    return v;
+  };
+  const product = () => { let v = factor(); for (;;) { if (op('*')) v = need(v, '*') * need(factor(), '*'); else if (op('/')) v = need(v, '/') / need(factor(), '/'); else return v; } };
+  const sum = () => { let v = product(); for (;;) { if (op('+')) v = need(v, '+') + need(product(), '+'); else if (op('-')) v = need(v, '-') - need(product(), '-'); else return v; } };
+  const list = [sum()]; while (op(',')) list.push(sum());
+  if (i < tk.length) throw new Problem(`"${tk[i].v}" isn't expected here`);
+  return list.length > 1 ? list : list[0];
+}
+
+// ---------------------------------------------------------------- resolving: the theme, then your changes; narrower beats wider in each
+const SPACE = { compact: 0.75, normal: 1, roomy: 1.3 };
+class Look {
+  constructor(sheets, mine) {   // sheets: root first
+    this.problems = []; this.layers = [mine, null].map(() => new Map()); this.lets = new Map(); this.busy = new Set(); this.memo = new Map();
+    const mineLines = mine ? mine.lines : [];
+    let mode = null; for (const s of [...sheets, mine]) for (const l of s?.lines ?? []) if (l.key === 'mode') mode = l.src;
+    this.mode = mode === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : mode ?? 'dark';
+    const put = (map, lines, mineToo) => { for (const pass of [null, this.mode]) for (const l of lines) if (l.when === pass) map.set((l.in ? l.in + '>' : '') + l.key, { ...l, mine: mineToo }); };
+    for (const s of sheets) { put(this.layers[1], s.lines, false); for (const [k, v] of s.lets) this.lets.set(k, v); }
+    if (mine) { put(this.layers[0], mineLines, true); for (const [k, v] of mine.lets) this.lets.set(k, { ...(this.lets.get(k) ?? {}), ...v, label: v.label ?? this.lets.get(k)?.label, lo: v.lo ?? this.lets.get(k)?.lo, hi: v.hi ?? this.lets.get(k)?.hi, mine: true }); }
+  }
+  word(w, forType) {
+    if (this.lets.has(w)) return this.run('let ' + w, this.lets.get(w));
+    if (REG.has(w)) return this.window(w);
+    if (w === 'inset') return this.inset();
+    if (w === 'panelcolour') return this.get(null, 'panel', 'fill');
+    return w;   // a plain word: a choice, or "auto"
+  }
+  run(id, line) {
+    if (this.memo.has(id)) return this.memo.get(id);
+    if (this.busy.has(id)) throw new Problem('This value is worked out from itself');
+    this.busy.add(id);
+    try {
+      const f = w => this.word(w);
+      f.nest = r => { const v = typeof r === 'number' ? r : 0; return v === 0 ? 0 : this.window('gap') === 0 ? v : Math.max(3, v - this.inset()); };
+      const v = evaluate(line.src, f); this.memo.set(id, v); return v;
+    } finally { this.busy.delete(id); }
+  }
+  read(keys) {   // narrowest first; your layer before the theme's
+    for (const layer of this.layers) for (const k of keys) {
+      const l = layer.get(k); if (!l) continue;
+      const bare = k.replace(/^\w+>/, ''), prop = REG.get(bare).prop;
+      try {
+        let v = this.run((l.mine ? 'm ' : 't ') + k + '@' + (l.when ?? ''), l);
+        this.check(prop, v);
+        return v;
+      } catch (e) { if (!(e instanceof Problem)) throw e; if (!this.problems.some(p => p.n === l.n && p.mine === l.mine)) this.problems.push({ n: l.n, m: e.message, mine: l.mine }); }
+    }
+    return undefined;
+  }
+  check([key, label, type, range], v) {
+    if (v === 'auto' || v === 'none' && type !== PICK) return;
+    const say = m => { throw new Problem(m); };
+    if (type === COLOUR && !isCol(v) && !(v && v.stops)) say(typeof v === 'string' ? `There is no colour called "${v}"` + hint(v, [...this.lets.keys(), 'accent']) : `${label} needs a colour, such as #3FC1C9`);
+    if ((type === NUM || type === PCT) && typeof v !== 'number') say(`${label} needs a number` + (typeof v === 'string' ? `, and "${v}" isn't one` : ''));
+    if (type === NUM && (v < range[0] || v > 999)) say(`${label} goes from ${range[0]} to ${range[1]}`);
+    if (type === PCT && (v < range[0] - 0.001 || v > range[1] + 0.001)) say(`${label} goes from ${range[0] * 100}% to ${range[1] * 100}%`);
+    if (type === PICK && !range.includes(v)) say(`${label} is one of: ${range.join(', ')}`);
+  }
+  window(key) { const v = this.read([key]); return v; }
+  chain(thing) { const c = []; for (let t = thing; t; t = THINGS[t][1]) c.push(t); return c; }
+  get(panel, thing, prop) {
+    const keys = []; for (const t of this.chain(thing)) { if (!REG.has(t + '.' + prop)) continue; if (panel) keys.push(panel + '>' + t + '.' + prop); keys.push(t + '.' + prop); }
+    let v = this.read(keys);
+    if (isCol(v)) { const k = this.window('colour') ?? 1; if (k !== 1) v = saturate(v, k); }
+    return v;
+  }
+  inset() { return Math.max(Math.round(8 * SPACE[this.window('spacing') ?? 'normal']), Math.ceil(0.29 * Math.min(40, this.window('gap') > 0 ? this.window('corners') : 0)) + 1); }
+  allProblems(mineSheet) {
+    for (const [k, l] of this.layers[0]) { const bare = k.replace(/^\w+>/, ''); try { this.check(REG.get(bare).prop, this.run('m ' + k + '@' + (l.when ?? ''), l)); } catch (e) { if (!(e instanceof Problem)) throw e; if (!this.problems.some(p => p.n === l.n && p.mine)) this.problems.push({ n: l.n, m: e.message, mine: true }); } }
+    for (const [k, l] of this.lets) if (l.mine) try { this.run('let ' + k, l); } catch (e) { if (!(e instanceof Problem)) throw e; if (!this.problems.some(p => p.n === l.n && p.mine)) this.problems.push({ n: l.n, m: e.message, mine: true }); }
+    return [...(mineSheet?.problems ?? []), ...this.problems.filter(p => p.mine)].sort((a, b) => a.n - b.n);
+  }
+}
+
+// ---------------------------------------------------------------- the three themes, written in the language (DRAFT looks)
+const SHIPPED = {
+Graphite: `theme "Graphite"
+mode: dark
+accent: #3FC1C9
+background: #0D0E10
+corners: 5
+gap: 0                          // docked: panels touch, so they are square
+depth: 100%
+glass: 0%
+movement: 0%
+contrast: normal
+spacing: normal
+colour: 100%
+light.angle: -20
+effects.scanlines: 0%
+tracks: #5F8FB0, #C09A5B, #6FA387, #A77DB8, #C7746B
+background.lights: none
+
+text {
+  size: 100%
+  font: "Segoe UI"
+  titles: "Segoe UI"
+  numbers: "Cascadia Code"
+  color: #E4E6EA
+  quiet: #A3A7AF
+}
+
+let line = #FFFFFF@11%          // one name for every thin line
+
+all {
+  shape: flat
+  opacity: 100%
+  outline: 1
+  outline.color: line
+  corners: nest(corners)        // fits inside whatever holds it
+  text: auto                    // the text colour, or black or white where that can't be read
+  blur: 0
+  sheen: 0%
+  grain: 0%
+  padding: 0
+  shadow.size: 8
+  shadow.distance: 2
+  shadow.color: #000000@45%
+  shadow.lit: #FFFFFF@6%
+  edge.light: 0%
+  edge.dark: 0%
+  edge.width: 1
+  glow: 0%
+  glow.size: 12
+  glow.color: accent
+  marks: none
+  marks.color: text.quiet
+}
+
+panel.fill: #17181B
+panel.corners: corners
+card.fill: #1F2024
+button.fill: #2A2C31
+button.shape: raised
+button.edge.light: 8%
+button.on.fill: mix(accent, #000000, 45%)
+button.on.outline.color: accent@60%
+tab.fill: #1C1D21
+tab.on.fill: #33363C
+header.on.fill: lighter(card.fill, 10%)
+field.fill: #121316
+field.shape: sunk
+screen.fill: #121316
+screen.shape: sunk
+knob.fill: #2F3238
+knob.corners: 999
+knob.shape: raised
+knob.edge.light: 14%
+lanes.fill: #131417
+lanes.outline: 0
+lanes.corners: 0
+ruler.fill: #1A1B1F
+ruler.outline: 0
+ruler.shape: flat
+ruler.corners: 0
+position.text: accent
+
+clip.opacity: 70%
+clip.corners: 3
+clip.outline: 0
+clip.wave: auto
+mark.style: bar
+mark.width: 3
+grid.lines: beats
+grid.color: #FFFFFF@5%
+playhead.color: #E4E6EA
+playhead.glow: 0
+meter.color: #4CC38A
+meter.hot: #E3B341
+selection.color: accent
+selection.width: 1
+
+when light {
+  background: #C9CBD0
+  text.color: #1D1F23
+  text.quiet: #565A62
+  let_line_is_set_below: 0
+  panel.fill: #ECEDEF
+  card.fill: #F8F8F9
+  button.fill: #FFFFFF
+  button.on.fill: mix(accent, #FFFFFF, 25%)
+  tab.fill: #DEE0E3
+  tab.on.fill: #FFFFFF
+  field.fill: #DDDFE3
+  screen.fill: #DDDFE3
+  knob.fill: #FFFFFF
+  lanes.fill: #E3E4E7
+  ruler.fill: #E9EAEC
+  all.outline.color: #000000@16%
+  grid.color: #000000@7%
+  playhead.color: #1D1F23
+  position.text: text.color
+}`.replace('\n  let_line_is_set_below: 0', ''),
+
+Porcelain: `theme "Porcelain" from Graphite
+mode: light
+let clay  = #E6E7EB             // everything is made of one material
+let lit   = #FFFFFF@95%
+let shade = #9298A8@50%
+let softness = 100%  control "Softness" 0%..160%
+
+accent: #4B6BDB                 // colour, as Stephen decided on 23 December
+background: #DFE1E6
+corners: 16
+gap: 14
+light.angle: -35
+tracks: #5B7BD5, #D08A4E, #4E9B76, #9A6BC4, #C9574F
+
+all {
+  outline: 0
+  shape: soft
+  shadow.color: shade
+  shadow.lit: lit
+}
+panel {
+  fill: clay
+  shadow.size: 18 * softness
+  shadow.distance: 6 * softness
+}
+card {
+  fill: lighter(clay, 25%)
+  shadow.size: 8 * softness
+  shadow.distance: 3 * softness
+}
+button {
+  fill: lighter(clay, 35%)
+  corners: corners / 2
+  shadow.size: 6 * softness
+  shadow.distance: 2 * softness
+}
+button.on.fill: accent
+tab.fill: clay
+tab.shape: flat
+tab.on.fill: #FFFFFF
+header.on.fill: mix(accent, #FFFFFF, 72%)
+field.fill: darker(clay, 6%)
+field.shape: sunk
+screen.fill: darker(clay, 7%)
+screen.shape: sunk
+knob.fill: #F6F7F9
+knob.shape: soft
+lanes.fill: darker(clay, 3%)
+lanes.shape: flat
+ruler.fill: darker(clay, 1%)
+clip.corners: 5
+clip.opacity: 55%
+mark.style: dot
+meter.color: accent
+position.text: text.color
+text.color: #26282D
+text.quiet: #555A64
+grid.color: #000000@6%
+playhead.color: #26282D
+
+when dark {
+  accent: #8FA6F2
+  background: #1B1D21
+  text.color: #ECEDF0
+  text.quiet: #AEB1B8
+  panel.fill: #26282D
+  card.fill: #2D3036
+  button.fill: #33363D
+  tab.fill: #26282D
+  tab.on.fill: #3D4149
+  header.on.fill: mix(accent, #26282D, 65%)
+  field.fill: #1F2125
+  screen.fill: #1F2125
+  knob.fill: #3A3E46
+  lanes.fill: #222428
+  ruler.fill: #25272C
+  all.shadow.lit: #FFFFFF@6%
+  all.shadow.color: #000000@50%
+  grid.color: #FFFFFF@5%
+  playhead.color: #ECEDF0
+}`,
+
+Lava: `theme "Lava" from Graphite
+let magenta = #FF3D9A
+let orange  = #FF8A1F
+let violet  = #7B3DFF
+let blue    = #2E6BFF
+let heat    = 60%  control "Heat" 0%..100%
+let neon    = 35%  control "Neon" 0%..100%
+
+accent: magenta
+background: #0B0910
+background.lights: light(15%, 20%, 55%, magenta@heat), light(75%, 12%, 50%, violet@heat), light(55%, 85%, 55%, mix(magenta, orange, 45%)@heat), light(95%, 75%, 45%, blue@heat)
+movement: 40%
+glass: 38%
+corners: 18
+gap: 12
+tracks: magenta, orange, violet, blue, #FFD23F
+text.color: #F8F4FB
+text.quiet: #CFC8DA
+
+all.outline.color: #FFFFFF@13%
+panel {
+  fill: #120D1A
+  blur: 30
+  sheen: 12%
+  shape: raised
+  shadow.size: 26
+  shadow.distance: 8
+  shadow.color: #05030A@55%
+  edge.light: 22%
+}
+card.fill: #FFFFFF@6%
+button {
+  fill: #FFFFFF@10%
+  corners: corners * 1.5        // a pill, until Corners is turned down
+  outline: 0
+  shape: flat
+  edge.light: 18%
+}
+button.on {
+  fill: mix(accent, #000000, 35%)
+  glow: neon
+}
+tab.fill: #FFFFFF@0%
+tab.on.fill: #FFFFFF@16%
+header.on.fill: #FFFFFF@15%
+field.fill: #000000@32%
+screen.fill: mix(accent, #0B0910, 78%)
+screen.glow: neon * 40%
+knob.fill: #2B2536
+lanes.fill: #000000@22%
+ruler.fill: #000000@14%
+clip.corners: 6
+clip.opacity: 80%
+mark.style: wash
+meter.color: accent
+meter.hot: #FFD23F
+playhead.color: #FFFFFF
+playhead.glow: 8 * neon
+position.text: #FFFFFF
+grid.color: #FFFFFF@6%
+
+in devices {
+  button.on.fill: mix(orange, #000000, 30%)
+  screen.fill: mix(orange, #0B0910, 80%)
+}
+
+when light {
+  background: #F6E9F0
+  text.color: #2A1626
+  text.quiet: #6A5264
+  panel.fill: #FFF7FB
+  card.fill: #FFFFFF@55%
+  button.fill: #FFFFFF@75%
+  button.on.fill: mix(accent, #000000, 22%)
+  tab.on.fill: #FFFFFF
+  header.on.fill: #FFFFFF@95%
+  field.fill: #55203F@12%
+  screen.fill: #55203F@14%
+  knob.fill: #FFFFFF
+  lanes.fill: #55203F@7%
+  ruler.fill: #55203F@5%
+  all.outline.color: #55203F@18%
+  panel.shadow.color: #55203F@25%
+  grid.color: #55203F@8%
+  playhead.color: #2A1626
+  position.text: text.color
+  in devices {
+    screen.fill: mix(orange, #FFFFFF, 80%)
+    button.on.fill: mix(orange, #000000, 5%)
+  }
+}`,
+};
+// ---------------------------------------------------------------- drawing one surface: the only painter
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter(k => k != null)); return e; };
+const LEVELS = [['Full', 'Everything the theme asks for.'], ['Still', 'The background stands still.'], ['Plain glass', 'Glass is a plain tint, without blur.'], ['Flat', 'No shadows, glow or scanlines.']];
+let step = 0;
+const deg = a => { const r = a * Math.PI / 180; return [Math.sin(r), -Math.cos(r)]; };   // towards the light
+const behindPanel = (L, z) => { const f = L.get(z, 'panel', 'fill'), g = L.window('glass'); return over(fade(f.stops ? f.stops[0] : f, 1 - g), L.window('background')); };
+function surface(e, L, z, t, o = {}) {
+  const g = p => L.get(z, t, p), st = e.style, D = step >= 3 ? 0 : L.window('depth');
+  let f = g('fill'); if (f === 'none') f = fade(WHITE, 0);
+  const docked = L.window('gap') === 0, isPanel = t === 'panel';
+  const see = g('opacity') * (isPanel ? 1 - L.window('glass') * (step >= 2 ? 0.35 : 1) : 1);
+  const paint = c => css(fade(c, see));
+  st.background = f.stops ? `linear-gradient(${f.angle}deg,${f.stops.map(paint)})` : paint(f);
+  const base = f.stops ? f.stops[0] : f, under = isPanel ? L.window('background') : o.under ?? behindPanel(L, z), solid = over(fade(base, see), under);
+  let r = isPanel ? (docked ? 0 : L.window('corners')) : g('corners');
+  if (isPanel) { const own = L.read([z + '>panel.corners', 'panel.corners']); if (!docked && typeof own === 'number') r = own; }
+  if (o.within != null) r = Math.min(r, Math.max(0, o.within));        // rule 1: never rounder than the holder's corner allows
+  st.borderRadius = o.radius ?? (o.flush ? 0 : r + 'px');
+  const sh = [], hc = L.window('contrast') === 'high' ? 1.8 : L.window('contrast') === 'soft' ? 0.7 : 1;
+  const w = g('outline'); if (w > 0 && !o.flush) sh.push(`inset 0 0 0 ${w}px ${css(fade(g('outline.color'), Math.min(hc, 1 / Math.max(0.01, g('outline.color').a))))}`);
+  const [lx, ly] = deg(L.window('light.angle')), k = D;
+  const room = o.room ?? 99, size = Math.min(g('shadow.size'), room), dist = Math.min(g('shadow.distance'), room / 3);   // rule 5: a shadow fades out before anything can cut it
+  const dark = c => css(fade(g('shadow.color'), Math.min(1.6, k))), lit = () => css(fade(g('shadow.lit'), Math.min(1.05, k)));
+  const shape = g('shape'), dx = v => (-lx * v).toFixed(1) + 'px ' + (-ly * v).toFixed(1) + 'px', ux = v => (lx * v).toFixed(1) + 'px ' + (ly * v).toFixed(1) + 'px';
+  if (k > 0 && !o.flush) {
+    if (shape === 'raised') sh.push(`${dx(dist * k)} ${size}px ${dark()}`);
+    if (shape === 'soft') sh.push(`${dx(dist)} ${size}px ${dark()}`, `${ux(dist)} ${size}px ${lit()}`);
+    if (shape === 'sunk') sh.push(`inset ${dx(1.5)} ${4}px ${dark()}`, `inset ${ux(1)} 2px ${lit()}`);
+    const ew = g('edge.width') + (shape === 'bevel' ? 1 : 0), el = Math.max(g('edge.light'), shape === 'bevel' ? 0.4 : 0), ed = Math.max(g('edge.dark'), shape === 'bevel' ? 0.45 : 0);
+    if (el) sh.push(`inset ${dx(ew)} 0 ${css(fade(WHITE, el * Math.min(1.4, k)))}`);
+    if (ed) sh.push(`inset ${ux(ew)} 0 ${css(fade(BLACK, ed * Math.min(1.4, k)))}`);
+  }
+  const gl = g('glow'); if (gl > 0 && step < 3) sh.push(`0 0 ${Math.min(g('glow.size'), room * 1.5)}px ${css(fade(g('glow.color'), gl))}`);
+  st.boxShadow = sh.join(',') || 'none';
+  const glassy = isPanel && L.window('glass') > 0.02, blur = g('blur') || (glassy ? 24 : 0);
+  st.backdropFilter = glassy && blur && step < 2 ? `blur(${blur}px) saturate(1.25)` : 'none';
+  const sheen = step >= 3 ? 0 : g('sheen'), grain = g('grain'), imgs = [];
+  if (sheen) imgs.push(`linear-gradient(${L.window('light.angle') + 180}deg,rgba(255,255,255,${sheen * 0.7}),rgba(255,255,255,0) 40%)`);
+  if (grain) imgs.push(`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 ${grain * 2} 0'/></filter><rect width='120' height='120' filter='url(#n)'/></svg>`)}")`);
+  if (imgs.length) st.background = imgs.join(',') + ',' + (f.stops ? st.background : `linear-gradient(${paint(f)},${paint(f)})`);
+  // the text on it: as set, unless it can't be read there
+  let tx = g('text'); const want = L.window('text.color'); if (tx === 'auto') tx = ratio(want, solid) >= 4.5 ? want : readable(solid);
+  st.color = css(tx); e._solid = solid; e._r = r;
+  $(':scope>.marks', e)?.remove(); const mk = g('marks');
+  if (mk !== 'none' && !o.flush && isPanel || mk !== 'none' && ['card', 'strip', 'device', 'screen'].includes(t)) {
+    const c = css(g('marks.color')), m = el('div', 'marks'), at = [['3px', '3px'], ['calc(100% - 3px)', '3px'], ['3px', 'calc(100% - 3px)'], ['calc(100% - 3px)', 'calc(100% - 3px)']];
+    m.style.background = mk === 'brackets'
+      ? at.flatMap(([x, y]) => [`linear-gradient(${c},${c}) ${x} ${y}/12px 2px no-repeat`, `linear-gradient(${c},${c}) ${x} ${y}/2px 12px no-repeat`]).join(',')
+      : at.map(([x, y]) => `radial-gradient(circle,${c} ${mk === 'dots' ? '1.8px' : '3px'},transparent ${mk === 'dots' ? '2.4px' : '3.6px'}) ${x} ${y}/10px 10px no-repeat`).join(',');
+    e.append(m);
+  }
+  return solid;
+}
+
+// ---------------------------------------------------------------- the pretend app
+const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const wave = (seed, n) => { const r = rnd(seed), a = []; let v = 0.5; for (let i = 0; i < n; i++) { v = clamp(v + (r() - 0.5) * 0.55, 0.08, 1); a.push(v * (0.6 + 0.4 * Math.abs(Math.sin(i / 9)))); } let d = ''; a.forEach((h, i) => d += `M${i * 3 + 1} ${20 - h * 17}V${20 + h * 17}`); return d; };
+const notesPath = (seed, n) => { const r = rnd(seed); let d = ''; for (let i = 0; i < n; i++) d += `M${i * 14 + 3} ${6 + Math.floor(r() * 6) * 5.5}h${8 + r() * 4}`; return d; };
+function icon(d, fill) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('width', 14); s.setAttribute('height', 14); s.innerHTML = `<path d="${d}" fill="${fill ? 'currentColor' : 'none'}" stroke="${fill ? 'none' : 'currentColor'}" stroke-width="1.5" stroke-linecap="round"/>`; return s; }
+const I = { play: 'M4 3L13 8L4 13Z', rec: 'M8 3.5a4.5 4.5 0 1 0 .01 0Z', mute: 'M3 6h2l4-3v10l-4-3H3ZM11.5 6l3 4M14.5 6l-3 4', solo: 'M3 10V8a5 5 0 0 1 10 0v2M3 9.5h2V13H3ZM11 9.5h2V13h-2Z', dots: 'M3.5 8h.01M8 8h.01M12.5 8h.01', close: 'M4 4l8 8M12 4l-8 8' };
+function buildApp(root, small) {
+  // t: thing, z: panel. Every surface is made here and painted by surface(); no one draws a box of their own.
+  root.innerHTML = ''; root.classList.add('app');
+  const S = (t, z, cls = '', ...kids) => { const e = el('div', 'surface ' + cls, ...kids); e.dataset.t = t; e.dataset.z = z; return e; };
+  const B = (z, label, o = {}) => { const e = S(o.on ? 'button.on' : 'button', z, 'b ' + (o.cls ?? '')); if (o.icon) e.append(icon(I[o.icon], o.icon === 'play' || o.icon === 'rec')); if (label) e.append(label); if (o.w) e.dataset.w = o.w; return e; };
+  const Panel = (z, title, tabs, right) => {
+    const head = el('div', 'phead');
+    if (tabs) tabs.forEach((x, i) => { const e = S(i ? 'tab' : 'tab.on', z, 'b tab', x); head.append(e); }); else if (title) head.append(el('div', 'ptitle', title));
+    head.append(el('div', 'sp'), ...(right ?? []));
+    const body = el('div', 'pbody'); body.style.cssText = 'flex:1;min-height:0;display:flex';
+    const p = S('panel', z, 'panel box', head, body); p.head = head; p.body = body; return p;
+  };
+  const tools = z => { const a = el('div', 'row tools', icon(I.dots), icon(I.close)); a.style.gap = '12px'; return [a]; };
+  root.append(el('canvas', 'sky'));
+  const room = el('div', 'room'); root.append(room);
+  // transport
+  const knob = z => { const k = S('knob', z, 'knob'); const n = el('i'); k.append(n); return k; };
+  if (!small) {
+    const tp = Panel('transport', null, null, []); tp.classList.add('p-transport'); tp.head.remove();
+    const pos = S('position', 'transport', 'b pos', '5.3.120'), tempo = S('field', 'transport', 'b num', '128.00');
+    tp.body.className = 'row strip-row'; tp.body.append(B('transport', '', { icon: 'play', on: true, w: 44 }), B('transport', '', { icon: 'rec', w: 44 }), B('transport', 'Loop', { on: true }), B('transport', 'Punch'), el('div', 'sp'), pos, tempo, el('div', 'sp'), B('transport', 'Metronome'));
+    room.append(tp);
+  }
+  // arrangement
+  const ar = Panel('tracks', null, small ? ['Arrange', 'Mixer'] : ['Arrangement', 'Notes', 'Audio'], tools('tracks')); ar.classList.add('p-tracks');
+  const heads = el('div', 'heads'), lanes = S('lanes', 'tracks', 'lanes'); lanes.dataset.flush = 'br';
+  const ruler = S('ruler', 'tracks', 'ruler'); ruler.dataset.flush = 'r'; ruler.append(...['1', '5', '9', '13', '17'].slice(0, small ? 3 : 5).map((x, i) => { const q = el('span', '', x); q.style.left = i * (small ? 33 : 20) + '%'; return q; }));
+  const names = small ? ['Bass', 'Keys', 'Drums'] : ['Bass', 'Keys', 'Vocals', 'Drums', 'Guitar'];
+  names.forEach((n, i) => {
+    const h = S(i === 1 ? 'header.on' : 'header', 'tracks', 'head'); const m = el('b', 'mk'); m.dataset.i = i; const mt = el('i', 'meter'); mt.dataset.v = [62, 78, 91, 70, 48][i];
+    h.append(m, el('span', 'nm', n), el('div', 'sp'), ...(small ? [] : [B('tracks', '', { icon: 'mute', w: 28, on: i === 4 }), B('tracks', '', { icon: 'solo', w: 28 })]), mt); if (i === 1) h.dataset.sel = 1; heads.append(h);
+    const lane = el('div', 'lane'); const plan = [[[0, 48], [50, 36]], [[10, 38], [50, 25]], [[25, 34], [62, 22]], [[0, 25], [25, 25], [50, 37]], [[37, 24], [75, 25]]][i];
+    plan.forEach(([x, w], j) => { const c = el('div', 'clip'); c.dataset.t = 'clip'; c.dataset.z = 'tracks'; c.dataset.i = i; c.style.left = x + '%'; c.style.width = w + '%'; const midi = i === 1; c.innerHTML = `<span>${n}</span><svg viewBox="0 0 ${midi ? 196 : 300} 40" preserveAspectRatio="none"><path d="${midi ? notesPath(7 + j, 14) : wave(11 + i * 7 + j, 100)}" fill="none" vector-effect="non-scaling-stroke" stroke-width="${midi ? 3 : 1.6}"/></svg>`; lane.append(c); });
+    lanes.append(lane);
+  });
+  lanes.append(el('div', 'gridl'), el('div', 'ph'));
+  const col = el('div', 'col', ruler, lanes); const left = el('div', 'leftcol', el('div', 'corner'), heads);
+  ar.body.append(left, col); room.append(ar);
+  // devices
+  const dv = Panel('devices', 'Devices', null, tools('devices')); dv.classList.add('p-devices');
+  const dev = (name, screen, ks, on = true) => { const c = S('device', 'devices', 'device'); const scr = S('screen', 'devices', 'scr'); scr.innerHTML = `<svg viewBox="0 0 200 80" preserveAspectRatio="none"><path d="${screen}" fill="none" vector-effect="non-scaling-stroke" stroke-width="2"/></svg>`; const r = el('div', 'row dhead', el('span', 'nm', name), el('div', 'sp'), B('devices', on ? 'On' : 'Off', { on })); const kr = el('div', 'row knobs', ...ks.map(([l, v]) => { const k = knob('devices'); k.dataset.v = v; return el('div', 'kc', k, el('small', '', l)); })); c.append(r, scr, kr); return c; };
+  dv.body.classList.add('chain');
+  dv.body.append(dev('Synth', 'M0 40C12 0 22 0 34 40S56 80 68 40 90 0 102 40 124 80 136 40 158 0 170 40 190 78 200 44', [['Cutoff', 70], ['Drive', 30], ['Space', 45]]), dev('EQ', 'M0 62C20 60 28 44 46 44S70 58 96 52 118 16 140 18 170 46 200 48', [['Low', 40], ['Mid', 65], ['High', 55]]));
+  if (!small) dv.body.append(dev('Delay', 'M10 76V12M44 76V28M78 76V42M112 76V53M146 76V61M180 76V67', [['Time', 50], ['Repeat', 60], ['Mix', 25]], false));
+  if (!small) {
+    room.append(dv);
+    const mx = Panel('mixer', 'Mixer', null, tools('mixer')); mx.classList.add('p-mixer'); mx.body.classList.add('chain');
+    ['Bass', 'Keys', 'Vocals', 'Main'].forEach((n, i) => { const s = S('strip', 'mixer', 'mstrip'); const m = el('b', 'mk'); m.dataset.i = i; m.dataset.top = 1; const k = knob('mixer'); k.dataset.v = [50, 38, 60, 50][i]; const f = S('field', 'mixer', 'fader'); const cap = S('knob', 'mixer', 'cap'); cap.style.bottom = [58, 44, 66, 72][i] + '%'; f.append(cap); const mt = el('i', 'meter tall'); mt.dataset.v = [62, 78, 91, 84][i]; s.append(m, el('span', 'nm', n), k, el('div', 'row fr', f, mt), B('mixer', ['-6.2', '-9.0', '-3.1', '0.0'][i], { cls: 'num' })); mx.body.append(s); });
+    room.append(mx);
+    const sb = Panel('status', null, null, []); sb.head.remove(); sb.classList.add('p-status'); sb.body.className = 'row strip-row'; sb.body.append(el('span', 'q', '44.1 kHz, 480 samples, 10.9 ms'), el('div', 'sp')); const chip = B('status', 'Full effects'); chip.classList.add('stepchip'); sb.body.append(chip); room.append(sb);
+  }
+  const sc = el('div', 'scan'); root.append(sc);
+}
+function paintApp(root, L, small) {
+  const sp = SPACE[L.window('spacing')], gap = L.window('gap'), ts = L.window('text.size'), P = Math.round(8 * sp), IN = L.inset(), fs = 13 * ts, H = Math.round(26 * Math.max(sp, ts));
+  const quiet = (() => { const q = L.window('text.quiet'), t = L.window('text.color'), c = L.window('contrast'); return c === 'high' ? mix(q, t, 0.75) : c === 'soft' ? mix(q, L.window('background'), 0.18) : q; })();
+  const F = f => `"${f}","Segoe UI",sans-serif`;
+  root.style.cssText += `;font:${fs}px/1.3 ${F(L.window('text.font'))};background:${css(L.window('background'))};color:${css(L.window('text.color'))}`;
+  const room = $('.room', root), R = gap === 0 ? 0 : L.window('corners');
+  room.style.cssText = `padding:${gap}px;gap:${gap || 1}px;` + (small ? `grid-template:1fr/1fr` : `grid-template:"t t" ${H + 2 * P}px "a a" minmax(0,1.12fr) "d m" minmax(0,1fr) "s s" ${Math.round(H + P)}px/minmax(0,1.5fr) minmax(0,1fr)`);
+  [['transport', 't'], ['tracks', 'a'], ['devices', 'd'], ['mixer', 'm'], ['status', 's']].forEach(([p, a]) => { const e = $('.p-' + p, root); if (e && !small) e.style.gridArea = a; });
+  const cardPad = Math.max(P, Math.ceil(0.29 * (L.get(null, 'card', 'corners'))) + 1);   // the word line inside a card
+  const word = IN + cardPad;                                                    // rule 3: titles line up with the words in cards
+  $$('.panel', root).forEach(p => {
+    const own = Math.max(IN, L.get(p.dataset.z, 'panel', 'padding')); surface(p, L, p.dataset.z, 'panel', { room: gap * 2 || 1 }); p._in = own;
+    if (p.head.isConnected) { p.head.style.cssText = `padding:${own}px ${word}px 0 ${$('.tab', p.head) ? own : word}px;height:${own + H}px`; $('.ptitle', p.head)?.style.setProperty('font', `600 ${Math.round(fs * 1.12)}px ${F(L.window('text.titles'))}`); const t = $('.tools', p.head); if (t) t.style.color = css(quiet); }
+  });
+  $$('.strip-row', root).forEach(b => b.style.cssText = `gap:${P}px;padding:0 ${Math.max(word - P, IN)}px;height:100%;color:${css(quiet)}`);
+  $$('.b', root).forEach(b => { const tab = b.classList.contains('tab'), w = b.dataset.w; const inHeader = tab ? b.parentElement === $('.phead', b.closest('.panel')) && b === b.parentElement.firstElementChild : false; surface(b, L, b.dataset.z, b.dataset.t, { room: P * 0.9, under: b.closest('[data-t=header],[data-t="header.on"],[data-t=device],[data-t=strip]')?._solid }); const h = b.closest('.head') ? Math.min(H, 26) - 2 : tab ? H : H; b.style.height = h + 'px'; b.style.borderRadius = Math.min(b._r, h / 2) + 'px'; b.style.padding = w ? 0 : `0 ${Math.round(P * 1.4)}px`; if (w) b.style.width = Math.round(w * (w > 30 ? 1 : ts)) + 'px'; if (b.matches('.num,.pos')) b.style.fontFamily = F(L.window('text.numbers')); if (b.classList.contains('pos')) { b.style.minWidth = 150 * ts + 'px'; b.style.fontSize = fs * 1.2 + 'px'; } });
+  // arrangement: headers are cards; lanes run to the panel's edge and are cut by its shape
+  const hw = Math.round((small ? 118 : 232) * Math.max(1, ts * 0.95)), RH = Math.round(24 * Math.max(sp, ts));
+  $$('.leftcol', root).forEach(c => c.style.cssText = `width:${hw}px;flex:none;padding:${P}px ${P}px 0 ${IN}px;display:flex;flex-direction:column`);
+  $$('.corner', root).forEach(c => c.style.cssText = `height:${RH}px;flex:none`);
+  $$('.heads', root).forEach(c => c.style.cssText = `flex:1;display:flex;flex-direction:column;gap:${P / 2}px;padding-bottom:${IN}px;min-height:0`);
+  $$('.col', root).forEach(c => c.style.cssText = `flex:1;min-width:0;display:flex;flex-direction:column;padding-top:${P}px`);
+  $$('.ruler', root).forEach(r => { surface(r, L, 'tracks', 'ruler', { flush: 1 }); r.style.height = RH + 'px'; r.style.flex = 'none'; r.style.color = css(quiet); r.style.fontFamily = F(L.window('text.numbers')); $$('span', r).forEach(s => s.style.cssText += `;position:absolute;padding-left:6px;line-height:${RH}px;font-size:${fs * 0.88}px`); });
+  $$('.lanes', root).forEach(l => { surface(l, L, 'tracks', 'lanes', { flush: 1 }); l.style.cssText += `;flex:1;min-height:0;display:flex;flex-direction:column;gap:${P / 2}px;padding-bottom:${IN}px`; });
+  const tr = [].concat(L.window('tracks')), sel = L.get(null, 'selection', 'color'), selW = L.get(null, 'selection', 'width'), style = L.get(null, 'mark', 'style'), mw = L.get(null, 'mark', 'width'), sat = c => saturate(c, L.window('colour'));
+  const paintMark = (m, holder) => { const c = sat(tr[m.dataset.i % tr.length]), top = m.dataset.top; m.style.cssText = 'flex:none;pointer-events:none;'; if (style === 'dot') m.style.cssText += `width:9px;height:9px;border-radius:9px;background:${css(c)};`; else if (style === 'bar') m.style.cssText += top ? `width:100%;height:${mw}px;border-radius:${mw}px;background:${css(c)};` : `width:${mw}px;align-self:stretch;border-radius:${mw}px;background:${css(c)};`; else if (style === 'wash') { m.style.cssText += 'display:none;'; holder.style.backgroundImage = `linear-gradient(${top ? 180 : 90}deg,${css(fade(c, 0.5))},${css(fade(c, 0))} ${top ? 45 : 60}%)`; } else m.style.cssText += 'display:none;'; };
+  const meter = (m, z) => { const c = L.get(z, 'meter', 'color'), h = L.get(z, 'meter', 'hot'), v = m.dataset.v; m.style.cssText = `width:5px;align-self:stretch;flex:none;border-radius:3px;background:linear-gradient(0deg,${css(c)} 0 ${v * 0.8}%,${css(h)} ${v * 0.8}% ${v}%,${css(fade(L.window('text.color'), 0.12))} ${v}%)`; };
+  $$('.head', root).forEach(h => { surface(h, L, 'tracks', h.dataset.t, { room: P / 2 + 2, under: h.closest('.panel')._solid }); h.style.cssText += `;flex:1;min-height:0;display:flex;align-items:center;gap:${Math.round(P * 0.8)}px;padding:${Math.max(4, P * 0.6)}px ${cardPad}px`; if (h.dataset.sel) h.style.boxShadow = `inset 0 0 0 ${selW}px ${css(sel)}` + (h.style.boxShadow === 'none' ? '' : ',' + h.style.boxShadow); paintMark($('.mk', h), h); $$('.meter', h).forEach(m => meter(m, 'tracks')); });
+  // clips
+  const cs = p => L.get('tracks', 'clip', p), laneBase = $('.lanes', root)._solid;
+  $$('.lane', root).forEach(l => l.style.cssText = 'flex:1;min-height:0;position:relative');
+  $$('.clip', root).forEach(c => { const col = sat(tr[c.dataset.i % tr.length]), a = cs('opacity'), solid = over(fade(col, a), laneBase), w = cs('wave'); const r = Math.min(cs('corners'), L.window('corners') || 0); c.style.cssText = `position:absolute;top:0;bottom:0;left:${c.style.left};width:calc(${parseFloat(c.style.width)}% - 1px);border-radius:${r}px;background:${css(fade(col, a))};overflow:hidden;box-shadow:${cs('outline') ? `inset 0 0 0 ${cs('outline')}px ${css(col)}` : 'none'}`; const ink = readable(solid); const s = $('span', c); s.style.cssText = `position:absolute;left:${Math.max(6, r * 0.6 + 3)}px;top:2px;font-size:${fs * 0.86}px;color:${css(ink)}`; const v = $('svg', c); v.style.cssText = `position:absolute;left:0;right:0;width:100%;top:${fs * 1.25}px;height:calc(100% - ${fs * 1.4}px)`; const line = w === 'auto' || ratio(w, solid) < 1.3 ? mix(ink, solid, 0.22) : w; $('path', v).setAttribute('stroke', css(line)); });
+  const gl = L.get(null, 'grid', 'lines'), gc = css(L.get(null, 'grid', 'color'));
+  $$('.gridl', root).forEach(g => g.style.cssText = `position:absolute;inset:0;pointer-events:none;background:${gl === 'none' ? 'none' : `repeating-linear-gradient(90deg,${gc} 0 1px,transparent 1px ${gl === 'bars' ? 5 : 1.25}%)`}`);
+  const ph = L.get(null, 'playhead', 'color'), pg = step >= 3 ? 0 : L.get(null, 'playhead', 'glow'); $$('.ph', root).forEach(p => p.style.cssText = `position:absolute;top:0;bottom:0;left:41%;width:1.5px;background:${css(ph)};${pg ? `box-shadow:0 0 ${pg * 2}px ${pg / 3}px ${css(fade(L.window('accent'), 0.8))}` : ''}`);
+  // devices and mixer: a row of cards
+  $$('.chain', root).forEach(b => b.style.cssText = `flex:1;min-height:0;display:flex;gap:${P}px;padding:${P}px ${IN}px ${IN}px`);
+  const knobs = (k, z, size) => { surface(k, L, z, 'knob', { room: P * 0.7 }); k.style.cssText += `;width:${size}px;height:${size}px;border-radius:50%;flex:none`; const v = +k.dataset.v, i = $('i', k); i.style.cssText = `position:absolute;left:calc(50% - 1px);top:14%;width:2px;height:34%;background:${css(readable(k._solid))};transform-origin:50% ${36 / 34 * 100}%;transform:rotate(${-135 + v * 2.7}deg);border-radius:2px`; const ac = L.get(z, 'button.on', 'fill'), on = L.window('accent'); let ring = $('.ring', k); if (!ring) { ring = el('div', 'ring'); k.prepend(ring); } const ringC = z === 'devices' && ac.stops == null && ratio(ac, k._solid) > 1.6 ? ac : on; ring.style.cssText = `position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(from 225deg,${css(ringC)} 0 ${v * 2.7}deg,${css(fade(L.window('text.color'), 0.14))} ${v * 2.7}deg 270deg,transparent 270deg);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));pointer-events:none`; };
+  $$('.device', root).forEach(d => { surface(d, L, 'devices', 'device', { room: P, within: R ? R - IN : 99, under: d.closest('.panel')._solid }); d.style.cssText += `;flex:1;min-width:0;display:flex;flex-direction:column;gap:${P}px;padding:${cardPad}px`; const s = $('.scr', d); surface(s, L, 'devices', 'screen', { room: P }); s.style.cssText += ';flex:1;min-height:0;overflow:hidden'; const v = $('svg', s); v.style.cssText = 'position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)'; $('path', v).setAttribute('stroke', s.style.color); $('.dhead', d).style.height = H + 'px'; $$('.knobs', d).forEach(k => k.style.cssText = `justify-content:space-around;padding-top:${8}px`); $$('.kc', d).forEach(k => k.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px'); $$('small', d).forEach(x => x.style.cssText = `font-size:${fs * 0.88}px;color:${css(quiet)}`); $$('.knob', d).forEach(k => knobs(k, 'devices', 30)); });
+  $$('.device .b', root).forEach(b => { const d = b.closest('.device'); b.style.height = H - 2 + 'px'; });
+  $$('.mstrip', root).forEach(s => { surface(s, L, 'mixer', 'strip', { room: P, within: R ? R - IN : 99, under: s.closest('.panel')._solid }); s.style.cssText += `;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:${P}px;padding:${cardPad}px`; paintMark($('.mk', s), s); $$('.knob', s).forEach(k => { knobs(k, 'mixer', 26); k.style.margin = '6px 0'; }); $('.fr', s).style.cssText = 'flex:1;min-height:0;gap:12px;align-items:stretch'; const f = $('.fader', s); surface(f, L, 'mixer', 'field', { room: 6 }); f.style.cssText += ';width:7px;border-radius:4px;align-self:stretch'; const c = $('.cap', s), bt = c.style.bottom; surface(c, L, 'mixer', 'knob', { room: 8 }); c.style.cssText += `;position:absolute;left:-8px;bottom:${bt};width:23px;height:13px;border-radius:${Math.min(4, L.window('corners'))}px`; $$('.meter', s).forEach(m => meter(m, 'mixer')); const b = $('.b', s); b.style.width = '100%'; b.style.padding = 0; });
+  $$('.nm', root).forEach(n => n.style.cssText = `font:600 ${fs}px ${F(L.window('text.titles'))};white-space:nowrap;overflow:hidden;text-overflow:ellipsis`);
+  const chip = $('.stepchip', root); if (chip) { chip.lastChild.textContent = step ? `Fewer effects: ${LEVELS[step][0]}` : 'Full effects'; }
+  const sl = step >= 3 ? 0 : L.window('effects.scanlines'); $('.scan', root).style.background = sl ? `repeating-linear-gradient(0deg,rgba(0,0,0,${sl * 0.4}) 0 1px,transparent 1px 3px)` : 'none';
+  root._L = L; sky(root, 0);
+}
+const SKYW = 160, SKYH = 100;
+function sky(root, t) {   // drawn small and stretched: the lights have no edges, so nothing is lost
+  const c = $('.sky', root), L = root._L; if (!c || !L) return; let ls = L.window('background.lights'); c.width = SKYW; c.height = SKYH; const x = c.getContext('2d'); x.fillStyle = css(L.window('background')); x.fillRect(0, 0, SKYW, SKYH);
+  if (!ls || ls === 'none') return; const mv = L.window('movement'); x.globalCompositeOperation = L.mode === 'light' ? 'multiply' : 'screen';
+  [].concat(ls).forEach((l, i) => { if (!l.c) return; const dx = Math.sin(t / 5 + i * 2) * 0.16 * mv, dy = Math.cos(t / 6 + i * 3) * 0.16 * mv, r = l.size * SKYW, g = x.createRadialGradient((l.x + dx) * SKYW, (l.y + dy) * SKYH, 0, (l.x + dx) * SKYW, (l.y + dy) * SKYH, r); const c1 = L.mode === 'light' ? mix(WHITE, l.c, 0.55 * l.c.a) : l.c; const end = L.mode === 'light' ? { ...WHITE, a: 0 } : fade(l.c, 0); g.addColorStop(0, css({ ...c1, a: L.mode === 'light' ? 1 : l.c.a })); g.addColorStop(1, css(end)); x.fillStyle = g; x.fillRect(0, 0, SKYW, SKYH); });
+}
+
+// ---------------------------------------------------------------- state
+const HASH = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(p => [p.slice(0, p.indexOf('=')), decodeURIComponent(p.slice(p.indexOf('=') + 1))]));
+const state = { theme: HASH.theme ?? 'Graphite', view: HASH.view ?? 'app', depth: +(HASH.depth ?? 1), code: HASH.code === '1', tab: HASH.tab ?? 'mine', pick: HASH.pick ?? null, z: HASH.z ?? null, only: HASH.only === '1', q: HASH.q ?? '', fine: HASH.fine === '1', picking: false, guide: HASH.guide !== '0', round: null, flash: null };
+if (HASH.step) step = +HASH.step;
+const mine = {}; const MINE0 = t => `// Each control writes one line here.\n`;
+for (const t in SHIPPED) mine[t] = MINE0(t);
+if (HASH.mine) mine[state.theme] += HASH.mine + '\n';
+const undo = [], sheets = t => { const s = parseSheet(SHIPPED[t]); return s.from ? [...sheets(s.from), s] : [s]; };
+const lookOf = (t, extra = '') => { const m = parseSheet(mine[t] + extra); const L = new Look(sheets(t), m); L.sheet = m; return L; };
+let L = lookOf(state.theme);
+const inBlock = (z, key) => z ? { open: `in ${z} {`, key } : null;
+function lineOf(key, z, isLet) {   // where your line for this setting is, or -1
+  const s = parseSheet(mine[state.theme]); if (isLet) return s.lets.get(key)?.n ?? -1;
+  return s.lines.find(l => l.key === key && l.in === (z ?? null) && !l.when)?.n ?? -1;
+}
+function write(key, value, z = null, isLet = false) {   // the only way a control changes anything: one line of code
+  const rows = mine[state.theme].split('\n'), n = lineOf(key, z, isLet), text = isLet ? `let ${key} = ${value}` : `${key}: ${value}`;
+  if (undo.at(-1)?.k !== key + z || Date.now() - undo.at(-1).at > 900) undo.push({ t: state.theme, was: mine[state.theme], k: key + z, at: Date.now() }); else undo.at(-1).at = Date.now();
+  if (n > 0) { const old = rows[n - 1], c = old.match(/\s+\/\/.*$/)?.[0] ?? ''; const inPrefix = !isLet && !old.trim().startsWith(key); rows[n - 1] = old.match(/^\s*/)[0] + (inPrefix ? old.trim().split(':')[0] + ': ' + value : text) + c; state.flash = n; }
+  else if (z) { const at = rows.findIndex(r => r.replace(/\s/g, '') === `in${z}{`); if (at >= 0) { rows.splice(at + 1, 0, '  ' + text); state.flash = at + 2; } else { if (!rows.at(-1)) rows.pop(); rows.push(`in ${z} {`, '  ' + text, '}', ''); state.flash = rows.length - 2; } }
+  else { if (!rows.at(-1)) rows.pop(); rows.push(text, ''); state.flash = rows.length - 1; }
+  mine[state.theme] = rows.join('\n'); refresh(true);
+}
+function drop(key, z = null, isLet = false) { const n = lineOf(key, z, isLet); if (n < 0) return; undo.push({ t: state.theme, was: mine[state.theme], k: 'drop', at: 0 }); const rows = mine[state.theme].split('\n'); rows.splice(n - 1, 1); mine[state.theme] = rows.join('\n').replace(/in \w+ \{\s*\n\}\n?/g, ''); state.flash = null; refresh(); }
+
+// ---------------------------------------------------------------- one kind of row for every setting, everywhere
+const pc = v => Math.round(v * 100) + '%';
+const say = (type, v) => type === PCT ? pc(v) : type === NUM ? (v >= 100 && type === NUM && v > 100 ? 'round' : Math.round(v * 10) / 10 + '') : '';
+function row(prop, key, get, o = {}) {
+  const [, label, type, range] = prop, z = o.z ?? null, r = el('div', 'ctl'), has = lineOf(key, z, o.isLet) > 0; let v = get();
+  const nm = el('span', 'name' + (has ? ' mine' : ''), o.label ?? label), box = el('div', 'in'); r.append(nm, box); r.dataset.key = key;
+  const put = x => write(key, x, z, o.isLet);
+  if (type === NUM || type === PCT) {
+    const i = el('input'); i.type = 'range'; i.min = range[0]; i.max = range[1]; i.step = type === PCT ? 0.01 : range[1] <= 6 ? 0.5 : 1; i.value = typeof v === 'number' ? Math.min(v, range[1]) : range[0]; i.setAttribute('aria-label', label);
+    const val = el('span', 'val', typeof v === 'number' ? say(type, v) : 'auto'); i.oninput = () => { val.textContent = say(type, +i.value); put(type === PCT ? pc(+i.value) : +i.value); }; box.append(i, val);
+    if (key === 'movement' && !([].concat(L.window('background.lights'))[0]?.c)) { i.disabled = true; val.textContent = 'still'; r.title = 'Nothing in this theme moves'; }
+  } else if (type === PICK) {
+    if (range.length <= 3) { const s = el('div', 'seg'); range.forEach(x => { const b = el('button', '', x[0].toUpperCase() + x.slice(1)); b.setAttribute('aria-pressed', (key === 'mode' ? L.mode : v) === x); b.onclick = () => put(x); s.append(b); }); box.append(s); }
+    else { const s = el('select'); s.setAttribute('aria-label', label); range.forEach(x => { const q = el('option', '', x[0].toUpperCase() + x.slice(1)); q.value = x; q.selected = x === v; s.append(q); }); s.onchange = () => put(s.value); box.append(s); }
+  } else if (type === FONT) { const s = el('select'); s.setAttribute('aria-label', label); FONTS.forEach(x => { const q = el('option', '', x); q.selected = x === v; q.style.fontFamily = x; s.append(q); }); s.onchange = () => put(`"${s.value}"`); box.append(s); }
+  else if (type === COLOUR) {
+    const c = v?.stops ? v.stops[0] : isCol(v) ? v : L.window('text.color');
+    if (key === 'accent') { const own = sheets(state.theme).at(-1).lines.find(l => l.key === 'accent' && !l.when); ['#3FC1C9', '#4B6BDB', '#8A63D2', '#FF3D9A', '#E8742C', '#4E9B76'].forEach(h => { const b = el('button', 'sw'); b.style.background = h; b.title = h; b.setAttribute('aria-label', 'Accent ' + h); b.setAttribute('aria-pressed', toHex(c) === h); b.onclick = () => put(h); box.append(b); }); }
+    const i = el('input'); i.type = 'color'; i.value = toHex(c); i.setAttribute('aria-label', label); i.oninput = () => put(i.value.toUpperCase() + (c.a < 0.995 ? '@' + pc(c.a) : '')); box.append(i);
+    if (key !== 'accent') box.append(el('span', 'val', v === 'auto' ? 'auto' : toHex(c) + (c.a < 0.995 ? ' at ' + pc(c.a) : ''))), box.lastChild.style.width = 'auto', box.append(el('div', 'sp'));
+  } else { const list = [].concat(v).slice(0, 8); list.forEach(c => { if (!isCol(c)) return; const b = el('span', 'sw'); b.style.background = css(c); box.append(b); }); if (!list.some(isCol)) box.append(el('span', 'note', v === 'none' ? 'None' : `${list.length} lights, set in the code`)); box.append(el('div', 'sp')); }
+  if (has) { const u = el('button', 'undo', '↺'); u.title = 'Back to the theme\'s own'; u.setAttribute('aria-label', `${label}: back to the theme's own`); u.onclick = () => drop(key, z, o.isLet); box.append(u); } else box.append(el('span', 'undo'));
+  if (state.code) { const k = el('span', 'key', (z ? `in ${z}  ` : '') + (o.isLet ? 'let ' + key : key)); r.append(k); }
+  if (o.after) r.append(o.after);
+  return r;
+}
+const winRow = p => row(p, p[0], () => L.window(p[0]));
+
+// ---------------------------------------------------------------- the Look panel's three depths
+const NOTES = { Graphite: 'Calm and docked. The lightest to draw.', Porcelain: 'Soft, light, one material.', Lava: 'Glass over slow coloured light.' };
+function gallery(box) {
+  box.append(row(PAGE[0], 'mode', () => L.mode));
+  const g = el('div', 'cards'); for (const t of Object.keys(SHIPPED)) { const b = el('button', 'pick'), th = el('div', 'thumb'); b.setAttribute('aria-pressed', t === state.theme); const T = t === state.theme ? L : lookOf(t); buildThumb(th, T); const changed = parseSheet(mine[t]); b.append(th, el('b', '', t + (changed.lines.length + changed.lets.size ? ', changed' : '')), el('small', '', NOTES[t] ?? 'Yours.')); b.onclick = () => { state.theme = t; state.pick = null; refresh(); }; g.append(b); }
+  box.append(g); const r = el('div', 'row'); r.style.cssText = 'gap:8px;margin-top:16px'; const a = el('button', 'btn', 'Install a theme…'), n = el('button', 'btn', 'Start a new one'); a.onclick = installDlg; n.onclick = () => saveDlg(); r.append(a, n); box.append(r, el('p', 'note', 'The app ships five more (Calm, Console 70, Orbit, Signal, Terminal). They aren\'t drawn on this page.'));
+}
+function buildThumb(th, T) {
+  const bg = T.window('background'), gap = T.window('gap') ? 7 : 1; th.style.background = css(bg); const c = el('canvas', 'sky'); th.append(c); th._L = T; th.style.isolation = 'isolate'; sky(th, 0);
+  const put = (t, x, y, w, h, z = 'tracks') => { const e = el('div'); surface(e, T, z, t, { room: 5, under: bg }); e.style.position = 'absolute'; e.style.inset = `${y}px auto auto ${x}px`; e.style.width = w; e.style.height = h + 'px'; e.style.borderRadius = Math.min(parseFloat(e.style.borderRadius) || 0, h / 2) * 0.55 + 'px'; th.append(e); return e; };
+  put('panel', gap, gap, `calc(100% - ${2 * gap}px)`, 15); put('panel', gap, 15 + 2 * gap, `calc(100% - ${2 * gap}px)`, 77 - 3 * gap);
+  put('button.on', gap + 6, gap + 4, '18px', 7); const tr = [].concat(T.window('tracks')); [0, 1, 2].forEach(i => { put(i === 1 ? 'header.on' : 'header', gap + 6, 21 + 2 * gap + i * 15, '34px', 12); const e = el('div'); e.style.cssText = `position:absolute;left:${gap + 48 + i * 14}px;top:${21 + 2 * gap + i * 15}px;width:${56 - i * 8}px;height:12px;border-radius:${Math.min(3, T.window('corners'))}px;background:${css(fade(tr[i], T.get(null, 'clip', 'opacity')))}`; th.append(e); });
+}
+function adjust(box) {
+  PAGE.slice(1).forEach(p => box.append(winRow(p)));
+  const own = [...L.lets].filter(([, l]) => l.label); if (own.length) { box.append(el('div', 'h', `${state.theme}'s own`)); own.forEach(([k, l]) => { const at = s => evaluate(s, () => 0); box.append(row([k, l.label, PCT, [at(l.lo), at(l.hi)]], k, () => L.word(k), { isLet: true })); }); }
+  const b = el('button', 'btn', 'Change one part…'); b.style.marginTop = '14px'; b.onclick = () => { state.depth = 3; state.picking = true; refresh(); }; box.append(b);
+}
+function everything(box, top) {
+  const q = el('input', 'search'); q.type = 'search'; q.placeholder = 'Find any setting: glow, waveform, tabs…'; q.value = state.q; q.setAttribute('aria-label', 'Find any setting'); q.oninput = () => { state.q = q.value; fill(); }; top.append(q);
+  const fill = () => {
+    box.innerHTML = '';
+    if (state.q.trim()) {
+      const words = state.q.toLowerCase().split(/\s+/).filter(Boolean), hits = [];
+      for (const [key, { thing, prop }] of REG) { const name = thing === 'window' ? '' : THINGS[thing][0], hay = `${name} ${prop[1]} ${prop[4]} ${key}`.toLowerCase(); if (words.every(w => hay.includes(w))) hits.push([key, thing, prop, name, words.every(w => (name + ' ' + prop[1]).toLowerCase().includes(w)) ? 0 : 1]); }
+      const own = ([key, thing, , name]) => thing === 'window' || thing === 'all' || L.layers.some(m => [...m.keys()].some(k => k.replace(/^\w+>/, '') === key)) || words.some(w => name.toLowerCase().includes(w)); const shown = hits.filter(own), rest = hits.length - shown.length; shown.sort((a, b) => a[4] - b[4]); let last = null; box.append(el('p', 'note', `${hits.length} of ${REG.size} settings match.` + (rest ? ` ${rest} just follow the ones here; pick a part to give it its own.` : ''))); shown.slice(0, 40).forEach(([key, thing, prop, name]) => { if (name !== last) { box.append(el('div', 'h', name || 'Whole window')); last = name; } box.append(row(prop, key, () => thing === 'window' ? L.window(key) : L.get(null, thing, prop[0]))); }); return;
+    }
+    const pb = el('button', 'btn' + (state.picking ? ' on' : ''), state.picking ? 'Click any part of the app' : 'Pick a part'); pb.onclick = () => { state.picking = !state.picking; refresh(); }; box.append(pb);
+    if (!state.pick) { box.append(el('p', 'note', 'Or right-click a part and choose Style.'), el('div', 'h', 'Whole window')); WINDOW.forEach(p => box.append(winRow(p))); box.append(el('div', 'h', 'Parts')); const g = el('div', 'things'); for (const t in THINGS) { const b = el('button', '', THINGS[t][0]); b.onclick = () => { state.pick = t; state.first = t; state.z = null; refresh(); }; g.append(b); } box.append(g); return; }
+    const c = el('div', 'crumb'), first = state.first ?? state.pick; const back = el('button', 'chip', '‹ All parts'); back.onclick = () => { state.pick = null; refresh(); }; c.append(back);
+    for (let t = first; t; t = THINGS[t][1]) { const b = el('button', 'chip', THINGS[t][0]); b.setAttribute('aria-pressed', t === state.pick); b.onclick = () => { state.pick = t; refresh(); }; c.append(b); } box.append(el('div', 'h', 'Change')); box.append(c);
+    if (state.z) { const l = el('label', 'row'); l.style.cssText = 'gap:8px;margin:8px 0;cursor:pointer'; const i = el('input'); i.type = 'checkbox'; i.checked = state.only; i.onchange = () => { state.only = i.checked; refresh(); }; l.append(i, `Only in ${PANELS[state.z]}`); box.append(l); }
+    const z = state.only ? state.z : null, rows = isSurface(state.pick) ? SURFACE_MAIN : OWN[state.pick], add = p => box.append(row(p, state.pick + '.' + p[0], () => L.get(state.only ? state.z : null, state.pick, p[0]), { z }));
+    rows.forEach(add);
+    if (isSurface(state.pick)) { const d = el('button', 'btn', state.fine ? 'Hide finer settings' : `${SURFACE_FINE.length} finer settings`); d.style.margin = '8px 0'; d.onclick = () => { state.fine = !state.fine; refresh(); }; box.append(d); if (state.fine) SURFACE_FINE.forEach(add); }
+  }; fill();
+}
+function cost() {   // from what the theme asks for; the app measures the real frames as well (graphics.md "Cost")
+  const why = []; let c = 1; const lights = [].concat(L.window('background.lights')).some(x => x?.c); if (lights && L.window('movement') > 0 && step < 1) { c += 2; why.push('moving background'); } if (L.window('glass') > 0.02 && step < 2) { c += 1.2; why.push('glass'); } if (step < 3) { if (['soft', 'raised'].includes(L.get(null, 'panel', 'shape')) && L.window('depth') > 0) { c += 0.5; why.push('soft shadows'); } if (L.get(null, 'button.on', 'glow') > 0) { c += 0.4; why.push('glow'); } if (L.window('effects.scanlines') > 0) { c += 0.3; why.push('scanlines'); } }
+  return [c < 2 ? 'Light' : c < 5.5 ? 'Medium' : 'Heavy', why];
+}
+function worst() { let w = [99, '']; $$('#app .surface').forEach(e => { if (!e._solid || !e.textContent.trim() || !e.style.color) return; const m = e.style.color.match(/[\d.]+/g).map(Number), r = ratio({ r: m[0], g: m[1], b: m[2], a: 1 }, e._solid); if (r < w[0]) w = [r, THINGS[e.dataset.t][0]]; }); return w; }
+
+// ---------------------------------------------------------------- code
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const colourise = s => esc(s).replace(/(\/\/.*$)|("[^"]*")|(#[0-9A-Fa-f]{3,8}\b)|\b(theme|from|let|in|when|control)\b|(-?\b\d+(?:\.\d+)?(?:%|px)?)|^(\s*[\w.]+)(?=\s*[:{])/g, (m, c, q, h, w, n, k) => c ? `<span class=c>${m}</span>` : q ? `<span class=s>${m}</span>` : h ? `<span class=s style="box-shadow:inset 0 -3px ${m}">${m}</span>` : w ? `<span class=w>${m}</span>` : n ? `<span class=nu>${m}</span>` : `<span class=k>${m}</span>`);
+function code() {
+  const c = $('#code'); c.hidden = !state.code || state.view !== 'app'; if (c.hidden) return;
+  const yours = state.tab === 'mine', text = yours ? mine[state.theme] : SHIPPED[state.theme], probs = yours ? L.allProblems(L.sheet) : [];
+  let ta = $('textarea', c); const keep = ta && document.activeElement === ta && c.dataset.for === state.theme + state.tab;
+  if (!keep) {
+    c.innerHTML = ''; const top = el('div', 'ltop'), s = el('div', 'seg'); [['mine', 'Your changes'], ['theme', state.theme]].forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', state.tab === k); b.onclick = () => { state.tab = k; state.flash = null; code(); }; s.append(b); }); top.append(s);
+    const ed = el('div', 'edit'), pre = el('pre'); ta = el('textarea'); ta.spellcheck = false; ta.readOnly = !yours; ta.value = text; ta.setAttribute('aria-label', yours ? 'Your changes, as code' : 'The theme, as code'); ta.oninput = () => { mine[state.theme] = ta.value; state.flash = null; refresh(true, true); }; ta.onscroll = () => { pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; };
+    ed.append(pre, ta); c.append(top, ed, el('div', 'probs')); c.dataset.for = state.theme + state.tab;
+  } else if (ta.value !== text) ta.value = text;
+  const bad = new Set(probs.map(p => p.n)); $('pre', c).innerHTML = text.split('\n').map((r, i) => `<div data-n="${i + 1}" class="${bad.has(i + 1) ? 'bad' : yours && state.flash === i + 1 ? 'new' : ''}">${colourise(r) || ' '}</div>`).join('');
+  const p = $('.probs', c); p.innerHTML = ''; if (!yours) p.append(el('span', 'note', 'The theme itself is read-only. Save as… makes a copy you can edit.')); else if (!probs.length) p.append(el('span', 'ok', 'Every line works.')); probs.forEach(x => { const b = el('button', '', `Line ${x.n}: ${x.m}`); b.onclick = () => { const rows = ta.value.split('\n'), at = rows.slice(0, x.n - 1).join('\n').length + (x.n > 1 ? 1 : 0); ta.focus(); ta.setSelectionRange(at, at + rows[x.n - 1].length); }; p.append(b); }); if (probs.length) p.append(el('span', 'note', 'Lines with a problem are skipped; the theme\'s own value stands in.'));
+}
+
+// ---------------------------------------------------------------- dialogs
+function dlg(...kids) { const d = el('div', 'dlg'), b = el('div'); b.append(...kids); d.append(b); d.onclick = e => e.target === d && d.remove(); document.body.append(d); d.addEventListener('keydown', e => e.key === 'Escape' && d.remove()); $('button,input', b)?.focus(); return d; }
+const P = (t, c) => el('p', c, t);
+function installDlg() {
+  const no = el('button', 'btn', 'Cancel'), tr = el('button', 'btn', 'Try it'), yes = el('button', 'btn', 'Install'); const d = dlg(el('h2', '', 'Install “Night Bus”?'), P('By someone else, version 1.2, free to share. Two themes, one font, three corner marks.'), P('Drawing cost: Medium (glass). Readable on every panel.'), P('2 lines don\'t work here and will be skipped:'), P('Night Bus, line 14: There is no setting called "panel.shimmer".', 'bad'), P('Night Bus Light, line 3: There is no colour called "acent". Did you mean "accent"?', 'bad'), P('A theme holds colours, sizes, fonts and shapes. It can\'t run anything or read your files.', 'note'), el('div', 'row', no, tr, yes)); no.onclick = tr.onclick = yes.onclick = () => d.remove();
+}
+function saveDlg() { const i = el('input', 'search'); i.value = state.theme + ' mine'; const no = el('button', 'btn', 'Cancel'), yes = el('button', 'btn', 'Save'); const d = dlg(el('h2', '', 'Save as a theme'), P('Your changes become a theme of your own. The one you started from stays as it was.'), i, el('div', 'row', no, yes)); no.onclick = () => d.remove(); yes.onclick = () => { const n = i.value.replace(/"/g, '').trim(); if (!n || SHIPPED[n]) { i.focus(); return; } SHIPPED[n] = `theme "${n}" from ${state.theme}\n` + mine[state.theme].split('\n').filter(l => !l.startsWith('// Each control')).join('\n'); NOTES[n] = `Yours, from ${state.theme}.`; mine[n] = MINE0(n); mine[state.theme] = MINE0(state.theme); state.theme = n; d.remove(); refresh(); }; }
+
+// ---------------------------------------------------------------- the corners view: today beside the rule
+const RULES = ['A box in a corner takes the holder\'s radius less its distance from the edge, so both curves share a centre. A button may be rounder, never squarer.', 'What a container holds starts clear of its corners: at least 0.29 of the radius in, plus the outline.', 'Boxes line up with boxes, and words with words: a title starts where the words inside the cards start.', 'What runs to the edge (lanes, rulers, pictures) is cut by the container\'s own shape, not by its rectangle.', 'A shadow fades out inside the room it has. Nothing can slice it into a straight edge.', 'Outside a corner there is only what\'s behind the container. No part paints a square behind a round one.'];
+function corners() {
+  const c = $('#corners'); if (c.hidden) return; c.innerHTML = ''; const top = el('div', 'row'); top.style.cssText = 'gap:22px;margin-bottom:14px';
+  const lab = el('label', 'row', 'Corners'); lab.style.gap = '10px'; const i = el('input'); i.type = 'range'; i.min = 0; i.max = 28; i.value = state.round ?? 16; i.style.width = '220px'; const v = el('span', '', state.round == null ? 'each theme\'s own' : state.round + ' px'); lab.append(i, v); const own = el('button', 'btn', 'Each theme\'s own'); own.onclick = () => { state.round = null; corners(); };
+  const gl = el('label', 'row'); gl.style.gap = '8px'; const gi = el('input'); gi.type = 'checkbox'; gi.checked = state.guide; gi.onchange = () => { state.guide = gi.checked; samples(); }; gl.append(gi, 'Show the lines the rule sets'); top.append(lab, own, gl); c.append(top);
+  const g = el('div', 'grid'); c.append(g); const all = [];
+  for (const kind of ['today', 'rule']) for (const t of ['Porcelain', 'Lava', 'Graphite']) { const w = el('div'); w.append(el('p', 'cap', `${t}, ${kind === 'today' ? 'today' : 'with the rule'}`)); const s = el('div', 'sample'); w.append(s); g.append(w); all.push([s, t, kind]); }
+  for (const t of ['Porcelain', 'Lava', 'Graphite']) { const w = el('div'); w.append(el('p', 'cap', `${t}'s corner, four times larger: today, then with the rule`)); const pair = el('div', 'row'); pair.style.gap = '10px'; for (const kind of ['today', 'rule']) { const lens = el('div', 'lens'), s = el('div', 'sample'); lens.append(s); pair.append(lens); all.push([s, t, kind, true]); } w.append(pair); g.append(w); }
+  const samples = () => all.forEach(([s, t, kind, lens]) => { buildApp(s, true); const LL = new Look(sheets(t), parseSheet((state.round == null ? '' : `corners: ${state.round}\n`) + (t === 'Graphite' ? 'gap: 10\n' + (state.round == null ? 'corners: 8\n' : '') : ''))); paintApp(s, LL, true); if (kind === 'today') asToday(s, LL); else if (state.guide && !lens) guides(s, LL); });
+  i.oninput = () => { state.round = +i.value; v.textContent = i.value + ' px'; samples(); }; samples();
+  const r = el('div', 'rules'); RULES.forEach((x, n) => { const p = el('p'); p.append(el('b', '', n + 1 + '.'), x); r.append(p); }); c.append(r);
+}
+function asToday(s, LL) {   // the faults in the app's own screenshots (graphics.md "What goes wrong today")
+  const p = $('.panel', s), R = LL.window('corners'), room = $('.room', s); const hold = el('div'); hold.style.cssText = `position:relative;overflow:hidden;min-height:0;min-width:0;display:grid`; p.replaceWith(hold); hold.append(p);          // the holder cuts the shadow at its own rectangle
+  p.style.overflow = 'visible';
+  const lanes = $('.lanes', p); lanes.style.borderRadius = 0; $('.phead', p).style.paddingLeft = '8px'; $$('.head', p).forEach(h => h.style.borderRadius = Math.min(16, R) + 'px'); $('.leftcol', p).style.paddingLeft = '8px'; $('.heads', p).style.paddingBottom = '2px'; lanes.style.paddingBottom = '2px';
+  $$('.b.tab', p).forEach((b, i) => b.style.borderRadius = '0');
+}
+function guides(s, LL) {
+  const p = $('.panel', s), a = s.getBoundingClientRect(), q = p.getBoundingClientRect(), IN = LL.inset(), R = parseFloat(p.style.borderRadius) || 0, x0 = q.left - a.left, y0 = q.top - a.top; const line = (css1) => { const g = el('div', 'guide'); g.style.cssText = css1; s.append(g); };
+  line(`left:${x0 + IN - 0.5}px;top:${y0}px;height:${q.height}px;border-left:1px dashed #ffcf4a`);
+  if (R > IN) { const c = $$('.head', p).at(-1), b = c.getBoundingClientRect(), r = parseFloat(c.style.borderRadius); [[x0, y0 + q.height, R], [b.left - a.left, b.bottom - a.top, r]].forEach(([x, y, n]) => line(`left:${x}px;top:${y - 2 * n}px;width:${2 * n}px;height:${2 * n}px;border:1px solid #ffcf4a;border-radius:50%`)); }
+}
+
+// ---------------------------------------------------------------- putting it together
+const SAY = { app: 'Click through it: pick a theme, adjust it, or click a part. All looks are drafts.', corners: 'One rule for every container. The slider rounds all six.' };
+const fit = () => { const r = $('#app .room'); if (r) r.style.zoom = Math.min(1, $('#app').clientWidth / 1000); };
+addEventListener('resize', fit);
+function refresh(light, typing) {
+  document.body.classList.toggle('picking', state.picking); $('#bar .say').textContent = SAY[state.view]; $$('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.view)); $('#codebtn').setAttribute('aria-pressed', state.code); $('#codebtn').hidden = state.view !== 'app'; $('#busy').hidden = state.view !== 'app';
+  $('#app').hidden = $('#look').hidden = state.view !== 'app'; $('#corners').hidden = state.view !== 'corners';
+  L = lookOf(state.theme); $('#busy').textContent = step ? `Computer: busy (${LEVELS[step][0]})` : 'Pretend this computer is busy';
+  if (state.view === 'app') { if (!$('#app .room')) buildApp($('#app')); paintApp($('#app'), L); if (!light || typing) panel(); else softPanel(); code(); footer(); fit(); }
+  else { corners(); code(); }
+}
+function softPanel() { const a = document.activeElement; if (a && a.closest('#look') && a.matches('input[type=range],input[type=color]')) { $$('#look .ctl').forEach(r => { const n = $('.name', r); if (r.contains(a)) n.classList.add('mine'); }); clearTimeout(softPanel.t); a.onchange = () => panel(); } else panel(); }
+function panel() {
+  const k = $('#look'), was = $('.scroll', k)?.scrollTop ?? 0, key = state.depth + state.pick; k.innerHTML = ''; const top = el('div', 'ltop'), s = el('div', 'seg'); [[1, 'Themes'], [2, 'Adjust'], [3, 'Everything']].forEach(([n, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', state.depth === n); b.onclick = () => { state.depth = n; state.picking = false; refresh(); }; s.append(b); }); top.append(s);
+  const box = el('div', 'scroll'); k.append(top, box, el('div', 'foot')); [gallery, adjust, everything][state.depth - 1](box, top); if (panel.key === key) box.scrollTop = was; panel.key = key;
+}
+function footer() {
+  const f = $('#look .foot'), [c, why] = cost(), [r, who] = worst(), n = L.sheet.lines.length + L.sheet.lets.size; f.innerHTML = ''; f.append(el('div', '', `Drawing cost: ${c}` + (why.length ? ` (${why.join(', ')})` : '')), el('div', '', r >= 4.5 ? 'Text is readable everywhere.' : `Hard to read: ${who} (${r.toFixed(1)} to 1)`));
+  const b = el('div', 'row'); b.style.marginTop = '9px'; const u = el('button', 'btn', 'Undo'), d = el('button', 'btn', 'Drop changes'), s = el('button', 'btn', 'Save as…'); u.disabled = !undo.length; d.disabled = s.disabled = !n; u.onclick = () => { const x = undo.pop(); mine[x.t] = x.was; state.theme = x.t; state.flash = null; refresh(); }; d.onclick = () => { undo.push({ t: state.theme, was: mine[state.theme], k: 'all', at: 0 }); mine[state.theme] = MINE0(state.theme); state.flash = null; refresh(); }; s.onclick = saveDlg; b.append(u, d, s); f.append(b);
+}
+const target = e => e.target.closest('#app [data-t]');
+$('#app').addEventListener('mouseover', e => { $$('.hot').forEach(x => x.classList.remove('hot')); if (state.picking) target(e)?.classList.add('hot'); });
+const choose = e => { const t = target(e); if (!t) return; e.preventDefault(); $$('.hot').forEach(x => x.classList.remove('hot')); state.pick = state.first = t.dataset.t; state.z = t.dataset.z; state.only = false; state.q = ''; state.depth = 3; state.picking = false; refresh(); };
+$('#app').addEventListener('click', e => { if (state.picking) choose(e); else if (e.target.closest('.stepchip')) $('#busy').click(); });
+$('#app').addEventListener('contextmenu', choose);
+$$('#views button').forEach(b => b.onclick = () => { state.view = b.dataset.v; refresh(); });
+$('#codebtn').onclick = () => { state.code = !state.code; refresh(); }; $('#busy').onclick = () => { step = (step + 1) % LEVELS.length; refresh(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && state.picking) { state.picking = false; refresh(); } });
+let lastSky = 0; const still = matchMedia('(prefers-reduced-motion: reduce)').matches || HASH.still === '1';
+(function tick(now) { requestAnimationFrame(tick); if (still || step >= 1 || state.view !== 'app' || !L || now - lastSky < 66) return; if (!(L.window('movement') > 0) || document.hidden) return; lastSky = now; sky($('#app'), now / 1000); })(0);
+if (HASH.first) state.first = HASH.first; else state.first = state.pick;
+refresh();
+if (HASH.dlg === 'install') installDlg();
+</script></body></html>
