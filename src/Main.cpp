@@ -2369,8 +2369,41 @@ private:
             audioEngine.getStorage().addRecentSong (session->song.getFile());
         if (const auto error = session->song.getLoadError(); error.isNotEmpty())
             statusBar.showNotice (error);
+        session->song.onNotice = [this] (const juce::String& message)
+        {
+            statusBar.showNotice (message);
+            audioEngine.getStorage().addRecentSong (session->song.getFile());
+        };
         resized();
         timerCallback();
+        if (const auto other = session->song.getOtherVersion(); other != juce::File())
+            askWhichVersion (other);
+    }
+
+    /** The song opened as last saved, but there's unsaved work beside it (recovery.md "Two versions of a song"). */
+    void askWhichVersion (const juce::File& other)
+    {
+        const auto song = session->song.getFile();
+        const auto when = [] (const juce::File& f) { return f.getLastModificationTime().toString (true, true, false); };
+        const auto elsewhere = ! other.hasFileExtension (wwd::Song::extension);
+        const auto options = juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                 .withTitle ("Two versions of \"" + session->song.getName() + "\"")
+                                 .withMessage ("It was last saved " + when (song) + ". There is also unsaved work from " + when (other)
+                                               + (elsewhere ? ", on another computer. It may still be open there."
+                                                            : ", from before that save, when the app didn't close properly.")
+                                               + "\n\nWhichever you open, the other is kept beside it.")
+                                 .withButton ("Open the saved song").withButton ("Open the unsaved work")
+                                 .withAssociatedComponent (this);
+        juce::AlertWindow::showAsync (options, [this, song, other] (int result)
+        {
+            if (result != 2 || session == nullptr || session->song.getFile() != song)
+                return;
+            closeSession();
+            const auto swapped = wwd::Song::openInstead (song, other);
+            open (song);
+            if (! swapped)
+                statusBar.showNotice ("Couldn't open " + other.getFullPathName() + ". It's untouched.");
+        });
     }
 
     /** File ▸ Export (docs/systems/export.md): what, which range and which format, then the files go to the song's
@@ -2519,9 +2552,21 @@ private:
             return chooseSaveAs (std::move (then));
         }
 
+        const auto before = session->song.getFile();
         if (! session->song.save())
             return statusBar.showNotice ("Couldn't save " + session->song.getFile().getFullPathName());
         timerCallback();
+        if (const auto now = session->song.getFile(); now != before)
+        {
+            audioEngine.getStorage().addRecentSong (now);
+            browser.refresh();
+            const auto options = juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::InfoIcon)
+                                     .withTitle ("Saved as a copy")
+                                     .withMessage ("\"" + before.getFileNameWithoutExtension() + "\" was saved somewhere else since you opened it, or is open there. That one is untouched.\n\nYours is beside it: \""
+                                                   + now.getFileNameWithoutExtension() + "\".")
+                                     .withButton ("OK").withAssociatedComponent (this);
+            return juce::AlertWindow::showAsync (options, [then] (int) { if (then != nullptr) then(); });
+        }
         if (then != nullptr)
             then();
     }

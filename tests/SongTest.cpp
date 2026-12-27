@@ -472,6 +472,99 @@ public:
             expectEquals (te::getAudioTracks (reopened.getEdit())[0]->getName(), juce::String ("Changed"));
         }
 
+        beginTest ("Two versions of a song: whichever was saved elsewhere stays, and yours goes in a copy (recovery.md)");
+        {
+            const auto file = t.folder.getChildFile ("Shared").getChildFile ("Shared.wwdsong");
+            const auto theirs = t.folder.getChildFile ("theirs.wwdsong");
+            const auto autosave = file.getSiblingFile ("Shared.wwdsong.autosave");
+            const auto left = t.folder.getChildFile ("left.autosave");
+            const auto rename = [] (wwd::Song& song, const char* name) { te::getAudioTracks (song.getEdit())[0]->setName (name); song.getEdit().markAsChanged(); };
+            const auto nameIn = [&t] (const juce::File& f) { wwd::Song s (t.engine, f); return te::getAudioTracks (s.getEdit())[0]->getName(); };
+            const auto copies = [&file] (const char* what) { return file.getParentDirectory().findChildFiles (juce::File::findFiles, false, juce::String ("Shared (") + what + "*.wwdsong"); };
+            {
+                wwd::Song song (t.engine, file);
+                rename (song, "First");
+                expect (song.save() && song.getFile() == file);
+                rename (song, "Again");
+                expect (song.save() && song.getFile() == file, "one computer, saved twice: no copy");
+                rename (song, "Left");
+                expect (song.autosave() && autosave.copyFileTo (left));
+            }
+            const auto base = t.folder.getChildFile ("base.wwdsong");
+            expect (file.copyFileTo (base));
+            {
+                wwd::Song song (t.engine, base);   // the other computer: the same save, changed and saved
+                rename (song, "Theirs");
+                expect (song.save() && base.copyFileTo (theirs));
+            }
+            {
+                wwd::Song song (t.engine, file);
+                rename (song, "Mine");
+                expect (theirs.copyFileTo (file), "it arrives while the song is open here");
+                expect (song.save());
+                expect (song.getFile() != file && song.getFile().getParentDirectory() == file.getParentDirectory());
+                expect (song.save() && copies ("copy").size() == 1, "saving again goes on in the copy");
+            }
+            expectEquals (nameIn (file), juce::String ("Theirs"));
+            expect (copies ("copy").size() == 1 && nameIn (copies ("copy")[0]) == "Mine");
+
+            // The autosave was left by a crash before their save.
+            expect (left.copyFileTo (autosave));
+            {
+                wwd::Song song (t.engine, file);
+                expectEquals (te::getAudioTracks (song.getEdit())[0]->getName(), juce::String ("Theirs"));
+                expect (! song.hasUnsavedChanges() && song.getLoadError().isEmpty());
+                expect (song.getOtherVersion() == copies ("unsaved")[0] && ! autosave.existsAsFile());
+            }
+            const auto aside = copies ("unsaved")[0];
+            expectEquals (nameIn (aside), juce::String ("Left"));
+            expect (wwd::Song::openInstead (file, aside));
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.getOtherVersion() == juce::File() && song.getLoadError().startsWith ("Recovered"));
+                expectEquals (te::getAudioTracks (song.getEdit())[0]->getName(), juce::String ("Left"));
+            }
+            expect (copies ("saved").size() == 1 && nameIn (copies ("saved")[0]) == "Theirs");
+        }
+
+        beginTest ("A song open elsewhere: its autosave is left alone, and changes here go in a copy, which goes if it isn't wanted");
+        {
+            const auto file = t.folder.getChildFile ("Live").getChildFile ("Live.wwdsong");
+            const auto autosave = file.getSiblingFile ("Live.wwdsong.autosave");
+            const auto rename = [] (wwd::Song& song, const char* name) { te::getAudioTracks (song.getEdit())[0]->setName (name); song.getEdit().markAsChanged(); };
+            const auto files = [&file] { return file.getParentDirectory().getNumberOfChildFiles (juce::File::findFiles, "Live (*"); };
+            {
+                wwd::Song song (t.engine, file);
+                rename (song, "Working");
+                expect (song.autosave());
+            }
+            juce::String live;
+            {
+                wwd::Song song (t.engine, file);   // another computer's autosave, in a shared folder
+                rename (song, "Working");
+                expect (song.autosave());
+                live = autosave.loadFileAsString();
+            }
+            const auto xml = juce::parseXML (live);
+            expect (xml != nullptr && xml->hasAttribute ("wwdWriter"));
+            xml->setAttribute ("wwdWriter", "another");
+            expect (autosave.replaceWithText (live = xml->toString()));
+            expect (wwd::Song::findUnfinished (t.folder) != file, "not a crash of ours");
+            {
+                wwd::Song song (t.engine, file);
+                juce::String notice;
+                song.onNotice = [&] (const juce::String& n) { notice = n; };
+                expect (song.getOtherVersion() == autosave && ! song.hasUnsavedChanges());
+                expect (files() == 0, "only looking makes no copy");
+                rename (song, "Here");
+                expect (song.autosave());
+                expect (song.getFile() != file && notice.contains (song.getName()), notice);
+                expect (files() == 2, "the copy, and its autosave");
+            }
+            expect (files() == 0, "closed without saving");
+            expectEquals (autosave.loadFileAsString(), live);
+        }
+
         beginTest ("A recovered song that was never named still goes when it's closed without saving");
         {
             const auto file = wwd::Song::nextUntitled (wwd::Song::untitledFolder (t.engine));

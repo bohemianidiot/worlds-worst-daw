@@ -28,7 +28,8 @@ public:
     /** Opens `file`, or creates a new song there if it doesn't exist. A file that exists but can't be read is left
         untouched: a new Untitled song opens instead, and getLoadError() says why. A song with an autosave left behind
         opens from the autosave, with unsaved changes (the file itself is untouched until you save), and
-        getLoadError() says so. A song with a take journal left behind gets those takes back as clips, unsaved. */
+        getLoadError() says so. A song with a take journal left behind gets those takes back as clips, unsaved.
+        An autosave the song has been saved since, or another computer's, isn't opened: see getOtherVersion(). */
     Song (te::Engine&, const juce::File& file);
 
     /** An untitled song goes with its folder (the unsaved-changes prompt has already run): to the bin if it holds
@@ -44,12 +45,26 @@ public:
     bool hasUnsavedChanges() const;
     juce::String getLoadError() const   { return loadError; }
 
+    /** Unsaved work found beside the song as it opened, which the song as saved doesn't go on from: an autosave from
+        before a later save (put aside as a copy), or one another computer wrote (left where it is: it may be open there).
+        None: no file. */
+    juce::File getOtherVersion() const  { return otherVersion; }
+
+    /** With the song closed: opening it next gives `other` (getOtherVersion()), unsaved; the song as saved is kept as a
+        copy beside it. False, with both as they were, if it couldn't. */
+    static bool openInstead (const juce::File& song, const juce::File& other);
+
+    /** The song has gone on as a copy beside itself, because it's open somewhere else too: the message says so. */
+    std::function<void (const juce::String&)> onNotice;
+
     /** Where songs without a name yet live, in the app's own folder: nothing reaches your songs until you save. */
     static juce::File untitledFolder (te::Engine&);
 
     /** Not named yet: the first save is a saveAs. */
     bool isUntitled() const             { return file.isAChildOf (untitledFolder (engine)); }
 
+    /** If the file was saved by someone else since it was opened (another computer), or is open in another copy of the
+        app, theirs stays and this song goes on as a copy beside it: getFile() is then the copy. */
     bool save();
 
     /** Writes the autosave now if there are unsaved changes (the timer does this every minute). False if there are
@@ -96,7 +111,10 @@ private:
     te::Engine& engine;
     juce::File file;
     TakeJournal journal;
-    bool openElsewhere = false; // another copy of the app has this song open: its autosave and journal are not ours
+    bool openElsewhere = false; // another copy of the app, or another computer, has it open: its autosave and journal are not ours
+    juce::String saveMark;      // which save of the file this goes on from
+    juce::File otherVersion;
+    bool neverSaved = false;    // a copy made only to be safe: it goes if you close without saving
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<AudibilityWatcher> audibility;   // after the edit: it listens to it
     std::unique_ptr<BeatPropertyWatcher> beatProperties;   // so does this
@@ -131,7 +149,11 @@ private:
     te::TimeRange ownLoopRange() const;   // where its bars are now; only while borrowed
 
     /** The song as a save writes it: asks every device for its settings, outside undo. */
-    juce::String collect();
+    juce::String collect (const juce::String& mark, bool forAutosave = false);
+
+    bool goOnAsCopy();
+    bool keepApart();             // before anything is written beside a song that's open elsewhere
+    bool changedOnDisk() const;   // someone else saved it since
 
     /** Writes the song's own loop into a copy of its state that's about to be saved, if a view has it borrowed. */
     void putOwnLoop (juce::ValueTree) const;
