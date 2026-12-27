@@ -169,6 +169,11 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/NoteTools.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NotesPortal.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NotesView.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NotesViewEdits.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NotesViewLanes.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NotesViewMouse.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NotesViewPaint.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/NotesViewTools.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteSelection.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveButton.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp

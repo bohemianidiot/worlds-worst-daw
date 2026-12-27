@@ -121,6 +121,11 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/ParameterRows.cpp
     ui/Portal.cpp
     ui/NotesView.cpp
+    ui/NotesViewEdits.cpp
+    ui/NotesViewLanes.cpp
+    ui/NotesViewMouse.cpp
+    ui/NotesViewPaint.cpp
+    ui/NotesViewTools.cpp
     ui/NotesPortal.cpp
     ui/NoteToolOptions.cpp
     ui/NoteTools.cpp
