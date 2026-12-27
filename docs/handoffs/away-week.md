@@ -178,6 +178,12 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 4. **Side-panel headers** (*Properties*, *Adjustments*): cramped, no space above or below; cleaner, with smaller text. *Do:* smaller text and real space, from theme values, in every theme and every card header of that kind. A small commit of its own.
 5. **Settings, Appearance:** a button that opens the Look panel at the side, as *View, Look* does, so changes show on the song (Stephen, 2026-12-27, after trying it on the Mac). Small; with notes 1 to 4.
 
+**Mac crash, command palette (Stephen, 2026-12-27; not reproduced, cause unknown).** Look at it before the notes above.
+- Scrolling through the command palette; Porcelain, *Effects* full; about 11 minutes after launch; `away-week` Release build; MacBook (Mac16,8), macOS 26.6.2, Low Power Mode on.
+- `SIGABRT` on the message thread from an exception nothing caught: `-[NSApplication run]` rethrew it (`objc_exception_rethrow`, `std::__terminate`). The report has no frame from where it was thrown and no reason text.
+- Next time: start the app's own program from Terminal (not `open`), so the reason is printed there.
+- To try: a test or `--check` run that opens the palette and scrolls its whole list in every theme, on the Mac in CI.
+
 ## 7. Tools
 Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a commit each. The research and reasons are there and in midi-tools.md; add to them only what you need.
 - **Start** from the tool files session 4 split out of `NotesView`. Step 1 changes nothing on screen: the same screenshots before and after.
