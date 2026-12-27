@@ -1,6 +1,6 @@
 # M20 — Extend with code
 
-**Status:** planned · **Needs:** the song model settled ([M12](12-tracking.md), [M13](13-modulation.md)), named actions (built) · **Feeds:** [21 Collaborate](21-collaborate.md) (shared devices) · **Checkpoint 8** after this milestone.
+**Status:** parked until after [version 1](23-version-1.md) (2026-12-26, DRAFT) · **Needs:** the song model settled ([M12](12-tracking.md), [M13](13-modulation.md)), named actions (built) · **Feeds:** [21 Collaborate](21-collaborate.md) (shared devices) · **Checkpoint 8** after this milestone.
 
 **Goal, in plain words:** anyone can extend the app with code, in one language decided once: small devices as one plain-text file that runs at full speed, reloads when saved and draws with the theme; and Blender-style add-ons that read and change the song, run any action and add panels. Was old Milestones 12 (add-ons) and 17 (our own device format), merged because both choose a language (decisions.md 2026-12-14). Late on purpose: a scripting API locks the song model in place.
 

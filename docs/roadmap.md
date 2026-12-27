@@ -8,8 +8,9 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 1. **Build what everything else depends on first**, so nothing gets built twice: engine plumbing, then the device framework, then shared layers before their users (named actions before shortcuts and add-ons; modulation before the device look and the deep devices).
 2. **Finish what a song needs before adding new kinds of sound** (export, notes, automation, the timeline).
 3. **Breadth before depth** (decisions.md 2026-12-14): every kind of thing we plan (each device category, each system) gets a plain working version early, so new features are built and tested against all of them; the excellent version comes later in its own milestone.
-4. **Fix what loses work, or annoys every session, before adding structure.**
+4. **Fix what loses work, or annoys every session, before adding structure.** From 2026-12-26 this comes first: the app has every kind of feature it planned, and half of it unused.
 5. **A design checkpoint after every second milestone** ([process/checkpoint.md](process/checkpoint.md)), which also re-plans this page.
+6. **Use before more** (DRAFT, 2026-12-26): no new system after the away week until the playtest gate (22.6) is done.
 
 ## Milestones
 | # | Milestone | Status | In one line |
@@ -22,7 +23,7 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | 12 | [Track like Pro Tools](roadmap/12-tracking.md) | built 2026-12-23, to playtest | Punch, takes, comping, organising tracks, monitoring, freeze |
 | | **Checkpoint 4** | held 2026-12-23, together | Reviews 11–12 |
 | 13 | [Modulation and racks](roadmap/13-modulation.md) | built 2026-12-23, to playtest | LFOs, envelopes, macros, racks, note expressions |
-| 14 | [The look](roadmap/14-look.md) | **in progress**: 14.2 and parts of 14.3, 14.4, 14.6 built 2026-12-23; 14.0 is a talk with Stephen | Device panels and kit, icons, headers, the Graphics revisit |
+| 14 | [The look](roadmap/14-look.md) | **in progress** in the away week: graphics (14.4), devices (14.1, 14.2) | Device panels and kit, icons, headers, the Graphics revisit |
 | | **Checkpoint 5** | held 2026-12-23, together | Reviews 13–14 |
 | 15 | [Time and pitch](roadmap/15-time-and-pitch.md) | built 2026-12-23, to playtest | Warping, clip tempo and transpose, live input transpose |
 | 16 | [Effects, deep](roadmap/16-effects.md) | built 2026-12-23, to playtest; CLAP waits for Stephen | Our delay, reverb, saturator, chorus, vocoder; CLAP |
@@ -31,22 +32,36 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | 18 | [Jam](roadmap/18-jam.md) | built 2026-12-23, to playtest | Clip-launch grid, recording a jam |
 | | **Checkpoint 7** | held 2026-12-23, together | Reviews 17–18 |
 | 19 | [Instruments, deep](roadmap/19-instruments.md) | 19.1-19.3 built 2026-12-23, to playtest; 19.4 waits for samples | The deep synth, piano and strings, fleshed-out presets |
-| 20 | [Extend with code](roadmap/20-extend.md) | planned | Device format and add-ons, one language |
-| | **Checkpoint 8** | | Reviews 19–20 |
-| 21 | [Collaborate](roadmap/21-collaborate.md) | planned | Sharing a song, freeze cache, change notes |
+| 22 | [First song](roadmap/22-first-song.md) | **next, begun in the away week** | Songs safe on two computers, tools, copying that takes everything, the windows, workspaces; then the playtest gate |
+| 23 | [Version 1](roadmap/23-version-1.md) | planned: **the finish line** | What the first song showed, the first ten minutes, an app you can install |
+| | **Checkpoint 8** | after 23 | What's next, from what two people used |
+| 20 | [Extend with code](roadmap/20-extend.md) | parked until after version 1 | Device format and add-ons, one language |
+| 21 | [Collaborate](roadmap/21-collaborate.md) | parked until after version 1 | Sharing a song, freeze cache, change notes |
 | — | [Parking lot](roadmap/parking-lot.md) | | Unscheduled until needed |
 
-**Now (2026-12-26):** a week of building while Stephen is away, one session at a time on branch `away-week`: [handoffs/away-week.md](handoffs/away-week.md). Its second session re-plans this page.
+## The finish line (checkpoint of 2026-12-26, DRAFT: Stephen's to reorder)
+**What stands between today's app and "they reach for it instead of Pro Tools, Live or FL"?** Not missing kinds of feature. Three things, in this order:
+1. **Nobody has used it.** Everything from M10 to M19 waits for its playtest, recording on the Scarlett first.
+2. **Everyday basics are missing**, the kind you only notice mid-song: a song edited on two computers can lose work, automation stays behind when you copy, no *Duplicate track*, no devices on the mixer's strips, windows too cramped for a laptop-sized screen.
+3. **It can't be installed.** The friend has no way to open it.
 
-## Next, proposed by checkpoints 3 to 7 (2026-12-23, DRAFT: Stephen's to reorder)
-**Changed the same day by Stephen:** items 2 to 7 go ahead before the playtest, one session each, except what needs him ([handoffs/push-2.md](handoffs/push-2.md)). M20 and M21 stay last: a way to write devices would fix the song's shape before anyone has used it.
-1. **Next:** playtest, recording and saving first ([the list](handoffs/overnight-playtest.md)); fix what it finds ([the brief](handoffs/after-overnight.md)); then the Mac.
-2. *(simplify session and docs check done 2026-12-24, push 2 G)* Merge to `main` once recording, saving and the Mac hold up.
-3. *(built 2026-12-23)* Settings as data.
-4. 14.0, the talk about how devices look, then 14.1, with Wavetable's links dragged like any other source.
-5. *(items 5 to 7, built 2026-12-23 and 24)* Properties for the Arrangement, Beat and Session panels; racks, sources and takes that can be selected; a jam that survives a crash; sources on Main and on note amounts; chains side by side in a rack.
+| When | What | Whose |
+|---|---|---|
+| **This week** | [The away week](handoffs/away-week.md): graphics, tools, devices, and most of [22](roadmap/22-first-song.md) | Claude, one session at a time |
+| **When Stephen is back** | The playtest gate, 22.6: recording and saving, the Mac, then the rest | Stephen, with a session to fix what he finds |
+| **Then** | His first whole song; 22.7 to 22.9 as he misses them | Stephen |
+| **Finish line** | [23 Version 1](roadmap/23-version-1.md) | both |
 
-**Rebuilds proposed by the simplify session (2026-12-24, Stephen's to accept; none is urgent, none changes what he sees):**
+**Parked or cut, and why:**
+- **M20 and M21** until after version 1. A scripting language fixes the song's shape before anyone has used it; sharing waits for someone to share with. One part of 21 moves up: a song that is safe on two computers (22.1).
+- **14.5** (binding looks to live signals, visualisers as elements), more decals, a pixel font: parked. Fun, but no song needs them.
+- **The Session grid's parked settings and *Later* list, "which groove" as a target, the vector pen:** wait until those parts have been played.
+- **CLAP (16.5), sampled piano (19.4), VCAs:** wait for Stephen, and block nothing.
+- **Not planned:** an AI assistant, a loop generator, tuned-for-you mastering. FL and Waveform now ship assistants; none of our pillars asks for one.
+
+**Where the new ideas went:** [22](roadmap/22-first-song.md) and [23](roadmap/23-version-1.md) "After version 1"; device A/B in [14](roadmap/14-look.md); the rest in the [parking lot](roadmap/parking-lot.md).
+
+**Rebuilds proposed by the simplify session (2026-12-24), given to the away week's session 4:**
 - **The Notes panel's code in parts** (`NotesView.cpp`, 3,100 lines): its tools, its picture of the notes and its lanes each in a file of their own. Every notes feature still touches this one file, so two sessions can't work on notes at once. *M.*
 - **The arrangement's the same** (`ArrangementView.cpp`, 3,000 lines): headers, clips and drags. *M.*
 - **The screenshot mode out of `Main.cpp`** (about 900 of its 2,800 lines) into a file of its own. *S.*

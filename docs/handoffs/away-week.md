@@ -22,7 +22,8 @@ He expects to have more to say on the look once he can playtest: build so that i
 | # | Session | Model | State |
 |---|---|---|---|
 | 1 | Stability: the Lava crash, the red Mac tests, a health check of the whole code | Opus | done 2026-12-26 (what it found, below) |
-| 2 | Direction: the roadmap re-planned, windows and workspaces researched (no code) | Opus | not started |
+| 1b | Songs safe on two computers, in and out whole (new; added by session 2) | Opus | not started |
+| 2 | Direction: the roadmap re-planned, windows and workspaces researched (no code) | Opus | done 2026-12-26: [roadmap.md](../roadmap.md) "The finish line", [22](../roadmap/22-first-song.md), [23](../roadmap/23-version-1.md), [tools.md](../systems/tools.md), [workspaces.md](../systems/workspaces.md) |
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | not started |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | not started |
@@ -30,11 +31,15 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 7 | Tools for every window that needs them | Opus | not started |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
-| 10 | The major windows revisited | Opus | not started |
+| 10 | One piece of song, and the major windows revisited | Opus | not started |
 | 11 | Workspaces and their presets | Sonnet | not started |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
-Session 2 may reorder, split or add rows after itself; it says why here.
+**Order (session 2, 2026-12-26): 4, 1b, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. Why:
+- **1b is new and early** because it's the only filed work that stops a song being lost, and no session had it. It belongs to session 1, which knows the saving code; if that chat is too full, the conductor opens a fresh one.
+- **10 before 8 and 9:** devices on the mixer's strips and room in the windows matter to every song; a prettier device doesn't stop one.
+- **9 last before the close:** if the week runs out, "every other device" is what can wait. 11 follows 10, because the layouts are measured on the revisited windows.
+- **If session 6 runs long,** 6.4 (packs) is the first thing to leave for later, then the live half of 6.3. The Look panel and the retuned themes are what he asked for first.
 
 ## Rules for every session
 - **Start** with CLAUDE.md "Session start", this page's asks and your own section. Post the research pitch and **carry on without waiting**.
@@ -61,6 +66,18 @@ Session 2 may reorder, split or add rows after itself; it says why here.
 - **Fixed from the health check:** a device after an automated one played up to 8 ms early; old echoes and stuck notes after a mute; a looped sample that never ended; exports cutting long samples or left short by a full disk; a new song lost to a full disk; a crash when undoing during a box selection.
 - **Filed, ranked:** 10-daily-driver.md and 14-look.md, "Health check". First in each: the same song open twice can lose work; Signal takes 145 ms to draw 1,000 notes. The presets' drawing cost, session 3's baseline, is in 14-look.md.
 - **For the next sessions:** a push cancels the CI run that's going on this branch, and a run takes about 35 minutes. Let the one you need finish before pushing again.
+
+## 1b. Songs safe on two computers, in and out whole
+Roadmap 22.1. The health check's numbers are 10-daily-driver.md's. In this order, a commit each:
+1. **A save counter** in the song and its autosave (health check 2). An autosave comes back by itself only if it belongs to the song's latest save. If the song is newer, ask which to open, and keep the other as a copy beside it. It replaces "an autosave exists, so it wins" (Song.cpp, the constructor).
+2. **Open elsewhere** (1): saving first looks whether the file on disk is the one that was opened (the counter again); if not, it says so and saves as a copy. That covers two computers, which the lock can't see. Two copies of the app on one computer: say it's open, offer a copy.
+3. **Before a song from an older version is first saved,** keep the old file beside it, once (Bitwig 6 does).
+4. **What's missing, said once:** opening a song whose plugins aren't here lists them and the tracks they're on, and says that freezing a track on the other computer brings its sound along. Nothing blocks.
+5. Crashed songs outside the usual folder (3); names Windows can't have (5); an infinite value from a plugin (6); *Ctrl* on the Mac (10).
+6. **Export:** dither when writing 16 bits (`ditheringEnabled` in Tracktion's render parameters, never switched on today), and a choice of 44.1, 48 or 96 kHz, which today is always the interface's.
+7. **Stereo inputs:** a pair (*1 + 2*) offered beside the single inputs, as `configureInputs` splits every pair today. One take, one stereo file; monitoring and Pitch follow. Untested on the Scarlett until Stephen is back: say so in the playtest list.
+
+**Done:** a test for each, written to fail first, including two copies of a song saved in turn; old songs open; green on both systems; mark the health check's items; recovery.md, portability.md, export.md and the Guide say what changed.
 
 ## 2. Direction
 No code. Run it as a design checkpoint ([process/checkpoint.md](../process/checkpoint.md)) with the `director` agent once. Answer: what stands between today's app and "Stephen and his friend reach for it instead of Pro Tools, Live or FL"? Study what current DAWs do that we haven't considered, and what small DAWs get praised or dropped for. Then:
@@ -99,16 +116,37 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 - The in-app guide's *Look* section is rewritten, and its reference made from the register.
 
 ## 7. Tools
-Session 2 writes this.
+Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a commit each. The research and reasons are there and in midi-tools.md; add to them only what you need.
+- **Start** from the tool files session 4 split out of `NotesView`. Step 1 changes nothing on screen: the same screenshots before and after.
+- **Clip mute is the one change to what a song holds.** Everything that plays, exports, freezes or draws a clip has to know it: walk the shared-systems list in systems/README.md, and look at how takes and Session cells keep clips silent today before choosing how to store it.
+- **Ctrl+Alt for Slip:** check `DragFeel.h` and every place that reads Ctrl or Alt on a clip. If it can't be made clean, leave Slip to its tool and say so.
+- **The tools fit the corner** above the track headers at 1,280 points wide, in Porcelain too, and add no height.
+- **If short of room,** step 6 (Audio) and Stretch can wait; Range, Split, Mute and Join can't.
+**Done:** the spec's tests; the shared-systems line "Tools and options" points at `ToolRow`; a tools table in the Guide.
 
 ## 8 and 9. Devices
 Roadmap 14.1 and 14.2, no longer on hold (his ask 5). Direction already chosen: decisions.md 2026-12-23 "How devices look", `prototypes/device-looks/`, and 14-look.md: "Each control's form fits its job", "Devices rearrange when their panel is tall", Porcelain's colours. Write the spec first (`stock-devices.md` or a page of its own), with what well-loved plugins do for each kind of device. Session 8 builds the kit (pictures you drag, switches, steppers, type pickers, faders with meters, dials) and one device of each kind; session 9 does every other one. All controls stay reachable, automatable, mappable and modulated; songs open unchanged; pictures cost nothing when nothing moves and never touch the audio thread.
 
-## 10. The major windows
-Session 2 writes this.
+## 10. One piece of song, and the major windows
+Roadmap 22.3 and 22.4: [22-first-song.md](../roadmap/22-first-song.md) has the faults, the designs, the order in each window and the products studied. Too much for one chat: **work down this list, commit each, and hand over with a fresh chat when full** (tell the conductor).
+1. **`SongPiece`** (22.3). Write its spec into editing.md first. *Done:* every old copy path is gone, and a copied automated chorus renders as the first did.
+2. **The room rule** (22.4). One rule in `InnerDock` and `PropertiesBeside`, on session 5's `Container`; the Arrangement's empty rows; the Notes panel's folding. Then measure at 1,280 by 720 points against the numbers in workspaces.md "Tests".
+3. **Mixer inserts,** and parts you can size and fold; its Properties panel (properties-portal.md). An insert moves through `moveDevices` or `SongPiece`, keeps racks whole, and shows what's frozen, missing or switched off.
+4. **Beat:** drop any clip on a row; fills; **empty panels get a button** (Notes, Audio, Beat, Devices).
+5. **Audio:** tempo from the loop's length, tap, *Reverse*. The guess is only offered: test it on loops of 1, 2, 4 and 8 bars from 70 to 180 BPM, and on a one-shot, which must get none. Reverse goes through `ClipTime.h` (warp markers, slices, the drawing).
+6. **Browser:** favourites, *This song*, arrow keys play.
+7. **Transport:** icons, one metre control, tap tempo.
+Specs changed in the same commits: mixer.md, browser.md, beat.md, time-and-pitch.md, each with the prior art from 22.4's table and what you add. Session, Settings, Routing and the Guide panel are left alone, and why is in the table.
+**Done:** for each window, screenshots before and after at 150% in the three themes; tests for what moves sound or data; the Guide.
 
 ## 11. Workspaces
-Session 2 writes this.
+Roadmap 22.5. Build [workspaces.md](../systems/workspaces.md), its four steps in order, a commit each. All of it is decided there: which ship, what's in each on a small and a large screen, how they're picked and kept, and where every panel lives.
+- The layouts are data in `shippedPresets()` (src/ui/Workspace.cpp); a preset now holds two.
+- **Run after session 10,** and measure with its room rule in place. If a number in "Tests" can't be met, try the layout first (is something open that shouldn't be?), then write down by how much and why. Don't shrink text.
+- Open tabs aren't touched: test with an old `workspaces.json` of all six tabs.
+- If the Look panel of session 6 exists, it goes in the table's last row; any other panel added this week needs a row too.
+- **Look:** all six at 1,920×1080 at 150%, and at 2,560×1440, in Graphite, Porcelain and Lava.
+**Done:** the spec's tests; docking.md's old list deleted and pointing there; the Guide's part on workspaces.
 
 ## 12. Close
 A simplify session ([process/simplify.md](../process/simplify.md)), the reviewer's full pass on the week's diff, the in-app guide, triage, and one new playtest list that replaces `overnight-playtest.md`: recording and saving still first, short, each step standing alone, for Windows and the Mac. Say plainly what no one has heard or touched yet.
@@ -125,3 +163,11 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   5. **The app draws less when a computer can't keep up,** and says so in the status bar. Right by default, or only when you ask?
   6. **Pictures as a theme's background:** left out for now (themes are vector only). Want them?
   7. **Names:** the *Look* panel, `.look` files, `.lookpack` packs.
+- **The plan (session 2).** [roadmap.md](../roadmap.md) "The finish line" in two minutes; all DRAFT. The calls that are yours:
+  1. **A gate:** after this week, nothing new until you've recorded, saved and reopened real songs, here and on the Mac. Agreed?
+  2. **Code add-ons (M20) and sharing (M21) wait until after version 1.** Agreed?
+  3. **Does your friend count again?** Version 1 has an app they could install. The pitch has said "out of planning" since 14 December; it isn't changed.
+  4. **VCAs:** the pitch's sixth pillar names them, and they've been "proposed: wait" since 23 December. Drop them from the pitch, or build them?
+  5. **Essentials leaves the tabs** and *Recording* arrives. At your screen's size Essentials showed less than one track.
+  6. **Selecting time in the upper half of a clip,** as Pro Tools does: built as a setting, off. On?
+  7. **A copied clip brings its automation along** by default. Right?

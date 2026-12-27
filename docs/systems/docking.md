@@ -100,6 +100,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
 - **Presets** are managed from the bottom of the + list: *Rename preset…*, *Delete preset…*, *Restore shipped presets*.
 - **Shipped presets are never overwritten** (as with theme presets, decisions.md 2026-12-03): saving under a shipped preset's name makes the user's own preset of that name, which wins; *Restore shipped presets* removes those.
 - **The app opens with the tabs it closed with**, each with its kept changes, on the tab that was current. **First launch** opens one tab per shipped preset, in order.
+- **Being replaced** (designed 2026-12-26, roadmap 22.5): [workspaces.md](workspaces.md) has the new set, the editor area and the list. Until it's built, what follows is what the app does.
 - **Shipped presets (DRAFT taste)**, in order (Stephen 2026-12-10: Arrange, an Essentials screen with everything core, Mastering; plus the pitch's four, less Tracking, which was Mixing with Devices as a tab: playtest 2026-12-10):
   1. **Arrange**: Transport on top; Sounds at the left; a tab group of Arrangement (selected) and Mixer; Devices and Notes side by side below. Beat is closed (playtest 2026-12-10); it opens docked at the right of the Arrangement.
   2. **Essentials**: every core panel on one screen, nothing tabbed. Transport on top; Sounds at the left; Arrangement in the middle (the largest); Beat at the right of it; Mixer below the Arrangement and Beat; Devices and Notes side by side at the bottom.

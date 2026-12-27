@@ -460,3 +460,18 @@ Each effect has a cost it may not pass, and each shipped theme a limit: 4 ms a f
 
 ## 2026-12-26 — A theme is data and can't run anything (DRAFT)
 Packs hold theme files, fonts and vector corner marks; everything else in one is left out. KDE's themes could run scripts, and in 2024 one deleted a user's files. The price: no custom painters until M20 gives them a safe place.
+
+## 2026-12-26 — A finish line: first song, then version 1 (DRAFT, design checkpoint)
+What keeps the app from being reached for isn't missing kinds of feature: nobody has used M10 to M19, everyday basics are missing, and it can't be installed. So two milestones come next, 22 *First song* and 23 *Version 1*, with a playtest gate between: **no new system after the away week until Stephen has recorded, saved and reopened real songs.** The `director`'s verdict was "drifting: building ahead of use"; `src/` doubled in ten days without a hands-on test. M20, M21 and 14.5 are parked until after version 1. Against "Building goes on before the playtest" (2026-12-23): that stands for this week, and ends with it.
+
+## 2026-12-26 — A copy takes everything along (DRAFT)
+Clips, stretches of time, sections, tracks and song parts are each copied by their own code, and each forgets something: automation stays behind, and tracks and devices can't be duplicated. One `SongPiece` replaces them all ([22-first-song.md](roadmap/22-first-song.md) 22.3). Rejected: mending each path, which leaves five places to forget the next thing in. *Automation follows clips* is a setting, on, since Pro Tools and Live users expect both.
+
+## 2026-12-26 — Tools in the Arrangement and Audio, and nowhere else (DRAFT)
+One tool row shared with Notes, the same letter for the same tool: Pointer (with Slip and Stretch behind it), Range, Draw, Split, Mute, Erase ([tools.md](systems/tools.md)). A tool earns its place when an edit has no gesture today or is done many times in a row. Joining clips is a key, not a tool. Beat, Session, Mixer, Devices and Browser get none: you act on the thing itself. Selecting time in a clip's upper half, as Pro Tools does, is a setting, off, until Stephen says.
+
+## 2026-12-26 — A workspace is one main panel, one editor area, and a size (DRAFT)
+The shipped layouts showed everything at once, so nothing had room: one track in *Arrange* on his screen. Now each has one main panel and an editor area that brings forward Notes, Audio or Devices by what you pick, in a small and a large version ([workspaces.md](systems/workspaces.md)). *Recording* is new; *Essentials* leaves the tabs for the **+** list. It replaces "Notes beside Devices, both in view" (2026-12-23), whose reason, that he couldn't find Notes, is met by it coming forward. Open tabs are still never rearranged.
+
+## 2026-12-26 — A panel's main thing keeps 60% of it (DRAFT)
+When a panel gets small, its extras (Properties, lanes, empty rows) fold in a set order instead of squeezing the notes, tracks or faders. One rule in the shared parts, not one in each view.
