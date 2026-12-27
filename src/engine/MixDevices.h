@@ -46,7 +46,9 @@ class StockPlugin : public te::Plugin
 {
 public:
     explicit StockPlugin (te::PluginCreationInfo info) : te::Plugin (info) {}
-    ~StockPlugin() override;
+    /** Lets go of the controls while they're still listed: Tracktion empties the list here, before any destructor of
+        ours ends, and a control someone still holds (automation, an open knob) would reach into the freed device. */
+    void selectableAboutToBeDeleted() override;
 
     /** A live value the card shows in its header, e.g. the compressor's "GR 9.0 dB" (empty for none). A warning shows
         in the warning colour, e.g. the Sampler's "Missing: kick.wav". */

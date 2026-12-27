@@ -16,6 +16,7 @@ class ConsoleRunner final : public juce::UnitTestRunner
 } // namespace
 
 // Runs our juce::UnitTests (category "WorldsWorstDAW"). Exits non-zero if any check fails.
+// --only=words runs the tests with those words in their name.
 // --part=2/4 runs the second of four parts, so the parts can run at once (give each its own TMP folder); together they are every test.
 int main (int argc, char* argv[])
 {
@@ -42,8 +43,10 @@ int main (int argc, char* argv[])
     const auto first = part.isEmpty() ? 0 : part.getIntValue() - 1;
     const auto all = juce::UnitTest::getTestsInCategory ("WorldsWorstDAW");   // linking Tracktion also registers its own tests; skip those
     juce::Array<juce::UnitTest*> tests;
+    const auto only = juce::ArgumentList (argc, argv).getValueForOption ("--only");   // the tests whose name holds this
     for (int i = first; juce::isPositiveAndBelow (i, all.size()); i += parts)
-        tests.add (all[i]);
+        if (all[i]->getName().containsIgnoreCase (only))
+            tests.add (all[i]);
     if (tests.isEmpty() || (part.isNotEmpty() && (! part.containsChar ('/') || first >= parts)))   // a part that isn't one
     {
         std::cout << "FAIL: no tests in part \"" << part << "\"" << std::endl;

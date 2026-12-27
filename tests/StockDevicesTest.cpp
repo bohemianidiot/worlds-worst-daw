@@ -104,6 +104,27 @@ public:
         auto edit = te::createEmptyEdit (t.engine, {});   // 120 BPM: a quarter note is 0.5 s
         const auto create = [&] (const char* type) { return edit->getPluginCache().createNewPlugin (type, {}); };
 
+        beginTest ("A device that's gone lets go of its controls: one still held doesn't follow it or reach into it");
+        for (const auto& device : wwd::stockDevices())
+        {
+            auto song = te::createEmptyEdit (t.engine, {});
+            juce::ValueTree state;
+            te::AutomatableParameter::Ptr held;
+            {
+                auto made = t.engine.getPluginManager().createNewPlugin (*song, device.type, {});   // past the cache, which would keep it a second
+                state = made->state;
+                if (auto* stock = dynamic_cast<wwd::StockPlugin*> (made.get()))
+                    if (const auto params = stock->getAutomatableParameters(); ! params.isEmpty())
+                        held = params.getFirst();
+            }
+            if (held == nullptr)
+                continue;
+            const auto before = held->getCurrentValue();
+            const auto range = held->getValueRange();
+            state.setProperty (held->paramID, before > (range.getStart() + range.getEnd()) / 2 ? range.getStart() : range.getEnd(), nullptr);
+            expectEquals (held->getCurrentValue(), before, juce::String (device.name));
+        }
+
         beginTest ("Every effect: Mix at 0 leaves the sound alone; any setting stays finite; each control has a tooltip");
         for (const auto& kind : wwd::effectKinds())
         {

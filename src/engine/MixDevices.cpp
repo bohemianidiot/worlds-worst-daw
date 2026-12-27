@@ -14,10 +14,11 @@ bool stereo (const te::PluginRenderContext& fc) { return fc.destBuffer != nullpt
 } // namespace
 
 //==============================================================================
-StockPlugin::~StockPlugin()
+void StockPlugin::selectableAboutToBeDeleted()
 {
     for (auto* param : getAutomatableParameters())
         param->detachFromCurrentValue();
+    te::Plugin::selectableAboutToBeDeleted();
 }
 
 te::AutomatableParameter::Ptr StockPlugin::addFloat (const juce::String& id, const juce::String& name,
