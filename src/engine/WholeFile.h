@@ -21,6 +21,20 @@ inline bool writeWhole (const juce::File& file, const std::function<bool (juce::
     return temp.overwriteTargetFileWithTemporary();
 }
 
+/** `name` as both Windows and macOS can have it: a song is opened on either. A Mac allows most of what's replaced here.
+    Everything else stays, `#` and commas too (juce::File::createLegalFileName takes those out). */
+inline juce::String portableName (const juce::String& name)
+{
+    auto clean = name.replaceCharacters ("\\/:*?\"<>|", "_________").removeCharacters (juce::String::fromUTF8 ("\x01\x02\x03\x04\x05\x06\x07\x08\t\n\r")).trim();
+    while (clean.endsWithChar ('.') || clean.endsWithChar (' '))
+        clean = clean.dropLastCharacters (1);
+    const auto device = clean.upToFirstOccurrenceOf (".", false, false);
+    const auto numbered = (device.startsWithIgnoreCase ("COM") || device.startsWithIgnoreCase ("LPT")) && device.length() == 4 && device[3] >= '1' && device[3] <= '9';
+    if (clean.isEmpty() || numbered || juce::StringArray { "CON", "PRN", "AUX", "NUL" }.contains (device, true))   // Windows keeps these for itself
+        clean = "_" + clean;
+    return clean;
+}
+
 inline bool writeWhole (const juce::File& file, const juce::String& text)
 {
     return writeWhole (file, [&text] (juce::OutputStream& out) { return out.writeText (text, false, false, "\r\n"); });

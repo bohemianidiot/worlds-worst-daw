@@ -102,6 +102,7 @@ void EffectPlugin::applyToBuffer (const te::PluginRenderContext& fc)
 
     SCOPED_REALTIME_CHECK
     begin();
+    cleanInput (fc);
     position->set (fc.editTime.getStart());
     bpm = position->getTempo();
     beat = position->getBeats().inBeats();

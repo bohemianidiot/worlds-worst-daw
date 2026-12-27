@@ -934,7 +934,7 @@ public:
         return eyeArea().contains (p)   ? "Shows the notes with or without this adjustment, which stays as it's set"
              : resetArea().contains (p) ? "Reset: every control here back to where it starts, and what it changed back as it was"
              : dotsArea().contains (p)  ? "Presets, slider ranges, and removing this adjustment"
-                                        : "Click to fold or open; Ctrl-click to open only this one; drag to move it; right-click for its menu";
+                                        : "Click to fold or open; " + commandKey() + "-click to open only this one; drag to move it; right-click for its menu";
     }
 
     void mouseEnter (const juce::MouseEvent&) override { pointed (true); }

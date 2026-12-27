@@ -456,6 +456,7 @@ public:
 
             expect (kept.moveFileTo (autosave));
             expect (wwd::Song::findUnfinished (t.folder) == file);
+            expect (wwd::Song::findUnfinished (juce::StringArray { file.getFullPathName() }) == file, "wherever it's kept, from the songs opened last");
             {
                 wwd::Song open (t.engine, file.getSiblingFile ("Other.wwdsong"));   // unrelated: no effect
                 expect (wwd::Song::findUnfinished (t.folder) == file);
@@ -527,7 +528,6 @@ public:
             expect (copies ("saved").size() == 1 && nameIn (copies ("saved")[0]) == "Theirs");
         }
 
-        beginTest ("A song open elsewhere: its autosave is left alone, and changes here go in a copy, which goes if it isn't wanted");
         beginTest ("The first save of a song from an older version keeps the old file beside it, once");
         {
             const auto file = t.folder.getChildFile ("Old").getChildFile ("Old.wwdsong");
@@ -552,6 +552,7 @@ public:
             expectEquals (kept()[0].loadFileAsString(), old);
         }
 
+        beginTest ("A song open elsewhere: its autosave is left alone, and changes here go in a copy, which goes if it isn't wanted");
         {
             const auto file = t.folder.getChildFile ("Live").getChildFile ("Live.wwdsong");
             const auto autosave = file.getSiblingFile ("Live.wwdsong.autosave");
@@ -587,31 +588,6 @@ public:
             }
             expect (files() == 0, "closed without saving");
             expectEquals (autosave.loadFileAsString(), live);
-        }
-
-        beginTest ("A recovered song that was never named still goes when it's closed without saving");
-        {
-            const auto file = wwd::Song::nextUntitled (wwd::Song::untitledFolder (t.engine));
-            const auto autosave = file.getSiblingFile (file.getFileName() + ".autosave");
-            const auto kept = t.folder.getChildFile ("never.autosave");
-            {
-                wwd::Song song (t.engine, file);
-                song.getEdit().markAsChanged();
-                song.autosave();
-                expect (autosave.copyFileTo (kept));
-            }
-            expect (! autosave.getParentDirectory().exists());
-            expect (file.create() && kept.moveFileTo (autosave));
-            expect (wwd::Song::findUnfinished (wwd::Song::untitledFolder (t.engine)) == file);
-            {
-                wwd::Song recovered (t.engine, file);
-                expect (recovered.getLoadError().startsWith ("Recovered") && recovered.isUntitled());
-            }
-            expect (! autosave.getParentDirectory().exists());
-        }
-    }
-};
-
 
             expect (autosave.deleteFile());
             {
@@ -637,5 +613,30 @@ public:
                 wwd::Song song (t.engine, file);
                 expect (song.getOtherVersion() == juce::File(), "put aside: it isn't asked again");
             }
+        }
+
+        beginTest ("A recovered song that was never named still goes when it's closed without saving");
+        {
+            const auto file = wwd::Song::nextUntitled (wwd::Song::untitledFolder (t.engine));
+            const auto autosave = file.getSiblingFile (file.getFileName() + ".autosave");
+            const auto kept = t.folder.getChildFile ("never.autosave");
+            {
+                wwd::Song song (t.engine, file);
+                song.getEdit().markAsChanged();
+                song.autosave();
+                expect (autosave.copyFileTo (kept));
+            }
+            expect (! autosave.getParentDirectory().exists());
+            expect (file.create() && kept.moveFileTo (autosave));
+            expect (wwd::Song::findUnfinished (wwd::Song::untitledFolder (t.engine)) == file);
+            {
+                wwd::Song recovered (t.engine, file);
+                expect (recovered.getLoadError().startsWith ("Recovered") && recovered.isUntitled());
+            }
+            expect (! autosave.getParentDirectory().exists());
+        }
+    }
+};
+
 const SongTest songTest;
 } // namespace

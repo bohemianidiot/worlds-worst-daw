@@ -1,4 +1,5 @@
 #include "Sampler.h"
+#include "WholeFile.h"
 
 namespace wwd
 {
@@ -135,11 +136,13 @@ SampleImport importSample (te::Edit& edit, const juce::File& source, bool forSam
         return { {}, name + " is longer than 10 minutes." };
 
     const auto folder = song.getChildFile ("assets").getChildFile ("samples");
-    auto target = folder.getChildFile (name);
+    const auto extension = source.getFileExtension();
+    const auto kept = portableName (source.getFileNameWithoutExtension());
+    auto target = folder.getChildFile (kept + extension);
     if (! source.isAChildOf (folder))
     {
         for (int n = 2; target.existsAsFile() && ! target.hasIdenticalContentTo (source); ++n)
-            target = folder.getChildFile (source.getFileNameWithoutExtension() + " " + juce::String (n) + source.getFileExtension());
+            target = folder.getChildFile (kept + " " + juce::String (n) + extension);
 
         if (! target.existsAsFile() && ! (folder.createDirectory() && source.copyFileTo (target)))
             return { {}, "Couldn't copy " + name + " into the song folder." };

@@ -235,7 +235,7 @@ juce::String CurveLaneEditor::mouseMove (const juce::MouseEvent& e, const CurveL
     const auto where = [this] (double time) { return timeText != nullptr ? " at " + timeText (time) : juce::String(); };
     if (point >= 0)
         return lane.text (points[(size_t) point].value) + where (points[(size_t) point].time)
-             + ". Drag to move (Ctrl: fine, Alt: off the grid), Shift-click to add to the selection, double-click to delete.";
+             + ". Drag to move (" + commandKey() + ": fine, Alt: off the grid), Shift-click to add to the selection, double-click to delete.";
     if (handle >= 0)
         return "Drag up or down to bend this segment (Alt: move it). Right-click for its shape.";
     if (segment >= 0)

@@ -18,6 +18,7 @@
 #include "engine/Song.h"
 #include "engine/Transport.h"
 #include "engine/UtilityPlugin.h"
+#include "engine/WholeFile.h"
 #include "ui/ArrangementView.h"
 #include "engine/Timeline.h"
 #include "ui/CommandPalette.h"
@@ -264,6 +265,8 @@ public:
             open (untitled);
         else if (const auto unfinished = wwd::Song::findUnfinished (wwd::Song::defaultFolder()); unfinished != juce::File())
             open (unfinished);
+        else if (const auto elsewhere = wwd::Song::findUnfinished (audioEngine.getStorage().getRecentSongs()); elsewhere != juce::File())
+            open (elsewhere);
         else if (const auto last = audioEngine.getStorage().get (wwd::settings::opensWith) == wwd::OpensWith::lastSong
                                        ? wwd::Song::firstFree (audioEngine.getStorage().getRecentSongs()) : juce::File(); last != juce::File())
             open (last);
@@ -2182,10 +2185,10 @@ private:
     wwd::PluginScanner& pluginScanner;
     wwd::ComputerKeyboard computerKeyboard { [this] { return audioEngine.computerKeyboardInput(); }, [this] (const juce::String& message) { statusBar.showNotice (message); } };
     bool wasScanning = false;
+    bool saidMissing = true;   // the open song's missing plugins have been looked for
     juce::ApplicationCommandManager commandManager;
     wwd::ActionScope appActions;
     wwd::Actions actions { appActions };
-    bool saidMissing = true;   // the open song's missing plugins have been looked for
     wwd::CommandPalette palette { actions };
     wwd::Shortcuts shortcuts;
     wwd::MidiMap midiMap { audioEngine.getEngine() };
@@ -2377,14 +2380,11 @@ private:
         };
         resized();
         timerCallback();
+        saidMissing = false;   // from the next tick: at launch the look for new plugins has begun by then
         if (const auto other = session->song.getOtherVersion(); other != juce::File())
             askWhichVersion (other);
     }
-        saidMissing = false;   // from the next tick: at launch the look for new plugins has begun by then
 
-    /** The song opened as last saved, but there's unsaved work beside it (recovery.md "Two versions of a song"). */
-    void askWhichVersion (const juce::File& other)
-    {
     /** Once for each song and what it lacks, when the look for plugins is over (portability.md). */
     void sayMissingPlugins()
     {
@@ -2399,6 +2399,9 @@ private:
         juce::AlertWindow::showAsync (options, nullptr);
     }
 
+    /** The song opened as last saved, but there's unsaved work beside it (recovery.md "Two versions of a song"). */
+    void askWhichVersion (const juce::File& other)
+    {
         const auto song = session->song.getFile();
         const auto when = [] (const juce::File& f) { return f.getLastModificationTime().toString (true, true, false); };
         const auto elsewhere = ! other.hasFileExtension (wwd::Song::extension);
@@ -2414,13 +2417,16 @@ private:
         options = options.withButton ("Open the saved song");
         juce::AlertWindow::showAsync (options, [this, song, other] (int result)
         {
-            if (result != 2 || session == nullptr || session->song.getFile() != song)
+            // JUCE's numbers: 1 is the first button, 0 the last (and Esc).
+            if (result == 0 || session == nullptr || session->song.getFile() != song)
                 return;
+            if (session->song.hasUnsavedChanges() && ! session->song.save())   // takes a crash cut off came back into it
+                return statusBar.showNotice ("Couldn't save " + session->song.getName() + ", so it stays open.");
             closeSession();
             const auto done = result == 1 ? wwd::Song::openInstead (song, other) : wwd::Song::setAside (song) != juce::File();
             open (song);
-            if (! swapped)
-                statusBar.showNotice ("Couldn't open " + other.getFullPathName() + ". It's untouched.");
+            if (! done)
+                statusBar.showNotice ("Couldn't open or move " + other.getFullPathName() + ". It's untouched.");
         });
     }
 
@@ -2438,12 +2444,6 @@ private:
         for (const auto& [label, range] : ranges)
             rangeNames.add (label);
         window->addComboBox ("range", rangeNames, "Range");
-        window->addComboBox ("format", { "24-bit", "16-bit", "32-bit float" }, "Format");   // DRAFT default 24-bit
-        window->addButton ("Export", 1, juce::KeyPress (juce::KeyPress::returnKey));
-        window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        window->enterModalState (true, juce::ModalCallbackFunction::create ([this, window, ranges, rates] (int result)
-        {
-            if (result != 1 || session == nullptr)
         auto* device = audioEngine.getDeviceManager().getCurrentAudioDevice();
         const auto interfaceRate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
         const auto inKHz = [] (double rate) { return (std::fmod (rate, 1000.0) == 0.0 ? juce::String ((int) rate / 1000) : juce::String (rate / 1000.0)) + " kHz"; };
@@ -2457,6 +2457,12 @@ private:
             rateNames.insert (0, "As the interface (" + inKHz (interfaceRate) + ")");
         }
         window->addComboBox ("rate", rateNames, "Sample rate");
+        window->addComboBox ("format", { "24-bit", "16-bit", "32-bit float" }, "Format");   // DRAFT default 24-bit
+        window->addButton ("Export", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([this, window, ranges, rates] (int result)
+        {
+            if (result != 1 || session == nullptr)
                 return;
             const auto stems = window->getComboBoxComponent ("what")->getSelectedItemIndex() == 1;
             const auto range = ranges[(size_t) juce::jlimit (0, (int) ranges.size() - 1, window->getComboBoxComponent ("range")->getSelectedItemIndex())].second;
@@ -2703,7 +2709,7 @@ private:
                                   if (picked == juce::File() || song == nullptr)
                                       return;
 
-                                  const auto name = picked.getFileNameWithoutExtension();
+                                  const auto name = wwd::portableName (picked.getFileNameWithoutExtension());
                                   const auto target = picked.getParentDirectory().getChildFile (name)
                                                           .getChildFile (name + wwd::Song::extension);
                                   if (target.isAChildOf (session->song.getFile().getParentDirectory()))
@@ -2805,6 +2811,11 @@ private:
     {
         exportProgress = exporter.getProgress();
         updateBrowser();   // a Sampler added to or removed from the selected track
+        if (! saidMissing && ! pluginScanner.isScanning())
+        {
+            saidMissing = true;
+            sayMissingPlugins();
+        }
         const auto pdc = wwd::compensatedLatency (session->song.getEdit());
         const juce::String dot (juce::CharPointer_UTF8 (" \xc2\xb7 "));
         const auto cpu = audioEngine.getEngine().getDeviceManager().getCpuUsage();   // how much of each buffer's time the song takes
@@ -2821,11 +2832,6 @@ class MainWindow final : public wwd::ThemedWindow
 {
 public:
     MainWindow (wwd::AudioEngine& audioEngine, wwd::ThemeManager& themeManager, wwd::PluginScanner& pluginScanner,
-        if (! saidMissing && ! pluginScanner.isScanning())
-        {
-            saidMissing = true;
-            sayMissingPlugins();
-        }
                 const juce::File& song)
         : ThemedWindow (appName, allButtons)
     {

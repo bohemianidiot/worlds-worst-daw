@@ -1,4 +1,5 @@
 #include "LoudnessMeter.h"
+#include "MixDevices.h"
 
 namespace wwd
 {
@@ -64,6 +65,7 @@ void LoudnessMeterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         return;
 
     SCOPED_REALTIME_CHECK
+    StockPlugin::cleanInput (fc);
     const auto* left = fc.destBuffer->getReadPointer (0, fc.bufferStartSample);
     const auto* right = fc.destBuffer->getReadPointer (1, fc.bufferStartSample);
 

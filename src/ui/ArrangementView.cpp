@@ -2569,7 +2569,7 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
                         ? juce::MouseCursor::LeftRightResizeCursor
                         : mode == Drag::gain ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
     setTooltip (inRuler ? "Click or drag to move the playhead. Shift-drag to set the loop; drag its ends to change it. Snaps to the grid; hold Alt for free."
-              : mode == Drag::gain ? "Clip gain: drag up or down (Ctrl for fine), double-click for 0 dB."
+              : mode == Drag::gain ? "Clip gain: drag up or down (" + commandKey() + " for fine), double-click for 0 dB."
               : mode == Drag::fadeIn || mode == Drag::fadeOut ? "Fade: drag in or out for its length, up or down for its shape. Double-click to remove it."
               : mode == Drag::crossfade ? "Crossfade: drag sideways to set its length. Double-click to remove it."
               : mode == Drag::move ? "Click to select, Shift-click to add or remove, drag to move every selected clip. Drag on empty space to select a stretch of time, Shift-drag to box whole clips."

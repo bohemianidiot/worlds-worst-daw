@@ -101,18 +101,18 @@ What four read-only reviews of the code found that wasn't small enough to fix on
 **Can lose work**
 1. *Fixed 2026-12-27 (recovery.md "Two versions of a song").* **The same song open twice:** two copies of the app, or two computers, can both save it; the last save wins without a word, and the first to close takes the other's crash protection with it. On a network folder the second also takes a live autosave for a crash's (Song.cpp, `isOpenElsewhere`). Say it's open elsewhere and offer to open a copy. *Bug, M.*
 2. *Fixed 2026-12-27, the same way.* **An autosave always beats the song file,** even one saved later on another computer: opening shows the older work, and saving keeps it (Song.cpp, the constructor). Count saves in both files and ask when the song is the newer. *Bug, S.*
-3. **A crashed song kept outside the usual folder isn't found at launch,** only when it's opened by hand (Main.cpp, `findUnfinished`'s folders). Look through the recent songs too. *Bug, S.*
+3. *Fixed 2026-12-27.* **A crashed song kept outside the usual folder isn't found at launch,** only when it's opened by hand (Main.cpp, `findUnfinished`'s folders). Look through the recent songs too. *Bug, S.*
 4. **Edits made while recording with notes added live** still undo together with the take, and an audio take recorded beside them joins whatever step is open. *Bug, M.*
-5. **Names a Mac allows and Windows doesn't** (`Kick 1/2?`, a trailing dot) in imported samples and Save As make a song that can't open whole on Windows (Sampler.cpp `importSample`, Save As). *Bug, S.*
+5. *Fixed 2026-12-27.* **Names a Mac allows and Windows doesn't** (`Kick 1/2?`, a trailing dot) in imported samples and Save As make a song that can't open whole on Windows (Sampler.cpp `importSample`, Save As). *Bug, S.*
 
 **Sound**
-6. **One broken sample from a plugin silences what follows it** until the song is reopened: an infinite value stays in the EQ, Compressor, Delay and the loudness meter. Clean it at each stock device's input. *Bug, S.*
+6. *Fixed 2026-12-27.* **One broken sample from a plugin silences what follows it** until the song is reopened: an infinite value stays in the EQ, Compressor, Delay and the loudness meter. Clean it at each stock device's input. *Bug, S.*
 7. **The Pitch device's work comes in lumps** (Effects.cpp, `align()`), so a small buffer could click with several of them. Measure first. *S/M.*
 8. **The Limiter looks through its whole window again for every sample** (MixDevices.cpp). A running maximum does the same for a fraction. *S.*
 9. **Plugins that aren't ours keep an old echo or a held note through a mute**, as ours did until today. *S.*
 
 **One thing done two ways**
-10. **Tooltips say *Ctrl* on the Mac** in nine places (TimelineRuler, AudioView, MixerView, NotesPortal, Portal, Actions, ArrangementView, BeatView, CurveLaneEditor). DockHost.cpp's `commandKey()` is right: share it. *Bug, S.*
+10. *Fixed 2026-12-27.* **Tooltips say *Ctrl* on the Mac** in nine places (TimelineRuler, AudioView, MixerView, NotesPortal, Portal, Actions, ArrangementView, BeatView, CurveLaneEditor). DockHost.cpp's `commandKey()` is right: share it. *Bug, S.*
 11. **Four copies of the "type a name" window** beside `askForName` (Portal ×2, BeatView, GrooveButton). *S.*
 12. **The ruler has a rename field of its own** beside `InlineName`. *M.*
 13. **dB and kHz are written out in three places** (ClipRows, BrowserPanel, StatusBar), and the list of root notes in two (NoteAdjustmentTabs, NotesPortal). *S.*

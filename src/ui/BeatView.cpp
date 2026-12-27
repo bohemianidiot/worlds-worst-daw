@@ -1,4 +1,5 @@
 #include "BeatView.h"
+#include "DragFeel.h"
 #include "GrooveShape.h"
 #include "Panel.h"
 #include "theme/Icons.h"
@@ -200,7 +201,7 @@ public:
             tip = "A step: click to turn it on or off, drag to paint several.";
         else if (n != nullptr)
             tip = valueText (*view.mode, getValue (*n, *view.mode)) + ". "
-                  + valueTooltip (*view.mode) + " Drag up or down (Ctrl: finer), across to draw; double-click to reset.";
+                  + valueTooltip (*view.mode) + " Drag up or down (" + commandKey() + ": finer), across to draw; double-click to reset.";
         else if (step >= 0)
             tip = "An off step: turn it on in Steps mode to set its value.";
         setTooltip (tip);

@@ -47,6 +47,7 @@ void UtilityPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         return;
 
     SCOPED_REALTIME_CHECK
+    StockPlugin::cleanInput (fc);
     auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
     auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
     setTargets();

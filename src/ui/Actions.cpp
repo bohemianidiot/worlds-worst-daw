@@ -1,4 +1,5 @@
 #include "Actions.h"
+#include "DragFeel.h"
 
 namespace wwd
 {
@@ -120,7 +121,7 @@ std::vector<ActionInfo> makeList()
         { "notes.ghosts", "Show other clips' notes", "Notes", "Shows other clips' notes faintly in the Notes panel", {} },
         // The Notes panel's tools (midi-tools.md): tap the key to switch, hold it to borrow the tool until you let go.
         { "notes.pointerTool", "Pointer tool", "Notes", "Selects, moves and trims notes; drag the ruler to select bars", { key ('v') } },
-        { "notes.drawTool", "Draw tool", "Notes", "A click places a note; Ctrl-drag paints a run of them", { key ('d') } },
+        { "notes.drawTool", "Draw tool", "Notes", "A click places a note; " + commandKey() + "-drag paints a run of them", { key ('d') } },
         { "notes.splitTool", "Split tool", "Notes", "A line shows where a click cuts a note in two; Alt cuts anywhere, off the grid; Shift cuts every note at that point; a click cuts the note nearest the pointer, no need to hit it", { key ('c') } },
         { "notes.eraseTool", "Erase tool", "Notes", "Click or drag across notes to delete them", { key ('e') } },
         { "notes.lineTool", "Pitch line tool", "Notes", "Press on a note and drag to bend its pitch along a line; double-click adds a point to the line; Alt goes between semitones and off the grid", { key ('b') } },

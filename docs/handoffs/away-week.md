@@ -22,7 +22,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | # | Session | Model | State |
 |---|---|---|---|
 | 1 | Stability: the Lava crash, the red Mac tests, a health check of the whole code | Opus | done 2026-12-26 (what it found, below) |
-| 1b | Songs safe on two computers, in and out whole (new; added by session 2) | Opus | not started |
+| 1b | Songs safe on two computers, in and out whole (new; added by session 2) | Opus | **items 1 to 6 done** (2026-12-26); 7, stereo inputs, waits (section 1b says why) |
 | 2 | Direction: the roadmap re-planned, windows and workspaces researched (no code) | Opus | done 2026-12-26: [roadmap.md](../roadmap.md) "The finish line", [22](../roadmap/22-first-song.md), [23](../roadmap/23-version-1.md), [tools.md](../systems/tools.md), [workspaces.md](../systems/workspaces.md) |
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | not started |
@@ -35,7 +35,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 11 | Workspaces and their presets | Sonnet | not started |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
-**Order (session 2, 2026-12-26): 4, 1b, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. Why:
+**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. Why:
 - **1b is new and early** because it's the only filed work that stops a song being lost, and no session had it. It belongs to session 1, which knows the saving code; if that chat is too full, the conductor opens a fresh one.
 - **10 before 8 and 9:** devices on the mixer's strips and room in the windows matter to every song; a prettier device doesn't stop one.
 - **9 last before the close:** if the week runs out, "every other device" is what can wait. 11 follows 10, because the layouts are measured on the revisited windows.
@@ -78,6 +78,10 @@ Roadmap 22.1. The health check's numbers are 10-daily-driver.md's. In this order
 7. **Stereo inputs:** a pair (*1 + 2*) offered beside the single inputs, as `configureInputs` splits every pair today. One take, one stereo file; monitoring and Pitch follow. Untested on the Scarlett until Stephen is back: say so in the playtest list.
 
 **Done:** a test for each, written to fail first, including two copies of a song saved in turn; old songs open; green on both systems; mark the health check's items; recovery.md, portability.md, export.md and the Guide say what changed.
+
+**How it went:**
+- **1 and 2 are one commit:** both rest on one mark. It's a new random id with each save, not a count: two computers that each saved once would both count to the same number. An older version of the app that saves the song keeps the old mark, so that one case isn't seen.
+- **7 isn't built, and needs a choice.** Tracktion can be told to list the pair beside its two inputs (`describeWaveDevices`), and old songs would keep their inputs. But the same switch (`isDescriptionOfWaveDevicesSupported`) changes how every clip is read (tracktion_AudioFileCache.cpp, `readSamples`): from the code, a mono clip would lose sound, which is every vocal so far. The ways round: ask Tracktion to separate the two; read mono files as left and right ourselves; or *1 + 2* as two mono inputs recorded together and joined into one file when the take ends. The last touches nothing that plays today, so it's the one to try first (DRAFT), with the Scarlett there.
 
 ## 2. Direction
 No code. Run it as a design checkpoint ([process/checkpoint.md](../process/checkpoint.md)) with the `director` agent once. Answer: what stands between today's app and "Stephen and his friend reach for it instead of Pro Tools, Live or FL"? Study what current DAWs do that we haven't considered, and what small DAWs get praised or dropped for. Then:
@@ -171,3 +175,9 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   5. **Essentials leaves the tabs** and *Recording* arrives. At your screen's size Essentials showed less than one track.
   6. **Selecting time in the upper half of a clip,** as Pro Tools does: built as a setting, off. On?
   7. **A copied clip brings its automation along** by default. Right?
+- **Songs on two computers (session 1b).** All wording and names are DRAFT. The calls that are yours:
+  1. **Copies beside the song:** *Name (copy …)*, *(unsaved …)*, *(saved …)*, *(before update …)*, each with its date. Clear, or clutter?
+  2. **When the same song is open twice,** you go on in a copy the moment something would be written, with a notice. Or would you rather be asked as it opens?
+  3. **Try it:** save a song on the PC, open it on the Mac, save on both, and see that nothing is lost. The tests stand in for this; no two real computers have done it.
+  4. **Export** takes the interface's sample rate unless you pick another. Right?
+  5. **Stereo inputs aren't built:** section 1b says what's in the way, and it needs the Scarlett there.

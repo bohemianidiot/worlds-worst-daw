@@ -79,6 +79,8 @@ public:
     /** A song in `folder` (one level of song folders down) with an autosave, a take journal or a jam left behind, the newest;
         {} if none. A song open in another copy of the app isn't one. */
     static juce::File findUnfinished (const juce::File& folder);
+    /** The same, wherever these songs are: ones kept outside the usual folder. */
+    static juce::File findUnfinished (const juce::StringArray& recentSongs);
 
     /** Saves the song as `<parent>/<name>/<name>.wwdsong` with a copy of its assets/, and it carries on from there: the
         same open song, its undo steps too. The file it came from stays as last saved. False, with nothing changed, if
@@ -115,9 +117,9 @@ private:
     TakeJournal journal;
     bool openElsewhere = false; // another copy of the app, or another computer, has it open: its autosave and journal are not ours
     juce::String saveMark;      // which save of the file this goes on from
+    bool olderFormat = false;   // the file was last saved by an older version of the app: kept as it was at the first save
     juce::File otherVersion;
     bool neverSaved = false;    // a copy made only to be safe: it goes if you close without saving
-    bool olderFormat = false;   // the file was last saved by an older version of the app: kept as it was at the first save
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<AudibilityWatcher> audibility;   // after the edit: it listens to it
     std::unique_ptr<BeatPropertyWatcher> beatProperties;   // so does this
@@ -141,6 +143,7 @@ private:
     static juce::Array<juce::File> crashFiles (const juce::File& song);
     juce::File autosaveFile() const { return file.getSiblingFile (file.getFileName() + ".autosave"); }
     juce::File jamFile() const      { return file.getSiblingFile (file.getFileName() + ".jam"); }
+    static juce::File newestUnfinished (const juce::Array<juce::File>& songFolders);
     static void deleteCrashFiles (const juce::File& song);
     void timerCallback() override { autosave(); }
 
@@ -155,11 +158,11 @@ private:
     juce::String collect (const juce::String& mark, bool forAutosave = false);
 
     bool goOnAsCopy();
+    bool isElsewhere();
     bool keepApart();             // before anything is written beside a song that's open elsewhere
     bool changedOnDisk() const;   // someone else saved it since
 
     /** Writes the song's own loop into a copy of its state that's about to be saved, if a view has it borrowed. */
-    bool isElsewhere();
     void putOwnLoop (juce::ValueTree) const;
 
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;   // the transport's

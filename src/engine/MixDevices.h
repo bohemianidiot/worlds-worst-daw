@@ -83,6 +83,19 @@ public:
     /** It begins again from silence at its next block. */
     void startOver() { fresh = true; }
 
+    /** Silences any sample that isn't a number, or is absurdly large (120 dB over): one from a faulty plugin would stay in a
+        filter or a delay for good, and silence all that follows. Audio thread. */
+    static void cleanInput (const te::PluginRenderContext& fc)
+    {
+        if (fc.destBuffer != nullptr)
+            for (int channel = 0; channel < fc.destBuffer->getNumChannels(); ++channel)
+            {
+                auto* samples = fc.destBuffer->getWritePointer (channel, fc.bufferStartSample);
+                for (int i = 0; i < fc.bufferNumSamples; ++i)
+                    samples[i] = std::abs (samples[i]) < 1.0e6f ? samples[i] : 0.0f;   // false for NaN too
+            }
+    }
+
 protected:
     /** First thing in applyToBuffer: a device that was off heard nothing meanwhile, not even keys let go, so what it was
         in the middle of is dropped. */

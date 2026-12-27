@@ -125,11 +125,6 @@ std::unique_ptr<juce::XmlElement> rootOf (const juce::File& song)
     return song.existsAsFile() ? juce::XmlDocument (song).getDocumentElement (true) : nullptr;
 }
 
-/** A free name beside `song`, in its folder, so it plays the same sounds: "Name (unsaved 2026-12-27 14.05)". */
-juce::File versionBeside (const juce::File& song, const juce::String& what, juce::Time when)
-{
-    const auto name = song.getFileNameWithoutExtension().upToFirstOccurrenceOf (" (" + what + " 2", false, false);
-    return song.getSiblingFile (name + " (" + what + " " + when.formatted ("%Y-%m-%d %H.%M") + ")" + Song::extension).getNonexistentSibling (false);
 /** Whether an autosave is another computer's. */
 bool isForeign (const juce::XmlElement* autosave)
 {
@@ -137,6 +132,11 @@ bool isForeign (const juce::XmlElement* autosave)
     return writer.isNotEmpty() && writer != thisComputer();
 }
 
+/** A free name beside `song`, in its folder, so it plays the same sounds: "Name (unsaved 2026-12-27 14.05)". */
+juce::File versionBeside (const juce::File& song, const juce::String& what, juce::Time when)
+{
+    const auto name = song.getFileNameWithoutExtension().upToFirstOccurrenceOf (" (" + what + " 2", false, false);
+    return song.getSiblingFile (name + " (" + what + " " + when.formatted ("%Y-%m-%d %H.%M") + ")" + Song::extension).getNonexistentSibling (false);
 }
 
 juce::ValueTree read (te::Engine& engine, const juce::File& source) { return te::loadEditFromFile (engine, source, te::ProjectItemID()); }
@@ -213,7 +213,6 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
             stray.deleteFile();
     if (const auto left = openElsewhere ? nullptr : rootOf (recovery))
     {
-        const auto writer = left->getStringAttribute (writerID);
         const auto saved = rootOf (file);
         const auto foreign = isForeign (left.get());   // open there now, or left by a crash there: its to bring back, or yours to ask for
         if (saved != nullptr && (foreign || left->getStringAttribute (saveID) != saved->getStringAttribute (saveID)))
@@ -256,6 +255,7 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     }
 
     if (const auto root = rootOf (file))
+    {
         saveMark = root->getStringAttribute (saveID);
         olderFormat = root->getIntAttribute (formatID) < songFormat;
     }
@@ -616,6 +616,13 @@ bool Song::goOnAsCopy()
     return true;
 }
 
+bool Song::isElsewhere()
+{
+    // Another computer's autosave can arrive in a shared folder at any time.
+    openElsewhere = openElsewhere || isForeign (rootOf (autosaveFile()).get());
+    return openElsewhere;
+}
+
 bool Song::keepApart()
 {
     if (! isElsewhere())
@@ -625,13 +632,6 @@ bool Song::keepApart()
         return false;
     if (onNotice != nullptr)
         onNotice ("\"" + name + "\" is open somewhere else too, so your changes go in a copy beside it: \"" + getName() + "\"");
-bool Song::isElsewhere()
-{
-    // Another computer's autosave can arrive in a shared folder at any time.
-    openElsewhere = openElsewhere || isForeign (rootOf (autosaveFile()).get());
-    return openElsewhere;
-}
-
     return true;
 }
 
@@ -718,6 +718,13 @@ juce::Array<juce::File> Song::crashFiles (const juce::File& song)
     return { song.getSiblingFile (song.getFileName() + ".autosave"), TakeJournal::fileFor (song), song.getSiblingFile (song.getFileName() + ".jam") };
 }
 
+juce::File Song::setAside (const juce::File& song)
+{
+    const auto recovery = song.getSiblingFile (song.getFileName() + ".autosave");
+    const auto aside = versionBeside (song, "unsaved", recovery.getLastModificationTime());
+    return recovery.moveFileTo (aside) ? aside : juce::File();
+}
+
 bool Song::openInstead (const juce::File& song, const juce::File& other)
 {
     const auto saved = rootOf (song);
@@ -730,13 +737,6 @@ bool Song::openInstead (const juce::File& song, const juce::File& other)
     // Now it goes on from the song as saved, and from here: opening the song brings it back like any autosave.
     xml->setAttribute (saveID, saved->getStringAttribute (saveID));
     xml->setAttribute (writerID, thisComputer());
-juce::File Song::setAside (const juce::File& song)
-{
-    const auto recovery = song.getSiblingFile (song.getFileName() + ".autosave");
-    const auto aside = versionBeside (song, "unsaved", recovery.getLastModificationTime());
-    return recovery.moveFileTo (aside) ? aside : juce::File();
-}
-
     if (! writeWhole (recovery, xml->toString()))
         return false;
     if (other != recovery)
@@ -759,28 +759,25 @@ juce::File Song::firstFree (const juce::StringArray& songs)
     return {};
 }
 
-juce::File Song::findUnfinished (const juce::File& folder)
+juce::File Song::newestUnfinished (const juce::Array<juce::File>& songFolders)
 {
     juce::File newest;
     juce::Time newestTime;
-    for (const auto& dir : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findDirectories))
+    for (const auto& folder : songFolders)
     {
         // The song of the folder's name, and any copies beside it.
         juce::StringArray songs;
-        for (const auto& f : dir.getFile().findChildFiles (juce::File::findFiles, false, juce::String ("*") + extension + "*"))
+        for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, juce::String ("*") + extension + "*"))
             songs.addIfNotAlreadyThere (f.getFileName().upToLastOccurrenceOf (extension, true, false));
-        const auto leftBehind = [] (const juce::File& s)   // when the newest thing the crash left was written
-        {
-            juce::Time latest;
-            for (const auto& f : crashFiles (s))
-                if (f.existsAsFile() && f.getLastModificationTime() > latest)
-                    latest = f.getLastModificationTime();
-            return latest;
-        };
         for (const auto& name : songs)
         {
-            const auto song = dir.getFile().getChildFile (name);
-            const auto when = leftBehind (song);
+            const auto song = folder.getChildFile (name);
+            juce::Time when;   // the newest thing a crash left
+            for (const auto& f : crashFiles (song))
+                if (f.existsAsFile())
+                    when = std::max (when, f.getLastModificationTime());
+            if (when <= newestTime)
+                continue;
             // An autosave is enough: the song itself may never have reached a full disk. One another computer wrote is its own to find.
             const auto autosave = song.getSiblingFile (name + ".autosave");
             if ((song.existsAsFile() || autosave.existsAsFile()) && ! isForeign (rootOf (autosave).get()) && ! isOpenElsewhere (song))
@@ -791,6 +788,17 @@ juce::File Song::findUnfinished (const juce::File& folder)
         }
     }
     return newest;
+}
+
+juce::File Song::findUnfinished (const juce::File& folder) { return newestUnfinished (folder.findChildFiles (juce::File::findDirectories, false)); }
+
+juce::File Song::findUnfinished (const juce::StringArray& recentSongs)
+{
+    juce::Array<juce::File> folders;
+    for (const auto& path : recentSongs)
+        if (juce::File::isAbsolutePath (path))
+            folders.addIfNotAlreadyThere (juce::File (path).getParentDirectory());
+    return newestUnfinished (folders);
 }
 
 bool Song::saveAs (const juce::File& newFile)
@@ -816,21 +824,21 @@ bool Song::saveAs (const juce::File& newFile)
     }
     const auto wasUntitled = isUntitled(), wasElsewhere = isElsewhere(), wasOlder = olderFormat;
     openElsewhere = false;   // the new place is nobody else's
+    olderFormat = false;     // the file it came from stays as it is
     moveTo (newFile);
     if (! save())
     {
         moveTo (from);
         openElsewhere = wasElsewhere;
+        olderFormat = wasOlder;
         folder.deleteRecursively();
         return false;
     }
-    olderFormat = false;     // the file it came from stays as it is
 
     if (! wasElsewhere)
     {
         deleteCrashFiles (from);   // a jam still going is kept beside the new file within a second
         if (wasUntitled || copyOnly)
-        olderFormat = wasOlder;
             from.deleteFile();   // what's left of it goes once nothing plays from it (tidyUntitled)
     }
     journal = TakeJournal (file);

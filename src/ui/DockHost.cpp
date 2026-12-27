@@ -1,4 +1,5 @@
 #include "DockHost.h"
+#include "DragFeel.h"
 #include "InnerDock.h"
 #include "theme/ThemeText.h"
 #include "PopOutWindow.h"
@@ -178,9 +179,6 @@ public:
     }
 
 private:
-    /** The docking modifier's name: Ctrl, or Cmd on macOS. */
-    static juce::String commandKey() { return juce::ModifierKeys::commandModifier == juce::ModifierKeys::ctrlModifier ? "Ctrl" : "Cmd"; }
-
     DockHost& host;
 };
 

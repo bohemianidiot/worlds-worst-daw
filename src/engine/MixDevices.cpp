@@ -249,6 +249,7 @@ void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
 
     SCOPED_REALTIME_CHECK
     begin();
+    cleanInput (fc);
     for (int start = 0; start < fc.bufferNumSamples; start += chunk)
     {
         const auto n = std::min (chunk, fc.bufferNumSamples - start);
@@ -353,6 +354,7 @@ void CompressorPlugin::applyToBuffer (const te::PluginRenderContext& fc)
 
     SCOPED_REALTIME_CHECK
     begin();
+    cleanInput (fc);
     auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
     auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
 
@@ -439,6 +441,7 @@ void LimiterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
 
     SCOPED_REALTIME_CHECK
     begin();
+    cleanInput (fc);
     auto* left = fc.destBuffer->getWritePointer (0, fc.bufferStartSample);
     auto* right = fc.destBuffer->getWritePointer (1, fc.bufferStartSample);
     auto* delayedL = delayLine.getWritePointer (0);

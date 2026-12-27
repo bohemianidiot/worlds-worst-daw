@@ -1,4 +1,5 @@
 #include "AudioView.h"
+#include "DragFeel.h"
 #include "ClipPicture.h"
 #include "ClipRows.h"
 #include "ColourMenu.h"
@@ -493,7 +494,7 @@ void AudioView::updateTooltip (juce::Point<int> p)
         return setTooltip ("Warp marker: drag it to move this moment of the sound (it lands on the grid; Alt for free). Double-click to remove it.");
     if (rulerArea().contains (p))
         return setTooltip ("Click to move the playhead.");
-    setTooltip ("Double-click to pin this moment of the sound with a warp marker; near a hit, it takes the hit. Ctrl+wheel zooms.");
+    setTooltip ("Double-click to pin this moment of the sound with a warp marker; near a hit, it takes the hit. " + commandKey() + "+wheel zooms.");
 }
 
 void AudioView::mouseDoubleClick (const juce::MouseEvent& e)

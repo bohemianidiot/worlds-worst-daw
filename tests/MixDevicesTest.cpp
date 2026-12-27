@@ -1,4 +1,6 @@
 #include "engine/MixDevices.h"
+#include "engine/Effects.h"
+#include "engine/UtilityPlugin.h"
 #include "TestEngine.h"
 
 namespace
@@ -114,6 +116,23 @@ public:
             expect (eq.responseDb (25.0) < -44.0, "the curve shows the steep slope too");
             cut.on->setParameter (0.0f, juce::dontSendNotification);
             expectWithinAbsoluteError ((float) eq.responseDb (25.0), 0.0f, 0.05f);   // a cut that's off draws flat
+        }
+
+        beginTest ("One sample that isn't a number, or is infinite, doesn't silence a device for good");
+        {
+            for (const auto* type : { wwd::EqPlugin::xmlTypeName, wwd::CompressorPlugin::xmlTypeName, wwd::LimiterPlugin::xmlTypeName,
+                                      wwd::DelayPlugin::xmlTypeName, wwd::UtilityPlugin::xmlTypeName })
+                for (const auto bad : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() })
+                {
+                    auto plugin = create (type);
+                    auto buffer = sine (1000.0, -20.0f, 48000);
+                    buffer.setSample (0, 1000, bad);
+                    process (*plugin, buffer);
+                    bool finite = true;
+                    for (int i = 0; i < buffer.getNumSamples(); ++i)
+                        finite = finite && std::isfinite (buffer.getSample (0, i));
+                    expect (finite && tailPeakDb (buffer, 4800) > -40.0f, type);
+                }
         }
 
         beginTest ("EQ: at its defaults it changes nothing");

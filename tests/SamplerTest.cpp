@@ -2,6 +2,7 @@
 #include "engine/Beat.h"
 #include "engine/Sampler.h"
 #include "engine/Song.h"
+#include "engine/WholeFile.h"
 #include "TestEngine.h"
 
 namespace
@@ -250,6 +251,11 @@ public:
             expectEquals (wwd::importSample (edit, other).path, juce::String ("assets/samples/noise 2.wav"));
             expectEquals (folder.getNumberOfChildFiles (juce::File::findFiles), 3, "noise, noise 2 and dc from the tests above");
             expect (wwd::importSample (edit, songFile).error.isNotEmpty(), "a file that isn't audio is refused");
+            expectEquals (wwd::portableName ("Kick: hard?"), juce::String ("Kick_ hard_"));   // names a Mac allows and Windows can't have
+            expectEquals (wwd::portableName ("Ends in dots. ."), juce::String ("Ends in dots"));
+            expectEquals (wwd::portableName ("con"), juce::String ("_con"));
+            expectEquals (wwd::portableName ("COM1.take"), juce::String ("_COM1.take"));
+            expectEquals (wwd::portableName ("Song #2, final"), juce::String ("Song #2, final"));
         }
 
         beginTest ("A missing sample: the song opens, the Sampler is silent and says so, and saving keeps it all");

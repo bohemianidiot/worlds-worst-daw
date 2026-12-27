@@ -1,4 +1,5 @@
 #include "NotesView.h"
+#include "DragFeel.h"
 #include "engine/AudioEngine.h"
 #include "engine/Beat.h"
 #include "engine/Groove.h"
@@ -90,10 +91,10 @@ std::vector<PortalBlock> NotesView::describeNow()
                          [this, penAt] (int i) { actions.run (penActionOf (penAt (i)), this); });
     draw.rows = {
         pens,
-        when (lengthRow ("notes.tool.step", "Step width", "How wide each step is, for the Sine, Triangle, Square and Random pens and for a Ctrl-drag's run of notes; the wheel while drawing in a lane changes it too",
+        when (lengthRow ("notes.tool.step", "Step width", "How wide each step is, for the Sine, Triangle, Square and Random pens and for a " + commandKey() + "-drag's run of notes; the wheel while drawing in a lane changes it too",
                          tools.penStep, { TimeUnit::gridSteps, TimeUnit::noteValue }, scale, changed),
               [this] { return penUsesStep (tools.pen) || tools.paintRuns; }, 0),
-        toggleRow ("notes.tool.paintRuns", "Ctrl-drag paints a run", "Holding Ctrl as you drag lays a run of notes, one every step width",
+        toggleRow ("notes.tool.paintRuns", commandKey() + "-drag paints a run", "Holding " + commandKey() + " as you drag lays a run of notes, one every step width",
                    [this] { return tools.paintRuns; }, [this, changed] (bool on) { tools.paintRuns = on; changed(); }),
         choiceRow ("notes.tool.length", "New note length", "How long a new note is (keep dragging as you draw it to set its length by hand)",
                    { "Last drawn", "Grid step", "Fixed" }, [this] { return (int) tools.newLength; }, [this, changed] (int i) { tools.newLength = (Options::Length) i; changed(); }),

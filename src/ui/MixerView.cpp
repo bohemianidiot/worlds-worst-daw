@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "DragFeel.h"
 #include "engine/RowChannels.h"
 #include "engine/Modulation.h"
 #include "ColourMenu.h"
@@ -30,7 +31,7 @@ public:
     {
         addChildComponent (spot);
         tagElement (*this, "mixer/strip/fader");
-        setTooltip ("Volume. Drag, Ctrl-drag for fine moves, double-click for 0 dB, right-click to modulate it, learn MIDI or show its automation.");
+        setTooltip ("Volume. Drag, " + commandKey() + "-drag for fine moves, double-click for 0 dB, right-click to modulate it, learn MIDI or show its automation.");
         refresh();
     }
 

@@ -386,7 +386,7 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
     else if (row == RulerRow::sections)
         setTooltip (section != nullptr
                         ? "Drag to move it" + juce::String (view.movesMusic() ? " with its music" : " (the label only)")
-                              + "; Alt-drag to copy. Ctrl- or Shift-click selects more. Drag an edge to resize. Double-click to loop it, or its name to rename."
+                              + "; Alt-drag to copy. " + commandKey() + "- or Shift-click selects more. Drag an edge to resize. Double-click to loop it, or its name to rename."
                         : "Song sections: drag across bars to make one, or right-click to add one here.");
     else
         setTooltip ({});
