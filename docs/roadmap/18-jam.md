@@ -17,6 +17,7 @@
 - **Built 2026-12-24, to playtest** (push 2, session I): legato, follow actions (Then, After, Chance), recording into a cell. They wait for Stephen's playtest.
 - **Later:** launching from a grid controller's pads, with its lights; no short gap the first time a recorded sound comes round; recording onto a cell that has something in it (session.md "Not covered"). *Feature, M each.*
 - **More possible settings** (review, 2026-12-24): the count-in when recording into a cell from stopped, whether a finished take plays by itself, how early a note may be, After and Chance for new cells. *Taste, S each.*
+- **The Session view needs care** (Stephen, 2026-12-27): a general pass; no particular faults named yet. Ask him for them before planning it. *Spec gap, M.*
 
 ## Open questions
 - None waiting on Stephen.

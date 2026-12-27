@@ -119,6 +119,11 @@ What four read-only reviews of the code found that wasn't small enough to fix on
 
 **Found 2026-12-27 (session 4), not looked into**
 14. ~~**The screenshot run crashes**~~ Fixed 2026-12-27 (session 5). It was a real fault: a stock device never let go of its controls when it was deleted, so deleting one and then pressing Play (or anything else that dropped a control still held) could close the app.
+- **Arrangement, for its revisit** (Stephen, 2026-12-27):
+  - Clicking on a clip selects it but leaves the edit cursor (the little highlight bar) where it was; only empty space or the bar numbers move it. He expects a click on a clip to move it too. *Change of mind (editing.md 12.4), S.*
+  - **Split** on a clip's right-click menu. The action exists (Ctrl/Cmd+E, Properties' quick actions) but isn't there. Later the slice tool too. *Spec gap, S.*
+  - Dragging a beat clip longer repeats it; he expected it might extend. Which is the default needs a look. *Taste, S.*
+  - **Names too alike:** *Loop it* and *Repeat clips* on the same menu confuse. *Loop it* could be *Loop playback* (wherever it appears); check other near-alike names at the same time. *Taste, S.*
 
 ## Settings candidates
 Reviews list what could be a setting here. **Triaged 2026-12-23** (push 2, session C, by "What earns a setting" in settings.md; DRAFT, Stephen can overrule any line). About 145 ideas: **2 built, 8 were settings already, 20 parked, about 115 dropped.** A dropped one comes back when somebody asks for it, not because a review thought of it.

@@ -17,6 +17,7 @@
 - **Row order is bookmarked, not settled:** lowest note at the bottom (decisions.md 2026-12-10) makes old songs' rows flip and a pasted beat read upside down from how he built it. Revisit with + Row. *Taste, S–M.* → 17.4.
 
 - *(Built 2026-12-23, to playtest; an amount driven by other sources waits)* **Grooves you can shape** (Stephen, 2026-12-17): Groove gives presets (Swing 8ths, Swing 16ths, From this clip) and an amount; he wants finer control: set the swing ratio, edit a groove's per-step timing and velocity, save his own, while the presets stay one click and set everything for you. Its amount (and which groove) can be driven by other sources (13-modulation.md "Every amount can be driven"). *Spec gap, M.* → 17.1 or its own step.
+- **Variations in the arrangement and Session grid** (Stephen, 2026-12-27): get a variation out of the Beat view by dragging or sending it there; see and change which one a clip plays from the arrangement; give parts of one long clip different variations (perhaps extend, split, then set each), or choose by loop pass. Today it works by splitting the clip, selecting a piece and changing it in the Beat view: "works, just clunky". *Spec gap, M.*
 
 ## Open questions
 - Row order (above).
