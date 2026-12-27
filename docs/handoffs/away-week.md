@@ -27,7 +27,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | done 2026-12-26, 5.1 to 5.5: section 5, "How it went" |
-| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | 6.1 done 2026-12-27 (the Look panel: Themes and Adjust). 6.2 next, in a fresh chat; section 6, "How it went" |
+| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | 6.1 built 2026-12-27 (the Look panel: Themes and Adjust), paused until 29 December. Next: Stephen's four notes, then 6.2; section 6, "Where 6.1 stands" |
 | 7 | Tools for every window that needs them | Opus | not started |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
@@ -165,6 +165,17 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
   - Settings that lost their control for now, such as letters on the track buttons, can be written in a theme's file.
   - `fromOld` still needs `graphite.json` and the presets as data (section 5).
   - Screenshots: groups `settings` holds `look-themes` and `look-adjust`. A new settings folder with no sound output chosen can hang on ASIO; write *Windows Audio* and an output into its `Settings.xml` first.
+
+**Where 6.1 stands** (2026-12-27; work paused until Tuesday 29 December, 10:00 UTC, when the week's usage is back)
+- **Done and pushed** (`eb201b2`): all of 6.1 as the spec has it, tests green on this PC. **Check first** that its CI run ended green on Windows and the Mac.
+- **Nothing is half done.** The four notes below haven't been started.
+- **Open next:** `src/ui/LookPage.cpp` (notes 1 to 3), then `src/ui/theme/Fonts.cpp` (3), then the *Properties* and *Adjustments* headers (4). Then 6.2.
+
+**Stephen's notes on the page and the Lava picture** (2026-12-27, passed on by the conductor: minor, fine for later). The designs are the conductor's, DRAFT:
+1. **The page:** the preview with the side panel beside it, "it all appears good"; the worry is that mockups "tend to be implemented and look a tad different". *Do:* the app's Look panel beside the page at one size, in Graphite, Porcelain and Lava; fix what differs, or list it with the reason. That comparison is one of the pictures to name. **6.1 isn't called finished before this.**
+2. **Adjust:** "maybe overly simplified?" *Do:* keep the ten rows; the ones with more behind them unfold in place. *Font:* titles, lists, buttons, numbers. *Corners:* panels, cards, buttons. *Depth:* its parts. Closed, it looks as now. Rows of the register, no special cases.
+3. **Fonts:** Stephen is starting to dislike the default ones and wants more choice, open-ended. *Do:* the *Font* list shows every installed font, each name in its own font, with a search and a way to add a file; better defaults, DRAFT. Fonts may be added to the app: decisions.md, 2026-12-27.
+4. **Side-panel headers** (*Properties*, *Adjustments*): cramped, no space above or below; cleaner, with smaller text. *Do:* smaller text and real space, from theme values, in every theme and every card header of that kind. A small commit of its own.
 
 ## 7. Tools
 Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a commit each. The research and reasons are there and in midi-tools.md; add to them only what you need.

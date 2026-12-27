@@ -481,3 +481,6 @@ This turns round 2026-12-09's choice not to buffer panels, made for fear of stal
 
 ## 2026-12-26 — The theme language is built beside the old themes, and the app switches with the Look panel (DRAFT)
 Step 5.4 has the language, its table of settings and the eight themes in it, tested to look the same. The app keeps opening the JSON until 6.1, because the old settings page can only edit JSON: switching sooner would have meant a page that no longer works, or code to bridge the two that is thrown away a step later.
+
+## 2026-12-27 — Fonts come with the app; Google Fonts from inside it, later
+Stephen, passed on by the conductor's chat: "ofc you can add fonts". So the app brings about 6 to 10 families under the Open Font License, each with its licence file beside it and listed with the other third-party licences. Which ones is DRAFT. Stephen would also love to use Google Fonts but calls it "a can of worms": browsing and downloading them from inside the app is a later step, not built now.
