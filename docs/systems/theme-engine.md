@@ -138,8 +138,8 @@ Every key is optional. A missing material falls back to `panel`.
 | `shape` | `"round"` (default) or `"pixel"` | `pixel` draws a round control (a knob) as a stepped circle on an 8 × 8 grid of vector cells: round, but pixel art. Edge cells facing the light take the `inner` (else `shadow`) light colour, those facing away its dark one. |
 
 **Corners move content.** A material with corners keeps what's inside clear of them:
-- `panel`, `card` and `screen` get inner padding of `round(min(radius, 40) × 0.29)` px (the inset at which a corner's curve clears a square box), or their own padding if that's larger;
-- a box sitting in its container's corner follows the container's curve: its radius is at most the container's radius minus its distance from the edge (concentric corners), never less than 1 px. *Not built yet:* only content that asks for it (the Appearance gallery's thumbnails) takes `concentricRadius`; doing it everywhere is roadmap 9.0's corners fix.
+- `panel`, `card` and `screen` keep what they hold `space.m` in, or `min(radius, 40) × 0.29` plus the outline (the inset at which a corner's curve clears a square box), or their own padding, whichever is largest (`containerInset`);
+- a box sitting in its container's corner follows the container's curve: its radius is the container's less its distance from the edge (concentric corners), never under 3 px, and square in a square one. `"radius": "nest"` says so in a theme file; every shipped theme's `card` does (graphics.md "Containers").
 
 **Light belongs to the scene, not the control.** Shading, edge light, reflection and shadows come from `light.angle` and never turn with a control. A knob's body stays still and only its pointer and ring rotate, so the lit side of a knob stays lit at any value.
 
@@ -200,7 +200,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
   | `fader` | `track` (a role, default `inset`), `width` (0: `size.sliderTrack`) | fader and slider grooves; their ends follow the material's radius |
   | `curve` | `width` (in `line`s), `point` (px; 0: `size.fadeHandle`), `fill` 0-1 (the colour under it), `glow` | automation and note-lane curves (element `arrangement/automation`) |
   | `drop` | `faint`, `lit`, `wash` 0-1, `width` (in `line`s), `color` (unset: the accent) | where a dragged panel, part or lane can land (element `window/drop`) |
-  | `tab` | `back` (a role, default `inset`: the strip the other tabs sit in), `outline` true / false (the selected tab's top and sides, in `edge`), `focus` 0–6 px (the accent line on the selected tab while its group has focus, and under a lone panel's title; 0 hides it) | panel tabs and workspace tabs (docking.md; element `window/tab`, 9.0 and 9.0d, DRAFT look) |
+  | `tab` | `back` (a role, default `inset`: the box the selected tab sits in; the others are quiet words), `outline` true / false (that box's outline), `focus` 0–6 px (the accent line along the selected tab's foot while its group has focus, and under a lone panel's title; 0 hides it) | panel tabs and workspace tabs (docking.md; element `window/tab`, 9.0 and 9.0d, DRAFT look) |
   | `float` | `outline` (a colour, default `edge`), `shadow` 0–48, `offset` 0–24, `darkness` 0–1 (0: none; DRAFT 8, 2, 0.3, times the Shadows setting) | a panel floating over the others (docking.md) |
 
   A `grid`, `ticks`, `screen` or `dividers` key left unset **follows `adjust.detail`** (see Adjust).

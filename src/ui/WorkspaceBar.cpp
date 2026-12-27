@@ -9,7 +9,7 @@ namespace wwd
 namespace
 {
 constexpr auto tabText = TextStyle::body;
-int tabWidth (const Theme& t, const juce::String& name) { return ThemeText::fitWidth (t, tabText, name) + 2 * t.space.m; }
+int tabWidth (const Theme& t, const juce::String& name) { return ThemeText::fitWidth (t, tabText, name) + 2 * t.space.m + t.space.xs; }   // and the gap to the next
 } // namespace
 
 WorkspaceBar::WorkspaceBar (Workspaces& w) : workspaces (w) {}
@@ -50,7 +50,7 @@ std::vector<juce::Rectangle<int>> WorkspaceBar::tabAreas() const
     for (const auto index : shownTabs())
     {
         const auto w = tabWidth (t, workspaces.getTabs()[(size_t) index].name);
-        out.emplace_back (x, 0, w, getHeight());
+        out.emplace_back (x, 0, w - t.space.xs, getHeight());
         x += w;
     }
     return out;

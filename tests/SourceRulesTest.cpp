@@ -41,6 +41,14 @@ public:
         const std::regex surface (R"((setColour|fillAll)\s*\([^;]*roles\.surface)");
         expectEquals (matchingLines (surface, { "theme" }).joinIntoString (", "), juce::String());
 
+        beginTest ("corners and shadows are the painter's: no view fills its whole rectangle, cuts to a round path or draws a shadow (graphics.md)");
+        const std::regex whole (R"(fillAll\s*\(|fillRect\s*\(\s*getLocalBounds\s*\(\s*\)\s*(\.toFloat\s*\(\s*\)\s*)?\))");
+        expectEquals (matchingLines (whole, { "theme", "DockHost.cpp" }).joinIntoString (", "), juce::String());   // the host's is the picture floating glass blurs
+        const std::regex shadow (R"(DropShadow|\bGlowEffect)");
+        expectEquals (matchingLines (shadow, { "theme" }).joinIntoString (", "), juce::String());
+        const std::regex roundPath (R"(addRoundedRectangle\s*\([^;]*;\s*\w+\.reduceClipRegion|reduceClipRegion\s*\(\s*(path|rounded|shape|outline|p)\s*\))");
+        expectEquals (matchingLines (roundPath, { "theme" }).joinIntoString (", "), juce::String());
+
         beginTest ("Main.cpp lays out no docking panel by hand: the docking host places them (docking.md)");
         juce::StringArray lines;
         juce::File (juce::String (WWD_SOURCE_DIR) + "/Main.cpp").readLines (lines);

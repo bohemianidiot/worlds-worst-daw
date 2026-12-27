@@ -234,7 +234,7 @@ public:
         const auto to = from + (both ? bar.getWidth() / 2.0f : bar.getWidth()) * juce::jlimit (-1.0f, 1.0f, level);
         g.setColour (colour);
         g.fillRect (bar.withX (std::min (from, to)).withWidth (std::abs (to - from)));
-        g.setColour (textColour (m, t.roles.textPrimary));
+        g.setColour (textColour (t, m, t.roles.textPrimary));
         ThemeText::draw (g, t, TextStyle::small, name, area, juce::Justification::centredLeft);
     }
 
@@ -548,7 +548,7 @@ bool SourceCard::refresh()
 int SourceCard::inset() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return std::max (t.space.m, Panel::insetsFor (t, t.material (MaterialRole::card, "devices/card")));
+    return containerInset (t, t.material (MaterialRole::card, "devices/card"));
 }
 
 int SourceCard::cellHeight() const

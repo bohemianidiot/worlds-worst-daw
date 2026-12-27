@@ -167,11 +167,9 @@ public:
 
             auto inner = card.reduced (t.space.xs);
             const auto label = inner.removeFromBottom (t.size.row);
-            // Concentric with the card's corners.
-            const auto cardRadius = materialRadius (frame, card.toFloat());
-            paintThumb (g, inner.toFloat(), concentricRadius (cardRadius, cardRadius, (float) t.space.xs), previews[(size_t) i].theme);
+            paintThumb (g, inner.toFloat(), nest (materialRadius (frame, card.toFloat()), (float) t.space.xs), previews[(size_t) i].theme);
 
-            g.setColour (selected ? textColour (frame, t.roles.textPrimary) : t.roles.textPrimary);
+            g.setColour (selected ? textColour (t, frame, t.roles.textPrimary) : t.roles.textPrimary);
             const auto tag = (themes.hasDraft (names[i]) ? juce::String (juce::CharPointer_UTF8 ("\xe2\x97\x8f ")) : juce::String())
                              + (themes.isOwn (names[i]) ? "YOURS" : "DRAFT");
             const auto text = label.reduced (t.space.xs, 0).toFloat();
@@ -221,9 +219,7 @@ private:
     static void paintThumb (juce::Graphics& g, juce::Rectangle<float> r, float radius, const Theme& p)
     {
         juce::Graphics::ScopedSaveState state (g);
-        juce::Path rounded;
-        rounded.addRoundedRectangle (r, radius);
-        g.reduceClipRegion (rounded);
+        clipToShape (g, r, radius);
         const auto& b = p.background;
         g.setColour (b.base.withAlpha (1.0f));
         if (b.kind == Background::Kind::gradient && b.stops.size() >= 2)
@@ -1245,7 +1241,7 @@ void materialBlock (Sheet& s, ThemeManager& tm, std::vector<juce::String> paths,
         s.row ("Blur", std::make_unique<Number> (tm, 0, 60, 1, pixels, g, st));
     }
     s.when (nullptr);
-    s.row ("Corners", std::make_unique<Number> (tm, 0, 40, 1, pixels, [read] { return juce::var (std::min (40.0, numberOr (read ("radius"), 0))); }, write ("radius")));
+    s.row ("Corners", std::make_unique<Number> (tm, 0, 40, 1, pixels, [read, &tm] { return juce::var (std::min (40.0, numberOr (read ("radius"), tm.getTheme().nestedCorner))); }, write ("radius")));
     s.row ("Fully round", std::make_unique<Switch> (tm, [read] { return juce::var (numberOr (read ("radius"), 0) >= 999); },
                                                    [write] (const juce::var& v) { write ("radius") ((bool) v ? 999 : 8); }));   // DRAFT: 8 px when turned off
     {
@@ -1502,10 +1498,10 @@ void partBlock (Sheet& s, ThemeManager& tm, const juce::String& key, const juce:
     }
     else if (key == "tab")
     {
-        s.row ("Strip", std::make_unique<Choice> (tm, roleOptions(), at (tm, path + "/back", "inset"), to (tm, path + "/back")));
+        s.row ("Box", std::make_unique<Choice> (tm, roleOptions(), at (tm, path + "/back", "inset"), to (tm, path + "/back")));
         flag ("Outline", "outline");
         num ("Focus line", "focus", 2, 0, 6, 0.5, offOr (pixels));
-        s.hint ("The tabs you're not on sit back in the strip; the one you're on opens into its panel. The focus line shows "
+        s.hint ("The tab you're on sits in a box; the others are quiet words. The focus line shows "
                 "which panel the keys go to.");
     }
     else if (key == "header" || key == "ruler")
@@ -1918,7 +1914,7 @@ void AppearancePage::buildSettings()
             to (tm, base + "/fill")));
         s.row (juce::String (label) + " opacity", std::make_unique<Number> (tm, 0, 1, 0.05, percent, at (tm, base + "/opacity", 1.0), to (tm, base + "/opacity")));
         s.row (juce::String (label) + " corners", std::make_unique<Number> (tm, 0, 40, 1, pixels,
-            [&tm, base] { return juce::var (std::min (40.0, numberOr (tm.valueAt (base + "/radius"), 0))); }, to (tm, base + "/radius")));
+            [&tm, base] { return juce::var (std::min (40.0, numberOr (tm.valueAt (base + "/radius"), tm.getTheme().nestedCorner))); }, to (tm, base + "/radius")));
         s.hint ([&tm, key = juce::String (key)]
         {
             juce::StringArray own;

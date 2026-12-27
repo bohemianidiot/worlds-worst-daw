@@ -129,7 +129,7 @@
         "light": "#FFFFFF@0.9",
         "dark": "#A3A8B5@0.55"
       },
-      "radius": 20
+      "radius": 16
     },
     "card": {
       "fill": "surface.card",
@@ -141,7 +141,7 @@
         "light": "#FFFFFF@0.85",
         "dark": "#A3A8B5@0.5"
       },
-      "radius": 14
+      "radius": "nest"
     },
     "raised": {
       "fill": {
@@ -159,7 +159,7 @@
         "light": "#FFFFFF@0.9",
         "dark": "#A3A8B5@0.55"
       },
-      "radius": 10
+      "radius": 8
     },
     "active": {
       "fill": {
@@ -176,7 +176,7 @@
         "offset": 3,
         "color": "#2A2C31@0.35"
       },
-      "radius": 10
+      "radius": 8
     },
     "inset": {
       "fill": "surface.field",
@@ -415,7 +415,7 @@
                 "offset": 12,
                 "color": "mix(backdrop, #000000, 0.7)@0.55"
               },
-              "radius": 20,
+              "radius": 16,
               "glass": {
                 "blur": 28,
                 "tint": "#24262C@0.5",
@@ -438,7 +438,7 @@
                 "style": "full"
               },
               "shadow": null,
-              "radius": 14,
+              "radius": "nest",
               "edge": {
                 "top": "#FFFFFF@0.14"
               },
@@ -471,7 +471,7 @@
             "light": "#FFFFFF@0.9",
             "dark": "#A3A8B5@0.55"
           },
-          "radius": 20
+          "radius": 16
         }
       }
     },
@@ -487,7 +487,7 @@
             "light": "#FFFFFF@0.85",
             "dark": "#A3A8B5@0.5"
           },
-          "radius": 14
+          "radius": "nest"
         }
       }
     }

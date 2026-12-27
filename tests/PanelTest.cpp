@@ -17,14 +17,14 @@ public:
         beginTest ("content keeps clear of corners, bevels and decals");
         wwd::Material round;
         round.radius = 22.0f;
-        expectGreaterOrEqual (wwd::Panel::insetsFor (t, round), 6);
+        expectGreaterOrEqual (wwd::containerInset (t, round), 7);
         wwd::Material bevel;
         bevel.inner = wwd::Material::Depth { wwd::Material::Depth::Kind::bevel, 2.0f };
-        expectGreaterOrEqual (wwd::Panel::insetsFor (t, bevel), 2);
+        expectGreaterOrEqual (wwd::containerInset (t, bevel), 2);
         wwd::Material screws;
         screws.decals = wwd::Material::Decals { "screws", {}, 10.0f, 1.0f, 4.0f };
-        expectGreaterOrEqual (wwd::Panel::insetsFor (t, screws), 14);
-        expectEquals (wwd::Panel::insetsFor (t, wwd::Material {}), t.space.s);
+        expectGreaterOrEqual (wwd::containerInset (t, screws), 14);
+        expectEquals (wwd::containerInset (t, wwd::Material {}), t.space.m);
 
         beginTest ("chips wrap in balanced rows, never one orphan");
         const std::vector<int> seven (7, 100);

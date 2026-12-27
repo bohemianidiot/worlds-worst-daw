@@ -86,7 +86,6 @@ public:
                                    juce::Point<float>& topLeft) override;
 
     void resized() override { relayout(); }
-    void paint (juce::Graphics&) override;
     void lookAndFeelChanged() override { relayout(); }
 
 private:

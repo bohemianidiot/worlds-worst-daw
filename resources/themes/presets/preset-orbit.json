@@ -136,7 +136,7 @@
         "color": "text.faint",
         "inset": -10
       },
-      "radius": 0
+      "radius": "nest"
     },
     "raised": {
       "fill": "none",
@@ -247,7 +247,7 @@
             "color": "text.faint",
             "inset": -10
           },
-          "radius": 0
+          "radius": "nest"
         }
       }
     }

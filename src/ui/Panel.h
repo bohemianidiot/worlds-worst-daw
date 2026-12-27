@@ -1,7 +1,7 @@
 #pragma once
 
+#include "Container.h"
 #include "StyleMenu.h"
-#include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
 {
@@ -101,10 +101,6 @@ public:
     /** Set by the docking host: until then the panel has no controls (the menu bar and status strip never get one). */
     void setListener (Listener*);
 
-    /** Space to keep clear inside a material: the largest of its corner padding, outline width, inner bevel or inset
-        size, decal reach (size + inset), and space.s. Cards use the same rule. */
-    static int insetsFor (const Theme&, const Material&);
-
     /** The panel's height for content of `contentHeight`: insets and header included. */
     int heightFor (int contentHeight) const;
     /** The panel's width for content of `contentWidth`. */
@@ -151,8 +147,9 @@ private:
     const char* elementAt (juce::Point<int>) const override;   // a tab: the `tab` style
 };
 
-/** A row of tabs in the `tab` style (docking.md "Panel tabs"; the workspace tabs too): the others sit back in a strip,
-    the selected one opens into what's below it, topped by the focus line when `focused`. */
+/** A row of tabs in the `tab` style (docking.md "Panel tabs"; the workspace tabs too). A tab is a button on the box line:
+    the selected one has a box in the `back` material, with the focus line along its foot when `focused`; the others are
+    words alone. */
 void paintTabStrip (juce::Graphics&, const Theme&, const Theme& fonts, const juce::Component& on, const std::vector<juce::Rectangle<int>>& tabs,
                     const juce::StringArray& labels, int selected, bool focused, TextStyle);
 

@@ -100,7 +100,7 @@
     "card": {
       "fill": "surface.card",
       "stroke": null,
-      "radius": 18
+      "radius": "nest"
     },
     "raised": {
       "fill": "surface.control",
@@ -181,7 +181,7 @@
         "card": {
           "fill": "surface.card",
           "stroke": null,
-          "radius": 18
+          "radius": "nest"
         }
       }
     },

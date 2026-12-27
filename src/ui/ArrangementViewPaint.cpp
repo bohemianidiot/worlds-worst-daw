@@ -273,7 +273,7 @@ void ArrangementView::paint (juce::Graphics& g)
             g.fillRect (lanes.withY (trackTop (i)).withHeight (trackPixels (i)));
             const auto& material = t.material (MaterialRole::raised, "arrangement/back");
             paintMaterial (g, back.toFloat(), material, { t, this });
-            g.setColour (textColour (material, t.roles.accent));
+            g.setColour (textColour (t, material, t.roles.accent));
             ThemeText::draw (g, t, TextStyle::button, backText, back.toFloat(), juce::Justification::centred);
         }
 

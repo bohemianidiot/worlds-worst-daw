@@ -177,7 +177,7 @@ juce::Colour ThemeLookAndFeel::buttonInk (const juce::Button& button, bool down)
     auto* lf = dynamic_cast<ThemeLookAndFeel*> (&button.getLookAndFeel());
     jassert (lf != nullptr);   // as theme()
     const bool on = button.getToggleState();
-    return textColour (lf->materialOf (button, on || down ? MaterialRole::active : MaterialRole::raised),
+    return textColour (lf->current, lf->materialOf (button, on || down ? MaterialRole::active : MaterialRole::raised),
                        button.findColour (on ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId));
 }
 
@@ -503,7 +503,7 @@ void ThemeLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
 
         const auto tip = cap.getCentre().getPointOnCircumference (cap.getWidth() / 2 - (float) t.space.xxs, valueAngle);
         const auto base = cap.getCentre().getPointOnCircumference (cap.getWidth() / 4, valueAngle);
-        art.setColour (textColour (m, t.roles.textPrimary));
+        art.setColour (textColour (t, m, t.roles.textPrimary));
         art.drawLine ({ base, tip }, (float) t.line * 2);
     });
 }

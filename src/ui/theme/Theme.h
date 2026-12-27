@@ -115,6 +115,7 @@ struct Material
     std::optional<LineColour> text;   // text and drawings inside it (a screen's, a lit button's)
     float radius = 0.0f;
     bool fullyRound = false;          // radius 999
+    bool nested = false;              // radius "nest": fits inside its panel's corner (graphics.md "Containers", 1)
     bool pixel = false;               // shape: pixel
 };
 
@@ -179,9 +180,9 @@ struct Parts
     struct Fader { MaterialRole track = MaterialRole::inset; float width = 0.0f; } fader;
     /** A floating panel: its outline (unset colour: edge) and a drop shadow, `darkness` 0 for none (DRAFT defaults). */
     struct Float { std::optional<juce::Colour> outline; float shadow = 8.0f, offset = 2.0f, darkness = 0.3f; } floating;
-    /** A panel's header tabs (docking.md "Panel tabs", DRAFT look): the tabs not selected sit back in a strip of the
-        `back` material; the selected one is a gap in it, outlined on its top and sides in edge (`outline`), so it
-        opens into the panel; while the panel has focus, an accent line `focus` px tall tops it (0: none). */
+    /** A panel's header tabs (docking.md "Panel tabs", DRAFT look): the selected tab sits in a box of the `back`
+        material, with its outline or without (`outline`); the others are quiet words. While the panel has focus, an
+        accent line `focus` px tall runs along the box's foot (0: none). */
     struct Tab { MaterialRole back = MaterialRole::inset; bool outline = true; float focus = 2.0f; } tab;
     int gridLines = 2;       // 0 none, 1 bars, 2 the editing grid, 3 at least eighths, 4 at least sixteenths
     int screenGrid = 0;      // divisions over device screens
@@ -288,6 +289,7 @@ struct Theme
     Background background;
     float lightAngle = 0.0f;   // degrees clockwise from up, to where the light comes from
     int gap = 0;               // space between zones; 0 docks them
+    float nestedCorner = 0.0f; // what "nest" comes to: a box's corner against its panel's
     PostSpec post;
     Cables cables;
 

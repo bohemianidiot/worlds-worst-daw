@@ -178,7 +178,7 @@ void TransportBar::lookAndFeelChanged()
     punchButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     overdubButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     // The clock's digits in its screen's own text colour, where the screen has one.
-    position.setColour (juce::Label::textColourId, textColour (t.material (MaterialRole::screen, "transport/position"), t.roles.textPrimary));
+    position.setColour (juce::Label::textColourId, textColour (t, t.material (MaterialRole::screen, "transport/position"), t.roles.textPrimary));
     clickVolume.setTextBoxStyle (juce::Slider::TextBoxRight, false, ThemeText::fitWidth (t, TextStyle::readout, "100%"), t.size.row);
     resized();
     repaint();

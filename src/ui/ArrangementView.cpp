@@ -85,6 +85,8 @@ ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Select
     makeProperties (*this, describe(), &storage, actions, *this, true);
     addAndMakeVisible (headerColumn);
     addAndMakeVisible (mainColumn);
+    cutsItsContent (headerColumn);
+    cutsItsContent (mainColumn);
     headerColumn.addAndMakeVisible (addTrack);
     addTrack.setWantsKeyboardFocus (false);
     addTrack.onClick = [this]

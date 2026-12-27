@@ -448,7 +448,7 @@ void SessionView::paint (juce::Graphics& g)
             const auto area = bounds.reduced (t.space.xxs);
             const auto& material = t.material (MaterialRole::raised, "arrangement/session/scene");
             paintMaterial (g, area.toFloat(), material, { t, this });
-            const auto ink = textColour (material, t.roles.textPrimary);
+            const auto ink = textColour (t, material, t.roles.textPrimary);
             if (const auto colour = sceneColour (edit, scene); colour >= 0)
             {
                 const juce::Graphics::ScopedSaveState shape (g);
@@ -533,7 +533,7 @@ void SessionView::paintTake (juce::Graphics& g, juce::Rectangle<int> bounds, con
     const auto text = waiting ? "In " + juce::String ((int) std::ceil (-progress.beats))
                       : progress.length > 0.0 ? "Bar " + juce::String (barNow) + " of " + juce::String ((int) std::ceil (progress.length / bar - 1.0e-6))
                                               : "Bar " + juce::String (barNow);
-    g.setColour (textColour (material, t.roles.textPrimary));
+    g.setColour (textColour (t, material, t.roles.textPrimary));
     ThemeText::draw (g, t, TextStyle::small, text, buttonIn (bounds).withLeft (buttonIn (bounds).getRight()).withRight (area.getRight() - t.space.xs).toFloat(), juce::Justification::centredLeft);
     if (! waiting && progress.length > 0.0)
         paintProgress (g, area, radius, progress.beats / progress.length, t.roles.stateRecord);

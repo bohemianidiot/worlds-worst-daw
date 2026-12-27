@@ -341,9 +341,7 @@ void TimelineRuler::paint (juce::Graphics& g)
         {
             // The marker's spot, inside the flag's rounded corners.
             juce::Graphics::ScopedSaveState keep (g);
-            juce::Path shape;
-            shape.addRoundedRectangle (flag.area, part.radius);
-            g.reduceClipRegion (shape);
+            clipToShape (g, flag.area, part.radius);
             g.fillRect (flag.area.getX(), flag.area.getY(), lw, flag.area.getHeight());
         }
         if (part.outline > 0.0f)

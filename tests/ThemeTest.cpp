@@ -476,10 +476,9 @@ public:
         round.fullyRound = true;
         expectEquals (wwd::materialRadius (round, { 40.0f, 40.0f }), 20.0f);
         expectEquals (wwd::materialRadius (round, { 100.0f, 60.0f }), 16.0f);
-        expectEquals (wwd::concentricRadius (20.0f, 20.0f, 8.0f), 12.0f);
-        expectEquals (wwd::concentricRadius (20.0f, 4.0f, 8.0f), 1.0f);
-        expectEquals (wwd::cornerPadding (20.0f), 6);
-        expectEquals (wwd::cornerPadding (100.0f), 12);
+        expectEquals (wwd::nest (20.0f, 8.0f), 12.0f);
+        expectEquals (wwd::nest (9.0f, 8.0f), 3.0f);   // never sharper than 3
+        expectEquals (wwd::nest (0.0f, 8.0f), 0.0f);   // but square stays square
 
         beginTest ("Pixel shape: a round control is a stepped circle even when the material's corners are square");
         {

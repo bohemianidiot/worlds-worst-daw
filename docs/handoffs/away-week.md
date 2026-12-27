@@ -26,7 +26,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 2 | Direction: the roadmap re-planned, windows and workspaces researched (no code) | Opus | done 2026-12-26: [roadmap.md](../roadmap.md) "The finish line", [22](../roadmap/22-first-song.md), [23](../roadmap/23-version-1.md), [tools.md](../systems/tools.md), [workspaces.md](../systems/workspaces.md) |
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
-| 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | not started |
+| 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | **5.1 done** (2026-12-26); 5.2 begun: section 5, "How it went" |
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | not started |
 | 7 | Tools for every window that needs them | Opus | not started |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
@@ -121,6 +121,10 @@ Build steps 5.1 to 5.5 of [graphics.md](../systems/graphics.md), in that order, 
 - **5.5 keeping up,** and the marker that stops a theme from crashing the app twice.
 Too much for one chat: hand over after 5.3 if it passes 150k tokens.
 
+**How it went:**
+- **The screenshot run's crash** was real and could reach you: delete a stock device whose control had moved, press Play. Fixed (`ab114b5`), with a test that crashed before.
+- **5.1:** the rule is functions (`containerInset`, `nest`, `runToEdge`, `wordInset`), not a base class. `tests/ContainerTest.cpp` fails 75 checks with the old clipping put back. Every theme looked at before and after at 100 and 150 %. Porcelain's dark-on-dark selection was its glow filling the whole row. It costs about 8 px of height a panel, so the smallest window shows a little less of the tracks.
+
 ## 6. Graphics, built 2
 Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `prototypes/graphics-page/` is the picture to match, in behaviour and in how little it shows: 2 controls, then 10 (and up to 4 of the theme's own), then 6 for whatever you click with 17 behind a button.
 - 6.1 the Look panel, Themes and Adjust; 6.2 Everything, *Pick a part* and search, and the old page and its tabs go; 6.3 Code, live both ways; 6.4 packs; 6.5 themes retuned (Porcelain with colour) and the docs turned round to the new spec.
@@ -189,3 +193,6 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   3. **Try it:** save a song on the PC, open it on the Mac, save on both, and see that nothing is lost. The tests stand in for this; no two real computers have done it.
   4. **Export** takes the interface's sample rate unless you pick another. Right?
   5. **Stereo inputs aren't built:** section 1b says what's in the way, and it needs the Scarlett there.
+- **Corners (session 5).** Pictures before and after are with the conductor's messages. DRAFT, yours to call:
+  1. **Tabs:** the one you're on sits in a box, the others are plain words; the grey strip behind them is gone. Clear enough which one is on?
+  2. **Porcelain's** panels are 16 px round (20 before) and its buttons 8 (10 before); **Lava's** panels 18 (22 before).

@@ -765,7 +765,7 @@ DeviceFace::~DeviceFace() = default;
 juce::Rectangle<float> DeviceFace::screenArea() const
 {
     const auto& t = themeOf (*this);
-    const auto inset = std::max (t.space.s, Panel::insetsFor (t, t.material (MaterialRole::screen, "devices/screen")));
+    const auto inset = containerInset (t, t.material (MaterialRole::screen, "devices/screen"));
     return getLocalBounds().toFloat().reduced ((float) inset);
 }
 
@@ -776,7 +776,7 @@ void DeviceFace::paint (juce::Graphics& g)
     const auto bounds = getLocalBounds().toFloat();
     paintMaterial (g, bounds, screen, { t, this });
 
-    const auto ink = textColour (screen, t.roles.accent);
+    const auto ink = textColour (t, screen, t.roles.accent);
     const auto faint = ink.withMultipliedAlpha (0.22f);
     paintArt (g, *this, Post::Kind::screens, bounds, [&] (juce::Graphics& art)
     {

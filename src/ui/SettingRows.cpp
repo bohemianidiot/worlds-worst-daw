@@ -22,7 +22,7 @@ struct LeftClicks final : Base
 
 int settingsCardPadding (const Theme& t)
 {
-    return std::max (t.space.m, Panel::insetsFor (t, t.material (MaterialRole::card, "settings/section")));
+    return containerInset (t, t.material (MaterialRole::card, "settings/section"));
 }
 
 void paintSettingsCard (juce::Graphics& g, juce::Component& c, juce::Rectangle<int> content)

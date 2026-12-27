@@ -1,4 +1,5 @@
 #include "Portal.h"
+#include "Container.h"
 #include "DragFeel.h"
 #include "MapSpot.h"
 #include "StyleMenu.h"
@@ -417,7 +418,7 @@ public:
                 g.setColour (on ? t.roles.textMuted : t.roles.textDisabled);
                 ThemeText::draw (g, t, TextStyle::small, row.units[(size_t) row.unit()].name, unit.withTrimmedRight ((float) (t.space.m + t.space.xxs)), juce::Justification::centredRight);
             }
-            g.setColour (on ? textColour (m, t.roles.textPrimary) : t.roles.textDisabled);
+            g.setColour (on ? textColour (t, m, t.roles.textPrimary) : t.roles.textDisabled);
             ThemeText::draw (g, t, TextStyle::readout, valueText(), inside, row.kind == PortalRow::Kind::slider ? juce::Justification::centred : juce::Justification::centredLeft);
         }
     }
@@ -1165,6 +1166,7 @@ Portal::Portal (PortalDescription d, AppPropertyStorage* s)
         view.setScrollOnDragMode (juce::Viewport::ScrollOnDragMode::never);
         view.setWantsKeyboardFocus (false);
         addAndMakeVisible (view);
+        runToEdge (view);
     };
     scrolling (viewport, *column);
     scrolling (adjViewport, *adjColumn);

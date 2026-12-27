@@ -51,8 +51,8 @@ Headers, lanes and colours:
 - **Tempo and metre icons.** *Taste, S.*
 
 Theme engine and graphics:
-- **Rethink rounded corners, not patch them:** a rounded container lays its content out inside what its radius leaves free; clips still run past a panel's edge near corners, and the track list's cut doesn't follow the container's edge. On Lava, headers and tabs don't line up with corners and the main workspace shows a dark square at its corners. *Change of mind, M.*
-- **Tabs:** the tab strip starts where the panel's corner curve ends; how tabs look (shape, weight, the selected one); Console 70 and Terminal show dark-on-dark selected tab text; a panel with one tab drops the tab look (keep it). *S each.*
+- *Built 2026-12-26 (graphics.md 5.1), to look at.* **Rethink rounded corners, not patch them:** a rounded container lays its content out inside what its radius leaves free; clips still run past a panel's edge near corners, and the track list's cut doesn't follow the container's edge. On Lava, headers and tabs don't line up with corners and the main workspace shows a dark square at its corners. *Change of mind, M.*
+- *Built 2026-12-26 (graphics.md 5.1): the selected tab is a box, the rest are words; to look at.* **Tabs:** the tab strip starts where the panel's corner curve ends; how tabs look (shape, weight, the selected one); Console 70 and Terminal show dark-on-dark selected tab text; a panel with one tab drops the tab look (keep it). *S each.*
 - **Menus: contrast, not solid.** 9.0 made menus opaque on every look; a look should be able to have see-through menus where they stay readable (a Style setting, default solid). A `menu` material with a readability check if a theme ever needs its own menu look. *Spec gap, S.*
 - *Fixed 2026-12-23: the outline moves towards white or black until it reads 3:1, tested on every preset.* **Selection must stand out** (Lava's purple selection vanishes on its background): strong contrast, checked by the readability guard. *Bug, S.*
 - **Better fonts**, defaults and custom choices; **a pixel font for pixel looks** (Press Start 2P is available; does the Pixel look use it for headings? Stephen's call). *M, S.*
@@ -106,8 +106,8 @@ What to do about it: the fault first, then the largest gain first.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip (`notes.root`, `space.xs` wide) isn't a Style element.
 - **The EQ picture** (2026-12-23): the analyser's shade (30% of the ink), fall, 3 dB/octave tilt and −80 to 0 dB range, and the response's fill (18% of the ink), ±18 dB range, curve width (two thirds of a knob arc) and handle size (`space.m`) are constants in DeviceFace.cpp and Spectrum.h. A dot mark on a track is three times the mark's width.
 - **Pop-out window border** (4 px): not a style.
-- **Porcelain's selected things are dark on dark** (2026-12-24, session G's screenshots): a selected track header and a selected beat row go mid-grey under names that stay dark. *Bug, S.*
-- **Porcelain's soft shadows are cut off in straight lines** at the edges of what holds them (beside the window's panels, the device chain, buttons in the headers). *Bug, S.*
+- *Fixed 2026-12-26 (graphics.md 5.1: the selection's glow filled the whole thing; now it runs round the line).* **Porcelain's selected things are dark on dark** (2026-12-24, session G's screenshots): a selected track header and a selected beat row go mid-grey under names that stay dark. *Bug, S.*
+- *Fixed 2026-12-26 (graphics.md 5.1).* **Porcelain's soft shadows are cut off in straight lines** at the edges of what holds them (beside the window's panels, the device chain, buttons in the headers). *Bug, S.*
 - **Track marks don't agree** in Graphite: a bar in the Arrangement is coloured by the track's type, in the Mixer and the Session grid by the track. *Taste, S.*
 - **The Notes tool icons'** stroke (1.5 lines) in NotesView.
 - **Beat view (9.0b):** a row's note name in `text.muted`, the drag line in `accent`: roles, not elements.

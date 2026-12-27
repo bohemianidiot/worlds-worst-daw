@@ -959,7 +959,7 @@ void BeatView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds().reduced (t.space.l);
-    const auto cardInset = Panel::insetsFor (t, t.material (MaterialRole::card));
+    const auto cardInset = containerInset (t, t.material (MaterialRole::card));
     // The header: the name, then Length, Groove and the modes at the right. Too narrow for one line (a panel at the
     // side), the modes get a line of their own below.
     const auto modesWidth = (int) modeButtons.size() * t.size.button + 3 * t.space.xs;

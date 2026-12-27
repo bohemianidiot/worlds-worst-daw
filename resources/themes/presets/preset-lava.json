@@ -154,7 +154,7 @@
         "color": "mix(backdrop, #000000, 0.75)@0.6"
       },
       "grain": 0.03,
-      "radius": 22
+      "radius": 18
     },
     "card": {
       "fill": "#FFFFFF0A",
@@ -167,7 +167,7 @@
         "top": "#FFFFFF@0.12",
         "bottom": null
       },
-      "radius": 16
+      "radius": "nest"
     },
     "raised": {
       "fill": "#FFFFFF14",
@@ -278,7 +278,7 @@
             "color": "mix(backdrop, #000000, 0.75)@0.6"
           },
           "grain": 0.03,
-          "radius": 22
+          "radius": 18
         }
       }
     },
@@ -327,7 +327,7 @@
             "top": "#FFFFFF@0.12",
             "bottom": null
           },
-          "radius": 16
+          "radius": "nest"
         }
       }
     },

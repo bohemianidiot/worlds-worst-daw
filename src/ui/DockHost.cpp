@@ -441,11 +441,6 @@ int DockHost::dropMargin() const
     return ThemeLookAndFeel::theme (*this).size.row;
 }
 
-void DockHost::paint (juce::Graphics& g)
-{
-    paintOutsideLayers (g, *this);   // floating panels' shadows and glows
-}
-
 const juce::Image* DockHost::glassUnder (const juce::Component& c, float blur, float saturate, float& pixelsPerPx, juce::Point<float>& topLeft)
 {
     // Only a float sees the docked panels: find the panel `c` is in, a child of this.

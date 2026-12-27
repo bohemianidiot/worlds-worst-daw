@@ -90,12 +90,26 @@ float materialRadius (const Material&, juce::Rectangle<float> box, std::optional
 /** Clips `g` to a rounded rectangle: content drawn edge to edge inside a rounded shape (a track's mark) keeps to its corners. */
 void clipToShape (juce::Graphics&, juce::Rectangle<float> shape, float radius);
 
-/** A box `inset` px into a container corner of `containerRadius` follows its curve (concentric corners). */
-float concentricRadius (float radius, float containerRadius, float inset);
+/** The corner of a box that sits `inset` px inside a holder's (graphics.md "Containers", 1): both curves share a centre.
+    Square inside a square holder, else never tighter than 3 px. */
+float nest (float holderRadius, float inset);
 
-/** Padding that keeps content clear of a corner: round(min(r, 40) × 0.29). */
-int cornerPadding (float radius);
+/** How far in what a container holds starts (graphics.md "Containers", 2): clear of its corners, outline, inner shading
+    and corner marks, and its own `padding`; never under space.m. */
+int containerInset (const Theme&, const Material&);
 
-/** The colour of text and lines inside a material: its `text`, else `fallback`. */
-juce::Colour textColour (const Material&, juce::Colour fallback);
+/** Whether `area` reaches into one of the corner squares of a rounded `shape`: the only places a round cut shows. */
+bool touchesCorner (juce::Rectangle<float> area, juce::Rectangle<float> shape, float radius);
+
+/** The box `c` sits in: the nearest component round it that paints a surface, in `c`'s own coordinates. */
+struct Surround { juce::Rectangle<float> area; float radius = 0.0f, outline = 0.0f; };
+std::optional<Surround> surfaceRound (const juce::Component& c);
+
+/** Says `c` cuts what it holds off at its edges, as a scrolling view does, so shadows inside it stop there too. */
+void cutsItsContent (juce::Component& c);
+
+/** The colour of text and lines inside a material: its `text`, else `fallback` where that reads on the material as it
+    shows over a panel, else black or white; a colour other than the theme's own text keeps its hue and is moved until
+    it reads at 3:1 (graphics.md "Containers", 10). */
+juce::Colour textColour (const Theme&, const Material&, juce::Colour fallback);
 } // namespace wwd

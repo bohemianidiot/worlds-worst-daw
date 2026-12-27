@@ -46,6 +46,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     BrowserTest.cpp
     SourceRulesTest.cpp
     PanelTest.cpp
+    ContainerTest.cpp
     WorkspaceTest.cpp
     WrittenNotesTest.cpp
     PortabilityTest.cpp
@@ -137,6 +138,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeLookAndFeel.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeText.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/Container.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Panel.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Workspace.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/CurveLaneEditor.cpp

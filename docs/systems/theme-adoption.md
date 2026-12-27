@@ -70,9 +70,9 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 ### 3. Panels and layout (11.13) `[F]`
 - **`Panel`** (`src/ui/Panel.{h,cpp}`): the container for a zone. It owns a header (name; later the drag handle, tab strip and collapse chevron) and holds one content component.
   - It paints its zone's `panel` material.
-  - Its **content insets** are the largest of: `cornerPadding (radius)`, stroke width, inner bevel size, decal `size + inset`, and `space.s`.
+  - Its **content insets** are `containerInset` of its material (graphics.md "Containers", 2, since 2026-12-26).
   - The content never draws in the inset band, so corners, bevels and screws stay clear.
-  - Cards inside get the same rule from the `card` material: `Panel::insetsFor (const Material&)` is one function used by both.
+  - Cards inside get the same rule from the `card` material: `containerInset` is one function used by both.
 - **Layout from JUCE**: views lay out with `juce::FlexBox` and `juce::Grid` (part of JUCE, no new dependency), with gaps from `space.*`. A control's width comes from its text (`ThemeText::width` plus padding), with token sizes as minimums only. Chips wrap into **balanced rows**, never one orphan.
 - **The main window** is a small **layout tree** (`Workspace`, data): splits (row or column, with sizes) of panels. Today's arrangement is the default tree:
   - transport across the top;
@@ -85,13 +85,13 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
   - Panel titles (DRAFT): Sounds, Arrangement / Mixer / Beat, Devices. The view in a window of its own takes its panel with it.
 - **Settings** is laid out by the same `Panel` and FlexBox rules: section cards with a header, a label column, `space.m` between rows and `space.l` between a row and its hint, hints aligned to the controls. **Settings spacing is fixed** (its own zone's `space` scale, not `adjust.space`) so a dense theme can't crush it (DRAFT).
 - The menu bar, transport and status strip are panels too, with no header. The menu bar and status strip hold one line of body text; the transport one row of controls.
-- Mixer strips and device cards keep their content inside `Panel::insetsFor` of their card material (device cards never tighter than `space.m`).
+- Mixer strips and device cards keep their content inside `containerInset` of their card material.
 
 ### 4. Painter parity (11.14)
 - **Edge light** paints the whole side facing the light, corners included: the shape minus itself shifted by the edge width towards the light, clipped to the shape. That's the prototype's inset-shadow look. `straightRunOnly` goes.
 - **Pixel ring**: when the knob material is `pixel`, the value ring is drawn as stepped cells on the same 8 × 8 grid ratio, not as a smooth arc.
 - **Switch and slider thumbs** ask for a circle (as knob caps do), so a pixel material steps them. Like a knob cap, a thumb stays round in a square theme; its fill, outline and depth follow the material.
-- **Concentric content**: thumbnails, fields and screens painted inside a rounded card take `concentricRadius`.
+- **Concentric content**: thumbnails, fields and screens painted inside a rounded card take `nest`.
 - The audit's `index.html` puts the prototype's shot and the app's side by side, so each of these is checked by eye.
 
 ### 5. Data and words (11.15)
@@ -148,7 +148,7 @@ Every surface a view fills, outlines or bands is a material role or a part. New 
 ## Tests
 - Source rules: no raw text drawing outside `ThemeText` and the LookAndFeel; no raw surface fills or outlines in views.
 - `ThemeText`: Terminal's `case: uppercase` uppercases a `title`, never a `readout`; tracking widens `width`.
-- `Panel::insetsFor`: radius 22 → at least 6; a 2 px bevel → at least 2; a screw decal of 10 px at inset 4 → at least 14.
+- `containerInset`: radius 22 → at least 7; a 2 px bevel → at least 2; a screw decal of 10 px at inset 4 → at least 14.
 - Balanced wrap: 7 chips that fit 6 per row make rows of 4 + 3.
 - Readability: every shipped preset's headers pass in both modes; clip names read at 4.5:1 on any fill (`textOn` test).
 - Background slice: two windows at different screen positions sample the same colour at the same screen point.

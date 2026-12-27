@@ -1,11 +1,14 @@
 #include "Material.h"
 #include "RenderCaches.h"
+#include "ThemeLookAndFeel.h"
 
 namespace wwd
 {
 namespace
 {
-const juce::Identifier surfaceProperty { "wwdSurface" };   // paints a material across its bounds: a host
+const juce::Identifier surfaceProperty { "wwdSurface" };   // paints a material across its bounds: a host; its inset
+const juce::Identifier radiusProperty { "wwdRadius" }, outlineProperty { "wwdOutline" };   // that surface's own
+const juce::Identifier cutsProperty { "wwdCuts" };         // cuts what it holds off at its edges (cutsItsContent)
 
 juce::Colour lift (juce::Colour c, juce::Colour towards, float t)
 {
@@ -145,21 +148,25 @@ struct Outside
     float radius = 0.0f, lightAngle = 0.0f, opacity = 1.0f;
     juce::Colour backdrop;
     juce::Rectangle<int> area;   // where it was in the window when recorded
+    float room = 1000.0f;        // how far out it may reach before something would cut it
 
     bool sameShape (const Outside& o) const
     {
-        return shadow == o.shadow && glow == o.glow && radius == o.radius && opacity == o.opacity && area == o.area;
+        return shadow == o.shadow && glow == o.glow && radius == o.radius && opacity == o.opacity && area == o.area && room == o.room;
     }
     bool sameLight (const Outside& o) const { return lightAngle == o.lightAngle && backdrop == o.backdrop; }
 
-    /** How far outside the shape it reaches. */
+    /** How far outside the shape it reaches: a blur is nothing 1.5 times its size out (three box passes). */
+    static float reachOf (const Material::Depth& d) { return shadowBlur (d) * 1.5f + d.offset * d.strength; }
+    static float reachOf (const Material::Glow& gl) { return glowBlur (gl) * (gl.k > 1.2f ? 2.2f : 1.0f) * 1.5f; }
+    static float shadowBlur (const Material::Depth& d) { return d.size * std::min (1.6f, 0.4f + 0.6f * d.strength); }
+    static float glowBlur (const Material::Glow& gl)   { return gl.size * std::min (3.0f, 0.5f + gl.k * 0.5f); }
     float reach() const
     {
-        auto r = 0.0f;
-        if (shadow) r = std::max (r, shadow->size * 1.6f * 1.5f + shadow->offset * 2 + 2);
-        if (glow)   r = std::max (r, glow->size * 3 * 2.2f * 1.5f + 2);
-        return r;
+        return std::min (room, std::max (shadow ? reachOf (*shadow) : 0.0f, glow ? reachOf (*glow) : 0.0f));
     }
+    /** What a reach is drawn at, so it has faded to nothing where its room ends. */
+    float fit (float wanted) const { return wanted > room ? room / wanted : 1.0f; }
 };
 
 std::map<const juce::Component*, Outside>& outsides()
@@ -196,6 +203,39 @@ OutsideWatcher& watcher()
     return w;
 }
 
+/** Whether what's in `c` is cut off at its edges: a scrolling view, or one that says so (cutsItsContent). */
+bool cuts (const juce::Component& c)
+{
+    return dynamic_cast<const juce::Viewport*> (&c) != nullptr || c.getProperties().contains (cutsProperty);
+}
+
+/** How far a shadow round `c` may reach (graphics.md "Containers", 6): its holder's inset, or between a window's panels
+    twice the gap; and never past the edge of what scrolls it. */
+float roomRound (const juce::Component& c)
+{
+    auto room = 1000.0f;
+    for (const auto* p = c.getParentComponent(); p != nullptr; p = p->getParentComponent())
+    {
+        const auto at = p->getLocalArea (&c, c.getLocalBounds());
+        const auto* holder = p->getParentComponent();
+        const auto scrolled = holder != nullptr && dynamic_cast<const juce::Viewport*> (holder->getParentComponent()) != nullptr;
+        if (scrolled || p->getProperties().contains (cutsProperty))
+            room = std::min (room, (float) std::max (0, std::min (at.getX(), p->getWidth() - at.getRight())));
+        if (scrolled)
+            room = std::min (room, (float) std::max (0, std::min (at.getY(), p->getHeight() - at.getBottom())));
+        if (const auto* inset = p->getProperties().getVarPointer (surfaceProperty))
+            return std::min (room, (float) (double) *inset);
+    }
+    return std::min (room, 2.0f * (float) ThemeLookAndFeel::window().getTheme().gap);
+}
+
+/** The same for something `c` paints in itself: `c`'s own inset where it's a surface. */
+float roomIn (const juce::Component& c)
+{
+    const auto* inset = c.getProperties().getVarPointer (surfaceProperty);
+    return inset != nullptr ? (float) (double) *inset : roomRound (c);
+}
+
 /** Keeps what `c` needs painted outside it; when that changes (or it moves), the window repaints around the old and
     the new, so the host catches up a frame later. */
 void recordOutside (const juce::Component& c, Outside o)
@@ -204,6 +244,7 @@ void recordOutside (const juce::Component& c, Outside o)
     const auto found = map.find (&c);
     auto* window = c.getTopLevelComponent();
     o.area = window->getLocalArea (&c, c.getLocalBounds());
+    o.room = roomRound (c);
     if (found == map.end() && ! o.shadow.has_value() && ! o.glow.has_value())
         return;
     if (found != map.end() && found->second.sameShape (o))
@@ -238,6 +279,8 @@ void recordOutside (const juce::Component& c, Outside o)
 /** 1. Outer shadow (drop, soft) and glow, outside the shape only. */
 void paintOutside (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> r, const Outside& o)
 {
+    if (o.room < 1.0f)
+        return;
     juce::Graphics::ScopedSaveState state (g);
     juce::Path outside;
     outside.addRectangle (r.expanded (o.reach() + 4));
@@ -251,8 +294,9 @@ void paintOutside (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<flo
     {
         const auto& d = *o.shadow;
         const auto k = d.strength;
-        const auto blur = d.size * std::min (1.6f, 0.4f + 0.6f * k);
-        const auto off = d.offset * k;
+        const auto fit = o.fit (Outside::reachOf (d));
+        const auto blur = Outside::shadowBlur (d) * fit;
+        const auto off = d.offset * k * fit;
         if (d.kind == Material::Depth::Kind::drop)
             paintMask (g, grid, r, o.radius, blur, false, -u * off, colour (d.colour, std::min (1.5f, k)));
         else if (d.kind == Material::Depth::Kind::soft)
@@ -264,7 +308,7 @@ void paintOutside (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<flo
     if (o.glow && o.glow->strength > 0.0f && o.glow->k > 0.0f)
     {
         const auto& gl = *o.glow;
-        const auto size = gl.size * std::min (3.0f, 0.5f + gl.k * 0.5f);
+        const auto size = Outside::glowBlur (gl) * o.fit (Outside::reachOf (gl));
         const auto a = std::min (1.0f, gl.strength * gl.k);
         paintMask (g, grid, r, o.radius, size * 0.3f, false, {}, colour (gl.colour, a));
         paintMask (g, grid, r, o.radius, size, false, {}, colour (gl.colour, a * 0.75f));
@@ -299,10 +343,41 @@ float materialRadius (const Material& m, juce::Rectangle<float> box, std::option
     return std::max (0.0f, std::min (r, shortSide / 2));
 }
 
-float concentricRadius (float radius, float containerRadius, float inset)
+float nest (float holderRadius, float inset)
 {
-    return std::min (radius, std::max (1.0f, containerRadius - inset));
+    return holderRadius <= 0.0f ? 0.0f : std::max (3.0f, holderRadius - inset);
 }
+
+int containerInset (const Theme& t, const Material& m)
+{
+    const auto stroke = m.stroke.has_value() ? m.stroke->width : 0.0f;
+    const auto radius = m.fullyRound ? 40.0f : m.radius;
+    auto inset = std::max ({ (float) t.space.m, 0.29f * std::min (radius, 40.0f) + stroke, m.padding });
+    if (m.inner.has_value())
+        inset = std::max (inset, m.inner->size);
+    if (m.decals.has_value())
+        inset = std::max (inset, m.decals->size + m.decals->inset);
+    return (int) std::ceil (inset);
+}
+
+bool touchesCorner (juce::Rectangle<float> area, juce::Rectangle<float> shape, float radius)
+{
+    for (const auto x : { shape.getX(), shape.getRight() - radius })
+        for (const auto y : { shape.getY(), shape.getBottom() - radius })
+            if (area.intersects (juce::Rectangle<float> (x, y, radius, radius)))
+                return true;
+    return false;
+}
+
+std::optional<Surround> surfaceRound (const juce::Component& c)
+{
+    for (const auto* p = c.getParentComponent(); p != nullptr; p = p->getParentComponent())
+        if (const auto& about = p->getProperties(); about.contains (surfaceProperty))
+            return Surround { c.getLocalArea (p, p->getLocalBounds()).toFloat(), (float) about[radiusProperty], (float) about[outlineProperty] };
+    return {};
+}
+
+void cutsItsContent (juce::Component& c) { c.getProperties().set (cutsProperty, true); }
 
 void clipToShape (juce::Graphics& g, juce::Rectangle<float> shape, float radius)
 {
@@ -311,14 +386,14 @@ void clipToShape (juce::Graphics& g, juce::Rectangle<float> shape, float radius)
     g.reduceClipRegion (p);
 }
 
-int cornerPadding (float radius)
+juce::Colour textColour (const Theme& t, const Material& m, juce::Colour fallback)
 {
-    return juce::roundToInt (std::min (radius, 40.0f) * 0.29f);
-}
-
-juce::Colour textColour (const Material& m, juce::Colour fallback)
-{
-    return m.text.has_value() ? lineColour (*m.text, m.fill.main()) : fallback;
+    if (m.text.has_value())
+        return lineColour (*m.text, m.fill.main());
+    const auto panel = shownOver (t.material (MaterialRole::panel), t.background.base.withAlpha (1.0f));
+    const auto seen = shownOver (m, panel);
+    // The theme's plain text turns black or white where it must; a colour that says something (record red) keeps its hue.
+    return fallback == t.roles.textPrimary ? textOn (fallback, seen) : standOut (fallback, seen, 3.0);
 }
 
 void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Material& m, const PaintContext& ctx,
@@ -350,16 +425,27 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
 
     // 1. Outside the shape: a component painting across its whole bounds hands this to its parent (JUCE clips it to
     //    its bounds); anything smaller paints it here.
-    const Outside outside { nullptr, m.shadow, m.glow, radius, lightAngle, m.opacity, backdrop };
+    Outside outside { nullptr, m.shadow, m.glow, radius, lightAngle, m.opacity, backdrop };
     const bool wholeComponent = ctx.component != nullptr && r.contains (ctx.component->getLocalBounds().toFloat().reduced (0.5f));
     if (wholeComponent)
     {
         // Marked for good: a component's own surface is what it is, whatever state it paints.
-        const_cast<juce::Component*> (ctx.component)->getProperties().set (surfaceProperty, true);
+        auto& properties = const_cast<juce::Component*> (ctx.component)->getProperties();
+        properties.set (surfaceProperty, containerInset (t, m));
+        properties.set (radiusProperty, radius);
+        properties.set (outlineProperty, m.stroke.has_value() ? grid.line (m.stroke->width * (float) t.line) : 0.0f);
         recordOutside (*ctx.component, outside);
     }
     else if (m.shadow.has_value() || m.glow.has_value())
+    {
+        // Drawn here, so the component's own edges are what would cut it.
+        if (ctx.component != nullptr)
+        {
+            const auto all = ctx.component->getLocalBounds().toFloat();
+            outside.room = std::max (0.0f, std::min ({ r.getX(), r.getY(), all.getRight() - r.getRight(), all.getBottom() - r.getBottom(), roomIn (*ctx.component) }));
+        }
         paintOutside (g, grid, r, outside);
+    }
 
     if (pixelCircle)
     {
@@ -571,7 +657,12 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
 
     // A surface is a host: its children's shadows and glows go over it, under them.
     if (wholeComponent)
+    {
+        juce::Graphics::ScopedSaveState state (g);
+        if (radius > 0.0f && touchesCorner (g.getClipBounds().toFloat(), r, radius))   // cut to its shape, never to its rectangle
+            g.reduceClipRegion (shape);
         paintOutsideLayers (g, *ctx.component);
+    }
 }
 
 void paintOutsideLayers (juce::Graphics& g, const juce::Component& host)
@@ -579,24 +670,23 @@ void paintOutsideLayers (juce::Graphics& g, const juce::Component& host)
     if (outsides().empty())
         return;
     const PixelGrid grid (g, &host);
-    // Children, and the children of containers that paint no surface of their own (a surface paints its own),
-    // clipped to every container on the way (a viewport shows only part of what's in it).
+    // Children, and the children of components that paint no surface of their own (a surface paints its own), clipped
+    // only to those on the way that cut what they hold: a plain row of buttons must not cut their shadows square.
     const std::function<void (const juce::Component&, juce::Rectangle<int>)> visit = [&] (const juce::Component& parent, juce::Rectangle<int> clip)
     {
         for (auto* child : parent.getChildren())
         {
             const auto bounds = host.getLocalArea (child, child->getLocalBounds());
-            if (! child->isVisible() || ! bounds.intersects (clip))
+            if (! child->isVisible() || ! bounds.intersects (clip) || ! child->getBounds().intersects (parent.getLocalBounds()))
                 continue;
             if (const auto found = outsides().find (child); found != outsides().end())
             {
                 juce::Graphics::ScopedSaveState state (g);
-                if (&parent != &host)
-                    g.reduceClipRegion (clip);
+                g.reduceClipRegion (clip);
                 paintOutside (g, grid, grid.snap (bounds.toFloat()), found->second);
             }
             if (! child->getProperties().contains (surfaceProperty))
-                visit (*child, clip.getIntersection (bounds));
+                visit (*child, cuts (*child) ? clip.getIntersection (bounds) : clip);
         }
     };
     visit (host, host.getLocalBounds());
@@ -657,7 +747,23 @@ void paintHeader (juce::Graphics& g, const juce::Component& c, const Theme& t, j
                   const juce::String& element, Side divider)
 {
     const auto& part = t.partsOf (element).header;
-    paintMaterial (g, area, t.material (part.material, element), { t, &c });
+    auto material = t.material (part.material, element);
+    const auto all = c.getLocalBounds().toFloat();
+    if (const auto& about = c.getProperties(); about.contains (surfaceProperty) && area != all
+        && (area.getX() <= all.getX() || area.getRight() >= all.getRight() || area.getY() <= all.getY() || area.getBottom() >= all.getBottom()))
+    {
+        // A strip along its own card's edge: cut to the card's shape, with no corners or shadow of its own.
+        material.radius = 0.0f;
+        material.fullyRound = false;
+        material.shadow.reset();
+        material.glow.reset();
+        juce::Graphics::ScopedSaveState state (g);
+        if (const auto radius = (float) about[radiusProperty]; radius > 0.0f)
+            clipToShape (g, all, radius);
+        paintMaterial (g, area, material, { t, &c });
+    }
+    else
+        paintMaterial (g, area, material, { t, &c });
     if (part.divider)
         paintDivider (g, c, t, area, divider);
 }
@@ -671,9 +777,8 @@ void paintGlow (juce::Graphics& g, juce::Rectangle<float> shape, float radius, j
 {
     if (glow <= 0.0f)
         return;
-    juce::Path p;
-    p.addRoundedRectangle (shape, radius);
-    juce::DropShadow (colour.withMultipliedAlpha (0.6f), juce::roundToInt (glow), {}).drawForPath (g, p);
+    const PixelGrid grid (g, nullptr);
+    paintMask (g, grid, grid.snap (shape), radius, glow, false, {}, colour.withMultipliedAlpha (0.6f));
 }
 
 void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chevron direction, std::optional<juce::Colour> colour)
@@ -709,9 +814,19 @@ void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> a
         return;
     const auto colour = part.colour.value_or (usual.value_or (selectionColour (t)));
     const auto box = area.reduced (part.width / 2);
-    paintGlow (g, box, std::max (0.0f, radius - part.width / 2), colour, part.glow);
+    const auto corner = std::max (0.0f, radius - part.width / 2);
     juce::Path outline;
-    outline.addRoundedRectangle (box, std::max (0.0f, radius - part.width / 2));
+    outline.addRoundedRectangle (box, corner);
+    if (part.glow > 0.0f)   // round the line, on both sides of it: a filled glow would lie over what's selected
+    {
+        const PixelGrid grid (g, nullptr);
+        const auto r = grid.snap (box);
+        const auto soft = colour.withMultipliedAlpha (0.6f);
+        paintOutside (g, grid, r, { nullptr, {}, Material::Glow { part.glow, 0.6f, 1.0f, colour }, corner, 0.0f, 1.0f, {} });
+        juce::Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (outline);
+        paintMask (g, grid, r, corner, part.glow, true, {}, soft);
+    }
     g.setColour (colour);
     g.strokePath (outline, juce::PathStrokeType (part.width));
 }

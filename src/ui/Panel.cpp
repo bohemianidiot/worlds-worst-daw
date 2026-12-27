@@ -29,6 +29,7 @@ void paintGrip (juce::Graphics& g, const Theme& t, juce::Rectangle<float> area, 
 Panel::Panel (Zone z, const juce::String& t, juce::Component& c) : zone (z), title (t), content (c)
 {
     addAndMakeVisible (content);
+    runToEdge (content);
     ThemeLookAndFeel::setZone (*this, zone);
 }
 
@@ -44,25 +45,10 @@ void Panel::setDividers (std::vector<Side> sides)
         repaint();
 }
 
-int Panel::insetsFor (const Theme& t, const Material& m)
-{
-    auto inset = (float) t.space.s;
-    constexpr auto pill = 40.0f;   // fully round: cornerPadding's largest radius
-    inset = std::max (inset, (float) cornerPadding (m.fullyRound ? pill : m.radius));
-    if (m.stroke.has_value())
-        inset = std::max (inset, m.stroke->width);
-    if (m.inner.has_value())
-        inset = std::max (inset, m.inner->size);
-    if (m.decals.has_value())
-        inset = std::max (inset, m.decals->size + m.decals->inset);
-    inset = std::max (inset, m.padding);
-    return (int) std::ceil (inset);
-}
-
 int Panel::insets() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return insetsFor (t, panelMaterial (t, floating));
+    return containerInset (t, panelMaterial (t, floating));
 }
 
 void Panel::setHeader (Header h)
@@ -134,7 +120,10 @@ std::vector<juce::Rectangle<int>> Panel::tabAreas() const
     const auto& h = headerTheme();
     auto area = headerArea();
     for (const auto& tab : header.tabs)
+    {
         out.push_back (area.removeFromLeft (ThemeText::fitWidth (h, TextStyle::button, tab) + 2 * h.space.m));
+        area.removeFromLeft (h.space.xs);
+    }
     return out;
 }
 
@@ -150,47 +139,27 @@ void paintTabStrip (juce::Graphics& g, const Theme& h, const Theme& fonts, const
     if (tabs.empty())
         return;
     const auto& part = h.partsOf ("window/tab").tab;
-    const auto selected = tabs[(size_t) juce::jlimit (0, (int) tabs.size() - 1, selectedIndex)].toFloat();
     const auto& back = h.material (part.back, "window/tab");
-    const auto corner = std::min (back.radius, selected.getHeight() / 2);
-
-    // The strip the others sit back in, with a gap where the selected tab opens into the panel.
+    const auto under = shownOver (panelMaterial (h), Backdrop::behind (on, tabs.front().toFloat().getCentre(), h));
+    for (int i = 0; i < (int) tabs.size(); ++i)
     {
-        const auto strip = tabs.front().getUnion (tabs.back()).toFloat();
-        juce::Graphics::ScopedSaveState state (g);
-        g.excludeClipRegion (selected.getSmallestIntegerContainer());
-        paintMaterial (g, strip, back, { h, &on });
-    }
-
-    // The selected tab's top and sides, open at the bottom; topped by the focus line while its panel has focus.
-    if (part.outline)
-    {
-        const auto line = (float) h.line;
-        const auto r = selected.reduced (line / 2, 0).withTrimmedTop (line / 2);
-        juce::Path outline;
-        outline.startNewSubPath (r.getBottomLeft());
-        outline.lineTo (r.getX(), r.getY() + corner);
-        outline.quadraticTo (r.getTopLeft(), { r.getX() + corner, r.getY() });
-        outline.lineTo (r.getRight() - corner, r.getY());
-        outline.quadraticTo (r.getTopRight(), { r.getRight(), r.getY() + corner });
-        outline.lineTo (r.getBottomRight());
-        g.setColour (h.roles.edge);
-        g.strokePath (outline, juce::PathStrokeType (line));
-    }
-    if (focused && part.focus > 0.0f)
-    {
-        g.setColour (h.roles.accent);
-        g.fillRoundedRectangle (selected.withHeight (part.focus).reduced (corner / 2, 0), part.focus / 2);
-    }
-
-    // What the names are read against: the strip over the panel over the window (a near-clear layer is never read as solid).
-    const auto well = over (back.fill.main(), shownOver (panelMaterial (h), Backdrop::behind (on, tabs.front().toFloat().getCentre(), h)));
-    for (size_t i = 0; i < tabs.size(); ++i)
-    {
-        // On a strip far from the panel's own colour the usual muted text can vanish.
-        const auto usual = (int) i == selectedIndex ? h.roles.textPrimary : h.roles.textMuted;
-        g.setColour ((int) i != selectedIndex && contrastRatio (over (usual, well), well) < 3.0 ? textOn (h.roles.textPrimary, well) : usual);
-        ThemeText::draw (g, fonts, style, labels[(int) i], tabs[i].toFloat(), juce::Justification::centred);
+        const auto area = tabs[(size_t) i].toFloat();
+        if (i != selectedIndex)
+            g.setColour (textOn (h.roles.textMuted, under));
+        else
+        {
+            PaintContext ctx { h, &on };
+            if (! part.outline)
+                ctx.outline = juce::Colours::transparentBlack;
+            paintMaterial (g, area, back, ctx);
+            if (focused && part.focus > 0.0f)
+            {
+                g.setColour (h.roles.accent);
+                g.fillRoundedRectangle (area.withTop (area.getBottom() - part.focus).reduced (std::max ((float) h.space.m, materialRadius (back, area)), 0.0f), part.focus / 2);
+            }
+            g.setColour (textColour (h, back, h.roles.textPrimary));
+        }
+        ThemeText::draw (g, fonts, style, labels[i], area, juce::Justification::centred);
     }
 }
 
@@ -273,12 +242,13 @@ void Panel::paint (juce::Graphics& g)
     else
     {
         g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, h, TextStyle::title, title, area.toFloat(), juce::Justification::centredLeft);
+        const auto words = area.withTrimmedLeft (wordInset (t, panelMaterial (t, floating)) - insets());
+        ThemeText::draw (g, h, TextStyle::title, title, words.toFloat(), juce::Justification::centredLeft);
         if (header.focused)   // the focus line, under the title only
         {
             const auto width = (float) ThemeText::fitWidth (h, TextStyle::title, title);
             g.setColour (t.roles.accent);
-            g.fillRect (juce::Rectangle<float> ((float) area.getX(), (float) area.getBottom() - h.partsOf ("window/tab").tab.focus,
+            g.fillRect (juce::Rectangle<float> ((float) words.getX(), (float) area.getBottom() - h.partsOf ("window/tab").tab.focus,
                                                 width, h.partsOf ("window/tab").tab.focus));
         }
     }

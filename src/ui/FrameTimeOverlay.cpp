@@ -53,7 +53,7 @@ void FrameTimeOverlay::frameDone (juce::Graphics& g)
     paintMaterial (g, box, screen, { t, &content });
     const auto text = frames.empty() ? juce::String ("Frame: -")
                                      : "Frame " + juce::String (frames.back().second, 1) + " ms, worst " + juce::String (worst(), 1);
-    g.setColour (textColour (screen, t.roles.textPrimary));
+    g.setColour (textColour (t, screen, t.roles.textPrimary));
     ThemeText::draw (g, t, TextStyle::readout, text, box.reduced ((float) t.space.s, 0), juce::Justification::centredLeft);
 }
 

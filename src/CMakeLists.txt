@@ -139,6 +139,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/OperationCard.cpp
     ui/GrooveShape.cpp
     ui/GrooveButton.cpp
+    ui/Container.cpp
     ui/Panel.cpp
     ui/PluginWindow.cpp
     ui/PluginsSection.cpp

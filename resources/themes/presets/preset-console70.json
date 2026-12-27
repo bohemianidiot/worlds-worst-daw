@@ -149,7 +149,7 @@
         "top": "#FFFFFF@0.6",
         "bottom": "#000000@0.1"
       },
-      "radius": 5
+      "radius": "nest"
     },
     "raised": {
       "fill": {
@@ -390,7 +390,7 @@
             "top": "#FFFFFF@0.6",
             "bottom": "#000000@0.1"
           },
-          "radius": 5
+          "radius": "nest"
         }
       }
     }

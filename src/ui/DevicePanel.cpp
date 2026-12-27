@@ -310,7 +310,7 @@ private:
     int inset() const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        return std::max (t.space.m, Panel::insetsFor (t, t.material (MaterialRole::card, "devices/card")));
+        return containerInset (t, t.material (MaterialRole::card, "devices/card"));
     }
 
     /** The face and its gap to the knobs: three knob columns wide (DRAFT). */
@@ -765,7 +765,7 @@ private:
             const auto element = isChain (s.rack) ? "devices/chain" : "devices/rack";
             paintMaterial (g, s.area.toFloat(), t.material (MaterialRole::panel, element), ctx);
         }
-        g.setColour (textColour (t.material (MaterialRole::panel, "devices/chain"), t.roles.textMuted));
+        g.setColour (textColour (t, t.material (MaterialRole::panel, "devices/chain"), t.roles.textMuted));
         for (const auto& area : emptyChains)
             ThemeText::draw (g, t, TextStyle::small, "Drop effects here", area.toFloat(), juce::Justification::centred);
     }

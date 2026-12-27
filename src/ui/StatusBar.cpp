@@ -1,4 +1,5 @@
 #include "StatusBar.h"
+#include "theme/Material.h"
 #include "theme/ThemeLookAndFeel.h"
 #include "theme/ThemeText.h"
 
@@ -80,7 +81,8 @@ void StatusBar::resized()
 {
     auto area = getLocalBounds();   // its panel keeps it clear of the edges
     const auto& t = ThemeLookAndFeel::theme (*this);
-    midi.setBounds (area.removeFromLeft (ThemeText::fitWidth (t, TextStyle::small, midi.getText()) + 2 * t.space.s));
+    midi.setBounds (area.removeFromLeft (ThemeText::fitWidth (t, TextStyle::small, midi.getText())
+                                            + 2 * containerInset (t, t.material (MaterialRole::card))));   // its word on the word line;
     readout.setBounds (area.removeFromLeft (area.getWidth() / 2));
     message.setBounds (area);
 }

@@ -1,4 +1,5 @@
 #include "Theme.h"
+#include "Material.h"
 #include "Icons.h"
 #include "Elements.h"
 #include "BinaryData.h"
@@ -1113,9 +1114,9 @@ juce::String checkKind (const Key& key, const juce::var& value, const juce::var&
                 return p;
             return (int) value == 1 ? "is 1 (use 0 for off, or 2" + dash() + "8)" : juce::String();
         case Kind::radius:
-            if (isNum && (double) value == 999)
+            if ((isNum && (double) value == 999) || value == "nest")
                 return {};
-            return numberProblem().isEmpty() ? juce::String() : "isn't a radius (0" + dash() + "64, or 999 for fully round)";
+            return numberProblem().isEmpty() ? juce::String() : "isn't a radius (0" + dash() + "64, 999 for fully round, or \"nest\" to fit inside its panel)";
         case Kind::boolean: return value.isBool() ? juce::String() : "isn't true or false";
         case Kind::text:    return value.isString() ? juce::String() : "isn't text";
         case Kind::choice:
@@ -1550,6 +1551,7 @@ public:
         readPost (t);
         readCables (t);
         t.gap = juce::roundToInt (number (get (T, "layout/gap"), 0.0f));
+        nestCorners (t);
         return t;
     }
 
@@ -1985,6 +1987,7 @@ private:
         const auto radius = number (m["radius"], 0.0f);
         out.fullyRound = radius >= 999.0f;
         out.radius = out.fullyRound ? 0.0f : radius * A.num ("radius", 1.0f);
+        out.nested = m["radius"] == "nest";
         out.pixel = m["shape"] == "pixel";
         return out;
     }
@@ -2076,6 +2079,20 @@ private:
         out.screenGuides = flag (get (P, "screen/guides"), detail >= 2);
         out.listDividers = flag (get (P, "list/dividers"), level.dividers);
         return out;
+    }
+
+    /** Corners worked out from the panel's. Docked panels (gap 0) are square themselves and pass their corner on. */
+    static void nestCorners (Theme& t)
+    {
+        const auto& panel = t.material (MaterialRole::panel);
+        const auto holder = panel.fullyRound ? 40.0f : panel.radius;
+        t.nestedCorner = t.gap > 0 ? nest (holder, (float) containerInset (t, panel)) : holder;
+        for (auto& m : t.materials)
+            if (m.nested)
+                m.radius = t.nestedCorner;
+        for (auto& [name, m] : t.elementMaterials)
+            if (m.nested)
+                m.radius = t.nestedCorner;
     }
 
     void readElements (Theme& t)

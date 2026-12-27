@@ -381,7 +381,7 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto sends = std::max (sendSlots, (int) sendRows.size());
-        return 2 * Panel::insetsFor (t, t.material (MaterialRole::card, "mixer/strip")) + (sends + 8) * t.size.row + knobHeight() + 5 * t.space.s;
+        return 2 * containerInset (t, t.material (MaterialRole::card, "mixer/strip")) + (sends + 8) * t.size.row + knobHeight() + 5 * t.space.s;
     }
 
     void setSendSlots (int n)
@@ -457,7 +457,7 @@ public:
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
         // Clear of the card's corners, outline and bevel, as a panel's content is.
-        auto area = getLocalBounds().withTrimmedRight (t.line).reduced (Panel::insetsFor (t, t.material (MaterialRole::card, "mixer/strip")));
+        auto area = getLocalBounds().withTrimmedRight (t.line).reduced (containerInset (t, t.material (MaterialRole::card, "mixer/strip")));
         auto nameRow = area.removeFromTop (t.size.row);
         if (isBus (*track))
             nameRow.removeFromLeft (t.size.toggle);   // room for the B

@@ -105,7 +105,7 @@
         "width": 1,
         "color": "divider"
       },
-      "radius": 0
+      "radius": 5
     },
     "card": {
       "fill": "surface.card",
@@ -113,7 +113,7 @@
         "width": 1,
         "color": "edge"
       },
-      "radius": 5
+      "radius": "nest"
     },
     "raised": {
       "fill": {

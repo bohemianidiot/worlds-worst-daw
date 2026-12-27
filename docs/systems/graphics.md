@@ -176,7 +176,7 @@ One table in code (`src/ui/theme/Register`), one row a property: key, plain name
 - Pixel sizes that no theme changes today (window sizes, tool step widths) aren't look: they go to a plain constants table and leave theme files.
 
 ### Containers: one rule for corners, padding, headers and shadows
-Every box that holds something is a `Container` (`src/ui/Container.{h,cpp}`, which replaces the painting and insets in `Panel` and every view's own `Panel::insetsFor` call): panels, floats, pop-outs, cards, strips, device cards, properties, section cards, dialogs, tab strips. Views place children in the rectangle it gives them; they never paint a background, round a corner, inset by a constant or draw a shadow.
+Every box that holds something follows one rule (built in 5.1: `containerInset`, `nest` and `roomRound` in `theme/Material.{h,cpp}`, `wordInset` and `runToEdge` in `src/ui/Container.{h,cpp}`; functions any component's paint and layout ask, not a base class, so nothing had to change what it inherits): panels, floats, pop-outs, cards, strips, device cards, properties, section cards, dialogs, tab strips. Views place children in the rectangle it gives them; they never paint a background, round a corner, inset by a constant or draw a shadow.
 
 *R* is a container's radius, *d* a child's distance from its edge, *P* is 8 px × spacing (0.75, 1, 1.3). All DRAFT numbers.
 
@@ -184,7 +184,7 @@ Every box that holds something is a `Container` (`src/ui/Container.{h,cpp}`, whi
 2. **Inset** = the largest of `P`, `0.29 × min(R, 40) + outline`, what corner marks need, and `padding`. At 0.29 R a square box's corner just clears the curve.
 3. **Two lines, not many.** Boxes start at the inset. Words start at the inset plus a card's own inset. A panel's title, a card's title and a status line all sit on the word line; tabs, buttons and cards on the box line. Right edges mirror this.
 4. **The header** is the container's: height = inset + control height. A tab is a button (`tab`, `tab.on`) on the box line; there is no strip running into the corner's curve. One panel alone has a title, not a tab.
-5. **What runs to the edge is cut by the shape.** Lanes, rulers, pictures, lists and scrolled content are added with `addFlush (child, edges)`; the container cuts them to its inner shape (radius `R − outline`), and only the R × R corner squares pay for it, so a plain scroll stays cheap. Scrolled content keeps the inset as its end margin.
+5. **What runs to the edge is cut by the shape.** Lanes, rulers, pictures, lists and scrolled content call `runToEdge (child)` once; they're cut to the inner shape of the box round them (its radius less the distance in), and only the R × R corner squares pay for it, so a plain scroll stays cheap. Scrolled content keeps the inset as its end margin.
 6. **Shadows have room, or are smaller.** A shadow or glow reaches at most as far as the space before something could cut it: between panels 2 × the gap; inside a container its inset. The mask fades to nothing by there. The container draws its children's shadows itself, cut to its own round shape, never to its rectangle; the window draws the panels', over its whole area, so nothing cuts those at all.
 7. **Nothing behind a corner but what's behind.** No component that sits in a container is opaque or fills its bounds. Outside the curve you see the holder's surface, then the background.
 8. **Whole pixels.** Edges land on physical pixels, at 100, 125, 150 and 200 %.
@@ -316,6 +316,8 @@ Drawing never waits on or locks the audio thread. The audio load it steps down f
   2. **no cuts:** outside the shape, no straight run of 12 px or more where neighbours differ by over 2 levels, unless the background itself has one there;
   3. **concentric:** a corner child's radius is `R − d` to within half a pixel;
   4. **lines:** first words and first boxes are on their lines, to the pixel.
+
+  *What 5.1's test draws:* two panels side by side, a card with something flush in it and a row of buttons, in every theme and mode at all four scalings, and in Porcelain and Lava (the largest shadows) at every gap and corner size at 150 %; the curves' numbers in every combination. The words' line is held to 2.5 px, since a letter starts a little inside its own space, and a cut is a jump of over 3 levels, one of them the rounding of stacked shadows. Floats, pop-outs, strips and device cards use the same functions but aren't drawn by the test yet; they were looked at in the pictures.
 - *Source rules:* no `fillAll`, no fill of a component's whole bounds, no `reduceClipRegion` with a rounded path and no shadow call outside `Container` and the painter.
 - *Packs:* each row of the table above, with a zip that climbs out of its folder and one that unpacks to a gigabyte.
 - *Keeping up:* fed made-up frame times, it steps down and up at the times above and doesn't flicker.
@@ -328,7 +330,7 @@ Drawing never waits on or locks the audio thread. The audio load it steps down f
 Each is a commit that leaves the app working.
 
 **Session 5** (engine first; the old page keeps working through the old files' reader)
-- [ ] 5.1 **Container and shadows:** the rule everywhere, `Panel::insetsFor` and its friends gone, the corner tests and source rules.
+- [x] 5.1 **Container and shadows** (built 2026-12-26)**:** the rule everywhere, `Panel::insetsFor` and its friends gone, the corner tests (`tests/ContainerTest.cpp`) and source rules.
 - [ ] 5.2 **Panels as pictures; masks in nine parts; the small background field; glass only on panels.** Measure before and after.
 - [ ] 5.3 **Repeated things:** shared glow and the 300 limit (Signal's 145 ms); find what Terminal's 33 % idle is.
 - [ ] 5.4 **The language:** parser, register, resolver, old files read, the eight shipped themes rewritten as `.look`, looking the same but for corners.

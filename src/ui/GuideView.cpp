@@ -60,7 +60,7 @@ public:
     int layOut (int width)
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto pad = std::max (t.space.m, Panel::insetsFor (t, t.material (MaterialRole::card, element)));
+        const auto pad = containerInset (t, t.material (MaterialRole::card, element));
         texts.clear();
         cards.clear();
         int y = t.space.s;
