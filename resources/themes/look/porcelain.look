@@ -1,0 +1,289 @@
+theme "Porcelain" from "Graphite"
+
+mode: light
+let amber = #C49A3A
+let green = #4E9B76
+let red = #C9574F
+
+accent: #2A2C31
+background: #E3E4E8
+corners: 16
+text.font: "Segoe UI, Inter"
+gap: 16
+text.color: #2A2C31
+text.quiet: #5E626B
+light.angle: -35
+tracks: #8B909A, #6B707A, #A3A7B0, #585C65, #9A9EA7
+text.faint: #80848D
+text.off: text.faint@60%
+accent.deep: mix(accent, #000000, 28%)
+focus: accent@50%
+play: green
+record: red
+warning: amber
+divider: #C9CCD3
+menu.fill: #E8E9ED
+background.gradient: gradient(160, #EEEFF2, #D8DAE0)
+panel {
+  fill: gradient(180, #E9EAEE, #E0E1E5)
+  shape: soft
+  outline.color: #FFFFFF@50.2%
+  shadow.size: 22
+  shadow.distance: 8
+  shadow.color: #A3A8B5@55%
+  shadow.lit: #FFFFFF@90%
+}
+card {
+  fill: #E8E9ED
+  outline: 0
+  shape: soft
+  shadow.size: 12
+  shadow.distance: 5
+  shadow.color: #A3A8B5@50%
+  shadow.lit: #FFFFFF@85%
+}
+button {
+  fill: gradient(180, #EEEFF2, #E2E3E7)
+  corners: 8
+  outline: 0
+  shape: soft
+  shadow.size: 7
+  shadow.color: #A3A8B5@55%
+  shadow.lit: #FFFFFF@90%
+  edge.light: 0%
+  edge.dark: 0%
+}
+button.on {
+  fill: gradient(180, #3A3C42, #222428)
+  shape: raised
+  text: #FFFFFF
+  shadow.size: 8
+  shadow.color: #2A2C31@35%
+  edge.light: 4%
+  edge.dark: 45%
+}
+field {
+  fill: #DCDDE2
+  corners: 8
+  shape: sunk
+  outline.color: #FFFFFF@60%
+  shadow.size: 5
+  shadow.distance: 2
+  shadow.color: #9DA2AE@55%
+  shadow.lit: #FFFFFF@80%
+  edge.light: 0%
+  edge.dark: 0%
+}
+screen {
+  fill: #DCDDE2
+  corners: 12
+  outline: 0
+  shape: sunk
+  shadow.size: 7
+  shadow.color: #9DA2AE@50%
+  shadow.lit: #FFFFFF@80%
+  edge.light: 4%
+  edge.dark: 50.2%
+}
+knob {
+  fill: radial(35%, 30%, #F5F6F8, #DCDDE2)
+  outline: 0
+  shape: soft
+  shadow.color: #A3A8B5@60%
+  shadow.lit: #FFFFFF@95%
+  edge.light: 0%
+  edge.dark: 0%
+}
+clip {
+  corners: 6
+  wave: auto
+  color: track
+  audio: #2B4A4D
+  midi: #4A402E
+  lines: #2A2C31
+  name: text.color
+  fade: #000000@35%
+  gain: text.color@50%
+}
+mark {
+  style: dot
+  color: track
+  audio: #5F8FB0
+  midi: #C09A5B
+}
+lanes.fill: #000000@2.4%
+grid {
+  color: #000000@5%
+  bars: #000000@9%
+}
+loop {
+  color: accent@45%
+  off: #FFFFFF@60%
+}
+playhead.color: #2A2C31
+meter {
+  color: #2A2C31
+  hot: #80848D
+  clip: red
+  peak: text.color
+}
+selection.glow: 8
+header.on.fill: #FFFFFF@66.7%
+ring.track: #000000@10%
+list {
+  folder: text.quiet
+  sound: text.color
+  path: text.quiet
+  wave: #2A2C31
+  position: text.color
+}
+step {
+  off: #EAEBEF
+  shade: #DCDDE2
+  playing: text.color
+  value: #2A2C31
+  wave: #2A2C31@50%
+  dot: text.quiet
+}
+switch.knob: text.color
+transport {
+  fill: gradient(180, #E9EAEE, #E0E1E5)
+  edge.light: 5%
+}
+tracks.fill: gradient(180, #E9EAEE, #E0E1E5)
+mixer.fill: gradient(180, #E9EAEE, #E0E1E5)
+beat.fill: gradient(180, #E9EAEE, #E0E1E5)
+notes.fill: gradient(180, #E9EAEE, #E0E1E5)
+audio.fill: gradient(180, #E9EAEE, #E0E1E5)
+session.fill: gradient(180, #E9EAEE, #E0E1E5)
+in tracks, beat, notes, audio, session {
+  lanes.fill: #000000@2.4%
+}
+in mixer {
+  card {
+    fill: #E8E9ED
+    corners: nest(corners)
+  }
+  lanes.fill: #000000@2.4%
+}
+
+when dark {
+  accent: #E8E9EC
+  background: #16171A
+  glass: 49.8%
+  text.color: #ECEDF0
+  text.quiet: #AEB1B8
+  tracks: #9AA0AD, #C8CCD4, #7C8290, #B3B8C2, #6B7180
+  background.lights: light(15%, 10%, 80%, #8D93A3@40%), light(90%, 85%, 75%, #4A4F5C@55%), light(55%, 45%, 35%, #D5D9E2@12%)
+  text.faint: #868991
+  accent.on: #1A1B1E
+  play: #6FCF9E
+  record: #F0706A
+  warning: #E8C36A
+  divider: #FFFFFF@8%
+  menu.fill: #FFFFFF@6%
+  background.gradient: none
+  background.grain: 3.5%
+  panel {
+    fill: #24262C
+    shape: raised
+    blur: 28
+    sheen: 35%
+    outline.color: #FFFFFF@10%
+    shadow.size: 34
+    shadow.distance: 12
+    shadow.color: mix(backdrop, #000000, 70%)@55%
+    edge.light: 16%
+    blur.colour: 110%
+  }
+  card {
+    fill: #FFFFFF@5%
+    outline: 1
+    shape: flat
+    outline.color: #FFFFFF@8%
+    edge.light: 14%
+  }
+  button {
+    fill: #FFFFFF@8%
+    shape: raised
+    shadow.size: 6
+    shadow.distance: 2
+    shadow.color: #000000@25%
+    edge.light: 20%
+  }
+  button.on {
+    fill: #ECEDF0
+    glow: 15%
+    text: #1A1B1E
+    shadow.size: 12
+    shadow.color: #000000@30%
+    glow.color: #FFFFFF
+  }
+  field {
+    fill: #000000@22%
+    outline.color: #FFFFFF@12%
+    shadow.size: 4
+    shadow.distance: 1
+    shadow.color: #000000@35%
+    shadow.lit: #FFFFFF@6%
+  }
+  screen {
+    fill: #000000@18%
+    shadow.size: 6
+    shadow.distance: 2
+    shadow.color: #000000@35%
+    shadow.lit: #FFFFFF@5%
+  }
+  knob {
+    fill: radial(35%, 30%, #5A5E68, #2A2C32)
+    shape: raised
+    shadow.color: #000000@40%
+    edge.light: 25%
+  }
+  clip {
+    opacity: 30%
+    lines: #ECEDF0
+  }
+  lanes.fill: #FFFFFF@2%
+  grid {
+    color: #FFFFFF@4%
+    bars: #FFFFFF@8%
+  }
+  loop.off: #FFFFFF@12%
+  playhead.color: #ECEDF0
+  meter {
+    color: #ECEDF0
+    hot: #AEB1B8
+    clip: #F0706A
+  }
+  header.on.fill: #FFFFFF@10%
+  ring.track: #FFFFFF@10%
+  list.wave: #ECEDF0
+  step {
+    off: #FFFFFF@8%
+    shade: #000000@18%
+    value: #ECEDF0
+    wave: #ECEDF0@50%
+  }
+  keys.rows: #000000@19%
+  transport {
+    fill: #24262C
+    edge.light: 16%
+  }
+  tracks.fill: #24262C
+  mixer.fill: #24262C
+  beat.fill: #24262C
+  notes.fill: #24262C
+  audio.fill: #24262C
+  session.fill: #24262C
+  in tracks, beat, notes, audio, session {
+    lanes.fill: #FFFFFF@2%
+  }
+  in mixer {
+    card {
+      fill: #FFFFFF@5%
+      outline: 1
+    }
+    lanes.fill: #FFFFFF@2%
+  }
+}

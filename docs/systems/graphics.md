@@ -1,6 +1,6 @@
 # Graphics: themes, the Look panel, containers and drawing cost
 
-Status: **designed 2026-12-26, not built** (away week, session 3). Sessions 5 and 6 build it ([away-week.md](../handoffs/away-week.md)). It replaces [theme.md](theme.md), [theme-engine.md](theme-engine.md) and [theme-adoption.md](theme-adoption.md) as the place to look; until a step below is ticked, those still say what the app does. Try it: [prototypes/graphics-page/index.html](../../prototypes/graphics-page/index.html) (double-click). Every look, name, default and number of pixels is **DRAFT** taste.
+Status: **designed 2026-12-26; steps 5.1 to 5.4 built** (away week). Sessions 5 and 6 build it ([away-week.md](../handoffs/away-week.md)). It replaces [theme.md](theme.md), [theme-engine.md](theme-engine.md) and [theme-adoption.md](theme-adoption.md) as the place to look; until a step below is ticked, those still say what the app does. Try it: [prototypes/graphics-page/index.html](../../prototypes/graphics-page/index.html) (double-click). Every look, name, default and number of pixels is **DRAFT** taste.
 
 ## Purpose
 Today's style system can do almost anything, and that is how it presents itself: 89 rows on one page, 32 more on a second tab for whatever you click, and JSON on disk for the rest. Stephen calls it clunky, overbearing, spread out and confusing. It was built before most of the app, so the app's views also each solve corners, padding and shadows their own way, and it shows, Porcelain most of all.
@@ -134,12 +134,12 @@ when light { background: #EEF1F6 }                   // only in light mode
 | `… control "Label" lo..hi` | Puts that name on *Adjust*. The first four show; more are a problem |
 | `setting: value` | Any key in the register |
 | `thing { … }` | Shorthand for a shared beginning |
-| `in panel { … }` | Only in that panel |
+| `in panel { … }` | Only in that panel, or in several: `in tracks, notes { … }` |
 | `when dark { … }`, `when light { … }` | Only in that mode. `in` and `when` can hold each other |
 
 **Values:** `12` (px, or degrees), `45%`, `#RGB`, `#RRGGBB`, `"a font"`, a choice's word, a name, another setting's key, a list with commas. `a@30%` fades a colour. `+ - * /` and brackets work on numbers. `auto` lets the app work it out (text), `none` removes, `round` is a fully round corner. A block may sit on one line.
 
-**Functions, all of them:** `mix(a, b, 30%)`, `lighter(c, 10%)`, `darker(c, 10%)`, `readable(c)` (dark or light, whichever reads on c), `min`, `max`, `nest(r)` (the corner that fits inside the holder's), `gradient(angle, a, b, …)`, `light(x, y, size, colour)` (a background light), `spread(hue, span, saturation, lightness, count)` (track colours round the wheel), `mark("file.svg")` (a corner mark of your own). `inset` is the container's padding. No loops, no conditions, no reading files, the clock or the song: that is M20's language.
+**Functions, all of them:** `mix(a, b, 30%)`, `lighter(c, 10%)`, `darker(c, 10%)`, `readable(c)` (dark or light, whichever reads on c), `min`, `max`, `nest(r)` (the corner that fits inside the holder's), `gradient(angle, a, b, …)`, `radial(x, y, a, b, …)` (from a point outwards), `light(x, y, size, colour)` (a background light), `spread(hue, span, saturation, lightness, count)` (track colours round the wheel), `mark("file.svg")` (a corner mark of your own). `inset` is the container's padding, `backdrop` the colour behind the thing being drawn. A fill can be a colour with lights on it: `#140F1C, light(20%, 30%, 90%, accent@55%)`. No loops, no conditions, no reading files, the clock or the song: that is M20's language.
 
 **Setting names inside a block** are looked up from the top: in `button { corners: corners / 2 }` the second `corners` is the window's.
 
@@ -157,6 +157,18 @@ While you type, the last good value of a half-written line stays on screen (300 
 
 ### The register
 One table in code (`src/ui/theme/Register`), one row a property: key, plain name, type, range or choices, other words to find it by, what it costs, and which things have it. Everything above is made from it. **Adding something to the look is adding a row.** The page's own register is the starting list (`PAGE`, `WINDOW`, `SURFACE_MAIN`, `SURFACE_FINE`, `OWN`, `THINGS` in its script); its key names are the design, DRAFT.
+
+**As built (5.4):** `Register.{h,cpp}` is the table, `Look.{h,cpp}` reads, edits and works out the language, `LookPaint.cpp` turns a look into what the drawing reads (`paint`) and an old JSON theme into lines (`fromOld`). The eight shipped themes are in `resources/themes/look/`; Graphite's has a value for every setting. **The app still opens the old JSON until the Look panel arrives (6.1),** since the old settings page can only edit that; the tests hold the two to the same look until then.
+
+Where the build differs from the design:
+- **Rare settings.** About 30 window settings and 11 for surfaces are found by search or in code only (`Tier::rare`), such as `edge.side`, `marks.size` and `cables.sag`. Today's themes use them. The counts in the table of depths are without these.
+- **Shape has a sixth word, `pressed`** (a bevel turned inwards), which Terminal is made of.
+- **Who follows whom,** where today's look needed it: `tab.on` follows `field`; `rack` and `chain` follow `panel`; `scene` follows `button`; `cap` follows `button`; `header.on` is a colour of its own. There is no `tab`, since tabs that aren't open are plain words.
+- **A theme without a `when` for the other mode** has its greys turned over, as before, but a lit edge now stays lit. The old way turned highlights black.
+- **A theme from another that has both modes,** and says nothing of its own for one, has only its own greys turned over there.
+- **`let` stands outside the `{ }`:** a name is the same everywhere. A second `let` with the same name replaces the first.
+- **Limits, since a file can come from anyone:** 60 brackets or names inside each other, and 1,000 characters for one mixed colour. Past those it's a problem on that line, like any other.
+- **`light` and `dark`** are values for text and waveforms: near-white or near-black ink on whatever is under them.
 
 **Things are a tree.** A part follows its kind until it's told otherwise, which is what keeps 100-odd parts from being 100 pages.
 
@@ -333,11 +345,11 @@ Each is a commit that leaves the app working.
 - [x] 5.1 **Container and shadows** (built 2026-12-26)**:** the rule everywhere, `Panel::insetsFor` and its friends gone, the corner tests (`tests/ContainerTest.cpp`) and source rules.
 - [x] 5.2 **Panels as pictures; masks in nine parts; the small background field; glass only on panels** (built 2026-12-26)**.** A panel keeps a picture only where it gains: glass, a moving background, or an effect on the whole panel. Before and after: 14-look.md "Health check".
 - [x] 5.3 **Repeated things** (built 2026-12-26)**:** shared glow (Signal's 145 ms is 10; the 300 limit wasn't needed). Terminal's 33 % idle was its bloom, which drew the whole panel again for each frame; it now works only on what changed, 4.7 %.
-- [ ] 5.4 **The language:** parser, register, resolver, old files read, the eight shipped themes rewritten as `.look`, looking the same but for corners.
+- [x] 5.4 **The language** (built 2026-12-26)**:** parser, register, resolver, old files read, the eight shipped themes rewritten as `.look`, looking the same (`tests/LookTest.cpp`, both modes, every panel). The app switches to them in 6.1; see "The register", "As built".
 - [ ] 5.5 **Keeping up,** with the crash marker.
 
 **Session 6**
-- [ ] 6.1 **The Look panel:** Themes and Adjust, themes' own controls, the foot, changes kept across restarts.
+- [ ] 6.1 **The Look panel:** the app opens `.look` themes (`ThemeManager`), *Notes*, *Audio*, *Session* and *Guide* take their own zones (AppSession.h, Main.cpp), and components ask for the surfaces that are now their own (headers, ruler, the open tab: `material (role, "arrangement/header")`); Themes and Adjust, themes' own controls, the foot, changes kept across restarts.
 - [ ] 6.2 **Everything:** search, *Pick a part*, the inspector. The old page goes.
 - [ ] 6.3 **Code:** live editor, problems, completion, the reference.
 - [ ] 6.4 **Packs.**

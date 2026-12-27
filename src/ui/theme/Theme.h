@@ -10,9 +10,11 @@ namespace wwd
 {
 /** A part of the window with a theme of its own (theme-engine.md "Zones"). `window` is the chrome around them
     (menu bar, status strip) and the theme every zone starts from. */
-enum class Zone { window, transport, browser, arrangement, mixer, devices, beat, settings };
-constexpr std::array<Zone, 7> themedZones { Zone::transport, Zone::browser, Zone::arrangement, Zone::mixer,
-                                            Zone::devices, Zone::beat, Zone::settings };
+enum class Zone { window, transport, browser, arrangement, mixer, devices, beat, settings, notes, audio, session, guide };
+constexpr std::array<Zone, 11> themedZones { Zone::transport, Zone::browser, Zone::arrangement, Zone::mixer, Zone::devices, Zone::beat,
+                                             Zone::settings, Zone::notes, Zone::audio, Zone::session, Zone::guide };
+/** The zone whose settings a newer one took before it had its own (old theme files name only those). */
+Zone oldZone (Zone);
 const char* zoneKey (Zone);     // "transport", ...; "" for the window
 juce::String zoneLabel (Zone);  // "Transport", "Tracks", ...
 
@@ -344,6 +346,14 @@ struct ResolvedTheme
 /** Resolves a chain of theme files, root (Graphite) first, with the unsaved draft on top (theme-engine.md
     "Resolving"). Each bad key is a problem and keeps the value it would have had without it. */
 ResolvedTheme resolveTheme (const std::vector<ThemeFile>& chain, const juce::var& draft = {});
+
+/** The last step alone: a theme for the window and each zone, already merged, made into what components draw with.
+    `merged` in the result is the window's. (look::paint makes these.) */
+ResolvedTheme resolveMerged (const juce::var& window, const std::array<juce::var, themedZones.size()>& zones);
+
+/** An old chain merged for the window and each zone, one mode, its lines still as written ("mix(accent, ...)"). */
+struct MergedTheme { juce::var window; std::array<juce::var, themedZones.size()> zones; juce::StringArray problems; };
+MergedTheme mergeOld (const std::vector<ThemeFile>& chain, const juce::var& draft = {});
 
 /** The stock looks (`resources/themes/looks`), by name. */
 juce::StringArray lookNames();

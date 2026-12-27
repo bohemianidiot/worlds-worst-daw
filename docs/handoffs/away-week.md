@@ -26,7 +26,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 2 | Direction: the roadmap re-planned, windows and workspaces researched (no code) | Opus | done 2026-12-26: [roadmap.md](../roadmap.md) "The finish line", [22](../roadmap/22-first-song.md), [23](../roadmap/23-version-1.md), [tools.md](../systems/tools.md), [workspaces.md](../systems/workspaces.md) |
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
-| 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | **5.1 to 5.3 done** (2026-12-26); 5.4 and 5.5 to do, in a fresh chat: section 5, "How it went" |
+| 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | **5.1 to 5.4 done** (2026-12-26); 5.5 to do, in a fresh chat: section 5, "How it went" |
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | not started |
 | 7 | Tools for every window that needs them | Opus | not started |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
@@ -126,11 +126,17 @@ Too much for one chat: hand over after 5.3 if it passes 150k tokens.
 - **5.1:** the rule is functions (`containerInset`, `nest`, `runToEdge`, `wordInset`), not a base class. `tests/ContainerTest.cpp` fails 75 checks with the old clipping put back. Every theme looked at before and after at 100 and 150 %. Porcelain's dark-on-dark selection was its glow filling the whole row. It costs about 8 px of height a panel, so the smallest window shows a little less of the tracks.
 - **5.2 and 5.3:** before and after for every theme in 14-look.md, "Health check". Signal's 1,000 notes 145 ms to 10, Terminal playing 14.7 to 4.2, Lava idle 109 % to 26. **Missed:** Lava at idle (limit 15) and, by a hair, Lava and Terminal playing (limit 4).
 - **Two choices of mine in the spec:** a panel keeps a picture only where it gains from it (Graphite got slower with one), and glow isn't dropped above 300 notes, as sharing it made that needless.
-- **For the chat that does 5.4 and 5.5:**
+- **Notes for 5.4 and 5.5:**
   - Start at `src/ui/theme/Theme.h` and `ThemeManager.cpp` for 5.4; the drawing (`Material.cpp`, `RenderCaches.cpp`, `PanelPicture.cpp`) shouldn't need to change.
   - 5.5's *Still* step is `Backdrop::moving()` answering no. Going by the spec's 25 % of a core, Lava would step down on this PC when idle. Look at that first.
   - Measure idle about a minute after opening: a new settings folder scans plugins, which costs 15 % at first. The scan of *Mic Mod.vst3* sticks if the app is stopped during it and leaves a process that can't be ended until a restart; copy a `PluginScanCrashes.txt` naming it into the settings folder first. Eight or so such processes are waiting on this PC. They do nothing.
   - Screenshots only compare if the same groups are asked for in the same order: one group leaves the window as the next finds it.
+- **5.4** (a chat of its own): `Register`, `Look` and `LookPaint` in `src/ui/theme/`, the eight themes in `resources/themes/look/`. `tests/LookTest.cpp` compares each with its old JSON, in both modes and every panel, and the JSON read back into the language with both. Graphics.md, "As built", lists what differs from the design.
+  - **The app doesn't use it yet.** Its old settings page can only edit JSON, so the switch comes with the Look panel (6.1), and the whole of today's app is unchanged on screen. That makes 6.1 larger than it reads: the spec's step says what it now holds.
+  - **Resolving a theme** takes as long as before, about 0.7 s in Debug for twelve panels (not measured in an optimised build). A slider needs less: work out only the panels a line touches.
+  - **When the JSON presets go (6.2),** `fromOld` still needs `graphite.json` and the presets, because someone's old theme may rest on one. Keep them as data for that, not as themes.
+- **5.5 is untouched:** nothing measured, Lava still at 26 % idle. The conductor asks for it to be made cheaper before it is made to stand still.
+- **The *Properties* header's square corners** (the conductor saw them in Lava): not looked at.
 
 ## 6. Graphics, built 2
 Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `prototypes/graphics-page/` is the picture to match, in behaviour and in how little it shows: 2 controls, then 10 (and up to 4 of the theme's own), then 6 for whatever you click with 17 behind a button.

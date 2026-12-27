@@ -1,0 +1,252 @@
+theme "Console 70" from "Graphite"
+
+mode: light
+let amber = #E59A1A
+let green = #3F9E5A
+let red = #E0382E
+
+accent: #FF5B14
+background: #BFBBB3
+corners: 6
+text.size: 91.7%
+text.font: "Arial"
+gap: 6
+text.color: #262624
+text.quiet: #55524C
+light.angle: -20
+tracks: #FF5B14, #262624, #8E8A82, #E0382E, #B9B5AD
+text.faint: #6F6B64
+text.off: text.faint@60%
+accent.deep: mix(accent, #000000, 28%)
+focus: accent@50%
+play: green
+record: red
+warning: amber
+divider: #A9A59D
+menu.fill: #D2CFC8
+background.gradient: gradient(160, #C9C5BD, #AEAAA2)
+panel {
+  fill: gradient(180, #E2DFD9, #D3D0C9)
+  shape: raised
+  outline.color: #000000@15%
+  shadow.size: 6
+  shadow.distance: 2
+  shadow.color: #4A463F@35%
+  edge.light: 75%
+  edge.dark: 12%
+  marks: screws
+  marks.color: #000000@35%
+  marks.size: 7
+  marks.inset: 5
+}
+card {
+  fill: gradient(180, #DCD9D2, #CDCAC3)
+  outline.color: #000000@12%
+  edge.light: 60%
+  edge.dark: 10%
+}
+button {
+  fill: gradient(180, #F4F2EE, #DAD7D0)
+  corners: 6
+  shape: raised
+  outline.color: #000000@18%
+  shadow.size: 5
+  shadow.color: #4A463F@50%
+  edge.dark: 18%
+}
+button.on {
+  fill: gradient(180, #FF7A3D, #F55A1A)
+  text: #2E1000
+  outline.color: #B8400C
+  edge.light: 45%
+  edge.dark: 20%
+  edge.side: above
+}
+field {
+  fill: #BDBAB3
+  corners: 3
+  shape: sunk
+  outline.color: #000000@12%
+  shadow.size: 3
+  shadow.distance: 1
+  shadow.color: #000000@35%
+  edge.light: 0%
+  edge.dark: 0%
+}
+screen {
+  fill: gradient(180, #3A1E08, #2E1504)
+  text: #FF6A2A
+  sheen: 45%
+  outline.color: #000000
+  edge.light: 0%
+  edge.dark: 60%
+}
+knob {
+  fill: radial(38%, 32%, #55534F, #1E1E1C)
+  outline: 0
+  shape: raised
+  shadow.size: 7
+  shadow.distance: 4
+  shadow.color: #3A362F@55%
+  edge.light: 25%
+  edge.dark: 0%
+}
+clip {
+  opacity: 85%
+  wave: auto
+  color: track
+  audio: #2B4A4D
+  midi: #4A402E
+  lines: #262624
+  name: text.color
+  fade: #000000@35%
+  gain: text.color@50%
+}
+mark {
+  color: track
+  audio: #5F8FB0
+  midi: #C09A5B
+}
+lanes.fill: #000000@3%
+grid {
+  color: #000000@5%
+  bars: #000000@10%
+}
+loop {
+  color: accent@45%
+  off: #000000@12%
+}
+playhead.color: accent
+meter {
+  color: green
+  hot: amber
+  clip: red
+  peak: text.color
+}
+header.on.fill: accent@18%
+ring.track: #000000@12%
+list {
+  folder: text.quiet
+  sound: text.color
+  path: text.quiet
+  wave: #262624
+  position: text.color
+}
+step {
+  off: #ECEAE5
+  shade: #BEBBB4
+  playing: text.color
+  value: #262624
+  wave: #262624@50%
+  dot: text.quiet
+}
+keys.rows: #000000@22%
+switch.knob: text.color
+transport {
+  fill: gradient(180, #E2DFD9, #D3D0C9)
+  edge.light: 75%
+}
+tracks {
+  fill: gradient(180, #1F201E, #0E0F0E)
+  corners: 8
+  outline: 2
+  sheen: 40%
+  padding: 12
+  outline.color: #8E8A82
+  edge.light: 25%
+  edge.dark: 60%
+  marks: none
+  edge.side: below
+}
+mixer.fill: gradient(180, #E2DFD9, #D3D0C9)
+beat.fill: gradient(180, #E2DFD9, #D3D0C9)
+notes {
+  fill: gradient(180, #1F201E, #0E0F0E)
+  corners: 8
+  outline: 2
+  sheen: 40%
+  padding: 12
+  outline.color: #8E8A82
+  edge.light: 25%
+  edge.dark: 60%
+  marks: none
+  edge.side: below
+}
+audio {
+  fill: gradient(180, #1F201E, #0E0F0E)
+  corners: 8
+  outline: 2
+  sheen: 40%
+  padding: 12
+  outline.color: #8E8A82
+  edge.light: 25%
+  edge.dark: 60%
+  marks: none
+  edge.side: below
+}
+session {
+  fill: gradient(180, #1F201E, #0E0F0E)
+  corners: 8
+  outline: 2
+  sheen: 40%
+  padding: 12
+  outline.color: #8E8A82
+  edge.light: 25%
+  edge.dark: 60%
+  marks: none
+  edge.side: below
+}
+in tracks, notes, audio, session {
+  text.color: #F1ECE3
+  text.quiet: #A9A39A
+  tracks: #FF6A2A, #F1ECE3, #E0382E, #FFB23A, #A9A39A
+  text.faint: #857F76
+  divider: #FFFFFF@12%
+  card {
+    fill: #FFFFFF@4%
+    outline.color: #FFFFFF@10%
+    edge.light: 8%
+    edge.dark: 0%
+  }
+  button {
+    fill: #FFFFFF@6%
+    shape: flat
+    outline.color: #FFFFFF@10%
+    edge.light: 12%
+    edge.dark: 0%
+  }
+  button.on.shape: raised
+  field {
+    fill: #000000@50.2%
+    shape: flat
+  }
+  clip {
+    opacity: 22%
+    lines: #FF6A2A
+  }
+  lanes.fill: #FFFFFF@2%
+  grid {
+    color: #FFFFFF@4%
+    bars: #FFFFFF@9%
+  }
+  playhead.color: #FF6A2A
+  header.on.fill: #FF6A2A@20%
+  list.wave: #FF6A2A
+  step {
+    off: #2A2B28
+    shade: #0E0F0E
+    value: #FF6A2A
+    wave: #FF6A2A@50%
+  }
+}
+in mixer {
+  card {
+    fill: gradient(180, #DCD9D2, #CDCAC3)
+    corners: nest(corners)
+    outline: 1
+  }
+  lanes.fill: #000000@3%
+}
+in beat {
+  lanes.fill: #000000@3%
+}

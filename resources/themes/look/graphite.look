@@ -1,0 +1,445 @@
+// The first theme: every setting has its value here, and every other theme says only what it changes.
+theme "Graphite"
+
+mode: dark
+background: #121315
+contrast: normal
+corners: 5
+depth: 100%
+glass: 0%
+movement: 0%
+text.size: 100%
+text.font: "Inter"
+text.numbers: "JetBrains Mono"
+text.titles: auto
+text.lists: auto
+text.buttons: auto
+text.case: none
+text.tracking: 0%
+spacing: normal
+gap: 0                         // docked: panels touch, so they are square
+colour: 100%
+light.angle: 0
+background.lights: none
+background.gradient: none
+background.grain: 0%
+background.spread: 25%
+effects {
+  scanlines: 0%
+  pixels: 0
+  dither: 0%
+  dither.mono: no
+  bloom: 0%
+  bloom.color: auto
+  tint: auto
+}
+cables {
+  style: none
+  width: 2
+  colors: accent
+  glow: 0%
+  sag: 30
+}
+
+all {
+  fill: #1D1E22
+  corners: nest(corners)       // fits inside whatever holds it
+  outline: 1
+  outline.color: #2C2E33
+  outline.style: full
+  outline.length: 8
+  shape: flat
+  glow: 0%
+  glow.size: 12
+  glow.color: accent
+  text: auto                   // the text's colour, or black or white where that can't be read
+  opacity: 100%
+  blur: 20                     // seen once glass is above 0
+  blur.colour: 100%
+  sheen: 0%
+  grain: 0%
+  padding: 0
+  shadow {
+    size: 8
+    distance: 3
+    color: #000000@40%
+    lit: #FFFFFF@50%
+  }
+  edge {
+    light: 0%
+    dark: 0%
+    width: 1
+    soft: 0
+    side: above
+    light.color: #FFFFFF
+    dark.color: #000000
+  }
+  marks: none
+  marks.color: text.faint
+  marks.size: 8
+  marks.width: 1
+  marks.inset: 0
+  pixels: no
+}
+panel.corners: corners
+button.on.outline.color: accent.deep
+panel.opacity: 100% - glass
+knob.corners: round
+
+clip {
+  opacity: 38%
+  corners: 3
+  outline: 0
+  wave: auto
+  glow: 0
+  start: 0
+  repeat: 60%
+  color: track
+}
+mark {
+  style: bar
+  width: 3
+  corners: 0
+  inset: 0
+  glow: 0
+  wash: 35%
+  color: track
+}
+lanes.tint: 0%
+grid.lines: beats
+playhead {
+  width: 1
+  glow: 0
+}
+meter {
+  width: 6
+  corners: 0
+  glow: 0
+  ticks: 0
+}
+selection {
+  color: auto
+  width: 1
+  glow: 0
+}
+curve {
+  width: 1.5
+  point: 0
+  under: 0%
+  glow: 0
+  by: track
+}
+bend {
+  size: 0
+  glow: 0
+}
+ring {
+  show: yes
+  width: 3
+}
+icon {
+  weight: 1.5
+  letters: no
+  fold: triangle
+  fold.size: 100%
+}
+scrollbar {
+  width: 0                     // the app's own
+  corners: -1                  // fully round
+  color: auto
+}
+groove.width: 0
+float {
+  outline.color: auto
+  shadow.size: 8
+  shadow.distance: 2
+  shadow: 30%
+}
+drop {
+  color: auto
+  faint: 35%
+  lit: 50%
+  wash: 25%
+  width: 2
+}
+list.dividers: no
+screen.grid: 0
+screen.guides: yes
+tab.on.line: 2
+ruler.ticks: yes
+header.divider: no
+head.divider: no
+tools.divider: no
+keyboard.divider: no
+block.divider: yes
+
+let amber = #E3B341
+let green = #4CC38A
+let red = #E5534B
+
+accent: #3FC1C9
+text.color: #E4E6EA
+text.quiet: #A3A7AF
+tracks: #5F8FB0, #C09A5B, #6FA387, #A77DB8, #C7746B, #5FA9A9, #B3A55B, #8A8FC4
+text.faint: #71757D
+text.off: #4E5259
+accent.deep: mix(accent, #000000, 28%)
+accent.on: mix(accent, #000000, 81%)
+focus: mix(accent, #000000, 51%)
+play: green
+record: red
+warning: amber
+divider: #0D0E10
+menu.fill: #1D1E22
+panel {
+  fill: #17181B
+  outline.color: divider
+}
+card.fill: #1D1E22
+button {
+  fill: gradient(180, #2A2C31, #222428)
+  corners: 5
+  edge.light: 7%
+  edge.dark: 40%
+}
+button.on {
+  fill: gradient(180, #1C1D21, #212327)
+  edge.light: 4%
+  edge.dark: 45%
+  edge.side: below
+}
+field {
+  fill: gradient(180, #141518, #1A1B1F)
+  corners: 5
+  edge.light: 4%
+  edge.dark: 50.2%
+  edge.side: below
+}
+screen {
+  fill: gradient(180, #141518, #1A1B1F)
+  corners: 5
+  edge.light: 4%
+  edge.dark: 50.2%
+  edge.side: below
+}
+knob {
+  fill: gradient(180, #2A2C31, #222428)
+  edge.light: 7%
+  edge.dark: 40%
+}
+clip {
+  wave: #8FD3D8
+  start: 2
+  color: own
+  audio: #2B4A4D
+  midi: #4A402E
+  lines: #8FD3D8
+  name: #E4E6EA
+  fade: #0D0E10@50.2%
+  gain: #E4E6EA@50.2%
+}
+mark {
+  color: type
+  audio: #5F8FB0
+  midi: #C09A5B
+}
+lanes.fill: #000000@4%
+grid {
+  color: #1F2024
+  bars: #2A2C31
+}
+loop {
+  color: mix(accent, #000000, 51%)
+  off: #2C2E33
+}
+playhead.color: #E4E6EA
+meter {
+  color: green
+  hot: amber
+  clip: red
+  peak: #E4E6EA
+}
+selection.box: accent@12%
+header.on.fill: mix(accent, #000000, 51%)
+curve {
+  color: accent
+  points: text.color
+  off: text.faint
+}
+ring.track: #141518
+list {
+  folder: #A3A7AF
+  sound: #E4E6EA
+  path: #A3A7AF
+  wave: #8FD3D8
+  position: #E4E6EA
+}
+step {
+  on: accent
+  off: #26282D
+  shade: #1D1F23
+  playing: #E4E6EA
+  value: #8FD3D8
+  wave: #35585B
+  dot: #A3A7AF
+}
+keys {
+  white: #D9DBDF
+  black: #1A1B1E
+  root: accent
+  rows: #000000@22%
+  scale: accent@7%
+  root.rows: accent@16%
+  outside: #000000@35%
+}
+switch.knob: #E4E6EA
+transport {
+  fill: gradient(180, #202125, #1A1B1E)
+  edge.light: 5%
+}
+tracks.fill: #121315
+note.ghost.opacity: 9%
+note.written {
+  opacity: 55%
+  outline: 1
+}
+marker.line.opacity: 45%
+timeline.shade.opacity: 7%
+ring.amount.width: 2
+mixer.fill: #121315
+learning {
+  opacity: 7%
+  outline: 2
+}
+beat.fill: #121315
+notes.fill: #121315
+audio.fill: #121315
+session.fill: #121315
+in tracks, beat, notes, audio, session {
+  lanes.fill: #FFFFFF@2%
+}
+in mixer {
+  card {
+    fill: #17181B
+    corners: 0
+    outline: 0
+  }
+  lanes.fill: #FFFFFF@2%
+}
+
+when light {
+  accent: #13777F
+  background: #E9EBEE
+  text.color: #1B1D21
+  text.quiet: #4F535B
+  tracks: #3F7AA6, #B07F2E, #4E8F6A, #8E5FA6, #B85A4F, #3F8F8F, #9A8A35, #6B70B0
+  text.faint: #767B84
+  text.off: #A4A8B0
+  accent.deep: mix(accent, #000000, 21%)
+  accent.on: #FFFFFF
+  focus: accent
+  play: #2E8A5C
+  record: #C0392F
+  warning: #A9780F
+  divider: #C4C8CF
+  menu.fill: #FAFAFB
+  panel.fill: #F1F2F4
+  card {
+    fill: #FAFAFB
+    outline.color: #CDD1D7
+  }
+  button {
+    fill: gradient(180, #FFFFFF, #F0F1F3)
+    outline.color: #CDD1D7
+    edge.light: 90.2%
+    edge.dark: 8%
+  }
+  button.on {
+    fill: gradient(180, #E2E4E8, #EAECEF)
+    edge.light: 60%
+    edge.dark: 10%
+  }
+  field {
+    fill: gradient(180, #E2E4E8, #EAECEF)
+    outline.color: #CDD1D7
+    edge.light: 60%
+    edge.dark: 8%
+  }
+  screen {
+    fill: gradient(180, #E2E4E8, #EAECEF)
+    outline.color: #CDD1D7
+    edge.light: 60%
+    edge.dark: 8%
+  }
+  knob {
+    fill: gradient(180, #FFFFFF, #EEF0F2)
+    outline.color: #CDD1D7
+    edge.light: 100%
+    edge.dark: 8%
+  }
+  clip {
+    wave: #1E7F86
+    audio: #BFE2E4
+    midi: #EADCC0
+    lines: #1E7F86
+    name: #1B1D21
+    fade: #FFFFFF@50.2%
+    gain: #1B1D21@50.2%
+  }
+  mark {
+    audio: #3F7AA6
+    midi: #B07F2E
+  }
+  lanes.fill: #000000@0.8%
+  grid {
+    color: #E1E3E7
+    bars: #CDD1D7
+  }
+  loop {
+    color: mix(accent, #FFFFFF, 35%)
+    off: #CDD1D7
+  }
+  playhead.color: #1B1D21
+  meter {
+    color: #2E8A5C
+    hot: #A9780F
+    clip: #C0392F
+    peak: #1B1D21
+  }
+  header.on.fill: mix(accent, #FFFFFF, 76%)
+  ring.track: #D9DCE1
+  list {
+    folder: #4F535B
+    sound: #1B1D21
+    path: #4F535B
+    wave: #1E7F86
+    position: #1B1D21
+  }
+  step {
+    off: #E1E3E7
+    shade: #EEF0F2
+    playing: #1B1D21
+    value: #1E7F86
+    wave: #5FAFB5
+    dot: #4F535B
+  }
+  keys.rows: #000000@6.3%
+  switch.knob: #FFFFFF
+  transport {
+    fill: gradient(180, #F6F7F8, #EDEEF1)
+    edge.light: 80%
+  }
+  tracks.fill: #E9EBEE
+  mixer.fill: #E9EBEE
+  beat.fill: #E9EBEE
+  notes.fill: #E9EBEE
+  audio.fill: #E9EBEE
+  session.fill: #E9EBEE
+  in tracks, beat, notes, audio, session {
+    lanes.fill: #FFFFFF@24%
+  }
+  in mixer {
+    card.fill: #F1F2F4
+    lanes.fill: #FFFFFF@24%
+  }
+}

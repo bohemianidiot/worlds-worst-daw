@@ -1,0 +1,139 @@
+theme "Orbit" from "Graphite"
+
+mode: dark
+let blue = #3BA7F0
+let green = #45D483
+let orange = #F08A24
+let violet = #9277F2
+
+accent: #ECEAE3
+background: #050607
+corners: 0
+text.size: 91.7%
+gap: 12
+text.color: #ECEAE3
+text.quiet: #9A9B98
+tracks: #ECEAE3, #F08A24, #3BA7F0, #9277F2, #45D483
+background.lights: light(92%, 95%, 75%, orange@13%), light(5%, 0%, 70%, blue@9%)
+text.faint: #6A6C70
+text.off: text.faint@60%
+text.case: uppercase
+text.tracking: 8%
+accent.on: #050607
+focus: accent@50%
+divider: #FFFFFF@10%
+menu.fill: #FFFFFF@3%
+background.grain: 5%
+effects.bloom: 30%
+cables.style: curve
+cables.colors: orange, blue, violet, green
+cables.glow: 60%
+cables.sag: 40
+panel {
+  fill: #FFFFFF@2%
+  outline.color: #FFFFFF@8%
+  marks: brackets
+  marks.color: text.color@75%
+  marks.size: 10
+  marks.width: 1.5
+}
+card {
+  fill: #FFFFFF@3%
+  outline.color: #FFFFFF@22%
+  marks: crosses
+  marks.size: 7
+  marks.inset: -10
+  outline.length: 7
+}
+button {
+  fill: none
+  corners: 0
+  outline.color: #FFFFFF@35%
+  edge.light: 0%
+  edge.dark: 0%
+}
+button.on {
+  fill: accent
+  glow: 25%
+  text: accent.on
+  outline.color: accent
+  glow.size: 9
+}
+field {
+  fill: #FFFFFF@5%
+  corners: 0
+  outline.color: #FFFFFF@18%
+  edge.light: 0%
+  edge.dark: 0%
+}
+screen {
+  fill: #FFFFFF@2.4%
+  corners: 0
+  outline.color: #FFFFFF@19%
+  outline.length: 6
+}
+knob {
+  fill: #08090B
+  glow: 10%
+  outline.color: #FFFFFF@66.7%
+  edge.light: 0%
+  edge.dark: 0%
+  glow.size: 8
+}
+clip {
+  opacity: 14%
+  corners: 0
+  wave: auto
+  color: track
+  lines: #ECEAE3
+  name: text.color
+  fade: #000000@35%
+  gain: text.color@50%
+}
+mark.color: track
+lanes.fill: #FFFFFF@1.6%
+grid {
+  color: #FFFFFF@4%
+  bars: #FFFFFF@9%
+}
+loop {
+  color: accent@45%
+  off: #FFFFFF@18%
+}
+playhead.color: orange
+meter {
+  color: #ECEAE3
+  hot: orange
+  peak: text.color
+}
+header.on.fill: #FFFFFF@8%
+ring.track: #FFFFFF@8%
+list {
+  folder: text.quiet
+  sound: text.color
+  path: text.quiet
+  wave: #ECEAE3
+  position: text.color
+}
+step {
+  off: #FFFFFF@5%
+  shade: #FFFFFF@4%
+  playing: text.color
+  value: #ECEAE3
+  wave: #ECEAE3@50%
+  dot: text.quiet
+}
+switch.knob: text.color
+transport.fill: #FFFFFF@2%
+tracks.fill: #FFFFFF@2%
+mixer.fill: #FFFFFF@2%
+beat.fill: #FFFFFF@2%
+notes.fill: #FFFFFF@2%
+audio.fill: #FFFFFF@2%
+session.fill: #FFFFFF@2%
+in mixer {
+  card {
+    fill: #FFFFFF@3%
+    outline: 1
+  }
+}

@@ -478,3 +478,6 @@ When a panel gets small, its extras (Properties, lanes, empty rows) fold in a se
 
 ## 2026-12-26 — A panel's content is kept as a picture (graphics.md 5.2)
 This turns round 2026-12-09's choice not to buffer panels, made for fear of stale pictures. What changed: a panel's own repaint requests now mark the picture, so nothing can be missed that the window wouldn't also have missed, and a moving background was costing more than a whole core because every word and knob on glass was drawn again for it. Shadows and glows are small stretched pictures for the same reason.
+
+## 2026-12-26 — The theme language is built beside the old themes, and the app switches with the Look panel (DRAFT)
+Step 5.4 has the language, its table of settings and the eight themes in it, tested to look the same. The app keeps opening the JSON until 6.1, because the old settings page can only edit JSON: switching sooner would have meant a page that no longer works, or code to bridge the two that is thrown away a step later.

@@ -20,6 +20,10 @@ const char* zoneKey (Zone z)
         case Zone::devices:     return "devices";
         case Zone::beat:        return "beat";
         case Zone::settings:    return "settings";
+        case Zone::notes:       return "notes";
+        case Zone::audio:       return "audio";
+        case Zone::session:     return "session";
+        case Zone::guide:       return "guide";
         case Zone::window:      break;
     }
     return "";
@@ -36,9 +40,25 @@ juce::String zoneLabel (Zone z)
         case Zone::devices:     return "Devices";
         case Zone::beat:        return "Beat";
         case Zone::settings:    return "Settings";
+        case Zone::notes:       return "Notes";
+        case Zone::audio:       return "Audio";
+        case Zone::session:     return "Session";
+        case Zone::guide:       return "Guide";
         case Zone::window:      break;
     }
     return "Window";
+}
+
+Zone oldZone (Zone z)
+{
+    switch (z)
+    {
+        case Zone::notes:
+        case Zone::audio:
+        case Zone::session: return Zone::arrangement;
+        case Zone::guide:   return Zone::browser;
+        default:            return z;
+    }
 }
 
 const char* roleKey (MaterialRole r)
@@ -1255,7 +1275,7 @@ void checkValue (const juce::var& value, juce::StringArray path, const juce::Str
     // Zones and variants hold partial themes; elements hold a material or a part.
     if (path.size() >= 2 && (path[0] == "zones" || path[0] == "variants"))
     {
-        if (path[0] == "zones" && std::none_of (themedZones.begin(), themedZones.end(), [&] (Zone z) { return path[1] == zoneKey (z); }))
+        if (path[0] == "zones" && std::none_of (themedZones.begin(), themedZones.end(), [&] (Zone z) { return oldZone (z) == z && path[1] == zoneKey (z); }))
             return bad ("isn't a known key");
         if (path.size() == 2)
         {
@@ -2102,6 +2122,11 @@ private:
             return;
         for (const auto& e : E.getDynamicObject()->getProperties())
         {
+            if (e.name.toString().endsWith ("@active"))   // a part's own look while it's on (look::paint)
+            {
+                t.elementMaterials[e.name.toString()] = material (e.value, "elements/" + e.name.toString());
+                continue;
+            }
             const auto* element = findElement (e.name.toString());
             if (element == nullptr || ! isObj (e.value))
                 continue;
@@ -2118,7 +2143,7 @@ private:
                     t.elementMaterials[key] = material (materialVar (r, m), "elements/" + e.name.toString());
                 };
                 apply (role, e.name.toString());
-                if (role == MaterialRole::raised)
+                if (role == MaterialRole::raised && ! E.hasProperty ((e.name.toString() + "@active").toRawUTF8()))
                     apply (MaterialRole::active, e.name.toString() + "@active");
             }
             else
@@ -2128,6 +2153,8 @@ private:
                     partVar = emptyObject();
                 partVar.getDynamicObject()->setProperty (element->part, merge (partVar[element->part], e.value));
                 t.elementParts[e.name.toString()] = parts (partVar);
+                if (isObj (e.value["surface"]))   // a header, a ruler, the open tab: a surface of its own (look::paint)
+                    t.elementMaterials[e.name.toString()] = material (e.value["surface"], "elements/" + e.name.toString());
             }
         }
     }
@@ -2312,9 +2339,13 @@ juce::StringArray lookNames()
     return looks();
 }
 
-ResolvedTheme resolveTheme (const std::vector<ThemeFile>& chain, const juce::var& draftIn)
+namespace
 {
-    ResolvedTheme result;
+struct OldMerge : MergedTheme { juce::StringArray wells; std::array<juce::StringArray, themedZones.size()> zoneWells; juce::var merged; };
+
+OldMerge mergeChain (const std::vector<ThemeFile>& chain, const juce::var& draftIn)
+{
+    OldMerge result;
     auto& problems = result.problems;
 
     // 1. The presets (shipped files), root first; each merges onto its parent, whose variants are dropped. The user's
@@ -2382,17 +2413,19 @@ ResolvedTheme resolveTheme (const std::vector<ThemeFile>& chain, const juce::var
 
     const auto windowTheme = without (T, { "zones", "variants" });
     result.merged = without (T, { "variants" });
-    result.theme = Finalizer (windowTheme, Zone::window, userWells, problems).run();
+    result.window = windowTheme;
+    result.wells = userWells;
 
     // 4. Each zone: the window theme, the zone's look, the preset's zone, your window-wide edits again, your zone edits.
     const auto userWindow = without (u, { "zones", "post", "palette", "adjust", "background", "light", "layout", "trackRange" });
     const auto userZones = isObj (u["zones"]) ? u["zones"] : emptyObject();
     const auto zoneColours = get (T, "adjust/zoneColours");
-    const auto& tracks = result.theme.trackPalette;
+    const auto tracks = zoneColours.toString() == "tracks" ? Finalizer (windowTheme, Zone::window, userWells, problems).run().trackPalette
+                                                           : std::vector<juce::Colour>();
 
     for (size_t i = 0; i < themedZones.size(); ++i)
     {
-        const auto key = zoneKey (themedZones[i]);
+        const auto key = zoneKey (oldZone (themedZones[i]));
         auto pz = clone (presetZones[key]);
         auto uz = clone (userZones[key]);
         if (! isObj (pz)) pz = emptyObject();
@@ -2422,8 +2455,41 @@ ResolvedTheme resolveTheme (const std::vector<ThemeFile>& chain, const juce::var
         for (auto* w : wellRoles)
             if (! get (uz, juce::String ("roles/") + w).isVoid())
                 zoneWells.add (w);
-        result.zones[i] = Finalizer (z, themedZones[i], zoneWells, problems).run();
+        result.zones[i] = z;
+        result.zoneWells[i] = zoneWells;
     }
+    return result;
+}
+} // namespace
+
+MergedTheme mergeOld (const std::vector<ThemeFile>& chain, const juce::var& draft) { return mergeChain (chain, draft); }
+
+ResolvedTheme resolveTheme (const std::vector<ThemeFile>& chain, const juce::var& draft)
+{
+    const auto old = mergeChain (chain, draft);
+    ResolvedTheme result;
+    result.merged = old.merged;
+    result.problems = old.problems;
+    result.theme = Finalizer (old.window, Zone::window, old.wells, result.problems).run();
+    for (size_t i = 0; i < themedZones.size(); ++i)
+        if (const auto same = std::find (themedZones.begin(), themedZones.end(), oldZone (themedZones[i])); *same != themedZones[i])
+        {
+            result.zones[i] = result.zones[(size_t) (same - themedZones.begin())];   // before it, so already made
+            result.zones[i].zone = themedZones[i];
+        }
+        else
+            result.zones[i] = Finalizer (old.zones[i], themedZones[i], old.zoneWells[i], result.problems).run();
+    return result;
+}
+
+ResolvedTheme resolveMerged (const juce::var& window, const std::array<juce::var, themedZones.size()>& zones)
+{
+    const juce::StringArray literal { "track.lane" };   // a lane's colour is what the theme says it is
+    ResolvedTheme result;
+    result.merged = window;
+    result.theme = Finalizer (window, Zone::window, literal, result.problems).run();
+    for (size_t i = 0; i < themedZones.size(); ++i)
+        result.zones[i] = Finalizer (zones[i], themedZones[i], literal, result.problems).run();
     return result;
 }
 
@@ -2578,6 +2644,8 @@ std::vector<TextCheck> textChecks (const ResolvedTheme& r)
     std::vector<TextCheck> checks;
     for (size_t i = 0; i < themedZones.size(); ++i)
     {
+        if (oldZone (themedZones[i]) != themedZones[i])
+            continue;   // a copy, until the Look panel gives it lines of its own (6.1)
         const auto& t = r.zones[i];
         const auto [dark, light] = backdropExtremes (t.background);
         const auto panels = surfacesOf (t.material (MaterialRole::panel), { dark, light });
@@ -2714,12 +2782,16 @@ RenderingCost renderingCost (const ResolvedTheme& r)
     RenderingCost cost;
 
     int glass = 0, glows = 0;
-    for (const auto& t : r.zones)
-        for (const auto& m : t.materials)
+    for (size_t i = 0; i < themedZones.size(); ++i)
+    {
+        if (oldZone (themedZones[i]) != themedZones[i])
+            continue;   // a copy, until 6.1
+        for (const auto& m : r.zones[i].materials)
         {
             glass += m.fill.kind == Fill::Kind::glass ? 1 : 0;
             glows += m.glow.has_value() && m.glow->strength > 0 ? 1 : 0;
         }
+    }
     if (glass > 0)
     {
         cost.drivers.add ("glass on " + juce::String (glass) + (glass > 1 ? " surfaces" : " surface"));
@@ -2749,6 +2821,8 @@ RenderingCost renderingCost (const ResolvedTheme& r)
     }
     for (size_t i = 0; i < themedZones.size(); ++i)
     {
+        if (oldZone (themedZones[i]) != themedZones[i])
+            continue;
         const auto& post = r.zones[i].post;
         const auto [windowPts, windowWhat] = effects (r.theme.post);
         if (const auto [pts, what] = effects (post); pts > 0 && what != windowWhat)

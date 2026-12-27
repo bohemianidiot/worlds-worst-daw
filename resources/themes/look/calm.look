@@ -1,0 +1,59 @@
+theme "Calm" from "Graphite"
+
+mode: dark
+let amber = #F2CC6B
+let green = #7FD6A4
+let red = #FF8A80
+
+accent: #8FC7F2
+background: #15181D
+text.size: 108.3%
+text.font: "Atkinson Hyperlegible"
+text.color: #F7F8FA
+text.quiet: #D0D5DC
+text.numbers: "Atkinson Hyperlegible"
+tracks: #7FB2D9, #D9B679, #85C2A1, #C39BD3, #E0968D, #7CC4C4, #CDBF77, #A7ACE0
+text.faint: #A3ABB6
+text.off: #7A828D
+divider: #101216
+menu.fill: #22272E
+panel.fill: #1B1F25
+card {
+  fill: #22272E
+  outline.color: #39404A
+}
+button.outline.color: #39404A
+field.outline.color: #39404A
+screen {
+  outline.color: #39404A
+  guides: no
+}
+knob.outline.color: #39404A
+clip.name: #F7F8FA
+lanes.fill: #000000@12.5%
+grid {
+  lines: none
+  color: #23272E
+  bars: #353C46
+}
+loop.off: #39404A
+playhead.width: 2
+ring {
+  width: 4
+  track: #14171C
+}
+icon.weight: 2
+step.dot: #F7F8FA
+tracks.fill: #15181D
+mixer.fill: #15181D
+beat.fill: #15181D
+notes.fill: #15181D
+audio.fill: #15181D
+session.fill: #15181D
+in tracks, beat, notes, audio, session {
+  lanes.fill: #FFFFFF@1%
+}
+in mixer {
+  card.fill: #1B1F25
+  lanes.fill: #FFFFFF@1%
+}

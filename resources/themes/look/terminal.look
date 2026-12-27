@@ -1,0 +1,251 @@
+theme "Terminal" from "Graphite"
+
+mode: light
+let amber = #FFB000
+let green = #2BC45E
+let red = #FF4A3A
+
+accent: #39FF7A
+background: #8D9399
+corners: 0
+text.font: "Consolas, JetBrains Mono"
+gap: 4
+text.color: #121416
+text.quiet: #2F3438
+text.numbers: "Consolas, JetBrains Mono"
+tracks: #2BC45E, #FFB000, #3A8DFF, #FF4A3A, #C4C8CC
+text.faint: #40464C
+text.off: text.faint@60%
+text.case: uppercase
+text.tracking: 4%
+accent.deep: mix(accent, #000000, 28%)
+accent.on: #07140C
+focus: accent@50%
+play: green
+record: red
+warning: amber
+divider: #22262A
+menu.fill: #A8ADB2
+cables.style: straight
+cables.width: 3
+cables.colors: #22262A
+cables.sag: 0
+panel {
+  fill: #B5BABF
+  shape: bevel
+  shadow.size: 2
+  shadow.lit: #FFFFFF@85%
+}
+card {
+  fill: #A8ADB2
+  shape: bevel
+  outline.color: #22262A
+  shadow.size: 2
+  shadow.color: #000000@35%
+  shadow.lit: #FFFFFF@70%
+}
+button {
+  fill: #C4C8CC
+  corners: 0
+  shape: bevel
+  outline.color: #22262A
+  shadow.size: 2
+  shadow.color: #000000@45%
+  shadow.lit: #FFFFFF@90%
+  edge.light: 0%
+  edge.dark: 0%
+}
+button.on {
+  fill: accent
+  shape: pressed
+  text: accent.on
+  outline.color: #22262A
+  shadow.lit: #FFFFFF@60%
+  edge.light: 4%
+  edge.dark: 45%
+}
+field {
+  fill: #6C7278
+  corners: 0
+  shape: pressed
+  outline.color: #22262A
+  shadow.size: 2
+  shadow.color: #000000@50%
+  shadow.lit: #FFFFFF@60%
+  edge.light: 0%
+  edge.dark: 0%
+}
+screen {
+  fill: #07140C
+  corners: 0
+  shape: pressed
+  text: #39FF7A
+  outline.color: #22262A
+  shadow.size: 2
+  shadow.color: #000000@50%
+  shadow.lit: #FFFFFF@60%
+  edge.light: 4%
+  edge.dark: 50.2%
+}
+knob {
+  fill: #C4C8CC
+  corners: 0
+  shape: bevel
+  outline.color: #22262A
+  shadow.size: 2
+  shadow.color: #000000@45%
+  shadow.lit: #FFFFFF@90%
+  edge.light: 0%
+  edge.dark: 0%
+  pixels: yes
+}
+clip {
+  opacity: 70%
+  corners: 0
+  wave: auto
+  color: track
+  audio: #2B4A4D
+  midi: #4A402E
+  lines: #121416
+  name: text.color
+  fade: #000000@35%
+  gain: text.color@50%
+}
+mark {
+  width: 4
+  color: track
+  audio: #5F8FB0
+  midi: #C09A5B
+}
+lanes.fill: #000000@3%
+grid {
+  color: #000000@6%
+  bars: #000000@12%
+}
+loop {
+  color: accent@45%
+  off: #22262A
+}
+playhead.color: #121416
+meter {
+  color: green
+  hot: amber
+  clip: red
+  peak: text.color
+}
+header.on.fill: #22262A@20%
+ring.track: #6C7278
+list {
+  folder: text.quiet
+  sound: text.color
+  path: text.quiet
+  wave: #121416
+  position: text.color
+}
+step {
+  off: #C4C8CC
+  shade: #6C7278
+  playing: text.color
+  value: #121416
+  wave: #121416@50%
+  dot: text.quiet
+}
+keys.rows: #000000@22%
+switch.knob: text.color
+transport {
+  fill: #B5BABF
+  edge.light: 0%
+}
+tracks {
+  fill: #00301A
+  shape: pressed
+  shadow.size: 3
+  shadow.color: #000000@60%
+  shadow.lit: #FFFFFF@50%
+}
+mixer.fill: #B5BABF
+beat.fill: #B5BABF
+notes {
+  fill: #00301A
+  shape: pressed
+  shadow.size: 3
+  shadow.color: #000000@60%
+  shadow.lit: #FFFFFF@50%
+}
+audio {
+  fill: #00301A
+  shape: pressed
+  shadow.size: 3
+  shadow.color: #000000@60%
+  shadow.lit: #FFFFFF@50%
+}
+session {
+  fill: #00301A
+  shape: pressed
+  shadow.size: 3
+  shadow.color: #000000@60%
+  shadow.lit: #FFFFFF@50%
+}
+in tracks, notes, audio, session {
+  text.color: #39FF7A
+  text.quiet: #2BD965
+  tracks: #39FF7A, #FFB000, #39FF7A, #7CFFB0, #FFB000
+  effects.scanlines: 25%
+  text.faint: #1FA84C
+  effects.bloom: 35%
+  card {
+    fill: #39FF7A@4%
+    shape: flat
+    outline.color: #39FF7A@25%
+  }
+  button {
+    fill: #39FF7A@8%
+    shape: flat
+    outline.color: #39FF7A@40%
+  }
+  button.on {
+    shape: flat
+    text: #00301A
+    outline.color: #39FF7A@25%
+  }
+  field {
+    fill: #002812
+    shape: flat
+    outline.color: #39FF7A@25%
+  }
+  screen.outline.color: #39FF7A@25%
+  knob {
+    fill: #004A28
+    outline.color: #39FF7A@25%
+  }
+  clip {
+    opacity: 16%
+    wave: #39FF7A
+    lines: #39FF7A
+  }
+  lanes.fill: #39FF7A@2%
+  grid {
+    color: #39FF7A@7%
+    bars: #39FF7A@15%
+  }
+  loop.off: #39FF7A@25%
+  playhead.color: #B8FFD0
+  header.on.fill: #39FF7A@13.3%
+  list.wave: #39FF7A
+  step {
+    off: #004A28
+    shade: #002812
+    value: #39FF7A
+    wave: #39FF7A@50%
+  }
+}
+in mixer {
+  card {
+    fill: #A8ADB2
+    outline: 1
+  }
+  lanes.fill: #000000@3%
+}
+in beat {
+  lanes.fill: #000000@3%
+}

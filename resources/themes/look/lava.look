@@ -1,0 +1,188 @@
+theme "Lava" from "Graphite"
+
+mode: dark
+let accent2 = #FF8A1F
+let blue = #2E6BFF
+let magenta = #FF3D9A
+let orange = #FF8A1F
+let sun = #FFD23F
+let violet = #7B3DFF
+
+accent: #FF3D9A
+background: #08070B
+corners: 18
+glass: 32%
+movement: 40%
+text.font: "Segoe UI, Inter"
+gap: 12
+text.color: #F6F2FA
+text.quiet: #C4BDD0
+tracks: #FF3D9A, #FF8A1F, #7B3DFF, #2E6BFF, #FFD23F
+background.lights: light(15%, 20%, 55%, magenta@75%), light(75%, 15%, 50%, violet@70%), light(55%, 75%, 55%, mix(magenta, orange, 35%)@45%), light(90%, 80%, 45%, blue@60%), light(35%, 55%, 30%, orange@12%)
+text.faint: #958DA3
+text.off: text.faint@60%
+accent.on: #FFFFFF
+focus: accent@50%
+divider: #FFFFFF@7%
+menu.fill: #FFFFFF@5%
+background.grain: 5%
+background.spread: 45%
+cables.style: curve
+cables.width: 3
+cables.colors: #FFFFFF
+cables.glow: 50%
+cables.sag: 34
+panel {
+  fill: #0C0A12
+  shape: raised
+  blur: 36
+  sheen: 25%
+  grain: 3%
+  outline.color: #FFFFFF@10%
+  shadow.size: 40
+  shadow.distance: 14
+  shadow.color: mix(backdrop, #000000, 75%)@60%
+  edge.light: 40%
+  edge.light.color: mix(backdrop, #FFFFFF, 60%)
+  blur.colour: 130%
+}
+card {
+  fill: #FFFFFF@4%
+  outline.color: #FFFFFF@8%
+  edge.light: 12%
+}
+button {
+  fill: #FFFFFF@8%
+  corners: round
+  outline: 0
+  edge.light: 22%
+  edge.dark: 0%
+}
+button.on {
+  fill: mix(accent, #000000, 45%)
+  glow: 30%
+  text: light
+  glow.size: 10
+}
+field {
+  fill: #000000@30.2%
+  corners: 6
+  outline.color: #FFFFFF@12%
+  edge.light: 6%
+  edge.dark: 40%
+}
+screen {
+  fill: #140F1C, light(20%, 30%, 90%, accent@55%), light(95%, 90%, 80%, mix(accent, accent2, 35%)@45%)
+  corners: 12
+  outline: 0
+  text: #FFFFFF
+  grain: 5%
+  edge.light: 35%
+  edge.dark: 0%
+  edge.side: above
+}
+knob {
+  fill: radial(35%, 30%, #4A4458, #17141E)
+  outline: 0
+  glow: 12%
+  edge.light: 25%
+  edge.dark: 0%
+  glow.size: 6
+}
+clip {
+  opacity: 70%
+  corners: 8
+  wave: auto
+  color: track
+  lines: #FFFFFF
+  name: text.color
+  fade: #000000@35%
+  gain: text.color@50%
+}
+mark {
+  style: wash
+  color: track
+}
+lanes.fill: #FFFFFF@2%
+grid {
+  color: #FFFFFF@4%
+  bars: #FFFFFF@8%
+}
+loop {
+  color: accent@45%
+  off: #FFFFFF@12%
+}
+playhead.color: #FFFFFF
+meter {
+  color: accent
+  hot: sun
+  peak: text.color
+}
+header.on.fill: accent@25%
+ring.track: #FFFFFF@10%
+list {
+  folder: text.quiet
+  sound: text.color
+  path: text.quiet
+  wave: #FFFFFF
+  position: text.color
+}
+step {
+  off: #FFFFFF@8%
+  shade: #000000@35%
+  playing: text.color
+  value: #FFFFFF
+  wave: #FFFFFF@50%
+  dot: text.quiet
+}
+switch.knob: text.color
+transport {
+  fill: #0C0A12
+  opacity: 50.2%
+  edge.light: 40%
+}
+tracks.fill: #0C0A12
+mixer.fill: #0C0A12
+beat.fill: #0C0A12
+notes.fill: #0C0A12
+audio.fill: #0C0A12
+session.fill: #0C0A12
+in transport {
+  screen.fill: #140F1C, light(20%, 30%, 90%, accent@55%), light(95%, 90%, 80%, mix(accent, #7B3DFF, 35%)@45%)
+}
+in browser, guide {
+  accent: #FFD23F
+  button.on {
+    fill: accent
+    text: dark
+  }
+}
+in tracks, notes, audio, session {
+  accent: #B79BFF
+  button.on {
+    fill: accent
+    text: dark
+  }
+  screen.fill: #140F1C, light(20%, 30%, 90%, accent@55%), light(95%, 90%, 80%, mix(accent, #2E6BFF, 35%)@45%)
+}
+in mixer {
+  accent: #7FA6FF
+  card {
+    fill: #FFFFFF@4%
+    corners: nest(corners)
+    outline: 1
+  }
+  button.on {
+    fill: accent
+    text: dark
+  }
+  screen.fill: #140F1C, light(20%, 30%, 90%, accent@55%), light(95%, 90%, 80%, mix(accent, #5B3DFF, 35%)@45%)
+}
+in devices {
+  accent: #FF8A1F
+  button.on {
+    fill: accent
+    text: dark
+  }
+  screen.fill: #140F1C, light(20%, 30%, 90%, accent@55%), light(95%, 90%, 80%, mix(accent, #FF3D9A, 35%)@45%)
+}

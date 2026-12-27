@@ -302,8 +302,11 @@ public:
         beginTest ("Zones: zone colours from tracks, a zone look under the zone's edits, background is window-wide");
         {
             const auto tracks = overGraphite (R"({ "adjust": { "zoneColours": "tracks" } })");
-            for (size_t i = 0; i < wwd::themedZones.size(); ++i)
-                expect (tracks.zone (wwd::themedZones[i]).roles.accent == tracks.theme.trackColour ((int) i));
+            for (size_t i = 0; i < wwd::themedZones.size(); ++i)   // Notes, Audio, Session and Guide show their old zone's (6.1)
+            {
+                const auto shown = std::find (wwd::themedZones.begin(), wwd::themedZones.end(), wwd::oldZone (wwd::themedZones[i]));
+                expect (tracks.zone (wwd::themedZones[i]).roles.accent == tracks.theme.trackColour ((int) (shown - wwd::themedZones.begin())));
+            }
 
             const auto look = overGraphite (R"({ "zones": { "devices": { "adjust": { "look": "flat" }, "materials": { "card": { "radius": 2 } } } } })");
             expect (look.problems.isEmpty());

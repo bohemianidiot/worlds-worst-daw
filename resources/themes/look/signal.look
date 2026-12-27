@@ -1,0 +1,135 @@
+theme "Signal" from "Graphite"
+
+mode: dark
+
+accent: #C6FF3D
+background: #000000
+corners: 24
+gap: 8
+text.color: #F7F7F5
+text.quiet: #A9A9A6
+text.numbers: "Bahnschrift, Inter"
+tracks: #C6FF3D, #FFD60A, #FF6A1A, #FF5C80, #B57BFF
+text.faint: #7A7A77
+text.off: text.faint@60%
+accent.on: #0A0A0A
+focus: accent@50%
+divider: #000000
+menu.fill: #19191B
+panel {
+  fill: #0E0E0F
+  outline: 0
+}
+card {
+  fill: #19191B
+  outline: 0
+}
+button {
+  fill: #262629
+  corners: round
+  outline: 0
+  edge.light: 0%
+  edge.dark: 0%
+}
+button.on {
+  fill: accent
+  glow: 25%
+  text: dark
+  glow.size: 9
+}
+field {
+  fill: #000000
+  corners: round
+  outline.color: #2A2A2D
+  edge.light: 0%
+  edge.dark: 0%
+}
+screen {
+  fill: accent
+  corners: 14
+  outline: 0
+  glow: 20%
+  text: dark
+}
+knob {
+  fill: radial(40%, 35%, #2C2C30, #0A0A0B)
+  outline: 0
+  edge.light: 12%
+  edge.dark: 0%
+}
+clip {
+  opacity: 92%
+  corners: 8
+  wave: auto
+  glow: 4
+  color: track
+  lines: accent
+  name: text.color
+  fade: #000000@35%
+  gain: text.color@50%
+}
+mark {
+  width: 4
+  corners: 4
+  glow: 3
+  color: track
+}
+lanes.fill: #FFFFFF@1.6%
+grid {
+  color: #FFFFFF@4%
+  bars: #FFFFFF@9%
+}
+loop {
+  color: accent@45%
+  off: #2A2A2D
+}
+playhead.color: accent
+meter {
+  width: 5
+  corners: 3
+  glow: 3
+  color: accent
+  hot: mix(accent, #FFFFFF, 45%)
+  peak: text.color
+}
+header.on.fill: accent@20%
+ring.track: #2A2A2D
+list {
+  folder: text.quiet
+  sound: text.color
+  path: text.quiet
+  wave: accent
+  position: text.color
+}
+step {
+  off: #262629
+  shade: #000000
+  playing: text.color
+  value: accent
+  wave: accent@50%
+  dot: text.quiet
+}
+switch.knob: text.color
+transport.fill: #0E0E0F
+tracks.fill: #0E0E0F
+mixer.fill: #0E0E0F
+beat.fill: #0E0E0F
+notes.fill: #0E0E0F
+audio.fill: #0E0E0F
+session.fill: #0E0E0F
+in browser, guide {
+  accent: #FFD60A
+}
+in tracks, notes, audio, session {
+  accent: #FF6A1A
+}
+in mixer {
+  accent: #FF5C80
+  card {
+    fill: #19191B
+    corners: nest(corners)
+  }
+}
+in devices {
+  accent: #B57BFF
+}

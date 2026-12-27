@@ -154,6 +154,9 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/TimelineRuler.cpp
     ui/TransportBar.cpp
     ui/theme/Elements.cpp
+    ui/theme/Look.cpp
+    ui/theme/LookPaint.cpp
+    ui/theme/Register.cpp
     ui/theme/Icons.cpp
     ui/theme/Fonts.cpp
     ui/theme/Material.cpp

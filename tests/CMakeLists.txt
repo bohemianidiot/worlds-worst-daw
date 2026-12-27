@@ -47,6 +47,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     SourceRulesTest.cpp
     PanelTest.cpp
     ContainerTest.cpp
+    LookTest.cpp
     WorkspaceTest.cpp
     WrittenNotesTest.cpp
     PortabilityTest.cpp
@@ -128,6 +129,9 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/Shortcuts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Selection.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Elements.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/Look.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/LookPaint.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/Register.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Icons.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Material.cpp

@@ -32,6 +32,8 @@ std::vector<ElementInfo> build()
     list.push_back ({ "window", "Window bars", Zone::window, MaterialRole::panel, nullptr, "fill, outline" });
     for (auto zone : themedZones)
     {
+        if (oldZone (zone) != zone)
+            continue;   // they show no panel of their own until 6.1
         static std::vector<std::unique_ptr<juce::String>> labels;   // ElementInfo holds plain pointers
         labels.push_back (std::make_unique<juce::String> (zoneLabel (zone)));
         list.push_back ({ zoneKey (zone), labels.back()->toRawUTF8(), zone, MaterialRole::panel, nullptr, "fill, outline" });
