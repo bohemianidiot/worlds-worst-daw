@@ -25,7 +25,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 1b | Songs safe on two computers, in and out whole (new; added by session 2) | Opus | **items 1 to 6 done** (2026-12-26); 7, stereo inputs, waits (section 1b says why) |
 | 2 | Direction: the roadmap re-planned, windows and workspaces researched (no code) | Opus | done 2026-12-26: [roadmap.md](../roadmap.md) "The finish line", [22](../roadmap/22-first-song.md), [23](../roadmap/23-version-1.md), [tools.md](../systems/tools.md), [workspaces.md](../systems/workspaces.md) |
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
-| 4 | The three big files in parts | Sonnet | not started |
+| 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | not started |
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | not started |
 | 7 | Tools for every window that needs them | Opus | not started |
@@ -107,6 +107,11 @@ Draw it as a page to click through in `prototypes/graphics-page/`.
 
 ## 4. The three big files in parts
 The rebuilds proposed in `roadmap.md`: `NotesView.cpp`, `ArrangementView.cpp`, and the screenshot mode out of `Main.cpp`. He hadn't accepted them by name; "improve the cohesive design" is read as a yes. Code moves, behaviour doesn't: one commit for each part, tests green after each, screenshots the same before and after. Report net lines.
+
+**How it went:**
+- **Parts:** `NotesView.cpp` 968 lines, with `NotesViewTools`, `Mouse`, `Paint`, `Lanes`, `Edits` and the tool row in `NotesViewToolRow.h` (still part of `NotesView`: tools.md step 1 frees it). `ArrangementView.cpp` 549, with `ArrangementViewHeaders` (.h and .cpp), `Paint`, `Mouse`, `Takes`, `Drops`, `Actions`. The screenshot mode is `Snapshot.cpp`; `Main.cpp` is 1,976; `AppSession.h` holds what both use. New screens go in `Snapshot.cpp`.
+- **Checked:** whole functions moved; tests pass after each part on Windows (Debug), and on both systems at `9c05c95` (run 52041072180; the two earlier parts' runs were cancelled by the next push). Screenshots differ from the old app's by no more than two runs of the old app differ from each other. No reviewer run: nothing to review in a move.
+- **Found, filed** (10-daily-driver.md 14): the screenshot run crashes after the *tracks* screens, before and after the split.
 
 ## 5. Graphics, built 1
 Build steps 5.1 to 5.5 of [graphics.md](../systems/graphics.md), in that order, a commit each. Read that spec whole, and 14-look.md's health check; open the page's *Corners* view first.
