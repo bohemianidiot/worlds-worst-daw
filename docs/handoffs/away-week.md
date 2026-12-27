@@ -178,11 +178,11 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 4. **Side-panel headers** (*Properties*, *Adjustments*): cramped, no space above or below; cleaner, with smaller text. *Do:* smaller text and real space, from theme values, in every theme and every card header of that kind. A small commit of its own.
 5. **Settings, Appearance:** a button that opens the Look panel at the side, as *View, Look* does, so changes show on the song (Stephen, 2026-12-27, after trying it on the Mac). Small; with notes 1 to 4.
 
-**Mac crash, command palette (Stephen, 2026-12-27; not reproduced, cause unknown).** Look at it before the notes above.
-- Scrolling through the command palette; Porcelain, *Effects* full; about 11 minutes after launch; `away-week` Release build; MacBook (Mac16,8), macOS 26.6.2, Low Power Mode on.
-- `SIGABRT` on the message thread from an exception nothing caught: `-[NSApplication run]` rethrew it (`objc_exception_rethrow`, `std::__terminate`). The report has no frame from where it was thrown and no reason text.
-- Next time: start the app's own program from Terminal (not `open`), so the reason is printed there.
-- To try: a test or `--check` run that opens the palette and scrolls its whole list in every theme, on the Mac in CI.
+**Crash in the command palette (Stephen, 2026-12-27; cause found by reading the code, not yet fixed).** Fix it before the notes above.
+- Seen twice on the Mac, scrolling the palette: `libc++abi: terminating due to uncaught exception of type std::__1::bad_function_call`.
+- Cause: `src/Main.cpp`, the loop that forwards the Session grid's actions, calls `session->grid.handlerFor (id)->enabled()` directly. `session.addScene` is registered with no check (`SessionView.cpp`), so that call is to an empty function. It happens when its row is drawn and the Session grid doesn't have the keys. Not particular to the Mac or to a theme.
+- Fix: ask through `actions.isEnabled (id, &session->grid)`, where no check already means yes.
+- Test: every registered action answers `isEnabled` and `isTicked` without throwing, from the app's scope.
 
 ## 7. Tools
 Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a commit each. The research and reasons are there and in midi-tools.md; add to them only what you need.
