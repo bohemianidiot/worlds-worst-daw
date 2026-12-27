@@ -123,6 +123,8 @@ What four read-only reviews of the code found that wasn't small enough to fix on
   - Clicking on a clip selects it but leaves the edit cursor (the little highlight bar) where it was; only empty space or the bar numbers move it. He expects a click on a clip to move it too. *Change of mind (editing.md 12.4), S.*
   - **Split** on a clip's right-click menu. The action exists (Ctrl/Cmd+E, Properties' quick actions) but isn't there. Later the slice tool too. *Spec gap, S.*
   - Dragging a beat clip longer repeats it; he expected it might extend. Which is the default needs a look. *Taste, S.*
+  - **Moving the playhead needs more than it has:** the narrow bar numbers are the only way with the mouse, and isn't enough. Study how other DAWs do it first (Stephen, 2026-12-27). *Spec gap, M.*
+  - **Shortcuts on a Mac laptop:** *Home* isn't on the keyboard (it's Fn+Left) and nothing says so. Check every default that uses a key a MacBook lacks (Home, End, Page Up/Down, forward Delete), and show or bind a Mac one. *Bug, S.*
   - **Names too alike:** *Loop it* and *Repeat clips* on the same menu confuse. *Loop it* could be *Loop playback* (wherever it appears); check other near-alike names at the same time. *Taste, S.*
 
 ## Settings candidates
