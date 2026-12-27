@@ -178,6 +178,12 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/GrooveButton.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/OperationCard.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/ArrangementView.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ArrangementViewActions.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ArrangementViewDrops.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ArrangementViewHeaders.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ArrangementViewMouse.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ArrangementViewPaint.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/ArrangementViewTakes.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/DeviceFace.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/MixerView.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/WorkspaceBar.cpp

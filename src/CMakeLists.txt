@@ -89,6 +89,12 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/Shortcuts.cpp
     ui/NotesLayout.cpp
     ui/ArrangementView.cpp
+    ui/ArrangementViewActions.cpp
+    ui/ArrangementViewDrops.cpp
+    ui/ArrangementViewHeaders.cpp
+    ui/ArrangementViewMouse.cpp
+    ui/ArrangementViewPaint.cpp
+    ui/ArrangementViewTakes.cpp
     ui/AudioView.cpp
     ui/BeatView.cpp
     ui/BrowserPanel.cpp
