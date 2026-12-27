@@ -53,6 +53,8 @@ public:
     /** With the song closed: opening it next gives `other` (getOtherVersion()), unsaved; the song as saved is kept as a
         copy beside it. False, with both as they were, if it couldn't. */
     static bool openInstead (const juce::File& song, const juce::File& other);
+    /** Puts the unsaved work beside `song` as a song of its own, "Name (unsaved ...)": what it's called, or {} if it couldn't be moved. */
+    static juce::File setAside (const juce::File& song);
 
     /** The song has gone on as a copy beside itself, because it's open somewhere else too: the message says so. */
     std::function<void (const juce::String&)> onNotice;
@@ -156,6 +158,7 @@ private:
     bool changedOnDisk() const;   // someone else saved it since
 
     /** Writes the song's own loop into a copy of its state that's about to be saved, if a view has it borrowed. */
+    bool isElsewhere();
     void putOwnLoop (juce::ValueTree) const;
 
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;   // the transport's

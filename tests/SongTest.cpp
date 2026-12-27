@@ -588,5 +588,30 @@ public:
     }
 };
 
+
+            expect (autosave.deleteFile());
+            {
+                wwd::Song song (t.engine, file);
+                expect (autosave.replaceWithText (live), "it arrives while the song is open here");
+            }
+            expectEquals (autosave.loadFileAsString(), live, "closing leaves it");
+            expect (autosave.deleteFile());
+            for (const auto saving : { false, true })
+            {
+                wwd::Song song (t.engine, file);
+                expect (autosave.replaceWithText (live));
+                rename (song, "Here");
+                expect (saving ? song.save() : song.autosave());
+                expect (song.getFile() != file);
+                expectEquals (autosave.loadFileAsString(), live);
+                expect (autosave.deleteFile());
+            }
+            expect (autosave.replaceWithText (live));
+            const auto aside = wwd::Song::setAside (file);
+            expect (aside.existsAsFile() && ! autosave.existsAsFile());
+            {
+                wwd::Song song (t.engine, file);
+                expect (song.getOtherVersion() == juce::File(), "put aside: it isn't asked again");
+            }
 const SongTest songTest;
 } // namespace

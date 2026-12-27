@@ -2386,20 +2386,22 @@ private:
         const auto song = session->song.getFile();
         const auto when = [] (const juce::File& f) { return f.getLastModificationTime().toString (true, true, false); };
         const auto elsewhere = ! other.hasFileExtension (wwd::Song::extension);
-        const auto options = juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
+        auto options = juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
                                  .withTitle ("Two versions of \"" + session->song.getName() + "\"")
                                  .withMessage ("It was last saved " + when (song) + ". There is also unsaved work from " + when (other)
                                                + (elsewhere ? ", on another computer. It may still be open there."
                                                             : ", from before that save, when the app didn't close properly.")
                                                + "\n\nWhichever you open, the other is kept beside it.")
-                                 .withButton ("Open the saved song").withButton ("Open the unsaved work")
-                                 .withAssociatedComponent (this);
+                                 .withButton ("Open the unsaved work").withAssociatedComponent (this);
+        if (elsewhere)
+            options = options.withButton ("Put it aside");   // it's a leftover: the question won't come again
+        options = options.withButton ("Open the saved song");
         juce::AlertWindow::showAsync (options, [this, song, other] (int result)
         {
             if (result != 2 || session == nullptr || session->song.getFile() != song)
                 return;
             closeSession();
-            const auto swapped = wwd::Song::openInstead (song, other);
+            const auto done = result == 1 ? wwd::Song::openInstead (song, other) : wwd::Song::setAside (song) != juce::File();
             open (song);
             if (! swapped)
                 statusBar.showNotice ("Couldn't open " + other.getFullPathName() + ". It's untouched.");

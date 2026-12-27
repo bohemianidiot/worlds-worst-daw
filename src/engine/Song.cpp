@@ -110,7 +110,7 @@ const juce::Identifier writerID ("wwdWriter");
 
 juce::String thisComputer()
 {
-    static const auto id = juce::String::toHexString ((juce::SystemStats::getComputerName() + "/" + juce::SystemStats::getLogonName()).hashCode64());
+    static const auto id = juce::String::toHexString ((juce::SystemStats::getUniqueDeviceID() + "/" + juce::SystemStats::getLogonName()).hashCode64());
     return id;
 }
 
@@ -125,6 +125,13 @@ juce::File versionBeside (const juce::File& song, const juce::String& what, juce
 {
     const auto name = song.getFileNameWithoutExtension().upToFirstOccurrenceOf (" (" + what + " 2", false, false);
     return song.getSiblingFile (name + " (" + what + " " + when.formatted ("%Y-%m-%d %H.%M") + ")" + Song::extension).getNonexistentSibling (false);
+/** Whether an autosave is another computer's. */
+bool isForeign (const juce::XmlElement* autosave)
+{
+    const auto writer = autosave != nullptr ? autosave->getStringAttribute (writerID) : juce::String();
+    return writer.isNotEmpty() && writer != thisComputer();
+}
+
 }
 
 juce::ValueTree read (te::Engine& engine, const juce::File& source) { return te::loadEditFromFile (engine, source, te::ProjectItemID()); }
@@ -203,16 +210,15 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
     {
         const auto writer = left->getStringAttribute (writerID);
         const auto saved = rootOf (file);
-        if (saved != nullptr && writer.isNotEmpty() && writer != thisComputer())
+        const auto foreign = isForeign (left.get());   // open there now, or left by a crash there: its to bring back, or yours to ask for
+        if (saved != nullptr && (foreign || left->getStringAttribute (saveID) != saved->getStringAttribute (saveID)))
         {
-            openElsewhere = true;   // open there now, or left by a crash there: its to bring back, or yours to ask for
-            otherVersion = recovery;
-        }
-        else if (saved != nullptr && left->getStringAttribute (saveID) != saved->getStringAttribute (saveID))
-        {
-            const auto aside = versionBeside (file, "unsaved", recovery.getLastModificationTime());
-            if (recovery.moveFileTo (aside))
-                otherVersion = aside;
+            otherVersion = foreign ? juce::File() : setAside (file);
+            if (otherVersion == juce::File())   // not ours to move, or it can't be: it stays, and nothing here writes over it
+            {
+                openElsewhere = true;
+                otherVersion = recovery;
+            }
         }
     }
     if (recovery.existsAsFile() && ! openElsewhere)
@@ -341,7 +347,7 @@ Song::~Song()
     controlLearn->stop();
     passes.reset();
     edit.reset();   // release the files before deleting them
-    if (! openElsewhere)
+    if (! isElsewhere())
         deleteCrashFiles (file);   // a clean close: the unsaved-changes prompt has already run
 
     if (isUntitled() && ! openElsewhere)
@@ -603,13 +609,20 @@ bool Song::goOnAsCopy()
 
 bool Song::keepApart()
 {
-    if (! openElsewhere)
+    if (! isElsewhere())
         return true;
     const auto name = getName();
     if (! goOnAsCopy())
         return false;
     if (onNotice != nullptr)
         onNotice ("\"" + name + "\" is open somewhere else too, so your changes go in a copy beside it: \"" + getName() + "\"");
+bool Song::isElsewhere()
+{
+    // Another computer's autosave can arrive in a shared folder at any time.
+    openElsewhere = openElsewhere || isForeign (rootOf (autosaveFile()).get());
+    return openElsewhere;
+}
+
     return true;
 }
 
@@ -623,7 +636,7 @@ bool Song::changedOnDisk() const
 
 bool Song::save()
 {
-    if (openElsewhere ? ! keepApart() : changedOnDisk() && ! goOnAsCopy())
+    if (! keepApart() || (changedOnDisk() && ! goOnAsCopy()))
         return false;
     const auto mark = juce::Uuid().toString();
     if (! writeWhole (file, collect (mark)))   // a file beside it takes its place once it's whole
@@ -705,6 +718,13 @@ bool Song::openInstead (const juce::File& song, const juce::File& other)
     // Now it goes on from the song as saved, and from here: opening the song brings it back like any autosave.
     xml->setAttribute (saveID, saved->getStringAttribute (saveID));
     xml->setAttribute (writerID, thisComputer());
+juce::File Song::setAside (const juce::File& song)
+{
+    const auto recovery = song.getSiblingFile (song.getFileName() + ".autosave");
+    const auto aside = versionBeside (song, "unsaved", recovery.getLastModificationTime());
+    return recovery.moveFileTo (aside) ? aside : juce::File();
+}
+
     if (! writeWhole (recovery, xml->toString()))
         return false;
     if (other != recovery)
@@ -751,10 +771,7 @@ juce::File Song::findUnfinished (const juce::File& folder)
             const auto when = leftBehind (song);
             // An autosave is enough: the song itself may never have reached a full disk. One another computer wrote is its own to find.
             const auto autosave = song.getSiblingFile (name + ".autosave");
-            const auto root = when > newestTime ? rootOf (autosave) : nullptr;
-            const auto writer = root != nullptr ? root->getStringAttribute (writerID) : juce::String();
-            const auto readable = song.existsAsFile() || autosave.existsAsFile();
-            if (readable && when > newestTime && (writer.isEmpty() || writer == thisComputer()) && ! isOpenElsewhere (song))
+            if ((song.existsAsFile() || autosave.existsAsFile()) && ! isForeign (rootOf (autosave).get()) && ! isOpenElsewhere (song))
             {
                 newest = song;
                 newestTime = when;
