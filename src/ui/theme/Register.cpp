@@ -1,5 +1,7 @@
 #include "Register.h"
 
+#include <unordered_map>
+
 namespace wwd::look
 {
 // The one table (graphics.md "The register"). Adding something to the look is adding a row here. Names are DRAFT.
@@ -350,7 +352,7 @@ const Row* findRow (const juce::String& key)
 {
     static const auto index = []
     {
-        std::map<juce::String, const Row*> out;
+        std::unordered_map<juce::String, const Row*> out;
         for (const auto& r : rows())
         {
             jassert (! out.contains (r.key));   // two settings with one name

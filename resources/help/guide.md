@@ -28,7 +28,7 @@ The strip across the top plays and records.
 Each row is a track. Time runs left to right, and the blocks on a track are clips.
 - Main sits at the bottom with its level, and stays there while your tracks scroll. To let it scroll with them, turn off {view.pinMain} in the View menu.
 - "+ Track" under the track names adds an audio track (for mics and instruments), a MIDI track (notes that play an instrument), a beat track (drums) or a bus (a group for mixing).
-- On each track: the loudspeaker mutes it and the headphones solo it; the dot arms it for recording, the microphone lets you hear its input, and the list picks that input. Beside its name, the line with points shows its automation, and the pile (once it has takes) shows its takes. Prefer letters? Settings, Appearance, Icons.
+- On each track: the loudspeaker mutes it and the headphones solo it; the dot arms it for recording, the microphone lets you hear its input, and the list picks that input. Beside its name, the line with points shows its automation, and the pile (once it has takes) shows its takes.
 - Ctrl-click headers to select several tracks, Shift-click for everything between. Mute, Solo, colour, delete and the mixer's faders then work on all of them.
 - {track.group} puts the selected tracks in a group with its own fader and devices. - on its header folds it; {track.ungroup} takes it apart.
 - Right-click a header, then Colour, to colour a track and its clips. A clip can have its own colour too.
@@ -155,6 +155,17 @@ One strip per track, and Main (everything together) on the right.
 - "Fewer effects" at the bottom right means this computer couldn't keep up, or is saving its battery, so the app draws less: first the background stands still, then glass loses its blur, then shadows and glow go. Your theme isn't changed, and the effects come back when there's room. Click it to see why, or to have them all anyway. Settings, Appearance, Effects chooses for good.
 - If the app closes just after you pick a theme, it opens in Graphite next time, with a button at the bottom right to try that theme again.
 - A setting you've changed has a coloured bar at its left, and Reset puts it back. "Changed", beside the search, lists only those, with "Reset all". Your audio device, plugins, sample folders, theme, shortcuts and workspaces stay when you reset.
+
+## Look: themes and colours {look}
+{view.look} opens the Look panel beside your song, so you see what you change. It always looks plain itself, so you can find your way back from anything. The same page is in Settings, under Appearance.
+
+- Themes has a picture of each theme: click one to wear it. Dark, Light and System at the top choose the mode; a theme made for the other mode is turned over.
+- Adjust has ten controls for everything at once: colours, corners, depth, glass, movement, text and spacing. Some themes add sliders of their own underneath, like Heat in Lava.
+- A dot beside a name means you've changed it, and the arrow at its right puts the theme's own back. Double-click a number to type one.
+- Your changes stay with each theme, also after you close the app, until you press "Drop changes". "Save as..." makes a theme of your own from what you see, and "Save" puts later changes into it.
+- "Undo" steps back through the look, one step for a whole drag. {edit.undo} does the same while you're in this panel, and never touches your song there. (In Settings, use the button: there {edit.undo} is the song's.)
+- The bottom of the panel says how hard the look is to draw, and whether any text is hard to read.
+- Themes are files: "Open the folder" shows yours. Put one there and it appears in the list. Themes you made before this version open as they were.
 
 ## Routing {routing}
 {view.routing} shows tracks down the side and destinations across the top. Click a cell to change where a track goes.

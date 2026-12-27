@@ -53,6 +53,7 @@ juce::String withLine (const juce::String& text, const juce::String& key, const 
 juce::String withoutLine (const juce::String& text, const juce::String& key, const juce::String& panel, const juce::String& mode);
 /** The same for a name's value. */
 juce::String withName (const juce::String& text, const juce::String& name, const juce::String& value);
+juce::String withoutName (const juce::String& text, const juce::String& name);
 
 /** A value worked out. A colour that depends on what's behind it (`backdrop`) keeps its expression. */
 struct Value
@@ -114,8 +115,9 @@ private:
     bool dark = true;
     std::vector<bool> turned;     // by sheet: its greys are for the other mode
     mutable int depth = 0;        // values being worked out inside each other
-    mutable std::map<juce::String, std::optional<Value>> memo;
-    mutable std::set<juce::String> busy;
+    using Asked = std::pair<const void*, juce::String>;   // a Line or a Name, and the panel it was worked out for
+    mutable std::map<Asked, std::optional<Value>> memo;
+    mutable std::set<Asked> busy;
     mutable std::vector<std::vector<Problem>> found;
 
     std::optional<Value> readKeys (const juce::StringArray& keys, const juce::String& panel) const;
@@ -131,6 +133,8 @@ struct Paint
     std::array<juce::var, themedZones.size()> zones;
 };
 Paint paint (const Look&);
+/** One panel alone, or the window (""). */
+juce::var paint (const Look&, const juce::String& panel);
 
 /** The themes that come with the app, Graphite first, then by name. */
 const std::vector<Sheet>& shipped();
@@ -139,6 +143,12 @@ const std::vector<Sheet>& shipped();
     `problems`: what has no place in the language. */
 juce::String fromOld (const std::vector<ThemeFile>& chain, const juce::var& draft, const juce::String& name, const Sheet& parent,
                       juce::StringArray& problems);
+
+/** A theme's own text with your changes made part of it, looking as the two did together. `under`: the themes it rests
+    on, root first. The mode you're looking in stays out of it. */
+juce::String withChanges (const std::vector<Sheet>& under, const juce::String& own, const Sheet& changes);
+/** `text` with this name in its first line; without a first line, it gets one. */
+juce::String titled (const juce::String& text, const juce::String& name, const juce::String& from);
 
 /** A value as the language writes it: "#3FC1C9", "45%", "raised". */
 juce::String written (const Value&, Type);

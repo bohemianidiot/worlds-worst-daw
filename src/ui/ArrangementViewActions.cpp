@@ -21,7 +21,7 @@
 #include "engine/Devices.h"
 #include "engine/Presets.h"
 #include "engine/Session.h"
-#include "AppearanceControls.h"
+#include "AskForName.h"
 #include "engine/Mixer.h"
 #include "engine/Transport.h"
 #include "engine/Automation.h"
@@ -262,7 +262,7 @@ void ArrangementView::addActions()
         const auto row = te::getAudioTracks (edit).indexOf (dynamic_cast<te::AudioTrack*> (first.getTrack()));
         const auto over = row >= 0 ? clipBounds (first, row).getIntersection (lanesArea()) : juce::Rectangle<int>();
         if (over.getWidth() < ThemeLookAndFeel::theme (*this).size.button)   // out of view, or too narrow to type in
-            appearance::askForName (clips.size() == 1 ? "Rename clip" : "Rename clips", first.getName(), [safe = juce::Component::SafePointer (this), done] (juce::String name)
+            askForName (clips.size() == 1 ? "Rename clip" : "Rename clips", first.getName(), [safe = juce::Component::SafePointer (this), done] (juce::String name)
             {
                 if (safe != nullptr)
                     done (name);

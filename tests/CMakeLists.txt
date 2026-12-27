@@ -196,7 +196,6 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/DeviceFace.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/MixerView.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/WorkspaceBar.cpp
-    ${PROJECT_SOURCE_DIR}/src/ui/AppearanceControls.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/ColourPicker.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/AudioView.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/SoundDrop.cpp

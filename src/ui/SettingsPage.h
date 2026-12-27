@@ -4,10 +4,8 @@
 #include "engine/Browser.h"
 #include "engine/PluginScanner.h"
 #include "theme/ThemeManager.h"
-#include "AppearancePage.h"
 #include "KeysPage.h"
 #include "Panel.h"
-#include "StyleMenu.h"
 
 namespace wwd
 {
@@ -27,14 +25,13 @@ public:
     void showGroup (const juce::String& name);
     /** What typing `text` finds; with `changed`, only what isn't at its default. */
     void find (const juce::String& text, bool changed);
-    /** Opens Appearance > Style at a tier (the right-click menu's Style items). */
-    void showStyle (const StyleTarget&);
 
     void resized() override;
     void lookAndFeelChanged() override;
 
 private:
     class Sheet;
+    class Appearance;
     /** Esc empties it, then goes on to close Settings. It has the keys from the start, so it says what it's for even then. */
     struct Search final : juce::TextEditor
     {
@@ -50,7 +47,7 @@ private:
     juce::Label yours;
     juce::Viewport view;
     std::unique_ptr<Sheet> sheet;
-    AppearancePage appearance;
+    std::unique_ptr<Appearance> appearance;
     KeysPage keys;
     int group = 0;
     SettingsWatcher watcher;

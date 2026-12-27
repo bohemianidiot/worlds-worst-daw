@@ -28,7 +28,7 @@
 #include "engine/Clips.h"
 #include "engine/Controllers.h"
 #include "ui/AudioView.h"
-#include "ui/AppearanceControls.h"
+#include "ui/AskForName.h"
 #include "ui/BeatView.h"
 #include "ui/BrowserPanel.h"
 #include "ui/GuideView.h"
@@ -89,11 +89,11 @@ struct Session
     // Each in its zone's panel (DRAFT titles; the transport has none).
     wwd::Panel transportPanel { wwd::Zone::transport, {}, transportBar };
     wwd::Panel arrangementPanel { wwd::Zone::arrangement, "Arrangement", arrangement };
-    wwd::Panel gridPanel { wwd::Zone::arrangement, "Session", grid };
+    wwd::Panel gridPanel { wwd::Zone::session, "Session", grid };
     wwd::Panel mixerPanel { wwd::Zone::mixer, "Mixer", mixer };
     wwd::Panel beatPanel { wwd::Zone::beat, "Beat", beat };
-    wwd::Panel audioPanel { wwd::Zone::arrangement, "Audio", audio };
-    wwd::Panel notesPanel { wwd::Zone::arrangement, "Notes", notes };   // the piano roll draws in the arrangement's zone
+    wwd::Panel audioPanel { wwd::Zone::audio, "Audio", audio };
+    wwd::Panel notesPanel { wwd::Zone::notes, "Notes", notes };
     wwd::Panel devicesPanel { wwd::Zone::devices, "Devices", devicePanel };
     wwd::RoutingMatrix routing { song.getEdit(), watcher };
     wwd::Panel routingPanel { wwd::Zone::mixer, "Routing", routing };   // opens floating (View > Routing)

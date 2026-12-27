@@ -32,7 +32,7 @@ inline constexpr Group groups[] {
     { beats },
     { sounds, "The folders the sound browser shows.", "samples places library" },
     { plugins, "The plugins found, and looking for new ones.", "vst vst3 audio units au scan rescan failed list" },
-    { appearance, "Themes, colours, fonts and every style.", "colors dark light look icons" },
+    { appearance, "Themes, colours, fonts and every style.", "colors dark light look" },
     { keys, "Every action's keys and MIDI button.", "shortcuts keyboard hotkeys commands map learn controller faders knobs" },
 };
 

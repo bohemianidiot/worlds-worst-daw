@@ -346,7 +346,10 @@ void DockHost::showPanel (const juce::String& id, std::optional<DockSide> edge)
     const auto place = layout.lastPlace.find (id);
     const auto hasPlace = place != layout.lastPlace.end() && layout.where (place->second.beside) == Layout::Where::docked;
     if (! layout.contains (id) && edge.has_value() && ! hasPlace)
-        change (*layout.dock ({ id }, {}, *edge));
+    {
+        const auto own = floatSize != nullptr ? floatSize (id) : juce::Point<int>();
+        change (*layout.dock ({ id }, {}, *edge, *edge == DockSide::left || *edge == DockSide::right ? own.x : own.y));
+    }
     else
         change (layout.reopen (id, centredFloat (id)));
     if (layout.where (id) == Layout::Where::floating)

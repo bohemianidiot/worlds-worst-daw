@@ -2,6 +2,8 @@
 #include "engine/AppSettings.h"
 #include "theme/ThemeText.h"
 #include "BrowserPanel.h"
+#include "LookPage.h"
+#include "SettingRows.h"
 #include "Panel.h"
 #include "PluginsSection.h"
 #include "StatusBar.h"
@@ -379,9 +381,37 @@ void SettingsPage::Search::paintOverChildren (juce::Graphics& g)
     ThemeText::draw (g, t, TextStyle::body, "Search settings", getLocalBounds().reduced (t.space.m, 0).toFloat(), juce::Justification::centredLeft);
 }
 
+/** The Appearance group: its settings, and under them what the Look panel holds. */
+class SettingsPage::Appearance final : public juce::Component
+{
+public:
+    Appearance (AppPropertyStorage& s, ThemeManager& themes) : rows (s, { &settings::uiScale, &settings::effects }), look (themes, true)
+    {
+        addAndMakeVisible (rows);
+        addAndMakeVisible (look);
+    }
+
+    void resized() override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto padding = settingsCardPadding (t);
+        auto area = getLocalBounds().reduced (t.space.m, 0).withTrimmedTop (t.space.m);
+        rows.setBounds (area.removeFromTop (rows.heightFor (area.getWidth() - 2 * padding) + 2 * padding).reduced (padding));
+        area.removeFromTop (t.space.m);
+        look.setBounds (area);
+    }
+
+    void lookAndFeelChanged() override { resized(); }
+    void paint (juce::Graphics& g) override { paintSettingsCard (g, *this, rows.getBounds()); }
+
+private:
+    SettingRows rows;
+    LookPage look;
+};
+
 SettingsPage::SettingsPage (juce::AudioDeviceManager& dm, AppPropertyStorage& s, ThemeManager& themeManager,
                             PluginScanner& scanner, Places& places, Shortcuts& shortcuts, MidiMap& midi)
-    : storage (s), sheet (std::make_unique<Sheet> (dm, s, scanner, places)), appearance (themeManager), keys (shortcuts, midi, s),
+    : storage (s), sheet (std::make_unique<Sheet> (dm, s, scanner, places)), appearance (std::make_unique<Appearance> (s, themeManager)), keys (shortcuts, midi, s),
       watcher (s, declaredSettings(), [this] { countChanged(); })
 {
     view.setViewedComponent (sheet.get(), false);
@@ -415,7 +445,7 @@ SettingsPage::SettingsPage (juce::AudioDeviceManager& dm, AppPropertyStorage& s,
     };
     for (auto* c : std::initializer_list<juce::Component*> { &search, &resetAll, &changedOnly, &list, &view, &yours, &listEdge })
         addAndMakeVisible (c);
-    addChildComponent (appearance);
+    addChildComponent (*appearance);
     addChildComponent (keys);
     countChanged();
     showGroup (storage.getPortalState (lastGroup));
@@ -440,7 +470,7 @@ void SettingsPage::showGroup (const juce::String& name)
     changedOnly.setToggleState (false, juce::dontSendNotification);
     list.selectRow (group);
     const juce::String shown (settings::groups[group].name);
-    show (shown == settings::appearance ? (juce::Component&) appearance : shown == settings::keys ? (juce::Component&) keys : view);
+    show (shown == settings::appearance ? (juce::Component&) *appearance : shown == settings::keys ? (juce::Component&) keys : view);
     if (view.isVisible())
         sheet->showGroup (group);
     view.setViewPosition (0, 0);
@@ -470,7 +500,7 @@ void SettingsPage::showFound()
 
 void SettingsPage::show (juce::Component& page)
 {
-    for (auto* c : std::initializer_list<juce::Component*> { &view, &appearance, &keys })
+    for (auto* c : std::initializer_list<juce::Component*> { &view, appearance.get(), &keys })
         c->setVisible (c == &page);
     resetAll.setVisible (changedOnly.getToggleState());
     resized();
@@ -483,12 +513,6 @@ void SettingsPage::countChanged()
     changedOnly.setButtonText (count > 0 ? "Changed (" + juce::String (count) + ")" : juce::String ("Changed"));
     resetAll.setEnabled (count > 0);
     resized();
-}
-
-void SettingsPage::showStyle (const StyleTarget& target)
-{
-    showGroup (settings::appearance);
-    appearance.showStyle (target);
 }
 
 int SettingsPage::listWidth() const
@@ -540,7 +564,7 @@ void SettingsPage::resized()
     listEdge.setBounds (area.withWidth (t.size.edgeGrab));
     listEdge.toFront (false);
     view.setBounds (area);
-    appearance.setBounds (area);
+    appearance->setBounds (area);
     keys.setBounds (area);
     sheet->layout (view.getWidth() - view.getScrollBarThickness());
 }

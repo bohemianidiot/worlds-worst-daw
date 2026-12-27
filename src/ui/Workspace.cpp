@@ -316,7 +316,7 @@ void insertBeside (LayoutNode& root, const Path& path, LayoutNode moving, DockSi
 }
 
 /** Along a whole outer edge of `root`. */
-void insertAtEdge (std::optional<LayoutNode>& root, LayoutNode moving, DockSide side)
+void insertAtEdge (std::optional<LayoutNode>& root, LayoutNode moving, DockSide side, int size)
 {
     if (! root.has_value())
     {
@@ -324,7 +324,7 @@ void insertAtEdge (std::optional<LayoutNode>& root, LayoutNode moving, DockSide 
         return;
     }
     const auto kind = isRowSide (side) ? LayoutNode::Kind::row : LayoutNode::Kind::column;
-    moving.size = moving.base = isRowSide (side) ? edgeDockWidth : edgeDockHeight;
+    moving.size = moving.base = size > 0 ? size : isRowSide (side) ? edgeDockWidth : edgeDockHeight;
     moving.grow = false;
     if (root->kind != kind)
     {
@@ -337,7 +337,7 @@ void insertAtEdge (std::optional<LayoutNode>& root, LayoutNode moving, DockSide 
 }
 } // namespace
 
-std::optional<Layout> Layout::dock (const juce::StringArray& ids, const juce::String& target, DockSide side) const
+std::optional<Layout> Layout::dock (const juce::StringArray& ids, const juce::String& target, DockSide side, int size) const
 {
     if (ids.isEmpty() || ids.contains (target) || (target.isEmpty() && side == DockSide::centre))
         return std::nullopt;
@@ -348,7 +348,7 @@ std::optional<Layout> Layout::dock (const juce::StringArray& ids, const juce::St
     auto out = *this;
     auto moving = take (out, ids);
     if (target.isEmpty())
-        insertAtEdge (out.docked, std::move (moving), side);
+        insertAtEdge (out.docked, std::move (moving), side, size);
     else if (side == DockSide::centre)
     {
         auto& group = const_cast<LayoutNode&> (*out.groupOf (target));

@@ -26,7 +26,7 @@ Sources: [VS Code settings](https://code.visualstudio.com/docs/configure/setting
 ## Behaviour
 ### The page
 - **Settings** (Ctrl+comma, Options ▸ Settings, the status strip) opens floating as before (docking.md). A **list of groups** runs down the left; the chosen one shows at the right. The groups (DRAFT order): **Audio, Playback, Opening and saving, Notes, Beats, Sounds, Plugins, Appearance, Keys and MIDI**. There is no "General" or "Preferences".
-- A group holds its settings, and what else belongs there: Audio the device and its latency, Sounds the sample folders, Plugins the plugin list. Appearance and Keys and MIDI are pages of their own, as before, with their settings among them. The list's edge drags.
+- A group holds its settings, and what else belongs there: Audio the device and its latency, Sounds the sample folders, Plugins the plugin list. Appearance holds its two settings and, under them, the Look panel's page (graphics.md); Keys and MIDI is a page of its own. The list's edge drags.
 - The status strip opens it on Audio, which is what the strip shows.
 - **A setting is a row:** its name, its control (a switch, a list, or a number that slides and can be typed), and under them one line on what it does. One that depends on another (*Other clips' strength*) is grey while that one is off.
 - Changes apply at once and are saved by themselves. They aren't undo steps: Ctrl+Z is the song's.

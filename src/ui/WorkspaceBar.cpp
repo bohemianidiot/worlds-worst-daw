@@ -1,5 +1,5 @@
 #include "WorkspaceBar.h"
-#include "AppearanceControls.h"
+#include "AskForName.h"
 #include "Panel.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
@@ -219,7 +219,7 @@ void WorkspaceBar::showTabMenu (int index)
     menu.addSeparator();
     menu.addItem ("Rename...", [this, index]
     {
-        appearance::askForName ("Rename workspace", workspaces.getTabs()[(size_t) index].name, [safe = juce::Component::SafePointer<WorkspaceBar> (this), index] (juce::String name)
+        askForName ("Rename workspace", workspaces.getTabs()[(size_t) index].name, [safe = juce::Component::SafePointer<WorkspaceBar> (this), index] (juce::String name)
         {
             if (safe != nullptr && index < (int) safe->workspaces.getTabs().size())
             {
@@ -244,7 +244,7 @@ void WorkspaceBar::saveAsPreset (int index)
                                               .withMessage ("Couldn't save the preset.").withButton ("OK").withAssociatedComponent (safe), nullptr);
         safe->changed();
     };
-    appearance::askForName ("Save workspace as preset", workspaces.getTabs()[(size_t) index].name,
+    askForName ("Save workspace as preset", workspaces.getTabs()[(size_t) index].name,
                             [safe = juce::Component::SafePointer<WorkspaceBar> (this), save] (juce::String name)
     {
         name = name.trim();
@@ -270,7 +270,7 @@ void WorkspaceBar::showPresetMenu()
             continue;
         rename.addItem (name, [this, name]
         {
-            appearance::askForName ("Rename preset", name, [safe = juce::Component::SafePointer<WorkspaceBar> (this), name] (juce::String to)
+            askForName ("Rename preset", name, [safe = juce::Component::SafePointer<WorkspaceBar> (this), name] (juce::String to)
             {
                 if (safe != nullptr && safe->workspaces.renamePreset (name, to))
                     safe->changed();

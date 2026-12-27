@@ -27,7 +27,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | done 2026-12-26, 5.1 to 5.5: section 5, "How it went" |
-| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | not started: 6.1 next, in a fresh chat; read section 5's notes for it first |
+| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | 6.1 done 2026-12-27 (the Look panel: Themes and Adjust). 6.2 next, in a fresh chat; section 6, "How it went" |
 | 7 | Tools for every window that needs them | Opus | not started |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
@@ -153,6 +153,19 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 - Every control is a row of the register. If one needs a special case, the register is missing something.
 - The in-app guide's *Look* section is rewritten, and its reference made from the register.
 
+**How it went**
+- **6.1** (a chat of its own): the app opens `.look` themes, and *View, Look* (also Settings, Appearance) has *Themes* and *Adjust*. The old Appearance page, its *Style* and *Code* tabs are gone. Your changes are a second sheet over the theme, `changes/<theme>.look`. Graphics.md, "As built", lists what differs.
+  - **Themes saved before still open,** also one that rests on another; saving writes a `.look` beside the `.json`, which stays. `ThemeTest`, "saving".
+  - **Section 5's 0.7 s a slider step is gone:** every copy of a theme's part went by way of JSON text. A change was about 100 ms in an optimised build and is about 32 (all twelve panels). Threads were tried and were slower. Look at a profile before guessing here.
+  - **Seen on screen now:** the *Effects* row, and the *Fewer effects* button (the shortfall was made up for the picture). **Its menu still isn't:** it closed before the picture was taken.
+  - *Song* under *Adjustments* in the Notes side column is cut off cleanly by the header's strip in Lava. Nothing to fix.
+- **Notes for 6.2:**
+  - **Right-click has no Style item until 6.2:** `styleMenu::open` has no owner, so `StyleMenu.cpp` hides them. Give it one that opens *Everything* at the part.
+  - `LookPage`'s `Row` makes the control for any row of the register, with its dot and back arrow; *Everything* is lists of them.
+  - Settings that lost their control for now, such as letters on the track buttons, can be written in a theme's file.
+  - `fromOld` still needs `graphite.json` and the presets as data (section 5).
+  - Screenshots: groups `settings` holds `look-themes` and `look-adjust`. A new settings folder with no sound output chosen can hang on ASIO; write *Windows Audio* and an output into its `Settings.xml` first.
+
 ## 7. Tools
 Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a commit each. The research and reasons are there and in midi-tools.md; add to them only what you need.
 - **Start** from the tool files session 4 split out of `NotesView`. Step 1 changes nothing on screen: the same screenshots before and after.
@@ -222,3 +235,8 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   1. **When it steps down:** three seconds of frames over 10 ms, a quarter of a core with nothing playing, or the sound dropping out. Too eager, or too patient?
   2. **What it says:** *Fewer effects* at the bottom of the window, with the reason and *Full anyway, until I close the app* behind it. Clear?
   3. **Animations off in Windows or macOS** always stops moving backgrounds, even on *Always full*, and says nothing. Right?
+- **The Look panel (session 6).** *View, Look*. DRAFT, yours to call:
+  1. **The line under each theme** ("Glass over slow coloured light.") and the six accents offered: your words and colours?
+  2. **It opens on the right, 370 px wide,** beside the song so you see each change. On a small window it squeezes the transport. Or floating?
+  3. **How far Lava's and Porcelain's own sliders go:** *Heat* to 130 %, *Neon* to 200, *Softness* to 150.
+  4. **Dark, light or system is kept for each theme.** Or one choice for all of them?

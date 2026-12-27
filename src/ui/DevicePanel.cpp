@@ -11,7 +11,7 @@
 #include "engine/Sampler.h"
 #include "engine/Song.h"
 #include "StatusBar.h"
-#include "AppearanceControls.h"
+#include "AskForName.h"
 #include "StyleMenu.h"
 
 namespace wwd
@@ -456,7 +456,7 @@ private:
 
     void savePreset()
     {
-        appearance::askForName ("Name the preset", presetName (*plugin).isEmpty() ? plugin->getName() : presetName (*plugin),
+        askForName ("Name the preset", presetName (*plugin).isEmpty() ? plugin->getName() : presetName (*plugin),
                                 [device = te::makeSafeRef (*plugin), panel = juce::Component::SafePointer<DevicePanel> (&devicePanel)] (const juce::String& wanted)
         {
             auto* p = device.get();
@@ -1162,7 +1162,7 @@ void DevicePanel::rename()
 {
     const auto rack = chosenRack();
     const auto source = chosenSource();
-    appearance::askForName (rack ? "Name the rack" : "Name this source", rack ? rack.name() : source.name(),
+    askForName (rack ? "Name the rack" : "Name this source", rack ? rack.name() : source.name(),
                             [t = te::makeSafeRef (*track), rackID = rack ? rack.id() : juce::String(), sourceID = source ? source.id() : juce::String()] (const juce::String& wanted)
     {
         auto* owner = t.get();
@@ -1178,7 +1178,7 @@ void DevicePanel::rename()
 
 void DevicePanel::saveRack()
 {
-    appearance::askForName ("Name the preset", chosenRack().name(),
+    askForName ("Name the preset", chosenRack().name(),
                             [t = te::makeSafeRef (*track), id = chosenRack().id(), panel = juce::Component::SafePointer<DevicePanel> (this)] (const juce::String& wanted)
     {
         auto* owner = t.get();

@@ -27,7 +27,7 @@
 #include "engine/Clips.h"
 #include "engine/Controllers.h"
 #include "ui/AudioView.h"
-#include "ui/AppearanceControls.h"
+#include "ui/AskForName.h"
 #include "ui/BeatView.h"
 #include "ui/BrowserPanel.h"
 #include "ui/GuideView.h"
@@ -35,6 +35,7 @@
 #include "ui/NotesView.h"
 #include "engine/MidiFiles.h"
 #include "ui/MapSpot.h"
+#include "ui/LookPage.h"
 #include "ui/MixerView.h"
 #include "ui/SessionView.h"
 #include "ui/PluginWindow.h"
@@ -88,6 +89,7 @@ public:
         addAndMakeVisible (dockHost);
         dockHost.setPanel ("sounds", &browserPanel);
         dockHost.setPanel ("guide", &guidePanel);
+        dockHost.setPanel ("look", &lookPanel);
         dockHost.setPanel ("settings", &settingsPanel);
         // Settings and Routing open floating, centred, at their own size, and Esc closes them (docking.md).
         dockHost.floatSize = [this] (const juce::String& id)
@@ -97,6 +99,8 @@ public:
                 return juce::Point<int> (settingsPanel.widthFor (t.size.settingsList + t.size.settingsWidth), settingsPanel.heightFor (t.size.settingsHeight));
             if (id == "guide")
                 return juce::Point<int> (guidePanel.widthFor (t.size.settingsWidth / 2), guidePanel.heightFor (t.size.settingsHeight));
+            if (id == "look")
+                return juce::Point<int> (lookPanel.widthFor (t.size.caption * 3 - t.space.m), lookPanel.heightFor (t.size.settingsHeight));
             if (id == "routing" && session != nullptr)
             {
                 const auto size = session->routing.sizeNeeded();
@@ -198,11 +202,6 @@ public:
         };
         statusBar.onOffer = [this] (juce::Component& button) { answerOffer (button); };
         statusBar.onClick = [this] { openSettings(); settings.showGroup (wwd::settings::audio); };   // it reads the device
-        wwd::styleMenu::open = [this] (const wwd::StyleTarget& target)
-        {
-            openSettings();
-            settings.showStyle (target);
-        };
         wwd::styleMenu::installFallback();
         statusBar.waitingFor = [this]
         {
@@ -259,7 +258,7 @@ public:
     /** `--snapshot` (Snapshot.h): the screenshot mode drives this app's own parts. */
     void snapshot (const juce::File& folder, const juce::StringArray& screens)
     {
-        snapshotRun.reset (new Snapshot { *this, session, audioEngine, actions, palette, workspaces, dockHost, browser, settings, guide, frameTime,
+        snapshotRun.reset (new Snapshot { *this, session, audioEngine, actions, palette, workspaces, dockHost, browser, settings, guide, look, frameTime,
                                           [this] { openSettings(); }, [this] { showWorkspace(); } });
         snapshotRun->run (folder, screens);
     }
@@ -276,7 +275,7 @@ public:
             steps->push_back ([this, i] { getMenuForIndex (i, {}); });
         for (const auto* id : songPanels)
             steps->push_back ([this, id] { dockHost.showPanel (id); });
-        for (const auto* id : { "sounds", "guide" })
+        for (const auto* id : { "sounds", "guide", "look" })
             steps->push_back ([this, id] { dockHost.showPanel (id); });
         steps->push_back ([this] { openSettings(); });
         steps->push_back ([this] { actions.run ("view.palette"); });
@@ -308,7 +307,7 @@ public:
         const auto wear = [this] (const juce::String& theme, bool light)
         {
             themeManager.selectTheme (theme);
-            themeManager.edit ("mode", light ? "light" : "dark");   // applied again a moment later, as by hand
+            themeManager.set ("mode", light ? "light" : "dark");   // applied again a moment later, as by hand
             for (int painting = 0; painting < 2; ++painting)
                 for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
                 {
@@ -320,11 +319,11 @@ public:
         };
         const auto themes = themeManager.themeNames();
         juce::Array<int> looks;   // a theme's index twice, and 1 if light
-        for (int look = 0; look < themes.size() * 2; ++look)
-            looks.add (look);
+        for (int i = 0; i < themes.size() * 2; ++i)
+            looks.add (i);
         juce::Random order (1);   // the same orders every time, so a failure comes back
         auto steps = std::make_shared<std::vector<std::function<void()>>>();
-        const auto add = [&] (int look) { steps->push_back ([wear, theme = themes[look / 2], light = look % 2 != 0] { wear (theme, light); }); };
+        const auto add = [&] (int each) { steps->push_back ([wear, theme = themes[each / 2], light = each % 2 != 0] { wear (theme, light); }); };
         for (int round = 0; round < rounds; ++round)
         {
             if (round == rounds / 2)
@@ -338,12 +337,12 @@ public:
                 });
             for (int i = looks.size(); --i > 0;)
                 looks.swap (i, order.nextInt (i + 1));
-            for (const auto look : looks)
-                add (look);
+            for (const auto each : looks)
+                add (each);
         }
-        for (const auto look : looks)
+        for (const auto each : looks)
         {
-            add (look);
+            add (each);
             for (int i = 0; i < 50; ++i)
                 steps->push_back ([] {});
         }
@@ -521,7 +520,7 @@ public:
         {
             for (const auto* id : viewPanels)
                 menu.addCommandItem (&commandManager, commandOf (juce::String ("view.") + id));
-            add ({ "view.sounds" });
+            add ({ "view.sounds", "view.look" });
             menu.addSeparator();
             add ({ "view.palette", "view.maximise", "view.popOut", "view.closePanel", "view.bringOnScreen", "view.routing", "view.findSound", "view.frameTime" });
             juce::PopupMenu ruler;   // the arrangement ruler's rows (timeline.md)
@@ -613,7 +612,7 @@ private:
         // A panel renames what's selected in it; anywhere else, the selected track.
         a.handle ("edit.rename", [this]
         {
-            wwd::appearance::askForName ("Rename track", session->selection.getTrack()->getName(),
+            wwd::askForName ("Rename track", session->selection.getTrack()->getName(),
                                          [track = wwd::te::makeSafeRef (*session->selection.getTrack())] (juce::String name)
             {
                 if (track != nullptr)
@@ -772,7 +771,7 @@ private:
         a.handle ("track.savePreset", [this]
         {
             auto* selected = session->selection.getTrack();
-            wwd::appearance::askForName ("Name the preset", wwd::displayName (*selected), [this, ref = wwd::te::makeSafeRef (*selected)] (const juce::String& name)
+            wwd::askForName ("Name the preset", wwd::displayName (*selected), [this, ref = wwd::te::makeSafeRef (*selected)] (const juce::String& name)
             {
                 auto* track = ref.get();
                 if (track == nullptr)   // deleted, or its song closed
@@ -1080,6 +1079,18 @@ private:
         {
             showGuide (! dockHost.isShowing ("guide"));
         }, nullptr, [this] { return dockHost.isOpen ("guide"); });
+        a.handle ("view.look", [this] { dockHost.isShowing ("look") ? dockHost.closePanel ("look") : dockHost.showPanel ("look", wwd::DockSide::right); }, nullptr,
+                  [this] { return dockHost.isOpen ("look"); });
+        const auto next = [this] (int step)
+        {
+            const auto& names = themeManager.themeNames();
+            themeManager.selectTheme (names[(names.indexOf (themeManager.getSelectedTheme()) + step + names.size()) % names.size()]);
+        };
+        a.handle ("look.next", [next] { next (1); });
+        a.handle ("look.previous", [next] { next (-1); });
+        a.handle ("look.undo", [this] { themeManager.undo(); }, [this] { return themeManager.canUndo(); });
+        a.handle ("look.drop", [this] { themeManager.dropChanges(); }, [this] { return themeManager.hasChanges (themeManager.getSelectedTheme()); });
+        a.handle ("look.saveAs", [this] { look.saveAs(); });
         a.handle ("view.routing", [this] { dockHost.showPanel ("routing"); }, nullptr, [this] { return dockHost.isOpen ("routing"); });
         a.handle ("view.maximise", [this]
         {
@@ -1216,7 +1227,9 @@ private:
     wwd::Panel statusPanel { wwd::Zone::window, {}, statusBar };
     wwd::Panel browserPanel { wwd::Zone::browser, "Sounds", browser };   // DRAFT title
     wwd::GuideView guide { actions, audioEngine.getStorage() };   // survives song changes
-    wwd::Panel guidePanel { wwd::Zone::browser, "Guide", guide };
+    wwd::Panel guidePanel { wwd::Zone::guide, "Guide", guide };
+    wwd::LookPage look { themeManager };
+    wwd::Panel lookPanel { wwd::Zone::look, "Look", look };
     wwd::SettingsPage settings { audioEngine.getDeviceManager(), audioEngine.getStorage(), themeManager, pluginScanner, places, shortcuts, midiMap };
     wwd::Panel settingsPanel { wwd::Zone::settings, "Settings", settings };   // opens floating (Options > Settings)
     /** The stock sounds (written out the first time a version runs) and the user's presets. */

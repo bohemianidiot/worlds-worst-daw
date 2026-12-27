@@ -8,6 +8,9 @@ let orange = #FF8A1F
 let sun = #FFD23F
 let violet = #7B3DFF
 
+let heat = 100%  control "Heat" 0%..130%     // how much of the coloured light behind everything
+let neon = 100%  control "Neon" 0%..200%     // how much things that are on glow
+
 accent: #FF3D9A
 background: #08070B
 corners: 18
@@ -18,7 +21,7 @@ gap: 12
 text.color: #F6F2FA
 text.quiet: #C4BDD0
 tracks: #FF3D9A, #FF8A1F, #7B3DFF, #2E6BFF, #FFD23F
-background.lights: light(15%, 20%, 55%, magenta@75%), light(75%, 15%, 50%, violet@70%), light(55%, 75%, 55%, mix(magenta, orange, 35%)@45%), light(90%, 80%, 45%, blue@60%), light(35%, 55%, 30%, orange@12%)
+background.lights: light(15%, 20%, 55%, magenta@(75% * heat)), light(75%, 15%, 50%, violet@(70% * heat)), light(55%, 75%, 55%, mix(magenta, orange, 35%)@(45% * heat)), light(90%, 80%, 45%, blue@(60% * heat)), light(35%, 55%, 30%, orange@(12% * heat))
 text.faint: #958DA3
 text.off: text.faint@60%
 accent.on: #FFFFFF
@@ -60,7 +63,7 @@ button {
 }
 button.on {
   fill: mix(accent, #000000, 45%)
-  glow: 30%
+  glow: 30% * neon
   text: light
   glow.size: 10
 }
@@ -84,7 +87,7 @@ screen {
 knob {
   fill: radial(35%, 30%, #4A4458, #17141E)
   outline: 0
-  glow: 12%
+  glow: 12% * neon
   edge.light: 25%
   edge.dark: 0%
   glow.size: 6

@@ -5,6 +5,8 @@ let amber = #C49A3A
 let green = #4E9B76
 let red = #C9574F
 
+let softness = 100%  control "Softness" 0%..150%     // how far the shadows spread
+
 accent: #2A2C31
 background: #E3E4E8
 corners: 16
@@ -28,7 +30,7 @@ panel {
   fill: gradient(180, #E9EAEE, #E0E1E5)
   shape: soft
   outline.color: #FFFFFF@50.2%
-  shadow.size: 22
+  shadow.size: 22 * softness
   shadow.distance: 8
   shadow.color: #A3A8B5@55%
   shadow.lit: #FFFFFF@90%
@@ -37,7 +39,7 @@ card {
   fill: #E8E9ED
   outline: 0
   shape: soft
-  shadow.size: 12
+  shadow.size: 12 * softness
   shadow.distance: 5
   shadow.color: #A3A8B5@50%
   shadow.lit: #FFFFFF@85%
@@ -47,7 +49,7 @@ button {
   corners: 8
   outline: 0
   shape: soft
-  shadow.size: 7
+  shadow.size: 7 * softness
   shadow.color: #A3A8B5@55%
   shadow.lit: #FFFFFF@90%
   edge.light: 0%
@@ -57,7 +59,7 @@ button.on {
   fill: gradient(180, #3A3C42, #222428)
   shape: raised
   text: #FFFFFF
-  shadow.size: 8
+  shadow.size: 8 * softness
   shadow.color: #2A2C31@35%
   edge.light: 4%
   edge.dark: 45%
@@ -67,7 +69,7 @@ field {
   corners: 8
   shape: sunk
   outline.color: #FFFFFF@60%
-  shadow.size: 5
+  shadow.size: 5 * softness
   shadow.distance: 2
   shadow.color: #9DA2AE@55%
   shadow.lit: #FFFFFF@80%
@@ -79,7 +81,7 @@ screen {
   corners: 12
   outline: 0
   shape: sunk
-  shadow.size: 7
+  shadow.size: 7 * softness
   shadow.color: #9DA2AE@50%
   shadow.lit: #FFFFFF@80%
   edge.light: 4%
@@ -190,7 +192,7 @@ when dark {
     blur: 28
     sheen: 35%
     outline.color: #FFFFFF@10%
-    shadow.size: 34
+    shadow.size: 34 * softness
     shadow.distance: 12
     shadow.color: mix(backdrop, #000000, 70%)@55%
     edge.light: 16%
@@ -206,7 +208,7 @@ when dark {
   button {
     fill: #FFFFFF@8%
     shape: raised
-    shadow.size: 6
+    shadow.size: 6 * softness
     shadow.distance: 2
     shadow.color: #000000@25%
     edge.light: 20%
@@ -215,21 +217,21 @@ when dark {
     fill: #ECEDF0
     glow: 15%
     text: #1A1B1E
-    shadow.size: 12
+    shadow.size: 12 * softness
     shadow.color: #000000@30%
     glow.color: #FFFFFF
   }
   field {
     fill: #000000@22%
     outline.color: #FFFFFF@12%
-    shadow.size: 4
+    shadow.size: 4 * softness
     shadow.distance: 1
     shadow.color: #000000@35%
     shadow.lit: #FFFFFF@6%
   }
   screen {
     fill: #000000@18%
-    shadow.size: 6
+    shadow.size: 6 * softness
     shadow.distance: 2
     shadow.color: #000000@35%
     shadow.lit: #FFFFFF@5%

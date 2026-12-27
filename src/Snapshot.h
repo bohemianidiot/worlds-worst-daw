@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AppSession.h"
+#include "ui/LookPage.h"
 
 /** The app's screenshot mode (docs/systems/build.md), with the parts of the app it drives, under the app's own names. */
 struct Snapshot
@@ -15,6 +16,7 @@ struct Snapshot
     wwd::BrowserPanel& browser;
     wwd::SettingsPage& settings;
     wwd::GuideView& guide;
+    wwd::LookPage& look;
     wwd::FrameTimeOverlay& frameTime;
     std::function<void()> openSettings, showWorkspace;
     juce::TimedCallback repaintEveryFrame { [this]   // for timing frames: everything drawn again, the panels' pictures too
@@ -32,7 +34,7 @@ struct Snapshot
 
     /** `--snapshot=<folder>` (with `--settings=<folder>`): on a new song in the folder, builds the demo song, writes
         every workspace, each view (Notes on the demo's chords; and its frame times, frames.txt), then Settings floating over Arrange (General,
-        Appearance, the Appearance sheet at full length, the Style tab for a mixer strip), Routing, the Guide, the docking drags,
+        Appearance), the Look panel's Themes and Adjust, Routing, the Guide, the docking drags,
         a float over the arrangement while playing (frames.txt), a maximised panel and the command palette, as PNGs into
         the folder, then quits. The window fills
         a 1920x1080 screen at the display's scaling for all of these, then every workspace is shot again filling a

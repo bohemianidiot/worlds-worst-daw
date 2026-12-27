@@ -31,7 +31,7 @@ bool sameTier (const StyleTier& a, const StyleTier& b)
 
 void addItems (juce::PopupMenu& menu, const StyleTarget& target)
 {
-    if (target.tiers.empty())
+    if (target.tiers.empty() || open == nullptr)
         return;
     if (menu.getNumItems() > 0)
         menu.addSeparator();
@@ -67,6 +67,8 @@ public:
         if (! e.mods.isPopupMenu() || e.eventComponent == nullptr || ! styleable (*e.eventComponent))
             return;
         // A moment later, once every handler of this click has run: if none opened a menu, offer the Style items.
+        if (open == nullptr)
+            return;
         juce::Component::SafePointer<juce::Component> c (e.eventComponent);
         const auto where = e.getPosition();
         juce::MessageManager::callAsync ([c, where]
@@ -88,7 +90,7 @@ StyleTarget tiersAt (juce::Component& clicked, juce::Point<int> where)
 {
     StyleTarget target;
     const auto zone = zoneOf (clicked);
-    if (zone == Zone::window || zone == Zone::settings)   // Settings styles the app, not itself
+    if (zone == Zone::window || zone == Zone::settings || zone == Zone::look)   // these style the app, not themselves
         return target;
 
     target.tiers.push_back ({ StyleTier::Kind::everything, zone, MaterialRole::panel, {}, "Everything", {} });

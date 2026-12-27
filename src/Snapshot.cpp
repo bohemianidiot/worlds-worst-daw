@@ -40,7 +40,7 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     // after a control changes), so a slow frame can't swap a view under a shot.
     auto steps = std::make_shared<std::vector<std::function<void()>>>();
     // `--screens=notes*` (tools/audit.ps1 -Screens): only the steps of the screens named, by group (a group is the
-    // screens one set of steps shoots: "settings" is Settings, Appearance and Style; "dock" the three docking
+    // screens one set of steps shoots: "settings" is Settings and the Look panel; "dock" the three docking
     // shots); every screen when none are named.
     juce::String group;
     const auto add = [&] (std::function<void()> step)
@@ -671,34 +671,20 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     add ([this, shoot] { shoot ("keys", *getTopLevelComponent()); });
     add ([this] { settings.showGroup (wwd::settings::appearance); });
     add ([this, shoot] { shoot ("appearance", *getTopLevelComponent()); });
-    add ([this, shoot]
-    {
-        // The page's whole sheet, past what the window shows.
-        std::function<juce::Component* (juce::Component&)> scrolled = [&scrolled] (juce::Component& c) -> juce::Component*
-        {
-            if (auto* v = dynamic_cast<juce::Viewport*> (&c); v != nullptr && v->isShowing() && v->getViewedComponent() != nullptr
-                     && v->getViewedComponent()->getHeight() > v->getHeight())
-                return v->getViewedComponent();
-            for (auto* child : c.getChildren())
-                if (auto* found = scrolled (*child))
-                    return found;
-            return nullptr;
-        };
-        if (auto* sheet = scrolled (settings))
-            shoot ("appearance-full", *sheet);
-    });
     add ([this]
     {
-        // The Style tab, as a right-click on the first mixer strip would open it.
-        dockHost.showPanel ("mixer");
-        auto* top = getTopLevelComponent();
-        if (auto* c = top->getComponentAt (top->getWidth() / 12, top->getHeight() / 2))
-            wwd::styleMenu::open (wwd::styleMenu::tiersAt (*c, c->getLocalPoint (top, juce::Point<int> (top->getWidth() / 12, top->getHeight() / 2))));
-    });
-    add ([this, shoot]
-    {
-        shoot ("style", *getTopLevelComponent());
         dockHost.closePanel ("settings");
+        dockHost.showPanel ("look", wwd::DockSide::right);
+        look.show (wwd::LookPage::Tab::themes);
+    });
+    for (int i = 0; i < 10; ++i)   // a picture a moment, once each has been asked for
+        add ([] {});
+    add ([this, shoot] { shoot ("look-themes", *getTopLevelComponent()); });
+    add ([this] { look.show (wwd::LookPage::Tab::adjust); });
+    add ([this, shoot] { shoot ("look-adjust", *getTopLevelComponent()); });
+    add ([this]
+    {
+        dockHost.closePanel ("look");
         dockHost.showPanel ("routing");
     });
     group = "routing";

@@ -120,6 +120,7 @@ What to do about it: the fault first, then the largest gain first.
 9. *Fixed 2026-12-26 (5.2).* **`colourAt` works out every light for each shadow**; a small table would do. *S.*
 
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style") → 14.6
+- **The Look panel (graphics.md 6.1)** is plain on purpose, so its own parts (the theme pictures and their outline, the dot by a changed row, the swatches, the six offered accents) are roles of its plain theme and constants in LookPage.cpp, not styles.
 - **Notes panel proportions (9.6, 9.5):** the selection box's stretch tabs are 3 × `edgeGrab` with a corner of one line width (NoteSelection.cpp); the pen readout is `rulerStep` × 3 wide where a point's readout is × 2.
 - **Notes panel lanes (8.3):** a beat clip's lane names and dividers use `text.muted` and `divider` directly.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip (`notes.root`, `space.xs` wide) isn't a Style element.

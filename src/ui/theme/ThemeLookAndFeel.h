@@ -22,6 +22,8 @@ public:
 
     /** The window's LookAndFeel takes the window theme and hands each zone LookAndFeel its zone's theme. */
     void apply (const ResolvedTheme&);
+    /** The Look panel's theme: Graphite without effects, in the theme's mode. */
+    void applyPlain (const Theme& t) { plain->applyTheme (t); }
     const Theme& getTheme() const { return current; }
 
     /** The LookAndFeel for a zone (this one for Zone::window). */
@@ -110,6 +112,8 @@ private:
     Zone zone = Zone::window;
     PanelPostEffect panelEffect;
     std::array<std::unique_ptr<ThemeLookAndFeel>, themedZones.size()> zones;   // the window's only
+
+    std::unique_ptr<ThemeLookAndFeel> plain;                                   // Zone::look's
 
     void applyTheme (const Theme&);
     juce::Font fontFor (const juce::Component&) const;

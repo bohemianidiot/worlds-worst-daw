@@ -21,7 +21,7 @@
 #include "engine/Devices.h"
 #include "engine/Presets.h"
 #include "engine/Session.h"
-#include "AppearanceControls.h"
+#include "AskForName.h"
 #include "engine/Mixer.h"
 #include "engine/Transport.h"
 #include "engine/Automation.h"
@@ -57,7 +57,7 @@ void ArrangementView::renameTake (const Selection::Take& take)
     for (auto& header : takeHeaders)
         if (header->getTake() == take.lane && headerColumn.getLocalBounds().contains (header->getBounds()))
             return header->editName();
-    appearance::askForName ("Rename take", takes::nameOf (take.lane), [track = te::makeSafeRef (*take.track), id = takes::idOf (take.lane)] (const juce::String& name)
+    askForName ("Rename take", takes::nameOf (take.lane), [track = te::makeSafeRef (*take.track), id = takes::idOf (take.lane)] (const juce::String& name)
     {
         auto* owner = track.get();
         const auto lane = owner != nullptr ? takes::laneWithID (*owner, id) : takes::Lane();

@@ -1,6 +1,6 @@
 #include "Knob.h"
 #include "DragFeel.h"
-#include "AppearanceControls.h"
+#include "AskForName.h"
 #include "ModulationRail.h"
 #include "ParameterRows.h"
 #include "StyleMenu.h"
@@ -69,7 +69,7 @@ void showParameterMenu (te::AutomatableParameter& parameter, juce::PopupMenu ext
         for (const auto& m : modulationsOf (*param))
             sources.addItem (howFarItem + m.source.name() + juce::String (juce::CharPointer_UTF8 (" moves it\xe2\x80\xa6")), [param, source = m.source, now = percentText (m.amount())]
             {
-                appearance::askForName ("How far " + source.name() + " moves " + laneName (*param) + ", from -100% to 100%", now, [param, source] (const juce::String& typed)
+                askForName ("How far " + source.name() + " moves " + laneName (*param) + ", from -100% to 100%", now, [param, source] (const juce::String& typed)
                 {
                     const auto amount = parseAmount (typed);
                     for (const auto& moving : modulationsOf (*param))

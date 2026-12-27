@@ -68,7 +68,7 @@ public:
     {
         beginTest ("Graphite v1 and Graphite v2 resolve to equal paint");
         const auto v1 = wwd::resolveTheme ({ { "Graphite", juce::JSON::parse (juce::File (WWD_TEST_DATA).getChildFile ("graphite-v1.json")), true } });
-        const auto v2 = wwd::ThemeManager::graphite();
+        const auto v2 = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile() });
         expectEquals (v1.problems.joinIntoString (", "), juce::String());
         expect (wwd::sameTokens (v1.theme, v2.theme));
 
@@ -153,7 +153,7 @@ public:
 
     void runTest() override
     {
-        const auto graphite = wwd::ThemeManager::graphite().theme;
+        const auto graphite = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile() }).theme;
 
         beginTest ("A bad hex is a problem and keeps the parent's value");
         {
@@ -523,7 +523,7 @@ public:
 
     void runTest() override
     {
-        const auto graphite = wwd::ThemeManager::graphite().theme;
+        const auto graphite = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile() }).theme;
 
         beginTest ("Partial override changes only that key");
         {
@@ -544,7 +544,7 @@ public:
             expectEquals (manager.takeNotice(), juce::String());
             expect (manager.getTheme().roles.accent == juce::Colour (0xffff0000));
             expect (manager.getTheme().roles.edge == juce::Colour (0xff00ff00));
-            expect (manager.getTheme().roles.focus == graphite.roles.focus);
+            expectEquals (manager.getTheme().roles.focus.toString(), graphite.roles.focus.toString());
             expect (manager.getResolved().zone (Zone::mixer).roles.accent == juce::Colour (0xffff0000));
         }
 
@@ -595,89 +595,12 @@ public:
             s.storage.setThemeName ("Gone");
             wwd::ThemeManager manager (s.storage);
             expect (manager.takeNotice().contains ("isn't in the themes folder"));
-            expect (wwd::sameTokens (manager.getTheme(), graphite));
+            expect (wwd::sameTokens (manager.getTheme(), wwd::ThemeManager::graphite().theme));
             expectEquals (s.storage.getThemeName(), juce::String ("Gone"));
         }
 
-        beginTest ("Saving round trip: drafts, Save as with the look baked in, Save, Revert, Delete, New theme");
-        {
-            TempSettings s;
-            wwd::ThemeManager manager (s.storage);
-            manager.edit ("roles/accent", "#FF0000");
-            manager.edit ("layout/gap", manager.themeValueAt ("layout/gap"));   // the theme's own value: no line
-            manager.edit ("post/pixel", 0);                                      // Off where the theme has none: no line
-            manager.edit ("adjust/shadow", 0);                                   // elsewhere 0 is a value
-            manager.edit ("adjust/detail", 0);
-            expectEquals ((int) wwd::themeJson::get (manager.getDraft(), "adjust/detail"), 0);
-            expect (! wwd::themeJson::get (manager.getDraft(), "adjust/shadow").isVoid());
-            manager.clear ("adjust/shadow");
-            manager.clear ("adjust/detail");
-            manager.edit ("adjust/look", "glass");
-            manager.edit ("materials/card/radius", 9);
-            expect (manager.hasDraft ("Graphite"));
-            expect (wwd::themeJson::get (manager.getDraft(), "layout").isVoid());
-            expect (wwd::themeJson::get (manager.getDraft(), "post").isVoid());
-            expect (manager.save().contains ("Save as"));   // presets are never written
-
-            expect (manager.saveAs ("Graphite").isNotEmpty());
-            expectEquals (manager.saveAs ("Mine"), juce::String());
-            expect (manager.saveAs ("mine").contains ("already a theme"));   // the same file
-            expectEquals (manager.getSelectedTheme(), juce::String ("Mine"));
-            expect (! manager.hasDraft ("Graphite") && ! manager.hasDraft ("Mine"));
-
-            const auto file = s.themes.getChildFile ("Mine.json");
-            const auto json = juce::JSON::parse (file);
-            expectEquals (json["extends"].toString(), juce::String ("Graphite"));
-            expectEquals (wwd::themeJson::get (json, "roles/accent").toString(), juce::String ("#FF0000"));
-            expectEquals (wwd::themeJson::get (json, "adjust/look").toString(), juce::String ("theme"));
-            expectEquals (wwd::themeJson::get (json, "materials/panel/fill").toString(), juce::String ("glass"));   // baked
-            expectEquals ((int) wwd::themeJson::get (json, "materials/card/radius"), 9);
-            expect (json["layout"].isVoid());
-            const auto& saved = manager.getResolved();
-            expect (saved.problems.isEmpty());
-            expect (saved.theme.roles.accent == juce::Colour (0xffff0000));
-            expect (saved.theme.material (MaterialRole::panel).fill.kind == wwd::Fill::Kind::glass);
-
-            // Save merges the draft into your file; Revert drops it.
-            manager.edit ("roles/accent", "#00FF00");
-            expectEquals (manager.save(), juce::String());
-            expect (! manager.hasDraft ("Mine"));
-            expectEquals (wwd::themeJson::get (juce::JSON::parse (file), "roles/accent").toString(), juce::String ("#00FF00"));
-            manager.edit ("roles/accent", "#0000FF");
-            expect (manager.hasDraft ("Mine"));
-            manager.revert();
-            expect (! manager.hasDraft ("Mine"));
-
-            manager.deleteSelected();
-            expect (! file.existsAsFile());
-            expectEquals (manager.getSelectedTheme(), juce::String ("Graphite"));
-
-            // A theme that can't be written keeps your changes, and says so.
-            const auto inTheWay = s.themes.getChildFile ("Full.json");
-            expect (inTheWay.getChildFile ("something").createDirectory().wasOk(), "as a full disk is");
-            manager.edit ("roles/accent", "#FF0000");
-            expect (manager.saveAs ("Full").contains ("couldn't be saved"));
-            expect (manager.hasDraft ("Graphite") && manager.getSelectedTheme() == "Graphite");
-            expect (inTheWay.deleteRecursively());
-            manager.revert();
-
-            expectEquals (manager.newTheme ("Plain"), juce::String());
-            expectEquals (manager.getSelectedTheme(), juce::String ("Plain"));
-            expect (manager.getResolved().problems.isEmpty());
-            expect (manager.getResolved().theme.material (MaterialRole::card).shadow == std::nullopt);
-        }
-
-        beginTest ("The 1.4 Font preference moves into a theme of yours, once");
-        {
-            TempSettings s;
-            s.storage.setFontChoice ("Atkinson Hyperlegible");
-            wwd::ThemeManager manager (s.storage);
-            expectEquals (s.storage.getFontChoice(), juce::String ("theme"));
-            expectEquals (manager.getSelectedTheme(), juce::String ("Graphite (mine)"));
-            expectEquals (manager.getTheme().type.fonts.ui.name, juce::String ("Atkinson Hyperlegible"));
-            expectEquals (wwd::themeJson::get (juce::JSON::parse (s.themes.getChildFile ("Graphite (mine).json")), "adjust/fonts/ui").toString(),
-                          juce::String ("Atkinson Hyperlegible"));
-        }
+        changes();
+        saving();
 
         presets();   // its own frame: resolved themes are large, and run() holds many
 
@@ -687,14 +610,10 @@ public:
             const auto cost = wwd::renderingCost (wwd::ThemeManager::graphite());
             expectEquals (cost.level, juce::String ("Light"));
 
-            // Glass over a very light background: the text fails until Fix moves it.
+            // Glass over a very light background: the text fails, and it says what costs.
             const auto light = overGraphite (R"({ "adjust": { "look": "glass" }, "background": { "kind": "solid", "base": "#F4F4F4" } })");
             expect (! wwd::readability (light).passes());
-            juce::var draft = parse (R"({ "adjust": { "look": "glass" }, "background": { "kind": "solid", "base": "#F4F4F4" } })");
-            for (const auto& [path, value] : wwd::readabilityFix (light))
-                wwd::themeJson::set (draft, path, value);
-            expect (wwd::readability (overGraphite (juce::JSON::toString (draft).toRawUTF8())).passes());
-            expect (wwd::renderingCost (light).drivers[0].startsWith ("glass on"));
+            expect (wwd::renderingCost (light).drivers.contains ("glass"));
         }
 
         beginTest ("Repeated names get a number in the list");
@@ -709,6 +628,147 @@ public:
     }
 
 private:
+    void changes()
+    {
+        beginTest ("Your changes: kept for each theme across a restart, undone a step at a time, dropped");
+        TempSettings s;
+        {
+            wwd::ThemeManager manager (s.storage);
+            const auto accent = manager.getTheme().roles.accent;
+            const auto corner = manager.getTheme().material (MaterialRole::panel).radius;
+            manager.set ("mode", "light");
+            expect (! manager.hasChanges ("Graphite"), "the mode is how you wear it, not a change");
+            manager.hold (true);
+            for (const auto* v : { "3", "9", "14" })
+                manager.set ("corners", v);
+            manager.hold (false);
+            manager.set ("accent", "#FF0000");
+            manager.reload();
+            expect (manager.hasChanges ("Graphite") && ! manager.hasChanges ("Lava"));
+            expect (! manager.getLook().isDark());
+            expect (manager.getTheme().roles.accent == juce::Colour (0xffff0000));
+            expectEquals (manager.getTheme().material (MaterialRole::panel).radius, 14.0f);
+            expect (manager.getResolved().zone (Zone::mixer).roles.accent == juce::Colour (0xffff0000));
+            manager.undo();
+            manager.reload();
+            expect (manager.getTheme().roles.accent != juce::Colour (0xffff0000));
+            manager.undo();   // the drag, whole
+            manager.reload();
+            expectEquals (manager.getTheme().material (MaterialRole::panel).radius, corner);
+            expect (! manager.hasChanges ("Graphite"));
+
+            manager.set ("accent", "#00FF00");
+            manager.clear ("accent");
+            manager.reload();
+            expect (! manager.hasChanges ("Graphite"));
+            manager.set ("mode", "dark");
+            manager.reload();
+            expect (manager.getTheme().roles.accent == accent);
+
+            manager.set ("accent", "#00FF00");
+            manager.selectTheme ("Lava");
+            manager.set ("glass", "70%");
+        }
+        {
+            wwd::ThemeManager manager (s.storage);
+            expectEquals (manager.getSelectedTheme(), juce::String ("Lava"));
+            expect (manager.hasChanges ("Lava") && manager.hasChanges ("Graphite"));
+            expectWithinAbsoluteError (manager.getLook().window ("glass")->number, 0.7, 1e-6);
+            expect (manager.lookOf ("Graphite").window ("accent")->colour == juce::Colour (0xff00ff00));
+            manager.dropChanges();
+            manager.reload();
+            expect (! manager.hasChanges ("Lava") && manager.hasChanges ("Graphite"));
+            manager.undo();
+            expect (manager.hasChanges ("Lava"), "dropping them is a step too");
+        }
+    }
+
+    void saving()
+    {
+        beginTest ("Save as, Save, Delete and a new theme");
+        TempSettings s;
+        wwd::ThemeManager manager (s.storage);
+        manager.set ("accent", "#FF0000");
+        manager.set ("card.corners", "9");
+        expect (manager.save().contains ("Save as"));   // the app's own are never written
+        expect (manager.saveAs ("Graphite").isNotEmpty());
+        expectEquals (manager.saveAs ("Mine"), juce::String());
+        expect (manager.saveAs ("mine").contains ("already a theme"));   // the same file
+        expectEquals (manager.getSelectedTheme(), juce::String ("Mine"));
+        expect (manager.isOwn ("Mine") && ! manager.hasChanges ("Graphite") && ! manager.hasChanges ("Mine"));
+
+        const auto file = s.themes.getChildFile ("Mine.look");
+        const auto sheet = wwd::look::read (file.loadFileAsString());
+        expect (sheet.problems.empty());
+        expectEquals (sheet.name, juce::String ("Mine"));
+        expectEquals (sheet.from, juce::String ("Graphite"));
+        expect (manager.getResolved().problems.isEmpty());
+        expect (manager.getTheme().roles.accent == juce::Colour (0xffff0000));
+        expectEquals (manager.getTheme().material (MaterialRole::card).radius, 9.0f);
+
+        manager.set ("accent", "#00FF00");
+        expectEquals (manager.save(), juce::String());
+        expect (! manager.hasChanges ("Mine"));
+        expect (manager.getTheme().roles.accent == juce::Colour (0xff00ff00) && file.loadFileAsString().contains ("#00FF00"));
+
+        manager.deleteSelected();
+        expect (! file.existsAsFile());
+        expectEquals (manager.getSelectedTheme(), juce::String ("Graphite"));
+
+        // A theme that can't be written keeps your changes, and says so.
+        const auto inTheWay = s.themes.getChildFile ("Full.look");
+        expect (inTheWay.getChildFile ("something").createDirectory().wasOk(), "as a full disk is");
+        manager.set ("accent", "#FF0000");
+        expect (manager.saveAs ("Full").contains ("couldn't be saved"));
+        expect (manager.hasChanges ("Graphite") && manager.getSelectedTheme() == "Graphite");
+        expect (inTheWay.deleteRecursively());
+        manager.dropChanges();
+
+        expectEquals (manager.newTheme ("Plain"), juce::String());
+        expectEquals (manager.getSelectedTheme(), juce::String ("Plain"));
+        expect (manager.getResolved().problems.isEmpty());
+
+        beginTest ("A theme from before .look files opens as it looked, and saving leaves its file alone");
+        const juce::String old = R"({ "name": "Old", "extends": "Lava", "roles": { "accent": "#12AB34" }, "materials": { "card": { "radius": 3 } }, "layout": { "gap": 5 } })";
+        s.write ("old.json", old);
+        manager.rescan();
+        manager.selectTheme ("Old");
+        const auto lava = std::find_if (wwd::ThemeManager::presets().begin(), wwd::ThemeManager::presets().end(), [] (const auto& p) { return p.name == "Lava"; });
+        const auto before = wwd::resolveTheme ({ wwd::ThemeManager::graphiteFile(), *lava, { "Old", juce::JSON::parse (old), false } });
+        const auto& now = manager.getResolved();
+        expect (now.problems.isEmpty(), now.problems.joinIntoString ("; "));
+        expect (now.theme.roles.accent == juce::Colour (0xff12ab34) && now.theme.roles.textPrimary == before.theme.roles.textPrimary);
+        expectEquals (now.theme.gap, 5);
+        expectEquals (now.theme.material (MaterialRole::card).radius, before.theme.material (MaterialRole::card).radius);
+        expect (now.theme.trackPalette == before.theme.trackPalette && now.theme.background.lights.size() == before.theme.background.lights.size());
+        manager.set ("corners", "2");
+        expectEquals (manager.save(), juce::String());
+        expectEquals (s.themes.getChildFile ("old.json").loadFileAsString(), old);
+        expect (s.themes.getChildFile ("old.look").existsAsFile());
+        expectEquals (manager.themeNames().joinIntoString ("|").fromFirstOccurrenceOf ("Terminal|", false, false), juce::String ("Old|Plain"), "one theme, not two");
+        manager.reload();
+        expect (manager.getTheme().roles.accent == juce::Colour (0xff12ab34));
+        expectEquals (manager.getTheme().material (MaterialRole::panel).radius, 2.0f);
+
+        // Another old theme that rests on it still finds its look, though it was saved since; and one on a new theme.
+        s.write ("child.json", R"({ "name": "Child", "extends": "Old", "layout": { "gap": 9 } })");
+        s.write ("grandchild.json", R"({ "name": "On Plain", "extends": "Plain", "layout": { "gap": 9 } })");
+        manager.rescan();
+        manager.selectTheme ("Child");
+        expect (manager.getTheme().roles.accent == juce::Colour (0xff12ab34) && manager.getTheme().gap == 9);
+        manager.selectTheme ("On Plain");
+        expectEquals (manager.getTheme().gap, 9);
+        expect (manager.getLook().problems().back().empty());
+
+        beginTest ("The 1.4 Font preference becomes one of your changes, once");
+        TempSettings f;
+        f.storage.setFontChoice ("Atkinson Hyperlegible");
+        wwd::ThemeManager fonts (f.storage);
+        expectEquals (f.storage.getFontChoice(), juce::String ("theme"));
+        expect (fonts.hasChanges ("Graphite"));
+        expectEquals (fonts.getTheme().type.fonts.ui.name, juce::String ("Atkinson Hyperlegible"));
+    }
+
     void presets()
     {
         beginTest ("Every shipped preset resolves cleanly and reads well, in both modes");

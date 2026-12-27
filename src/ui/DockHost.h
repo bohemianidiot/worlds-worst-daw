@@ -33,7 +33,8 @@ public:
     std::function<void()> onLayoutChanged;
     /** The user closed a panel (its ✕ or the panel menu). */
     std::function<void (const juce::String&)> onClosedByUser;
-    /** A panel's size when it opens floating with no place to go back to (0: half the area). */
+    /** A panel's size when it opens with no place to go back to: floating (0: half the area), or its width or height along
+        an edge (0: as every panel there). */
     std::function<juce::Point<int> (const juce::String&)> floatSize;
     /** Before a closed panel opens: the layout, with a place for one that never had any (Workspaces::withHome). */
     std::function<Layout (const Layout&, const juce::String&)> withHome;

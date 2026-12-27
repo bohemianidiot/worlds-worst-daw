@@ -1,4 +1,5 @@
 #include "Theme.h"
+#include "JsonNames.h"
 #include "Material.h"
 #include "Icons.h"
 #include "Elements.h"
@@ -24,6 +25,7 @@ const char* zoneKey (Zone z)
         case Zone::audio:       return "audio";
         case Zone::session:     return "session";
         case Zone::guide:       return "guide";
+        case Zone::look:        return "look";
         case Zone::window:      break;
     }
     return "";
@@ -44,6 +46,7 @@ juce::String zoneLabel (Zone z)
         case Zone::audio:       return "Audio";
         case Zone::session:     return "Session";
         case Zone::guide:       return "Guide";
+        case Zone::look:        return "Look";
         case Zone::window:      break;
     }
     return "Window";
@@ -135,57 +138,9 @@ juce::String hexOf (juce::Colour c)
            + (c.isOpaque() ? juce::String() : juce::String::toHexString ((int) c.getAlpha()).paddedLeft ('0', 2).toUpperCase());
 }
 
-/** Plain names for the roles, as colour fields show them (DRAFT wording). The Code tab keeps the keys. */
-const std::pair<const char*, const char*> rolePlainNames[] = {
-    { "surface", "Control surface" }, { "surface.card", "Card" }, { "surface.control", "Control" }, { "surface.window", "Window" },
-    { "surface.strip", "Strip" }, { "surface.panel", "Panel" }, { "surface.field", "Field" }, { "surface.highlight", "Highlight" },
-    { "divider", "Divider" }, { "edge", "Edge" }, { "text.primary", "Text" }, { "text.muted", "Quiet text" },
-    { "text.faint", "Faint text" }, { "text.disabled", "Disabled text" }, { "accent", "Accent" }, { "accent.deep", "Deep accent" },
-    { "accent.on", "Text on accent" }, { "focus", "Focus" }, { "state.play", "Play" }, { "state.record", "Record" },
-    { "state.warning", "Warning" }, { "meter.ok", "Meter" }, { "meter.hot", "Hot meter" }, { "meter.clip", "Clipping" },
-    { "meter.peakHold", "Meter peak" }, { "switch.knob", "Switch knob" }, { "knob.track", "Knob ring" }, { "playhead", "Playhead" },
-    { "clip.fill", "Audio clip" }, { "clip.midiFill", "MIDI clip" }, { "clip.wave", "Waveform" }, { "clip.name", "Clip name" },
-    { "clip.fade", "Fade" }, { "clip.gain", "Gain line" }, { "track.lane", "Lane" }, { "track.audio", "Audio track" },
-    { "track.midi", "MIDI track" }, { "grid", "Grid" }, { "grid.bar", "Bar line" }, { "selection.box", "Selection box" },
-    { "ruler.loop", "Loop" }, { "ruler.loopOff", "Loop (off)" }, { "beat.stepOff", "Step off" }, { "beat.stepOn", "Step on" },
-    { "beat.stepShade", "Step shade" }, { "beat.stepPlaying", "Playing step" }, { "beat.value", "Step value" },
-    { "beat.wave", "Beat waveform" }, { "beat.clipDot", "Beat dot" },
-    { "automation.line", "Automation line" }, { "automation.point", "Selected automation point" }, { "automation.off", "Automation off" }, { "notes.rowBlack", "Black-key row" },
-    { "notes.rowScale", "Scale row" }, { "notes.rowRoot", "Root row" }, { "notes.outside", "Outside the clip" },
-    { "notes.key", "White key" }, { "notes.keyBlack", "Black key" }, { "notes.root", "Root key mark" }, { "browser.folder", "Folder" }, { "browser.sound", "Sound" },
-    { "browser.path", "Path" }, { "browser.wave", "Browser waveform" }, { "browser.position", "Preview position" },
-};
-
 int topLevelAt (const juce::String&);
 } // namespace
 
-juce::String colourName (const juce::String& value)
-{
-    if (value.isEmpty())
-        return {};
-    const auto at = topLevelAt (value);   // as the parser reads it: an alpha inside a mix is the mix's own
-    const auto base = (at < 0 ? value : value.substring (0, at)).trim();
-    const auto alpha = at < 0 ? juce::String() : " at " + juce::String (juce::roundToInt (value.substring (at + 1).getFloatValue() * 100)) + "%";
-    if (base.startsWith ("#"))
-        return base.toUpperCase() + alpha;
-    if (base == "ink")
-        return "Ink (light or dark)" + alpha;
-    if (base == "inkLight" || base == "inkDark")
-        return (base == "inkLight" ? "Light ink" : "Dark ink") + alpha;
-    if (base.contains ("("))
-        return "Theme: A mix" + alpha;
-    for (const auto& [key, name] : rolePlainNames)
-        if (base == key)
-            return juce::String ("Theme: ") + name + alpha;
-    if (base.length() >= 2 && base[0] == 'n' && base.substring (1).containsOnly ("0123456789"))
-        return "Theme: Neutral " + base.substring (1) + alpha;
-    // A palette entry's own name, in words: "deepBlue" is "Deep blue". (Role keys have dots and are all in the table.)
-    juce::String words;
-    for (auto c : base)
-        words << (juce::CharacterFunctions::isUpperCase (c) && words.isNotEmpty() ? juce::String (" ") + juce::String::charToString (juce::CharacterFunctions::toLowerCase (c))
-                                                                                  : juce::String::charToString (c));
-    return "Theme: " + words.substring (0, 1).toUpperCase() + words.substring (1) + alpha;
-}
 
 namespace
 {
@@ -735,13 +690,25 @@ juce::String rangeText (double min, double max)
 
 const juce::var* findPath (const juce::var& root, const juce::String& path)
 {
+    // The names are compared where they are: a theme asks tens of thousands of times, and a juce::Identifier for each
+    // would be looked up in the app's whole table of names.
     const auto* value = &root;
-    for (const auto& key : juce::StringArray::fromTokens (path, "/", {}))
+    for (const auto* key = path.toRawUTF8(); *key != 0;)
     {
-        auto* object = value->getDynamicObject();
-        value = object != nullptr ? object->getProperties().getVarPointer (key) : nullptr;
-        if (value == nullptr)
+        const auto length = std::strcspn (key, "/");
+        const auto* object = value->getDynamicObject();
+        if (object == nullptr)
             return nullptr;
+        const auto& all = object->getProperties();
+        const auto found = std::find_if (all.begin(), all.end(), [&] (const auto& p)
+        {
+            const auto* name = p.name.getCharPointer().getAddress();
+            return std::strncmp (name, key, length) == 0 && name[length] == 0;
+        });
+        if (found == all.end())
+            return nullptr;
+        value = &found->value;
+        key += length + (key[length] == '/' ? 1 : 0);
     }
     return value;
 }
@@ -783,10 +750,7 @@ void removePath (juce::var& root, const juce::String& path)
         object->removeProperty (path.fromLastOccurrenceOf ("/", false, false));
 }
 
-juce::var clone (const juce::var& v)
-{
-    return isObj (v) || v.isArray() ? juce::JSON::parse (juce::JSON::toString (v, true)) : v;
-}
+juce::var clone (const juce::var& v) { return v.clone(); }
 
 juce::var emptyObject() { return juce::var (new juce::DynamicObject()); }
 
@@ -1513,7 +1477,7 @@ constexpr const char* wellRoles[] { "track.lane" };
 struct AdjustValues
 {
     juce::var raw;   // with defaults
-    float num (const char* key, float fallback) const
+    float num (const juce::Identifier& key, float fallback) const
     {
         const auto v = raw[key];
         return v.isDouble() || v.isInt() ? (float) (double) v : fallback;
@@ -1537,26 +1501,26 @@ public:
     Finalizer (const juce::var& themeIn, Zone z, const juce::StringArray& userWellsIn, juce::StringArray& problemsIn)
         : T (themeIn), zone (z), userWells (userWellsIn), problems (problemsIn)
     {
-        A.raw = isObj (T["adjust"]) ? T["adjust"] : emptyObject();
+        A.raw = isObj (T["adjust"_id]) ? T["adjust"_id] : emptyObject();
         scope.palette = &palette;
         scope.roles = &roles;
-        palette = isObj (T["palette"]) ? T["palette"] : emptyObject();
-        roles = isObj (T["roles"]) ? T["roles"] : emptyObject();
-        scope.vibrance = A.num ("vibrance", 1.0f);
+        palette = isObj (T["palette"_id]) ? T["palette"_id] : emptyObject();
+        roles = isObj (T["roles"_id]) ? T["roles"_id] : emptyObject();
+        scope.vibrance = A.num ("vibrance"_id, 1.0f);
     }
 
     Theme run()
     {
         Theme t;
-        t.name = T["name"].toString();
+        t.name = T["name"_id].toString();
         t.zone = zone;
-        t.dark = T["mode"].toString() != "light";
+        t.dark = T["mode"_id].toString() != "light";
 
         // Background first: `backdrop` means about its base colour wherever a colour is checked.
         scope.backdrop = colour ("background/base", juce::Colour (0xff121315));
         readTokens (t);
         readWells (t);
-        for (const auto& [name, value] : T["palette"].getDynamicObject() != nullptr ? T["palette"].getDynamicObject()->getProperties()
+        for (const auto& [name, value] : T["palette"_id].getDynamicObject() != nullptr ? T["palette"_id].getDynamicObject()->getProperties()
                                                                                    : juce::NamedValueSet())
             t.palette.emplace_back (name.toString(), colour ("palette/" + name.toString(), {}));
         readTracks (t);
@@ -1564,8 +1528,8 @@ public:
         readScale (t);
         readBackground (t);
         for (auto role : materialRoles)
-            t.materials[(size_t) role] = material (materialVar (role, T["materials"][roleKey (role)]), juce::String ("materials/") + roleKey (role));
-        t.parts = parts (T["parts"]);
+            t.materials[(size_t) role] = material (materialVar (role, T["materials"_id][roleKey (role)]), juce::String ("materials/") + roleKey (role));
+        t.parts = parts (T["parts"_id]);
         readElements (t);
         readIcons (t);
         readPost (t);
@@ -1608,7 +1572,7 @@ private:
     }
 
     /** `owner[key]`, or `fallback` when the key isn't there; a bad colour is a problem and reads as nothing. */
-    ThemeColour materialColour (const juce::var& owner, const char* key, const char* fallback, const juce::String& path)
+    ThemeColour materialColour (const juce::var& owner, const juce::Identifier& key, const char* fallback, const juce::String& path)
     {
         return materialColour (owner.hasProperty (key) ? owner[key] : juce::var (fallback), path).value_or (ThemeColour());
     }
@@ -1670,18 +1634,18 @@ private:
 
     void readTracks (Theme& t)
     {
-        const auto range = T["trackRange"];
+        const auto range = T["trackRange"_id];
         if (isObj (range))
         {
-            const auto n = juce::jlimit (2, 12, juce::roundToInt (number (range["count"], 6)));
-            const auto hue = number (range["hue"], 0), span = number (range["span"], 300);
-            const auto sat = number (range["sat"], 0.75f), light = number (range["light"], 0.6f);
+            const auto n = juce::jlimit (2, 12, juce::roundToInt (number (range["count"_id], 6)));
+            const auto hue = number (range["hue"_id], 0), span = number (range["span"_id], 300);
+            const auto sat = number (range["sat"_id], 0.75f), light = number (range["light"_id], 0.6f);
             for (int i = 0; i < n; ++i)
             {
                 const auto h = std::fmod (hue + span * (n == 1 ? 0.5f : (float) i / (float) (n - 1)), 360.0f);
                 t.trackPalette.push_back (juce::Colour::fromHSL (h / 360.0f, sat, light, 1.0f));
             }
-            if (const auto seed = number (range["shuffle"], 0); seed > 0)
+            if (const auto seed = number (range["shuffle"_id], 0); seed > 0)
             {
                 juce::Random random ((juce::int64) seed);
                 for (int i = n - 1; i > 0; --i)
@@ -1689,7 +1653,7 @@ private:
             }
             return;
         }
-        if (auto* list = T["tracks"].getArray())
+        if (auto* list = T["tracks"_id].getArray())
             for (const auto& c : *list)
                 t.trackPalette.push_back (colourOf (c, "tracks", juce::Colours::grey));
         if (t.trackPalette.empty())
@@ -1700,7 +1664,7 @@ private:
     {
         auto& type = t.type;
         // A theme's body size scales the other sizes with it; then the Text setting scales them all.
-        auto k = A.num ("text", 1.0f);
+        auto k = A.num ("text"_id, 1.0f);
         if (const auto size = get (T, "type/size"); ! size.isVoid() && type.sizes.body > 0)
             k *= number (size, type.sizes.body) / type.sizes.body;
         for (auto* size : { &type.sizes.small, &type.sizes.body, &type.sizes.label, &type.sizes.title })
@@ -1738,7 +1702,7 @@ private:
 
     void readScale (Theme& t)
     {
-        const auto k = A.num ("space", 1.0f);
+        const auto k = A.num ("space"_id, 1.0f);
         if (k == 1.0f || zone == Zone::settings)   // Settings keeps its spacing, so a dense theme can't crush it (DRAFT)
             return;
         for (auto* v : { &t.space.xxs, &t.space.xs, &t.space.s, &t.space.m, &t.space.l, &t.space.xl, &t.space.xxl, &t.size.row, &t.size.track })
@@ -1748,26 +1712,26 @@ private:
     void readBackground (Theme& t)
     {
         auto& bg = t.background;
-        const auto B = T["background"];
-        const auto kind = B["kind"].toString();
+        const auto B = T["background"_id];
+        const auto kind = B["kind"_id].toString();
         bg.kind = kind == "gradient" ? Background::Kind::gradient : kind == "freeform" ? Background::Kind::freeform : Background::Kind::solid;
         bg.base = scope.backdrop.withAlpha (1.0f);
-        bg.grain = number (B["grain"], 0.0f);
-        bg.motion = number (B["motion"], 0.0f);
-        bg.spread = number (B["spread"], 0.25f);
+        bg.grain = number (B["grain"_id], 0.0f);
+        bg.motion = number (B["motion"_id], 0.0f);
+        bg.spread = number (B["spread"_id], 0.25f);
         bg.gradientAngle = number (get (B, "gradient/angle"), 180.0f);
         if (auto* stops = get (B, "gradient/stops").getArray())
             for (const auto& s : *stops)
-                bg.stops.push_back ({ colourOf (s["color"], "background/gradient/stops", bg.base), number (s["at"], 0.0f) });
+                bg.stops.push_back ({ colourOf (s["color"_id], "background/gradient/stops", bg.base), number (s["at"_id], 0.0f) });
         std::sort (bg.stops.begin(), bg.stops.end(), [] (auto& a, auto& b) { return a.at < b.at; });
         if (bg.stops.size() < 2)
             bg.stops = { { bg.base, 0.0f }, { bg.base, 1.0f } };
 
-        if (auto* lights = B["lights"].getArray(); lights != nullptr && ! lights->isEmpty())
+        if (auto* lights = B["lights"_id].getArray(); lights != nullptr && ! lights->isEmpty())
         {
             for (const auto& l : *lights)
-                bg.lights.push_back ({ number (l["x"], 0.5f), number (l["y"], 0.5f), number (l["r"], 0.5f), number (l["a"], 0.5f),
-                                       colourOf (l["color"], "background/lights", t.roles.accent), (bool) l["light"] });
+                bg.lights.push_back ({ number (l["x"_id], 0.5f), number (l["y"_id], 0.5f), number (l["r"_id], 0.5f), number (l["a"_id], 0.5f),
+                                       colourOf (l["color"_id], "background/lights", t.roles.accent), (bool) l["light"_id] });
         }
         else if (bg.kind == Background::Kind::freeform)
         {
@@ -1783,7 +1747,7 @@ private:
     /** The material as a file value with Borders, Decals and the boosts applied (theme-engine.md "Adjust"). */
     juce::var materialVar (MaterialRole role, const juce::var& own)
     {
-        auto m = isObj (own) ? clone (own) : clone (T["materials"]["panel"]);
+        auto m = isObj (own) ? clone (own) : clone (T["materials"_id]["panel"_id]);
         if (! isObj (m))
             m = emptyObject();
         auto* o = m.getDynamicObject();
@@ -1793,71 +1757,71 @@ private:
             if (const auto border = A.str ("border", "theme"); border != "theme")
             {
                 if (border == "none")
-                    o->setProperty ("stroke", juce::var());
+                    o->setProperty ("stroke"_id, juce::var());
                 else
                 {
                     auto stroke = emptyObject();
-                    stroke.getDynamicObject()->setProperty ("width", border == "corners" ? 2 : 1);
-                    stroke.getDynamicObject()->setProperty ("color", m["stroke"]["color"].isString() ? m["stroke"]["color"] : juce::var ("edge"));
-                    stroke.getDynamicObject()->setProperty ("style", border == "corners" ? "corners" : "full");
-                    stroke.getDynamicObject()->setProperty ("length", 12);
-                    o->setProperty ("stroke", stroke);
+                    stroke.getDynamicObject()->setProperty ("width"_id, border == "corners" ? 2 : 1);
+                    stroke.getDynamicObject()->setProperty ("color"_id, m["stroke"_id]["color"_id].isString() ? m["stroke"_id]["color"_id] : juce::var ("edge"));
+                    stroke.getDynamicObject()->setProperty ("style"_id, border == "corners" ? "corners" : "full");
+                    stroke.getDynamicObject()->setProperty ("length"_id, 12);
+                    o->setProperty ("stroke"_id, stroke);
                 }
             }
-            if (isObj (m["stroke"]))
+            if (isObj (m["stroke"_id]))
             {
-                auto stroke = clone (m["stroke"]);
-                if (A.raw.hasProperty ("borderWidth"))   stroke.getDynamicObject()->setProperty ("width", A.raw["borderWidth"]);
-                if (A.raw.hasProperty ("borderColor"))   stroke.getDynamicObject()->setProperty ("color", A.raw["borderColor"]);
-                if (A.raw.hasProperty ("cornerLength"))  stroke.getDynamicObject()->setProperty ("length", A.raw["cornerLength"]);
-                o->setProperty ("stroke", stroke);
+                auto stroke = clone (m["stroke"_id]);
+                if (A.raw.hasProperty ("borderWidth"_id))   stroke.getDynamicObject()->setProperty ("width"_id, A.raw["borderWidth"_id]);
+                if (A.raw.hasProperty ("borderColor"_id))   stroke.getDynamicObject()->setProperty ("color"_id, A.raw["borderColor"_id]);
+                if (A.raw.hasProperty ("cornerLength"_id))  stroke.getDynamicObject()->setProperty ("length"_id, A.raw["cornerLength"_id]);
+                o->setProperty ("stroke"_id, stroke);
             }
             if (const auto decals = A.str ("decals", "theme"); decals != "theme")
             {
                 if (decals == "none")
-                    o->setProperty ("decals", juce::var());
+                    o->setProperty ("decals"_id, juce::var());
                 else
                 {
                     auto d = emptyObject();
-                    d.getDynamicObject()->setProperty ("kind", decals);
-                    d.getDynamicObject()->setProperty ("size", decals == "screws" ? 7 : 9);
-                    d.getDynamicObject()->setProperty ("width", 1.5);
-                    d.getDynamicObject()->setProperty ("color", "text.faint");
-                    d.getDynamicObject()->setProperty ("inset", decals == "screws" ? 5 : 3);
-                    o->setProperty ("decals", d);
+                    d.getDynamicObject()->setProperty ("kind"_id, decals);
+                    d.getDynamicObject()->setProperty ("size"_id, decals == "screws" ? 7 : 9);
+                    d.getDynamicObject()->setProperty ("width"_id, 1.5);
+                    d.getDynamicObject()->setProperty ("color"_id, "text.faint");
+                    d.getDynamicObject()->setProperty ("inset"_id, decals == "screws" ? 5 : 3);
+                    o->setProperty ("decals"_id, d);
                 }
             }
-            if (isObj (m["decals"]))
+            if (isObj (m["decals"_id]))
             {
-                auto d = clone (m["decals"]);
-                if (A.raw.hasProperty ("decalSize"))   d.getDynamicObject()->setProperty ("size", A.raw["decalSize"]);
-                if (A.raw.hasProperty ("decalColor"))  d.getDynamicObject()->setProperty ("color", A.raw["decalColor"]);
-                o->setProperty ("decals", d);
+                auto d = clone (m["decals"_id]);
+                if (A.raw.hasProperty ("decalSize"_id))   d.getDynamicObject()->setProperty ("size"_id, A.raw["decalSize"_id]);
+                if (A.raw.hasProperty ("decalColor"_id))  d.getDynamicObject()->setProperty ("color"_id, A.raw["decalColor"_id]);
+                o->setProperty ("decals"_id, d);
             }
         }
 
         // Above 100%, Shadows, Glow and Edge light add their effect where a material has none, so they always do something.
         const auto boost = boosts()[roleKey (role)];
-        const auto fillColour = m["fill"].isString() && m["fill"] != "glass" && m["fill"] != "none" ? m["fill"] : juce::var ("accent");
-        if (const auto k = A.num ("glow", 1.0f); k > 1.0f && ! (isObj (m["glow"]) && number (m["glow"]["strength"], 0) > 0) && isObj (boost["glow"]))
+        const auto fillColour = m["fill"_id].isString() && m["fill"_id] != "glass" && m["fill"_id] != "none" ? m["fill"_id] : juce::var ("accent");
+        if (const auto k = A.num ("glow"_id, 1.0f); k > 1.0f && ! (isObj (m["glow"_id]) && number (m["glow"_id]["strength"_id], 0) > 0) && isObj (boost["glow"_id]))
         {
-            auto g = clone (boost["glow"]);
-            if (g["color"] == "fill")
-                g.getDynamicObject()->setProperty ("color", fillColour);
-            g.getDynamicObject()->setProperty ("boost", k - 1.0f);
-            o->setProperty ("glow", g);
+            auto g = clone (boost["glow"_id]);
+            if (g["color"_id] == "fill")
+                g.getDynamicObject()->setProperty ("color"_id, fillColour);
+            g.getDynamicObject()->setProperty ("boost"_id, k - 1.0f);
+            o->setProperty ("glow"_id, g);
         }
-        if (const auto k = A.num ("shadow", 1.0f); k > 1.0f && ! isObj (m["shadow"]) && isObj (boost["shadow"]))
+        if (const auto k = A.num ("shadow"_id, 1.0f); k > 1.0f && ! isObj (m["shadow"_id]) && isObj (boost["shadow"_id]))
         {
-            auto s = clone (boost["shadow"]);
-            s.getDynamicObject()->setProperty ("boost", k - 1.0f);
-            o->setProperty ("shadow", s);
+            auto s = clone (boost["shadow"_id]);
+            s.getDynamicObject()->setProperty ("boost"_id, k - 1.0f);
+            o->setProperty ("shadow"_id, s);
         }
-        if (const auto k = A.num ("edge", 1.0f); k > 1.0f && ! isObj (m["edge"]) && isObj (boost["edge"]))
+        if (const auto k = A.num ("edge"_id, 1.0f); k > 1.0f && ! isObj (m["edge"_id]) && isObj (boost["edge"_id]))
         {
-            auto e = clone (boost["edge"]);
-            e.getDynamicObject()->setProperty ("boost", k - 1.0f);
-            o->setProperty ("edge", e);
+            auto e = clone (boost["edge"_id]);
+            e.getDynamicObject()->setProperty ("boost"_id, k - 1.0f);
+            o->setProperty ("edge"_id, e);
         }
         return m;
     }
@@ -1883,28 +1847,28 @@ private:
                     out.colours.push_back (*c);
                 }
         }
-        else if (f.hasProperty ("linear"))
+        else if (f.hasProperty ("linear"_id))
         {
             out.kind = Fill::Kind::linear;
-            list (f["linear"]);
-            out.angle = number (f["angle"], 180.0f);
+            list (f["linear"_id]);
+            out.angle = number (f["angle"_id], 180.0f);
         }
-        else if (f.hasProperty ("radial"))
+        else if (f.hasProperty ("radial"_id))
         {
             out.kind = Fill::Kind::radial;
-            list (f["radial"]);
-            const auto at = juce::StringArray::fromTokens (f["at"].toString().removeCharacters ("%"), " ", {});
+            list (f["radial"_id]);
+            const auto at = juce::StringArray::fromTokens (f["at"_id].toString().removeCharacters ("%"), " ", {});
             if (at.size() == 2)
                 out.at = { at[0].getFloatValue() / 100.0f, at[1].getFloatValue() / 100.0f };
         }
-        else if (f.hasProperty ("mesh"))
+        else if (f.hasProperty ("mesh"_id))
         {
             out.kind = Fill::Kind::mesh;
-            out.base = materialColour (f, "base", "surface", path);
-            if (auto* blobs = f["mesh"].getArray())
+            out.base = materialColour (f, "base"_id, "surface", path);
+            if (auto* blobs = f["mesh"_id].getArray())
                 for (const auto& b : *blobs)
-                    out.mesh.push_back ({ number (b["x"], 0.5f), number (b["y"], 0.5f), number (b["r"], 0.5f), number (b["a"], 1.0f),
-                                          materialColour (b["color"], path).value_or (ThemeColour()) });
+                    out.mesh.push_back ({ number (b["x"_id], 0.5f), number (b["y"_id], 0.5f), number (b["r"_id], 0.5f), number (b["a"_id], 1.0f),
+                                          materialColour (b["color"_id], path).value_or (ThemeColour()) });
         }
         if ((out.kind == Fill::Kind::linear || out.kind == Fill::Kind::radial) && out.colours.size() < 2)
             out.kind = out.colours.empty() ? Fill::Kind::none : Fill::Kind::solid;
@@ -1914,134 +1878,134 @@ private:
     Material material (const juce::var& m, const juce::String& path)
     {
         Material out;
-        out.fill = fill (m["fill"], path + "/fill");
-        out.opacity = number (m["opacity"], 1.0f);
-        if (const auto g = m["glass"]; isObj (g))
+        out.fill = fill (m["fill"_id], path + "/fill");
+        out.opacity = number (m["opacity"_id], 1.0f);
+        if (const auto g = m["glass"_id]; isObj (g))
         {
-            out.glass.blur = number (g["blur"], 20.0f) * A.num ("blur", 1.0f);
-            out.glass.reflection = number (g["reflection"], 0.0f);
-            out.glass.saturate = number (g["saturate"], 1.0f);
-            out.glass.tint = materialColour (g, "tint", "surface@0.5", path + "/glass/tint");
+            out.glass.blur = number (g["blur"_id], 20.0f) * A.num ("blur"_id, 1.0f);
+            out.glass.reflection = number (g["reflection"_id], 0.0f);
+            out.glass.saturate = number (g["saturate"_id], 1.0f);
+            out.glass.tint = materialColour (g, "tint"_id, "surface@0.5", path + "/glass/tint");
         }
         else
         {
             out.glass.tint = materialColour ("surface@0.5", path).value_or (ThemeColour());
         }
-        out.reflection = number (m["reflection"], 0.0f);
+        out.reflection = number (m["reflection"_id], 0.0f);
 
-        if (const auto s = m["stroke"]; isObj (s) && number (s["width"], 1.0f) > 0.0f)
-            out.stroke = Material::Stroke { number (s["width"], 1.0f), materialColour (s, "color", "edge", path),
-                                            s["style"] == "corners", number (s["length"], 8.0f) };
+        if (const auto s = m["stroke"_id]; isObj (s) && number (s["width"_id], 1.0f) > 0.0f)
+            out.stroke = Material::Stroke { number (s["width"_id], 1.0f), materialColour (s, "color"_id, "edge", path),
+                                            s["style"_id] == "corners", number (s["length"_id], 8.0f) };
 
-        if (const auto e = m["edge"]; isObj (e))
+        if (const auto e = m["edge"_id]; isObj (e))
         {
             Material::Edge edge;
-            edge.top = materialColour (e["top"], path + "/edge/top");
-            edge.bottom = materialColour (e["bottom"], path + "/edge/bottom");
-            edge.width = A.raw.hasProperty ("edgeWidth") ? A.num ("edgeWidth", 1.0f) : number (e["width"], 1.0f);
-            edge.soft = number (e["soft"], 0.0f);
-            edge.strength = e.hasProperty ("boost") ? number (e["boost"], 0.0f) : A.num ("edge", 1.0f);
+            edge.top = materialColour (e["top"_id], path + "/edge/top");
+            edge.bottom = materialColour (e["bottom"_id], path + "/edge/bottom");
+            edge.width = A.raw.hasProperty ("edgeWidth"_id) ? A.num ("edgeWidth"_id, 1.0f) : number (e["width"_id], 1.0f);
+            edge.soft = number (e["soft"_id], 0.0f);
+            edge.strength = e.hasProperty ("boost"_id) ? number (e["boost"_id], 0.0f) : A.num ("edge"_id, 1.0f);
             if ((edge.top || edge.bottom) && edge.strength > 0.0f)
                 out.edge = edge;
         }
 
         const auto depth = [&] (const juce::var& d, float k, const juce::String& where) -> std::optional<Material::Depth>
         {
-            if (! isObj (d) || ! d["kind"].isString())
+            if (! isObj (d) || ! d["kind"_id].isString())
                 return std::nullopt;
             Material::Depth out;
-            const auto kind = d["kind"].toString();
+            const auto kind = d["kind"_id].toString();
             using DK = Material::Depth::Kind;
             out.kind = kind == "soft" ? DK::soft : kind == "inset" ? DK::inset : kind == "bevel" ? DK::bevel : kind == "bevelIn" ? DK::bevelIn : DK::drop;
-            out.size = number (d["size"], kind.startsWith ("bevel") ? 2.0f : 8.0f);
-            out.offset = number (d["offset"], 3.0f);
-            out.strength = d.hasProperty ("boost") ? number (d["boost"], 0.0f) : k * number (d["strength"], 1.0f);
-            out.colour = materialColour (d, "color", "#000000@0.4", where);
-            out.light = materialColour (d, "light", "#FFFFFF@0.5", where);
-            out.dark = materialColour (d, "dark", "#000000@0.45", where);
+            out.size = number (d["size"_id], kind.startsWith ("bevel") ? 2.0f : 8.0f);
+            out.offset = number (d["offset"_id], 3.0f);
+            out.strength = d.hasProperty ("boost"_id) ? number (d["boost"_id], 0.0f) : k * number (d["strength"_id], 1.0f);
+            out.colour = materialColour (d, "color"_id, "#000000@0.4", where);
+            out.light = materialColour (d, "light"_id, "#FFFFFF@0.5", where);
+            out.dark = materialColour (d, "dark"_id, "#000000@0.45", where);
             if (out.strength <= 0.0f)
                 return std::nullopt;
             return out;
         };
-        out.shadow = depth (m["shadow"], A.num ("shadow", 1.0f), path + "/shadow");
-        out.inner = depth (m["inner"], A.num ("inner", 1.0f), path + "/inner");
+        out.shadow = depth (m["shadow"_id], A.num ("shadow"_id, 1.0f), path + "/shadow");
+        out.inner = depth (m["inner"_id], A.num ("inner"_id, 1.0f), path + "/inner");
 
-        if (const auto g = m["glow"]; isObj (g) && number (g["strength"], 0.0f) > 0.0f)
+        if (const auto g = m["glow"_id]; isObj (g) && number (g["strength"_id], 0.0f) > 0.0f)
         {
             Material::Glow glow;
-            glow.size = number (g["size"], 12.0f);
-            glow.strength = number (g["strength"], 0.0f);
-            glow.k = g.hasProperty ("boost") ? number (g["boost"], 0.0f) : A.num ("glow", 1.0f);
-            glow.colour = materialColour (g, "color", "accent", path + "/glow/color");
+            glow.size = number (g["size"_id], 12.0f);
+            glow.strength = number (g["strength"_id], 0.0f);
+            glow.k = g.hasProperty ("boost"_id) ? number (g["boost"_id], 0.0f) : A.num ("glow"_id, 1.0f);
+            glow.colour = materialColour (g, "color"_id, "accent", path + "/glow/color");
             if (glow.k > 0.0f)
                 out.glow = glow;
         }
 
-        if (const auto d = m["decals"]; isObj (d) && d["kind"].isString())
+        if (const auto d = m["decals"_id]; isObj (d) && d["kind"_id].isString())
         {
             Material::Decals decals;
-            decals.kind = d["kind"].toString();
-            decals.size = number (d["size"], 8.0f);
-            decals.width = number (d["width"], 1.0f);
-            decals.inset = number (d["inset"], 0.0f);
-            decals.colour = materialColour (d, "color", "text.faint", path + "/decals/color");
+            decals.kind = d["kind"_id].toString();
+            decals.size = number (d["size"_id], 8.0f);
+            decals.width = number (d["width"_id], 1.0f);
+            decals.inset = number (d["inset"_id], 0.0f);
+            decals.colour = materialColour (d, "color"_id, "text.faint", path + "/decals/color");
             if (decals.kind == "path")
             {
-                const auto data = d["path"].toString();
+                const auto data = d["path"_id].toString();
                 decals.path = data.startsWith ("juce:") ? [&] { juce::Path p; p.restoreFromString (data.substring (5)); return p; }()
                                                         : juce::Drawable::parseSVGPath (data);
             }
             out.decals = decals;
         }
 
-        out.grain = number (m["grain"], 0.0f);
-        out.padding = number (m["padding"], 0.0f);
-        if (! m["text"].isVoid())
+        out.grain = number (m["grain"_id], 0.0f);
+        out.padding = number (m["padding"_id], 0.0f);
+        if (! m["text"_id].isVoid())
         {
             juce::String p;
-            if (auto lc = parseLine (m["text"], scope, p))
+            if (auto lc = parseLine (m["text"_id], scope, p))
                 out.text = lc;
             else
-                problem (path + "/text", m["text"], p);
+                problem (path + "/text", m["text"_id], p);
         }
-        const auto radius = number (m["radius"], 0.0f);
+        const auto radius = number (m["radius"_id], 0.0f);
         out.fullyRound = radius >= 999.0f;
-        out.radius = out.fullyRound ? 0.0f : radius * A.num ("radius", 1.0f);
-        out.nested = m["radius"] == "nest";
-        out.pixel = m["shape"] == "pixel";
+        out.radius = out.fullyRound ? 0.0f : radius * A.num ("radius"_id, 1.0f);
+        out.nested = m["radius"_id] == "nest";
+        out.pixel = m["shape"_id] == "pixel";
         return out;
     }
 
     Parts parts (const juce::var& P)
     {
         Parts out;
-        const auto clip = P["clip"];
-        out.clip.trackColour = clip["colour"] != "role";
-        out.clip.fill = number (clip["fill"], out.clip.fill);
-        if (! clip["wave"].isVoid())
+        const auto clip = P["clip"_id];
+        out.clip.trackColour = clip["colour"_id] != "role";
+        out.clip.fill = number (clip["fill"_id], out.clip.fill);
+        if (! clip["wave"_id].isVoid())
         {
             juce::String p;
-            if (auto lc = parseLine (clip["wave"], scope, p))
+            if (auto lc = parseLine (clip["wave"_id], scope, p))
                 out.clip.wave = *lc;
             else
-                problem ("parts/clip/wave", clip["wave"], p);
+                problem ("parts/clip/wave", clip["wave"_id], p);
         }
-        out.clip.radius = number (clip["radius"], out.clip.radius) * A.num ("radius", 1.0f);
-        out.clip.outline = number (clip["outline"], 0.0f);
-        out.clip.start = number (clip["start"], 0.0f);
-        out.clip.repeat = number (clip["repeat"], out.clip.repeat);
-        out.clip.glow = number (clip["glow"], 0.0f);
+        out.clip.radius = number (clip["radius"_id], out.clip.radius) * A.num ("radius"_id, 1.0f);
+        out.clip.outline = number (clip["outline"_id], 0.0f);
+        out.clip.start = number (clip["start"_id], 0.0f);
+        out.clip.repeat = number (clip["repeat"_id], out.clip.repeat);
+        out.clip.glow = number (clip["glow"_id], 0.0f);
 
         const auto mark = get (P, "track/mark");
-        out.track.mark.show = flag (mark["show"], true);
+        out.track.mark.show = flag (mark["show"_id], true);
         using Shape = Parts::Track::Mark::Shape;
-        out.track.mark.shape = mark["shape"] == "dot" ? Shape::dot : mark["shape"] == "wash" ? Shape::wash : Shape::bar;
-        out.track.mark.wash = number (mark["wash"], out.track.mark.wash);
-        out.track.mark.trackColour = mark["colour"] != "type";
-        out.track.mark.width = number (mark["width"], out.track.mark.width);
-        out.track.mark.radius = number (mark["radius"], 0.0f);
-        out.track.mark.inset = number (mark["inset"], 0.0f);
-        out.track.mark.glow = number (mark["glow"], 0.0f);
+        out.track.mark.shape = mark["shape"_id] == "dot" ? Shape::dot : mark["shape"_id] == "wash" ? Shape::wash : Shape::bar;
+        out.track.mark.wash = number (mark["wash"_id], out.track.mark.wash);
+        out.track.mark.trackColour = mark["colour"_id] != "type";
+        out.track.mark.width = number (mark["width"_id], out.track.mark.width);
+        out.track.mark.radius = number (mark["radius"_id], 0.0f);
+        out.track.mark.inset = number (mark["inset"_id], 0.0f);
+        out.track.mark.glow = number (mark["glow"_id], 0.0f);
         out.track.lane = number (get (P, "track/lane"), 0.0f);
         out.track.laneColour = get (P, "track/laneColour") != "highlight";
 
@@ -2086,12 +2050,12 @@ private:
         // The float's shadow follows the Shadows setting, as every other shadow does.
         out.floating = { colour ("float/outline"), number (get (P, "float/shadow"), out.floating.shadow),
                          number (get (P, "float/offset"), out.floating.offset),
-                         juce::jlimit (0.0f, 1.0f, number (get (P, "float/darkness"), out.floating.darkness) * A.num ("shadow", 1.0f)) };
+                         juce::jlimit (0.0f, 1.0f, number (get (P, "float/darkness"), out.floating.darkness) * A.num ("shadow"_id, 1.0f)) };
 
         // Detail: Bare, Clean, Normal, Detailed, Cockpit. A part's own key wins.
         struct Level { int grid, ticks, screen; bool dividers; };
         constexpr Level levels[] { { 0, 0, 0, false }, { 1, 0, 0, false }, { 2, 0, 0, false }, { 3, 6, 4, true }, { 4, 12, 8, true } };
-        const auto detail = juce::jlimit (0, 4, juce::roundToInt (A.num ("detail", 2.0f)));
+        const auto detail = juce::jlimit (0, 4, juce::roundToInt (A.num ("detail"_id, 2.0f)));
         const auto& level = levels[detail];
         out.gridLines = juce::roundToInt (number (get (P, "grid/lines"), (float) level.grid));
         out.meter.ticks = juce::roundToInt (number (get (P, "meter/ticks"), (float) level.ticks));
@@ -2117,7 +2081,7 @@ private:
 
     void readElements (Theme& t)
     {
-        const auto E = T["elements"];
+        const auto E = T["elements"_id];
         if (! isObj (E))
             return;
         for (const auto& e : E.getDynamicObject()->getProperties())
@@ -2136,10 +2100,10 @@ private:
                 const auto apply = [&] (MaterialRole r, const juce::String& key)
                 {
                     auto wrapped = emptyObject();
-                    wrapped.getDynamicObject()->setProperty ("m", isObj (T["materials"][roleKey (r)]) ? T["materials"][roleKey (r)] : T["materials"]["panel"]);
+                    wrapped.getDynamicObject()->setProperty ("m"_id, isObj (T["materials"_id][roleKey (r)]) ? T["materials"_id][roleKey (r)] : T["materials"_id]["panel"_id]);
                     auto over = emptyObject();
-                    over.getDynamicObject()->setProperty ("m", e.value);
-                    auto m = mergeMaterials (wrapped, over)["m"];
+                    over.getDynamicObject()->setProperty ("m"_id, e.value);
+                    auto m = mergeMaterials (wrapped, over)["m"_id];
                     t.elementMaterials[key] = material (materialVar (r, m), "elements/" + e.name.toString());
                 };
                 apply (role, e.name.toString());
@@ -2148,13 +2112,13 @@ private:
             }
             else
             {
-                auto partVar = clone (T["parts"]);
-                if (! isObj (partVar))
-                    partVar = emptyObject();
+                auto partVar = emptyObject();
+                if (isObj (T["parts"_id]))
+                    partVar.getDynamicObject()->getProperties() = T["parts"_id].getDynamicObject()->getProperties();   // only one is replaced
                 partVar.getDynamicObject()->setProperty (element->part, merge (partVar[element->part], e.value));
                 t.elementParts[e.name.toString()] = parts (partVar);
-                if (isObj (e.value["surface"]))   // a header, a ruler, the open tab: a surface of its own (look::paint)
-                    t.elementMaterials[e.name.toString()] = material (e.value["surface"], "elements/" + e.name.toString());
+                if (isObj (e.value["surface"_id]))   // a header, a ruler, the open tab: a surface of its own (look::paint)
+                    t.elementMaterials[e.name.toString()] = material (e.value["surface"_id], "elements/" + e.name.toString());
             }
         }
     }
@@ -2162,7 +2126,7 @@ private:
     /** `icons`: a theme's own drawings, SVG path data in a 16-unit box. */
     void readIcons (Theme& t)
     {
-        const auto own = T["icons"];
+        const auto own = T["icons"_id];
         if (! isObj (own))
             return;
         for (const auto& i : own.getDynamicObject()->getProperties())
@@ -2191,18 +2155,18 @@ private:
 
     void readPost (Theme& t)
     {
-        const auto P = T["post"];
+        const auto P = T["post"_id];
         auto& post = t.post;
-        post.pixel = juce::roundToInt (number (P["pixel"], 0.0f));
-        post.dither = number (P["dither"], 0.0f);
-        post.ditherMono = P["ditherMono"].isBool() && (bool) P["ditherMono"];
-        post.scanlines = number (P["scanlines"], 0.0f);
-        post.bloom = number (P["bloom"], 0.0f);
-        if (P["bloomColor"].isString())
-            post.bloomColour = colourOf (P["bloomColor"], "post/bloomColor", juce::Colours::white);
-        if (P["tint"].isString())
-            post.tint = colourOf (P["tint"], "post/tint", juce::Colours::white);
-        if (auto* on = P["on"].getDynamicObject())
+        post.pixel = juce::roundToInt (number (P["pixel"_id], 0.0f));
+        post.dither = number (P["dither"_id], 0.0f);
+        post.ditherMono = P["ditherMono"_id].isBool() && (bool) P["ditherMono"_id];
+        post.scanlines = number (P["scanlines"_id], 0.0f);
+        post.bloom = number (P["bloom"_id], 0.0f);
+        if (P["bloomColor"_id].isString())
+            post.bloomColour = colourOf (P["bloomColor"_id], "post/bloomColor", juce::Colours::white);
+        if (P["tint"_id].isString())
+            post.tint = colourOf (P["tint"_id], "post/tint", juce::Colours::white);
+        if (auto* on = P["on"_id].getDynamicObject())
             for (const auto& e : on->getProperties())
                 for (auto effect : { PE::pixel, PE::dither, PE::tint, PE::bloom, PE::scanlines })
                     if (e.name.toString() == effectKey (effect))
@@ -2219,13 +2183,13 @@ private:
 
     void readCables (Theme& t)
     {
-        const auto C = T["cables"];
-        const auto style = C["style"].toString();
+        const auto C = T["cables"_id];
+        const auto style = C["style"_id].toString();
         t.cables.style = style == "curve" ? Cables::Style::curve : style == "straight" ? Cables::Style::straight : Cables::Style::none;
-        t.cables.width = number (C["width"], 2.0f);
-        t.cables.glow = number (C["glow"], 0.0f);
-        t.cables.sag = number (C["sag"], 30.0f);
-        if (auto* colours = C["colors"].getArray())
+        t.cables.width = number (C["width"_id], 2.0f);
+        t.cables.glow = number (C["glow"_id], 0.0f);
+        t.cables.sag = number (C["sag"_id], 30.0f);
+        if (auto* colours = C["colors"_id].getArray())
             for (const auto& c : *colours)
                 t.cables.colours.push_back (colourOf (c, "cables/colors", t.roles.accent));
         if (t.cables.colours.empty())
@@ -2482,15 +2446,25 @@ ResolvedTheme resolveTheme (const std::vector<ThemeFile>& chain, const juce::var
     return result;
 }
 
-ResolvedTheme resolveMerged (const juce::var& window, const std::array<juce::var, themedZones.size()>& zones)
+ResolvedTheme resolveMerged (const juce::var& window, const std::array<juce::var, themedZones.size()>& zones, const juce::File& folder)
 {
     const juce::StringArray literal { "track.lane" };   // a lane's colour is what the theme says it is
     ResolvedTheme result;
     result.merged = window;
+    auto drawn = window;   // one object, whoever holds it
+    loadDecalFiles (drawn, folder, result.problems);
+    for (auto zone : zones)
+        loadDecalFiles (zone, folder, result.problems);
     result.theme = Finalizer (window, Zone::window, literal, result.problems).run();
     for (size_t i = 0; i < themedZones.size(); ++i)
         result.zones[i] = Finalizer (zones[i], themedZones[i], literal, result.problems).run();
     return result;
+}
+
+Theme resolveZone (const juce::var& merged, Zone zone)
+{
+    juce::StringArray problems;
+    return Finalizer (merged, zone, { "track.lane" }, problems).run();
 }
 
 juce::StringArray missingTokens (const juce::var& json)
@@ -2526,24 +2500,7 @@ namespace themeJson
 juce::var get (const juce::var& root, const juce::String& path) { return wwd::get (root, path); }
 void set (juce::var& root, const juce::String& path, const juce::var& value) { setPath (root, path, value); }
 
-void remove (juce::var& root, const juce::String& path)
-{
-    removePath (root, path);
-    for (auto parent = path.upToLastOccurrenceOf ("/", false, false); parent.isNotEmpty();
-         parent = parent.upToLastOccurrenceOf ("/", false, false))
-    {
-        const auto* p = findPath (root, parent);
-        if (p == nullptr || ! isObj (*p) || p->getDynamicObject()->getProperties().size() > 0)
-            break;
-        removePath (root, parent);
-        if (! parent.contains ("/"))
-            break;
-    }
-}
-
 juce::var clone (const juce::var& v) { return wwd::clone (v); }
-juce::var merge (const juce::var& under, const juce::var& over) { return wwd::merge (under, over, true); }
-bool same (const juce::var& a, const juce::var& b) { return juce::JSON::toString (a, true) == juce::JSON::toString (b, true); }
 } // namespace themeJson
 
 std::optional<juce::Colour> colourValue (const juce::var& merged, const juce::var& value)
@@ -2555,36 +2512,6 @@ std::optional<juce::Colour> colourValue (const juce::var& merged, const juce::va
     if (line->kind == LineColour::Kind::fixed)
         return line->colour;
     return lineColour (*line, colourValue (merged, get (merged, "roles/surface")).value_or (juce::Colours::black));
-}
-
-juce::var bakeDraft (const std::vector<ThemeFile>& chain, const juce::var& draft)
-{
-    auto u = isObj (draft) ? clone (draft) : emptyObject();
-    juce::var out = emptyObject(), variants;
-    for (const auto& file : chain)
-        if (file.shipped)
-            variants = file.json["variants"];   // the last preset's own; a parent's are dropped
-
-    if (const auto variant = u["variant"].toString(); variant.isNotEmpty() && isObj (variants[variant.toRawUTF8()]))
-    {
-        out = clone (variants[variant.toRawUTF8()]);
-        u.getDynamicObject()->removeProperty ("variant");
-    }
-
-    if (const auto look = get (u, "adjust/look"); look.isString() && look != "theme")
-    {
-        const auto L = lookJson (look.toString());
-        out.getDynamicObject()->setProperty ("materials", mergeMaterials (mergeMaterials (out["materials"], L["materials"]), u["materials"]));
-        u.getDynamicObject()->removeProperty ("materials");
-        for (auto* key : { "roles", "post" })
-            if (isObj (L[key]))
-            {
-                out.getDynamicObject()->setProperty (key, merge (merge (out[key], L[key]), u[key], true));
-                u.getDynamicObject()->removeProperty (key);
-            }
-        setPath (u, "adjust/look", "theme");
-    }
-    return merge (out, u, true);
 }
 
 //==============================================================================
@@ -2644,8 +2571,6 @@ std::vector<TextCheck> textChecks (const ResolvedTheme& r)
     std::vector<TextCheck> checks;
     for (size_t i = 0; i < themedZones.size(); ++i)
     {
-        if (oldZone (themedZones[i]) != themedZones[i])
-            continue;   // a copy, until the Look panel gives it lines of its own (6.1)
         const auto& t = r.zones[i];
         const auto [dark, light] = backdropExtremes (t.background);
         const auto panels = surfacesOf (t.material (MaterialRole::panel), { dark, light });
@@ -2678,48 +2603,6 @@ std::vector<juce::Colour> textsFor (const ResolvedTheme& r, const TextCheck& che
     return { t.roles.textPrimary, t.roles.textMuted };
 }
 
-bool passes (juce::Colour text, const std::vector<juce::Colour>& surfaces)
-{
-    return std::all_of (surfaces.begin(), surfaces.end(), [&] (auto s) { return contrastRatio (over (text, s), s) >= 4.5; });
-}
-
-/** Moves each text colour towards white or black (whichever its surfaces are further from) just far enough that every
-    surface passes. Empty if some text can't pass that way. */
-std::optional<std::vector<std::pair<juce::String, juce::var>>> textFix (const ResolvedTheme& r)
-{
-    std::vector<std::pair<juce::String, juce::var>> edits;
-    std::vector<juce::Colour> roleSurfaces;
-    std::map<MaterialRole, std::vector<juce::Colour>> ownSurfaces;
-    for (const auto& check : textChecks (r))
-        if (! check.ownText.has_value())
-            roleSurfaces.push_back (check.surface);
-        else if (r.zone (check.zone).material (*check.ownText, check.element).text == r.theme.material (*check.ownText).text)
-            ownSurfaces[*check.ownText].push_back (check.surface);   // an element's own text edit isn't the role's to fix
-
-    const auto fix = [&] (const juce::String& path, juce::Colour text, const std::vector<juce::Colour>& surfaces)
-    {
-        if (passes (text, surfaces))
-            return true;
-        double mean = 0;
-        for (auto s : surfaces)
-            mean += relativeLuminance (s) / (double) surfaces.size();
-        const auto target = mean < 0.18 ? juce::Colours::white : juce::Colours::black;
-        for (int step = 1; step <= 20; ++step)
-            if (const auto c = text.withAlpha (1.0f).interpolatedWith (target, (float) step / 20.0f); passes (c, surfaces))
-            {
-                edits.emplace_back (path, hexOf (c));
-                return true;
-            }
-        return false;
-    };
-
-    auto ok = fix ("roles/text.primary", r.theme.roles.textPrimary, roleSurfaces)
-           && fix ("roles/text.muted", r.theme.roles.textMuted, roleSurfaces);
-    for (const auto& [role, surfaces] : ownSurfaces)
-        ok = ok && fix (juce::String ("materials/") + roleKey (role) + "/text",
-                        lineColour (r.theme.material (role).text.value_or (LineColour {}), surfaces.front()), surfaces);
-    return ok ? std::optional (edits) : std::nullopt;
-}
 } // namespace
 
 Readability readability (const ResolvedTheme& r)
@@ -2732,75 +2615,24 @@ Readability readability (const ResolvedTheme& r)
     return worst;
 }
 
-std::vector<std::pair<juce::String, juce::var>> readabilityFix (const ResolvedTheme& r)
-{
-    if (auto edits = textFix (r))
-        return *edits;
-
-    // Text alone can't pass on light and dark glass at once: make the window's glass tints less see-through, a step at a
-    // time, until it can.
-    std::vector<MaterialRole> glass;
-    for (auto role : materialRoles)
-        if (r.theme.material (role).fill.kind == Fill::Kind::glass)
-            glass.push_back (role);
-    for (int step = 1; step <= 10 && ! glass.empty(); ++step)
-    {
-        auto tried = r;
-        for (auto* t : [&] { std::vector<Theme*> all { &tried.theme }; for (auto& z : tried.zones) all.push_back (&z); return all; }())
-            for (auto role : glass)
-                if (auto& m = t->materials[(size_t) role]; m.fill.kind == Fill::Kind::glass)
-                {
-                    const auto tint = m.glass.tint.approx();
-                    m.glass.tint = tint.withAlpha (juce::jmax (tint.getFloatAlpha(), (float) step / 10.0f));
-                }
-        if (auto edits = textFix (tried))
-        {
-            const auto lookGlass = [&] (MaterialRole role)
-            {
-                const auto own = get (r.merged, juce::String ("materials/") + roleKey (role) + "/glass");
-                return isObj (own) ? own : get (lookJson (get (r.merged, "adjust/look").toString()), juce::String ("materials/") + roleKey (role) + "/glass");
-            };
-            for (auto role : glass)
-            {
-                // The whole glass object (a property replaces whole), its tint's colour kept by name where it has one.
-                auto g = isObj (lookGlass (role)) ? clone (lookGlass (role)) : emptyObject();
-                const auto was = g["tint"].toString();
-                const auto alpha = juce::jmax (r.theme.material (role).glass.tint.approx().getFloatAlpha(), (float) step / 10.0f);
-                g.getDynamicObject()->setProperty ("tint", was.contains ("@") ? was.upToLastOccurrenceOf ("@", false, false) + "@" + juce::String (alpha, 2)
-                                                                             : hexOf (tried.theme.material (role).glass.tint.approx()));
-                edits->emplace_back (juce::String ("materials/") + roleKey (role) + "/glass", g);
-            }
-            return *edits;
-        }
-    }
-    return {};
-}
-
 RenderingCost renderingCost (const ResolvedTheme& r)
 {
     float points = 0;
     RenderingCost cost;
 
-    int glass = 0, glows = 0;
-    for (size_t i = 0; i < themedZones.size(); ++i)
+    const auto anySurface = [&] (auto has)
     {
-        if (oldZone (themedZones[i]) != themedZones[i])
-            continue;   // a copy, until 6.1
-        for (const auto& m : r.zones[i].materials)
-        {
-            glass += m.fill.kind == Fill::Kind::glass ? 1 : 0;
-            glows += m.glow.has_value() && m.glow->strength > 0 ? 1 : 0;
-        }
-    }
-    if (glass > 0)
-    {
-        cost.drivers.add ("glass on " + juce::String (glass) + (glass > 1 ? " surfaces" : " surface"));
-        points += 1 + 0.4f * (float) glass;
-    }
+        return std::any_of (r.zones.begin(), r.zones.end(), [&] (const Theme& t) { return std::any_of (t.materials.begin(), t.materials.end(), has); });
+    };
     if (r.theme.background.kind == Background::Kind::freeform && r.theme.background.motion > 0)
     {
         cost.drivers.add ("moving background");
         points += 4;
+    }
+    if (anySurface ([] (const Material& m) { return m.fill.kind == Fill::Kind::glass; }))
+    {
+        cost.drivers.add ("glass");
+        points += 2.5f;
     }
 
     const auto effects = [] (const PostSpec& p)
@@ -2821,8 +2653,6 @@ RenderingCost renderingCost (const ResolvedTheme& r)
     }
     for (size_t i = 0; i < themedZones.size(); ++i)
     {
-        if (oldZone (themedZones[i]) != themedZones[i])
-            continue;
         const auto& post = r.zones[i].post;
         const auto [windowPts, windowWhat] = effects (r.theme.post);
         if (const auto [pts, what] = effects (post); pts > 0 && what != windowWhat)
@@ -2831,10 +2661,15 @@ RenderingCost renderingCost (const ResolvedTheme& r)
             points += pts;
         }
     }
-    if (glows > 0)
+    if (anySurface ([] (const Material& m) { return m.shadow.has_value() && m.shadow->strength > 0; }))
     {
-        cost.drivers.add ("glow on " + juce::String (glows));
-        points += 0.05f * (float) glows;
+        cost.drivers.add ("shadows");
+        points += 0.5f;
+    }
+    if (anySurface ([] (const Material& m) { return m.glow.has_value() && m.glow->strength > 0; }))
+    {
+        cost.drivers.add ("glow");
+        points += 0.5f;
     }
 
     cost.level = points < 2 ? "Light" : points < 6 ? "Medium" : "Heavy";

@@ -1,25 +1,25 @@
 #include "ColourPicker.h"
 #include "theme/ThemeText.h"
-#include "AppearanceControls.h"
 
-namespace wwd::appearance
+namespace wwd
 {
+namespace
+{
+/** As colours.json keeps them. */
 juce::String hexString (juce::Colour c)
 {
     return "#" + c.withAlpha ((juce::uint8) 255).toDisplayString (false).toUpperCase()
            + (c.getAlpha() < 255 ? juce::String::toHexString ((int) c.getAlpha()).paddedLeft ('0', 2).toUpperCase() : juce::String());
 }
 
-namespace
-{
 /** A run of colour squares: click picks, right-click removes (where allowed). */
 class Swatches final : public juce::Component
 {
 public:
-    struct Entry { juce::var value; juce::Colour colour; };
+    struct Entry { juce::String value; juce::Colour colour; };
 
     std::vector<Entry> entries;
-    std::function<void (const juce::var&)> onPick, onRemove;
+    std::function<void (const juce::String&)> onPick, onRemove;
 
     int heightFor (int width, const Theme& t) const
     {
@@ -71,21 +71,17 @@ class Picker final : public juce::Component,
                      private juce::ChangeListener
 {
 public:
-    Picker (ThemeManager& tm, const juce::var& current, std::function<void (const juce::var&)> pick)
-        : themes (tm), onPick (std::move (pick))
+    Picker (ThemeManager& tm, const juce::String& current, std::function<void (const juce::String&)> pick)
+        : themes (tm), onPick (std::move (pick)), value (current), start (current)
     {
-        value = current.isString() && current.toString() != "none" && current.toString().isNotEmpty()
-                    ? current : juce::var (hexString (themes.getTheme().roles.accent));
-        start = value;
-
         hex.onReturnKey = hex.onFocusLost = [this]
         {
             auto v = hex.getText().trim();
             if (v.isEmpty())
                 return;
             if (v.containsOnly ("0123456789abcdefABCDEF") && (v.length() == 6 || v.length() == 8))
-                v = "#" + v.toUpperCase();
-            if (! colourValue (themes.getResolved().merged, v).has_value())
+                v = look::written (themes.colourOf ("#" + v.toUpperCase()));
+            if (! themes.getLook().trial ("accent", v, {}).has_value())
             {
                 sync();   // not a colour: back to the current one
                 return;
@@ -99,10 +95,11 @@ public:
         alpha.onValueChange = [this]
         {
             if (! juce::approximatelyEqual (alpha.getValue(), juce::roundToInt (colour().getFloatAlpha() * 100) * 1.0))
-                choose (hexString (colour().withAlpha ((float) alpha.getValue() / 100.0f)));
+                choose (look::written (colour().withAlpha ((float) alpha.getValue() / 100.0f)));
         };
         alphaCaption.setText ("Opacity", juce::dontSendNotification);
         ThemeLookAndFeel::setTextStyle (alphaCaption, TextStyle::small);
+        themes.hold (true);   // everything tried here is one step for Undo
         addSaved.onClick = [this]
         {
             auto& lib = themes.colourLibrary();
@@ -118,12 +115,14 @@ public:
 
     ~Picker() override
     {
+        themes.hold (false);
         // Recent takes the colour you ended on, once: dragging through the wheel isn't fifty picks.
-        if (! themeJson::same (value, start) && value.toString().startsWith ("#"))
+        if (value != start && value.startsWithChar ('#'))
         {
+            const auto kept = hexString (colour());
             auto& recent = themes.colourLibrary().recent;
-            recent.removeString (value.toString());
-            recent.insert (0, value.toString());
+            recent.removeString (kept);
+            recent.insert (0, kept);
             recent.removeRange (12, recent.size());
             themes.saveColourLibrary();
         }
@@ -180,10 +179,10 @@ public:
 
 private:
     ThemeManager& themes;
-    std::function<void (const juce::var&)> onPick;
-    juce::var value, start;
+    std::function<void (const juce::String&)> onPick;
+    juce::String value, start;
     juce::TextEditor hex;
-    Press wheel { juce::String (juce::CharPointer_UTF8 ("Wheel\xe2\x80\xa6")) }, addSaved { "+" };
+    juce::TextButton wheel { juce::String (juce::CharPointer_UTF8 ("Wheel\xe2\x80\xa6")) }, addSaved { "+" };
     juce::Slider alpha;
     juce::Label alphaCaption;
     juce::Rectangle<int> big;
@@ -191,9 +190,9 @@ private:
     std::vector<std::pair<juce::Rectangle<int>, juce::String>> headings;
     Swatches* savedSwatches = nullptr;
 
-    juce::Colour colour() const { return colourOf (themes, value); }
+    juce::Colour colour() const { return themes.colourOf (value); }
 
-    void choose (const juce::var& v)
+    void choose (const juce::String& v)
     {
         value = v;
         onPick (v);
@@ -202,7 +201,7 @@ private:
 
     void sync()
     {
-        hex.setText (value.toString(), false);
+        hex.setText (value, false);
         alpha.setValue (juce::roundToInt (colour().getFloatAlpha() * 100), juce::dontSendNotification);
         repaint();
     }
@@ -211,7 +210,7 @@ private:
     {
         groups.emplace_back (title, std::make_unique<Swatches>());
         auto& s = *groups.back().second;
-        s.onPick = [this] (const juce::var& v) { choose (v); };
+        s.onPick = [this] (const juce::String& v) { choose (v); };
         addAndMakeVisible (s);
         return s;
     }
@@ -219,15 +218,16 @@ private:
     void build()
     {
         groups.clear();
-        const auto& merged = themes.getResolved().merged;
-        auto& theirs = group ("Theme colours (follow the theme)");
-        if (auto* palette = merged["palette"].getDynamicObject())
-            for (const auto& p : palette->getProperties())
-                theirs.entries.push_back ({ p.name.toString(), colourOf (themes, p.name.toString()) });
+        if (const auto names = themes.colourNames(); ! names.isEmpty())
+        {
+            auto& theirs = group ("The theme's own (follow the theme)");
+            for (const auto& n : names)
+                theirs.entries.push_back ({ n, themes.colourOf (n) });
+        }
 
         auto& tracks = group ("Track colours");
         for (auto c : themes.getTheme().trackPalette)
-            tracks.entries.push_back ({ hexString (c), c });
+            tracks.entries.push_back ({ look::written (c), c });
 
         const auto add = [&] (const juce::String& title, const juce::StringArray& list, bool always)
         {
@@ -235,15 +235,15 @@ private:
                 return (Swatches*) nullptr;
             auto& s = group (title);
             for (const auto& c : list)
-                s.entries.push_back ({ c, colourOf (themes, c) });
+                s.entries.push_back ({ look::written (themes.colourOf (c)), themes.colourOf (c) });
             return &s;
         };
         auto& lib = themes.colourLibrary();
         add ("Recent", lib.recent, false);
         savedSwatches = add ("Saved (right-click removes)", lib.saved, true);
-        savedSwatches->onRemove = [this] (const juce::var& v)
+        savedSwatches->onRemove = [this] (const juce::String& v)
         {
-            themes.colourLibrary().saved.removeString (v.toString());
+            themes.colourLibrary().saved.removeString (hexString (themes.colourOf (v)));
             themes.saveColourLibrary();
             juce::Component::SafePointer<Picker> self (this);
             juce::MessageManager::callAsync ([self] { if (self != nullptr) self->build(); });   // not inside the swatch's own click
@@ -272,15 +272,15 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster* source) override
     {
         if (auto* s = dynamic_cast<juce::ColourSelector*> (source))
-            choose (hexString (s->getCurrentColour()));
+            choose (look::written (s->getCurrentColour()));
     }
 };
 } // namespace
 
-void openColourPicker (ThemeManager& tm, juce::Component& anchor, const juce::var& current,
-                       std::function<void (const juce::var&)> onPick)
+void openColourPicker (ThemeManager& tm, juce::Component& anchor, const juce::String& current,
+                       std::function<void (const juce::String&)> onPick)
 {
     auto picker = std::make_unique<Picker> (tm, current, std::move (onPick));
     juce::CallOutBox::launchAsynchronously (std::move (picker), anchor.getScreenBounds(), nullptr);
 }
-} // namespace wwd::appearance
+} // namespace wwd

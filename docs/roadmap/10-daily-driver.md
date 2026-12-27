@@ -127,6 +127,8 @@ New since the triage (push 2, session D's review): whether Properties start fold
 
 New (push 2, session J's reviews): whether the pass shown in the Notes panel follows the playhead or stays on the first; how many marks show at once before only the selected notes' do (300); how soon a turned source is heard (ten times a second); how far a new connection goes at first (+25%); whether a cell copied to the arrangement goes on in its own time, as a jam's does.
 
+New (graphics.md 6.1's review): one dark or light for every theme, instead of each theme's own; which accents *Adjust* offers.
+
 **Built:** *When the app opens* (a new song, or the last one); *Added loops follow the song's tempo* (a sound that states its tempo).
 
 **Were settings already, now all on the page:** playhead snapping (now in the Notes panel's ruler and lanes too, which disagreed), where Play starts, workspaces at launch, other clips' notes and their strength, the selection box, the tallest lane, the lanes a new clip opens with.

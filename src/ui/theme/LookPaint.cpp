@@ -1,4 +1,5 @@
 #include "Look.h"
+#include "JsonNames.h"
 #include "Elements.h"
 #include "BinaryData.h"
 
@@ -12,7 +13,7 @@ namespace
 using K = Value::Kind;
 
 juce::var object() { return juce::var (new juce::DynamicObject()); }
-void put (juce::var& o, const juce::String& key, const juce::var& value) { o.getDynamicObject()->setProperty (key, value); }
+void put (juce::var& o, const juce::Identifier& key, const juce::var& value) { o.getDynamicObject()->setProperty (key, value); }
 
 /** The measures no theme changes: sizes, spaces, the small corners of controls. */
 const juce::var& measures()
@@ -85,8 +86,8 @@ public:
     {
         panel = panelName;
         auto T = themeJson::clone (measures());
-        put (T, "name", look.name());
-        put (T, "mode", look.isDark() ? "dark" : "light");
+        put (T, "name"_id, look.name());
+        put (T, "mode"_id, look.isDark() ? "dark" : "light");
         themeJson::set (T, "window/titleBar", look.isDark() ? "dark" : "light");
 
         // Rows with a place of their own.
@@ -117,7 +118,7 @@ public:
                 thing = findThing (panel.isEmpty() ? juce::String ("status") : panel);
             put (materials, roleKey (role), surface (*thing, role == MaterialRole::active, role == MaterialRole::panel));
         }
-        put (T, "materials", materials);
+        put (T, "materials"_id, materials);
 
         // The colours a few things take from a surface.
         const auto fillOf = [&] (const char* kind) { return mainFill (*findThing (kind)); };
@@ -182,11 +183,11 @@ private:
             for (const auto& l : lights->kind == K::list ? lights->items : std::vector<Value> { *lights })
             {
                 auto o = object();
-                put (o, "x", l.x);
-                put (o, "y", l.y);
-                put (o, "r", l.size);
-                put (o, "color", hexText (l.items[0].colour.withAlpha (1.0f)));
-                put (o, "a", l.items[0].colour.getFloatAlpha());
+                put (o, "x"_id, l.x);
+                put (o, "y"_id, l.y);
+                put (o, "r"_id, l.size);
+                put (o, "color"_id, hexText (l.items[0].colour.withAlpha (1.0f)));
+                put (o, "a"_id, l.items[0].colour.getFloatAlpha());
                 list.add (o);
             }
         if (gradient.has_value() && gradient->kind == K::gradient)
@@ -195,8 +196,8 @@ private:
             for (size_t i = 0; i < gradient->items.size(); ++i)
             {
                 auto o = object();
-                put (o, "color", hexText (gradient->items[i].colour));
-                put (o, "at", (double) i / (double) (gradient->items.size() - 1));
+                put (o, "color"_id, hexText (gradient->items[i].colour));
+                put (o, "at"_id, (double) i / (double) (gradient->items.size() - 1));
                 stops.add (o);
             }
             themeJson::set (T, "background/gradient/angle", gradient->x);
@@ -244,12 +245,12 @@ private:
             case K::colour:
                 return colourText (v);
             case K::gradient:
-                put (o, "linear", list (v.items));
-                put (o, "angle", v.x);
+                put (o, "linear"_id, list (v.items));
+                put (o, "angle"_id, v.x);
                 return o;
             case K::radial:
-                put (o, "radial", list (v.items));
-                put (o, "at", juce::String (v.x * 100.0) + "% " + juce::String (v.y * 100.0) + "%");
+                put (o, "radial"_id, list (v.items));
+                put (o, "at"_id, juce::String (v.x * 100.0) + "% " + juce::String (v.y * 100.0) + "%");
                 return o;
             case K::list:   // a colour with lights on it
             {
@@ -258,15 +259,15 @@ private:
                     if (l.kind == K::light)
                     {
                         auto b = object();
-                        put (b, "x", l.x);
-                        put (b, "y", l.y);
-                        put (b, "r", l.size);
-                        put (b, "a", l.items[0].colour.getFloatAlpha());
-                        put (b, "color", hexText (l.items[0].colour.withAlpha (1.0f)));
+                        put (b, "x"_id, l.x);
+                        put (b, "y"_id, l.y);
+                        put (b, "r"_id, l.size);
+                        put (b, "a"_id, l.items[0].colour.getFloatAlpha());
+                        put (b, "color"_id, hexText (l.items[0].colour.withAlpha (1.0f)));
                         blobs.add (b);
                     }
-                put (o, "mesh", blobs);
-                put (o, "base", colourText (v.items[0]));
+                put (o, "mesh"_id, blobs);
+                put (o, "base"_id, colourText (v.items[0]));
                 return o;
             }
             default: return "none";
@@ -284,47 +285,47 @@ private:
         const auto f = value ("fill");
         if (canBeGlass && opacity < 0.999 && blur > 0.0)
         {
-            put (m, "fill", "glass");
+            put (m, "fill"_id, "glass");
             auto glass = object();
-            put (glass, "blur", blur);
-            put (glass, "tint", faded (f.items.empty() ? f : f.items.front(), opacity));
-            put (glass, "reflection", number ("sheen"));
-            put (glass, "saturate", number ("blur.colour", 1.0));
-            put (m, "glass", glass);
+            put (glass, "blur"_id, blur);
+            put (glass, "tint"_id, faded (f.items.empty() ? f : f.items.front(), opacity));
+            put (glass, "reflection"_id, number ("sheen"));
+            put (glass, "saturate"_id, number ("blur.colour", 1.0));
+            put (m, "glass"_id, glass);
         }
         else
         {
-            put (m, "fill", f.kind == K::colour ? juce::var (faded (f, opacity)) : fill (f));
+            put (m, "fill"_id, f.kind == K::colour ? juce::var (faded (f, opacity)) : fill (f));
             if (f.kind != K::colour)
-                put (m, "opacity", opacity);
-            put (m, "reflection", number ("sheen"));
+                put (m, "opacity"_id, opacity);
+            put (m, "reflection"_id, number ("sheen"));
         }
 
-        put (m, "stroke", juce::var());
+        put (m, "stroke"_id, juce::var());
         if (const auto width = number ("outline"); width > 0.0)
         {
             auto s = object();
             const auto c = value ("outline.color");
-            put (s, "width", width);
-            put (s, "color", c.text.isEmpty() && c.kind == K::colour ? hexText (contrasted (c.colour)) : colourText (c));
-            put (s, "style", word ("outline.style"));
-            put (s, "length", number ("outline.length", 8.0));
-            put (m, "stroke", s);
+            put (s, "width"_id, width);
+            put (s, "color"_id, c.text.isEmpty() && c.kind == K::colour ? hexText (contrasted (c.colour)) : colourText (c));
+            put (s, "style"_id, word ("outline.style"));
+            put (s, "length"_id, number ("outline.length", 8.0));
+            put (m, "stroke"_id, s);
         }
 
         const auto shape = word ("shape");
         auto depth = object();
-        put (depth, "size", number ("shadow.size"));
-        put (depth, "offset", number ("shadow.distance"));
+        put (depth, "size"_id, number ("shadow.size"));
+        put (depth, "offset"_id, number ("shadow.distance"));
         for (auto* key : { "color", "dark" })
             put (depth, key, colourText (value ("shadow.color")));
-        put (depth, "light", colourText (value ("shadow.lit")));
-        put (depth, "kind", shape == "raised" ? "drop" : shape == "soft" ? "soft" : shape == "sunk" ? "inset" : shape == "bevel" ? "bevel" : "bevelIn");
+        put (depth, "light"_id, colourText (value ("shadow.lit")));
+        put (depth, "kind"_id, shape == "raised" ? "drop" : shape == "soft" ? "soft" : shape == "sunk" ? "inset" : shape == "bevel" ? "bevel" : "bevelIn");
         const auto outside = shape == "raised" || shape == "soft", inside = shape == "sunk" || shape == "bevel" || shape == "pressed";
-        put (m, "shadow", outside ? depth : juce::var());
-        put (m, "inner", inside ? depth : juce::var());
+        put (m, "shadow"_id, outside ? depth : juce::var());
+        put (m, "inner"_id, inside ? depth : juce::var());
 
-        put (m, "edge", juce::var());
+        put (m, "edge"_id, juce::var());
         const auto lit = number ("edge.light"), dark = number ("edge.dark");
         if (lit > 0.0 || dark > 0.0)
         {
@@ -332,48 +333,48 @@ private:
             const auto below = word ("edge.side") == "below";
             if (lit > 0.0)  put (e, below ? "bottom" : "top", faded (value ("edge.light.color"), lit));
             if (dark > 0.0) put (e, below ? "top" : "bottom", faded (value ("edge.dark.color"), dark));
-            put (e, "width", number ("edge.width", 1.0));
-            put (e, "soft", number ("edge.soft"));
-            put (m, "edge", e);
+            put (e, "width"_id, number ("edge.width", 1.0));
+            put (e, "soft"_id, number ("edge.soft"));
+            put (m, "edge"_id, e);
         }
 
-        put (m, "glow", juce::var());
+        put (m, "glow"_id, juce::var());
         if (const auto strength = number ("glow"); strength > 0.0)
         {
             auto g = object();
-            put (g, "size", number ("glow.size", 12.0));
-            put (g, "color", colourText (value ("glow.color")));
-            put (g, "strength", strength);
-            put (m, "glow", g);
+            put (g, "size"_id, number ("glow.size", 12.0));
+            put (g, "color"_id, colourText (value ("glow.color")));
+            put (g, "strength"_id, strength);
+            put (m, "glow"_id, g);
         }
 
-        put (m, "decals", juce::var());
+        put (m, "decals"_id, juce::var());
         if (const auto marks = value ("marks"); marks.text.isNotEmpty() && marks.text != "none")
         {
             auto d = object();
-            put (d, "kind", marks.kind == K::mark ? juce::String ("path") : marks.text);
+            put (d, "kind"_id, marks.kind == K::mark ? juce::String ("path") : marks.text);
             if (marks.kind == K::mark)
-                put (d, "path", "file:" + marks.text);
-            put (d, "size", number ("marks.size", 8.0));
-            put (d, "width", number ("marks.width", 1.0));
-            put (d, "inset", number ("marks.inset"));
-            put (d, "color", colourText (value ("marks.color")));
-            put (m, "decals", d);
+                put (d, "path"_id, "file:" + marks.text);
+            put (d, "size"_id, number ("marks.size", 8.0));
+            put (d, "width"_id, number ("marks.width", 1.0));
+            put (d, "inset"_id, number ("marks.inset"));
+            put (d, "color"_id, colourText (value ("marks.color")));
+            put (m, "decals"_id, d);
         }
 
-        put (m, "grain", number ("grain"));
-        put (m, "padding", number ("padding"));
+        put (m, "grain"_id, number ("grain"));
+        put (m, "padding"_id, number ("padding"));
         const auto text = value ("text");
-        put (m, "text", text.kind == K::colour ? juce::var (colourText (text)) : text.text == "dark" || text.text == "light" ? juce::var ("ink." + text.text) : juce::var());
+        put (m, "text"_id, text.kind == K::colour ? juce::var (colourText (text)) : text.text == "dark" || text.text == "light" ? juce::var ("ink." + text.text) : juce::var());
         const auto corners = value ("corners");
-        put (m, "radius", corners.nested ? juce::var ("nest") : juce::var (corners.number));
-        put (m, "shape", word ("pixels") == "yes" ? "pixel" : "round");
+        put (m, "radius"_id, corners.nested ? juce::var ("nest") : juce::var (corners.number));
+        put (m, "shape"_id, word ("pixels") == "yes" ? "pixel" : "round");
         return m;
     }
 
     void parts (juce::var& T) const
     {
-        auto P = isMap (T["parts"]) ? T["parts"] : object();
+        auto P = isMap (T["parts"_id]) ? T["parts"_id] : object();
         auto E = object();
         for (const auto& thing : things())
         {
@@ -385,8 +386,8 @@ private:
                     if (const auto v = look.get (thing, s.key, panel))
                         if (const auto json = plain (s, *v); ! json.isVoid())
                             themeJson::set (own, juce::String (s.path).substring (2), json);
-            if (auto mark = own["mark"]; isMap (mark))
-                put (mark, "show", mark["shape"] != "none");
+            if (auto mark = own["mark"_id]; isMap (mark))
+                put (mark, "show"_id, mark["shape"_id] != "none");
             for (const juce::String name : thing.elements)
             {
                 if (name.startsWith ("parts:"))
@@ -413,12 +414,12 @@ private:
                 for (const auto& p : own.getDynamicObject()->getProperties())
                     put (element, p.name.toString(), p.value);
                 if (thing.surface && styled)
-                    put (element, "surface", surface (thing, false, false));
+                    put (element, "surface"_id, surface (thing, false, false));
                 put (E, name, element);
             }
         }
-        put (T, "parts", P);
-        put (T, "elements", E);
+        put (T, "parts"_id, P);
+        put (T, "elements"_id, E);
     }
 
     static bool isMap (const juce::var& v) { return v.getDynamicObject() != nullptr; }
@@ -434,6 +435,8 @@ Paint paint (const Look& look)
         out.zones[i] = painter.zone (panelKey (themedZones[i]));
     return out;
 }
+
+juce::var paint (const Look& look, const juce::String& panel) { return Painter (look).zone (panel); }
 
 const std::vector<Sheet>& shipped()
 {
@@ -464,7 +467,7 @@ class Reading
 {
 public:
     Reading (const std::vector<ThemeFile>& chain, const juce::var& draft, juce::StringArray& problems)
-        : old (mergeOld (chain, draft)), resolved (resolveTheme (chain, draft))
+        : old (mergeOld (asWritten (chain), draft)), resolved (resolveTheme (chain, draft))
     {
         problems.addArray (resolved.problems);
         dark = resolved.theme.dark;
@@ -514,6 +517,14 @@ public:
     }
 
 private:
+    /** Corner marks from a file stay the file's name, not the drawing in it. */
+    static std::vector<ThemeFile> asWritten (std::vector<ThemeFile> chain)
+    {
+        for (auto& file : chain)
+            file.folder = juce::File();
+        return chain;
+    }
+
     struct Source { const juce::var& T; const Theme& theme; const std::map<juce::String, juce::String>& lets; };
     MergedTheme old;
     ResolvedTheme resolved;
@@ -581,8 +592,10 @@ private:
             return o != nullptr ? o->getProperty (word) : juce::var();
         };
         const auto palette = in ("palette"), role = in ("roles");
+        // The accent setting is the role; a theme that changed only the role left what names the palette's as it was.
         if (word == "accent" && key != "accent")
-            return "accent";
+            if (const auto of = colourValue (s.T, "accent"); ! of.has_value() || close (*of, s.theme.roles.accent))
+                return "accent";
         if (palette.isString())
         {
             const auto value = translated (s, palette.toString(), key, depth + 1);
@@ -940,7 +953,7 @@ juce::String fromOld (const std::vector<ThemeFile>& chain, const juce::var& draf
             if (&file == &chain.back() && file.shipped && file.json["variants"][other].getDynamicObject() != nullptr)
             {
                 auto turned = juce::var (new juce::DynamicObject());
-                put (turned, "variant", other);
+                put (turned, "variant"_id, other);
                 modes.emplace_back (chain, turned, problems);
             }
 
@@ -1035,5 +1048,112 @@ juce::String fromOld (const std::vector<ThemeFile>& chain, const juce::var& draf
         if (const auto* theirs = parent.findName (n); body.containsWholeWord (n) || (theirs != nullptr && theirs->value != v))
             text << "let " << n << " = " << v << "\n";
     return text + "\n" + body;
+}
+
+juce::String withChanges (const std::vector<Sheet>& under, const juce::String& own, const Sheet& changes)
+{
+    auto text = own;
+    const auto line = [] (const juce::String& before, const juce::String& key, const juce::String& panel, const juce::String& value, const juce::String& when)
+    {
+        const auto s = read (before);
+        if (when.isEmpty() || std::any_of (s.lines.begin(), s.lines.end(), [&] (const Line& l) { return l.key == key && l.panel == panel && l.when == when; }))
+            return withLine (before, key, panel, value, when);
+        const auto inside = key + ": " + value;
+        return before.trimEnd() + "\nwhen " + when + " { " + (panel.isEmpty() ? inside : "in " + panel + " { " + inside + " }") + " }\n";
+    };
+    for (const auto& n : changes.names)
+        text = withName (text, n.name, n.value);
+    for (const auto& l : changes.lines)
+        if (l.key != "mode")
+            text = line (text, l.key, l.panel, l.value, l.when);
+
+    const auto look = [&] (const juce::String& top, bool withMine, const juce::String& mode)
+    {
+        auto sheets = under;
+        sheets.push_back (read (top));
+        if (withMine)
+        {
+            sheets.push_back (changes);
+            sheets.back().mine = true;
+        }
+        if (mode.isNotEmpty())
+        {
+            sheets.push_back (read ("mode: " + mode));
+            sheets.back().mine = true;
+        }
+        return Look (std::move (sheets));
+    };
+
+    // Your changes beat the theme's lines however narrow those are; in one file the narrowest wins. What that leaves
+    // different is written out, widest first, so each line is one the last didn't already settle.
+    const auto usual = look (own, false, {}).isDark() ? "dark" : "light";
+    for (const juce::String mode : { usual, juce::String (usual) == "dark" ? "light" : "dark" })
+    {
+        if (mode != usual && ! look (own, false, mode).isNative())
+            continue;
+        const auto when = mode == usual ? juce::String() : mode;
+        const auto before = look (own, true, mode);
+        for (int round = 0; round < 3; ++round)
+            for (const auto windowOnly : { true, false })
+            {
+                const auto after = look (text, false, mode);
+                std::vector<std::pair<juce::String, juce::String>> blocks;   // panels, and the lines they need
+                const auto settle = [&] (const juce::String& place)
+                {
+                    std::map<juce::String, juce::String> lines;
+                    for (const auto& row : rows())
+                    {
+                        const auto depth = row.thing == nullptr ? 0 : row.thing->parent == nullptr || juce::String (row.thing->parent) == "all" ? 1 : 2;
+                        if (depth != round || row.key == "mode")
+                            continue;
+                        const auto want = before.get (row, place), has = after.get (row, place);
+                        if (! want.has_value() || (has.has_value() && same (*want, *has)))
+                            continue;
+                        const auto* yours = before.lineFor (row.key, place, true);
+                        if (yours == nullptr)
+                            yours = before.lineFor (row.key, {}, true);
+                        const auto value = yours != nullptr ? yours->value : written (*want, row.setting->type);
+                        const auto s = read (text);
+                        const auto there = [&] (const juce::String& w)
+                        { return std::any_of (s.lines.begin(), s.lines.end(), [&] (const Line& l) { return l.key == row.key && l.panel == place && l.when == w; }); };
+                        if (there (mode))      text = line (text, row.key, place, value, mode);
+                        else if (when.isEmpty() && there ({})) text = line (text, row.key, place, value, {});
+                        else                   lines[row.key] = value;
+                    }
+                    if (lines.empty())
+                        return;
+                    const auto body = block (lines, place.isEmpty() ? "" : "  ");
+                    if (const auto twin = std::find_if (blocks.begin(), blocks.end(), [&] (auto& b) { return b.second == body; }); twin != blocks.end() && place.isNotEmpty())
+                        twin->first << ", " << place;
+                    else
+                        blocks.emplace_back (place, body);
+                };
+                if (windowOnly)
+                    settle ({});
+                else
+                    for (auto z : themedZones)
+                        settle (panelKey (z));
+                for (const auto& [places, body] : blocks)
+                {
+                    const auto here = places.isEmpty() ? body : "in " + places + " {\n" + body + "}\n";
+                    text = text.trimEnd() + "\n" + (when.isEmpty() ? here : "when " + when + " {\n" + here + "}\n");
+                }
+            }
+    }
+    return text;
+}
+
+juce::String titled (const juce::String& text, const juce::String& name, const juce::String& from)
+{
+    const auto clean = [] (const juce::String& n) { return n.replaceCharacter ('"', '\'').quoted(); };
+    auto lines = juce::StringArray::fromLines (text);
+    for (auto& l : lines)
+        if (l.trimStart().startsWith ("theme "))
+        {
+            const auto rest = l.fromFirstOccurrenceOf ("\"", false, false).fromFirstOccurrenceOf ("\"", false, false);
+            l = "theme " + clean (name) + rest;
+            return lines.joinIntoString ("\n");
+        }
+    return "theme " + clean (name) + (from.isEmpty() ? juce::String() : " from " + clean (from)) + "\n\n" + text;
 }
 } // namespace wwd::look

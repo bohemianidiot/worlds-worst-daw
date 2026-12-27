@@ -85,8 +85,9 @@ struct Layout
 
     // Operations. `ids` are moved together as one tab group (a whole group, or one tab of one).
     /** Beside `target`'s group (centre: as a tab of it), or along an outer edge of the window when `target` is empty.
-        Refused for an unknown target, centre with no target, or a target among `ids`. */
-    std::optional<Layout> dock (const juce::StringArray& ids, const juce::String& target, DockSide) const;
+        Refused for an unknown target, centre with no target, or a target among `ids`. `size`: how wide (or tall) along an
+        outer edge; 0: as every panel there. */
+    std::optional<Layout> dock (const juce::StringArray& ids, const juce::String& target, DockSide, int size = 0) const;
     /** Into the gap between two docked panels: between the two children of their nearest common split that hold
         them (`before` is in the earlier one). Refused when either moves with `ids`, or they aren't both docked. */
     std::optional<Layout> dockBetween (const juce::StringArray& ids, const juce::String& before, const juce::String& after) const;

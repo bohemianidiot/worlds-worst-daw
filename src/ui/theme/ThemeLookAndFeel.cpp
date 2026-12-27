@@ -47,6 +47,7 @@ ThemeLookAndFeel::ThemeLookAndFeel()
 {
     for (size_t i = 0; i < themedZones.size(); ++i)
         zones[i].reset (new ThemeLookAndFeel (themedZones[i]));
+    plain.reset (new ThemeLookAndFeel (Zone::look));
 }
 
 ThemeLookAndFeel::ThemeLookAndFeel (Zone z) : zone (z) {}
@@ -60,6 +61,8 @@ void ThemeLookAndFeel::apply (const ResolvedTheme& resolved)
 
 ThemeLookAndFeel& ThemeLookAndFeel::forZone (Zone z)
 {
+    if (z == Zone::look && plain != nullptr)
+        return *plain;
     for (size_t i = 0; i < themedZones.size(); ++i)
         if (themedZones[i] == z && zones[i] != nullptr)
             return *zones[i];

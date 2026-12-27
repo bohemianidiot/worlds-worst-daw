@@ -352,6 +352,16 @@ juce::String withName (const juce::String& text, const juce::String& name, const
     return added (text, s, {}, {}, "let " + name + " = " + value);
 }
 
+juce::String withoutName (const juce::String& text, const juce::String& name)
+{
+    auto lines = juce::StringArray::fromLines (text);
+    const auto s = read (text);
+    for (auto n = s.names.rbegin(); n != s.names.rend(); ++n)
+        if (n->name == name)
+            lines.remove (n->line - 1);
+    return lines.joinIntoString ("\n");
+}
+
 //==============================================================================
 namespace
 {
@@ -902,7 +912,7 @@ Value Look::name (const juce::String& word, const juce::String& panel) const
 {
     if (const auto n = names.find (word); n != names.end())
     {
-        const auto id = at (panel, "let " + word);
+        const Asked id { n->second.first, panel };
         if (const auto done = memo.find (id); done != memo.end() && done->second.has_value())
             return *done->second;
         if (! busy.insert (id).second)
@@ -949,7 +959,7 @@ Value Look::name (const juce::String& word, const juce::String& panel) const
 
 std::optional<Value> Look::evaluate (const Entry& e, const juce::String& panel) const
 {
-    const auto id = juce::String (e.sheet) + ":" + juce::String (e.line->start) + at (panel, e.line->key);
+    const Asked id { e.line, panel };
     if (const auto done = memo.find (id); done != memo.end())
         return done->second;
     std::optional<Value> out;

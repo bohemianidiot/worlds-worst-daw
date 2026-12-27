@@ -22,7 +22,6 @@
 #include "engine/Devices.h"
 #include "engine/Presets.h"
 #include "engine/Session.h"
-#include "AppearanceControls.h"
 #include "engine/Mixer.h"
 #include "engine/Transport.h"
 #include "engine/Automation.h"
