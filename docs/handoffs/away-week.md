@@ -184,6 +184,11 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 - Fix: ask through `actions.isEnabled (id, &session->grid)`, where no check already means yes.
 - Test: every registered action answers `isEnabled` and `isTicked` without throwing, from the app's scope.
 
+**Flicker in the maximised Beat panel (Stephen, 2026-12-27; Mac, from a screenshot; not reproduced, cause unknown).**
+- *Porcelain* dark, *Beatmaking* workspace, the Beat panel filling the window: the top quarter (the first two or three rows of steps) flickers, drawn as broken horizontal strips; the toolbar, row names and *Properties* stay whole. Worse while the beat plays. Same build and Mac as the crash above (Low Power Mode on).
+- Not checked: whether it happens at *Fewer effects*, in another theme, unmaximised, or on Windows.
+- Where to look first (a guess): how the step grid repaints while playing, and JUCE's Mac drawing (`juce_NSViewComponentPeer_mac.mm` sets `drawsAsynchronously`).
+
 ## 7. Tools
 Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a commit each. The research and reasons are there and in midi-tools.md; add to them only what you need.
 - **Start** from the tool files session 4 split out of `NotesView`. Step 1 changes nothing on screen: the same screenshots before and after.
