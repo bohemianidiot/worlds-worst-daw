@@ -28,10 +28,22 @@ void eachMaterial (Theme& t, Change change)
         change (m);
 }
 
+std::array<float*, 7> glowsOf (Parts& p)
+{
+    return { &p.clip.glow, &p.track.mark.glow, &p.meter.glow, &p.playhead.glow, &p.handle.glow, &p.curve.glow, &p.selection.glow };
+}
+
 void withoutGlow (Parts& p)
 {
-    p.clip.glow = p.track.mark.glow = p.meter.glow = p.playhead.glow = p.handle.glow = p.curve.glow = p.selection.glow = 0.0f;
+    for (auto* glow : glowsOf (p))
+        *glow = 0.0f;
     p.floating.darkness = 0.0f;
+}
+
+bool glows (Parts p)   // a copy
+{
+    const auto all = glowsOf (p);
+    return std::any_of (all.begin(), all.end(), [] (const float* glow) { return *glow > 0.0f; });
 }
 } // namespace
 
@@ -69,7 +81,11 @@ bool leavesOutAny (const ResolvedTheme& r, EffectsStep step)
         case EffectsStep::full:       return false;
         case EffectsStep::still:      return r.theme.background.kind == Background::Kind::freeform && r.theme.background.motion > 0.0f && ! r.theme.background.lights.empty();
         case EffectsStep::plainGlass: return anyMaterial ([] (const Material& m) { return m.fill.kind == Fill::Kind::glass && m.glass.blur > 0.0f; });
-        case EffectsStep::flat:       return any ([] (const Theme& t) { return t.post.any(); })
+        case EffectsStep::flat:       return any ([] (const Theme& t)
+                                             {
+                                                 return t.post.any() || t.cables.glow > 0.0f || glows (t.parts)
+                                                        || std::any_of (t.elementParts.begin(), t.elementParts.end(), [] (const auto& e) { return glows (e.second); });
+                                             })
                                              || anyMaterial ([] (const Material& m) { return m.shadow.has_value() || m.glow.has_value(); });
     }
     return false;
@@ -114,7 +130,7 @@ bool KeepingUp::look (const Measured& m, const std::function<bool (EffectsStep)>
         dropouts = m.dropouts;
         return false;
     }
-    recent.push_back ({ m.now, m.drawing, m.frames });
+    recent.push_back ({ m.now, m.drawing, m.frames, m.playing });
     while (! recent.empty() && recent.front().now < m.now - watched)
         recent.erase (recent.begin());
     const auto dropped = dropouts >= 0 && m.dropouts > dropouts && m.playing;
@@ -126,21 +142,23 @@ bool KeepingUp::look (const Measured& m, const std::function<bool (EffectsStep)>
 
     auto drawing = 0.0;
     auto frames = 0;
-    auto slow = true;   // all the while: a window opening among quick frames isn't slowness
+    auto slow = true, idle = true;   // all the while: a window opening, or half a second's drag, isn't slowness
     for (size_t i = 1; i < recent.size(); ++i)   // the first covers the time before it
     {
         drawing += recent[i].drawing;
         frames += recent[i].frames;
-        slow = slow && (recent[i].frames == 0 || recent[i].drawing > frameLimit * recent[i].frames);
+        slow = slow && recent[i].frames > 0 && recent[i].drawing > frameLimit * recent[i].frames;
+        idle = idle && ! recent[i].playing;
     }
     const auto over = recent.back().now - recent.front().now;
     if (over < watched * 0.8)
         return false;
-    const auto mean = frames >= fewest ? drawing / frames : 0.0;
     const auto share = drawing / over;
-    if (slow && mean > frameLimit)
+    const auto stuck = share > 0.5;   // so slow that there are few frames, some half seconds without any
+    const auto mean = frames >= fewest || stuck ? drawing / std::max (1, frames) : 0.0;
+    if ((slow || stuck) && mean > frameLimit)
         return down (at, Why::slowFrames, useful);
-    if (! m.playing && share > busyLimit && frames >= fewest)
+    if (idle && share > busyLimit && frames >= fewest)
         return down (at, Why::busyDrawing, useful);
 
     if (at == EffectsStep::full)

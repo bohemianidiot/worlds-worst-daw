@@ -7,7 +7,8 @@
 namespace wwd
 {
 ThemeManager::ThemeManager (AppPropertyStorage& s)
-    : storage (s), folder (s.getAppPrefsFolder().getChildFile ("themes"))
+    : storage (s), folder (s.getAppPrefsFolder().getChildFile ("themes")),
+      trialLock ("WorldsWorstDAW-trial-" + juce::String::toHexString (s.getAppPrefsFolder().getFullPathName().hashCode64()))
 {
     juce::Desktop::getInstance().setGlobalScaleFactor (getUiScale());
     fonts::registerBundled();   // before the font migration looks fonts up (graphiteFile registers them too, for tests)
@@ -15,8 +16,9 @@ ThemeManager::ThemeManager (AppPropertyStorage& s)
         fonts::registerFile (file);
     migrateFontChoice();
     loadColourLibrary();
-    if (const auto marker = trialMarker(); marker.existsAsFile())
+    if (const auto marker = trialMarker(); marker.existsAsFile() && trialLock.enter (0))
     {
+        trialLock.exit();
         closedInTheme = marker.loadFileAsString().trim();
         marker.deleteFile();
         storage.setThemeName (shippedName);
@@ -275,12 +277,14 @@ void ThemeManager::notice (const juce::String& message)
 //==============================================================================
 void ThemeManager::selectTheme (const juce::String& name)
 {
-    endTrial();
+    closedInTheme.clear();   // another was picked: that answers it
     if (name != getSelectedTheme())
     {
+        endTrial();
         keepingUp.startAgain();
         if (name != shippedName)   // a theme can crash the app once, never every time
         {
+            trialLock.enter (0);
             writeWhole (trialMarker(), name);
             onTrialUntil = juce::Time::getMillisecondCounterHiRes() + 20000.0;
         }
@@ -292,7 +296,10 @@ void ThemeManager::selectTheme (const juce::String& name)
 void ThemeManager::endTrial()
 {
     if (std::exchange (onTrialUntil, 0.0) > 0.0)
+    {
         trialMarker().deleteFile();
+        trialLock.exit();
+    }
 }
 
 void ThemeManager::answerClosedIn (bool again)
@@ -305,7 +312,7 @@ void ThemeManager::answerClosedIn (bool again)
 //==============================================================================
 EffectsStep ThemeManager::systemStep() const
 {
-    return ! platform::transparencyOn() ? EffectsStep::plainGlass : ! platform::animationsOn() || platform::savingBattery() ? EffectsStep::still : EffectsStep::full;
+    return ! platform::transparencyOn() ? EffectsStep::plainGlass : platform::savingBattery() ? EffectsStep::still : EffectsStep::full;
 }
 
 void ThemeManager::keepUp()
@@ -313,6 +320,7 @@ void ThemeManager::keepUp()
     const auto [drawing, frames] = frameTimes::take();
     const auto choice = storage.get (settings::effects);
     auto next = EffectsStep::full;
+    asked = EffectsStep::full;
     if (choice != EffectsChoice::automatic)
         next = (EffectsStep) ((int) choice - 1);
     else if (! full)
@@ -320,28 +328,29 @@ void ThemeManager::keepUp()
         const auto s = sound != nullptr ? sound() : Sound();
         keepingUp.look ({ juce::Time::getMillisecondCounterHiRes(), drawing, frames, s.playing, s.load, s.dropouts },
                         [this] (EffectsStep to) { return leavesOutAny (resolved, to); });
-        next = std::max (keepingUp.step(), systemStep());
+        next = asked = std::max (keepingUp.step(), systemStep());
     }
+    if (! platform::animationsOn())   // no moving backgrounds, whatever else is chosen; you asked the system, so nothing is said
+        next = std::max (next, EffectsStep::still);
     if (std::exchange (step, next) != next)
         apply (resolved);
 }
 
 juce::String ThemeManager::fewerEffects() const
 {
-    if (step == EffectsStep::full || storage.get (settings::effects) != EffectsChoice::automatic)
+    if (asked == EffectsStep::full)
         return {};
     // DRAFT wording
     juce::StringArray out;
     if (leavesOutAny (resolved, EffectsStep::still))
         out.add ("the background stands still");
-    if (step >= EffectsStep::plainGlass && leavesOutAny (resolved, EffectsStep::plainGlass))
+    if (asked >= EffectsStep::plainGlass && leavesOutAny (resolved, EffectsStep::plainGlass))
         out.add ("glass has no blur");
-    if (step >= EffectsStep::flat && leavesOutAny (resolved, EffectsStep::flat))
+    if (asked >= EffectsStep::flat && leavesOutAny (resolved, EffectsStep::flat))
         out.add ("shadows and glow are off");
     if (out.isEmpty())
         return {};
-    const auto why = step > keepingUp.step() ? (! platform::transparencyOn() ? "Your system has transparency switched off"
-                                                : ! platform::animationsOn() ? "Your system has animations switched off" : "The computer is saving its battery")
+    const auto why = asked > keepingUp.step() ? (! platform::transparencyOn() ? "Your system has transparency switched off" : "The computer is saving its battery")
                    : keepingUp.why() == KeepingUp::Why::dropout     ? "The sound dropped out"
                    : keepingUp.why() == KeepingUp::Why::audioLoad   ? "The song needs most of the computer"
                    : keepingUp.why() == KeepingUp::Why::busyDrawing ? "Drawing took much of the computer with nothing playing"

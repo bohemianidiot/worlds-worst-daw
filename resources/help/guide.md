@@ -152,7 +152,7 @@ One strip per track, and Main (everything together) on the right.
 
 - Looking for something? Just type: the search looks in every group, and knows other words for things ("ghost", "zoom", "pickup").
 - To carry on where you were each time, set "When the app opens" to the last song, under Opening and saving.
-- "Fewer effects" at the bottom right means this computer couldn't keep up, or your system asks for less movement, so the app draws less: first the background stands still, then glass loses its blur, then shadows and glow go. Your theme isn't changed, and the effects come back when there's room. Click it to see why, or to have them all anyway. Settings, Appearance, Effects chooses for good.
+- "Fewer effects" at the bottom right means this computer couldn't keep up, or is saving its battery, so the app draws less: first the background stands still, then glass loses its blur, then shadows and glow go. Your theme isn't changed, and the effects come back when there's room. Click it to see why, or to have them all anyway. Settings, Appearance, Effects chooses for good.
 - If the app closes just after you pick a theme, it opens in Graphite next time, with a button at the bottom right to try that theme again.
 - A setting you've changed has a coloured bar at its left, and Reset puts it back. "Changed", beside the search, lists only those, with "Reset all". Your audio device, plugins, sample folders, theme, shortcuts and workspaces stay when you reset.
 

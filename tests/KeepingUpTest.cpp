@@ -61,6 +61,25 @@ public:
             expectStep (c, EffectsStep::full, "a few slow frames");
         }
 
+        beginTest ("half a second's drag in a still window isn't slowness, but a computer too slow for ten frames is");
+        {
+            Computer c;
+            c.perSecond = 0;
+            c.run (10);
+            c.perSecond = 60;
+            c.frame.fill (12.0);
+            c.run (0.5);
+            c.perSecond = 0;
+            c.run (10);
+            expectStep (c, EffectsStep::full, "a drag");
+            Computer crawling;
+            crawling.playing = true;
+            crawling.perSecond = 2;
+            crawling.frame.fill (450.0);
+            crawling.run (7);
+            expect (crawling.keeping.step() > EffectsStep::full, "two frames a second");
+        }
+
         beginTest ("three seconds of slow frames go down a step, and each step is judged by its own");
         {
             Computer c;
@@ -87,6 +106,8 @@ public:
             c.run (20);
             expectStep (c, EffectsStep::full, "playing");
             c.playing = false;
+            c.run (2.5);
+            expectStep (c, EffectsStep::full, "just stopped: what was drawn while playing doesn't count");
             c.run (5);
             expectStep (c, EffectsStep::still, "idle");
             expect (c.keeping.why() == Why::busyDrawing);
@@ -202,6 +223,15 @@ public:
                 expectEquals (themes.getSelectedTheme(), juce::String ("Lava"));
                 expect (marker.existsAsFile(), "on trial again");
                 expect (themes.closedIn().isEmpty());
+                themes.selectTheme ("Lava");
+                expect (marker.existsAsFile(), "picking it again doesn't end its trial");
+            }
+            marker.replaceWithText ("Lava");
+            {
+                wwd::ThemeManager themes (storage);
+                themes.selectTheme ("Porcelain");
+                expect (themes.closedIn().isEmpty(), "picking another answers it");
+                themes.selectTheme ("Lava");
             }
             {
                 storage.set (wwd::settings::effects, wwd::EffectsChoice::flat);

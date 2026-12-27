@@ -24,7 +24,7 @@ public:
     void moved() override;
     void resized() override;
 
-    /** When the latest paint of this window began (high-resolution ticks): for View → Show frame time. */
+    /** When the paint going on now began (high-resolution ticks), 0 if none was timed: for View → Show frame time. */
     juce::int64 paintStarted = 0;
 
 protected:

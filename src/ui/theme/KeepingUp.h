@@ -43,7 +43,7 @@ public:
     Why why() const { return reason; }
 
 private:
-    struct Look { double now, drawing; int frames; };
+    struct Look { double now, drawing; int frames; bool playing; };
     std::vector<Look> recent;               // the last three seconds
     std::array<int, 4> left {};             // how often each step had to be left
     EffectsStep at = EffectsStep::full;

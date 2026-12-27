@@ -239,7 +239,7 @@ A check that can't be fooled by looking: *Tests*, "corners".
 | Plain glass | glass is a tint, without blur |
 | Flat | no shadows, glow, scanlines, pixels or bloom |
 
-- **Down one step** when, for 3 s, frames average over 10 ms all the while (ten or more of them: one window opening isn't slowness), or drawing takes more than 25 % of a core with nothing playing. The first 3 s of a theme don't count, while its pictures are made. **At once to Still** when the sound drops out while playing, or the audio load passes 80 %. On battery saver, or with the system's *reduce motion* or *transparency off*, start at the step that honours it.
+- **Down one step** when, for 3 s, frames average over 10 ms all the while (ten or more of them: one window opening isn't slowness), or drawing takes more than 25 % of a core with nothing playing. The first 3 s of a theme don't count, while its pictures are made. **At once to Still** when the sound drops out while playing, or the audio load passes 80 %. On battery saver, or with the system's *transparency off*, start at the step that honours it. With the system's *reduce motion*, backgrounds always stand still, *Full* chosen or not, and nothing is said.
 - **Up one step** after 60 s under half those limits. A step that had to be left twice isn't tried again until the app restarts or another theme is picked, so it can't flicker between two.
 - **A step that would change nothing** in this theme is passed over, and nothing is said.
 - "Drawing" is the time the windows' frames take on the message thread; what the graphics driver does after that isn't seen.

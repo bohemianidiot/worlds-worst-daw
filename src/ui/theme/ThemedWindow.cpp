@@ -52,7 +52,9 @@ void ThemedWindow::paint (juce::Graphics& g)
 
 void ThemedWindow::paintOverChildren (juce::Graphics&)
 {
-    frameTimes::add (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - paintStarted) * 1000.0);
+    // JUCE skips paint(), but not this, when something opaque (a list) covers all there is to draw: then nothing was timed.
+    if (const auto started = std::exchange (paintStarted, 0); started != 0)
+        frameTimes::add (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - started) * 1000.0);
 }
 
 void ThemedWindow::moved()

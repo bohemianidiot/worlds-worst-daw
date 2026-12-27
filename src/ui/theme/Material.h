@@ -22,10 +22,10 @@ struct PixelGrid
     juce::Point<float> origin;
 };
 
-/** What paintMaterial needs besides the material (theme-engine.md "Painting a material"). */
 /** Which part of a surface to paint: a panel kept as a picture paints only its glass at each frame (graphics.md "Cost"). */
 enum class SurfaceLayers { all, glass, overGlass };
 
+/** What paintMaterial needs besides the material (theme-engine.md "Painting a material"). */
 struct PaintContext
 {
     const Theme& theme;

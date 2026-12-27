@@ -184,9 +184,11 @@ private:
     KeepingUp keepingUp;
     bool full = false;                         // fullAnyway()
     EffectsStep step = EffectsStep::full;      // what's drawn
+    EffectsStep asked = EffectsStep::full;     // what keeping up made of it, less than the theme for a reason worth saying
     juce::String closedInTheme;
     double onTrialUntil = 0.0;                 // ms; a theme just picked has a marker file until then
     juce::File trialMarker() const { return storage.getAppPrefsFolder().getChildFile ("theme-on-trial.txt"); }
+    juce::InterProcessLock trialLock;          // held during a trial, so a second copy of the app doesn't take it for a crash
     void endTrial();
     EffectsStep systemStep() const;
     void keepUp();
