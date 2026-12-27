@@ -73,6 +73,27 @@ public:
             expectGreaterThan (peak, 0.1f);
         }
 
+        beginTest ("16 bits are dithered, 24 aren't; the file is at the rate asked for");
+        {
+            for (const auto sampleRate : { 44100.0, 96000.0 })
+            {
+                const auto p = wwd::exportRenders (*edit, out.getChildFile ("rates"), "Song", wwd::ExportRange::song, false, 16, sampleRate);
+                expect (p[0].ditheringEnabled);
+                std::atomic<float> progress { 0.0f };
+                std::atomic<bool> cancel { false };
+                const te::Edit::ScopedRenderStatus status (*edit, true);
+                wwd::RenderBatch batch (p);
+                expectEquals (batch.run (progress, cancel), juce::String());
+                juce::WavAudioFormat wav;
+                std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (p[0].destFile.createInputStream().release(), true));
+                expect (reader != nullptr && reader->bitsPerSample == 16);
+                if (reader != nullptr)
+                    expectEquals (reader->sampleRate, sampleRate);
+                expectGreaterOrEqual (readBack (p[0].destFile).first, 0.999);
+            }
+            expect (! wwd::exportRenders (*edit, out, "Song", wwd::ExportRange::song, false, 24, 48000.0)[0].ditheringEnabled);
+        }
+
         beginTest ("A second export of the same name doesn't overwrite the first");
         expectEquals (render (wwd::ExportRange::song, false)[0].destFile.getFileName(), juce::String ("Song 2.wav"));
 

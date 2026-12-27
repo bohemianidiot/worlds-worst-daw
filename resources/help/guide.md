@@ -207,6 +207,6 @@ One strip per track, and Main (everything together) on the right.
 3. Double-click on the line to add points, then drag them to make a fade in or out.
 
 ## 9. Export
-1. Choose {file.export}, pick "Mix" and "Whole song", and click Export.
+1. Choose {file.export}, pick "Mix" and "Whole song", and click Export. Leave the sample rate as it is unless someone asks for 44.1, 48 or 96 kHz.
 2. "Stems" writes a file per track and bus instead, each bus with the effects your sends feed it.
 3. The finished WAV file is in the exports folder inside your song's folder.

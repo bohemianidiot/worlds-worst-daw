@@ -7,16 +7,17 @@ A finished song has to leave the app, and an unfinished one must never be lost. 
 ## What Stephen will notice
 
 ### Export
-- **File ▸ Export…** (**Ctrl+Shift+E**, DRAFT) asks three things and goes:
+- **File ▸ Export…** (**Ctrl+Shift+E**, DRAFT) asks four things and goes:
   - **What:** *Mix* (everything through Main, Main's devices included) or *Stems*.
   - **Range:** *Whole song* (from the start to where the last clip ends, plus 4 to 30 s for reverbs and delays to ring out, as long as the devices in the song need, with the silence at the end cut off) or *Loop* (exactly what's looping now, no tail, so it loops cleanly; with the Beat view showing, that's the beat clip it loops).
   - **Sections** (timeline.md "Export a section", 9.3): after *Loop*, each section of the song by name and bars (`Section: Chorus (bars 17–24)`, a name used twice numbered `Chorus 2`), rendered exactly like *Loop*; its file is `<song> - <section>.wav` (stems in `<song> - <section> stems`).
-  - **Format:** 24-bit (default), 16-bit or 32-bit float WAV, at the interface's sample rate.
+  - **Sample rate** (22.1, 2026-12-27): the interface's (default, it says which), 44.1, 48 or 96 kHz. With no interface connected, the first of the three.
+  - **Format:** 24-bit (default), 16-bit or 32-bit float WAV. 16-bit is dithered: a whisper of noise in place of the crackle a quiet fade would end in.
 - **Stems** are one file per thing Main hears: each track that outputs to Main, and each bus with everything routed into it (a vocal routed to a vocal bus is in that bus's stem, not in one of its own). Each stem has its track's devices and fader; Main's devices are left out. A track with nothing on it still gets its stem, silent, so stems line up when imported elsewhere.
 - **Sends are in their bus's stem** (12.6): a reverb return's stem is the reverb alone, the track that feeds it silent in it, and a device keyed by another track is keyed in its stem too. Stems played together are the mix before Main's devices.
 - Files go in the song's **`exports/`** folder: `My Song.wav` for a mix, `My Song stems/02 Vox.wav` for stems (numbered in track order). Nothing is overwritten: a second export is `My Song 2.wav`.
 - While it renders, a progress window with **Cancel** sits over the app: playback stops, and the song can't play or change until it's done (Tracktion renders with the song's own devices). When it's done Explorer opens with the file selected. A cancelled or failed export leaves no files behind, and one the disk had no room for says so instead of leaving a short file.
-- *Connect the interface first* if there's no audio device (the export uses its sample rate); *Nothing to export* if no track plays into Main.
+- *Nothing to export* if no track plays into Main.
 - *Set a loop first* in the status strip if *Loop* is chosen with no loop.
 
 ### Opening and Save As
@@ -47,6 +48,7 @@ A finished song has to leave the app, and an unfinished one must never be lost. 
 - A section over bar 1: a 2 s file called `Song - Chorus.wav`; a second Chorus is listed as `Chorus 2`.
 - Stems with tracks *Track 1, Vox (to Bus 1), Bass (empty), Bus 1*: files `01 Track 1`, `03 Bass`, `04 Bus 1` in `Song stems/`; Bass silent; the bus stem has Vox in it.
 - A track with a send to a bus: its stem is dry, the bus's has what was sent, once; the song's tracks and outputs are unchanged after.
+- 16 bits: the file has them, dithered, at 44.1 and at 96 kHz; 24 bits aren't dithered.
 - A cancelled export leaves none of its files.
 - Autosave: not written without changes, nor rewritten when nothing changed since; a clean close deletes it; one left behind is found by `findUnfinished` and opens with its content, bound to the song file; saving deletes it and the song file then has the content. A recovered never-saved song closed without saving is tidied away.
 

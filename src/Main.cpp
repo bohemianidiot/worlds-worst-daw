@@ -2441,34 +2441,44 @@ private:
         window->addComboBox ("format", { "24-bit", "16-bit", "32-bit float" }, "Format");   // DRAFT default 24-bit
         window->addButton ("Export", 1, juce::KeyPress (juce::KeyPress::returnKey));
         window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        window->enterModalState (true, juce::ModalCallbackFunction::create ([this, window, ranges] (int result)
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([this, window, ranges, rates] (int result)
         {
             if (result != 1 || session == nullptr)
+        auto* device = audioEngine.getDeviceManager().getCurrentAudioDevice();
+        const auto interfaceRate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
+        const auto inKHz = [] (double rate) { return (std::fmod (rate, 1000.0) == 0.0 ? juce::String ((int) rate / 1000) : juce::String (rate / 1000.0)) + " kHz"; };
+        std::vector<double> rates { 44100.0, 48000.0, 96000.0 };
+        juce::StringArray rateNames;
+        for (const auto rate : rates)
+            rateNames.add (inKHz (rate));
+        if (interfaceRate > 0.0)   // first, so it's what you get
+        {
+            rates.insert (rates.begin(), interfaceRate);
+            rateNames.insert (0, "As the interface (" + inKHz (interfaceRate) + ")");
+        }
+        window->addComboBox ("rate", rateNames, "Sample rate");
                 return;
             const auto stems = window->getComboBoxComponent ("what")->getSelectedItemIndex() == 1;
             const auto range = ranges[(size_t) juce::jlimit (0, (int) ranges.size() - 1, window->getComboBoxComponent ("range")->getSelectedItemIndex())].second;
             const int bitDepths[] { 24, 16, 32 };
             const auto bitDepth = bitDepths[juce::jmax (0, window->getComboBoxComponent ("format")->getSelectedItemIndex())];
-            startExport (range, stems, bitDepth);
+            startExport (range, stems, bitDepth, rates[(size_t) juce::jlimit (0, (int) rates.size() - 1, window->getComboBoxComponent ("rate")->getSelectedItemIndex())]);
         }), true);
     }
 
     /** The export runs on a background thread behind a modal progress window: the song can't play or change while
         Tracktion renders it with its own devices (export.md). */
-    void startExport (wwd::ExportRange range, bool stems, int bitDepth)
+    void startExport (wwd::ExportRange range, bool stems, int bitDepth, double sampleRate)
     {
         auto& edit = session->song.getEdit();
         if (range.kind == wwd::ExportRange::loop && edit.getTransport().getLoopRange().getLength() <= wwd::te::TimeDuration())
             return statusBar.showNotice ("Set a loop first (Shift-drag on the ruler), or export the whole song.");
         if (! range.timeIn (edit).has_value())
             return statusBar.showNotice ("That section is gone: pick another range.");
-        auto* device = audioEngine.getDeviceManager().getCurrentAudioDevice();
-        if (device == nullptr)
-            return statusBar.showNotice ("Export uses the interface's sample rate: connect it first.");
 
         // An untitled song's own folder goes with it: what it exports goes among your songs.
         const auto folder = session->song.isUntitled() ? wwd::Song::defaultFolder().getChildFile ("exports") : session->song.getFile().getSiblingFile ("exports");
-        auto renders = wwd::exportRenders (edit, folder, session->song.getName(), range, stems, bitDepth, device->getCurrentSampleRate());
+        auto renders = wwd::exportRenders (edit, folder, session->song.getName(), range, stems, bitDepth, sampleRate);
         if (renders.empty())
             return statusBar.showNotice ("Nothing to export: no track plays into Main.");
 

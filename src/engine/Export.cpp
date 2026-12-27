@@ -104,6 +104,7 @@ std::vector<te::Renderer::Parameters> exportRenders (te::Edit& edit, const juce:
     te::Renderer::Parameters base (edit);
     base.audioFormat = &wav;
     base.bitDepth = bitDepth;
+    base.ditheringEnabled = bitDepth == 16;   // a fade's last notes would crackle; at 24 the noise is far below any converter's
     base.sampleRateForAudio = sampleRate;
     base.canRenderInMono = false;   // always stereo: what a mix and stems are delivered as
     base.checkNodesForAudio = false;   // an empty track still gets its (silent) stem
