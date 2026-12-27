@@ -54,7 +54,7 @@ public:
         beginTest ("what's kept for the user is written whole or not at all: writeWhole, never replaceWithText (recovery.md)");
         juce::StringArray loose;
         for (const auto& file : juce::File (WWD_SOURCE_DIR).findChildFiles (juce::File::findFiles, true, "*.cpp;*.h"))
-            if (file.getFileName() != "Main.cpp" && file.getFileName() != "WholeFile.h" && file.loadFileAsString().contains ("replaceWithText"))
+            if (file.getFileName() != "Main.cpp" && file.getFileName() != "Snapshot.cpp" && file.getFileName() != "WholeFile.h" && file.loadFileAsString().contains ("replaceWithText"))
                 loose.add (file.getFileName());
         expectEquals (loose.joinIntoString (", "), juce::String());
 

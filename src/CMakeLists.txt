@@ -16,6 +16,7 @@ endif()
 
 target_sources(WorldsWorstDAW PRIVATE
     Main.cpp
+    Snapshot.cpp
     DemoSong.cpp
     ${WWD_PLATFORM_SOURCES}
     engine/AudioEngine.cpp

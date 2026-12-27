@@ -62,9 +62,9 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 **Where the new ideas went:** [22](roadmap/22-first-song.md) and [23](roadmap/23-version-1.md) "After version 1"; device A/B in [14](roadmap/14-look.md); the rest in the [parking lot](roadmap/parking-lot.md).
 
 **Rebuilds proposed by the simplify session (2026-12-24), given to the away week's session 4:**
-- **The Notes panel's code in parts** (`NotesView.cpp`, 3,100 lines): its tools, its picture of the notes and its lanes each in a file of their own. Every notes feature still touches this one file, so two sessions can't work on notes at once. *M.*
-- **The arrangement's the same** (`ArrangementView.cpp`, 3,000 lines): headers, clips and drags. *M.*
-- **The screenshot mode out of `Main.cpp`** (about 900 of its 2,800 lines) into a file of its own. *S.*
+- **The Notes panel's code in parts.** *Built 2026-12-27 (away week, session 4):* `NotesView.cpp` and `NotesViewTools`, `Mouse`, `Paint`, `Lanes`, `Edits`; the tool row in `NotesViewToolRow.h`.
+- **The arrangement's the same.** *Built 2026-12-27:* `ArrangementView.cpp` and `ArrangementViewHeaders`, `Paint`, `Mouse`, `Takes`, `Drops`, `Actions`.
+- **The screenshot mode out of `Main.cpp`.** *Built 2026-12-27:* `src/Snapshot.cpp`, with what both share in `src/AppSession.h`.
 - Not proposed: the engine. Its parts are small, and what this session fixed there were single faults, not piled-up patches.
 
 New notes with no home yet: [inbox.md](inbox.md).

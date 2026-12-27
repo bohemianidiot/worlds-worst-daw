@@ -93,7 +93,7 @@ What to do about it: the fault first, then the largest gain first.
 1. **Signal takes 145 ms to draw a clip of 1,000 notes** (seven frames a second), so its Notes panel all but stops on a busy clip. Probably each note's glow; not looked into. *Bug, S-M: the first thing to fix.*
 2. **Everything on glass is drawn again for each frame of a moving background:** text, waveforms and knobs included, though only what's behind them moved. Keep each panel's content as its own picture over the background. *L, the largest gain by far.*
 3. **`glassUnder` repaints docked panels at the background's rate,** and shadows note their light while drawing into a picture nobody sees. *S.*
-4. **The playhead repaints the whole view** in the Notes view (NotesView.cpp, near 1725) and the Audio view (AudioView.cpp, near 215); the Arrangement repaints only the strip it crossed. *S.*
+4. **The playhead repaints the whole view** in the Notes view (NotesView.cpp, `updatePlayhead`) and the Audio view (AudioView.cpp, near 215); the Arrangement repaints only the strip it crossed. *S.*
 5. **Each new size makes new shadow masks,** so dragging a panel's edge fills the cache. Stretch one mask in nine parts. *M.*
 6. **On the Mac each glow sets up the system's effects afresh** (Material.cpp, `paintGlow`). Keep one. *S.*
 7. **Large finished surfaces push each other out of the cache** (over about 4 MB each at 200 %). Leave them out, or let the cache grow with the screen. *S.*
@@ -112,7 +112,7 @@ What to do about it: the fault first, then the largest gain first.
 - **The Notes tool icons'** stroke (1.5 lines) in NotesView.
 - **Beat view (9.0b):** a row's note name in `text.muted`, the drag line in `accent`: roles, not elements.
 - **Automation mode dot (9.2):** `state.record` and `knobArc` directly.
-- **Notes panel (8.1):** black-key width (60%), when C labels show (rows ≥ 8 px), smallest row (4 px) and note (2 px), velocity stalk width: constants in NotesView.cpp.
+- **Notes panel (8.1):** black-key width (60%), when C labels show (rows ≥ 8 px), smallest row (4 px) and note (2 px), velocity stalk width: constants in the NotesView files.
 
 ## Open questions
 - **Each control's form fits its job** (Stephen, 2026-12-23, on `prototypes/device-looks/`: "sorta working", to be rearranged and honed): more cohesive and clear, like Vital, where settings aren't all the same bar, dial or drop-down but chosen for their specific use. The page's fault: nearly every setting is a number over a bar. *Spec gap, M.* → 14.1, whose spec starts with this. First list, DRAFT: a wave or filter type is picked from small pictures of it; on/off and two-way choices are switches; whole steps (octave, semitones, copies) are a number you step or drag; amounts you ride (cutoff, drive, a macro) are dials; levels are faders beside a meter; times and shapes are dragged on their picture, with the number beside it; either-side amounts (pan, fine, envelope) start from the middle; note lengths are a short list. Then rearrange: what belongs together sits together, the main control is largest, and the order follows the sound. Study Vital's own layout first (its manual couldn't be reached on 2026-12-23).

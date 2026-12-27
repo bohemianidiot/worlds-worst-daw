@@ -22,7 +22,7 @@ Sources: [Fender Studio Pro: Arrange View mouse tools](https://fenderstudioproma
 
 ## Behaviour
 ### One tool row for every window
-`ToolRow`, taken out of `NotesView` (session 4 gives it a file of its own): the same buttons, pointers, tap and hold, Esc to the Pointer, the variants' triangle, and options in Properties under **Tool**. A window hands it a list of tools. Each window remembers its own current tool, for the session only. Where a window has a tool Notes has too, it keeps the **same letter**.
+`ToolRow`, taken out of `NotesView` (session 4 put it in `NotesViewToolRow.h`, still a part of `NotesView`): the same buttons, pointers, tap and hold, Esc to the Pointer, the variants' triangle, and options in Properties under **Tool**. A window hands it a list of tools. Each window remembers its own current tool, for the session only. Where a window has a tool Notes has too, it keeps the **same letter**.
 
 ### The Arrangement
 The row sits in the corner above the track headers, on the bar-number line, with the grid button beside it: it takes no height.

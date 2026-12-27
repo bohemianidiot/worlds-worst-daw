@@ -16,7 +16,7 @@
 #>
 param(
     [string[]] $Themes,   # default: every shipped preset and each of its variants ("Graphite light")
-    [string[]] $Screens,  # default: every screen; else wildcards of the snapshot's screen groups (Main.cpp `snapshot`)
+    [string[]] $Screens,  # default: every screen; else wildcards of the snapshot's screen groups (Snapshot.cpp)
     [ValidateSet('Debug', 'Release')] [string] $Config = 'Debug',
     [string[]] $Device = @('LG Ultra HD (NVIDIA High Definition Audio)', 'Digital Audio (S/PDIF) (High Definition Audio Device)'),   # the first present one
     [int] $TimeoutSeconds = 180

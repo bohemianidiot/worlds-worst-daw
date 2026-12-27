@@ -396,7 +396,7 @@ A zone with whole-panel tint or bloom repaints through an offscreen image; artwo
 - A view in its own window (7.6) keeps its zone. `ThemeManager` owns the window-level theme and the zone themes, and rebuilds them all on any change.
 
 ### Readability guard
-Two places fall back on their own when a theme's colour would vanish: the dots that draw a beat clip's rows use `beat.clipDot` unless it contrasts under 2.5:1 with the clip's colour, then a line colour made to read on it (ArrangementView.cpp); an unshown panel tab's name uses `text.muted` unless that contrasts under 3:1 with the strip, then text made to read on it (Panel.cpp).
+Two places fall back on their own when a theme's colour would vanish: the dots that draw a beat clip's rows use `beat.clipDot` unless it contrasts under 2.5:1 with the clip's colour, then a line colour made to read on it (ArrangementViewPaint.cpp); an unshown panel tab's name uses `text.muted` unless that contrasts under 3:1 with the strip, then text made to read on it (Panel.cpp).
 
 `contrastRatio` (v1) is extended per zone:
 - `text.primary` and `text.muted` against each material that carries text: `panel`, `card`, `screen` with its own `text`, `active` with `text`.
