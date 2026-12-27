@@ -82,6 +82,9 @@ Roadmap 22.1. The health check's numbers are 10-daily-driver.md's. In this order
 **How it went:**
 - **1 and 2 are one commit:** both rest on one mark. It's a new random id with each save, not a count: two computers that each saved once would both count to the same number. An older version of the app that saves the song keeps the old mark, so that one case isn't seen.
 - **7 isn't built, and needs a choice.** Tracktion can be told to list the pair beside its two inputs (`describeWaveDevices`), and old songs would keep their inputs. But the same switch (`isDescriptionOfWaveDevicesSupported`) changes how every clip is read (tracktion_AudioFileCache.cpp, `readSamples`): from the code, a mono clip would lose sound, which is every vocal so far. The ways round: ask Tracktion to separate the two; read mono files as left and right ourselves; or *1 + 2* as two mono inputs recorded together and joined into one file when the take ends. The last touches nothing that plays today, so it's the one to try first (DRAFT), with the Scarlett there.
+- **Green on both systems** (run 52031294450). The Mac failed once first, on a speed limit (*A busy clip stays quick to drag and draw*: 2,567 ms a move, against 41 to 50 in three other Mac runs, one of them the same commit). One stall on the runner; if it comes back, look at it.
+- **Not looked at on screen:** the Export window with its new *Sample rate*, and the messages for two versions and missing plugins. The snapshots don't cover them.
+- **Four commits, `337c7a9` to `5a848ac`, don't build on their own;** `867b5f6` does. Skip them when bisecting.
 
 ## 2. Direction
 No code. Run it as a design checkpoint ([process/checkpoint.md](../process/checkpoint.md)) with the `director` agent once. Answer: what stands between today's app and "Stephen and his friend reach for it instead of Pro Tools, Live or FL"? Study what current DAWs do that we haven't considered, and what small DAWs get praised or dropped for. Then:
