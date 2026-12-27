@@ -16,6 +16,8 @@ Desktop DAW for Windows and macOS, GPLv3. Vision: `docs/pitch.md`. Build order: 
 - Tests: `.\build.ps1 -Test` (JUCE `UnitTest`s in `tests/`, run through CTest; ends with a PASS/FAIL line)
 - macOS: `./build.sh` takes `--release`, `--clean`, `--run`, `--test` (presets `mac-debug`, `mac-release`); double-click `Launch.command` to open the app. OS-specific code goes in `src/platform/`, never in other files.
 
+**How much to test:** run the tests once for each step, before its commit; don't re-run a pass unless the code changed since. Run the full suite once more at the end of the session if anything changed after the last full run. Timings and old-against-new comparisons only for work on speed or drawing, or when Stephen asks.
+
 "Playtest" = build, open the app, and check the step's spec by ear and eye on a real interface (Scarlett 2i2).
 
 ## Workflow
@@ -38,7 +40,7 @@ Every session that builds or specs a system, whatever its prompt says, begins wi
 1. Read, in order: this file, `docs/pitch.md`, the brief in `docs/handoffs/` (if there is one), the cited `decisions.md` entries, and the spec. Then read the milestone's file in `docs/roadmap/` (its Backlog holds Stephen's notes for these steps) and skim `docs/inbox.md`; fold what fits into the work or say why it waits.
 2. Say in about five lines: what you are building and why, which pillars it serves, the prior art you will check, what done means, the backlog items you're taking on, and anything in the brief that conflicts with the pitch or `decisions.md`. Stephen can catch drift here in ten seconds.
 3. If there is no spec, or it has no Prior art section, write or complete it first (see "Staying on vision").
-4. **Research pitch, then wait** (Stephen, 2026-12-17): after the research and before building, give him a short elevator pitch: what you found, how you'll apply it to this build, and which of his notes for this work (the Backlog, the brief) you're already planning to include and which not. Wait for his reply: it's where he adds ideas and says how it should connect to the rest. Then build.
+4. **Research pitch, then wait** (Stephen, 2026-12-17; 2026-12-27): after the research and before building, give him a short elevator pitch: what you found, how you'll apply it to this build, and which of his notes for this work (the Backlog, the brief) you're already planning to include and which not. Wait for his reply: it's where he adds ideas and says how it should connect to the rest. Then build. **If he asked you to work on your own** for this work, post the pitch and carry on.
 After the pitch, work through the steps without stopping: build, verify everything you can, run the reviewer, commit and push. One short playtest at the end covering only what needs Stephen's eyes and ears; stop earlier only if something fails, needs his call, or contradicts the pitch or decisions.
 
 ## Staying on vision
@@ -47,7 +49,7 @@ The mantra: **study the best DAWs, borrow behaviour never code, and build the be
 - **Every spec has the sections listed in `docs/systems/README.md`:** Purpose, Pillars served, Prior art, Behaviour, Connections, Not covered, Tests. A spec without Prior art isn't ready to build from: the build session does the research first and adds it.
 - **Research fits the subject:** as many searches as the subject needs, written into the spec so the next session doesn't redo them. Customisation hooks (pillar 9) are part of the question: what should the user be able to change?
 - **Claude drafts specs itself** (no interview) with DRAFT defaults. A DRAFT spec is buildable except for its listed taste items.
-- **Ask when unsure** (Stephen, 2026-12-14): at any point, and especially after research and before the heavy lifting, err on the side of asking. When you're about to assume something you're not sure of, or a design or execution choice deserves a check, ask: a plain question, or a quick multiple choice (AskUserQuestion) he can click through and add a note to. It's a habit, not a fixed checkpoint or a set number of questions; ask as many or as few as the uncertainty needs, and keep working on whatever doesn't depend on the answer. Questions stay about behaviour, feel and what he'll see, hear or wait for, never jargon. The aim is less rework and fewer blind spots.
+- **Ask when unsure** (Stephen, 2026-12-14; 2026-12-27): when something is ambiguous or a design or execution choice needs his call, ask, by default as a quick multiple choice (AskUserQuestion) he can add a note to, or a plain question. Especially after research and before heavy building. No questions for their own sake, and no set number. Keep working on whatever doesn't depend on the answer. Questions are about behaviour, feel and what he'll see, hear or wait for, never jargon. **Only when he asks you to work on your own** (he's away or going AFK): don't ask or wait; decide as DRAFT, note the question for him and carry on.
 - **Vision check per step:** the reviewer also checks the diff against the pillars and `decisions.md`, and the commit message names the pillar served.
 - **Drift triggers a stop:** if a step needs a design the pitch doesn't cover, or an earlier decision looks wrong, log it in `decisions.md` as a proposal and ask. The design checkpoints (workflow 7) are where direction changes; triage proposes smaller moves at each handoff.
 
