@@ -332,7 +332,7 @@ Each is a commit that leaves the app working.
 **Session 5** (engine first; the old page keeps working through the old files' reader)
 - [x] 5.1 **Container and shadows** (built 2026-12-26)**:** the rule everywhere, `Panel::insetsFor` and its friends gone, the corner tests (`tests/ContainerTest.cpp`) and source rules.
 - [x] 5.2 **Panels as pictures; masks in nine parts; the small background field; glass only on panels** (built 2026-12-26)**.** A panel keeps a picture only where it gains: glass, a moving background, or an effect on the whole panel. Before and after: 14-look.md "Health check".
-- [ ] 5.3 **Repeated things:** shared glow and the 300 limit (Signal's 145 ms); find what Terminal's 33 % idle is.
+- [x] 5.3 **Repeated things** (built 2026-12-26)**:** shared glow (Signal's 145 ms is 10; the 300 limit wasn't needed). Terminal's 33 % idle was its bloom, which drew the whole panel again for each frame; it now works only on what changed, 4.7 %.
 - [ ] 5.4 **The language:** parser, register, resolver, old files read, the eight shipped themes rewritten as `.look`, looking the same but for corners.
 - [ ] 5.5 **Keeping up,** with the crash marker.
 

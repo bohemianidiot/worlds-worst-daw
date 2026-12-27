@@ -831,6 +831,29 @@ public:
             expectEquals ((int) wwd::RenderCaches::size(), 0);
         }
 
+        beginTest ("Glow: every size past its corners shares one picture");
+        {
+            wwd::RenderCaches::clear();
+            juce::Image image (juce::Image::ARGB, 1200, 200, true, juce::SoftwareImageType());
+            juce::Graphics g (image);
+            const auto draw = [&] (int width) { wwd::paintGlow (g, { 40.0f, 40.0f, (float) width, 100.0f }, 4.0f, juce::Colours::red, 8.0f); };
+            draw (200);
+            const auto one = wwd::RenderCaches::size();
+            for (int width = 201; width < 1000; width += 7)
+                draw (width);
+            expectEquals ((int) wwd::RenderCaches::size(), (int) one);
+            // Stretched, it's what the glow drawn whole would be: even along its side, the same at both ends (but for rounding).
+            g.setColour (juce::Colours::transparentBlack);
+            image.clear (image.getBounds());
+            draw (600);
+            const auto side = image.getPixelAt (300, 36);
+            expect (side.getAlpha() > 20);
+            expect (side == image.getPixelAt (200, 36) && side == image.getPixelAt (500, 36));
+            for (int x = 0; x < 60; ++x)
+                expect (std::abs (image.getPixelAt (25 + x, 36).getAlpha() - image.getPixelAt (654 - x, 36).getAlpha()) <= 1, "at " + juce::String (x));
+            wwd::RenderCaches::clear();
+        }
+
         beginTest ("Surface cache: the key is what's drawn, relative to the surface, not where it sits");
         {
             const auto key = [] (juce::Point<float> at, juce::Colour colour)
