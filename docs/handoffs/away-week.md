@@ -186,7 +186,8 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 
 **Flicker in the maximised Beat panel (Stephen, 2026-12-27; Mac, from a screenshot; not reproduced, cause unknown).**
 - *Porcelain* dark, *Beatmaking* workspace, the Beat panel filling the window: the top quarter (the first two or three rows of steps) flickers, drawn as broken horizontal strips; the toolbar, row names and *Properties* stay whole. Worse while the beat plays. Same build and Mac as the crash above (Low Power Mode on).
-- Not checked: whether it happens at *Fewer effects*, in another theme, unmaximised, or on Windows.
+- Only with the panel maximised. *Fewer effects* did not stop it: it then showed across about 5/8 of the width or a little more, no longer in the left fifth or so.
+- Not checked: another theme, or Windows.
 - Where to look first (a guess): how the step grid repaints while playing, and JUCE's Mac drawing (`juce_NSViewComponentPeer_mac.mm` sets `drawsAsynchronously`).
 
 ## 7. Tools
