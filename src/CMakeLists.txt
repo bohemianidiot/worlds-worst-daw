@@ -141,6 +141,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/GrooveButton.cpp
     ui/Container.cpp
     ui/Panel.cpp
+    ui/PanelPicture.cpp
     ui/PluginWindow.cpp
     ui/PluginsSection.cpp
     ui/RoutingMatrix.cpp

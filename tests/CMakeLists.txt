@@ -140,6 +140,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeText.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Container.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Panel.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/PanelPicture.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/Workspace.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/CurveLaneEditor.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/InnerDock.cpp

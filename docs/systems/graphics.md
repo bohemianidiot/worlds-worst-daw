@@ -194,9 +194,9 @@ Every box that holds something follows one rule (built in 5.1: `containerInset`,
 A check that can't be fooled by looking: *Tests*, "corners".
 
 ### Cost: what effects may cost, and keeping up
-**Limits,** on Stephen's PC, optimised build, 150 %, the demo song, measured as session 1 did (14-look.md, the baseline). A shipped theme that misses one isn't done. These are targets: nothing here has been measured on a new build.
+**Limits,** on Stephen's PC, optimised build, 150 %, the demo song, measured as session 1 did (14-look.md, the baseline). A shipped theme that misses one isn't done. Measured since 5.3: all met but three, listed in 14-look.md.
 
-| | Limit | Worst today |
+| | Limit | Worst before 5.2 |
 | --- | --- | --- |
 | Playing, a frame on average | 4 ms | Signal 17.6, Terminal 14.7, Lava 7.6, Porcelain 4.1 |
 | Whole window once | 12 ms | Terminal 23.2, Signal 20.4, Lava 12.2 |
@@ -208,15 +208,15 @@ A check that can't be fooled by looking: *Tests*, "corners".
 
 | Effect | At most | How it stays there |
 | --- | --- | --- |
-| Shadows, lit edges, inner shading | 1 ms, nothing when still | One small mask for each radius and blur, stretched in nine parts, so resizing makes no new ones |
+| Shadows, lit edges, inner shading | 1 ms, nothing when still | One small picture for each radius, shadow and glow, stretched in nine parts and drawn without a mask or a clip, so resizing makes no new ones |
 | Glass | 1.5 ms, only when the background or a panel moves | Blurred once for the window at low resolution; panels show a slice. **Only panels, floats and pop-outs are glass**; what's in them is a tint |
 | Moving background | 12 % of a core | The field is small (about 160 px wide) and stretched, 15 frames a second. Panels' contents are kept as pictures and laid over it, not drawn again |
-| Glow | 1 ms | Buttons, screens, playhead, curves: the mask again. **Things that come in hundreds (notes, clips, steps, rows) share one mask, and drop their glow above 300 on screen** |
+| Glow | 1 ms | Buttons, screens, playhead, curves: the mask again. **Things that come in hundreds (notes, clips, steps, rows) share one picture,** stretched to each. (They were also to drop their glow above 300 on screen; sharing made that unneeded, and glow that comes and goes as you scroll would be seen) |
 | Scanlines | 0.3 ms | One overlay |
 | Pixels, dither | 1 ms | On pictures (screens, knobs, meters) only, never a whole panel |
 | Bloom, screen tint | 2 ms | Only on what changed. In the register as `effects.*` |
 
-**The change that makes it possible** is number 2 in 14-look.md's list, the largest gain there: **each panel's content is a picture of its own**, redrawn only where it changes. A frame is then: the background's step, a slice of blur per panel, and the pictures. What moves in a panel (playhead, meters, recording) repaints its strip of the picture. About 15 MB a layer at 2560 × 1440. A panel out of sight holds none.
+**The change that makes it possible** is number 2 in 14-look.md's list, the largest gain there: **each panel's content is a picture of its own** where something moves behind it or an effect covers it, redrawn only where it changes. A frame is then: the background's step, a slice of blur per panel, and the pictures. What moves in a panel (playhead, meters, recording) repaints its strip of the picture. About 15 MB a layer at 2560 × 1440. A panel out of sight holds none.
 
 **Keeping up.** A computer that can't draws less, in steps, and says so:
 
@@ -331,7 +331,7 @@ Each is a commit that leaves the app working.
 
 **Session 5** (engine first; the old page keeps working through the old files' reader)
 - [x] 5.1 **Container and shadows** (built 2026-12-26)**:** the rule everywhere, `Panel::insetsFor` and its friends gone, the corner tests (`tests/ContainerTest.cpp`) and source rules.
-- [ ] 5.2 **Panels as pictures; masks in nine parts; the small background field; glass only on panels.** Measure before and after.
+- [x] 5.2 **Panels as pictures; masks in nine parts; the small background field; glass only on panels** (built 2026-12-26)**.** A panel keeps a picture only where it gains: glass, a moving background, or an effect on the whole panel. Before and after: 14-look.md "Health check".
 - [ ] 5.3 **Repeated things:** shared glow and the 300 limit (Signal's 145 ms); find what Terminal's 33 % idle is.
 - [ ] 5.4 **The language:** parser, register, resolver, old files read, the eight shipped themes rewritten as `.look`, looking the same but for corners.
 - [ ] 5.5 **Keeping up,** with the crash marker.

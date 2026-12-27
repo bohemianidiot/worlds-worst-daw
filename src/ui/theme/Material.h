@@ -30,6 +30,7 @@ struct PaintContext
     bool hover = false;                           // the fill lifts slightly towards the text colour
     std::optional<juce::Colour> outline;          // replaces the stroke's colour (focus); transparent hides the stroke
     std::optional<ThemeColour> fill;              // replaces the fill's colour (a switch knob, a track-coloured mark)
+    bool bare = false;                            // what it holds, shadows included, is painted apart (a panel's picture)
 };
 
 /** Paints a material into `area` (local to the context's component): shadow and glow, fill, reflection, grain, inner
@@ -40,6 +41,9 @@ struct PaintContext
 void paintMaterial (juce::Graphics&, juce::Rectangle<float> area, const Material&, const PaintContext&,
                     std::optional<float> radius = {});
 
+/** The shadows and glows of what a surface holds, cut to its own shape: paintMaterial does it unless the surface is `bare`. */
+void paintHeldShadows (juce::Graphics&, const juce::Component& host, juce::Rectangle<float> shape, float radius);
+
 /** Paints the shadows and glows of `host`'s children that paint a material across their bounds.
     Surfaces painted by paintMaterial do this themselves; a container that paints no surface calls it in paint(). */
 void paintOutsideLayers (juce::Graphics&, const juce::Component& host);
@@ -49,7 +53,7 @@ juce::Colour shownOver (const Material&, juce::Colour under);
 /** The zone's panel material as panels paint it: without corners or outline while docked (gap 0); a float always has
     an outline (`parts.float`'s, else `edge`), so it stands out from the panels under it. */
 Material panelMaterial (const Theme&, bool floating = false);
-/** A zone's container: panelMaterial, painted (docked panels are divided by paintDivider). */
+/** A zone's container: panelMaterial, painted bare (docked panels are divided by paintDivider). */
 void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, bool floating = false);
 
 /** A floating panel's drop shadow (`parts.float`) around `shape`, a float of `c`'s parent painted from `c`: what

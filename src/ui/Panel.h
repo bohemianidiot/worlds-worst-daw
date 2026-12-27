@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Container.h"
+#include "PanelPicture.h"
 #include "StyleMenu.h"
 
 namespace wwd
@@ -58,7 +59,8 @@ struct PartEdge final : juce::Component
     button, and dragging it moves the panel. A panel without a title (the transport) shows a thin
     grip on its left edge instead. The content never paints the panel. */
 class Panel final : public juce::Component,
-                    public DrawsElements
+                    public DrawsElements,
+                    private PanelPicture::Drawn
 {
 public:
     /** `title` empty: no header (the menu bar, the transport and the status strip). */
@@ -122,8 +124,16 @@ public:
 
     /** What it holds (a view, which may handle actions: actions.md). */
     juce::Component& getContent() const { return content; }
+    /** As it was last drawn, at any scale: what floating glass blurs. */
+    void paintLast (juce::Graphics& g) { picture->paintLast (g); }
 
 private:
+    void paintSurface (juce::Graphics&) override;
+    void paintOnSurface (juce::Graphics&);
+    const PanelPostEffect& postEffect() const override;
+    bool isGlass() const override;
+
+    PanelPicture* picture = nullptr;
     Zone zone;
     juce::String title;
     juce::Component& content;

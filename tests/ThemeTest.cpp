@@ -1,3 +1,4 @@
+#include "ui/Panel.h"
 #include "ui/theme/Icons.h"
 #include "TestEngine.h"
 #include "ui/theme/ThemeManager.h"
@@ -815,13 +816,13 @@ public:
             wwd::RenderCaches::clear();
             const auto first = paint (r.theme, card, nullptr);
             paint (r.theme, card, nullptr);
-            expectEquals ((int) wwd::RenderCaches::size(), 2);   // the mask, and the finished surface on its second use
+            expectEquals ((int) wwd::RenderCaches::size(), 3);   // the mask, the shadow made from it, and the finished surface on its second use
             expect (first.getPixelAt (40, 47).getAlpha() > 0);   // the shadow, below the shape (light from above)
 
             // Edge and bevel bands share the cache, never a shadow mask's entry, and one shape makes one band.
             const auto& band = wwd::RenderCaches::band (40, 20, 4.0f, 1.0f, { 0.0f, 1.5f });
             expect (&band == &wwd::RenderCaches::band (40, 20, 4.0f, 1.0f, { 0.0f, 1.5f }));
-            expectEquals ((int) wwd::RenderCaches::size(), 3);
+            expectEquals ((int) wwd::RenderCaches::size(), 4);
             expect (&band.image != &wwd::RenderCaches::mask (40, 20, 4.0f, 1.0f, false).image);
 
             TempSettings s;
@@ -1077,16 +1078,85 @@ public:
             struct White final : juce::Component
             {
                 void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::white); }
-            } panel;
-            wwd::PanelPostEffect effect;
-            effect.setTheme (overGraphite (R"({ "post": { "tint": "#33FF66", "scanlines": 0.3 } })").theme);
-            expect (effect.any());
-            panel.setBounds (0, 0, 40, 20);
-            panel.setComponentEffect (&effect);
-            const auto shot = panel.createComponentSnapshot (panel.getLocalBounds(), true, 1.5f);
-            expect (shot.getWidth() == 60 && shot.getHeight() == 30);
-            expect (! shot.getPixelAt (58, 28).isTransparent());   // it was drawn at 1 / 1.5 of its size
-            panel.setComponentEffect (nullptr);
+            } white;
+            wwd::ThemeLookAndFeel look;
+            juce::LookAndFeel::setDefaultLookAndFeel (&look);
+            look.apply (overGraphite (R"({ "post": { "tint": "#33FF66", "scanlines": 0.3 } })"));
+            expect (look.getPanelEffect().any());
+            {
+                wwd::Panel panel (Zone::mixer, {}, white);
+                panel.setBounds (0, 0, 80, 40);
+                juce::Component window;
+                window.addAndMakeVisible (panel);
+                window.setSize (80, 40);
+                const auto shot = window.createComponentSnapshot (window.getLocalBounds(), true, 1.5f);
+                expect (shot.getWidth() == 120 && shot.getHeight() == 60);
+                const auto end = shot.getPixelAt (106, 46);   // near the content's far corner: it was drawn at 1 / 1.5 of its size
+                expect (end.getGreen() > 150 && end.getRed() < 100, end.toString());
+            }
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+        }
+
+        beginTest ("A panel's picture: only what changed is drawn again");
+        {
+            struct Content final : juce::Component
+            {
+                void paint (juce::Graphics& g) override { ++paints; clip = g.getClipBounds(); g.fillAll (juce::Colours::white); }
+                int paints = 0;
+                juce::Rectangle<int> clip;
+            } content;
+            wwd::ThemeLookAndFeel look;
+            juce::LookAndFeel::setDefaultLookAndFeel (&look);
+            look.apply (overGraphite (R"({ "materials": { "panel": { "fill": "glass" } } })"));   // what makes a picture worth keeping
+            {
+                wwd::Panel panel (Zone::mixer, {}, content);
+                panel.setBounds (0, 0, 400, 200);
+                juce::Component window;
+                window.addAndMakeVisible (panel);
+                window.setSize (400, 200);
+                const auto draw = [&] { return window.createComponentSnapshot (window.getLocalBounds()); };
+                draw();
+                expectEquals (content.paints, 1);
+                window.repaint();   // as a moving background does
+                draw();
+                expectEquals (content.paints, 1);
+                content.repaint (50, 0, 6, content.getHeight());   // as a playhead does
+                draw();
+                expectEquals (content.paints, 2);
+                expect (content.clip.getWidth() <= 8, content.clip.toString());
+            }
+            {
+                // A shape's shadow is drawn by what holds it, one frame later: by then the picture is as if all were drawn again.
+                struct Card final : juce::Component
+                {
+                    void paint (juce::Graphics& g) override
+                    {
+                        const auto& t = wwd::ThemeLookAndFeel::theme (*this);
+                        wwd::paintMaterial (g, getLocalBounds().toFloat(), t.material (MaterialRole::card), { t, this });
+                    }
+                } card;
+                juce::Component holder;
+                holder.addAndMakeVisible (card);
+                card.setBounds (60, 40, 120, 60);
+                look.apply (overGraphite (R"({ "materials": { "panel": { "fill": "glass" }, "card": { "fill": "#808080", "shadow": { "kind": "drop", "size": 8, "color": "#000000@0.9" } } } })"));
+                wwd::Panel panel (Zone::mixer, {}, holder);
+                panel.setBounds (0, 0, 400, 200);
+                juce::Component window;
+                window.addAndMakeVisible (panel);
+                window.setSize (400, 200);
+                window.createComponentSnapshot (window.getLocalBounds());
+                const auto first = window.createComponentSnapshot (window.getLocalBounds());
+                card.repaint(); holder.repaint(); panel.repaint();
+                const auto again = window.createComponentSnapshot (window.getLocalBounds());
+                int different = 0;
+                for (int y = 0; y < first.getHeight(); ++y)
+                    for (int x = 0; x < first.getWidth(); ++x)
+                        different += first.getPixelAt (x, y) != again.getPixelAt (x, y) ? 1 : 0;
+                expectEquals (different, 0);
+                const auto below = window.getLocalPoint (&card, juce::Point<int> (60, 64));
+                expect (first.getPixelAt (below.x, below.y) != first.getPixelAt (10, 190), "no shadow");
+            }
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         }
     }
 };

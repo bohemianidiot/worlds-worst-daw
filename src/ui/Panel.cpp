@@ -31,6 +31,8 @@ Panel::Panel (Zone z, const juce::String& t, juce::Component& c) : zone (z), tit
     addAndMakeVisible (content);
     runToEdge (content);
     ThemeLookAndFeel::setZone (*this, zone);
+    picture = new PanelPicture (*this, *this);
+    setCachedComponentImage (picture);   // owns it
 }
 
 void Panel::setFloating (bool f)
@@ -207,13 +209,37 @@ int Panel::collapsedDepth() const
     return 2 * insets() + (title.isEmpty() ? t.space.m : headerTheme().size.row);
 }
 
+const PanelPostEffect& Panel::postEffect() const
+{
+    return ThemeLookAndFeel::window().forZone (zone).getPanelEffect();
+}
+
+bool Panel::isGlass() const
+{
+    return ThemeLookAndFeel::theme (*this).material (MaterialRole::panel).fill.kind == Fill::Kind::glass;
+}
+
 void Panel::paint (juce::Graphics& g)
+{
+    if (! picture->isDrawing() || postEffect().tints())
+        paintSurface (g);
+    paintOnSurface (g);
+}
+
+void Panel::paintSurface (juce::Graphics& g)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto bounds = getLocalBounds().toFloat();
     paintPanel (g, *this, t, bounds, floating);
     for (auto side : dividers)
         paintDivider (g, *this, t, bounds, side);
+}
+
+void Panel::paintOnSurface (juce::Graphics& g)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto bounds = getLocalBounds().toFloat();
+    paintHeldShadows (g, *this, bounds, materialRadius (panelMaterial (t, floating), bounds));
 
     if (const auto grip = gripArea(); ! grip.isEmpty())
     {
@@ -354,14 +380,14 @@ void Panel::mouseMove (const juce::MouseEvent& e)
     if (const auto c = controlAt (e.getPosition()); c != hovered)
     {
         hovered = c;
-        repaint();
+        repaint (headerArea());
     }
 }
 
 void Panel::mouseExit (const juce::MouseEvent&)
 {
     if (std::exchange (hovered, std::nullopt).has_value())
-        repaint();
+        repaint (headerArea());
 }
 
 std::vector<int> balancedRows (const std::vector<int>& widths, int available, int gap)

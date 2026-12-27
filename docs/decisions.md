@@ -475,3 +475,6 @@ The shipped layouts showed everything at once, so nothing had room: one track in
 
 ## 2026-12-26 — A panel's main thing keeps 60% of it (DRAFT)
 When a panel gets small, its extras (Properties, lanes, empty rows) fold in a set order instead of squeezing the notes, tracks or faders. One rule in the shared parts, not one in each view.
+
+## 2026-12-26 — A panel's content is kept as a picture (graphics.md 5.2)
+This turns round 2026-12-09's choice not to buffer panels, made for fear of stale pictures. What changed: a panel's own repaint requests now mark the picture, so nothing can be missed that the window wouldn't also have missed, and a moving background was costing more than a whole core because every word and knob on glass was drawn again for it. Shadows and glows are small stretched pictures for the same reason.

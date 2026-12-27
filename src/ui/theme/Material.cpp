@@ -150,11 +150,11 @@ struct Outside
     juce::Rectangle<int> area;   // where it was in the window when recorded
     float room = 1000.0f;        // how far out it may reach before something would cut it
 
-    bool sameShape (const Outside& o) const
+    bool same (const Outside& o) const
     {
-        return shadow == o.shadow && glow == o.glow && radius == o.radius && opacity == o.opacity && area == o.area && room == o.room;
+        return shadow == o.shadow && glow == o.glow && radius == o.radius && opacity == o.opacity && area == o.area && room == o.room
+               && lightAngle == o.lightAngle && backdrop == o.backdrop;
     }
-    bool sameLight (const Outside& o) const { return lightAngle == o.lightAngle && backdrop == o.backdrop; }
 
     /** How far outside the shape it reaches: a blur is nothing 1.5 times its size out (three box passes). */
     static float reachOf (const Material::Depth& d) { return shadowBlur (d) * 1.5f + d.offset * d.strength; }
@@ -181,8 +181,15 @@ struct OutsideWatcher final : juce::ComponentListener
     static void repaintAround (const Outside& o)
     {
         if (o.component != nullptr)
-            if (auto* window = o.component->getTopLevelComponent())
-                window->repaint (o.area.expanded (juce::roundToInt (std::ceil (o.reach()))));
+        {
+            // Whoever paints it: the surface round it, else the window.
+            auto* window = o.component->getTopLevelComponent();
+            auto* host = o.component->getParentComponent();
+            while (host != nullptr && host != window && ! host->getProperties().contains (surfaceProperty))
+                host = host->getParentComponent();
+            if (host != nullptr)
+                host->repaint (host->getLocalArea (window, o.area.expanded (juce::roundToInt (std::ceil (o.reach())))));
+        }
     }
     void forget (juce::Component& c)
     {
@@ -247,19 +254,8 @@ void recordOutside (const juce::Component& c, Outside o)
     o.room = roomRound (c);
     if (found == map.end() && ! o.shadow.has_value() && ! o.glow.has_value())
         return;
-    if (found != map.end() && found->second.sameShape (o))
-    {
-        if (found->second.sameLight (o))
-            return;
-        if (const auto* scene = Backdrop::of (&c); scene != nullptr && scene->isMoving())
-        {
-            // Only the light under it moved, and the background paints every window again at its next step: asking for
-            // that here too would paint each one twice.
-            o.component = found->second.component;
-            found->second = o;
-            return;
-        }
-    }
+    if (found != map.end() && found->second.same (o))
+        return;
 
     auto& mutableC = const_cast<juce::Component&> (c);
     if (found != map.end())
@@ -276,12 +272,9 @@ void recordOutside (const juce::Component& c, Outside o)
     OutsideWatcher::repaintAround (o);
 }
 
-/** 1. Outer shadow (drop, soft) and glow, outside the shape only. */
-void paintOutside (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> r, const Outside& o)
+/** An Outside round `r`, drawn afresh. */
+void drawOutside (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> r, const Outside& o)
 {
-    if (o.room < 1.0f)
-        return;
-    juce::Graphics::ScopedSaveState state (g);
     juce::Path outside;
     outside.addRectangle (r.expanded (o.reach() + 4));
     outside.addRoundedRectangle (r, o.radius);
@@ -315,6 +308,44 @@ void paintOutside (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<flo
         if (gl.k > 1.2f)
             paintMask (g, grid, r, o.radius, size * 2.2f, false, {}, colour (gl.colour, a * 0.5f));
     }
+}
+
+/** 1. Outer shadow (drop, soft) and glow, outside the shape only: a cached picture of them round a small box, its sides
+    stretched to this one's (graphics.md "Cost"). */
+void paintOutside (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> r, const Outside& o)
+{
+    if (o.room < 1.0f || r.isEmpty() || (! o.shadow.has_value() && ! o.glow.has_value()))
+        return;
+    const auto s = grid.scale;
+    const auto w = juce::roundToInt (r.getWidth() * s), h = juce::roundToInt (r.getHeight() * s);
+    const auto reach = (int) std::ceil (o.reach() * s) + 2;
+    // As much of each side as the corners change: past it, every row (or column) of a side is the same.
+    const auto corner = (int) std::ceil (o.radius * s) + 2 * reach;
+    RenderCaches::KeyHash key;
+    for (const auto v : { s, o.radius, o.lightAngle, o.opacity, o.room })
+        key.add (v);
+    const auto addColour = [&] (const ThemeColour& c) { key.add (c.at (o.backdrop).getARGB()); };
+    if (o.shadow)
+    {
+        key.add ((juce::uint32) o.shadow->kind);
+        for (const auto v : { o.shadow->size, o.shadow->offset, o.shadow->strength })
+            key.add (v);
+        for (const auto* c : { &o.shadow->colour, &o.shadow->light, &o.shadow->dark })
+            addColour (*c);
+    }
+    key.add (0x51deu);
+    if (o.glow)
+    {
+        for (const auto v : { o.glow->size, o.glow->strength, o.glow->k })
+            key.add (v);
+        addColour (o.glow->colour);
+    }
+    RenderCaches::paintFrame (g, { juce::roundToInt ((r.getX() + grid.origin.x) * s), juce::roundToInt ((r.getY() + grid.origin.y) * s), w, h },
+                              juce::AffineTransform::scale (1.0f / s).translated (-grid.origin), key.hash, corner, reach, true, [&] (juce::Graphics& to, juce::Rectangle<int> box)
+    {
+        const PixelGrid own (to, nullptr);
+        drawOutside (to, own, box.toFloat() / s, o);
+    });
 }
 } // namespace
 
@@ -461,8 +492,12 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     juce::Path shape;
     shape.addRoundedRectangle (r, radius);
 
-    // 2.–8. The surface itself, inside its shape: one cached image, unless it shows the background through it (glass)
-    // or depends on where it sits (grain, one noise pixel per physical pixel of the window).
+    // Only what lies on the window itself is glass; a surface inside another shows its tint over that one.
+    const auto nested = ctx.component != nullptr && (surfaceRound (*ctx.component) || (! wholeComponent && ctx.component->getProperties().contains (surfaceProperty)));
+    const auto seesThrough = m.fill.kind == Fill::Kind::glass && ! nested;
+
+    // 2.–8. The surface itself, inside its shape: one cached image, over what glass shows through it, unless it
+    // depends on where it sits (grain, one noise pixel per physical pixel of the window).
     const auto& f = m.fill;
     const auto surface = [&] (juce::Graphics& out)
     {
@@ -479,32 +514,6 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         }
         else if (f.kind == Fill::Kind::glass)
         {
-            // Frosted glass: what's under the shape, blurred and saturated (a cached glass level), then the tint. A
-            // floating panel sees the docked panels under it (its GlassUnder); anything else the window's background.
-            float pixelsPerPx = 1.0f;
-            juce::Point<float> topLeft;
-            const auto* level = [&]() -> const juce::Image*
-            {
-                for (auto* p = ctx.component != nullptr ? ctx.component->getParentComponent() : nullptr; p != nullptr; p = p->getParentComponent())
-                    if (auto* under = dynamic_cast<GlassUnder*> (const_cast<juce::Component*> (p)))
-                        if (const auto* image = under->glassUnder (*ctx.component, m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft))
-                            return image;
-                return scene != nullptr ? scene->glass (m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft) : nullptr;
-            }();
-            if (level != nullptr)
-            {
-                juce::Graphics::ScopedSaveState state (out);
-                out.reduceClipRegion (shape);
-                const auto at = ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, juce::Point<float>());
-                out.setOpacity (1.0f);   // images draw at the current colour's opacity
-                out.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
-                out.drawImageTransformed (*level, juce::AffineTransform::scale (1.0f / pixelsPerPx).translated (topLeft - at));
-            }
-            else
-            {
-                out.setColour (backdrop);
-                out.fillPath (shape);
-            }
             out.setColour (colourOf (m.glass.tint));
             out.fillPath (shape);
         }
@@ -650,19 +659,44 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         if (m.decals.has_value())
             paintDecals (out, r, *m.decals, m.decals->colour.at (backdrop));
     };
-    if (f.kind == Fill::Kind::glass || m.grain > 0.0f)
+    if (seesThrough)
+    {
+        // Frosted glass: what's under the shape, blurred and saturated (a cached glass level), under the tint. A
+        // floating panel sees the docked panels under it (its GlassUnder); anything else the window's background.
+        float pixelsPerPx = 1.0f;
+        juce::Point<float> topLeft;
+        const auto* level = [&]() -> const juce::Image*
+        {
+            for (auto* p = ctx.component != nullptr ? ctx.component->getParentComponent() : nullptr; p != nullptr; p = p->getParentComponent())
+                if (auto* under = dynamic_cast<GlassUnder*> (const_cast<juce::Component*> (p)))
+                    if (const auto* image = under->glassUnder (*ctx.component, m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft))
+                        return image;
+            return scene != nullptr ? scene->glass (m.glass.blur, m.glass.saturate, pixelsPerPx, topLeft) : nullptr;
+        }();
+        g.setColour (backdrop);
+        if (level != nullptr)   // as the fill's brush: cutting it to the shape would cost a layer
+        {
+            const auto at = ctx.component->getTopLevelComponent()->getLocalPoint (ctx.component, juce::Point<float>());
+            g.setFillType (juce::FillType (*level, juce::AffineTransform::scale (1.0f / pixelsPerPx).translated (topLeft - at)));
+        }
+        g.fillRoundedRectangle (r, radius);
+    }
+    if (m.grain > 0.0f)
         surface (g);
     else
         RenderCaches::paintSurface (g, r, grid.scale, surface);
 
     // A surface is a host: its children's shadows and glows go over it, under them.
-    if (wholeComponent)
-    {
-        juce::Graphics::ScopedSaveState state (g);
-        if (radius > 0.0f && touchesCorner (g.getClipBounds().toFloat(), r, radius))   // cut to its shape, never to its rectangle
-            g.reduceClipRegion (shape);
-        paintOutsideLayers (g, *ctx.component);
-    }
+    if (wholeComponent && ! ctx.bare)
+        paintHeldShadows (g, *ctx.component, r, radius);
+}
+
+void paintHeldShadows (juce::Graphics& g, const juce::Component& host, juce::Rectangle<float> shape, float radius)
+{
+    juce::Graphics::ScopedSaveState state (g);
+    if (radius > 0.0f && touchesCorner (g.getClipBounds().toFloat(), shape, radius))   // cut to its shape, never to its rectangle
+        clipToShape (g, shape, radius);
+    paintOutsideLayers (g, host);
 }
 
 void paintOutsideLayers (juce::Graphics& g, const juce::Component& host)
@@ -714,7 +748,9 @@ Material panelMaterial (const Theme& t, bool floating)
 
 void paintPanel (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area, bool floating)
 {
-    paintMaterial (g, area, panelMaterial (t, floating), { t, &c });
+    PaintContext ctx { t, &c };
+    ctx.bare = true;
+    paintMaterial (g, area, panelMaterial (t, floating), ctx);
 }
 
 namespace
@@ -777,8 +813,19 @@ void paintGlow (juce::Graphics& g, juce::Rectangle<float> shape, float radius, j
 {
     if (glow <= 0.0f)
         return;
+    // One picture for every box that glows alike, whatever its size: a thousand notes share it.
     const PixelGrid grid (g, nullptr);
-    paintMask (g, grid, grid.snap (shape), radius, glow, false, {}, colour.withMultipliedAlpha (0.6f));
+    const auto s = grid.scale;
+    const auto r = (grid.snap (shape) * s).toNearestInt();
+    const auto reach = (int) std::ceil (glow * 1.5f * s) + 2;
+    RenderCaches::KeyHash key;
+    for (const auto v : { s, radius, glow })
+        key.add (v);
+    key.add (colour.getARGB());
+    RenderCaches::paintFrame (g, r, juce::AffineTransform::scale (1.0f / s), key.hash, (int) std::ceil (radius * s) + reach, reach, false, [&] (juce::Graphics& to, juce::Rectangle<int> box)
+    {
+        paintMask (to, PixelGrid (to, nullptr), box.toFloat() / s, radius, glow, false, {}, colour.withMultipliedAlpha (0.6f));
+    });
 }
 
 void paintChevron (juce::Graphics& g, const Theme& t, juce::Point<float> c, Chevron direction, std::optional<juce::Colour> colour)

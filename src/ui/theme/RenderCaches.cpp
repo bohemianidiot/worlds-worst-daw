@@ -173,8 +173,8 @@ juce::Rectangle<float> Backdrop::field() const
 {
     // A minimised main window reports a far-off place: keep its last one.
     const auto& h = host();
-    if (const auto* peer = h.window.getPeer(); peer == nullptr || ! peer->isMinimised())
-        h.lastField = h.window.getScreenBounds().toFloat();
+    if (const auto now = h.window.getScreenBounds().toFloat(); now.getX() > -30000.0f)   // not asked of the system: every surface comes here
+        h.lastField = now;
     return h.lastField;
 }
 
@@ -201,12 +201,13 @@ void Backdrop::setBackground (const Background& b, const PostSpec& p)
 {
     background = b;
     post = p;
+    colours.reset();
     moveLights();
     image = {};
     glassLevels.clear();
     // The field's host animates it for every window.
     if (moving() && &host() == this)
-        startTimerHz (30);
+        startTimerHz (15);   // it drifts: nobody sees more (graphics.md "Cost")
     else
         stopTimer();
     window.repaint();
@@ -214,12 +215,8 @@ void Backdrop::setBackground (const Background& b, const PostSpec& p)
 
 bool Backdrop::moving() const
 {
-    return background.kind == Background::Kind::freeform && background.motion > 0.0f && ! background.lights.empty();
-}
-
-bool Backdrop::isMoving() const
-{
-    return host().moving() && platform::animationsOn();
+    const auto& b = host().background;
+    return b.kind == Background::Kind::freeform && b.motion > 0.0f && ! b.lights.empty();
 }
 
 void Backdrop::timerCallback()
@@ -245,7 +242,6 @@ void Backdrop::timerCallback()
 
 void Backdrop::moveLights()
 {
-    colours.reset();
     lights = background.lights;
     if (! moving())
         return;
@@ -264,10 +260,11 @@ juce::Colour Backdrop::colourAt (juce::Point<float> p) const
     const auto& h = host();
     const auto f = field();
     const auto at = origin() + p;
-    // Worked out once per position of the lights, not per call: every surface asks for the colour behind it.
+    // Of the lights at rest: a surface's shading, a shadow's colour and a panel's picture stay as they are while the
+    // lights drift. Worked out once, not per call: every surface asks for the colour behind it.
     if (h.colours == nullptr || h.coloursField != juce::Point<float> (f.getWidth(), f.getHeight()))
     {
-        h.colours = std::make_unique<FieldColours> (h.background, h.lights, f.getWidth(), f.getHeight());
+        h.colours = std::make_unique<FieldColours> (h.background, h.background.lights, f.getWidth(), f.getHeight());
         h.coloursField = { f.getWidth(), f.getHeight() };
     }
     const auto [r, g, b] = h.colours->at (at.x, at.y);
@@ -279,7 +276,7 @@ std::optional<float> Backdrop::lightAngle() const
     const auto& h = host();
     if (h.background.kind != Background::Kind::freeform)
         return {};
-    for (const auto& L : h.lights)
+    for (const auto& L : h.background.lights)   // at rest, as colourAt
         if (L.isLight)
         {
             // From the window's centre, in the field.
@@ -379,21 +376,21 @@ void Backdrop::paint (juce::Graphics& g)
     }
     else
     {
-        // A moving background renders at a quarter of a logical px, whatever the display's scale (at 200% that's a
-        // quarter of the work of a quarter of its pixels); its lights have no edges, so it looks the same. Pixels
-        // or dither on it have edges, so then it stays at full resolution.
-        const auto quarter = h.moving() && ! h.post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background)
-                                        && ! h.post.aimsAt (PostSpec::Effect::dither, PostSpec::Kind::background);
-        const auto scale = quarter ? 0.25f : physical;
+        // A moving background is rendered about 160 px wide and stretched, whatever the window's size or the display's
+        // scale; its lights have no edges, so it looks the same. Pixels or dither on it have edges, so then it stays
+        // at full resolution.
+        const auto small = h.moving() && ! h.post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background)
+                                      && ! h.post.aimsAt (PostSpec::Effect::dither, PostSpec::Kind::background);
         // The field's one image, rendered again only when it no longer covers this window (or the field resized).
         const auto f = field();
+        const auto scale = small ? std::min (0.25f, 160.0f / std::max (1.0f, f.getWidth())) : physical;
         const juce::Rectangle<float> area (origin(), origin() + juce::Point<float> ((float) window.getWidth(), (float) window.getHeight()));
         if (! h.image.isValid() || h.imageScale != scale || ! h.imageRegion.contains (area)
             || h.imageField != juce::Point<float> (f.getWidth(), f.getHeight()))
             h.render (scale, physical);
         juce::Graphics::ScopedSaveState state (g);
         g.setOpacity (1.0f);   // images draw at the current colour's opacity
-        g.setImageResamplingQuality (quarter ? juce::Graphics::mediumResamplingQuality : juce::Graphics::lowResamplingQuality);
+        g.setImageResamplingQuality (small ? juce::Graphics::mediumResamplingQuality : juce::Graphics::lowResamplingQuality);
         g.drawImageTransformed (h.image, juce::AffineTransform::scale (1.0f / h.imageScale).translated (h.imageRegion.getPosition() - origin()));
     }
 
@@ -656,12 +653,86 @@ std::map<juce::uint64, Surface>& surfaces()
     static std::map<juce::uint64, Surface> map;
     return map;
 }
+struct Frame { juce::Image parts[3][3]; };   // rows, columns; a side that isn't stretched has only its first
+std::map<juce::uint64, Frame>& frames()
+{
+    static std::map<juce::uint64, Frame> map;
+    return map;
+}
 std::set<juce::uint64>& seenOnce()
 {
     static std::set<juce::uint64> set;
     return set;
 }
 } // namespace
+
+void paintFrame (juce::Graphics& g, juce::Rectangle<int> box, const juce::AffineTransform& toLocal, juce::uint64 key, int corner, int reach, bool hollow,
+                 const std::function<void (juce::Graphics&, juce::Rectangle<int>)>& draw)
+{
+    const auto onCpu = dynamic_cast<juce::LowLevelGraphicsSoftwareRenderer*> (&g.getInternalContext()) != nullptr;
+    // A side long enough is drawn as two corners and one stretched pixel; a shorter one whole.
+    const auto least = 2 * corner + 1, ends = corner + reach;
+    const auto w = std::min (box.getWidth(), least), h = std::min (box.getHeight(), least);
+    const auto split = [&] (int length) { return length == least ? std::array { ends, 1, ends } : std::array { length + 2 * reach, 0, 0 }; };
+    const auto columns = split (w), rows = split (h);
+    KeyHash hash;
+    hash.hash = key;
+    for (const auto v : { w, h, (int) onCpu })
+        hash.add ((juce::uint32) v);
+
+    auto& map = frames();
+    auto found = map.find (hash.hash);
+    if (found == map.end())
+    {
+        if (bytes > (size_t) 64 << 20)
+            clear();
+        const auto make = [onCpu] (int width, int height)
+        {
+            return onCpu ? juce::Image (juce::Image::ARGB, width, height, true, juce::SoftwareImageType())
+                         : juce::Image (juce::Image::ARGB, width, height, true, juce::NativeImageType());
+        };
+        auto whole = make (w + 2 * reach, h + 2 * reach);
+        {
+            juce::Graphics ig (whole);
+            ig.addTransform (juce::AffineTransform::scale (1.0f / toLocal.getScaleFactor()));
+            draw (ig, { reach, reach, w, h });
+        }
+        Frame frame;
+        for (int row = 0, y = 0; row < 3 && rows[(size_t) row] > 0; y += rows[(size_t) row++])
+            for (int column = 0, x = 0; column < 3 && columns[(size_t) column] > 0; x += columns[(size_t) column++])
+            {
+                auto& part = frame.parts[row][column];
+                part = make (columns[(size_t) column], rows[(size_t) row]);
+                juce::Graphics pg (part);
+                pg.drawImageAt (whole, -x, -y);
+                bytes += (size_t) part.getWidth() * (size_t) part.getHeight() * 4;
+            }
+        found = map.emplace (hash.hash, std::move (frame)).first;
+    }
+
+    const auto clip = g.getClipBounds().toFloat();
+    juce::Graphics::ScopedSaveState state (g);
+    g.setOpacity (1.0f);   // images draw at the current colour's opacity
+    g.setImageResamplingQuality (juce::Graphics::lowResamplingQuality);   // pixel for pixel, or one pixel's colour along a side
+    const auto place = [reach, ends] (int from, int length, int part, int size)
+    {
+        return part == 0 ? std::pair { from - reach, size } : part == 1 ? std::pair { from - reach + ends, length + 2 * reach - 2 * ends }
+                                                                        : std::pair { from + length + reach - ends, size };
+    };
+    for (int row = 0; row < 3 && rows[(size_t) row] > 0; ++row)
+        for (int column = 0; column < 3 && columns[(size_t) column] > 0; ++column)
+        {
+            if (hollow && row == 1 && column == 1)
+                continue;
+            const auto& part = found->second.parts[row][column];
+            const auto [x, width] = place (box.getX(), box.getWidth(), column, part.getWidth());
+            const auto [y, height] = place (box.getY(), box.getHeight(), row, part.getHeight());
+            const auto at = juce::AffineTransform::scale ((float) width / (float) part.getWidth(), (float) height / (float) part.getHeight())
+                                .translated ((float) x, (float) y).followedBy (toLocal);
+            if (part.getBounds().toFloat().transformedBy (at).intersects (clip))
+                g.drawImageTransformed (part, at);
+        }
+}
 
 juce::uint64 drawingKey (const juce::AffineTransform& toArea, const std::function<void (juce::Graphics&)>& paint)
 {
@@ -741,12 +812,13 @@ const juce::Image& grain()
 
 size_t size()
 {
-    return masks().size() + surfaces().size();
+    return masks().size() + surfaces().size() + frames().size();
 }
 
 void clear()
 {
     masks().clear();
+    frames().clear();
     surfaces().clear();   // they may hold masks' pixels in their keys
     seenOnce().clear();
     bytes = surfaceBytes = 0;

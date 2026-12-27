@@ -46,19 +46,24 @@ namespace Post
     std::vector<Effect> effectsOn (const PostSpec&, Kind);
 }
 
-/** A zone's whole-panel tint and bloom (what `post.on` aims at `panels`), set on the zone's root with
-    setComponentEffect: they need the panel as an image. Scanlines don't (`PanelScanlines`). */
-class PanelPostEffect final : public juce::ImageEffectFilter
+/** A zone's whole-panel tint and bloom (what `post.on` aims at `panels`): they need the panel as an image, so its
+    picture (PanelPicture) applies them, where it changed. Scanlines don't (`PanelScanlines`). */
+class PanelPostEffect final
 {
 public:
     void setTheme (const Theme&);
-    bool any() const { return ! effects.empty(); }
-    void applyEffect (juce::Image&, juce::Graphics&, float scaleFactor, float alpha) override;
+    bool any() const { return tinted || bloom > 0.0f; }
+    bool tints() const { return tinted; }
+    /** How far a glow reaches past what glows, logical px; 0 without one. */
+    float reach() const { return bloom > 0.0f ? Post::bloomSize (bloom) * 3 : 0.0f; }   // three sigma
+    void tint (juce::Image&) const;
+    /** What glows in `art` (physical px, `scale` to a logical one), drawn into `area` of `g`, to go under the art. */
+    void paintGlow (juce::Graphics& g, const juce::Image& art, juce::Rectangle<float> area, float scale) const;
 
 private:
     PostSpec post;
-    std::vector<Post::Effect> effects;
-    float threshold;
+    bool tinted = false;
+    float bloom = 0.0f, threshold = 0.0f;
 };
 
 /** Scanlines aimed at whole panels: vector lines over a zone's root and everything in it, drawn by a child on top

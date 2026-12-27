@@ -452,7 +452,7 @@ const juce::Image* DockHost::glassUnder (const juce::Component& c, float blur, f
         return nullptr;
     glassShown = true;
     if (! isTimerRunning())
-        startTimerHz (30);   // DRAFT: refresh rate of what the glass sees
+        startTimerHz (15);   // DRAFT: refresh rate of what the glass sees
 
     auto& under = unders[{ juce::roundToInt (blur * 100), juce::roundToInt (saturate * 100) }];
     if (! under.image.isValid() || ! under.area.contains (panel->getBounds().getIntersection (getLocalBounds())))   // or the float moved off it
@@ -472,7 +472,7 @@ const juce::Image* DockHost::glassUnder (const juce::Component& c, float blur, f
         under.pixelsPerPx = std::min (physical, 3.0f / std::max (1.0f, sigma));
         under.area = area;
         juce::Image image (juce::Image::ARGB, std::max (1, juce::roundToInt ((float) area.getWidth() * under.pixelsPerPx)),
-                           std::max (1, juce::roundToInt ((float) area.getHeight() * under.pixelsPerPx)), true, juce::SoftwareImageType());
+                           std::max (1, juce::roundToInt ((float) area.getHeight() * under.pixelsPerPx)), true, juce::NativeImageType());   // where the panels' pictures are
         {
             juce::Graphics g (image);
             g.addTransform (juce::AffineTransform::translation ((float) -area.getX(), (float) -area.getY()).scaled (under.pixelsPerPx));
@@ -495,9 +495,10 @@ const juce::Image* DockHost::glassUnder (const juce::Component& c, float blur, f
                 {
                     juce::Graphics::ScopedSaveState state (g);
                     g.addTransform (juce::AffineTransform::translation (dp->getPosition().toFloat()));
-                    dp->paintEntireComponent (g, false);
+                    dp->paintLast (g);
                 }
         }
+        image = juce::SoftwareImageType().convert (image);
         RenderCaches::saturate (image, saturate);
         RenderCaches::blur (image, sigma * under.pixelsPerPx);
         under.image = juce::NativeImageType().convert (image);
@@ -527,7 +528,7 @@ void DockHost::timerCallback()
     for (const auto& f : layout.floats)
         for (const auto& id : f.node.panels)
             if (auto* p = panelFor (id); p != nullptr && p->isVisible())
-                p->repaint();
+                repaint (p->getBounds());   // its surface alone: what's on it is a picture
 }
 
 void DockHost::relayout()

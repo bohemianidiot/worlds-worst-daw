@@ -854,8 +854,13 @@ void NotesView::updatePlayhead()
     }
     if (std::abs (x - playheadX) >= 0.5f)
     {
+        // The line and the flag on the ruler, where they were and where they are.
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto reach = t.space.s + juce::roundToInt (t.partsOf ("arrangement/playhead").playhead.width) + 2;
+        for (const auto at : { playheadX, x })
+            if (at >= 0.0f)
+                repaint (juce::roundToInt (at) - reach, 0, 2 * reach, getHeight());
         playheadX = x;
-        repaint();
     }
 }
 

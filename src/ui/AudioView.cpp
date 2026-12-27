@@ -215,8 +215,11 @@ void AudioView::frame()
         }
     if (std::abs (x - playheadX) >= 0.5f)
     {
+        const auto reach = 2 + juce::roundToInt (ThemeLookAndFeel::theme (*this).partsOf ("arrangement/playhead").playhead.width);
+        for (const auto at : { playheadX, x })
+            if (at >= 0.0f)
+                repaint (juce::roundToInt (at) - reach, 0, 2 * reach, getHeight());
         playheadX = x;
-        repaint();
     }
 }
 

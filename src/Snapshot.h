@@ -17,7 +17,16 @@ struct Snapshot
     wwd::GuideView& guide;
     wwd::FrameTimeOverlay& frameTime;
     std::function<void()> openSettings, showWorkspace;
-    juce::TimedCallback repaintEveryFrame { [this] { getTopLevelComponent()->repaint(); } };   // for timing frames
+    juce::TimedCallback repaintEveryFrame { [this]   // for timing frames: everything drawn again, the panels' pictures too
+    {
+        const std::function<void (juce::Component&)> all = [&all] (juce::Component& c)
+        {
+            c.repaint();
+            for (auto* child : c.getChildren())
+                all (*child);
+        };
+        all (*getTopLevelComponent());
+    } };
 
     juce::Component* getTopLevelComponent() const { return app.getTopLevelComponent(); }
 

@@ -172,26 +172,19 @@ std::vector<Effect> effectsOn (const PostSpec& post, Kind kind)
 void PanelPostEffect::setTheme (const Theme& t)
 {
     post = t.post;
-    effects = Post::effectsOn (post, Post::Kind::panels);   // never pixels or dither: they don't take panels
-    std::erase (effects, Post::Effect::scanlines);           // PanelScanlines draws those
+    const auto effects = Post::effectsOn (post, Post::Kind::panels);   // never pixels or dither: they don't take panels
+    const auto has = [&] (Post::Effect e) { return std::find (effects.begin(), effects.end(), e) != effects.end(); };
+    tinted = has (Post::Effect::tint);
+    bloom = has (Post::Effect::bloom) ? post.bloom : 0.0f;
     threshold = Post::bloomThreshold (t, Post::Kind::panels);
 }
 
-void PanelPostEffect::applyEffect (juce::Image& image, juce::Graphics& g, float scale, float alpha)
-{
-    const auto has = [&] (Post::Effect e) { return std::find (effects.begin(), effects.end(), e) != effects.end(); };
-    if (has (Post::Effect::tint))
-        Post::tint (image, *post.tint);
+void PanelPostEffect::tint (juce::Image& image) const { Post::tint (image, *post.tint); }
 
-    // JUCE has already scaled `g` by 1 / scale (Component's effect path), so the image goes back 1:1 at its own size.
-    juce::Graphics::ScopedSaveState state (g);
-    g.setOpacity (alpha);
-    if (has (Post::Effect::bloom))
-    {
-        auto quarter = Post::quarterOf (image);
-        Post::paintBloom (g, quarter, image.getBounds().toFloat(), post.bloom, threshold, post.bloomColour, scale);
-    }
-    g.drawImageAt (image, 0, 0);
+void PanelPostEffect::paintGlow (juce::Graphics& g, const juce::Image& art, juce::Rectangle<float> area, float scale) const
+{
+    auto small = Post::quarterOf (art);
+    Post::paintBloom (g, small, area, bloom, threshold, post.bloomColour, scale);
 }
 
 //==============================================================================

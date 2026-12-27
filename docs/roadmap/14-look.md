@@ -86,25 +86,43 @@ Each preset as shipped, dark or light as it opens, in the optimised build on Ste
 
 *Was* is before this session (only Graphite and Lava were measured then). Playing costs the audio side 2.4 to 2.6 % whatever the theme, Terminal 5.6 % (not looked into). Memory settles at 220 to 370 MB.
 
+**After graphics.md 5.1 to 5.3** (same day, same PC, song and 150 %). The whole-window columns now draw every panel's content again too, so they compare with the table above:
+
+| Preset | Arrangement | playing | Mixer | playing | Notes | playing | 1,000 notes | Idle, % of one core |
+|---|---|---|---|---|---|---|---|---|
+| Graphite | 7.6 | 2.9 | 8.2 | 1.4 | 7.9 | 1.4 | 9.6 | 5.1 |
+| Calm | 7.9 | 2.9 | 8.1 | 1.6 | 8.3 | 1.4 | 9.5 | 6 * |
+| Console 70 | 7.5 | 3.0 | 6.9 | 0.6 | 6.7 | 0.6 | 9.4 | 6 * |
+| Lava | 9.3 | **4.4** | 8.3 | 3.0 | 8.7 | 2.9 | 11.8 | **26** (was 109) |
+| Orbit | 7.6 | 2.7 | 6.9 | 1.2 | 7.0 | 1.1 | 9.4 | 3.9 |
+| Porcelain | 7.9 | 2.7 | 6.6 | 0.6 | 6.6 | 0.6 | 9.8 | 6 * |
+| Signal | 7.6 | 2.7 (was 17.6) | 6.5 | 0.4 | 6.4 | 0.5 | 10.0 (was 144.8) | 4.3 |
+| Terminal | 9.3 (was 23.2) | **4.2** (was 14.7) | 7.9 | 1.4 | 7.7 | 1.5 | 10.4 | 4.7 (was 33) |
+
+\* 14 to 30 seconds after opening, with the plugin scan perhaps still going; the rest about a minute after, but for Terminal (14 seconds).
+
+**Limits missed** (bold): Lava at idle, 26 % against 15 %; Lava and Terminal playing in the Arrangement, 4.4 and 4.2 ms against 4. Lava's background is already small and drawn 15 times a second; what's left is mostly the graphics driver's cost of putting up a whole window that often. It's over the 25 % at which graphics.md "Keeping up" stops a background, so until something better is found, Lava's will stand still by itself when nothing plays once 5.5 is built.
+
 The limits each preset has to meet are in [graphics.md](../systems/graphics.md) "Cost".
 
 What to do about it: the fault first, then the largest gain first.
 
-1. **Signal takes 145 ms to draw a clip of 1,000 notes** (seven frames a second), so its Notes panel all but stops on a busy clip. Probably each note's glow; not looked into. *Bug, S-M: the first thing to fix.*
-2. **Everything on glass is drawn again for each frame of a moving background:** text, waveforms and knobs included, though only what's behind them moved. Keep each panel's content as its own picture over the background. *L, the largest gain by far.*
-3. **`glassUnder` repaints docked panels at the background's rate,** and shadows note their light while drawing into a picture nobody sees. *S.*
-4. **The playhead repaints the whole view** in the Notes view (NotesView.cpp, `updatePlayhead`) and the Audio view (AudioView.cpp, near 215); the Arrangement repaints only the strip it crossed. *S.*
-5. **Each new size makes new shadow masks,** so dragging a panel's edge fills the cache. Stretch one mask in nine parts. *M.*
+1. *Fixed 2026-12-26 (5.3): it was each note's glow, set up as a mask of its own size; now all share one picture. 10 ms.* **Signal takes 145 ms to draw a clip of 1,000 notes** (seven frames a second), so its Notes panel all but stops on a busy clip. Probably each note's glow; not looked into. *Bug, S-M: the first thing to fix.*
+2. *Built 2026-12-26 (5.2).* **Everything on glass is drawn again for each frame of a moving background:** text, waveforms and knobs included, though only what's behind them moved. Keep each panel's content as its own picture over the background. *L, the largest gain by far.*
+3. *Fixed 2026-12-26 (5.2).* **`glassUnder` repaints docked panels at the background's rate,** and shadows note their light while drawing into a picture nobody sees. *S.*
+4. *Fixed 2026-12-26 (5.2).* **The playhead repaints the whole view** in the Notes view (NotesView.cpp, `updatePlayhead`) and the Audio view (AudioView.cpp, near 215); the Arrangement repaints only the strip it crossed. *S.*
+5. *Fixed 2026-12-26 (5.2) for shadows and glows; inner shading still makes one for each size.* **Each new size makes new shadow masks,** so dragging a panel's edge fills the cache. Stretch one mask in nine parts. *M.*
 6. **On the Mac each glow sets up the system's effects afresh** (Material.cpp, `paintGlow`). Keep one. *S.*
 7. **Large finished surfaces push each other out of the cache** (over about 4 MB each at 200 %). Leave them out, or let the cache grow with the screen. *S.*
 8. **Step down when a computer can't keep up:** lights at 15 frames a second, then still. *S; the rules are graphics.md "Keeping up".*
-9. **`colourAt` works out every light for each shadow**; a small table would do. *S.*
+9. *Fixed 2026-12-26 (5.2).* **`colourAt` works out every light for each shadow**; a small table would do. *S.*
 
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style") → 14.6
 - **Notes panel proportions (9.6, 9.5):** the selection box's stretch tabs are 3 × `edgeGrab` with a corner of one line width (NoteSelection.cpp); the pen readout is `rulerStep` × 3 wide where a point's readout is × 2.
 - **Notes panel lanes (8.3):** a beat clip's lane names and dividers use `text.muted` and `divider` directly.
 - **Notes panel keyboard (8.3):** the Sampler's root-key strip (`notes.root`, `space.xs` wide) isn't a Style element.
 - **The EQ picture** (2026-12-23): the analyser's shade (30% of the ink), fall, 3 dB/octave tilt and −80 to 0 dB range, and the response's fill (18% of the ink), ±18 dB range, curve width (two thirds of a knob arc) and handle size (`space.m`) are constants in DeviceFace.cpp and Spectrum.h. A dot mark on a track is three times the mark's width.
+- **A narrow floating panel's tabs run under its header buttons** (seen 2026-12-26 in the floating screenshots, there before graphics.md 5.1). *Bug, S.*
 - **Pop-out window border** (4 px): not a style.
 - *Fixed 2026-12-26 (graphics.md 5.1: the selection's glow filled the whole thing; now it runs round the line).* **Porcelain's selected things are dark on dark** (2026-12-24, session G's screenshots): a selected track header and a selected beat row go mid-grey under names that stay dark. *Bug, S.*
 - *Fixed 2026-12-26 (graphics.md 5.1).* **Porcelain's soft shadows are cut off in straight lines** at the edges of what holds them (beside the window's panels, the device chain, buttons in the headers). *Bug, S.*

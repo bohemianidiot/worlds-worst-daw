@@ -11,7 +11,7 @@ class FieldColours;
     of one field, the main window's screen area (theme-adoption.md "One background in screen space"): the field's host
     paints it into one image at physical resolution, grown to take in windows off its edge, and redraws it only when
     the field resizes, the scale or background changes, a window leaves the image, or on each frame of a moving
-    background (at quarter resolution, which its edgeless lights hide). It also answers what colour is behind
+    background (about 160 px wide, which its edgeless lights hide). It also answers what colour is behind
     a point (`backdrop`) and where the light comes from when the background has a light point. Message thread only. */
 class Backdrop final : private juce::Timer
 {
@@ -21,6 +21,7 @@ public:
 
     /** The window's backdrop, if it has one: found through the component's top-level window. */
     static Backdrop* of (const juce::Component*);
+    bool moving() const;
     /** The background colour under a point of a component (its own coordinates): its window's slice of the field, or
         the theme's base colour where it has no backdrop. */
     static juce::Colour behind (const juce::Component&, juce::Point<float>, const Theme&);
@@ -42,8 +43,6 @@ public:
 
     /** The background colour under a point in the window's coordinates (taken from the shared field). */
     juce::Colour colourAt (juce::Point<float>) const;
-    /** Whether the background moves by itself now, painting every window again as it does. */
-    bool isMoving() const;
     /** Degrees clockwise from up towards the light point, from the window's centre; none without a light point. */
     std::optional<float> lightAngle() const;
 
@@ -54,7 +53,6 @@ private:
     juce::Image fieldImage (juce::Rectangle<float> region, float scale, float saturate = 1.0f) const;   // the field's colours, software
     Backdrop& host();                            // the field's backdrop, or this one without a field
     const Backdrop& host() const;
-    bool moving() const;
     juce::Rectangle<float> field() const;   // in screen coordinates
     juce::Point<float> origin() const;      // the window's top-left in the field
 
@@ -62,7 +60,7 @@ private:
     Background background;
     PostSpec post;
     std::vector<Background::Light> lights;
-    mutable std::unique_ptr<FieldColours> colours;   // the field's colours as the lights stand, for colourAt
+    mutable std::unique_ptr<FieldColours> colours;   // the field's colours with its lights at rest, for colourAt
     mutable juce::Point<float> coloursField;         // the field's size they were worked out for
     juce::Image image;
     std::map<std::pair<int, int>, juce::Image> glassLevels;   // (blur, saturate) × 100
@@ -93,6 +91,20 @@ namespace RenderCaches
         juce::Image image;     // single channel, physical pixels
         juce::Point<int> pad;  // physical pixels from the image's top-left to the shape's
     };
+
+    /** A key made of what a picture depends on. */
+    struct KeyHash
+    {
+        juce::uint64 hash = 14695981039346656037ull;   // FNV-1a
+        void add (juce::uint32 v) { for (int i = 0; i < 4; ++i) hash = (hash ^ ((v >> (8 * i)) & 0xff)) * 1099511628211ull; }
+        void add (float v) { add ((juce::uint32) (int) std::lround (v * 64.0f)); }
+    };
+
+    /** Soft shadows and glows round `box` (physical px), in nine parts: `draw` makes them once for each `key`, round a box
+        no larger than its corners need (`corner` px of each side), reaching `reach` px out, and the sides (and the middle,
+        unless `hollow`) are stretched. One small picture serves every size, drawn without a mask or a clip. */
+    void paintFrame (juce::Graphics&, juce::Rectangle<int> box, const juce::AffineTransform& toLocal, juce::uint64 key, int corner, int reach, bool hollow,
+                     const std::function<void (juce::Graphics&, juce::Rectangle<int> box)>& draw);
 
     /** The shape (a `w` × `h` rounded rectangle, physical pixels) filled, or with `inner` the area around it
         (reaching `offset` px further in, for the shading's offset), blurred by `blur` physical pixels (a CSS blur

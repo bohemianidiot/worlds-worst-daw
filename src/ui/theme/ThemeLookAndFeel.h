@@ -38,6 +38,8 @@ public:
     /** Makes a component a zone root: it and everything inside it draw with that zone's theme, and it wears the
         zone's whole-panel post effects. */
     static void setZone (juce::Component&, Zone);
+    /** What this zone does to a whole panel's picture. */
+    const PanelPostEffect& getPanelEffect() const { return panelEffect; }
 
     /** Puts each zone root at or under `c` in its zone's current whole-panel post effects (after a theme change). */
     static void updatePostEffects (juce::Component& c);

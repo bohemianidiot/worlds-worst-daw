@@ -78,7 +78,6 @@ void ThemeLookAndFeel::setZone (juce::Component& c, Zone z)
     markZone (c, z);
     auto& lf = window().forZone (z);
     c.setLookAndFeel (&lf);
-    c.setComponentEffect (lf.panelEffect.any() ? &lf.panelEffect : nullptr);
     PanelScanlines::update (c, lf.current.post);
 }
 
