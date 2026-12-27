@@ -1620,6 +1620,8 @@ void Portal::layOut()
     foldKey->setVisible (adjShown);
     if (place.folded)
         return;
+    if (! place.left)   // clear of the card's corner; on the left, headerArea ends short of it already
+        header.removeFromRight (t.space.xs);
     menuButton.setBounds (header.removeFromRight (header.getHeight() + t.space.s).reduced (t.space.xxs));
     const auto w = std::max (0, bodyArea().getWidth() - viewport.getScrollBarThickness());
     adjContent = layOutAdjustments (w);   // once each: a shorter column on the way would scroll the view to the top

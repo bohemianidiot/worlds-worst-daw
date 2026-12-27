@@ -18,16 +18,19 @@ struct Filled final : juce::Component
     }
 };
 
-/** A card holding a view that runs to its edge, as Properties holds its list. */
+/** A card holding a view that runs to its edge, as Properties holds its list, and with a header strip when asked. */
 struct Card final : juce::Component
 {
     Filled inside;
+    bool header = false;
     Card() { addAndMakeVisible (inside); wwd::runToEdge (inside); }
     void resized() override { inside.setBounds (getLocalBounds()); }
     void paint (juce::Graphics& g) override
     {
         const auto& t = wwd::ThemeLookAndFeel::theme (*this);
         wwd::paintMaterial (g, getLocalBounds().toFloat(), t.material (wwd::MaterialRole::card), { t, this });
+        if (header)   // starting short of the side, past the edge you drag, as Properties' does
+            wwd::paintHeader (g, *this, t, getLocalBounds().removeFromTop (24).withTrimmedLeft (4).toFloat(), "arrangement/notes/portal");
     }
 };
 
@@ -214,6 +217,25 @@ public:
         w.content.card.inside.fill = juce::Colours::magenta;
         expectEquals (spill (before, Pixels (w.image (at)), card, wwd::materialRadius (cardLook, w.content.card.getLocalBounds().toFloat()) * at), 0, what + "outside a card's corners");
         w.content.card.inside.fill.reset();
+
+        // A header strip has no box of its own: the card's outline is untouched, and down either side it's one colour's step at most.
+        w.content.card.header = true;
+        const Pixels strip (w.image (at));
+        w.content.card.header = false;
+        const auto cardRadius = wwd::materialRadius (cardLook, w.content.card.getLocalBounds().toFloat()) * at;
+        const auto line = cardLook.stroke ? std::max (1.0f, std::round (cardLook.stroke->width * (float) zone.line * at)) : 0.0f;
+        expectEquals (spill (before, strip, card.reduced (line), std::max (0.0f, cardRadius - line)), 0, what + "a header strip over its card's outline");
+        const auto cy = (size_t) (card.getY() + 13.0f * at), left = (size_t) std::ceil (card.getX() + line + 1.0f);
+        for (size_t i = left; i < left + (size_t) (8.0f * at); ++i)
+        {
+            const auto k = cy * (size_t) strip.w + i;
+            if (std::max (levels (strip.all[k], strip.all[k + 1]), 0) > 4 + levels (before.all[k], before.all[k + 1]))
+            {
+                expect (false, what + "a header strip has a side of its own at " + juce::String ((int) i));
+                break;
+            }
+        }
+
         w.content.back.fill = juce::Colours::magenta;
         w.content.card.setVisible (false);
         const Pixels bare (w.image (at));

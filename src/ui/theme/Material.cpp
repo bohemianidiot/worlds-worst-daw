@@ -785,21 +785,34 @@ void paintHeader (juce::Graphics& g, const juce::Component& c, const Theme& t, j
     const auto& part = t.partsOf (element).header;
     auto material = t.material (part.material, element);
     const auto all = c.getLocalBounds().toFloat();
-    if (const auto& about = c.getProperties(); about.contains (surfaceProperty) && area != all
-        && (area.getX() <= all.getX() || area.getRight() >= all.getRight() || area.getY() <= all.getY() || area.getBottom() >= all.getBottom()))
+    if (const auto& about = c.getProperties(); about.contains (surfaceProperty) && area != all)
     {
-        // A strip along its own card's edge: cut to the card's shape, with no corners or shadow of its own.
-        material.radius = 0.0f;
-        material.fullyRound = false;
-        material.shadow.reset();
-        material.glow.reset();
+        // A strip across its own card: from side to side inside the outline, cut to the card's shape. The card has the
+        // corners, outline, edge and marks; the strip only tints it, with a line where it ends.
+        const auto outline = (float) about[outlineProperty];
+        const auto shape = all.reduced (outline);
+        Material tint;
+        tint.fill = material.fill;
+        tint.opacity = material.opacity;
+        const auto strip = (divider == Side::top || divider == Side::bottom ? area.withX (all.getX()).withWidth (all.getWidth()) : area).getIntersection (shape);
         juce::Graphics::ScopedSaveState state (g);
-        if (const auto radius = (float) about[radiusProperty]; radius > 0.0f)
-            clipToShape (g, all, radius);
-        paintMaterial (g, area, material, { t, &c });
+        if (const auto radius = (float) about[radiusProperty] - outline; radius > 0.0f)
+            clipToShape (g, shape, radius);
+        paintMaterial (g, strip, tint, { t, &c });
+        if (material.stroke.has_value())
+        {
+            const PixelGrid grid (g, &c);
+            const auto width = grid.line (material.stroke->width * (float) t.line);
+            auto rest = grid.snap (strip);
+            g.setColour (material.stroke->colour.at (t.roles.surface).withMultipliedAlpha (material.opacity));
+            g.fillRect (divider == Side::top ? rest.removeFromTop (width) : divider == Side::bottom ? rest.removeFromBottom (width)
+                        : divider == Side::left ? rest.removeFromLeft (width) : rest.removeFromRight (width));
+        }
+        else if (part.divider)
+            paintDivider (g, c, t, strip, divider);
+        return;
     }
-    else
-        paintMaterial (g, area, material, { t, &c });
+    paintMaterial (g, area, material, { t, &c });
     if (part.divider)
         paintDivider (g, c, t, area, divider);
 }

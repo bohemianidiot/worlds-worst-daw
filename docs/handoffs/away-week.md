@@ -136,7 +136,7 @@ Too much for one chat: hand over after 5.3 if it passes 150k tokens.
   - **Resolving a theme** takes as long as before, about 0.7 s in Debug for twelve panels (not measured in an optimised build). A slider needs less: work out only the panels a line touches.
   - **When the JSON presets go (6.2),** `fromOld` still needs `graphite.json` and the presets, because someone's old theme may rest on one. Keep them as data for that, not as themes.
 - **5.5 is untouched:** nothing measured, Lava still at 26 % idle. The conductor asks for it to be made cheaper before it is made to stand still.
-- **The *Properties* header's square corners** (the conductor saw them in Lava): not looked at.
+- **The *Properties* header's square corners** are fixed in every theme (session 5c): the strip was a box of its own inside the card, short of its left side. *Adjustments* had the same.
 
 ## 6. Graphics, built 2
 Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `prototypes/graphics-page/` is the picture to match, in behaviour and in how little it shows: 2 controls, then 10 (and up to 4 of the theme's own), then 6 for whatever you click with 17 behind a button.
