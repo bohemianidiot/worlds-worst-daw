@@ -21,6 +21,7 @@ public:
 
     /** The window's backdrop, if it has one: found through the component's top-level window. */
     static Backdrop* of (const juce::Component*);
+    /** Whether its lights drift now, so what lies over it is drawn again and again. */
     bool moving() const;
     /** The background colour under a point of a component (its own coordinates): its window's slice of the field, or
         the theme's base colour where it has no backdrop. */
@@ -48,7 +49,9 @@ public:
 
 private:
     void timerCallback() override;
+    bool drifts() const;   // whether they'd move, were they not kept still
     void moveLights();   // where the lights are now, kept in `lights`
+    bool hasMoved();     // whether they're far enough from where they were drawn to see; if so, that's now
     void render (float scale, float physical);   // the host's image of the field
     juce::Image fieldImage (juce::Rectangle<float> region, float scale, float saturate = 1.0f) const;   // the field's colours, software
     Backdrop& host();                            // the field's backdrop, or this one without a field
@@ -62,6 +65,7 @@ private:
     std::vector<Background::Light> lights;
     mutable std::unique_ptr<FieldColours> colours;   // the field's colours with its lights at rest, for colourAt
     mutable juce::Point<float> coloursField;         // the field's size they were worked out for
+    std::vector<std::array<float, 3>> drawn;   // the field as last drawn, coarsely (hasMoved)
     juce::Image image;
     std::map<std::pair<int, int>, juce::Image> glassLevels;   // (blur, saturate) × 100
     float imageScale = 0.0f;

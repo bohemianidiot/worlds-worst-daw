@@ -202,6 +202,7 @@ struct Background
     struct Light { float x = 0.5f, y = 0.5f, r = 0.5f, a = 0.5f; juce::Colour colour; bool isLight = false; };
     std::vector<Light> lights;
     float spread = 0.25f, grain = 0.0f, motion = 0.0f;
+    bool still = false;   // its lights stay where they are for now (KeepingUp.h)
 };
 
 /** The image pass (theme-engine.md "Post effects"). */

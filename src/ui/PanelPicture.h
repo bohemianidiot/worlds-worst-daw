@@ -1,22 +1,23 @@
 #pragma once
 
+#include "theme/Material.h"
 #include "theme/PostEffect.h"
 
 namespace wwd
 {
 /** What a panel holds, kept as a picture (graphics.md "Cost"): its header, its views and their shadows are drawn into an
-    image, again only where they change, and laid over the panel's own surface. So a background moving under a glass
+    image, again only where they change, and laid over the panel's glass. So a background moving under a glass
     panel draws no text, waveform or knob again. The zone's bloom and tint work on the picture too, only where it
     changed. Kept only where one of those is there to gain from it: a panel with nothing moving behind it is drawn
     straight to the window, which is less work. A panel out of sight keeps no image. Set with setCachedComponentImage. */
 class PanelPicture final : public juce::CachedComponentImage
 {
 public:
-    /** The panel it's kept for: draws its own surface (its paint() draws the rest while isDrawing()). */
+    /** The panel it's kept for: draws its own surface, or part of it. */
     struct Drawn
     {
         virtual ~Drawn() = default;
-        virtual void paintSurface (juce::Graphics&) = 0;
+        virtual void paintSurface (juce::Graphics&, SurfaceLayers) = 0;
         virtual const PanelPostEffect& postEffect() const = 0;
         virtual bool isGlass() const = 0;
     };
@@ -30,11 +31,14 @@ public:
 
     /** The panel as it was last drawn, onto something at another scale (what floating glass blurs). */
     void paintLast (juce::Graphics&);
-    /** Whether the panel's paint() is filling the picture now, so leaves its surface out. */
-    bool isDrawing() const { return drawing; }
+    /** What the panel's paint() draws of its surface: all of it, or, while it fills the picture, what the picture holds:
+        nothing where a bloom is worked out from it (only what the panel holds glows), all of it where it's tinted,
+        else what lies over the glass. */
+    std::optional<SurfaceLayers> surfaceToPaint() const;
 
 private:
     bool isWorthIt() const;
+    void paintUnder (juce::Graphics&) const;   // what of the surface the picture leaves out
     void update();
     void updateEffects (juce::Rectangle<int> changed);
     void lay (juce::Graphics&, juce::Graphics::ResamplingQuality) const;

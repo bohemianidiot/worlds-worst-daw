@@ -118,7 +118,7 @@ double& clockStart()
     static double start = juce::Time::getMillisecondCounterHiRes();
     return start;
 }
-double clockFrozen = 0.0;   // where reduced motion stopped the lights
+double clockFrozen = 0.0;   // where it stands: kept while the lights stay still
 
 void repaintAll()
 {
@@ -202,18 +202,25 @@ void Backdrop::setBackground (const Background& b, const PostSpec& p)
     background = b;
     post = p;
     colours.reset();
+    drawn.clear();
     moveLights();
     image = {};
     glassLevels.clear();
     // The field's host animates it for every window.
     if (moving() && &host() == this)
+    {
+        if (! isTimerRunning())
+            clockStart() = juce::Time::getMillisecondCounterHiRes() - clockFrozen;   // on from where they stood
         startTimerHz (15);   // it drifts: nobody sees more (graphics.md "Cost")
+    }
     else
         stopTimer();
     window.repaint();
 }
 
-bool Backdrop::moving() const
+bool Backdrop::moving() const { return drifts() && ! host().background.still; }
+
+bool Backdrop::drifts() const
 {
     const auto& b = host().background;
     return b.kind == Background::Kind::freeform && b.motion > 0.0f && ! b.lights.empty();
@@ -223,27 +230,47 @@ void Backdrop::timerCallback()
 {
     if (&host() != this)
         return stopTimer();
-    // Frozen where they are while reduce motion is on; not repainted while nobody can see them.
+    // Not repainted while nobody can see them.
     const auto* peer = window.getPeer();
     const auto now = juce::Time::getMillisecondCounterHiRes();
-    if (! platform::animationsOn())
-    {
-        clockStart() = now - clockFrozen;
-        return;
-    }
     clockFrozen = now - clockStart();
     if (peer == nullptr || peer->isMinimised() || platform::otherAppFullscreen())
         return;
     moveLights();
+    if (! hasMoved())
+        return;
     image = {};
     glassLevels.clear();
     repaintAll();   // the background is under everything, so every window whole
 }
 
+bool Backdrop::hasMoved()
+{
+    // Slow lights change nothing you'd see from one tick to the next, and a whole window costs the same whatever changed:
+    // it's drawn when some part of it is over two levels of 255 off, about 6 times a second in Lava (graphics.md "Cost").
+    constexpr int across = 32, down = 18;   // the lights are far wider than one of these
+    const FieldColours now (background, lights, (float) across, (float) down);
+    std::vector<std::array<float, 3>> seen;
+    seen.reserve ((size_t) (across * down));
+    auto most = 0.0f;
+    for (int y = 0; y < down; ++y)
+        for (int x = 0; x < across; ++x)
+        {
+            seen.push_back (now.at ((float) x + 0.5f, (float) y + 0.5f));
+            if (drawn.size() >= seen.size())
+                for (size_t c = 0; c < 3; ++c)
+                    most = std::max (most, std::abs (seen.back()[c] - drawn[seen.size() - 1][c]));
+        }
+    if (drawn.size() == seen.size() && most <= 2.5f / 255.0f)
+        return false;
+    drawn = std::move (seen);
+    return true;
+}
+
 void Backdrop::moveLights()
 {
     lights = background.lights;
-    if (! moving())
+    if (! drifts())
         return;
     const auto s = clockFrozen * 0.00022 * (0.5 + background.motion);
     for (size_t i = 0; i < lights.size(); ++i)
@@ -376,10 +403,10 @@ void Backdrop::paint (juce::Graphics& g)
     }
     else
     {
-        // A moving background is rendered about 160 px wide and stretched, whatever the window's size or the display's
+        // A background that drifts is rendered about 160 px wide and stretched, whatever the window's size or the display's
         // scale; its lights have no edges, so it looks the same. Pixels or dither on it have edges, so then it stays
         // at full resolution.
-        const auto small = h.moving() && ! h.post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background)
+        const auto small = h.drifts() && ! h.post.aimsAt (PostSpec::Effect::pixel, PostSpec::Kind::background)
                                       && ! h.post.aimsAt (PostSpec::Effect::dither, PostSpec::Kind::background);
         // The field's one image, rendered again only when it no longer covers this window (or the field resized).
         const auto f = field();

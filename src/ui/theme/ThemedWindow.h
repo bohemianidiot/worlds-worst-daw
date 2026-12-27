@@ -20,6 +20,7 @@ public:
     void lookAndFeelChanged() override;
     void parentHierarchyChanged() override;   // also called when the native window is (re)created
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void moved() override;
     void resized() override;
 

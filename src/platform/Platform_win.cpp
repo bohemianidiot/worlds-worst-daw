@@ -16,6 +16,19 @@ bool animationsOn()
     return on != FALSE;
 }
 
+bool transparencyOn()
+{
+    DWORD on = 1, size = sizeof (on);
+    RegGetValueW (HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &on, &size);
+    return on != 0;
+}
+
+bool savingBattery()
+{
+    SYSTEM_POWER_STATUS status {};
+    return GetSystemPowerStatus (&status) && status.SystemStatusFlag == 1;
+}
+
 bool otherAppFullscreen()
 {
     QUERY_USER_NOTIFICATION_STATE state {};

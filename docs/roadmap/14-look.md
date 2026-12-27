@@ -101,7 +101,9 @@ Each preset as shipped, dark or light as it opens, in the optimised build on Ste
 
 \* 14 to 30 seconds after opening, with the plugin scan perhaps still going; the rest about a minute after, but for Terminal (14 seconds).
 
-**Limits missed** (bold): Lava at idle, 26 % against 15 %; Lava and Terminal playing in the Arrangement, 4.4 and 4.2 ms against 4. Lava's background is already small and drawn 15 times a second; what's left is mostly the graphics driver's cost of putting up a whole window that often. It's over the 25 % at which graphics.md "Keeping up" stops a background, so until something better is found, Lava's will stand still by itself when nothing plays once 5.5 is built.
+**After 5.5** (same day): **Lava idles at 7 %** of a core (34 % just before, measured the same way, 20 s after opening; Graphite 7.5 % then). A panel's surface over its glass is in its picture too, and the lights are drawn only when they've visibly moved.
+
+**Limits missed before 5.5** (bold): Lava at idle, 26 % against 15 %; Lava and Terminal playing in the Arrangement, 4.4 and 4.2 ms against 4. Lava's background is already small and drawn 15 times a second; what's left is mostly the graphics driver's cost of putting up a whole window that often. *Fixed in 5.5, above.*
 
 The limits each preset has to meet are in [graphics.md](../systems/graphics.md) "Cost".
 
@@ -114,7 +116,7 @@ What to do about it: the fault first, then the largest gain first.
 5. *Fixed 2026-12-26 (5.2) for shadows and glows; inner shading still makes one for each size.* **Each new size makes new shadow masks,** so dragging a panel's edge fills the cache. Stretch one mask in nine parts. *M.*
 6. **On the Mac each glow sets up the system's effects afresh** (Material.cpp, `paintGlow`). Keep one. *S.*
 7. **Large finished surfaces push each other out of the cache** (over about 4 MB each at 200 %). Leave them out, or let the cache grow with the screen. *S.*
-8. **Step down when a computer can't keep up:** lights at 15 frames a second, then still. *S; the rules are graphics.md "Keeping up".*
+8. *Built 2026-12-26 (5.5).* **Step down when a computer can't keep up:** lights at 15 frames a second, then still. *S; the rules are graphics.md "Keeping up".*
 9. *Fixed 2026-12-26 (5.2).* **`colourAt` works out every light for each shadow**; a small table would do. *S.*
 
 ### Style drift (visuals not yet in the Style tab; CLAUDE.md "Every new visual is a style") → 14.6

@@ -23,6 +23,9 @@ struct PixelGrid
 };
 
 /** What paintMaterial needs besides the material (theme-engine.md "Painting a material"). */
+/** Which part of a surface to paint: a panel kept as a picture paints only its glass at each frame (graphics.md "Cost"). */
+enum class SurfaceLayers { all, glass, overGlass };
+
 struct PaintContext
 {
     const Theme& theme;
@@ -31,6 +34,7 @@ struct PaintContext
     std::optional<juce::Colour> outline;          // replaces the stroke's colour (focus); transparent hides the stroke
     std::optional<ThemeColour> fill;              // replaces the fill's colour (a switch knob, a track-coloured mark)
     bool bare = false;                            // what it holds, shadows included, is painted apart (a panel's picture)
+    SurfaceLayers layers = SurfaceLayers::all;
 };
 
 /** Paints a material into `area` (local to the context's component): shadow and glow, fill, reflection, grain, inner
@@ -54,7 +58,8 @@ juce::Colour shownOver (const Material&, juce::Colour under);
     an outline (`parts.float`'s, else `edge`), so it stands out from the panels under it. */
 Material panelMaterial (const Theme&, bool floating = false);
 /** A zone's container: panelMaterial, painted bare (docked panels are divided by paintDivider). */
-void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, bool floating = false);
+void paintPanel (juce::Graphics&, const juce::Component&, const Theme&, juce::Rectangle<float> area, bool floating = false,
+                 SurfaceLayers = SurfaceLayers::all);
 
 /** A floating panel's drop shadow (`parts.float`) around `shape`, a float of `c`'s parent painted from `c`: what
     paints over the docked panels under the float. Nothing where its darkness is 0. */

@@ -1,6 +1,6 @@
 # Graphics: themes, the Look panel, containers and drawing cost
 
-Status: **designed 2026-12-26; steps 5.1 to 5.4 built** (away week). Sessions 5 and 6 build it ([away-week.md](../handoffs/away-week.md)). It replaces [theme.md](theme.md), [theme-engine.md](theme-engine.md) and [theme-adoption.md](theme-adoption.md) as the place to look; until a step below is ticked, those still say what the app does. Try it: [prototypes/graphics-page/index.html](../../prototypes/graphics-page/index.html) (double-click). Every look, name, default and number of pixels is **DRAFT** taste.
+Status: **designed 2026-12-26; steps 5.1 to 5.5 built** (away week). Sessions 5 and 6 build it ([away-week.md](../handoffs/away-week.md)). It replaces [theme.md](theme.md), [theme-engine.md](theme-engine.md) and [theme-adoption.md](theme-adoption.md) as the place to look; until a step below is ticked, those still say what the app does. Try it: [prototypes/graphics-page/index.html](../../prototypes/graphics-page/index.html) (double-click). Every look, name, default and number of pixels is **DRAFT** taste.
 
 ## Purpose
 Today's style system can do almost anything, and that is how it presents itself: 89 rows on one page, 32 more on a second tab for whatever you click, and JSON on disk for the rest. Stephen calls it clunky, overbearing, spread out and confusing. It was built before most of the app, so the app's views also each solve corners, padding and shadows their own way, and it shows, Porcelain most of all.
@@ -206,7 +206,7 @@ Every box that holds something follows one rule (built in 5.1: `containerInset`,
 A check that can't be fooled by looking: *Tests*, "corners".
 
 ### Cost: what effects may cost, and keeping up
-**Limits,** on Stephen's PC, optimised build, 150 %, the demo song, measured as session 1 did (14-look.md, the baseline). A shipped theme that misses one isn't done. Measured since 5.3: all met but three, listed in 14-look.md.
+**Limits,** on Stephen's PC, optimised build, 150 %, the demo song, measured as session 1 did (14-look.md, the baseline). A shipped theme that misses one isn't done. Measured since 5.5: 14-look.md lists them.
 
 | | Limit | Worst before 5.2 |
 | --- | --- | --- |
@@ -222,7 +222,7 @@ A check that can't be fooled by looking: *Tests*, "corners".
 | --- | --- | --- |
 | Shadows, lit edges, inner shading | 1 ms, nothing when still | One small picture for each radius, shadow and glow, stretched in nine parts and drawn without a mask or a clip, so resizing makes no new ones |
 | Glass | 1.5 ms, only when the background or a panel moves | Blurred once for the window at low resolution; panels show a slice. **Only panels, floats and pop-outs are glass**; what's in them is a tint |
-| Moving background | 12 % of a core | The field is small (about 160 px wide) and stretched, 15 frames a second. Panels' contents are kept as pictures and laid over it, not drawn again |
+| Moving background | 12 % of a core | The field is small (about 160 px wide) and stretched. It's looked at 15 times a second and drawn when some part of it is over 2 levels of 255 from what's on screen: about 6 times a second in Lava, since a whole window costs the same however little changed. Panels' contents, and all of their surface that lies over the glass, are kept as pictures and laid over it, not drawn again |
 | Glow | 1 ms | Buttons, screens, playhead, curves: the mask again. **Things that come in hundreds (notes, clips, steps, rows) share one picture,** stretched to each. (They were also to drop their glow above 300 on screen; sharing made that unneeded, and glow that comes and goes as you scroll would be seen) |
 | Scanlines | 0.3 ms | One overlay |
 | Pixels, dither | 1 ms | On pictures (screens, knobs, meters) only, never a whole panel |
@@ -239,11 +239,14 @@ A check that can't be fooled by looking: *Tests*, "corners".
 | Plain glass | glass is a tint, without blur |
 | Flat | no shadows, glow, scanlines, pixels or bloom |
 
-- **Down one step** when, for 3 s, a frame averages over 10 ms, or drawing takes more than 25 % of a core with nothing playing. **At once to Still** when the sound drops out or the audio load passes 80 %. On battery saver, or with the system's *reduce motion* or *transparency off*, start at the step that honours it.
-- **Up one step** after 60 s under half those limits. A step that had to be left twice isn't tried again until the app restarts, so it can't flicker between two.
+- **Down one step** when, for 3 s, frames average over 10 ms all the while (ten or more of them: one window opening isn't slowness), or drawing takes more than 25 % of a core with nothing playing. The first 3 s of a theme don't count, while its pictures are made. **At once to Still** when the sound drops out while playing, or the audio load passes 80 %. On battery saver, or with the system's *reduce motion* or *transparency off*, start at the step that honours it.
+- **Up one step** after 60 s under half those limits. A step that had to be left twice isn't tried again until the app restarts or another theme is picked, so it can't flicker between two.
+- **A step that would change nothing** in this theme is passed over, and nothing is said.
+- "Drawing" is the time the windows' frames take on the message thread; what the graphics driver does after that isn't seen.
 - **It says so:** the status bar shows *Fewer effects*; a click says which, why, and offers *Full anyway* (kept until quit) and the setting. The setting is Settings ▸ Appearance ▸ Effects: *Keep up by itself* (default), or always one of the four.
 - **Your theme isn't changed** by any of this, and the Look panel's sliders keep their values.
-- **If the app dies soon after a theme was picked** (a marker file is written before the change and removed after 20 s of drawing), it opens next time in Graphite with a line saying so and *Try it again*. A theme can crash the app once, never every time. This doesn't explain Lava's crash on the Mac, which wasn't looked into; that drawing code goes.
+- **As built (5.5):** `KeepingUp.{h,cpp}` in `src/ui/theme/` has the rules (`KeepingUp`, told made-up times in `tests/KeepingUpTest.cpp`) and what each step leaves out of a resolved theme (`leaveOut`), so every view draws a step as it draws any theme. `ThemeManager` asks twice a second. Checks and screenshots draw in full.
+- **If the app dies soon after a theme was picked** (a marker file is written before the change and removed after 20 s of drawing), it opens next time in Graphite with a line saying so and a button in the status bar, *Try Lava again*. A theme can crash the app once, never every time. This doesn't explain Lava's crash on the Mac, which wasn't looked into; that drawing code goes.
 
 **The word at the foot** (Light, Medium, Heavy) comes from the register's costs before anything has been drawn, then from the measured frame: under 40 % of the limit, under 100 %, over.
 
@@ -346,7 +349,7 @@ Each is a commit that leaves the app working.
 - [x] 5.2 **Panels as pictures; masks in nine parts; the small background field; glass only on panels** (built 2026-12-26)**.** A panel keeps a picture only where it gains: glass, a moving background, or an effect on the whole panel. Before and after: 14-look.md "Health check".
 - [x] 5.3 **Repeated things** (built 2026-12-26)**:** shared glow (Signal's 145 ms is 10; the 300 limit wasn't needed). Terminal's 33 % idle was its bloom, which drew the whole panel again for each frame; it now works only on what changed, 4.7 %.
 - [x] 5.4 **The language** (built 2026-12-26)**:** parser, register, resolver, old files read, the eight shipped themes rewritten as `.look`, looking the same (`tests/LookTest.cpp`, both modes, every panel). The app switches to them in 6.1; see "The register", "As built".
-- [ ] 5.5 **Keeping up,** with the crash marker.
+- [x] 5.5 **Keeping up,** with the crash marker (built 2026-12-26). Lava idles at 7 % of a core, so it keeps moving.
 
 **Session 6**
 - [ ] 6.1 **The Look panel:** the app opens `.look` themes (`ThemeManager`), *Notes*, *Audio*, *Session* and *Guide* take their own zones (AppSession.h, Main.cpp), and components ask for the surfaces that are now their own (headers, ruler, the open tab: `material (role, "arrangement/header")`); Themes and Adjust, themes' own controls, the foot, changes kept across restarts.

@@ -1,5 +1,6 @@
 #include "ThemedWindow.h"
 #include "ThemeLookAndFeel.h"
+#include "KeepingUp.h"
 #include "platform/Platform.h"
 
 namespace wwd
@@ -47,6 +48,11 @@ void ThemedWindow::paint (juce::Graphics& g)
 {
     paintStarted = juce::Time::getHighResolutionTicks();
     backdrop.paint (g);
+}
+
+void ThemedWindow::paintOverChildren (juce::Graphics&)
+{
+    frameTimes::add (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - paintStarted) * 1000.0);
 }
 
 void ThemedWindow::moved()

@@ -659,7 +659,7 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         if (m.decals.has_value())
             paintDecals (out, r, *m.decals, m.decals->colour.at (backdrop));
     };
-    if (seesThrough)
+    if (seesThrough && ctx.layers != SurfaceLayers::overGlass)
     {
         // Frosted glass: what's under the shape, blurred and saturated (a cached glass level), under the tint. A
         // floating panel sees the docked panels under it (its GlassUnder); anything else the window's background.
@@ -681,6 +681,8 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
         }
         g.fillRoundedRectangle (r, radius);
     }
+    if (ctx.layers == SurfaceLayers::glass)
+        return;
     if (m.grain > 0.0f)
         surface (g);
     else
@@ -746,10 +748,11 @@ Material panelMaterial (const Theme& t, bool floating)
     return m;
 }
 
-void paintPanel (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area, bool floating)
+void paintPanel (juce::Graphics& g, const juce::Component& c, const Theme& t, juce::Rectangle<float> area, bool floating, SurfaceLayers layers)
 {
     PaintContext ctx { t, &c };
     ctx.bare = true;
+    ctx.layers = layers;
     paintMaterial (g, area, panelMaterial (t, floating), ctx);
 }
 
@@ -785,7 +788,7 @@ void paintHeader (juce::Graphics& g, const juce::Component& c, const Theme& t, j
     const auto& part = t.partsOf (element).header;
     auto material = t.material (part.material, element);
     const auto all = c.getLocalBounds().toFloat();
-    if (const auto& about = c.getProperties(); about.contains (surfaceProperty) && area != all)
+    if (const auto& about = c.getProperties(); about.contains (surfaceProperty) && area != all && (divider == Side::top || divider == Side::bottom))
     {
         // A strip across its own card: from side to side inside the outline, cut to the card's shape. The card has the
         // corners, outline, edge and marks; the strip only tints it, with a line where it ends.
@@ -794,7 +797,7 @@ void paintHeader (juce::Graphics& g, const juce::Component& c, const Theme& t, j
         Material tint;
         tint.fill = material.fill;
         tint.opacity = material.opacity;
-        const auto strip = (divider == Side::top || divider == Side::bottom ? area.withX (all.getX()).withWidth (all.getWidth()) : area).getIntersection (shape);
+        const auto strip = area.withX (all.getX()).withWidth (all.getWidth()).getIntersection (shape);
         juce::Graphics::ScopedSaveState state (g);
         if (const auto radius = (float) about[radiusProperty] - outline; radius > 0.0f)
             clipToShape (g, shape, radius);
@@ -805,8 +808,7 @@ void paintHeader (juce::Graphics& g, const juce::Component& c, const Theme& t, j
             const auto width = grid.line (material.stroke->width * (float) t.line);
             auto rest = grid.snap (strip);
             g.setColour (material.stroke->colour.at (t.roles.surface).withMultipliedAlpha (material.opacity));
-            g.fillRect (divider == Side::top ? rest.removeFromTop (width) : divider == Side::bottom ? rest.removeFromBottom (width)
-                        : divider == Side::left ? rest.removeFromLeft (width) : rest.removeFromRight (width));
+            g.fillRect (divider == Side::top ? rest.removeFromTop (width) : rest.removeFromBottom (width));
         }
         else if (part.divider)
             paintDivider (g, c, t, strip, divider);

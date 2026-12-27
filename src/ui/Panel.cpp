@@ -221,16 +221,18 @@ bool Panel::isGlass() const
 
 void Panel::paint (juce::Graphics& g)
 {
-    if (! picture->isDrawing() || postEffect().tints())
-        paintSurface (g);
+    if (const auto layers = picture->surfaceToPaint())
+        paintSurface (g, *layers);
     paintOnSurface (g);
 }
 
-void Panel::paintSurface (juce::Graphics& g)
+void Panel::paintSurface (juce::Graphics& g, SurfaceLayers layers)
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto bounds = getLocalBounds().toFloat();
-    paintPanel (g, *this, t, bounds, floating);
+    paintPanel (g, *this, t, bounds, floating, layers);
+    if (layers == SurfaceLayers::glass)
+        return;
     for (auto side : dividers)
         paintDivider (g, *this, t, bounds, side);
 }

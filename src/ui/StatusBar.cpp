@@ -48,6 +48,11 @@ StatusBar::StatusBar (juce::AudioDeviceManager& dm) : deviceManager (dm)
         ThemeLookAndFeel::setTextStyle (*label, TextStyle::small);
     }
 
+    offer.setWantsKeyboardFocus (false);
+    ThemeLookAndFeel::setTextStyle (offer, TextStyle::small);
+    offer.onClick = [this] { if (onOffer != nullptr) onOffer (offer); };
+    addChildComponent (offer);
+
     midi.setInterceptsMouseClicks (true, false);   // for its tooltip; a click goes on to the bar
     midi.addMouseListener (this, false);
     message.setJustificationType (juce::Justification::centredRight);
@@ -77,12 +82,27 @@ void StatusBar::showNotice (const juce::String& text)
     message.setColour (juce::Label::textColourId, ThemeLookAndFeel::theme (*this).roles.stateWarning);
 }
 
+void StatusBar::setOffer (const juce::String& text, const juce::String& tooltip)
+{
+    if (offer.getButtonText() == text && offer.getTooltip() == tooltip)
+        return;
+    offer.setButtonText (text);
+    offer.setTooltip (tooltip);
+    offer.setVisible (text.isNotEmpty());
+    resized();
+}
+
 void StatusBar::resized()
 {
     auto area = getLocalBounds();   // its panel keeps it clear of the edges
     const auto& t = ThemeLookAndFeel::theme (*this);
     midi.setBounds (area.removeFromLeft (ThemeText::fitWidth (t, TextStyle::small, midi.getText())
                                             + 2 * containerInset (t, t.material (MaterialRole::card))));   // its word on the word line;
+    if (offer.isVisible())
+    {
+        offer.setBounds (area.removeFromRight (ThemeText::fitWidth (t, TextStyle::small, offer.getButtonText()) + 2 * t.space.m));
+        area.removeFromRight (t.space.s);
+    }
     readout.setBounds (area.removeFromLeft (area.getWidth() / 2));
     message.setBounds (area);
 }

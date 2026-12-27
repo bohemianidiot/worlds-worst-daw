@@ -10,6 +10,12 @@ namespace wwd::platform
 /** The OS's "animation effects" setting: false when the user asked for reduced motion. */
 bool animationsOn();
 
+/** The OS's "transparency effects" setting: false when the user asked for solid windows. */
+bool transparencyOn();
+
+/** The computer is saving its battery (Windows' energy saver, the Mac's Low Power Mode). */
+bool savingBattery();
+
 /** Another app is fullscreen (a game, a presentation), so moving backgrounds needn't run. Always false on macOS,
     which has no such query. */
 bool otherAppFullscreen();

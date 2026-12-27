@@ -29,6 +29,19 @@ bool PanelPicture::isWorthIt() const
     return panel.isGlass() || panel.postEffect().any() || (backdrop != nullptr && backdrop->moving());
 }
 
+std::optional<SurfaceLayers> PanelPicture::surfaceToPaint() const
+{
+    if (! drawing || panel.postEffect().tints())
+        return SurfaceLayers::all;
+    return panel.postEffect().any() ? std::nullopt : std::optional (SurfaceLayers::overGlass);
+}
+
+void PanelPicture::paintUnder (juce::Graphics& g) const
+{
+    if (! panel.postEffect().tints())
+        panel.paintSurface (g, panel.postEffect().any() ? SurfaceLayers::all : SurfaceLayers::glass);
+}
+
 void PanelPicture::paint (juce::Graphics& g)
 {
     if (! isWorthIt())
@@ -73,8 +86,7 @@ void PanelPicture::paint (juce::Graphics& g)
     offset = within;
 
     // The surface first: it says what the panel's children sit on (their glass, and where their shadows are drawn).
-    if (! panel.postEffect().tints())   // a tinted panel's surface is in the picture
-        panel.paintSurface (g);
+    paintUnder (g);
     update();
     lay (g, juce::Graphics::lowResamplingQuality);   // pixel for pixel
 }
@@ -98,8 +110,7 @@ void PanelPicture::paintLast (juce::Graphics& g)
 {
     if (art.isNull() || scale <= 0.0f)
         return component.paintEntireComponent (g, false);
-    if (! panel.postEffect().tints())
-        panel.paintSurface (g);
+    paintUnder (g);
     lay (g, juce::Graphics::mediumResamplingQuality);
 }
 

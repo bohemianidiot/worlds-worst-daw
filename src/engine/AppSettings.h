@@ -10,6 +10,7 @@ enum class PlayFrom { playhead, beat, bar };   // exactly at it, or on the beat 
 enum class OtherClips { everyTrack, thisTrack, picked };   // the picked tracks are the song's (NotesSettings)
 enum class FollowPlayhead { off, page, smooth };
 enum class WrittenNotes { shown, selected, off };
+enum class EffectsChoice { automatic, full, still, plainGlass, flat };   // the last four as EffectsStep (KeepingUp.h)
 enum class SectionShading { off, colours, bands };
 
 /** Every setting of the app (docs/systems/settings.md), in the order the page shows them. To add one, declare it here:
@@ -142,6 +143,11 @@ inline const AppSetting<float> uiScale { { .id = "uiScale", .group = appearance,
     .choices = { { "75%", {}, 0.75 }, { "90%", {}, 0.9 }, { "100%", {}, 1.0 }, { "110%", {}, 1.1 }, { "125%", {}, 1.25 }, { "150%", {}, 1.5 },
                  { "175%", {}, 1.75 }, { "200%", {}, 2.0 } },
     .min = 0.75, .max = 2.0, .step = 0.0 }, 1.0f };
+inline const AppSetting<EffectsChoice> effects { { .id = "graphics.effects", .group = appearance, .name = "Effects",
+    .help = "Keep up by itself: when this computer can't keep up, the app draws less, in steps, and says so at the bottom of the window. Your theme isn't changed.",
+    .words = "slow performance speed graphics lag glass shadows glow animation movement battery cpu gpu light",
+    .choices = { { "Keep up by itself", "auto" }, { "Always full", "full" }, { "Background stands still", "still" }, { "Glass without blur too", "plainGlass" },
+                 { "Flat: no shadows or glow either", "flat" } } }, EffectsChoice::automatic };
 
 // Keys and MIDI
 inline const AppSetting<bool> computerKeyboard { { .id = "computerKeyboard", .group = keys, .name = "Computer keyboard as MIDI keyboard",

@@ -128,7 +128,7 @@ public:
     void paintLast (juce::Graphics& g) { picture->paintLast (g); }
 
 private:
-    void paintSurface (juce::Graphics&) override;
+    void paintSurface (juce::Graphics&, SurfaceLayers) override;
     void paintOnSurface (juce::Graphics&);
     const PanelPostEffect& postEffect() const override;
     bool isGlass() const override;

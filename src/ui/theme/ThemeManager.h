@@ -1,5 +1,6 @@
 #pragma once
 
+#include "KeepingUp.h"
 #include "ThemeLookAndFeel.h"
 #include "engine/AppSettings.h"
 #include <set>
@@ -71,6 +72,23 @@ public:
 
     /** The selected theme for the window and every zone, with its draft. */
     const ResolvedTheme& getResolved() const { return resolved; }
+
+    //==============================================================================
+    // Keeping up (graphics.md): a computer that can't draws less of the theme, which itself stays as it is.
+
+    /** What the sound is doing, asked twice a second. */
+    struct Sound { bool playing = false; float load = 0.0f; int dropouts = 0; };
+    std::function<Sound()> sound;
+
+    /** Why less is drawn than the theme asks for, in words, and what's left out; empty when nothing is, or when you chose it. */
+    juce::String fewerEffects() const;
+    /** Every effect, whatever it costs, until the app closes. */
+    void fullAnyway();
+
+    /** The theme that was on trial when the app last closed without saying goodbye (Graphite is on instead), or "". */
+    const juce::String& closedIn() const { return closedInTheme; }
+    /** Puts that theme on again, or (`again` false) lets it be. */
+    void answerClosedIn (bool again);
 
     /** A theme with its draft, for the gallery's thumbnails. */
     ResolvedTheme preview (const juce::String& theme) const;
@@ -163,6 +181,15 @@ private:
     /** Why a new theme can't be called this ("" if it can): one has the name, or the file it would be written to. */
     juce::String cantBeCalled (const juce::String& name) const;
     bool writeTheme (const juce::String& name, const juce::var& json);
+    KeepingUp keepingUp;
+    bool full = false;                         // fullAnyway()
+    EffectsStep step = EffectsStep::full;      // what's drawn
+    juce::String closedInTheme;
+    double onTrialUntil = 0.0;                 // ms; a theme just picked has a marker file until then
+    juce::File trialMarker() const { return storage.getAppPrefsFolder().getChildFile ("theme-on-trial.txt"); }
+    void endTrial();
+    EffectsStep systemStep() const;
+    void keepUp();
     void resolveDraft();
     void apply (const ResolvedTheme&);
     void notice (const juce::String&);

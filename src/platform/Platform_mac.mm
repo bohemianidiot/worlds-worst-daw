@@ -9,6 +9,18 @@ bool animationsOn()
     return ! [[NSWorkspace sharedWorkspace] accessibilityDisplayShouldReduceMotion];
 }
 
+bool transparencyOn()
+{
+    return ! [[NSWorkspace sharedWorkspace] accessibilityDisplayShouldReduceTransparency];
+}
+
+bool savingBattery()
+{
+    if (@available (macOS 12.0, *))
+        return [[NSProcessInfo processInfo] isLowPowerModeEnabled];
+    return false;
+}
+
 bool otherAppFullscreen()
 {
     return false;

@@ -191,6 +191,12 @@ public:
 
         addAndMakeVisible (menuPanel);
         addAndMakeVisible (statusPanel);
+        themeManager.sound = [this]
+        {
+            auto& devices = audioEngine.getEngine().getDeviceManager();
+            return wwd::ThemeManager::Sound { session->transport.isPlaying(), devices.getCpuUsage(), audioEngine.getDeviceManager().getXRunCount() };
+        };
+        statusBar.onOffer = [this] (juce::Component& button) { answerOffer (button); };
         statusBar.onClick = [this] { openSettings(); settings.showGroup (wwd::settings::audio); };   // it reads the device
         wwd::styleMenu::open = [this] (const wwd::StyleTarget& target)
         {
@@ -289,6 +295,7 @@ public:
         on its second painting); then each theme is left to move for a second. The same rules as `--check-start`. */
     void checkThemes (int rounds, std::function<void()> onShown)
     {
+        themeManager.fullAnyway();   // however slow a test computer is
         wwd::buildDemoSong (session->song.getEdit(), session->song.getFile().getSiblingFile ("sounds"));
         session->transport.play();
         openSettings();
@@ -1778,6 +1785,24 @@ private:
         }
     }
 
+    /** The status bar's button: a theme the app closed in, or why fewer effects are drawn and what to do about it. */
+    void answerOffer (juce::Component& button)
+    {
+        juce::PopupMenu m;
+        if (const auto theme = themeManager.closedIn(); theme.isNotEmpty())
+        {
+            m.addItem ("Try " + theme + " again", [this] { themeManager.answerClosedIn (true); });
+            m.addItem ("Stay with Graphite", [this] { themeManager.answerClosedIn (false); });
+        }
+        else
+        {
+            m.addSectionHeader (themeManager.fewerEffects());
+            m.addItem ("Full anyway, until I close the app", [this] { themeManager.fullAnyway(); });
+            m.addItem ("Always or never: the Effects setting...", [this] { openSettings(); settings.showGroup (wwd::settings::appearance); });
+        }
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (button));
+    }
+
     void timerCallback() override
     {
         exportProgress = exporter.getProgress();
@@ -1791,6 +1816,15 @@ private:
         const juce::String dot (juce::CharPointer_UTF8 (" \xc2\xb7 "));
         const auto cpu = audioEngine.getEngine().getDeviceManager().getCpuUsage();   // how much of each buffer's time the song takes
         statusBar.setReadoutSuffix ((pdc > 0.0 ? dot + "PDC " + wwd::formatMs (pdc) : juce::String()) + dot + "CPU " + juce::String (juce::roundToInt (cpu * 100.0f)) + "%");
+
+        // DRAFT wording
+        if (const auto theme = themeManager.closedIn(); theme.isNotEmpty())
+            statusBar.setOffer ("Try " + theme + " again", "The app closed just after it was picked");
+        else
+        {
+            const auto fewer = themeManager.fewerEffects();
+            statusBar.setOffer (fewer.isEmpty() ? juce::String() : "Fewer effects", fewer);
+        }
 
         if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
             window->setName (session->song.getName() + (session->song.hasUnsavedChanges() ? "*" : "") + " - " + appName);
@@ -1875,7 +1909,10 @@ public:
                                                       : juce::File (snapshot).getChildFile ("song").getChildFile (juce::String ("song") + wwd::Song::extension);
         window = std::make_unique<MainWindow> (*audioEngine, *themeManager, *pluginScanner, snapshotSong);
         if (snapshot.isNotEmpty())
+        {
+            themeManager->fullAnyway();   // a picture shows the whole theme
             return static_cast<MainComponent*> (window->getContentComponent())->snapshot (juce::File (snapshot), screens);
+        }
         // Where it was left, else maximised (the theme's window size is where un-maximising goes).
         if (! window->restoreWindowStateFromString (audioEngine->getStorage().getWindowState()))
             window->setFullScreen (true);

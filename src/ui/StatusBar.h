@@ -41,6 +41,10 @@ public:
     /** Shows a message beside the readout for a few seconds. */
     void showNotice (const juce::String&);
 
+    /** A button at the right end while there's something to answer ("Fewer effects"); no text takes it away. */
+    void setOffer (const juce::String& text, const juce::String& tooltip);
+    std::function<void (juce::Component& button)> onOffer;
+
     void resized() override;
     void lookAndFeelChanged() override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -48,6 +52,7 @@ public:
 private:
     juce::AudioDeviceManager& deviceManager;
     juce::Label readout, message, midi;
+    juce::TextButton offer;
     bool midiLit = false;
     juce::String suffix;
     double noticeUntil = 0.0;   // ms; the notice holds the message until then
