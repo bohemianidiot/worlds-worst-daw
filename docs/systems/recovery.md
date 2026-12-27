@@ -24,6 +24,7 @@ Stephen and his friend use two computers and a shared folder, so a song file can
 - **Saving looks first.** If the file isn't the one that was opened, it stays as it is, yours is saved beside it as *Name (copy …)*, a message says so, and you go on in the copy.
 - **A song that's open somewhere else** (another copy of the app, or another computer's unsaved work beside it): looking changes nothing. The first change to be written goes on as a copy in the same way, with a notice. Closed without saving, that copy goes again.
 - Copies sit in the song's own folder, so they play the same sounds and nothing is copied twice. Names and wording are DRAFT.
+- **A song from an older version** is kept as it was, once: the first save puts the old file beside it as *Name (before update …)*, as Bitwig 6 does. The file says which version of the format it's in (`wwdFormat`); it goes up when a save holds what an older version would lose.
 - **Not covered:** joining two versions into one (M21). A shared folder that hasn't caught up yet: both computers then save the same file, and the folder's own service (OneDrive, Dropbox) decides, usually with a conflict copy, which opens as a song.
 - **A file is written whole or not at all** (`writeWhole`, `src/engine/WholeFile.h`): the song, its autosave, the journal, the jam, and every preset, theme, workspace, groove and MIDI file go to a file beside the old one, which is replaced only once every byte is on disk. When the disk is full, Save says it couldn't, and the last good file is still there.
 

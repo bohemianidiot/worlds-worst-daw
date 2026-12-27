@@ -108,6 +108,11 @@ const juce::Identifier saveID ("wwdSave");
 /** On an autosave: the computer that wrote it (a hash: a song names nobody). */
 const juce::Identifier writerID ("wwdWriter");
 
+/** Which version of the song format a file is in, raised when a song saved by this version holds what an older one would
+    lose. The first save of an older song keeps the file as it was. None in songs saved before 2026-12-27. */
+const juce::Identifier formatID ("wwdFormat");
+constexpr int songFormat = 1;
+
 juce::String thisComputer()
 {
     static const auto id = juce::String::toHexString ((juce::SystemStats::getUniqueDeviceID() + "/" + juce::SystemStats::getLogonName()).hashCode64());
@@ -252,6 +257,8 @@ Song::Song (te::Engine& e, const juce::File& f) : engine (e), file (f)
 
     if (const auto root = rootOf (file))
         saveMark = root->getStringAttribute (saveID);
+        olderFormat = root->getIntAttribute (formatID) < songFormat;
+    }
     journal = TakeJournal (file);   // the file may have changed above
     const bool isNew = edit == nullptr;
     if (isNew)
@@ -579,6 +586,7 @@ juce::String Song::collect (const juce::String& mark, bool forAutosave)
     putOwnLoop (state);
     makeStatePortable (state);
     state.setProperty (saveID, mark, nullptr);
+    state.setProperty (formatID, olderFormat && forAutosave ? 0 : songFormat, nullptr);   // an autosave may be taken for the song when it comes back
     if (forAutosave)
         state.setProperty (writerID, thisComputer(), nullptr);
     else
@@ -598,6 +606,7 @@ bool Song::goOnAsCopy()
     file = own;
     edit->editFileRetriever = [own] { return own; };   // in the same folder, so its sounds are where they were
     saveMark = mark;
+    olderFormat = false;   // the file as it was stays
     lastAutosave = {};
     neverSaved = true;
     otherVersion = juce::File();
@@ -638,6 +647,9 @@ bool Song::save()
 {
     if (! keepApart() || (changedOnDisk() && ! goOnAsCopy()))
         return false;
+    if (olderFormat && file.existsAsFile() && ! file.copyFileTo (versionBeside (file, "before update", file.getLastModificationTime())))
+        return false;
+    olderFormat = false;
     const auto mark = juce::Uuid().toString();
     if (! writeWhole (file, collect (mark)))   // a file beside it takes its place once it's whole
         return false;
@@ -802,7 +814,7 @@ bool Song::saveAs (const juce::File& newFile)
         folder.deleteRecursively();
         return false;
     }
-    const auto wasUntitled = isUntitled(), wasElsewhere = openElsewhere;
+    const auto wasUntitled = isUntitled(), wasElsewhere = isElsewhere(), wasOlder = olderFormat;
     openElsewhere = false;   // the new place is nobody else's
     moveTo (newFile);
     if (! save())
@@ -812,11 +824,13 @@ bool Song::saveAs (const juce::File& newFile)
         folder.deleteRecursively();
         return false;
     }
+    olderFormat = false;     // the file it came from stays as it is
 
     if (! wasElsewhere)
     {
         deleteCrashFiles (from);   // a jam still going is kept beside the new file within a second
         if (wasUntitled || copyOnly)
+        olderFormat = wasOlder;
             from.deleteFile();   // what's left of it goes once nothing plays from it (tidyUntitled)
     }
     journal = TakeJournal (file);

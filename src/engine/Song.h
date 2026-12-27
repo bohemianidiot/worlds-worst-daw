@@ -117,6 +117,7 @@ private:
     juce::String saveMark;      // which save of the file this goes on from
     juce::File otherVersion;
     bool neverSaved = false;    // a copy made only to be safe: it goes if you close without saving
+    bool olderFormat = false;   // the file was last saved by an older version of the app: kept as it was at the first save
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<AudibilityWatcher> audibility;   // after the edit: it listens to it
     std::unique_ptr<BeatPropertyWatcher> beatProperties;   // so does this

@@ -528,6 +528,30 @@ public:
         }
 
         beginTest ("A song open elsewhere: its autosave is left alone, and changes here go in a copy, which goes if it isn't wanted");
+        beginTest ("The first save of a song from an older version keeps the old file beside it, once");
+        {
+            const auto file = t.folder.getChildFile ("Old").getChildFile ("Old.wwdsong");
+            const auto kept = [&file] { return file.getParentDirectory().findChildFiles (juce::File::findFiles, false, "Old (before update*.wwdsong"); };
+            {
+                wwd::Song song (t.engine, file);
+                song.getEdit().markAsChanged();
+                expect (song.save() && kept().isEmpty(), "a new song is this version's");
+            }
+            auto xml = juce::XmlDocument::parse (file);
+            xml->removeAttribute ("wwdFormat");
+            xml->removeAttribute ("wwdSave");   // as songs were before 22.1
+            expect (file.replaceWithText (xml->toString()));
+            const auto old = file.loadFileAsString();
+            for (int i = 0; i < 2; ++i)
+            {
+                wwd::Song song (t.engine, file);
+                song.getEdit().markAsChanged();
+                expect (song.save() && song.save() && song.getFile() == file);
+            }
+            expectEquals (kept().size(), 1);
+            expectEquals (kept()[0].loadFileAsString(), old);
+        }
+
         {
             const auto file = t.folder.getChildFile ("Live").getChildFile ("Live.wwdsong");
             const auto autosave = file.getSiblingFile ("Live.wwdsong.autosave");
