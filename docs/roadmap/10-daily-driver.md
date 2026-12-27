@@ -125,6 +125,7 @@ What four read-only reviews of the code found that wasn't small enough to fix on
   - Dragging a beat clip longer repeats it; he expected it might extend. Which is the default needs a look. *Taste, S.*
   - **Moving the playhead needs more than it has:** the narrow bar numbers are the only way with the mouse, and isn't enough. Study how other DAWs do it first (Stephen, 2026-12-27). *Spec gap, M.*
   - **Shortcuts on a Mac laptop:** *Home* isn't on the keyboard (it's Fn+Left) and nothing says so. Check every default that uses a key a MacBook lacks (Home, End, Page Up/Down, forward Delete), and show or bind a Mac one. *Bug, S.*
+  - **Loop it with two clips selected should loop both** (Stephen, 2026-12-27, Mac). By the code it already covers everything selected (`toLoop` in `src/Main.cpp`), so find out why it didn't: how the clips were picked, and which of the right-click menu, Cmd+L or the Loop button was used. He'd like selecting here to work as it does in Notes. *Bug, unconfirmed, S.*
   - **Names too alike:** *Loop it* and *Repeat clips* on the same menu confuse. *Loop it* could be *Loop playback* (wherever it appears); check other near-alike names at the same time. *Taste, S.*
 
 ## Settings candidates
