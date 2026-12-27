@@ -189,6 +189,20 @@ void AppPropertyStorage::addRecentSong (const juce::File& file)
     getPropertiesFile().setValue ("recentSongs", songs.joinIntoString ("\n"));
 }
 
+bool AppPropertyStorage::firstMissing (const juce::File& song, const juce::StringArray& plugins)
+{
+    constexpr int most = 100;
+    auto said = juce::StringArray::fromLines (getPropertiesFile().getValue ("missingSaid"));
+    said.removeEmptyStrings();
+    const auto entry = juce::String::toHexString ((song.getFullPathName() + "|" + plugins.joinIntoString ("|")).hashCode64());
+    if (said.contains (entry))
+        return false;
+    said.insert (0, entry);
+    said.removeRange (most, said.size());
+    getPropertiesFile().setValue ("missingSaid", said.joinIntoString ("\n"));
+    return true;
+}
+
 juce::StringArray AppPropertyStorage::getRecentActions()
 {
     return juce::StringArray::fromTokens (getPropertiesFile().getValue ("recentActions"), " ", "");

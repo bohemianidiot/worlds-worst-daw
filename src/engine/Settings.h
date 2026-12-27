@@ -149,6 +149,8 @@ public:
     /** The songs opened or saved last, newest first (File > Open recent). */
     juce::StringArray getRecentSongs();
     void addRecentSong (const juce::File&);
+    /** Whether these plugins haven't been said to be missing from this song before; asked once, it's then said. */
+    bool firstMissing (const juce::File& song, const juce::StringArray& plugins);
     /** The command palette's recently run actions, by id, most recent first (actions.md). */
     juce::StringArray getRecentActions();
     void setRecentActions (const juce::StringArray&);

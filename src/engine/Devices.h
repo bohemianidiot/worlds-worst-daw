@@ -51,6 +51,10 @@ bool isInstrument (te::Plugin&);
 /** A third-party plugin (as opposed to a stock device). */
 bool isHosted (te::Plugin&);
 
+/** The plugins this computer doesn't have, each with the tracks it's on: "Vital, on Lead and Bass". A frozen track's
+    aren't counted: it plays from its file. */
+juce::StringArray missingPlugins (te::Edit&);
+
 /** Writes what a save needs from a device or a source into its state, outside undo (so Redo stays): what a hosted
     plugin says its settings are, and the hand-set values of controls that something moves. A plugin that isn't loaded
     keeps what's written. Asks a hosted plugin for everything, which can take a while. */

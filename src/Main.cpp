@@ -2185,6 +2185,7 @@ private:
     juce::ApplicationCommandManager commandManager;
     wwd::ActionScope appActions;
     wwd::Actions actions { appActions };
+    bool saidMissing = true;   // the open song's missing plugins have been looked for
     wwd::CommandPalette palette { actions };
     wwd::Shortcuts shortcuts;
     wwd::MidiMap midiMap { audioEngine.getEngine() };
@@ -2379,10 +2380,25 @@ private:
         if (const auto other = session->song.getOtherVersion(); other != juce::File())
             askWhichVersion (other);
     }
+        saidMissing = false;   // from the next tick: at launch the look for new plugins has begun by then
 
     /** The song opened as last saved, but there's unsaved work beside it (recovery.md "Two versions of a song"). */
     void askWhichVersion (const juce::File& other)
     {
+    /** Once for each song and what it lacks, when the look for plugins is over (portability.md). */
+    void sayMissingPlugins()
+    {
+        const auto missing = wwd::missingPlugins (session->song.getEdit());
+        if (missing.isEmpty() || ! audioEngine.getStorage().firstMissing (session->song.getFile(), missing))
+            return;
+        const auto options = juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::InfoIcon)
+                                 .withTitle ("Plugins this computer doesn't have")
+                                 .withMessage (missing.joinIntoString ("\n") + "\n\nThey're silent here, and their settings are kept for when you have them. "
+                                               "To hear a track without its plugins, freeze it on the computer that has them (right-click the track) and save: its sound comes along.")
+                                 .withButton ("OK").withAssociatedComponent (this);
+        juce::AlertWindow::showAsync (options, nullptr);
+    }
+
         const auto song = session->song.getFile();
         const auto when = [] (const juce::File& f) { return f.getLastModificationTime().toString (true, true, false); };
         const auto elsewhere = ! other.hasFileExtension (wwd::Song::extension);
@@ -2795,6 +2811,11 @@ class MainWindow final : public wwd::ThemedWindow
 {
 public:
     MainWindow (wwd::AudioEngine& audioEngine, wwd::ThemeManager& themeManager, wwd::PluginScanner& pluginScanner,
+        if (! saidMissing && ! pluginScanner.isScanning())
+        {
+            saidMissing = true;
+            sayMissingPlugins();
+        }
                 const juce::File& song)
         : ThemedWindow (appName, allButtons)
     {

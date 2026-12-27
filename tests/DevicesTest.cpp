@@ -61,6 +61,9 @@ public:
             const auto chain = wwd::deviceChain (*midi);
             expect (wwd::kindOf (*midi) == wwd::TrackKind::midi);
             expect (chain[0]->isMissing());
+            expect (wwd::missingPlugins (reopened.getEdit()) == juce::StringArray { "Gone Synth, on " + midi->getName() });
+            expect (t.storage->firstMissing (file, { "Gone Synth" }) && ! t.storage->firstMissing (file, { "Gone Synth" }), "said once");
+            expect (t.storage->firstMissing (file, { "Gone Synth", "Another" }), "and again when more is missing");
             expectEquals (chain[0]->state["state"].toString(), juce::String ("opaque plugin chunk"));
             expect (wwd::isPinned (*chain[1]->getAutomatableParameter (2)));
             expect (! wwd::isPinned (*chain[1]->getAutomatableParameter (1)));

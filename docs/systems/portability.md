@@ -18,7 +18,8 @@ Stephen records on Windows and on a MacBook, and a friend will join. A song fold
 ## Behaviour
 1. **Song file holds no machine-specific path.** Clips and samples are relative to the song file with `/` separators (already so; the test now proves it). The path of a hosted plugin is stored as its bundle's file name only (`Vital.vst3`), never its install folder. The saving machine's login name (`modifiedBy`) is not written. AU identifiers are already folder-free and are left alone. This applies to every write: Save, Save as copy, and the autosave.
 2. **Finding the plugin on the other OS.** Tracktion matches a saved plugin by file path, then by ID, then by name and format (the suffix `.vst3` selects VST3). With a bare file name only the name match applies, and it finds the plugin wherever this machine keeps it. Because the numeric ID is OS-dependent for VST3, the song file may hold the saving OS's value; it is never used as the sole key and is rewritten on the next save.
-3. **A missing plugin** keeps its name, manufacturer, format, parameters state (`state` blob) and automation, plays silence, and saves back unchanged. It is not a crash and not a data loss (pillar 8). The existing "missing plugin" UI is unchanged; no new notice (Out of scope).
+3. **A missing plugin** keeps its name, manufacturer, format, parameters state (`state` blob) and automation, plays silence, and saves back unchanged. It is not a crash and not a data loss (pillar 8). **It's said once** (22.1, 2026-12-27): opening a song whose plugins aren't here lists each with the tracks it's on, and says that freezing a track on the other computer brings its sound along. It waits for the look for new plugins to finish, and comes again for that song only when something else is missing. A frozen track's plugins aren't listed. The song is open behind it.
+   **Names fit both systems** (22.1): Save As and imported samples put `_` for what Windows can't have in a file name (`Kick: hard?` is `Kick_ hard_`), drop dots and spaces from the end, and put `_` before the names Windows keeps for itself (`con`). `#` and commas stay.
 4. **Old songs** (written before this step, or by hand) with a full plugin path or backslashes in paths still open; the next save writes the portable form.
 5. **Customisation (pillar 9):** nothing to configure; the format is the format.
 
@@ -26,7 +27,7 @@ Stephen records on Windows and on a MacBook, and a friend will join. A song fold
 - Freezing a track so a missing plugin still sounds (separate roadmap item, pitch pillar 10).
 - Plugin state compatibility between the Windows and Mac builds of one plugin (up to the plugin; Reaper-style caveat).
 - Moving audio outside `assets/` into the folder (nothing writes such clips today; imports always copy).
-- A missing-plugin notice or relink UI.
+- A relink UI for missing plugins.
 
 ## Tests (`tests/PortabilityTest.cpp`, run on both OSes in CI)
 - A song with an audio clip, a Sampler sample, a hosted (missing) instrument carrying a settings blob, and a volume automation curve is saved three ways (Save, Save a copy, autosave). None of the files holds a backslash, drive letter, user name, song-folder path, `/Library`, `/Users`, `Program Files` or `modifiedBy`, and the plugin is saved as `Gone Synth.vst3`.

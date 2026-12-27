@@ -1,6 +1,7 @@
 #include "Devices.h"
 #include "RowChannels.h"
 #include "Racks.h"
+#include "Bounce.h"
 #include "LoudnessMeter.h"
 #include "Beat.h"
 #include "Effects.h"
@@ -196,6 +197,25 @@ bool isInstrument (te::Plugin& plugin)
 bool isHosted (te::Plugin& plugin)
 {
     return dynamic_cast<te::ExternalPlugin*> (&plugin) != nullptr;
+}
+
+juce::StringArray missingPlugins (te::Edit& edit)
+{
+    juce::StringArray here;   // one just installed is silent until the song is opened again, but it isn't missing
+    for (const auto& type : edit.engine.getPluginManager().knownPluginList.getTypes())
+        here.add (type.name);
+    std::map<juce::String, juce::StringArray> on;
+    for (auto* plugin : te::getAllPlugins (edit, true))
+        if (plugin->isMissing() && ! here.contains (plugin->getName()))
+        {
+            auto* track = plugin->getOwnerTrack();
+            if (track == nullptr || ! isFrozen (*track))
+                on[plugin->getName()].addIfNotAlreadyThere (track == nullptr || track->isMasterTrack() ? juce::String ("Main") : track->getName());
+        }
+    juce::StringArray lines;
+    for (const auto& [name, tracks] : on)
+        lines.add (name + ", on " + (tracks.size() == 1 ? tracks[0] : tracks.joinIntoString (", ", 0, tracks.size() - 1) + " and " + tracks[tracks.size() - 1]));
+    return lines;
 }
 
 void collectMovedControls (te::AutomatableEditItem& item)   // as AutomatableEditItem::saveChangedParametersToState
