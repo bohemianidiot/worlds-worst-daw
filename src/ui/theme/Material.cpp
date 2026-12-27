@@ -497,7 +497,8 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     const auto seesThrough = m.fill.kind == Fill::Kind::glass && ! nested;
 
     // 2.–8. The surface itself, inside its shape: one cached image, over what glass shows through it, unless it
-    // depends on where it sits (grain, one noise pixel per physical pixel of the window).
+    // depends on where it sits (grain, one noise pixel per physical pixel of the window). In a panel's picture grain
+    // stays where it is, and each piece of the picture drawn again paints the surface under it: cached there too.
     const auto& f = m.fill;
     const auto surface = [&] (juce::Graphics& out)
     {
@@ -683,7 +684,7 @@ void paintMaterial (juce::Graphics& g, juce::Rectangle<float> area, const Materi
     }
     if (ctx.layers == SurfaceLayers::glass)
         return;
-    if (m.grain > 0.0f)
+    if (m.grain > 0.0f && ctx.layers != SurfaceLayers::overGlass)
         surface (g);
     else
         RenderCaches::paintSurface (g, r, grid.scale, surface);

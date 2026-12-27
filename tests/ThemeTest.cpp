@@ -857,6 +857,40 @@ public:
             wwd::RenderCaches::clear();
         }
 
+        beginTest ("Grain in a panel's picture: kept from its second use, and the same pixels");
+        {
+            wwd::RenderCaches::clear();
+            const auto theme = overGraphite ("{}").theme;
+            auto m = theme.material (wwd::MaterialRole::panel);
+            m.grain = 0.3f;
+            const auto painted = [&] (wwd::SurfaceLayers layers)
+            {
+                juce::Image image (juce::Image::ARGB, 120, 80, true, juce::SoftwareImageType());
+                juce::Graphics g (image);
+                g.addTransform (juce::AffineTransform::scale (1.5f));
+                wwd::PaintContext ctx { theme };
+                ctx.layers = layers;
+                ctx.bare = true;
+                wwd::paintMaterial (g, { 4.0f, 4.0f, 60.0f, 40.0f }, m, ctx);
+                return image;
+            };
+            const auto live = painted (wwd::SurfaceLayers::overGlass);
+            const auto before = wwd::RenderCaches::size();
+            painted (wwd::SurfaceLayers::overGlass);
+            const auto kept = painted (wwd::SurfaceLayers::overGlass);
+            expectEquals ((int) wwd::RenderCaches::size(), (int) before + 1);
+            auto off = 0;
+            for (int y = 0; y < live.getHeight(); ++y)
+                for (int x = 0; x < live.getWidth(); ++x)
+                {
+                    const auto p = live.getPixelAt (x, y), q = kept.getPixelAt (x, y);
+                    off = std::max ({ off, std::abs (p.getRed() - q.getRed()), std::abs (p.getGreen() - q.getGreen()),
+                                      std::abs (p.getBlue() - q.getBlue()), std::abs (p.getAlpha() - q.getAlpha()) });
+                }
+            expectLessOrEqual (off, 1);
+            wwd::RenderCaches::clear();
+        }
+
         beginTest ("Surface cache: the key is what's drawn, relative to the surface, not where it sits");
         {
             const auto key = [] (juce::Point<float> at, juce::Colour colour)

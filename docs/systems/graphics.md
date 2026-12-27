@@ -349,7 +349,7 @@ Each is a commit that leaves the app working.
 - [x] 5.2 **Panels as pictures; masks in nine parts; the small background field; glass only on panels** (built 2026-12-26)**.** A panel keeps a picture only where it gains: glass, a moving background, or an effect on the whole panel. Before and after: 14-look.md "Health check".
 - [x] 5.3 **Repeated things** (built 2026-12-26)**:** shared glow (Signal's 145 ms is 10; the 300 limit wasn't needed). Terminal's 33 % idle was its bloom, which drew the whole panel again for each frame; it now works only on what changed, 4.7 %.
 - [x] 5.4 **The language** (built 2026-12-26)**:** parser, register, resolver, old files read, the eight shipped themes rewritten as `.look`, looking the same (`tests/LookTest.cpp`, both modes, every panel). The app switches to them in 6.1; see "The register", "As built".
-- [x] 5.5 **Keeping up,** with the crash marker (built 2026-12-26). Lava idles at 7 % of a core, so it keeps moving.
+- [x] 5.5 **Keeping up,** with the crash marker (built 2026-12-26). Lava idles at 5 to 7 % of a core, so it keeps moving.
 
 **Session 6**
 - [ ] 6.1 **The Look panel:** the app opens `.look` themes (`ThemeManager`), *Notes*, *Audio*, *Session* and *Guide* take their own zones (AppSession.h, Main.cpp), and components ask for the surfaces that are now their own (headers, ruler, the open tab: `material (role, "arrangement/header")`); Themes and Adjust, themes' own controls, the foot, changes kept across restarts.

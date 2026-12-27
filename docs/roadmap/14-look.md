@@ -101,9 +101,9 @@ Each preset as shipped, dark or light as it opens, in the optimised build on Ste
 
 \* 14 to 30 seconds after opening, with the plugin scan perhaps still going; the rest about a minute after, but for Terminal (14 seconds).
 
-**After 5.5** (same day): **Lava idles at 7 %** of a core (34 % just before, measured the same way, 20 s after opening; Graphite 7.5 % then). A panel's surface over its glass is in its picture too, and the lights are drawn only when they've visibly moved.
+**After 5.5** (same day and the next): **Lava idles at 5 to 7 %** of a core with *Effects* on *Always full* (34 % just before, measured the same way, 20 s after opening; four runs, and one of 15 % straight after a build); Graphite 4.5, Terminal 5.1. A panel's surface over its glass is in its picture too, and the lights are drawn only when they've visibly moved. Frames, in the order above without 1,000 notes: Lava 10.8, 4.4, 9.4, 3.0, 9.9, 3.0; Terminal 9.5, 4.1, 7.6, 1.4, 7.7, 1.4; Graphite, Porcelain, Orbit and Signal within half a millisecond of the table. (As first pushed, 5.5 drew Lava at 7.2 playing: each changed piece painted the panel's grain again. It's cached now.) Calm, Console 70 and 1,000 notes weren't measured again.
 
-**Limits missed before 5.5** (bold): Lava at idle, 26 % against 15 %; Lava and Terminal playing in the Arrangement, 4.4 and 4.2 ms against 4. Lava's background is already small and drawn 15 times a second; what's left is mostly the graphics driver's cost of putting up a whole window that often. *Fixed in 5.5, above.*
+**Limits missed before 5.5** (bold): Lava at idle, 26 % against 15 %; Lava and Terminal playing in the Arrangement, 4.4 and 4.2 ms against 4. Lava's background is already small and drawn 15 times a second; what's left is mostly the graphics driver's cost of putting up a whole window that often. *After 5.5: idle is met. **Playing is still missed by a hair,** Lava 4.4 and Terminal 4.1 against 4; not looked into further.*
 
 The limits each preset has to meet are in [graphics.md](../systems/graphics.md) "Cost".
 

@@ -26,8 +26,8 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 2 | Direction: the roadmap re-planned, windows and workspaces researched (no code) | Opus | done 2026-12-26: [roadmap.md](../roadmap.md) "The finish line", [22](../roadmap/22-first-song.md), [23](../roadmap/23-version-1.md), [tools.md](../systems/tools.md), [workspaces.md](../systems/workspaces.md) |
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
-| 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | **5.1 to 5.4 done** (2026-12-26); 5.5 to do, in a fresh chat: section 5, "How it went" |
-| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | not started |
+| 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | done 2026-12-26, 5.1 to 5.5: section 5, "How it went" |
+| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | not started: 6.1 next, in a fresh chat; read section 5's notes for it first |
 | 7 | Tools for every window that needs them | Opus | not started |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
@@ -135,7 +135,16 @@ Too much for one chat: hand over after 5.3 if it passes 150k tokens.
   - **The app doesn't use it yet.** Its old settings page can only edit JSON, so the switch comes with the Look panel (6.1), and the whole of today's app is unchanged on screen. That makes 6.1 larger than it reads: the spec's step says what it now holds.
   - **Resolving a theme** takes as long as before, about 0.7 s in Debug for twelve panels (not measured in an optimised build). A slider needs less: work out only the panels a line touches.
   - **When the JSON presets go (6.2),** `fromOld` still needs `graphite.json` and the presets, because someone's old theme may rest on one. Keep them as data for that, not as themes.
-- **5.5 is untouched:** nothing measured, Lava still at 26 % idle. The conductor asks for it to be made cheaper before it is made to stand still.
+- **5.5** (session 5c): `KeepingUp` in `src/ui/theme/` decides, from made-up times in its tests; `ThemeManager::keepUp` feeds it and `leaveOut` takes things off the resolved theme. The crash marker is `theme-on-trial.txt` in the settings folder, for 20 s after a theme is picked.
+  - **Lava idles at 5 to 7 % of a core** (34 before), still moving. **Missed by a hair, as before 5.5:** Lava and Terminal playing in the Arrangement, 4.4 and 4.1 ms against 4. Numbers in 14-look.md.
+  - **Measure frames after any change to how a panel is drawn,** on a quiet PC: the first version made Lava's frames half as slow again while playing (4.4 to 7.2 ms), and every test passed.
+  - **Not seen on screen:** the *Effects* row in Settings, the *Fewer effects* button with its menu, and a real slow computer stepping down. The tests use made-up times. The crash marker's *Try Lava again* was seen.
+- **Notes for 6.1:**
+  - The app still opens JSON; `ThemeManager` changes over to `.look` with 6.1, and themes he has saved himself must still open.
+  - `leaveOut` works on a resolved theme, so it carries over. The Look panel's *Movement* and the like show the theme's own values, not what keeping up made of them.
+  - The *Effects* setting must stay reachable once the old Appearance page goes.
+  - `--check-themes` takes two to three minutes in Debug. That's its length, not a hang.
+  - Optimised builds: use a folder of your own (`build/away-release`), never `build/release`. A stuck plugin scan holds the app's file there, and the link then fails with LNK1104; rename the file and link again.
 - **The *Properties* header's square corners** are fixed in every theme (session 5c): the strip was a box of its own inside the card, short of its left side. *Adjustments* had the same.
 
 ## 6. Graphics, built 2
@@ -209,3 +218,7 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
 - **Corners (session 5).** Pictures before and after are with the conductor's messages. DRAFT, yours to call:
   1. **Tabs:** the one you're on sits in a box, the others are plain words; the grey strip behind them is gone. Clear enough which one is on?
   2. **Porcelain's** panels are 16 px round (20 before) and its buttons 8 (10 before); **Lava's** panels 18 (22 before).
+- **Keeping up (session 5c).** Wording and limits are DRAFT. The calls that are yours:
+  1. **When it steps down:** three seconds of frames over 10 ms, a quarter of a core with nothing playing, or the sound dropping out. Too eager, or too patient?
+  2. **What it says:** *Fewer effects* at the bottom of the window, with the reason and *Full anyway, until I close the app* behind it. Clear?
+  3. **Animations off in Windows or macOS** always stops moving backgrounds, even on *Always full*, and says nothing. Right?
