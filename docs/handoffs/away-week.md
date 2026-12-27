@@ -176,6 +176,7 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 2. **Adjust:** "maybe overly simplified?" *Do:* keep the ten rows; the ones with more behind them unfold in place. *Font:* titles, lists, buttons, numbers. *Corners:* panels, cards, buttons. *Depth:* its parts. Closed, it looks as now. Rows of the register, no special cases.
 3. **Fonts:** Stephen is starting to dislike the default ones and wants more choice, open-ended. *Do:* the *Font* list shows every installed font, each name in its own font, with a search and a way to add a file; better defaults, DRAFT. Fonts may be added to the app: decisions.md, 2026-12-27.
 4. **Side-panel headers** (*Properties*, *Adjustments*): cramped, no space above or below; cleaner, with smaller text. *Do:* smaller text and real space, from theme values, in every theme and every card header of that kind. A small commit of its own.
+5. **Settings, Appearance:** a button that opens the Look panel at the side, as *View, Look* does, so changes show on the song (Stephen, 2026-12-27, after trying it on the Mac). Small; with notes 1 to 4.
 
 ## 7. Tools
 Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a commit each. The research and reasons are there and in midi-tools.md; add to them only what you need.
