@@ -27,6 +27,7 @@
 - *(built 2026-12-23, to playtest, push 2 session E)* **Rack commands are mouse-only** (review, 2026-12-23; adding a source, automation modes, launch modes and stepping through takes got actions the same day): rename, save, wrap, unpack, fold and remove a rack; take a device out; rename and remove a source; delete a take. They act on the thing under the mouse, so they need a selected device or source first. They're menu entries, not named actions, so no shortcut and not in the palette. *Spec gap, M.*
 - *(built 2026-12-23, to playtest, push 2 session F)* **Sources on Main that reach every track, and chains side by side in a rack** with level, pan, on/off and solo. Left: chains with instruments in them, and key and loudness splits (racks.md).
 - **A Follower on a frozen track** hears it before the fader (bounce.md "Not covered"). *Note.*
+- **Map modulation to anything** (Stephen, 2026-12-27): not only knobs, faders, sends and the Notes panel's amounts, but tempo, automation lanes, audio clips' parameters and so on. Extends *Every amount can be driven*: whatever has a value can be a target. *Spec gap, L.*
 
 ## Open questions
 - None waiting on Stephen.
