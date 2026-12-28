@@ -19,6 +19,7 @@
 
 - **A stretched sound can miss a block when the computer is busy** (push 2, session G, 2026-12-24): Tracktion's read-ahead stretcher (`ReadAheadTimeStretcher::popData`) can find its input just taken by its own background thread, and gives less than was asked. Seen once, as a failed `assert` that stopped a Debug test run (*Rec during a jam*, TakesTest); a Release build would play a very short gap instead. Tracktion's code: look for a newer version that fixes it before patching. *Bug, S.*
 - **The Audio panel, revisited as a whole** (Stephen, 2026-12-27): it needs fleshing out. Above all something like Notes' adjustments and layers, for audio; Ableton's sample editor is the sort of thing he means. It has no tools yet, and clip gain sits under Properties' *Settings* tab, not *Tool*, which reads as missing. When it's done, walk through each window's Properties with him. *Change of mind, L.*
+- **Drag an audio clip longer than its audio** (Stephen, 2026-12-27): when a sound is shorter than he wants, its end should still drag further. Today only *Repeat clips* fills past the end. Ask what should fill it: silence, the sound repeated, or the sound stretched. *Spec gap (clips.md), M.*
 
 ## Open questions
 - None waiting on Stephen.
