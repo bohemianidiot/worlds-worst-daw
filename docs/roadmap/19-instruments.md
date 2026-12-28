@@ -14,6 +14,7 @@
 
 ## Backlog
 - Checked: none.
+- **Wavetable shows an *Envelope 2* and no *Envelope 1*** (Stephen, 2026-12-27): the first is the section called *Volume*. Name it so both read as a pair, e.g. *Envelope 1 (Volume)*, and check the other instruments' envelope names with it (away week, sessions 8 and 9). *Taste, S.*
 
 ## Open questions
 - Where the piano and strings samples come from (licence must fit GPLv3).
