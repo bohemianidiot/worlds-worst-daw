@@ -28,6 +28,8 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | done 2026-12-26, 5.1 to 5.5: section 5, "How it went" |
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | 6.1 built 2026-12-27 (the Look panel: Themes and Adjust), paused until 29 December. Next: Stephen's four notes, then 6.2; section 6, "Where 6.1 stands" |
+| P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | not started; **first when work resumes** |
+| P2 | Playtest fixes: the small ones (section P) | Sonnet | not started |
 | 7 | Tools for every window that needs them | Opus | not started |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
@@ -35,7 +37,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 11 | Workspaces and their presets | Sonnet | not started |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
-**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. Why:
+**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
 - **1b is new and early** because it's the only filed work that stops a song being lost, and no session had it. It belongs to session 1, which knows the saving code; if that chat is too full, the conductor opens a fresh one.
 - **10 before 8 and 9:** devices on the mixer's strips and room in the windows matter to every song; a prettier device doesn't stop one.
 - **9 last before the close:** if the week runs out, "every other device" is what can wait. 11 follows 10, because the layouts are measured on the revisited windows.
@@ -177,6 +179,23 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 3. **Fonts:** Stephen is starting to dislike the default ones and wants more choice, open-ended. *Do:* the *Font* list shows every installed font, each name in its own font, with a search and a way to add a file; better defaults, DRAFT. Fonts may be added to the app: decisions.md, 2026-12-27.
 4. **Side-panel headers** (*Properties*, *Adjustments*): cramped, no space above or below; cleaner, with smaller text. *Do:* smaller text and real space, from theme values, in every theme and every card header of that kind. A small commit of its own.
 5. **Settings, Appearance:** a button that opens the Look panel at the side, as *View, Look* does, so changes show on the song (Stephen, 2026-12-27, after trying it on the Mac). Small; with notes 1 to 4.
+
+## P. Playtest findings (Stephen, 2026-12-27, on the Mac)
+Fix these before going on with section 6. Reproduce each first; if it turns out to be how the app is meant to work and he used it another way, say so and file the confusion instead. Each is written up in full where named; mark it *(built, to playtest)* there.
+
+**P1, costliest first** (one commit and test each):
+1. Command palette crash (below; cause known).
+2. *Punch over existing audio leaves a hole* (10-daily-driver.md).
+3. *Recording with Loop on, and pickups* (10-daily-driver.md).
+
+**P2, small ones:**
+1. *The loop should take in what's selected* and *The loop range's ends can't be dragged* (10-daily-driver.md, "Arrangement, for its revisit").
+2. *Selections and zones stay crisp* (14-look.md).
+3. Flicker in the maximised Beat panel (below; cause unknown: give up after a fair try and say what was ruled out).
+4. *Computer keyboard as MIDI: the piano keys beep* (10-daily-driver.md).
+5. **Split** on the clip menu, the clearer name for *Loop it*, a click on a clip moving the edit cursor, and Mac laptop shortcuts (10-daily-driver.md, "Arrangement, for its revisit").
+
+Everything else he noted that day (variations, the Audio panel, modulation targets, collapsing devices, the Session view, moving the playhead) is design work: it stays in its milestone.
 
 **Crash in the command palette (Stephen, 2026-12-27; cause found by reading the code, not yet fixed).** Fix it before the notes above.
 - Seen twice on the Mac, scrolling the palette: `libc++abi: terminating due to uncaught exception of type std::__1::bad_function_call`.
